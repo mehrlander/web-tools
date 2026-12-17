@@ -23,7 +23,7 @@ Apply the smallest documentation change that achieves the task and keeps the doc
 
 ## Review
 
-Make the edit locally in the repository before asking the owner to review its wording, even when the owner raised the change only as a possibility. Hold proposed wording as a doc hold in web-tools-private's [`doc-releases/`](https://github.com/mehrlander/web-tools-private/tree/main/doc-releases) store.
+Make the edit locally in the repository before asking the owner to review its wording, even when the owner raised the change only as a possibility. Hold proposed wording as a doc hold in web-tools-private's [`doc-holds/`](https://github.com/mehrlander/web-tools-private/tree/main/doc-holds) store.
 
 1. **Check routing:** Before editing or adding a document, run [`doc-route.py`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/doc-route.py) on the document's path. On `main`, feature branches, or unapproved branches, hold changes with [`doc-hold.py`](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/doc-hold.py).
 2. **Revise and pass the critic:** Remove hard line wraps inside prose paragraphs. Check each edit against `## General Principles` and omit prose summarizing rules owned by another file already linked from the edited document. Run the [`portable:peeves-critic`](https://github.com/mehrlander/web-tools/blob/main/skills/agents/peeves-critic.md) agent on each changed document until a run returns `PASS`. State in the reply how many critic runs each document took.
