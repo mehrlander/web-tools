@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10908836,
-   "gz": 3175846,
+   "raw": 10910753,
+   "gz": 3176493,
    "files": 220,
-   "cached": 10861062,
+   "cached": 10862979,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12150279,
-   "gz": 3569458,
+   "raw": 12152196,
+   "gz": 3570087,
    "files": 262,
-   "cached": 12101755,
+   "cached": 12103672,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3449114,
-    "gz": 1109814,
+    "raw": 3451031,
+    "gz": 1110435,
     "files": 89
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3386505,
-    "gz": 1089107,
+    "raw": 3388422,
+    "gz": 1089728,
     "files": 83
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5327946,
-    "gz": 1707199,
+    "raw": 5329863,
+    "gz": 1707820,
     "files": 123
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15572,
-   "bytes": 981941,
+   "lines": 15611,
+   "bytes": 983819,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1004101,
-     "gz": 277837
+     "raw": 1006018,
+     "gz": 278458
     },
     "lib": {
-     "raw": 1004101,
-     "gz": 277837
+     "raw": 1006018,
+     "gz": 278458
     }
    },
    "reads": [
@@ -6055,8 +6055,8 @@
    "path": "node/build/build-app-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 218,
-   "bytes": 13009,
+   "lines": 226,
+   "bytes": 13431,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -6082,8 +6082,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 78,
-   "bytes": 4431,
+   "lines": 79,
+   "bytes": 4498,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -14815,8 +14815,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10853666,
-    "gz": 3278031,
+    "raw": 10855583,
+    "gz": 3278652,
     "files": 219
    }
   },

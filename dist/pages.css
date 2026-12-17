@@ -2,7 +2,7 @@
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties;
 @layer theme, base, components, utilities;
-/*! 🌼 daisyUI 5.8.3 - MIT License */
+/*! 🌼 daisyUI 5.8.2 - MIT License */
 @layer base {
   *,:after,::backdrop,:before,::file-selector-button {
     box-sizing: border-box;
@@ -1506,7 +1506,7 @@
       display: inline-block;
       position-area: var(--anchor-v, block-end) var(--anchor-h, span-inline-end);
     }
-    .dropdown > :not(:has( ~ [class*="dropdown-content"])):focus {
+    .dropdown > :not(:has( ~ .dropdown-content)):focus {
       --tw-outline-style: none;
       outline-style: none;
       @media (forced-colors: active) {
@@ -2296,7 +2296,6 @@
       background-color: transparent;
       vertical-align: middle;
       box-sizing: content-box;
-      print-color-adjust: exact;
       --value: 0;
       --size: 5rem;
       --thickness: calc(var(--size) / 10);
@@ -5637,7 +5636,7 @@
       }
       &:has( > :nth-child(2)) {
         grid-template-columns: auto minmax(auto, 1fr);
-        &:not(:has( > :nth-child(3),  > :is(svg, img, i))):has( > :last-child:is(button, .btn, [class*="btn"]),  > :last-child > :is(button, .btn, [class*="btn"]) ) {
+        &:not(:has( > :nth-child(3),  > :is(svg, img, i))):has( > :last-child:is(button, .btn, .btn),  > :last-child > :is(button, .btn, .btn) ) {
           grid-template-columns: minmax(auto, 1fr) auto;
         }
       }
