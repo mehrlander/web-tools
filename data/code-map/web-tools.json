@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10911567,
-   "gz": 3176736,
+   "raw": 10912637,
+   "gz": 3177221,
    "files": 220,
-   "cached": 10863793,
+   "cached": 10864863,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12153010,
-   "gz": 3570351,
+   "raw": 12154080,
+   "gz": 3570836,
    "files": 262,
-   "cached": 12104486,
+   "cached": 12105556,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12136,
-   "bytes": 728281,
+   "lines": 12141,
+   "bytes": 728711,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3451845,
-    "gz": 1110685,
+    "raw": 3452915,
+    "gz": 1111153,
     "files": 89
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3389236,
-    "gz": 1089978,
+    "raw": 3390306,
+    "gz": 1090446,
     "files": 83
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5330677,
-    "gz": 1708070,
+    "raw": 5331747,
+    "gz": 1708538,
     "files": 123
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15612,
-   "bytes": 983573,
+   "lines": 15631,
+   "bytes": 984624,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1005773,
-     "gz": 278367
+     "raw": 1006843,
+     "gz": 278835
     },
     "lib": {
-     "raw": 1005773,
-     "gz": 278367
+     "raw": 1006843,
+     "gz": 278835
     }
    },
    "reads": [
@@ -6583,6 +6583,15 @@
    "invocation": "npm:hops"
   },
   {
+   "path": "node/render/hover-latency.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 166,
+   "bytes": 11372,
+   "tests": 0,
+   "invocation": "argv"
+  },
+  {
    "path": "node/render/live-budget.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -9107,6 +9116,7 @@
     "node/render/cdn.mjs",
     "node/render/chromium.mjs",
     "node/render/hops.mjs",
+    "node/render/hover-latency.mjs",
     "node/render/live-budget.mjs",
     "node/render/live-proxy.mjs",
     "node/render/measure.mjs",
@@ -14373,6 +14383,26 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/hover-latency.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hover-latency.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hover-latency.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hover-latency.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/live-budget.mjs",
    "to": "node/render/api-tally.mjs",
    "kind": "calls"
@@ -14815,8 +14845,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10856397,
-    "gz": 3278902,
+    "raw": 10857467,
+    "gz": 3279370,
     "files": 219
    }
   },

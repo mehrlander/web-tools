@@ -9279,14 +9279,19 @@ function app(){ searchViewRedirect(); return {
   // stay the page's, as they were.
   wireFrames(doc = document){
     try {
-      const scan = () => doc.querySelectorAll('iframe').forEach(f => this.wireFrame(f));
+      const frames = doc.getElementsByTagName('iframe');
+      const scan = () => [...frames].forEach(f => this.wireFrame(f));
       scan();
       // Frames come and go with views (x-if templates) and inside pages, so a
-      // settled scan follows each change to the tree.
+      // settled scan follows each change to the tree that adds a frame. Only
+      // such a change: the tree changes often (a hover tip, the panel's clock
+      // each second), and a scan after every change walked the whole
+      // document each time.
       const View = doc.defaultView;
       if (!View?.MutationObserver) return;
+      const addsFrame = rs => rs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.nodeName === 'IFRAME' || n.getElementsByTagName('iframe').length)));
       let t = 0;
-      new View.MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 150); })
+      new View.MutationObserver(rs => { if (!addsFrame(rs)) return; clearTimeout(t); t = setTimeout(scan, 150); })
         .observe(doc.documentElement, { childList: true, subtree: true });
     } catch (e) {}
   },
