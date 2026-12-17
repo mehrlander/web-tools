@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10884865,
-   "gz": 3167386,
+   "raw": 10901842,
+   "gz": 3172012,
    "files": 219,
-   "cached": 10837091,
+   "cached": 10854068,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12126308,
-   "gz": 3561057,
+   "raw": 12143285,
+   "gz": 3565690,
    "files": 261,
-   "cached": 12077784,
+   "cached": 12094761,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1181,17 +1181,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 390,
-   "bytes": 27403,
+   "lines": 600,
+   "bytes": 42117,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 28428,
-     "gz": 8427
+     "raw": 43636,
+     "gz": 12293
     },
     "lib": {
-     "raw": 28428,
-     "gz": 8427
+     "raw": 43636,
+     "gz": 12293
     }
    },
    "reads": [
@@ -3005,17 +3005,17 @@
    "path": "lib/kits/connection-index.js",
    "layer": "kit",
    "family": "alpineComponents/connections-map",
-   "lines": 167,
-   "bytes": 9307,
+   "lines": 204,
+   "bytes": 11039,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 9520,
-     "gz": 3686
+     "raw": 11289,
+     "gz": 4208
     },
     "lib": {
-     "raw": 9520,
-     "gz": 3686
+     "raw": 11289,
+     "gz": 4208
     }
    }
   },
@@ -14762,8 +14762,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10829695,
-    "gz": 3269363,
+    "raw": 10846672,
+    "gz": 3273751,
     "files": 218
    }
   },
@@ -14940,8 +14940,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4708829,
-    "gz": 1423477,
+    "raw": 4725806,
+    "gz": 1427865,
     "files": 90
    }
   },
