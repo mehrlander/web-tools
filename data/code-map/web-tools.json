@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10858618,
-   "gz": 3160266,
-   "files": 217,
-   "cached": 10810964,
+   "raw": 10861308,
+   "gz": 3160651,
+   "files": 219,
+   "cached": 10813534,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12100046,
-   "gz": 3554045,
-   "files": 259,
-   "cached": 12051642,
+   "raw": 12102736,
+   "gz": 3554366,
+   "files": 261,
+   "cached": 12054212,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3578189,
-    "gz": 1151748,
-    "files": 88
+    "raw": 3580759,
+    "gz": 1155266,
+    "files": 90
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3515580,
-    "gz": 1131041,
-    "files": 82
+    "raw": 3518150,
+    "gz": 1134559,
+    "files": 84
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5455544,
-    "gz": 1748703,
-    "files": 122
+    "raw": 5458114,
+    "gz": 1752221,
+    "files": 124
    },
    "routes": [
     "app"
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15822,
-   "bytes": 1005349,
+   "lines": 15568,
+   "bytes": 984003,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1028264,
-     "gz": 281982
+     "raw": 1006306,
+     "gz": 277335
     },
     "lib": {
-     "raw": 1028264,
-     "gz": 281982
+     "raw": 1006306,
+     "gz": 277335
     }
    },
    "reads": [
@@ -1419,7 +1419,6 @@
     "docs/portable.csv",
     "docs/tests-authored.csv",
     "docs/vocabularies.csv",
-    "lists/finds.json",
     "state/activity.json",
     "state/docs.json",
     "state/sessions.json"
@@ -1483,20 +1482,41 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/floor-finds.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-finds",
+   "lines": 171,
+   "bytes": 12713,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 13118,
+     "gz": 4396
+    },
+    "lib": {
+     "raw": 13118,
+     "gz": 4396
+    }
+   },
+   "reads": [
+    "lists/finds.json"
+   ]
+  },
+  {
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 76,
-   "bytes": 5814,
+   "lines": 78,
+   "bytes": 5959,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 6044,
-     "gz": 2270
+     "raw": 6191,
+     "gz": 2343
     },
     "lib": {
-     "raw": 6044,
-     "gz": 2270
+     "raw": 6191,
+     "gz": 2343
     }
    }
   },
@@ -1504,22 +1524,40 @@
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 130,
-   "bytes": 9369,
+   "lines": 132,
+   "bytes": 9514,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 9643,
-     "gz": 3448
+     "raw": 9790,
+     "gz": 3526
     },
     "lib": {
-     "raw": 9643,
-     "gz": 3448
+     "raw": 9790,
+     "gz": 3526
     }
    },
    "reads": [
     "lists/questions.json"
    ]
+  },
+  {
+   "path": "lib/alpineComponents/floor-threads.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-threads",
+   "lines": 141,
+   "bytes": 10769,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 11116,
+     "gz": 3618
+    },
+    "lib": {
+     "raw": 11116,
+     "gz": 3618
+    }
+   }
   },
   {
    "path": "lib/alpineComponents/held-doc.js",
@@ -7858,6 +7896,16 @@
    "head": "lib/alpineComponents/floor-anatomy.js"
   },
   {
+   "key": "alpineComponents/floor-finds",
+   "title": "floor-finds",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-finds.js"
+   ],
+   "head": "lib/alpineComponents/floor-finds.js"
+  },
+  {
    "key": "alpineComponents/floor-matters",
    "title": "floor-matters",
    "kind": "household",
@@ -7876,6 +7924,16 @@
     "lib/alpineComponents/floor-questions.js"
    ],
    "head": "lib/alpineComponents/floor-questions.js"
+  },
+  {
+   "key": "alpineComponents/floor-threads",
+   "title": "floor-threads",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-threads.js"
+   ],
+   "head": "lib/alpineComponents/floor-threads.js"
   },
   {
    "key": "alpineComponents/held-doc",
@@ -9988,12 +10046,22 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-finds.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-matters.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-questions.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-threads.js",
    "kind": "loads"
   },
   {
@@ -10118,11 +10186,6 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/inquiry-records.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/io.js",
    "kind": "loads"
   },
@@ -10243,11 +10306,6 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/user-calls.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/watch-feed.js",
    "kind": "loads"
   },
@@ -10307,6 +10365,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/floor-finds.js",
+   "to": "lib/kits/lists.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/floor-matters.js",
    "to": "lib/kits/matters.js",
    "kind": "loads"
@@ -10314,6 +10377,16 @@
   {
    "from": "lib/alpineComponents/floor-questions.js",
    "to": "lib/kits/lists.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-threads.js",
+   "to": "lib/kits/inquiry-records.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-threads.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {
@@ -14664,9 +14737,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10803568,
-    "gz": 3259099,
-    "files": 216
+    "raw": 10806138,
+    "gz": 3262617,
+    "files": 218
    }
   },
   {

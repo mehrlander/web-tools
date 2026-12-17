@@ -13,7 +13,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/inquiry-records.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-threads.js',
 ]);
 
 const rec = (id, status, program, log) => ({ name: id + '.md', text:
@@ -33,6 +33,9 @@ const mount = async () => {
   await tick(3);
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
+// The tab's own state lives in its component (floor-threads.js), mounted in
+// the page box once the tab is shown.
+const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="threads"]'); return el ? Alpine.$data(el) : {}; };
 
 test('InquiryRecords.thread reads an open record\'s last entry whole', () => {
   const R = window.InquiryRecords;
@@ -57,7 +60,7 @@ test('the Threads tab replaces Topics and lists the open records, read once per 
     d.openFloor('topics');
     await tick(3); await new Promise(r => setTimeout(r, 30));
     assert.equal(d.bottom, 'threads', 'a saved Topics tab opens Threads');
-    assert.equal(reads.length, 1, 'read on opening: ' + d.floorThreadsError);
+    assert.equal(reads.length, 1, 'read on opening: ' + tab(host).floorThreadsError);
     const page = host.querySelector('[data-fab-floor-page="threads"]');
     const rows = [...page.querySelectorAll('[data-fab-thread]')];
     assert.deepEqual(rows.map(r => r.dataset.fabThread), ['newer-bbbbbb', 'quiet-dddddd', 'older-aaaaaa'], 'open only, newest progress first');
