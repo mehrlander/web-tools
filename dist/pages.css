@@ -7124,9 +7124,6 @@
   .basis-56 {
     flex-basis: calc(var(--spacing) * 56);
   }
-  .basis-60 {
-    flex-basis: calc(var(--spacing) * 60);
-  }
   .basis-full {
     flex-basis: 100%;
   }
@@ -16291,20 +16288,11 @@
     }
   }
   @container (width < 24rem) {
-    .\@max-sm\:line-clamp-2 {
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
     .\@max-sm\:hidden {
       display: none;
     }
     .\@max-sm\:w-full {
       width: 100%;
-    }
-    .\@max-sm\:cursor-pointer {
-      cursor: pointer;
     }
     .\@max-sm\:gap-1\.5 {
       gap: calc(var(--spacing) * 1.5);
