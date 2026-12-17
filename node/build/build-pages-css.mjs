@@ -28,18 +28,12 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
 import { compile } from 'tailwindcss';
-import { tokens, SAFELIST, derived, input, loadModule, loadStylesheet } from './build-app-css.mjs';
+import { tokens, SAFELIST, derived, input, variants, loadModule, loadStylesheet } from './build-app-css.mjs';
 
 const OUT_CSS = 'dist/pages.css';
 export const THEMES = 'winter --default, light, emerald';
 export const sources = () => ['dist/web-tools.js',
   ...readdirSync(path.join(repoRoot, 'pages')).filter((f) => f.endsWith('.html')).sort().map((f) => `pages/${f}`)];
-
-// A page's own variants, declared for the browser compiler in a
-// <style type="text/tailwindcss"> block (branch.html's `roomy`), compiled here
-// for every page, since one stylesheet serves them all.
-export const variants = (text) => [...new Set([...text.matchAll(/<style\b[^>]*type=["']text\/tailwindcss["'][^>]*>([\s\S]*?)<\/style>/gi)]
-  .flatMap((m) => m[1].match(/@custom-variant[^;{]+(?:;|\{[^}]*\})/g) || []))];
 
 // Classes a page assembles at run time, derived from its source as the app's
 // DERIVED are, so an edit there reaches the build.

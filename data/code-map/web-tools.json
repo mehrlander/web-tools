@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10868986,
-   "gz": 3162759,
+   "raw": 10869436,
+   "gz": 3162932,
    "files": 219,
-   "cached": 10821212,
+   "cached": 10821662,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12110414,
-   "gz": 3556463,
+   "raw": 12110864,
+   "gz": 3556626,
    "files": 261,
-   "cached": 12061890,
+   "cached": 12062340,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3593230,
-    "gz": 1159832,
+    "raw": 3593680,
+    "gz": 1160020,
     "files": 91
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3530621,
-    "gz": 1139125,
+    "raw": 3531071,
+    "gz": 1139313,
     "files": 85
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5470585,
-    "gz": 1756787,
+    "raw": 5471035,
+    "gz": 1756975,
     "files": 125
    },
    "routes": [
@@ -2649,17 +2649,17 @@
    "path": "lib/kits/app-css-probe.js",
    "layer": "kit",
    "family": "kits/app-*",
-   "lines": 206,
-   "bytes": 9874,
+   "lines": 213,
+   "bytes": 10317,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10126,
-     "gz": 3729
+     "raw": 10576,
+     "gz": 3917
     },
     "lib": {
-     "raw": 10126,
-     "gz": 3729
+     "raw": 10576,
+     "gz": 3917
     }
    }
   },
@@ -6033,8 +6033,8 @@
    "path": "node/build/build-app-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 209,
-   "bytes": 12286,
+   "lines": 218,
+   "bytes": 13009,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -6060,8 +6060,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 84,
-   "bytes": 4843,
+   "lines": 78,
+   "bytes": 4431,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -14762,8 +14762,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10813816,
-    "gz": 3264796,
+    "raw": 10814266,
+    "gz": 3264984,
     "files": 218
    }
   },
