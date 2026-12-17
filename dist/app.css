@@ -6506,11 +6506,11 @@
   .min-w-\[3px\] {
     min-width: 3px;
   }
-  .min-w-\[4ch\] {
-    min-width: 4ch;
-  }
   .min-w-\[5rem\] {
     min-width: 5rem;
+  }
+  .min-w-\[6ch\] {
+    min-width: 6ch;
   }
   .min-w-\[7rem\] {
     min-width: 7rem;
@@ -7274,10 +7274,10 @@
   .gap-x-12 {
     column-gap: calc(var(--spacing) * 12);
   }
-  :where(.-space-x-1 > :not(:last-child)) {
+  :where(.-space-x-1\.5 > :not(:last-child)) {
     --tw-space-x-reverse: 0;
-    margin-inline-start: calc(calc(var(--spacing) * -1) * var(--tw-space-x-reverse));
-    margin-inline-end: calc(calc(var(--spacing) * -1) * calc(1 - var(--tw-space-x-reverse)));
+    margin-inline-start: calc(calc(var(--spacing) * -1.5) * var(--tw-space-x-reverse));
+    margin-inline-end: calc(calc(var(--spacing) * -1.5) * calc(1 - var(--tw-space-x-reverse)));
   }
   .gap-y-0 {
     row-gap: 0px;
@@ -8852,12 +8852,6 @@
       background-color: color-mix(in oklab, var(--color-error) 40%, transparent);
     }
   }
-  .bg-error\/70 {
-    background-color: var(--color-error);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-error) 70%, transparent);
-    }
-  }
   .bg-error\/75 {
     background-color: var(--color-error);
     @supports (color: color-mix(in lab, red, red)) {
@@ -9138,12 +9132,6 @@
     background-color: var(--color-success);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-success) 60%, transparent);
-    }
-  }
-  .bg-success\/70 {
-    background-color: var(--color-success);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-success) 70%, transparent);
     }
   }
   .bg-transparent {
@@ -13849,17 +13837,14 @@
     .\@max-sm\:hidden {
       display: none;
     }
-    .\@max-sm\:inline {
-      display: inline;
-    }
-    .\@max-sm\:w-12 {
-      width: calc(var(--spacing) * 12);
-    }
     .\@max-sm\:w-full {
       width: 100%;
     }
     .\@max-sm\:cursor-pointer {
       cursor: pointer;
+    }
+    .\@max-sm\:gap-1\.5 {
+      gap: calc(var(--spacing) * 1.5);
     }
   }
   @container (width >= 520px) {
