@@ -512,7 +512,9 @@ test('off the app, a drop on an ear is taken by the launcher; in the app it stan
 // tint and the label "Stage" over the panel) is lit, and turns 'over' with
 // the pointer on the panel (the owner, 2026-12-16: "Should maybe be
 // clearer"; 2026-12-17: "the drop zone label there should just be
-// 'Stage'"). Shut, the panel itself is no target; the floor box stands in
+// 'Stage'"). The face covers the panel's body only, not its header or
+// footer (the owner, 2026-12-17: "the reception hover effect should stay
+// within the body of the floor panel"). Shut, the panel rises for the drag
 // (next test).
 test('the open floor panel is a lit Stage target, and off the app sends the drop to be staged', async () => {
   const { host, c } = await mountOff();
@@ -523,7 +525,7 @@ test('the open floor panel is a lit Stage target, and off the app sends the drop
     doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
     await tick(2);
     assert.equal(c.linkDrop, true);
-    assert.equal(panel().getAttribute('data-fab-drop'), null, 'a shut panel is no target');
+    if (!c.footerOn) assert.equal(panel().getAttribute('data-fab-drop'), null, 'a shut panel with no footer is no target until it rises');
     c._recvEnd(); await tick(2);
     c.openFloor('new');
     await tick(3);
@@ -536,7 +538,10 @@ test('the open floor panel is a lit Stage target, and off the app sends the drop
     assert.match(face().className, /border-dashed/);
     assert.equal(face().textContent.trim(), 'Stage', 'the face reads Stage');
     assert.match(face().className, /pointer-events-none/, 'the face takes no events: the panel under it does');
-    assert.equal(host.querySelector('[data-fab-floor-box]').style.display, 'none', 'no floor box while the panel is open');
+    assert.doesNotMatch(face().className, /\binset-0\b/, 'the face is not over the whole panel');
+    assert.match(face().className, /\btop-5\.5\b/, 'it starts below the open header');
+    assert.match(face().className, /bottom-\[calc\(1\.25rem\+1px\+env\(safe-area-inset-bottom\)\)\]/, 'and ends above the footer');
+    assert.equal(c.floorRise, false, 'an open panel does not rise');
     const over = linkDrag('dragover', 'https://example.com/a');
     panel().querySelector('[data-fab-floor-page="new"]').dispatchEvent(over);
     assert.equal(over.defaultPrevented, true, 'the panel accepts the drag, so the browser delivers a drop');
@@ -558,41 +563,75 @@ test('the open floor panel is a lit Stage target, and off the app sends the drop
   } finally { host.remove(); await tick(2); }
 });
 
-// THE FLOOR BOX (the owner, 2026-12-16: "even if the floor panel is closed we
-// should have the option to stage it there show up as glowing box just above
-// it"; 2026-12-17: "a drop zone appears rectangular above the floor panel
-// header when collapsed. I don't know it needs to say anything"): with the
-// panel shut, a link drag raises a band directly above the footer, as wide as
-// it and with no text, that is Stage, as the open panel is. Off the app the
-// launcher takes that drop itself (_recvChoice).
-test('the shut floor panel raises a floor box that stages a drop as the open panel does', async () => {
+// THE SHUT PANEL RISES (the owner, 2026-12-17: "the floor panel itself
+// comes up when you drag over, so that we don't need the extra box above it
+// when it's closed ... And it would go back down if you didn't drop into
+// it"): a link drag reaching the standing footer, or the rise strip where no
+// footer stands, raises the panel as the open panel's target, without
+// touching the reader's saved state or tab. Off the pointer for 400 ms it
+// goes down; a drop in it stages and holds it up for the Stage page.
+test('the shut floor panel rises for a link drag, goes down when left, and stages a drop', async () => {
   const { host, c } = await mountOff();
   const went = [];
   c._recvGo = (href) => went.push(href);
-  const box = () => host.querySelector('[data-fab-floor-box]');
+  const panel = () => host.querySelector('[data-fab-bottom]');
+  const strip = () => host.querySelector('[data-fab-floor-rise]');
+  const face = () => host.querySelector('[data-fab-floor-face]');
+  const wash = () => host.querySelector('[data-fab-drag-wash]');
+  const zone = () => (c.footerOn ? panel() : strip());
+  const leave = () => { const e = new window.Event('dragleave', { bubbles: true });
+    Object.defineProperty(e, 'relatedTarget', { value: doc.body }); panel().dispatchEvent(e); };
   try {
-    assert.equal(box().style.display, 'none', 'no box at rest');
-    assert.equal(box().getAttribute('data-fab-drop'), null);
+    assert.equal(host.querySelector('[data-fab-floor-box]'), null, 'no floor box');
+    assert.equal(wash().getAttribute('data-state'), null, 'no wash at rest');
+    assert.match(wash().className, /opacity-0/);
+    c.bottomLast = 'search';
     doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/b'));
-    await until(() => box().style.display !== 'none');
-    assert.equal(box().getAttribute('data-fab-drop'), 'stage', 'the box is Stage');
-    assert.equal(box().getAttribute('data-state'), 'lit');
-    assert.equal(box().textContent.trim(), '', 'it says nothing');
-    assert.equal(box().getAttribute('aria-label'), 'Stage');
-    assert.match(box().className, /\binset-x-0\b/, 'as wide as the header');
-    assert.match(box().className, /border-dashed/);
-    const over = linkDrag('dragover', 'https://example.com/b');
-    box().dispatchEvent(over);
-    assert.equal(over.defaultPrevented, true, 'the box accepts the drag');
-    await until(() => box().getAttribute('data-state') === 'over');
-    assert.match(box().className, /bg-info/, 'with the pointer over it the box fills');
+    await tick(2);
+    assert.equal(c.linkDrop, true);
+    assert.equal(wash().getAttribute('data-state'), 'on', 'the page goes pale');
+    assert.match(wash().className, /pointer-events-none/);
+    assert.match(wash().className, /bg-base-100\/40/);
+    assert.equal(c.floorRise, false, 'a drag elsewhere on the page does not raise the panel');
+    if (!c.footerOn) await until(() => strip().style.display !== 'none');
+    const enter = linkDrag('dragenter', 'https://example.com/b');
+    zone().dispatchEvent(enter);
+    assert.equal(enter.defaultPrevented, true, 'the bottom zone accepts the drag');
+    await tick(2);
+    assert.equal(c.floorRise, true, 'the panel rises');
+    assert.equal(c.bottom, '', 'the saved open or shut state is untouched');
+    assert.equal(c.bottomLast, 'search', 'and so is the tab');
+    assert.equal(panel().getAttribute('data-fab-drop'), 'stage');
+    assert.match(panel().className, /translate-y-0/, 'up');
+    await until(() => face().style.display !== 'none');
+    assert.equal(face().textContent.trim(), 'Stage');
+    panel().dispatchEvent(linkDrag('dragover', 'https://example.com/b'));
+    await until(() => face().getAttribute('data-state') === 'over');
+    leave();
+    await tick(2);
+    assert.equal(c.floorRise, true, 'not at once: a pointer that comes back in time keeps it up');
+    panel().dispatchEvent(linkDrag('dragenter', 'https://example.com/b'));
+    await new Promise(r => setTimeout(r, 450));
+    assert.equal(c.floorRise, true, 'back in time, it stays');
+    leave();
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/b'));
+    await until(() => c.floorRise === false, 'the panel to go down', 1500);
+    assert.doesNotMatch(panel().className, /translate-y-0/, 'left, it goes down');
+    zone().dispatchEvent(linkDrag('dragenter', 'https://example.com/b'));
+    await tick(2);
+    assert.equal(c.floorRise, true, 'it rises again');
     const drop = linkDrag('drop', 'https://example.com/b');
-    box().dispatchEvent(drop);
+    panel().querySelector('[data-fab-bottom-head]').parentElement.dispatchEvent(drop);
     assert.equal(drop.defaultPrevented, true, 'off the app, the launcher takes the drop');
     await until(() => went.length === 1);
     assert.equal(went[0], 'https://mehrlander.github.io/web-tools/app/#take=' + encodeURIComponent('https://example.com/b'), 'staged in the app');
-    assert.equal(c.floorOver, false, 'the drag over, nothing is lit');
-    await until(() => box().style.display === 'none');
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(c.floorRise, true, 'a drop in it holds it up for what staged');
+    c.openFloor('stage');
+    await tick(3);
+    assert.equal(c.floorRise, false, 'the Stage page opening releases the hold');
+    assert.equal(c.bottom, 'stage');
+    assert.equal(wash().getAttribute('data-state'), null, 'the wash goes with the drag');
   } finally { host.remove(); await tick(2); }
 });
 

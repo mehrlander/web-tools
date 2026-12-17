@@ -205,7 +205,7 @@ node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,n
 node/render/scenarios/docs-zoning.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/drag-wheel.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/drop-reception.mjs,,node/render/scenarios,54,driver,,no,no,yes
-node/render/scenarios/drop-targets.mjs,,node/render/scenarios,69,driver,,no,no,yes
+node/render/scenarios/drop-targets.mjs,,node/render/scenarios,87,driver,,no,no,yes
 node/render/scenarios/entities-stub.mjs,"pages/entities.html against the committed index, token-free",node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate's Repos grid with seeded entries,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no

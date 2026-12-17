@@ -4144,8 +4144,14 @@
   .top-3\.5 {
     top: calc(var(--spacing) * 3.5);
   }
+  .top-5\.5 {
+    top: calc(var(--spacing) * 5.5);
+  }
   .top-6 {
     top: calc(var(--spacing) * 6);
+  }
+  .top-6\.5 {
+    top: calc(var(--spacing) * 6.5);
   }
   .top-8 {
     top: calc(var(--spacing) * 8);
@@ -4287,6 +4293,9 @@
   }
   .bottom-\[0\.2em\] {
     bottom: 0.2em;
+  }
+  .bottom-\[calc\(1\.25rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
+    bottom: calc(1.25rem + 1px + env(safe-area-inset-bottom));
   }
   .bottom-\[calc\(1\.625rem\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.625rem + env(safe-area-inset-bottom));
@@ -4738,6 +4747,9 @@
   }
   .z-\[2147482000\] {
     z-index: 2147482000;
+  }
+  .z-\[2147482800\] {
+    z-index: 2147482800;
   }
   .z-\[2147482850\] {
     z-index: 2147482850;
@@ -9398,6 +9410,12 @@
   .bg-base-100 {
     background-color: var(--color-base-100);
   }
+  .bg-base-100\/40 {
+    background-color: var(--color-base-100);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-base-100) 40%, transparent);
+    }
+  }
   .bg-base-100\/50 {
     background-color: var(--color-base-100);
     @supports (color: color-mix(in lab, red, red)) {
@@ -12445,10 +12463,6 @@
   }
   .shadow-\[0_0_3px_var\(--color-blue-50\,\#eff6ff\)\] {
     --tw-shadow: 0 0 3px var(--tw-shadow-color, var(--color-blue-50,#eff6ff));
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-  .shadow-\[0_0_14px_var\(--color-info\)\] {
-    --tw-shadow: 0 0 14px var(--tw-shadow-color, var(--color-info));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-\[0_0_16px_var\(--color-info\)\] {
@@ -17103,6 +17117,15 @@
     }
   }
   @media (pointer: coarse) {
+    .pointer-coarse\:top-6\.5 {
+      top: calc(var(--spacing) * 6.5);
+    }
+    .pointer-coarse\:top-7\.5 {
+      top: calc(var(--spacing) * 7.5);
+    }
+    .pointer-coarse\:bottom-\[calc\(1\.5rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
+      bottom: calc(1.5rem + 1px + env(safe-area-inset-bottom));
+    }
     .pointer-coarse\:bottom-\[calc\(1\.875rem\+env\(safe-area-inset-bottom\)\)\] {
       bottom: calc(1.875rem + env(safe-area-inset-bottom));
     }

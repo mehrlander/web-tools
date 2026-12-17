@@ -452,12 +452,14 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
 <!-- NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock
      pads below, the FAB, whose drop wheel offers Go and Open, and the floor
-     panel, open or shut, which stages (lib/alpineComponents/fab.js, the
-     floor panel's drop face and the floor box). The rest of the page stays
-     quiet, and a link dropped on it is taken without acting, so a missed
-     drop never navigates the tab (wireAppDrop, missedLinkDrop). The owner,
-     2026-12-08: "have the docking reception panels respond and the fab
-     respond and not have the whole page respond"
+     panel, open or risen for the drag, which stages (lib/alpineComponents/
+     fab.js, "THE FLOOR PANEL IS A DROP TARGET"). The rest of the page only
+     goes a little pale under them (fab.js, THE DRAG WASH), and a link
+     dropped on it takes the page's default, which is to stage it, as the
+     floor panel does; the tab never navigates (wireAppDrop, pageLinkDrop).
+     Until 2026-12-17 a drop on the page did nothing but say so in a toast.
+     The owner, 2026-12-08: "have the docking reception panels respond and
+     the fab respond and not have the whole page respond"
      (inquiries/app-link-drop-jur75f.md).
 
      THE DOCK PADS (viewDragStart): shown while a header tab or a link is
@@ -9162,15 +9164,18 @@ function app(){ searchViewRedirect(); return {
       if (this._ownViewDrag) { e.preventDefault(); return; }
       if (e.defaultPrevented || !mine(e)) return;
       e.preventDefault();
-      // A LINK IS TAKEN ONLY WHERE A TARGET IS LIT: the FAB, its drop wheel
-      // and the floor panel or its box, which say how (fabDropChoice). A dock pad that could not dock
-      // the link, and the rest of the page, are a missed drop: prevented, so
-      // the tab stays, and answered with a toast. Files and dragged text
-      // still stage wherever they land.
+      // A LINK IS TAKEN AS ITS TARGET SAYS: the FAB, its drop wheel and the
+      // floor panel say how (fabDropChoice). A dock pad that could not dock
+      // the link, and the rest of the page, take the page's default
+      // (pageLinkDrop): prevented, so the tab stays, and staged. Files and
+      // dragged text still stage wherever they land.
       if (this.dragIsLink(e.dataTransfer)) {
         const how = this.fabDropChoice(e.target);
-        if (!how) { this.missedLinkDrop(); return; }
-        await this.takeAppDrop(e.dataTransfer, how, { floor: true });
+        if (!how) await this.pageLinkDrop(e.dataTransfer);
+        else await this.takeAppDrop(e.dataTransfer, how, { floor: true });
+        // The floor panel, risen for this drag and holding for the drop,
+        // goes down unless the Stage page has opened in it.
+        this._fabData()?.floorRelease?.();
         return;
       }
       // A file or dragged text let go over the launcher stages onto the
@@ -9199,7 +9204,8 @@ function app(){ searchViewRedirect(); return {
     if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }
     if (how === 'info' || how.startsWith('page:')) {
       const drop = this.dropRead(dt), fab = this._fabData();
-      if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) this.missedLinkDrop(); return; }
+      // A page's button whose page no longer listens: the page's default.
+      if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) await this.pageLinkDrop(dt); return; }
       if (fab?.receiveDrop) {
         const route = this.linkRoute(drop.uri, 'drop');
         const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;
@@ -9344,9 +9350,10 @@ function app(){ searchViewRedirect(); return {
       // Where a page keeps a link drop, the console says which page, so the
       // pages with their own handling can be found and coordinated.
       if (kept(e)) { console.info('[web-tools] a framed page kept a link drop:', w.location?.href); return; }
-      // Anywhere else on the page is a missed drop: no target there is lit.
+      // Anywhere else on the page takes the page's default (pageLinkDrop),
+      // as a drop on the app's own page does.
       e.preventDefault();
-      this.missedLinkDrop();
+      this.pageLinkDrop(e.dataTransfer);
     }, on);
     return () => ctl.abort();
   },
@@ -9411,17 +9418,25 @@ function app(){ searchViewRedirect(); return {
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
   // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
-  // `data-fab-drop` 'info', the floor panel and its box 'stage', the ears
-  // 'go' and 'open', and a page's own ear 'page:<id>'; the hit area between the ears
-  // carries it empty, a miss. Null off the FAB.
+  // `data-fab-drop` 'info', the floor panel (open, risen, or its rise strip)
+  // 'stage', the ears 'go' and 'open', and a page's own ear 'page:<id>'; the
+  // hit area between the ears carries it empty. Null off the FAB, and the
+  // empty hit area, are the page's (pageLinkDrop).
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
     return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
   },
-  missedLinkDrop(){
-    notify('Drop a link on the button to open or stage it', 'alert-info', 'arrow-square-in');
-  },
+  // A LINK DROPPED ON THE PAGE ITSELF, on no target: the page's default,
+  // which is to stage it, as a drop in the floor panel does. This is the one
+  // place a page or view could declare another default later (the owner,
+  // 2026-12-17: "same as dropping in the floor panel, though at some point
+  // or on specific pages the behavior might diverge"); a page zone that
+  // takes the drag (data-own-drop), the FAB's own targets and a page's ear
+  // already win before this is asked. Until 2026-12-17 this was
+  // missedLinkDrop, a toast and nothing else.
+  pageDropHow(){ return 'stage'; },
+  pageLinkDrop(dt){ return this.takeAppDrop(dt, this.pageDropHow(), { floor: true }); },
   // A dragged link announces itself by type (text/uri-list), but its URL is
   // unreadable until release: a drag in flight exposes `types` and nothing
   // else, so a target can say a link is coming but not which.
@@ -11129,17 +11144,16 @@ function app(){ searchViewRedirect(); return {
   //   _dockVw, _dockVh   the window
   //   _dockZoneTop       the header's foot
   //   _floorTop          the top of the floor panel's targets: the open
-  //                      panel's top edge, or, shut during a link drag, the
-  //                      floor box's (fab.js, FLOOR_BOX_LIFT: FLOOR_BOX px
-  //                      above the footer's top, or above the window's bottom
-  //                      where no footer stands); shut during a tab drag,
-  //                      the footer's top
+  //                      panel's top edge; shut during a link drag, the top
+  //                      the panel would rise to (fab.js, floorRise: its
+  //                      saved height, bottomPct, of the panel's viewport),
+  //                      so a pad is never under the risen panel; shut
+  //                      during a tab drag, the footer's top
   //   _fabKeep           [{ l, t, r, b }]: the boxes the FAB's disc and ears
   //                      take, as when lit (fab.js, dropKeeps), about the
   //                      viewport's centre when the launcher glides there for
   //                      this drag (its dropShift), else about the disc where
   //                      it stands. Empty where no FAB shows.
-  FLOOR_BOX: { h: 40, lift: 0 },
   _fabKeep: [],
   _floorTop: 0,
   _dockVw: 0,
@@ -11153,8 +11167,12 @@ function app(){ searchViewRedirect(); return {
       const f = this._fabData();
       const floor = document.querySelector('[data-fab-bottom]')?.getBoundingClientRect();
       const top = floor && floor.height ? Math.min(H, Math.round(floor.top)) : H;
-      if (f?.bottom) this._floorTop = top;
-      else this._floorTop = (f?.linkDrop && !this._viewDrag && !this._ownViewDrag) ? top - this.FLOOR_BOX.lift - this.FLOOR_BOX.h : top;
+      const vp = document.querySelector('[data-fab-bottom-viewport]')?.getBoundingClientRect();
+      if (f?.bottom || !f?.linkDrop || this._viewDrag || this._ownViewDrag || !vp?.height) this._floorTop = top;
+      else {
+        f._bottomRead?.();
+        this._floorTop = Math.min(top, Math.round(vp.bottom - vp.height * (f.bottomPct || 0) / 100));
+      }
       const wrap = document.querySelector('[data-fab-wrap]');
       const r = wrap?.querySelector('[role=button]')?.getBoundingClientRect();
       if (!r || !r.width) return;
