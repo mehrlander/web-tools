@@ -96,6 +96,28 @@ const DERIVED = [
     const text = src.replace(/\$\{pc\}/g, pc).replace(/\$\{wash\((\d+)\)\}/g, (x, n) => wash(Number(n)));
     return [...tokens(text)].filter((t) => /^[\w:@\[\]-]+-\[[^\]]*var\(--program\)[^\]]*\](\/\d+)?$/.test(t));
   }],
+  // lib/kits/md-diff.js inline view: each reading's pill and ring, from
+  // hueMix over HUE's three colours (old and gone the error hue, new the
+  // success hue, inline base-content or success): ring-[${mix(m, 22 or 80)}],
+  // text-[${mix(m, 85)}] and bg-[${mix(m, 20)}]. hueMix runs here as written.
+  ['lib/kits/md-diff.js', (src) => {
+    const m = src.match(/  const hueMix = (\(hue, pct\) => `[^`]*`);\n/);
+    if (!m) throw new Error('build-app-css: hueMix not found in lib/kits/md-diff.js');
+    const hueMix = vm.runInNewContext(m[1]);
+    const hues = ['--color-error', '--color-success', '--color-base-content'];
+    return hues.flatMap((h) => [`ring-[${hueMix(h, 22)}]`, `ring-[${hueMix(h, 80)}]`,
+      `text-[${hueMix(h, 85)}]`, `bg-[${hueMix(h, 20)}]`]);
+  }],
+  // lib/kits/md-surface.js reading stops and cards: TXT (85%), FILL (20%) and
+  // EDGE at 30% or 70%, over its HUE's three colours. MIX runs here as written.
+  ['lib/kits/md-surface.js', (src) => {
+    const m = src.match(/  const MIX = (\(v, pct\) => `[^`]*`);\n/);
+    if (!m) throw new Error('build-app-css: MIX not found in lib/kits/md-surface.js');
+    const MIX = vm.runInNewContext(m[1]);
+    const hues = ['--color-error', '--color-success', '--color-base-content'];
+    return hues.flatMap((v) => [`text-[${MIX(v, 85)}]`, `bg-[${MIX(v, 20)}]`,
+      `border-[${MIX(v, 30)}]`, `border-[${MIX(v, 70)}]`]);
+  }],
   // lib/alpineComponents/fab.js pageDestClass: another repository's tone, from
   // its .web-tools.json, as 'text-' + tone + '-700', for any Tailwind palette.
   ['node_modules/tailwindcss/theme.css', (src) =>
