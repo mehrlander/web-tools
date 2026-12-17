@@ -84,10 +84,10 @@ pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voi
 pages/diff-tool.html,diffApp,page,Side-by-side text diff tool.,1477,0,,,0,1,pages/diff-tool.html,web-tools:pages/diff-tool.html,0,gz-payload;io;repo-address;text-diff;url-params,,,path-descend;path-pick,,,0,,,yes
 pages/doc-growth.html,growth,page,,296,0,,,0,1,pages/doc-growth.html,web-tools:pages/doc-growth.html,0,,,,,,,0,,,yes
 pages/entities.html,entities,page,,418,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
-pages/flow.html,flow,page,,839,0,,,0,1,pages/flow.html,web-tools:pages/flow.html,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
+pages/flow.html,flow,page,,840,0,,,0,1,pages/flow.html,web-tools:pages/flow.html,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
 pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,242,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,no
 pages/index.html,index,page,,1431,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
-pages/inquiry.html,inquiryPage,page,,193,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,,0,,,yes
+pages/inquiry.html,inquiryPage,page,,194,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,,0,,,yes
 pages/launcher.html,launcherSetup,page,"Popup launcher setup — paste a token, copy out the bookmarklet.",238,0,,,0,1,pages/launcher.html,web-tools:pages/launcher.html,0,,,,,,,0,,,yes
 pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place.",490,0,,,0,1,pages/links.html,web-tools:pages/links.html,1,,,,,list:1,group;item;links;list;meta;title,0,,,yes
 pages/matter.html,matterPage,page,,441,0,,,0,1,pages/matter.html,web-tools:pages/matter.html,0,doc-releases;matters;title-tip;user-calls;word-counts,,,,,approve;code;doc;drafted;edit;edits;event;extra-edit;history;landing;matter;matter-page;need;origin;quote;session;status;totals;why,0,,,no
@@ -99,18 +99,18 @@ pages/probe-window.html,probeWindow,page,,198,0,,,0,1,pages/probe-window.html,we
 pages/reception.html,reception,page,,182,0,,,0,1,pages/reception.html,web-tools:pages/reception.html,0,,,,,,,0,,,yes
 pages/review.html,reviewApp,page,"A branch changeset or file, reviewed: CM6 diffs vs a base, links, patch dumps — the 🔍 target.",570,0,,,0,1,pages/review.html,web-tools:pages/review.html,0,cm6-merge;file-deck;review-target;subject-channel;swipe-deck,web-tools:compare-ref,,,,,0,,,yes
 pages/session-survey.html,surveyPage,page,,436,0,,,0,1,pages/session-survey.html,web-tools:pages/session-survey.html,0,drag-splitter;linked-swiper;swipe-deck;title-tip,,,,,detail;list,0,,,yes
-pages/session.html,sessionPage,page,,475,0,,,0,1,pages/session.html,web-tools:pages/session.html,0,chat-render;data-payload;gz-payload;proof;repo-address;session-export;session-render;swipe-deck,,,,,,0,,,yes
+pages/session.html,sessionPage,page,,476,0,,,0,1,pages/session.html,web-tools:pages/session.html,0,chat-render;data-payload;gz-payload;proof;repo-address;session-export;session-render;swipe-deck,,,,,,0,,,yes
 pages/shortcut-edit.html,edit,page,,425,0,,,0,1,pages/shortcut-edit.html,web-tools:pages/shortcut-edit.html,1,,,,,list:1,item;list;meta;summary;title,0,,,yes
 pages/shortcut-errand.html,stepErrand,page,,297,0,,,0,1,pages/shortcut-errand.html,web-tools:pages/shortcut-errand.html,0,errands;gz-payload;repo-address,,,,,,0,,,yes
 pages/shortcut-log.html,shortcutLog,page,,643,0,,,0,1,pages/shortcut-log.html,web-tools:pages/shortcut-log.html,1,shortcut-evidence;sync-status,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
 pages/shorter.html,shorter,page,"Adjudicate a shorter draft against your text: word-diff, accept-by-default edits, per-span rewrite with an optional in-browser LLM.",589,0,,,0,1,pages/shorter.html,web-tools:pages/shorter.html,0,gz-payload;repo-address;shorter-payload;url-params,,,,,,0,,,yes
 pages/sidecar.html,sidecar,page,,328,0,,,0,1,pages/sidecar.html,web-tools:pages/sidecar.html,0,closing-state,,,,,,0,,,no
 pages/skill-lab.html,skillLab,page,,1113,0,,,0,1,pages/skill-lab.html,web-tools:pages/skill-lab.html,1,guide-render;linked-swiper;mark-pad;md-diff;read-aloud;standoff;swipe-deck,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
-pages/standing.html,standingPage,page,,402,0,,,0,1,pages/standing.html,web-tools:pages/standing.html,0,chat-render;closing-state;gz-payload;proof;session-export;session-render;swipe-deck,,,,,,0,,,yes
-pages/stepwise.html,stepwise,page,,866,0,,,0,1,pages/stepwise.html,web-tools:pages/stepwise.html,0,csv;dock-split;guide-render;gz-payload;linked-swiper;md-diff;swipe-deck;title-tip,,,,,,0,,,no
+pages/standing.html,standingPage,page,,403,0,,,0,1,pages/standing.html,web-tools:pages/standing.html,0,chat-render;closing-state;gz-payload;proof;session-export;session-render;swipe-deck,,,,,,0,,,yes
+pages/stepwise.html,stepwise,page,,867,0,,,0,1,pages/stepwise.html,web-tools:pages/stepwise.html,0,csv;dock-split;guide-render;gz-payload;linked-swiper;md-diff;swipe-deck;title-tip,,,,,,0,,,no
 pages/swarm.html,swarmView,page,,791,0,,,0,1,pages/swarm.html,web-tools:pages/swarm.html,0,drag-splitter;guide-render;gz-payload;linked-swiper;repo-address;swipe-deck;url-params,,,,,,0,,,yes
 pages/text-lab.html,textInstruments,page,,1656,0,,,0,1,pages/text-lab.html,web-tools:pages/text-lab.html,1,csv;guide-render;linked-swiper;md-diff;md-variants;panel-tip;source-peek;swipe-deck;text-collection,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
-pages/toss-render.html,tossRender,page,"Full-viewport renderer for tossed HTML, URLs, and GitHub files",2152,1,app,,0,1,pages/toss-render.html,web-tools:pages/toss-render.html,0,data-payload;gz-payload;land;link-route;look;url-params,toss-subject,,look:step;look:stop;toss-subject-route,,,0,,,yes
+pages/toss-render.html,tossRender,page,"Full-viewport renderer for tossed HTML, URLs, and GitHub files",2156,1,app,,0,1,pages/toss-render.html,web-tools:pages/toss-render.html,0,data-payload;gz-payload;land;link-route;look;url-params,toss-subject,,look:step;look:stop;toss-subject-route,,,0,,,yes
 pages/turn.html,turnPage,page,,346,0,,,0,1,pages/turn.html,web-tools:pages/turn.html,0,chat-render;closing-state;guide-render;linked-swiper;proof;repo-address;session-render;swipe-deck;title-tip;turn-view;turn-views,,,,,,0,,,yes
 pages/user-call.html,userCallPage,page,,95,0,,,0,1,pages/user-call.html,web-tools:pages/user-call.html,0,chat-render;guide-render,,,,,,0,,,yes
 pages/walkthrough.html,walkthrough,page,,643,0,,,0,1,pages/walkthrough.html,web-tools:pages/walkthrough.html,0,cm6-merge;drag-splitter;file-deck;gz-payload;linked-swiper;subject-channel;swipe-deck,,,,,,0,,,yes
