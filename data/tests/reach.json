@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "72554f51f228fbb2167975a2ad2510ef1222c405",
-    "head_sha": "72554f51f228fbb2167975a2ad2510ef1222c405",
+    "checkout_sha": "63e2879b6dfef055d83e83c0638bea26b5b71846",
+    "head_sha": "63e2879b6dfef055d83e83c0638bea26b5b71846",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-17T04:47:29.659Z",
+  "finished_at": "2026-12-17T05:25:01.603Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -3598,6 +3598,7 @@
       "elapsed_ms": null,
       "files": [
         "dist/app.js",
+        "dist/budget-lens.js",
         "dist/dictate.js",
         "dist/web-tools.js",
         "lib/build.js",
@@ -7674,6 +7675,7 @@
         "dist/app-css.json",
         "dist/app.css",
         "dist/app.js",
+        "dist/budget-lens.js",
         "dist/dictate.js",
         "dist/pages.css",
         "dist/web-tools.js",
@@ -28602,6 +28604,7 @@
         "desktop/worker/workspace_tasks.py",
         "desktop/worker/workspace_writer.py",
         "dist/app.js",
+        "dist/budget-lens.js",
         "dist/dictate.js",
         "dist/web-tools.js",
         "docs/examples/theme-explorer.html",
@@ -41173,6 +41176,7 @@
         "dist/app-css.json",
         "dist/app.css",
         "dist/app.js",
+        "dist/budget-lens.js",
         "dist/dictate.js",
         "dist/pages.css",
         "dist/web-tools.js",
@@ -48472,6 +48476,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "lib/kits/load-timing.js",
         "lib/kits/traffic-log.js",
         "lib/kits/traffic-store.js",
         "node/repo-root.mjs",
