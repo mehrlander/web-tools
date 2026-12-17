@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10857527,
-   "gz": 3159878,
+   "raw": 10858618,
+   "gz": 3160266,
    "files": 217,
-   "cached": 10809873,
+   "cached": 10810964,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12098955,
-   "gz": 3553711,
+   "raw": 12100046,
+   "gz": 3554045,
    "files": 259,
-   "cached": 12050551,
+   "cached": 12051642,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12072,
-   "bytes": 723339,
+   "lines": 12078,
+   "bytes": 724033,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -2611,17 +2611,17 @@
    "path": "lib/kits/app-css-probe.js",
    "layer": "kit",
    "family": "kits/app-*",
-   "lines": 185,
-   "bytes": 8810,
+   "lines": 206,
+   "bytes": 9874,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 9035,
-     "gz": 3334
+     "raw": 10126,
+     "gz": 3729
     },
     "lib": {
-     "raw": 9035,
-     "gz": 3334
+     "raw": 10126,
+     "gz": 3729
     }
    }
   },
@@ -14664,8 +14664,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10802477,
-    "gz": 3258704,
+    "raw": 10803568,
+    "gz": 3259099,
     "files": 216
    }
   },

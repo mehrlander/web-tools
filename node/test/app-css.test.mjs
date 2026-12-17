@@ -45,6 +45,15 @@ test('every compiled class literal in the app\'s markup has a rule in dist/app.c
   assert.deepEqual(missing, [], 'run npm run build:app-css and commit dist/app.css');
 });
 
+test('every Phosphor weight the app names has its stylesheet in the page', () => {
+  const page = read('app/index.html');
+  const text = page + '\n' + read('dist/app.js');
+  const named = new Set(['regular']);
+  for (const [cls, w] of Object.entries(AppCssProbe.WEIGHT)) if (new RegExp(`\\b${cls}\\b`).test(text)) named.add(w);
+  const linked = new Set([...page.matchAll(/data-phosphor-weight="([a-z]+)"/g)].map((m) => m[1]));
+  assert.deepEqual([...named].filter((w) => !linked.has(w)), [], 'add a <link data-phosphor-weight> for each weight the app names');
+});
+
 test('the build registers the colours lib/gh-boot.js registers', () => {
   const m = read('lib/gh-boot.js').match(/const NAMES = \[([^\]]*)\]/);
   assert.ok(m, 'gh-boot.js NAMES not found');
