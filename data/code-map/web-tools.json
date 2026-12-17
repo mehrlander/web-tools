@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10896257,
-   "gz": 3172313,
-   "files": 220,
-   "cached": 10848483,
+   "raw": 10897651,
+   "gz": 3172222,
+   "files": 221,
+   "cached": 10849815,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12137700,
-   "gz": 3565873,
-   "files": 262,
-   "cached": 12089176,
+   "raw": 12139094,
+   "gz": 3565849,
+   "files": 263,
+   "cached": 12090508,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3440046,
-    "gz": 1107133,
-    "files": 89
+    "raw": 3441378,
+    "gz": 1108392,
+    "files": 90
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3377437,
-    "gz": 1086426,
-    "files": 83
+    "raw": 3378769,
+    "gz": 1087685,
+    "files": 84
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5318878,
-    "gz": 1704518,
-    "files": 123
+    "raw": 5320210,
+    "gz": 1705777,
+    "files": 124
    },
    "routes": [
     "app"
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15430,
-   "bytes": 973034,
+   "lines": 15328,
+   "bytes": 965822,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 995033,
-     "gz": 275156
+     "raw": 987608,
+     "gz": 273081
     },
     "lib": {
-     "raw": 995033,
-     "gz": 275156
+     "raw": 987608,
+     "gz": 273081
     }
    },
    "reads": [
@@ -1539,6 +1539,27 @@
    },
    "reads": [
     "lists/questions.json"
+   ]
+  },
+  {
+   "path": "lib/alpineComponents/floor-standing.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-standing",
+   "lines": 128,
+   "bytes": 8475,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 8757,
+     "gz": 3334
+    },
+    "lib": {
+     "raw": 8757,
+     "gz": 3334
+    }
+   },
+   "reads": [
+    "state/sessions.json"
    ]
   },
   {
@@ -7965,6 +7986,16 @@
    "head": "lib/alpineComponents/floor-questions.js"
   },
   {
+   "key": "alpineComponents/floor-standing",
+   "title": "floor-standing",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-standing.js"
+   ],
+   "head": "lib/alpineComponents/floor-standing.js"
+  },
+  {
    "key": "alpineComponents/floor-threads",
    "title": "floor-threads",
    "kind": "household",
@@ -10119,6 +10150,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-standing.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-threads.js",
    "kind": "loads"
   },
@@ -10165,11 +10201,6 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/chat-archive.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/closing-state.js",
    "kind": "loads"
   },
   {
@@ -10425,6 +10456,11 @@
   {
    "from": "lib/alpineComponents/floor-questions.js",
    "to": "lib/kits/lists.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-standing.js",
+   "to": "lib/kits/closing-state.js",
    "kind": "loads"
   },
   {
@@ -14810,9 +14846,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10841087,
-    "gz": 3274417,
-    "files": 219
+    "raw": 10842419,
+    "gz": 3275676,
+    "files": 220
    }
   },
   {
