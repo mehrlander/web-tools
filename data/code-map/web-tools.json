@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10885163,
-   "gz": 3167998,
+   "raw": 10885143,
+   "gz": 3167992,
    "files": 220,
-   "cached": 10837389,
+   "cached": 10837369,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12126606,
-   "gz": 3561692,
+   "raw": 12126586,
+   "gz": 3561686,
    "files": 262,
-   "cached": 12078082,
+   "cached": 12078062,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1712,16 +1712,16 @@
    "layer": "component",
    "family": "alpineComponents/lists-view",
    "lines": 3985,
-   "bytes": 257346,
+   "bytes": 257326,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 264319,
-     "gz": 67969
+     "raw": 264299,
+     "gz": 67963
     },
     "lib": {
-     "raw": 264319,
-     "gz": 67969
+     "raw": 264299,
+     "gz": 67963
     }
    },
    "reads": [
@@ -14810,8 +14810,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10829993,
-    "gz": 3270308,
+    "raw": 10829973,
+    "gz": 3270302,
     "files": 219
    }
   },
@@ -14889,8 +14889,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5715926,
-    "gz": 1780856,
+    "raw": 5715906,
+    "gz": 1780850,
     "files": 109
    }
   },
@@ -14914,8 +14914,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5715926,
-    "gz": 1780856,
+    "raw": 5715906,
+    "gz": 1780850,
     "files": 109
    }
   },
@@ -14951,8 +14951,8 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 668341,
-    "gz": 208546,
+    "raw": 668321,
+    "gz": 208540,
     "files": 14
    }
   },
