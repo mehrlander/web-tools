@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10900161,
-   "gz": 3172666,
+   "raw": 10900890,
+   "gz": 3172897,
    "files": 220,
-   "cached": 10852387,
+   "cached": 10853116,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12141604,
-   "gz": 3566240,
+   "raw": 12142333,
+   "gz": 3566478,
    "files": 262,
-   "cached": 12093080,
+   "cached": 12093809,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1711,17 +1711,17 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 4006,
-   "bytes": 259692,
+   "lines": 4008,
+   "bytes": 259926,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 266726,
-     "gz": 68567
+     "raw": 266962,
+     "gz": 68625
     },
     "lib": {
-     "raw": 266726,
-     "gz": 68567
+     "raw": 266962,
+     "gz": 68625
     }
    },
    "reads": [
@@ -2722,17 +2722,17 @@
    "path": "lib/kits/board.js",
    "layer": "kit",
    "family": "alpineComponents/lists-view",
-   "lines": 95,
-   "bytes": 5559,
+   "lines": 101,
+   "bytes": 6046,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 5680,
-     "gz": 2314
+     "raw": 6173,
+     "gz": 2496
     },
     "lib": {
-     "raw": 5680,
-     "gz": 2314
+     "raw": 6173,
+     "gz": 2496
     }
    },
    "reads": [
@@ -14820,8 +14820,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10844991,
-    "gz": 3274878,
+    "raw": 10845720,
+    "gz": 3275118,
     "files": 219
    }
   },
@@ -14899,8 +14899,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5723584,
-    "gz": 1783214,
+    "raw": 5724313,
+    "gz": 1783454,
     "files": 109
    }
   },
@@ -14924,8 +14924,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5723584,
-    "gz": 1783214,
+    "raw": 5724313,
+    "gz": 1783454,
     "files": 109
    }
   },
@@ -14961,8 +14961,8 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 717754,
-    "gz": 224839,
+    "raw": 718483,
+    "gz": 225079,
     "files": 15
    }
   },
