@@ -249,7 +249,7 @@ node/render/scenarios/fab-threads-page.mjs,,node/render/scenarios,63,driver,,no,
 node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,90,driver,,no,no,no
-node/render/scenarios/fab-watch.mjs,,node/render/scenarios,148,driver,,no,no,no
+node/render/scenarios/fab-watch.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
@@ -327,7 +327,7 @@ node/render/scenarios/satellites.mjs,,node/render/scenarios,141,driver,,no,no,no
 node/render/scenarios/section-structure.mjs,"the section rules a markdown aim draws, at two widths",node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/session-contents.mjs,"enters the session deck from the outline the page opens on, then opens the deck's own contents list: the rows readable at 390px, the reader marked, and one pager gap per exchange",node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/session-exchange-card.mjs,,node/render/scenarios,58,driver,,no,no,no
-node/render/scenarios/session-gemini.mjs,,node/render/scenarios,76,driver,,no,no,no
+node/render/scenarios/session-gemini.mjs,,node/render/scenarios,78,driver,,no,no,no
 node/render/scenarios/session-list.mjs,"seed a token and wait for the list's own line, so the token-gated Sessions pane renders a list of sessions for a shot",node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/session-table.mjs,"the Sessions tab's Table layout at any of its three grains, seeded from a sibling web-tools-private checkout where there is one and from invented rows where there is not; LATE=1 seeds the rows after the mount instead of before it, which is the order the app boots in and the only one that shows a table left empty by late-arriving rows",node/render/scenarios,178,driver,,no,no,no
 node/render/scenarios/session-topic-card.mjs,,node/render/scenarios,68,driver,,no,no,no

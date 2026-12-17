@@ -1,6 +1,6 @@
-// kits/watch-feed.js, the data behind the FAB floor panel's Calls, Topics and Front
-// tabs: open calls newest first; the companions the background branch's
-// commit messages name, newest first and each once; and a companion's
+// kits/watch-feed.js, the data behind the Sessions view's Gemini tab and the
+// FAB floor panel's Standing page and Recent cards: open calls newest first;
+// the companions the background branch's commit messages name, newest first and each once; and a companion's
 // headlines, waiting lines, last closing state and flagged preferences.
 
 import test from 'node:test';
@@ -89,19 +89,7 @@ test('openCalls: open only, newest first', () => {
   assert.equal(rows[0].kind, 'decision');
 });
 
-// ── The Front tab ──────────────────────────────────────────────────────────
-
-test('renderItems: one row per file, pages apart from documents and data, each group capped', () => {
-  const cards = [
-    { key: 'k1', updatedAt: '2', seen: false, files: ['pages/a.html', 'docs/a.md', 'data/a.csv'] },
-    { key: 'k2', updatedAt: '1', seen: true, files: ['pages/b.html', 'pages/c.html'] },
-  ];
-  const g = W.renderItems(cards, { cap: 2 });
-  assert.deepEqual(g.pages.map(i => i.path), ['pages/a.html', 'pages/b.html']);
-  assert.deepEqual(g.docs.map(i => [i.path, i.kind]), [['docs/a.md', 'doc'], ['data/a.csv', 'data']]);
-  assert.equal(g.pages[1].seen, true);
-  assert.equal(g.pages[0].key, 'k1:pages/a.html');
-});
+// ── The standing sessions ──────────────────────────────────────────────────
 
 test('standing: the program-session entries any row spawned, started order, with their own and their workers\' branches', () => {
   const rows = [

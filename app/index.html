@@ -7459,6 +7459,15 @@ function app(){ searchViewRedirect(); return {
     if (window.SearchGroups?.fromSearchView(p)) {
       try { history.replaceState(history.state, '', location.pathname + (String(p) ? '?' + String(p).replace(/%2F/gi, '/') : '') + location.hash); } catch {}
     }
+    // ?dock=front was the Front dock until 2026-12-17, when its body retired
+    // for the Sessions view's Gemini tab (the owner, 2026-12-17: "we can
+    // retire the dock version"): read as that tab, the dock's keys dropped,
+    // and rewritten in place.
+    if (p.get('dock') === 'front') {
+      for (const k of ['dock', 'dockpct', 'dockat']) p.delete(k);
+      p.set('view', 'sessions'); p.set('tab', 'gemini');
+      try { history.replaceState(history.state, '', location.pathname + '?' + String(p).replace(/%2F/gi, '/') + location.hash); } catch {}
+    }
     const viewOn = this.appQueryOn(new URLSearchParams(location.search));
     // `app` joins the gate because it is a route key that names no repo and no
     // view: `?app=budget-drs` is a complete address and would otherwise parse
@@ -10848,10 +10857,11 @@ function app(){ searchViewRedirect(); return {
   //   title, icon         the dock header's name and glyph
   //   mount(host)         builds the body into host; false while not ready
   //
-  // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
-  // PAGES_BODY, bound to the launcher's state, so the launcher's Front
-  // sections and its New page read the same rows. Each opens by its address,
-  // ?dock=front or ?dock=recent. Opening or
+  // Recent is the row. Its body is fab.js's PAGES_BODY, bound to the
+  // launcher's state, so the dock and the launcher's New page read the same
+  // rows. It opens by its address, ?dock=recent. The Front row retired on
+  // 2026-12-17 for the Sessions view's Gemini tab, and ?dock=front opens that
+  // tab (parseUrl). Opening or
   // closing the dock replaces the history entry, as setHeader does, so Back
   // returns to the previous view.
   //
@@ -10876,21 +10886,6 @@ function app(){ searchViewRedirect(); return {
   _dockWide: false,
   _dockRoom: false,
   DOCKS: {
-    front: {
-      title: 'Front', icon: 'ph-newspaper',
-      mount(host){
-        const fab = this._fabData();
-        if (!fab || typeof fab.frontBody !== 'string') return false;
-        const box = document.createElement('div');
-        box.className = '@container';
-        box.innerHTML = fab.frontBody;
-        Alpine.addScopeToNode(box, fab);
-        Alpine.mutateDom(() => host.replaceChildren(box));
-        Alpine.initTree(box);
-        fab.loadFront();
-        return true;
-      },
-    },
     // The FAB's New page, one row per page (fab.js PAGES_BODY). Its key
     // stays `recent`, the Renders page's, so a ?dock=recent address made
     // before the two pages merged still opens it.
