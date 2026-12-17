@@ -4476,6 +4476,10 @@ function app(){ searchViewRedirect(); return {
   // failing (2026-08-17, wa-bills). Three a run heals a transient failure
   // within a few crawls and caps what a permanent one can cost.
   ACTIVITY_ERROR_RETRY: 3,
+  // Recent branches compared per repo per pass for the paths they change
+  // (lib/kits/activity-crawl.js). Each is carried while its tip holds, so the
+  // budget is spent on new and moved branches; a busy repo fills over passes.
+  ACTIVITY_PATHS_CAP: 60,
   // Newest commits fetched per repo per crawl, and STORED. Raised from 12 on
   // 2026-08-19, when the behind arrow became a card: the crawl has always
   // fetched these for its own moved-or-not gate and read only [0].sha, so the
@@ -4753,6 +4757,12 @@ function app(){ searchViewRedirect(); return {
         sha = (await this.saveFold(reg, A.CACHE_PATH, next,
                                    'Update activity cache (state/activity.json)', base))?.content?.sha || sha;
       }
+      // The per-repo files beside it (RepoActivityCache.saveShards), as the
+      // Actions runner writes them, so a one-repo reader is not a pass behind.
+      try {
+        if (!reg.commitFiles) await window.gh?.load?.('gh-transfer.js');
+        if (A.saveShards && reg.commitFiles) await A.saveShards(reg, prev, next);
+      } catch (e) { console.warn('activity shards:', e?.message || e); }
       // The file-name index rides every pass, changed or not: its gate is each
       // member's default-branch tip, which `next` now holds, so a quiet estate
       // costs it one read of state/files.json and nothing else.
@@ -5218,6 +5228,7 @@ function app(){ searchViewRedirect(); return {
         scanCap: this.ACTIVITY_SCAN_CAP,
         scanKeep: this.ACTIVITY_SCAN_KEEP,
         errorRetry: this.ACTIVITY_ERROR_RETRY,
+        pathsCap: this.ACTIVITY_PATHS_CAP,
       },
     });
   },
