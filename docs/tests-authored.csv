@@ -80,7 +80,7 @@ node/test/components-index.test.mjs,gate,"The generated component index covers l
 node/test/compression.test.mjs,behavior,Gzip round-trips through the GZ64 prefix protocol without corrupting the payload.
 node/test/concept-index.test.mjs,gate,A term declared canonical in a hub doc is not silently redefined elsewhere.
 node/test/config-form.test.mjs,behavior,"The config form edits one manifest entry without restructuring the file, so an authored shape, an unrendered field, and a cleared key all survive an edit to something else."
-node/test/connection-index.test.mjs,behavior,Repeated and reciprocal references retain their direction and count. Missing paths stay outside the graph. Switching between Graph and Links preserves the selected file while leaving Connections clears the selection and older Structure links keep their node.
+node/test/connection-index.test.mjs,behavior,Subject membership follows thread links. Expansion stops after one step and the grouping stays in the address. Repeated and reciprocal references retain their direction and count. Missing paths stay outside the graph. Switching between Graph and Links preserves the selected file while leaving Connections clears the selection and older Structure links keep their node.
 node/test/console-scan.test.mjs,behavior,The console scanner persists fresh records and dedups by key across passes.
 node/test/console-suite.test.mjs,behavior,"The console query language: chained scopes, staged selection, and the operators it documents."
 node/test/content-domains.test.mjs,gate,"docs/properties.csv's copy of the content registry's value domains, against the skill that owns them: a convenience copy that can drift is what this registry model exists to catch."
