@@ -40,6 +40,7 @@ docs/house-policies.md,skills/html-style/SKILL.md,8,,https github com mehrlander
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,237
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,237
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,237
+skills/documentation/SKILL.md,skills/user-calls/SKILL.md,7,,https github com mehrlander web tools blob main docs envelopes user call md needs and matters,10,237
 skills/default/SKILL.md,skills/work-caster/SKILL.md,7,,conversation md https github com mehrlander web tools blob main docs conversation md;https github com mehrlander web tools blob main docs house policies md,10,237
 skills/default/SKILL.md,skills/design-sprint/SKILL.md,7,,https github com mehrlander web tools blob main skills user calls skill md;md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/agents/work-caster.md,skills/default/SKILL.md,7,,conversation md https github com mehrlander web tools blob main docs conversation md;https github com mehrlander web tools blob main docs house policies md,10,237
@@ -50,6 +51,7 @@ docs/environment/capabilities.md,skills/scour/SKILL.md,7,true,the webfetch summa
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,237
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,237
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,237
+docs/house-policies.md,skills/documentation/SKILL.md,6,,https github com mehrlander web tools blob main docs conversation md every reply the;https github com mehrlander web tools blob main skills documentation,10,237
 skills/scour/PRIOR-ART.md,skills/scour/SKILL.md,5,,relevant cluster can sit behind a page that scores low on its own;leads harvested from a business association return more business associations,10,237
 skills/agents/house-style-critic.md,skills/screenshot-review/SKILL.md,5,,a style verdict on a broken render grades the failure as a design choice,10,237
 docs/environment/capabilities.md,docs/environment/extending.md,5,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab tools,10,237
@@ -58,6 +60,7 @@ README.md,lib/kits/README.md,5,,the kits tab https mehrlander github io web tool
 skills/tree/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,237
 skills/html-style/references/mechanics.md,skills/look-markers/SKILL.md,4,,html https github com mehrlander web tools blob main lib kits demos;js https github com mehrlander web tools blob main lib,10,237
+skills/documentation/SKILL.md,skills/tend/SKILL.md,4,,https github com mehrlander web tools blob main docs conversation md every reply,10,237
 skills/default/SKILL.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/agents/work-caster.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loader md docs loader md,10,237
@@ -79,6 +82,7 @@ skills/design-sprint/SKILL.md,skills/tree/SKILL.md,3,,md https github com mehrla
 skills/design-sprint/SKILL.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/design-sprint/SKILL.md,skills/html-style/SKILL.md,3,,https github com mehrlander web tools blob main docs forms readme md,10,237
 skills/default/SKILL.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
+skills/default/SKILL.md,skills/documentation/SKILL.md,3,,https github com mehrlander web tools blob main docs conversation md;https github com mehrlander web tools blob main skills documentation,10,237
 skills/agents/work-caster.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/agents/work-caster.md,skills/design-sprint/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/agents/house-style-critic.md,skills/agents/peeves-critic.md,3,true,do not rewrite name the fix in one clause only where the,10,237
