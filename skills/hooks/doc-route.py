@@ -79,7 +79,7 @@ STEPS = [
     ("Edit it only with the owner's specific permission for this file; adjacent work does not imply it. "
      "If nobody asked for this edit, say so and offer to revert.", "skills/peeves/peeves.csv (P30)"),
     ("Follow {craft} for the wording.", "skills/documentation/SKILL.md"),
-    ("Before offering it, run portable:peeves-critic to PASS and hold it in doc-releases/ with doc-release.py.",
+    ("Before offering it, run portable:peeves-critic to PASS and hold it in doc-holds/ with doc-hold.py.",
      "skills/documentation/SKILL.md#review"),
     ("Merge only after the owner approves the wording; a commit on the default branch needs "
      "Approved: <id> or Doc-change-approved: \"<their words>\" -> <path>.", "skills/hooks/commit-consent.py"),
@@ -127,12 +127,14 @@ def store_releases(where):
             raise OSError("no origin/main in the store checkout")
         files = {}
         # A store checkout exists even before its first hold is committed.
+        # Later folders overwrite earlier ones, so doc-holds/ (read first) wins.
         for folder in reversed(dr.read_folders(path)):
-            files.update(dr.folder_files(repo, folder, suffixes=(".json", ".decisions.jsonl")))
+            files.update({n: (body, folder.rsplit("/", 1)[-1]) for n, body in
+                          dr.folder_files(repo, folder, suffixes=(".json", ".decisions.jsonl")).items()})
     except (SystemExit, Exception):
         return None
     rels, decs = {}, {}
-    for name, body in files.items():
+    for name, (body, folder) in files.items():
         try:
             if name.endswith(".decisions.jsonl"):
                 lines = [json.loads(l) for l in body.splitlines() if l.strip()]
@@ -141,6 +143,7 @@ def store_releases(where):
             elif name.endswith(".json"):
                 obj = json.loads(body)
                 if isinstance(obj, dict):
+                    obj["_dir"] = folder
                     rels[obj.get("id") or name[:-5]] = obj
         except ValueError:
             continue
@@ -347,7 +350,7 @@ def route(co, rel, branch=None, staged=False):
     r.update(branch=branch, holders=holders, held_releases=held_rels, folder_branch=here, program=co.program(rel),
              notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
-        verdict, target = "main", (others[0] if len(others) == 1 else "doc-releases")
+        verdict, target = "main", (others[0] if len(others) == 1 else "doc-holds")
     elif len(others) > 1 or (others and branch in holders):
         verdict, target = "double", None
     elif others:
@@ -355,7 +358,7 @@ def route(co, rel, branch=None, staged=False):
     elif branch in holders:
         verdict, target = "ok", branch
     else:
-        verdict, target = "hold-in-store", "doc-releases"
+        verdict, target = "hold-in-store", "doc-holds"
     r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "hold-in-store") else 0)
     return r
 
@@ -364,9 +367,9 @@ def where_line(r):
     v, t, b = r["verdict"], r.get("target"), r.get("branch") or "a detached HEAD"
     held = ", ".join(sorted(r["holders"]))
     return {
-        "ok": f"Edit it here, on {b}." + (" (Note: docs/ holding branches are retired; prefer doc-releases/ for new edits.)" if str(b).startswith(FOLDER_PREFIX) else ""),
-        "hold-in-store": f"Hold documentation changes in doc-releases/ with skills/documentation/doc-release.py instead of staging on {b}; revert the branch copy after holding (or cite Doc-branch-approved if coupled to code).",
-        "main": f"Do not edit it unapproved on {b}. Hold changes in doc-releases/ (doc-release.py) or cite Doc-change-approved once approved.",
+        "ok": f"Edit it here, on {b}." + (" (Note: docs/ holding branches are retired; prefer doc-holds/ for new edits.)" if str(b).startswith(FOLDER_PREFIX) else ""),
+        "hold-in-store": f"Hold documentation changes in doc-holds/ with skills/documentation/doc-hold.py instead of staging on {b}; revert the branch copy after holding (or cite Doc-branch-approved if coupled to code).",
+        "main": f"Do not edit it unapproved on {b}. Hold changes in doc-holds/ (doc-hold.py) or cite Doc-change-approved once approved.",
         "elsewhere": f"{t} already holds it. Edit it there, not on {b}; edits accumulate on that branch until it merges.",
         "double": f"More than one branch holds it ({held}). Add no edit until the owner names the one to keep.",
     }[v] + (f" ({REVIEW})" if v in ("hold-in-store", "main", "elsewhere", "double") else "") + (
@@ -389,7 +392,7 @@ def text(r, me=None):
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
     for hr in r.get("held_releases") or []:
-        lines.append(f"  held in doc-releases/{hr.get('id', '?')}: {hr.get('summary') or hr.get('brief') or ''} (use --replaces {hr.get('id', '?')})")
+        lines.append(f"  held in {hr.get("_dir") or "doc-releases"}/{hr.get('id', '?')}: {hr.get('summary') or hr.get('brief') or ''} (use --replaces {hr.get('id', '?')})")
     craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"

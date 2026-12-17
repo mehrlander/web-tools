@@ -7,12 +7,12 @@ editing it sees the wording that waits on the owner's sign-off.
                                         the default branch, committed or not
     held-edits.py --hook                PreToolUse on Read (stdin payload): a note,
                                         once per document per session, when another
-                                        branch or doc-releases/ holds edits to the
+                                        branch or doc-holds/ holds edits to the
                                         document or to the source of a plugin copy
                                         of it, with the held change inline when short
 
 A HELD EDIT is a documentation proposal stored as a `doc-release/1` record in
-`doc-releases/` (skills/documentation/SKILL.md, Review), branch-free or naming
+`doc-holds/`, or until the move `doc-releases/` (skills/documentation/SKILL.md, Review), branch-free or naming
 `owner/repo@branch:path`. Records are read as doc-route.py beside this file
 reads them, from the store checkout's origin/main, with no network read. A
 branch that changes a document without a held release is not listed;
@@ -98,7 +98,7 @@ def report(root, rels, as_json=False):
     for rel in rels:
         for c in sorted(calls.get(rel, []), key=lambda c: (c["_branch"], c.get("id", ""))):
             branch_link, docs_link = links(co.repo, c, rel)
-            rows.append({"path": rel, "branch": c["_branch"] or "doc-releases", "this_branch": bool(c["_branch"]) and c["_branch"] == here,
+            rows.append({"path": rel, "branch": c["_branch"] or c.get("_dir") or "doc-releases", "this_branch": bool(c["_branch"]) and c["_branch"] == here,
                          "call": c.get("id"), "state": state(c), "summary": summary(c),
                          "pr": c.get("pr"), "branch_page": branch_link, "source": "doc-release", "docs_page": docs_link})
     if as_json:
@@ -279,7 +279,7 @@ def hook():
             return 0
         os.makedirs(os.path.dirname(mark), exist_ok=True)
         open(mark, "w").close()
-        where = ", ".join((f"doc-releases/ ({c.get('id')})" if not c["_branch"] else f"{c['_branch']} (release {c.get('id')})") for c in found)
+        where = ", ".join((f"{c.get('_dir') or 'doc-releases'}/ ({c.get('id')})" if not c["_branch"] else f"{c['_branch']} (release {c.get('id')})") for c in found)
         prefix = "in " if all(not c["_branch"] for c in found) else "on "
         command = f"python3 {os.path.abspath(__file__)} {os.path.join(root, rel)}"
         msg = (f"Held edits: {rel} has wording pending the owner's sign-off {prefix}{where}; it is a proposal, not "

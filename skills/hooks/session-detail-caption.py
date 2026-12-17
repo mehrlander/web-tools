@@ -68,7 +68,7 @@ the tests. standing() below is the lookup, and check-in.py loads it to arm no
 check-in in such a session.
 
 THE SIGN-OFF is read from the session's held doc releases in the archive
-checkout, `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
+checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
 holds the schema). A release names its document as `owner/repo[@ref]:path`,
 and the latest release for a repo and path, by `created`, decides it: waiting
 while that release is `held`, signed off once it is not. ✍️ counts the paths
