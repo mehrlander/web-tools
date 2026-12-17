@@ -18,7 +18,7 @@ new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/recent-renders
 const R = win.RecentRenders;
 const HUB = 'mehrlander/web-tools';
 
-test('a New page row is marked reviewed in the store, counts until then, and shows again after a later push', async () => {
+test('a New page row, one per pull request, is marked reviewed in the store, counts until then, and shows again after a later push', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/?view=map' });
   window.RecentRenders = R;
   class FakeGH {
@@ -64,7 +64,7 @@ test('a New page row is marked reviewed in the store, counts until then, and sho
     assert.equal(r7.dataset.fabReviewed, 'yes');
     const stored = JSON.parse(window.localStorage.getItem(window.NewMaterial.LOCAL));
     assert.deepEqual(Object.keys(stored), [d.pageReviewKey(d.pageRows.find(r => r.number === 7))]);
-    assert.match(Object.keys(stored)[0], /^page .*#7.* 2026-12-10T03:00:00Z$/, 'keyed on the row and its last change');
+    assert.equal(Object.keys(stored)[0], 'change mehrlander/web-tools#7 2026-12-10T03:00:00Z', 'keyed on the pull request and its last change');
 
     // A later push to #7 is new again.
     d._recentRepos = repos('2026-12-11T03:00:00Z');
@@ -77,5 +77,22 @@ test('a New page row is marked reviewed in the store, counts until then, and sho
     await tick(2);
     assert.equal(d.pagesUnreviewed.length, 0);
     assert.match(host.querySelector('[data-fab-pages-review]').textContent, /All reviewed/);
+
+    // One pull request that changes two pages is one row with two pills. A
+    // mark made before 2026-12-16 on each of its page rows (`page <row key>
+    // <at>`) reads as reviewed; a mark on one of them alone does not.
+    const at9 = '2026-12-12T01:00:00Z';
+    d._recentRepos = { [HUB]: { openPRs: [{ number: 9, head: 'claude/c', updatedAt: at9, pages: ['pages/a.html', 'pages/b.html'] }] } };
+    d._recentFiles = Object.fromEntries(R.prs(d._recentRepos).map(p => [R.filesKey(p), p.pages]));
+    await tick(4);
+    await until(() => rows().length === 1, 'one row for #9');
+    assert.equal(rows()[0].querySelectorAll('[data-fab-page-pill]').length, 2, 'a pill per page');
+    const old = (path) => 'page ' + R.filesKey(R.prs(d._recentRepos)[0]) + ':' + path + ' ' + at9;
+    d.newsReviewed = { [old('pages/a.html')]: 'x' };
+    await tick(2);
+    assert.equal(d.pagesUnreviewed.length, 1, 'one of two old page marks leaves the change unreviewed');
+    d.newsReviewed = { [old('pages/a.html')]: 'x', [old('pages/b.html')]: 'x' };
+    await tick(2);
+    assert.equal(d.pagesUnreviewed.length, 0, 'every old page mark reads as the change reviewed');
   } finally { host.remove(); delete window.__app; }
 });

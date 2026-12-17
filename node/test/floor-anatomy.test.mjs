@@ -45,7 +45,7 @@ const methodBody = (name) => {
 const PATH_LITERAL = /['"`]((?:[\w.-]+\/)+[\w.*-]+\.(?:json|jsonl|csv|md))['"`]/g;
 
 test('every floor tab has a declaration, and every declaration a tab', () => {
-  assert.equal(VIEWS.length, 11, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
+  assert.equal(VIEWS.length, 10, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
   const keys = VIEWS.map(v => v.key);
   for (const k of keys) assert.ok(DECL[k], `FLOOR_VIEWS has ${k} and FLOOR_ANATOMY does not; declare its parts, fields and bindings`);
   for (const k of Object.keys(DECL)) assert.ok(keys.includes(k), `FLOOR_ANATOMY declares ${k}, which FLOOR_VIEWS does not list`);
@@ -65,6 +65,19 @@ test('every pattern a tab names is a Body pattern in the UI codebook', () => {
   const codes = readFileSync(path.join(repoRoot, 'data', 'ui-units', 'codes.csv'), 'utf8');
   const body = new Set([...codes.matchAll(/^body,([\w-]+),/gm)].map(m => m[1]));
   for (const [k, d] of Object.entries(DECL)) assert.ok(body.has(d.pattern), `${k}: ${d.pattern} is not a body code in data/ui-units/codes.csv`);
+});
+
+// A part is a UI codebook part (data/ui-units/parts.csv, by its name column),
+// or Frame: what describes the whole list (a count line, a filter strip, a
+// card above the list) is the frame's in the codebook and carries no part
+// there, so the declaration names it Frame (inquiry ui-anatomy-25hs9f,
+// question 2, settled 2026-12-17).
+test('every part a tab names is a codebook part, or Frame', () => {
+  const rows = readFileSync(path.join(repoRoot, 'data', 'ui-units', 'parts.csv'), 'utf8').split('\n').slice(1);
+  const names = new Set(rows.map(l => l.split(',')[1]).filter(Boolean));
+  names.add('Frame');
+  for (const [k, d] of Object.entries(DECL))
+    for (const p of d.parts || []) assert.ok(names.has(p.part), `${k}: part ${p.part} is not a name in data/ui-units/parts.csv, nor Frame`);
 });
 
 test('every declared template and loader is in fab.js', () => {

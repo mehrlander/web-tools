@@ -559,7 +559,11 @@ test('the floor\'s search keys round-trip beside a view, and a retired Search vi
   const qs = shell.deepLinkParams(new URLSearchParams()).toString();
   assert.match(qs, /view=map&tab=showing&floor=search&floor\.q=tracker&floor\.repo=me%2Fa&floor\.path=docs$/);
   const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
-  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs' }));
+  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: '' }));
+  // The retired Files page's address lands on the same page and scope.
+  const { shell: files } = makeShell({ search: '?floor=files&floor.repo=me/a&floor.path=docs&floor.file=docs/x.md', browserStore: { repo: '' } });
+  assert.equal(files.floorSpec.tab, 'search');
+  assert.equal(JSON.stringify(files.floorSpec.search), JSON.stringify({ q: '', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: 'docs/x.md' }));
   const { shell: old } = makeShell({ search: '?view=search&sq=tracker&smode=chats', browserStore: { repo: '' } });
   assert.equal(old.floorSpec.tab, 'search');
   assert.equal(old.floorSpec.search.group, 'chats');
@@ -812,6 +816,9 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
     ['?view=map&tab=categories', 'categories', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
+    // Skills left Map › Harness for the Context view on 2026-12-16.
+    ['?view=map&tab=skills', 'skills', {}],
+    ['?view=map&tab=skills&skill=naming', 'skills', { skill: 'naming' }],
   ];
   for (const [search, tab, keys] of cases) {
     const { shell: s } = makeShell({ search });
@@ -854,7 +861,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
   s.goPolicy('bold');
   assert.deepEqual([s.view, s.docsTab, s.mapCtx.h], ['docs', 'policy', 'bold'], 'a house policy citation opens on its card in the Docs view');
   // Map addresses that did not move stay in the Map.
-  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=skills', '?view=map&tab=forms', '?view=map']) {
+  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=agents', '?view=map&tab=forms', '?view=map']) {
     const { shell: m } = makeShell({ search });
     assert.equal(m.parseUrl().view, 'map', search + ' stays in the Map');
   }

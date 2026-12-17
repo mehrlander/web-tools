@@ -78,7 +78,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Search,Files,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -139,7 +139,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'branches,new,search,files,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order, the page\'s own first');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'branches,new,search,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order, the page\'s own first');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -166,10 +166,10 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     // for that jump to land, or on a slow runner it lands mid-swipe and
     // scrolls the track back to Search.
     await until(() => left === 2 * 390, 'the opening jump to Search');
-    left = 4 * 390; await settle();
-    assert.equal(d.bottom, 'threads', 'a swipe that settles on the fifth page names Threads');
+    left = 3 * 390; await settle();
+    assert.equal(d.bottom, 'threads', 'a swipe that settles on the fourth page names Threads');
     assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
-    left = 5 * 390 - 40; await settle();
+    left = 4 * 390 - 40; await settle();
     assert.equal(d.bottom, 'matters', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
@@ -524,7 +524,7 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
     // Four pills: Now, History, Live, Routes; wide short hosts stay side by side.
     const pillKeys = [...view.querySelectorAll('[data-traffic-pill]')].map(b => b.dataset.trafficPill);
-    assert.deepEqual(pillKeys, ['now', 'history', 'live', 'routes']);
+    assert.deepEqual(pillKeys, ['now', 'history', 'live', 'routes', 'browser']);
     const tv = Alpine.$data(view.querySelector('[data-traffic-root]'));
     tv.narrow = false; tv.compact = true; tv.tall = false;
     assert.equal(tv.mode, 'side');

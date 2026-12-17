@@ -254,7 +254,10 @@ test('the two sub-tab encodings, counted', () => {
   // 11 to 10 on 2026-12-15 (owner): Traffic (?view=traffic) left Activity for
   // the floor panel's Traffic page; the old address opens State with the
   // floor up on Traffic (parseUrl, floorSpecOf).
-  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 10 to 11 on 2026-12-16: Activity gained Research (?view=research), the
+  // estate's research declarations beside a probe's record, after Inquiries.
+  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
