@@ -75,6 +75,7 @@ docs/prototypes/traffic-ideas.json edit=write-once
 # in the diff, such as docs/README.md, stays unfolded. A file with authored
 # cells beside computed ones, such as docs/docs.csv, is in place.
 dist/web-tools.js                     edit=regenerated linguist-generated
+dist/budget-lens.js                   edit=regenerated linguist-generated
 dist/app.js                           edit=regenerated linguist-generated
 dist/app.css                          edit=regenerated linguist-generated
 dist/app-css.json                     edit=regenerated linguist-generated
