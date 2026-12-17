@@ -10293,6 +10293,9 @@
       }
     }
   }
+  .\[mask-image\:linear-gradient\(to_bottom\,black_60\%\,transparent\)\] {
+    mask-image: linear-gradient(to bottom,black 60%,transparent);
+  }
   .\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.5rem\)\,transparent\)\] {
     mask-image: linear-gradient(to right,black calc(100% - 1.5rem),transparent);
   }
@@ -12716,6 +12719,12 @@
   }
   .ring-base-100 {
     --tw-ring-color: var(--color-base-100);
+  }
+  .ring-base-300\/70 {
+    --tw-ring-color: var(--color-base-300);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--color-base-300) 70%, transparent);
+    }
   }
   .ring-base-content\/40 {
     --tw-ring-color: var(--color-base-content);
