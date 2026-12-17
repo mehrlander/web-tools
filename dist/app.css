@@ -10603,6 +10603,12 @@
   .text-accent-content {
     color: var(--color-accent-content);
   }
+  .text-accent\/30 {
+    color: var(--color-accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+    }
+  }
   .text-amber-200 {
     color: var(--color-amber-200);
   }
@@ -11049,6 +11055,9 @@
   }
   .italic {
     font-style: italic;
+  }
+  .not-italic {
+    font-style: normal;
   }
   .ordinal {
     --tw-ordinal: ordinal;
@@ -11604,6 +11613,11 @@
       --btn-fg: var(--color-neutral-content);
       --btn-soft-bg: var(--color-neutral-content) 80%;
       --btn-rest-fg: initial;
+    }
+    .btn-accent {
+      --btn-color: var(--color-accent);
+      --btn-fg: var(--color-accent-content);
+      --btn-soft-bg: initial;
     }
     .btn-error {
       --btn-color: var(--color-error);

@@ -816,6 +816,9 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
     ['?view=map&tab=categories', 'categories', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
+    // Skills left Map › Harness for the Context view on 2026-12-16.
+    ['?view=map&tab=skills', 'skills', {}],
+    ['?view=map&tab=skills&skill=naming', 'skills', { skill: 'naming' }],
   ];
   for (const [search, tab, keys] of cases) {
     const { shell: s } = makeShell({ search });
@@ -858,7 +861,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
   s.goPolicy('bold');
   assert.deepEqual([s.view, s.docsTab, s.mapCtx.h], ['docs', 'policy', 'bold'], 'a house policy citation opens on its card in the Docs view');
   // Map addresses that did not move stay in the Map.
-  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=skills', '?view=map&tab=forms', '?view=map']) {
+  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=agents', '?view=map&tab=forms', '?view=map']) {
     const { shell: m } = makeShell({ search });
     assert.equal(m.parseUrl().view, 'map', search + ' stays in the Map');
   }
