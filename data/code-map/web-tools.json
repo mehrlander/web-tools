@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10856436,
-   "gz": 3159604,
+   "raw": 10857527,
+   "gz": 3159878,
    "files": 217,
-   "cached": 10808782,
+   "cached": 10809873,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12097864,
-   "gz": 3553407,
+   "raw": 12098955,
+   "gz": 3553711,
    "files": 259,
-   "cached": 12049460,
+   "cached": 12050551,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3577026,
-    "gz": 1151428,
+    "raw": 3578189,
+    "gz": 1151748,
     "files": 88
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3514417,
-    "gz": 1130721,
+    "raw": 3515580,
+    "gz": 1131041,
     "files": 82
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5454381,
-    "gz": 1748383,
+    "raw": 5455544,
+    "gz": 1748703,
     "files": 122
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15808,
-   "bytes": 1004255,
+   "lines": 15822,
+   "bytes": 1005349,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1027156,
-     "gz": 281675
+     "raw": 1028264,
+     "gz": 281982
     },
     "lib": {
-     "raw": 1027156,
-     "gz": 281675
+     "raw": 1028264,
+     "gz": 281982
     }
    },
    "reads": [
@@ -1982,17 +1982,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3888,
-   "bytes": 278348,
+   "lines": 3887,
+   "bytes": 278277,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 285197,
-     "gz": 73670
+     "raw": 285125,
+     "gz": 73637
     },
     "lib": {
-     "raw": 285197,
-     "gz": 73670
+     "raw": 285125,
+     "gz": 73637
     }
    },
    "reads": [
@@ -2665,17 +2665,17 @@
    "path": "lib/kits/authored-tip.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 59,
-   "bytes": 3351,
+   "lines": 60,
+   "bytes": 3405,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 3470,
-     "gz": 1663
+     "raw": 3525,
+     "gz": 1676
     },
     "lib": {
-     "raw": 3470,
-     "gz": 1663
+     "raw": 3525,
+     "gz": 1676
     }
    }
   },
@@ -14664,8 +14664,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10801386,
-    "gz": 3258417,
+    "raw": 10802477,
+    "gz": 3258704,
     "files": 216
    }
   },
@@ -14842,8 +14842,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4693320,
-    "gz": 1419089,
+    "raw": 4693248,
+    "gz": 1419056,
     "files": 90
    }
   },
@@ -14866,8 +14866,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2924003,
-    "gz": 934749,
+    "raw": 2923931,
+    "gz": 934716,
     "files": 68
    }
   },
