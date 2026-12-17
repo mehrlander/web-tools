@@ -2,13 +2,13 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "0947a84384f72261e101aa4e7d2ddda7b07448ca",
-    "head_sha": "0947a84384f72261e101aa4e7d2ddda7b07448ca",
+    "checkout_sha": "1198fb29cf5068e60c302881f1a452402b5825ef",
+    "head_sha": "1198fb29cf5068e60c302881f1a452402b5825ef",
     "base_sha": null,
     "dirty": false
   },
   "runtime": {
-    "node": "22.23.5",
+    "node": "22.24.0",
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-17T02:01:34.723Z",
+  "finished_at": "2026-12-17T02:05:36.792Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -1161,6 +1161,7 @@
         "lib/kits/app-css-probe.js",
         "lib/kits/doc-kinds.js",
         "lib/kits/md-diff.js",
+        "lib/kits/md-surface.js",
         "lib/kits/repo-address.js",
         "lib/kits/traffic.js",
         "node/build/build-app-css.mjs",
