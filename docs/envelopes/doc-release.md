@@ -4,7 +4,7 @@ A **doc hold** is a record of proposed edits to an existing document, or of the 
 
 ## Storage
 
-Each hold is a file `<session>-<slug>.json` on web-tools-private's `main`, where `<session>` is the eight-hex short session id and `<slug>` is a short lowercase name. New holds go to the folder that web-tools-private's [`.web-tools.json`](https://github.com/mehrlander/web-tools-private/blob/main/.web-tools.json) names under `doc-holds`, else under `doc-releases`. Readers look in both folders until the records in `doc-releases/` move to `doc-holds/` and `.web-tools.json` names `doc-holds`. After that move, readers drop `doc-releases/`. A record in `doc-holds/` wins over one with the same id in `doc-releases/`. Decisions append to `<session>-<slug>.decisions.jsonl` beside the record.
+Each hold is a file `<session>-<slug>.json` on web-tools-private's `main`, where `<session>` is the eight-hex short session id and `<slug>` is a short lowercase name. New holds go to the folder that web-tools-private's `.web-tools.json` names under `doc-holds`, else under `doc-releases`. Readers look in both folders until the records in `doc-releases/` move to `doc-holds/` and `.web-tools.json` names `doc-holds`. After that move, readers drop `doc-releases/`. A record in `doc-holds/` wins over one with the same id in `doc-releases/`. Decisions append to `<session>-<slug>.decisions.jsonl` beside the record.
 
 ## Schema (`doc-release/1`)
 
