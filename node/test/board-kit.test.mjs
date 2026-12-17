@@ -40,6 +40,10 @@ test('signer: agent icon, program by name or session, owner, unmarked', () => {
   assert.equal(B.signer({ author: { persona: 'owner' } }, { programs, owner: 'me' }).kind, 'owner');
   const legacy = B.signer({ author: 'claude/session-board' }, { programs });
   assert.deepEqual([legacy.kind, legacy.name, legacy.href], ['unmarked', 'claude/session-board', '']);
+  const worker = B.signer({ author: { short: '0a1b2c3d', title: 'Board lead' } }, { programs });
+  assert.deepEqual([worker.name, worker.kindLabel], ['Board lead', 'session']);
+  assert.equal(bySession.kindLabel, 'standing session');
+  assert.equal(agent.kindLabel, 'agent');
   const note = B.noteAuthor({ author: 'claude:0a1b2c3d', persona: 'portable:closer' });
   assert.equal(B.signer(note, { programs }).img.endsWith('/closer.svg'), true);
 });
