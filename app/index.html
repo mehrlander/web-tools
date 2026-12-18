@@ -2887,6 +2887,16 @@ const sessionGrainOf = p => p.get('view') === 'sessions' && p.get('grain') === '
 // Sessions for it, under `tab=`, `lens=` or none, opens that Table instead.
 // Rewrites the params in place; parseUrl and the shell's seeds both read
 // through it, so a cold load and a restore land alike.
+// The Areas and Topics tabs of the Sessions view retired on 2026-12-17 (the
+// owner: "Ok yes can remove them now") into the Gemini tab's By area and By
+// topic orderings, which draw the same bodies: an old address opens those.
+const SESSION_TOPICS_ORDER = { topics: 'area', 'topic-map': 'topic' };
+const sessionTopicsRedirect = p => {
+  const order = p.get('view') === 'sessions' && SESSION_TOPICS_ORDER[p.get('tab') || p.get('lens')];
+  if (!order) return p;
+  p.delete('lens'); p.set('tab', 'gemini'); p.set('order', order);
+  return p;
+};
 const branchGrainRedirect = p => {
   if (p.get('view') !== 'sessions' || p.get('grain') !== 'branch') return p;
   p.set('view', 'branches'); p.set('tab', 'table');
@@ -7086,7 +7096,9 @@ function app(){ searchViewRedirect(); return {
         this.goBranches();
         // As the Sessions row below does for its swiper: the estate opens the
         // named branches once per load, so a restore asks it to read again.
-        if (this._restoring && (this.detailSpec || this.deckSpec))
+        // Always, since 2026-12-17: an address naming no branch is the strip's
+        // close, which the estate makes.
+        if (this._restoring)
           document.dispatchEvent(new CustomEvent('web-tools:restore-branches'));
       },
       stamp(p){
@@ -7499,6 +7511,7 @@ function app(){ searchViewRedirect(); return {
     // Sessions view's Local tab (?view=sessions&tab=local).
     if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
     branchGrainRedirect(p);
+    sessionTopicsRedirect(p);
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
@@ -7625,10 +7638,24 @@ function app(){ searchViewRedirect(); return {
   // therefore erased an incoming `&detail=` before the estate ever read it, and
   // the link opened the plain Activity list with nothing to say why.
   detailSpec: recordOf(new URLSearchParams(location.search), 'branches', 'detail'),
-  setDetail(spec){
+  // The branch open in the strip or the takeover. A move within it, or a
+  // close, replaces the entry; `push` is the strip's open from the list,
+  // its one entry, so Back closes it (stripEntry).
+  setDetail(spec, { push = false } = {}){
+    spec = spec || '';
     if (this.detailSpec === spec) return;
-    this.detailSpec = spec || '';
-    this.syncUrl();
+    this.detailSpec = spec;
+    this.stripEntry(push && 'branches');
+  },
+  // Stamps the address in place, or, for a strip's open (`kind`), as a new
+  // entry marked with the strip's kind in history.state.wtStrip. The mark
+  // tells the strip's close that Back is the way out (estate.js, closeStrip),
+  // and syncUrl keeps it while a pick restamps the entry.
+  stripEntry(kind){
+    const restoring = this._restoring;
+    this._restoring = restoring || !kind;
+    try { this.syncUrl(); } finally { this._restoring = restoring; }
+    if (kind && !restoring) try { history.replaceState({ ...(history.state || {}), wtStrip: kind }, '', location.href); } catch {}
   },
   // &branches=owner/repo@branch,owner/repo@branch: the branch deck opened on
   // that set rather than the list's scope, the link a session's reply closes
@@ -7652,10 +7679,10 @@ function app(){ searchViewRedirect(); return {
   //
   // Defaults stay OUT of the address (see the stamp below), so a plain
   // ?view=sessions link keeps meaning what it has always meant.
-  sessionTab: sessionTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  sessionTab: sessionTabOf(sessionTopicsRedirect(branchGrainRedirect(new URLSearchParams(location.search)))),
   sessionGrain: sessionGrainOf(new URLSearchParams(location.search)),
   sessionReposItem: (p => sessionTabOf(p) === 'repos' ? p.get('item') || '' : '')(new URLSearchParams(location.search)),
-  sessionOrder: (p => sessionTabOf(p) === 'gemini' ? p.get('order') || '' : '')(new URLSearchParams(location.search)),
+  sessionOrder: (p => sessionTabOf(p) === 'gemini' ? p.get('order') || '' : '')(sessionTopicsRedirect(new URLSearchParams(location.search))),
   // The Branches view's layout, held here for the reason sessionTab is.
   branchesTab: branchesTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
   goBranchesTab(tab){
@@ -7708,7 +7735,7 @@ function app(){ searchViewRedirect(); return {
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
-  setSession(spec, find = '', place){
+  setSession(spec, find = '', place, { push = false } = {}){
     spec = spec || '';
     find = spec ? String(find || '').trim() : '';
     const tab = spec ? String(place?.tab || '') : '', at = tab === 'turns' ? String(place?.at || '') : '';
@@ -7718,10 +7745,9 @@ function app(){ searchViewRedirect(); return {
     this.sessionFind = find;
     this.sessionPlace = { tab, at };
     // The session deck owns its history entry. Its active record and query
-    // replace that entry, so Back leaves the reader in one step.
-    const restoring = this._restoring;
-    this._restoring = true;
-    try { this.syncUrl(); } finally { this._restoring = restoring; }
+    // replace that entry, so Back leaves the reader in one step. The strip's
+    // open from the list is the one push (`push`), as setDetail's is.
+    this.stripEntry(push && 'sessions');
   },
   sessionListSpec: new URLSearchParams(location.search).get('list') || '',
   setSessionList(spec){
@@ -7762,7 +7788,9 @@ function app(){ searchViewRedirect(); return {
     // the navigation (repo, view, file, folder). A no-op change, or a change made
     // while restoring from a popstate, replaces in place instead, so Back never
     // needs a double press and popstate restoration doesn't re-push.
-    if (this._restoring || next === cur) history.replaceState(null, '', next);
+    // A replace keeps a strip's mark on its entry (stripEntry).
+    const strip = history.state?.wtStrip;
+    if (this._restoring || next === cur) history.replaceState(strip ? { wtStrip: strip } : null, '', next);
     else history.pushState(null, '', next);
     // The tab names what the address names: the product, plus the open repo
     // exactly when deepLinkParams stamps `repo` (off the default only), owner
@@ -8428,6 +8456,15 @@ function app(){ searchViewRedirect(); return {
   // Un-awaited, so the rows render on the stored ages and re-read as each crawl
   // lands. Each one re-stamps `checked`, so the reading the view leads with is
   // about this visit rather than about whenever a pane was last opened.
+  // The file open in the State view's strip (state-view.js): a pick restamps
+  // `&item=` in place, and the strip's open from the cards (`push`) is its
+  // one history entry, as setDetail's is.
+  setStateItem(key, { push = false } = {}){
+    key = key || '';
+    if (this.stateItem === key) return;
+    this.stateItem = key;
+    this.stripEntry(push && 'state');
+  },
   goState(item){
     this.stateItem = item || '';
     this.stateSeen = true; this.estateSeen = true; this.view = 'state';

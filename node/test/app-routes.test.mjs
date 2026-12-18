@@ -361,7 +361,10 @@ test('the two sub-tab encodings, counted', () => {
   // 86 to 87 on 2026-12-17: Sessions › Gemini, Gemini's session-topic
   // summaries in one place, ordered by &order= (the owner, 2026-12-17: "I
   // think we can call it Gemini for now").
-  assert.equal(params, 87, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 87 to 85 on 2026-12-17: Sessions › Areas and Sessions › Topics became
+  // the Gemini tab's By area and By topic orderings (the owner: "Ok yes can
+  // remove them now"); their old addresses redirect there.
+  assert.equal(params, 85, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
