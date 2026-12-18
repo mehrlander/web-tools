@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11005047,
-   "gz": 3202243,
+   "raw": 11004734,
+   "gz": 3202212,
    "files": 222,
-   "cached": 10957211,
+   "cached": 10956898,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12246490,
-   "gz": 3595510,
+   "raw": 12246177,
+   "gz": 3595492,
    "files": 264,
-   "cached": 12197904,
+   "cached": 12197591,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,9 +70,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12167,
-   "bytes": 730169,
-   "tests": 104,
+   "lines": 12178,
+   "bytes": 730790,
+   "tests": 105,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -399,7 +399,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 104,
+   "tests": 105,
    "boot": "loader",
    "reach": {
     "raw": 3393617,
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13394,
-   "bytes": 859727,
-   "tests": 48,
+   "lines": 13395,
+   "bytes": 859411,
+   "tests": 49,
    "bundle": {
     "app": {
-     "raw": 878332,
-     "gz": 249772
+     "raw": 878019,
+     "gz": 249752
     },
     "lib": {
-     "raw": 878332,
-     "gz": 249772
+     "raw": 878019,
+     "gz": 249752
     }
    },
    "reads": [
@@ -14925,8 +14925,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10949815,
-    "gz": 3305741,
+    "raw": 10949502,
+    "gz": 3305721,
     "files": 221
    }
   },
@@ -15004,8 +15004,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5783843,
-    "gz": 1801045,
+    "raw": 5783530,
+    "gz": 1801025,
     "files": 110
    }
   },
@@ -15029,8 +15029,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5783843,
-    "gz": 1801045,
+    "raw": 5783530,
+    "gz": 1801025,
     "files": 110
    }
   },
