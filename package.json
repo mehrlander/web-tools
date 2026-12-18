@@ -14,6 +14,8 @@
     "cite": "python3 python/cite.py",
     "hops": "node node/render/hops.mjs",
     "page-measures": "node node/render/page-measures.mjs",
+    "net-wait": "node node/render/net-wait-sweep.mjs",
+    "net-wait:calibrate": "node node/render/net-wait-calibrate.mjs",
     "activity-refresh": "node node/activity-crawl.mjs",
     "sessions-refresh": "node node/sessions-crawl.mjs",
     "build": "node node/build/commit-rules.mjs --all --kind build",
