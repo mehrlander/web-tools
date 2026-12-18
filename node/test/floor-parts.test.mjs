@@ -18,7 +18,7 @@ const PARTS = floorPartFiles(FAB);
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
+  'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', ...PARTS,
 ]);
 
@@ -44,9 +44,16 @@ test('every FLOOR_PARTS file is a flat component that registers its tab', () => 
 
 test('a FLOOR_PARTS tab mounts on first show, not before', async () => {
   const { host, d } = await mount();
+  const wasGH = window.GH;
   try {
     window.Matters = { list: async () => [{ id: 'm1', title: 'T', why: 'Why one', status: 'open', drafted: true, updated: '2026-12-15', releases: [{ edits: [1, 2] }] }],
-                       href: () => '#docs', page: () => '#page' };
+                       href: () => '#docs', page: () => '#page', edits: () => null };
+    // The tab reads through kits/matter-docket.js: the placement CSV (none
+    // here, so the matter is unplaced) and then the held releases.
+    window.GH = class { async get() { return { text: '' }; } };
+    window.DocReleases = { list: async () => [] };
+    window.WordCounts = { edits: () => [] };
+    window.MatterDocket.clear();
     d._savedToken = () => 'token';
     d.openFloor('new'); await tick(3);
     const box = host.querySelector('[data-fab-floor-page="matters"]');
@@ -60,7 +67,7 @@ test('a FLOOR_PARTS tab mounts on first show, not before', async () => {
     assert.ok(part.querySelector('[data-fab-matter-drafted]'), 'its markup came with it');
     d.openFloor('new'); await tick(2);
     assert.ok(box.querySelector('[data-fab-floor-part="matters"]'), 'stays mounted once shown');
-  } finally { delete window.Matters; host.remove(); await tick(2); }
+  } finally { delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
 });
 
 test('a page that cannot load the file says so in the box', async () => {

@@ -287,6 +287,7 @@ node/render/scenarios/map-test-execution.mjs,,node/render/scenarios,42,driver,,n
 node/render/scenarios/map-tests-compared.mjs,"the Map view's Tests tab with the compared toggle on: the comparison-grain reading under each explained file, and the estate section fed by budget-drs's own file",node/render/scenarios,99,driver,,no,no,no
 node/render/scenarios/map-tests.mjs,the Map view's Tests tab: the test registry rendered live with assertion names expanded,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/map-views.mjs,,node/render/scenarios,30,driver,,no,no,no
+node/render/scenarios/matter-docket.mjs,,node/render/scenarios,66,driver,,no,no,no
 node/render/scenarios/md-diff-fence-marks.mjs,,node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/md-diff-jump.mjs,,node/render/scenarios,74,driver,,no,no,no
 node/render/scenarios/md-diff-keys.mjs,,node/render/scenarios,90,driver,,no,no,no

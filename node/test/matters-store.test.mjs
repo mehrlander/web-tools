@@ -179,7 +179,7 @@ test('the Matters tab scrolls its list inside a bounded page, never the page its
   for (const c of ['h-full', 'flex', 'flex-col', 'overflow-hidden']) assert.ok(cls.includes(c), `the page carries ${c}`);
   assert.ok(!cls.some((c) => c.startsWith('overflow-y-')), 'the page itself does not scroll');
   const part = readFileSync(join(repoRoot, 'lib/alpineComponents/floor-matters.js'), 'utf8');
-  const list = part.match(/<ul [^>]*data-fab-matters-list[^>]*>/s)?.[0];
+  const list = part.match(/<(?:ul|div) [^>]*data-fab-matters-list[^>]*>/s)?.[0];
   const lc = list.match(/class="([^"]+)"/)[1].split(/\s+/);
   for (const c of ['flex-1', 'min-h-0', 'overflow-y-auto']) assert.ok(lc.includes(c), `the list carries ${c}`);
 });

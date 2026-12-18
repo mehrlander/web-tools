@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11022924,
-   "gz": 3207531,
-   "files": 222,
-   "cached": 10975088,
+   "raw": 11069554,
+   "gz": 3220131,
+   "files": 225,
+   "cached": 11021658,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12264389,
-   "gz": 3601216,
-   "files": 264,
-   "cached": 12215803,
+   "raw": 12307318,
+   "gz": 3612860,
+   "files": 266,
+   "cached": 12258672,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3459529,
-    "gz": 1114383,
-    "files": 90
+    "raw": 4431845,
+    "gz": 1421885,
+    "files": 110
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 105,
    "boot": "loader",
    "reach": {
-    "raw": 3396898,
-    "gz": 1093429,
-    "files": 84
+    "raw": 4379541,
+    "gz": 1404893,
+    "files": 105
    }
   },
   {
@@ -467,14 +467,14 @@
    "path": "pages/matter.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 441,
-   "bytes": 27484,
+   "lines": 120,
+   "bytes": 5124,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 1809684,
-    "gz": 600684,
-    "files": 47
+    "raw": 1836493,
+    "gz": 608465,
+    "files": 48
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5339386,
-    "gz": 1711885,
-    "files": 124
+    "raw": 5385956,
+    "gz": 1726267,
+    "files": 127
    },
    "routes": [
     "app"
@@ -1506,17 +1506,17 @@
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 82,
-   "bytes": 6216,
+   "lines": 183,
+   "bytes": 14907,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 6458,
-     "gz": 2392
+     "raw": 15386,
+     "gz": 4784
     },
     "lib": {
-     "raw": 6458,
-     "gz": 2392
+     "raw": 15386,
+     "gz": 4784
     }
    }
   },
@@ -1951,6 +1951,24 @@
     "state/sessions.json",
     "state/watch.json"
    ]
+  },
+  {
+   "path": "lib/alpineComponents/matter-brief.js",
+   "layer": "component",
+   "family": "alpineComponents/matter-brief",
+   "lines": 394,
+   "bytes": 25882,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 26809,
+     "gz": 7781
+    },
+    "lib": {
+     "raw": 26809,
+     "gz": 7781
+    }
+   }
   },
   {
    "path": "lib/alpineComponents/mention.js",
@@ -4078,6 +4096,27 @@
    }
   },
   {
+   "path": "lib/kits/matter-docket.js",
+   "layer": "kit",
+   "family": "alpineComponents/floor-matters",
+   "lines": 137,
+   "bytes": 6959,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 7132,
+     "gz": 2735
+    },
+    "lib": {
+     "raw": 7132,
+     "gz": 2735
+    }
+   },
+   "reads": [
+    "programs/words/research/2026-12-18-matter-docket.csv"
+   ]
+  },
+  {
    "path": "lib/kits/matters.js",
    "layer": "kit",
    "family": "shared:both",
@@ -5682,11 +5721,15 @@
   {
    "path": "lib/kits/word-counts.js",
    "layer": "kit",
-   "family": "shared:pages",
+   "family": "shared:both",
    "lines": 79,
    "bytes": 3589,
    "tests": 1,
    "bundle": {
+    "app": {
+     "raw": 3701,
+     "gz": 1474
+    },
     "lib": {
      "raw": 3701,
      "gz": 1474
@@ -8034,7 +8077,8 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/floor-matters.js"
+    "lib/alpineComponents/floor-matters.js",
+    "lib/kits/matter-docket.js"
    ],
    "head": "lib/alpineComponents/floor-matters.js"
   },
@@ -8202,6 +8246,16 @@
     "lib/alpineComponents/map-repos.js"
    ],
    "head": "lib/alpineComponents/map-repos.js"
+  },
+  {
+   "key": "alpineComponents/matter-brief",
+   "title": "matter-brief",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/matter-brief.js"
+   ],
+   "head": "lib/alpineComponents/matter-brief.js"
   },
   {
    "key": "alpineComponents/mention",
@@ -9020,7 +9074,8 @@
     "lib/kits/sync-status.js",
     "lib/kits/title-tip.js",
     "lib/kits/treemap.js",
-    "lib/kits/user-calls.js"
+    "lib/kits/user-calls.js",
+    "lib/kits/word-counts.js"
    ],
    "head": ""
   },
@@ -9052,8 +9107,7 @@
     "lib/kits/prompt-link.js",
     "lib/kits/shortcut-evidence.js",
     "lib/kits/shorter-payload.js",
-    "lib/kits/url-params.js",
-    "lib/kits/word-counts.js"
+    "lib/kits/url-params.js"
    ],
    "head": ""
   },
@@ -10519,7 +10573,32 @@
   },
   {
    "from": "lib/alpineComponents/floor-matters.js",
-   "to": "lib/kits/matters.js",
+   "to": "lib/alpineComponents/matter-brief.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-matters.js",
+   "to": "lib/alpineComponents/matter-brief.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/floor-matters.js",
+   "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-matters.js",
+   "to": "lib/kits/matter-docket.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-matters.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-matters.js",
+   "to": "lib/kits/word-counts.js",
    "kind": "loads"
   },
   {
@@ -10940,6 +11019,26 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/kits/work-declarations.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/alpineComponents/user-call-form.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/matters.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/word-counts.js",
    "kind": "loads"
   },
   {
@@ -12118,6 +12217,16 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/matter-docket.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/matter-docket.js",
+   "to": "lib/kits/matters.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/md-diff.js",
    "to": "lib/kits/guide-render.js",
    "kind": "loads"
@@ -12984,8 +13093,13 @@
   },
   {
    "from": "pages/matter.html",
-   "to": "lib/alpineComponents/user-call-form.js",
+   "to": "lib/alpineComponents/matter-brief.js",
    "kind": "loads"
+  },
+  {
+   "from": "pages/matter.html",
+   "to": "lib/alpineComponents/matter-brief.js",
+   "kind": "mounts"
   },
   {
    "from": "pages/matter.html",
@@ -15020,9 +15134,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10967692,
-    "gz": 3311141,
-    "files": 221
+    "raw": 11014262,
+    "gz": 3325523,
+    "files": 224
    }
   },
   {
