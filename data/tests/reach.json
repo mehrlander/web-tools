@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "a269e36393ef81e4bb35b3c18dd26111cdf69778",
-    "head_sha": "a269e36393ef81e4bb35b3c18dd26111cdf69778",
+    "checkout_sha": "c5fb786d98e51b549d3cd53ec2a9be5bb869bdbd",
+    "head_sha": "c5fb786d98e51b549d3cd53ec2a9be5bb869bdbd",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-18T00:00:21.433Z",
+  "finished_at": "2026-12-18T00:10:31.370Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -1243,9 +1243,12 @@
         "app/index.html",
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
+        "lib/kits/claude-mark.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/link-route.js",
         "lib/kits/repo-address.js",
+        "lib/kits/repo-mark.js",
         "lib/kits/search-groups.js",
         "lib/kits/traffic.js",
         "node/repo-root.mjs",
@@ -1255,7 +1258,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/app-routes.test.mjs",
@@ -18712,6 +18721,7 @@
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
         "lib/gh-api.js",
+        "lib/gh-fetch.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/claude-mark.js",
         "lib/kits/csv.js",
