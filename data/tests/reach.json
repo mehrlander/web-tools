@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "73c14e0fbe2253b324b2790a4ec19b26f80a1fc7",
-    "head_sha": "73c14e0fbe2253b324b2790a4ec19b26f80a1fc7",
+    "checkout_sha": "4598f0d684597a7845f177fc1fadb94ece02ce82",
+    "head_sha": "4598f0d684597a7845f177fc1fadb94ece02ce82",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-18T08:54:26.907Z",
+  "finished_at": "2026-12-18T09:30:13.286Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -13708,6 +13708,7 @@
         "lib/kits/repo-sessions-cache.js",
         "lib/kits/surface.js",
         "lib/kits/traffic.js",
+        "lib/kits/watch-feed.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/estate-standing-sessions.test.mjs"
