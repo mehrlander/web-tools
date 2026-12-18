@@ -343,13 +343,8 @@ test('an aim from the launcher menu docks the card in the Notes tab and shows it
   await tick(2);
 });
 
-test('with nothing selected, a tap on the launcher waits to open the ring and a second tap opens the drawer', async () => {
+test('with nothing selected, a tap on the launcher opens the drawer at once', async () => {
   d.dropSelOffer();
-  d.onDown(press());
-  d.onUp(press());
-  await tick(2);
-  assert.equal(d.radial, false);
-  assert.equal(d.tapWait, true);
   d.onDown(press());
   d.onUp(press());
   await tick(2);

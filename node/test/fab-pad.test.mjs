@@ -159,8 +159,9 @@ test('a press aimed from inside the FAB goes to the page instead', async () => {
 });
 
 // A walkthrough's dock keeps a slot for the launcher (kits/look.js); the
-// launcher stands in it, opens the sidebar on a tap as anywhere, and a drag
-// out of it ends the walkthrough and leaves the launcher where it was dropped.
+// launcher stands in it, opens the sidebar on a tap and the ring on a long
+// press as anywhere, and a drag out of it ends the walkthrough and leaves the
+// launcher where it was dropped.
 test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends the walkthrough', async () => {
   const { d, host } = await mountFab();
   const root = doc.documentElement;
@@ -187,24 +188,19 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.onDown(ev('pointerdown', 162, 670));
     assert.equal(d.docked, true, 'a press alone leaves the launcher in the slot');
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    assert.equal(d.radial, false, 'a tap waits for a second one');
-    await new Promise(r => window.setTimeout(r, d.DOUBLE_TAP_MS + 20));
-    assert.equal(d.radial, true, 'then opens the ring, as anywhere');
-    d.closeRadial(); d._tapAt = 0;
-    d.onDown(ev('pointerdown', 162, 670));
-    d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    d.onDown(ev('pointerdown', 162, 670));
-    d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    assert.equal(d.open, true, 'and a second the sidebar');
+    assert.equal(d.open, true, 'a tap opens the sidebar, as anywhere');
+    assert.equal(d.radial, false);
     assert.equal(d.docked, true, 'and the launcher stays in the slot');
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     await new Promise(r => window.setTimeout(r, d.LONG_PRESS + 50));
     assert.equal(d._lpFired, true, 'a long press fires');
+    assert.equal(d.radial, true, 'and opens the ring');
     assert.equal(d.docked, true, 'with the launcher still in the dock');
     d.onUp(ev('pointercancel', 162, 670)); await tick(2);
     assert.equal(d.docked, true, 'and a cancelled release leaves it there');
-    assert.equal(d.radial, false, 'the release is not a tap');
+    assert.equal(d.open, false, 'the release is not a tap');
+    d.closeRadial();
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     d.onMove(ev('pointermove', 294, 392));
@@ -221,6 +217,82 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     root.removeAttribute('data-look-open'); await tick(2); await frames(2);
     assert.equal(d.docked, false);
     assert.deepEqual([d.x, d.y], [-50, -60], 'back to where it stood before the walkthrough');
+  } finally { window.Look = was; slot.remove(); root.removeAttribute('data-look-open'); host.remove(); }
+});
+
+// In the dock the ring is a fan above the launcher, 10 to 2 o'clock, and the
+// arrow pad's circle is an X that ends the walkthrough (the owner, 2026-12-18).
+test('in a walkthrough\'s dock the long press opens a fan above the launcher, with an X that ends the walkthrough', async () => {
+  const { d, host } = await mountFab();
+  const root = doc.documentElement;
+  const slot = doc.createElement('div');
+  slot.setAttribute('data-look-fab-slot', '');
+  let at = { left: 180, top: 700 };
+  slot.getBoundingClientRect = () => ({ left: at.left, top: at.top, width: 44, height: 40 });
+  doc.body.append(slot);
+  const was = window.Look;
+  let stopped = 0;
+  window.Look = { stop: () => { stopped++; slot.remove(); root.removeAttribute('data-look-open'); } };
+  const wrap = host.querySelector('[data-fab-wrap]');
+  wrap.getBoundingClientRect = () => d.docked
+    ? { left: d.lookSlot.left, top: d.lookSlot.top, width: 40, height: 40 }
+    : { left: window.innerWidth - d.HOME - 56 + d.x, top: window.innerHeight - d.HOME - 56 + d.yShown, width: 56, height: 56 };
+  const frames = (n) => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : window.requestAnimationFrame(f)); window.requestAnimationFrame(f); });
+  try {
+    d.x = -50; d.y = -60;
+    root.setAttribute('data-look-open', ''); await tick(2); await frames(3);
+    assert.equal(d.docked, true);
+    d.onDown(ev('pointerdown', 202, 720));
+    await new Promise(r => window.setTimeout(r, d.LONG_PRESS + 50));
+    d.onUp(ev('pointerup', 202, 720)); await tick(2);
+    assert.equal(d.radial, true, 'the long press opens the ring in the dock');
+    const items = d.radialItems, keys = items.map(r => r.key);
+    assert.equal(keys.join(), 'floor,paste,note,exit', 'floor, Paste, Note, and the X in the pad\'s place');
+    assert.ok(!keys.includes('pad'), 'no arrow pad: the walkthrough has its own arrows');
+    for (const r of items) assert.ok(r.dy < 0, r.key + ' sits above the launcher');
+    const degs = items.map(r => r.deg);
+    assert.equal(Math.round((degs[0] + degs.at(-1)) / 2), 270, 'the fan is centred straight up');
+    assert.ok(Math.abs(degs[0] - 210) <= 1 && Math.abs(degs.at(-1) - 330) <= 1, 'from 10 to 2 o\'clock');
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++)
+      assert.ok(Math.hypot(items[i].dx - items[j].dx, items[i].dy - items[j].dy) >= 2 * d.RADIAL_HALF, `${items[i].key} and ${items[j].key} overlap`);
+    assert.equal(d.radialShift.dx + ',' + d.radialShift.dy, '0,0', 'with room on both sides and no dock measured, no shift');
+    // Over a measured dock bar the fan lifts until its lowest circles clear it.
+    d.closeRadial();
+    d._lastDock = { left: 100, top: 698, width: 200, height: 70 };
+    d.openRadial(); await tick(2);
+    const cy = d.lookSlot.top + 20, low = Math.max(...d.radialItems.map(r => r.dy));
+    assert.ok(d.radialShift.dy < 0, 'the fan lifts off the dock bar');
+    assert.ok(cy + low + d.radialShift.dy + d.RADIAL_HALF <= 698 - 6, 'and its lowest circle clears the bar by 6px');
+    const x = host.querySelector('[data-fab-radial-item="exit"]');
+    assert.ok(x && x.querySelector('.ph-x'), 'the X is drawn');
+    assert.equal(x.getAttribute('aria-label'), 'End the walkthrough');
+    x.click(); await tick(2); await frames(2);
+    assert.equal(stopped, 1, 'the X ends the walkthrough, as the drag out does');
+    assert.equal(d.radial, false, 'and puts the ring away');
+    assert.equal(d.docked, false);
+    assert.deepEqual([d.x, d.y], [-50, -60], 'the launcher goes back where it stood before the walkthrough');
+    // More circles widen the fan rather than crowd it; near a side it shifts.
+    doc.body.append(slot); at = { left: 4, top: 700 };
+    root.setAttribute('data-look-open', ''); await tick(2); await frames(3);
+    d.pageMenu = [{ label: 'One', place: 'radial', run() {} }, { label: 'Two', place: 'radial', run() {} }];
+    d.readPageMenu = () => {};
+    d.openRadial(); await tick(2);
+    const wide = d.radialItems;
+    assert.equal(wide.length, 6);
+    assert.equal(wide.at(-1).key, 'exit', 'the X keeps the right end');
+    for (let i = 0; i < wide.length; i++) for (let j = i + 1; j < wide.length; j++)
+      assert.ok(Math.hypot(wide[i].dx - wide[j].dx, wide[i].dy - wide[j].dy) >= 2 * d.RADIAL_HALF, `${wide[i].key} and ${wide[j].key} overlap`);
+    assert.ok(d.radialShift.dx > 0, 'against the left edge the fan shifts in');
+    const cx = d.lookSlot.left + 20;
+    for (const r of wide) assert.ok(cx + r.dx + d.radialShift.dx - d.RADIAL_HALF >= 6, r.key + ' clears the left edge');
+    d.closeRadial();
+    // Dragged near the top, the fan opens downward.
+    at = { left: 180, top: 10 }; await frames(3);
+    d.pageMenu = [];
+    d.openRadial(); await tick(2);
+    assert.equal(d.radialFanDown, true);
+    for (const r of d.radialItems) assert.ok(r.dy > 0, r.key + ' opens below a dock at the top');
+    d.closeRadial();
   } finally { window.Look = was; slot.remove(); root.removeAttribute('data-look-open'); host.remove(); }
 });
 
