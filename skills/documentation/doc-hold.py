@@ -41,6 +41,11 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py orphans [--days N] [--repos DIR] [--json] [--store D]
     doc-hold.py matter assign HOLD (--matter ID[,ID] | --new-matter TITLE --matter-why WHY) [--store D]
     doc-hold.py matter close ID released|dropped NOTE [--store D]
+    doc-hold.py matter file --title T --why W --condition TEXT --spot PASSAGE [--spot ...]
+                    --taken "PLACE: WHY" [--not-taken "PLACE: WHY" ...] [--note ID | --annotation ID]
+                    [--needs ID[,ID]] [--store D]
+    doc-hold.py matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" ... [--store D]
+    doc-hold.py matter frame --json FILE [--store D]
 """
 import importlib.util
 import io
@@ -1091,7 +1096,7 @@ def cmd_matters(argv, store_dir):
     status_of = release_status(store)
     for m in rows:
         live, gone = MT.counts(m, status_of)
-        mark = " drafted" if m.get("drafted") else ""
+        mark = (" drafted" if m.get("drafted") else "") + (" filed" if not m.get("releases") else "")
         tail = f"; {gone['edits']} edit(s) in {gone['docs']} closed hold(s)" if gone["docs"] else ""
         print(f"{m['id']} [{m.get('status')}{mark}, {live['docs']} doc(s), {live['edits']} edit(s){tail}] "
               f"{m.get('title')}\n    {m.get('why')}")
@@ -1508,7 +1513,102 @@ def cmd_matter(argv, store_dir):
         store.write_many(store.matter_files([m]), f"matter {mid}: {status}\n\n{note.strip()}")
         print(f"Matter: {mid} is now {status}")
         return
-    sys.exit("doc-hold: matter assign|close ...")
+    if sub in ("file", "frame"):
+        return cmd_matter_frame(argv, store_dir, sub)
+    sys.exit("doc-hold: matter assign|close|file|frame ...")
+
+
+def frame_flags(argv):
+    """The framing flags of matter file and matter frame: --condition TEXT,
+    --spot PASSAGE (repeated), --taken "PLACE: WHY" and --not-taken
+    "PLACE: WHY" (repeated, in the order considered). Returns (argv left,
+    {field: value} for the flags given)."""
+    out, rest, i = {}, [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--condition", "--spot", "--taken", "--not-taken") and i + 1 < len(argv):
+            v = argv[i + 1].strip()
+            if a == "--condition":
+                out["condition"] = v
+            elif a == "--spot":
+                out.setdefault("spot", []).append(v)
+            else:
+                place, sep, why = v.partition(": ")
+                if not sep:
+                    sys.exit(f'doc-hold: {a} takes "PLACE: WHY", got {v!r}')
+                out.setdefault("placements", []).append(
+                    {"place": place.strip(), "taken": a == "--taken", "why": why.strip()})
+            i += 2
+            continue
+        rest.append(a)
+        i += 1
+    return rest, out
+
+
+def cmd_matter_frame(argv, store_dir, sub):
+    """matter file --title T --why W FRAMING [--note ID | --annotation ID]
+    [--needs ID[,ID]]: file a matter before any wording exists, with its
+    condition, spot and placements, linked to the note or annotate/1 note
+    it came from.
+    matter frame ID FRAMING | matter frame --json FILE: add or replace the
+    framing of existing matters; FILE maps matter id to {condition, spot,
+    placements}, all written in one commit."""
+    argv, jfile = UC.flag(argv, "--json")
+    argv, title = UC.flag(argv, "--title")
+    argv, why = UC.flag(argv, "--why")
+    argv, note = UC.flag(argv, "--note")
+    argv, ann = UC.flag(argv, "--annotation")
+    argv, needs = UC.flag(argv, "--needs")
+    argv, fr = frame_flags(argv)
+    store = HoldStore(store_dir)
+    ms = store.matters()
+    now = UC.stamp()
+    if sub == "file":
+        if not (title and why):
+            sys.exit("doc-hold: matter file --title TITLE --why WHY --condition TEXT --spot PASSAGE "
+                     '--taken "PLACE: WHY" [--not-taken "PLACE: WHY"] [--note ID | --annotation ID]')
+        links = {}
+        if note:
+            if not any(n.get("id") == note for n in store.notes()):
+                sys.exit(f"doc-hold: no note {note} in the notes store")
+            links["note"] = note
+        if ann:
+            links["annotation"] = ann
+        m = {"schema": MT.SCHEMA, "id": MT.mint(title), "title": title.strip(), "why": why.strip(), "status": "open",
+             "created": now, "updated": now, "drafted": True, "releases": [], "sessions": [], **fr}
+        if links:
+            m["links"] = links
+        if needs:
+            m["needs"] = [x.strip() for x in needs.split(",") if x.strip()]
+            missing = [x for x in m["needs"] if x not in ms]
+            if missing:
+                sys.exit(f"doc-hold: --needs names no matter {', '.join(missing)}")
+        if not MT.filed(m):
+            sys.exit("doc-hold: a filed matter needs --condition, at least one --spot and at least one --taken or --not-taken")
+        changed = [m]
+        msg = f"matter {m['id']}: filed"
+    else:
+        if jfile:
+            want = json.loads(Path(jfile).read_text(encoding="utf-8"))
+        elif len(argv) > 3 and fr:
+            want = {argv[3]: fr}
+        else:
+            sys.exit('doc-hold: matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" | matter frame --json FILE')
+        changed = []
+        for mid, f in want.items():
+            if mid not in ms:
+                sys.exit(f"doc-hold: no matter {mid} in the store")
+            extra = set(f) - {"condition", "spot", "placements"}
+            if extra:
+                sys.exit(f"doc-hold: {mid}: frame sets condition, spot and placements only, not {', '.join(sorted(extra))}")
+            changed.append({**ms[mid], **f, "updated": now})
+        msg = f"matters framed: {len(changed)}" if len(changed) > 1 else f"matter {changed[0]['id']}: framed"
+    errs = [f"matter {m['id']}: {x}" for m in changed for x in MT.errors(m)]
+    if errs:
+        sys.exit("doc-hold: " + "; ".join(errs))
+    store.write_many(store.matter_files(changed), msg)
+    for m in changed:
+        print(f"Matter: {m['id']} ({m['status']}): {m['title']}")
 
 
 def main(argv):
