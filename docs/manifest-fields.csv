@@ -105,6 +105,11 @@ checking.execution[].checks,array,app,,no,Optional explanations of individual ch
 checking.execution[].checks[].path,string,app,,yes,Repository-relative path of the explained check.
 checking.execution[].checks[].purpose,string,app,,yes,The behavior or observed failure that this check protects against.
 surface,string|array,app,,,"Path or paths to .surface files in this repo, surfaced under a per-repo section of the Stage's Saved pane and as a chip on the repo's card. Read-only in the estate."
+standing,array,app,,,"The standing sessions no program owns, each a long-running claude.ai session the owner keeps for a concern of its own. The Sessions list in the Activity view draws them as the Other standing sessions group, after the programs' standing sessions, and groups the sessions each one started under it. Read from web-tools-private only, as `programs` is."
+standing[].session,string,app,,yes,"The session's claude.ai id, as session_<id>: the whole test of membership. An entry without one is ignored."
+standing[].name,string,app,,no,"The entry's key, lowercase. Defaults to the session id."
+standing[].label,string,app,,no,"Display name, where the session index carries no title for the session. Defaults to the name."
+standing[].emoji,string,app,,no,"The glyph drawn beside the label."
 stage,object,app,,,A staged-files list and default transfer destinations the repo declares for itself.
 stage.files,array,app,,no,"Bare paths or qualified 'owner/repo[@ref]:path' refs. Seeded into the stage only when it is otherwise empty, so a working set the user built always wins. The app reads it and never writes it back."
 stage.targets,array,app,,no,"Default transfer destinations as 'owner/repo:dir' strings, offered in the Copy-to-repo field."

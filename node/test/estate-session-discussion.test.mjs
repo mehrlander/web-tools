@@ -75,7 +75,7 @@ test('Discussion reach never excludes the pane metadata when the index reports a
   assert.equal(data.sessionQueryCount, '2 of 6');
 });
 
-test('Discussion keeps repo, state, topic and ordered list filters strict in list, table and deck', async () => {
+test('Discussion keeps repo, state and ordered list filters strict in list, table and deck, and the topic in the table', async () => {
   const { data, window } = estate();
   data.sessionRows_ = data.sessionRows_.map(r => ({ ...r,
     topics: r.id === 'aaaa1111' ? ['routing'] : [],
@@ -95,8 +95,12 @@ test('Discussion keeps repo, state, topic and ordered list filters strict in lis
   assert.equal(data.sessionStates.find(r => r.key === 'closed').count, 0);
   assert.equal(data.grainRows.length, 0);
   data.sessionStateFilter = '';
+  // A topic narrows the Table only; the Cards list ignores it (2026-12-18).
   window.__app.sessionTopicSpec = 'routing';
+  data.sessionTab = 'table';
   assert.deepEqual(ids(data.sessionDeckRows), ['aaaa1111']);
+  data.sessionTab = 'list';
+  assert.deepEqual(ids(data.sessionDeckRows), ['aaaa1111', 'bbbb2222', 'eeee5555']);
   window.__app.sessionTopicSpec = '';
   window.__app.sessionListSpec = 'eeee5555,aaaa1111,ffff6666';
   data.sessionScope = 'list';

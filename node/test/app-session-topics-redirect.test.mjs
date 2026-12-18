@@ -34,3 +34,24 @@ test('a Gemini address and other Sessions tabs pass unchanged', () => {
   const g = makeShell({ search: '?view=sessions&tab=gemini&order=area' }).shell.parseUrl();
   assert.deepEqual([g.tab, g.order], ['gemini', 'area']);
 });
+
+// The Programs tab retired on 2026-12-18 into the Sessions list's Programs
+// group, and the list stopped narrowing by topic (the owner: "relieve the
+// topics"); the Table still narrows by one.
+test('?view=sessions&tab=programs opens the list', () => {
+  const { shell } = makeShell({ search: '?view=sessions&tab=programs' });
+  const u = shell.parseUrl();
+  assert.equal(u.view, 'sessions');
+  assert.ok(!u.tab || u.tab === 'list', 'no tab, or the list');
+  assert.ok(['', 'list'].includes(shell.sessionTab), 'the shell boots on the list');
+});
+
+for (const search of ['?view=sessions&topic=routing', '?view=sessions&tab=list&topic=routing']) {
+  test(`${search} opens the Table narrowed to the topic`, () => {
+    const { shell } = makeShell({ search });
+    const u = shell.parseUrl();
+    assert.equal(u.tab, 'table');
+    assert.equal(shell.sessionTab, 'table');
+    assert.equal(shell.sessionTopicSpec, 'routing');
+  });
+}

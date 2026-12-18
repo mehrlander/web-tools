@@ -652,10 +652,10 @@ test('a second tap while the first is still reading is dropped', async () => {
 //   THE FAR END OF THE HANDOFF IS HERE. A paste taken anywhere else arrives as
 //   parked flavors, and nothing else on this page reads them.
 
-test('the app declares its header as a toggle the launcher\'s long press flips, and contributes no menu row', () => {
-  // The long press on the launcher shows or hides the header (the owner,
-  // 2026-12-10: "Like full screen mode"), reading the toggles entry keyed
-  // 'header'. The app's `menu` row for the same switch went with the
+test('the app declares its header as a toggle the launcher\'s ring flips, and contributes no menu row', () => {
+  // The launcher shows or hides the header (the owner, 2026-12-10: "Like full
+  // screen mode"), reading the toggles entry keyed 'header': by the long press
+  // until 2026-12-18, by the ring's header circle since. The app's `menu` row for the same switch went with the
   // long-press menu. The paste never was the app's to contribute: it is
   // built into the fab, and a contributed copy would show twice.
   const { shell } = makeShell({ browserStore: { repo: '' } });

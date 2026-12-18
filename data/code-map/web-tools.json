@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11011104,
-   "gz": 3203834,
+   "raw": 11022924,
+   "gz": 3207531,
    "files": 222,
-   "cached": 10963268,
+   "cached": 10975088,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12252547,
-   "gz": 3597066,
+   "raw": 12264389,
+   "gz": 3601216,
    "files": 264,
-   "cached": 12203961,
+   "cached": 12215803,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12178,
-   "bytes": 730790,
+   "lines": 12194,
+   "bytes": 731747,
    "tests": 105,
    "reads": [
     "docs/README.md",
@@ -210,7 +210,7 @@
    "family": "pages:prebuild",
    "lines": 46,
    "bytes": 2212,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild",
    "reach": {
     "raw": 315389,
@@ -222,13 +222,13 @@
    "path": "pages/compression-helper.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 89,
-   "bytes": 3922,
+   "lines": 90,
+   "bytes": 3960,
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3456226,
-    "gz": 1113025,
+    "raw": 3459529,
+    "gz": 1114383,
     "files": 90
    }
   },
@@ -402,8 +402,8 @@
    "tests": 105,
    "boot": "loader",
    "reach": {
-    "raw": 3393617,
-    "gz": 1092318,
+    "raw": 3396898,
+    "gz": 1093429,
     "files": 84
    }
   },
@@ -469,7 +469,7 @@
    "family": "pages:prebuild",
    "lines": 441,
    "bytes": 27484,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild",
    "reach": {
     "raw": 1809684,
@@ -500,8 +500,8 @@
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 20837,
-    "gz": 8435,
+    "raw": 21247,
+    "gz": 8617,
     "files": 3
    },
    "reads": [
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5336105,
-    "gz": 1710774,
+    "raw": 5339386,
+    "gz": 1711885,
     "files": 124
    },
    "routes": [
@@ -1132,13 +1132,13 @@
    "path": "lib/alpineComponents/compress-input-cm.js",
    "layer": "component",
    "family": "alpineComponents/compress-input-cm",
-   "lines": 222,
-   "bytes": 8550,
+   "lines": 220,
+   "bytes": 8446,
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 8898,
-     "gz": 2671
+     "raw": 8771,
+     "gz": 2832
     }
    }
   },
@@ -1146,13 +1146,13 @@
    "path": "lib/alpineComponents/compress-output.js",
    "layer": "component",
    "family": "alpineComponents/compress-output",
-   "lines": 177,
-   "bytes": 7665,
+   "lines": 178,
+   "bytes": 7808,
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 8004,
-     "gz": 2784
+     "raw": 8153,
+     "gz": 2870
     }
    }
   },
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13395,
-   "bytes": 859411,
+   "lines": 13499,
+   "bytes": 866018,
    "tests": 49,
    "bundle": {
     "app": {
-     "raw": 878019,
-     "gz": 249752
+     "raw": 884746,
+     "gz": 252053
     },
     "lib": {
-     "raw": 878019,
-     "gz": 249752
+     "raw": 884746,
+     "gz": 252053
     }
    },
    "reads": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15569,
-   "bytes": 979351,
+   "lines": 15613,
+   "bytes": 982580,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1001397,
-     "gz": 277373
+     "raw": 1004678,
+     "gz": 278484
     },
     "lib": {
-     "raw": 1001397,
-     "gz": 277373
+     "raw": 1004678,
+     "gz": 278484
     }
    },
    "reads": [
@@ -2042,17 +2042,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 4078,
-   "bytes": 292905,
+   "lines": 4097,
+   "bytes": 294288,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 300088,
-     "gz": 77434
+     "raw": 301490,
+     "gz": 77756
     },
     "lib": {
-     "raw": 300088,
-     "gz": 77434
+     "raw": 301490,
+     "gz": 77756
     }
    },
    "reads": [
@@ -3642,17 +3642,17 @@
    "path": "lib/kits/format-id.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 59,
-   "bytes": 2452,
+   "lines": 66,
+   "bytes": 2854,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 2548,
-     "gz": 1159
+     "raw": 2958,
+     "gz": 1341
     },
     "lib": {
-     "raw": 2548,
-     "gz": 1159
+     "raw": 2958,
+     "gz": 1341
     }
    }
   },
@@ -5667,7 +5667,7 @@
    "family": "shared:app",
    "lines": 213,
    "bytes": 12142,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 12418,
@@ -6010,6 +6010,15 @@
    "invocation": "ci:workflow_dispatch+pull_request"
   },
   {
+   "path": ".github/workflows/net-wait.yml",
+   "layer": "script",
+   "family": "scripts:.github/workflows",
+   "lines": 78,
+   "bytes": 2737,
+   "tests": 0,
+   "invocation": "ci:workflow_dispatch"
+  },
+  {
    "path": ".github/workflows/page-measures.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
@@ -6283,8 +6292,8 @@
    "path": "node/build/pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 155,
-   "bytes": 8027,
+   "lines": 161,
+   "bytes": 8237,
    "tests": 3,
    "invocation": "npm:pages-shots"
   },
@@ -6544,8 +6553,8 @@
    "path": "node/render/boot-stats.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 72,
-   "bytes": 3656,
+   "lines": 101,
+   "bytes": 5351,
    "tests": 1,
    "invocation": "imported"
   },
@@ -6553,8 +6562,8 @@
    "path": "node/render/boot-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 140,
-   "bytes": 6727,
+   "lines": 160,
+   "bytes": 8144,
    "tests": 1,
    "invocation": "imported"
   },
@@ -6652,8 +6661,8 @@
    "path": "node/render/measure.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 177,
-   "bytes": 10152,
+   "lines": 190,
+   "bytes": 11019,
    "tests": 0,
    "invocation": "imported"
   },
@@ -6664,6 +6673,33 @@
    "lines": 103,
    "bytes": 5615,
    "tests": 0,
+   "invocation": "imported"
+  },
+  {
+   "path": "node/render/net-wait-calibrate.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 58,
+   "bytes": 3230,
+   "tests": 0,
+   "invocation": "npm:net-wait:calibrate"
+  },
+  {
+   "path": "node/render/net-wait-sweep.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 262,
+   "bytes": 16264,
+   "tests": 1,
+   "invocation": "npm:net-wait"
+  },
+  {
+   "path": "node/render/net-wait.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 297,
+   "bytes": 14990,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -6679,8 +6715,8 @@
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 139,
-   "bytes": 7409,
+   "lines": 128,
+   "bytes": 6859,
    "tests": 0,
    "invocation": "npm:page-measures"
   },
@@ -6708,7 +6744,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 276,
+   "tests": 277,
    "invocation": "imported"
   },
   {
@@ -9066,6 +9102,7 @@
     ".github/workflows/desktop.yml",
     ".github/workflows/doc-route.yml",
     ".github/workflows/errand-browser.yml",
+    ".github/workflows/net-wait.yml",
     ".github/workflows/page-measures.yml",
     ".github/workflows/progress-digest.yml",
     ".github/workflows/refresh-derived.yml",
@@ -9171,6 +9208,9 @@
     "node/render/live-proxy.mjs",
     "node/render/measure.mjs",
     "node/render/net-harness.mjs",
+    "node/render/net-wait-calibrate.mjs",
+    "node/render/net-wait-sweep.mjs",
+    "node/render/net-wait.mjs",
     "node/render/netlog.mjs",
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
@@ -12619,6 +12659,11 @@
   },
   {
    "from": "pages/compression-helper.html",
+   "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/compression-helper.html",
    "to": "lib/vanilla-bundle.js",
    "kind": "loads"
   },
@@ -13803,6 +13848,11 @@
    "kind": "calls"
   },
   {
+   "from": ".github/workflows/net-wait.yml",
+   "to": "node/render/net-wait-sweep.mjs",
+   "kind": "calls"
+  },
+  {
    "from": ".github/workflows/page-measures.yml",
    "to": "node/render/page-measures.mjs",
    "kind": "calls"
@@ -14518,6 +14568,46 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/render/net-wait.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/build/pages-shots.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/net-wait.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/netlog.mjs",
    "to": "node/render/chromium.mjs",
    "kind": "calls"
@@ -14530,6 +14620,11 @@
   {
    "from": "node/render/netlog.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/page-measures.mjs",
+   "to": "node/build/pages-shots.mjs",
    "kind": "calls"
   },
   {
@@ -14930,8 +15025,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10955872,
-    "gz": 3307225,
+    "raw": 10967692,
+    "gz": 3311141,
     "files": 221
    }
   },
@@ -15009,8 +15104,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5789900,
-    "gz": 1802529,
+    "raw": 5796627,
+    "gz": 1804830,
     "files": 110
    }
   },
@@ -15034,8 +15129,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5789900,
-    "gz": 1802529,
+    "raw": 5796627,
+    "gz": 1804830,
     "files": 110
    }
   },
@@ -15108,8 +15203,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4745869,
-    "gz": 1434396,
+    "raw": 4747271,
+    "gz": 1434718,
     "files": 91
    }
   },
@@ -15132,8 +15227,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2978243,
-    "gz": 949553,
+    "raw": 2979645,
+    "gz": 949875,
     "files": 69
    }
   },
