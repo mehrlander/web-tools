@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "3d823e1b399f61b4d0ec79eb5e8ecbe27d7efd8e",
-    "head_sha": "3d823e1b399f61b4d0ec79eb5e8ecbe27d7efd8e",
+    "checkout_sha": "3b4a52894656dc63de20cda961622466bb562c09",
+    "head_sha": "3b4a52894656dc63de20cda961622466bb562c09",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-18T18:57:03.449Z",
+  "finished_at": "2026-12-18T19:02:03.741Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
