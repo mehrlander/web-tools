@@ -6010,6 +6010,15 @@
    "invocation": "ci:workflow_dispatch+pull_request"
   },
   {
+   "path": ".github/workflows/net-wait.yml",
+   "layer": "script",
+   "family": "scripts:.github/workflows",
+   "lines": 79,
+   "bytes": 2728,
+   "tests": 0,
+   "invocation": "ci:workflow_dispatch+schedule"
+  },
+  {
    "path": ".github/workflows/page-measures.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
@@ -6283,8 +6292,8 @@
    "path": "node/build/pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 155,
-   "bytes": 8027,
+   "lines": 161,
+   "bytes": 8237,
    "tests": 3,
    "invocation": "npm:pages-shots"
   },
@@ -6667,6 +6676,33 @@
    "invocation": "imported"
   },
   {
+   "path": "node/render/net-wait-calibrate.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 58,
+   "bytes": 3230,
+   "tests": 0,
+   "invocation": "npm:net-wait:calibrate"
+  },
+  {
+   "path": "node/render/net-wait-sweep.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 262,
+   "bytes": 16264,
+   "tests": 1,
+   "invocation": "npm:net-wait"
+  },
+  {
+   "path": "node/render/net-wait.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 297,
+   "bytes": 14990,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/netlog.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -6708,7 +6744,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 276,
+   "tests": 277,
    "invocation": "imported"
   },
   {
@@ -9066,6 +9102,7 @@
     ".github/workflows/desktop.yml",
     ".github/workflows/doc-route.yml",
     ".github/workflows/errand-browser.yml",
+    ".github/workflows/net-wait.yml",
     ".github/workflows/page-measures.yml",
     ".github/workflows/progress-digest.yml",
     ".github/workflows/refresh-derived.yml",
@@ -9171,6 +9208,9 @@
     "node/render/live-proxy.mjs",
     "node/render/measure.mjs",
     "node/render/net-harness.mjs",
+    "node/render/net-wait-calibrate.mjs",
+    "node/render/net-wait-sweep.mjs",
+    "node/render/net-wait.mjs",
     "node/render/netlog.mjs",
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
@@ -13798,6 +13838,11 @@
    "kind": "calls"
   },
   {
+   "from": ".github/workflows/net-wait.yml",
+   "to": "node/render/net-wait-sweep.mjs",
+   "kind": "calls"
+  },
+  {
    "from": ".github/workflows/page-measures.yml",
    "to": "node/render/page-measures.mjs",
    "kind": "calls"
@@ -14510,6 +14555,46 @@
   {
    "from": "node/render/net-harness.mjs",
    "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/render/net-wait.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-calibrate.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/build/pages-shots.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/render/net-wait.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-wait-sweep.mjs",
+   "to": "node/repo-root.mjs",
    "kind": "calls"
   },
   {

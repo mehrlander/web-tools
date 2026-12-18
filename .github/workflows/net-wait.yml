@@ -1,0 +1,78 @@
+name: Network wait
+
+# How long each page waits on GitHub, estimated: node/render/net-wait-sweep.mjs
+# loads app/index.html and every page pages-shots shoots in headless Chromium,
+# records each page's api.github.com calls, and turns their count, chain depth
+# and bytes into an estimated wait with the latency table in
+# data/net-wait/latency.json. The report is the run's job summary and its
+# `net-wait` artifact (report.md and report.json).
+#
+# NO API CALL LEAVES THE RUNNER. The sweep sets SHOT_NO_LIVE_API=1, so every
+# call no local rule answers gets a local 404, and it exits 3 if its
+# render-api tally shows any call sent to GitHub. No token is used; the
+# workflow's own GITHUB_TOKEN is not passed to the sweep.
+#
+# What this runner cannot see: web-tools-private is not checked out beside
+# this repository here, so the private store's reads are answered 404 and
+# counted as Unanswered, and the pages that read it show less than the owner's
+# browser makes. A local run beside a web-tools-private checkout is the
+# fuller one (`npm run net-wait -- --all`).
+#
+# Nightly as well as on demand: the figures move with every page change, and
+# a nightly report is the record to read a change against. Report only: the
+# estimate never fails the job; it goes red only when the sweep itself breaks
+# or a call left the runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: 'Pages to measure (space-separated); empty measures every page'
+        required: false
+        default: ''
+  schedule:
+    - cron: '17 10 * * *'   # 10:17 UTC daily, 02:17 Pacific
+
+permissions:
+  contents: read
+
+concurrency:
+  group: net-wait
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    # Pinned as page-measures.yml pins it: ubuntu-latest resolved to 26.04 by
+    # 2026-10-23, where Playwright 1.56 cannot install its browsers.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: npm install
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The input reaches the shell as a variable, never as workflow text, and
+      # splits on spaces into page names.
+      - name: Measure the pages
+        env:
+          PAGES: ${{ inputs.pages }}
+        run: |
+          set -f
+          node node/render/net-wait-sweep.mjs ${PAGES:---all} --jobs 3 --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: net-wait
+          path: node/.preview/net-wait/
+          if-no-files-found: ignore
