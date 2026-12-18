@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10976180,
-   "gz": 3193794,
+   "raw": 10977239,
+   "gz": 3194082,
    "files": 222,
-   "cached": 10928344,
+   "cached": 10929403,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12217623,
-   "gz": 3587588,
+   "raw": 12218682,
+   "gz": 3587862,
    "files": 264,
-   "cached": 12169037,
+   "cached": 12170096,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13111,
-   "bytes": 841561,
+   "lines": 13121,
+   "bytes": 842600,
    "tests": 48,
    "bundle": {
     "app": {
-     "raw": 859783,
-     "gz": 244657
+     "raw": 860842,
+     "gz": 244933
     },
     "lib": {
-     "raw": 859783,
-     "gz": 244657
+     "raw": 860842,
+     "gz": 244933
     }
    },
    "reads": [
@@ -14910,8 +14910,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10920948,
-    "gz": 3297389,
+    "raw": 10922007,
+    "gz": 3297665,
     "files": 221
    }
   },
@@ -14989,8 +14989,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5754976,
-    "gz": 1792693,
+    "raw": 5756035,
+    "gz": 1792969,
     "files": 110
    }
   },
@@ -15014,8 +15014,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5754976,
-    "gz": 1792693,
+    "raw": 5756035,
+    "gz": 1792969,
     "files": 110
    }
   },
