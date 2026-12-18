@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10958052,
-   "gz": 3189878,
+   "raw": 10958914,
+   "gz": 3190129,
    "files": 221,
-   "cached": 10910278,
+   "cached": 10911140,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12199495,
-   "gz": 3583836,
+   "raw": 12200357,
+   "gz": 3584072,
    "files": 263,
-   "cached": 12150971,
+   "cached": 12151833,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1691,16 +1691,16 @@
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
    "lines": 239,
-   "bytes": 16496,
+   "bytes": 16534,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 17045,
-     "gz": 5541
+     "raw": 17085,
+     "gz": 5550
     },
     "lib": {
-     "raw": 17045,
-     "gz": 5541
+     "raw": 17085,
+     "gz": 5550
     }
    },
    "reads": [
@@ -3525,17 +3525,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 450,
-   "bytes": 35040,
+   "lines": 455,
+   "bytes": 35857,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 35748,
-     "gz": 9972
+     "raw": 36570,
+     "gz": 10194
     },
     "lib": {
-     "raw": 35748,
-     "gz": 9972
+     "raw": 36570,
+     "gz": 10194
     }
    }
   },
@@ -14874,8 +14874,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10902882,
-    "gz": 3292284,
+    "raw": 10903744,
+    "gz": 3292515,
     "files": 220
    }
   },
@@ -15052,8 +15052,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4732946,
-    "gz": 1431264,
+    "raw": 4733808,
+    "gz": 1431495,
     "files": 91
    }
   },
@@ -15076,8 +15076,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2965391,
-    "gz": 946435,
+    "raw": 2966213,
+    "gz": 946657,
     "files": 69
    }
   },
