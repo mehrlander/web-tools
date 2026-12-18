@@ -91,6 +91,8 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
     d.floorAct = { scan: { branches: [{ name: 'landed', group: 'landed' }] },
                    branchPRs: [{ head: 'was-merged', number: 7, state: 'merged' }, { head: 'was-closed', number: 8, state: 'closed' }] };
     d.floorActFor = 'o/r';
+    // The scan's rows count once the older expander has asked for them.
+    d.floorScanFor = d.floorFirstFor = 'o/r|app/index.html';
     await d._floorTouchRead(true, 'o/r', 'app/index.html', 'tok');
     assert.deepEqual(asked.compare.sort(), ['fresh-other', 'fresh-touch'], 'no compare for an open PR, a merged or closed PR, a stale tip or a landed branch');
     assert.equal(asked.files.length, 3, 'one file list per open PR');
@@ -278,6 +280,7 @@ async function touchCounts({ prs, fresh, cache, tag }) {
       openPRs: open.map(p => ({ number: p.number, head: p.head, headSha: p.headSha, paths: p.number === 1 ? [page] : ['x.js'] })),
     } : { scan: { branches: [] } };
     d.floorActFor = 'o/r';
+    d.floorScanFor = 'o/r|' + page;
     d._recentFiles = {};
     await d._floorTouchRead(true, 'o/r', page, 'tok');
     return { ...asked, pending: plain(d.floorBranches.map(b => b.name)) };
@@ -320,4 +323,74 @@ test('a moved tip, an unread branch or a capped list that misses the page still 
       'capped-miss': { via: 'compare', touches: false }, moved: { via: 'compare', touches: false }, unread: { via: 'compare', touches: false },
     });
   } finally { window.GH = prev; }
+});
+
+// ── First draw, without the branch scan ────────────────────────────────────
+//
+// The tab's first draw reads the open PRs and the activity entry only. Its
+// Pending holds the open PRs whose files include the page, and the recent
+// branches (tip inside FLOOR_RECENT_DAYS) whose cached path list, or a
+// compare where the cache has none, includes it. The GraphQL scan runs only
+// when the older expander is tapped.
+
+test('first draw: open PRs and recent branches that change the page, no branch scan', async () => {
+  const { d, host } = await mountFab();
+  const page = 'app/index.html', key = 'o/r|' + page;
+  const asked = { scan: 0, compare: [], files: [] };
+  const prev = window.GH;
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    ago() { return 'now'; }
+    async pulls() {
+      return [{ number: 1, head: 'pr-touch', headSha: 'h1', updatedAt: iso(20), title: 'Old but open' },
+              { number: 2, head: 'pr-other', headSha: 'h2', updatedAt: iso(1), title: 'Elsewhere' }];
+    }
+    async req(url) {
+      asked.files.push(url);
+      return /^pulls\/1\//.test(url) ? [{ filename: page, status: 'modified' }] : [{ filename: 'README.md', status: 'modified' }];
+    }
+    async compare(base, head) { asked.compare.push(head); return { files: [{ filename: head === 'unread-touch' ? page : 'x.js' }] }; }
+    async branchesForPath() { asked.scan++; return { defaultBranch: 'main', defaultOid: 'm', branches: [] }; }
+  };
+  try {
+    window.localStorage.setItem('ghToken', 'tok');
+    d.repo = 'o/r'; d.path = page; d.open = true;
+    d.floorAct = { scan: { branches: [
+      { name: 'cached-touch', sha: 'c1', date: iso(2), group: 'active', paths: [page] },
+      { name: 'cached-other', sha: 'c2', date: iso(3), group: 'active', paths: ['x.js'] },
+      { name: 'unread-touch', sha: 'c3', date: iso(1), group: 'active' },
+      { name: 'unread-other', sha: 'c4', date: iso(4), group: 'active' },
+      { name: 'too-old', sha: 'c5', date: iso(20), group: 'active', paths: [page] },
+      { name: 'landed', sha: 'c6', date: iso(1), group: 'landed', paths: [page] },
+      { name: 'was-merged', sha: 'c7', date: iso(1), group: 'active', paths: [page] },
+    ] }, branchPRs: [{ head: 'was-merged', number: 9, state: 'merged' }] };
+    d.floorActFor = 'o/r';
+    d._recentFiles = {};
+    await d._floorFirstRead(false, 'o/r', page, 'tok');
+    assert.equal(asked.scan, 0, 'no branch scan on first draw');
+    assert.deepEqual(asked.compare.sort(), ['unread-other', 'unread-touch'], 'a compare only for a recent branch the cache has no list for');
+    assert.equal(asked.files.length, 2, 'one file list per open PR');
+    assert.deepEqual(plain(d.floorBranches.map(b => b.name)), ['pr-touch', 'unread-touch', 'cached-touch'],
+      'the open PR first whatever its age, then recent branches newest first');
+    assert.equal(d.floorOlder.length, 0, 'nothing older until the expander asks');
+    assert.equal(d.floorOlderLabel, 'Older branches that differ from main here');
+
+    // The expander's first tap runs the scan; Pending keeps the first draw's rows.
+    d.loadPageBranches = async () => {
+      asked.scan++;
+      d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
+        { name: 'cached-touch', status: 'differs', date: iso(2), sha: 'c1' },
+        { name: 'ancient', status: 'differs', date: iso(200), sha: 'a1' }];
+      d.pageBranchesLoaded = true;
+    };
+    await d.floorOlderToggle();
+    assert.equal(asked.scan, 1);
+    assert.ok(d.floorOlderShown);
+    assert.deepEqual(plain(d.floorBranches.map(b => b.name)), ['pr-touch', 'unread-touch', 'cached-touch']);
+    assert.deepEqual(plain(d.floorOlder.map(b => b.name)), ['ancient']);
+    assert.equal(d.floorOlderLabel, '1 older branch differs from main here');
+    await d.floorOlderToggle();
+    assert.equal(asked.scan, 1, 'folding does not scan again');
+    assert.ok(!d.floorOlderShown);
+  } finally { window.GH = prev; window.localStorage.removeItem('ghToken'); }
 });
