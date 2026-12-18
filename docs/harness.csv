@@ -233,6 +233,7 @@ node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot
 node/render/scenarios/fab-drop-ears.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
 node/render/scenarios/fab-finds-page.mjs,,node/render/scenarios,29,driver,,no,no,no
+node/render/scenarios/fab-floor-page-cost.mjs,,node/render/scenarios,147,driver,,yes,no,no
 node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,144,driver,,no,no,no
 node/render/scenarios/fab-hosted-offref.mjs,,node/render/scenarios,54,driver,,no,no,no
