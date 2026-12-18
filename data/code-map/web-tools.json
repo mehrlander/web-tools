@@ -6762,7 +6762,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 278,
+   "tests": 279,
    "invocation": "imported"
   },
   {
@@ -7304,6 +7304,15 @@
    "bytes": 81742,
    "tests": 12,
    "invocation": "npm:showing"
+  },
+  {
+   "path": "python/skill-output.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 404,
+   "bytes": 15833,
+   "tests": 1,
+   "invocation": "argv"
   },
   {
    "path": "python/source-bundles.py",
@@ -9309,6 +9318,7 @@
     "python/scheduled-tasks.py",
     "python/session-render-links.py",
     "python/showing.py",
+    "python/skill-output.py",
     "python/source-bundles.py",
     "python/stranded-titles.py",
     "python/stranded-triage.py",
