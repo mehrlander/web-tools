@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10914554,
-   "gz": 3177890,
-   "files": 220,
-   "cached": 10866780,
+   "raw": 10958052,
+   "gz": 3189878,
+   "files": 221,
+   "cached": 10910278,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12155997,
-   "gz": 3571443,
-   "files": 262,
-   "cached": 12107473,
+   "raw": 12199495,
+   "gz": 3583836,
+   "files": 263,
+   "cached": 12150971,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1690,17 +1690,17 @@
    "path": "lib/alpineComponents/lenovo-map.js",
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
-   "lines": 191,
-   "bytes": 12914,
+   "lines": 239,
+   "bytes": 16496,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13375,
-     "gz": 4478
+     "raw": 17045,
+     "gz": 5541
     },
     "lib": {
-     "raw": 13375,
-     "gz": 4478
+     "raw": 17045,
+     "gz": 5541
     }
    },
    "reads": [
@@ -2021,17 +2021,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3887,
-   "bytes": 278277,
+   "lines": 3943,
+   "bytes": 282299,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 285125,
-     "gz": 73637
+     "raw": 289205,
+     "gz": 74912
     },
     "lib": {
-     "raw": 285125,
-     "gz": 73637
+     "raw": 289205,
+     "gz": 74912
     }
    },
    "reads": [
@@ -2360,7 +2360,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 83,
+   "tests": 84,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -3518,6 +3518,24 @@
     "lib": {
      "raw": 11777,
      "gz": 4459
+    }
+   }
+  },
+  {
+   "path": "lib/kits/figure-lanes.js",
+   "layer": "kit",
+   "family": "shared:app",
+   "lines": 450,
+   "bytes": 35040,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 35748,
+     "gz": 9972
+    },
+    "lib": {
+     "raw": 35748,
+     "gz": 9972
     }
    }
   },
@@ -5859,7 +5877,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 80,
+   "tests": 81,
    "bundle": {
     "app": {
      "raw": 10654,
@@ -6669,7 +6687,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 275,
+   "tests": 276,
    "invocation": "imported"
   },
   {
@@ -8871,6 +8889,7 @@
     "lib/kits/comment-view.js",
     "lib/kits/crawl-runs.js",
     "lib/kits/diagram.js",
+    "lib/kits/figure-lanes.js",
     "lib/kits/findings.js",
     "lib/kits/github-links.js",
     "lib/kits/held-edits.js",
@@ -10618,6 +10637,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/kits/figure-lanes.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/lists-view.js",
    "to": "lib/alpineComponents/path-picker.js",
    "kind": "mounts"
@@ -10890,6 +10914,11 @@
   {
    "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/figure-lanes.js",
    "kind": "loads"
   },
   {
@@ -14845,9 +14874,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10859384,
-    "gz": 3279974,
-    "files": 219
+    "raw": 10902882,
+    "gz": 3292284,
+    "files": 220
    }
   },
   {
@@ -15023,9 +15052,9 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4689448,
-    "gz": 1418954,
-    "files": 90
+    "raw": 4732946,
+    "gz": 1431264,
+    "files": 91
    }
   },
   {
@@ -15047,9 +15076,9 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2925563,
-    "gz": 935188,
-    "files": 68
+    "raw": 2965391,
+    "gz": 946435,
+    "files": 69
    }
   },
   {

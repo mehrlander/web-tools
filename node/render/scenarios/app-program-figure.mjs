@@ -10,13 +10,13 @@
 // which ignores it. Logs FIGURE with what the tab drew, so the log says what
 // the PNG shows.
 //
-//   FIG_PROGRAM=sessions  (default) the program to open
+//   FIG_PROGRAM=background  (default) the program to open
 //   FIG_KEY=gemini        (default) the figure tab
 //   FIG_PICK=<node id>    tap that node, so its card shows in the linked-swiper
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const PROGRAM = process.env.FIG_PROGRAM || 'sessions';
+const PROGRAM = process.env.FIG_PROGRAM || 'background';
 const KEY = process.env.FIG_KEY || 'gemini';
 const PICK = process.env.FIG_PICK || '';
 const PRIVATE_DIR = process.env.WEB_TOOLS_PRIVATE_DIR || '';
@@ -61,7 +61,7 @@ export default async function (page) {
   await page.evaluate((key) => { window.__app.goProgramTab(key); }, KEY);
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page, f = p?.figures?.find(f => f.key === ${JSON.stringify(KEY)});
     return f && x.figState(p, f) === 'ok' && document.querySelector('[data-program-figure] [data-ls="head"] h2')
-      && (document.querySelector('[data-program-figure] svg') || document.querySelector('[data-program-figure] [role="option"]')); })()`, null, { timeout: 45000 });
+      && (document.querySelector('[data-program-figure] svg') || document.querySelector('[data-program-figure] [data-figure-lanes]') || document.querySelector('[data-program-figure] [role="option"]')); })()`, null, { timeout: 45000 });
   await page.waitForTimeout(600);
   if (PICK) {
     await page.evaluate((k) => {
@@ -74,6 +74,7 @@ export default async function (page) {
     nodes: document.querySelectorAll('[data-program-figure] [data-node]').length,
     stacked: document.querySelector('[data-figure-swiper]')?.hasAttribute('data-ls-stacked') || false,
     hasSvg: !!document.querySelector('[data-program-figure] svg'),
+    lanes: document.querySelector('[data-program-figure] [data-figure-lanes]')?.getAttribute('data-figure-lanes') || '',
     listRows: document.querySelectorAll('[data-program-figure] [role="option"]').length,
     caption: document.querySelector('[data-program-figure] [data-part="caption"]')?.textContent || '',
     head: document.querySelector('[data-program-figure] [data-ls="head"] h2')?.textContent || '',

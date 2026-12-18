@@ -218,6 +218,7 @@ node/test/fab-threads-page.test.mjs,behavior,"The floor panel's Threads page can
 node/test/fab-top-mode.test.mjs,behavior,"The drawer on a top-level toss naming the renderer as its subject, so the pin's ✕ and the branch list re-render the renderer itself, outside top mode, and going to main reloads the same pinned page."
 node/test/fab-toss.test.mjs,behavior,The fab keeps shell identity when mounted inside a toss.
 node/test/fab-tuck.test.mjs,behavior,"The FAB can stay in a mark pad’s column, ignore Hide or a drag into the corner, tuck when that drag is pulled back or cancelled, stay tucked when its handle is tapped, come back away from where the drag began, skip its travel into the handle, or give way to an open drawer the reader hid it over."
+node/test/figure-lanes.test.mjs,behavior,
 node/test/figures.test.mjs,behavior,"That every row of docs/figures.csv names a file that still holds the function it cites, and gives an app address and a one-sentence gloss, so a renamed or deleted figure fails rather than leaving a stale row."
 node/test/file-correspondence.test.mjs,behavior,"Addressed and selected PowerShell or XAML intake pins a revision, preserves submitted text, retains failed lookups for retry, and records browser-local checks."
 node/test/file-deck.test.mjs,behavior,"The contract between the Files pane and the file deck: the deck pages what the pane is showing, its header names the file the reader is on rather than the one they opened at, and a card is handed its options by reference rather than through an x-data expression."
