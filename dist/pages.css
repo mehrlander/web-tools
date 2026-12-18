@@ -3930,6 +3930,9 @@
   .sticky {
     position: sticky;
   }
+  .-inset-1\.5 {
+    inset: calc(var(--spacing) * -1.5);
+  }
   .inset-0 {
     inset: 0px;
   }
@@ -7265,6 +7268,9 @@
   .scale-\[0\.92\] {
     scale: 0.92;
   }
+  .scale-\[1\.4\] {
+    scale: 1.4;
+  }
   .-rotate-45 {
     rotate: calc(45deg * -1);
   }
@@ -8147,6 +8153,9 @@
   }
   .rounded-\[11px\] {
     border-radius: 11px;
+  }
+  .rounded-\[20px\] {
+    border-radius: 20px;
   }
   .rounded-\[var\(--radius-field\)\] {
     border-radius: var(--radius-field);
@@ -12960,6 +12969,11 @@
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
+  .transition-\[opacity\,transform\] {
+    transition-property: opacity,transform;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
   .transition-\[transform\,opacity\] {
     transition-property: transform,opacity;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -12997,6 +13011,9 @@
   }
   .transition-none {
     transition-property: none;
+  }
+  .delay-\[200ms\] {
+    transition-delay: 200ms;
   }
   .duration-75 {
     --tw-duration: 75ms;
@@ -13038,6 +13055,10 @@
     --tw-duration: 130ms;
     transition-duration: 130ms;
   }
+  .duration-\[550ms\] {
+    --tw-duration: 550ms;
+    transition-duration: 550ms;
+  }
   .ease-\[cubic-bezier\(\.34\,1\.56\,\.64\,1\)\] {
     --tw-ease: cubic-bezier(.34,1.56,.64,1);
     transition-timing-function: cubic-bezier(.34,1.56,.64,1);
@@ -13049,6 +13070,10 @@
   .ease-in-out {
     --tw-ease: var(--ease-in-out);
     transition-timing-function: var(--ease-in-out);
+  }
+  .ease-linear {
+    --tw-ease: linear;
+    transition-timing-function: linear;
   }
   .ease-out {
     --tw-ease: var(--ease-out);
