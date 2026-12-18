@@ -218,6 +218,10 @@
     p.tagCh = Math.max(0, ...p.runs.flatMap(r => r.outputs.map(o => (p.tagOf[o.tag]?.label || o.tag || '').length)));
     // Whether any output has flair, which then shares the note's row.
     p.flairy = p.runs.some(r => r.outputs.some(o => o.flair?.length));
+    // Groups: a run's badge in its group's colour and icon, and a filter over
+    // the list. A run without its own model takes the payload's.
+    p.groupOf = Object.fromEntries((p.groups || []).map(g => [g.id, g]));
+    for (const r of p.runs) r.model ||= p.model || '';
     return p;
   }
 
@@ -275,7 +279,15 @@
   // The shared input, as versions, is a row and a card of its own, first.
   const SHARED = '#source';
   const shared = !!(P?.versions && P.source?.blocks?.length);
-  const ids = () => [...(shared ? [SHARED] : []), ...runs().map(r => r.id)];
+  // The groups the filter holds open; none open shows every run.
+  const GROUPS = new Set();
+  const shown = () => runs().filter(r => !GROUPS.size || GROUPS.has(r.group));
+  const ids = () => [...(shared ? [SHARED] : []), ...shown().map(r => r.id)];
+  // A group's icon, filled in its colour taken a quarter toward the text's,
+  // so a light hue such as info or warning reads on white; its label in the tip.
+  const HUES = ['primary', 'secondary', 'accent', 'info', 'success', 'warning', 'error'];
+  const groupIcon = (g, cls = '') => `<i class="ph-fill ${esc(g.icon || 'ph-circle')} ${HUES.includes(g.color) ? `[color:color-mix(in_oklab,var(--color-${g.color})_75%,var(--color-base-content))]` : 'text-base-content/60'} ${cls}"
+    data-title-tip="${esc(g.label || g.id)}" aria-label="${esc(g.label || g.id)}"></i>`;
   const runOf = id => P.runs.find(r => r.id === id);
   // The lineup's open assignment, from #asg= or the first.
   const LINEUP = P?.assignments || null;
@@ -309,11 +321,12 @@
   function rowHTML(r) {
     if (r === SHARED) return `<div role="option" tabindex="-1" data-run="${SHARED}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(P.source.blocks.map(b => b.label || b.id).join(' · '))}">Shared input</span></div>`;
-    const tip = [r.title, r.meta].filter(Boolean).join(' · ');
+      <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(P.source.blocks.map(b => b.label || b.id).join(' · '))}">Shared input</span>${TEXTLINE && P.baseline ? pinHTML('') : ''}</div>`;
+    const g = P.groupOf[r.group];
+    const tip = [r.title, g?.label, r.meta, r.model].filter(Boolean).join(' · ');
     return `<div role="option" tabindex="-1" data-run="${esc(r.id)}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      <span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span></div>`;
+      ${g ? groupIcon(g, 'shrink-0') : ''}<span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span>${TEXTLINE ? pinHTML(r.id) : ''}</div>`;
   }
 
   // The tag starts the statement's first line, so a narrow panel's wrapped
@@ -560,6 +573,97 @@
   // with like; a card without the open one shows its first.
   const ATABS = [{ id: 'diagram', label: 'Diagram', icon: 'ph-image' }, { id: 'report', label: 'Report', icon: 'ph-article' }, { id: 'input', label: 'Input', icon: 'ph-file-text' }];
   let atab = 'diagram';
+
+  // A text lineup: every output is words, with no picture. Its versions
+  // (a 20- and a 50-word one, say) are tabs in each run's row, so one swipe
+  // walks every version of every run; by author, a run's card holds all of
+  // its versions in order instead.
+  const TEXTLINE = !!LINEUP && P.runs.every(r => r.outputs.every(o => !o.picture));
+  let MODE = 'versions';
+  // One reading for every change container, set over the list: md-diff's
+  // three stops, old (the baseline), inline (marked) and new (the version).
+  const READINGS = [['old', 'Old'], ['inline', 'Inline'], ['new', 'New']];
+  let READ = 1;
+
+  // The baseline a card's output is compared with: the same version of the
+  // run pinned in the list (#baseline=<run>), else the shared input's block
+  // the payload names in `baseline`.
+  let BASE = window.UrlParams.get('baseline') || '';
+  const baseOf = oid => {
+    const r = runOf(BASE), o = r && outOf(r.id, oid);
+    if (o?.text) return { id: r.id, text: o.text };
+    const b = P.source?.blocks?.find(x => x.id === P.baseline);
+    return b ? { id: '', text: b.text } : null;
+  };
+  // A row's pin: filled on the baseline's row, quiet on the others.
+  const pinHTML = id => {
+    const on = BASE === id;
+    return `<button type="button" data-pin="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'The baseline' : 'Make this the baseline'}"
+      data-title-tip="${on ? 'The baseline: every card is compared with this' : 'Compare every card with this'}"
+      class="btn btn-ghost btn-xs pointer-coarse:btn-sm btn-square shrink-0 ${on ? 'text-primary' : 'text-base-content/30 hover:text-base-content/70'}"><i class="${on ? 'ph-fill' : 'ph'} ph-push-pin text-base"></i></button>`;
+  };
+  // A version: its words in md-diff's change container against the
+  // baseline, the container the documentation views use (old, both and new,
+  // a swipe apart); the baseline itself, and a run with none, plain.
+  const changeHTML = (r, o) => `<div data-change="${esc(r.id)}|${esc(o.id)}">${mdHTML(o.text)}</div>`;
+  // A text lineup's card: one version, or by author every version in order,
+  // each over its note.
+  function textCardHTML(r, out, big) {
+    if (MODE === 'authors') return `<div data-arun="${esc(r.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, r.outputs.map(o =>
+      `<section class="flex flex-col gap-1"><p class="text-xs font-medium text-base-content/60">${esc(o.title || o.id)}</p>${changeHTML(r, o)}${footHTML(r, o, true)}</section>`).join(''))}</div>`;
+    const o = outOf(r.id, out) || r.outputs[0];
+    return `<div data-arun="${esc(r.id)}" data-aout="${esc(o.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, changeHTML(r, o))}${footHTML(r, o)}</div>`;
+  }
+  // A run's voice sheet, read once through the viewer's token, opened as a
+  // deck of its own (over an open deck, a level down).
+  const sheets = new Map();
+  const sheetText = spec => {
+    if (!sheets.has(spec)) sheets.set(spec, (async () => { const a = window.RepoAddress.parse(spec); return (await client(a).get(a.path)).text; })());
+    return sheets.get(spec);
+  };
+  function openSheet(r) {
+    const opts = { count: 1, start: 0, title: r.title, subtitle: 'Voice sheet', icon: 'ph-identification-card', innerClass: 'w-full min-w-0',
+      render: (i, slide) => {
+        slide.innerHTML = '<span class="loading loading-dots loading-md text-base-content/40"></span>';
+        sheetText(r.sheet).then(t => { slide.innerHTML = `<div class="text-lg leading-8">${mdHTML(t)}</div>`; },
+          e => { slide.innerHTML = `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`; });
+      } };
+    const top = swipeDeck.top();
+    return top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
+  }
+  // What a drawn card leaves to fill: each version's change container.
+  async function hydrate(el) {
+    for (const h of el.querySelectorAll('[data-change]')) {
+      const [rid, oid] = h.dataset.change.split('|'), b = baseOf(oid), o = outOf(rid, oid);
+      if (!b || !o || b.id === rid || b.text === o.text) continue;
+      try {
+        await gh.load('kits/md-diff.js');
+        const c = await window.mdDiff.one(b.text, o.text);
+        if (!h.isConnected) continue;
+        h.replaceChildren(c);
+        // A container opens on inline, its middle stop; the page's reading
+        // moves it from there once it is laid out.
+        if (READ !== 1) requestAnimationFrame(() => c.__mdDiff?.step(READ - 1));
+      }
+      catch (e) { h.insertAdjacentHTML('beforeend', `<p class="text-error">${esc(e?.message || e)}</p>`); }
+    }
+  }
+  // How the outputs were made, drawn with icons and counts in place of
+  // prose: the inputs each agent was handed, the agents, what each returned.
+  function methodHTML(m) {
+    if (!m) return '';
+    const item = x => `<span class="flex min-w-14 flex-col items-center gap-1 text-center" data-title-tip="${esc(x.tip || x.label || '')}">
+      <i class="ph ${esc(x.icon || 'ph-file')} text-3xl text-base-content/80"></i><span class="text-xs leading-tight text-base-content/70">${esc(x.label || '')}</span></span>`;
+    const op = icon => `<i class="ph ${icon} text-lg text-base-content/40"></i>`;
+    const a = m.agent || {};
+    const agent = `<span class="relative flex flex-col items-center gap-1 rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-center" data-title-tip="${esc(a.tip || a.label || '')}">
+      <i class="ph ${esc(a.icon || 'ph-robot')} text-3xl text-primary"></i>
+      ${a.count > 1 ? `<span class="badge badge-primary badge-sm absolute -top-2.5 -right-2.5 font-semibold tabular-nums">×${esc(a.count)}</span>` : ''}
+      <span class="text-xs leading-tight text-base-content/70">${esc(a.label || '')}</span>
+      ${a.model ? `<span class="badge badge-ghost badge-xs font-mono">${esc(a.model)}</span>` : ''}</span>`;
+    return `<figure aria-label="How the outputs were made" class="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 rounded-lg bg-base-100 px-3 py-4">
+      ${(m.inputs || []).map(item).join(op('ph-plus'))}${op('ph-arrow-right')}${agent}${op('ph-arrow-right')}${(m.outputs || []).map(item).join(op('ph-plus'))}</figure>`;
+  }
   // A picture whole in the room it has, on white; a tap opens it full size.
   function fitHTML(r, o) {
     const p = o.picture, alt = esc(`${A.label}: ${r.title}`);
@@ -571,10 +675,12 @@
   }
   // The footer: the output's flair on one line, then its verdict, as icons
   // whose tips name them, and its note; one row once there is room.
-  function footHTML(r, o) {
+  function footHTML(r, o, inline) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
-    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none border-t border-base-200 px-3 pt-1.5 pb-6">
+    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none ${inline ? 'pt-1 pb-2' : 'border-t border-base-200 px-3 pt-1.5 pb-6'}">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      ${r.sheet && !inline ? `<button type="button" data-voice="${esc(r.id)}" aria-label="Voice sheet" data-title-tip="The voice sheet ${esc(r.title)}'s agent read"
+        class="btn btn-ghost btn-xs pointer-coarse:btn-sm btn-square shrink-0"><i class="ph ph-identification-card text-base"></i></button>` : ''}
       ${flair ? `<span class="flex min-w-0 max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @2xl:flex-none">${flair}</span>` : ''}
       <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
       ${judged ? `<div class="join shrink-0" role="radiogroup" aria-label="${esc(P.question || 'Verdict')}">${P.verdicts.map(v => {
@@ -605,7 +711,7 @@
   // A run's card for the open assignment: one pane over the footer; the
   // shared input is its blocks for the assignment.
   function lineupHTML(r, big) {
-    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
+    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, methodHTML(P.method) + mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
     const { o, bs, on } = tabsOf(r);
     const bar = big ? `<div class="flex flex-none px-3 pt-2.5">${tabJoin(r)}</div>` : '';
     const pane = on === 'diagram' ? `<div class="min-h-0 flex-1 p-2.5">${fitHTML(r, o)}</div>`
@@ -618,7 +724,8 @@
   const redrawLineup = () => {
     for (const c of document.querySelectorAll('[data-arun]')) {
       const id = c.dataset.arun, el = c.parentElement;
-      el.innerHTML = lineupHTML(runOf(id), c.hasAttribute('data-big'));
+      el.innerHTML = TEXTLINE && runOf(id) ? textCardHTML(runOf(id), c.dataset.aout, c.hasAttribute('data-big')) : lineupHTML(runOf(id), c.hasAttribute('data-big'));
+      hydrate(el);
     }
   };
   // The assignments as pills, one line that scrolls sideways (rule 4).
@@ -626,10 +733,24 @@
     const f = $('filter');
     if (!f || !LINEUP) return;
     f.classList.replace('hidden', 'flex');
+    const groups = P.groups?.length ? `<div class="flex min-w-0 shrink-0 gap-1" role="group" aria-label="Groups">${P.groups.map(g => {
+        const on = GROUPS.has(g.id);
+        return `<button type="button" data-grp="${esc(g.id)}" aria-pressed="${on}" aria-label="${esc(g.label || g.id)}" data-title-tip="${esc((on ? 'Showing ' : 'Show only ') + (g.label || g.id))}"
+          class="btn btn-xs btn-square pointer-coarse:btn-sm ${on ? 'border-base-content/40 bg-base-300' : 'btn-ghost'}">${groupIcon(g, 'text-base')}</button>`;
+      }).join('')}</div>` : '';
+    if (TEXTLINE) {
+      f.innerHTML = `<div class="join shrink-0" role="radiogroup" aria-label="Cards">${[['versions', 'By version', 'ph-cards'], ['authors', 'By author', 'ph-user-list']].map(([m, label, icon]) =>
+        `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>
+      <div class="join shrink-0" role="radiogroup" aria-label="Reading">${READINGS.map(([id, label], i) =>
+        `<button type="button" role="radio" data-read="${i}" aria-checked="${READ === i}" data-title-tip="${['Every card shows the baseline', 'Every card shows its changes marked', 'Every card shows its version alone'][i]}"
+          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}`;
+      return;
+    }
     f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
       <div class="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Subject">
       ${LINEUP.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
-        class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>`;
+        class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>
+      ${groups}`;
   }
 
   // Every run's pictures as one deck, run by run, at the one tapped, each
@@ -654,7 +775,7 @@
 
   // A card already showing the run keeps its input where it was and glides.
   function fill(el, r, o, big) {
-    if (LINEUP) { el.innerHTML = lineupHTML(r, big); return; }
+    if (LINEUP) { el.innerHTML = TEXTLINE && r ? textCardHTML(r, o?.id, big) : lineupHTML(r, big); hydrate(el); return; }
     if (P.versions) { el.innerHTML = r ? versionsHTML(r, big) : scrollHTML(SHARED, big, blocksHTML(P.source.blocks)); return; }
     const was = el.querySelector(':scope > [data-scope]');
     const y = was?.dataset.scope === r.id ? was.querySelector('[data-pane="in"]').scrollTop : null;
@@ -775,7 +896,7 @@
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
           <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>` : ''}
       </div>
-      ${A ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
+      ${A && !TEXTLINE ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
         : P.question ? `<p class="w-full text-sm text-base-content/70 lg:text-base">${esc(P.question)}</p>` : ''}`;
     paintFilter();
   }
@@ -801,7 +922,7 @@
     const named = c => {
       const r = runOf(c.id);
       if (!r) return { title: 'Shared input', subtitle: '' };
-      return { title: r.title, subtitle: [c.n > 1 ? `output ${c.j + 1} of ${c.n}` : '', r.meta].filter(Boolean).join(' · ') };
+      return { title: r.title, subtitle: [c.n > 1 ? (TEXTLINE && outOf(c.id, c.sub)?.title) || `output ${c.j + 1} of ${c.n}` : '', P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ') };
     };
     const openDeck = () => {
       const cards = swiper.slides();
@@ -832,13 +953,17 @@
       root: $('panes'), list, detail: $('card'), key: 'run', noun: 'output', subNoun: 'output',
       ids, sel: () => sel,
       // Versions show every output on the run's card: no tabs, no places.
-      ...(P.versions ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut, places: true }),
+      // A text lineup's versions are tabs too, by version; by author, none.
+      ...(TEXTLINE ? { subs: id => MODE === 'versions' && runOf(id) ? runOf(id).outputs.map(o => o.id) : [], selSub: () => selOut }
+        : P.versions ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut, places: true }),
       // A tab: filled in its verdict's tone where the payload has verdicts,
       // else in its output's stance (hueOf), as its passages are; the open
       // tab stays primary. A dot under the number marks a note.
       tab: (id, out, j, n) => {
         const o = outOf(id, out), v = stateOf(keyOf(id, out)).verdict, nt = noted(id, out);
         return {
+          // A version's tab names its length ("20" for "20 words").
+          ...(TEXTLINE ? { label: o.short || (o.title || '').match(/\d+/)?.[0] || j + 1 } : {}),
           cls: [judged ? v && tone(v).mark : TONE[hueOf(o)]?.mark, nt && NOTED].filter(Boolean).join(' '),
           aria: [`Output ${j + 1} of ${n}`, o.tag && (P.tagOf[o.tag]?.label || o.tag), v && (P.verdictOf[v]?.label || v), nt && 'noted'].filter(Boolean).join(', '),
         };
@@ -846,19 +971,34 @@
       // Room for a run's meta beside six tabs (rule 15). Versions have no
       // tabs, so a row is its title, and the card keeps the room its
       // outputs share.
-      wide: P.versions ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
+      wide: P.versions && !TEXTLINE ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
       listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
       name: id => ({ title: runOf(id)?.title || 'Shared input' }),
       // A lineup's card tabs sit in the head row, before the counter.
-      ...(LINEUP ? { head: ({ i, n, tight, id }) => {
-        const h = linkedSwiper.head({ title: runOf(id)?.title || 'Shared input' }, i, n, 'output', { deck: true, tight });
-        return runOf(id) ? h.replace('</h2>', '</h2>' + tabJoin(runOf(id))) : h;
+      // A text lineup's head is its group's icon, the run and the version.
+      ...(LINEUP ? { head: ({ i, n, tight, id, sub }) => {
+        const r = runOf(id), g = r && P.groupOf[r.group];
+        const pill = TEXTLINE && r && sub != null ? outOf(id, sub)?.title || '' : '';
+        const h = linkedSwiper.head({ title: r?.title || 'Shared input', ...(pill ? { pill } : {}) }, i, n, 'output', { deck: true, tight });
+        return r ? h.replace('<h2', (g ? groupIcon(g, 'shrink-0 text-lg') : '') + '<h2').replace('</h2>', '</h2>' + (TEXTLINE ? '' : tabJoin(r))) : h;
       } } : {}),
       body: (id, el, out) => fill(el, runOf(id), outOf(id, out), false),
       onPick: (id, via, out) => { sel = id; selOut = out ?? null; paintOut(sel, selOut); },
       deck: openDeck,
     });
     paintOut(sel, selOut);
+
+    // A row's pin sets the baseline and leaves the row unpicked: it runs
+    // before the list's own click, which a handled event skips.
+    list.addEventListener('click', e => {
+      const pin = e.target.closest('[data-pin]');
+      if (!pin) return;
+      e.preventDefault();
+      BASE = pin.dataset.pin === BASE ? '' : pin.dataset.pin;
+      history.replaceState(null, '', location.pathname + location.search + window.UrlParams.withKey(location.hash, 'baseline', BASE));
+      for (const b of list.querySelectorAll('[data-pin]')) b.outerHTML = pinHTML(b.dataset.pin);
+      redrawLineup();
+    }, true);
 
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
@@ -870,6 +1010,22 @@
       if (at) { atab = at.dataset.atab; redrawLineup(); return swiper.paint(); }
       const ag = e.target.closest('[data-asg]');
       if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
+      const vo = e.target.closest('[data-voice]');
+      if (vo) return openSheet(runOf(vo.dataset.voice));
+      const rd = e.target.closest('[data-read]');
+      if (rd) { READ = +rd.dataset.read; paintFilter(); redrawLineup(); return; }
+      const md = e.target.closest('[data-mode]');
+      if (md) { MODE = md.dataset.mode; selOut = null; paintFilter(); swiper.mount(); swiper.pick(sel, 'api'); return; }
+      // A group's button shows only the groups held open; none open, all.
+      const gp = e.target.closest('[data-grp]');
+      if (gp) {
+        const g = gp.dataset.grp;
+        if (!GROUPS.delete(g)) GROUPS.add(g);
+        list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
+        if (!ids().includes(sel)) sel = ids()[0];
+        paintFilter(); swiper.mount(); swiper.pick(sel, 'api');
+        return;
+      }
       const f = e.target.closest('[data-fold]');
       if (f) return openFold(f);
       const v = e.target.closest('[data-verdict]'), item = e.target.closest('[data-item]');
@@ -905,7 +1061,7 @@
 </head>
 <body class="flex h-dvh flex-col gap-2.5 bg-base-200 p-3 max-sm:p-2">
   <header id="head" class="flex flex-none flex-wrap items-center gap-x-3 gap-y-0.5 px-1"></header>
-  <nav id="filter" aria-label="Filter" class="hidden flex-none items-center gap-2 px-1"></nav>
+  <nav id="filter" aria-label="Filter" class="hidden flex-none flex-wrap items-center gap-x-2 gap-y-1.5 px-1"></nav>
   <main id="root" class="flex min-h-0 flex-auto flex-col gap-2.5"><span class="loading loading-dots loading-md m-auto text-base-content/40"></span></main>
 </body>
 </html>

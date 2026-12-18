@@ -4217,6 +4217,9 @@
   .-right-1\.5 {
     right: calc(var(--spacing) * -1.5);
   }
+  .-right-2\.5 {
+    right: calc(var(--spacing) * -2.5);
+  }
   .right-0 {
     right: 0px;
   }
@@ -6983,6 +6986,9 @@
   }
   .min-w-12 {
     min-width: calc(var(--spacing) * 12);
+  }
+  .min-w-14 {
+    min-width: calc(var(--spacing) * 14);
   }
   .min-w-16 {
     min-width: calc(var(--spacing) * 16);
