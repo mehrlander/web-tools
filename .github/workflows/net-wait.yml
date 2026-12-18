@@ -18,10 +18,11 @@ name: Network wait
 # browser makes. A local run beside a web-tools-private checkout is the
 # fuller one (`npm run net-wait -- --all`).
 #
-# Nightly as well as on demand: the figures move with every page change, and
-# a nightly report is the record to read a change against. Report only: the
-# estimate never fails the job; it goes red only when the sweep itself breaks
-# or a call left the runner.
+# On demand only here. A nightly run is a row in web-tools-private's
+# data/design/scheduled-tasks.csv, which dispatches this workflow, since
+# node/test/scheduled-tasks.test.mjs keeps every cron in that one registry.
+# Report only: the estimate never fails the job; it goes red only when the
+# sweep itself breaks or a call left the runner.
 
 on:
   workflow_dispatch:
@@ -30,8 +31,6 @@ on:
         description: 'Pages to measure (space-separated); empty measures every page'
         required: false
         default: ''
-  schedule:
-    - cron: '17 10 * * *'   # 10:17 UTC daily, 02:17 Pacific
 
 permissions:
   contents: read

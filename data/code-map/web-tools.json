@@ -6013,10 +6013,10 @@
    "path": ".github/workflows/net-wait.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 79,
-   "bytes": 2728,
+   "lines": 78,
+   "bytes": 2737,
    "tests": 0,
-   "invocation": "ci:workflow_dispatch+schedule"
+   "invocation": "ci:workflow_dispatch"
   },
   {
    "path": ".github/workflows/page-measures.yml",

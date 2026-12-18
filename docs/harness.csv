@@ -10,7 +10,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .github/workflows/desktop.yml,"builds the Windows desktop and companion and checks activity, Git isolation, phone interactions and read-only access",.github/workflows,161,ci:pull_request+push,,no,no,yes
 .github/workflows/doc-route.yml,,.github/workflows,40,ci:pull_request+push,,no,no,no
 .github/workflows/errand-browser.yml,"Runs workflow-run errands: browser checks against live GitHub in WebKit and Chromium on a hosted runner, dispatched by a session, results read from the job log.",.github/workflows,92,ci:workflow_dispatch+pull_request,,no,yes,yes
-.github/workflows/net-wait.yml,,.github/workflows,79,ci:workflow_dispatch+schedule,,no,no,no
+.github/workflows/net-wait.yml,,.github/workflows,78,ci:workflow_dispatch,,no,no,no
 .github/workflows/page-measures.yml,measures the pages a pull request changes in headless Chromium and reports; a finding never fails it,.github/workflows,90,ci:pull_request+workflow_dispatch,,no,yes,no
 .github/workflows/progress-digest.yml,,.github/workflows,92,ci:workflow_dispatch,,yes,no,no
 .github/workflows/refresh-derived.yml,runs the commit hook's repair pass on main after each push and commits what moved,.github/workflows,79,ci:push+workflow_dispatch,,yes,yes,no
