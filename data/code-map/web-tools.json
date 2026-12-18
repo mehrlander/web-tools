@@ -58,10 +58,10 @@
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12252547,
-   "gz": 3597066,
+   "raw": 12252653,
+   "gz": 3597309,
    "files": 264,
-   "cached": 12203961,
+   "cached": 12204067,
    "label": "The whole library's pre-build"
   }
  ],
@@ -222,13 +222,13 @@
    "path": "pages/compression-helper.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 89,
-   "bytes": 3922,
+   "lines": 90,
+   "bytes": 3960,
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3456226,
-    "gz": 1113025,
+    "raw": 3456332,
+    "gz": 1113317,
     "files": 90
    }
   },
@@ -1132,13 +1132,13 @@
    "path": "lib/alpineComponents/compress-input-cm.js",
    "layer": "component",
    "family": "alpineComponents/compress-input-cm",
-   "lines": 222,
-   "bytes": 8550,
+   "lines": 220,
+   "bytes": 8446,
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 8898,
-     "gz": 2671
+     "raw": 8771,
+     "gz": 2832
     }
    }
   },
@@ -1146,13 +1146,13 @@
    "path": "lib/alpineComponents/compress-output.js",
    "layer": "component",
    "family": "alpineComponents/compress-output",
-   "lines": 177,
-   "bytes": 7665,
+   "lines": 179,
+   "bytes": 7890,
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 8004,
-     "gz": 2784
+     "raw": 8237,
+     "gz": 2915
     }
    }
   },
@@ -6715,8 +6715,8 @@
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 139,
-   "bytes": 7409,
+   "lines": 128,
+   "bytes": 6859,
    "tests": 0,
    "invocation": "npm:page-measures"
   },
@@ -12659,6 +12659,11 @@
   },
   {
    "from": "pages/compression-helper.html",
+   "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/compression-helper.html",
    "to": "lib/vanilla-bundle.js",
    "kind": "loads"
   },
@@ -14610,6 +14615,11 @@
   {
    "from": "node/render/netlog.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/page-measures.mjs",
+   "to": "node/build/pages-shots.mjs",
    "kind": "calls"
   },
   {
