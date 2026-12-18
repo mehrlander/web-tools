@@ -16,12 +16,25 @@ A matter file:
     created, updated   ISO stamps
     releases  [{id, edits?}]: each release it covers, `edits` the edit
               numbers it covers there (counting from 1), absent for the
-              whole release (a new document or a list release)
+              whole release (a new document or a list release). Empty only
+              for a filed matter (`doc-hold.py matter file`), one holding
+              condition, spot and placements before any wording is held
     sessions  the short ids of the sessions that added edits
     drafted   true while the matter was drafted by a session and not yet
               reviewed by the owner; absent once reviewed
     needs     other matters' ids this one cannot land without (optional)
-    links     {inquiry, workthread, user_call} (optional), each an id
+    links     {inquiry, workthread, user_call, note, annotation} (optional),
+              each an id; `note` and `annotation` name the note (notes
+              store) or annotate/1 note a filed matter came from
+    condition one line, 400 characters at most (optional): what was done
+              or seen that the documents no longer match
+    spot      the passages that no longer match (optional): a list of
+              lines, 300 characters at most each, such as
+              "docs/loader.md: The load mechanism (L301-305)"
+    placements the places considered for the wording (optional): a list of
+              {place, taken, why}, `place` a document or passage (200
+              characters at most), `taken` true or false, `why` one line
+              (300 characters at most) on why it was taken or not
     note      one line, 300 characters at most (optional): why a session
               set the status by hand (`doc-hold.py matter close`)
 
@@ -37,7 +50,7 @@ SCHEMA = "matter/1"
 STATUSES = ("open", "released", "dropped")
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 RELEASE_ID = r"[0-9a-f]{8}-[a-z0-9]+(?:-[a-z0-9]+)*"
-LINK_KEYS = ("inquiry", "workthread", "user_call")
+LINK_KEYS = ("inquiry", "workthread", "user_call", "note", "annotation")
 
 
 def one_line(v, n):
@@ -63,8 +76,8 @@ def errors(m):
         if not isinstance(m.get(k), str) or not m[k]:
             errs.append(f"{k} is an ISO stamp")
     rels = m.get("releases")
-    if not isinstance(rels, list) or not rels:
-        errs.append("releases names at least one release")
+    if not isinstance(rels, list) or (not rels and not filed(m)):
+        errs.append("releases names at least one release, unless the matter is filed with condition, spot and placements")
     else:
         seen = set()
         for i, x in enumerate(rels):
@@ -93,10 +106,28 @@ def errors(m):
     if "links" in m:
         ln = m["links"]
         if not isinstance(ln, dict) or any(k not in LINK_KEYS or not one_line(v, 120) for k, v in ln.items()):
-            errs.append("links holds inquiry, workthread or user_call, each an id")
+            errs.append("links holds inquiry, workthread, user_call, note or annotation, each an id")
+    if "condition" in m and not one_line(m["condition"], 400):
+        errs.append("condition is one line of 400 characters at most")
+    if "spot" in m and (not isinstance(m["spot"], list) or not m["spot"]
+                        or any(not one_line(x, 300) for x in m["spot"])):
+        errs.append("spot is a list of passages, each one line of 300 characters at most")
+    if "placements" in m:
+        pl = m["placements"]
+        if (not isinstance(pl, list) or not pl
+                or any(not isinstance(x, dict) or set(x) != {"place", "taken", "why"} or not one_line(x["place"], 200)
+                       or not isinstance(x["taken"], bool) or not one_line(x["why"], 300) for x in pl)):
+            errs.append("placements is a list of {place, taken, why}: place one line of 200 characters at most, "
+                        "taken true or false, why one line of 300 characters at most")
     if "note" in m and not one_line(m["note"], 300):
         errs.append("note is one line of 300 characters at most")
     return errs
+
+
+def filed(m):
+    """Whether a matter carries its framing (condition, spot and placements),
+    the fields that let it stand before any wording is held."""
+    return all(m.get(k) for k in ("condition", "spot", "placements"))
 
 
 def mint(title):
