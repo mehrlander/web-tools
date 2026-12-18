@@ -87,10 +87,14 @@ test('the probe counts Tailwind classes and passes daisyUI, Phosphor, plugin var
   for (const t of ['btn', 'btn-primary', 'badge', 'ph', 'ph-bold', 'ph-x', 'prose', 'language-js', 'menu', 'card-body', 'prose-pre:bg-base-200']) assert.ok(!tw(t), t);
 });
 
-test('prebuilt stylesheets contain no [class*= attribute selectors inside :has()', () => {
-  assert.ok(!css.includes('[class*="'), 'dist/app.css must rewrite daisyUI [class*=] selectors');
-  const pagesCss = read('dist/pages.css');
-  assert.ok(!pagesCss.includes('[class*="'), 'dist/pages.css must rewrite daisyUI [class*=] selectors');
+test('prebuilt stylesheets eliminate document-wide Blink invalidation selectors', () => {
+  for (const [name, sheet] of [['dist/app.css', css], ['dist/pages.css', read('dist/pages.css')]]) {
+    assert.ok(!sheet.includes('[class*="'), `${name} must rewrite daisyUI [class*=] selectors`);
+    assert.ok(!sheet.includes('[class~="not-prose"]'), `${name} must rewrite [class~="not-prose"] to .not-prose`);
+    assert.ok(!/,\s*::backdrop(?=[\s,{])/.test(sheet) && !/(^|[{\n\s])::backdrop\s*,/.test(sheet),
+      `${name} must not include bare universal ::backdrop in reset rules`);
+    assert.ok(sheet.includes('.modal::backdrop'), `${name} must keep scoped .modal::backdrop rules`);
+  }
 });
 
 // CSS.escape as the CSSOM defines it, for the characters Tailwind's classes use.
