@@ -1,11 +1,11 @@
-// Shoot the Sessions view's Topics tab from real data.
+// Shoot the Sessions view's Topics map (the Gemini tab, By topic) from real data.
 //
 // The pane is token-gated and the sandbox has no token, so this mounts the
 // data as session-topics.mjs does: the registry's state/sessions.json and the
 // background branch's state/session-topics.json, joined through the pane's own
 // joinSessionTopics, so what is shot is the code path a reader gets.
 //
-//   npm run shot -- app/index.html --query "view=sessions&tab=topic-map" \
+//   npm run shot -- app/index.html --query "view=sessions&tab=gemini&order=topic" \
 //     --script node/render/scenarios/session-topic-map.mjs --width 1400 --height 1000
 //
 // REGISTRY=<dir> names the web-tools-private checkout (default: beside this
@@ -34,7 +34,7 @@ export default async (page) => {
     st.takeSessions(cache);
     st.sessionTopicsDoc = topics;
     st.sessionRows_ = st.joinSessionTopics(st.sessionRows_);
-    st.setSessionTab('topic-map');
+    st.setSessionTab('gemini'); st.setGeminiOrder('topic');
     if (area) st.topicWebArea = area;
     if (kind) st.topicWebKind = kind;
     if (mode) st.topicWebMode = mode;

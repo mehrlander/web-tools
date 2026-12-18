@@ -2887,6 +2887,16 @@ const sessionGrainOf = p => p.get('view') === 'sessions' && p.get('grain') === '
 // Sessions for it, under `tab=`, `lens=` or none, opens that Table instead.
 // Rewrites the params in place; parseUrl and the shell's seeds both read
 // through it, so a cold load and a restore land alike.
+// The Areas and Topics tabs of the Sessions view retired on 2026-12-17 (the
+// owner: "Ok yes can remove them now") into the Gemini tab's By area and By
+// topic orderings, which draw the same bodies: an old address opens those.
+const SESSION_TOPICS_ORDER = { topics: 'area', 'topic-map': 'topic' };
+const sessionTopicsRedirect = p => {
+  const order = p.get('view') === 'sessions' && SESSION_TOPICS_ORDER[p.get('tab') || p.get('lens')];
+  if (!order) return p;
+  p.delete('lens'); p.set('tab', 'gemini'); p.set('order', order);
+  return p;
+};
 const branchGrainRedirect = p => {
   if (p.get('view') !== 'sessions' || p.get('grain') !== 'branch') return p;
   p.set('view', 'branches'); p.set('tab', 'table');
@@ -7501,6 +7511,7 @@ function app(){ searchViewRedirect(); return {
     // Sessions view's Local tab (?view=sessions&tab=local).
     if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
     branchGrainRedirect(p);
+    sessionTopicsRedirect(p);
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
@@ -7668,10 +7679,10 @@ function app(){ searchViewRedirect(); return {
   //
   // Defaults stay OUT of the address (see the stamp below), so a plain
   // ?view=sessions link keeps meaning what it has always meant.
-  sessionTab: sessionTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  sessionTab: sessionTabOf(sessionTopicsRedirect(branchGrainRedirect(new URLSearchParams(location.search)))),
   sessionGrain: sessionGrainOf(new URLSearchParams(location.search)),
   sessionReposItem: (p => sessionTabOf(p) === 'repos' ? p.get('item') || '' : '')(new URLSearchParams(location.search)),
-  sessionOrder: (p => sessionTabOf(p) === 'gemini' ? p.get('order') || '' : '')(new URLSearchParams(location.search)),
+  sessionOrder: (p => sessionTabOf(p) === 'gemini' ? p.get('order') || '' : '')(sessionTopicsRedirect(new URLSearchParams(location.search))),
   // The Branches view's layout, held here for the reason sessionTab is.
   branchesTab: branchesTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
   goBranchesTab(tab){
