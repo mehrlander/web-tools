@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "4598f0d684597a7845f177fc1fadb94ece02ce82",
-    "head_sha": "4598f0d684597a7845f177fc1fadb94ece02ce82",
+    "checkout_sha": "d535510cc1940d60cf07856bf68e65a4efb8e8af",
+    "head_sha": "d535510cc1940d60cf07856bf68e65a4efb8e8af",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-18T09:30:13.286Z",
+  "finished_at": "2026-12-18T14:27:09.898Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -15908,6 +15908,7 @@
         "pages/approve.html",
         "pages/cat-map/collections.json",
         "pages/cat-map/timing.json",
+        "pages/compactions.html",
         "pages/demos/flow-critic-review.json",
         "pages/demos/idea-board.json",
         "pages/demos/inspection-versions.json",
@@ -15915,6 +15916,7 @@
         "pages/demos/stepwise-writing-sprint.json",
         "pages/flow.html",
         "pages/idea-board.html",
+        "pages/matter.html",
         "pages/stepwise.html",
         "pages/swarm.html",
         "pages/user-call.html",
