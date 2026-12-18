@@ -2890,9 +2890,17 @@ const sessionGrainOf = p => p.get('view') === 'sessions' && p.get('grain') === '
 // The Areas and Topics tabs of the Sessions view retired on 2026-12-17 (the
 // owner: "Ok yes can remove them now") into the Gemini tab's By area and By
 // topic orderings, which draw the same bodies: an old address opens those.
+// The Programs tab retired on 2026-12-18 into the Sessions list's Programs
+// group, so `tab=programs` opens the list. The list no longer narrows by
+// topic, and the Table still does, so a list address carrying `&topic=`
+// opens the Table with it.
 const SESSION_TOPICS_ORDER = { topics: 'area', 'topic-map': 'topic' };
 const sessionTopicsRedirect = p => {
-  const order = p.get('view') === 'sessions' && SESSION_TOPICS_ORDER[p.get('tab') || p.get('lens')];
+  if (p.get('view') !== 'sessions') return p;
+  const tab = p.get('tab') || p.get('lens') || '';
+  if (tab === 'programs') { p.delete('lens'); p.delete('tab'); }
+  if (p.get('topic') && !(p.get('tab') || p.get('lens') || '').replace('list', '')) { p.delete('lens'); p.set('tab', 'table'); }
+  const order = SESSION_TOPICS_ORDER[tab];
   if (!order) return p;
   p.delete('lens'); p.set('tab', 'gemini'); p.set('order', order);
   return p;
@@ -10767,6 +10775,14 @@ function app(){ searchViewRedirect(); return {
     const s = Alpine.store('browser'), home = window.Programs.HOME;
     const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
     return window.Programs.rows(config ? [{ repo: home, ref: '', config }] : []);
+  },
+  // The standing sessions no program owns (web-tools-private's `standing`),
+  // read the same way, for the Sessions list's Other standing sessions group.
+  get sidebarStanding(){
+    if (!window.Programs?.standing) return [];
+    const s = Alpine.store('browser'), home = window.Programs.HOME;
+    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
+    return window.Programs.standing(config ? [{ repo: home, ref: '', config }] : []);
   },
   // A program's own icon, an SVG drawn in its own colour like a project's.
   programIconSrc(p){ return window.Programs?.iconSrc(p) || ''; },
