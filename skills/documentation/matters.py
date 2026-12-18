@@ -22,6 +22,8 @@ A matter file:
               reviewed by the owner; absent once reviewed
     needs     other matters' ids this one cannot land without (optional)
     links     {inquiry, workthread, user_call} (optional), each an id
+    note      one line, 300 characters at most (optional): why a session
+              set the status by hand (`doc-hold.py matter close`)
 
 `settle` gives a matter's status from its releases' statuses: open while any
 covered release is held, else released when any was released, else dropped.
@@ -92,6 +94,8 @@ def errors(m):
         ln = m["links"]
         if not isinstance(ln, dict) or any(k not in LINK_KEYS or not one_line(v, 120) for k, v in ln.items()):
             errs.append("links holds inquiry, workthread or user_call, each an id")
+    if "note" in m and not one_line(m["note"], 300):
+        errs.append("note is one line of 300 characters at most")
     return errs
 
 
@@ -128,6 +132,70 @@ def covered(r):
             if "call" not in x and isinstance(x.get("edit"), int):
                 out.setdefault(x["edit"], set()).add(m.get("id"))
     return out
+
+
+def _norm(t):
+    return " ".join(str(t or "").split())
+
+
+def overlaps(a, b):
+    """Whether two edits' `from` texts touch the same passage: one holds the
+    other, or they share a line of 20 characters or more."""
+    a, b = str(a or ""), str(b or "")
+    na, nb = _norm(a), _norm(b)
+    if not na or not nb:
+        return False
+    if na in nb or nb in na:
+        return True
+    la = {_norm(x) for x in a.splitlines() if len(_norm(x)) >= 20}
+    return any(_norm(x) in la for x in b.splitlines() if len(_norm(x)) >= 20)
+
+
+def inherit(r, old, store):
+    """The matter coverage a hold takes over from the holds it replaces.
+    `old` maps each replaced id to its record; `store` maps id to matter.
+    Returns (own entries for r's `matters`, ids of every inherited matter).
+    An edit of r falls under an inherited matter when its `from` overlaps
+    an old edit that matter covered; edits matching none are left for the
+    caller, which puts them under every inherited matter."""
+    cover = {}  # matter id -> list of old `from` texts it covered, None for a whole release
+    for oid, o in old.items():
+        oe = o.get("edits") or []
+        whole = bool(o.get("new")) or not oe
+        for mid, m in store.items():
+            for x in m.get("releases") or []:
+                if x.get("id") == oid:
+                    ks = x.get("edits")
+                    cover.setdefault(mid, []).extend(
+                        [None] if whole or ks is None else [oe[k - 1].get("from") for k in ks if 0 < k <= len(oe)])
+        for k, ids in covered(o).items():
+            for mid in ids:
+                if mid:
+                    cover.setdefault(mid, []).append(oe[k - 1].get("from") if 0 < k <= len(oe) else None)
+    ids = [mid for mid in sorted(cover) if (store.get(mid) or {}).get("status", "open") == "open"]
+    if r.get("new"):
+        return [], ids
+    own = []
+    for mid in ids:
+        froms = cover[mid]
+        ks = [k for k, e in enumerate(r.get("edits") or [], 1)
+              if any(f is not None and overlaps(f, e.get("from")) for f in froms)]
+        if ks:
+            own.append({"id": mid, "title": store[mid]["title"], "covers": [{"edit": k} for k in ks]})
+    return own, ids
+
+
+def counts(m, status_of):
+    """A matter's live and closed coverage: ({docs, edits} under held
+    releases, {docs, edits} under any other), a whole release counting as
+    one edit. `status_of(rid)` gives a release's status."""
+    live, gone = {"docs": 0, "edits": 0}, {"docs": 0, "edits": 0}
+    for x in m.get("releases") or []:
+        n = len(x["edits"]) if "edits" in x else 1
+        side = live if status_of(x["id"]) == "held" else gone
+        side["docs"] += 1
+        side["edits"] += n
+    return live, gone
 
 
 def assign(r, store, picked, new_title, new_why, now):
