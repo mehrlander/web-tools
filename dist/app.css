@@ -6514,6 +6514,9 @@
   .min-w-\[3px\] {
     min-width: 3px;
   }
+  .min-w-\[4ch\] {
+    min-width: 4ch;
+  }
   .min-w-\[5rem\] {
     min-width: 5rem;
   }
@@ -13712,10 +13715,6 @@
     }
     .lg\:pb-6 {
       padding-bottom: calc(var(--spacing) * 6);
-    }
-    .lg\:text-2xl {
-      font-size: var(--text-2xl);
-      line-height: var(--tw-leading, var(--text-2xl--line-height));
     }
     .lg\:shadow-none {
       --tw-shadow: 0 0 #0000;

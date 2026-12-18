@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11076831,
-   "gz": 3221592,
-   "files": 225,
-   "cached": 11028935,
+   "raw": 11055368,
+   "gz": 3215924,
+   "files": 224,
+   "cached": 11007532,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12314595,
-   "gz": 3614236,
+   "raw": 12319992,
+   "gz": 3615529,
    "files": 266,
-   "cached": 12265949,
+   "cached": 12271346,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4439122,
-    "gz": 1423304,
-    "files": 110
+    "raw": 3491973,
+    "gz": 1123589,
+    "files": 92
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 105,
    "boot": "loader",
    "reach": {
-    "raw": 4386818,
-    "gz": 1406312,
-    "files": 105
+    "raw": 3429342,
+    "gz": 1102635,
+    "files": 86
    }
   },
   {
@@ -467,13 +467,13 @@
    "path": "pages/matter.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 120,
-   "bytes": 5124,
+   "lines": 121,
+   "bytes": 5139,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 1836493,
-    "gz": 608465,
+    "raw": 1836484,
+    "gz": 608457,
     "files": 48
    }
   },
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5393233,
-    "gz": 1727686,
-    "files": 127
+    "raw": 5371830,
+    "gz": 1721091,
+    "files": 126
    },
    "routes": [
     "app"
@@ -1506,17 +1506,17 @@
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 183,
-   "bytes": 14907,
+   "lines": 233,
+   "bytes": 19452,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 15386,
-     "gz": 4784
+     "raw": 20070,
+     "gz": 5742
     },
     "lib": {
-     "raw": 15386,
-     "gz": 4784
+     "raw": 20070,
+     "gz": 5742
     }
    }
   },
@@ -1957,16 +1957,12 @@
    "layer": "component",
    "family": "alpineComponents/matter-brief",
    "lines": 394,
-   "bytes": 25882,
+   "bytes": 25873,
    "tests": 0,
    "bundle": {
-    "app": {
-     "raw": 26809,
-     "gz": 7781
-    },
     "lib": {
-     "raw": 26809,
-     "gz": 7781
+     "raw": 26800,
+     "gz": 7773
     }
    }
   },
@@ -4099,17 +4095,17 @@
    "path": "lib/kits/matter-docket.js",
    "layer": "kit",
    "family": "alpineComponents/floor-matters",
-   "lines": 137,
-   "bytes": 6959,
+   "lines": 145,
+   "bytes": 7673,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7132,
-     "gz": 2735
+     "raw": 7854,
+     "gz": 2963
     },
     "lib": {
-     "raw": 7132,
-     "gz": 2735
+     "raw": 7854,
+     "gz": 2963
     }
    },
    "reads": [
@@ -10573,16 +10569,6 @@
   },
   {
    "from": "lib/alpineComponents/floor-matters.js",
-   "to": "lib/alpineComponents/matter-brief.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/floor-matters.js",
-   "to": "lib/alpineComponents/matter-brief.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/floor-matters.js",
    "to": "lib/kits/doc-releases.js",
    "kind": "loads"
   },
@@ -10593,7 +10579,7 @@
   },
   {
    "from": "lib/alpineComponents/floor-matters.js",
-   "to": "lib/kits/swipe-deck.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {
@@ -15134,9 +15120,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11021539,
-    "gz": 3326942,
-    "files": 224
+    "raw": 11000136,
+    "gz": 3320347,
+    "files": 223
    }
   },
   {
