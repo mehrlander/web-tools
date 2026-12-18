@@ -464,6 +464,8 @@ test('a tap on a view row routes the app to it in place, and a page on main open
   window.__app = { restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
   try {
     stubMerged(d);
+    // The fixtures' merge dates are fixed, so the window reaches back to them.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     window.GH = fakeGH({ saved: [], stored: {} });
     d._recentRepos = { 'mehrlander/web-tools': {} };
     d.recentAt = Date.now();
