@@ -8445,6 +8445,15 @@ function app(){ searchViewRedirect(); return {
   // Un-awaited, so the rows render on the stored ages and re-read as each crawl
   // lands. Each one re-stamps `checked`, so the reading the view leads with is
   // about this visit rather than about whenever a pane was last opened.
+  // The file open in the State view's strip (state-view.js): a pick restamps
+  // `&item=` in place, and the strip's open from the cards (`push`) is its
+  // one history entry, as setDetail's is.
+  setStateItem(key, { push = false } = {}){
+    key = key || '';
+    if (this.stateItem === key) return;
+    this.stateItem = key;
+    this.stripEntry(push && 'state');
+  },
   goState(item){
     this.stateItem = item || '';
     this.stateSeen = true; this.estateSeen = true; this.view = 'state';

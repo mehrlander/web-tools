@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10995545,
-   "gz": 3199394,
+   "raw": 11005047,
+   "gz": 3202243,
    "files": 222,
-   "cached": 10947709,
+   "cached": 10957211,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12236988,
-   "gz": 3592673,
+   "raw": 12246490,
+   "gz": 3595510,
    "files": 264,
-   "cached": 12188402,
+   "cached": 12197904,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12158,
-   "bytes": 729798,
+   "lines": 12167,
+   "bytes": 730169,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -2300,17 +2300,17 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 2905,
-   "bytes": 176934,
+   "lines": 3058,
+   "bytes": 186184,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 181370,
-     "gz": 52952
+     "raw": 190872,
+     "gz": 55893
     },
     "lib": {
-     "raw": 181370,
-     "gz": 52952
+     "raw": 190872,
+     "gz": 55893
     }
    },
    "reads": [
@@ -11304,7 +11304,22 @@
   },
   {
    "from": "lib/alpineComponents/state-view.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/state-view.js",
    "to": "lib/kits/land.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/state-view.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/state-view.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -14910,8 +14925,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10940313,
-    "gz": 3302800,
+    "raw": 10949815,
+    "gz": 3305741,
     "files": 221
    }
   },
@@ -14989,8 +15004,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5774341,
-    "gz": 1798104,
+    "raw": 5783843,
+    "gz": 1801045,
     "files": 110
    }
   },
@@ -15014,8 +15029,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5774341,
-    "gz": 1798104,
+    "raw": 5783843,
+    "gz": 1801045,
     "files": 110
    }
   },
@@ -15136,9 +15151,9 @@
     "lib/kits/crawl-runs.js"
    ],
    "bundle": {
-    "raw": 230417,
-    "gz": 71757,
-    "files": 4
+    "raw": 412668,
+    "gz": 133230,
+    "files": 7
    }
   },
   {
