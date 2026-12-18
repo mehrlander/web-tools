@@ -2,7 +2,7 @@
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties;
 @layer theme, base, components, utilities;
-/*! 🌼 daisyUI 5.8.3 - MIT License */
+/*! 🌼 daisyUI 5.8.2 - MIT License */
 @layer base {
   *,:after,::backdrop,:before,::file-selector-button {
     box-sizing: border-box;
@@ -110,6 +110,7 @@
     --color-amber-700: oklch(55.5% 0.163 48.998);
     --color-amber-800: oklch(47.3% 0.137 46.201);
     --color-amber-900: oklch(41.4% 0.112 45.904);
+    --color-amber-950: oklch(27.9% 0.077 45.635);
     --color-yellow-300: oklch(90.5% 0.182 98.111);
     --color-yellow-500: oklch(79.5% 0.184 86.047);
     --color-yellow-700: oklch(55.4% 0.135 66.442);
@@ -2123,7 +2124,6 @@
       background-color: transparent;
       vertical-align: middle;
       box-sizing: content-box;
-      print-color-adjust: exact;
       --value: 0;
       --size: 5rem;
       --thickness: calc(var(--size) / 10);
@@ -4908,6 +4908,9 @@
   .-mt-1 {
     margin-top: calc(var(--spacing) * -1);
   }
+  .-mt-1\.5 {
+    margin-top: calc(var(--spacing) * -1.5);
+  }
   .-mt-2 {
     margin-top: calc(var(--spacing) * -2);
   }
@@ -5961,6 +5964,9 @@
   }
   .max-h-\[min\(34dvh\,15rem\)\] {
     max-height: min(34dvh, 15rem);
+  }
+  .max-h-\[min\(55dvh\,30rem\)\] {
+    max-height: min(55dvh, 30rem);
   }
   .max-h-\[min\(60vh\,26rem\)\] {
     max-height: min(60vh, 26rem);
@@ -7701,6 +7707,12 @@
   .border-\[\#eb6834\] {
     border-color: #eb6834;
   }
+  .border-\[color-mix\(in_oklab\,var\(--color-accent\)_50\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-accent) 50%,var(--color-base-100));
+    }
+  }
   .border-\[color-mix\(in_oklab\,var\(--color-base-content\)_30\%\,transparent\)\] {
     border-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
@@ -7725,10 +7737,40 @@
       border-color: color-mix(in oklab,var(--color-error) 70%,transparent);
     }
   }
+  .border-\[color-mix\(in_oklab\,var\(--color-info\)_55\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-info);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-info) 55%,var(--color-base-100));
+    }
+  }
+  .border-\[color-mix\(in_oklab\,var\(--color-primary\)_45\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-primary) 45%,var(--color-base-100));
+    }
+  }
+  .border-\[color-mix\(in_oklab\,var\(--color-primary\)_55\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-primary) 55%,var(--color-base-100));
+    }
+  }
+  .border-\[color-mix\(in_oklab\,var\(--color-secondary\)_45\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-secondary);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-secondary) 45%,var(--color-base-100));
+    }
+  }
   .border-\[color-mix\(in_oklab\,var\(--color-success\)_30\%\,transparent\)\] {
     border-color: var(--color-success);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab,var(--color-success) 30%,transparent);
+    }
+  }
+  .border-\[color-mix\(in_oklab\,var\(--color-success\)_50\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-success);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-success) 50%,var(--color-base-100));
     }
   }
   .border-\[color-mix\(in_oklab\,var\(--color-success\)_70\%\,transparent\)\] {
@@ -8484,6 +8526,12 @@
   }
   .bg-accent {
     background-color: var(--color-accent);
+  }
+  .bg-accent\/10 {
+    background-color: var(--color-accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
+    }
   }
   .bg-accent\/15 {
     background-color: var(--color-accent);
@@ -10544,6 +10592,9 @@
   }
   .text-amber-900 {
     color: var(--color-amber-900);
+  }
+  .text-amber-950 {
+    color: var(--color-amber-950);
   }
   .text-base-100 {
     color: var(--color-base-100);
@@ -12787,6 +12838,9 @@
   .focus-visible\:outline-offset-2:focus-visible {
     outline-offset: 2px;
   }
+  .focus-visible\:outline-\[var\(--color-primary\)\]:focus-visible {
+    outline-color: var(--color-primary);
+  }
   .focus-visible\:outline-blue-50:focus-visible {
     outline-color: var(--color-blue-50);
   }
@@ -12870,6 +12924,9 @@
   .aria-selected\:ring-2[aria-selected="true"] {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .aria-selected\:ring-\[var\(--color-primary\)\][aria-selected="true"] {
+    --tw-ring-color: var(--color-primary);
   }
   .aria-selected\:ring-primary[aria-selected="true"] {
     --tw-ring-color: var(--color-primary);
@@ -13524,6 +13581,9 @@
     }
     .md\:max-h-\[min\(48dvh\,28rem\)\] {
       max-height: min(48dvh, 28rem);
+    }
+    .md\:max-h-\[min\(60dvh\,36rem\)\] {
+      max-height: min(60dvh, 36rem);
     }
     .md\:w-80 {
       width: calc(var(--spacing) * 80);
@@ -14382,9 +14442,6 @@
     }
   }
   @container (width >= 56rem) {
-    .\@4xl\:sticky {
-      position: sticky;
-    }
     .\@4xl\:top-2 {
       top: calc(var(--spacing) * 2);
     }
@@ -14432,9 +14489,6 @@
     }
     .\@4xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,18rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,18rem);
-    }
-    .\@4xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,20rem\)\] {
-      grid-template-columns: minmax(0,1fr) minmax(0,20rem);
     }
     .\@4xl\:grid-cols-\[minmax\(0\,2fr\)_minmax\(0\,3fr\)\] {
       grid-template-columns: minmax(0,2fr) minmax(0,3fr);
@@ -14511,6 +14565,12 @@
     }
   }
   @container (width >= 64rem) {
+    .\@5xl\:sticky {
+      position: sticky;
+    }
+    .\@5xl\:top-2 {
+      top: calc(var(--spacing) * 2);
+    }
     .\@5xl\:mx-6 {
       margin-inline: calc(var(--spacing) * 6);
     }
@@ -14525,6 +14585,9 @@
     }
     .\@5xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,20rem\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(0,20rem);
     }
     .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,25rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,25rem);

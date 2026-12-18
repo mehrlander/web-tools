@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10922587,
-   "gz": 3179343,
-   "files": 220,
-   "cached": 10874813,
+   "raw": 10976180,
+   "gz": 3193794,
+   "files": 222,
+   "cached": 10928344,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12164030,
-   "gz": 3573076,
-   "files": 262,
-   "cached": 12115506,
+   "raw": 12217623,
+   "gz": 3587588,
+   "files": 264,
+   "cached": 12169037,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12139,
-   "bytes": 728558,
+   "lines": 12141,
+   "bytes": 728711,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3452101,
-    "gz": 1110876,
-    "files": 89
+    "raw": 3456226,
+    "gz": 1113025,
+    "files": 90
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3389492,
-    "gz": 1090169,
-    "files": 83
+    "raw": 3393617,
+    "gz": 1092318,
+    "files": 84
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5330933,
-    "gz": 1708261,
-    "files": 123
+    "raw": 5335058,
+    "gz": 1710410,
+    "files": 124
    },
    "routes": [
     "app"
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13038,
-   "bytes": 836920,
+   "lines": 13111,
+   "bytes": 841561,
    "tests": 48,
    "bundle": {
     "app": {
-     "raw": 854987,
-     "gz": 243588
+     "raw": 859783,
+     "gz": 244657
     },
     "lib": {
-     "raw": 854987,
-     "gz": 243588
+     "raw": 859783,
+     "gz": 244657
     }
    },
    "reads": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15630,
-   "bytes": 984870,
+   "lines": 15569,
+   "bytes": 979351,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1007088,
-     "gz": 278899
+     "raw": 1001397,
+     "gz": 277373
     },
     "lib": {
-     "raw": 1007088,
-     "gz": 278899
+     "raw": 1001397,
+     "gz": 277373
     }
    },
    "reads": [
@@ -1539,6 +1539,27 @@
    },
    "reads": [
     "lists/questions.json"
+   ]
+  },
+  {
+   "path": "lib/alpineComponents/floor-standing.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-standing",
+   "lines": 128,
+   "bytes": 8475,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 8757,
+     "gz": 3334
+    },
+    "lib": {
+     "raw": 8757,
+     "gz": 3334
+    }
+   },
+   "reads": [
+    "state/sessions.json"
    ]
   },
   {
@@ -1690,17 +1711,17 @@
    "path": "lib/alpineComponents/lenovo-map.js",
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
-   "lines": 191,
-   "bytes": 12914,
+   "lines": 239,
+   "bytes": 16563,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13375,
-     "gz": 4478
+     "raw": 17116,
+     "gz": 5555
     },
     "lib": {
-     "raw": 13375,
-     "gz": 4478
+     "raw": 17116,
+     "gz": 5555
     }
    },
    "reads": [
@@ -2021,17 +2042,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 4021,
-   "bytes": 288765,
+   "lines": 4078,
+   "bytes": 292905,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 295889,
-     "gz": 76030
+     "raw": 300088,
+     "gz": 77434
     },
     "lib": {
-     "raw": 295889,
-     "gz": 76030
+     "raw": 300088,
+     "gz": 77434
     }
    },
    "reads": [
@@ -2360,7 +2381,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 83,
+   "tests": 84,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -2561,17 +2582,17 @@
    "path": "lib/gh-fetch.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 693,
-   "bytes": 34822,
-   "tests": 15,
+   "lines": 715,
+   "bytes": 35859,
+   "tests": 16,
    "bundle": {
     "app": {
-     "raw": 35601,
-     "gz": 11762
+     "raw": 36660,
+     "gz": 12103
     },
     "lib": {
-     "raw": 35601,
-     "gz": 11762
+     "raw": 36660,
+     "gz": 12103
     }
    }
   },
@@ -3518,6 +3539,24 @@
     "lib": {
      "raw": 11777,
      "gz": 4459
+    }
+   }
+  },
+  {
+   "path": "lib/kits/figure-lanes.js",
+   "layer": "kit",
+   "family": "shared:app",
+   "lines": 455,
+   "bytes": 35957,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 36670,
+     "gz": 10204
+    },
+    "lib": {
+     "raw": 36670,
+     "gz": 10204
     }
    }
   },
@@ -5859,7 +5898,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 80,
+   "tests": 81,
    "bundle": {
     "app": {
      "raw": 10654,
@@ -6190,8 +6229,8 @@
    "path": "node/build/graphql-schema.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 229,
-   "bytes": 10231,
+   "lines": 230,
+   "bytes": 10300,
    "tests": 0,
    "invocation": "npm:graphql-schema"
   },
@@ -6669,7 +6708,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 275,
+   "tests": 276,
    "invocation": "imported"
   },
   {
@@ -7974,6 +8013,16 @@
    "head": "lib/alpineComponents/floor-questions.js"
   },
   {
+   "key": "alpineComponents/floor-standing",
+   "title": "floor-standing",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-standing.js"
+   ],
+   "head": "lib/alpineComponents/floor-standing.js"
+  },
+  {
    "key": "alpineComponents/floor-threads",
    "title": "floor-threads",
    "kind": "household",
@@ -8871,6 +8920,7 @@
     "lib/kits/comment-view.js",
     "lib/kits/crawl-runs.js",
     "lib/kits/diagram.js",
+    "lib/kits/figure-lanes.js",
     "lib/kits/findings.js",
     "lib/kits/github-links.js",
     "lib/kits/held-edits.js",
@@ -10129,6 +10179,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-standing.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-threads.js",
    "kind": "loads"
   },
@@ -10175,11 +10230,6 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/chat-archive.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/closing-state.js",
    "kind": "loads"
   },
   {
@@ -10438,6 +10488,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/floor-standing.js",
+   "to": "lib/kits/closing-state.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/floor-threads.js",
    "to": "lib/kits/inquiry-records.js",
    "kind": "loads"
@@ -10615,6 +10670,11 @@
   {
    "from": "lib/alpineComponents/lenovo-map.js",
    "to": "lib/kits/diagram.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/kits/figure-lanes.js",
    "kind": "loads"
   },
   {
@@ -10890,6 +10950,11 @@
   {
    "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/figure-lanes.js",
    "kind": "loads"
   },
   {
@@ -14845,9 +14910,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10867417,
-    "gz": 3281486,
-    "files": 219
+    "raw": 10920948,
+    "gz": 3297389,
+    "files": 221
    }
   },
   {
@@ -14924,8 +14989,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5750180,
-    "gz": 1791624,
+    "raw": 5754976,
+    "gz": 1792693,
     "files": 110
    }
   },
@@ -14949,8 +15014,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5750180,
-    "gz": 1791624,
+    "raw": 5754976,
+    "gz": 1792693,
     "files": 110
    }
   },
@@ -15023,9 +15088,9 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4700212,
-    "gz": 1421347,
-    "files": 90
+    "raw": 4744822,
+    "gz": 1434032,
+    "files": 91
    }
   },
   {
@@ -15047,9 +15112,9 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2936327,
-    "gz": 937581,
-    "files": 68
+    "raw": 2977196,
+    "gz": 949189,
+    "files": 69
    }
   },
   {

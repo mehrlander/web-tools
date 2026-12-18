@@ -13,7 +13,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 withTraffic(window);
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-matters.js', 'lib/alpineComponents/floor-questions.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-matters.js', 'lib/alpineComponents/floor-questions.js', 'lib/alpineComponents/floor-standing.js',
 ]);
 
 async function mountFab() {
@@ -452,11 +452,11 @@ test('retired floor Calls links and saved state recover on New without a Calls p
 test('the Standing tab has no count badge or section head, lists in two columns, and scrolls its list', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('standing'); await tick(3);
+    d.openFloor('standing'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(3);
     const pill = host.querySelector('[data-fab-bottom-standing]');
     assert.equal(pill.querySelector('.tabular-nums'), null, 'no count on the Standing pill');
     const page = host.querySelector('[data-fab-floor-page="standing"]');
-    assert.equal(page.querySelector('[data-fab-front-standing]'), null, 'not the Front section');
+    assert.ok(page.querySelector('[data-fab-floor-part="standing"]'), 'drawn by floor-standing.js, mounted once shown');
     const sec = page.querySelector('[data-fab-floor-standing]');
     assert.ok(sec);
     assert.equal(sec.querySelector('.ph-broadcast, button.uppercase'), null, 'no section head naming the tab again');

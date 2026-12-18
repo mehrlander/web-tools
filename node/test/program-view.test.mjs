@@ -1478,6 +1478,25 @@ test('Programs.figureList orders rows by band and nests within children under ho
   ]);
 });
 
+// A figure's lanes layout (kits/figure-lanes.js): parsed with the
+// declaration, a value outside lanes and stages dropped, and the job card
+// gains the schedule and the condition a job runs on.
+test('a figure declares a lanes or stages layout, and the card names its schedule and condition', () => {
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
+    { key: 'jobs', nodes: 'j.csv', edges: 'e.csv', layout: 'lanes', lanes: { by: 'starts', rows: [{ key: 'tick', label: 'Each tick', icon: 'ph-arrows-clockwise' }, { label: 'no key' }] } },
+    { key: 'flow', nodes: 'f.csv', edges: 'g.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'sources', label: 'Sources', cols: ['From', 'Step', 'Writes', 'Goes to'] }] } },
+    { key: 'odd', nodes: 'j.csv', edges: 'e.csv', layout: 'spiral' }] }] } }]);
+  const plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(p.figures.map(f => [f.key, f.layout])), [['jobs', 'lanes'], ['flow', 'stages'], ['odd', '']]);
+  assert.deepEqual(plain(p.figures[0].lanes), { by: 'starts', rows: [{ key: 'tick', label: 'Each tick', icon: 'ph-arrows-clockwise', note: '' }] });
+  assert.deepEqual(plain(p.figures[1].stages.rows[0].cols), ['From', 'Step', 'Writes', 'Goes to']);
+  assert.equal(p.figures[2].lanes, null);
+  const r = { id: 'q', label: 'Owner questions', trigger: 'daemon row', cron: 'hourly at :50', gate: 'prompts changed', starts: 'schedule' };
+  const d = window.Programs.detailOf(r, [r], []);
+  assert.deepEqual(plain(d.rows.filter(x => ['Runs', 'Schedule', 'Only if'].includes(x.k))),
+    [{ k: 'Runs', v: 'daemon row' }, { k: 'Schedule', v: 'hourly at :50' }, { k: 'Only if', v: 'prompts changed' }]);
+});
+
 // ── Per-path reads kept between opens ───────────────────────────────────────
 // The Sessions program read 77 paths' commits on every open. pathReads keeps
 // them by head sha: at the kept head no path is read, past it only the paths

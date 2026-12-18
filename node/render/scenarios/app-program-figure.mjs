@@ -10,16 +10,17 @@
 // which ignores it. Logs FIGURE with what the tab drew, so the log says what
 // the PNG shows.
 //
-//   FIG_PROGRAM=sessions  (default) the program to open
+//   FIG_PROGRAM=background  (default) the program to open
 //   FIG_KEY=gemini        (default) the figure tab
 //   FIG_PICK=<node id>    tap that node, so its card shows in the linked-swiper
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const PROGRAM = process.env.FIG_PROGRAM || 'sessions';
+const PROGRAM = process.env.FIG_PROGRAM || 'background';
 const KEY = process.env.FIG_KEY || 'gemini';
 const PICK = process.env.FIG_PICK || '';
 const PRIVATE_DIR = process.env.WEB_TOOLS_PRIVATE_DIR || '';
+const SEC = `[data-program-figure][data-figure="${KEY}"]`;
 const C = 'document.querySelector(\'[data-program-page]\')?.closest(\'[x-data]\')?._x_dataStack?.[0]';
 export default async function (page) {
   await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 30000 });
@@ -60,25 +61,26 @@ export default async function (page) {
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page; return !!(p && p.figures?.find(f => f.key === ${JSON.stringify(KEY)})); })()`, null, { timeout: 45000 });
   await page.evaluate((key) => { window.__app.goProgramTab(key); }, KEY);
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page, f = p?.figures?.find(f => f.key === ${JSON.stringify(KEY)});
-    return f && x.figState(p, f) === 'ok' && document.querySelector('[data-program-figure] [data-ls="head"] h2')
-      && (document.querySelector('[data-program-figure] svg') || document.querySelector('[data-program-figure] [role="option"]')); })()`, null, { timeout: 45000 });
+    return f && x.figState(p, f) === 'ok' && document.querySelector('${SEC} [data-ls="head"] h2')
+      && (document.querySelector('${SEC} svg') || document.querySelector('${SEC} [data-figure-lanes]') || document.querySelector('${SEC} [role="option"]')); })()`, null, { timeout: 45000 });
   await page.waitForTimeout(600);
   if (PICK) {
-    await page.evaluate((k) => {
-      const el = document.querySelector(`[data-program-figure] [data-node="${k}"]`);
+    await page.evaluate(([sec, k]) => {
+      const el = document.querySelector(`${sec} [data-node="${k}"]`);
       if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    }, PICK);
+    }, [SEC, PICK]);
     await page.waitForTimeout(450);
   }
-  const info = await page.evaluate(() => ({
-    nodes: document.querySelectorAll('[data-program-figure] [data-node]').length,
-    stacked: document.querySelector('[data-figure-swiper]')?.hasAttribute('data-ls-stacked') || false,
-    hasSvg: !!document.querySelector('[data-program-figure] svg'),
-    listRows: document.querySelectorAll('[data-program-figure] [role="option"]').length,
-    caption: document.querySelector('[data-program-figure] [data-part="caption"]')?.textContent || '',
-    head: document.querySelector('[data-program-figure] [data-ls="head"] h2')?.textContent || '',
-    counter: document.querySelector('[data-program-figure] [data-ls="head"]')?.textContent?.match(/\d+\/\d+/)?.[0] || '',
+  const info = await page.evaluate((sec) => ({
+    nodes: document.querySelectorAll(`${sec} [data-node]`).length,
+    stacked: document.querySelector(`${sec} [data-figure-swiper]`)?.hasAttribute('data-ls-stacked') || false,
+    hasSvg: !!document.querySelector(`${sec} svg`),
+    lanes: document.querySelector(`${sec} [data-figure-lanes]`)?.getAttribute('data-figure-lanes') || '',
+    listRows: document.querySelectorAll(`${sec} [role="option"]`).length,
+    caption: document.querySelector(`${sec} [data-part="caption"]`)?.textContent || '',
+    head: document.querySelector(`${sec} [data-ls="head"] h2`)?.textContent || '',
+    counter: document.querySelector(`${sec} [data-ls="head"]`)?.textContent?.match(/\d+\/\d+/)?.[0] || '',
     urlItem: new URLSearchParams(location.search).get('item') || '',
-  }));
+  }), SEC);
   console.log('FIGURE ' + JSON.stringify(info));
 }
