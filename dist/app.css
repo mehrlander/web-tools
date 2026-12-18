@@ -4,7 +4,7 @@
 @layer theme, base, components, utilities;
 /*! 🌼 daisyUI 5.8.3 - MIT License */
 @layer base {
-  *,:after,::backdrop,:before,::file-selector-button {
+  *,:after,:before,::file-selector-button {
     box-sizing: border-box;
     border: 0 solid;
     margin: 0;
@@ -266,7 +266,7 @@
   }
 }
 @layer base {
-  *, ::after, ::before, ::backdrop, ::file-selector-button {
+  *, ::after, ::before, ::file-selector-button {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
@@ -1439,7 +1439,7 @@
       width: unset;
     }
   }
-  .prose :where(a.btn:not(.btn-link)):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  .prose :where(a.btn:not(.btn-link)):not(:where(.not-prose, .not-prose *)) {
     text-decoration-line: none;
   }
   @layer daisyui.l1.l2.l3 {
@@ -11041,7 +11041,7 @@
   .no-underline {
     text-decoration-line: none;
   }
-  .prose :where(a.btn:not(.btn-link)):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  .prose :where(a.btn:not(.btn-link)):not(:where(.not-prose, .not-prose *)) {
     text-decoration-line: none;
   }
   .underline {
@@ -15680,7 +15680,7 @@
 }
 @layer properties {
   @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
-    *, ::before, ::after, ::backdrop {
+    *, ::before, ::after {
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;

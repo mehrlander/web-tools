@@ -184,12 +184,16 @@ function daisyNames() {
   return [...names].sort();
 }
 
-// Replace daisyUI's two substring attribute selectors inside :has() with
-// exact class selectors so Blink does not invalidate the whole document on
-// every class-attribute toggle.
+// Eliminate Blink document-wide style invalidation triggers in emitted CSS:
+// replace daisyUI's [class*=] selectors inside :has(), replace [class~="not-prose"]
+// in Typography/daisyUI prose rules with .not-prose, and strip bare universal
+// ::backdrop from reset selector lists while preserving scoped .modal::backdrop.
 export const rewriteHasClassAttr = (css) => css
   .replace(/\[class\*="dropdown-content"\]/g, '.dropdown-content')
-  .replace(/\[class\*="btn"\]/g, '.btn');
+  .replace(/\[class\*="btn"\]/g, '.btn')
+  .replace(/\[class~="not-prose"\]/g, '.not-prose')
+  .replace(/,\s*::backdrop(?=[\s,{])/g, '')
+  .replace(/(^|[{\n\s])::backdrop\s*,/g, '$1');
 
 export async function build() {
   const text = SOURCES.map((f) => readFileSync(path.join(repoRoot, f), 'utf8').replace(/\r\n/g, '\n')).join('\n');
