@@ -2,13 +2,13 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d0f3281144583c0d13708db7c8a6955b74aac027",
-    "head_sha": "d0f3281144583c0d13708db7c8a6955b74aac027",
+    "checkout_sha": "a269e36393ef81e4bb35b3c18dd26111cdf69778",
+    "head_sha": "a269e36393ef81e4bb35b3c18dd26111cdf69778",
     "base_sha": null,
     "dirty": false
   },
   "runtime": {
-    "node": "22.23.5",
+    "node": "22.24.0",
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-17T23:43:18.428Z",
+  "finished_at": "2026-12-18T00:00:21.433Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -1166,6 +1166,7 @@
         "dist/app-css.json",
         "dist/app.css",
         "dist/app.js",
+        "dist/pages.css",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/program.js",
         "lib/gh-api.js",
