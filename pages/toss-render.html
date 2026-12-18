@@ -1385,7 +1385,9 @@ document.addEventListener('click',function(e){
         try {
           const css = await ghText(owner, name, at(p), p);
           const st = doc.createElement('style');
-          if (el.getAttribute('media')) st.setAttribute('media', el.getAttribute('media'));
+          // Its media and data- attributes ride along: a prebuilt
+          // stylesheet's data-app-css is what the class probe looks for.
+          for (const a of el.attributes) if (a.name === 'media' || a.name.startsWith('data-')) st.setAttribute(a.name, a.value);
           st.textContent = escapeClose(css, 'style');
           el.replaceWith(st);
         } catch (e) { el.setAttribute('data-inline-error', (e && e.message) || String(e)); }
@@ -1461,7 +1463,9 @@ document.addEventListener('click',function(e){
         let equipment = '';
         for (const asset of document.querySelectorAll('head [data-toss-equipment]')) {
           const theme = asset.dataset.tossEquipment === 'theme';
-          const present = theme
+          // A prebuilt stylesheet (data-app-css, dist/pages.css) is both
+          // halves: daisyUI is compiled into it with Tailwind's utilities.
+          const present = /<link\b[^>]*\bdata-app-css\b/i.test(source) || theme
             ? /<link\b[^>]*\bhref\s*=\s*["'][^"']*daisyui/i.test(source)
             : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source);
           if (present) continue;

@@ -95,6 +95,7 @@ test('the kit defaults match the constants the shell documents and passes', () =
     scanCap: constant('ACTIVITY_SCAN_CAP'),
     scanKeep: constant('ACTIVITY_SCAN_KEEP'),
     errorRetry: constant('ACTIVITY_ERROR_RETRY'),
+    pathsCap: constant('ACTIVITY_PATHS_CAP'),
   });
 });
 
@@ -103,7 +104,7 @@ test('the shell passes each crawl cap its own constant', () => {
   assert.ok(body, 'the shell passes a caps object to the crawl');
   const want = { recentCommits: 'ACTIVITY_RECENT_COMMITS', prReach: 'ACTIVITY_PR_REACH',
                  scanCap: 'ACTIVITY_SCAN_CAP', scanKeep: 'ACTIVITY_SCAN_KEEP',
-                 errorRetry: 'ACTIVITY_ERROR_RETRY' };
+                 errorRetry: 'ACTIVITY_ERROR_RETRY', pathsCap: 'ACTIVITY_PATHS_CAP' };
   for (const [key, constName] of Object.entries(want)) {
     assert.match(body[1], new RegExp(`\\b${key}: this\\.${constName},`), `${key} passes ${constName}`);
   }
@@ -232,4 +233,59 @@ test('activity-cache skips reach.json pushes and --all gates quiet repos by push
   assert.match(runner, /prevMaxPrUpdated/, 'runner computes prior max PR updated timestamp');
   assert.match(runner, /wantAll\s*&&\s*prevRepo[\s\S]*prevRepo\.pushedAt\s*===\s*pushedAt\s*&&\s*!deep/, 'runner gates quiet repos in --all sweeps');
   assert.match(runner, /\.prWatermark\(\)/, 'runner verifies PR watermark before carrying a quiet repo');
+});
+
+// ── The paths each live branch changes ─────────────────────────────────────
+//
+// A page about one file asks which branches change it, from the cache alone.
+// Older rows get paths from the scan's compare, open PR heads from theirs, and
+// a recent branch without a PR from a compare of its own that is carried while
+// its tip holds. A merged branch is skipped.
+
+const crawlPaths = ({ prev = null, calls = [] } = {}) => {
+  class Paths extends CrawlGH {
+    async pulls(){ return [{ number: 9, head: 'claude/pr', updatedAt: '2026-12-17T00:00:00Z' }]; }
+    async branchPulls(){ return { rows: [{ head: 'claude/merged', number: 8, state: 'merged' }], reach: '' }; }
+    async compare(base, head){
+      calls.push(head);
+      return { ahead_by: 1, behind_by: 0, files: [{ filename: `pages/${head.split('/')[1]}.html`, status: 'modified' },
+                                                  { filename: 'b/new.js', previous_filename: 'a/old.js', status: 'renamed' }], commits: [] };
+    }
+    async branchesDatedSessions(){
+      return { branches: ['claude/pr', 'claude/merged', 'claude/plain'].map(name => ({ name, date: '2026-12-16T00:00:00Z', sha: name + '-sha', subject: '' })),
+               sessions: {}, ordered: true, capped: false };
+    }
+  }
+  const B = { ...B_STUB, fileStats: BS.fileStats, renderablePages: BS.renderablePages, compareFields: BS.compareFields, changedPaths: BS.changedPaths };
+  return C.crawlRepo('mehrlander/web-tools', { default_branch: 'main', pushed_at: '2026-12-17T00:00:00Z' },
+                     Date.parse('2026-12-17T01:00:00Z'),
+                     { makeGH: () => new Paths(), B, checks: null, cfg: null, deep: true, prev });
+};
+
+test('each live recent branch carries the paths it changes; a merged one is skipped', async () => {
+  const calls = [];
+  const out = await crawlPaths({ calls });
+  const row = name => out.scan.branches.find(b => b.name === name);
+  assert.deepEqual(row('claude/plain').paths, ['a/old.js', 'b/new.js', 'pages/plain.html']);
+  assert.equal(row('claude/plain').pathsCapped, false);
+  assert.deepEqual(row('claude/pr').paths, ['a/old.js', 'b/new.js', 'pages/pr.html'], 'from the PR compare');
+  assert.equal('paths' in row('claude/merged'), false, 'absent: not read');
+  assert.deepEqual(out.openPRs[0].paths, ['a/old.js', 'b/new.js', 'pages/pr.html']);
+  assert.deepEqual(calls.sort(), ['claude/plain', 'claude/pr'], 'one compare each, none for the merged branch');
+});
+
+test('a recent branch whose tip has not moved carries its paths without a compare', async () => {
+  const prev = { repos: { 'mehrlander/web-tools': { scan: { branches: [
+    { name: 'claude/plain', sha: 'claude/plain-sha', group: 'active', paths: ['kept.md'], pathsCapped: false },
+  ] } } } };
+  const calls = [];
+  const out = await crawlPaths({ prev, calls });
+  assert.deepEqual(out.scan.branches.find(b => b.name === 'claude/plain').paths, ['kept.md']);
+  assert.deepEqual(calls, ['claude/pr']);
+});
+
+test('changedPaths flags a list cut by its own cap or by the compare cap', () => {
+  assert.equal(BS.changedPaths([{ filename: 'a' }, { filename: 'b' }], 1).pathsCapped, true);
+  assert.equal(BS.changedPaths(Array.from({ length: 300 }, (_, i) => ({ filename: 'f' + i }))).pathsCapped, true);
+  assert.equal(BS.changedPaths([{ filename: 'a' }]).pathsCapped, false);
 });

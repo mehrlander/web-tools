@@ -17,6 +17,7 @@
 //                 open card (kits/swipe-deck.js, core(), `animationstart`).
 //                 Every block must still be on `inline`.
 //
+// EDITS_OPEN=1 taps the first row's list flair, opening its covered edits.
 // SCENE=doc scrolls the open document to its first change block for the
 // picture; the default shows the list.
 const DELAY = Number(process.env.MATTERS_DELAY || 0);
@@ -76,7 +77,10 @@ export default async (page) => {
   await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 30000 });
   await page.evaluate(() => { window.TOKEN = 'local-preview'; });
   await page.evaluate((id) => window.__app.goDocs('held', { item: id }), RECORDS[0].id);
-  await page.waitForSelector('[data-docs-matter-edits]', { timeout: 40000 }).catch(() => {});
+  // A row's covered edits open from its list flair (one row per item).
+  await page.waitForSelector('[data-docs-matter-flair]', { state: 'visible', timeout: 40000 }).catch(() => {});
+  if (process.env.EDITS_OPEN) await page.locator('[data-docs-matter-flair]:visible').first().click().catch(() => {});
+  await page.waitForSelector('[data-docs-matter-edits]', { timeout: process.env.EDITS_OPEN ? 10000 : 1 }).catch(() => {});
   await page.waitForSelector('[data-held-doc] .md-diff-change', { timeout: 40000 }).catch(() => {});
   await page.waitForTimeout(DELAY + 4000);
   const seen = await page.evaluate(() => ({

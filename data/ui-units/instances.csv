@@ -16,7 +16,7 @@ web-tools:map/outposts,card-grid,card-grid,no kit draws this code,list 1; item 4
 web-tools:map/policy,card-grid,card-grid,no kit draws this code,list 1; item 284; meta 1181; title 284; summary 284; body 287; links 272,,,holds: 284 items shown,tabs;subtabs;lede;search;count-chips;rail-filter,,,9a538b571eff
 web-tools:map/registries,card-grid,card-grid,no kit draws this code,list 1; group 2; meta 259; summary 48; item 46; title 46; actions 46; body 184; links 82,,,holds: 46 items shown,tabs;lede,,,9a538b571eff
 web-tools:map/showing,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 37; detail 1,,,no promise checked for this code,tabs;subtabs,lede,,d39160c3725a
-web-tools:map/skills,card-grid,card-grid,no kit draws this code,list 1; group 8; meta 153; summary 140; item 133; title 133; links 22,,,holds: 133 items shown,tabs;lede;search;count-chips,,,9a538b571eff
+web-tools:view/docs/skills,card-grid,card-grid,no kit draws this code,list 1; group 8; meta 153; summary 140; item 133; title 133; links 22,,,holds: 133 items shown,tabs;lede;search;count-chips,,,9a538b571eff
 web-tools:map/tests,list,list,no kit draws this code,list 1; group 5; summary 391; item 386; meta 1245; title 386; actions 386,,,holds: 386 items shown,tabs;subtabs;lede;count-chips,,,9a538b571eff
 web-tools:map/themes,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 62; detail 1,,,no promise checked for this code,tabs;subtabs;toolbar;dial,lede,toolbar,d39160c3725a
 web-tools:map/units,card-grid,card-grid,no kit draws this code,list 1; group 12; meta 126; summary 12; actions 12; item 57; body 57; title 57,,,holds: 57 items shown,tabs;subtabs;lede;count-chips;contents-rail,,,9a538b571eff

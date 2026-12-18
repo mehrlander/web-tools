@@ -140,6 +140,60 @@ test('the report renders tabular and flat-object measures and lists the open inq
   }
 });
 
+test('a measure on another branch is read from a single-branch shallow clone, and an unreadable one says why', () => {
+  // A session's clone maps only main, so a fetch of another ref never makes
+  // origin/<ref>; the report reads the ref's tip through its own side
+  // repository instead, and names the reason when it cannot.
+  const base = mkdtempSync(join(tmpdir(), 'program-report-measure-ref-'));
+  const origin = join(base, 'origin.git'), seed = join(base, 'seed'), work = join(base, 'origin');
+  const envH = { ...env, GIT_TERMINAL_PROMPT: '0', PROGRAMS_HOME: basename(base) + '/origin' };
+  const git = (cwd, ...args) => spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  const owner = basename(base) + '/origin';
+  try {
+    spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(origin, 'config', 'uploadpack.allowFilter', 'true');
+    spawnSync('git', ['clone', '-q', origin, seed]);
+    const write = (files, msg) => {
+      for (const [p, text] of Object.entries(files)) {
+        mkdirSync(join(seed, dirname(p)), { recursive: true });
+        writeFileSync(join(seed, p), text);
+      }
+      git(seed, 'add', '-A');
+      git(seed, 'commit', '-q', '--no-verify', '-m', msg);
+    };
+    write({ '.web-tools.json': JSON.stringify({ programs: [{ name: 'demo', label: 'Demo', path: 'programs/demo',
+      watches: ['docs/a.md'], measures: [`${owner}@stats:data/daily.json`, `${owner}@stats:data/gone.json`, `${owner}@nope:data/daily.json`] }] }),
+      'programs/demo/README.md': '# Demo\n', 'docs/a.md': 'a\n',
+      'docs/registries.csv': 'id,path\n', 'docs/properties.csv': 'registry,property,mode\n' }, 'declare');
+    git(seed, 'push', '-q', 'origin', 'HEAD:main');
+    git(seed, 'checkout', '-q', '--orphan', 'stats');
+    git(seed, 'rm', '-rfq', '.');
+    write({ 'data/daily.json': JSON.stringify({ generated: '2026-12-17',
+      summary: { columns: ['Day', 'Passed'], rows: [['2026-12-16', 61]] } }) }, 'stats');
+    git(seed, 'push', '-q', 'origin', 'HEAD:stats');
+
+    // The clone's directory name matches the declared owner's last segment,
+    // and its refspec maps only main, as a session's clone does.
+    spawnSync('git', ['clone', '-q', '--depth', '1', 'file://' + origin, work]);
+    assert.equal(git(work, 'config', '--get-all', 'remote.origin.fetch').stdout.trim(), '+refs/heads/main:refs/remotes/origin/main');
+    const r = spawnSync('python3', [SCRIPT, 'report', 'demo', '--since', '2000-01-01'], { cwd: work, env: envH, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /### `[^`]*@stats:data\/daily\.json` \(generated 2026-12-17\)/);
+    assert.match(r.stdout, /\| Day \| Passed \|\r?\n\| --- \| --- \|\r?\n\| 2026-12-16 \| 61 \|/);
+    assert.match(r.stdout, /@stats:data\/gone\.json`: not readable, `data\/gone\.json` is not on [^ ]+'s stats/);
+    assert.match(r.stdout, /@nope:data\/daily\.json`: not readable, fetching nope from \S+ failed: /);
+    assert.equal(git(work, 'branch', '-r').stdout.includes('origin/stats'), false, 'the checkout itself is left as it was');
+
+    // A newer tip on the ref is read on the next run.
+    write({ 'data/daily.json': JSON.stringify({ summary: { columns: ['Day', 'Passed'], rows: [['2026-12-17', 18]] } }) }, 'next day');
+    git(seed, 'push', '-q', 'origin', 'HEAD:stats');
+    const again = spawnSync('python3', [SCRIPT, 'report', 'demo', '--since', '2000-01-01'], { cwd: work, env: envH, encoding: 'utf8' });
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(again.stdout, /\| 2026-12-17 \| 18 \|/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
 
 test('a program declared in one checkout reports the commits to the files it watches in a checkout beside it', () => {
   // The declaration's `repo` points its unqualified entries at the tools

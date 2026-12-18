@@ -229,17 +229,25 @@ test('a dragged link shows the dock bands and nothing page-wide', async () => {
 });
 
 // The owner, 2026-12-08: the docking bands and the FAB respond, the rest of
-// the page does not. A link dropped off the FAB is a miss: prevented, so the
-// tab stays, and answered with a toast.
-test('a link dropped off the FAB is a missed drop: prevented, nothing opens or stages', async () => {
+// the page does not. Since 2026-12-17 a link dropped off the FAB takes the
+// page's default (pageLinkDrop), which stages it as the floor panel does,
+// even a Web Tools link: prevented, so the tab stays, and no toast (the
+// owner: "if you just drop on the page possibly it should just stage it").
+test('a link dropped off the FAB takes the page default: staged, the tab stays, no toast', async () => {
   for (const how of [null, '']) {
-    const { calls, fire, pushed, toasts } = linked();
+    const { shell, calls, fire, pushed, toasts } = linked();
+    const shown = [], released = [];
+    shell._fabData = () => ({ showStaged: (added) => shown.push(added), floorRelease: () => released.push(1) });
+    const before = toasts.length;
     const e = linkEvt(ORIGIN + '/web-tools/app/?view=sessions', how);
     await fire('drop', e);
     assert.equal(e.defaultPrevented, true, 'the browser does not navigate');
-    assert.deepEqual(pushed, []);
-    assert.equal(calls.length, 0);
-    assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
+    assert.deepEqual(pushed, [], 'no route, even for a Web Tools link');
+    assert.ok(calls.some(c => c.kind === 'takeDrop'), 'staged');
+    assert.equal(shown.length, 1, 'the floor panel\'s Stage page opens');
+    assert.equal(toasts.length, before, 'no toast');
+    assert.equal(released.length, 1, 'a floor panel risen for the drag is let down');
+    assert.equal(shell.pageDropHow(), 'stage', 'the one place a page could declare another default');
   }
 });
 
@@ -255,15 +263,15 @@ test('the wheel\'s Stage stages even a Web Tools link, onto the floor panel\'s S
 });
 
 // The wheel's New tab segment was retired on 2026-12-08 (the owner: only
-// Stage and Open are needed), so a 'tab' choice is no target and its drop a miss.
-test('a retired New tab choice is no target, and its drop is a miss', async () => {
-  const { shell, calls, fire, pushed, toasts } = linked();
+// Stage and Open are needed), so a 'tab' choice is no target and its drop
+// takes the page default.
+test('a retired New tab choice is no target, and its drop takes the page default', async () => {
+  const { shell, calls, fire, pushed } = linked();
   assert.equal(shell.fabDropChoice(fabAt('tab')), null);
   assert.equal(shell.fabDropChoice(fabAt('bogus')), null, 'an unknown choice is no target');
   await fire('drop', linkEvt('https://example.com/a', 'tab'));
   assert.deepEqual(pushed, []);
-  assert.equal(calls.length, 0);
-  assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
+  assert.ok(calls.some(c => c.kind === 'takeDrop'), 'staged');
 });
 
 // The launcher's disc is 'info' (inquiries/drop-reception-ty6mwn.md,
@@ -344,8 +352,8 @@ test('Go on a session with no record shows it unpublished, not an error', async 
   assert.equal(got[0].lookup.link, 'https://claude.ai/code/session_01Unknown');
 });
 
-test('a link dropped on a page\'s ear goes to that page, and an unknown one is a miss', async () => {
-  const { shell, calls, fire, pushed, toasts } = linked();
+test('a link dropped on a page\'s ear goes to that page, and an unknown one takes the page default', async () => {
+  const { shell, calls, fire, pushed } = linked();
   const handed = [];
   shell._fabData = () => ({ deliverDrop: (id, d) => { handed.push([id, d.uri]); return id === 'pin'; } });
   assert.equal(shell.fabDropChoice(fabAt('page:pin')), 'page:pin');
@@ -355,7 +363,7 @@ test('a link dropped on a page\'s ear goes to that page, and an unknown one is a
   assert.deepEqual(pushed, []);
   assert.equal(calls.length, 0);
   await fire('drop', linkEvt('https://example.com/a', 'page:gone'));
-  assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
+  assert.ok(calls.some(c => c.kind === 'takeDrop'), 'a page no longer listening: staged');
 });
 
 // THE DOCK PADS (dropPads): two 112 by 80 pads, Dock below centred just
@@ -365,8 +373,8 @@ test('a link dropped on a page\'s ear goes to that page, and an unknown one is a
 // (node/render/scenarios/drop-targets.mjs) at 1280x800 and 390x844.
 const keepAt = (cx, cy, ears) => [{ l: cx - 31, t: cy - 31, r: cx + 31, b: cy + 31 },
   ...ears.map(([x, y]) => ({ l: x - 44, t: y - 44, r: x + 44, b: y + 44 }))];
-const WIDE = keepAt(640, 400, [[554, 342], [640, 296], [726, 342]]);
-const PHONE = keepAt(195, 422, [[109, 364], [195, 318], [281, 364]]);
+const WIDE = keepAt(640, 400, [[591, 308], [689, 308]]);
+const PHONE = keepAt(195, 422, [[146, 330], [244, 330]]);
 const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r + gap > b.l && a.t < b.b + gap && a.b + gap > b.t;
 
 test('the dock pads sit above the floor targets, clear of the wheel and of each other', () => {
@@ -376,19 +384,19 @@ test('the dock pads sit above the floor targets, clear of the wheel and of each 
   const open = { W: 1280, H: 800, top: 58, floorTop: 576, keep: WIDE };
   assert.deepEqual(box(open, 'below'), { l: 584, t: 484, r: 696, b: 564 });
   assert.deepEqual(box(open, 'side'), { l: 1156, t: 277, r: 1268, b: 357 });
-  // Shut: the floor box's top (706) is the line, so below stands over the box.
-  const shut = { ...open, floorTop: 706 };
-  assert.deepEqual(box(shut, 'below'), { l: 584, t: 614, r: 696, b: 694 });
-  assert.deepEqual(box(shut, 'side'), { l: 1156, t: 342, r: 1268, b: 422 });
-  // A phone: no beside. Shut, below over the floor box; open, the disc is in
+  // Shut: the top of the panel's shut targets (734) is the line, so below stands over it.
+  const shut = { ...open, floorTop: 734 };
+  assert.deepEqual(box(shut, 'below'), { l: 584, t: 642, r: 696, b: 722 });
+  assert.deepEqual(box(shut, 'side'), { l: 1156, t: 356, r: 1268, b: 436 });
+  // A phone: no beside. Shut, below over the footer; open, the disc is in
   // the way at the centre, so below moves left along the same row.
-  const phone = { W: 390, H: 844, top: 56, floorTop: 750, keep: PHONE };
+  const phone = { W: 390, H: 844, top: 56, floorTop: 778, keep: PHONE };
   assert.equal(box(phone, 'side'), undefined, 'beside needs sm');
-  assert.deepEqual(box(phone, 'below'), { l: 139, t: 658, r: 251, b: 738 });
+  assert.deepEqual(box(phone, 'below'), { l: 139, t: 686, r: 251, b: 766 });
   assert.deepEqual(box({ ...phone, floorTop: 523 }, 'below'), { l: 35, t: 431, r: 147, b: 511 });
   // The FAB at home in the corner, no wheel centred: below stays centred.
   const home = keepAt(1228, 748, [[1124, 748], [1154, 674], [1228, 644]]);
-  assert.deepEqual(box({ ...shut, keep: home }, 'below'), { l: 584, t: 614, r: 696, b: 694 });
+  assert.deepEqual(box({ ...shut, keep: home }, 'below'), { l: 584, t: 642, r: 696, b: 722 });
   for (const z of shell.dropPads(open)) assert.match(z.style, /^left:\d+px;top:\d+px;width:112px;height:80px$/);
   // No room at all: a pad with no clear place is left out.
   assert.deepEqual(shell.dropPads({ W: 300, H: 200, top: 56, floorTop: 150, keep: [] }), []);
@@ -735,7 +743,7 @@ test('a fold that throws reports rather than taking the boot down with it', asyn
 test('a framed page is re-wired when its document changes, and a drop is taken once', () => {
   const { shell } = makeShell({ browserStore: { repo: '' } });
   const taken = [];
-  shell.missedLinkDrop = () => { taken.push(1); };
+  shell.pageLinkDrop = () => { taken.push(1); };
   const win = (document) => { const ls = [];
     return { document, AbortController, ls, addEventListener: (type, fn, o) => ls.push({ type, fn, signal: o?.signal }),
       fire(type, ev) { ls.filter(l => l.type === type && !l.signal?.aborted).forEach(l => l.fn(ev)); } }; };
@@ -762,13 +770,14 @@ test('a framed page is re-wired when its document changes, and a drop is taken o
 
 // A link dropped on a framed page is the app's, unless the page keeps it: a
 // drop the page prevented, one over a field, or one inside `data-own-drop`.
-// The app takes it as a missed drop (prevented, a toast): only the FAB and
-// the dock bands, both in the app's own document, open or dock a link.
+// The app takes it by the page default (pageLinkDrop: prevented, staged):
+// only the FAB and the dock bands, both in the app's own document, open or
+// dock a link.
 test('a framed page hands a link drop to the app unless it keeps the drop', () => {
   const { shell } = makeShell({ browserStore: { repo: '' } });
   const taken = [];
   shell.takeAppDrop = () => { throw new Error('a drop on a framed page opens nothing'); };
-  shell.missedLinkDrop = () => { taken.push(1); };
+  shell.pageLinkDrop = () => { taken.push(1); };
   const on = {};
   shell.wireFrameDrop({ addEventListener: (t, fn) => { (on[t] ||= []).push(fn); }, location: { href: 'blob:x' } });
   const dt = { types: ['text/uri-list'], getData: () => '' };

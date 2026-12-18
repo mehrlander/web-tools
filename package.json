@@ -23,6 +23,8 @@
     "build:page": "node node/build/build.mjs",
     "build:lib": "node node/build/build-lib.mjs",
     "build:app": "node node/build/build-app.mjs",
+    "build:app-css": "node node/build/build-app-css.mjs",
+    "build:pages-css": "node node/build/build-pages-css.mjs",
     "build:dictate": "node node/build/build.mjs pages/dictate.html",
     "build:console": "node node/build/console-suite.mjs",
     "bake": "node node/build/bake.mjs",

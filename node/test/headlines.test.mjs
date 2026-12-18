@@ -11,9 +11,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -79,8 +80,8 @@ test('load reads the newest week files from the registry folder, and a missing f
   assert.deepEqual(await H.load({}), []);
 });
 
-const SIBLING = path.join(repoRoot, '..', 'web-tools-private', 'progress', 'headlines');
-test('each week file in a web-tools-private checkout beside this one is sound', { skip: !existsSync(SIBLING) && 'no web-tools-private checkout beside this one' }, () => {
+const SIBLING = privateDir('progress/headlines');
+test('each week file in a web-tools-private checkout beside this one is sound', { skip: !SIBLING && privateSkip('progress/headlines') }, () => {
   const names = readdirSync(SIBLING).filter(n => /^\d{4}-W\d{2}\.json$/.test(n));
   assert.ok(names.length);
   for (const n of names) {
@@ -300,6 +301,65 @@ const pagedGH = (n, inWindow, total = n) => {
   G.FRESH = { cache: 'no-store' };
   return { G, asked };
 };
+
+test('New batches only cold merges, falls back per missing list and reuses both sources', async () => {
+  const { host, d } = await mount();
+  const repo = 'owner/example';
+  const batches = [], reads = [];
+  const clear = () => {
+    for (const k of Object.keys(window.localStorage))
+      if (k.startsWith('wt:prFiles:' + repo)) window.localStorage.removeItem(k);
+  };
+  try {
+    const realRead = d._prFiles;
+    stubMerged(d);
+    d._prFiles = realRead;
+    d._recentRepos = { [repo]: {} };
+    const { G } = pagedGH(29, 29);
+    const lib = { GH: function GH() {} };
+    new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8'))(lib);
+    window.GH = class extends G {
+      async req(p) {
+        if (p.startsWith('/search/')) {
+          const result = await super.req(p);
+          for (const item of result.items) item.node_id = 'pr' + item.number;
+          delete result.items[0].node_id;
+          return result;
+        }
+        reads.push(p);
+        return [{ filename: 'pages/a.html' }, { filename: 'gone', status: 'removed' }];
+      }
+      mergedFiles(ids) { return lib.GH.prototype.mergedFiles.call(this, ids); }
+      async graphql(query, { ids }) {
+        batches.push([...ids]);
+        return { nodes: ids.map(id => {
+          const number = Number(id.slice(2));
+          if (number === 9998) return null;
+          return { number, repository: { nameWithOwner: repo },
+            files: { pageInfo: { hasNextPage: number === 9997 }, totalCount: number === 9996 ? 3 : 2,
+              nodes: [{ path: 'gone', changeType: 'DELETED' }, { path: 'pages/a.html', changeType: 'RENAMED' }] } };
+        }).reverse() };
+      }
+    };
+    d._keepPrFiles(repo + '#9999', []);
+    await d._mergedLoad('tok');
+    assert.deepEqual(batches.map(b => b.length), [25, 2]);
+    assert.equal(reads.length, 4, 'legacy ID, missing node, truncated and incomplete');
+    assert.equal(d.mergedChanges.length, 29);
+    for (const m of d.mergedChanges)
+      assert.deepEqual([...m.paths], m.number === 9999 ? [] : ['pages/a.html']);
+    await d._mergedLoad('tok');
+    assert.equal(batches.length, 2);
+    assert.equal(reads.length, 4);
+    clear();
+    let attempts = 0;
+    window.GH.prototype.graphql = async () => { attempts++; throw new Error('blocked'); };
+    await d._mergedLoad('tok');
+    assert.equal(attempts, 1);
+    assert.equal(reads.length, 4 + 29);
+    assert.equal(d.mergedChanges.length, 29);
+  } finally { clear(); host.remove(); }
+});
 
 test('the merged search pages until a page reaches back past the window, or ten pages, and names a repo the page limit stopped', async () => {
   const { host, d } = await mount();

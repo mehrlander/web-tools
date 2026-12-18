@@ -814,8 +814,14 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     ['?view=map&tab=themes', 'themes', {}],
     ['?view=map&tab=glossary', 'glossary', {}],
     ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
-    ['?view=map&tab=categories', 'categories', {}],
+    ['?view=map&tab=zoning', 'zoning', {}],
+    // Categories became Zoning on 2026-12-17; its old address still opens it.
+    ['?view=map&tab=categories', 'zoning', {}],
+    ['?view=context&tab=categories', 'zoning', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
+    // Skills left Map › Harness for the Context view on 2026-12-16.
+    ['?view=map&tab=skills', 'skills', {}],
+    ['?view=map&tab=skills&skill=naming', 'skills', { skill: 'naming' }],
   ];
   for (const [search, tab, keys] of cases) {
     const { shell: s } = makeShell({ search });
@@ -851,14 +857,16 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
   s.goDocs('themes'); s.goDocs();
   assert.equal(s.docsTab, 'themes', 'the Docs entry keeps the section in view');
   // In-app callers that named the Map land in the Docs view too.
+  s.goMap('zoning');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a moved tab opens it in the Docs view');
   s.goMap('categories');
-  assert.deepEqual([s.view, s.docsTab], ['docs', 'categories'], 'goMap of a moved tab opens it in the Docs view');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a retired section key opens the section it became');
   s.goMapTab('comments');
   assert.deepEqual([s.view, s.docsTab], ['docs', 'comments'], 'goMapTab of a moved tab opens it in the Docs view');
   s.goPolicy('bold');
   assert.deepEqual([s.view, s.docsTab, s.mapCtx.h], ['docs', 'policy', 'bold'], 'a house policy citation opens on its card in the Docs view');
   // Map addresses that did not move stay in the Map.
-  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=skills', '?view=map&tab=forms', '?view=map']) {
+  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=agents', '?view=map&tab=forms', '?view=map']) {
     const { shell: m } = makeShell({ search });
     assert.equal(m.parseUrl().view, 'map', search + ' stays in the Map');
   }
