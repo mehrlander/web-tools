@@ -58,10 +58,10 @@
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12252653,
-   "gz": 3597309,
+   "raw": 12252569,
+   "gz": 3597276,
    "files": 264,
-   "cached": 12204067,
+   "cached": 12203983,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3456332,
-    "gz": 1113317,
+    "raw": 3456248,
+    "gz": 1113272,
     "files": 90
    }
   },
@@ -1146,13 +1146,13 @@
    "path": "lib/alpineComponents/compress-output.js",
    "layer": "component",
    "family": "alpineComponents/compress-output",
-   "lines": 179,
-   "bytes": 7890,
+   "lines": 178,
+   "bytes": 7808,
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 8237,
-     "gz": 2915
+     "raw": 8153,
+     "gz": 2870
     }
    }
   },
