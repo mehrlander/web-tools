@@ -2,13 +2,13 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d0f3281144583c0d13708db7c8a6955b74aac027",
-    "head_sha": "d0f3281144583c0d13708db7c8a6955b74aac027",
+    "checkout_sha": "c5fb786d98e51b549d3cd53ec2a9be5bb869bdbd",
+    "head_sha": "c5fb786d98e51b549d3cd53ec2a9be5bb869bdbd",
     "base_sha": null,
     "dirty": false
   },
   "runtime": {
-    "node": "22.23.5",
+    "node": "22.24.0",
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-17T23:43:18.428Z",
+  "finished_at": "2026-12-18T00:10:31.370Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -1166,6 +1166,7 @@
         "dist/app-css.json",
         "dist/app.css",
         "dist/app.js",
+        "dist/pages.css",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/program.js",
         "lib/gh-api.js",
@@ -1242,9 +1243,12 @@
         "app/index.html",
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
+        "lib/kits/claude-mark.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/link-route.js",
         "lib/kits/repo-address.js",
+        "lib/kits/repo-mark.js",
         "lib/kits/search-groups.js",
         "lib/kits/traffic.js",
         "node/repo-root.mjs",
@@ -1254,7 +1258,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/app-routes.test.mjs",
@@ -18711,6 +18721,7 @@
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
         "lib/gh-api.js",
+        "lib/gh-fetch.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/claude-mark.js",
         "lib/kits/csv.js",

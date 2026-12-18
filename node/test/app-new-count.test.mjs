@@ -8,6 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 import { makeShell, page } from './shell.mjs';
 
 test('the header\'s New count is the New page\'s unreviewed rows, and the app does not open the page on its own', () => {
@@ -25,4 +26,33 @@ test('the header\'s New count is the New page\'s unreviewed rows, and the app do
   assert.equal(opened, 'new', 'the tap opens the New page');
   assert.doesNotMatch(page, /newsNotice\(|newsWaiting|data-new-chip|data-at="new-panel"/, 'nothing reads the retired parts');
   assert.match(page, /@click="newOpen\(\)" data-at="new-list"/, 'the header button opens the New page');
+});
+
+test('the button shares one row count across text, visibility and accessibility bindings', async () => {
+  const button = page.match(/<button [^>]*data-at="new-list"[\s\S]*?<\/button>/)[0];
+  const { window } = makeWindow();
+  try {
+    let reads = 0;
+    window.header = { pending: 2, newFloorOpen: false,
+      get newCount() { reads++; return this.pending; } };
+    window.document.body.innerHTML = '<div x-data="window.header">' + button + '</div>';
+    const Alpine = await startAlpine(window, []);
+    const el = window.document.querySelector('button');
+    assert.equal(reads, 1);
+    assert.equal(el.textContent.trim(), '2');
+    assert.equal(el.getAttribute('aria-label'), '2 new, not yet reviewed');
+    assert.equal(el.disabled, false);
+    const header = Alpine.$data(el.parentElement);
+    header.newFloorOpen = true;
+    await tick();
+    assert.equal(el.getAttribute('aria-expanded'), 'true');
+    assert.equal(reads, 1);
+    header.pending = 0;
+    await tick();
+    assert.equal(reads, 2);
+    assert.equal(el.textContent.trim(), '0');
+    assert.equal(el.getAttribute('aria-hidden'), 'true');
+    assert.equal(el.disabled, true);
+    assert.ok(el.classList.contains('invisible'));
+  } finally { window.close(); }
 });

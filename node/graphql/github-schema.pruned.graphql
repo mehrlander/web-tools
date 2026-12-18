@@ -6,11 +6,12 @@
 #   branchesForPath
 #   branchesDatedSessions
 #   branchSessions
+#   mergedFiles
 #
 # Kept fields carry their full argument list, so a missing required argument
 # is still an error. Regenerate with `npm run graphql-schema` after editing a
 # query; node/test/graphql-schema.test.mjs validates against this file offline.
-type Commit implements GitObject {
+type Commit implements GitObject & Node {
   committedDate: DateTime!
   file(path: String!): TreeEntry
   history(after: String, author: CommitAuthor, before: String, first: Int, last: Int, path: String, since: GitTimestamp, until: GitTimestamp): CommitHistoryConnection!
@@ -43,6 +44,10 @@ scalar GitObjectID
 
 scalar GitTimestamp
 
+interface Node {
+  id: ID!
+}
+
 enum OrderDirection {
   ASC
   DESC
@@ -53,11 +58,38 @@ type PageInfo {
   hasNextPage: Boolean!
 }
 
-type Query {
+enum PatchStatus {
+  ADDED
+  CHANGED
+  COPIED
+  DELETED
+  MODIFIED
+  RENAMED
+}
+
+type PullRequest implements Node {
+  files(after: String, before: String, first: Int, last: Int): PullRequestChangedFileConnection
+  number: Int!
+  repository: Repository!
+}
+
+type PullRequestChangedFile {
+  changeType: PatchStatus!
+  path: String!
+}
+
+type PullRequestChangedFileConnection {
+  nodes: [PullRequestChangedFile]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type Query implements Node {
+  nodes(ids: [ID!]!): [Node]!
   repository(followRenames: Boolean, name: String!, owner: String!): Repository
 }
 
-type Ref {
+type Ref implements Node {
   name: String!
   target: GitObject
 }
@@ -77,8 +109,9 @@ enum RefOrderField {
   TAG_COMMIT_DATE
 }
 
-type Repository {
+type Repository implements Node {
   defaultBranchRef: Ref
+  nameWithOwner: String!
   refs(after: String, before: String, direction: OrderDirection, first: Int, last: Int, orderBy: RefOrder, query: String, refPrefix: String!): RefConnection
 }
 
