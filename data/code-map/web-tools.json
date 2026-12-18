@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10959045,
-   "gz": 3190149,
-   "files": 221,
-   "cached": 10911271,
+   "raw": 10965297,
+   "gz": 3191170,
+   "files": 222,
+   "cached": 10917461,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12200488,
-   "gz": 3584085,
-   "files": 263,
-   "cached": 12151964,
+   "raw": 12206740,
+   "gz": 3585076,
+   "files": 264,
+   "cached": 12158154,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3454832,
-    "gz": 1111757,
-    "files": 89
+    "raw": 3456226,
+    "gz": 1113025,
+    "files": 90
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3392223,
-    "gz": 1091050,
-    "files": 83
+    "raw": 3393617,
+    "gz": 1092318,
+    "files": 84
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5333664,
-    "gz": 1709142,
-    "files": 123
+    "raw": 5335058,
+    "gz": 1710410,
+    "files": 124
    },
    "routes": [
     "app"
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13038,
-   "bytes": 836920,
+   "lines": 13111,
+   "bytes": 841561,
    "tests": 48,
    "bundle": {
     "app": {
-     "raw": 854987,
-     "gz": 243588
+     "raw": 859783,
+     "gz": 244657
     },
     "lib": {
-     "raw": 854987,
-     "gz": 243588
+     "raw": 859783,
+     "gz": 244657
     }
    },
    "reads": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15670,
-   "bytes": 986502,
+   "lines": 15569,
+   "bytes": 979351,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1008760,
-     "gz": 279439
+     "raw": 1001397,
+     "gz": 277373
     },
     "lib": {
-     "raw": 1008760,
-     "gz": 279439
+     "raw": 1001397,
+     "gz": 277373
     }
    },
    "reads": [
@@ -1539,6 +1539,27 @@
    },
    "reads": [
     "lists/questions.json"
+   ]
+  },
+  {
+   "path": "lib/alpineComponents/floor-standing.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-standing",
+   "lines": 128,
+   "bytes": 8475,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 8757,
+     "gz": 3334
+    },
+    "lib": {
+     "raw": 8757,
+     "gz": 3334
+    }
+   },
+   "reads": [
+    "state/sessions.json"
    ]
   },
   {
@@ -7992,6 +8013,16 @@
    "head": "lib/alpineComponents/floor-questions.js"
   },
   {
+   "key": "alpineComponents/floor-standing",
+   "title": "floor-standing",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-standing.js"
+   ],
+   "head": "lib/alpineComponents/floor-standing.js"
+  },
+  {
    "key": "alpineComponents/floor-threads",
    "title": "floor-threads",
    "kind": "household",
@@ -10148,6 +10179,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-standing.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-threads.js",
    "kind": "loads"
   },
@@ -10194,11 +10230,6 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/chat-archive.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/closing-state.js",
    "kind": "loads"
   },
   {
@@ -10454,6 +10485,11 @@
   {
    "from": "lib/alpineComponents/floor-questions.js",
    "to": "lib/kits/lists.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-standing.js",
+   "to": "lib/kits/closing-state.js",
    "kind": "loads"
   },
   {
@@ -14874,9 +14910,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10903875,
-    "gz": 3292530,
-    "files": 220
+    "raw": 10910065,
+    "gz": 3294867,
+    "files": 221
    }
   },
   {
@@ -14953,8 +14989,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5750180,
-    "gz": 1791624,
+    "raw": 5754976,
+    "gz": 1792693,
     "files": 110
    }
   },
@@ -14978,8 +15014,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5750180,
-    "gz": 1791624,
+    "raw": 5754976,
+    "gz": 1792693,
     "files": 110
    }
   },
