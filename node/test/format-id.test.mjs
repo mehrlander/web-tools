@@ -52,6 +52,15 @@ test('target prefers the toss route, and a row with neither opens nowhere', () =
   assert.equal(FormatId.target(by('note'), ADDR), null);
 });
 
+test('an #id page takes the document\'s id, and a document without one opens nowhere', () => {
+  const row = rows.find((r) => r.id === 'matter/1');
+  const doc = { schema: 'matter/1', id: 'held-wording-2' };
+  assert.equal(FormatId.pick(doc, rows).id, 'matter/1');
+  assert.equal(FormatId.target(row, ADDR, doc), 'pages/matter.html#id=held-wording-2');
+  assert.equal(FormatId.target(row, ADDR, { schema: 'matter/1' }), null);
+  assert.equal(FormatId.target(row, ADDR), null);
+});
+
 // Reads every tracked JSON file. Test selection cannot skip it on a JSON change.
 test('the tracked corpus: a document that writes a registered id resolves to its row', (t) => {
   const ids = new Set(rows.map((r) => r.id));

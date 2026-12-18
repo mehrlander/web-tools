@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11019233,
-   "gz": 3206420,
+   "raw": 11019577,
+   "gz": 3206548,
    "files": 222,
-   "cached": 10971397,
+   "cached": 10971741,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12260698,
-   "gz": 3599881,
+   "raw": 12261042,
+   "gz": 3599997,
    "files": 264,
-   "cached": 12212112,
+   "cached": 12212456,
    "label": "The whole library's pre-build"
   }
  ],
@@ -469,7 +469,7 @@
    "family": "pages:prebuild",
    "lines": 441,
    "bytes": 27484,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild",
    "reach": {
     "raw": 1809684,
@@ -496,12 +496,12 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 81,
-   "bytes": 3667,
+   "bytes": 3672,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 20837,
-    "gz": 8435,
+    "raw": 21181,
+    "gz": 8575,
     "files": 3
    },
    "reads": [
@@ -3642,17 +3642,17 @@
    "path": "lib/kits/format-id.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 59,
-   "bytes": 2452,
+   "lines": 64,
+   "bytes": 2791,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 2548,
-     "gz": 1159
+     "raw": 2892,
+     "gz": 1299
     },
     "lib": {
-     "raw": 2548,
-     "gz": 1159
+     "raw": 2892,
+     "gz": 1299
     }
    }
   },
@@ -15020,8 +15020,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10964001,
-    "gz": 3309848,
+    "raw": 10964345,
+    "gz": 3309988,
     "files": 221
    }
   },

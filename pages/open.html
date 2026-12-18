@@ -58,7 +58,7 @@
     try { doc = JSON.parse(text); } catch { show('Not JSON', [['src', addr]], raw); throw null; }
 
     const hit = FormatId.pick(doc, Csv.rows(registry));
-    const t = hit && FormatId.target(hit.row, addr);
+    const t = hit && FormatId.target(hit.row, addr, doc);
     if (!t) {
       const claims = FormatId.identify(doc).map((c) => [c.key, c.id]);
       show(hit ? `${hit.id}: no page opens it` : 'Unknown format', [['src', addr], ...claims], raw);
