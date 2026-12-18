@@ -26,6 +26,9 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py review DRAFT --answers [RUN.]cN T[,T] | --kept [RUN.]N WHY | --note TEXT
     doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
                     [--replaces ID[,ID]] [--about TEXT] [--store D]
+      (with --replaces, an edit overlapping a replaced hold's edit keeps
+      that edit's matters; the rest go under --matter or --new-matter,
+      else under every matter inherited from the replaced holds)
     doc-hold.py matters [--all] [--json] [--store D]
     doc-hold.py list [--repo R] [--path P] [--session S] [--all] [--json] [--store D]
     doc-hold.py decisions <id> [--store D]
@@ -35,6 +38,9 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py patch <id> [--store D]
     doc-hold.py stats <id_or_draft> [--doc FILE] [--json] [--store D]
     doc-hold.py check [ID ...] [--repos DIR] [--json] [--store D]
+    doc-hold.py orphans [--days N] [--repos DIR] [--json] [--store D]
+    doc-hold.py matter assign HOLD (--matter ID[,ID] | --new-matter TITLE --matter-why WHY) [--store D]
+    doc-hold.py matter close ID released|dropped NOTE [--store D]
 """
 import importlib.util
 import io
@@ -820,6 +826,23 @@ def cmd_hold(argv, store_dir):
 
     rid = f"{r['session']}-{r['slug']}"
     store = HoldStore(store_dir)
+    existing = store.releases()
+    # A replacing hold inherits the replaced holds' matters (matters.inherit):
+    # each new edit goes under the matters whose old edits it overlaps, and
+    # the rest under every inherited matter unless --matter or --new-matter
+    # names where they go.
+    if replaces:
+        old = {}
+        for i in replaces:
+            try:
+                old[i] = json.loads(existing[i])
+            except (KeyError, ValueError):
+                pass
+        own, inherited = MT.inherit(r, old, store.matters())
+        if own:
+            r = {**r, "matters": (r.get("matters") or []) + own}
+        if inherited and not picked and not new_title and not new_why:
+            picked = inherited
     # Every held edit belongs to a matter (matters.py): name the matters
     # before anything is written, so a refusal writes nothing.
     try:
@@ -836,7 +859,6 @@ def cmd_hold(argv, store_dir):
         if rerrs:
             sys.exit("doc-hold: " + "; ".join(rerrs))
 
-    existing = store.releases()
     closing = {}
     for old_id in replaces:
         old_obj = json.loads(existing[old_id]) if old_id in existing else None
@@ -1042,6 +1064,17 @@ def cmd_close(argv, store_dir):
         print(f"Matter: {m['id']} is now {m['status']}")
 
 
+def release_status(store):
+    """status_of(rid) over every hold in the store, None for an unknown id."""
+    st = {}
+    for i, t in store.releases().items():
+        try:
+            st[i] = json.loads(t).get("status")
+        except ValueError:
+            st[i] = None
+    return st.get
+
+
 def cmd_matters(argv, store_dir):
     """The open matters, so a session joins one rather than starting a
     duplicate: id, documents and edits covered, title, why."""
@@ -1055,11 +1088,13 @@ def cmd_matters(argv, store_dir):
         return
     if not rows:
         print("doc-hold: no open matter; start one with hold --new-matter TITLE --matter-why WHY")
+    status_of = release_status(store)
     for m in rows:
-        rels = m.get("releases") or []
-        n = sum(len(x["edits"]) if "edits" in x else 1 for x in rels)
+        live, gone = MT.counts(m, status_of)
         mark = " drafted" if m.get("drafted") else ""
-        print(f"{m['id']} [{m.get('status')}{mark}, {len(rels)} doc(s), {n} edit(s)] {m.get('title')}\n    {m.get('why')}")
+        tail = f"; {gone['edits']} edit(s) in {gone['docs']} closed hold(s)" if gone["docs"] else ""
+        print(f"{m['id']} [{m.get('status')}{mark}, {live['docs']} doc(s), {live['edits']} edit(s){tail}] "
+              f"{m.get('title')}\n    {m.get('why')}")
 
 
 def cmd_closure(argv, store_dir):
@@ -1302,6 +1337,180 @@ def cmd_check(argv, store_dir):
     print(f"{len(flagged)} of {len(rows)} held release(s) flagged")
 
 
+def main_text_of(r, roots, cache):
+    """The held document's text on main from a local checkout: None when no
+    checkout is found, "" when the document is absent."""
+    t = target_key(r)
+    if not t:
+        return None
+    if t[0] not in cache:
+        cache[t[0]] = find_checkout(t[0], roots)
+    d = cache[t[0]]
+    if not d:
+        return None
+    got = git(d, "show", f"{resolve_ref(str(d), 'main')}:{t[2]}", check=False)
+    return got.stdout.decode("utf-8", "replace") if got.returncode == 0 else ""
+
+
+def wording_on_main(r, main_text, ks=None):
+    """Whether a hold's wording (edits `ks`, numbers from 1, else all) is
+    already on main: each edit's `to` is there and its `from` is gone, or a
+    new document's content is there."""
+    if not main_text:
+        return False
+    norm = MT._norm
+    if r.get("new"):
+        c = norm(r.get("content"))
+        return bool(c) and c in norm(main_text)
+    edits = r.get("edits") or []
+    pick = [edits[k - 1] for k in (ks or range(1, len(edits) + 1)) if 0 < k <= len(edits)]
+    if not pick:
+        return False
+    text = norm(main_text)
+    for e in pick:
+        to, fr = norm(e.get("to")), norm(e.get("from"))
+        if to and to not in text:
+            return False
+        if fr and fr not in to and fr in text:
+            return False
+    return True
+
+
+def parse_stamp(v):
+    from datetime import datetime, timezone
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def matter_findings(m, holds, main_of, days, now):
+    """Why an open matter may be orphaned: every hold it covers is decided,
+    it has had no hold for `days` days, or its held wording is already on
+    main. `holds` maps id to record; `main_of(r)`
+    gives a record's document on main (None unread)."""
+    out = []
+    rels = m.get("releases") or []
+    live = [x for x in rels if (holds.get(x["id"]) or {}).get("status") == "held"]
+    if not live:
+        stamps = [m.get("updated"), m.get("created")] + [
+            ((holds.get(x["id"]) or {}).get("closed") or {}).get("at") for x in rels]
+        since = max((d for d in map(parse_stamp, stamps) if d), default=None)
+        age = (now - since).days if since else None
+        sts = sorted({(holds.get(x["id"]) or {}).get("status") or "missing" for x in rels})
+        what = "no hold" if not rels else "its hold(s) " + ", ".join(sts)
+        # A matter whose holds are all decided should have settled: flagged
+        # at any age. The grace of `days` is for a matter with no hold yet.
+        if rels or age is None or age >= days:
+            out.append(f"no live hold for {age if age is not None else '?'} day(s) ({what})")
+    for x in live:
+        r = holds[x["id"]]
+        if wording_on_main(r, main_of(r), x.get("edits")):
+            out.append(f"wording on main: {x['id']}" + (f" edit(s) {', '.join(map(str, x['edits']))}" if "edits" in x else ""))
+    return out
+
+
+def cmd_orphans(argv, store_dir):
+    """Open matters that may be orphaned: every covered hold decided, no
+    hold at all after --days N (default 7), or held wording already on main. Reads each document from
+    a local checkout's origin/main, as check does."""
+    from datetime import datetime, timezone
+    as_json = "--json" in argv
+    argv = [a for a in argv if a != "--json"]
+    argv, repos = UC.flag(argv, "--repos")
+    argv, days = UC.flag(argv, "--days")
+    days = int(days) if days is not None else 7
+    store = HoldStore(store_dir)
+    roots = [repos] if repos else [Path(store.repo).resolve().parent, Path.cwd().parent]
+    holds = {}
+    for i, t in store.releases().items():
+        try:
+            holds[i] = json.loads(t)
+        except ValueError:
+            pass
+    cache = {}
+    now = datetime.now(timezone.utc)
+    rows = []
+    for mid, m in sorted(store.matters().items()):
+        if m.get("status") != "open":
+            continue
+        f = matter_findings(m, holds, lambda r: main_text_of(r, roots, cache), days, now)
+        rows.append({"id": mid, "title": m.get("title"), "findings": f})
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    flagged = [x for x in rows if x["findings"]]
+    for x in flagged:
+        print(f"{x['id']}  ({x['title']})")
+        for f in x["findings"]:
+            print(f"    {f}")
+    print(f"{len(flagged)} of {len(rows)} open matter(s) flagged")
+
+
+def cmd_matter(argv, store_dir):
+    """matter assign HOLD (--matter ID[,ID] | --new-matter TITLE --matter-why WHY):
+    put a held hold's edits under matters, as hold does.
+    matter close ID released|dropped NOTE: set an open matter's status by
+    hand, with the reason in its `note`."""
+    sub = argv[2] if len(argv) > 2 else ""
+    if sub == "assign":
+        argv, picked = UC.flag(argv, "--matter")
+        argv, new_title = UC.flag(argv, "--new-matter")
+        argv, new_why = UC.flag(argv, "--matter-why")
+        if len(argv) < 4:
+            sys.exit("doc-hold: matter assign HOLD (--matter ID | --new-matter TITLE --matter-why WHY)")
+        store = HoldStore(store_dir)
+        r = store.release(argv[3])
+        if r.get("status") != "held":
+            sys.exit(f"doc-hold: {argv[3]} is {r.get('status')}, not held")
+        picked = [x.strip() for x in (picked or "").split(",") if x.strip()]
+        now = UC.stamp()
+        # The named matters cover every edit, beside any the hold names already.
+        try:
+            r2, touched = MT.assign({k: v for k, v in r.items() if k != "matters"}, store.matters(),
+                                    picked, new_title, new_why, now)
+        except ValueError as e:
+            sys.exit(f"doc-hold: {e}")
+        if "matters" in r2:
+            added = {e["id"] for e in r2["matters"]}
+            r2["matters"] = [e for e in r.get("matters") or [] if e.get("id") not in added] + r2["matters"]
+        r2["updated"] = now
+        errs = check(r2) + [f"matter {mid}: {x}" for mid, m in touched.items() for x in MT.errors(m)]
+        if errs:
+            sys.exit("doc-hold: " + "; ".join(errs))
+        rid = r2["id"]
+        files = {store.at(rid): json.dumps(r2, indent=2, ensure_ascii=False) + "\n", **store.matter_files(touched.values())}
+        store.write_many(files, f"doc hold {rid}: matter " + ", ".join(sorted(touched)))
+        for mid, m in touched.items():
+            print(f"Matter: {mid} ({m['status']}): {m['title']}")
+        return
+    if sub == "close":
+        if len(argv) < 6:
+            sys.exit("doc-hold: matter close ID released|dropped NOTE")
+        mid, status, note = argv[3], argv[4], argv[5]
+        if status not in ("released", "dropped"):
+            sys.exit("doc-hold: a matter closes as released or dropped")
+        store = HoldStore(store_dir)
+        m = store.matters().get(mid)
+        if not m:
+            sys.exit(f"doc-hold: no matter {mid} in the store")
+        if m.get("status") != "open":
+            sys.exit(f"doc-hold: matter {mid} is already {m.get('status')}")
+        status_of = release_status(store)
+        held = [x["id"] for x in m.get("releases") or [] if status_of(x["id"]) == "held"]
+        if held:
+            sys.exit(f"doc-hold: matter {mid} still covers held {', '.join(held)}; close those holds instead")
+        m = {**m, "status": status, "updated": UC.stamp(), "note": note.strip()}
+        errs = MT.errors(m)
+        if errs:
+            sys.exit("doc-hold: " + "; ".join(errs))
+        store.write_many(store.matter_files([m]), f"matter {mid}: {status}\n\n{note.strip()}")
+        print(f"Matter: {mid} is now {status}")
+        return
+    sys.exit("doc-hold: matter assign|close ...")
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -1309,7 +1518,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -1338,6 +1547,10 @@ def main(argv):
         return cmd_stats(argv, store_dir)
     if cmd == "check":
         return cmd_check(argv, store_dir)
+    if cmd == "orphans":
+        return cmd_orphans(argv, store_dir)
+    if cmd == "matter":
+        return cmd_matter(argv, store_dir)
 
 
 if __name__ == "__main__":

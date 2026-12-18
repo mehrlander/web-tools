@@ -37,6 +37,7 @@ const BAD = [
   ['drafted false', { ...GOOD, drafted: false }, /drafted is true or absent/],
   ['a need on itself', { ...GOOD, needs: [GOOD.id] }, /needs is a list of other matters/],
   ['an unknown link', { ...GOOD, links: { pr: 'x' } }, /links holds inquiry/],
+  ['a two-line note', { ...GOOD, note: 'one\ntwo' }, /note is one line/],
 ];
 
 // matters.py's errors() on each object, one Python run.
@@ -164,6 +165,93 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
     r = run(['hold', d2, ...S, '--matter', mid]);
     assert.equal(r.status, 1, 'a released matter takes no more edits');
     assert.match(r.stderr, new RegExp(`matter ${mid} is released`));
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+// The store repairs of 2026-12-18 (Words program's matter docket): a hold
+// that replaces another inherits its matters, `matters` counts live edits
+// apart from closed ones, `matter assign` and `matter close` repair a matter
+// by hand, and `orphans` finds an open matter with no live hold or with its
+// held wording already on main.
+test('hold --replaces inherits matters; matters, matter assign, matter close and orphans repair the store', () => {
+  const box = mkdtempSync(join(tmpdir(), 'matters-'));
+  try {
+    const store = initRepo(box, 'store', { '.web-tools.json': JSON.stringify({ 'doc-holds': 'doc-holds' }), 'doc-holds/.keep': '' });
+    const repo = initRepo(box, 'widget', { 'docs/a.md': '# A\n\nOne.\n\nTwo.\n', 'docs/b.md': '# B\n\nThree.\n' });
+    const S = ['--store', join(store, 'doc-holds')];
+    const run = (args) => spawnSync('python3', ['-B', SCRIPT, ...args], { cwd: repo, env: ENV, encoding: 'utf8' });
+    const draft = (file, text, session, slug) => {
+      writeFileSync(join(repo, file), text);
+      const out = join(box, slug + '.json');
+      assert.equal(run(['draft', join(repo, file), '--session', session, '--slug', slug, '--summary', 'Tighten', '-o', out]).status, 0);
+      const spans = run(['review', out, join(repo, file), '--spans']);
+      const report = join(box, slug + '.txt');
+      writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
+      assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      git(repo, 'checkout', '--', file);
+      return out;
+    };
+    const fileAt = (p) => { git(store, 'fetch', '-q', 'origin'); return JSON.parse(git(store, 'show', 'origin/main:' + p)); };
+
+    let r = run(['hold', draft('docs/a.md', '# A\n\nOne, plainly.\n\nTwo, plainly.\n', 'aaaa1111', 'a-one'), ...S,
+      '--new-matter', 'Plain words', '--matter-why', 'Each line says what it means.']);
+    assert.equal(r.status, 0, r.stderr);
+    const mid = r.stdout.match(/^Matter: (plain-words-[a-z0-9]{6})/m)[1];
+
+    // The replacing hold names no matter: its one edit overlaps the old
+    // edit 2 and so inherits the matter.
+    r = run(['hold', draft('docs/a.md', '# A\n\nOne.\n\nTwo, again.\n', 'bbbb2222', 'a-two'), ...S, '--replaces', 'aaaa1111-a-one']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`^Matter: ${mid} \\(open\\)`, 'm'));
+    let m = fileAt(`matters/${mid}.json`);
+    assert.deepEqual(m.releases, [{ id: 'aaaa1111-a-one', edits: [1, 2] }, { id: 'bbbb2222-a-two', edits: [1] }]);
+    assert.deepEqual(fileAt('doc-holds/bbbb2222-a-two.json').matters, [{ id: mid, title: 'Plain words', covers: [{ edit: 1 }] }]);
+    assert.equal(fileAt('doc-holds/aaaa1111-a-one.json').status, 'closed');
+
+    // matters counts the live hold's edit and shows the closed hold's apart.
+    assert.match(run(['matters', ...S]).stdout,
+      new RegExp(`^${mid} \\[open, 1 doc\\(s\\), 1 edit\\(s\\); 2 edit\\(s\\) in 1 closed hold\\(s\\)\\] Plain words`, 'm'));
+
+    // matter assign puts a held hold under a second, new matter.
+    r = run(['hold', draft('docs/b.md', '# B\n\nThree, plainly.\n', 'cccc3333', 'b-one'), ...S, '--matter', mid]);
+    assert.equal(r.status, 0, r.stderr);
+    r = run(['matter', 'assign', 'cccc3333-b-one', ...S, '--new-matter', 'B reads well', '--matter-why', 'B opens on a plain line.']);
+    assert.equal(r.status, 0, r.stderr);
+    const mid2 = r.stdout.match(/^Matter: (b-reads-well-[a-z0-9]{6}) \(open\)/m)[1];
+    assert.deepEqual(fileAt('doc-holds/cccc3333-b-one.json').matters.map((x) => x.id), [mid, mid2]);
+    assert.deepEqual(fileAt(`matters/${mid2}.json`).releases, [{ id: 'cccc3333-b-one', edits: [1] }]);
+
+    // matter close refuses a matter that still covers a held hold.
+    r = run(['matter', 'close', mid2, 'released', 'Landed by hand.', ...S]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /still covers held cccc3333-b-one/);
+
+    // An open matter left covering only a closed hold, as a replace made
+    // before inheritance did.
+    git(store, 'fetch', '-q', 'origin'); git(store, 'reset', '-q', '--hard', 'origin/main');
+    const lost = { ...m, id: 'lost-matter-zzzzzz', title: 'Lost', releases: [{ id: 'aaaa1111-a-one', edits: [1] }] };
+    writeFileSync(join(store, 'matters/lost-matter-zzzzzz.json'), JSON.stringify(lost, null, 2) + '\n');
+    git(store, 'add', '-A'); git(store, 'commit', '-qm', 'lost'); git(store, 'push', '-q', 'origin', 'main');
+
+    // orphans: the lost matter has no live hold; once bbbb2222's wording
+    // reaches main, its matter is flagged too.
+    const orphans = () => JSON.parse(run(['orphans', '--days', '0', '--repos', box, '--json', ...S]).stdout);
+    let o = orphans();
+    assert.match(o.find((x) => x.id === 'lost-matter-zzzzzz').findings.join(), /no live hold for 0 day\(s\) \(its hold\(s\) closed\)/);
+    assert.deepEqual(o.find((x) => x.id === mid).findings, []);
+    writeFileSync(join(repo, 'docs/a.md'), '# A\n\nOne.\n\nTwo, again.\n');
+    git(repo, 'commit', '-qam', 'land'); git(repo, 'push', '-q', 'origin', 'main');
+    o = orphans();
+    assert.deepEqual(o.find((x) => x.id === mid).findings, ['wording on main: bbbb2222-a-two edit(s) 1']);
+    assert.equal(JSON.parse(run(['orphans', '--repos', box, '--json', ...S]).stdout).find((x) => x.id === 'lost-matter-zzzzzz').findings.length, 1,
+      'a matter whose holds are all closed is flagged at any age');
+
+    r = run(['matter', 'close', 'lost-matter-zzzzzz', 'released', 'Its wording reached main by another hold.', ...S]);
+    assert.equal(r.status, 0, r.stderr);
+    m = fileAt('matters/lost-matter-zzzzzz.json');
+    assert.equal(m.status, 'released');
+    assert.equal(m.note, 'Its wording reached main by another hold.');
+    assert.deepEqual(M.check(m), []);
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
