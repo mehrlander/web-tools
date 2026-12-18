@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10959014,
-   "gz": 3190142,
+   "raw": 10959045,
+   "gz": 3190149,
    "files": 221,
-   "cached": 10911240,
+   "cached": 10911271,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12200457,
-   "gz": 3584083,
+   "raw": 12200488,
+   "gz": 3584085,
    "files": 263,
-   "cached": 12151933,
+   "cached": 12151964,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1691,16 +1691,16 @@
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
    "lines": 239,
-   "bytes": 16534,
+   "bytes": 16563,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 17085,
-     "gz": 5550
+     "raw": 17116,
+     "gz": 5555
     },
     "lib": {
-     "raw": 17085,
-     "gz": 5550
+     "raw": 17116,
+     "gz": 5555
     }
    },
    "reads": [
@@ -14874,8 +14874,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10903844,
-    "gz": 3292525,
+    "raw": 10903875,
+    "gz": 3292530,
     "files": 220
    }
   },
@@ -15052,8 +15052,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4733908,
-    "gz": 1431505,
+    "raw": 4733939,
+    "gz": 1431510,
     "files": 91
    }
   },
