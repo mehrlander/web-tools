@@ -6553,8 +6553,8 @@
    "path": "node/render/boot-stats.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 72,
-   "bytes": 3656,
+   "lines": 101,
+   "bytes": 5351,
    "tests": 1,
    "invocation": "imported"
   },
@@ -6562,8 +6562,8 @@
    "path": "node/render/boot-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 140,
-   "bytes": 6727,
+   "lines": 160,
+   "bytes": 8144,
    "tests": 1,
    "invocation": "imported"
   },
@@ -6661,8 +6661,8 @@
    "path": "node/render/measure.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 177,
-   "bytes": 10152,
+   "lines": 190,
+   "bytes": 11019,
    "tests": 0,
    "invocation": "imported"
   },

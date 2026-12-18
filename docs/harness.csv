@@ -70,8 +70,8 @@ node/powershell-units.mjs,Emit PowerShell statement inventories or before/after 
 node/private-root.mjs,,node,25,imported,node/test/,no,no,yes
 node/reception-link.mjs,,node,63,npm:reception-link,,no,yes,yes
 node/render/api-tally.mjs,,node/render,165,imported,node/build/component-shots.mjs;node/build/pages-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-recipes.mjs;node/build/verify-build.mjs;node/render/boot-timing.mjs;node/render/boot/capture.mjs;node/render/hops.mjs;node/render/live-budget.mjs;node/render/live-proxy.mjs;node/render/net-harness.mjs;node/render/net-wait-sweep.mjs;node/render/page-measures.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
-node/render/boot-stats.mjs,,node/render,72,imported,node/render/boot-timing.mjs;node/render/page-measures.mjs;node/test/,no,no,yes
-node/render/boot-timing.mjs,,node/render,140,imported,node/render/page-measures.mjs,no,no,yes
+node/render/boot-stats.mjs,,node/render,101,imported,node/render/boot-timing.mjs;node/render/page-measures.mjs;node/test/,no,no,yes
+node/render/boot-timing.mjs,,node/render,160,imported,node/render/page-measures.mjs,no,no,yes
 node/render/boot/capture.mjs,"filmstrip and request log of a page load, cold then warm in one profile, with GitHub reads relayed and an emulated HTTP cache; with VIEWS, each app view after the shell has booted",node/render/boot,303,none found,,yes,no,no
 node/render/boot/filmstrip.py,"one contact sheet of a capture run's visually distinct frames, labeled in seconds",node/render/boot,22,none found,,no,no,no
 node/render/boot/milestones.py,"first paint, visually complete and request totals of a capture run",node/render/boot,34,none found,,no,no,no
@@ -82,7 +82,7 @@ node/render/hops.mjs,,node/render,128,npm:hops,node/test/,no,no,yes
 node/render/hover-latency.mjs,"pointer-move latency on a page headless: move-to-frame-end per move, Event Timing, long tasks, main-thread phases and a CPU profile under CPU throttling; --idle and --before separate background work and test an ablation",node/render,166,argv,,yes,no,no
 node/render/live-budget.mjs,,node/render,84,imported,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
 node/render/live-proxy.mjs,,node/render,64,imported,node/render/screenshot.mjs;node/test/,no,no,yes
-node/render/measure.mjs,,node/render,177,imported,node/render/page-measures.mjs;node/render/screenshot.mjs,no,no,yes
+node/render/measure.mjs,,node/render,190,imported,node/render/page-measures.mjs;node/render/screenshot.mjs,no,no,yes
 node/render/net-harness.mjs,,node/render,103,imported,node/render/boot-timing.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs,no,no,no
 node/render/net-wait-calibrate.mjs,,node/render,58,npm:net-wait:calibrate,,yes,no,no
 node/render/net-wait-sweep.mjs,,node/render,262,npm:net-wait,.github/workflows/net-wait.yml,yes,no,yes
