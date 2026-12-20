@@ -7,11 +7,13 @@
 //
 // For each place (home, top-left) it saves <place>-ring.png (grown a little,
 // still the ring), <place>-labels.png (the labelled column) and
-// <place>-grid.png (the buttons in the middle of the page), each taken with
-// the press still held, then <place>-kept.png after the release. It throws
-// where an item leaves the window, two items overlap, the stage read is not
-// the one the travel should reach, or the veil behind the grid shows at any
-// other stage.
+// <place>-full.png (the largest column, at the top of the travel), each taken
+// with the press still held, then <place>-kept.png after the release. The
+// travel for each step is read from FabRing.ringRate, so a press with less
+// room above it than RING_TRAVEL reaches the largest ring near the window's
+// top. It throws where an item leaves the window, two items overlap, the
+// stage or size read is not the one the travel should reach, or a veil or
+// grid from the retired third stage is drawn.
 
 import path from 'node:path';
 
@@ -20,8 +22,8 @@ export default async function (page) {
   const dir = process.env.FAB_GROW_SHOTS || '';
   const shot = async (name) => { if (dir) await page.screenshot({ path: path.join(dir, name) }); };
   const fab = 'Alpine.$data(document.querySelector(\'[x-data*="fab()"]\'))';
-  const read = () => page.evaluate(`(() => { const d = ${fab}; const v = document.querySelector('[data-fab-ring-veil]');
-    return { radial: d.radial, stage: d.ringStage, g: d.ringG, veil: !!v && getComputedStyle(v).display !== 'none',
+  const read = () => page.evaluate(`(() => { const d = ${fab}; 
+    return { radial: d.radial, stage: d.ringStage, g: d.ringG, half: d.ringHalf, veil: !!document.querySelector('[data-fab-ring-veil]'),
     items: [...document.querySelectorAll('[data-fab-radial-item]')].map(b => { const r = b.getBoundingClientRect();
       const l = b.querySelector('[data-fab-radial-label]'); const lr = l && l.offsetParent ? l.getBoundingClientRect() : null;
       const box = lr ? { l: Math.min(r.left, lr.left), r: Math.max(r.right, lr.right), t: r.top, b: r.bottom } : { l: r.left, r: r.right, t: r.top, b: r.bottom };
@@ -49,23 +51,34 @@ export default async function (page) {
     await page.evaluate(`(() => { const d = ${fab}; d.closeRadial(); if (d.open) d.close(); d.closeFloor(); try { localStorage.removeItem('fab:ring'); } catch (e) {}
       if (${place === 'top-left'}) { d.x = -(innerWidth - d.HOME - 56) + 8; d.y = -(innerHeight - d.HOME - 56) + 8; } else { d.x = 0; d.y = 0; } })()`);
     await page.waitForTimeout(500);
+    // The wrapper's home sits above the page's footer, so the offsets above
+    // can leave the disc off the top; step it to 8px in from the corner.
+    if (place === 'top-left') {
+      const r = await page.locator('[data-fab-wrap]').boundingBox();
+      await page.evaluate(`(() => { const d = ${fab}; d.x += ${8 - r.x}; d.y += ${8 - r.y}; })()`);
+      await page.waitForTimeout(500);
+    }
     const c = await disc();
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
     await page.waitForTimeout(900);
-    const steps = [[40, 0, 'ring'], [90, 1, 'labels'], [170, 2, 'grid']];
+    const rate = await page.evaluate(`FabRing.ringRate(${c.y}, 0, innerHeight).up`);
+    console.log(place, 'press at y', Math.round(c.y), 'whole range over', Math.round(rate), 'px');
+    const steps = [[0.25, 0, 'ring'], [0.75, 1, 'labels'], [1, 1, 'full']];
     let y = c.y;
-    for (const [up, want, name] of steps) {
-      const to = c.y - up;
+    for (const [g, want, name] of steps) {
+      // A few px past the mark, so rounding of the pointer's px cannot fall short.
+      const to = c.y - (g * rate + (g === 1 ? 4 : 1));
       for (let k = 1; k <= 6; k++) await page.mouse.move(c.x, y + (to - y) * k / 6);
       y = to;
       await page.waitForTimeout(450);
       const s = await read();
       check(s, want, `${place} ${name}`);
-      if (s.veil !== (want === 2)) throw new Error(`${place} ${name}: the veil is ${s.veil ? 'shown' : 'hidden'}`);
+      if (s.veil) throw new Error(`${place} ${name}: a veil is drawn`);
+      if (name === 'full' && (s.g !== 1 || s.half !== 28)) throw new Error(`${place} full: g ${s.g}, half ${s.half}`);
       await shot(`${place}-${name}.png`);
     }
-    await page.mouse.move(c.x, c.y - 100, { steps: 4 });
+    await page.mouse.move(c.x, c.y - 0.75 * rate, { steps: 4 });
     await page.mouse.up();
     await page.waitForTimeout(450);
     const kept = await read();
