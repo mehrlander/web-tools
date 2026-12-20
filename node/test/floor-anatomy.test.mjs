@@ -46,7 +46,7 @@ const methodBody = (name) => {
 const PATH_LITERAL = /['"`]((?:[\w.-]+\/)+[\w.*-]+\.(?:json|jsonl|csv|md))['"`]/g;
 
 test('every floor tab has a declaration, and every declaration a tab', () => {
-  assert.equal(VIEWS.length, 10, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
+  assert.equal(VIEWS.length, 11, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
   const keys = VIEWS.map(v => v.key);
   for (const k of keys) assert.ok(DECL[k], `FLOOR_VIEWS has ${k} and FLOOR_ANATOMY does not; declare its parts, fields and bindings`);
   for (const k of Object.keys(DECL)) assert.ok(keys.includes(k), `FLOOR_ANATOMY declares ${k}, which FLOOR_VIEWS does not list`);
