@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11058872,
-   "gz": 3217226,
-   "files": 224,
-   "cached": 11011036,
+   "raw": 11070058,
+   "gz": 3220270,
+   "files": 225,
+   "cached": 11022222,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12324077,
-   "gz": 3616991,
-   "files": 266,
-   "cached": 12275431,
+   "raw": 12335263,
+   "gz": 3620116,
+   "files": 267,
+   "cached": 12286617,
    "label": "The whole library's pre-build"
   }
  ],
@@ -72,7 +72,7 @@
    "family": "app/index",
    "lines": 12194,
    "bytes": 731747,
-   "tests": 105,
+   "tests": 106,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -399,7 +399,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 105,
+   "tests": 106,
    "boot": "loader",
    "reach": {
     "raw": 3432846,
@@ -497,7 +497,7 @@
    "family": "pages:prebuild",
    "lines": 81,
    "bytes": 3667,
-   "tests": 1,
+   "tests": 2,
    "boot": "prebuild",
    "reach": {
     "raw": 21247,
@@ -1822,17 +1822,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 18937,
-   "bytes": 1304326,
+   "lines": 19014,
+   "bytes": 1310053,
    "tests": 34,
    "bundle": {
     "app": {
-     "raw": 1338822,
-     "gz": 346849
+     "raw": 1344698,
+     "gz": 348431
     },
     "lib": {
-     "raw": 1338822,
-     "gz": 346849
+     "raw": 1344698,
+     "gz": 348431
     }
    },
    "reads": [
@@ -5219,6 +5219,24 @@
    }
   },
   {
+   "path": "lib/kits/skill-outputs.js",
+   "layer": "kit",
+   "family": "alpineComponents/map",
+   "lines": 139,
+   "bytes": 5124,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 5310,
+     "gz": 1868
+    },
+    "lib": {
+     "raw": 5310,
+     "gz": 1868
+    }
+   }
+  },
+  {
    "path": "lib/kits/source-peek.js",
    "layer": "kit",
    "family": "shared:both",
@@ -6783,7 +6801,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 277,
+   "tests": 279,
    "invocation": "imported"
   },
   {
@@ -7325,6 +7343,15 @@
    "bytes": 81742,
    "tests": 12,
    "invocation": "npm:showing"
+  },
+  {
+   "path": "python/skill-output.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 404,
+   "bytes": 15833,
+   "tests": 1,
+   "invocation": "argv"
   },
   {
    "path": "python/source-bundles.py",
@@ -8229,7 +8256,8 @@
    "files": [
     "lib/alpineComponents/map.js",
     "lib/kits/doc-growth.js",
-    "lib/kits/git-attributes.js"
+    "lib/kits/git-attributes.js",
+    "lib/kits/skill-outputs.js"
    ],
    "head": "lib/alpineComponents/map.js"
   },
@@ -9340,6 +9368,7 @@
     "python/scheduled-tasks.py",
     "python/session-render-links.py",
     "python/showing.py",
+    "python/skill-output.py",
     "python/source-bundles.py",
     "python/stranded-titles.py",
     "python/stranded-triage.py",
@@ -10980,6 +11009,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/kits/route-join.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/kits/skill-outputs.js",
    "kind": "loads"
   },
   {
@@ -15120,9 +15154,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11003640,
-    "gz": 3321523,
-    "files": 223
+    "raw": 11014826,
+    "gz": 3324973,
+    "files": 224
    }
   },
   {
@@ -15298,9 +15332,9 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4747271,
-    "gz": 1434718,
-    "files": 91
+    "raw": 4758457,
+    "gz": 1438168,
+    "files": 92
    }
   },
   {
