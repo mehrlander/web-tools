@@ -491,3 +491,139 @@ test('a drop that opens something keeps the ring away', async () => {
     assert.equal(d.radial, false, 'the reader closed it, so it stays closed');
   } finally { d.dropCard = null; d.closeRadial(); host.remove(); }
 });
+
+// ── THE RING GROWS UNDER A HELD DRAG (the owner, 2026-12-20) ─────────────
+// After the long press fires, travel up from the press grows the circles and
+// travel down shrinks them; past 44px each circle carries its label in a
+// column beside the disc, and at the top of the travel the items lay out as
+// large labelled buttons in the middle of the page. fab.js, ringGrow,
+// ringArc, ringColumn, ringGrid, _ringDrag.
+
+const R = window.FabRing;
+const boxes = (items, half) => items.map(i => ({ l: i.dx - (i.l ?? half), r: i.dx + (i.r ?? half), t: i.dy - half, b: i.dy + half }));
+const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+
+test('ringGrow: three stages, circles from 30px, never smaller', () => {
+  assert.deepEqual({ ...R.ringGrow(0) }, { g: 0, stage: 0, half: 15 });
+  assert.equal(R.ringGrow(-3).half, 15, 'below the travel stays at 30px');
+  assert.equal(R.ringGrow(0.39).stage, 0);
+  assert.equal(R.ringGrow(0.4).half, 22, 'the ring stage ends at 44px');
+  assert.equal(R.ringGrow(0.4).stage, 1);
+  assert.equal(R.ringGrow(0.8).stage, 2);
+  assert.equal(R.ringGrow(7).g, 1);
+  let last = 0;
+  for (let g = 0; g <= 1; g += 0.05) { const h = R.ringGrow(g).half; assert.ok(h >= last, 'grows monotonically'); last = h; }
+});
+
+test('ringArc: the original arc at 30px, pushed out so larger circles keep apart', () => {
+  const t = Math.asin(13 / 56) * 180 / Math.PI;
+  const a = R.ringArc(15);
+  assert.equal(a.r, 56);
+  assert.ok(Math.abs(a.from - (180 - t)) < 1e-9 && Math.abs(a.step - (90 + 2 * t) / 3) < 1e-9);
+  for (const half of [15, 18, 22]) {
+    const { r, from, step } = R.ringArc(half);
+    const at = [0, 1, 2, 3].map(i => R.radialOffset(from + i * step, r));
+    for (let i = 1; i < 4; i++) assert.ok(Math.hypot(at[i].dx - at[i - 1].dx, at[i].dy - at[i - 1].dy) >= 2 * half + 3, `half ${half}: neighbours keep apart`);
+    assert.ok(at[0].dy + half <= 28 && at[3].dx + half <= 28, `half ${half}: nothing past the disc's right or bottom`);
+  }
+});
+
+test('ringColumn: labelled circles keep apart and clear of the disc, on either side, up or down', () => {
+  for (const n of [4, 6, 8]) for (const half of [22, 28]) for (const right of [false, true]) for (const down of [false, true]) {
+    const at = R.ringColumn(n, half, { right, down });
+    const items = at.map(p => ({ ...p, l: right ? half : half + 8 + R.RING_LABEL_MAX, r: right ? half + 8 + R.RING_LABEL_MAX : half }));
+    const b = boxes(items, half);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) assert.ok(!overlap(b[i], b[j]), `n ${n} half ${half}: ${i} and ${j} collide`);
+      assert.ok(!overlap(b[i], { l: -28, r: 28, t: -28, b: 28 }), `n ${n}: ${i} sits on the disc`);
+      assert.ok(right ? at[i].dx > 0 : at[i].dx < 0, 'the column stands on its side');
+    }
+    const ys = at.map(p => p.dy);
+    assert.ok(ys.every((y, i) => !i || y > ys[i - 1]), 'reading order runs top to bottom');
+    assert.equal(down ? ys[0] - half : ys[n - 1] + half, down ? -28 : 28, 'the near end meets the disc\'s edge');
+  }
+});
+
+test('ringGrid: large buttons in the middle of the page, inside the window', () => {
+  for (const [w, h] of [[390, 844], [390, 500], [1280, 800], [700, 600]]) for (const n of [4, 7]) {
+    const rect = { left: w - 80, top: h - 80, width: 56, height: 56 };
+    const g = R.ringGrid(n, w, h, rect);
+    const cx = rect.left + 28, cy = rect.top + 28;
+    assert.ok(g.w >= Math.min(320, w - 32) / 3 && g.h >= 36);
+    if (w < 600) assert.equal(g.w, w - 32, 'one column using the phone\'s width');
+    const bx = g.at.map(p => ({ l: cx + p.dx - g.w / 2, r: cx + p.dx + g.w / 2, t: cy + p.dy - g.h / 2, b: cy + p.dy + g.h / 2 }));
+    for (let i = 0; i < n; i++) {
+      assert.ok(bx[i].l >= 0 && bx[i].r <= w && bx[i].t >= 0 && bx[i].b <= h, `${w}x${h} n ${n}: ${i} inside`);
+      for (let j = i + 1; j < n; j++) assert.ok(!overlap(bx[i], bx[j]), `${i} and ${j} collide`);
+    }
+    const mid = (Math.min(...bx.map(b => b.t)) + Math.max(...bx.map(b => b.b))) / 2;
+    assert.ok(Math.abs(mid - h / 2) <= 1, 'centred down the page');
+  }
+});
+
+const hold = async (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); await wait(d.LONG_PRESS + 40); await tick(2); };
+const store = () => window.localStorage.getItem('fab:ring');
+
+test('a held drag up grows the ring through its stages; down shrinks it; the release keeps it and remembers it', async () => {
+  window.localStorage.removeItem('fab:ring');
+  window.innerWidth = 390; window.innerHeight = 844;
+  const { d, host } = await mountFab();
+  try {
+    await hold(d);
+    assert.equal(d.radial, true);
+    d.onMove(ev('pointermove', 970, 706));
+    assert.equal(d.ringG, 0, 'the first few px are slack');
+    d.onMove(ev('pointermove', 970, 710 - 40));
+    assert.equal(d.ringStage, 0);
+    assert.ok(d.ringHalf > 15, 'the circles grow');
+    assert.deepEqual([d.x, d.y], [0, 0], 'and the disc does not follow the press');
+    d.onMove(ev('pointermove', 970, 710 - 90)); await tick(2);
+    assert.equal(d.ringStage, 1, 'past 44px, the labelled column');
+    assert.ok(d.radialItems.every(r => r.l > r.r), 'labels on the left, toward the page, at home in the bottom right');
+    assert.equal(host.querySelector('[data-fab-radial-label]').textContent, d.radialItems[0].label);
+    d.onMove(ev('pointermove', 970, 710 - 200)); await tick(2);
+    assert.equal(d.ringStage, 2, 'at the top, the grid');
+    assert.equal(d.ringG, 1);
+    assert.equal(d.radialItems[0].w, 390 - 32);
+    d.onMove(ev('pointermove', 970, 710 - 100));
+    assert.equal(d.ringStage, 1, 'back down shrinks it');
+    d.onUp(ev('pointerup', 970, 710 - 100)); await tick(2);
+    assert.equal(d.radial, true, 'the release keeps the ring');
+    assert.equal(d.ringStage, 1, 'at its size');
+    assert.equal(Number(store()), 0.625, 'and remembers it');
+    d.closeRadial();
+    await longPress(d);
+    assert.equal(d.ringStage, 1, 'a plain long press opens at the remembered size');
+    assert.equal(Number(store()), 0.625, 'and does not reset it');
+    d.closeRadial();
+    d.onContextMenu(); await tick(2);
+    assert.equal(d.ringStage, 1, 'so does the right-click');
+    d.closeRadial();
+    await hold(d);
+    d.onMove(ev('pointermove', 970, 710 + 300));
+    assert.equal(d.ringHalf, 15, 'never below 30px');
+    d.onUp(ev('pointerup', 970, 710 + 300));
+    assert.equal(store(), null, 'the bottom of the travel forgets the size');
+  } finally { d.closeRadial(); window.localStorage.removeItem('fab:ring'); window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
+});
+
+test('grown in the top left, the column opens right and down and the launcher steps in only as far as needed', async () => {
+  window.localStorage.setItem('fab:ring', '0.6');
+  window.innerWidth = 390; window.innerHeight = 844;
+  const { d, host } = await mountFab();
+  try {
+    const left = -(window.innerWidth - d.HOME - 56), top = -(window.innerHeight - d.HOME - 56);
+    d.x = left; d.y = top;
+    d.openRadial(); await tick(2);
+    assert.equal(d.ringStage, 1);
+    assert.equal(d.ringRight, true);
+    assert.equal(d.ringDown, true);
+    const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect(), cx = r.left + 28, cy = r.top + 28;
+    for (const c of d.radialItems) {
+      assert.ok(cx + c.dx - c.l >= 0 && cx + c.dx + c.r <= window.innerWidth, c.key + ' fits across');
+      assert.ok(cy + c.dy - d.ringHalf >= 0 && cy + c.dy + d.ringHalf <= window.innerHeight, c.key + ' fits down');
+    }
+    d.closeRadial(); await tick(2);
+    assert.deepEqual([d.x, d.y], [left, top], 'and slides back where it was');
+  } finally { window.localStorage.removeItem('fab:ring'); window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
+});
