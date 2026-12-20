@@ -1285,15 +1285,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               <i class="ph text-base shrink-0" :class="it.icon"></i><span class="truncate" x-text="it.title"></span>
             </a>
             <a x-show="it.isBridge && bridgeGmSync === 'missing'"
-               href="https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/launcher.user.js"
+               :href="it.url || null"
                target="_blank" rel="noopener"
                data-bridge-gm-status="missing"
-               data-title-tip="Bridge URL is not yet saved in Safari Userscripts GM storage. Tap to update wt launcher."
-               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Not in GM</a>
+               data-title-tip="Open Bridge with Userscripts enabled to save its address in this browser."
+               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Register Bridge</a>
             <span x-show="it.isBridge && bridgeGmSync === 'synced'"
                   data-bridge-gm-status="synced"
-                  data-title-tip="Bridge URL is saved in Safari Userscripts GM storage for off-site pages."
-                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">GM ✓</span>
+                  data-title-tip="This browser's userscript has the same Bridge address saved."
+                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">Registered ✓</span>
             <!-- Doors: further ways into the SAME destination, the board's own
                  idiom. They fit here and they do not fit in an icon cluster,
                  which is the other half of why the rail renders twice. -->

@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'd1b6a46';
-const BUILT = '2026-12-16T05:12:26Z';
+const BUILD = 'bf8c9cc';
+const BUILT = '2026-12-20T16:06:10Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -107,7 +107,18 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     try { parsed = new URL(withScheme); } catch { return ''; }
     const isLocal = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
     if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) return '';
+    if (parsed.username || parsed.password) return '';
     return parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+  };
+  // A pending read must not restore the address a later edit or clear replaced.
+  // Serializing this window's writes also keeps a Bridge visit's registration
+  // ahead of the first drawer read, even when GM.setValue is asynchronous.
+  let bridgeEpoch = 0;
+  let bridgeWrite = Promise.resolve();
+  const rememberBridgeUrl = url => {
+    bridgeEpoch++;
+    bridgeWrite = bridgeWrite.catch(() => {}).then(() => writeGm(BRIDGE_KEY, url));
+    return bridgeWrite;
   };
   const normalizeShortcutLink = item => {
     if (!item || typeof item !== 'object') return null;
@@ -135,7 +146,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     return isBridgeDom ? (location.origin + '/') : '';
   };
   const detectedBridge = detectBridgeOrigin();
-  if (detectedBridge) writeGm(BRIDGE_KEY, detectedBridge).catch(() => {});
+  if (detectedBridge) rememberBridgeUrl(detectedBridge).catch(() => {});
 
   // Detect Web Tools app origin or pages
   const isWebToolsOrigin = () => {
@@ -147,30 +158,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     return false;
   };
 
-  if (isWebToolsOrigin()) {
-    const syncBridgeFromWebTools = async () => {
-      const candidate = normalizeBridgeUrl(document.documentElement.getAttribute('data-wt-bridge-url'));
-      if (!candidate || !hasRealGm) return;
-      await writeGm(BRIDGE_KEY, candidate);
-      const confirmed = normalizeBridgeUrl(await readGm(BRIDGE_KEY));
-      if (confirmed === candidate) {
-        document.documentElement.setAttribute('data-wt-bridge-synced', confirmed);
-        window.dispatchEvent(new Event('wt:bridge-synced'));
-      }
-    };
-    if (!window.__wtBridgeSyncBound) {
-      window.__wtBridgeSyncBound = true;
-      window.addEventListener('wt:bridge-url', () => { syncBridgeFromWebTools().catch(() => {}); });
-      if (typeof MutationObserver === 'function') {
-        new MutationObserver(() => { syncBridgeFromWebTools().catch(() => {}); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-url'] });
-      }
-    }
-    syncBridgeFromWebTools().catch(() => {});
-  }
-
   // Detect real Web Tools FAB or scripts in DOM (which cross the Isolated World barrier)
-  const realFab = () => document.querySelector('[aria-label="Web-tools panel"], [x-data*="fab"][data-fab-root], [x-data*="fab"].fab-root');
+  const realFab = () => document.querySelector('[aria-label="Web-tools panel"], [data-web-tools-fab], [x-data*="fab"][data-fab-root], [x-data*="fab"].fab-root');
   const hasWebToolsScript = () => !!document.querySelector(
     'script[src*="alpineComponents/fab.js"], ' +
     // Not this file's own tag: the bookmarklet route injects it from Pages, and
@@ -180,13 +169,59 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     'script[src*="lib/gh-api.js"], ' +
     'link[href*="mehrlander.github.io/web-tools"]'
   );
+  const noFab = () => document.documentElement.hasAttribute('data-no-fab') ||
+    document.body?.hasAttribute('data-no-fab');
+  const normalFabHost = () => isWebToolsOrigin() || realFab() || hasWebToolsScript() ||
+    window.gh || window.__fabHosted;
+
+  // Registration comes from real GM storage. A bookmarklet's origin-local
+  // fallback, and the app's cached or private-board address, cannot supply it.
+  // Bind before yielding the UI so the normal FAB can request the address later.
+  const bindBridgeRegistration = () => {
+    if (!hasRealGm || noFab() || !normalFabHost()) return;
+    if (window.__wtBridgeRegistrationBound) return;
+    window.__wtBridgeRegistrationBound = true;
+    const root = document.documentElement;
+    const publish = url => {
+      if (noFab()) url = '';
+      if (url) root.setAttribute('data-wt-bridge-registered-url', url);
+      else root.removeAttribute('data-wt-bridge-registered-url');
+      window.dispatchEvent(new Event('wt:bridge-registration'));
+
+      // Older app rails can still report a matching registration. Reading an
+      // app address never creates or changes the GM registration.
+      const candidate = normalizeBridgeUrl(root.getAttribute('data-wt-bridge-url'));
+      if (url && candidate === url) root.setAttribute('data-wt-bridge-synced', url);
+      else root.removeAttribute('data-wt-bridge-synced');
+      window.dispatchEvent(new Event('wt:bridge-synced'));
+    };
+    const refresh = async () => {
+      const epoch = ++bridgeEpoch;
+      try {
+        await bridgeWrite;
+        const url = normalizeBridgeUrl(await gmGetFn(BRIDGE_KEY));
+        if (epoch === bridgeEpoch) publish(url);
+      } catch {
+        if (epoch === bridgeEpoch) publish('');
+      }
+    };
+    window.addEventListener('wt:bridge-registration-request', refresh);
+    window.addEventListener('wt:bridge-url', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refresh();
+    });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(refresh).observe(root, { attributes: true, attributeFilter: ['data-wt-bridge-url'] });
+    }
+    refresh();
+  };
+  bindBridgeRegistration();
 
   // A page that carries the loader will mount its own fab, and one that has
   // refused a fab has refused this too: data-no-fab is an answer to the
   // question this file is asking, not a web-tools-only setting.
-  if (isWebToolsOrigin() || realFab() || hasWebToolsScript() || window.gh || window.__fabHosted ||
-      document.documentElement.hasAttribute('data-no-fab') ||
-      document.body?.hasAttribute('data-no-fab')) {
+  if (normalFabHost() || noFab()) {
     window.__wtLauncherMounting = false;
     return;
   }
@@ -5819,8 +5854,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     }
   };
   const refreshBridgeUrl = async () => {
+    if (window.__wtBridgeRegistrationBound) return;
+    const epoch = ++bridgeEpoch;
     try {
+      await bridgeWrite;
       const saved = await readGm(BRIDGE_KEY);
+      if (epoch !== bridgeEpoch) return;
       const norm = normalizeBridgeUrl(saved);
       if (norm !== state.bridgeUrl) {
         state.bridgeUrl = norm;
@@ -5833,8 +5872,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     if (val === null) return;
     if (!val.trim()) {
       state.bridgeUrl = '';
-      await writeGm(BRIDGE_KEY, '');
       updateBridgeUI();
+      await rememberBridgeUrl('');
       return;
     }
     const norm = normalizeBridgeUrl(val);
@@ -5843,8 +5882,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       return;
     }
     state.bridgeUrl = norm;
-    await writeGm(BRIDGE_KEY, norm);
     updateBridgeUI();
+    await rememberBridgeUrl(norm);
   };
   updateBridgeUI();
   if (!detectedBridge) refreshBridgeUrl().catch(() => {});
@@ -6066,15 +6105,25 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
   // The second half of the yield rule. A web-tools page boots its loader and
   // mounts the real fab after document-end, so the synchronous check above can
   // miss it; watching until it appears is what keeps the two from standing side
-  // by side. Ten seconds is a boot that has plainly not happened.
-  const watch = new MutationObserver(() => {
-    if (typeof document === 'undefined' || !document) { watch.disconnect(); return; }
-    if (!realFab() && !hasWebToolsScript()) return;
+  // by side. After the bounded observation window, the normal FAB's own
+  // registration request still hands over a page whose loader arrived late.
+  const yieldToNormalFab = () => {
+    if (!normalFabHost()) return false;
+    bindBridgeRegistration();
     stopCollecting();
     host.remove();
-    watch.disconnect();
     window.__wtLauncherMounted = false;
+    window.removeEventListener('wt:bridge-registration-request', requestHandoff);
+    return true;
+  };
+  const requestHandoff = () => {
+    if (yieldToNormalFab()) watch.disconnect();
+  };
+  const watch = new MutationObserver(() => {
+    if (typeof document === 'undefined' || !document) { watch.disconnect(); return; }
+    if (yieldToNormalFab()) watch.disconnect();
   });
+  window.addEventListener('wt:bridge-registration-request', requestHandoff);
   watch.observe(document.documentElement, { childList: true, subtree: true });
   setTimeout(() => watch.disconnect(), 10000);
 };
