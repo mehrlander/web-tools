@@ -1,10 +1,7 @@
-// The floor panel's Prompts page: the owner's prompts of lists/prompts.json,
-// newest first, each linking to its turn, with a question mark counting the
-// questions it yielded (joined exactly by id) and a binoculars mark counting
-// the finds near it (lists/finds.json, under the newest prompt of the same
-// session at or before the find, so approximate). A mark opens the page's
-// panel-tip. Read on opening the page, at most once a minute, again on the
-// bar's refresh, and not at all without a token.
+// The floor panel's Prompts page (lib/alpineComponents/floor-prompts.js,
+// whose header states the behavior): row order, the turn link, the exact
+// question join, the approximate find placement, the panel-tip, the reads
+// and the no-token case.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -76,6 +73,8 @@ test('the Prompts page draws one row per prompt, newest first, with question and
     assert.equal(shown(rows[3], '[data-fab-prompt-questions]'), '', 'an id the questions list lacks draws no mark');
     assert.equal(shown(rows[2], '[data-fab-prompt-finds]'), '~1', 'the find filed after this prompt and before the next, marked approximate');
     assert.equal(shown(rows[1], '[data-fab-prompt-finds]'), '', 'no find near the later prompt');
+    const placed = tab(host).floorPrompts.flatMap(r => r.finds.map(f => f.key));
+    assert.deepEqual(placed, ['f-acronyms'], 'a find older than every prompt of its session, or of a session not listed, is left off');
     assert.equal(page.querySelectorAll('[title]').length, 0, 'no native title on the page');
 
     rows[2].querySelector('[data-fab-prompt-finds]').click();
