@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseCsv, routeTargets, hostClass, traffic, inputStats, processing, summarize, machineToken, liveMode, SAMPLES } from '../render/route-audit.mjs';
+import { parseCsv, routeTargets, offRoute, hostClass, traffic, inputStats, processing, summarize, machineToken, liveMode, SAMPLES } from '../render/route-audit.mjs';
 import { siblingRoot } from '../render/cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -32,6 +32,13 @@ test('a placeholder with no sample is an error, optional parts are dropped, the 
   assert.equal(t[2].query, 'view=c');
 });
 
+test('a load is off its route when the app ended on its token view and the route asked for another', () => {
+  assert.equal(offRoute('view=pages', 'here'), true);
+  assert.equal(offRoute('', 'here'), true);
+  assert.equal(offRoute('view=here', 'here'), false);
+  assert.equal(offRoute('view=context', 'docs'), false, 'an address alias is not off its route');
+});
+
 test('the CSV reader keeps quoted commas, doubled quotes and newlines', () => {
   assert.deepEqual(parseCsv('k,v\r\na,"x, ""y""\nz"\n'), [{ k: 'a', v: 'x, "y"\nz' }]);
 });
@@ -45,11 +52,12 @@ test('traffic splits requests by host and API calls by how each was answered', (
     { url: 'https://api.github.com/user', kind: 'live', status: 200, bytes: 2 },
     { url: 'https://api.github.com/user/repos', kind: 'continue', status: 404, bytes: 1 },
     { url: 'https://api.github.com/x', kind: 'budget' },
+    { url: 'https://api.github.com/search/code?q=a', kind: 'refused', status: 403 },
     { url: 'https://mehrlander.github.io/web-tools/lib/entry.js', kind: 'fulfill', bytes: 3 },
   ], o);
-  assert.equal(t.requests, 7);
+  assert.equal(t.requests, 8);
   assert.equal(t.bytes, 121);
-  assert.deepEqual(t.api, { calls: 4, local: 1, live: 2, blocked: 1, liveStatus: { 200: 1, 404: 1 } });
+  assert.deepEqual(t.api, { calls: 5, local: 1, live: 2, refused: 1, blocked: 1, liveStatus: { 200: 1, 404: 1 }, refusedPaths: ['403 /search/code'] });
   assert.deepEqual(t.byHost.loopback, { requests: 1, bytes: 100 });
   assert.equal(hostClass('https://raw.githubusercontent.com/x', o), 'own');
   assert.equal(hostClass('https://example.com/x', o), 'other');

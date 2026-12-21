@@ -66,9 +66,12 @@ export function siblingTree(url, root) {
  * a sibling checkout's recursive tree is answered by siblingTree above. With
  * `live`, an api.github.com read no rule answered is handed to live(route,
  * rec) instead of passing to the network (route-audit.mjs: the agent proxy
- * or the machine's own token, behind live-budget.mjs's guard).
+ * or the machine's own token, behind live-budget.mjs's guard). `writeStatus`
+ * is the status a refused write gets (default 403); a run with a token seeded
+ * passes 409, since the app reads a 403 as a bad token and opens its token
+ * view, as live-proxy.mjs explains.
  */
-export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null }) {
+export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null, writeStatus = 403 }) {
   armTally();
   watchPage(page);
   await page.route('**/*', route => {
@@ -83,7 +86,7 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
     if (host === 'api.github.com' && r.method() !== 'GET' && !(r.method() === 'POST' && /\/graphql/.test(url))) {
       rec.kind = 'WRITE-BLOCKED';
       noteApi(url, 'blocked');
-      return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
+      return route.fulfill({ status: writeStatus, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
     if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
