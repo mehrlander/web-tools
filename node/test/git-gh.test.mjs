@@ -202,20 +202,22 @@ test('git-backed client serves trees, UTF-8 contents, blobs, commits, compare sh
   // 6. None of the local git calls above hit the REST client.
   assert.deepEqual(networkCalls, []);
 
-  // 7. Fallback to REST for GitHub-only endpoints, writes, and unknown/fork SHAs.
+  // 7. Fallback to REST for GitHub-only endpoints, merge commits, writes, and unknown/fork SHAs.
   await client.req('/repos/mehrlander/web-tools');
   await client.pulls('open', 30);
+  await client.req(`commits/${featTipSha}`);
   await client.req('compare/main...deadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
   await client.req('contents/README.md?ref=main', { method: 'PUT', body: '{}' });
   assert.deepEqual(networkCalls.map((c) => c.p), [
     '/repos/mehrlander/web-tools',
     'pulls?state=open&per_page=30',
+    `commits/${featTipSha}`,
     'compare/main...deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
     'contents/README.md?ref=main',
   ]);
 });
 
-test('git-backed client prefers origin/* remote refs over local refs/heads/*', async (t) => {
+test('git-backed client prefers origin/* remote refs over stale local refs/heads/*', async (t) => {
   const upstream = mkdtempSync(path.join(tmpdir(), 'git-gh-up-'));
   const clone = mkdtempSync(path.join(tmpdir(), 'git-gh-cl-'));
   let batch;
@@ -240,7 +242,16 @@ test('git-backed client prefers origin/* remote refs over local refs/heads/*', a
   runGit(upstream, ['commit', '-m', 'remote only branch']);
   const remoteSha = runGit(upstream, ['rev-parse', 'HEAD']).trim();
 
+  runGit(upstream, ['checkout', 'main']);
   execFileSync(GIT_BIN, ['clone', upstream, clone], { windowsHide: true });
+
+  // Advance upstream main to v2 and fetch only origin/* so local refs/heads/main stays stale at v1.
+  writeFileSync(path.join(upstream, 'f.txt'), 'v2\n', 'utf8');
+  runGit(upstream, ['add', 'f.txt']);
+  runGit(upstream, ['commit', '-m', 'v2']);
+  const v2Sha = runGit(upstream, ['rev-parse', 'HEAD']).trim();
+  const staleMainSha = runGit(clone, ['rev-parse', 'refs/heads/main']).trim();
+  assert.notEqual(v2Sha, staleMainSha);
   runGit(clone, ['fetch', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*']);
 
   batch = createGitBatch(clone);
@@ -249,6 +260,111 @@ test('git-backed client prefers origin/* remote refs over local refs/heads/*', a
   const list = await client.branches(50);
   const hit = list.find((b) => b.name === 'remote/only');
   assert.equal(hit?.commit?.sha, remoteSha);
+  assert.equal(list.find((b) => b.name === 'main')?.commit?.sha, v2Sha);
   const got = await client.get('r.txt', { ref: 'remote/only' });
   assert.equal(got.text, 'remote\n');
+  assert.equal((await client.get('f.txt', { ref: 'main' })).text, 'v2\n');
+  assert.equal((await client.req('git/trees/main')).sha, v2Sha);
+  assert.equal((await client.req('git/ref/heads/main')).object.sha, v2Sha);
+});
+
+test('git-backed client pages compare oldest-first across more than 250 commits', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'git-gh-long-'));
+  let client;
+  t.after(async () => {
+    try { await client?.close(); } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    }
+  });
+
+  runGit(dir, ['init', '-b', 'main']);
+  const lines = [];
+  const totalAhead = 260;
+  let mark = 1;
+  const baseTime = Math.floor(Date.parse('2026-12-01T00:00:00Z') / 1000);
+  const addCommit = (branch, msg, content, parentMark) => {
+    const m = mark++;
+    const buf = Buffer.from(content, 'utf8');
+    lines.push(`commit refs/heads/${branch}`);
+    lines.push(`mark :${m}`);
+    lines.push(`committer Test Author <test@example.com> ${baseTime + m} +0000`);
+    lines.push(`data ${Buffer.byteLength(msg, 'utf8')}`);
+    lines.push(msg);
+    if (parentMark) lines.push(`from :${parentMark}`);
+    lines.push('M 100644 inline counter.txt');
+    lines.push(`data ${buf.length}`);
+    lines.push(content);
+    lines.push('');
+    return m;
+  };
+  const baseMark = addCommit('main', 'base', '0\n', null);
+  let prev = baseMark;
+  for (let i = 1; i <= totalAhead; i++) {
+    prev = addCommit('long-branch', `step ${i}`, `${i}\n`, prev);
+  }
+  execFileSync(GIT_BIN, ['fast-import', '--quiet'], {
+    cwd: dir,
+    input: lines.join('\n') + '\n',
+    windowsHide: true,
+  });
+
+  client = createGitClient(new GH({ token: '', repo: 'o/r', ref: 'main' }), dir);
+  const p1 = await client.req('compare/main...long-branch?per_page=6&page=1');
+  assert.equal(p1.total_commits, totalAhead);
+  assert.deepEqual(p1.commits.map((c) => c.commit.message.trim()), ['step 1', 'step 2', 'step 3', 'step 4', 'step 5', 'step 6']);
+
+  const p44 = await client.req('compare/main...long-branch?per_page=6&page=44');
+  assert.equal(p44.total_commits, totalAhead);
+  assert.deepEqual(p44.commits.map((c) => c.commit.message.trim()), ['step 259', 'step 260']);
+
+  const full = await client.compare('main', 'long-branch');
+  assert.equal(full.total_commits, totalAhead);
+  assert.equal(full.commits.length, 250);
+  assert.equal(full.commits[0].commit.message.trim(), 'step 1');
+  assert.equal(full.commits[249].commit.message.trim(), 'step 250');
+});
+
+test('git-backed client falls back to REST for history endpoints in shallow clones', async (t) => {
+  const upstream = mkdtempSync(path.join(tmpdir(), 'git-gh-shup-'));
+  const shallow = mkdtempSync(path.join(tmpdir(), 'git-gh-sh-'));
+  let client;
+  t.after(async () => {
+    try { await client?.close(); } finally {
+      rmSync(upstream, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      rmSync(shallow, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    }
+  });
+
+  runGit(upstream, ['init', '-b', 'main']);
+  writeFileSync(path.join(upstream, 'f.txt'), 'first\n', 'utf8');
+  runGit(upstream, ['add', 'f.txt']);
+  runGit(upstream, ['commit', '-m', 'first']);
+  writeFileSync(path.join(upstream, 'f.txt'), 'second\n', 'utf8');
+  runGit(upstream, ['add', 'f.txt']);
+  runGit(upstream, ['commit', '-m', 'second']);
+
+  const fileUrl = pathToFileURL(upstream).href;
+  execFileSync(GIT_BIN, ['clone', '--depth', '1', fileUrl, shallow], { windowsHide: true });
+
+  const realGH = new GH({ token: '', repo: 'o/r', ref: 'main' });
+  const networkCalls = [];
+  realGH.req = async (p, o) => { networkCalls.push({ kind: 'req', p, o }); return p.startsWith('commits?') ? [] : { fallback: p }; };
+  realGH.branchesDatedSessions = async (per, max, depth) => {
+    networkCalls.push({ kind: 'branchesDatedSessions', per, max, depth });
+    return { branches: [], sessions: {}, ordered: false, capped: false };
+  };
+
+  client = createGitClient(realGH, shallow);
+  assert.equal((await client.get('f.txt')).text, 'second\n');
+  assert.ok((await client.req('git/trees/main')).sha);
+  assert.deepEqual(networkCalls, []);
+
+  await client.commits(10);
+  await client.compare('main', 'main');
+  await client.branchesDatedSessions(100, 10, 8);
+  assert.deepEqual(networkCalls.map((c) => c.kind === 'req' ? c.p : c.kind), [
+    'commits?per_page=10',
+    'compare/main...main',
+    'branchesDatedSessions',
+  ]);
 });

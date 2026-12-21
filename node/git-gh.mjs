@@ -301,6 +301,14 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
   const batch = sharedBatch || createGitBatch(gitDir);
   const ownsBatch = !sharedBatch;
   const refCache = new Map();
+  let shallowPromise = null;
+  const isShallow = () => {
+    if (!shallowPromise) {
+      shallowPromise = gitRun(gitDir, ['rev-parse', '--is-shallow-repository'])
+        .then((out) => out.trim() === 'true', () => true);
+    }
+    return shallowPromise;
+  };
 
   const resolveRef = async (ref) => {
     const key = safeDecode(String(ref || '').trim());
@@ -311,7 +319,7 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
         ? [`${key}^{object}`]
         : key === 'HEAD'
           ? ['HEAD^{object}']
-          : [`refs/heads/${key}^{object}`, `refs/remotes/origin/${key}^{object}`, `refs/tags/${key}^{object}`, `${key}^{object}`];
+          : [`refs/remotes/origin/${key}^{object}`, `refs/heads/${key}^{object}`, `refs/tags/${key}^{object}`, `${key}^{object}`];
       for (const cand of candidates) {
         try {
           const sha = (await gitRun(gitDir, ['rev-parse', '--verify', '--quiet', cand])).trim();
@@ -445,7 +453,10 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
       if (obj.type === 'tree') {
         const out = await gitRun(gitDir, ['ls-tree', '-l', '-z', obj.sha]);
         return parseLsTree(out).map((entry) => ({
-          type: entry.type === 'tree' ? 'dir' : 'file',
+          type: entry.mode === '120000' ? 'symlink'
+            : entry.mode === '160000' ? 'submodule'
+            : entry.type === 'tree' ? 'dir'
+            : 'file',
           name: entry.path,
           path: cleanPath ? `${cleanPath}/${entry.path}` : entry.path,
           sha: entry.sha,
@@ -456,6 +467,7 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
     }
 
     if (pathPart === 'commits') {
+      if (await isShallow()) return realGH.req(relPath, opts);
       const ref = params.get('sha') || realGH.ref || 'main';
       const sha = await resolveRef(ref);
       if (!sha) return realGH.req(relPath, opts);
@@ -472,8 +484,12 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
       args.push(sha);
       const filePath = decodePath(params.get('path') || '');
       if (filePath) args.push('--', filePath);
-      const raw = await gitRun(gitDir, args).catch(() => '');
-      return parseLogRecords(raw);
+      try {
+        const raw = await gitRun(gitDir, args);
+        return parseLogRecords(raw);
+      } catch {
+        return realGH.req(relPath, opts);
+      }
     }
 
     if (pathPart.startsWith('commits/') && pathPart.indexOf('/', 'commits/'.length) < 0) {
@@ -483,20 +499,19 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
       const raw = await gitRun(gitDir, ['log', '-n', '1', '--format=%H%x1f%P%x1f%an%x1f%aI%x1f%cn%x1f%cI%x1f%B%x1e', sha]);
       const commit = parseLogRecords(raw)[0];
       if (!commit) throw httpError(404, `Commit not found: ${spec}`);
-      let allFiles = [];
-      if (commit.parents.length <= 1) {
-        const [nsRaw, numRaw] = await Promise.all([
-          gitRun(gitDir, ['diff-tree', '--root', '--no-commit-id', '-r', '--name-status', '-M', '-z', sha]),
-          gitRun(gitDir, ['diff-tree', '--root', '--no-commit-id', '-r', '--numstat', '-M', '-z', sha]),
-        ]);
-        allFiles = parseDiffFiles(nsRaw, numstatRawOr(numRaw));
-      }
+      if (commit.parents.length > 1) return realGH.req(relPath, opts);
+      const [nsRaw, numRaw] = await Promise.all([
+        gitRun(gitDir, ['diff-tree', '--root', '--no-commit-id', '-r', '--name-status', '-M', '-z', sha]),
+        gitRun(gitDir, ['diff-tree', '--root', '--no-commit-id', '-r', '--numstat', '-M', '-z', sha]),
+      ]);
+      const allFiles = parseDiffFiles(nsRaw, numstatRawOr(numRaw));
       const perPage = Math.max(1, Number(params.get('per_page')) || 100);
       const page = Math.max(1, Number(params.get('page')) || 1);
       return { ...commit, files: allFiles.slice((page - 1) * perPage, page * perPage) };
     }
 
     if (pathPart.startsWith('compare/')) {
+      if (await isShallow()) return realGH.req(relPath, opts);
       const spec = pathPart.slice('compare/'.length);
       const sep = spec.indexOf('...');
       if (sep < 0) return realGH.req(relPath, opts);
@@ -508,8 +523,9 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
       let mergeBase = '';
       try {
         mergeBase = (await gitRun(gitDir, ['merge-base', baseSha, headSha])).trim();
-      } catch {
-        throw httpError(404, 'No common ancestor between base and head');
+      } catch (err) {
+        if (err && err.code === 1) throw httpError(404, 'No common ancestor between base and head');
+        return realGH.req(relPath, opts);
       }
       if (!mergeBase) throw httpError(404, 'No common ancestor between base and head');
       const countOut = (await gitRun(gitDir, ['rev-list', '--left-right', '--count', `${baseSha}...${headSha}`])).trim();
@@ -520,18 +536,32 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
         : aheadBy > 0 && behindBy === 0 ? 'ahead'
         : aheadBy === 0 && behindBy > 0 ? 'behind'
         : 'diverged';
-      const [logRaw, nsRaw, numRaw] = aheadBy === 0
-        ? ['', '', '']
-        : await Promise.all([
-          gitRun(gitDir, ['log', `-n`, `${MAX_COMPARE_COMMITS}`, '--format=%H%x1f%P%x1f%an%x1f%aI%x1f%cn%x1f%cI%x1f%B%x1e', `${baseSha}..${headSha}`]),
-          gitRun(gitDir, ['diff', '--name-status', '-M', '-z', mergeBase, headSha]),
-          gitRun(gitDir, ['diff', '--numstat', '-M', '-z', mergeBase, headSha]),
-        ]);
-      const allCommits = parseLogRecords(logRaw).reverse();
       const hasPerPage = params.has('per_page') || params.has('page');
       const perPage = hasPerPage ? Math.max(1, Number(params.get('per_page')) || 30) : MAX_COMPARE_COMMITS;
       const page = hasPerPage ? Math.max(1, Number(params.get('page')) || 1) : 1;
-      const commits = allCommits.slice((page - 1) * perPage, page * perPage);
+      let commits = [];
+      let nsRaw = '';
+      let numRaw = '';
+      if (aheadBy > 0) {
+        const [shaListRaw, ns, num] = await Promise.all([
+          gitRun(gitDir, ['rev-list', '--reverse', `${baseSha}..${headSha}`]),
+          gitRun(gitDir, ['diff', '--name-status', '-M', '-z', mergeBase, headSha]),
+          gitRun(gitDir, ['diff', '--numstat', '-M', '-z', mergeBase, headSha]),
+        ]);
+        nsRaw = ns;
+        numRaw = num;
+        const allShas = shaListRaw.split(/\r?\n/).filter(Boolean);
+        const pageShas = allShas.slice((page - 1) * perPage, page * perPage);
+        for (let i = 0; i < pageShas.length; i += 100) {
+          const chunk = pageShas.slice(i, i + 100);
+          const raw = await gitRun(gitDir, [
+            'log', '--no-walk=unsorted',
+            '--format=%H%x1f%P%x1f%an%x1f%aI%x1f%cn%x1f%cI%x1f%B%x1e',
+            ...chunk,
+          ]);
+          commits.push(...parseLogRecords(raw));
+        }
+      }
       const files = parseDiffFiles(nsRaw, numRaw, MAX_COMPARE_FILES);
       return { status, ahead_by: aheadBy, behind_by: behindBy, total_commits: aheadBy, commits, files };
     }
@@ -547,6 +577,7 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
   };
 
   const branchesDatedSessionsLocal = async (_per = 100, max = 500, depth = 8) => {
+    if (await isShallow()) return realGH.branchesDatedSessions(_per, max, depth);
     const all = await listRefsRaw();
     const capped = all.length > max;
     const kept = all.slice(0, max);
