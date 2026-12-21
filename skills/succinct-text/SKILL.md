@@ -1,68 +1,29 @@
 ---
 name: succinct-text
-description: Revise expository writing toward succinctness by establishing topic, altitude, and sequence, condensing sentences, and proving losslessness with a coverage crosswalk.
+description: "Shorten a document whose content and organization may both change. Use when asked to make a document compact, succinct or tight, or to cut it down. For wording alone, use caveman."
 ---
 
 # Succinct Text
 
-*Maintenance: Every line pays toll. Cut the structural trope, narrative thread, obvious statements, over-claims, and derivable rationale before they regrow.*
-
 ## Premise
 
-Agents can be tuned to guard against possible misunderstandings, and generally to over-explain. And as Pascal observed, before AI set out to prove it, brevity takes more work.
+Text becomes bloated, and models do not yet have the intuition to render down content for a broader purpose. For our processes to hold together, ideas must be compacted to the core message. Imitation can be especially effective.
 
-## Objective
+## Goal and output
 
-Succinctness is alignment. When theme, shape, and sentence point the same way, each word draws the reader forward. The work is structural: settle what the piece is about, what altitude it surveys from, and what order the reader needs.
+A bundle under `skill-outputs/succinct-text/`, laid out as that store's [README](https://github.com/mehrlander/web-tools-private/blob/main/skill-outputs/README.md) describes. It holds the job, the rewrite paired with its original, and the crosswalk.
 
-**Output, by step:**
+## Process
 
- 1. Audience and goal.
- 2. Theme and subthemes, section by section, fine enough to judge each claim against.
- 3. Extractions, moved to their own linked pieces.
- 4. The reduced document.
- 5. The crosswalk, original to reduced.
+Read the samples on [Félix Fénéon's sheet](https://github.com/mehrlander/web-tools-private/blob/main/personas/felix-feneon.md) first. They are the style guide. The [Compression group](https://github.com/mehrlander/web-tools-private/blob/main/personas/README.md#roster) has other writers: [Teju Cole](https://github.com/mehrlander/web-tools-private/blob/main/personas/teju-cole.md) for a single sentence, [Vincent Musetto](https://github.com/mehrlander/web-tools-private/blob/main/personas/vincent-musetto.md) for a heading.
 
-For another maintainer's document, item 4 becomes a recommendation memo.
+1. **The job.** One line: who reads the document, and what they do with it. For a document of many sections, add its [outline](../outlining/SKILL.md).
+2. **The rewrite.** In Fénéon's manner: facts in order, names and numbers, each sentence stopped when its fact is out. Material the job does not need is cut, moved to its own linked piece, or replaced by a link to the document that already says it.
+3. **The crosswalk.** Each claim of the original with its place in the rewrite, or `moved` and where, or `dropped` and why. Correct any claim the rewrite changed.
 
-## The Moves
+## Key insights
 
-Material that doesn't earn its place is shortened, extracted, or delegated.
-
- * **Shorten:** Tighten or cut redundant pairs, hedges, throat-clearing, and restated context.
- * **Extract:** Move a distinct ancillary topic to its own linked piece, titled by that topic (avoid a general "overflow document").
- * **Delegate:** Link a document that already covers the material, such as a canonical reference or an upstream spec.
-
-## Method
-
-### 0. Name Audience and Goal
-
-Name the reader and the action you need from them. What do we assume they know, and what do we want them to see? From there we keep exactly what moves the needle. Key them in, not show them the house. The rest is NV, no value. Variants we might discuss: TAW (tilting at windmills) and BTP (belabors the point).
-
-### 1. Derive Theme and Fit
-
-Gloss the piece in one sentence. Then give subthemes for each section, down to where each claim can be judged against it. Themes and subthemes are the document's outline, its wireframe. Do the themes flow, and does the content fit the theme? Don't LTP (lose the plot). Ask also: how long would it take to fully contextualize why this point needs saying? We might be ITW (in the weeds).
-
-### 2. Condense
-
-Declarative sentences that land and stop, the hedge and preamble gone, the exaggerator that names no measurement cut. No em dash: a period or a colon. Consider the moves, honor the goal, track the themes, and ask what has to stay.
-
-### 3. Crosswalk
-
-Build the crosswalk against the *original*, claim by claim. For each claim, name where it now lives in the revision and tag it: **preserved** (the surviving line), **dropped-redundant** (the line that already covers it), **extracted** (the piece it moved to), or **dropped-uncovered** (nothing carries it; the bucket to review). That named location is the pointer; it lets the reader follow the claim to its home and confirm. The finished crosswalk is the deliverable, the proof of losslessness.
-
-## Traps
-
- * **Structural trope:** Ensure lists and contrasts ("X, not Y") are conceptually rigorous, not just snappy formatting. Flip the contrast: does the thesis wince? If not, the frame is empty.
- * **Narrative thread:** Avoid prose that narrates the writing process ("now we see").
- * **Unchecked guard:** Before cautioning against a case, confirm it happens.
- * **Over-claims:** Use possibility ("can be," "may") unless defending a measured frequency.
- * **Explanatory prose:** Give the framework, not the explainer.
-
-## Guardrails
-
- * **Goal first:** Test lines by goal advancement. Does it move the needle?
- * **Read the opening hardest:** It frames the work.
- * **Theme first:** Derive it, question it.
- * **Hold the original:** Keep the source intact until the crosswalk is built against it.
- * **Pointers mandatory:** A crosswalk without pointers is self-grading.
+- **Structure before sentences.** Sections that share a key merge into one table. A link replaces framing that the linked document supplies.
+- **Compression changes claims.** Two facts pressed into one sentence can assert what neither did. Check each merged sentence against the crosswalk.
+- **Keep what accuracy needs.** A hedge, a source and a link survive the cut ([Qualified writing](../../docs/QUALIFIED-WRITING.md)).
+- **The economy, without the irony.** Fénéon's items turn on their last words. Leave the turn out.
