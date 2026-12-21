@@ -262,6 +262,18 @@ test('reply words ignore Markdown, punctuation, case and a link\'s address', () 
     ['bold', 'code', 'and', 'a', 'link']);
 });
 
+test('printsOf caps long sessions to the newest MAX_REPLIES replies', () => {
+  const count = X.PRINTS.MAX_REPLIES + 5;
+  const replies = Array.from({ length: count }, (_, i) => reply(`alpha${i} beta${i} gamma${i} delta${i} epsilon${i}`));
+  const kept = X.printsOf({ replies });
+  const early = X.printRuns(X.printWords(replies[0].text)).map(X.cutPrint);
+  const newest = X.printRuns(X.printWords(replies[count - 1].text)).map(X.cutPrint);
+  const cutoff = X.printRuns(X.printWords(replies[5].text)).map(X.cutPrint);
+  assert.ok(early.every((h) => !kept.has(h)), 'oldest reply outside MAX_REPLIES is dropped');
+  assert.ok(cutoff.every((h) => kept.has(h)), 'reply at the MAX_REPLIES boundary is retained');
+  assert.ok(newest.every((h) => kept.has(h)), 'newest reply is retained');
+});
+
 // ── Filing by turn month ───────────────────────────────────────────────────
 
 test('turns are filed under the month they were said, and the months joined are docText', () => {

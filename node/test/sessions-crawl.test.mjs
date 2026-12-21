@@ -29,7 +29,8 @@ import { repoRoot } from '../repo-root.mjs';
 const read = (...p) => readFileSync(path.join(repoRoot, ...p), 'utf8');
 const shellSrc = read('app', 'index.html');
 const runnerSrc = read('node', 'sessions-crawl.mjs');
-const workflowSrc = read('.github', 'workflows', 'activity-cache.yml');
+const workflowSrc = read('.github', 'workflows', 'sessions-cache.yml');
+const activityWorkflowSrc = read('.github', 'workflows', 'activity-cache.yml');
 
 // gh-api.js's codec, which the app and the runner both have booted: the reply
 // prints are base64'd through it.
@@ -59,7 +60,8 @@ test('the runner calls the kit, and the hourly Action runs the runner', () => {
   assert.match(runnerSrc, /via: gitArg \? 'daemon' : 'ci'/);
   assert.match(workflowSrc, /npm run sessions-refresh/);
   // The hourly pass is a dispatch from the scheduled-tasks workflow (scheduled-tasks.yml).
-  assert.match(workflowSrc, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflowSrc, /workflow_dispatch/);
+  assert.doesNotMatch(activityWorkflowSrc, /npm run sessions-refresh/, 'activity-cache.yml owns repository indexing only');
 });
 
 test('the kit budget matches the constants the shell passes', () => {

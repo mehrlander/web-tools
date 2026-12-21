@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// sessions-crawl.mjs — refresh state/sessions.json, the phone's
-// state/session-menu.json and state/reply-prints.json, and the session search
-// shards from outside a browser, so a session's record reaches them without
-// waiting for someone to open the app's Sessions view.
+// sessions-crawl.mjs — cross-session AI conversation indexer for
+// mehrlander/web-tools-private (state/sessions.json, state/session-menu.json,
+// state/reply-prints.json, state/sessions-index/*.json, and
+// state/search-reach.json). Runs locally with --git on the Lenovo daemon and
+// hourly in GitHub Actions via .github/workflows/sessions-cache.yml.
+// Repository/code/doc indexing lives separately in node/activity-crawl.mjs.
 //
 //   npm run sessions-refresh [-- --dry-run]
 //   node node/sessions-crawl.mjs --git <checkout> --out <files> --result <report> --max-fetch <records>

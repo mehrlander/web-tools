@@ -1,0 +1,66 @@
+name: Sessions cache
+
+# Hourly cloud catch-up for cross-session AI conversation indexing
+# (node/sessions-crawl.mjs -> state/sessions.json, state/session-menu.json,
+# state/reply-prints.json, state/sessions-index/*.json, and
+# state/search-reach.json in mehrlander/web-tools-private).
+#
+# Kept separate from activity-cache.yml so repository/code indexing and
+# conversation indexing have independent triggers, concurrency locks, and
+# failure boundaries. While the Lenovo is awake, its daemon runs the same
+# script locally with --git; this workflow keeps conversation caches warm in
+# the cloud whenever the Lenovo is asleep. Started hourly by scheduled-tasks.yml
+# through workflow_dispatch (or manually).
+#
+# WHY IT LIVES IN THE PUBLIC REPO: Actions minutes are free on a public
+# repository and billed on a private one. The job checks out this repo for
+# lib/ and node/ and reads/writes web-tools-private via the secrets below.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Fold and report what changed, commit nothing.'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sessions-cache
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      # Persist ETag validators across workflow runs so unchanged GETs return
+      # 304 Not Modified without spending the hourly REST allowance.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gh-etags.json
+          key: sessions-cache-etags-${{ github.run_id }}
+          restore-keys: |
+            sessions-cache-etags-
+
+      - name: Refresh the sessions cache
+        env:
+          GH_TOKEN: ${{ secrets.ESTATE_CRAWL_TOKEN }}
+          GH_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          GH_ETAG_CACHE: ${{ runner.temp }}/gh-etags.json
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$GH_WRITE_TOKEN$GH_TOKEN" ]; then
+            echo "::warning title=Sessions cache::No registry token secret, so the sessions cache was not refreshed."
+            exit 0
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then npm run sessions-refresh -- --dry-run; else npm run sessions-refresh; fi
