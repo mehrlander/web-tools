@@ -365,6 +365,12 @@ icon-families,source,recorded,,value,column,yes,,,locator,"the file or folder th
 icon-families,icon_column,recorded,,none,column,yes,,,value,"for a CSV source, the column holding each member's icon; blank otherwise"
 icon-families,name_column,recorded,,none,column,yes,,,value,"for a CSV source, the column naming each member; blank otherwise"
 icon-families,doc,recorded,,value,column,yes,,,locator,"the passage that discusses the family's icons: a Markdown file's section by its heading's anchor, a CSV's row by its key after #, or a whole file"
+action-icons,glyph,recorded,,value,column,yes,,,value,"the Phosphor class a control performing this action wears, as ph-<name>; one action per glyph"
+action-icons,label,recorded,,value,column,yes,,,value,the action's name as a reader sees it
+action-icons,leaves,recorded,,value,column,yes,yes;no,,value,"yes when the action takes the reader out of the app, so the glyph must not sit on a link that stays in it"
+action-icons,words,recorded,,value,column,yes,,,value,"a case-insensitive JavaScript regular expression matching a control label that names this action; the check flags a member glyph whose label matches another row's words and not its own"
+action-icons,retires,recorded,,none,column,yes,,,value,"glyphs in use for this action that the row replaces, separated by semicolons; the check flags one whose label matches this row's words"
+action-icons,gloss,recorded,,value,column,yes,,,value,what a control performing this action does
 fab-signals,facet,recorded,,value,column,yes,version;viewer;subject;action,,label,"which question the signal answers: which version is shown (version), who is viewing (viewer) or what is shown (subject); or action, for an offer to act on what is on screen"
 fab-signals,part,recorded,,value,column,yes,tint;glyph;top-right;bottom-right;top-left,,label,"where on the FAB the signal shows: its colour, the glyph at its centre, or a badge in one of three corners"
 fab-signals,label,recorded,,value,column,yes,,,value,the signal's name as a reader sees it
