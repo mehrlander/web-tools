@@ -6688,8 +6688,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 111,
-   "bytes": 6064,
+   "lines": 114,
+   "bytes": 6297,
    "tests": 0,
    "invocation": "imported"
   },
@@ -6751,8 +6751,8 @@
    "path": "node/render/route-audit.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 500,
-   "bytes": 25819,
+   "lines": 523,
+   "bytes": 27287,
    "tests": 1,
    "invocation": "imported"
   },
