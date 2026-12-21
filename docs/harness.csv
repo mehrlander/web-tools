@@ -90,7 +90,7 @@ node/render/net-wait.mjs,,node/render,297,imported,node/render/net-wait-calibrat
 node/render/netlog.mjs,"the Chromium request log: what a load costs by host and endpoint, writes blocked; the boot-cost measure",node/render,113,argv,,no,yes,no
 node/render/page-measures.mjs,,node/render,128,npm:page-measures,.github/workflows/page-measures.yml,yes,no,yes
 node/render/preview.mjs,"the jsdom logic render: run the full gh.load chain, mount Alpine, report state; no pixels",node/render,370,npm:preview,,yes,yes,yes
-node/render/route-audit.mjs,,node/render,501,imported,node/test/,yes,no,yes
+node/render/route-audit.mjs,,node/render,500,imported,node/test/,yes,no,yes
 node/render/scenarios/activity-chrome-probe.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/activity-fake.mjs,seed fake activity data so the token-gated Open view renders for a shot,node/render/scenarios,111,driver,,no,no,no
 node/render/scenarios/activity-findings.mjs,,node/render/scenarios,41,driver,,no,no,no

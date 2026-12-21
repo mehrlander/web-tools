@@ -270,11 +270,7 @@ async function readPage(tab) {
     let depth = 0;
     const walk = (el, d) => { if (d > depth) depth = d; for (const c of el.children) walk(c, d + 1); };
     walk(document.documentElement, 1);
-    let frameEls = 0, iframes = 0;
-    for (const f of document.querySelectorAll('iframe')) {
-      iframes++;
-      try { frameEls += f.contentDocument ? f.contentDocument.getElementsByTagName('*').length : 0; } catch (e) {}
-    }
+    const counts = BP?.elementCounts?.(document);
     return {
       frameType: BP ? (BP.state.kinds['long-animation-frame'] ? 'long-animation-frame' : BP.state.kinds.longtask ? 'longtask' : null) : null,
       frames,
@@ -285,7 +281,10 @@ async function readPage(tab) {
         alpine: window.__auditAlpine != null ? Math.round(window.__auditAlpine) : null,
         settled: Math.round(Math.max(nav?.loadEventEnd || 0, window.__auditAlpine || 0, ...ends)),
       },
-      dom: { elements: document.getElementsByTagName('*').length, depth, iframes, elementsInFrames: frameEls },
+      dom: { elements: counts?.elements ?? document.getElementsByTagName('*').length,
+        depth, iframes: document.querySelectorAll('iframe').length,
+        elementsInFrames: counts?.elementsInFrames ?? null, elementsWithFrames: counts?.total ?? null,
+        framesIncludingNested: counts?.frames.length ?? null, unreadableFrames: counts?.unreadable ?? null },
       heapPerf: performance.memory ? performance.memory.usedJSHeapSize : null,
       title: document.title,
       view: (window.__app && window.__app.view) || null,
