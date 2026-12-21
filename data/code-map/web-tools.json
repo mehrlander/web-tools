@@ -2526,7 +2526,7 @@
    "family": "loader",
    "lines": 67,
    "bytes": 3495,
-   "tests": 15,
+   "tests": 16,
    "bundle": {
     "lib": {
      "raw": 3589,
@@ -6634,9 +6634,9 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 904,
-   "bytes": 51332,
-   "tests": 9,
+   "lines": 919,
+   "bytes": 52052,
+   "tests": 10,
    "invocation": "imported"
   },
   {
@@ -6697,8 +6697,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 103,
-   "bytes": 5615,
+   "lines": 111,
+   "bytes": 6064,
    "tests": 0,
    "invocation": "imported"
   },
@@ -6757,6 +6757,15 @@
    "invocation": "npm:preview"
   },
   {
+   "path": "node/render/route-audit.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 501,
+   "bytes": 25746,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -6771,7 +6780,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 280,
+   "tests": 281,
    "invocation": "imported"
   },
   {
@@ -9252,6 +9261,7 @@
     "node/render/netlog.mjs",
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
+    "node/render/route-audit.mjs",
     "node/render/screenshot.mjs"
    ]
   },
@@ -14703,6 +14713,41 @@
   },
   {
    "from": "node/render/preview.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/boot-stats.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/live-proxy.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
