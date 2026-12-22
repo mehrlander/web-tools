@@ -175,6 +175,14 @@ test('a chain draws every node once, in balanced rows that fit the width', () =>
   // Four boxes where three fit are two rows of two, not three and one.
   assert.equal(Diagram.chain(nodes.slice(0, 4), { width: 340 }).per, 2);
   assert.equal(Diagram.chain([], { width: 340 }).h, 0);
+  // A node's mark is a count pill on its lower right border: the box keeps
+  // its height, and the chain leaves the pill's overhang under its last row.
+  const plain = Diagram.chain(nodes.slice(0, 4), { width: 340 });
+  const marked = Diagram.chain(nodes.slice(0, 4).map((n, i) => i === 3 ? { ...n, mark: { n: 2, tip: '2 files linked from this step' } } : n), { width: 340 });
+  assert.equal((marked.svg.match(/data-mark data-title-tip="2 files linked from this step"/g) || []).length, 1);
+  assert.deepEqual(marked.svg.match(/<rect[^>]*rx="6"/g), plain.svg.match(/<rect[^>]*rx="6"/g), 'a mark changes no box');
+  assert.equal(marked.h - plain.h, 9);
+  assert.doesNotMatch(Diagram.box({ title: 'A', mark: { n: 0 } }, 0, 0, 120).svg, /data-mark/);
   // opts.then tips every arrow through the one edge writer: a title-tip on
   // the arrow's group over the same 18-unit tap target a flow's edge has.
   const tipped = Diagram.chain(nodes.slice(0, 4), { width: 340, then: 'leads to' }).svg;
