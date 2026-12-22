@@ -26,7 +26,7 @@ node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ 
 node/build/build-pages-css.mjs,,node/build,79,npm:build:pages-css,node/build/commit-rules.mjs,yes,no,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,102,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,125,imported,node/test/,no,no,yes
-node/build/code-map.mjs,,node/build,276,npm:code-map,node/build/commit-rules.mjs,yes,no,no
+node/build/code-map.mjs,,node/build,300,npm:code-map,node/build/commit-rules.mjs,yes,no,no
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,177,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
 node/build/component-shots.mjs,,node/build,144,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
@@ -210,6 +210,7 @@ node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a st
 node/render/scenarios/diff-tool-sources.mjs,the Sources tab with the normalization strip open and two prose drafts loaded,node/render/scenarios,25,driver,,no,no,no
 node/render/scenarios/docs-authors.mjs,,node/render/scenarios,98,driver,,no,no,no
 node/render/scenarios/docs-default-held.mjs,,node/render/scenarios,33,driver,,no,no,no
+node/render/scenarios/docs-held-copy.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/docs-held-doc.mjs,,node/render/scenarios,61,driver,node/render/scenarios/docs-unified.mjs,no,no,no
 node/render/scenarios/docs-held-marks.mjs,,node/render/scenarios,105,driver,node/render/scenarios/docs-authors.mjs,no,no,no
 node/render/scenarios/docs-held-matters.mjs,,node/render/scenarios,102,driver,,no,no,no

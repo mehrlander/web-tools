@@ -86,6 +86,39 @@ test('the list opens grouped by matter: the title heads each group, its document
   assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
 });
 
+// A matter head's copy button: a plain-text reference to the matter's held
+// edits, to paste where they are discussed (owner, 2026-12-22).
+test('a matter\'s copy button copies its title, page and each held document, a new one marked, and stays on the line', async () => {
+  const c2 = CALLS.find((c) => c.id === 'c2');
+  c2.new = true;
+  const copied = [], copy = window.copy;
+  window.copy = (t) => { copied.push(t); return t; };
+  try {
+    await data.readMatters(); await tick();
+    const forms = data.groups.find((g) => g.matter === 'forms-wording-aaaaaa');
+    const text = data.matterReference(forms).split('\n');
+    assert.equal(text[0], 'Forms wording');
+    assert.equal(text[1], 'https://mehrlander.github.io/web-tools/pages/matter.html#id=forms-wording-aaaaaa');
+    assert.deepEqual(text.slice(2).sort(), [
+      '- mehrlander/web-tools:docs/forms/README.md · c1 · page#c1',
+      '- mehrlander/web-tools:docs/forms/kinds.md (new document) · c2 · page#c2',
+    ]);
+    const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+    const link = head.querySelector('[data-docs-matter-page]');
+    let followed = 0;
+    link.addEventListener('click', () => { followed++; });
+    const btn = head.querySelector('[data-docs-matter-copy]');
+    assert.ok(btn, 'the head has the button');
+    assert.equal(btn.dataset.titleTip, 'Copy reference to these edits');
+    btn.click(); await tick();
+    assert.deepEqual(copied, [data.matterReference(forms)], 'the reference is copied once');
+    assert.equal(followed, 0, 'the matter link is not followed');
+    assert.equal(data.copiedMatter, 'forms-wording-aaaaaa');
+    assert.ok(head.querySelector('[data-docs-matter-copy] .ph-check'), 'the button shows it copied');
+    assert.ok(el.querySelector('[data-docs-row="c1"]') && el.querySelector('[data-docs-row="c2"]'), 'the group stays open');
+  } finally { window.copy = copy; delete c2.new; data.copiedMatter = ''; }
+});
+
 test('an address naming a matter marks its group and keeps the list grouped by matter', async () => {
   data.setGroup('repo');
   await tick();
@@ -434,4 +467,21 @@ test('a matter row\'s edit excerpts read as text, not Markdown', () => {
   const line = data.matterEdits('forms-wording-aaaaaa', r).lines[0];
   assert.equal(line.text, 'mehrlander/wa-bills is the bills & docs repo.');
   assert.match(line.html, /^<code [^>]*>mehrlander\/wa-bills<\/code> is the bills &amp; docs repo\.$/, 'code is set as code, the rest escaped');
+});
+
+test('Docs facets support exclusion filtering, badges, and keeping filtered ungrouped facets visible', async () => {
+  data.setPick('repo', '');
+  data.setPick('held', 'held');
+  data.setBy(['folder']);
+  await tick();
+  data.excludeGroup('repo', 'acme/other');
+  await tick();
+  assert.equal(data.picks.repo, '!acme/other');
+  assert.equal(data.facetBadge('repo'), '1/2');
+  assert.ok(data.filteredUngrouped().includes('repo'));
+  assert.ok(!data.shown.some((r) => r.repo === 'acme/other'));
+  data.setPick('repo', '');
+  await tick();
+  assert.equal(data.facetBadge('repo'), '');
+  assert.ok(!data.filteredUngrouped().includes('repo'));
 });
