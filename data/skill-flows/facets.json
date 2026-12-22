@@ -1,0 +1,48 @@
+{
+  "schema": "flow/1",
+  "title": "Facets",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/facets/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "facets",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "sample",
+      "actor": "skill",
+      "label": "Sample",
+      "gloss": "the members to work from, enough to show variation."
+    },
+    {
+      "id": "facet-list",
+      "actor": "skill",
+      "label": "Facet list",
+      "gloss": "each facet as a question, with the single principle it divides by."
+    },
+    {
+      "id": "value-lists",
+      "actor": "skill",
+      "label": "Value lists",
+      "gloss": "for each facet, its values, each with a definition and one example member."
+    },
+    {
+      "id": "assignment-table",
+      "actor": "skill",
+      "label": "Assignment table",
+      "gloss": "members by facets, a value in each cell, more than one where a member does more than one thing."
+    },
+    {
+      "id": "misfit-list",
+      "actor": "skill",
+      "label": "Misfit list",
+      "gloss": "members fitting two values or none, each with the change it forced to step 2 or 3."
+    }
+  ]
+}

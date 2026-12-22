@@ -295,7 +295,7 @@ test('activity-crawl supports --git-repo and activity-cache passes the checked-o
   const { join } = await import('node:path');
   const { repoRoot } = await import('./bootstrap.mjs');
   const yml = readFileSync(join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
-  assert.match(yml, /fetch-depth:\s*\$\{\{\s*github\.event_name == 'push' && 0 \|\| 1\s*\}\}/);
+  assert.match(yml, /fetch-depth:\s*\$\{\{\s*github\.event_name == 'push' && '0' \|\| '1'\s*\}\}/);
   assert.match(yml, /--git-repo "\$THIS_REPO=\."/);
 
   const runner = readFileSync(join(repoRoot, 'node/activity-crawl.mjs'), 'utf8');
