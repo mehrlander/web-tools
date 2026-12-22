@@ -53,7 +53,7 @@ function fakeGH(files, dirs) {
   return withBase64(GH);
 }
 
-function realm(files, dirs = {}, { tips = false } = {}) {
+function realm(files, dirs = {}, { tips = false, hover = false } = {}) {
   const { window } = makeWindow({
     html: '<!doctype html><html><head></head><body><p data-at="a">A</p></body></html>',
     url: 'https://localhost/test/#look=' + ID,
@@ -61,6 +61,7 @@ function realm(files, dirs = {}, { tips = false } = {}) {
   window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
   window.Element.prototype.animate = function () { return { cancel() {} }; };
   window.scrollTo = () => {};
+  window.matchMedia = (q) => ({ matches: hover && /hover: hover/.test(q), addEventListener() {}, removeEventListener() {} });
   window.TextEncoder = TextEncoder;
   window.TextDecoder = TextDecoder;
   window.GH = fakeGH(files, dirs);
@@ -158,6 +159,21 @@ test('a standing session shows its seat\'s emoji, and the tooltip says whose sea
   assert.equal(a.textContent, '🛡️');
   assert.equal(a.getAttribute('title'), null, 'no native title beside the title-tip');
   assert.match(a.dataset.titleTip, /^Standing session of the Testing program\nSaved Dec [89], 2026/);
+});
+
+test('with no topics companion, the title is the one the session that started it gave it', async () => {
+  const rec = { ...base, session: 'aaaa1111', agent: 'session_01Ug8CX9BPJnvJay1vQHeMLF' };
+  const cache = { rows: [{ id: 'bbbb2222', spawned: [['session_01Ug8CX9BPJnvJay1vQHeMLF', 'Diagrams tab: gallery (Bach worker)', ['worker'], '2026-12-08']] }] };
+  const at = async (hover) => {
+    const w = realm({ [PATH]: rec, 'state/sessions.json': cache }, {}, { hover });
+    await loaded(w);
+    await wait(80);
+    return line(w).querySelector('[data-source-session]');
+  };
+  assert.match((await at(false)).title, /^Session aaaa1111\n/, 'a screen that cannot hover does not read the cache for it');
+  const a = await at(true);
+  assert.equal(a.textContent, '⛺');
+  assert.match(a.title, /^Diagrams tab: gallery \(Bach worker\)\nSaved /);
 });
 
 test('a standing session no program owns keeps its own emoji too', async () => {

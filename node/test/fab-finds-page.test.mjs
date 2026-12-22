@@ -239,6 +239,7 @@ test('the seat emoji map reads every standing seat start', async () => {
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
     assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
       "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
+    assert.deepEqual(seats.titles.bbbb2222, 'A worker', 'the title a session was started under, for one with no seat');
     assert.deepEqual({ ...seats.nameOf }, { session_s1: 'Search', session_s2: 'Alignment', session_s4: 'Search', aaaa1111: 'Alignment' });
   } finally { host.remove(); }
 });
