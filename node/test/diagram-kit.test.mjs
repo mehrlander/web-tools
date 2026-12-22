@@ -175,6 +175,11 @@ test('a chain draws every node once, in balanced rows that fit the width', () =>
   // Four boxes where three fit are two rows of two, not three and one.
   assert.equal(Diagram.chain(nodes.slice(0, 4), { width: 340 }).per, 2);
   assert.equal(Diagram.chain([], { width: 340 }).h, 0);
+  // opts.then tips every arrow through the one edge writer: a title-tip on
+  // the arrow's group over the same 18-unit tap target a flow's edge has.
+  const tipped = Diagram.chain(nodes.slice(0, 4), { width: 340, then: 'leads to' }).svg;
+  assert.equal((tipped.match(/data-title-tip="leads to"/g) || []).length, 3);
+  assert.equal((tipped.match(/stroke="transparent" stroke-width="18"/g) || []).length, 3);
 });
 
 test('a tip is a title-tip a phone can open, never an SVG <title>', () => {
