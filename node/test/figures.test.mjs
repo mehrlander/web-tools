@@ -76,6 +76,17 @@ test('every figure row says whether a view draws it', () => {
   for (const r of ROWS) assert.match(r.drawn, /^(yes|no)$/, `${r.id}: drawn is yes or no`);
 });
 
+test('every figure row has a name a reader can recognise, and no two share one', () => {
+  const seen = new Map();
+  for (const r of ROWS) {
+    assert.ok(r.name && r.name.trim() === r.name, `${r.id}: name is set`);
+    assert.doesNotMatch(r.name, /figure/i, `${r.id}: a name a reader sees says diagram, not figure`);
+    assert.doesNotMatch(r.name, /-/, `${r.id}: a name is words, not an id fragment`);
+    assert.ok(!seen.has(r.name), `${r.id}: shares the name "${r.name}" with ${seen.get(r.name)}`);
+    seen.set(r.name, r.id);
+  }
+});
+
 test('every drawn figure carries data-diagram, and every data-diagram names a row', () => {
   const ids = new Set(ROWS.map(r => r.id));
   const tagged = new Set(), unknown = [];
