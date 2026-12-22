@@ -5,6 +5,7 @@ Working files and indexes are never staged, switched, reset, moved or deleted.
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -210,8 +211,7 @@ def build(root, state, profile, legacy=False, limit=1024, durable=False):
             'sessions': summaries}, records
 
 
-def replace_files(repository, base, files):
-    """Rewrite only named leaves, preserving all other tree entries."""
+def _validate_files(files):
     changes = {}
     for path, body in files.items():
         if session_codec.is_chunk_path(path):
@@ -220,8 +220,13 @@ def replace_files(repository, base, files):
             raise ValueError('Unapproved capture destination')
         branch = changes
         parts = path.split('/')
-        for part in parts[:-1]: branch = branch.setdefault(part, {})
+        for part in parts[:-1]:
+            branch = branch.setdefault(part, {})
         branch[parts[-1]] = path
+    return changes
+
+
+def _write_blobs(repository, files):
     # One process writes the batch, including unchanged records. Temporary files
     # contain only the captured bytes and never enter the repository checkout.
     with tempfile.TemporaryDirectory(prefix='local-conversation-') as scratch:
@@ -234,24 +239,43 @@ def replace_files(repository, base, files):
                                 data=('\n'.join(paths) + '\n').encode('utf-8')).splitlines() if paths else []
         if len(hashes) != len(files) or any(not re.fullmatch(r'[0-9a-f]{40,64}', oid) for oid in hashes):
             raise inventory.InventoryError('Captured object batch unavailable')
-        blobs = dict(zip(files, hashes))
+        return dict(zip(files, hashes))
+
+
+def _replace_files(repository, base, files, *, blobs=None):
+    """Rewrite only named leaves using pre-written or freshly hashed Git blobs."""
+    changes = _validate_files(files)
+    if blobs is None:
+        blobs = _write_blobs(repository, files)
+
     def rewrite(revision, additions):
         existing = inventory.tree(repository, revision) if revision else {}
         for name, value in additions.items():
             key = name.encode()
             old = existing.get(key)
             if isinstance(value, dict):
-                if old and b' tree ' not in old: raise ValueError('Capture parent is not a tree')
+                if old and b' tree ' not in old:
+                    raise ValueError('Capture parent is not a tree')
                 oid = old.split(b'\t')[0].split()[2].decode() if old else None
                 sha = rewrite(oid, value)
                 existing[key] = b'040000 tree ' + sha.encode() + b'\t' + key
             else:
-                if old and not old.startswith(b'100644 blob '): raise ValueError('Capture destination is not a file')
+                if old and not old.startswith(b'100644 blob '):
+                    raise ValueError('Capture destination is not a file')
                 if old and session_codec.is_chunk_path(value) and old.split(b'\t')[0].split()[2].decode() != blobs[value]:
                     raise ValueError('Existing evidence sidecar identity differs')
                 existing[key] = b'100644 blob ' + blobs[value].encode() + b'\t' + key
         return inventory.text(repository, 'mktree', '-z', data=b'\0'.join(existing.values()) + b'\0')
+
     return rewrite(base, changes)
+
+
+def replace_files(repository, base, files):
+    """Rewrite only named leaves, preserving all other tree entries."""
+    return _replace_files(repository, base, files)
+
+
+_DEFAULT_REPLACE_FILES = replace_files
 
 
 def github_api(gh, endpoint, method='GET', payload=None):
@@ -291,58 +315,144 @@ def publish_snapshot(gh, body, subject):
     raise inventory.InventoryError('Snapshot publication unavailable; no working files changed')
 
 
-def _publish(repository, files, branch, subject):
+@contextmanager
+def _acquire_lease(acquire):
+    """Acquire the mutation lease, retrying briefly on transient updater contention."""
+    if acquire is None:
+        yield
+        return
+    from workspace_writer import WriterBlocked
+    with ExitStack() as stack:
+        for attempt in range(4):
+            try:
+                stack.enter_context(acquire())
+                break
+            except WriterBlocked as error:
+                if error.reason != 'updater-busy' or attempt == 3:
+                    raise
+            time.sleep(.25 * (attempt + 1))
+        yield
+
+
+def _prepare_files(repository, files):
+    """Validate incoming sidecars and decode session candidates once."""
+    static_files, candidates = {}, []
+
+    def load_chunk(descriptor):
+        if descriptor['path'] in files:
+            return files[descriptor['path']]
+        return inventory.git(repository, 'cat-file', 'blob', descriptor['blob'])
+
+    for path, body in files.items():
+        if session_codec.is_chunk_path(path):
+            session_codec.validate_chunk_file(path, body)
+            static_files[path] = body
+        elif path.startswith('sessions/'):
+            value = body if isinstance(body, dict) and 'evidence_encoding' not in body else session_codec.decode(
+                body, load_chunk=load_chunk)
+            if value.get('format') == local_sessions.FORMAT:
+                if path != local_sessions.record_path(value):
+                    raise ValueError('Candidate path does not match its session identity')
+                candidates.append((path, value))
+            else:
+                static_files[path] = body
+        else:
+            static_files[path] = body
+    return static_files, candidates
+
+
+def _prior_oids(repository, revision, candidates):
+    """Return existing archive blob OIDs for candidate short IDs at revision."""
+    wanted = {record['short'] for _, record in candidates}
+    tree = inventory.git(repository, 'ls-tree', '-rz', revision, '--', 'sessions')
+    oids = {}
+    for line in tree.split(b'\0'):
+        if not line:
+            continue
+        meta, path_bytes = line.split(b'\t', 1)
+        path = path_bytes.decode('utf-8')
+        match = session_store.RECORD_PATH.fullmatch(path)
+        if match and match[1] in wanted:
+            parts = meta.split()
+            if parts[1] != b'blob':
+                raise ValueError('Session path does not name a blob')
+            oids[path] = parts[2].decode()
+    return oids
+
+
+def _fetch_base(repository, branch):
+    inventory.git(repository, 'fetch', '--quiet', '--no-tags', '--no-prune', '--no-prune-tags',
+                  '--no-recurse-submodules', '--no-auto-maintenance', '--no-write-fetch-head',
+                  '--refmap=', 'origin', f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
+    return inventory.text(repository, 'rev-parse', f'refs/remotes/origin/{branch}')
+
+
+def _snapshot_state(repository, base, candidate_bytes):
+    try:
+        previous = inventory.git(repository, 'cat-file', 'blob', f'{base}:{TARGET}')
+    except inventory.InventoryError:
+        return None
+    if previous == candidate_bytes:
+        return 'unchanged'
+    try:
+        before = datetime.fromisoformat(json.loads(previous)['observedAt'])
+        candidate = datetime.fromisoformat(json.loads(candidate_bytes)['observedAt'])
+        if before > candidate:
+            return 'superseded'
+    except (ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def _publish(repository, files, branch, subject, *, acquire=None):
     if branch not in ('main', 'background') or not inventory.approved_origin(repository):
         raise ValueError('Private capture destination unavailable')
+    static_files, candidates = _prepare_files(repository, files)
+    prepared, written = None, None
     for attempt in range(4):
-        inventory.git(repository, 'fetch', '--quiet', '--no-tags', '--no-prune', '--no-prune-tags', '--no-recurse-submodules', '--no-auto-maintenance',
-                      '--no-write-fetch-head', '--refmap=', 'origin', f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
-        base = inventory.text(repository, 'rev-parse', f'refs/remotes/origin/{branch}')
-        candidates = []
-        def load_chunk(descriptor):
-            if descriptor['path'] in files:
-                return files[descriptor['path']]
-            return inventory.git(repository, 'cat-file', 'blob', descriptor['blob'])
-        for path, body in files.items():
-            if session_codec.is_chunk_path(path):
-                session_codec.validate_chunk_file(path, body)
-            elif path.startswith('sessions/'):
-                value = session_codec.decode(body, load_chunk=load_chunk)
-                if value.get('format') == local_sessions.FORMAT:
-                    if path != local_sessions.record_path(value):
-                        raise ValueError('Candidate path does not match its session identity')
-                    candidates.append((path, value))
-        additions = dict(files)
-        if TARGET in additions:
-            try:
-                previous = inventory.git(repository, 'cat-file', 'blob', f'{base}:{TARGET}')
-            except inventory.InventoryError:
-                previous = None
-            if previous is not None:
-                if previous == additions[TARGET]:
+        with _acquire_lease(acquire):
+            base = _fetch_base(repository, branch)
+            if TARGET in static_files:
+                status = _snapshot_state(repository, base, static_files[TARGET])
+                if status is not None:
+                    return status
+            current_oids = _prior_oids(repository, base, candidates) if candidates else {}
+
+        if written is None or written[0] != current_oids:
+            if prepared is None or prepared[0] != current_oids:
+                additions = dict(static_files)
+                if candidates:
+                    # Reconcile and pack gzip sidecars outside the writer lease so
+                    # large records do not block other publishers.
+                    for path, record in session_store.reconcile(repository, base, candidates, inventory.git):
+                        additions.update(session_codec.archive_files(path, record))
+                prepared = (current_oids, additions)
+                written = None
+
+        stale = False
+        push_failed = False
+        with _acquire_lease(acquire):
+            if acquire is not None and candidates:
+                base = _fetch_base(repository, branch)
+                if _prior_oids(repository, base, candidates) != prepared[0]:
+                    stale = True
+            if not stale:
+                if replace_files is _DEFAULT_REPLACE_FILES:
+                    if written is None or written[0] != prepared[0]:
+                        written = (prepared[0], prepared[1], _write_blobs(repository, prepared[1]))
+                    tree = _replace_files(repository, base, written[1], blobs=written[2])
+                else:
+                    tree = replace_files(repository, base, prepared[1])
+                if tree == inventory.text(repository, 'rev-parse', base + '^{tree}'):
                     return 'unchanged'
+                commit = inventory.text(repository, 'commit-tree', tree, '-p', base,
+                                        data=(subject + '\n\nCo-Authored-By: Codex <codex@openai.com>\n').encode())
                 try:
-                    before = datetime.fromisoformat(json.loads(previous)['observedAt'])
-                    candidate = datetime.fromisoformat(json.loads(additions[TARGET])['observedAt'])
-                    if before > candidate:
-                        return 'superseded'
-                except (ValueError, KeyError, TypeError):
-                    pass
-        if candidates:
-            # Re-read the fetched tip on every retry, so a concurrent collector
-            # cannot erase evidence published since this pass began.
-            for path, _ in candidates:
-                additions.pop(path)
-            for path, record in session_store.reconcile(repository, base, candidates, inventory.git):
-                additions.update(session_codec.archive_files(path, record))
-        tree = replace_files(repository, base, additions)
-        if tree == inventory.text(repository, 'rev-parse', base + '^{tree}'): return 'unchanged'
-        commit = inventory.text(repository, 'commit-tree', tree, '-p', base,
-                                data=(subject + '\n\nCo-Authored-By: Codex <codex@openai.com>\n').encode())
-        try:
-            inventory.git(repository, 'push', '--quiet', 'origin', f'{commit}:refs/heads/{branch}')
-            return 'published'
-        except inventory.InventoryError:
+                    inventory.git(repository, 'push', '--quiet', 'origin', f'{commit}:refs/heads/{branch}', timeout=300)
+                    return 'published'
+                except inventory.InventoryError:
+                    push_failed = True
+        if stale or push_failed:
             time.sleep(.25 * (attempt + 1))
     raise inventory.InventoryError('Publication unavailable; no working files changed')
 
@@ -352,8 +462,14 @@ def publish(repository, files, branch, subject, *, root=None, state=None, dispat
     if root is None or state is None:
         raise inventory.InventoryError('Workspace writer state unavailable')
     try:
-        with mutation_lease(root, state, repository, dispatch=dispatch, lease=lease):
-            return _publish(repository, files, branch, subject)
+        if lease is not None:
+            with mutation_lease(root, state, repository, dispatch=dispatch, lease=lease):
+                return _publish(repository, files, branch, subject)
+        acquire = lambda: mutation_lease(root, state, repository, dispatch=dispatch)
+        # Validate admission before reading or decoding candidate payloads.
+        with _acquire_lease(acquire):
+            pass
+        return _publish(repository, files, branch, subject, acquire=acquire)
     except WriterBlocked as error:
         raise inventory.InventoryError(error.reason) from None
 
@@ -375,9 +491,15 @@ def _run(root, state, profile, push=False, legacy=False, limit=32, *, dispatch=N
         # Conversations go to the captured store's main, consumed by Sessions.
         # Observation metadata stays with the existing background inventory.
         published = 0
+        batch_error = None
         for batch in session_store.pending(state):
-            outcome = publish(repository, {p: encode(r) for p, r, _ in batch}, 'main', 'Capture local conversations',
-                              root=root, state=state, dispatch=dispatch)
+            try:
+                outcome = publish(repository, {p: r for p, r, _ in batch}, 'main', 'Capture local conversations',
+                                  root=root, state=state, dispatch=dispatch)
+            except inventory.InventoryError as error:
+                if batch_error is None:
+                    batch_error = error
+                continue
             if batch and outcome in ('published', 'unchanged'):
                 session_store.acknowledge(state, batch)
                 published += len(batch)
@@ -387,6 +509,8 @@ def _run(root, state, profile, push=False, legacy=False, limit=32, *, dispatch=N
         result['records'] = published
         result['snapshot'] = publish(repository, {TARGET: encode(snapshot)}, 'background', 'Observe local work',
                                      root=root, state=state, dispatch=dispatch)
+        if batch_error is not None:
+            raise batch_error
     return result
 
 

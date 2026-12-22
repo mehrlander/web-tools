@@ -1,7 +1,7 @@
 """Capture from real SQLite fixtures and publish without altering a checkout."""
 import json
 import base64
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -115,10 +115,12 @@ except writer.WriterBlocked as error:
         self.stage_fairness_records(self.state, 33)
         snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
         publications, remaining = [], []
-        def publish(path, files, branch, subject):
+        def publish(path, files, branch, subject, *, acquire=None):
             if not publications:
-                blocked = self.probe_private_writer(repository, self.state)
-                self.assertEqual((blocked.returncode, blocked.stdout.strip()), (3, 'updater-busy'), blocked.stderr)
+                self.assertIsNotNone(acquire)
+                with acquire() if acquire else nullcontext():
+                    blocked = self.probe_private_writer(repository, self.state)
+                    self.assertEqual((blocked.returncode, blocked.stdout.strip()), (3, 'updater-busy'), blocked.stderr)
             publications.append((branch, len(files)))
             return 'published' if len(publications) % 2 else 'unchanged'
         def yield_turn(seconds):
@@ -429,6 +431,132 @@ except writer.WriterBlocked as error:
             self.assertEqual(activity.github_api('gh', 'fixture', 'PUT', {'content': 'bytes'}), (200, {'sha': 'fixture'}))
         self.assertEqual(json.loads(command.call_args.kwargs['input']), {'content': 'bytes'})
         self.assertEqual(command.call_args.kwargs['env']['GH_PROMPT_DISABLED'], '1')
+
+    def test_reconcile_and_archive_run_without_private_store_lock(self):
+        repository = self.repo(self.root / 'store')
+        remote = self.profile / 'remote.git'
+        self.git(repository, 'init', '--bare', str(remote))
+        self.git(repository, 'remote', 'add', 'origin', str(remote))
+        self.git(repository, 'push', 'origin', 'main')
+        path, candidate = sessions.record('codex', 'lock-free-reconcile', 'Fixture', 1700000000, 1700000001,
+                                          [], [], {}, '', [], [], 'fixture', kind='user',
+                                          source_items=[{'id': 'one', 'data': {'text': 'Evidence'}}])
+        observed = {}
+        orig_reconcile = activity.session_store.reconcile
+        orig_archive = activity.session_codec.archive_files
+        orig_git = activity.inventory.git
+
+        def spy_reconcile(*args, **kwargs):
+            probe = self.probe_private_writer(repository, self.state)
+            observed['reconcile'] = (probe.returncode, probe.stdout.strip())
+            return orig_reconcile(*args, **kwargs)
+
+        def spy_archive(*args, **kwargs):
+            probe = self.probe_private_writer(repository, self.state)
+            observed['archive'] = (probe.returncode, probe.stdout.strip())
+            return orig_archive(*args, **kwargs)
+
+        def spy_git(repo, *args, **kwargs):
+            if args and args[0] == 'push':
+                probe = self.probe_private_writer(repository, self.state)
+                observed['push'] = (probe.returncode, probe.stdout.strip())
+            return orig_git(repo, *args, **kwargs)
+
+        with patch.object(activity.inventory, 'approved_origin', return_value=True), \
+             patch.object(activity.session_store, 'reconcile', side_effect=spy_reconcile), \
+             patch.object(activity.session_codec, 'archive_files', side_effect=spy_archive), \
+             patch.object(activity.inventory, 'git', side_effect=spy_git):
+            outcome = activity.publish(repository, {path: candidate}, 'main', 'Fixture',
+                                       root=self.root, state=self.state)
+        self.assertEqual(outcome, 'published')
+        self.assertEqual(observed, {
+            'reconcile': (0, 'acquired'),
+            'archive': (0, 'acquired'),
+            'push': (3, 'updater-busy'),
+        })
+
+    def test_push_retry_reuses_reconciled_blobs_when_unrelated_main_advances(self):
+        repository = self.repo(self.root / 'store')
+        remote = self.profile / 'remote.git'
+        self.git(repository, 'init', '--bare', str(remote))
+        self.git(repository, 'remote', 'add', 'origin', str(remote))
+        self.git(repository, 'push', 'origin', 'main')
+        peer = self.profile / 'peer'
+        self.git(self.profile, 'clone', '-b', 'main', str(remote), str(peer))
+        self.git(peer, 'config', 'user.name', 'Peer')
+        self.git(peer, 'config', 'user.email', 'peer@example.test')
+
+        path, candidate = sessions.record('codex', 'retry-blob-reuse', 'Fixture', 1700000000, 1700000001,
+                                          [], [], {}, '', [], [], 'fixture', kind='user',
+                                          source_items=[{'id': 'one', 'data': {'text': 'Evidence'}}])
+        counts = {'reconcile': 0, 'archive': 0, 'hash_object': 0, 'push': 0}
+        orig_reconcile = activity.session_store.reconcile
+        orig_archive = activity.session_codec.archive_files
+        orig_git = activity.inventory.git
+
+        def count_reconcile(*args, **kwargs):
+            counts['reconcile'] += 1
+            return orig_reconcile(*args, **kwargs)
+
+        def count_archive(*args, **kwargs):
+            counts['archive'] += 1
+            return orig_archive(*args, **kwargs)
+
+        def intercept_git(repo, *args, **kwargs):
+            if args and args[0] == 'hash-object':
+                counts['hash_object'] += 1
+            if args and args[0] == 'push':
+                counts['push'] += 1
+                if counts['push'] == 1:
+                    (peer / 'unrelated.txt').write_text('concurrent unrelated write\n', encoding='utf-8')
+                    self.git(peer, 'add', 'unrelated.txt')
+                    self.git(peer, 'commit', '-m', 'unrelated')
+                    self.git(peer, 'push', 'origin', 'main')
+            return orig_git(repo, *args, **kwargs)
+
+        with patch.object(activity.inventory, 'approved_origin', return_value=True), \
+             patch.object(activity.session_store, 'reconcile', side_effect=count_reconcile), \
+             patch.object(activity.session_codec, 'archive_files', side_effect=count_archive), \
+             patch.object(activity.inventory, 'git', side_effect=intercept_git), \
+             patch.object(activity.time, 'sleep'):
+            outcome = activity.publish(repository, {path: candidate}, 'main', 'Fixture',
+                                       root=self.root, state=self.state)
+        self.assertEqual(outcome, 'published')
+        self.assertEqual(counts, {'reconcile': 1, 'archive': 1, 'hash_object': 1, 'push': 2})
+        self.assertEqual(self.git(repository, 'show', 'origin/main:unrelated.txt'), 'concurrent unrelated write')
+        self.assertIn('retry-blob-reuse', self.git(repository, 'show', 'origin/main:' + path))
+
+    def test_failing_oversized_batch_does_not_block_other_batches_or_snapshot(self):
+        repository = self.repo(self.root / 'web-tools-private')
+        small_path, small = sessions.record('codex', 'small-0001', 'Small', 1700000000, 1700000001,
+                                            [], [], {}, '', [], [], 'fixture', kind='user',
+                                            source_items=[{'id': 's1', 'data': {'text': 'ok'}}])
+        huge_path, huge = sessions.record('codex', 'huge-0002', 'Huge', 1700000002, 1700000003,
+                                          [], [], {}, '', [], [], 'fixture', kind='user',
+                                          source_items=[{'id': 'h1', 'data': {'text': 'x' * 4096}}])
+        activity.session_store.stage([(huge_path, huge)], self.state)
+        activity.session_store.stage([(small_path, small)], self.state)
+        snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
+        orig_pending = activity.session_store.pending
+        seen = []
+
+        def fake_publish(repo_path, files, branch, subject, *, acquire=None):
+            seen.append((branch, sorted(files)))
+            if huge_path in files:
+                raise activity.inventory.InventoryError('oversized-push-failed')
+            return 'published'
+
+        with patch.object(activity, 'build', return_value=(snapshot, [])), \
+             patch.object(activity.session_store, 'pending',
+                          side_effect=lambda st: orig_pending(st, max_bytes=2048)), \
+             patch.object(activity, '_publish', side_effect=fake_publish), \
+             patch.object(activity.time, 'sleep'):
+            with self.assertRaisesRegex(activity.inventory.InventoryError, 'oversized-push-failed'):
+                activity.run(self.root, self.state, self.profile, push=True)
+
+        self.assertEqual(seen, [('main', [small_path]), ('main', [huge_path]), ('background', [activity.TARGET])])
+        remaining = [p for batch in orig_pending(self.state) for p, _, _ in batch]
+        self.assertEqual(remaining, [huge_path])
 
 
 if __name__ == '__main__': unittest.main()
