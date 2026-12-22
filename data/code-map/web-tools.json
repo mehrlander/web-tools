@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11301108,
-   "gz": 3282876,
+   "raw": 11301235,
+   "gz": 3282932,
    "files": 223,
-   "cached": 11253269,
+   "cached": 11253396,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12543016,
-   "gz": 3676706,
+   "raw": 12543143,
+   "gz": 3676756,
    "files": 265,
-   "cached": 12494427,
+   "cached": 12494554,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3509111,
-    "gz": 1128312,
+    "raw": 3509238,
+    "gz": 1128380,
     "files": 90
    }
   },
@@ -402,8 +402,8 @@
    "tests": 108,
    "boot": "loader",
    "reach": {
-    "raw": 3446480,
-    "gz": 1107358,
+    "raw": 3446607,
+    "gz": 1107426,
     "files": 84
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5390822,
-    "gz": 1726489,
+    "raw": 5390949,
+    "gz": 1726557,
     "files": 124
    },
    "routes": [
@@ -5666,17 +5666,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 320,
-   "bytes": 17235,
+   "lines": 322,
+   "bytes": 17358,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 17646,
-     "gz": 6611
+     "raw": 17773,
+     "gz": 6679
     },
     "lib": {
-     "raw": 17646,
-     "gz": 6611
+     "raw": 17773,
+     "gz": 6679
     }
    }
   },
@@ -15215,8 +15215,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11245873,
-    "gz": 3387129,
+    "raw": 11246000,
+    "gz": 3387197,
     "files": 222
    }
   },

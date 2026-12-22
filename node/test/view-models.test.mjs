@@ -213,12 +213,14 @@ test('fetched() marks each declared source fetched, not-fetched or browser, and 
     { url: api + '/graphql', method: 'POST', op: 'Branches#9z', t: 9, where: 'v' },
     { url: api + '/repos/a/b/contents/lib/kits/x.js', method: 'GET', t: 9, where: 'v' },
     { url: api + '/user', method: 'GET', t: 9, where: 'elsewhere' },
+    { url: api + '/repos/a/b/git/blobs/' + 'a'.repeat(40), method: 'GET', t: 9, where: 'v' },
+    { url: api + '/repos/a/b/git/blobs/' + 'b'.repeat(40), method: 'GET', t: 9, where: 'v' },
   ];
   const got = D.fetched(D.modelFor('v'), { traffic, files: {}, view: 'v' });
   assert.deepEqual([...got.sources.map(s => s.state)], ['fetched', 'fetched', 'not-fetched', 'fetched', 'fetched', 'fetched', 'browser']);
   assert.equal(got.sources[1].calls, 1, 'another repository\'s file of the same path is not this source');
   assert.equal(got.sources[1].at, 6);
-  assert.deepEqual([...got.other.map(o => o.name)], ['other/store:state/sessions.json', 'PATCH /repos/a/b/pulls/12'].sort((a, b) => a.localeCompare(b)),
+  assert.deepEqual([...got.other.map(o => o.name)], ['GET /repos/a/b/git/blobs/{sha}', 'other/store:state/sessions.json', 'PATCH /repos/a/b/pulls/12'],
     'other lists the calls made on this view that match no declared source');
   const held = D.fetched(D.modelFor('v'), { traffic: [], files: { 'state/never.json': { path: 'state/never.json', t: 3 } }, view: 'v' });
   assert.equal(held.sources[2].state, 'fetched', 'a path get() returned counts as fetched');
