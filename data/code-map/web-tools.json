@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11222344,
-   "gz": 3267192,
+   "raw": 11223083,
+   "gz": 3267419,
    "files": 223,
-   "cached": 11174505,
+   "cached": 11175244,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12464252,
-   "gz": 3661227,
+   "raw": 12464991,
+   "gz": 3661467,
    "files": 265,
-   "cached": 12415663,
+   "cached": 12416402,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1711,17 +1711,17 @@
    "path": "lib/alpineComponents/lenovo-map.js",
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
-   "lines": 249,
-   "bytes": 17548,
-   "tests": 0,
+   "lines": 255,
+   "bytes": 17927,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18129,
-     "gz": 5792
+     "raw": 18514,
+     "gz": 5930
     },
     "lib": {
-     "raw": 18129,
-     "gz": 5792
+     "raw": 18514,
+     "gz": 5930
     }
    },
    "reads": [
@@ -1801,17 +1801,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 20173,
-   "bytes": 1412538,
-   "tests": 36,
+   "lines": 20180,
+   "bytes": 1412885,
+   "tests": 37,
    "bundle": {
     "app": {
-     "raw": 1449572,
-     "gz": 379361
+     "raw": 1449926,
+     "gz": 379480
     },
     "lib": {
-     "raw": 1449572,
-     "gz": 379361
+     "raw": 1449926,
+     "gz": 379480
     }
    },
    "reads": [
@@ -2024,7 +2024,7 @@
    "family": "alpineComponents/program",
    "lines": 4105,
    "bytes": 294958,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 302172,
@@ -3243,7 +3243,7 @@
    "family": "shared:app",
    "lines": 583,
    "bytes": 37326,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 38149,
@@ -3549,7 +3549,7 @@
    "family": "shared:app",
    "lines": 611,
    "bytes": 48697,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 49688,
@@ -15200,8 +15200,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11167109,
-    "gz": 3371086,
+    "raw": 11167848,
+    "gz": 3371343,
     "files": 222
    }
   },
@@ -15378,8 +15378,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4905975,
-    "gz": 1482538,
+    "raw": 4906714,
+    "gz": 1482795,
     "files": 92
    }
   },
