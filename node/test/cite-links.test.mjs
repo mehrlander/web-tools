@@ -130,7 +130,7 @@ test('cite.py cites a standing session with its own emoji, by name or id, and an
   assert.equal(link('session', '5bb7471f'), `[🎼](${url('5bb7471f')})`);
   assert.equal(link('session', 'Bach'), `[🎼](${url('5bb7471f')})`);
   assert.equal(link('session', 'session_01BBBBBBBBBBBB'), `[⚙️](${url('c0de0000')})`);
-  assert.equal(link('session', '0a0a0a0a'), `[💬](${url('0a0a0a0a')})`);
+  assert.equal(link('session', '0a0a0a0a'), `[⛺](${url('0a0a0a0a')})`);
   assert.equal(link('session', 'bach', '--text', 'a caption'), `[a caption](${url('5bb7471f')})`);
   assert.match(link('turn', 'bach@2026-12-12T18:14:02Z'), /^\[🎼\]\(.*#id=5bb7471f&at=2026-12-12T18:14:02Z\)$/);
 });

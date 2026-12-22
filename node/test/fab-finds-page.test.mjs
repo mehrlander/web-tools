@@ -157,7 +157,7 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     assert.match(asked.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'linking to the session it was asked in');
     assert.match(live.querySelector('[data-fab-find-asked]').textContent.replace(/\s+/g, ' ').trim(), /^asked in 🔎 Search$/, "a standing seat's emoji and name");
     const sessionHit = back.querySelector('[data-fab-find-hit][data-kind="session"]');
-    assert.ok(!/💬/.test(sessionHit.textContent), 'a found session takes its emoji, not the chat bubble');
+    assert.ok(!/⛺/.test(sessionHit.textContent), 'a found session takes its emoji, not the tent');
     assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
 
     const states = [...back.querySelectorAll('[data-fab-find-hit]')].map(h => h.dataset.kind + ':' + (h.querySelector('[data-fab-find-state]')?.textContent || ''));

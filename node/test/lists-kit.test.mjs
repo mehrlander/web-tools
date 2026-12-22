@@ -285,7 +285,7 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(inq.pane, 'file');
   const s = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content', glyph: '🖋️' });
   assert.equal(s.session, '39b6c9ca');
-  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for 💬");
+  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
   assert.equal(s.pane, 'session');
   assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
   assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
@@ -328,7 +328,7 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
   const all = L.hitRows({ hits }, true);
   assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
   assert.equal(all.more, 0);
-  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '💬', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
+  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 
   const closed = L.hitRows({ hits });
   assert.equal(closed.rows.length, L.HIT_CAP);

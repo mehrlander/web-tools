@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11067814,
-   "gz": 3220295,
+   "raw": 11067809,
+   "gz": 3220304,
    "files": 223,
-   "cached": 11019978,
+   "cached": 11019973,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12309722,
-   "gz": 3614382,
+   "raw": 12309717,
+   "gz": 3614389,
    "files": 265,
-   "cached": 12261136,
+   "cached": 12261131,
    "label": "The whole library's pre-build"
   }
  ],
@@ -92,8 +92,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 1161454,
-    "gz": 393876,
+    "raw": 1161452,
+    "gz": 393877,
     "files": 23
    },
    "reads": [
@@ -109,8 +109,8 @@
    "tests": 2,
    "boot": "prebuild",
    "reach": {
-    "raw": 1295746,
-    "gz": 439070,
+    "raw": 1295744,
+    "gz": 439071,
     "files": 26
    }
   },
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3489077,
-    "gz": 1122806,
+    "raw": 3489072,
+    "gz": 1122811,
     "files": 90
    }
   },
@@ -283,8 +283,8 @@
    "tests": 9,
    "boot": "standalone",
    "reach": {
-    "raw": 1039583,
-    "gz": 356734,
+    "raw": 1039581,
+    "gz": 356735,
     "files": 29
    },
    "reads": [
@@ -402,8 +402,8 @@
    "tests": 106,
    "boot": "loader",
    "reach": {
-    "raw": 3426446,
-    "gz": 1101852,
+    "raw": 3426441,
+    "gz": 1101857,
     "files": 84
    }
   },
@@ -467,15 +467,18 @@
    "path": "pages/matter.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 441,
-   "bytes": 27484,
+   "lines": 454,
+   "bytes": 28432,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
     "raw": 1813844,
     "gz": 602069,
     "files": 47
-   }
+   },
+   "reads": [
+    "state/sessions.json"
+   ]
   },
   {
    "path": "pages/naming-study.html",
@@ -707,7 +710,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 476,
-   "bytes": 25972,
+   "bytes": 25971,
    "tests": 34,
    "boot": "prebuild",
    "reach": {
@@ -902,8 +905,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5370270,
-    "gz": 1720807,
+    "raw": 5370265,
+    "gz": 1720812,
     "files": 124
    },
    "routes": [
@@ -1398,16 +1401,16 @@
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 15965,
-   "bytes": 1005018,
+   "bytes": 1005015,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1027530,
-     "gz": 284703
+     "raw": 1027527,
+     "gz": 284707
     },
     "lib": {
-     "raw": 1027530,
-     "gz": 284703
+     "raw": 1027527,
+     "gz": 284707
     }
    },
    "reads": [
@@ -3984,16 +3987,16 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 464,
-   "bytes": 26173,
+   "bytes": 26171,
    "tests": 21,
    "bundle": {
     "app": {
-     "raw": 26719,
-     "gz": 9741
+     "raw": 26717,
+     "gz": 9742
     },
     "lib": {
-     "raw": 26719,
-     "gz": 9741
+     "raw": 26717,
+     "gz": 9742
     }
    },
    "reads": [
@@ -15134,8 +15137,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11012582,
-    "gz": 3324381,
+    "raw": 11012577,
+    "gz": 3324386,
     "files": 222
    }
   },
@@ -15213,8 +15216,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5799097,
-    "gz": 1805743,
+    "raw": 5799095,
+    "gz": 1805744,
     "files": 110
    }
   },
@@ -15238,8 +15241,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5799097,
-    "gz": 1805743,
+    "raw": 5799095,
+    "gz": 1805744,
     "files": 110
    }
   },
@@ -15275,8 +15278,8 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 720423,
-    "gz": 225795,
+    "raw": 720421,
+    "gz": 225796,
     "files": 15
    }
   },
@@ -15393,8 +15396,8 @@
     "docs/docs.csv"
    ],
    "bundle": {
-    "raw": 2975853,
-    "gz": 961244,
+    "raw": 2975851,
+    "gz": 961245,
     "files": 77
    }
   },
@@ -15408,8 +15411,8 @@
     "lib/alpineComponents/inquiry-brief.js"
    ],
    "bundle": {
-    "raw": 2771663,
-    "gz": 899782,
+    "raw": 2771661,
+    "gz": 899783,
     "files": 69
    }
   },
@@ -15510,8 +15513,8 @@
     "lib/kits/page-reach.js"
    ],
    "bundle": {
-    "raw": 466517,
-    "gz": 160589,
+    "raw": 466515,
+    "gz": 160590,
     "files": 12
    }
   }
