@@ -3,7 +3,7 @@
 
 web-tools-private's .web-tools.json declares them: `standing` holds the cast
 and Search, and each entry of `programs` with a `session` holds a program's.
-A hand-off to a new session changes that one field, so a name read here keeps
+standing-pass.py changes that field at a hand-off, so a name read here keeps
 working.
 
 With no argument it is the hook: one line at session start, resume and after a
@@ -16,7 +16,8 @@ id stands in the declarations. A session that holds a role gets none. A session
 in a role's `past` list, the earlier holders standing-pass.py records, gets
 the wind-down line. Any other session gets the line that says how a session
 whose title is a role's title takes that role. A script cannot read its
-session's title, so that line asks the model to.
+session's title, so that line asks the model to. The added line is printed only
+from GitHub's main: a checkout made before a pass names an earlier holder.
 
     standing-sessions.py <name>            print that session's id, for send_message
     standing-sessions.py --title <name>    the id, then its title on a second line
@@ -41,8 +42,8 @@ HOOK_WAIT = 3    # seconds the hook gives GitHub; hooks.json stops it at 5
 PASS = "standing-pass"    # the stem of the script that gives a role to a session
 
 SENDER = (" For the id send_message takes: python3 {script} <name> (with --title before the name, "
-          "the title follows on a second line; pass it as session_name with the id as session_id, "
-          "so a session that has passed its role on refuses the message)")
+          "the title follows on a second line). Pass the title as session_name and the id as session_id: "
+          "a session that passed its role on and was renamed then refuses the message.")
 TAKE = ("If this session's title (get_session, no id) is one of {titles}, run: "
         "python3 {script} take <name> --title \"<title>\"")
 WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "
@@ -81,7 +82,7 @@ def title(row):
 
 def same_title(a, b):
     """Whether two titles are the same once composed alike, with the emoji
-    variation selector and runs of spaces set aside. Case and accents count."""
+    variation selector and the amount of spacing set aside. Case and accents count."""
     def norm(text):
         text = unicodedata.normalize("NFC", str(text or "")).replace("\ufe0f", "")
         return " ".join(text.split())
@@ -119,9 +120,10 @@ def wind_down(row, entry):
 
 
 def declared(environ, wait):
-    """The rows another hook reads: the file WEB_TOOLS_PROGRAMS names where it
+    """The rows check-in.py reads: the file WEB_TOOLS_PROGRAMS names where it
     is set, as session-detail-caption.py's declarations() does, else GitHub's
-    main within `wait` seconds, else the checkout."""
+    main within `wait` seconds, else []. The checkout is not read: one made
+    before a pass names an earlier holder, and would end a holder's check-ins."""
     override = environ.get("WEB_TOOLS_PROGRAMS")
     if override:
         try:
@@ -129,8 +131,7 @@ def declared(environ, wait):
                 return rows(json.load(fh))
         except (OSError, ValueError):
             return []
-    local = archive(environ)
-    return live(wait) or (read(local) if local else [])
+    return live(wait)
 
 
 def read(checkout):
@@ -209,12 +210,13 @@ def main(argv):
         return 2
     try:
         local = archive(os.environ)
-        found = (live(HOOK_WAIT) or read(local)) if local else []
+        current = live(HOOK_WAIT) if local else []
         script = os.path.abspath(__file__)
-        text = line(found, script)
+        text = line(current or read(local), script) if local else ""
         if text:
             print(text)
-            more = added(found, os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"), script)
+            # Only from GitHub's main: a checkout made before a pass names an earlier holder.
+            more = added(current, os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"), script)
             if more:
                 print(more)
     except Exception:  # a hook never fails into the session

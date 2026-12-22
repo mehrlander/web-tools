@@ -148,6 +148,7 @@ test('a take commits the change to main and prints the handover steps', () => {
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
   assert.ok(out.stdout.includes(`1. Rename the previous holder: set_session_title, session_id session_01HolderFeneon01, title "✂️ Fénéon - retired ${day}".`), out.stdout);
   assert.match(out.stdout, /\n2\. Ask it for a brief: send_message, session_id session_01HolderFeneon01, /);
+  assert.ok(out.stdout.includes(`git -C ${r.store} pull --ff-only origin main`), 'the checkout the hooks read is named for an update');
   const feneon = JSON.parse(r.manifest()).standing[1];
   assert.equal(feneon.session, 'session_01NewSession0001');
   assert.deepEqual(feneon.past.map(p => p.session), ['session_01HolderFeneon01']);

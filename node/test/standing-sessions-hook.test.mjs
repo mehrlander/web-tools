@@ -61,7 +61,7 @@ test('the hook names each declared session with its emoji, in one line', () => {
   assert.equal(out.stdout.trim().split('\n').length, 1);
   assert.ok(out.stdout.startsWith("The owner's standing sessions: 🎼 Bach, 🐸 Bashō. Program sessions: ⚙️ Code. "), out.stdout);
   assert.ok(out.stdout.includes(` For the id send_message takes: python3 ${HOOK} <name> (with --title before the name, `), out.stdout);
-  assert.ok(out.stdout.trim().endsWith('pass it as session_name with the id as session_id, so a session that has passed its role on refuses the message)'));
+  assert.ok(out.stdout.trim().endsWith('Pass the title as session_name and the id as session_id: a session that passed its role on and was renamed then refuses the message.'));
   assert.ok(!out.stdout.includes('Idle'), 'a program with no session is not named');
 });
 
@@ -131,6 +131,9 @@ test('an earlier holder of a role is told to wind down, by GitHub\'s main where 
   // A session that took a role back is its holder again, though `past` still lists it.
   const back = { ...FIXTURE, standing: [{ ...FIXTURE.standing[0], session: 'session_01EarlierBach001' }, FIXTURE.standing[1]] };
   assert.equal(lines(run(project('back', back), [], back, 'cse_01EarlierBach001')).length, 1);
+  // Where GitHub does not answer, the checkout gives the first line and no second.
+  assert.equal(lines(run(project('offline', FIXTURE), [], undefined, 'cse_01EarlierBach001')).length, 1);
+  assert.equal(lines(run(project('offline-new', FIXTURE), [], undefined, 'cse_01SomeWorker0001')).length, 1);
 });
 
 test('an unknown name exits 2 with nothing on stdout', () => {

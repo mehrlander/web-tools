@@ -155,14 +155,15 @@ loads it from beside it.
 
 A PASSED ROLE. standing-pass.py gives a standing role to a new session and
 lists the earlier holder in the role's `past`. A due check-in read in a session
-that a role lists there, and that holds no role, ends the practice for it: the
-instruction is standing-sessions.py's wind-down words and arms nothing. A due
+that a role lists there, and that holds no role, gets standing-sessions.py's
+wind-down words as its instruction, which arms nothing; the owner's next prompt
+in that session arms a check-in as in any other. A due
 check-in read by a role's holder whose `since` is more than PASS_DAYS days old
 carries one more line, a reminder for the owner that names the title a fresh
 session would take. The reminder is all it is: nothing schedules or forces a
-pass. Both read the declarations on GitHub's main within ROLE_WAIT seconds,
-since a checkout made before a pass still names the earlier holder, and fall
-back to the checkout.
+pass. Both read the declarations on GitHub's main within ROLE_WAIT seconds
+and apply only where that read answers, since a checkout made before a pass
+still names the earlier holder.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -274,8 +275,8 @@ ONWARD_TEXT = "\n".join((
 ))
 RETIRED = "{wind} This check-in is the last for this session: arm no further check-in."
 REMINDER = ("\nOne more line, a reminder for the owner: this session has held the standing role {title} for "
-            "{days} days, past the {limit} after which a role is due to pass. End this turn's reply with "
-            "exactly this line: \u00abThis session has held {title} for {days} days. A fresh session titled "
+            "{days} days, past the {limit} after which a role is due to pass. Add this line after the reply "
+            "the steps above call for: \u00abThis session has held {title} for {days} days. A fresh session titled "
             "\u201c{title}\u201d takes the role.\u00bb")
 SECOND = "\n".join((
     "Check-in, second of two, and the last. The owner has not written since the first. This "

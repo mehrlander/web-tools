@@ -7508,8 +7508,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 885,
-   "bytes": 43018,
+   "lines": 886,
+   "bytes": 43091,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -7778,8 +7778,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 371,
-   "bytes": 16332,
+   "lines": 378,
+   "bytes": 17037,
    "tests": 2,
    "invocation": "argv"
   },
@@ -7787,8 +7787,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 227,
-   "bytes": 9870,
+   "lines": 229,
+   "bytes": 10158,
    "tests": 3,
    "invocation": "hook:SessionStart"
   },

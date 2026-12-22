@@ -847,7 +847,7 @@ test('a due check-in read by a holder past seven days carries one reminder line 
           tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
       } finally { s.done(); }
     };
-    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. End this turn's reply with exactly this line: «This session has held 🎼 Bach for 9 days\. A fresh session titled “🎼 Bach” takes the role\.»$/;
+    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. A fresh session titled “🎼 Bach” takes the role\.»$/;
     held(9 * DAY + 60 * MIN);
     const said = due('cse_01HolderBach0001');
     assert.match(said, /^Check-in, first of two\./);

@@ -32,6 +32,8 @@ therefore kept, and a concurrent take of the same role is seen on the retry.
 
 After a write, take prints the steps the model then carries out, which no
 script can: renaming the previous holder's session and asking it for a brief.
+It also prints the command that updates the session's own checkout, which the
+write leaves as it was and which session-detail-caption.py's standing() reads.
 
 STATUS prints each role with its holder, `since` and earlier holders, from
 GitHub's main, else from the checkout.
@@ -54,7 +56,7 @@ MANIFEST = ".web-tools.json"
 REGISTRY = "mehrlander/web-tools-private"
 GROUPS = ("standing", "programs")
 ATTEMPTS = 5
-LOST = re.compile(r"non-fast-forward|fetch first|\[rejected\]|failed to update ref", re.I)
+LOST = re.compile(r"non-fast-forward|fetch first|\[rejected\]|failed to update ref|cannot lock ref", re.I)
 
 
 class Refused(Exception):
@@ -233,8 +235,8 @@ def git(cwd, *args, check=True, inp=None, env=None):
 
 
 def origin(environ, ss):
-    """The registry's remote and the committer, from the web-tools-private
-    checkout where there is one."""
+    """The registry's remote, the committer and the web-tools-private checkout
+    they were read from ("" where there is none)."""
     who, url = {}, f"https://github.com/{REGISTRY}"
     try:
         local = ss.archive(environ)
@@ -248,7 +250,7 @@ def origin(environ, ss):
             value = git(local, "config", key, check=False).stdout.strip()
             if value:
                 who.update({n: value for n in names})
-    return url, who
+    return url, who, local
 
 
 def publish(url, who, edit, message, dry=False, attempts=ATTEMPTS):
@@ -290,19 +292,20 @@ def take(args, environ, now, out=print):
     session = this_session(environ)
     if not session:
         raise Refused("this is not a cloud session (CLAUDE_CODE_REMOTE_SESSION_ID holds no id), so it has no id to declare")
-    when = stamp(now)
     seen = {}
 
     def edit(text):
+        # Stamped at each attempt, so a pass written after another session's is dated after it.
+        when = stamp(max(now, time.time()))
         new, entry, change = passed(text, args.name, session, args.title, when, ss)
-        seen.update(entry=entry, change=change)
+        seen.update(entry=entry, change=change, when=when)
         return new
 
-    url, who = origin(environ, ss)
+    url, who, local = origin(environ, ss)
     name_line = f"standing: {args.name} passes to {session}"
     message = f"{name_line}\n\nClaude-Session: https://claude.ai/code/{session}\n"
     before, after = publish(url, who, edit, message, dry=args.dry_run)
-    entry, change = seen["entry"], seen["change"]
+    entry, change, when = seen["entry"], seen["change"], seen["when"]
     title = role_title(entry)
     if after is None:
         out(f"{session} already holds {title} (since {entry.get('since') or 'an unrecorded time'}). Nothing was changed.")
@@ -324,7 +327,11 @@ def take(args, environ, now, out=print):
         out(f"2. Ask it for a brief: send_message, session_id {previous}, saying that {session} now holds {title} "
             "and asking for work in flight: open pull requests, held documents, child sessions with their ids, "
             "decisions waiting.")
-        out(f"A sender that reaches {title} by title passes session_name \"{title}\" with session_id {session}.")
+        if local:
+            out(f"3. Bring this session's checkout up to date, so that the caption and check-in hooks, which read "
+                f"the checkout, name this session as the holder: git -C {local} pull --ff-only origin main")
+        out(f"To message {title} from now on, pass session_id {session} and session_name \"{title}\".")
+        out(f"To undo a pass made by mistake, run the same take in {previous} with the title {title!r} restored.")
     return 0
 
 
