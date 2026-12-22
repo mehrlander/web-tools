@@ -82,6 +82,17 @@ test('a chip\'s decision reaches `onChange` and the draft, and `forget` drops it
   box.remove();
 });
 
+test('each number\'s tip is its own edit\'s line, and says so where none is written', async () => {
+  CALLS[0].edits[0].why = 'Names the file.';
+  const box = render();
+  await H.mark(box, DOC, { file, call: 'c1-a', head: false });
+  const tip = (i) => box.querySelector(`[data-held-edit="c1-a:${i}"] [data-act="call"]`).dataset.titleTip;
+  assert.equal(tip(0), 'Names the file.');
+  assert.equal(tip(1), 'Edit 2 of 2. No line written about it.');
+  delete CALLS[0].edits[0].why;
+  box.remove();
+});
+
 test('the number drops a panel under the edit, with its reasons, and a note kept in the draft', async () => {
   CALLS[0].edits[0].why = 'Names the file.';
   const box = render();
