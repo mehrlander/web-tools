@@ -291,18 +291,14 @@ test('a program declared in web-tools-private keeps the talk at its charter\'s o
     'a declaration in web-tools is not read');
 });
 
-test('sidebar plot labels include charter rows without a panel and reuse the page read', async () => {
-  const fixture = window.document.createElement('div');
-  fixture.setAttribute('x-data', 'programPlots()');
-  window.document.body.append(fixture);
-  Alpine.initTree(fixture);
-  const menu = Alpine.$data(fixture);
-  const reads = asked.length;
-  await menu.readPlots(data.page, 'auth');
-  assert.equal(asked.length, reads);
-  assert.deepEqual([...menu.plotNames], ['Reply', 'Showing', 'Forms', 'Resources']);
-  Alpine.destroyTree(fixture);
-  fixture.remove();
+test('sidebar plots use the declared order and tile icons, including plots without panels', () => {
+  const areas = [{ name: 'Files', icon: 'ph-files' }, { name: 'Code', icon: 'ph-code' }];
+  const [p] = window.Programs.rows([{ repo: window.Programs.HOME, config: { programs: [
+    { name: 'example', path: 'programs/example', areas },
+  ] } }]);
+  assert.deepEqual(Array.from(p.areas, a => [a.name, window.Programs.areaIcon(p, a.name, a)]),
+    [['Files', 'ph-files'], ['Code', 'ph-code']]);
+  assert.deepEqual(Array.from(p.areas, a => data.areaIconOf(p, { label: a.name })), areas.map(a => a.icon));
 });
 
 test('the hub is read at the selected revision, and the page opens on its masthead and Plots', async () => {
