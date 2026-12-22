@@ -876,7 +876,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        put away. -->
   <aside class="fixed inset-y-0 left-0 w-72 max-w-[85vw] z-50 bg-base-100 border-r border-base-300 shadow-xl flex flex-col transition-transform duration-200 ease-out lg:static lg:z-auto lg:shadow-none lg:w-80 xl:w-[22rem] lg:shrink-0"
          data-at-open="sidebar-open"
-         :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden', fullAppFramed && '!hidden']">
+         :class="[estateCtx && sidebarPrograms.length && 'max-lg:w-[21rem]', sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden', fullAppFramed && '!hidden']">
     <!-- Sidebar top bar: the app's mark, which opens the app switcher, then
          in a repo a CRUMB TRAIL (crumbBar, sidebarCrumbs). The repo crumb
          drops the owner prefix (always the same account); the full owner/name
@@ -1008,56 +1008,43 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            hairline; the copy stays here because the header nav scrolls on a
            narrow phone and this list does not. -->
 
-      <!-- Each row opens its program. The plot disclosure reads that charter
-           on demand. Compare opens the same view without a program selected. -->
+      <!-- Use the same plot icons as the program tiles. The declarations
+           are already in the sidebar config, so no charter fetch is needed. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs data-at="sidebar-programs">
         <div class="flex items-center justify-between gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
           <button type="button" @click="sidebarProgramGo('')" data-sidebar-compare
                   :class="view==='program' && !programName ? 'text-primary' : 'text-base-content/60'"
-                  class="inline-flex gap-1 items-center text-sm hover:text-primary py-1">
+                  class="inline-flex cursor-pointer gap-1 items-center text-sm hover:text-primary py-1">
             <i aria-hidden="true" class="ph ph-columns"></i>Compare</button>
         </div>
         <template x-for="p in sidebarPrograms" :key="p.key">
-          <div :data-sidebar-program="p.name" class="min-w-0" x-data="programPlots()"
+          <div :data-sidebar-program="p.name"
+               class="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center rounded-lg hover:bg-base-200"
+               :class="sidebarProgramKey===p.key && 'bg-primary/10'"
                :style="{ '--plot-color': window.Programs.color(p) || 'var(--color-primary)' }">
-            <div class="flex items-center rounded-lg transition-colors hover:bg-base-200"
-                 :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-              <button @click="sidebarProgramGo(p.name)" :data-title-tip="p.path || p.name"
-                      class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
-                      :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
-                <span class="flex size-4 shrink-0 items-center justify-center">
-                  <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
-                  <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
-                <span class="truncate" x-text="p.label"></span>
-              </button>
-              <button type="button" x-show="p.charter" data-sidebar-plots
-                      class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-sm hover:bg-base-300 focus-visible:outline-primary"
-                      :class="sidebarPlotName === p.name ? 'bg-base-100 text-primary' : 'text-base-content/60'"
-                      :aria-expanded="String(sidebarPlotName === p.name)" :aria-label="'Plots in ' + p.label"
-                      :aria-controls="'sidebar-plots-' + p.name"
-                      @click="sidebarPlotName = sidebarPlotName === p.name ? '' : p.name">
-                <span>Plots</span><i class="ph-bold text-xs" :class="sidebarPlotName === p.name ? 'ph-caret-up' : 'ph-caret-down'"></i>
-              </button>
-              <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
-                 target="_blank" rel="noopener" @click.stop
-                 :data-title-tip="p.path + ' on GitHub'"
-                 class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-                <i class="ph ph-github-logo text-base leading-none"></i></a>
-            </div>
-            <div x-show="sidebarPlotName === p.name" :id="'sidebar-plots-' + p.name"
-                 x-effect="if (sidebarPlotName === p.name && sidebarOpen && estateCtx) readPlots(p, _authState)"
-                 class="flex flex-wrap gap-1.5 pl-8 pr-1 pt-1 pb-2" role="group" :aria-label="p.label + ' plots'">
-              <span class="text-sm text-base-content/60" role="status" x-show="plotMessage" x-text="plotMessage"></span>
-              <button type="button" x-show="plotFailed" class="text-primary text-sm underline" @click="readPlots(p, _authState, true)">Retry</button>
-              <template x-for="plot in plotNames" :key="plot">
-                <button type="button" class="max-w-full break-words rounded-full border px-2.5 py-1 text-sm leading-snug text-left hover:underline"
-                        :data-sidebar-plot="plot" :aria-current="sidebarProgramKey===p.key && programArea===plot ? 'location' : null"
-                        :class="sidebarProgramKey===p.key && programArea===plot ? 'border-current font-semibold' : 'border-transparent'"
-                        style="background:color-mix(in oklab,var(--plot-color) 12%,var(--color-base-100));color:color-mix(in oklab,var(--plot-color) 50%,var(--color-base-content))"
-                        @click="$dispatch('sidebar-plot'); sidebarProgramGo(p.name, plot)" x-text="plot"></button>
+            <button type="button" @click="sidebarProgramGo(p.name)" :data-title-tip="p.path || p.name"
+                    class="flex items-center gap-1.5 min-w-0 h-7 pl-1 text-base text-left cursor-pointer hover:text-primary"
+                    :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
+              <span class="flex size-4 shrink-0 items-center justify-center">
+                <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
+                <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
+              <span class="truncate" x-text="p.label"></span>
+            </button>
+            <div class="flex items-center min-w-0" style="color:color-mix(in oklab,var(--plot-color) 62%,var(--color-base-content))" role="group" :aria-label="p.label + ' plots'">
+              <template x-for="plot in (p.charter ? p.areas : [])" :key="plot.name">
+                <button type="button" :data-sidebar-plot="plot.name" :data-title-tip="plot.name" :aria-label="plot.name"
+                        :aria-current="sidebarProgramKey===p.key && programArea===plot.name ? 'location' : null"
+                        class="flex items-center justify-center w-6 min-w-0 h-7 rounded cursor-pointer text-base hover:bg-primary/10 hover:text-primary focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
+                        @click="$dispatch('sidebar-plot'); sidebarProgramGo(p.name, plot.name)">
+                  <i class="ph-duotone text-lg" aria-hidden="true" :class="window.Programs.areaIcon(p, plot.name, plot)"></i>
+                </button>
               </template>
             </div>
+            <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
+               target="_blank" rel="noopener" @click.stop :data-title-tip="p.path + ' on GitHub'"
+               class="wt-row-btn shrink-0 h-7 flex items-center justify-center text-base-content/30 hover:text-primary cursor-pointer">
+              <i class="ph ph-github-logo text-base leading-none"></i></a>
           </div>
         </template>
       </div>
@@ -3308,7 +3295,6 @@ function app(){ searchViewRedirect(); return {
   programSeen: false,
   programName: '',
   programTab: '',   // '' is the program's first tab (Plots where it has a charter)
-  sidebarPlotName: '',
   // The idea board open in the Program view's takeover (alpineComponents/idea-board.js),
   // an owner/repo@ref:path address: &board= names the board's file, &pick= a pick call
   // that names one. Seeded from the URL for the reason detailSpec is: deepLinkParams
@@ -8846,7 +8832,6 @@ function app(){ searchViewRedirect(); return {
     const n = String(name || '').trim();
     if (this.programName !== n || area) { this.programBoard = ''; this.programPick = ''; }
     this.programName = n;
-    this.sidebarPlotName = n;
     tab = programTabOf(tab);
     this.programTab = n && programTabOk(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = n && !this.programTab && area ? String(area) : '';
