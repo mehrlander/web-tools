@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11085437,
-   "gz": 3226191,
+   "raw": 11095150,
+   "gz": 3228919,
    "files": 223,
-   "cached": 11037598,
+   "cached": 11047311,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12327345,
-   "gz": 3620065,
+   "raw": 12337058,
+   "gz": 3622730,
    "files": 265,
-   "cached": 12278756,
+   "cached": 12288469,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,7 +71,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12217,
-   "bytes": 733128,
+   "bytes": 733190,
    "tests": 107,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3489077,
-    "gz": 1122806,
+    "raw": 3489098,
+    "gz": 1122814,
     "files": 90
    }
   },
@@ -341,8 +341,8 @@
    "path": "pages/flow.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 840,
-   "bytes": 51026,
+   "lines": 873,
+   "bytes": 53933,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -402,8 +402,8 @@
    "tests": 107,
    "boot": "loader",
    "reach": {
-    "raw": 3426446,
-    "gz": 1101852,
+    "raw": 3426467,
+    "gz": 1101860,
     "files": 84
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5370419,
-    "gz": 1720840,
+    "raw": 5370440,
+    "gz": 1720848,
     "files": 124
    },
    "routes": [
@@ -1801,17 +1801,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19197,
-   "bytes": 1323050,
+   "lines": 19295,
+   "bytes": 1330848,
    "tests": 34,
    "bundle": {
     "app": {
-     "raw": 1357986,
-     "gz": 352624
+     "raw": 1365967,
+     "gz": 354797
     },
     "lib": {
-     "raw": 1357986,
-     "gz": 352624
+     "raw": 1365967,
+     "gz": 354797
     }
    },
    "reads": [
@@ -1825,6 +1825,7 @@
     "data/doc-growth/web-tools.json",
     "data/doc-overlap/docs.csv",
     "data/doc-overlap/matches.csv",
+    "data/skill-flows/index.json",
     "data/tests/latest.json",
     "data/tests/reach.json",
     "data/ui-units/codebook.md",
@@ -3240,17 +3241,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 453,
-   "bytes": 26839,
+   "lines": 482,
+   "bytes": 28521,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27432,
-     "gz": 8711
+     "raw": 29143,
+     "gz": 9216
     },
     "lib": {
-     "raw": 27432,
-     "gz": 8711
+     "raw": 29143,
+     "gz": 9216
     }
    }
   },
@@ -4695,16 +4696,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 500,
-   "bytes": 29017,
+   "bytes": 29038,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29657,
-     "gz": 10326
+     "raw": 29678,
+     "gz": 10334
     },
     "lib": {
-     "raw": 29657,
-     "gz": 10326
+     "raw": 29678,
+     "gz": 10334
     }
    }
   },
@@ -6386,6 +6387,15 @@
    "bytes": 1747,
    "tests": 1,
    "invocation": "imported"
+  },
+  {
+   "path": "node/build/skill-flows.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 208,
+   "bytes": 9825,
+   "tests": 1,
+   "invocation": "npm:skill-flows"
   },
   {
    "path": "node/build/tests-index.mjs",
@@ -9246,6 +9256,7 @@
     "node/build/repo-pages-shots.mjs",
     "node/build/sample-workbook.mjs",
     "node/build/shot-store.mjs",
+    "node/build/skill-flows.mjs",
     "node/build/tests-index.mjs",
     "node/build/tools-index.mjs",
     "node/build/toss-inline.mjs",
@@ -14153,6 +14164,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/skill-flows.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/tests-index.mjs",
    "kind": "calls"
   },
@@ -15164,8 +15180,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11030202,
-    "gz": 3329867,
+    "raw": 11039915,
+    "gz": 3332553,
     "files": 222
    }
   },
@@ -15342,8 +15358,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4778522,
-    "gz": 1444537,
+    "raw": 4788214,
+    "gz": 1447215,
     "files": 92
    }
   },
@@ -15354,8 +15370,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 215861,
-    "gz": 70448,
+    "raw": 217572,
+    "gz": 70953,
     "files": 6
    }
   },
@@ -15366,8 +15382,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2982024,
-    "gz": 950711,
+    "raw": 2983735,
+    "gz": 951216,
     "files": 69
    }
   },
