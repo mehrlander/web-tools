@@ -318,7 +318,7 @@ test('the About tab builds the Data section only while open, with no timer and n
   const body = fab.slice(a, b > 0 ? b : end);
   for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
     assert.ok(!body.includes(word), `the Data section uses ${word}`);
-  assert.match(body, /x-effect="\(tick, load\(/, 'it redraws on the Refresh scope\'s tick');
+  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on the Refresh scope\'s tick and the shell\'s view and tab fields');
   assert.match(body, /no fetch recorded/);
   assert.ok(!/__traffic|__ghFiles/.test(body.replace(/<!--[^]*?-->/g, '')), 'the section reads the fetch records through the kit, in load(), and binds neither');
 });
