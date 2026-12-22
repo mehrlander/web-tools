@@ -2581,7 +2581,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 91,
+   "tests": 92,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -7021,7 +7021,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 284,
+   "tests": 285,
    "invocation": "imported"
   },
   {
@@ -7997,21 +7997,30 @@
    "invocation": "hook:SessionStart"
   },
   {
+   "path": "skills/hooks/standing-core.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 169,
+   "bytes": 7091,
+   "tests": 2,
+   "invocation": "hook:SessionStart"
+  },
+  {
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 625,
-   "bytes": 32498,
-   "tests": 2,
+   "lines": 637,
+   "bytes": 33119,
+   "tests": 3,
    "invocation": "argv"
   },
   {
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 336,
-   "bytes": 15917,
-   "tests": 3,
+   "lines": 404,
+   "bytes": 19048,
+   "tests": 4,
    "invocation": "hook:SessionStart"
   },
   {
@@ -9682,6 +9691,7 @@
     "skills/hooks/session-dispatch.sh",
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
+    "skills/hooks/standing-core.py",
     "skills/hooks/standing-pass.py",
     "skills/hooks/standing-sessions.py",
     "skills/hooks/stat-cards-guard.sh",
@@ -15397,6 +15407,11 @@
   {
    "from": "skills/hooks/session-detail-caption.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-core.py",
+   "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
   {

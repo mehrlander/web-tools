@@ -351,13 +351,25 @@ def publish(url, who, edit, message, dry=False, attempts=ATTEMPTS):
 
 # ── The commands ────────────────────────────────────────────────────────────
 
-def reading(entry, group):
-    """What a new holder reads to learn the role: the program's charter, or the
-    description the manifest gives a role no program owns."""
+def reading(entry, group, ss):
+    """What a new holder reads: what says what the role is, and then its core
+    set, where the entry names one."""
+    page = ss.core_docs({"page": entry.get("page")})
+    core = ss.core_docs({"core": entry.get("core"), "repo": entry.get("repo")})
+    return account(entry, group, page) + (
+        f"\nThe role's core set, which its holder keeps in context: {ss.core_names(core)}. "
+        "Read each whole before the first step." if core else "")
+
+
+def account(entry, group, page):
+    """Where the role is described: the program's charter, the role page, or
+    the description the manifest gives a role that has neither."""
     scope = str(entry.get("scope") or entry.get("description") or "").strip()
     if group == "programs" and entry.get("path"):
         return (f"What the role is: the program's charter, {REGISTRY}:{entry['path']}/README.md"
                 + (f" (scope: {scope})" if scope else "") + ". Read it before the first step.")
+    if page:
+        return f"What the role is: its role page, {page[0]['label']}. Read it before the first step."
     if scope:
         return f"What the role is, by the manifest: {scope}"
     return ("What the role is: the manifest gives this role no description and no charter. "
@@ -418,7 +430,7 @@ def take(args, environ, now, out=print):
         out(f"{session} now holds {title}" + (f", taken from {previous}" if previous else "")
             + ". Written to web-tools-private's main:\n")
     out(diff)
-    out(reading(entry, group))
+    out(reading(entry, group, ss))
     steps = []
     if args.title != title:
         steps.append(f"Set this session's own title to the role's exact one, which a sender's session_name must equal: "
@@ -518,7 +530,7 @@ def hand_off(args, environ, now, out=print):
         out(f"{session} holds {title}. To hand it off:")
         out(f"1. Write a brief of the role's state to a Markdown file in the scratchpad, for a session that knows none "
             f"of it: {COVERS}. Link what can be opened. "
-            "Where a program's charter defines the role, leave out what the charter says; where none does, open with what "
+            "Where a program's charter or a role page defines the role, leave out what it says; where neither does, open with what "
             "the role is and how the owner uses it.")
         out(f"2. Run: python3 {script} hand-off --brief <that file>. It composes the prompt that starts the next "
             "holder and prints the remaining steps. Do not write the prompt yourself, and do not create the new session: "
