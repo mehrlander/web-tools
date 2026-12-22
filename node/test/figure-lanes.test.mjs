@@ -93,6 +93,50 @@ const FLOW_EDGES = [
 ];
 const STAGES = { by: 'stage', rows: [{ key: 'sources', label: 'Sources', cols: ['From', 'Step', 'Writes', 'Goes to'] }, { key: 'record', label: 'The record' }, { key: 'processing', label: 'Processing' }] };
 
+test('compact: every job a tile in px, the steps left to right, side lanes by their edges', () => {
+  const m = L.jobs(JOBS, EDGES, LANES), c = L.compact(m);
+  const at = Object.fromEntries(c.tiles.map(t => [t.id, t]));
+  assert.deepEqual(c.tiles.map(t => t.id).sort(), JOBS.filter(r => r.id).map(r => r.id).sort(), 'one tile per job');
+  assert.deepEqual(c.lanes.map(l => l.key), ['desktop', 'tick', 'hand'], 'the lane that feeds the head is above the tick lane, the other below');
+  // The head, then a column per step; a step's rows stack, a scheduled row under its runner.
+  assert.ok(at.poller.x < at.step1.x && at.step1.x < at.cache.x && at.cache.x < at.rows.x, 'steps run left to right');
+  assert.equal(at.step2.x, at.step1.x); assert.ok(at.step2.y > at.step1.y);
+  assert.equal(at.news.x, at.rows.x); assert.ok(at.news.y > at.rows.y);
+  // A row inside another is a smaller tile beside its host.
+  assert.ok(at.flags.mini && at.flags.size < at.step1.size && at.flags.x >= at.step1.x + at.step1.size && at.flags.y > at.step1.y);
+  // A side tile takes its partner's column when the partner faces its lane.
+  assert.equal(at.capture.x, at.poller.x, 'the capture sits over the poller it feeds');
+  assert.equal(at.threads.x, at.step2.x, 'workthreads sits under the bottom tile of the column that feeds it');
+  // No two tiles overlap, and every tile is inside its lane and the frame.
+  for (const a of c.tiles) {
+    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.size <= c.w && a.y + a.size <= c.h, a.id + ' is inside the frame');
+    const lane = c.lanes.find(l => l.key === a.lane);
+    assert.ok(a.y >= lane.y && a.y + a.size <= lane.y + lane.h, a.id + ' is inside its lane');
+    for (const b of c.tiles) if (a !== b) assert.ok(a.x + a.size <= b.x || b.x + b.size <= a.x || a.y + a.size <= b.y || b.y + b.size <= a.y, a.id + ' overlaps ' + b.id);
+  }
+  assert.ok(c.w <= 340 && c.h <= 280, `fits a phone's first screen: ${c.w} by ${c.h}`);
+  assert.deepEqual(c.arrows.map(a => a.kind + ' ' + a.from + '>' + a.to), [
+    'step poller>step1', 'step step1>cache', 'step cache>rows',
+    'edge step1>step2', 'cross step2>threads', 'edge rows>news', 'cross capture>poller',
+  ], 'the step order once, then each edge that place does not already show');
+  for (const a of c.arrows) assert.match(a.d, /^M[\d.]+ [\d.]+([HV][\d.]+)+$/, 'an arrow is straight segments: ' + a.d);
+});
+
+test('compactHtml: tiles without words, a tip per tile, the caption names the pick', () => {
+  const m = L.jobs(JOBS, EDGES, LANES);
+  const none = L.compactHtml(m);
+  assert.match(none, /data-diagram="program-figure-compact"/);
+  assert.equal((none.match(/data-part="tile"/g) || []).length, 9);
+  assert.match(none, /data-node="news"[^>]*data-title-tip="News &lt;connections&gt;"/, 'a tile carries its label as a title-tip, escaped');
+  assert.doesNotMatch(none.replace(/<div[^>]*data-part="compact-caption"[\s\S]*$/, '').replace(/<[^>]+>/g, ''), /\S/, 'no words inside the diagram');
+  assert.match(none, /Tap a tile/);
+  assert.match(none, /data-node="threads"[^>]*border-dashed/, 'a job not confirmed in code is dashed');
+  assert.match(none, /data-node="capture"[\s\S]*?data-part="gate"[\s\S]*?data-part="cron"/, 'a condition and a schedule are marks on the tile');
+  const picked = L.compactHtml(m, { sel: 'threads' });
+  assert.match(picked, /data-node="threads"[^>]*aria-selected="true"/);
+  assert.match(picked, /data-part="compact-caption"[\s\S]*Workthreads[\s\S]*Gemini agent · by hand/);
+});
+
 test('flow: lanes in stages, lettered, the record a card of fields', () => {
   const m = L.flow(FLOW, FLOW_EDGES, STAGES);
   assert.deepEqual(m.stages.map(s => [s.n, s.key, s.lanes.map(l => (l.letter || '-') + l.id), s.noteGroups.map(g => g.label)]), [
