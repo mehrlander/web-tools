@@ -25,13 +25,13 @@
     more:`phone-more relative grid place-items-center w-7 h-8 p-0 text-[#827b71] flex-none [&_svg]:size-[17px] ${touchMore} ${focusStyle}`,
     menu:'phone-session-menu fixed z-[60] w-[min(270px,calc(100vw_-_16px))] max-h-[calc(100dvh_-_16px)] overflow-auto bg-white border border-[#e1dcd3] rounded-xl p-[5px] shadow-[0_8px_28px_#29252426] text-[13px] leading-[19px] [&[hidden]]:hidden [&>div]:block [&_p]:text-[11px] [&_p]:leading-[17px] [&_p]:px-2.5 [&_p]:py-[5px] [&_p]:text-[#8a8175]',
     menuItem:`flex w-full min-h-[42px] items-center py-[9px] px-2.5 border-0 rounded-md bg-transparent text-left whitespace-normal text-[#3f6f61] [font:inherit] no-underline hover:bg-[#f1eee8] ${focusStyle}`,
-    detailHeader:'phone-detail-header flex items-center justify-between sticky top-0 z-[15] min-h-[49px] bg-[#fffffff5] border-b border-[#e7e3dc] py-1 px-3 backdrop-blur-[8px]',
+    detailHeader:'phone-detail-header flex items-center justify-between sticky top-0 z-[15] min-h-[49px] bg-white border-b border-[#e7e3dc] py-1 px-3',
     back:`phone-back min-h-10 py-[3px] px-1 text-[14px] text-[#686156] ${focusStyle}`,
     detailArticle:'phone-detail-article pt-[14px] px-4 pb-9',
     detailTitle:'text-[21px] font-semibold leading-7 [overflow-wrap:anywhere] mt-3 mx-0 mb-[9px] text-[#373129] outline-none',
-    facets:'phone-facets flex gap-[3px] p-[3px] rounded-lg bg-[#efede7] mt-[18px] mx-0 mb-3',
-    facet:`flex-1 min-w-0 min-h-[34px] py-1 px-1.5 text-xs leading-[18px] text-[#7b7265] rounded-[5px] whitespace-nowrap aria-selected:bg-white aria-selected:text-[#3d362c] aria-selected:shadow-[0_1px_3px_#29252414] aria-selected:font-[550] pointer-coarse:min-h-10 ${focusStyle}`,
-    detailBody:'phone-detail-body text-[17px] leading-[1.65] text-[#5e5549] [overflow-wrap:anywhere] min-h-20 [&_p]:my-[.7em] [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere] [&_a]:text-[#277b67] [&_a]:underline [&_a]:underline-offset-2',
+    facets:'phone-facets flex h-8 gap-0.5 p-0.5 rounded-lg bg-[#efede7] mt-3 mx-0 mb-3',
+    facet:`relative flex-1 min-w-0 h-7 min-h-0 py-0 px-1.5 text-xs leading-[18px] text-[#7b7265] rounded-[5px] whitespace-nowrap aria-selected:bg-white aria-selected:text-[#3d362c] aria-selected:shadow-[0_1px_3px_#29252414] aria-selected:font-[550] pointer-coarse:after:content-[''] pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 ${focusStyle}`,
+    detailBody:'phone-detail-body text-[17px] leading-[1.65] text-[#5e5549] [overflow-wrap:anywhere] min-h-20 [&_p]:my-[.7em] [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere] [&_a]:text-[#277b67]',
     sessionStep:`grid size-10 place-items-center rounded text-xl text-[#686156] disabled:opacity-30 ${focusStyle}`,
     topicButton:`inline-flex min-h-7 items-center gap-1.5 rounded px-1 text-xs tabular-nums text-stone-600 [&_svg]:size-3.5 [&_svg]:shrink-0 ${focusStyle}`,
     dialogTitle:'text-[15px] font-semibold leading-[21px] pr-[25px] mt-0 mx-0 mb-[9px] [overflow-wrap:anywhere]',
@@ -64,9 +64,12 @@
   paths.topicDropped = 'm9 9 6 6m0-6-6 6M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0';
   paths.topics = 'M4 5h16v12H9l-5 4Zm4 4h8m-8 4h5';
   paths.members = 'M5 3h14v18H5Zm3 5h8m-8 4h8m-8 4h5';
+  paths.file = 'M14 2H6v20h12V6Zm0 0v5h5M9 12h6m-6 4h6';
+  paths.folder = 'M3 6h7l2 2h9v12H3Z';
+  paths.chevron = 'm9 5 7 7-7 7';
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name === 'more' ? 3 : 1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.idle}"/></svg>`;
   function status(item) {
-    if (item.state === 'failed') return {glyph:'failed',label:'Needs review: failed',tone:'attention'};
+    if (item.state === 'failed') return {glyph:'failed',label:'Needs review',tone:'attention'};
     if (item.state === 'interrupted') return {glyph:'attention',label:'Interrupted',tone:'attention'};
     if (item.needsAttention || item.state === 'needs-you') return {glyph:'attention',label:'Needs attention',tone:'attention'};
     return {glyph:paths[item.state] ? item.state : 'idle',label:({quiet:'No recent update',claimed:'Accepted; awaiting an update',recent:'Recent activity'})[item.state] || labels[item.state] || 'Recorded',tone:({working:'working',reply:'working',queued:'waiting',claimed:'accepted',quiet:'quiet'})[item.state] || 'quiet'};
@@ -77,16 +80,19 @@
   const stamp = at => at ? new Date(at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : 'Not yet';
   const safeUrl = value => { try { const url = new URL(value); return url.origin === 'https://mehrlander.github.io' && !url.username && !url.password && !url.port && url.pathname.startsWith('/web-tools/') ? url.href : ''; } catch { return ''; } };
   let data, assistant = '', timer, etag = '', failures = 0, pending = false, connected = false, accessDenied = false, savedScroll = 0;
+  let failureReason = '', freshnessTimer;
   let launchKey = '', copiedTitle = '', savedKey = '', temporaryItem = null, forceAfterPoll = false, detailTrail = null;
   let syncRetryPending = false, syncRetryUntil = 0, syncRetryMessage = '';
   const desktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const selectedDetails = new Map();
   const replies = new Map();
+  let resultPreview = null;
+  const resultFilesExpanded = new Map();
   const filtered = () => (data?.items || []).filter(i => !assistant || keyFor(i.provider) === assistant);
   const active = i => i.state === 'working' && !i.needsAttention;
   const recordedChange = change => ({...change,kind:'change',state:'recorded'});
   const selected = () => { try { const p=new URLSearchParams(location.hash.slice(1)); return p.get('item') || ((!p.get('view') || p.get('view') === 'now') ? p.get('session') || '' : ''); } catch { return ''; } };
-  const backLabel = () => history.state?.nowDetail && history.state.fromDetail ? '← Back' : '← ' + (history.state?.nowDetail ? ({now:'Now',usage:'Usage',errands:'Errands',computer:'Computer',files:'Files'}[history.state.originView] || 'Now') : 'Now');
+  const backLabel = () => history.state?.nowDetail && history.state.fromDetail ? '← Back' : '← ' + (history.state?.nowDetail ? ({now:'Now',usage:'Usage',errands:'Errands',computer:'Computer',files:'Files',models:'Models'}[history.state.originView] || 'Now') : 'Now');
   const nowScroll = () => window.NowViews?.scrollPosition?.() ?? window.scrollY;
   const scrollNow = top => window.NowViews?.scrollTo ? window.NowViews.scrollTo(top) : window.scrollTo(0,top);
   const metadata = () => window.NowPhoneUsage?.sessionUsage?.() || {};
@@ -94,11 +100,23 @@
   const tokenBadge = item => window.NowRecentUsage?.tokenBadge?.(adapted(item),metadata(),{now:Date.now()}) || '';
 
   function connection() {
-    if (window.NowViews?.active() && window.NowViews.current?.() !== 'usage') { window.NowViews.connection(); return; }
+    if (window.NowViews?.active() && window.NowViews.current?.() !== 'usage') { el('snapshot-status').hidden = true; window.NowViews.connection(); return; }
     const fresh = data && Date.now() - new Date(data.observedAt).getTime() < 15000;
     const live = connected && fresh;
-    const text = accessDenied ? 'Access unavailable · Connect with your Tailscale account' : live ? 'Lenovo live · Updates automatically' : data ? `${connected ? 'Activity paused' : 'Lenovo unreachable'} · Last seen ${stamp(data.observedAt)}` : failures ? 'Lenovo unreachable · Waiting for connection' : 'Connecting to the Lenovo…';
-    html('connection', `<span title="${escape(text)}" class="inline-flex items-center gap-1.5 ${live ? 'text-emerald-800' : data || failures ? 'text-amber-800' : ''}"><span class="size-1.5 rounded-full ${live ? 'bg-emerald-600' : 'bg-amber-500'}" aria-hidden="true"></span>${escape(accessDenied ? 'Access unavailable' : live ? 'Lenovo live' : data ? connected ? 'Activity paused' : 'Lenovo unreachable' : 'Connecting…')}</span>`);
+    const reason = connected ? 'Activity paused' : failureReason || (failures ? 'Lenovo unreachable' : 'Connecting…');
+    const status = accessDenied ? 'Access unavailable' : live ? 'Lenovo live' : reason;
+    const text = accessDenied ? 'Access unavailable · Check your Bridge access' : live ? 'Lenovo live · Updates automatically'
+      : data ? `${reason} · Saved ${stamp(data.observedAt)}` : reason;
+    const label = `<span class="inline-flex items-center gap-1.5 ${live ? 'text-emerald-800' : data || failures ? 'text-amber-800' : ''}"><span class="size-1.5 rounded-full ${live ? 'bg-emerald-600' : 'bg-amber-500'}" aria-hidden="true"></span>${escape(status)}</span>`;
+    html('connection', data ? `<button type="button" data-connection-info class="min-h-8 text-xs underline underline-offset-2" title="${escape(text)}" aria-label="${escape(status)}. Connection status">${label}</button>` : label);
+    const banner = el('snapshot-status');
+    const show = !live && !accessDenied && (data || failures);
+    banner.hidden = !show;
+    if (show) {
+      el('snapshot-age').textContent = data ? 'Saved activity · ' + stamp(data.observedAt) : 'Waiting for activity';
+      el('snapshot-retry').disabled = pending;
+      el('snapshot-retry').textContent = pending ? 'Checking…' : 'Retry';
+    }
     if (selected()) html('detail-connection', live ? '' : `<div class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">${escape(text)}</div>`);
   }
 
@@ -425,6 +443,72 @@
     detail();connection();window.scrollTo(0,0);el('detail').querySelector('h2')?.focus({preventScroll:true});
   }
   const markdown = text => window.NowReading?.markdown(text) || `<p class="whitespace-pre-wrap">${escape(text)}</p>`;
+  const resultPath = value => typeof value==='string' && value.length>0 && value.length<=1024
+    && !/[\\\x00-\x1f\x7f:?]/.test(value) && !value.startsWith('/')
+    && value.split('/').every(part=>part && part!=='.' && part!=='..') ? value : '';
+  const resultRoute = (item,path='') => {
+    const params=new URLSearchParams({view:'now',session:item.key});
+    if(path)params.set('resultFile',path);
+    return '#'+params;
+  };
+  const requestedResultFile = () => new URLSearchParams(location.hash.slice(1)).get('resultFile') || '';
+  const resultFileUrl = (item,path,download=false) => '/api/v1/results/'+encodeURIComponent(item.id)+'/files/'
+    + path.split('/').map(part=>encodeURIComponent(part).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase())).join('/')+(download?'?download=1':'');
+  const resultFileSize = bytes => Number.isSafeInteger(bytes)&&bytes>=0 ? bytes===0?'Empty file':bytes<1024?bytes+' B':bytes<1048576?(bytes/1024).toFixed(bytes<10240?1:0)+' KB':(bytes/1048576).toFixed(1)+' MB' : '';
+  function resultBody(item,result) {
+    if(!result)return '<p class="text-sm text-stone-500" role="status">Reading saved result…</p>';
+    if(result.state==='error')return `<div role="status"><p class="text-sm text-stone-600">${escape(result.message)}</p><button data-result-retry="${escape(item.id)}" class="min-h-11 text-sm font-medium text-emerald-800 underline underline-offset-2 ${focusStyle}">Retry reading result</button></div>`;
+    const source=safeUrl(result.sourceUrl),at=validTime(result.recordedAt)?result.recordedAt:'';
+    const provenance=`<div data-result-source class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-stone-500"><span>${result.sourceKind==='report'?'Saved errand report':'Saved errand result'}</span>${at?`<time datetime="${escape(at)}">${escape(stamp(at))}</time>`:''}${source?`<a href="${escape(source)}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-7 items-center text-emerald-800 underline underline-offset-2">Source ↗</a>`:''}</div>`;
+    const message=result.message?.trim();
+    const outcome=message && message!==result.reply?.trim() ? `<p data-result-outcome class="mb-3 border-l-2 ${item.state==='failed'?'border-amber-400 text-amber-900':'border-stone-300 text-stone-700'} pl-3 text-sm leading-5">${escape(message)}</p>`:'';
+    const files=result.files||[];
+    const attachments=files.length?`<details data-result-files="${escape(item.id)}" class="group mb-4 rounded-lg border border-stone-200 text-sm" ${files.length<=2?'open':''}><summary class="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-emerald-800 ${focusStyle}"><span class="size-4 shrink-0">${icon('folder')}</span><span class="flex-1 font-medium">Files <span class="ml-1 font-normal text-stone-500">${files.length}</span></span><span class="size-3.5 shrink-0 text-stone-500 transition-transform group-open:rotate-90">${icon('chevron')}</span></summary><ul class="border-t border-stone-100 px-3">${files.map(file=>`<li><a data-result-file="${escape(file.path)}" href="${escape(resultRoute(item,file.path))}" class="flex min-h-10 items-center gap-2 border-b border-stone-100 py-2 last:border-b-0 ${focusStyle}"><span class="size-4 shrink-0 text-emerald-700">${icon('file')}</span><span class="min-w-0 flex-1 text-sm text-emerald-800 underline underline-offset-2 [overflow-wrap:anywhere]">${escape(file.path)}</span><span class="shrink-0 text-xs tabular-nums text-stone-500">${escape(resultFileSize(file.bytes))}</span></a></li>`).join('')}</ul></details>`:'';
+    const host=document.createElement('div');
+    host.innerHTML=result.sourceKind==='report' && window.NowReading?.report ? window.NowReading.report(result.reply) : markdown(result.reply);
+    // Only actual files from this result's directory become links. Mentioning a
+    // local path or an absent instruction file does not establish an attachment.
+    const candidates=new Map();
+    for(const file of files){for(const name of new Set([file.path,file.name])){
+      if(!name)continue;if(candidates.has(name))candidates.set(name,null);else candidates.set(name,file.path);
+    }}
+    const names=[...candidates].filter(([,path])=>path).map(([name])=>name).sort((a,b)=>b.length-a.length);
+    if(names.length){
+      const pattern=new RegExp('(?<![\\w./\\\\-])('+names.map(name=>name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![\\w/\\\\-]|\\.[\\w])','g');
+      const walker=document.createTreeWalker(host,NodeFilter.SHOW_TEXT),nodes=[];
+      while(walker.nextNode())if(!walker.currentNode.parentElement.closest('a,pre'))nodes.push(walker.currentNode);
+      for(const node of nodes){let match,start=0;const fragment=document.createDocumentFragment();pattern.lastIndex=0;
+        while((match=pattern.exec(node.textContent))){fragment.append(document.createTextNode(node.textContent.slice(start,match.index)));const link=document.createElement('a');link.textContent=match[0];link.href=resultRoute(item,candidates.get(match[0]));link.dataset.resultFile=candidates.get(match[0]);link.className='text-emerald-800 underline underline-offset-2';fragment.append(link);start=pattern.lastIndex;}
+        if(start){fragment.append(document.createTextNode(node.textContent.slice(start)));node.replaceWith(fragment);}
+      }
+    }
+    const unavailable=!result.filesUnavailable&&requestedResultFile()&&!files.some(file=>file.path===requestedResultFile())?'<p role="status" class="mb-3 text-sm text-amber-800">That file is not attached to this saved result.</p>':'';
+    const filesNote=result.filesUnavailable?`<div role="status" class="mb-3 text-sm text-stone-600"><p>The saved report is available; its files could not be listed.</p><button data-result-retry="${escape(item.id)}" class="min-h-11 text-sm font-medium text-emerald-800 underline underline-offset-2 disabled:opacity-50 ${focusStyle}" ${replyRequests.has(item.id)?'disabled':''}>${replyRequests.has(item.id)?'Retrying files…':'Retry reading files'}</button></div>`:'';
+    const guidance = item.state === 'failed' && result.sourceKind === 'report' && /\b(?:stopped at|blocked by) active-session\b/i.test(message || '')
+      ? '<p data-result-guidance class="mb-3 text-sm leading-5 text-stone-700"><strong>Next step</strong> · Check which session is still using the repository. Wait for that session to finish, then run the readiness check again.</p>' : '';
+    return provenance+outcome+guidance+attachments+unavailable+filesNote+`<div data-result-report>${host.innerHTML}</div>`;
+  }
+  function stopResultPreview(){if(resultPreview){window.NowFilePreview?.stop();resultPreview=null;}}
+  function syncResultPreview(){
+    const item=findItem(selected()),path=requestedResultFile(),result=item&&replies.get(item.id);
+    if(!item||item.kind!=='errand'||!path||result?.state!=='ready'||!result.files.some(file=>file.path===path)){
+      stopResultPreview();return;
+    }
+    const root='errand:'+item.id,preview=window.NowFilePreview;
+    if(!preview)return;
+    if(resultPreview?.root===root&&resultPreview.result===result&&preview.active()) {preview.select(root,path);return;}
+    stopResultPreview();resultPreview={root,result};
+    preview.open({root,path,paths:result.files.map(file=>file.path),files:result.files,background:el('detail'),closeLabel:'Back to result',allowScript:false,
+      contentUrl:(file,download)=>resultFileUrl(item,file,download),shareUrl:file=>new URL(resultRoute(item,file),location.href).href,
+      onSelect:file=>{if(selected()===item.key)history.replaceState(history.state,'',resultRoute(item,file));},
+      onClose:()=>{resultPreview=null;if(selected()!==item.key)return;if(history.state?.resultFileEntry)history.back();else history.replaceState(history.state,'',resultRoute(item));},
+      onDenied:()=>{accessDenied=true;connected=false;connection();}});
+  }
+  function openResultFile(path){
+    const item=findItem(selected()),result=item&&replies.get(item.id);
+    if(!item||!result?.files?.some(file=>file.path===path))return;
+    history.pushState({...history.state,resultFileEntry:true},'',resultRoute(item,path));syncResultPreview();
+  }
   function observedEvents(item, inline) {
     const seen = new Set();
     return data.events.filter(e => {
@@ -450,7 +534,7 @@
     const parts = [], reply = replies.get(item.id), events = observedEvents(activity,inline);
     if (latestWork(item)) parts.push({id:'summary',label:'Summary',title:'Work updates',body:workBody(item,inline)});
     if (item.turn?.response?.trim()) parts.push({id:'reply',label:'Reply',title:'Latest reply',body:markdown(item.turn.response)});
-    else if (item.kind === 'errand' && ['reply','complete','declined','failed'].includes(item.state)) parts.push({id:'reply',label:'Reply',title:'Errand result',body:`<div data-reply="${escape(item.key)}">${reply === undefined ? '<p class="text-stone-500">Reading result…</p>' : markdown(reply)}</div>`});
+    else if (item.kind === 'errand' && ['reply','complete','declined','failed'].includes(item.state)) parts.push({id:'reply',label:reply?.sourceKind==='report'?'Report':'Reply',title:'Errand result',body:`<div data-reply="${escape(item.key)}">${resultBody(item,reply)}</div>`});
     if (item.checkpoint && !parts.some(p => p.id === 'summary')) parts.push({id:'summary',label:'Summary',title:'Published summary',body:checkpointBody(item.checkpoint,inline)});
     if (item.turn?.prompt?.trim()) {
       const notice = window.NowReading?.notification(item.turn.prompt);
@@ -473,29 +557,33 @@
   }
 
   function detail() {
-    if(window.NowViews?.active())return;
+    if(window.NowViews?.active()){stopResultPreview();delete el('detail').dataset.key;return;}
     const key = selected(), item = findItem(key);
+    if(resultPreview && (item?.kind!=='errand'||resultPreview.root!=='errand:'+item.id||!requestedResultFile()))stopResultPreview();
+    el('detail').dataset.key=key;
     el('overview').hidden = !!key; el('detail').hidden = !key;
     window.NowViews?.setContext?.(key && key !== 'worker:gemini' ? item || null : null);
-    if (!key) return;
+    if (!key) {stopResultPreview();return;}
     if (key === 'worker:gemini') { workerDetail(); return; }
     if (key === 'status:sync') { syncDetail(); return; }
     if (!item) {
-      html('detail',`<header class="${ui.detailHeader}"><button data-back class="${ui.back}">${backLabel()}</button>${sessionNavigation(key)}</header><div id="detail-connection"></div><p class="p-4 text-base">Activity is no longer in the current snapshot.</p>`);
+      html('detail',`<header class="${ui.detailHeader}"><button data-back class="${ui.back}">${backLabel()}</button>${data?sessionNavigation(key):''}</header><div id="detail-connection"></div><p class="p-4 text-base" role="status">${data?'Activity is no longer in the current snapshot.':failures?'Reconnect to the Lenovo to read this activity.':'Reading activity…'}</p>`);
       return;
     }
     const viewport={left:window.scrollX,top:window.scrollY},focused=document.activeElement,focus=focused?.closest('[data-facet]')?.dataset.facet;
-    const focusAction=['launch','sessionTokens','sessionStep','topicContext','relatedSession','back'].find(name=>focused?.hasAttribute('data-'+name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()))),focusHeading=focused?.matches('#detail h2');
+    const focusAction=['launch','sessionTokens','sessionStep','topicContext','relatedSession','resultFile','resultRetry','back'].find(name=>focused?.hasAttribute('data-'+name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()))),focusHeading=focused?.matches('#detail h2');
     const focusAttribute=focusAction&&'data-'+focusAction.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),focusValue=focusAttribute&&focused.getAttribute(focusAttribute);
     const title=itemTitle(item),original=title!==item.title?`<p class="text-xs text-stone-500">Session: ${escape(item.title)}</p>`:'';
     const value = `<header class="${ui.detailHeader}"><button data-back class="${ui.back}">${backLabel()}</button>${sessionNavigation(key)}<button data-launch="${escape(item.key)}" class="${ui.more}" aria-label="${escape('Actions for '+item.title)}" aria-controls="phone-session-menu" aria-haspopup="menu" aria-expanded="${launchKey===item.key}">${icon('more')}</button></header><div id="detail-connection"></div><article class="${ui.detailArticle}"><div class="${ui.meta}">${mark(item.provider)}<span>${escape(item.provider)}</span>${locationMark(item.location)}</div><h2 tabindex="-1" class="${ui.detailTitle}">${escape(title)}</h2>${original}<div class="${ui.meta}">${topicControl(parentItem(key)||item)}${badge(item)}${observedTime(item.at)}${tokenBadge(item)}</div>${itemBody(item)}</article>`;
     html('detail', value);
+    for(const node of el('detail').querySelectorAll('[data-result-files]'))if(resultFilesExpanded.has(node.dataset.resultFiles))node.open=resultFilesExpanded.get(node.dataset.resultFiles);
     updateTimes();
     if(focus)el('detail').querySelector(`[data-facet="${focus}"]`)?.focus({preventScroll:true});
     else if(focusAction)[...el('detail').querySelectorAll('['+focusAttribute+']')].find(node=>node.getAttribute(focusAttribute)===focusValue)?.focus({preventScroll:true});
     else if(focusHeading)el('detail').querySelector('h2')?.focus({preventScroll:true});
     if(window.scrollY!==viewport.top)window.scrollTo(viewport.left,viewport.top);
     if (item.kind === 'errand' && ['reply','complete','declined','failed'].includes(item.state) && !replies.has(item.id)) loadReply(item);
+    syncResultPreview();
   }
 
   function syncDetail() {
@@ -570,44 +658,79 @@
     if (window.scrollX !== viewport.left || window.scrollY !== viewport.top) window.scrollTo(viewport.left,viewport.top);
   }
 
-  const replyRequests = new Set();
-  async function loadReply(item) {
-    if (replyRequests.has(item.id)) return;
-    replyRequests.add(item.id);
+  const replyRequests = new Map();
+  async function loadReply(item,force=false) {
+    if (replyRequests.has(item.id) && !force) return;
+    replyRequests.get(item.id)?.controller.abort();
+    const controller=new AbortController(),request={controller,at:item.at};
+    replyRequests.set(item.id,request);
+    const timeout=setTimeout(()=>controller.abort(),6000);
     try {
-      const response = await fetch('/api/v1/results/' + encodeURIComponent(item.id), {cache:'no-store'});
-      if (!response.ok) throw new Error('Unavailable');
-      const value = await response.json(); replies.set(item.id, value.reply || 'No reply body recorded.');
-    } catch { replies.set(item.id, 'Result unavailable. Open the saved result in Web Tools.'); }
-    finally { replyRequests.delete(item.id); if (selected() === item.key) { detail(); connection(); } }
+      const response = await fetch('/api/v1/results/' + encodeURIComponent(item.id), {cache:'no-store',signal:controller.signal});
+      if (!response.ok) throw new Error(response.status===409?'The saved result changed while it was being read. Retry to read the latest version.':response.status===403?'Connect through your Tailscale account to read this saved result.':'The saved result could not be read. Reconnect to the Lenovo and retry.');
+      const value = await response.json(),seen=new Set();
+      const files=(Array.isArray(value.files)?value.files:[]).slice(0,512).flatMap(file=>{
+        const path=resultPath(file?.path);if(!path||seen.has(path))return[];seen.add(path);
+        return[{path,name:path.split('/').at(-1),bytes:Number.isSafeInteger(file.bytes)&&file.bytes>=0?file.bytes:null}];
+      });
+      if(replyRequests.get(item.id)===request)replies.set(item.id,{state:'ready',reply:typeof value.reply==='string'?value.reply:'No reply body recorded.',
+        sourceKind:value.sourceKind==='report'?'report':'reply',message:typeof value.message==='string'?value.message:'',recordedAt:value.recordedAt,sourceUrl:safeUrl(value.sourceUrl),files,filesUnavailable:value.filesUnavailable===true});
+    } catch(error) {
+      if(replyRequests.get(item.id)===request){
+        const previous=replies.get(item.id);
+        replies.set(item.id,previous?.state==='ready'?{...previous,filesUnavailable:true}:{state:'error',message:controller.signal.aborted?'Reading the saved result timed out. Reconnect to the Lenovo and retry.':error.message || 'The saved result could not be read. Retry shortly.'});
+      }
+    } finally {
+      clearTimeout(timeout);
+      if(replyRequests.get(item.id)===request){replyRequests.delete(item.id);if(selected()===item.key){detail();connection();}}
+    }
   }
+  function retrySelectedResult(){const item=findItem(selected()),result=item&&replies.get(item.id);if(!item)return;if(result?.state==='error'){replies.delete(item.id);detail();}else if(result?.filesUnavailable){loadReply(item);detail();}}
 
   async function poll() {
     clearTimeout(timer);
     if (pending || document.hidden) return;
     pending = true;
+    if (!el('snapshot-status').hidden) connection();
+    let responseStatus = 0;
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 6000);
     try {
       const response = await fetch('/api/v1/now', {headers:etag ? {'If-None-Match':etag} : {},cache:'no-store',signal:controller.signal});
+      responseStatus = response.status;
       accessDenied = response.status === 403;
       if (response.status !== 304) {
         if (!response.ok) throw new Error('Unavailable');
         const next = await response.json();
         if (next.schemaVersion !== 1 || !Array.isArray(next.items)) throw new Error('Unsupported snapshot');
-        for (const [id] of replies) if (data?.items.find(i => i.id === id)?.at !== next.items.find(i => i.id === id)?.at) replies.delete(id);
+        for (const id of new Set([...replies.keys(),...replyRequests.keys()])) if (data?.items.find(i => i.id === id)?.at !== next.items.find(i => i.id === id)?.at) {
+          replies.delete(id);replyRequests.get(id)?.controller.abort();replyRequests.delete(id);
+        }
         data = next; etag = response.headers.get('ETag') || '';
         try { localStorage.setItem('web-tools-now-snapshot', JSON.stringify(data)); } catch { }
       }
-      failures = 0; connected = true; render();
-    } catch { failures++; connected = false; render(); }
+      failures = 0; connected = true; failureReason = '';
+      clearTimeout(freshnessTimer);
+      const remaining = Date.parse(data.observedAt) + 15000 - Date.now();
+      if (remaining > 0) freshnessTimer = setTimeout(() => { if (connected && savedObservation()) render(); }, Math.min(remaining + 1, 15001));
+      render();
+    } catch {
+      failures++; connected = false;
+      failureReason = controller.signal.aborted ? 'Refresh timed out' : responseStatus ? 'Update unavailable' : 'Lenovo unreachable';
+      render();
+    }
     finally {
       clearTimeout(timeout); pending = false;
+      connection();
       if(forceAfterPoll&&!document.hidden){forceAfterPoll=false;etag='';timer=setTimeout(poll,0);}
-      else if (!document.hidden) timer = setTimeout(poll, Math.min(15000, 2000 * 2 ** Math.min(failures,3)));
+      else if (!document.hidden) timer = setTimeout(poll, accessDenied ? 15000 : failures ? Math.min(15000, 1000 * 2 ** Math.min(failures - 1,4)) : 2000);
     }
   }
 
   document.addEventListener('click', event => {
+    if (event.target.closest('#snapshot-retry')) { if (!pending) window.NowPhone.refresh(); return; }
+    if (event.target.closest('[data-connection-info]')) { openSession('status:sync'); return; }
+    const resultLink=event.target.closest('[data-result-file]');
+    if(resultLink&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();openResultFile(resultLink.dataset.resultFile);return;}
     const syncLink = event.target.closest('[data-sync-status]');
     if (syncLink && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault(); openSession('status:sync'); return;
@@ -625,6 +748,7 @@
       }
     }
     const button = event.target.closest('button');
+    if(button?.hasAttribute('data-result-retry')){retrySelectedResult();return;}
     if (button?.hasAttribute('data-sync-retry')) { event.preventDefault(); retrySync(); return; }
     if (!button) { if(event.target.closest('#phone-session-menu a')){closeLaunch();return;} if(!event.target.closest('#phone-session-menu'))closeLaunch();const card=event.target.closest('#content [data-item]');if(card&&!event.target.closest('a,input,select,textarea,[data-title-tip]'))openSession(card.dataset.item);return; }
     if(button.dataset.providerMenu){openLaunch('provider:'+button.dataset.providerMenu);return;}
@@ -657,6 +781,7 @@
     }
     if(!event.target.closest('#phone-session-menu'))closeLaunch();
   });
+  document.addEventListener('toggle',event=>{const node=event.target;if(node.matches?.('[data-result-files]')&&node.isConnected)resultFilesExpanded.set(node.dataset.resultFiles,node.open);},true);
   document.addEventListener('keydown', event => {
     if(event.key==='Escape'&&launchKey){closeLaunch(true);event.preventDefault();return;}
     const trigger=event.target.closest('[data-launch],[data-provider-menu]');
@@ -678,25 +803,27 @@
     if(window.NowViews?.active()&&!selected()&&detailTrail){detailTrail=null;el('view-picker')?.focus({preventScroll:true});}
   };
   const routeChanged=()=>{
+    const sameDetail=!!selected()&&el('detail').dataset.key===selected();
     closeLaunch();window.NowPhoneInfo?.close({restoreFocus:false});
     if(window.NowViews?.active()){
+      stopResultPreview();
       finishViewReturn();
       return;
     }
-    if(selected()){if(history.state?.nowSessionTrail)assistant=currentTrail().filter||'';render();detail();connection();window.scrollTo(0,0);}
+    if(selected()){if(history.state?.nowSessionTrail)assistant=currentTrail().filter||'';render();detail();connection();if(!sameDetail)window.scrollTo(0,0);}
     else if(detailTrail)restoreNow();
     else{render();connection();}
   };
   window.addEventListener('popstate',routeChanged);
   window.addEventListener('hashchange',routeChanged);
-  window.addEventListener('nowviewchange', () => {closeLaunch();window.NowPhoneInfo?.close({restoreFocus:false});finishViewReturn();if (!window.NowViews?.active() || window.NowViews.current?.() === 'usage') { render(); connection(); } });
+  window.addEventListener('nowviewchange', () => {closeLaunch();window.NowPhoneInfo?.close({restoreFocus:false});finishViewReturn();if (!window.NowViews?.active() || window.NowViews.current?.() === 'usage') render(); else el('snapshot-status').hidden = true; });
   window.addEventListener('nowusagearchivechange',render);
   window.addEventListener('resize',()=>{if(launchKey)placeLaunch();});
   document.addEventListener('scroll',()=>{if(launchKey)closeLaunch();},{capture:true,passive:true});
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) poll(); });
-  window.addEventListener('online', poll);
-  window.addEventListener('offline', () => { connected = false; connection(); });
+  window.addEventListener('online', ()=>{retrySelectedResult();poll();});
+  window.addEventListener('offline', () => { connected = false; failureReason = 'Lenovo unreachable'; connection(); });
   try { const cached = JSON.parse(localStorage.getItem('web-tools-now-snapshot')); if (cached?.schemaVersion === 1 && Array.isArray(cached.items)) data = cached; } catch { }
-  window.NowPhone={refresh:()=>{etag='';if(pending){forceAfterPoll=true;return;}return poll();},openSession,snapshot:()=>data};
+  window.NowPhone={refresh:()=>{retrySelectedResult();etag='';if(pending){forceAfterPoll=true;return;}return poll();},openSession,snapshot:()=>data};
   render(); poll();
 })();

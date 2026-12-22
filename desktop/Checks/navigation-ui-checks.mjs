@@ -5,7 +5,7 @@ import {JSDOM,VirtualConsole} from 'jsdom';
 const read = path => readFileSync(new URL(path,import.meta.url),'utf8');
 const html = read('../phone/index.html'), views = read('../phone/views.js');
 const swipe = read('../../lib/kits/swipe-deck.js');
-const names = ['now','usage','errands','computer','files','scripts'];
+const names = ['now','usage','errands','computer','files','models','scripts'];
 let checks = 0;
 const check = (condition,message) => { assert.ok(condition,message); checks++; };
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -49,7 +49,9 @@ async function fixture(hash = '', options = {}) {
   });
   const module = name => ({connection(){},setActive(value){activations.push([name,value]);}});
   w.NowComputer=module('computer');w.NowDevices=module('devices');w.NowErrands={...module('errands'),mount(){}};
-  w.NowRepositories={...module('files'),positionPanels(){positions++;}};w.NowScripts=module('scripts');
+  w.NowRepositories={...module('files'),positionPanels(){positions++;}};
+  w.NowModels=module('models');
+  w.NowScripts=module('scripts');
   w.NowLocalFiles={header(){}};w.TitleTip={close(){}};
   const serviceWorker = new w.EventTarget();
   const registration={update:async()=>{updates++;}};
@@ -76,8 +78,8 @@ async function fixture(hash = '', options = {}) {
 const h = await fixture();
 try {
   const {w,doc,panel}=h;
-  check(h.panels.length===names.length&&h.panels.map(node=>node.dataset.slide).join(',')===names.join(','),'The native strip contains the ordered view panels including Scripts.');
-  check(h.panels.every(node=>node.parentElement===h.track&&!node.hidden),'All slides stay mounted in the same track without display:none removing their layout.');
+  check(h.panels.length===names.length&&h.panels.map(node=>node.dataset.slide).join(',')===names.join(','),'The native strip contains Models and Scripts in order.');
+  check(h.panels.every(node=>node.parentElement===h.track&&!node.hidden),'All six slides stay mounted in the same track without display:none removing their layout.');
   check([...doc.querySelectorAll('#view-menu [data-view]')].map(node=>node.dataset.view).join(',')===names.join(','),'The title menu contains the same destinations as the deck.');
   check(typeof w.NowViews.setView==='function'&&typeof w.NowViews.scrollPosition==='function'&&typeof w.NowViews.scrollTo==='function','Navigation exposes explicit view and panel-scroll methods.');
   w.NowViews.scrollTo(240);w.NowViews.scrollTo(170,'usage');w.NowViews.scrollTo(95,'files');
@@ -229,4 +231,14 @@ try {
   check(!contextual.errors.length,'Contextual navigation does not cause browser or script errors.');
 } finally {contextual.dom.window.close();}
 
+const localModel=await fixture('#view=models&model=living-room&preset=end');
+try {
+  const {w}=localModel;
+  check(w.NowViews.current()==='models'&&localModel.activations.some(([id,active])=>id==='models'&&active),'A Models bookmark activates its local renderer lifecycle.');
+  w.NowViews.setView('now');localModel.frames();
+  check(localModel.activations.some(([id,active])=>id==='models'&&!active),'Leaving Models deactivates its renderer.');
+  w.NowViews.setView('models');localModel.frames();
+  const modelRoute=new URLSearchParams(w.location.hash.slice(1));
+  check(modelRoute.get('model')==='living-room'&&modelRoute.get('preset')==='end','Returning to Models preserves the selected local model and camera preset.');
+} finally {localModel.dom.window.close();}
 console.log(`${checks} navigation interaction checks passed.`);

@@ -81,7 +81,11 @@ The browser button opens Web Tools, or the selected Bridge page at the configure
 
 ## Reading activity
 
-Local activity updates every two seconds. Errands and cloud session records fetch separately every thirty seconds, so a slow network request does not stall local sessions. App process detection runs every ten seconds. Updates preserve selected errands and scroll position. The status stays steady during background polling; a thin loading indicator appears only for a slow initial load or Web Tools navigation. Hover over Live to see scan and synchronization timings.
+Studio checks local activity every two seconds. Errands and cloud session records normally refresh every thirty seconds. Hover over the activity strip's status to see the last successful update for each feed. If a local writer is busy, the next automatic attempt is due after five seconds. Repeated conflicts increase that delay to thirty seconds.
+
+**Now** counts working local and cloud sessions separately. **Open** also includes quiet sessions, claimed errands and arriving replies. Select **Hide details** to expand the list. Selecting a row opens the details again.
+
+**Bridge** shows the time of the saved observation when activity goes stale. **Retry** reads the latest observation from the local service. Tap the connection label for individual feed status and the separate remote refresh action. Saved errand reports include links to available output files. In **Models**, choose Front, Side or Plan, or select **Reset view** to restore the initial 3D view.
 
 ## Private phone view (Web Tools Bridge)
 
