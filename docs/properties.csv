@@ -274,6 +274,7 @@ hook-events,basis,recorded,,value,column,yes,changelog;package,,label,"how the r
 map-tabs,gloss,recorded,,value,column,yes,,,value,"what the rows at this address are, in one sentence, never what the reader can do with them; listed with every other in the Overview, the Map's front door, and opening the address's own Sources and methods panel"
 map-tabs,refs,recorded,,counted,list,no,,,locator,"the description's links: phrase=path pairs, each phrase a verbatim span of the gloss and each path the file or folder (ending in /) it opens"
 map-tabs,narrative,recorded,,value,column,yes,,,value,"what the tab shows and where its data comes from, in a few sentences; the account the component's description carried until 2026-09-28"
+map-tabs,opener,recorded,,none,column,yes,,figures,value,"the diagram the tab opens with, a key into docs/figures.csv, drawn first in the tab below only its own controls; blank where the tab opens with none"
 doc-overlap-docs,sha,computed,python/doc-overlap.py,value,column,yes,,,value,first 12 hex digits of sha256 over the file as scanned; a file that no longer hashes to it has stale offsets
 doc-overlap-docs,prose_words,computed,python/doc-overlap.py,value,column,yes,,,value,"words in the file's analyzed prose passages (headings, code and tables excluded), the denominator of its passage share; not docs.csv's words, which counts the whole file"
 doc-overlap-docs,passages,computed,python/doc-overlap.py,value,column,yes,,,value,how many passages the file was cut into
