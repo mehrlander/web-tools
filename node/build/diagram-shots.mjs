@@ -87,6 +87,8 @@ const RECIPES = {
   // shot there is cut at the pane's height.
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
   'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
+  // A skill's process is in the card of a picked skill.
+  'map-skill-process': { query: 'view=map&tab=skills&skill=facets', wait: 11000 },
   'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
   'usage-compactions-scatter': { why: LIVE },
   'brief-cost-sparkline': { why: LIVE },
