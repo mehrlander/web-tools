@@ -5,6 +5,13 @@
 // completeness check (question 3, option C) runs the other way: every
 // function, getter or method under lib/ whose name ends in Svg has a row
 // naming it in its file, or is listed in NOT_DIAGRAMS with the reason.
+//
+// A row's `drawn` says whether a view draws the diagram. A drawn diagram
+// carries data-diagram="<id>" on its outermost element, which is how the shot
+// script (node/build/diagram-shots.mjs) and a look link find it, so the two are
+// held to each other: every drawn row's id is on an element, and every
+// data-diagram value is a row's id. A diagram added with the attribute and no
+// row fails here whatever its function is called, which the Svg scan misses.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,4 +66,32 @@ test('every Svg function, getter or method under lib/ has a figure row or a stat
   assert.deepEqual(missing, [], 'add a row to docs/figures.csv, or a reason to NOT_DIAGRAMS, for each');
   const stale = Object.keys(NOT_DIAGRAMS).filter(n => !names.includes(n));
   assert.deepEqual(stale, [], 'NOT_DIAGRAMS names a definition the scan no longer finds');
+});
+
+// Every file a view's markup can come from: lib/, the app shell and the pages.
+const MARKUP = [...jsFiles('lib'), path.join('app', 'index.html'),
+  ...readdirSync(path.join(repoRoot, 'pages')).filter(f => f.endsWith('.html')).map(f => path.join('pages', f))];
+
+test('every figure row says whether a view draws it', () => {
+  for (const r of ROWS) assert.match(r.drawn, /^(yes|no)$/, `${r.id}: drawn is yes or no`);
+});
+
+test('every drawn figure carries data-diagram, and every data-diagram names a row', () => {
+  const ids = new Set(ROWS.map(r => r.id));
+  const tagged = new Set(), unknown = [];
+  for (const f of MARKUP) {
+    const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    if (!src.includes('data-diagram')) continue;
+    // A literal value, in markup or in a setAttribute call.
+    for (const m of src.matchAll(/(?<!:)data-diagram(?:=\\?"|',\s*')([a-z0-9-]+)/g)) {
+      if (ids.has(m[1])) tagged.add(m[1]); else unknown.push(f + ': ' + m[1]);
+    }
+    // A value chosen in code: the id, quoted, in a file that sets the attribute.
+    for (const id of ids) if (src.includes(`'${id}'`)) tagged.add(id);
+  }
+  assert.deepEqual(unknown, [], 'data-diagram names an id docs/figures.csv does not hold');
+  const untagged = ROWS.filter(r => r.drawn === 'yes' && !tagged.has(r.id)).map(r => r.id);
+  assert.deepEqual(untagged, [], 'a drawn row has no data-diagram element; tag it, or set drawn to no');
+  const idle = ROWS.filter(r => r.drawn === 'no' && tagged.has(r.id)).map(r => r.id);
+  assert.deepEqual(idle, [], 'a row marked not drawn is on an element; set drawn to yes');
 });
