@@ -103,7 +103,10 @@
       // A fresh element each time: Alpine cannot re-initialise a tree it
       // already owns (inquiry.html's note).
       mount() {
-        window.__matterTarget = { id: this.id, onMeta: (m) => { document.title = m.title + ' · Matter'; } };
+        // On its own, the head links to the same matter in the app (Matters.page);
+        // framed in the app's page area it is already there.
+        let framed = true; try { framed = window.self !== window.top; } catch (e) {}
+        window.__matterTarget = { id: this.id, appLink: !framed, onMeta: (m) => { document.title = m.title + ' · Matter'; } };
         this.$nextTick(() => {
           const old = document.getElementById('mount');
           const el = document.createElement('div');
