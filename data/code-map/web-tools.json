@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11245418,
-   "gz": 3273681,
+   "raw": 11245651,
+   "gz": 3273767,
    "files": 223,
-   "cached": 11197579,
+   "cached": 11197812,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12487326,
-   "gz": 3667722,
+   "raw": 12487559,
+   "gz": 3667806,
    "files": 265,
-   "cached": 12438737,
+   "cached": 12438970,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3519680,
-    "gz": 1131929,
+    "raw": 3519913,
+    "gz": 1132022,
     "files": 90
    }
   },
@@ -402,8 +402,8 @@
    "tests": 111,
    "boot": "loader",
    "reach": {
-    "raw": 3457049,
-    "gz": 1110975,
+    "raw": 3457282,
+    "gz": 1111068,
     "files": 84
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5401936,
-    "gz": 1730321,
+    "raw": 5402169,
+    "gz": 1730414,
     "files": 124
    },
    "routes": [
@@ -2549,7 +2549,7 @@
    "family": "loader",
    "lines": 261,
    "bytes": 11907,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 12243,
@@ -5666,17 +5666,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 360,
-   "bytes": 19251,
+   "lines": 363,
+   "bytes": 19481,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 19705,
-     "gz": 7289
+     "raw": 19938,
+     "gz": 7382
     },
     "lib": {
-     "raw": 19705,
-     "gz": 7289
+     "raw": 19938,
+     "gz": 7382
     }
    }
   },
@@ -15245,8 +15245,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11190183,
-    "gz": 3378155,
+    "raw": 11190416,
+    "gz": 3378248,
     "files": 222
    }
   },

@@ -195,14 +195,14 @@ test('dist/view-models.json is the declarations, and the bundles carry no litera
 });
 
 // The kit in a bare vm, as node/test/view-declarations.test.mjs boots it.
-function boot() {
+function boot(gh) {
   const listeners = {};
   const document = {
     addEventListener: (t, f) => (listeners[t] ||= []).push(f),
     dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
   };
   class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document };
+  const window = { document, gh };
   vm.runInContext(read('lib/kits/view-declarations.js'), vm.createContext({ window, document, CustomEvent, Date, Promise, console, URL }));
   return window.ViewDeclarations;
 }
@@ -272,6 +272,19 @@ test('a failed read of the built file is not made again until asked', async () =
   E.loadModels(slow); E.loadModels(slow);
   await Promise.resolve();
   assert.equal(reads, 1, 'calls made while a read is out share it');
+});
+
+// lib/gh-auth.js opens the Token page on a 401 or 403 unless the read was made
+// with `quiet`. The About tab states a failed read of the built file itself,
+// so that read is an optional one and has to say so.
+test('the loader\'s read of the built file is quiet, so a refusal leaves the reader on their view', async () => {
+  const seen = [];
+  const D = boot({ get: async (p, opts) => { seen.push({ p, quiet: opts?.quiet }); throw Object.assign(new Error('HTTP 401'), { status: 401 }); } });
+  assert.equal(await D.loadModels(), false);
+  assert.equal(D.modelsFailed(), true);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].p, JSON_OUT);
+  assert.equal(seen[0].quiet, true, 'window.gh.get was called without { quiet: true }');
 });
 
 test('fetched() marks each declared source fetched, none, untold or browser', () => {
