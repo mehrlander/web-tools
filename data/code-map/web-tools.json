@@ -469,7 +469,7 @@
    "family": "pages:prebuild",
    "lines": 121,
    "bytes": 5139,
-   "tests": 1,
+   "tests": 2,
    "boot": "prebuild",
    "reach": {
     "raw": 1848775,
@@ -1938,7 +1938,7 @@
    "family": "alpineComponents/matter-brief",
    "lines": 418,
    "bytes": 27976,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "lib": {
      "raw": 28969,
@@ -2817,7 +2817,7 @@
    "family": "alpineComponents/fab",
    "lines": 247,
    "bytes": 12422,
-   "tests": 34,
+   "tests": 35,
    "bundle": {
     "app": {
      "raw": 12713,
@@ -3417,7 +3417,7 @@
    "family": "kits/doc-*",
    "lines": 153,
    "bytes": 8012,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 8201,
@@ -4119,7 +4119,7 @@
    "family": "shared:both",
    "lines": 130,
    "bytes": 7621,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 7783,
@@ -4803,7 +4803,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 15221,
@@ -5739,7 +5739,7 @@
    "family": "shared:both",
    "lines": 79,
    "bytes": 3589,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 3701,
@@ -5956,7 +5956,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 85,
+   "tests": 86,
    "bundle": {
     "app": {
      "raw": 10654,
