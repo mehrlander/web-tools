@@ -102,6 +102,43 @@ test('a destroyed Matters part leaves no listener on the window', async () => {
   }
 });
 
+// The docket row's copy button (as the Docs view's Held list has it) puts a
+// plain-text reference to the matter's held edits on the clipboard, and the
+// tap neither shows the matter nor opens a tip.
+test('a docket row copies a reference to its held edits without showing the matter', async () => {
+  const { host, d } = await mount();
+  const wasGH = window.GH, wasCopy = window.copy;
+  const copied = [];
+  try {
+    window.copy = (t) => copied.push(t);
+    window.Matters = { list: async () => [{ id: 'm1', title: 'Say what a hold is', why: 'Why', status: 'open', updated: '2026-12-15',
+                                            releases: [{ id: 'r-a' }, { id: 'r-b' }] }],
+                       href: () => '#docs', page: () => 'https://x.test/matter#id=m1', edits: () => null };
+    window.GH = class { async get() { return { text: '' }; } };
+    window.DocReleases = { list: async () => [
+      { id: 'r-a', status: 'held', file: 'mehrlander/web-tools:docs/a.md' },
+      { id: 'r-b', status: 'held', new: true, file: 'mehrlander/web-tools:docs/b.md' },
+    ], href: (r) => 'https://x.test/docs#rel=' + r.id };
+    window.WordCounts = { edits: () => [{ edit: 1, added: 2, removed: 1 }] };
+    window.MatterDocket.clear();
+    d._savedToken = () => 'token';
+    let shown = 0; d.recentGoPage = () => { shown++; };
+    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(4);
+    const part = host.querySelector('[data-fab-floor-part="matters"]');
+    const btn = part.querySelector('[data-fab-matter="m1"] [data-fab-matter-copy]');
+    assert.ok(btn, 'the row has a copy button');
+    assert.equal(btn.tagName, 'BUTTON');
+    assert.equal(btn.getAttribute('data-title-tip'), 'Copy reference to these edits');
+    btn.click(); await tick(2);
+    assert.deepEqual(copied, ['Say what a hold is\nhttps://x.test/matter#id=m1\n'
+      + '- mehrlander/web-tools:docs/a.md · r-a · https://x.test/docs#rel=r-a\n'
+      + '- mehrlander/web-tools:docs/b.md (new document) · r-b · https://x.test/docs#rel=r-b']);
+    assert.equal(shown, 0, 'the tap does not show the matter');
+    assert.ok(btn.querySelector('i').classList.contains('ph-check'), 'the button shows it copied');
+    assert.equal(btn.getAttribute('data-title-tip'), 'Copied');
+  } finally { window.copy = wasCopy; delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
+});
+
 test('a page that cannot load the file says so in the box', async () => {
   const { host, d } = await mount();
   const was = window.__floorParts.matters;
