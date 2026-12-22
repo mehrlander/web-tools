@@ -70,7 +70,7 @@ const FIRST = (n, id, at, then) => [
 ].join('\n');
 const SECOND = [
   'Check-in, second of two, and the last. The owner has not written since the first. This turn is automatic. Spend at most four model calls on it.',
-  '1. Write a recap for a reader coming back cold: how the session started, what waits on the owner as one question per decision, and where to pick up.',
+  '1. Write a recap for a reader coming back cold: how the session started, what waits on the owner as one question per decision, and where to pick up. Give each question a link to where it is answered or judged: its user call, doc hold, inquiry or pull request, else a look link or a rendered page.',
   '2. Close the session out: write a pick-up point wherever one is missing, such as an open pull request\'s guide; unsubscribe from every pull request this session is subscribed to; and arm no further check-in.',
   '3. Close with the caption and one closing state, and say that this is the second and last check-in.',
 ].join('\n');
@@ -800,6 +800,86 @@ test('a program\'s standing session is armed, and its due check-ins go onward wi
       assert.equal(s.sent(quoted(said)), '');
     }
   } finally { s.done(); }
+});
+
+// ── A passed role, and a role held past its interval ───────────────────────
+
+test('a due check-in read by an earlier holder of a role ends the practice with the wind-down words', () => {
+  const s = scratch();
+  try {
+    const manifest = path.join(repoRoot, 'node/test/fixtures/standing-manifest.json');
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01EarlierBach001', WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
+    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
+      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    assert.equal(s.sent(quoted(asked)), '');
+    const read = (ms) => s.run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    assert.match(read(20 * MIN), /^This check-in is early/, 'an early read is moved as any other is');
+    assert.equal(s.sent(quoted(read(20 * MIN))), '');
+    const said = read(55 * MIN + 30_000);
+    assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
+      'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
+      'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
+      'If you have already sent the brief, do not send it again; only forward what your children send. ' +
+      'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
+      'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
+      'Start no new work for the role. This check-in is the last for this session: arm no further check-in.');
+    assert.doesNotMatch(said, /send_later/);
+    assert.equal(s.state().trigger, undefined, 'and no check-in is left pending');
+  } finally { s.done(); }
+});
+
+test('a due check-in read by a holder past seven days carries one reminder line naming the title', () => {
+  const home = scratch();
+  try {
+    const DAY = 24 * 60 * MIN;
+    const manifest = path.join(home.dir, 'manifest.json');
+    const held = (ms) => writeFileSync(manifest, JSON.stringify({
+      standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(ms) }],
+      programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_01HolderCode0001' }] }));
+    // One armed check-in, read when due, in a session of its own.
+    const due = (session) => {
+      const s = scratch();
+      try {
+        const env = { CLAUDE_CODE_REMOTE_SESSION_ID: session, WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
+        const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
+          { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+        assert.equal(s.sent(quoted(asked)), '');
+        return s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+          tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+      } finally { s.done(); }
+    };
+    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. A fresh session titled “🎼 Bach” takes the role\.»$/;
+    held(9 * DAY + 60 * MIN);
+    const said = due('cse_01HolderBach0001');
+    assert.match(said, /^Check-in, first of two\./);
+    assert.match(said, REMINDER);
+    assert.equal(said.split('\n').filter(l => /reminder for the owner/.test(l)).length, 1);
+    held(6 * DAY);
+    assert.doesNotMatch(due('cse_01HolderBach0001'), /reminder for the owner/, 'not before the interval');
+    held(9 * DAY);
+    assert.doesNotMatch(due('cse_01SomeWorker0001'), /reminder for the owner/, 'not in a session that holds no role');
+    assert.doesNotMatch(due('cse_01HolderCode0001'), /reminder for the owner/, 'not for a holder whose entry has no since');
+    assert.match(due('cse_01HolderCode0001'), /^Check-in \d+ of this program's standing session\./);
+  } finally { home.done(); }
+});
+
+test('the decision for a passed role and for a reminder: retired replaces a due instruction, the reminder follows one', () => {
+  const now = Date.parse('2026-11-16T20:15:00Z') / 1000;
+  const [early, retired, first, second, onward, duplicate] = rules([
+    ['decide', ['A', 'A', 20, 0, 'B', now, null, null, '', false, 'WIND', ' NAG']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, null, '', false, 'WIND', null]],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, null, '', false, null, ' NAG']],
+    ['decide', ['A', 'A', 60, 1, 'B', now, null, null, '', false, null, ' NAG']],
+    ['decide', ['A', 'A', 60, 3, 'B', now, null, null, '', true, null, ' NAG']],
+    ['decide', ['A', 'B', 60, 0, 'C', now, null, null, '', false, 'WIND', ' NAG']],
+  ]);
+  assert.equal(early[0], 'early');
+  assert.doesNotMatch(early[1], /WIND|NAG/);
+  assert.deepEqual(retired, ['retired', 'WIND']);
+  assert.deepEqual([first[0], second[0], onward[0]], ['first', 'second', 'onward']);
+  for (const [, text] of [first, second, onward]) assert.ok(text.endsWith(' NAG'));
+  assert.equal(duplicate[0], 'duplicate');
 });
 
 // ── A standing instruction, and a standing session's inquiry steps ─────────

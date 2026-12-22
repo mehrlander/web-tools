@@ -1,0 +1,72 @@
+{
+  "schema": "flow/1",
+  "title": "tend",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/tend/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "tend",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "reassess",
+      "actor": "skill",
+      "label": "Reassess",
+      "gloss": "Reread each open finding.",
+      "more": "`findings.py check` lists them, each with the subjects that changed since its last update. Pull request updates and branch pushes come from web-tools-private's `state/activity.json`. File commits come from the checkouts beside web-tools-private. `check` names any checkout too shallow to read. Reply with `findings.py update` where a finding changed, or where a subject changed and the finding still holds (`\"finding\": {}` confirms it). Send `subjects` and `evidence` whole: an update replaces every field it includes.",
+      "artifacts": [
+        {
+          "kind": "script",
+          "label": "findings.py check",
+          "path": "skills/tend/findings.py"
+        },
+        {
+          "kind": "data",
+          "label": "state/activity.json",
+          "path": "state/activity.json",
+          "repo": "mehrlander/web-tools-private"
+        }
+      ]
+    },
+    {
+      "id": "select",
+      "actor": "skill",
+      "label": "Select",
+      "gloss": "`findings.py candidates` lists what mechanical signals raise.",
+      "more": "It marks a candidate covered when a finding names its branch or pull request. It marks a covered one for reassessment when that subject changed after the finding's last update. Give a settled finding that needs work again `status: \"open\"` and a new `next`. Each subject section below adds its own signals."
+    },
+    {
+      "id": "investigate",
+      "actor": "skill",
+      "label": "Investigate",
+      "gloss": "Investigate each candidate not marked covered until the conclusion would survive the owner's first question."
+    },
+    {
+      "id": "write",
+      "actor": "skill",
+      "label": "Write",
+      "gloss": "Write one finding per conclusion with `findings.py add`: its subjects, why it matters, a next step concrete enough to execute, and evidence.",
+      "more": "Prepare a step that needs the owner's word, such as closing a pull request, for the list in step 6. For a next step that is new work, rather than landing work that exists, ask in the reply whether to file it as a task or drop it; either answer settles the finding. Name as subjects the files the conclusion rests on, including those outside the work. One example is main's copy of a file the work was compared against. Name the narrowest file that holds the claim."
+    },
+    {
+      "id": "act",
+      "actor": "skill",
+      "label": "Act",
+      "gloss": "Act on each subject's Act tier.",
+      "more": "Record a step done on the finding it advanced (`findings.py update`, `did`, and the step that remains); it settles only once no next step remains."
+    },
+    {
+      "id": "reply",
+      "actor": "skill",
+      "label": "Reply",
+      "gloss": "Reply with what the pass did and its sidesteps: where the work did something other than what the owner asked.",
+      "more": "List each step that needs the owner's word with its recommendation and, for a pull request, a link to its branch view, and offer one answer that accepts every recommendation."
+    }
+  ]
+}

@@ -435,3 +435,20 @@ test('a matter row\'s edit excerpts read as text, not Markdown', () => {
   assert.equal(line.text, 'mehrlander/wa-bills is the bills & docs repo.');
   assert.match(line.html, /^<code [^>]*>mehrlander\/wa-bills<\/code> is the bills &amp; docs repo\.$/, 'code is set as code, the rest escaped');
 });
+
+test('Docs facets support exclusion filtering, badges, and keeping filtered ungrouped facets visible', async () => {
+  data.setPick('repo', '');
+  data.setPick('held', 'held');
+  data.setBy(['folder']);
+  await tick();
+  data.excludeGroup('repo', 'acme/other');
+  await tick();
+  assert.equal(data.picks.repo, '!acme/other');
+  assert.equal(data.facetBadge('repo'), '1/2');
+  assert.ok(data.filteredUngrouped().includes('repo'));
+  assert.ok(!data.shown.some((r) => r.repo === 'acme/other'));
+  data.setPick('repo', '');
+  await tick();
+  assert.equal(data.facetBadge('repo'), '');
+  assert.ok(!data.filteredUngrouped().includes('repo'));
+});

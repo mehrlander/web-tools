@@ -34,6 +34,10 @@ let ACCOUNT = [];
 // Every .web-tools.json write this suite provokes: [repo, config, message].
 let WRITES = [];
 let SAVE_ERROR = null;
+// A read of a repo's .web-tools.json that fails for a reason other than 404,
+// and the opts each save was given.
+let READ_ERROR = null;
+let SAVE_OPTS = [];
 
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -42,14 +46,16 @@ class FakeGH {
   async get(name) {
     if (name === 'state/configs.json') return { text: JSON.stringify(CONFIGS) };
     if (name === '.web-tools.json') {
+      if (READ_ERROR) throw READ_ERROR;
       const cfg = CONFIGS.repos[this.repo]?.config;
-      if (cfg) return { text: JSON.stringify(cfg) };
+      if (cfg) return { text: JSON.stringify(cfg), sha: 'sha-' + this.repo };
     }
-    throw new Error('404');
+    throw Object.assign(new Error('404'), { status: 404 });
   }
-  async save(name, obj, message) {
+  async save(name, obj, message, opts) {
     if (SAVE_ERROR) throw SAVE_ERROR;
     WRITES.push([this.repo, obj, message]);
+    SAVE_OPTS.push(opts);
   }
   async ls() { throw new Error('404'); }
   async req(path) {
@@ -78,13 +84,16 @@ const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
+// Every toast the component raises, so a failure can be seen to be reported.
+const TOASTS = [];
+Alpine.store('toast', (icon, msg, cls) => { TOASTS.push({ icon, msg, cls }); });
 
 // One member, and five that are not. Push dates descend in file order so the
 // newest-first sort is visible rather than incidental.
@@ -187,17 +196,14 @@ test('a member holds a card, never also a row', async () => {
   assert.ok(!repos.unfiledRepos.some(r => r.repo === 'me/tools'), 'and is not in the rows');
 });
 
-test('only the undecided group is open; the settled two fold away', async () => {
+test('Unfiled is one list in standing order, each row naming its standing', async () => {
   await loadWith();
-  const [open, aside, retired] = repos.unfiledSections;
-  assert.equal(repos.unfiledShown(open), true);
-  assert.equal(repos.unfiledShown(aside), false);
-  assert.equal(repos.unfiledShown(retired), false);
-  repos.toggleUnfiled(retired);
-  assert.equal(repos.unfiledShown(retired), true);
-  // The always-open group has no toggle to press.
-  repos.toggleUnfiled(open);
-  assert.equal(repos.unfiledShown(open), true);
+  assert.deepEqual(plain_(repos.unfiledList.map(r => [r.repo, repos.standingOf(r).label])), [
+    ['me/recent', 'Undecided'], ['me/older', 'Undecided'], ['me/oldest', 'Undecided'],
+    ['me/aside', 'Set aside'], ['me/retired', 'Retired'],
+  ]);
+  assert.deepEqual(plain_(repos.paneTabs.map(t => [t.k, t.count])),
+    [['members', repos.entries.length], ['unfiled', 5], ['hidden', repos.hiddenEntries.length]]);
 });
 
 test('archived outranks the config read: a repo can be both, and reads as Retired', async () => {
@@ -218,10 +224,10 @@ test('set aside writes conventions:optout to the REPO, and moves the row at once
   assert.equal(cfg.conventions, 'optout');
   assert.match(message, /optout/);
 
-  // Optimism: the row moves before the config cache has heard about it, and the
-  // group it moved into opens so the row is not merely gone.
+  // Optimism: the row's standing changes before the config cache has heard
+  // about it, and the row stays in the one list.
   assert.equal(repos.unfiledState(row), 'aside');
-  assert.equal(repos.unfiledOpen.aside, true);
+  assert.equal(repos.standingOf(row).label, 'Set aside');
   assert.ok(groups().find(([k]) => k === 'aside')[1].includes('me/older'));
 });
 
@@ -234,6 +240,37 @@ test('set aside merges into an existing config rather than replacing it', async 
   // object whose prototype is not the Node realm's and deepEqual reports "same
   // structure but not reference-equal" on a correct merge.
   assert.deepEqual(plain_(cfg), { note: 'keep me', icon: 'ph-star', conventions: 'optout' });
+});
+
+test('a failed config read stops set aside before any write, and says so', async () => {
+  // Saving after a read that failed for any reason but a 404 would replace the
+  // repo's whole manifest with the patch alone; the store's retry refetches the
+  // sha, so the stub would land.
+  await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me', icon: 'ph-star' } });
+  const row = repos.unfiledRepos.find(r => r.repo === 'me/older');
+  delete repos.unfiledMoved['me/older'];   // an earlier test's move is shared state
+  WRITES = []; TOASTS.length = 0;
+  READ_ERROR = Object.assign(new Error('GitHub Error 502'), { status: 502 });
+  try { await repos.setAside(row); } finally { READ_ERROR = null; }
+  assert.deepEqual(WRITES, [], 'nothing was written');
+  assert.notEqual(repos.unfiledState(row), 'aside', 'the row did not move');
+  assert.ok(TOASTS.some(t => /could not read \.web-tools\.json/.test(t.msg)), 'the failure is shown');
+});
+
+test('set aside saves strictly under the sha it read, and a missing config is created', async () => {
+  await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me' } });
+  WRITES = []; SAVE_OPTS = [];
+  await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/older'));
+  assert.equal(SAVE_OPTS[0]?.sha, 'sha-me/older');
+  assert.equal(SAVE_OPTS[0]?.strict, true, 'a newer commit fails the save instead of being replaced');
+  delete repos.unfiledMoved['me/older'];
+
+  await loadWith();
+  WRITES = []; SAVE_OPTS = [];
+  await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
+  assert.equal(WRITES.length, 1, 'a 404 is the one failed read that starts from an empty config');
+  assert.equal(SAVE_OPTS[0]?.sha, undefined);
+  delete repos.unfiledMoved['me/recent'];
 });
 
 test('the optimistic move survives the reload it triggers, then retires itself', async () => {
@@ -328,8 +365,9 @@ test('a satellite folds into Satellites, out of Unfiled, with its parent named a
       ['aside',      ['me/aside']],
       ['retired',    ['me/retired']],
     ], 'a satellite outranks archived, since a store of fetched files may well be archived read-only');
-    const sec = repos.unfiledSections.find(s => s.key === 'satellites');
-    assert.equal(repos.unfiledShown(sec), false, 'the settled group folds');
+    assert.deepEqual(plain_(repos.unfiledList.map(r => repos.standingOf(r).label)),
+      ['Undecided', 'Undecided', 'Satellite', 'Satellite', 'Satellite', 'Set aside', 'Retired'],
+      'one list, each row naming its standing');
     const row = (n) => repos.unfiledRepos.find(r => r.repo === n);
     assert.equal(repos.satelliteOf(row('me/older')), 'tools');
     assert.equal(repos.satelliteOf(row('me/re-pdfs')), 'tools › Re');

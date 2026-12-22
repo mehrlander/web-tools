@@ -2,7 +2,7 @@
 // a space of its own, at ?view=program&program=<name>. It was a page inside the
 // Map's Programs tab until 2026-11-18, and these checks moved with it from
 // map-research.test.mjs: the masthead, the tabs and which of them a program
-// gets, the count each carries as a badge, the charter's Areas table, the
+// gets, the count each carries as a badge, the charter's Plots table, the
 // commits joined by sha, the open inquiries naming the program, the notes on the
 // charter, the measures drawn in their tab, and the signed-out read limits.
 // Also window.Programs, the one reading of a declaration that the Map's list,
@@ -225,8 +225,7 @@ window.GH = class {
     if (file.startsWith('progress/') && this.opts.repo === 'mehrlander/web-tools-private' && progressFiles[file])
       return { text: JSON.stringify(progressFiles[file]) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
-    // A charter not yet recut to plots: its Areas table stands in.
-    if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
+    if (file === 'programs/wide/README.md') return { text: ['## Plots', '', '| Plot | Covers |', '| --- | --- |',
       ...Array.from({ length: 5 }, (_, i) => `| A${i} | [one](../../docs/a${i}.md) and [two](../../docs/b${i}.md) |`)].join('\n') };
     const e = new Error('Not found'); e.status = 404; throw e;
   }
@@ -290,6 +289,16 @@ test('a program declared in web-tools-private keeps the talk at its charter\'s o
   assert.deepEqual([...shaped.rows].map(t => [t.id, t.fragment]), [['c', ''], ['b', 'scope'], ['a', '']]);
   assert.deepEqual(window.Programs.rows([{ repo: old, config: { programs: [{ name: 's', path: 'programs/s' }] } }]), [],
     'a declaration in web-tools is not read');
+});
+
+test('sidebar plots use the declared order and tile icons, including plots without panels', () => {
+  const areas = [{ name: 'Files', icon: 'ph-files' }, { name: 'Code', icon: 'ph-code' }];
+  const [p] = window.Programs.rows([{ repo: window.Programs.HOME, config: { programs: [
+    { name: 'example', path: 'programs/example', areas },
+  ] } }]);
+  assert.deepEqual(Array.from(p.areas, a => [a.name, window.Programs.areaIcon(p, a.name, a)]),
+    [['Files', 'ph-files'], ['Code', 'ph-code']]);
+  assert.deepEqual(Array.from(p.areas, a => data.areaIconOf(p, { label: a.name })), areas.map(a => a.icon));
 });
 
 test('the hub is read at the selected revision, and the page opens on its masthead and Plots', async () => {
@@ -407,9 +416,42 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   assert.equal(page.querySelector('[data-program-brief]'), null);
   assert.ok(shown('[data-program-mission]'), 'back to the tiles under the mission');
 
+  page.querySelector('[data-brief-mode="Brief"]').click(); await frame();
+  data.sfQ = 'x';
+  window.dispatchEvent(new window.CustomEvent('sidebar-plot')); await frame();
+  assert.equal(page.querySelector('[data-program-brief]'), null, 'a sidebar plot returns to the tiles');
+  assert.equal(data.sfQ, '', 'a previous search cannot hide the chosen plot');
+
   const plain = data.rows.find(q => q.name === 'plain');
   await data.loadBrief(plain);
   assert.deepEqual({ ...data.briefOf(plain) }, { state: 'none', brief: null }, 'a program without brief.json has none, and its tab is as it was');
+});
+
+test('the comparison exposes scope, watched paths, measures, reviewers and inquiry navigation', async () => {
+  const opened = [];
+  window.__app.goProgram = (...a) => opened.push(a);
+  const prev = window.__app.programName;
+  try {
+    window.__app.programName = '';
+    await frame();
+    const row = el.querySelector('[data-compare-program="surfacing"]');
+    assert.match(row.textContent, /replies and render links/);
+    const tap = async key => { row.querySelector('[data-compare-metric="' + key + '"]').click(); await frame(); };
+    await tap('watches');
+    assert.deepEqual([...row.querySelectorAll('[x-blob]')].map(a => a.textContent.split('/').pop()), ['CONVERSATION.md', 'showing.py']);
+    await tap('reviewers');
+    assert.match(row.querySelector('[data-compare-detail]').textContent, /owner-proxy/);
+    await tap('measures');
+    row.querySelector('[data-compare-detail] button').click();
+    assert.deepEqual(opened.at(-1), ['surfacing', 'measures']);
+    await tap('inquiries');
+    assert.deepEqual(opened.at(-1), ['surfacing', 'tasks']);
+    assert.deepEqual(unexpected(), []);
+  } finally {
+    delete window.__app.goProgram;
+    window.__app.programName = prev;
+    await settled();
+  }
 });
 
 test('Programs reads a charter cell\'s links, resolves them as repository paths, and matches a commit to an area by path', async () => {
@@ -948,7 +990,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   forms.click(); await frame();
   assert.deepEqual(picks, ['Forms'], 'a tap elsewhere on the tile picks it, by its name');
   assert.ok(forms.hasAttribute('data-picked'));
-  assert.match(forms.className, /@min-\[60rem\]:ring-2/, 'ringed, only where the panel shows');
+  assert.match(forms.className, /(?:^| )ring-2(?: |$)/, 'a linked plot stays visible even without a side panel');
   assert.equal(name.getAttribute('aria-pressed'), 'true');
   const chip = rail.querySelector('[data-rail-chip]');
   assert.equal(chip.dataset.area, 'Forms');
@@ -1108,7 +1150,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.deepEqual(unexpected(), []);
 });
 
-test('a charter without a Plots or Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
+test('a charter without a Plots table gives its first paragraph, and a tab a program lacks falls back', async () => {
   const plain = data.rows.find(p => p.name === 'plain');
   await data.loadCharter(plain);
   const c = data.charterOf(plain);

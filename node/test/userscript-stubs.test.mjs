@@ -181,13 +181,16 @@ test('stubs include @version, versioned @require, and auto-update storage loader
   }
 });
 
-test('app/index.html wires Bridge rail sync status for Safari Userscripts GM storage', () => {
+test('app/index.html wires Bridge registration status and sends missing registrations to Bridge', () => {
   const appHtml = fs.readFileSync(path.join(ROOT, 'app', 'index.html'), 'utf8');
   assert.match(appHtml, /publishBridgeForUserscript/, 'app/index.html must publish Bridge URL to userscript');
   assert.match(appHtml, /data-wt-bridge-url/, 'app/index.html must set data-wt-bridge-url attribute');
   assert.match(appHtml, /data-wt-bridge-synced/, 'app/index.html must read data-wt-bridge-synced confirmation');
   assert.match(appHtml, /data-bridge-gm-status/, 'app/index.html sidebar rail must show Bridge GM sync status pill');
-  assert.match(appHtml, /<a\b[^>]*href="https:\/\/raw\.githubusercontent\.com\/mehrlander\/web-tools\/main\/userscripts\/launcher\.user\.js"[^>]*data-bridge-gm-status="missing"/s, 'Not in GM badge must link directly to launcher.user.js');
+  const missing = appHtml.match(/<a\b[^>]*data-bridge-gm-status="missing"[^>]*>/s)?.[0];
+  assert.ok(missing, 'missing-registration badge must remain actionable');
+  assert.match(missing, /:href="it\.url \|\| null"/, 'registration starts with a visit to the declared Bridge');
+  assert.match(missing, /data-title-tip="Open Bridge with Userscripts enabled/, 'registration guidance names the browser userscript');
 });
 
 
@@ -209,7 +212,7 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
-function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, xhr = null, passGmArg = false, prompt = null, alert = null, autoCheck = false, fetch = null } = {}) {
+function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, gm = null, xhr = null, passGmArg = false, prompt = null, alert = null, autoCheck = false, fetch = null, localBridgeUrl = null, yieldTimeouts = null } = {}) {
   const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
@@ -221,11 +224,19 @@ function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmSt
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
   window.localStorage.setItem('wt_autocheck_updates', autoCheck ? 'true' : 'false');
-  const gmObj = (gmStore || xhr) ? {
+  if (localBridgeUrl !== null) window.localStorage.setItem('wt_bridge_url', localBridgeUrl);
+  if (yieldTimeouts) {
+    const setTimeout = window.setTimeout.bind(window);
+    window.setTimeout = (fn, ms, ...args) => {
+      if (ms === 10000) { yieldTimeouts.push(() => fn(...args)); return 0; }
+      return setTimeout(fn, ms, ...args);
+    };
+  }
+  const gmObj = gm || ((gmStore || xhr) ? {
     getValue: gmStore ? (async k => (gmStore.has(k) ? gmStore.get(k) : null)) : null,
     setValue: gmStore ? (async (k, v) => { gmStore.set(k, v); }) : null,
     xmlHttpRequest: xhr || null,
-  } : null;
+  } : null);
   if (gmObj && !passGmArg) {
     window.GM = gmObj;
   }
@@ -514,11 +525,19 @@ test('Shortcuts slide loads userscripts/links.json, preserves same-tab shortcuts
   }
 });
 
-test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a second FAB, and skips ack without real GM', async () => {
+test('Bridge visit registration reaches Web Tools through closure GM without a second FAB or app-to-GM writes', async () => {
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   const sharedGm = new Map();
 
-  // 1. With real { gm } passed into wtLauncher on Web Tools app origin: yields FAB, syncs attribute -> GM, and confirms back.
+  // The saved address originates in the Bridge visit, independently of the app.
+  const bridgeMount = mountLauncherInJsdom('<!doctype html><html><head><meta name="wt-bridge"></head><body>Bridge</body></html>', {
+    url: 'https://lenovo.fixture.ts.net/', gmStore: sharedGm, passGmArg: true,
+  });
+  await flush();
+  assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+  bridgeMount.dom.window.close();
+
+  // With closure GM on Web Tools, registration is published before yielding UI.
   const wtMount = mountLauncherInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
     url: 'https://mehrlander.github.io/web-tools/app/',
     gmStore: sharedGm,
@@ -528,6 +547,8 @@ test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a se
     assert.equal(wtMount.window.document.getElementById('wt-launcher'), null, 'must not mount duplicate FAB on Web Tools');
     let syncedEvents = 0;
     wtMount.window.addEventListener('wt:bridge-synced', () => { syncedEvents += 1; });
+    await flush();
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), 'https://lenovo.fixture.ts.net/');
     wtMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
     wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
     await flush();
@@ -535,24 +556,32 @@ test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a se
     assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
     assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), 'https://lenovo.fixture.ts.net/');
     assert.ok(syncedEvents >= 1);
+
+    wtMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://different.fixture.ts.net/');
+    wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/', 'an app address cannot overwrite the registration');
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), null, 'a different app address is not acknowledged');
   } finally {
     wtMount.dom.window.close();
   }
 
-  // 2. Without real GM (gm = null and no window.GM): must NOT claim sync confirmation.
+  // Without real GM, ordinary local storage cannot become registration.
   const noGmMount = mountLauncherInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
     url: 'https://mehrlander.github.io/web-tools/app/',
+    localBridgeUrl: 'https://lenovo.fixture.ts.net/',
   });
   try {
     noGmMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
     noGmMount.window.dispatchEvent(new noGmMount.window.Event('wt:bridge-url'));
     await flush();
     assert.equal(noGmMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), null);
+    assert.equal(noGmMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
   } finally {
     noGmMount.dom.window.close();
   }
 
-  // 3. Subsequent off-site page receiving only { gm } (simulating new Function isolation) reads synced Bridge URL.
+  // The off-site launcher still reads its own registered address and keeps its dock.
   const offSiteMount = mountLauncherInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
     url: 'https://example.test/article',
     gmStore: sharedGm,
@@ -561,12 +590,154 @@ test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a se
   try {
     await flush();
     assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(offSiteMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null, 'ordinary third-party pages do not receive a registration attribute');
     const trioLinks = Array.from(offSiteMount.root.querySelectorAll('.dock-trio .dock-link'));
     assert.equal(trioLinks.length, 3, 'all three AI tools must render as labeled dock-link tiles');
     assert.deepEqual(trioLinks.map(el => el.querySelector('span')?.textContent), ['Claude Code', 'Codex', 'Gemini']);
   } finally {
     offSiteMount.dom.window.close();
   }
+});
+
+test('Web Tools cannot promote an app URL or origin-local cache into an absent GM registration', async () => {
+  const gmStore = new Map();
+  const m = mountLauncherInJsdom('<!doctype html><html data-wt-bridge-url="https://app-cache.fixture.ts.net/"><body>Web Tools</body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/', gmStore, passGmArg: true,
+    localBridgeUrl: 'https://local-cache.fixture.ts.net/',
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    m.window.dispatchEvent(new m.window.Event('wt:bridge-registration-request'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(gmStore.has('wt_bridge_url'), false);
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-synced'), null);
+    assert.equal(m.root, null);
+  } finally { m.dom.window.close(); }
+});
+
+test('a standalone prebuild FAB requests registration after the yield observer expires and refreshes on return', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const gmStore = new Map([['wt_bridge_url', 'https://lenovo.fixture.ts.net/']]);
+  const yieldTimeouts = [];
+  const m = mountLauncherInJsdom('<!doctype html><html><head><script type="module">import("https://mehrlander.github.io/web-tools/dist/web-tools.js")</script></head><body><p>A repository page boots later.</p></body></html>', {
+    url: 'https://example.test/repo/page.html', gmStore, passGmArg: true, yieldTimeouts,
+  });
+  try {
+    await flush();
+    assert.ok(m.window.document.getElementById('wt-launcher'));
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
+    assert.equal(yieldTimeouts.length, 1);
+    yieldTimeouts[0]();
+    const fab = m.window.document.createElement('div');
+    fab.setAttribute('x-data', 'fab()');
+    fab.setAttribute('data-web-tools-fab', '');
+    fab.setAttribute('aria-label', 'Note the selected text');
+    m.window.document.body.append(fab);
+    await flush();
+    assert.ok(m.window.document.getElementById('wt-launcher'), 'the expired observer no longer scans page mutations');
+    m.window.dispatchEvent(new m.window.Event('wt:bridge-registration-request'));
+    await flush();
+    assert.equal(m.window.document.getElementById('wt-launcher'), null, 'late normal FAB owns the UI');
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), 'https://lenovo.fixture.ts.net/');
+    const events = [];
+    m.window.addEventListener('wt:bridge-registration', event => events.push(event));
+
+    gmStore.set('wt_bridge_url', '');
+    m.window.dispatchEvent(new m.window.Event('wt:bridge-registration-request'));
+    await flush();
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null, 'reopening the normal FAB observes a clear');
+    assert.ok(events.length > 0 && events.every(event => !('detail' in event)), 'announcements carry no storage or credential payload');
+
+    gmStore.set('wt_bridge_url', 'http://localhost:8787/bridge?discard=1#fragment');
+    m.window.dispatchEvent(new m.window.Event('pageshow'));
+    await flush();
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), 'http://localhost:8787/bridge');
+
+    gmStore.delete('wt_bridge_url');
+    Object.defineProperty(m.window.document, 'visibilityState', { value: 'visible', configurable: true });
+    m.window.document.dispatchEvent(new m.window.Event('visibilitychange'));
+    await flush();
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null, 'returning to the tab observes a remote clear');
+  } finally { m.dom.window.close(); }
+});
+
+test('an unrelated Alpine fab component does not receive registration or displace the userscript launcher', async () => {
+  const m = mountLauncherInJsdom('<!doctype html><html><body><div x-data="fab()"><button>Site actions</button></div></body></html>', {
+    url: 'https://example.test/article', gmStore: new Map([['wt_bridge_url', 'https://lenovo.fixture.ts.net/']]),
+    passGmArg: true,
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.ok(m.window.document.getElementById('wt-launcher'), 'the unrelated component does not own the Web Tools UI');
+    m.window.dispatchEvent(new m.window.Event('wt:bridge-registration-request'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.ok(m.window.document.getElementById('wt-launcher'), 'a request without a Web Tools host does not make the launcher yield');
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
+  } finally { m.dom.window.close(); }
+});
+
+test('an older asynchronous GM read cannot restore a registration after a newer clear', async () => {
+  const pending = [];
+  const m = mountLauncherInJsdom('<!doctype html><html><body>Web Tools</body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/', passGmArg: true,
+    gm: {
+      getValue: key => key === 'wt_bridge_url' ? new Promise(resolve => pending.push(resolve)) : Promise.resolve(null),
+      setValue: async () => {},
+    },
+  });
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  try {
+    await flush();
+    pending.splice(0).forEach(resolve => resolve('https://lenovo.fixture.ts.net/'));
+    await flush();
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), 'https://lenovo.fixture.ts.net/');
+    m.window.dispatchEvent(new m.window.Event('wt:bridge-registration-request'));
+    await flush();
+    const oldRead = pending.shift();
+    m.window.dispatchEvent(new m.window.Event('wt:bridge-registration-request'));
+    await flush();
+    const clearRead = pending.shift();
+    assert.equal(typeof oldRead, 'function');
+    assert.equal(typeof clearRead, 'function');
+    clearRead('');
+    await flush();
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
+    oldRead('https://lenovo.fixture.ts.net/');
+    await flush();
+    assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
+  } finally { m.dom.window.close(); }
+});
+
+test('registration validates saved URLs and respects explicit no-FAB pages', async () => {
+  const cases = [
+    ['javascript:alert(1)', null], ['data:text/plain,secret', null],
+    ['http://outside.example/bridge', null], ['not an address', null],
+    ['https://user:secret@bridge.fixture.ts.net/', null],
+    ['https://bridge.fixture.ts.net/now?discard=1#fragment', 'https://bridge.fixture.ts.net/now'],
+    ['http://127.0.0.1:8787/', 'http://127.0.0.1:8787/'],
+  ];
+  for (const [saved, expected] of cases) {
+    const gmStore = new Map([['wt_bridge_url', saved]]);
+    const m = mountLauncherInJsdom('<!doctype html><html><body><div aria-label="Web-tools panel"></div></body></html>', {
+      url: 'https://example.test/repo/page.html', gmStore,
+    });
+    try {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assert.equal(m.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), expected, saved);
+      assert.equal(gmStore.get('wt_bridge_url'), saved, 'reading a registration does not rewrite it');
+      assert.equal(m.root, null);
+    } finally { m.dom.window.close(); }
+  }
+  const optedOut = mountLauncherInJsdom('<!doctype html><html data-no-fab><body>Web Tools</body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/', gmStore: new Map([['wt_bridge_url', 'https://bridge.fixture.ts.net/']]),
+  });
+  try {
+    optedOut.window.dispatchEvent(new optedOut.window.Event('wt:bridge-registration-request'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(optedOut.root, null);
+    assert.equal(optedOut.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null);
+  } finally { optedOut.dom.window.close(); }
 });
 
 test('sidebar update banner prompts one-tap wrapper reinstall when real GM bridge is missing', async () => {
@@ -644,7 +815,8 @@ test('real generated launcher.user.js stub passes closure GM across fresh instal
   const currentBuild = realBody.match(STAMP)[1];
   const gmStore = new Map();
 
-  // 1. Fresh reinstall ignores older stale cache and still syncs Bridge URL from Web Tools app.
+  // 1. Fresh reinstall ignores older stale cache and publishes the existing GM registration.
+  gmStore.set('wt_bridge_url', 'https://lenovo.fixture.ts.net/');
   gmStore.set('wt_launcher_code', 'window.wtLauncher = () => { window.__ranStaleCache = true; };');
   gmStore.set('wt_launcher_built', '2020-01-01T00:00:00Z');
   const wtMount = await runRealStubInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
@@ -657,6 +829,7 @@ test('real generated launcher.user.js stub passes closure GM across fresh instal
     wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
     await flush();
     assert.equal(gmStore.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), 'https://lenovo.fixture.ts.net/');
     assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), 'https://lenovo.fixture.ts.net/');
   } finally {
     wtMount.dom.window.close();

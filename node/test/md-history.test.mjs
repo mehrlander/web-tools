@@ -12,8 +12,11 @@ import { createHash } from 'node:crypto';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
+// guide-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
 // GH.decode, as gh-api.js answers it: the contents API's base64 as UTF-8.
 window.GH = { decode: (s) => Buffer.from(String(s), 'base64').toString('utf8') };

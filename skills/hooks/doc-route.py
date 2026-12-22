@@ -392,7 +392,7 @@ def text(r, me=None):
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
     for hr in r.get("held_releases") or []:
-        lines.append(f"  held in {hr.get("_dir") or "doc-releases"}/{hr.get('id', '?')}: {hr.get('summary') or hr.get('brief') or ''} (use --replaces {hr.get('id', '?')})")
+        lines.append(f"  held in {hr.get('_dir') or 'doc-releases'}/{hr.get('id', '?')}: {hr.get('summary') or hr.get('brief') or ''} (use --replaces {hr.get('id', '?')})")
     craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"
