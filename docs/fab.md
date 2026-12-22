@@ -56,7 +56,7 @@ Traffic answers the size question in three bands that do not share a unit: BOOT 
 Text reads what the page says, as against Render, Inspect and Traffic, which report how it was delivered. It reads the selection, or the whole page when nothing is selected, in three sections:
 
 - **Figures:** words, sentences, reading time, the longest sentence, and two counts drawn from the house writing rules ([`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md)): em dashes, and file paths written outside a link. The counts read the rendered page.
-- **Retained variants:** alternative wordings from the [Text collection](https://github.com/mehrlander/home/tree/main/projects/text) in `mehrlander/home` whose passage equals the selection exactly, each with its author and kind of edit. The tab lists them for reading. Reading them needs read access to that repository.
+- **Retained variants:** alternative wordings from the Text collection (`projects/text/` in `mehrlander/home`) whose passage equals the selection exactly, each with its author and kind of edit. The tab lists them for reading. Reading them needs read access to that repository.
 - **Registered files:** the files the text names, with what their registry says about each, and a second list of named paths that no registry holds. The tab matches paths against the five registries keyed by path: [`docs.csv`](docs.csv), [`tests.csv`](tests.csv), [`harness.csv`](harness.csv), [`portable.csv`](portable.csv) and [`pages.csv`](../pages/pages.csv).
 
 The tab treats a page as an app when its text runs, the pieces of text between tags, average fewer than 6 words. On an app it withholds those two counts. [`node/test/fab-text.test.mjs`](../node/test/fab-text.test.mjs) checks what each section reports and when the counts are withheld.
@@ -98,10 +98,10 @@ A bottom panel leaves the page above it in view. Its swipeable pages:
 - **New**, each page that an open pull request, or one merged in the last two weeks, changed.
 - **Search**, a search's results. A tapped result opens above the panel.
 - **Files**, one repository's folders, a level at a time.
-- **Threads**, each open inquiry record in web-tools-private's [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries).
-- **Matters**, the open [matters](https://github.com/mehrlander/web-tools-private/tree/main/matters): why each documentation edit awaiting the owner's approval (a doc hold) was made.
+- **Threads**, each open inquiry record in web-tools-private's `inquiries/`.
+- **Matters**, the open matters in web-tools-private's `matters/`: why each documentation edit awaiting the owner's approval (a doc hold) was made.
 - **Standing**, [`pages/standing.html`](../pages/standing.html).
-- **Finds** and **Questions**, the newest 20 entries of web-tools-private's [`lists/finds.json`](https://github.com/mehrlander/web-tools-private/blob/main/lists/finds.json) and [`lists/questions.json`](https://github.com/mehrlander/web-tools-private/blob/main/lists/questions.json).
+- **Finds** and **Questions**, the newest 20 entries of web-tools-private's `lists/finds.json` and `lists/questions.json`.
 - **Stage**, the app's staged files.
 - **Traffic**, below.
 
