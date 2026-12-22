@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11054256,
-   "gz": 3216210,
+   "raw": 11054253,
+   "gz": 3216414,
    "files": 223,
-   "cached": 11006420,
+   "cached": 11006417,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12295721,
-   "gz": 3610259,
+   "raw": 12296161,
+   "gz": 3610615,
    "files": 265,
-   "cached": 12247135,
+   "cached": 12247575,
    "label": "The whole library's pre-build"
   }
  ],
@@ -109,8 +109,8 @@
    "tests": 2,
    "boot": "prebuild",
    "reach": {
-    "raw": 1293895,
-    "gz": 438429,
+    "raw": 1294338,
+    "gz": 438576,
     "files": 26
    }
   },
@@ -154,8 +154,8 @@
    "tests": 39,
    "boot": "prebuild",
    "reach": {
-    "raw": 1246697,
-    "gz": 421760,
+    "raw": 1247140,
+    "gz": 421907,
     "files": 32
    }
   },
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3479675,
-    "gz": 1120051,
+    "raw": 3479672,
+    "gz": 1120297,
     "files": 90
    }
   },
@@ -374,8 +374,8 @@
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 1942315,
-    "gz": 643495,
+    "raw": 1942758,
+    "gz": 643642,
     "files": 47
    }
   },
@@ -388,8 +388,8 @@
    "tests": 2,
    "boot": "prebuild",
    "reach": {
-    "raw": 1808257,
-    "gz": 600083,
+    "raw": 1808700,
+    "gz": 600230,
     "files": 45
    }
   },
@@ -402,8 +402,8 @@
    "tests": 106,
    "boot": "loader",
    "reach": {
-    "raw": 3417044,
-    "gz": 1099097,
+    "raw": 3417041,
+    "gz": 1099343,
     "files": 84
    }
   },
@@ -430,8 +430,8 @@
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 1795944,
-    "gz": 595499,
+    "raw": 1796387,
+    "gz": 595646,
     "files": 45
    }
   },
@@ -472,8 +472,8 @@
    "tests": 1,
    "boot": "prebuild",
    "reach": {
-    "raw": 1811100,
-    "gz": 601076,
+    "raw": 1811543,
+    "gz": 601223,
     "files": 47
    }
   },
@@ -534,8 +534,8 @@
    "tests": 2,
    "boot": "loader",
    "reach": {
-    "raw": 207782,
-    "gz": 70811,
+    "raw": 208225,
+    "gz": 70958,
     "files": 6
    }
   },
@@ -680,8 +680,8 @@
    "tests": 2,
    "boot": "prebuild",
    "reach": {
-    "raw": 971714,
-    "gz": 330787,
+    "raw": 972157,
+    "gz": 330934,
     "files": 23
    }
   },
@@ -711,8 +711,8 @@
    "tests": 34,
    "boot": "prebuild",
    "reach": {
-    "raw": 1990205,
-    "gz": 667967,
+    "raw": 1990648,
+    "gz": 668114,
     "files": 48
    }
   },
@@ -840,8 +840,8 @@
    "tests": 4,
    "boot": "prebuild",
    "reach": {
-    "raw": 1966502,
-    "gz": 658568,
+    "raw": 1966945,
+    "gz": 658715,
     "files": 46
    },
    "reads": [
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5359532,
-    "gz": 1717553,
+    "raw": 5359972,
+    "gz": 1717946,
     "files": 124
    },
    "routes": [
@@ -947,8 +947,8 @@
    "tests": 5,
    "boot": "prebuild",
    "reach": {
-    "raw": 1793036,
-    "gz": 594191,
+    "raw": 1793479,
+    "gz": 594338,
     "files": 44
    }
   },
@@ -961,8 +961,8 @@
    "tests": 2,
    "boot": "prebuild",
    "reach": {
-    "raw": 1018917,
-    "gz": 347177,
+    "raw": 1019360,
+    "gz": 347324,
     "files": 25
    }
   },
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15914,
-   "bytes": 1000975,
+   "lines": 15883,
+   "bytes": 999098,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1023408,
-     "gz": 283760
+     "raw": 1021486,
+     "gz": 283320
     },
     "lib": {
-     "raw": 1023408,
-     "gz": 283760
+     "raw": 1021486,
+     "gz": 283320
     }
    },
    "reads": [
@@ -2400,17 +2400,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1455,
-   "bytes": 100672,
+   "lines": 1462,
+   "bytes": 101242,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 103924,
-     "gz": 23047
+     "raw": 104503,
+     "gz": 23231
     },
     "lib": {
-     "raw": 103924,
-     "gz": 23047
+     "raw": 104503,
+     "gz": 23231
     }
    }
   },
@@ -2526,7 +2526,7 @@
    "family": "loader",
    "lines": 67,
    "bytes": 3495,
-   "tests": 15,
+   "tests": 16,
    "bundle": {
     "lib": {
      "raw": 3589,
@@ -2836,17 +2836,17 @@
    "path": "lib/kits/browser-perf.js",
    "layer": "kit",
    "family": "kits/browser-*",
-   "lines": 150,
-   "bytes": 8273,
+   "lines": 177,
+   "bytes": 9586,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8467,
-     "gz": 3277
+     "raw": 9807,
+     "gz": 3779
     },
     "lib": {
-     "raw": 8467,
-     "gz": 3277
+     "raw": 9807,
+     "gz": 3779
     }
    }
   },
@@ -4400,13 +4400,13 @@
    "path": "lib/kits/pdf.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2424,
-   "bytes": 120536,
+   "lines": 2431,
+   "bytes": 120972,
    "tests": 6,
    "bundle": {
     "lib": {
-     "raw": 123078,
-     "gz": 40697
+     "raw": 123521,
+     "gz": 40844
     }
    }
   },
@@ -6625,9 +6625,9 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 904,
-   "bytes": 51332,
-   "tests": 9,
+   "lines": 919,
+   "bytes": 52052,
+   "tests": 10,
    "invocation": "imported"
   },
   {
@@ -6688,8 +6688,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 103,
-   "bytes": 5615,
+   "lines": 114,
+   "bytes": 6297,
    "tests": 0,
    "invocation": "imported"
   },
@@ -6748,6 +6748,15 @@
    "invocation": "npm:preview"
   },
   {
+   "path": "node/render/route-audit.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 523,
+   "bytes": 27287,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -6762,7 +6771,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 279,
+   "tests": 280,
    "invocation": "imported"
   },
   {
@@ -9242,6 +9251,7 @@
     "node/render/netlog.mjs",
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
+    "node/render/route-audit.mjs",
     "node/render/screenshot.mjs"
    ]
   },
@@ -14692,6 +14702,41 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/boot-stats.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/live-proxy.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/screenshot.mjs",
    "to": "node/build/build.mjs",
    "kind": "calls"
@@ -15054,8 +15099,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10999024,
-    "gz": 3320259,
+    "raw": 10999021,
+    "gz": 3320505,
     "files": 222
    }
   },
