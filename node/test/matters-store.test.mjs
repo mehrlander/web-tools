@@ -122,6 +122,7 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
       const report = join(box, slug + '.txt');
       writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
       assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      JSON.parse(readFileSync(out, 'utf8')).edits?.forEach((e, i) => assert.equal(run(['why', out, String(i + 1), 'Said plainly.']).status, 0));
       git(repo, 'checkout', '--', file);
       return out;
     };
@@ -199,6 +200,7 @@ test('hold --replaces inherits matters; matters, matter assign, matter close and
       const report = join(box, slug + '.txt');
       writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
       assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      JSON.parse(readFileSync(out, 'utf8')).edits?.forEach((e, i) => assert.equal(run(['why', out, String(i + 1), 'Said plainly.']).status, 0));
       git(repo, 'checkout', '--', file);
       return out;
     };
