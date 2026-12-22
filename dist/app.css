@@ -6966,6 +6966,9 @@
   .grid-cols-\[5\.5rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 5.5rem minmax(0,1fr);
   }
+  .grid-cols-\[6\.5rem_minmax\(0\,1fr\)_2\.25rem\] {
+    grid-template-columns: 6.5rem minmax(0,1fr) 2.25rem;
+  }
   .grid-cols-\[7\.5rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 7.5rem minmax(0,1fr);
   }
@@ -9030,6 +9033,12 @@
       background-color: color-mix(in oklab, var(--color-primary) 40%, transparent);
     }
   }
+  .bg-primary\/45 {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+    }
+  }
   .bg-primary\/50 {
     background-color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
@@ -9046,6 +9055,12 @@
     background-color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-primary) 70%, transparent);
+    }
+  }
+  .bg-primary\/75 {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 75%, transparent);
     }
   }
   .bg-rose-100 {
@@ -9144,6 +9159,12 @@
       background-color: color-mix(in oklab, var(--color-success) 30%, transparent);
     }
   }
+  .bg-success\/35 {
+    background-color: var(--color-success);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-success) 35%, transparent);
+    }
+  }
   .bg-success\/60 {
     background-color: var(--color-success);
     @supports (color: color-mix(in lab, red, red)) {
@@ -9211,6 +9232,12 @@
     background-color: var(--color-warning);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-warning) 30%, transparent);
+    }
+  }
+  .bg-warning\/35 {
+    background-color: var(--color-warning);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-warning) 35%, transparent);
     }
   }
   .bg-warning\/40 {
