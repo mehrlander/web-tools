@@ -8522,6 +8522,12 @@
       border-color: color-mix(in oklab,var(--color-secondary) 45%,var(--color-base-100));
     }
   }
+  .border-\[color-mix\(in_oklab\,var\(--color-secondary\)_60\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-secondary);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-secondary) 60%,var(--color-base-100));
+    }
+  }
   .border-\[color-mix\(in_oklab\,var\(--color-success\)_30\%\,transparent\)\] {
     border-color: var(--color-success);
     @supports (color: color-mix(in lab, red, red)) {

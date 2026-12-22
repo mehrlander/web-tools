@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11122015,
-   "gz": 3236872,
+   "raw": 11124115,
+   "gz": 3237405,
    "files": 223,
-   "cached": 11074176,
+   "cached": 11076276,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12363923,
-   "gz": 3630767,
+   "raw": 12366023,
+   "gz": 3631339,
    "files": 265,
-   "cached": 12315334,
+   "cached": 12317434,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1801,17 +1801,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19544,
-   "bytes": 1350570,
+   "lines": 19564,
+   "bytes": 1352497,
    "tests": 35,
    "bundle": {
     "app": {
-     "raw": 1386217,
-     "gz": 360782
+     "raw": 1388186,
+     "gz": 361327
     },
     "lib": {
-     "raw": 1386217,
-     "gz": 360782
+     "raw": 1388186,
+     "gz": 361327
     }
    },
    "reads": [
@@ -3241,17 +3241,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 549,
-   "bytes": 35011,
+   "lines": 550,
+   "bytes": 35141,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 35758,
-     "gz": 11303
+     "raw": 35889,
+     "gz": 11319
     },
     "lib": {
-     "raw": 35758,
-     "gz": 11303
+     "raw": 35889,
+     "gz": 11319
     }
    }
   },
@@ -15180,8 +15180,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11066780,
-    "gz": 3340625,
+    "raw": 11068880,
+    "gz": 3341186,
     "files": 222
    }
   },
@@ -15358,8 +15358,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4815079,
-    "gz": 1455287,
+    "raw": 4817179,
+    "gz": 1455848,
     "files": 92
    }
   },
@@ -15370,8 +15370,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 224187,
-    "gz": 73040,
+    "raw": 224318,
+    "gz": 73056,
     "files": 6
    }
   },
@@ -15382,8 +15382,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2990350,
-    "gz": 953303,
+    "raw": 2990481,
+    "gz": 953319,
     "files": 69
    }
   },
