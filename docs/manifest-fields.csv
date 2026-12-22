@@ -114,6 +114,7 @@ standing[].past,array,session-hook,,no,"The sessions that held the role before t
 standing[].name,string,app,,no,"The entry's key, lowercase. Defaults to the session id."
 standing[].label,string,app,,no,"Display name, where the session index carries no title for the session. Defaults to the name."
 standing[].emoji,string,app,,no,"The glyph drawn beside the label."
+standing[].scope,string,session-hook,,no,"What the role covers, in a sentence. skills/hooks/standing-pass.py prints it to a session that takes the role, which has no program charter to read; without it the script says the manifest gives the role no description."
 stage,object,app,,,A staged-files list and default transfer destinations the repo declares for itself.
 stage.files,array,app,,no,"Bare paths or qualified 'owner/repo[@ref]:path' refs. Seeded into the stage only when it is otherwise empty, so a working set the user built always wins. The app reads it and never writes it back."
 stage.targets,array,app,,no,"Default transfer destinations as 'owner/repo:dir' strings, offered in the Copy-to-repo field."

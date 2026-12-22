@@ -8,11 +8,22 @@ its emoji, a space and its label, and the holder's session carries that title.
 The owner passes a role by starting a session with the role's title;
 standing-sessions.py tells that session at its start to run `take`.
 
-    standing-pass.py take <name> --title "<title>" [--dry-run]
+    standing-pass.py check --title "<title>" [--created <time>] [--parent <id>] [--dry-run]
+    standing-pass.py take <name> --title "<title>" [--created <time>] [--override] [--dry-run]
     standing-pass.py status
 
-TAKE refuses unless <title> is the role's title: the model reads its session's
-title with get_session and passes it here, since a script cannot read one. It
+CHECK is what standing-sessions.py asks a session for at its start. The model
+reads the session's title, created_at and parent_session_id with get_session,
+since a script cannot, and passes them here. Check saves the title and parent
+(standing-sessions.py, TITLE CHECK). A session with a parent, one another
+session created, takes no role by its title and is not asked again; its prompt
+can still tell it to run take. A session with no parent whose title is a
+role's takes that role, as take does.
+
+TAKE refuses unless <title> is the role's title. It also refuses a session that
+is not newer than the holder: one the role's `past` lists, or one whose
+--created time is before the holder's `since`. --override lifts that second
+refusal, to return a role to an earlier session on the owner's word. It
 then reads the manifest at the tip of web-tools-private's main and, unless this
 session already holds the role, makes three changes to the role's entry:
 `session` becomes this session's id, `since` becomes now in UTC, and the
@@ -30,10 +41,12 @@ pushes again, up to ATTEMPTS times. A concurrent edit of the manifest is
 therefore kept, and a concurrent take of the same role is seen on the retry.
 --dry-run prints the change as a diff and pushes nothing.
 
-After a write, take prints the steps the model then carries out, which no
-script can: renaming the previous holder's session and asking it for a brief.
-It also prints the command that updates the session's own checkout, which the
-write leaves as it was and which session-detail-caption.py's standing() reads.
+After a write, take saves the new declarations beside the session's checkout
+(standing-sessions.py, THE SAVED DECLARATIONS), so the hooks that read the
+checkout name this session as the holder at once. It prints what the new
+holder reads to learn the role, and the steps the model then carries out,
+which no script can: renaming the previous holder's session where its title is
+still the role's, and asking it for a brief.
 
 STATUS prints each role with its holder, `since` and earlier holders, from
 GitHub's main, else from the checkout.
@@ -76,6 +89,16 @@ def this_session(environ):
     raw = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "").strip()
     found = re.fullmatch(r"(?:cse_|session_)([A-Za-z0-9]{12,})", raw)
     return f"session_{found.group(1)}" if found else ""
+
+
+def instant(text):
+    """An ISO timestamp as seconds since the epoch, or None."""
+    from datetime import datetime, timezone
+    try:
+        at = datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
 
 
 def stamp(now):
@@ -200,10 +223,12 @@ def indent(text, at):
     return re.match(r"[ \t]*", text[line:at]).group(0)
 
 
-def passed(text, name, session, title, when, ss):
+def passed(text, name, session, title, when, ss, created="", override=False):
     """What a take does to the manifest's text: (new text, entry before, the
     members set), with new text None when the session already holds the role.
-    Raises Refused on an unknown role or a title that is not the role's."""
+    Raises Refused on an unknown role, on a title that is not the role's, and,
+    without `override`, on a session that is not newer than the holder: one the
+    role's `past` lists, or one whose `created` is before the holder's `since`."""
     config = json.loads(text)
     at = locate(config, name, ss)
     if not at:
@@ -216,6 +241,16 @@ def passed(text, name, session, title, when, ss):
     change = changed(entry, session, when)
     if change is None:
         return None, entry, None
+    if not override:
+        mine = session.split("_", 1)[-1]
+        was = any(isinstance(p, dict) and str(p.get("session") or "").split("_", 1)[-1] == mine
+                  for p in (entry.get("past") if isinstance(entry.get("past"), list) else []))
+        made, since = instant(created), instant(entry.get("since"))
+        if was or (made is not None and since is not None and made < since):
+            why = ("held this role before and passed it on" if was else
+                   f"was created {created}, before the holder took the role ({entry['since']})")
+            raise Refused(f"this session {why}, so it is not newer than the holder, {entry.get('session')}. "
+                          "A role returns to an earlier session only on the owner's word: add --override")
     new = rewrite(text, group, index, change)
     want = json.loads(text)
     want[group][index].update(change)
@@ -287,6 +322,19 @@ def publish(url, who, edit, message, dry=False, attempts=ATTEMPTS):
 
 # ── The commands ────────────────────────────────────────────────────────────
 
+def reading(entry, group):
+    """What a new holder reads to learn the role: the program's charter, or the
+    description the manifest gives a role no program owns."""
+    scope = str(entry.get("scope") or entry.get("description") or "").strip()
+    if group == "programs" and entry.get("path"):
+        return (f"What the role is: the program's charter, {REGISTRY}:{entry['path']}/README.md"
+                + (f" (scope: {scope})" if scope else "") + ". Read it before the first step.")
+    if scope:
+        return f"What the role is, by the manifest: {scope}"
+    return ("What the role is: the manifest gives this role no description and no charter. "
+            "The previous holder's brief is the only account of it; ask the owner where that falls short.")
+
+
 def take(args, environ, now, out=print):
     ss = sessions_module()
     session = this_session(environ)
@@ -297,8 +345,9 @@ def take(args, environ, now, out=print):
     def edit(text):
         # Stamped at each attempt, so a pass written after another session's is dated after it.
         when = stamp(max(now, time.time()))
-        new, entry, change = passed(text, args.name, session, args.title, when, ss)
-        seen.update(entry=entry, change=change, when=when)
+        new, entry, change = passed(text, args.name, session, args.title, when, ss,
+                                    created=args.created, override=args.override)
+        seen.update(entry=entry, change=change, when=when, text=text)
         return new
 
     url, who, local = origin(environ, ss)
@@ -307,6 +356,7 @@ def take(args, environ, now, out=print):
     before, after = publish(url, who, edit, message, dry=args.dry_run)
     entry, change, when = seen["entry"], seen["change"], seen["when"]
     title = role_title(entry)
+    group = locate(json.loads(before), args.name, ss)[0]
     if after is None:
         out(f"{session} already holds {title} (since {entry.get('since') or 'an unrecorded time'}). Nothing was changed.")
         return 0
@@ -318,21 +368,58 @@ def take(args, environ, now, out=print):
         out(f"Dry run: nothing was written. {session} would take {title}"
             + (f" from {previous}" if previous else "") + " with this change to web-tools-private's main:\n")
     else:
+        # The hooks that read the checkout read this copy first, so they name the new holder at once.
+        ss.save(local, json.loads(after))
         out(f"{session} now holds {title}" + (f", taken from {previous}" if previous else "")
             + ". Written to web-tools-private's main:\n")
     out(diff)
+    out(reading(entry, group))
     if previous:
         out(("After a real pass, the" if args.dry_run else "The") + " handover is yours to finish, in this order:")
-        out(f'1. Rename the previous holder: set_session_title, session_id {previous}, title "{title} - retired {day}".')
+        out(f"1. Read the previous holder's title: get_session, session_id {previous}. If it is still \"{title}\", "
+            f"rename it: set_session_title, title \"{title} - retired {day}\". If the owner has already changed it, "
+            "leave it as it is.")
         out(f"2. Ask it for a brief: send_message, session_id {previous}, saying that {session} now holds {title} "
             "and asking for work in flight: open pull requests, held documents, child sessions with their ids, "
             "decisions waiting.")
-        if local:
-            out(f"3. Bring this session's checkout up to date, so that the caption and check-in hooks, which read "
-                f"the checkout, name this session as the holder: git -C {local} pull --ff-only origin main")
         out(f"To message {title} from now on, pass session_id {session} and session_name \"{title}\".")
-        out(f"To undo a pass made by mistake, run the same take in {previous} with the title {title!r} restored.")
+        out(f"To return the role on the owner's word, run in {previous}, with its title set back to \"{title}\": "
+            f"take {args.name} --title \"{title}\" --override")
     return 0
+
+
+def check(args, environ, now, out=print):
+    """The title check a session's start asks for: save what the model read,
+    and take the role whose title the session carries, unless it has a parent."""
+    ss = sessions_module()
+    session = this_session(environ)
+    if not session:
+        raise Refused("this is not a cloud session (CLAUDE_CODE_REMOTE_SESSION_ID holds no id)")
+    parent = str(args.parent or "").strip()
+    parent = "" if parent.lower() in ("none", "null", "-") else parent
+    path = ss.title_path(environ, session)
+    if path and not args.dry_run:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"title": args.title, "parent": parent, "at": stamp(now)}, fh, ensure_ascii=False)
+        except OSError:
+            pass
+    if parent:
+        out(f"Recorded: this session was created by {parent}, so it takes no role by its title and is not asked again. "
+            "Where its prompt gives it a role, run take.")
+        return 0
+    try:
+        local = ss.archive(environ)
+    except Exception:
+        local = ""
+    found = ss.live(keep=local) or (ss.read(local) if local else [])
+    row = next((r for r in found if ss.same_title(args.title, ss.title(r))), None)
+    if not row:
+        out(f"No standing role has the title {args.title!r}. Nothing was changed.")
+        return 0
+    args.name = row["name"]
+    return take(args, environ, now, out)
 
 
 def status(environ, out=print):
@@ -359,11 +446,22 @@ def main(argv):
     t.add_argument("name")
     t.add_argument("--title", required=True, help="this session's title, as get_session reports it")
     t.add_argument("--dry-run", action="store_true", help="print the change and write nothing")
+    t.add_argument("--created", default="", help="this session's created_at, as get_session reports it")
+    t.add_argument("--override", action="store_true",
+                   help="on the owner's word, give the role to a session that is not newer than the holder")
+    c = sub.add_parser("check", help="save this session's title check, and take the role its title names")
+    c.add_argument("--title", required=True, help="this session's title, as get_session reports it")
+    c.add_argument("--created", default="", help="this session's created_at")
+    c.add_argument("--parent", default="", help="this session's parent_session_id, where it has one")
+    c.add_argument("--dry-run", action="store_true", help="save nothing and write nothing")
+    c.set_defaults(override=False, name="")
     sub.add_parser("status", help="each role with its holder and earlier holders")
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
             return status(os.environ)
+        if args.command == "check":
+            return check(args, os.environ, time.time())
         return take(args, os.environ, time.time())
     except Refused as why:
         print(f"standing-pass: {why}", file=sys.stderr)

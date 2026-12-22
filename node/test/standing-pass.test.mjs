@@ -33,16 +33,16 @@ def load(name, file):
 sp = load("standing_pass", sys.argv[1])
 ss = sp.sessions_module()
 out = []
-for name, args in json.loads(sys.argv[2]):
+for name, args, *more in json.loads(sys.argv[2]):
     try:
-        got = getattr(ss, name)(*args) if name == "same_title" else getattr(sp, name)(*args, ss)
+        got = getattr(ss, name)(*args) if name == "same_title" else getattr(sp, name)(*args, ss, **(more[0] if more else {}))
         out.append(got)
     except sp.Refused as why:
         out.append({"refused": str(why)})
 print(json.dumps(out))
 `, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' }));
 }
-const passed = (name, title, session = NEW, text = FIXTURE) => ['passed', [text, name, session, title, WHEN]];
+const passed = (name, title, session = NEW, more = {}) => ['passed', [FIXTURE, name, session, title, WHEN], more];
 
 test('a title is a role\'s when it is the emoji, a space and the label', () => {
   const same = (a, b) => ['same_title', [a, b]];
@@ -104,6 +104,25 @@ test('the session that holds a role changes nothing by taking it again', () => {
   assert.deepEqual([text, change, before.since], [null, null, '2026-12-01T09:00:00Z']);
 });
 
+test('a session that is not newer than the holder is refused unless the owner\'s word overrides', () => {
+  const EARLIER = 'session_01EarlierBach001';
+  const [was, older, same, newer, unknown, [, , forced], [, , forcedOlder]] = call([
+    passed('bach', '🎼 Bach', EARLIER),
+    passed('bach', '🎼 Bach', NEW, { created: '2026-11-30T09:00:00Z' }),
+    passed('bach', '🎼 Bach', NEW, { created: '2026-12-01T09:00:00Z' }),
+    passed('bach', '🎼 Bach', NEW, { created: '2026-12-22T18:00:00+00:00' }),
+    passed('feneon', '✂️ Fénéon', NEW, { created: '2020-01-01T00:00:00Z' }),
+    passed('bach', '🎼 Bach', EARLIER, { override: true }),
+    passed('bach', '🎼 Bach', NEW, { created: '2026-11-30T09:00:00Z', override: true }),
+  ]);
+  assert.match(was.refused, /held this role before and passed it on, so it is not newer than the holder, session_01HolderBach0001\. .*add --override$/);
+  assert.match(older.refused, /was created 2026-11-30T09:00:00Z, before the holder took the role \(2026-12-01T09:00:00Z\).*add --override$/);
+  for (const [text] of [same, newer, unknown]) assert.equal(typeof text, 'string', 'created at or after since, or a holder with no since, passes');
+  assert.equal(forced.session, EARLIER);
+  assert.deepEqual(forced.past.map(p => p.session), [EARLIER, 'session_01HolderBach0001'], 'the log keeps both tenures');
+  assert.equal(forcedOlder.session, NEW);
+});
+
 // ── The write, against a bare repository ────────────────────────────────────
 
 function registry(name) {
@@ -121,13 +140,17 @@ function registry(name) {
   git(store, 'commit', '-q', '-m', 'the fixture');
   git(store, 'push', '-q', 'origin', 'main');
   const manifest = () => git(bare, 'show', 'main:.web-tools.json');
+  const bin = path.join(tmp, name, 'bin');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   const run = (args, session = 'cse_01NewSession0001') => {
-    const env = { ...process.env, ...GIT_ENV, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: session };
+    const env = { ...process.env, ...GIT_ENV, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: session,
+      TMPDIR: path.join(tmp, name), PATH: `${bin}${path.delimiter}${process.env.PATH}` };
     delete env.SESSIONS_STORE;
     if (session === null) delete env.CLAUDE_CODE_REMOTE_SESSION_ID;
     return spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8', env });
   };
-  return { bare, store, manifest, run };
+  return { bare, store, manifest, run, dir: path.join(tmp, name) };
 }
 
 test('a dry run prints the change with this session\'s id and writes nothing', () => {
@@ -146,9 +169,12 @@ test('a take commits the change to main and prints the handover steps', () => {
   assert.equal(out.status, 0, out.stderr);
   const day = new Date().toISOString().slice(0, 10);
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
-  assert.ok(out.stdout.includes(`1. Rename the previous holder: set_session_title, session_id session_01HolderFeneon01, title "✂️ Fénéon - retired ${day}".`), out.stdout);
+  assert.ok(out.stdout.includes('1. Read the previous holder\'s title: get_session, session_id session_01HolderFeneon01. If it is still "✂️ Fénéon", ' +
+    `rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If the owner has already changed it, leave it as it is.`), out.stdout);
+  assert.match(out.stdout, /\nWhat the role is: the manifest gives this role no description and no charter\./);
+  const kept = JSON.parse(readFileSync(path.join(r.store, '.git', 'standing-declarations.json'), 'utf8'));
+  assert.equal(kept.standing[1].session, 'session_01NewSession0001', 'the hooks that read the checkout see the new holder at once');
   assert.match(out.stdout, /\n2\. Ask it for a brief: send_message, session_id session_01HolderFeneon01, /);
-  assert.ok(out.stdout.includes(`git -C ${r.store} pull --ff-only origin main`), 'the checkout the hooks read is named for an update');
   const feneon = JSON.parse(r.manifest()).standing[1];
   assert.equal(feneon.session, 'session_01NewSession0001');
   assert.deepEqual(feneon.past.map(p => p.session), ['session_01HolderFeneon01']);
@@ -161,8 +187,11 @@ test('a take commits the change to main and prints the handover steps', () => {
   assert.match(again.stdout, /^session_01NewSession0001 already holds ✂️ Fénéon \(since .*\)\. Nothing was changed\.\n$/);
   assert.equal(git(r.bare, 'rev-list', '--count', 'main').trim(), '2', 'the holder\'s second take adds no commit');
 
-  // The earlier holder takes the role back: the log keeps both tenures.
-  const back = r.run(['take', 'feneon', '--title', '✂️ Fénéon'], 'cse_01HolderFeneon01');
+  // The earlier holder takes the role back only with the override: the log keeps both tenures.
+  const refused = r.run(['take', 'feneon', '--title', '✂️ Fénéon'], 'cse_01HolderFeneon01');
+  assert.deepEqual([refused.status, refused.stdout], [2, '']);
+  assert.match(refused.stderr, /add --override/);
+  const back = r.run(['take', 'feneon', '--title', '✂️ Fénéon', '--override'], 'cse_01HolderFeneon01');
   assert.equal(back.status, 0, back.stderr);
   assert.deepEqual(JSON.parse(r.manifest()).standing[1].past.map(p => p.session),
     ['session_01HolderFeneon01', 'session_01NewSession0001']);
@@ -180,6 +209,27 @@ test('a take is refused under another title, for an unknown role, and outside a 
     assert.match(out.stderr, why);
   }
   assert.equal(r.manifest(), FIXTURE);
+});
+
+test('check saves the title check, takes the role a parentless session\'s title names, and never takes for a session with a parent', () => {
+  const r = registry('check');
+  const saved = (id) => JSON.parse(readFileSync(path.join(r.dir, 'standing-title', `${id}.json`), 'utf8'));
+  const child = r.run(['check', '--title', '⚙️ Code', '--created', '2026-12-22T18:00:00Z', '--parent', 'session_01HolderBach0001'], 'cse_01ChildWorker0001');
+  assert.equal(child.status, 0, child.stderr);
+  assert.match(child.stdout, /^Recorded: this session was created by session_01HolderBach0001, so it takes no role by its title and is not asked again\./);
+  assert.deepEqual([saved('01ChildWorker0001').title, saved('01ChildWorker0001').parent], ['⚙️ Code', 'session_01HolderBach0001']);
+  assert.equal(r.manifest(), FIXTURE);
+
+  const other = r.run(['check', '--title', 'Fix the footer', '--parent', 'None'], 'cse_01OwnerStarted001');
+  assert.equal(other.stdout, "No standing role has the title 'Fix the footer'. Nothing was changed.\n");
+  assert.equal(saved('01OwnerStarted001').parent, '');
+  assert.equal(r.manifest(), FIXTURE);
+
+  const took = r.run(['check', '--title', '⚙️ Code', '--created', '2026-12-22T18:00:00Z']);
+  assert.equal(took.status, 0, took.stderr);
+  assert.match(took.stdout, /^session_01NewSession0001 now holds ⚙️ Code, taken from session_01HolderCode0001\./);
+  assert.match(took.stdout, /\nWhat the role is: the program's charter, mehrlander\/web-tools-private:programs\/code\/README\.md\. Read it before the first step\./);
+  assert.equal(JSON.parse(r.manifest()).programs[0].session, 'session_01NewSession0001');
 });
 
 test('a take that loses the push to another edit of the manifest keeps that edit', () => {

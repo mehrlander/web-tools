@@ -5,8 +5,8 @@
 // holder) is read against node/test/fixtures/standing-manifest.json.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -48,7 +48,7 @@ function run(root, args = [], config, session) {
   writeFileSync(path.join(bin, 'gh'), config
     ? `#!/bin/sh\ncat <<'JSON'\n${JSON.stringify(config)}\nJSON\n` : '#!/bin/sh\nexit 1\n');
   chmodSync(path.join(bin, 'gh'), 0o755);
-  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PROJECT_DIR: root };
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PROJECT_DIR: root, TMPDIR: tmp };
   delete env.SESSIONS_STORE;
   delete env.CLAUDE_CODE_REMOTE_SESSION_ID;
   if (session) env.CLAUDE_CODE_REMOTE_SESSION_ID = session;
@@ -105,8 +105,34 @@ test('a cloud session that holds no role is told how a role\'s title takes the r
   const got = lines(run(project('non-holder', FIXTURE), [], FIXTURE, 'cse_01SomeWorker0001'));
   assert.equal(got.length, 2);
   assert.match(got[0], /^The owner's standing sessions: 🎼 Bach, ✂️ Fénéon\. Program sessions: ⚙️ Code\. /);
-  assert.equal(got[1], 'If this session\'s title (get_session, no id) is one of "🎼 Bach" (bach), "✂️ Fénéon" (feneon), ' +
-    `"⚙️ Code" (code), run: python3 ${PASS} take <name> --title "<title>"`);
+  assert.equal(got[1], 'Read this session\'s title, created_at and parent_session_id (get_session, no id), then run: ' +
+    `python3 ${PASS} check --title "<title>" --created <created_at> [--parent <parent_session_id>]. ` +
+    'It gives this session a standing role when the title is that role\'s ("🎼 Bach", "✂️ Fénéon", "⚙️ Code") and the session has no parent.');
+});
+
+test('a session whose title check found a parent is not asked again; one with no parent is asked at each start', () => {
+  const root = project('checked', FIXTURE);
+  const save = (id, parent) => {
+    mkdirSync(path.join(tmp, 'standing-title'), { recursive: true });
+    writeFileSync(path.join(tmp, 'standing-title', `${id}.json`), JSON.stringify({ title: 'A worker', parent, at: '2026-12-22T18:00:00Z' }));
+  };
+  save('01ChildWorker0001', 'session_01HolderBach0001');
+  save('01OwnerStarted001', '');
+  assert.equal(lines(run(root, [], FIXTURE, 'cse_01ChildWorker0001')).length, 1);
+  assert.equal(lines(run(root, [], FIXTURE, 'cse_01OwnerStarted001')).length, 2);
+});
+
+test('what GitHub answers is saved beside the checkout, and read before the checkout\'s manifest', () => {
+  const stale = { ...FIXTURE, standing: [{ ...FIXTURE.standing[0], session: 'session_01EarlierBach001', past: [] }, FIXTURE.standing[1]] };
+  const root = project('saved', stale);
+  const saved = path.join(root, 'web-tools-private', '.git', 'standing-declarations.json');
+  assert.equal(run(root, ['bach']).stdout, 'session_01EarlierBach001\n', 'before any read of main, the manifest answers');
+  assert.ok(!existsSync(saved));
+  run(root, [], FIXTURE, 'cse_01SomeWorker0001');
+  const kept = JSON.parse(readFileSync(saved, 'utf8'));
+  assert.deepEqual([kept.standing, kept.programs], [FIXTURE.standing, FIXTURE.programs]);
+  assert.match(kept.read_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  assert.equal(run(root, ['bach']).stdout, 'session_01HolderBach0001\n', 'with GitHub unreachable, the saved copy answers');
 });
 
 test('a role\'s holder gets the one line it got before', () => {
@@ -126,7 +152,8 @@ test('an earlier holder of a role is told to wind down, by GitHub\'s main where 
   assert.equal(got[1], 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
     'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
     'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
-    'Cancel this session\'s pending check-in (delete_trigger) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
+    'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
+    'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
     'Start no new work for the role.');
   // A session that took a role back is its holder again, though `past` still lists it.
   const back = { ...FIXTURE, standing: [{ ...FIXTURE.standing[0], session: 'session_01EarlierBach001' }, FIXTURE.standing[1]] };
@@ -146,4 +173,23 @@ test('registered once, for startup, resume and compact', () => {
   const conf = JSON.parse(readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
   const mine = conf.hooks.SessionStart.filter(e => e.hooks.some(h => h.command.includes('standing-sessions.py')));
   assert.deepEqual(mine.map(e => e.matcher), ['startup|resume|compact']);
+});
+
+test('session-detail-caption.py\'s standing() reads the saved declarations before the checkout\'s manifest', () => {
+  // The checkout names this session as Code's holder; main, as saved, names another.
+  const stale = { ...FIXTURE, programs: [{ ...FIXTURE.programs[0], session: 'session_01EarlierCode001' }] };
+  const root = project('caption', stale);
+  const ask = (session) => execFileSync('python3', ['-c', `
+import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("caption", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+mod.PROGRAMS = os.devnull
+got = mod.standing({"CLAUDE_CODE_REMOTE_SESSION_ID": sys.argv[2], "CLAUDE_PROJECT_DIR": sys.argv[3]})
+print(json.dumps(got and got.get("name")))
+`, path.join(repoRoot, 'skills/hooks/session-detail-caption.py'), session, root],
+  { encoding: 'utf8', env: (({ SESSIONS_STORE, WEB_TOOLS_PROGRAMS, ...rest }) => rest)(process.env) }).trim();
+  assert.deepEqual([ask('cse_01EarlierCode001'), ask('cse_01HolderCode0001')], ['"code"', 'null']);
+  run(root, [], FIXTURE, 'cse_01SomeWorker0001');   // a session start saves what main declares
+  assert.deepEqual([ask('cse_01EarlierCode001'), ask('cse_01HolderCode0001')], ['null', '"code"']);
 });

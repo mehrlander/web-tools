@@ -820,7 +820,8 @@ test('a due check-in read by an earlier holder of a role ends the practice with 
     assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
       'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
       'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
-      'Cancel this session\'s pending check-in (delete_trigger) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
+      'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
+      'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
       'Start no new work for the role. This check-in is the last for this session: arm no further check-in.');
     assert.doesNotMatch(said, /send_later/);
     assert.equal(s.state().trigger, undefined, 'and no check-in is left pending');
