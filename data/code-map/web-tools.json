@@ -6217,6 +6217,15 @@
    "invocation": "npm:build:console"
   },
   {
+   "path": "node/build/diagram-shots.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 114,
+   "bytes": 5810,
+   "tests": 0,
+   "invocation": "npm:diagram-shots"
+  },
+  {
    "path": "node/build/docs-reach.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -6769,8 +6778,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 339,
-   "bytes": 17543,
+   "lines": 347,
+   "bytes": 18085,
    "tests": 3,
    "invocation": "npm:shot"
   },
@@ -9218,6 +9227,7 @@
     "node/build/component-shots.mjs",
     "node/build/components-index.mjs",
     "node/build/console-suite.mjs",
+    "node/build/diagram-shots.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
     "node/build/floor-anatomy.mjs",
@@ -14224,6 +14234,21 @@
   {
    "from": "node/build/console-suite.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/diagram-shots.mjs",
+   "to": "node/build/shot-store.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/diagram-shots.mjs",
+   "to": "node/build/ui-recipes.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/diagram-shots.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {

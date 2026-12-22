@@ -173,6 +173,14 @@ const ctx = await browser.newContext({
   // as a poster: --touch also doubles it, but brings phone emulation with it.
   ...(opts.scale ? { deviceScaleFactor: opts.scale } : {}),
 });
+// SHOT_TOKEN=1 opens the page as a signed-in reader: a stand-in token in
+// localStorage before any script runs, so a view that reads a private
+// repository draws it from the sibling checkout cdn.mjs answers with. The
+// stand-in is no credential, and nothing here sends it anywhere real: pair it
+// with SHOT_NO_LIVE_API=1, which answers the live API locally.
+if (process.env.SHOT_TOKEN) await ctx.addInitScript(() => {
+  try { if (!localStorage.getItem('ghToken')) localStorage.setItem('ghToken', 'ghp_' + 'f'.repeat(36)); } catch {}
+});
 const page = await ctx.newPage();
 
 // Intercept every request. Same-origin (loopback) goes to the static server;
