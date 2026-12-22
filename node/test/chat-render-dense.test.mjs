@@ -15,6 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import createDOMPurify from 'dompurify';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
 const { window } = makeWindow();
@@ -39,6 +40,8 @@ const marked = {
   parser: (toks) => html(toks.map(t => t.raw).join('\n\n')),
   parse: html,
 };
+// chat-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 globalThis.marked = window.marked = marked;
 // A fenced block goes through the escape vanilla-bundle.js puts on the window;
 // this harness loads neither, so it supplies the one function the module reaches.

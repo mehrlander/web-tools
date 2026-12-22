@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
+import createDOMPurify from 'dompurify';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -68,6 +69,8 @@ const { window, problems } = makeWindow({
          onView: (id) => { window.__picked = id } })"></div>
   </body></html>`,
 });
+// guide-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 
 const fetched = [];
 window.GH = class {

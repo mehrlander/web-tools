@@ -285,6 +285,21 @@ test('in a walkthrough\'s dock the long press opens a fan above the launcher, wi
     assert.ok(d.radialShift.dx > 0, 'against the left edge the fan shifts in');
     const cx = d.lookSlot.left + 20;
     for (const r of wide) assert.ok(cx + r.dx + d.radialShift.dx - d.RADIAL_HALF >= 6, r.key + ' clears the left edge');
+    // Grown by a held drag (ringGrow), the fan's circles scale the same way
+    // and the X keeps its end; labelled, it heads the column; at the top of
+    // the travel it is a button in the grid.
+    d.ringG = 0.35; d._ringPlace();
+    const big = d.radialItems;
+    assert.ok(d.ringHalf > d.RADIAL_HALF, 'the fan grows');
+    assert.equal(big.at(-1).key, 'exit', 'and keeps its X at the right end');
+    for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++)
+      assert.ok(Math.hypot(big[i].dx - big[j].dx, big[i].dy - big[j].dy) >= 2 * d.ringHalf, `grown, ${big[i].key} and ${big[j].key} overlap`);
+    for (const r of big) assert.ok(cx + r.dx + d.radialShift.dx - d.ringHalf >= 6, r.key + ' grown, clears the left edge');
+    d.ringG = 0.6; d._ringPlace();
+    assert.equal(d.radialItems[0].key, 'exit', 'labelled, the X heads the column');
+    d.ringG = 1; d._ringPlace();
+    assert.ok(d.radialItems.some(r => r.key === 'exit'), 'and stays in the grid');
+    d.ringG = 0;
     d.closeRadial();
     // Dragged near the top, the fan opens downward.
     at = { left: 180, top: 10 }; await frames(3);

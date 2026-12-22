@@ -13,6 +13,31 @@ new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/browser-perf.j
 const B = w0.BrowserPerf;
 const MIN = 60e3, NOW = 1_800_000_000_000;
 
+test('element counts include hidden nested documents, distinguish blocked frames and refresh on removal', () => {
+  const doc = (length, frames = []) => ({
+    getElementsByTagName: () => ({ length }), querySelectorAll: () => frames,
+  });
+  const frame = (contentDocument, visible = true) => ({
+    contentDocument, title: 'App', getAttribute: () => '', checkVisibility: () => visible,
+  });
+  const blocked = { ...frame(null), get contentDocument() { throw Error('blocked'); } };
+  const nested = { ...frame(doc(70)), getAttribute: key => key === 'data-title-tip' ? 'Explorer' : '' };
+  const app = { ...frame({ ...doc(20, [nested]), title: 'Budget Lens' }, false), title: '' };
+  const frames = [app, frame(null), blocked];
+  const root = doc(10, frames);
+  assert.deepEqual(B.elementCounts(root), {
+    elements: 10, elementsInFrames: 90, total: 100, unreadable: 2,
+    frames: [
+      { path: '1', label: 'Budget Lens', hidden: true, elements: 20 },
+      { path: '1.1', label: 'Explorer', hidden: true, elements: 70 },
+      { path: '2', label: 'App', hidden: false, elements: null },
+      { path: '3', label: 'App', hidden: false, elements: null },
+    ],
+  });
+  frames.length = 0;
+  assert.deepEqual(B.elementCounts(root), { elements: 10, elementsInFrames: 0, total: 10, unreadable: 0, frames: [] });
+});
+
 test('pct takes the nearest rank, and nothing from nothing', () => {
   assert.equal(B.pct([], 75), null);
   assert.equal(B.pct([10, 20, 30, 40], 75), 30);

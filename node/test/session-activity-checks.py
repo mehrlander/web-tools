@@ -208,7 +208,8 @@ class CloudActivityChecks(unittest.TestCase):
         counts = dict(line.split(": ") for line in self.git("count-objects", "-v").splitlines())
         return int(counts["count"]) + int(counts["in-pack"])
 
-    def test_second_fetch_is_small_where_the_clone_tracks_main_only(self):
+    def fetches_around_another_writer(self, shallow):
+        """The objects each fetch received, publishing before and after another writer's commit."""
         # The store's shape: background shares no history with main, and another writer owns most of it.
         writer = self.root / "writer"
         subprocess.run(["git", "init", "--initial-branch=background", str(writer)], check=True, capture_output=True)
@@ -226,6 +227,8 @@ class CloudActivityChecks(unittest.TestCase):
         write("push", "--force", "origin", "background")
         self.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
         self.git("update-ref", "-d", "refs/remotes/origin/background")
+        if shallow:
+            (self.repo / ".git/shallow").write_text(self.git("rev-parse", "HEAD") + "\n", encoding="utf-8")
 
         received = []
         original_git = activity.git
@@ -250,8 +253,21 @@ class CloudActivityChecks(unittest.TestCase):
             activity.publish(*activity.capture(stop, self.env, self.now + dt.timedelta(seconds=1)))
         finally:
             activity.git = original_git
+        return received
+
+    def test_second_fetch_is_small_where_the_clone_tracks_main_only(self):
+        received = self.fetches_around_another_writer(shallow=False)
         self.assertGreaterEqual(received[0], 120)
         self.assertLess(received[1], 20, received)
+        self.assertEqual(self.git("rev-parse", "--is-shallow-repository"), "false")
+
+    def test_shallow_clone_first_fetches_the_tip_alone(self):
+        received = self.fetches_around_another_writer(shallow=True)
+        self.assertLess(received[0], 60, received)
+        self.assertLess(received[1], 20, received)
+        # The push from one commit of history leaves the branch's history whole: 40 writes, a signal, a write, a signal.
+        count = subprocess.run(["git", "-C", str(self.remote), "rev-list", "--count", "background"], check=True, capture_output=True)
+        self.assertEqual(int(count.stdout), 43)
 
     def test_coalesced_publisher_skips_superseded_staged_signal(self):
         first = activity.capture(self.payload, self.env, self.now)
