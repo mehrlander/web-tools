@@ -40,7 +40,7 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js',
   'lib/kits/notes.js', 'lib/kits/findings.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/tending.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js', 'lib/alpineComponents/tending.js',
 ]);
 const activity = Alpine.$data(window.document.getElementById('es'));
 // The Repos grid is its own component, mounted inside the estate.

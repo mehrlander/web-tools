@@ -1050,7 +1050,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
       <!-- Repos: a compact index of the estate members (repos declaring
            estate:true in their OWN config), grouped and ordered like the Repos
-           grid. The Map's Reach › Estate holds the full grid; this is the one-tap
+           grid. The Map's Estate › Repos holds the full grid; this is the one-tap
            jump list beside it, so the sidebar carries the repos even when no app
            view does. The icon on the right opens that grid. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && estateRepos.length">
@@ -1285,15 +1285,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               <i class="ph text-base shrink-0" :class="it.icon"></i><span class="truncate" x-text="it.title"></span>
             </a>
             <a x-show="it.isBridge && bridgeGmSync === 'missing'"
-               href="https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/launcher.user.js"
+               :href="it.url || null"
                target="_blank" rel="noopener"
                data-bridge-gm-status="missing"
-               data-title-tip="Bridge URL is not yet saved in Safari Userscripts GM storage. Tap to update wt launcher."
-               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Not in GM</a>
+               data-title-tip="Open Bridge with Userscripts enabled to save its address in this browser."
+               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Register Bridge</a>
             <span x-show="it.isBridge && bridgeGmSync === 'synced'"
                   data-bridge-gm-status="synced"
-                  data-title-tip="Bridge URL is saved in Safari Userscripts GM storage for off-site pages."
-                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">GM ✓</span>
+                  data-title-tip="This browser's userscript has the same Bridge address saved."
+                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">Registered ✓</span>
             <!-- Doors: further ways into the SAME destination, the board's own
                  idiom. They fit here and they do not fit in an icon cluster,
                  which is the other half of why the rail renders twice. -->
@@ -2808,7 +2808,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2821,13 +2821,13 @@ const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections'
 // syncCtxAddress, syncSetAddress, syncGrowthAddress, syncPolicyAddress and
 // syncPeeveAddress), each key with the tab it belongs to: Context's grouping,
 // sort, question and source, Set's question, Growth's corpus, the Policies
-// and Peeves tabs' entries, and the skill, agent, field, document and script the
+// and Peeves tabs' entries, the step picked in a skill's process, and the skill, agent, field, document and script the
 // Skills, Agents, Records, Docs and Automation tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 // `doc` is the documents inventory's, which is the Docs view's Documents tab
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { groupby: 'connections', subjectkey: 'connections', matchwords: 'connections', nearby: 'connections', bucket: 'connections', focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents', field: 'records',
-                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy' };
+                      growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', step: 'skills', agent: 'agents', field: 'records',
+                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy', diagram: 'diagrams' };
 // The Map tabs that mark one item by name, and the address key each uses.
 const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', records: 'field', harness: 'tool', components: 'component' };
 // The Docs view's tabs until its one list (2026-12-06), each now read as a
@@ -3961,8 +3961,10 @@ function app(){ searchViewRedirect(); return {
   },
   isRepoHidden(repo){ return this.estateHidden.includes(repo); },
   // Flip one repo and write the registry back. The read is FRESH and its sha
-  // rides into the save, so two hides in quick succession fold onto each
-  // other rather than the loser overwriting the winner.
+  // rides into a STRICT save, so a commit that landed after the read fails the
+  // save rather than being replaced by this edit of the older file. A read that
+  // fails for any reason but a 404 stops here: saving after it would replace
+  // the whole manifest with a stub holding only the hide list.
   async toggleRepoHidden(repo){
     if (!this.hasToken() || !repo) return;
     this.closeRepoMenu();
@@ -3972,9 +3974,12 @@ function app(){ searchViewRedirect(); return {
       let cfg = {}, sha;
       try {
         const r = await reg.get('.web-tools.json', window.GH.FRESH);
-        cfg = JSON.parse(r.text); sha = r.sha;
-      } catch {}
-      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) cfg = {};
+        sha = r.sha; cfg = JSON.parse(r.text);
+      } catch (e) {
+        if (e?.status !== 404) throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')');
+      }
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg))
+        throw new Error('.web-tools.json is not a JSON object, so nothing was saved');
       const list = (Array.isArray(cfg.hidden) ? cfg.hidden : []).filter(x => typeof x === 'string' && x !== repo);
       if (hide) list.push(repo);
       list.sort();
@@ -3985,7 +3990,7 @@ function app(){ searchViewRedirect(); return {
       if (typeof reg.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');
       await reg.save('.web-tools.json', cfg,
                      (hide ? 'Hide ' : 'Show ') + repo + ' on the estate via Web Tools',
-                     { sha });
+                     { sha, strict: true });
       this._hiddenOverride = list;
       this.estateHidden = [...list];
       await this.loadEstateSidebar();
@@ -7454,7 +7459,7 @@ function app(){ searchViewRedirect(); return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
+              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'step', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7534,10 +7539,13 @@ function app(){ searchViewRedirect(); return {
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
     // inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it.
     if (p.get('view') === 'map' && p.get('tab') === 'figures') p.set('tab', 'diagrams');
-    // The Repos view is the Map's Reach › Estate subview since 2026-12-16
+    // The Repos view is the Map's Estate › Repos subview (key estate) since 2026-12-16
     // (inquiry estate-split-qo2am1): ?view=repos, and ?view=estate before it,
     // open it there.
     if (p.get('view') === 'repos' || p.get('view') === 'estate') { p.set('view', 'map'); p.set('tab', 'estate'); }
+    // Overview › Repos (?view=map&tab=repos) folded into that grid on
+    // 2026-12-16, its folder map beside the cards: its address opens the grid.
+    if (p.get('view') === 'map' && p.get('tab') === 'repos') p.set('tab', 'estate');
     // The Map's Code tab is the Code view's alias since 2026-12-14: its
     // address opens the view, keeping &form= and &family=.
     if (p.get('view') === 'map' && p.get('tab') === 'code') { p.set('view', 'code'); p.delete('tab'); }
@@ -8164,7 +8172,7 @@ function app(){ searchViewRedirect(); return {
   // Sessions do. It was once the one estate pane that did not, warmed only at
   // boot and by its own Refresh, so a session that opened elsewhere and walked
   // over to Repos an hour later read whatever the boot had left.
-  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16
+  // The Repos grid is the Map's Estate › Repos subview since 2026-12-16
   // (inquiry estate-split-qo2am1, question 3), so this opens it there;
   // mapArrive mounts the estate it reads and checks the configs cache.
   goRepos(){ this.goMap('estate'); },
@@ -8206,7 +8214,7 @@ function app(){ searchViewRedirect(); return {
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
     this.mapArrive();
   },
-  // Arriving at a Map tab that reads the estate component. Reach › Estate
+  // Arriving at a Map tab that reads the estate component. Estate › Repos
   // (repos-view.js) reads the estate's membership list, activity cache and
   // findings through Alpine.store('estate'), so the estate is mounted, hidden
   // behind the Map, and the configs cache is checked as Repos checked it.
@@ -8278,7 +8286,12 @@ function app(){ searchViewRedirect(); return {
   // search group (kits/search-groups.js), `mode` a retired lane's name read
   // as its group; `repo`, `ref` and `path` scope the Files group; `file`, an
   // owner/repo[@ref]:path address, opens above; `tab: 'finds'` with `find`
-  // opens the Finds page on that find.
+  // opens the Finds page on that find. For the Sessions group, `sessionIds`
+  // (the sessions the Activity view's Sessions pane showed, null for every
+  // session), `sessionScope` (that pane's { scope, repo, state, topic }, put
+  // in words for the floor's marker) and `sessionExtraIds` (the pane's
+  // branch-name matches) narrow the answer, as estate.js
+  // openSessionResults passes them.
   async goSearch(opts){
     opts = opts || {};
     const G = window.SearchGroups;
@@ -8290,7 +8303,16 @@ function app(){ searchViewRedirect(); return {
       await this.ensureBrowser(file.repo, file.ref || undefined);
       this.openFile(file.path);
     }
-    return this.floorOpen({ tab: 'search', search: { q: opts.q || '', group, repo: opts.repo || '', ref: opts.ref || '', path: opts.path || '' } });
+    const search = { q: opts.q || '', group, repo: opts.repo || '', ref: opts.ref || '', path: opts.path || '' };
+    if (group === 'sessions') {
+      if (Array.isArray(opts.sessionIds)) {
+        search.sessionIds = [...opts.sessionIds];
+        const words = G ? G.sessionScopeLabel(opts.sessionScope) : '';
+        if (words) search.sessionScope = words;
+      }
+      if (opts.sessionExtraIds?.length) search.sessionExtraIds = [...opts.sessionExtraIds];
+    }
+    return this.floorOpen({ tab: 'search', search });
   },
   // The floor panel up on a view, as an address would put it (readFloorParams),
   // once the launcher has mounted. A framed copy of the app has no panel of
@@ -8859,7 +8881,8 @@ function app(){ searchViewRedirect(); return {
   // landed, so the page in view stays; the page lists the set, opens a repo
   // file above it by its kind, and sends to a declared inbox. The Stage view
   // (?view=stage) stays as the bench, for what the page does not do: compare,
-  // notes, conversions, a git change and a typed destination. A framed copy
+  // notes, conversions, a git change and a typed destination; the page's
+  // "Stage view" button (fab.js, stageOpenView) opens it. A framed copy
   // of the app, or one whose launcher has not mounted, opens the view.
   stageFloor(added = []){
     const fab = framedWindow() ? null : this._fabData();
@@ -9656,12 +9679,13 @@ function app(){ searchViewRedirect(); return {
     })().catch(() => (this._dropRoutes = null, []));
     return this._dropRoutes;
   },
-  // The icon the app draws for a ?view= key: the header's entry that holds
-  // it, else the finder's row for it (kits/app-views.js), else ''.
+  // The icon the app draws for a ?view= key: the finder's row for it, else
+  // its own mark (both in kits/app-views.js), else the header's entry that
+  // holds it, else ''.
   viewIconOf(key){
     const nav = this.estateNav || [];
     const own = nav.find(n => n.view === key), row = (window.AppViews?.ROWS || []).find(r => r.id === key);
-    return own?.icon || row?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
+    return row?.icon || window.AppViews?.ICONS?.[key] || own?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
   },
   // A session's claude.ai address, when the id is the full one.
   sessionElsewhere(id){
