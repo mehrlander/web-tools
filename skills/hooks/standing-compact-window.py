@@ -12,7 +12,9 @@ standing session chose WINDOW (400,000) as a first step, to be measured.
 
 WHICH SESSIONS. A session is standing when its id is some program's `session`
 in a .web-tools.json found in the project root, its children or its siblings,
-the places note.py searches for a notes store. CLAUDE_CODE_REMOTE_SESSION_ID
+the places note.py searches for a notes store. Where standing-sessions.py has
+saved the declarations it read from GitHub's main beside such a checkout
+(.git/standing-declarations.json), that copy is read in the manifest's place. CLAUDE_CODE_REMOTE_SESSION_ID
 holds `cse_<id>` and the manifest holds `session_<id>`; the hook compares the
 part after the prefix.
 
@@ -71,6 +73,11 @@ def manifests(root):
         if key in seen or not os.path.isfile(path):
             continue
         seen.add(key)
+        # standing-sessions.py saves the declarations it last read from GitHub's
+        # main beside the checkout; the manifest is as old as the last pull.
+        saved = os.path.join(repo, ".git", "standing-declarations.json")
+        if os.path.isfile(saved):
+            path = saved
         try:
             with open(path, encoding="utf-8") as fh:
                 data = json.load(fh)
