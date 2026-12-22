@@ -44,14 +44,15 @@ print(json.dumps(out))
 }
 const passed = (name, title, session = NEW, more = {}) => ['passed', [FIXTURE, name, session, title, WHEN], more];
 
-test('a title is a role\'s when it is the emoji, a space and the label', () => {
+test('a title is a role\'s when it is the emoji, a space and the label, accents and case aside', () => {
   const same = (a, b) => ['same_title', [a, b]];
   assert.deepEqual(call([
     same('🎼 Bach', '🎼 Bach'), same('✂️ Fénéon', '✂ Fénéon'), same('✂️ Fénéon', '✂️ Fe\u0301ne\u0301on'),
-    same(' 🎼  Bach ', '🎼 Bach'), same('Bach', '🎼 Bach'), same('🎼 bach', '🎼 Bach'),
-    same('🎼 Bach - retired 2026-12-22', '🎼 Bach'), same('✂️ Feneon', '✂️ Fénéon'), same('', ''),
-  ]), [true, true, true, true, false, false, false, false, false],
-  'the variation selector, composition and spacing are set aside; the emoji, case, accents and a suffix count');
+    same(' 🎼  Bach ', '🎼 Bach'), same('🎼 bach', '🎼 Bach'), same('✂️ Feneon', '✂️ Fénéon'), same('🐸 BASHO', '🐸 Bashō'),
+    same('Bach', '🎼 Bach'), same('📜 Bach', '🎼 Bach'),
+    same('🎼 Bach - retired 2026-12-22', '🎼 Bach'), same('✂️ Fénéons', '✂️ Fénéon'), same('', ''),
+  ]), [true, true, true, true, true, true, true, false, false, false, false, false],
+  'the variation selector, composition, spacing, case and accents are set aside; the emoji and a suffix count');
   const [wrong, unknown] = call([passed('bach', 'Bach'), passed('dante', '🎼 Dante')]);
   assert.match(wrong.refused, /'Bach' is not the role's title, '🎼 Bach'/);
   assert.match(unknown.refused, /no standing role is named 'dante'/);
@@ -170,11 +171,12 @@ test('a take commits the change to main and prints the handover steps', () => {
   const day = new Date().toISOString().slice(0, 10);
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
   assert.ok(out.stdout.includes('1. Read the previous holder\'s title: get_session, session_id session_01HolderFeneon01. If it is still "✂️ Fénéon", ' +
-    `rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If the owner has already changed it, leave it as it is.`), out.stdout);
+    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If the owner has already changed it, leave it as it is.`), out.stdout);
   assert.match(out.stdout, /\nWhat the role is: the manifest gives this role no description and no charter\./);
   const kept = JSON.parse(readFileSync(path.join(r.store, '.git', 'standing-declarations.json'), 'utf8'));
   assert.equal(kept.standing[1].session, 'session_01NewSession0001', 'the hooks that read the checkout see the new holder at once');
   assert.match(out.stdout, /\n2\. Ask it for a brief: send_message, session_id session_01HolderFeneon01, /);
+  assert.doesNotMatch(out.stdout, /Set this session's own title/, 'a session already under the exact title is not told to set it');
   const feneon = JSON.parse(r.manifest()).standing[1];
   assert.equal(feneon.session, 'session_01NewSession0001');
   assert.deepEqual(feneon.past.map(p => p.session), ['session_01HolderFeneon01']);
@@ -195,6 +197,18 @@ test('a take commits the change to main and prints the handover steps', () => {
   assert.equal(back.status, 0, back.stderr);
   assert.deepEqual(JSON.parse(r.manifest()).standing[1].past.map(p => p.session),
     ['session_01HolderFeneon01', 'session_01NewSession0001']);
+});
+
+test('a take under the title typed without its accents sets the session\'s own title to the exact one first', () => {
+  const r = registry('plain');
+  const out = r.run(['check', '--title', '✂️ feneon']);
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
+  assert.ok(out.stdout.includes('1. Set this session\'s own title to the role\'s exact one, which a sender\'s session_name must equal: ' +
+    'set_session_title, session_id session_01NewSession0001, title "✂️ Fénéon".'), out.stdout);
+  assert.match(out.stdout, /\n2\. Read the previous holder's title: /);
+  assert.match(out.stdout, /\n3\. Ask it for a brief: /);
+  assert.equal(JSON.parse(r.manifest()).standing[1].session, 'session_01NewSession0001');
 });
 
 test('a take is refused under another title, for an unknown role, and outside a cloud session', () => {

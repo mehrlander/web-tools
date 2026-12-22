@@ -20,7 +20,9 @@ session created, takes no role by its title and is not asked again; its prompt
 can still tell it to run take. A session with no parent whose title is a
 role's takes that role, as take does.
 
-TAKE refuses unless <title> is the role's title. It also refuses a session that
+TAKE refuses unless <title> is the role's title, with accents and case set
+aside as standing-sessions.py compares names ("✂️ Feneon" is "✂️ Fénéon"); the
+emoji is required. It also refuses a session that
 is not newer than the holder: one the role's `past` lists, or one whose
 --created time is before the holder's `since`. --override lifts that second
 refusal, to return a role to an earlier session on the owner's word. It
@@ -45,8 +47,9 @@ After a write, take saves the new declarations beside the session's checkout
 (standing-sessions.py, THE SAVED DECLARATIONS), so the hooks that read the
 checkout name this session as the holder at once. It prints what the new
 holder reads to learn the role, and the steps the model then carries out,
-which no script can: renaming the previous holder's session where its title is
-still the role's, and asking it for a brief.
+which no script can: setting its own title to the role's exact one where it
+differs, renaming the previous holder's session where its title is still the
+role's, and asking it for a brief.
 
 STATUS prints each role with its holder, `since` and earlier holders, from
 GitHub's main, else from the checkout.
@@ -374,14 +377,22 @@ def take(args, environ, now, out=print):
             + ". Written to web-tools-private's main:\n")
     out(diff)
     out(reading(entry, group))
+    steps = []
+    if args.title != title:
+        steps.append(f"Set this session's own title to the role's exact one, which a sender's session_name must equal: "
+                     f"set_session_title, session_id {session}, title \"{title}\".")
     if previous:
-        out(("After a real pass, the" if args.dry_run else "The") + " handover is yours to finish, in this order:")
-        out(f"1. Read the previous holder's title: get_session, session_id {previous}. If it is still \"{title}\", "
-            f"rename it: set_session_title, title \"{title} - retired {day}\". If the owner has already changed it, "
-            "leave it as it is.")
-        out(f"2. Ask it for a brief: send_message, session_id {previous}, saying that {session} now holds {title} "
+        steps.append(f"Read the previous holder's title: get_session, session_id {previous}. If it is still \"{title}\", "
+                     f"accents and case aside, rename it: set_session_title, title \"{title} - retired {day}\". "
+                     "If the owner has already changed it, leave it as it is.")
+        steps.append(f"Ask it for a brief: send_message, session_id {previous}, saying that {session} now holds {title} "
             "and asking for work in flight: open pull requests, held documents, child sessions with their ids, "
             "decisions waiting.")
+    if steps:
+        out(("After a real pass, the" if args.dry_run else "The") + " handover is yours to finish, in this order:")
+        for n, step in enumerate(steps, 1):
+            out(f"{n}. {step}")
+    if previous:
         out(f"To message {title} from now on, pass session_id {session} and session_name \"{title}\".")
         out(f"To return the role on the owner's word, run in {previous}, with its title set back to \"{title}\": "
             f"take {args.name} --title \"{title}\" --override")

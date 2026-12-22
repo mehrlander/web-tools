@@ -38,7 +38,9 @@ cleared; the session is then asked once more.
     standing-sessions.py --title <name>    the id, then its title on a second line
 
 A sender passes the title as session_name with the id as session_id: a session
-that passed its role on is renamed, so it refuses the message.
+that passed its role on is renamed, so it refuses the message. The platform
+compares session_name with the title exactly, so standing-pass.py has a new
+holder set its own title to the role's exact one.
 
 Both read main on GitHub through `gh api`, since a checkout can hold an id from
 before a hand-off, and fall back to the checkout. A name is the
@@ -69,7 +71,8 @@ TAKE = ("Read this session's title, created_at and parent_session_id (get_sessio
 WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "
              "send that session (send_message, session_id {holder}) a brief of work in flight: open pull "
              "requests, held documents, child sessions with their ids, decisions waiting. Tell each child "
-             "session the holder's id. A child's @parent is still this session: while a child is running, "
+             "session the holder's id. If you have already sent the brief, do not send it again; only forward "
+             "what your children send. A child's @parent is still this session: while a child is running, "
              "forward what it sends to the holder, and ask not to be archived until the last one finishes. "
              "Disable this session's pending check-in (update_trigger, enabled false) and unsubscribe from "
              "its pull requests (unsubscribe_pr_activity). Start no new work for the role.")
@@ -103,11 +106,11 @@ def title(row):
 
 
 def same_title(a, b):
-    """Whether two titles are the same once composed alike, with the emoji
-    variation selector and the amount of spacing set aside. Case and accents count."""
+    """Whether two titles are the same as names are compared here: accents,
+    case, the emoji variation selector and the amount of spacing set aside, so
+    "✂️ Feneon" is the title "✂️ Fénéon". The emoji counts."""
     def norm(text):
-        text = unicodedata.normalize("NFC", str(text or "")).replace("\ufe0f", "")
-        return " ".join(text.split())
+        return " ".join(plain(str(text or "").replace("\ufe0f", "")).split())
     return bool(norm(a)) and norm(a) == norm(b)
 
 
