@@ -5987,8 +5987,8 @@
    "path": ".github/workflows/activity-cache.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 171,
-   "bytes": 8428,
+   "lines": 172,
+   "bytes": 8536,
    "tests": 3,
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
