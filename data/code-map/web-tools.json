@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11067814,
-   "gz": 3220295,
+   "raw": 11077047,
+   "gz": 3223225,
    "files": 223,
-   "cached": 11019978,
+   "cached": 11029211,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12309722,
-   "gz": 3614382,
+   "raw": 12318955,
+   "gz": 3617336,
    "files": 265,
-   "cached": 12261136,
+   "cached": 12270369,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1822,17 +1822,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19014,
-   "bytes": 1310053,
-   "tests": 34,
+   "lines": 19079,
+   "bytes": 1314544,
+   "tests": 35,
    "bundle": {
     "app": {
-     "raw": 1344698,
-     "gz": 348431
+     "raw": 1349280,
+     "gz": 349894
     },
     "lib": {
-     "raw": 1344698,
-     "gz": 348431
+     "raw": 1349280,
+     "gz": 349894
     }
    },
    "reads": [
@@ -3240,17 +3240,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 453,
-   "bytes": 26839,
+   "lines": 501,
+   "bytes": 31402,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27432,
-     "gz": 8711
+     "raw": 32083,
+     "gz": 10119
     },
     "lib": {
-     "raw": 27432,
-     "gz": 8711
+     "raw": 32083,
+     "gz": 10119
     }
    }
   },
@@ -6339,7 +6339,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 43,
+   "tests": 44,
    "invocation": "imported"
   },
   {
@@ -6780,7 +6780,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 282,
+   "tests": 283,
    "invocation": "imported"
   },
   {
@@ -15139,8 +15139,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11012582,
-    "gz": 3324381,
+    "raw": 11021815,
+    "gz": 3327252,
     "files": 222
    }
   },
@@ -15317,8 +15317,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4761237,
-    "gz": 1439164,
+    "raw": 4770470,
+    "gz": 1442035,
     "files": 92
    }
   },
@@ -15329,8 +15329,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 215716,
-    "gz": 70407,
+    "raw": 220367,
+    "gz": 71815,
     "files": 6
    }
   },
@@ -15341,8 +15341,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2981761,
-    "gz": 950652,
+    "raw": 2986412,
+    "gz": 952060,
     "files": 69
    }
   },
