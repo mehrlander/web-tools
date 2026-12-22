@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7b6c3c0a9409697c4f049217242b7067bf847578",
-    "head_sha": "7b6c3c0a9409697c4f049217242b7067bf847578",
+    "checkout_sha": "6dcd47e7f29bce9f0fd0d7f5517f6a0dd9159fd8",
+    "head_sha": "6dcd47e7f29bce9f0fd0d7f5517f6a0dd9159fd8",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-22T21:50:16.609Z",
+  "finished_at": "2026-12-22T22:00:13.781Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -7181,6 +7181,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -9551,6 +9552,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -17728,6 +17730,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -22093,6 +22096,36 @@
       ]
     },
     {
+      "path": "node/test/matter-shared-release.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/user-call-form.js",
+        "lib/gh-api.js",
+        "lib/kits/call-answer.js",
+        "lib/kits/doc-releases.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/matter-shared-release.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync",
+        "subprocess:spawnSync"
+      ],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
+    },
+    {
       "path": "node/test/matters-store.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -24125,6 +24158,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -27789,6 +27823,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -30538,6 +30573,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -34469,6 +34505,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -37270,6 +37307,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -39437,6 +39475,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -43757,6 +43796,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -46953,6 +46993,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
@@ -48844,6 +48885,7 @@
         "node/test/map-watch.test.mjs",
         "node/test/mark-pad.test.mjs",
         "node/test/markdown-sanitize.test.mjs",
+        "node/test/matter-shared-release.test.mjs",
         "node/test/matters-store.test.mjs",
         "node/test/mcp-link-safe.test.mjs",
         "node/test/md-diff.test.mjs",
