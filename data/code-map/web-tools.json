@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11242541,
-   "gz": 3272833,
+   "raw": 11244134,
+   "gz": 3273252,
    "files": 223,
-   "cached": 11194702,
+   "cached": 11196295,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12484449,
-   "gz": 3666861,
+   "raw": 12486042,
+   "gz": 3667298,
    "files": 265,
-   "cached": 12435860,
+   "cached": 12437453,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3518087,
-    "gz": 1131481,
+    "raw": 3519680,
+    "gz": 1131929,
     "files": 90
    }
   },
@@ -402,8 +402,8 @@
    "tests": 111,
    "boot": "loader",
    "reach": {
-    "raw": 3455456,
-    "gz": 1110527,
+    "raw": 3457049,
+    "gz": 1110975,
     "files": 84
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5399798,
-    "gz": 1729658,
+    "raw": 5401391,
+    "gz": 1730106,
     "files": 124
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 16115,
-   "bytes": 1017701,
+   "lines": 16124,
+   "bytes": 1018720,
    "tests": 61,
    "bundle": {
     "app": {
-     "raw": 1040513,
-     "gz": 287854
+     "raw": 1041549,
+     "gz": 288091
     },
     "lib": {
-     "raw": 1040513,
-     "gz": 287854
+     "raw": 1041549,
+     "gz": 288091
     }
    },
    "reads": [
@@ -5666,17 +5666,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 352,
-   "bytes": 18702,
+   "lines": 360,
+   "bytes": 19251,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 19148,
-     "gz": 7078
+     "raw": 19705,
+     "gz": 7289
     },
     "lib": {
-     "raw": 19148,
-     "gz": 7078
+     "raw": 19705,
+     "gz": 7289
     }
    }
   },
@@ -15245,8 +15245,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11187306,
-    "gz": 3377235,
+    "raw": 11188899,
+    "gz": 3377683,
     "files": 222
    }
   },

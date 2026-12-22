@@ -250,9 +250,28 @@ test('loadModels reads the built file once, and a declared model wins over a bui
   assert.match(D.modelFor('tasks').row, /task/);
   D.declare('tasks', { model: { row: 'One thing.', key: 'id', sources: [SRC('o/r:a/thing.json', 'file', 'base')] } });
   assert.equal(D.modelFor('tasks').row, 'One thing.');
+});
+
+test('a failed read of the built file is not made again until asked', async () => {
+  for (const status of [403, 401]) {
+    const E = boot();
+    let reads = 0;
+    const refused = async () => { reads++; throw Object.assign(new Error('HTTP ' + status), { status }); };
+    assert.equal(await E.loadModels(refused), false, 'a failed read adds nothing');
+    assert.equal(E.modelsFailed(), true);
+    for (let i = 0; i < 50; i++) await E.loadModels(refused);
+    assert.equal(reads, 1, `after a ${status}, fifty more calls made ${reads - 1} more reads`);
+    assert.equal(await E.loadModels(refused, { retry: true }), false);
+    assert.equal(reads, 2, 'a call that asks to retry reads once more');
+    assert.equal(await E.loadModels(async () => read(JSON_OUT), { retry: true }), true);
+    assert.equal(E.modelsFailed(), false);
+  }
   const E = boot();
-  assert.equal(await E.loadModels(async () => { throw new Error('offline'); }), false, 'a failed read adds nothing');
-  assert.equal(E.modelsLoaded(), false, 'and is tried again on the next call');
+  let reads = 0;
+  const slow = () => { reads++; return new Promise(() => {}); };
+  E.loadModels(slow); E.loadModels(slow);
+  await Promise.resolve();
+  assert.equal(reads, 1, 'calls made while a read is out share it');
 });
 
 test('fetched() marks each declared source fetched, none, untold or browser', () => {
@@ -316,6 +335,8 @@ test('the About tab builds the Data section only while open, with no timer and n
   assert.ok(refresh > 0 && fab.indexOf('</section>', refresh) > a, 'the Data section sits inside the Refresh scope, whose tick redraws it');
   const end = fab.indexOf('</section>', a);
   const body = fab.slice(a, b > 0 ? b : end);
+  assert.match(body, /\(fresh \|\| !D\.modelsFailed\(\)\)/, 'a redraw does not read the models again after a failed read');
+  assert.match(body, /data-fab-data-retry @click="read\(true\)"/, 'a failed read offers Try again');
   for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
     assert.ok(!body.includes(word), `the Data section uses ${word}`);
   assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on the Refresh scope\'s tick and the shell\'s view and tab fields');
