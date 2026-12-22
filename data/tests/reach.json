@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "a1e3a29c3fa658751ad06746d6af9ff6df064173",
-    "head_sha": "a1e3a29c3fa658751ad06746d6af9ff6df064173",
+    "checkout_sha": "fbc5b304fed0a565ec27c188326cc15d09a05b72",
+    "head_sha": "fbc5b304fed0a565ec27c188326cc15d09a05b72",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-22T22:28:46.703Z",
+  "finished_at": "2026-12-22T22:35:46.979Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -10523,7 +10523,8 @@
       "elapsed_ms": null,
       "files": [
         "node/repo-root.mjs",
-        "node/test/doc-hold-script.test.mjs"
+        "node/test/doc-hold-script.test.mjs",
+        "node/test/public-github-links.test.mjs"
       ],
       "directories": [],
       "missing": [],
