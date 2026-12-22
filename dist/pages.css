@@ -14774,6 +14774,9 @@
       border-color: color-mix(in oklab, var(--color-blue-600) 35%, transparent);
     }
   }
+  .aria-pressed\:border-primary[aria-pressed="true"] {
+    border-color: var(--color-primary);
+  }
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
   }
@@ -15197,6 +15200,9 @@
     }
     .max-lg\:z-30 {
       z-index: 30;
+    }
+    .max-lg\:order-first {
+      order: -9999;
     }
     .max-lg\:-mt-2 {
       margin-top: calc(var(--spacing) * -2);
@@ -16144,6 +16150,9 @@
     }
     .lg\:grid-cols-\[14rem_minmax\(0\,1\.3fr\)_minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: 14rem minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);
+    }
+    .lg\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
+      grid-template-columns: minmax(0,1fr) auto;
     }
     .lg\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr);
