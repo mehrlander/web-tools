@@ -459,3 +459,25 @@ test('review commits the draft to doc-drafts/ with each run naming its source; p
     s.done();
   }
 });
+
+test('private links: a hold on a web-tools document that adds one is refused, and the count a hold changes is told', () => {
+  // The rule is web-tools' own test's, and the two public lists are one.
+  const src = readFileSync(join(repoRoot, 'node/test/public-github-links.test.mjs'), 'utf8');
+  const names = [...src.match(/PUBLIC_REPOS = new Set\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  const at = 'https://github.com/' + 'mehr' + 'lander/';
+  const asks = {
+    adds: { file: 'mehr' + 'lander/web-tools:docs/x.md', edits: [{ from: 'See it.', to: `See [it](${at}secret-repo/blob/main/a.md).` }, { from: 'a', to: 'b' }] },
+    moves: { file: 'mehr' + 'lander/web-tools:docs/x.md', edits: [{ from: `${at}secret-repo.git`, to: 'gone' }, { from: 'x', to: `${at}secret-repo` }] },
+    drops: { file: 'mehr' + 'lander/web-tools:docs/x.md', edits: [{ from: `${at}secret-repo`, to: `${at}web-tools.` }] },
+    fresh: { file: 'mehr' + 'lander/web-tools:docs/y.md', new: true, content: `${at}secret-repo` },
+    away: { file: 'mehr' + 'lander/other:docs/x.md', edits: [{ from: 'a', to: `${at}secret-repo` }] },
+  };
+  const out = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
+s=importlib.util.spec_from_file_location('dh',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_link_change(v) for k,v in q.items()}]))`, SCRIPT],
+  { encoding: 'utf8', input: JSON.stringify(asks) });
+  assert.equal(out.status, 0, out.stderr);
+  const [py, got] = JSON.parse(out.stdout);
+  assert.deepEqual(py, names, 'doc-hold.py and public-github-links.test.mjs name the same public repositories');
+  assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
+});
