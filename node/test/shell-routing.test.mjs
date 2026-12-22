@@ -552,6 +552,31 @@ test('goSearch opens the floor panel on the group a retired lane names, scoped',
   ]));
 });
 
+// Enter on the Activity view's Sessions pane (estate.js openSessionResults)
+// hands over the pane's scope; the panel's Sessions group keeps it, in words
+// for its marker, and the address carries it so a reload keeps it.
+test('goSearch hands the Sessions pane\'s scope to the panel, and the address keeps it', async () => {
+  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const opened = [];
+  shell.floorOpen = async (spec) => { opened.push(spec); };
+  await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: ['cccc3333'],
+    sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: { scope: 'day', repo: 'mehrlander/web-tools', state: '', topic: '', list: '' } });
+  await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: [], sessionIds: null, sessionScope: null });
+  await shell.goSearch({ q: 'plan', mode: 'names', sessionIds: ['aaaa1111'], sessionScope: { scope: 'day' } });
+  assert.equal(JSON.stringify(opened), JSON.stringify([
+    { tab: 'search', search: { q: 'floor', group: 'sessions', repo: '', ref: '', path: '', sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: 'Day · web-tools', sessionExtraIds: ['cccc3333'] } },
+    { tab: 'search', search: { q: 'floor', group: 'sessions', repo: '', ref: '', path: '' } },
+    { tab: 'search', search: { q: 'plan', group: 'files', repo: '', ref: '', path: '' } },
+  ]), 'only the Sessions group takes a session scope');
+  shell.view = 'activity';
+  shell.floorSpec = { tab: 'search', session: '', search: { ...opened[0].search, file: '' } };
+  const qs = shell.deepLinkParams(new URLSearchParams()).toString();
+  assert.match(qs, /floor=search&floor\.q=floor&floor\.group=sessions&floor\.sset=aaaa1111%2Cbbbb2222&floor\.sscope=Day\+%C2%B7\+web-tools&floor\.sextra=cccc3333$/);
+  const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
+  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'floor', group: 'sessions', repo: '', ref: '', path: '', file: '',
+    sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: 'Day · web-tools', sessionExtraIds: ['cccc3333'] }));
+});
+
 test('the floor\'s search keys round-trip beside a view, and a retired Search view address lands on them', () => {
   const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
   shell.view = 'map'; shell.mapTab = 'showing';

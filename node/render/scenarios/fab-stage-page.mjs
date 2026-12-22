@@ -9,7 +9,8 @@
 //   npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-stage-page.mjs
 //
 // FAB_STAGE_VIEW=1 opens the app's Stage view on the same set instead, for
-// the comparison.
+// the comparison. FAB_STAGE_TAP=1 opens the page as above, then taps its
+// Stage view card, so the shot shows the view above the panel.
 //
 // The script throws where the page does not open on the dropped file.
 
@@ -52,4 +53,10 @@ export default async function (page) {
   }));
   console.log('stage page:', JSON.stringify(seen));
   if (seen.bottom !== 'stage' || !seen.rows || seen.view === 'stage') throw new Error('the Stage page: ' + JSON.stringify(seen));
+  if (process.env.FAB_STAGE_TAP) {
+    await page.click('[data-fab-floor-page="stage"] [data-fab-stage-do="view"]');
+    await page.waitForFunction(() => window.__app.view === 'stage', null, { timeout: 10000 });
+    await page.waitForTimeout(2500);
+    console.log('tapped:', JSON.stringify({ view: await page.evaluate(() => window.__app.view), url: await page.evaluate(() => location.search) }));
+  }
 }

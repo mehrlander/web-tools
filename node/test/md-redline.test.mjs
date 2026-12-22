@@ -19,8 +19,11 @@ import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
+// guide-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
 window.Diff = Diff;
 global.DOMParser = window.DOMParser;
