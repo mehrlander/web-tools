@@ -120,6 +120,23 @@ test('a cue is stored after the text, and the block leads with the cue, bold kep
   assert.equal(e.text, "Defining show as the owner's request verb");
 });
 
+test('--kind records a dish or a find, and refuses any other kind of ask', () => {
+  const r = run('add', 'Everything on the glossary work', '--ask', 'Dish on the glossary work', '--kind', 'dish',
+    '--hit', 'pr', PR, 'Glossary rows');
+  assert.equal(r.status, 0, r.stderr);
+  const [e] = onMain();
+  assert.equal(e.kind, 'dish');
+  assert.equal(e.text, 'Everything on the glossary work');
+  const plain = run('add', 'No kind given', '--ask', 'x');
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal('kind' in onMain()[0], false, 'an entry without --kind carries no kind');
+  const before = onMain().length;
+  const bad = run('add', 'Bad kind', '--ask', 'x', '--kind', 'question');
+  assert.notEqual(bad.status, 0);
+  assert.doesNotMatch(bad.stderr, /Traceback/);
+  assert.equal(onMain().length, before);
+});
+
 test('a cue with no bold is bolded whole, and --image is no longer taken', () => {
   const r = run('add', 'Plain', '--ask', 'x', '--cue', 'A plain cue', '--dry-run');
   assert.equal(r.status, 0, r.stderr);

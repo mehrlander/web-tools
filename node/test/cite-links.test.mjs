@@ -18,7 +18,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 function citeBeside(name, files = {}) {
   const at = path.join(scratch, name, 'repos');
-  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv']) {
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py']) {
     cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
   }
   for (const [f, data] of Object.entries(files)) {
