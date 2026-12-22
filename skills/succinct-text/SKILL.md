@@ -11,11 +11,11 @@ Text becomes bloated, and models do not yet have the intuition to render down co
 
 ## Goal and output
 
-A bundle under `skill-outputs/succinct-text/`, laid out as that store's [README](https://github.com/mehrlander/web-tools-private/blob/main/skill-outputs/README.md) describes. It holds the job, the rewrite paired with its original, and the crosswalk.
+A bundle under `skill-outputs/succinct-text/` in web-tools-private, laid out as that store's `README.md` describes. It holds the job, the rewrite paired with its original, and the crosswalk.
 
 ## Process
 
-Read the samples on [Félix Fénéon's sheet](https://github.com/mehrlander/web-tools-private/blob/main/personas/felix-feneon.md) first. They are the style guide. The [Compression group](https://github.com/mehrlander/web-tools-private/blob/main/personas/README.md#roster) has other writers: [Teju Cole](https://github.com/mehrlander/web-tools-private/blob/main/personas/teju-cole.md) for a single sentence, [Vincent Musetto](https://github.com/mehrlander/web-tools-private/blob/main/personas/vincent-musetto.md) for a heading.
+Read the samples on [Félix Fénéon's sheet](references/feneon.md) first. They are the style guide. The Compression group in web-tools-private's `personas/` has other writers: Teju Cole for a single sentence, Vincent Musetto for a heading.
 
 1. **The job.** One line: who reads the document, and what they do with it. For a document of many sections, add its [outline](../outlining/SKILL.md).
 2. **The rewrite.** In Fénéon's manner: facts in order, names and numbers, each sentence stopped when its fact is out. Material the job does not need is cut, moved to its own linked piece, or replaced by a link to the document that already says it.
@@ -27,3 +27,7 @@ Read the samples on [Félix Fénéon's sheet](https://github.com/mehrlander/web-
 - **Compression changes claims.** Two facts pressed into one sentence can assert what neither did. Check each merged sentence against the crosswalk.
 - **Keep what accuracy needs.** A hedge, a source and a link survive the cut ([Qualified writing](../../docs/QUALIFIED-WRITING.md)).
 - **The economy, without the irony.** Fénéon's items turn on their last words. Leave the turn out.
+
+## Bundled
+
+- [`references/feneon.md`](references/feneon.md): Félix Fénéon's persona sheet. Read its samples before the rewrite.
