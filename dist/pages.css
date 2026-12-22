@@ -14756,6 +14756,9 @@
   .aria-pressed\:text-neutral-content[aria-pressed="true"] {
     color: var(--color-neutral-content);
   }
+  .aria-selected\:border-primary[aria-selected="true"] {
+    border-color: var(--color-primary);
+  }
   .aria-selected\:bg-base-200[aria-selected="true"] {
     background-color: var(--color-base-200);
   }
@@ -17138,6 +17141,21 @@
     }
     .\@5xl\:top-2 {
       top: calc(var(--spacing) * 2);
+    }
+    .\@5xl\:order-none {
+      order: 0;
+    }
+    .\@5xl\:col-start-1 {
+      grid-column-start: 1;
+    }
+    .\@5xl\:col-start-2 {
+      grid-column-start: 2;
+    }
+    .\@5xl\:row-span-2 {
+      grid-row: span 2 / span 2;
+    }
+    .\@5xl\:row-start-1 {
+      grid-row-start: 1;
     }
     .\@5xl\:mx-6 {
       margin-inline: calc(var(--spacing) * 6);

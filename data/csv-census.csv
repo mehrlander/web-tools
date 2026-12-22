@@ -28,7 +28,7 @@ docs/app-routes.csv,29,11,30277,"[""key"",""address"",""label"",""stop"",""group
 docs/apps.csv,3,4,317,"[""app"",""name"",""mark"",""address""]"
 docs/assistant-branches.csv,7,5,1090,"[""branch"",""repo"",""assistant"",""basis"",""declared""]"
 docs/commit-rules.csv,32,8,5768,"[""order"",""rule"",""kind"",""sources"",""command"",""outputs"",""repair"",""description""]"
-docs/components.csv,118,23,44925,"[""path"",""names"",""source"",""gloss"",""lines"",""routes"",""views"",""leads"",""loads"",""mounts"",""mounted_by"",""pages"",""patterns"",""kits"",""events"",""options"",""hears"",""codes"",""parts"",""setups"",""seen_at"",""seen_label"",""tested""]"
+docs/components.csv,118,23,44933,"[""path"",""names"",""source"",""gloss"",""lines"",""routes"",""views"",""leads"",""loads"",""mounts"",""mounted_by"",""pages"",""patterns"",""kits"",""events"",""options"",""hears"",""codes"",""parts"",""setups"",""seen_at"",""seen_label"",""tested""]"
 docs/context-links.csv,5,4,657,"[""from"",""to"",""kind"",""gloss""]"
 docs/context-sources.csv,46,20,13878,"[""id"",""circle"",""item"",""repo"",""path"",""defined_in"",""link"",""arrives"",""when"",""reach"",""read"",""change"",""evidence"",""status"",""tally"",""topics"",""gloss"",""assistant"",""discretion"",""role""]"
 docs/context-topics.csv,12,4,2749,"[""topic"",""label"",""verdict"",""gloss""]"

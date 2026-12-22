@@ -12896,6 +12896,9 @@
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
   }
+  .aria-selected\:border-primary[aria-selected="true"] {
+    border-color: var(--color-primary);
+  }
   .aria-selected\:bg-primary[aria-selected="true"] {
     background-color: var(--color-primary);
   }
@@ -14566,6 +14569,21 @@
     }
     .\@5xl\:top-2 {
       top: calc(var(--spacing) * 2);
+    }
+    .\@5xl\:order-none {
+      order: 0;
+    }
+    .\@5xl\:col-start-1 {
+      grid-column-start: 1;
+    }
+    .\@5xl\:col-start-2 {
+      grid-column-start: 2;
+    }
+    .\@5xl\:row-span-2 {
+      grid-row: span 2 / span 2;
+    }
+    .\@5xl\:row-start-1 {
+      grid-row-start: 1;
     }
     .\@5xl\:mx-6 {
       margin-inline: calc(var(--spacing) * 6);
