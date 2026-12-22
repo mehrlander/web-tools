@@ -50,7 +50,7 @@
    "key": "app",
    "path": "dist/app.js",
    "raw": 11247459,
-   "gz": 3273210,
+   "gz": 3273208,
    "files": 223,
    "cached": 11199620,
    "label": "The app's pre-build"
