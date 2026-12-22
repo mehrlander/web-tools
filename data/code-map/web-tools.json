@@ -425,8 +425,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 912,
-   "bytes": 59780,
+   "lines": 1160,
+   "bytes": 81600,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -13014,6 +13014,11 @@
   {
    "from": "pages/inspection.html",
    "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
+   "to": "lib/kits/md-diff.js",
    "kind": "loads"
   },
   {
