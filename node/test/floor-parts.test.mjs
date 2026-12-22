@@ -70,6 +70,38 @@ test('a FLOOR_PARTS tab mounts on first show, not before', async () => {
   } finally { delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
 });
 
+// A part that listens on the window takes its listeners off when it is
+// destroyed: the panel may rebuild a tab's body, and each mount would
+// otherwise leave another pair (floor-matters.js, popstate and hashchange).
+test('a destroyed Matters part leaves no listener on the window', async () => {
+  const live = new Map();
+  const add = window.addEventListener, rm = window.removeEventListener;
+  window.addEventListener = function (type, fn, o) { if (type === 'popstate' || type === 'hashchange') live.set(type + ':' + fnId(fn), (live.get(type + ':' + fnId(fn)) || 0) + 1); return add.call(this, type, fn, o); };
+  window.removeEventListener = function (type, fn, o) { const k = type + ':' + fnId(fn); if (live.has(k)) { const n = live.get(k) - 1; if (n) live.set(k, n); else live.delete(k); } return rm.call(this, type, fn, o); };
+  const ids = new WeakMap(); let next = 0;
+  function fnId(fn) { if (!ids.has(fn)) ids.set(fn, ++next); return ids.get(fn); }
+  const { host, d } = await mount();
+  const before = new Set(live.keys());
+  const wasGH = window.GH;
+  try {
+    window.Matters = { list: async () => [], href: () => '', page: () => '', edits: () => null };
+    window.GH = class { async get() { return { text: '' }; } };
+    window.DocReleases = { list: async () => [] };
+    window.WordCounts = { edits: () => [] };
+    window.MatterDocket.clear();
+    d._savedToken = () => 'token';
+    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    assert.ok(host.querySelector('[data-fab-floor-part="matters"]'), 'the part mounted');
+    const mine = [...live.keys()].filter(k => !before.has(k));
+    assert.ok(mine.length, 'the mounted part listens on the window');
+    host.remove(); await tick(3);
+    assert.deepEqual(mine.filter(k => live.has(k)), [], 'removing the panel takes the part\'s listeners off');
+  } finally {
+    window.addEventListener = add; window.removeEventListener = rm;
+    delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2);
+  }
+});
+
 test('a page that cannot load the file says so in the box', async () => {
   const { host, d } = await mount();
   const was = window.__floorParts.matters;
