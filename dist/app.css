@@ -7777,6 +7777,12 @@
       border-color: color-mix(in oklab,var(--color-secondary) 45%,var(--color-base-100));
     }
   }
+  .border-\[color-mix\(in_oklab\,var\(--color-secondary\)_60\%\,var\(--color-base-100\)\)\] {
+    border-color: var(--color-secondary);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab,var(--color-secondary) 60%,var(--color-base-100));
+    }
+  }
   .border-\[color-mix\(in_oklab\,var\(--color-success\)_30\%\,transparent\)\] {
     border-color: var(--color-success);
     @supports (color: color-mix(in lab, red, red)) {
@@ -12906,6 +12912,22 @@
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
   }
+  .aria-pressed\:bg-primary\/15[aria-pressed="true"] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 15%, transparent);
+    }
+  }
+  .aria-pressed\:ring-2[aria-pressed="true"] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .aria-pressed\:ring-\[var\(--color-primary\)\][aria-pressed="true"] {
+    --tw-ring-color: var(--color-primary);
+  }
+  .aria-selected\:border-primary[aria-selected="true"] {
+    border-color: var(--color-primary);
+  }
   .aria-selected\:bg-primary[aria-selected="true"] {
     background-color: var(--color-primary);
   }
@@ -14576,6 +14598,21 @@
     }
     .\@5xl\:top-2 {
       top: calc(var(--spacing) * 2);
+    }
+    .\@5xl\:order-none {
+      order: 0;
+    }
+    .\@5xl\:col-start-1 {
+      grid-column-start: 1;
+    }
+    .\@5xl\:col-start-2 {
+      grid-column-start: 2;
+    }
+    .\@5xl\:row-span-2 {
+      grid-row: span 2 / span 2;
+    }
+    .\@5xl\:row-start-1 {
+      grid-row-start: 1;
     }
     .\@5xl\:mx-6 {
       margin-inline: calc(var(--spacing) * 6);
