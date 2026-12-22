@@ -137,6 +137,9 @@ test('a matter head shows its net words over the edits it covers, a new document
     data.matters = [...MATTERS]; await tick();
     const pill = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-net]');
     assert.equal(pill.textContent, '+3');
+    // Owner, 2026-12-22: the rows below show how many there are.
+    const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+    assert.ok(![...head.querySelectorAll('span')].some((s) => /^\d+$/.test(s.textContent.trim())), 'no count on the head');
   } finally { [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
 });
 
@@ -385,6 +388,7 @@ test('a row marks its document\'s kind and goes by its bare name, the file name 
   assert.equal(shown('c2'), 'forms/kinds');
   assert.equal(shown('c3'), 'CLAUDE.md', 'a root file keeps its name');
   assert.equal(row('c4').querySelector('[data-part="title"]').getAttribute('data-title-tip-lead'), 'skills/x/SKILL.md', 'the full path stays in the tip');
+  for (const part of ['[data-part="title"]', '[data-docs-kind]']) assert.equal(row('c4').querySelector(part).getAttribute('data-title-tip-repo'), CALLS.find((c) => c.id === 'c4').file.split(/[@:]/)[0], 'whose path it is');
   data.setGroup('repo,top');
   await tick();
   assert.equal(shown('c4'), 'x/SKILL.md', 'the innermost head that names a folder decides');
