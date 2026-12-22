@@ -7730,8 +7730,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 886,
-   "bytes": 43091,
+   "lines": 897,
+   "bytes": 44034,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -8000,8 +8000,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 487,
-   "bytes": 23292,
+   "lines": 615,
+   "bytes": 31469,
    "tests": 2,
    "invocation": "argv"
   },
@@ -8009,8 +8009,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 314,
-   "bytes": 14181,
+   "lines": 334,
+   "bytes": 15713,
    "tests": 3,
    "invocation": "hook:SessionStart"
   },
@@ -15397,6 +15397,11 @@
   {
    "from": "skills/hooks/session-detail-caption.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-pass.py",
+   "to": "node/stage-link.mjs",
    "kind": "calls"
   },
   {

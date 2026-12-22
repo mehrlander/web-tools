@@ -135,12 +135,22 @@ test('what GitHub answers is saved beside the checkout, and read before the chec
   assert.equal(run(root, ['bach']).stdout, 'session_01HolderBach0001\n', 'with GitHub unreachable, the saved copy answers');
 });
 
-test('a role\'s holder gets the one line it got before', () => {
-  for (const session of ['cse_01HolderBach0001', 'cse_01HolderCode0001']) {
-    const got = lines(run(project(`holder-${session}`, FIXTURE), [], FIXTURE, session));
-    assert.equal(got.length, 1);
+test('a role\'s holder is told what answers "pass the baton", and after its hand-off that it has retired', () => {
+  const root = project('holder', FIXTURE);
+  for (const [session, title] of [['cse_01HolderBach0001', '🎼 Bach'], ['cse_01HolderCode0001', '⚙️ Code']]) {
+    const got = lines(run(root, [], FIXTURE, session));
+    assert.equal(got.length, 2);
     assert.match(got[0], /^The owner's standing sessions: /);
+    assert.equal(got[1], `This session holds the standing role ${title}. When the owner says to pass the baton, run: ` +
+      `python3 ${PASS} hand-off, and carry out the steps it prints.`);
   }
+  mkdirSync(path.join(tmp, 'standing-title'), { recursive: true });
+  const mark = path.join(tmp, 'standing-title', '01HolderCode0001.json');
+  writeFileSync(mark, JSON.stringify({ title: '⚙️ Code - retired 2026-12-22', parent: '', prompt: '/s/hand-off-code.md' }));
+  const [, retired] = lines(run(root, [], FIXTURE, 'cse_01HolderCode0001'));
+  rmSync(mark);
+  assert.match(retired, /^This session has retired from the standing role ⚙️ Code and gave the owner the prompt that starts the next holder, \/s\/hand-off-code\.md; no session has taken the role yet\. Start no new work for the role\./);
+  assert.ok(retired.endsWith(`run: python3 ${PASS} take code --title "⚙️ Code"`), retired);
   assert.equal(lines(run(project('local', FIXTURE), [], FIXTURE)).length, 1, 'and so does a session that is not a cloud session');
 });
 
@@ -152,13 +162,13 @@ test('an earlier holder of a role is told to wind down, by GitHub\'s main where 
   assert.equal(got[1], 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
     'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
     'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
-    'If you have already sent the brief, do not send it again; only forward what your children send. ' +
+    'If you have already sent the brief, or the owner\'s hand-off prompt carried it, do not send it again; only forward what your children send. ' +
     'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
     'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
     'Start no new work for the role.');
   // A session that took a role back is its holder again, though `past` still lists it.
   const back = { ...FIXTURE, standing: [{ ...FIXTURE.standing[0], session: 'session_01EarlierBach001' }, FIXTURE.standing[1]] };
-  assert.equal(lines(run(project('back', back), [], back, 'cse_01EarlierBach001')).length, 1);
+  assert.match(lines(run(project('back', back), [], back, 'cse_01EarlierBach001'))[1], /^This session holds the standing role 🎼 Bach\./);
   // Where GitHub does not answer, the checkout gives the first line and no second.
   assert.equal(lines(run(project('offline', FIXTURE), [], undefined, 'cse_01EarlierBach001')).length, 1);
   assert.equal(lines(run(project('offline-new', FIXTURE), [], undefined, 'cse_01SomeWorker0001')).length, 1);

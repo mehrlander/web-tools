@@ -5,7 +5,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -171,11 +171,11 @@ test('a take commits the change to main and prints the handover steps', () => {
   const day = new Date().toISOString().slice(0, 10);
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
   assert.ok(out.stdout.includes('1. Read the previous holder\'s title: get_session, session_id session_01HolderFeneon01. If it is still "✂️ Fénéon", ' +
-    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If the owner has already changed it, leave it as it is.`), out.stdout);
+    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If it carries another title, as after its own hand-off or an owner's rename, leave it as it is.`), out.stdout);
   assert.match(out.stdout, /\nWhat the role is: the manifest gives this role no description and no charter\./);
   const kept = JSON.parse(readFileSync(path.join(r.store, '.git', 'standing-declarations.json'), 'utf8'));
   assert.equal(kept.standing[1].session, 'session_01NewSession0001', 'the hooks that read the checkout see the new holder at once');
-  assert.match(out.stdout, /\n2\. Ask it for a brief: send_message, session_id session_01HolderFeneon01, /);
+  assert.match(out.stdout, /\n2\. If this session's first message carried the previous holder's brief, read that and ask for none\. Otherwise ask for one: send_message, session_id session_01HolderFeneon01, /);
   assert.doesNotMatch(out.stdout, /Set this session's own title/, 'a session already under the exact title is not told to set it');
   const feneon = JSON.parse(r.manifest()).standing[1];
   assert.equal(feneon.session, 'session_01NewSession0001');
@@ -207,7 +207,7 @@ test('a take under the title typed without its accents sets the session\'s own t
   assert.ok(out.stdout.includes('1. Set this session\'s own title to the role\'s exact one, which a sender\'s session_name must equal: ' +
     'set_session_title, session_id session_01NewSession0001, title "✂️ Fénéon".'), out.stdout);
   assert.match(out.stdout, /\n2\. Read the previous holder's title: /);
-  assert.match(out.stdout, /\n3\. Ask it for a brief: /);
+  assert.match(out.stdout, /\n3\. If this session's first message carried the previous holder's brief, /);
   assert.equal(JSON.parse(r.manifest()).standing[1].session, 'session_01NewSession0001');
 });
 
@@ -274,6 +274,54 @@ print(json.dumps(["added meanwhile" in c for c in calls]))
   assert.equal(landed.note, 'added meanwhile');
   assert.equal(landed.standing[1].session, 'session_01NewSession0001');
   assert.equal(git(r.bare, 'rev-list', '--count', 'main').trim(), '3');
+});
+
+test('hand-off has the holder write a brief, composes the prompt from it, and marks the session until a take', () => {
+  const r = registry('hand-off');
+  const gh = path.join(r.dir, 'bin', 'gh');
+  const HOLDER = 'cse_01HolderCode0001';
+  const off = (args = [], session = HOLDER) => r.run(['hand-off', ...args], session);
+  const unread = off();
+  assert.deepEqual([unread.status, unread.stdout], [1, ''], 'without GitHub\'s main it names no role, whatever the checkout says');
+  writeFileSync(gh, `#!/bin/sh\nexec git -C '${r.bare}' show main:.web-tools.json\n`, { mode: 0o755 });
+
+  const none = off([], 'cse_01SomeWorker0001'), past = off([], 'cse_01EarlierBach001');
+  assert.deepEqual([none.status, none.stdout, past.status, past.stdout], [2, '', 2, '']);
+  assert.match(none.stderr, /session_01SomeWorker0001 holds no standing role$/m);
+  assert.match(past.stderr, /holds no standing role; it passed 🎼 Bach to session_01HolderBach0001/);
+
+  const first = off();
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^session_01HolderCode0001 holds ⚙️ Code\. To hand it off:\n1\. Write a brief /);
+  assert.ok(first.stdout.includes(`python3 ${SCRIPT} hand-off --brief <that file>`), first.stdout);
+
+  const brief = path.join(r.dir, 'brief.md'), day = new Date().toISOString().slice(0, 10);
+  const prompt = path.join(r.dir, `hand-off-code-${day}.md`), mark = path.join(r.dir, 'standing-title', '01HolderCode0001.json');
+  writeFileSync(brief, ' \n');
+  assert.equal(off(['--brief', brief]).status, 2, 'an empty brief is refused');
+  const BRIEF = 'Draft #12 waits on {the owner}.\n```\ncode\n```';
+  writeFileSync(brief, BRIEF + '\n');
+  const dry = off(['--brief', brief, '--dry-run']);
+  assert.match(dry.stdout, /^Dry run: nothing was written\./);
+  assert.ok(!existsSync(prompt) && !existsSync(mark));
+
+  const out = off(['--brief', brief]);
+  assert.equal(out.status, 0, out.stderr);
+  const text = readFileSync(prompt, 'utf8');
+  assert.ok(dry.stdout.includes(text), 'the dry run prints the prompt the real run writes');
+  assert.ok(text.endsWith(`# Brief from the retired session, ${day}\n\n${BRIEF}\n`), text);
+  const order = ['Set this session\'s own title to exactly "⚙️ Code"', 'take code --title "⚙️ Code" --created <created_at>',
+    'Read what take prints', 'Read the brief below. Do not ask the retired session'].map(s => text.indexOf(s));
+  assert.ok(order[0] > 0 && order.every((at, i) => !i || at > order[i - 1]), `${order}`);
+  assert.ok(out.stdout.includes(`1. Rename this session: set_session_title, session_id session_01HolderCode0001, title "⚙️ Code - retired ${day}".`), out.stdout);
+  assert.ok(out.stdout.includes(`npm run -s stage-link -- ${prompt}`));
+  assert.deepEqual([JSON.parse(readFileSync(mark, 'utf8')).title, JSON.parse(readFileSync(mark, 'utf8')).prompt], [`⚙️ Code - retired ${day}`, prompt]);
+  assert.equal(r.manifest(), FIXTURE, 'the manifest is the new holder\'s to write');
+
+  const kept = r.run(['take', 'code', '--title', '⚙️ Code'], HOLDER);
+  assert.match(kept.stdout, /already holds ⚙️ Code/);
+  const now = JSON.parse(readFileSync(mark, 'utf8'));
+  assert.deepEqual([now.title, now.prompt], ['⚙️ Code', undefined], 'the holder that keeps the role is no longer marked');
 });
 
 test('status lists each role with its holder, since and earlier holders', () => {
