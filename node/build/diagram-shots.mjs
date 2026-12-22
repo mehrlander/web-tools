@@ -54,14 +54,15 @@ const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.quer
 const LIVE = 'It draws from session usage files the app reads one by one through the live GitHub API, which a headless run keeps off.';
 const RECIPES = {
   // The scatter is in a file's panel: the first file in the list is picked.
-  'map-growth-scatter': { act: tapCall('growthPickRow') },
+  'map-growth-scatter': { act: tap('[x-ref="growthList"] [data-growth-tip-trigger]', 2000) },
   // A body pattern's wireframe is in the detail of a picked term.
-  'map-model-pattern': { query: 'view=map&tab=model&term=list-detail' },
+  'map-model-pattern': { query: 'view=map&tab=model&term=body:list-detail' },
   // One box draws all three; a reader's last choice is kept, so each is tapped.
   'map-themes-ribbons': { act: tap('[data-theme-view="ribbons"]') },
   'map-themes-bars': { act: tap('[data-theme-view="bars"]') },
   'map-themes-dots': { act: tap('[data-theme-view="dots"]') },
-  'map-repos-radial': { act: tapCall('pick(r.repo)', 4000) },
+  // The hub's folders: its tree is the one a headless run answers locally.
+  'map-repos-radial': { act: `(async () => { const e = [...document.querySelectorAll('[data-map-repos-tab] button')].find(x => /^\\s*web-tools\\s/.test(x.innerText)); if (e) e.click(); ${sleep(5000)} return !!e; })()` },
   'map-context-paths': { act: tap('[data-context-question]', 2500) },
   'viewer-xlsx-chart': { query: 'repo=mehrlander/web-tools&file=docs/examples/demonstration-charts.xlsx', wait: 12000 },
   // The app frames pages/repo-atlas.html, and a selector does not reach into
