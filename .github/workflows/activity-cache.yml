@@ -92,7 +92,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: ${{ github.event_name == 'push' && 0 || 1 }}
+          # Quote '0' because bare 0 is falsy in GitHub Actions expressions (&& 0 || 1 evaluates to 1).
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
 
       - uses: actions/setup-node@v5
         with:

@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11144491,
-   "gz": 3243638,
+   "raw": 11149180,
+   "gz": 3245128,
    "files": 223,
-   "cached": 11096652,
+   "cached": 11101341,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12386399,
-   "gz": 3637640,
+   "raw": 12391088,
+   "gz": 3639036,
    "files": 265,
-   "cached": 12337810,
+   "cached": 12342499,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1801,17 +1801,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19588,
-   "bytes": 1354617,
+   "lines": 19634,
+   "bytes": 1359204,
    "tests": 36,
    "bundle": {
     "app": {
-     "raw": 1390355,
-     "gz": 361987
+     "raw": 1395044,
+     "gz": 363504
     },
     "lib": {
-     "raw": 1390355,
-     "gz": 361987
+     "raw": 1395044,
+     "gz": 363504
     }
    },
    "reads": [
@@ -5987,8 +5987,8 @@
    "path": ".github/workflows/activity-cache.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 171,
-   "bytes": 8428,
+   "lines": 172,
+   "bytes": 8536,
    "tests": 3,
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
@@ -15180,8 +15180,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11089256,
-    "gz": 3347669,
+    "raw": 11093945,
+    "gz": 3349186,
     "files": 222
    }
   },
@@ -15358,8 +15358,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4836752,
-    "gz": 1461968,
+    "raw": 4841441,
+    "gz": 1463485,
     "files": 92
    }
   },
