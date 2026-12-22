@@ -65,7 +65,7 @@ node/doc-authors-seed.mjs,,node,105,imported,node/test/,yes,no,yes
 node/doc-index-seed.mjs,"seed the document index (state/docs.json in web-tools-private) from local checkouts, so the hourly crawl starts incremental instead of reading every Markdown file in the estate through the API",node,84,argv,,yes,no,no
 node/gh-traffic.mjs,,node,104,imported,node/activity-crawl.mjs;node/sessions-crawl.mjs;node/test/,yes,no,yes
 node/git-change.mjs,,node,305,argv,,yes,no,yes
-node/git-gh.mjs,,node,642,imported,node/activity-crawl.mjs;node/test/,no,no,yes
+node/git-gh.mjs,,node,645,imported,node/activity-crawl.mjs;node/test/,no,no,yes
 node/gold-set.mjs,,node,199,npm:gold-set,,yes,yes,no
 node/powershell-units.mjs,Emit PowerShell statement inventories or before/after review units without executing the input,node,50,argv,,yes,no,no
 node/private-root.mjs,,node,25,imported,node/test/,no,no,yes

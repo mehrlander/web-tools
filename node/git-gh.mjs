@@ -493,6 +493,7 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
     }
 
     if (pathPart.startsWith('commits/') && pathPart.indexOf('/', 'commits/'.length) < 0) {
+      if (await isShallow()) return realGH.req(relPath, opts);
       const spec = safeDecode(pathPart.slice('commits/'.length));
       const sha = await resolveRef(spec);
       if (!sha) return realGH.req(relPath, opts);
@@ -551,7 +552,9 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
         nsRaw = ns;
         numRaw = num;
         const allShas = shaListRaw.split(/\r?\n/).filter(Boolean);
-        const pageShas = allShas.slice((page - 1) * perPage, page * perPage);
+        const pageShas = hasPerPage
+          ? allShas.slice((page - 1) * perPage, page * perPage)
+          : allShas.slice(-MAX_COMPARE_COMMITS);
         for (let i = 0; i < pageShas.length; i += 100) {
           const chunk = pageShas.slice(i, i + 100);
           const raw = await gitRun(gitDir, [

@@ -320,8 +320,8 @@ test('git-backed client pages compare oldest-first across more than 250 commits'
   const full = await client.compare('main', 'long-branch');
   assert.equal(full.total_commits, totalAhead);
   assert.equal(full.commits.length, 250);
-  assert.equal(full.commits[0].commit.message.trim(), 'step 1');
-  assert.equal(full.commits[249].commit.message.trim(), 'step 250');
+  assert.equal(full.commits[0].commit.message.trim(), 'step 11');
+  assert.equal(full.commits[249].commit.message.trim(), 'step 260');
 });
 
 test('git-backed client falls back to REST for history endpoints in shallow clones', async (t) => {
@@ -360,10 +360,12 @@ test('git-backed client falls back to REST for history endpoints in shallow clon
   assert.deepEqual(networkCalls, []);
 
   await client.commits(10);
+  await client.req('commits/main');
   await client.compare('main', 'main');
   await client.branchesDatedSessions(100, 10, 8);
   assert.deepEqual(networkCalls.map((c) => c.kind === 'req' ? c.p : c.kind), [
     'commits?per_page=10',
+    'commits/main',
     'compare/main...main',
     'branchesDatedSessions',
   ]);

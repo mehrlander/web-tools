@@ -6526,8 +6526,8 @@
    "path": "node/git-gh.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 642,
-   "bytes": 24111,
+   "lines": 645,
+   "bytes": 24245,
    "tests": 1,
    "invocation": "imported"
   },
