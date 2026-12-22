@@ -152,9 +152,9 @@ test('the Activity nav and the signed-in front door both open Sessions', () => {
   shell.view = 'inquiries';
   shell.hasToken = () => false;
   shell.goDashboard();
-  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16.
+  // The Repos grid is the Map's Estate › Repos subview since 2026-12-16.
   assert.equal(shell.view, 'map', 'a signed-out viewer still lands on the Repos grid');
-  assert.equal(shell.mapTab, 'estate', 'in Map › Reach › Estate');
+  assert.equal(shell.mapTab, 'estate', 'in Map › Estate › Repos');
   assert.equal(shell.estateSeen, true, 'with the estate it reads mounted');
 });
 
