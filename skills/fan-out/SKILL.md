@@ -24,17 +24,17 @@ This skill holds the cost and checking rules every fan-out shares. Use these ski
 
 1. **Name the checker** before any worker starts. When nothing can check the findings, say so in the proposal (step 5).
 2. **Have workers write as they go.** Choose one folder for the run's findings, in the repository the task concerns. In each brief, name the worker's findings file in that folder, and tell the worker to append to it after each unit.
-3. **Pilot three workers** on real units, and record each one's cost and minutes. Correct the brief from their output. The pilot's workers and cost count toward the number of workers and the cost the owner approves. When the owner named fewer than three workers, or a cost the pilot could exceed, propose the run before the pilot.
-4. **Estimate the cost and length.** Multiply the pilot's cost per worker by the number of workers. Multiply its minutes per worker by the number of waves (step 6). Compare the cost with the daily and weekly limits on the owner's [usage page](https://claude.ai/settings/usage). When the run would outlast the time left before a limit resets, say so in the proposal. While a limit is unknown, run one fan-out at a time.
-5. **Propose the run.** Tell the owner the task, the checker, the number of workers and the estimate. Wait for the owner's approval, unless the owner already named the number of workers or the cost. Run no more workers, and spend no more, than the owner approved or named.
-6. **Run in waves.** A wave is a group of workers no larger than the subagent concurrency cap. After each wave, compare the workers dispatched with those that finished and wrote findings, and dispatch again any worker that did not ([capabilities.md](https://github.com/mehrlander/web-tools/blob/main/docs/environment/capabilities.md#subagents-share-the-container-not-just-the-budget)). Commit the wave's findings files.
+3. **Pilot three workers** on real units, and record each one's cost and minutes. When the run has three workers or fewer, the pilot is the run. Correct the brief from their output. The pilot's workers and cost count toward the number of workers and the cost the owner approves. Propose the run before the pilot when the owner named a cost the pilot could exceed.
+4. **Estimate the cost and length.** Multiply the pilot's cost per worker by the number of workers. Multiply its minutes per worker by the number of waves (step 6). Compare the cost with the daily and weekly limits on the owner's [usage page](https://claude.ai/settings/usage); when the session cannot open the page, ask the owner for the limits. When the run would outlast the time left before a limit resets, say so in the proposal. While a limit is unknown, run one fan-out at a time.
+5. **Propose the run.** Tell the owner the task, the checker, the number of workers and the estimate. Wait for the owner's approval. Skip the wait when the owner already named the number of workers or the cost. Skip it also when the owner asked for a run whose skill fixes the number of workers, such as review-panel. Run no more workers, and spend no more, than the owner approved or named.
+6. **Run in waves.** A wave is a group of workers no larger than the subagent concurrency cap. After each wave, compare the workers dispatched with those that finished and wrote findings. Dispatch again any worker that did not ([capabilities.md](https://github.com/mehrlander/web-tools/blob/main/docs/environment/capabilities.md#subagents-share-the-container-not-just-the-budget)). Commit the wave's findings files.
 7. **Check.** Run the checker over every finding, or over a random sample whose seed is recorded. With no checker, mark every finding not checked.
 8. **Merge the findings** into one CSV in the findings folder, one row per finding.
 9. **Write an action report** in the form below, whether or not the run finished. Commit it in the findings folder, and link it from the [inquiry](../inquiries/SKILL.md) record the run serves, if there is one.
 
 ## Action report
 
-Copy this form, and omit a section with nothing to report. The [action report of 2026-12-19](https://github.com/mehrlander/web-tools-private/blob/main/research/2026-12-19-duet-fan-outs/README.md) is a filled-in example.
+Copy this form, and omit a section with nothing to report. The [action report of 2026-12-19](https://mehrlander.github.io/web-tools/pages/toss-render.html#data=mehrlander/web-tools-private@main:research/2026-12-19-duet-fan-outs/README.md) is a filled-in example.
 
 ```markdown
 # Action report: <the run>

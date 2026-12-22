@@ -1,6 +1,6 @@
 ---
 name: scour
-description: "Fan out agents to acquire source material that does not exist locally. The result is a corpus on disk of who says what about a subject across the open web. Use when the user wants to survey a field, find its actors or institutions, gather primary sources at breadth, build a corpus to delve into later, or says \"scour\", \"find everything about\", \"map the landscape\", \"who talks about X\", \"cast a wide net\". Not for a question to be answered from the web (use deep-research, anthropic-skills:deep-research), and not for reviewing an artifact you already have (use review-panel)."
+description: "Fan out agents to acquire source material that does not exist locally. The result is a corpus on disk of who says what about a subject across the open web. Use when the user wants to survey a field, find its actors or institutions, gather primary sources at breadth, build a corpus to delve into later, or says \"scour\", \"find everything about\", \"map the landscape\", \"who talks about X\", \"cast a wide net\". Not for a question to be answered from the web (use the account skill deep-research, anthropic-skills:deep-research), and not for reviewing an artifact you already have (use review-panel)."
 ---
 
 # Scour
@@ -51,13 +51,13 @@ When the corpus holds several published figures for one quantity, report back wi
 
 ## Process
 
-1. **Propose the run** by the [fan-out](../fan-out/SKILL.md) skill. Count the seeds and search calls in the proposal.
+1. **Propose the run** by the [fan-out](../fan-out/SKILL.md) skill. State the number of seeds and search calls in the proposal. Name the checker: an agent that did not fetch a site re-fetches a sample of its pages and confirms its Cited findings. The site folders stand in for fan-out's findings files, and `roster.json` for its merged CSV.
 2. **Seed** with the number of search calls named in the proposal. Choose seeds that differ in kind of organization: name a kind, such as agencies, associations or think tanks, in each seed query.
-3. **Enumerate** each seed's host with Wayback CDX. First probe whether this machine reaches `web.archive.org`, by the [wayback](../wayback/SKILL.md) skill. When the probe returns status `000`, use another route the wayback skill names, or plan without Wayback CDX.
+3. **Enumerate** with Wayback CDX the host of each seed, or in later rounds of each promoted site. First probe whether this machine reaches `web.archive.org`, by the [wayback](../wayback/SKILL.md) skill. When the probe returns status `000`, use another route the wayback skill names, or plan without Wayback CDX.
 4. **Read** pages of each site with WebFetch, in the reading order under Rules. Ask WebFetch for the page text and every link with its anchor text. Fill each page's frontmatter from that answer.
 5. **Collect leads** from each page read, up to 10 from one site. Include the host of any link whose anchor text or URL names the subject, whether or not the page that holds it is relevant.
 6. **Promote** a lead to a site when pages from two different sites name it.
-7. **Repeat** from step 3 with the promoted leads. Stop when a round promotes nothing.
+7. **Repeat** from step 3 with the promoted leads. Stop when a round promotes nothing. When the next round would exceed the approved agents or cost, stop and propose that round.
 
 ## Rules
 
@@ -66,10 +66,10 @@ When the corpus holds several published figures for one quantity, report back wi
 - **Hubs by kind of organization.** Look for hubs on associations, coalitions and think tanks before government agencies.
 - **Kinds of tie.** In `leads.md`, mark a lead declared when the page names it as a partner, member or funder. Mark it inferred when the page names only a person connected to it, such as a board member who works there.
 - **Sites that yield no leads.** Set each such site's `outcome` in `roster.json`:
-  - *403 at the homepage:* set `blocked`. If its seed search or the pages linking to it addressed the subject, search for the site's name to find pages reachable another way.
+  - *403 at the homepage:* set `blocked`. If its seed search or the pages linking to it addressed the subject, search for the site's name, and read the site's inner pages that the results list.
   - *Cloudflare challenge, 404 or timeout at the homepage:* set `blocked`.
   - *Client-rendered page:* the fetch succeeds and returns no text. Set `unread`.
-  - *No organizations named:* the pages load, the site has no hub pages, and no page names an organization. Set `read`.
+  - *No organizations named:* the pages load, the site has no hub pages, and no page names an organization. Set `none-named`.
   - *Empty hub:* the hub pages exist and name nobody. Set `empty-hub`, and record the empty hub under Cited findings in the site's `README.md`.
 - **Measures to report.** Report the share of fetched pages that are relevant, and new hosts per search call, in the run's [action report](../fan-out/SKILL.md#action-report).
 - **Transcripts.** Distill the agent transcripts into `analysis/agent-trace.json` ([the Subagent transcripts section of capabilities.md](https://github.com/mehrlander/web-tools/blob/main/docs/environment/capabilities.md#subagent-transcripts-are-durable-greppable-and-outside-every-repo)). Give each agent one entry, with every URL it fetched and every query it searched.
