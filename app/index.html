@@ -3252,9 +3252,11 @@ function app(){ searchViewRedirect(); return {
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
-  // The Inquiries filter picks the address writes (`&program=`,
-  // `&subject=`): '' for all, '-' for the records without the field.
-  inquiriesPicks: { program: '', subject: '' },
+  // The Inquiries filter picks the address writes (`&status=`, `&program=`,
+  // `&subject=`): '' for the default (closed and dropped excluded on status),
+  // 'all' to override a non-empty default, '!v1,!v2' to exclude values,
+  // or 'v1'/'-' to keep values.
+  inquiriesPicks: { status: '', program: '', subject: '' },
   // A user call an address names (?view=waiting&call=<id>), handed to the
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
@@ -7318,9 +7320,9 @@ function app(){ searchViewRedirect(); return {
       } },
     // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
-    // `program` and `subject` the filter picks in force.
+    // `status`, `program` and `subject` the filter picks in force.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
-                                   picks: { program: u.program || '', subject: u.subject || '' } }); },
+                                   picks: { status: u.status || '', program: u.program || '', subject: u.subject || '' } }); },
       stamp(p){
         if (this.inquiriesGroup) p.set('group', this.inquiriesGroup);
         for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
@@ -7459,7 +7461,7 @@ function app(){ searchViewRedirect(); return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'step', 'agent', 'doc', 'program', 'area', 'board', 'pick',
+              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'step', 'agent', 'doc', 'program', 'status', 'subject', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7586,6 +7588,7 @@ function app(){ searchViewRedirect(); return {
              lens: p.get('lens') || '', grain: p.get('grain') || '', order: p.get('order') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
+             status: p.get('status') || '',
              subject: p.get('subject') || '',
              held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '', author: p.get('author') || '',
              ...mapCtxOf(k => p.get(k)),
@@ -8418,12 +8421,12 @@ function app(){ searchViewRedirect(); return {
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     if ('group' in opts) this.inquiriesGroup = opts.group || '';
-    if ('picks' in opts) this.inquiriesPicks = { program: '', subject: '', ...opts.picks };
+    if ('picks' in opts) this.inquiriesPicks = { status: '', program: '', subject: '', ...opts.picks };
     this.syncUrl();
   },
   // A filter pick in the pane, stamped in place as a pick of a record is.
   setInquiriesPicks(picks){
-    const next = { program: '', subject: '', ...picks };
+    const next = { status: '', program: '', subject: '', ...picks };
     if (JSON.stringify(next) === JSON.stringify(this.inquiriesPicks)) return;
     this.inquiriesPicks = next;
     if (this.view !== 'inquiries') return;
