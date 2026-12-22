@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "cc676993bd76d7f89630c2f826a0b857137e613e",
-    "head_sha": "cc676993bd76d7f89630c2f826a0b857137e613e",
+    "checkout_sha": "dd5cad5f20459b462c537a18e982d410359b765a",
+    "head_sha": "dd5cad5f20459b462c537a18e982d410359b765a",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-22T00:13:27.691Z",
+  "finished_at": "2026-12-22T00:25:27.782Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -4388,6 +4388,7 @@
         "docs/subjects.csv",
         "node/repo-root.mjs",
         "node/test/cite-links.test.mjs",
+        "python/cite.py",
         "skills/README.md",
         "skills/agents",
         "skills/agents/bach.md",
@@ -4453,8 +4454,6 @@
         "skills/default/CONVERSATION.md",
         "skills/default/QUALIFIED-WRITING.md",
         "skills/default/SKILL.md",
-        "skills/default/__pycache__",
-        "skills/default/__pycache__/cite_kinds.cpython-314.pyc",
         "skills/default/cite-kinds.csv",
         "skills/default/cite_kinds.py",
         "skills/design-sprint",
@@ -4699,6 +4698,7 @@
         "skills/writing-sprint/SKILL.md"
       ],
       "directories": [
+        "python/cite.py",
         "skills",
         "skills/agents",
         "skills/agents/icons",
@@ -4713,7 +4713,8 @@
         "skills/concept-index",
         "skills/content-registry",
         "skills/default",
-        "skills/default/__pycache__",
+        "skills/default/cite-kinds.csv",
+        "skills/default/cite_kinds.py",
         "skills/design-sprint",
         "skills/doc-audit",
         "skills/doc-audit/references",
@@ -11668,7 +11669,6 @@
         "skills/concept-index",
         "skills/content-registry",
         "skills/default",
-        "skills/default/__pycache__",
         "skills/design-sprint",
         "skills/doc-audit",
         "skills/doc-audit/references",
