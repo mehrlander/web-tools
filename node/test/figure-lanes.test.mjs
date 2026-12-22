@@ -138,6 +138,13 @@ test('compactHtml: tiles without words, a tip per tile, the caption names the pi
   assert.match(none, /stroke-dasharray="0.1 4"[^>]*data-from="step2" data-to="threads"[^>]*data-flow="material"/, 'material into a job started by hand is dotted');
   assert.doesNotMatch(none, /stroke-dasharray[^>]*data-from="rows" data-to="news"/, 'a runner to the row it runs is solid');
   assert.match(picked, /data-part="compact-caption"[\s\S]*Workthreads[\s\S]*Gemini agent · by hand/);
+  assert.doesNotMatch(picked.slice(picked.indexOf('data-part="compact-caption"')), /truncate/, 'the caption wraps and cuts no name');
+  // A lane's icon is a button with a tip; picked, the caption names the lane.
+  assert.match(none, /data-lane-pick="hand"[^>]*aria-pressed="false"[^>]*data-title-tip="By hand"/);
+  const lane = L.compactHtml(m, { sel: 'threads', lane: 'desktop' });
+  assert.match(lane, /data-lane-pick="desktop"[^>]*aria-pressed="true"/);
+  assert.match(lane, /data-part="compact-caption"[\s\S]*Desktop app/);
+  assert.match(lane, /data-node="threads"[^>]*aria-selected="false"/, 'a picked lane takes the caption from the selected job');
 });
 
 test('flow: lanes in stages, lettered, the record a card of fields', () => {

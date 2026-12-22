@@ -6372,9 +6372,6 @@
   .max-w-\[55\%\] {
     max-width: 55%;
   }
-  .max-w-\[70\%\] {
-    max-width: 70%;
-  }
   .max-w-\[80vw\] {
     max-width: 80vw;
   }
@@ -12898,6 +12895,19 @@
   }
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
+  }
+  .aria-pressed\:bg-primary\/15[aria-pressed="true"] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 15%, transparent);
+    }
+  }
+  .aria-pressed\:ring-2[aria-pressed="true"] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .aria-pressed\:ring-\[var\(--color-primary\)\][aria-pressed="true"] {
+    --tw-ring-color: var(--color-primary);
   }
   .aria-selected\:border-primary[aria-selected="true"] {
     border-color: var(--color-primary);

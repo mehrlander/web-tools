@@ -6866,9 +6866,6 @@
   .max-w-\[64ch\] {
     max-width: 64ch;
   }
-  .max-w-\[70\%\] {
-    max-width: 70%;
-  }
   .max-w-\[72rem\] {
     max-width: 72rem;
   }
@@ -14749,6 +14746,12 @@
   .aria-pressed\:bg-neutral[aria-pressed="true"] {
     background-color: var(--color-neutral);
   }
+  .aria-pressed\:bg-primary\/15[aria-pressed="true"] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 15%, transparent);
+    }
+  }
   .aria-pressed\:font-semibold[aria-pressed="true"] {
     --tw-font-weight: var(--font-weight-semibold);
     font-weight: var(--font-weight-semibold);
@@ -14758,6 +14761,13 @@
   }
   .aria-pressed\:text-neutral-content[aria-pressed="true"] {
     color: var(--color-neutral-content);
+  }
+  .aria-pressed\:ring-2[aria-pressed="true"] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .aria-pressed\:ring-\[var\(--color-primary\)\][aria-pressed="true"] {
+    --tw-ring-color: var(--color-primary);
   }
   .aria-selected\:border-primary[aria-selected="true"] {
     border-color: var(--color-primary);
