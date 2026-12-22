@@ -47,6 +47,15 @@ const WIDTH = 1180, HEIGHT = 1000;
 const sleep = (ms) => `await new Promise((ok) => setTimeout(ok, ${ms}));`;
 const tap = (sel, ms = 900) => `(async () => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
 
+// Run last, before the shot: hides what the window pins over the page (the
+// FAB's launcher, the floor bar, a sticky header), which a shot of a tall
+// element would otherwise catch lying across the diagram. Anything the
+// diagram sits inside is kept.
+const clearChrome = (id) => `(() => { const d = document.querySelector('[data-diagram="${id}"]'); let n = 0;
+  for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position;
+    if ((p === 'fixed' || p === 'sticky') && !(d && (e.contains(d) || d.contains(e)))) { e.style.visibility = 'hidden'; n++; } }
+  return n; })()`;
+
 const NOT_DRAWN = 'No view draws it: its function has no caller in the app.';
 // A tap on the first visible element whose Alpine click handler holds `call`,
 // for a row a template draws with no attribute of its own to select by.
@@ -66,6 +75,11 @@ const RECIPES = {
   // a frame, so the page itself is opened.
   'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
   'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
+  // Both program diagrams are shot on the Map's Lenovo tab, which draws them
+  // on the page; the Program view holds each in a pane that scrolls, and a
+  // shot there is cut at the pane's height.
+  'program-figure-lanes': { query: 'view=map&tab=lenovo' },
+  'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
   'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
   'usage-compactions-scatter': { why: LIVE },
   'brief-cost-sparkline': { why: LIVE },
@@ -110,7 +124,7 @@ const shootOne = async (r) => {
     '--height', String(rec.height || HEIGHT), '--wait', String(rec.wait || 9000), '--out', png,
     '--clip', `[data-diagram="${r.id}"]`];
   if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
-  if (rec.act) a.push('--eval', rec.act);
+  a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
   const env = { ...process.env, SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
   let res = await run(a, env);
   if (!existsSync(png)) res = await run(a, env);
