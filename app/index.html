@@ -8283,7 +8283,12 @@ function app(){ searchViewRedirect(); return {
   // search group (kits/search-groups.js), `mode` a retired lane's name read
   // as its group; `repo`, `ref` and `path` scope the Files group; `file`, an
   // owner/repo[@ref]:path address, opens above; `tab: 'finds'` with `find`
-  // opens the Finds page on that find.
+  // opens the Finds page on that find. For the Sessions group, `sessionIds`
+  // (the sessions the Activity view's Sessions pane showed, null for every
+  // session), `sessionScope` (that pane's { scope, repo, state, topic }, put
+  // in words for the floor's marker) and `sessionExtraIds` (the pane's
+  // branch-name matches) narrow the answer, as estate.js
+  // openSessionResults passes them.
   async goSearch(opts){
     opts = opts || {};
     const G = window.SearchGroups;
@@ -8295,7 +8300,16 @@ function app(){ searchViewRedirect(); return {
       await this.ensureBrowser(file.repo, file.ref || undefined);
       this.openFile(file.path);
     }
-    return this.floorOpen({ tab: 'search', search: { q: opts.q || '', group, repo: opts.repo || '', ref: opts.ref || '', path: opts.path || '' } });
+    const search = { q: opts.q || '', group, repo: opts.repo || '', ref: opts.ref || '', path: opts.path || '' };
+    if (group === 'sessions') {
+      if (Array.isArray(opts.sessionIds)) {
+        search.sessionIds = [...opts.sessionIds];
+        const words = G ? G.sessionScopeLabel(opts.sessionScope) : '';
+        if (words) search.sessionScope = words;
+      }
+      if (opts.sessionExtraIds?.length) search.sessionExtraIds = [...opts.sessionExtraIds];
+    }
+    return this.floorOpen({ tab: 'search', search });
   },
   // The floor panel up on a view, as an address would put it (readFloorParams),
   // once the launcher has mounted. A framed copy of the app has no panel of
@@ -8864,7 +8878,8 @@ function app(){ searchViewRedirect(); return {
   // landed, so the page in view stays; the page lists the set, opens a repo
   // file above it by its kind, and sends to a declared inbox. The Stage view
   // (?view=stage) stays as the bench, for what the page does not do: compare,
-  // notes, conversions, a git change and a typed destination. A framed copy
+  // notes, conversions, a git change and a typed destination; the page's
+  // "Stage view" button (fab.js, stageOpenView) opens it. A framed copy
   // of the app, or one whose launcher has not mounted, opens the view.
   stageFloor(added = []){
     const fab = framedWindow() ? null : this._fabData();

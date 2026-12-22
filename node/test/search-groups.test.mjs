@@ -66,3 +66,27 @@ test('the floor keys read back, and a group other than Files drops the scope', (
   assert.deepEqual(G.floorSpecOf(f), { q: '', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: 'docs/x.md' });
   assert.deepEqual(G.floorSpecOf(new URLSearchParams('floor.group=bogus')).group, 'files');
 });
+
+test('the Sessions group\'s scope rides the floor keys, an empty set included, and only for Sessions', () => {
+  const spec = { q: 'x', group: 'sessions', repo: '', ref: '', path: '', file: '', sessionIds: ['a1', 'b2'], sessionScope: 'Week', sessionExtraIds: ['c3'] };
+  const p = G.floorParams(new URLSearchParams('floor=search&floor.sset=old'), spec);
+  assert.equal(p.toString(), 'floor=search&floor.q=x&floor.group=sessions&floor.sset=a1%2Cb2&floor.sscope=Week&floor.sextra=c3');
+  assert.deepEqual(G.floorSpecOf(p), spec);
+  const none = G.floorParams(new URLSearchParams(), { ...spec, sessionIds: [], sessionExtraIds: [] });
+  assert.equal(none.toString(), 'floor.q=x&floor.group=sessions&floor.sset=&floor.sscope=Week', 'a scope that showed no session is still a scope');
+  assert.deepEqual(G.floorSpecOf(none).sessionIds, []);
+  const every = G.floorParams(new URLSearchParams(), { q: 'x', group: 'sessions' });
+  assert.equal(every.toString(), 'floor.q=x&floor.group=sessions');
+  assert.equal('sessionIds' in G.floorSpecOf(every), false, 'no scope is every session');
+  const files = G.floorParams(new URLSearchParams(), { ...spec, group: 'files' });
+  assert.equal(files.toString(), 'floor.q=x', 'Files drops a session scope');
+  assert.equal('sessionIds' in G.floorSpecOf(new URLSearchParams('floor.sset=a1')), false);
+});
+
+test('the Sessions pane\'s scope in words: time (not All), repo, state, topic', () => {
+  assert.equal(G.sessionScopeLabel({ scope: 'day', repo: '', state: '', topic: '' }), 'Day');
+  assert.equal(G.sessionScopeLabel({ scope: 'three', repo: 'mehrlander/home', state: 'merged', topic: 'floor' }), '3 days · home · merged · floor');
+  assert.equal(G.sessionScopeLabel({ scope: 'all', repo: 'mehrlander/web-tools' }), 'web-tools');
+  assert.equal(G.sessionScopeLabel({ scope: 'list' }), 'Listed');
+  assert.equal(G.sessionScopeLabel(null), '');
+});
