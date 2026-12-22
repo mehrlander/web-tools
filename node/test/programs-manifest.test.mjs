@@ -10,7 +10,9 @@
 // declaration's `repo` when it names one, else in the declaring repository,
 // or owner/repo:path in another. A path in a repository not checked out
 // beside this one is skipped, and the test says so. Declarations are read
-// from web-tools and the checkouts beside it, web-tools-private among them.
+// from web-tools and the checkouts beside it, web-tools-private among them;
+// a checkout behind its own origin/main is left out, and a skipped test names
+// it (node/sibling-checkout.mjs).
 // A program with status "proposed" has a folder and a mark but no charter,
 // and watches nothing until it is adopted. Its `areas`, the Program view's
 // tiles, name rows of its charter's Areas table, icons the font carries, and
@@ -23,7 +25,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
-import { findRepositoryCheckout } from '../workspace-paths.mjs';
+import { sibling, reportStale } from '../sibling-checkout.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
@@ -47,13 +49,14 @@ function declarations() {
 }
 
 // Where a repository is checked out: this one for web-tools, the private
-// checkout node/private-root.mjs finds, else a plain sibling; '' when absent.
+// checkout node/private-root.mjs finds, else a plain sibling; '' when absent
+// or behind its origin/main.
 function checkoutOf(repo) {
   if (repo === 'mehrlander/web-tools') return repoRoot;
   if (repo === 'mehrlander/web-tools-private') return privateRoot;
-  const name = repo.split('/').pop();
-  return findRepositoryCheckout(repoRoot, name) || '';
+  return sibling(repo.split('/').pop()).root;
 }
+reportStale(test, SIBLINGS, 'program declarations');
 
 // Every program is declared in web-tools-private (Programs.HOME in
 // lib/alpineComponents/program.js, HOME in skills/programs/program.py). The

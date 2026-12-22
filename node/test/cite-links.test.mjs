@@ -2,15 +2,33 @@
 // lives, and python/cite.py is the command that fills it. These checks hold
 // the registry to docs/CONVERSATION.md's "Glyphs" line, cite.py's output to
 // each row's template, and the hooks' calls to rows that exist.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const TABLE = path.join(repoRoot, 'skills', 'default', 'cite-kinds.csv');
-const CITE = path.join(repoRoot, 'python', 'cite.py');
+
+// cite.py reads a web-tools-private checkout beside its own, so it runs here
+// from a copy: with none beside it, and with one that declares standing sessions.
+const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+function citeBeside(name, files = {}) {
+  const at = path.join(scratch, name, 'repos');
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv']) {
+    cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
+  }
+  for (const [f, data] of Object.entries(files)) {
+    const to = path.join(at, 'web-tools-private', f);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, JSON.stringify(data));
+  }
+  return path.join(at, 'web-tools', 'python', 'cite.py');
+}
+const CITE = citeBeside('alone');
 
 function parseCsv(text) {
   const rows = [];
@@ -93,6 +111,28 @@ test('cite.py prints each kind\'s template filled from its example', () => {
     const want = r.text.includes('{label}') ? fill(r.text, { ...fields, label: 'a caption' }) : 'a caption';
     assert.equal(caption, `[${want}](${url})`, `${r.kind}: the caption form`);
   }
+});
+
+test('cite.py cites a standing session with its own emoji, by name or id, and any other with the glyph', () => {
+  const cite = citeBeside('standing', {
+    '.web-tools.json': {
+      standing: [{ name: 'bach', emoji: '🎼', session: 'session_01AAAAAAAAAAAA' }],
+      programs: [{ name: 'code', emoji: '⚙️', session: 'session_01BBBBBBBBBBBB' }, { name: 'none', emoji: '🌱' }],
+    },
+    'state/sessions.json': { rows: [
+      { id: '5bb7471f', agent: 'claude:session_01AAAAAAAAAAAA' },
+      { id: 'c0de0000', agent: 'claude:session_01BBBBBBBBBBBB' },
+      { id: '0a0a0a0a', agent: 'claude:session_01CCCCCCCCCCCC' },
+    ] },
+  });
+  const link = (...args) => execFileSync('python3', [cite, ...args], { encoding: 'utf8' }).trim();
+  const url = id => fill(byKind.get('session').template, { short: id });
+  assert.equal(link('session', '5bb7471f'), `[🎼](${url('5bb7471f')})`);
+  assert.equal(link('session', 'Bach'), `[🎼](${url('5bb7471f')})`);
+  assert.equal(link('session', 'session_01BBBBBBBBBBBB'), `[⚙️](${url('c0de0000')})`);
+  assert.equal(link('session', '0a0a0a0a'), `[💬](${url('0a0a0a0a')})`);
+  assert.equal(link('session', 'bach', '--text', 'a caption'), `[a caption](${url('5bb7471f')})`);
+  assert.match(link('turn', 'bach@2026-12-12T18:14:02Z'), /^\[🎼\]\(.*#id=5bb7471f&at=2026-12-12T18:14:02Z\)$/);
 });
 
 test('cite.py --list names every kind, and an unknown kind or a bad id exits 2', () => {

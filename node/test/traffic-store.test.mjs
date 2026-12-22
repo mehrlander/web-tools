@@ -218,3 +218,19 @@ test('what encode files, decode reads back', () => {
   assert.deepEqual(dec.minutes.map(m => [m.t, m.tokenUsed, m.mine]), [[t - 30000, 7, 2]]);
   assert.throws(() => S.decode({ v: 3, rows: [] }));
 });
+
+test('a frame paint is stored once and leaves a later host paint eligible', async () => {
+  const { w, U, at } = await boot();
+  load('lib/kits/load-timing.js', { window: w });
+  Object.assign(w.Traffic, { addBins() {}, pruneBins() {}, keepFor: () => 1,
+    binKey: () => 'slot', emptyBin: () => ({}) });
+  w.__loadTiming = { paint: {}, views: [{ page: true, frame: 'Bills', n: 1, fcp: 32, t: at() }] };
+  U.stores();
+  U.stores();
+  w.__loadTiming.paint['first-contentful-paint'] = 56;
+  U.stores();
+  for (const { slot } of Object.values(U.stores())) {
+    assert.equal(slot.load.frames.Bills.fcp.n, 1);
+    assert.equal(slot.load.paint.fcp.n, 1);
+  }
+});

@@ -114,6 +114,13 @@ const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Plots'
   '| Reply | web-tools-private `state/closings.json` on the `background` branch | the share of *Open* falls |',
   '| Showing | none yet; a candidate is `state/closings.json.bak` | every turn hands over a link |',
   '| Forms and more | `state/closings.json` | not this area |', ''].join('\n');
+// The program's brief.json: a line for two of the charter's plots, out of
+// its order, one the charter lacks, and reading rows of which two are kept.
+const briefJson = { mission: 'Every reply hands the reader what it made.',
+  plots: { Showing: 'Which link shows the reader a change?', Reply: 'What does a reply hand over?', Extra: 'A plot the charter lacks.', Forms: 7 },
+  reading: [{ repo: 'mehrlander/web-tools', path: 'docs/CONVERSATION.md', gloss: 'How a reply reaches the reader.' },
+    { path: 'programs/surfacing/README.md', gloss: 'The charter.', private: true },
+    { path: 'a:b', gloss: 'not a path' }, 'not a row'] };
 const notes = [
   { id: 'n1', at: '2026-11-02T10:00:00Z', author: 'owner', about: charterAbout, text: 'The first note' },
   { id: 'n2', at: '2026-11-03T10:00:00Z', author: 'claude', about: charterAbout + '#measures', text: 'On a section' },
@@ -209,6 +216,7 @@ window.GH = class {
       return { text: inquiries[file.slice(10)] };
     if (file === '.web-tools.json') return { text: JSON.stringify(manifests[this.opts.repo]) };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
+    if (file === 'programs/surfacing/brief.json') return { text: JSON.stringify(briefJson) };
     if (csvs[file]) return { text: csvs[file] };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
     if (file === 'notes/notes.jsonl' && this.opts.repo === 'mehrlander/web-tools-private')
@@ -339,6 +347,69 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   page.querySelector('[data-program-switch]').click();
   assert.deepEqual(JSON.parse(JSON.stringify(menus.at(-1))), { repo: hub, kind: 'programs', opts: { align: 'left' } },
     'the mark opens the shell\'s program switcher');
+});
+
+test('Programs reads a brief field by field, orders its plots as the charter does, and writes it as Markdown', () => {
+  const b = window.Programs.brief(briefJson);
+  assert.equal(b.mission, briefJson.mission);
+  assert.deepEqual({ ...b.plots }, { Showing: briefJson.plots.Showing, Reply: briefJson.plots.Reply, Extra: briefJson.plots.Extra },
+    'a line that is not text drops alone');
+  assert.deepEqual(b.reading.map(r => [r.repo, r.path, r.private]),
+    [['mehrlander/web-tools', 'docs/CONVERSATION.md', false], ['', 'programs/surfacing/README.md', true]], 'an unsafe path and a non-row are left out');
+  assert.deepEqual(JSON.parse(JSON.stringify(window.Programs.brief('junk'))), { mission: '', plots: {}, reading: [] });
+  assert.deepEqual([...window.Programs.briefPlots(b, ['Reply', 'Showing', 'Forms']).map(x => x.name)], ['Reply', 'Showing', 'Extra'],
+    'the charter\'s order, a plot without a line left out, one the charter lacks last');
+  assert.equal(window.Programs.briefMd('Surfacing', b, ['Reply', 'Showing'], r => 'u:' + (r.repo || 'own') + ':' + r.path), [
+    '# Surfacing', '', '## Mission', '', 'Every reply hands the reader what it made.', '',
+    '## Plots', '', '1. **Reply.** What does a reply hand over?', '2. **Showing.** Which link shows the reader a change?', '3. **Extra.** A plot the charter lacks.', '',
+    '## Reading', '', '- [mehrlander/web-tools docs/CONVERSATION.md](u:mehrlander/web-tools:docs/CONVERSATION.md) How a reply reaches the reader.',
+    '- [programs/surfacing/README.md](u:own:programs/surfacing/README.md) (private) The charter.', ''].join('\n'));
+  assert.equal(window.Programs.briefMd('Empty', window.Programs.brief({ mission: 'Only this.' }), [], String), '# Empty\n\n## Mission\n\nOnly this.\n',
+    'a section with nothing is left out');
+  assert.equal(window.Programs.briefMd('None', null, [], String), '');
+});
+
+test('a brief leads Plots with its mission, gives a tile its line, and shows in full in place of the tiles, copied as Markdown', async () => {
+  const p = data.page, page = el.querySelector('[data-program-page]');
+  assert.equal(data.briefOf(p).state, 'ok');
+  assert.ok(asked.some(a => a.repo === hub && a.file === 'programs/surfacing/brief.json' && a.ref === 'codex/program-preview'), 'read at the selected revision');
+  assert.ok(shown('[data-program-brief-lead]'));
+  assert.equal(page.querySelector('[data-program-mission]').textContent, briefJson.mission);
+  const line = a => page.querySelector(`[data-program-area][data-area="${a}"] [data-area-line]`);
+  assert.equal(line('Reply').textContent, briefJson.plots.Reply);
+  assert.equal(line('Showing').textContent, briefJson.plots.Showing);
+  assert.equal(line('Forms').style.display, 'none', 'a plot without a line shows none');
+  assert.ok(line('Reply').closest('header'), 'the line sits in the tile\'s header');
+  assert.ok(page.querySelector('[data-program-area][data-area="Reply"] [data-area-covers]'), 'the Covers tip stays');
+  assert.equal(page.querySelector('[data-program-brief]'), null, 'the brief in full waits for its switch');
+
+  page.querySelector('[data-brief-mode="Brief"]').click(); await frame();
+  const brief = page.querySelector('[data-program-brief]');
+  assert.ok(brief, 'the brief shows');
+  assert.equal(page.querySelector('[data-program-tiles]').closest('[x-show]').style.display, 'none', 'in place of the tiles');
+  assert.equal(shown('[data-program-mission]'), false, 'the mission is not said twice');
+  assert.deepEqual([...brief.querySelectorAll('[data-brief-plot]')].map(li => li.dataset.plot), ['Reply', 'Showing', 'Extra']);
+  const reading = [...brief.querySelectorAll('[data-brief-reading] a')].map(a => a.getAttribute('href'));
+  assert.deepEqual(reading, ['https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md',
+    'https://github.com/' + hub + '/blob/codex/program-preview/programs/surfacing/README.md'], 'another repository at main, the program\'s own at its revision');
+  const wrote = [];
+  const clip = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: t => { wrote.push(t); return Promise.resolve(); } } });
+  try {
+    page.querySelector('[data-program-brief-copy]').click(); await tick(3);
+  } finally {
+    if (clip) Object.defineProperty(window.navigator, 'clipboard', clip); else delete window.navigator.clipboard;
+  }
+  assert.equal(wrote.length, 1);
+  assert.match(wrote[0], /^# Surfacing\n\n## Mission\n\nEvery reply hands the reader what it made\.\n\n## Plots\n\n1\. \*\*Reply\.\*\* /);
+  assert.equal(data.copied, 'brief');
+  page.querySelector('[data-brief-mode="Tiles"]').click(); await frame();
+  assert.equal(page.querySelector('[data-program-brief]'), null);
+  assert.ok(shown('[data-program-mission]'), 'back to the tiles under the mission');
+
+  const plain = data.rows.find(q => q.name === 'plain');
+  await data.loadBrief(plain);
+  assert.deepEqual({ ...data.briefOf(plain) }, { state: 'none', brief: null }, 'a program without brief.json has none, and its tab is as it was');
 });
 
 test('Programs reads a charter cell\'s links, resolves them as repository paths, and matches a commit to an area by path', async () => {
@@ -1407,6 +1478,25 @@ test('Programs.figureList orders rows by band and nests within children under ho
   ]);
 });
 
+// A figure's lanes layout (kits/figure-lanes.js): parsed with the
+// declaration, a value outside lanes and stages dropped, and the job card
+// gains the schedule and the condition a job runs on.
+test('a figure declares a lanes or stages layout, and the card names its schedule and condition', () => {
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
+    { key: 'jobs', nodes: 'j.csv', edges: 'e.csv', layout: 'lanes', lanes: { by: 'starts', rows: [{ key: 'tick', label: 'Each tick', icon: 'ph-arrows-clockwise' }, { label: 'no key' }] } },
+    { key: 'flow', nodes: 'f.csv', edges: 'g.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'sources', label: 'Sources', cols: ['From', 'Step', 'Writes', 'Goes to'] }] } },
+    { key: 'odd', nodes: 'j.csv', edges: 'e.csv', layout: 'spiral' }] }] } }]);
+  const plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(p.figures.map(f => [f.key, f.layout])), [['jobs', 'lanes'], ['flow', 'stages'], ['odd', '']]);
+  assert.deepEqual(plain(p.figures[0].lanes), { by: 'starts', rows: [{ key: 'tick', label: 'Each tick', icon: 'ph-arrows-clockwise', note: '' }] });
+  assert.deepEqual(plain(p.figures[1].stages.rows[0].cols), ['From', 'Step', 'Writes', 'Goes to']);
+  assert.equal(p.figures[2].lanes, null);
+  const r = { id: 'q', label: 'Owner questions', trigger: 'daemon row', cron: 'hourly at :50', gate: 'prompts changed', starts: 'schedule' };
+  const d = window.Programs.detailOf(r, [r], []);
+  assert.deepEqual(plain(d.rows.filter(x => ['Runs', 'Schedule', 'Only if'].includes(x.k))),
+    [{ k: 'Runs', v: 'daemon row' }, { k: 'Schedule', v: 'hourly at :50' }, { k: 'Only if', v: 'prompts changed' }]);
+});
+
 // ── Per-path reads kept between opens ───────────────────────────────────────
 // The Sessions program read 77 paths' commits on every open. pathReads keeps
 // them by head sha: at the kept head no path is read, past it only the paths
@@ -1530,7 +1620,7 @@ test('the page\'s reads run as named jobs, a guarded loader opens none, and no r
     data.loadPage(p, true);
     await settled();
     const names = jobs.map(j => j.name);
-    for (const want of ['Program: charter', 'Program: path history', 'Program: notes', 'Program: progress', 'Program: measures'])
+    for (const want of ['Program: charter', 'Program: brief', 'Program: path history', 'Program: notes', 'Program: progress', 'Program: measures'])
       assert.ok(names.includes(want), want + ' runs as a job');
     assert.ok(names.some(n => n.startsWith('Program: registry ')), 'a panel\'s registry runs as a job');
     assert.ok(jobs.every(j => j.cause === 'tap'), 'a forced read is a tap');

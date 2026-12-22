@@ -62,22 +62,27 @@ test('a folder maps to its staging branch as doc-route.py names it', () => {
   assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 
-test('the list opens grouped by matter: the why heads each group, its documents and their covered edits under it, no matter last', async () => {
+test('the list opens grouped by matter: the title heads each group, its documents under it with their covered edits behind a flair, no matter last', async () => {
   await data.readMatters();
   await tick();
   assert.equal(data.group, 'matter');
   assert.deepEqual(Array.from(data.groups, (g) => g.label),
-    ['The forms README and kinds page say the same thing two ways.', 'Skill x gained a step its page does not name.', 'No matter']);
+    ['Forms wording', 'Skill x', 'No matter']);
   const forms = data.groups[0];
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2']);
-  assert.equal(forms.title, 'Forms wording');
+  assert.equal(forms.why, 'The forms README and kinds page say the same thing two ways.');
   assert.equal(forms.drafted, true);
   await tick();
   const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
   assert.ok(head.querySelector('[data-docs-matter-drafted]'), 'a drafted matter is marked');
-  assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, 'Its one edit');
-  assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, 'Every edit', 'a matter over the whole release');
-  assert.ok(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), 'the row names the edits its matter covers');
+  assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, '', 'no head when the matter takes every edit: the numbered lines say so');
+  assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, '', 'nor over the whole release');
+  assert.equal(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), null, 'the row is one line until its flair is tapped');
+  assert.equal(head.querySelector('[data-docs-matter-page]').dataset.titleTip, forms.why, 'the why is the title\'s tip');
+  el.querySelector('[data-docs-row="c1"] [data-docs-matter-flair]').click();
+  await tick();
+  assert.ok(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), 'the flair opens the edits its matter covers');
+  data.editsOpen = '';
   assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
 });
 
