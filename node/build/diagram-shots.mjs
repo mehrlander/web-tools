@@ -48,7 +48,9 @@ const WIDTH = 1180, HEIGHT = 1000;
 // Diagrams drawn as another drawing in a narrow pane get a second picture,
 // <id>.phone.png, from a window this size.
 const PHONE_WIDTH = 390, PHONE_HEIGHT = 844;
-const PHONE = new Set(['map-structure-org', 'map-model-tree', 'map-diagrams-tree', 'map-programs-tree', 'program-figure-lanes']);
+// The Lenovo jobs lanes are not here: their phone form is the compact diagram,
+// program-figure-compact, which has its own row and picture.
+const PHONE = new Set(['map-structure-org', 'map-model-tree', 'map-diagrams-tree', 'map-programs-tree']);
 
 // Taps, as JS for the page. Each waits for what it tapped to draw.
 const sleep = (ms) => `await new Promise((ok) => setTimeout(ok, ${ms}));`;
