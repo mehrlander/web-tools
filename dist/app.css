@@ -7262,9 +7262,6 @@
   .gap-x-0 {
     column-gap: 0px;
   }
-  .gap-x-0\.5 {
-    column-gap: calc(var(--spacing) * 0.5);
-  }
   .gap-x-1 {
     column-gap: var(--spacing);
   }
@@ -13088,6 +13085,9 @@
     .max-lg\:z-30 {
       z-index: 30;
     }
+    .max-lg\:order-first {
+      order: -9999;
+    }
     .max-lg\:-mt-2 {
       margin-top: calc(var(--spacing) * -2);
     }
@@ -13749,6 +13749,9 @@
     }
     .lg\:grid-cols-6 {
       grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .lg\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
+      grid-template-columns: minmax(0,1fr) auto;
     }
     .lg\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,26rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,26rem);
