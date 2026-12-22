@@ -244,7 +244,10 @@ def declarations(environ):
     seen = {p.get("name") for p in merged if p.get("name")}
     arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     if arch:
-        for p in _read_programs_file(os.path.join(arch, ".web-tools.json")):
+        # standing-sessions.py saves what it last read from GitHub's main; the
+        # checkout's own manifest is as old as its last pull.
+        saved = os.path.join(arch, ".git", "standing-declarations.json")
+        for p in _read_programs_file(saved if os.path.isfile(saved) else os.path.join(arch, ".web-tools.json")):
             name = p.get("name")
             if not name or name not in seen:
                 if name:

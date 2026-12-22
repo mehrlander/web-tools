@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 import { repoRoot as root } from '../repo-root.mjs';
 
 const SRC = readFileSync(path.join(root, 'pages/skill-lab.html'), 'utf8');
@@ -150,7 +151,8 @@ function harness(search = '') {
   const history = { replaceState(_s, _t, value) { location.href = String(value); location.search = new URL(location.href).search; } };
   const loads = [];
   const gh = { load: async name => { loads.push(name); } };
-  const window = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]), marked };
+  // DOMPurify because guide-render's render() refuses to run without one.
+  const window = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]), marked, DOMPurify: createDOMPurify(dom.window) };
   window.self = window; window.top = window; window.TOKEN = '';
   kit(window, 'guide-render.js');
   kit(window, 'standoff.js');

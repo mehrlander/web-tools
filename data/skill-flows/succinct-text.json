@@ -1,0 +1,46 @@
+{
+  "schema": "flow/1",
+  "title": "Succinct Text",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/succinct-text/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "succinct-text",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "the-job",
+      "actor": "skill",
+      "label": "The job",
+      "gloss": "One line: who reads the document, and what they do with it.",
+      "more": "For a document of many sections, add its outline.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "outline",
+          "path": "skills/outlining/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "the-rewrite",
+      "actor": "skill",
+      "label": "The rewrite",
+      "gloss": "In Fénéon's manner: facts in order, names and numbers, each sentence stopped when its fact is out.",
+      "more": "Material the job does not need is cut, moved to its own linked piece, or replaced by a link to the document that already says it."
+    },
+    {
+      "id": "the-crosswalk",
+      "actor": "skill",
+      "label": "The crosswalk",
+      "gloss": "Each claim of the original with its place in the rewrite, or `moved` and where, or `dropped` and why.",
+      "more": "Correct any claim the rewrite changed."
+    }
+  ]
+}

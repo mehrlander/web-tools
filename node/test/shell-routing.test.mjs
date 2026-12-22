@@ -207,15 +207,19 @@ test('?view=program opens a program, and its first tab stays out of the address'
   assert.equal(s.estateCtx, true, 'a program is estate-level, so the sidebar is the estate one');
 });
 
-test('a program address with no name lands on the landing, and goProgram with none opens the list', () => {
+test('the program comparison and sidebar plot picks share the Program address', () => {
   const { shell: s } = makeShell({ search: '?view=program', browserStore: { repo: '' } });
   s.syncUrl = () => {};
-  const url = s.parseUrl();
-  const r = s.routeFor(url.view);
-  assert.equal(r.when(url), false, 'the row needs a name');
-  s.goProgram('');
-  assert.equal(s.view, 'map');
-  assert.equal(s.mapTab, 'programs');
+  s.routeFor('program').open.call(s, s.parseUrl());
+  assert.equal(s.view, 'program');
+  assert.equal(s.programName, '');
+  s.sidebarProgramGo('sessions', "Owner's queue");
+  assert.equal(s.sidebarPlotName, 'sessions');
+  assert.equal(s.deepLinkParams().get('area'), "Owner's queue");
+  s.goMap('programs');
+  const params = s.deepLinkParams();
+  assert.equal(params.get('view'), 'program');
+  for (const key of ['tab', 'program', 'area']) assert.equal(params.has(key), false);
 });
 
 test("the Map's old program address opens the Program view and stamps the new one", () => {
@@ -230,12 +234,13 @@ test("the Map's old program address opens the Program view and stamps the new on
   assert.equal(p.get('view'), 'program');
   assert.equal(p.get('program'), 'sessions');
   assert.equal(p.has('tab'), false, 'the Programs tab key does not ride onto the program');
-  // And the Programs list itself is still the Map's.
+  // The old list address opens the same comparison as the sidebar.
   const { shell: m } = makeShell({ search: '?view=map&tab=programs', browserStore: { repo: '' } });
   m.syncUrl = () => {};
   m.routeFor('map').open.call(m, m.parseUrl());
-  assert.equal(m.view, 'map');
-  assert.equal(m.mapTab, 'programs');
+  assert.equal(m.view, 'program');
+  assert.equal(m.programName, '');
+  assert.equal(m.deepLinkParams().has('tab'), false);
 });
 
 // Local work and Compactions left Activity's row on 2026-12-09 (owner). Each
@@ -550,6 +555,31 @@ test('goSearch opens the floor panel on the group a retired lane names, scoped',
     { tab: 'search', search: { q: 'plain', group: '', repo: '', ref: '', path: '' } },
     { tab: 'finds', find: 'f1' },
   ]));
+});
+
+// Enter on the Activity view's Sessions pane (estate.js openSessionResults)
+// hands over the pane's scope; the panel's Sessions group keeps it, in words
+// for its marker, and the address carries it so a reload keeps it.
+test('goSearch hands the Sessions pane\'s scope to the panel, and the address keeps it', async () => {
+  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const opened = [];
+  shell.floorOpen = async (spec) => { opened.push(spec); };
+  await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: ['cccc3333'],
+    sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: { scope: 'day', repo: 'mehrlander/web-tools', state: '', topic: '', list: '' } });
+  await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: [], sessionIds: null, sessionScope: null });
+  await shell.goSearch({ q: 'plan', mode: 'names', sessionIds: ['aaaa1111'], sessionScope: { scope: 'day' } });
+  assert.equal(JSON.stringify(opened), JSON.stringify([
+    { tab: 'search', search: { q: 'floor', group: 'sessions', repo: '', ref: '', path: '', sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: 'Day · web-tools', sessionExtraIds: ['cccc3333'] } },
+    { tab: 'search', search: { q: 'floor', group: 'sessions', repo: '', ref: '', path: '' } },
+    { tab: 'search', search: { q: 'plan', group: 'files', repo: '', ref: '', path: '' } },
+  ]), 'only the Sessions group takes a session scope');
+  shell.view = 'activity';
+  shell.floorSpec = { tab: 'search', session: '', search: { ...opened[0].search, file: '' } };
+  const qs = shell.deepLinkParams(new URLSearchParams()).toString();
+  assert.match(qs, /floor=search&floor\.q=floor&floor\.group=sessions&floor\.sset=aaaa1111%2Cbbbb2222&floor\.sscope=Day\+%C2%B7\+web-tools&floor\.sextra=cccc3333$/);
+  const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
+  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'floor', group: 'sessions', repo: '', ref: '', path: '', file: '',
+    sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: 'Day · web-tools', sessionExtraIds: ['cccc3333'] }));
 });
 
 test('the floor\'s search keys round-trip beside a view, and a retired Search view address lands on them', () => {

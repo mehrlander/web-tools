@@ -442,6 +442,8 @@ test('a page pill is coloured by kind: a view the route chip\'s blue, a page of 
     assert.match(d.newsPillClass({ kind: 'page' }), /bg-base-200/);
     assert.match(d.newsPillClass({ kind: 'doc' }), /bg-base-200/);
     stubMerged(d);
+    // The fixture's merge date is fixed, so the window reaches back to it.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-05T00:00:00Z')) / 86400000) + 1;
     window.GH = fakeGH({ saved: [], stored: {} });
     SEARCH['mehrlander/budget-drs'] = { total_count: 1, items: [{ number: 7, title: 'CEM', body: '', pull_request: { merged_at: '2026-12-05T10:00:00Z' } }] };
     FILES['mehrlander/budget-drs#7'] = ['cem/x.html', 'data/b.csv'];
@@ -464,6 +466,8 @@ test('a tap on a view row routes the app to it in place, and a page on main open
   window.__app = { restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
   try {
     stubMerged(d);
+    // The fixtures' merge dates are fixed, so the window reaches back to them.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     window.GH = fakeGH({ saved: [], stored: {} });
     d._recentRepos = { 'mehrlander/web-tools': {} };
     d.recentAt = Date.now();

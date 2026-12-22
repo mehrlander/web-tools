@@ -364,7 +364,13 @@ test('the two sub-tab encodings, counted', () => {
   // 87 to 85 on 2026-12-17: Sessions › Areas and Sessions › Topics became
   // the Gemini tab's By area and By topic orderings (the owner: "Ok yes can
   // remove them now"); their old addresses redirect there.
-  assert.equal(params, 85, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 85 to 84 on 2026-12-18: Sessions › Programs became the Sessions list's
+  // Programs group; ?view=sessions&tab=programs opens the list.
+  // 84 to 83 on 2026-12-22: Map › Overview › Repos folded into the Repos
+  // grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.
+  // 83 to 82 on 2026-12-22: Map › Estate › Programs now redirects to the
+  // comparison in the Program view, which opens without a program name.
+  assert.equal(params, 82, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

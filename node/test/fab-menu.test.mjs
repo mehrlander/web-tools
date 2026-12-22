@@ -156,56 +156,74 @@ const headerPage = () => mountPage(`<div x-data="{ hdr: true, get toggles() { re
     { key: 'width', label: 'Width', on: false, set() { window.__widthSet = true; } },
     { key: 'header', label: 'Header', on: this.hdr, set: v => { this.hdr = v; } }] } }"></div>`);
 
-test('a long press flips the page\'s header toggle, and only that', async () => {
+// Since 2026-12-18 the long press opens the ring (the owner: "a long tap would
+// bring up the array of buttons, the button ring"), and the header switch is
+// a circle on that ring, shown only where the page declares the toggle.
+
+test('the ring\'s header circle flips the page\'s header toggle, and only that', async () => {
   clearPages();
   window.__widthSet = false;
   const d = await mountFab();
   const host = await headerPage();
   const page = window.Alpine.$data(host.firstElementChild);
   d.open = false;
-  assert.equal(d.longPress(), true);
+  d.openRadial();
+  const hdr = d.radialItems.find(r => r.key === 'header');
+  assert.ok(hdr, 'the ring carries a header circle');
+  assert.equal(hdr.label, 'Hide the header');
+  d.runRadial(hdr);
   assert.equal(page.hdr, false, 'the header goes');
-  assert.equal(d.longPress(), true);
+  assert.equal(d.radial, false, 'and the ring is put away');
+  d.openRadial();
+  assert.equal(d.radialItems.find(r => r.key === 'header').label, 'Show the header', 'the circle reads the state as the ring opens');
+  d.runRadial(d.radialItems.find(r => r.key === 'header'));
   assert.equal(page.hdr, true, 'and comes back');
   assert.equal(window.__widthSet, false, 'the other toggles are left alone');
   assert.equal(d.open, false, 'no drawer');
-  assert.equal(d.radial, false, 'no ring');
   assert.equal(d.bottom, '', 'no floor panel');
 });
 
-test('on a page that declares no header toggle, the long press does nothing', async () => {
+test('on a page that declares no header toggle, the ring has no header circle', async () => {
   clearPages();
   const d = await mountFab();
   await mountPage(`<div x-data="{ toggles: [{ key: 'width', label: 'Width', on: false, set() {} }] }"></div>`);
-  d.open = false;
-  assert.equal(d.longPress(), false);
-  assert.equal(d.open, false);
-  assert.equal(d.radial, false);
+  d.openRadial();
+  assert.equal(d.radialItems.some(r => r.key === 'header'), false);
+  assert.equal(d.toggleHeader(), false);
+  d.closeRadial();
 });
 
-test('the long press puts an open ring away as it flips the header', async () => {
+test('a long press opens the ring, and a second one leaves it up', async () => {
   clearPages();
   const d = await mountFab();
-  const host = await headerPage();
-  d.openRadial();
+  await headerPage();
+  d.open = false;
+  assert.equal(d.longPress(), true);
   assert.equal(d.radial, true);
   d.longPress();
-  assert.equal(d.radial, false);
-  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, false);
+  assert.equal(d.radial, true);
+  assert.equal(d.open, false, 'no drawer');
+  d.closeRadial();
 });
 
-test('the long-press timer fires the header toggle and spends the release', async () => {
+test('the long-press timer opens the ring and spends the release', async () => {
   clearPages();
   const d = await mountFab();
   const host = await headerPage();
   const page = window.Alpine.$data(host.firstElementChild);
   d.open = false;
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, button: 0, currentTarget: { setPointerCapture(){} } });
+  assert.equal(d.lpCue, true, 'the press cue runs while the press is held');
   await new Promise(r => setTimeout(r, d.LONG_PRESS + 30));
-  assert.equal(page.hdr, false, 'the hold flipped the header');
+  assert.equal(d.radial, true, 'the hold opened the ring');
+  assert.equal(d.lpCue, false, 'and the cue is spent');
+  assert.equal(page.hdr, true, 'the header is left alone');
+  d.onMove({ clientX: 60, clientY: 60 });
+  assert.equal(d.dragged, false, 'a move after the long press fired is not a drag');
   d.onUp({});
-  assert.equal(d.radial, false, 'the release behind it is not a tap');
+  assert.equal(d.radial, true, 'the release behind it is not a tap');
   assert.equal(d.open, false);
+  d.closeRadial();
 });
 
 // ── The paste row ─────────────────────────────────────────────────────────
@@ -336,27 +354,30 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, An
   const d = await mountFab();
   d.toggle();
   await tick(3);
-  const dock = doc.body.querySelector('[data-fab-dock]');
+  const dock = d.$root.querySelector('[data-fab-dock]');
   assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
+  assert.ok(d.$root.hasAttribute('data-web-tools-fab'), 'the normal FAB identifies itself across the userscript isolated world');
   const home = dock.querySelector('[data-fab-dock-home]');
   assert.equal(home?.getAttribute('href'), d.homeUrl);
   assert.ok(home?.querySelector('svg.size-5'), 'Tools link uses larger 20px icon');
   assert.equal(home?.querySelector('span')?.textContent, 'Tools');
 
   const bridge = dock.querySelector('[data-fab-dock-bridge]');
-  assert.ok(bridge, 'dock includes Bridge button');
+  assert.ok(bridge, 'dock reserves the Bridge binding for a userscript registration');
   assert.equal(bridge.getAttribute('href'), null);
+  assert.equal(bridge.style.display, 'none', 'unregistered browsers see no Bridge button');
   assert.equal(bridge.querySelector('svg')?.classList.contains('size-5'), true);
   assert.equal(bridge.querySelectorAll('span')[1]?.textContent, 'Bridge');
 
-  doc.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+  doc.documentElement.setAttribute('data-wt-bridge-registered-url', 'https://lenovo.fixture.ts.net/');
   try {
-    window.dispatchEvent(new window.Event('wt:bridge-url'));
-    await tick(2);
+    window.dispatchEvent(new window.Event('wt:bridge-registration'));
+    await shown(() => bridge);
     assert.equal(bridge.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
-    assert.equal(bridge.classList.contains('opacity-60'), false);
+    assert.notEqual(bridge.style.display, 'none');
+    assert.equal(bridge.getAttribute('data-title-tip'), 'Open Bridge');
   } finally {
-    doc.documentElement.removeAttribute('data-wt-bridge-url');
+    doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
   }
 
   const expectedLinks = [
@@ -375,6 +396,101 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, An
     assert.equal(spans[spans.length - 1]?.textContent, label, `dock link ${url} displays ${label} label`);
   }
   assert.ok(dock.querySelector('a[href="https://antigravity.google.com/"] clipPath#fab-ag-clip'), 'Antigravity dock mark uses rainbow arch SVG');
+});
+
+test('a token and old app addresses do not opt an unregistered browser into Bridge', async () => {
+  const previousApp = window.__app;
+  const previousToken = window.TOKEN;
+  const previousUrl = window.localStorage.getItem('wt_bridge_url');
+  window.__app = { bridgeUrl: 'https://app-cache.fixture.ts.net/' };
+  window.TOKEN = 'fixture-token';
+  window.localStorage.setItem('wt_bridge_url', 'https://site-cache.fixture.ts.net/');
+  doc.documentElement.setAttribute('data-wt-bridge-url', 'https://configured.fixture.ts.net/');
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  try {
+    const d = await mountFab();
+    d.toggle();
+    await tick(3);
+    const bridge = d.$root.querySelector('[data-fab-dock-bridge]');
+    assert.ok(bridge);
+    assert.equal(d.dockBridgeUrl, '');
+    assert.equal(bridge.style.display, 'none');
+    assert.equal(bridge.getAttribute('href'), null);
+    window.dispatchEvent(new window.Event('wt:bridge-url'));
+    await tick(2);
+    assert.equal(d.dockBridgeUrl, '', 'legacy configuration announcements do not enable the button');
+  } finally {
+    window.__app = previousApp;
+    window.TOKEN = previousToken;
+    if (previousUrl === null) window.localStorage.removeItem('wt_bridge_url');
+    else window.localStorage.setItem('wt_bridge_url', previousUrl);
+    doc.documentElement.removeAttribute('data-wt-bridge-url');
+  }
+});
+
+test('Bridge registration can arrive after the drawer opens and disappear when cleared', async () => {
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  const d = await mountFab();
+  d.toggle();
+  await tick(3);
+  const bridge = d.$root.querySelector('[data-fab-dock-bridge]');
+  assert.equal(bridge.style.display, 'none');
+  doc.documentElement.setAttribute('data-wt-bridge-registered-url', 'https://lenovo.fixture.ts.net/');
+  await shown(() => bridge);
+  assert.notEqual(bridge.style.display, 'none', 'late userscript discovery updates the already-open drawer');
+  assert.equal(bridge.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  assert.equal(bridge.getAttribute('target'), '_blank');
+  assert.match(bridge.getAttribute('rel'), /noopener/);
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  for (let i = 0; i < 20 && bridge.style.display !== 'none'; i++) await tick(1);
+  assert.equal(d.dockBridgeUrl, '');
+  assert.equal(bridge.style.display, 'none', 'clearing registration removes the shortcut');
+  assert.equal(bridge.getAttribute('href'), null, 'clearing also removes its old destination');
+});
+
+test('opening the FAB asks for the userscript registration again', async () => {
+  let registered = 'https://first.fixture.ts.net/';
+  let requests = 0;
+  const reply = () => {
+    requests++;
+    doc.documentElement.setAttribute('data-wt-bridge-registered-url', registered);
+    window.dispatchEvent(new window.Event('wt:bridge-registration'));
+  };
+  window.addEventListener('wt:bridge-registration-request', reply);
+  try {
+    const d = await mountFab();
+    assert.equal(d.dockBridgeUrl, registered, 'registration is requested on mount');
+    const initialRequests = requests;
+    registered = 'https://changed.fixture.ts.net/';
+    d.toggle();
+    await tick(3);
+    const bridge = await shown(() => d.$root.querySelector('[data-fab-dock-bridge]'));
+    assert.ok(requests > initialRequests, 'opening asks for a fresh read');
+    assert.equal(bridge.getAttribute('href'), registered);
+  } finally {
+    window.removeEventListener('wt:bridge-registration-request', reply);
+    doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  }
+});
+
+test('Bridge registration rejects unsafe addresses and removes query and fragment state', async () => {
+  const d = await mountFab();
+  for (const [raw, expected] of [
+    ['https://lenovo.fixture.ts.net/bridge/?token=fixture#view=now', 'https://lenovo.fixture.ts.net/bridge/'],
+    ['http://localhost:47831/', 'http://localhost:47831/'],
+    ['http://127.0.0.1:47831/', 'http://127.0.0.1:47831/'],
+    ['http://lenovo.fixture.ts.net/', ''],
+    ['https://user:password@lenovo.fixture.ts.net/', ''],
+    ['javascript:alert(1)', ''],
+    ['data:text/html,fixture', ''],
+    ['not a URL', ''],
+    ['', ''],
+  ]) {
+    doc.documentElement.setAttribute('data-wt-bridge-registered-url', raw);
+    d._syncBridgeUrl();
+    assert.equal(d.dockBridgeUrl, expected, raw);
+  }
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
 });
 
 test('running a row calls its run', async () => {
@@ -408,9 +524,10 @@ test('a malformed row is a no-op, not a crash', async () => {
 //
 // A right-click delivers pointerdown and pointerup around the contextmenu
 // event, so without the flag the pointerup behind it reads as a tap and opens
-// the ring as well.
+// the drawer as well. Since 2026-12-18 the right-click opens the ring, as the
+// long press does.
 
-test('a right-click flips the header and does not also open the ring or the drawer', async () => {
+test('a right-click opens the ring and does not also open the drawer or flip the header', async () => {
   clearPages();
   const d = await mountFab();
   const host = await headerPage();
@@ -418,25 +535,26 @@ test('a right-click flips the header and does not also open the ring or the draw
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, currentTarget: { setPointerCapture(){} } });
   d.onContextMenu();
   d.onUp({});
-  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, false, 'the header went');
-  assert.equal(d.radial, false, 'the pointerup behind it is not a tap');
-  assert.equal(d.open, false, 'nor opens the drawer');
+  assert.equal(d.radial, true, 'the ring opened');
+  assert.equal(d.open, false, 'the pointerup behind it is not a tap');
+  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, true, 'the header is left alone');
+  d.closeRadial();
 });
 
 test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   // The flag is per gesture. onDown clears it, so a contextmenu whose pointerup
   // never arrives (a platform that swallows it) cannot leave the launcher inert.
   const d = await mountFab();
+  d.open = false;
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, currentTarget: { setPointerCapture(){} } });
   d.onContextMenu();
   // no onUp: the gesture is abandoned
+  d.closeRadial();
   d.onDown({ clientX: 0, clientY: 0, pointerId: 2, currentTarget: { setPointerCapture(){} } });
   assert.equal(d._lpFired, false, 'a fresh press starts unspent');
-  d._clearLongPress();
   d.onUp({});
-  assert.equal(d.tapWait, true, 'so the next tap still counts as a tap');
-  d.tap(null);
-  assert.equal(d.open, true, 'and a second tap the drawer');
+  assert.equal(d.open, true, 'so the next tap opens the drawer');
+  d.close();
 });
 
 // ── The annotator's document ─────────────────────────────────────────────
@@ -662,9 +780,10 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
   assert.doesNotMatch(d.outMsg, /\?probe=/, 'the address goes through the same load, so it is no way round');
 });
 
-// ── The gesture that raises the menu must not also toggle the drawer ────────
+// ── The gesture that raises the ring must not also toggle the drawer ────────
 //
-// A long press and a right-click raise the SAME menu, and both have to spend
+// A long press and a right-click raise the SAME ring (a menu until
+// 2026-12-10, the header switch until 2026-12-18), and both have to spend
 // the gesture, since the release behind either still reaches onUp. The long
 // press does it with a flag set by its own timer. The right-click did it with
 // a flag set by onContextMenu, and that half was wrong for a reason no reading
@@ -695,7 +814,7 @@ const sendPointer = (el, type, init) =>
     bubbles: true, cancelable: true, clientX: 10, clientY: 10, button: 0, ...init,
   }));
 
-test('right-click flips the header without toggling the drawer, in either platform\'s event order', async () => {
+test('right-click opens the ring without toggling the drawer, in either platform\'s event order', async () => {
   clearPages();
   const { d, surface } = await mountFabSurface();
   const page = window.Alpine.$data((await headerPage()).firstElementChild);
@@ -706,9 +825,10 @@ test('right-click flips the header without toggling the drawer, in either platfo
   sendPointer(surface, 'contextmenu', { button: 2 });
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   await tick(2);
-  assert.equal(page.hdr, false, 'the header is what a right-click is for');
+  assert.equal(d.radial, true, 'the ring is what a right-click is for');
   assert.equal(d.open, false, 'and the drawer is not');
-  assert.equal(d.radial, false, 'nor the ring');
+  assert.equal(page.hdr, true, 'nor the header');
+  d.closeRadial();
 
   // Windows: the context menu is raised by the RELEASE, so pointerup arrives
   // first. This is the order the 2026-09-08 fix did not cover.
@@ -717,9 +837,9 @@ test('right-click flips the header without toggling the drawer, in either platfo
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   sendPointer(surface, 'contextmenu', { button: 2 });
   await tick(2);
-  assert.equal(page.hdr, true, 'flipped back');
+  assert.equal(d.radial, true);
   assert.equal(d.open, false, 'the release must not toggle the drawer');
-  assert.equal(d.radial, false);
+  d.closeRadial();
 
   // AND IT MUST NOT CLOSE ONE EITHER. toggle() is symmetric, so a right-click
   // over an open drawer failed the same way in the other direction.
@@ -729,12 +849,13 @@ test('right-click flips the header without toggling the drawer, in either platfo
   sendPointer(surface, 'contextmenu', { button: 2 });
   await tick(2);
   assert.equal(d.open, true, 'a right-click leaves the drawer exactly as it found it');
+  d.closeRadial();
 });
 
-test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the ring', async () => {
+test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the drawer', async () => {
   clearPages();
   const { d, surface } = await mountFabSurface();
-  const page = window.Alpine.$data((await headerPage()).firstElementChild);
+  await headerPage();
 
   // Safari on macOS reports button 0 for a ctrl+click and raises contextmenu
   // from it, so the button number says nothing and onContextMenu's flag is the
@@ -744,22 +865,19 @@ test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap 
   sendPointer(surface, 'contextmenu', { button: 0, ctrlKey: true });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0, ctrlKey: true });
   await tick(2);
-  assert.equal(page.hdr, false);
+  assert.equal(d.radial, true);
   assert.equal(d.open, false);
-  assert.equal(d.radial, false);
+  d.closeRadial();
 
   // The gesture the launcher exists for is untouched: press, release, the
-  // tap's ring, and a second quick tap for the drawer.
+  // drawer, at once.
   d.open = false;
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.tapWait, true, 'a left tap waits to open the ring');
-  sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
-  sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
-  await tick(2);
-  assert.equal(d.open, true, 'and a second opens the drawer');
+  assert.equal(d.open, true, 'a left tap opens the drawer');
   assert.equal(d.radial, false, 'with the ring never opened');
+  d.close();
 });
 
 // ── The touch guard, and what it must not cancel ─────────────────────────────

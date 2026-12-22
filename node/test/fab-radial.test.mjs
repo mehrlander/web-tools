@@ -1,14 +1,16 @@
-// fab-radial.test.mjs — what a tap on the FAB opens, and where a drag can
-// take the reader without a release.
+// fab-radial.test.mjs — what a tap and a long press on the FAB open, and where
+// a drag can take the reader without a release.
 //
-// A tap opens the RING: small circles round the disc, each pointing where its
-// surface appears: from the bottom end, the floor panel, Paste, Note and the
-// arrow pad at the top end (the owner, 2026-12-08 20:42Z). Two quick taps
-// open the sidebar whatever else is up (the owner, 2026-12-10), and a single
-// tap closes an open sidebar or floor panel. The ring and the sidebar's close
-// wait DOUBLE_TAP_MS for a second tap, so a pair never flashes either. A drag against the bottom or right edge opens nothing: the
-// doink retired with the standing footer (inquiry floor-footer-xquzyv). The
-// corners keep their meanings. fab.js, openRadial and tap.
+// A tap opens the SIDEBAR at once (the owner, 2026-12-18: "a single short tap
+// would bring up the sidebar as it used to"), and a tap on an open sidebar or
+// floor panel closes it. A LONG PRESS (or a right-click) opens the RING: small
+// circles round the disc, each pointing where its surface appears: from the
+// bottom end, the floor panel, Paste, Note and the arrow pad at the top end
+// (the owner, 2026-12-08 20:42Z). In a walkthrough's dock the ring is a fan
+// above the launcher, with an X in the pad's place that ends the walkthrough.
+// A drag against the bottom or right edge opens nothing: the doink retired
+// with the standing footer (inquiry floor-footer-xquzyv). The corners keep
+// their meanings. fab.js, openRadial, radialItems and tap.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,168 +45,97 @@ const tapAt = (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); d.on
 const disc = (host) => host.querySelector('[data-fab-wrap] > [role=button]');
 const count = (d, name) => { const was = d[name]; const c = { n: 0 }; d[name] = function (...a) { c.n++; return was.apply(this, a); }; c.restore = () => { d[name] = was; }; return c; };
 
-test('a single tap opens the ring only once the double-tap window has passed, the disc held pressed meanwhile', async () => {
-  const { d, host } = await mountFab();
-  try {
-    tapAt(d); await tick(2);
-    assert.equal(d.radial, false, 'the ring waits');
-    assert.equal(d.tapWait, true, 'while the tap waits for a second one');
-    assert.match(disc(host).className, /scale-\[0\.92\]/, 'and the disc keeps its pressed look');
-    await wait(d.DOUBLE_TAP_MS / 2); await tick(1);
-    assert.equal(d.radial, false, 'still waiting halfway through the window');
-    await wait(d.DOUBLE_TAP_MS / 2 + 30); await tick(2);
-    assert.equal(d.radial, true, 'the ring opens once the window has passed');
-    assert.equal(d.tapWait, false);
-    assert.doesNotMatch(disc(host).className, /scale-\[0\.92\]/, 'and the disc lets go');
-    assert.equal(d.open, false, 'and not the sidebar');
-  } finally { d.closeRadial(); host.remove(); }
-});
+const fab = (await import('node:fs')).readFileSync(new URL('../../lib/alpineComponents/fab.js', import.meta.url), 'utf8');
+const longPress = async (d, x = 970, y = 710) => {
+  d.onDown(ev('pointerdown', x, y));
+  await wait(d.LONG_PRESS + 40);
+  d.onUp(ev('pointerup', x, y));
+  await tick(2);
+};
 
-test('a double tap opens the sidebar with the ring never opened', async () => {
+test('a tap opens the sidebar at once, with no wait and no ring', async () => {
   const { d, host } = await mountFab();
   const ring = count(d, 'openRadial');
   try {
     tapAt(d); await tick(2);
-    tapAt(d); await tick(2);
-    assert.equal(d.open, true, 'the pair opens the sidebar');
-    assert.equal(d.tapWait, false, 'and ends the wait');
-    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
-    assert.equal(ring.n, 0, 'the ring never opened, not even after the window');
+    assert.equal(d.open, true, 'the sidebar opens on the release');
     assert.equal(d.radial, false);
+    assert.equal(ring.n, 0, 'and the ring never opens');
+    assert.doesNotMatch(disc(host).className, /scale-\[0\.92\]/, 'the disc lets go at once');
+    tapAt(d); await tick(2);
+    assert.equal(d.open, false, 'a second tap closes it: a tap toggles the sidebar');
   } finally { ring.restore(); if (d.open) d.close(); host.remove(); }
 });
 
-test('a press begun inside the window and released after it is still the second tap', async () => {
-  // Taps measured on the owner's phone ran 59 to 732ms from press to release.
-  const { d, host } = await mountFab();
-  const ring = count(d, 'openRadial');
-  try {
-    tapAt(d); await tick(1);
-    await wait(d.DOUBLE_TAP_MS - 150);
-    d.onDown(ev('pointerdown', 970, 710));
-    await wait(300);
-    assert.equal(ring.n, 0, 'the press holds the wait open past the window');
-    d.onUp(ev('pointerup', 970, 710)); await tick(2);
-    assert.equal(d.open, true, 'the release makes the pair');
-    assert.equal(ring.n, 0);
-  } finally { ring.restore(); if (d.open) d.close(); host.remove(); }
-});
-
-test('a drag or a long press begun inside the window drops the waiting ring', async () => {
-  const { d, host } = await mountFab();
-  const ring = count(d, 'openRadial');
-  try {
-    tapAt(d); await tick(1);
-    d.onDown(ev('pointerdown', 970, 710));
-    d.onMove(ev('pointermove', 900, 650));
-    d.onUp(ev('pointerup', 900, 650));
-    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
-    assert.equal(ring.n, 0, 'the drag drops it, as a drag folded the ring of old');
-    assert.equal(d.tapWait, false);
-    assert.equal(d.open, false, 'and opens nothing');
-    d._tapAt = 0;
-    tapAt(d); await tick(1);
-    d.onDown(ev('pointerdown', 970, 710));
-    await wait(d.LONG_PRESS + 50);
-    assert.equal(d._lpFired, true, 'the long press fires as it always has');
-    d.onUp(ev('pointerup', 970, 710)); await tick(2);
-    assert.equal(ring.n, 0, 'and drops the waiting ring');
-    assert.equal(d.tapWait, false);
-    assert.equal(d.open, false);
-    d.longPress();
-  } finally { ring.restore(); host.remove(); }
-});
-
-test('an open sidebar closes on a single tap after the window, and a pair leaves it open without a flicker', async () => {
-  const { d, host } = await mountFab();
-  try {
-    d.toggle(); await tick(2);
-    const shut = count(d, 'toggle');
-    tapAt(d); await tick(2);
-    assert.equal(d.open, true, 'the close waits');
-    assert.equal(d.tapWait, true);
-    tapAt(d); await tick(2);
-    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
-    assert.equal(d.open, true, 'the pair leaves the sidebar open');
-    assert.equal(shut.n, 0, 'and it never closed in between');
-    shut.restore();
-    d._tapAt = 0;
-    tapAt(d); await tick(2);
-    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
-    assert.equal(d.open, false, 'a single tap closes it once the window has passed');
-    assert.equal(d.radial, false, 'without raising the ring');
-  } finally { if (d.open) d.close(); host.remove(); }
-});
-
-test('the meanings a second tap does not undo run at once: the pad, the floor panel, an open ring', async () => {
+test('the meanings that come before the sidebar run at once: the pad, the floor panel, an open ring, the walkthrough choice', async () => {
   const { d, host } = await mountFab();
   try {
     d.raisePad(); await tick(2);
     tapAt(d); await tick(2);
-    assert.equal(d.padOn, false, 'the pad comes down at once');
-    assert.equal(d.tapWait, false, 'with no wait');
-    d._tapAt = 0;
+    assert.equal(d.padOn, false, 'the pad comes down');
+    assert.equal(d.open, false, 'and nothing else');
     d.openFloor('new'); await tick(2);
     tapAt(d); await tick(2);
-    assert.equal(d.bottom, '', 'the floor panel goes at once');
-    assert.equal(d.tapWait, false);
-    d._tapAt = 0;
+    assert.equal(d.bottom, '', 'the floor panel goes');
+    assert.equal(d.open, false);
     d.openRadial(); await tick(2);
     tapAt(d); await tick(2);
-    assert.equal(d.radial, false, 'an open ring goes at once');
-    assert.equal(d.tapWait, false);
-  } finally { d._tapAt = 0; host.remove(); }
+    assert.equal(d.radial, false, 'an open ring goes');
+    assert.equal(d.open, false);
+    d.walkChoice = true;
+    tapAt(d); await tick(2);
+    assert.equal(d.walkChoice, false, 'an open walkthrough choice goes');
+    assert.equal(d.open, false);
+    tapAt(d); await tick(2);
+    assert.equal(d.open, true, 'with all of that away, the tap opens the sidebar');
+  } finally { if (d.open) d.close(); host.remove(); }
 });
 
-// TWO QUICK TAPS OPEN THE DRAWER, WHATEVER ELSE IS UP (the owner,
-// 2026-12-10: "a simpler rule of quick taps open it regardless of other
-// patterns"). The rule reads the time of the last tap and nothing else, so
-// each state the launcher can be in is set up here and the same pair of taps,
-// at fixed times, has to end with the drawer open and nothing the first tap
-// raised left half-open.
-test('two taps inside DOUBLE_TAP_MS open the drawer from every state, and the first tap\'s effect does not linger', async () => {
+test('a long press opens the ring, the press cue closing in as it waits, and the release is not a tap', async () => {
   const { d, host } = await mountFab();
-  const W = d.DOUBLE_TAP_MS;
-  const reset = async () => {
-    if (d.open) d.close();
-    d.closeRadial(); d.closeFloor(); d.walkChoice = false;
-    if (d.padOn) d.lowerPad();
-    d._tapAt = 0;
-    await tick(2);
-  };
-  const states = {
-    'at rest, the footer standing': () => {},
-    'the ring up': () => d.openRadial(),
-    'the floor panel up': () => d.openFloor('new'),
-    'the arrow pad up': () => d.raisePad(),
-    'the drawer already open': () => d.toggle(),
-    'the walkthrough choice up': () => { d.walkChoice = true; },
-  };
   try {
-    for (const [name, set] of Object.entries(states)) {
-      await reset();
-      set(); await tick(2);
-      let t = 10000;
-      d.tap(null, t); await tick(1);
-      d.tap(null, t + W); await tick(2);
-      assert.equal(d.open, true, name + ': the pair opens the drawer');
-      assert.equal(d.radial, false, name + ': no ring left up');
-      assert.equal(d.walkChoice, false, name + ': no choice left up');
-    }
-    // The window's edge: a tap one millisecond past it is a single tap.
-    await reset();
-    d.tap(null, 20000); d.tap(null, 20000 + W + 1); await tick(2);
-    assert.equal(d.open, false, 'past the window the second tap is a tap of its own');
-    assert.equal(d.radial, false, 'and puts away the ring the first one raised');
-    // A third quick tap starts a new pair rather than closing what the pair opened.
-    await reset();
-    d.tap(null, 30000); d.tap(null, 30100); d.tap(null, 30200); await tick(2);
-    assert.equal(d.tapWait, true, 'the third tap is a single tap: the drawer\'s close waits');
-    d.tap(null, 30300); await tick(2);
-    assert.equal(d.tapWait, false, 'and a fourth makes the second pair');
-    await wait(W + 30); await tick(2);
-    assert.equal(d.open, true, 'so the drawer stays open');
-  } finally { await reset(); d._tapSettle(); host.remove(); }
+    d.onDown(ev('pointerdown', 970, 710)); await tick(2);
+    const cue = host.querySelector('[data-fab-press-cue]');
+    assert.ok(cue, 'the press cue is drawn');
+    assert.equal(d.lpCue, true);
+    assert.match(cue.className, /opacity-100/, 'and shown while the press is held');
+    assert.equal(d.radial, false, 'the ring waits for the hold');
+    await wait(d.LONG_PRESS + 40); await tick(2);
+    assert.equal(d.radial, true, 'the hold opens the ring');
+    assert.equal(d.lpCue, false);
+    assert.match(cue.className, /opacity-0/, 'and the cue goes as the ring comes');
+    d.onUp(ev('pointerup', 970, 710)); await tick(2);
+    assert.equal(d.radial, true, 'the release leaves the ring up');
+    assert.equal(d.open, false, 'and opens no sidebar');
+    d.radialOutside();
+    assert.equal(d.radial, true, 'the click behind the release is no dismissal, however long the hold');
+  } finally { d.closeRadial(); host.remove(); }
+});
+
+test('LONG_PRESS clears the slowest measured tap, and the press cue lands as it fires', () => {
+  // Taps measured on the owner's phone ran 59 to 732ms from press to release.
+  const d = { LONG_PRESS: 0 };
+  const m = fab.match(/LONG_PRESS: (\d+),/);
+  d.LONG_PRESS = Number(m[1]);
+  assert.ok(d.LONG_PRESS > 732, 'above the slowest measured tap');
+  const cue = fab.slice(fab.indexOf('data-fab-press-cue'), fab.indexOf('</span>', fab.indexOf('data-fab-press-cue')));
+  const delay = Number(cue.match(/delay-\[(\d+)ms\]/)[1]), dur = Number(cue.match(/duration-\[(\d+)ms\]/)[1]);
+  assert.equal(delay + dur, d.LONG_PRESS, 'the cue\'s delay and duration sum to the threshold');
+  assert.ok(delay >= 150, 'and an ordinary quick tap never shows it');
+  assert.match(fab, /select-none \[-webkit-touch-callout:none\]/, 'a held press selects no text and raises no callout');
+});
+
+test('a drag cancels the long press, and opens nothing', async () => {
+  const { d, host } = await mountFab();
+  try {
+    d.onDown(ev('pointerdown', 970, 710));
+    d.onMove(ev('pointermove', 900, 650));
+    assert.equal(d.lpCue, false, 'the cue goes as the drag starts');
+    await wait(d.LONG_PRESS + 40);
+    d.onUp(ev('pointerup', 900, 650)); await tick(2);
+    assert.equal(d.radial, false);
+    assert.equal(d.open, false);
+  } finally { host.remove(); }
 });
 
 test('the circles point where their surfaces appear', async () => {
@@ -302,13 +233,12 @@ test('a drag that begins with the ring up puts it away and keeps its place', asy
 test('a circle runs its surface and puts the ring away', async () => {
   const { d, host } = await mountFab();
   try {
-    d.tapKey(); await tick(2);
-    assert.equal(d.radial, true, 'the keyboard opens the ring at once');
+    d.longPress(); await tick(2);
+    assert.equal(d.radial, true, 'the long press opens the ring');
     assert.equal(item(host, 'sidebar'), null, 'no Sidebar circle');
     d.tap(null); await tick(2);
-    assert.equal(d.radial, false);
-    assert.equal(d.open, true, 'a second quick tap on the disc opens the sidebar');
-    d.close(); await tick(2);
+    assert.equal(d.radial, false, 'a tap on the disc puts it away');
+    assert.equal(d.open, false);
     d.openRadial(); await tick(2);
     assert.equal(item(host, 'peek'), null, 'no Peek circle: the panel\'s footer offers it');
     assert.equal(item(host, 'probe'), null, 'and no probe circle: the footer offers that too');
@@ -351,23 +281,32 @@ test('a circle runs its surface and puts the ring away', async () => {
   } finally { host.remove(); }
 });
 
-test('the keyboard reaches the ring: Enter on the disc opens it, Escape closes it', async () => {
+test('the keyboard reaches both: Enter or Space is the tap, Shift+F10 the ring, Escape puts it away', async () => {
   const { d, host } = await mountFab();
   try {
     const disc = host.querySelector('[data-fab-wrap] > [role=button]');
     disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await tick(2);
-    assert.equal(d.radial, true);
+    assert.equal(d.open, true, 'Enter opens the sidebar');
+    disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    await tick(2);
+    assert.equal(d.open, false, 'and Space closes it');
+    disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }));
+    await tick(2);
+    assert.equal(d.radial, true, 'Shift+F10 opens the ring');
     assert.equal(disc.getAttribute('aria-expanded'), 'true');
     disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await tick(2);
     assert.equal(d.radial, false);
-    await wait(d.DOUBLE_TAP_MS + 20);
-    disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-    disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    await wait(420);
+    disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }));
     await tick(2);
-    assert.equal(d.open, true, 'two presses of Space are the two taps');
-  } finally { host.remove(); }
+    assert.equal(d.radial, true, 'and so does the context-menu key');
+    await wait(420);
+    disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }));
+    await tick(2);
+    assert.equal(d.radial, false, 'which puts it away again, as a second right-click does');
+  } finally { d.closeRadial(); host.remove(); }
 });
 
 test('a row the page places on the ring becomes circles, and a row without the place shows nowhere', async () => {
@@ -393,14 +332,13 @@ test('a row the page places on the ring becomes circles, and a row without the p
   } finally { host.remove(); page.remove(); }
 });
 
-test('a second tap after the double-tap window puts the ring away rather than opening the sidebar', async () => {
+test('a tap after a long press puts the ring away rather than opening the sidebar', async () => {
   const { d, host } = await mountFab();
   try {
-    d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
-    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
+    await longPress(d);
     assert.equal(d.radial, true);
     d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
-    assert.equal(d.radial, false, 'the late tap puts the ring away');
+    assert.equal(d.radial, false, 'the tap puts the ring away');
     assert.equal(d.open, false, 'and leaves the sidebar shut');
   } finally { host.remove(); }
 });
@@ -426,11 +364,10 @@ test('a tap closes an open floor panel, as it closes the sidebar', async () => {
     d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
     assert.equal(d.bottom, '', 'the tap puts the floor panel away');
     assert.equal(d.radial, false, 'without raising the ring');
-    d._tapAt -= d.DOUBLE_TAP_MS + 50;
+    assert.equal(d.open, false, 'or the sidebar');
     d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
-    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
-    assert.equal(d.radial, true, 'a later tap raises it');
-  } finally { d.closeRadial(); host.remove(); }
+    assert.equal(d.open, true, 'a later tap opens the sidebar');
+  } finally { if (d.open) d.close(); host.remove(); }
 });
 
 test('the corners keep their meanings', async () => {
@@ -553,4 +490,151 @@ test('a drop that opens something keeps the ring away', async () => {
     await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
     assert.equal(d.radial, false, 'the reader closed it, so it stays closed');
   } finally { d.dropCard = null; d.closeRadial(); host.remove(); }
+});
+
+// ── THE RING GROWS UNDER A HELD DRAG (the owner, 2026-12-20) ─────────────
+// After the long press fires, travel up from the press grows the circles and
+// travel down shrinks them; past 44px each circle carries its label in a
+// column beside the disc, the largest at the top of the travel. fab.js,
+// ringGrow, ringRate, ringArc, ringColumn, _ringDrag.
+
+const R = window.FabRing;
+const boxes = (items, half) => items.map(i => ({ l: i.dx - (i.l ?? half), r: i.dx + (i.r ?? half), t: i.dy - half, b: i.dy + half }));
+const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+
+test('ringGrow: two stages, circles from 30px to 56px, linear and never smaller', () => {
+  assert.deepEqual({ ...R.ringGrow(0) }, { g: 0, stage: 0, half: 15 });
+  assert.equal(R.ringGrow(-3).half, 15, 'below the travel stays at 30px');
+  assert.equal(R.ringGrow(0.49).stage, 0);
+  assert.equal(R.ringGrow(0.5).half, 22, 'the ring stage ends at 44px');
+  assert.equal(R.ringGrow(0.5).stage, 1);
+  assert.equal(R.ringGrow(1).stage, 1, 'no third stage');
+  assert.equal(R.ringGrow(1).half, 28, 'the top of the travel is the largest column');
+  assert.equal(R.ringGrow(7).g, 1);
+  let last = 15;
+  for (let g = 0; g <= 1.0001; g += 0.01) {
+    const h = R.ringGrow(g).half;
+    assert.ok(h >= last && h - last <= 1, `grows monotonically without a step (g ${g.toFixed(2)})`);
+    last = h;
+  }
+});
+
+test('ringRate: 320px for the whole range, about 2.5 times the old 160px per stage, shortened to the window', () => {
+  assert.equal(R.RING_TRAVEL, 320);
+  assert.deepEqual([...R.RING_STAGES], [0.5]);
+  assert.ok(R.RING_SLACK > 3 && R.RING_SLACK <= 4, 'jitter of 3px is slack, little more');
+  // Each stage: before, 0.4 and 0.4 of 160px (64px each); now 0.5 of 320px.
+  assert.equal(R.RING_STAGES[0] * R.RING_TRAVEL / (0.4 * 160), 2.5);
+  assert.equal((1 - R.RING_STAGES[0]) * R.RING_TRAVEL / (0.4 * 160), 2.5);
+  assert.deepEqual({ ...R.ringRate(790, 0, 844) }, { up: 320, down: 320 }, 'room for the whole travel');
+  const near = R.ringRate(100, 0, 844);
+  assert.equal(100 - near.up, R.RING_EDGE, 'near the top the largest ring is reached at RING_EDGE from the window\'s top');
+  const half = R.ringRate(100, 0.5, 844);
+  assert.equal(100 - 0.5 * half.up, R.RING_EDGE, 'from a grown ring, the rest of the range');
+  const low = R.ringRate(800, 0.5, 844);
+  assert.equal(800 + 0.5 * low.down, 844 - R.RING_EDGE, 'and down to the smallest before the bottom');
+  assert.equal(R.ringRate(5, 0, 844).up, R.RING_ROOM, 'never less than RING_ROOM, at the very top');
+});
+
+test('ringArc: the original arc at 30px, pushed out so larger circles keep apart', () => {
+  const t = Math.asin(13 / 56) * 180 / Math.PI;
+  const a = R.ringArc(15);
+  assert.equal(a.r, 56);
+  assert.ok(Math.abs(a.from - (180 - t)) < 1e-9 && Math.abs(a.step - (90 + 2 * t) / 3) < 1e-9);
+  for (const half of [15, 18, 22]) {
+    const { r, from, step } = R.ringArc(half);
+    const at = [0, 1, 2, 3].map(i => R.radialOffset(from + i * step, r));
+    for (let i = 1; i < 4; i++) assert.ok(Math.hypot(at[i].dx - at[i - 1].dx, at[i].dy - at[i - 1].dy) >= 2 * half + 3, `half ${half}: neighbours keep apart`);
+    assert.ok(at[0].dy + half <= 28 && at[3].dx + half <= 28, `half ${half}: nothing past the disc's right or bottom`);
+  }
+});
+
+test('ringColumn: labelled circles keep apart and clear of the disc, on either side, up or down', () => {
+  for (const n of [4, 6, 8]) for (const half of [22, 28]) for (const right of [false, true]) for (const down of [false, true]) {
+    const at = R.ringColumn(n, half, { right, down });
+    const items = at.map(p => ({ ...p, l: right ? half : half + 8 + R.RING_LABEL_MAX, r: right ? half + 8 + R.RING_LABEL_MAX : half }));
+    const b = boxes(items, half);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) assert.ok(!overlap(b[i], b[j]), `n ${n} half ${half}: ${i} and ${j} collide`);
+      assert.ok(!overlap(b[i], { l: -28, r: 28, t: -28, b: 28 }), `n ${n}: ${i} sits on the disc`);
+      assert.ok(right ? at[i].dx > 0 : at[i].dx < 0, 'the column stands on its side');
+    }
+    const ys = at.map(p => p.dy);
+    assert.ok(ys.every((y, i) => !i || y > ys[i - 1]), 'reading order runs top to bottom');
+    assert.equal(down ? ys[0] - half : ys[n - 1] + half, down ? -28 : 28, 'the near end meets the disc\'s edge');
+  }
+});
+
+const hold = async (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); await wait(d.LONG_PRESS + 40); await tick(2); };
+const store = () => window.localStorage.getItem('fab:ring');
+
+test('a held drag up grows the ring through its stages; down shrinks it; the release keeps it and remembers it', async () => {
+  window.localStorage.removeItem('fab:ring');
+  window.innerWidth = 390; window.innerHeight = 844;
+  const { d, host } = await mountFab();
+  try {
+    await hold(d);
+    assert.equal(d.radial, true);
+    d.onMove(ev('pointermove', 970, 707));
+    d.onMove(ev('pointermove', 970, 713));
+    assert.equal(d.ringG, 0, '3px of jitter is slack');
+    d.onMove(ev('pointermove', 970, 710 - 4));
+    assert.ok(d.ringG > 0, 'the drag responds from its first pixels');
+    d.onMove(ev('pointermove', 970, 710 - 40));
+    assert.equal(d.ringStage, 0);
+    assert.equal(d.ringG, 40 / 320, '320px for the whole range');
+    assert.ok(d.ringHalf > 15, 'the circles grow');
+    assert.deepEqual([d.x, d.y], [0, 0], 'and the disc does not follow the press');
+    d.onMove(ev('pointermove', 970, 710 - 150)); await tick(2);
+    assert.equal(d.ringStage, 0, 'still the ring at 150px');
+    d.onMove(ev('pointermove', 970, 710 - 170)); await tick(2);
+    assert.equal(d.ringStage, 1, 'past 44px, the labelled column');
+    assert.ok(d.radialItems.every(r => r.l > r.r), 'labels on the left, toward the page, at home in the bottom right');
+    assert.equal(host.querySelector('[data-fab-radial-label]').textContent, d.radialItems[0].label);
+    d.onMove(ev('pointermove', 970, 710 - 400)); await tick(2);
+    assert.equal(d.ringG, 1);
+    assert.equal(d.ringStage, 1, 'the top of the travel is the largest column');
+    assert.equal(d.ringHalf, 28);
+    assert.equal(host.querySelector('[data-fab-ring-veil]'), null, 'no veil');
+    d.onMove(ev('pointermove', 970, 710 - 200)); await tick(2);
+    assert.ok(d.ringHalf < 28, 'back down shrinks it');
+    d.onUp(ev('pointerup', 970, 710 - 200)); await tick(2);
+    assert.equal(d.radial, true, 'the release keeps the ring');
+    assert.equal(d.ringStage, 1, 'at its size');
+    assert.equal(Number(store()), 0.625, 'and remembers it');
+    d.closeRadial();
+    await longPress(d);
+    assert.equal(d.ringStage, 1, 'a plain long press opens at the remembered size');
+    assert.equal(Number(store()), 0.625, 'and does not reset it');
+    d.closeRadial();
+    d.onContextMenu(); await tick(2);
+    assert.equal(d.ringStage, 1, 'so does the right-click');
+    d.closeRadial();
+    await hold(d);
+    d.onMove(ev('pointermove', 970, 710 + 300));
+    assert.equal(d.ringHalf, 15, 'never below 30px');
+    d.onUp(ev('pointerup', 970, 710 + 300));
+    assert.equal(store(), null, 'the bottom of the travel forgets the size');
+  } finally { d.closeRadial(); window.localStorage.removeItem('fab:ring'); window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
+});
+
+test('grown in the top left, the column opens right and down and the launcher steps in only as far as needed', async () => {
+  window.localStorage.setItem('fab:ring', '0.6');
+  window.innerWidth = 390; window.innerHeight = 844;
+  const { d, host } = await mountFab();
+  try {
+    const left = -(window.innerWidth - d.HOME - 56), top = -(window.innerHeight - d.HOME - 56);
+    d.x = left; d.y = top;
+    d.openRadial(); await tick(2);
+    assert.equal(d.ringStage, 1);
+    assert.equal(d.ringRight, true);
+    assert.equal(d.ringDown, true);
+    const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect(), cx = r.left + 28, cy = r.top + 28;
+    for (const c of d.radialItems) {
+      assert.ok(cx + c.dx - c.l >= 0 && cx + c.dx + c.r <= window.innerWidth, c.key + ' fits across');
+      assert.ok(cy + c.dy - d.ringHalf >= 0 && cy + c.dy + d.ringHalf <= window.innerHeight, c.key + ' fits down');
+    }
+    d.closeRadial(); await tick(2);
+    assert.deepEqual([d.x, d.y], [left, top], 'and slides back where it was');
+  } finally { window.localStorage.removeItem('fab:ring'); window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
 });

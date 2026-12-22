@@ -27,8 +27,15 @@ An entry may also carry `cue`, the short phrase the Finds tab shows for it,
 written for recognition with its key word or words in markdown bold ("A
 meaning for **show**"). The printed block leads with the cue, bold kept, in place of the text.
 
+An entry may carry `kind`, which request the owner made: `find` when the ask
+seeks one particular item, `dish` when it seeks what exists on one topic, with
+no single target. `add --kind` writes it; an entry without one predates the
+field. The registry's sessions/tools/questions.py, which sorts each owner
+prompt as a question, a find or a dish, writes the same field on the finds it
+logs for asks no session logged.
+
 Usage:
-  finds.py add <text> --ask <owner's words> [--cue CUE]
+  finds.py add <text> --ask <owner's words> [--cue CUE] [--kind find|dish]
                [--hit KIND URL [TITLE]]...
                [--glyph KIND-INDEX=EMOJI] [--standing SEAT]
                [--asked-title T] [--session SHORT] [--at TIME] [--dry-run]
@@ -64,6 +71,7 @@ for stream in (sys.stdout, sys.stderr):
 LIST = "lists/finds.json"
 LIST_URL = "https://mehrlander.github.io/web-tools/app/?floor=finds"
 KINDS = ("session", "chat", "inquiry", "task", "branch", "pr", "commit", "file", "page")
+KIND_OF_ASK = ("find", "dish")
 CAP = 5
 
 
@@ -376,6 +384,8 @@ def main(argv):
     a = sub.choices["add"]
     a.add_argument("--ask", required=True, help="the owner's words")
     a.add_argument("--cue", help="the phrase the Finds tab shows, key word(s) in **bold**")
+    a.add_argument("--kind", choices=KIND_OF_ASK,
+                   help="which request it was: find (one particular item) or dish (what exists on one topic)")
     a.add_argument("--standing", help="the asking session's seat, for a standing session")
     a.add_argument("--asked-title", help="the asking session's title")
     a.add_argument("--session", help="the asking session's short id (default: this session)")
@@ -424,6 +434,8 @@ def main(argv):
                  "session": session, "created_at": now(), "ask": args.ask.strip()}
         cue = (args.cue or "").strip()
         lead = {"cue": cue} if cue else {}
+        if args.kind:
+            entry["kind"] = args.kind
         entry = {"id": entry["id"], "text": entry["text"], **lead, **{k: v for k, v in entry.items() if k not in ("id", "text")}}
         asked = {k: v for k, v in (("title", args.asked_title), ("standing", args.standing),
                                    ("at", iso(args.at) if args.at else None)) if v}

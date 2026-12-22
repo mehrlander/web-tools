@@ -16,12 +16,27 @@ A matter file:
     created, updated   ISO stamps
     releases  [{id, edits?}]: each release it covers, `edits` the edit
               numbers it covers there (counting from 1), absent for the
-              whole release (a new document or a list release)
+              whole release (a new document or a list release). Empty only
+              for a filed matter (`doc-hold.py matter file`), one holding
+              condition, spot and placements before any wording is held
     sessions  the short ids of the sessions that added edits
     drafted   true while the matter was drafted by a session and not yet
               reviewed by the owner; absent once reviewed
     needs     other matters' ids this one cannot land without (optional)
-    links     {inquiry, workthread, user_call} (optional), each an id
+    links     {inquiry, workthread, user_call, note, annotation} (optional),
+              each an id; `note` and `annotation` name the note (notes
+              store) or annotate/1 note a filed matter came from
+    condition one line, 400 characters at most (optional): what was done
+              or seen that the documents no longer match
+    spot      the passages that no longer match (optional): a list of
+              lines, 300 characters at most each, such as
+              "docs/loader.md: The load mechanism (L301-305)"
+    placements the places considered for the wording (optional): a list of
+              {place, taken, why}, `place` a document or passage (200
+              characters at most), `taken` true or false, `why` one line
+              (300 characters at most) on why it was taken or not
+    note      one line, 300 characters at most (optional): why a session
+              set the status by hand (`doc-hold.py matter close`)
 
 `settle` gives a matter's status from its releases' statuses: open while any
 covered release is held, else released when any was released, else dropped.
@@ -35,7 +50,7 @@ SCHEMA = "matter/1"
 STATUSES = ("open", "released", "dropped")
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 RELEASE_ID = r"[0-9a-f]{8}-[a-z0-9]+(?:-[a-z0-9]+)*"
-LINK_KEYS = ("inquiry", "workthread", "user_call")
+LINK_KEYS = ("inquiry", "workthread", "user_call", "note", "annotation")
 
 
 def one_line(v, n):
@@ -61,8 +76,8 @@ def errors(m):
         if not isinstance(m.get(k), str) or not m[k]:
             errs.append(f"{k} is an ISO stamp")
     rels = m.get("releases")
-    if not isinstance(rels, list) or not rels:
-        errs.append("releases names at least one release")
+    if not isinstance(rels, list) or (not rels and not filed(m)):
+        errs.append("releases names at least one release, unless the matter is filed with condition, spot and placements")
     else:
         seen = set()
         for i, x in enumerate(rels):
@@ -91,8 +106,28 @@ def errors(m):
     if "links" in m:
         ln = m["links"]
         if not isinstance(ln, dict) or any(k not in LINK_KEYS or not one_line(v, 120) for k, v in ln.items()):
-            errs.append("links holds inquiry, workthread or user_call, each an id")
+            errs.append("links holds inquiry, workthread, user_call, note or annotation, each an id")
+    if "condition" in m and not one_line(m["condition"], 400):
+        errs.append("condition is one line of 400 characters at most")
+    if "spot" in m and (not isinstance(m["spot"], list) or not m["spot"]
+                        or any(not one_line(x, 300) for x in m["spot"])):
+        errs.append("spot is a list of passages, each one line of 300 characters at most")
+    if "placements" in m:
+        pl = m["placements"]
+        if (not isinstance(pl, list) or not pl
+                or any(not isinstance(x, dict) or set(x) != {"place", "taken", "why"} or not one_line(x["place"], 200)
+                       or not isinstance(x["taken"], bool) or not one_line(x["why"], 300) for x in pl)):
+            errs.append("placements is a list of {place, taken, why}: place one line of 200 characters at most, "
+                        "taken true or false, why one line of 300 characters at most")
+    if "note" in m and not one_line(m["note"], 300):
+        errs.append("note is one line of 300 characters at most")
     return errs
+
+
+def filed(m):
+    """Whether a matter carries its framing (condition, spot and placements),
+    the fields that let it stand before any wording is held."""
+    return all(m.get(k) for k in ("condition", "spot", "placements"))
 
 
 def mint(title):
@@ -128,6 +163,70 @@ def covered(r):
             if "call" not in x and isinstance(x.get("edit"), int):
                 out.setdefault(x["edit"], set()).add(m.get("id"))
     return out
+
+
+def _norm(t):
+    return " ".join(str(t or "").split())
+
+
+def overlaps(a, b):
+    """Whether two edits' `from` texts touch the same passage: one holds the
+    other, or they share a line of 20 characters or more."""
+    a, b = str(a or ""), str(b or "")
+    na, nb = _norm(a), _norm(b)
+    if not na or not nb:
+        return False
+    if na in nb or nb in na:
+        return True
+    la = {_norm(x) for x in a.splitlines() if len(_norm(x)) >= 20}
+    return any(_norm(x) in la for x in b.splitlines() if len(_norm(x)) >= 20)
+
+
+def inherit(r, old, store):
+    """The matter coverage a hold takes over from the holds it replaces.
+    `old` maps each replaced id to its record; `store` maps id to matter.
+    Returns (own entries for r's `matters`, ids of every inherited matter).
+    An edit of r falls under an inherited matter when its `from` overlaps
+    an old edit that matter covered; edits matching none are left for the
+    caller, which puts them under every inherited matter."""
+    cover = {}  # matter id -> list of old `from` texts it covered, None for a whole release
+    for oid, o in old.items():
+        oe = o.get("edits") or []
+        whole = bool(o.get("new")) or not oe
+        for mid, m in store.items():
+            for x in m.get("releases") or []:
+                if x.get("id") == oid:
+                    ks = x.get("edits")
+                    cover.setdefault(mid, []).extend(
+                        [None] if whole or ks is None else [oe[k - 1].get("from") for k in ks if 0 < k <= len(oe)])
+        for k, ids in covered(o).items():
+            for mid in ids:
+                if mid:
+                    cover.setdefault(mid, []).append(oe[k - 1].get("from") if 0 < k <= len(oe) else None)
+    ids = [mid for mid in sorted(cover) if (store.get(mid) or {}).get("status", "open") == "open"]
+    if r.get("new"):
+        return [], ids
+    own = []
+    for mid in ids:
+        froms = cover[mid]
+        ks = [k for k, e in enumerate(r.get("edits") or [], 1)
+              if any(f is not None and overlaps(f, e.get("from")) for f in froms)]
+        if ks:
+            own.append({"id": mid, "title": store[mid]["title"], "covers": [{"edit": k} for k in ks]})
+    return own, ids
+
+
+def counts(m, status_of):
+    """A matter's live and closed coverage: ({docs, edits} under held
+    releases, {docs, edits} under any other), a whole release counting as
+    one edit. `status_of(rid)` gives a release's status."""
+    live, gone = {"docs": 0, "edits": 0}, {"docs": 0, "edits": 0}
+    for x in m.get("releases") or []:
+        n = len(x["edits"]) if "edits" in x else 1
+        side = live if status_of(x["id"]) == "held" else gone
+        side["docs"] += 1
+        side["edits"] += n
+    return live, gone
 
 
 def assign(r, store, picked, new_title, new_why, now):

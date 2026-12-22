@@ -154,9 +154,60 @@ test('a flow edge that skips a layer runs below a box in its way', () => {
   const nodes = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B', lines: ['one', 'two', 'three'] }, { key: 'c', title: 'C' }];
   const edges = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'a', to: 'c', tip: 'skip' }];
   const fig = Diagram.flow(nodes, edges, { width: 600 });
-  const d = fig.svg.match(/<title>skip<\/title><path d="([^"]+)"/)[1];
+  const d = fig.svg.match(/data-title-tip="skip"[^>]*><path d="([^"]+)"/)[1];
   const bBottom = Diagram.boxHeight(nodes[1], (600 - 8 - 44 * 2) / 3) + 4;
   const ys = [...d.matchAll(/V([\d.]+)/g)].map(m => +m[1]);
   assert.ok(ys.some(y => y > bBottom), 'the skip edge drops below B: ' + d);
   assert.ok(fig.h >= Math.max(...ys), 'the figure grows to hold the lane');
+});
+
+test('a chain draws every node once, in balanced rows that fit the width', () => {
+  const nodes = Array.from({ length: 9 }, (_, i) => ({ key: 's' + i, title: `${i + 1} Step number ${i}` }));
+  const phone = Diagram.chain(nodes, { width: 340, sel: 's2' });
+  assert.equal(phone.per, 3);
+  assert.equal((phone.svg.match(/data-node=/g) || []).length, 9);
+  assert.equal((phone.svg.match(/aria-pressed="true"/g) || []).length, 1);
+  // Every box sits inside the width: no sideways scroll.
+  for (const m of phone.svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)) assert.ok(Number(m[1]) + Number(m[2]) <= 340, m[0]);
+  const desk = Diagram.chain(nodes, { width: 1200 });
+  assert.equal(desk.per, 9);
+  assert.ok(desk.h < phone.h);
+  // Four boxes where three fit are two rows of two, not three and one.
+  assert.equal(Diagram.chain(nodes.slice(0, 4), { width: 340 }).per, 2);
+  assert.equal(Diagram.chain([], { width: 340 }).h, 0);
+  // A node's mark is a count pill on its lower right border: the box keeps
+  // its height, and the chain leaves the pill's overhang under its last row.
+  const plain = Diagram.chain(nodes.slice(0, 4), { width: 340 });
+  const marked = Diagram.chain(nodes.slice(0, 4).map((n, i) => i === 3 ? { ...n, mark: { n: 2, tip: '2 files linked from this step' } } : n), { width: 340 });
+  assert.equal((marked.svg.match(/data-mark data-title-tip="2 files linked from this step"/g) || []).length, 1);
+  assert.deepEqual(marked.svg.match(/<rect[^>]*rx="6"/g), plain.svg.match(/<rect[^>]*rx="6"/g), 'a mark changes no box');
+  assert.equal(marked.h - plain.h, 9);
+  assert.doesNotMatch(Diagram.box({ title: 'A', mark: { n: 0 } }, 0, 0, 120).svg, /data-mark/);
+  // opts.then tips every arrow through the one edge writer: a title-tip on
+  // the arrow's group over the same 18-unit tap target a flow's edge has.
+  const tipped = Diagram.chain(nodes.slice(0, 4), { width: 340, then: 'leads to' }).svg;
+  assert.equal((tipped.match(/data-title-tip="leads to"/g) || []).length, 3);
+  assert.equal((tipped.match(/stroke="transparent" stroke-width="18"/g) || []).length, 3);
+});
+
+test('a tip is a title-tip a phone can open, never an SVG <title>', () => {
+  const plain = Diagram.box({ title: 'x', tip: 'what x is' }, 0, 0, 200).svg;
+  assert.match(plain, /<g data-title-tip="what x is">/);
+  // A box that routes keeps its tap; the address alone is no tip.
+  const routed = Diagram.box({ title: 'x', addr: '?view=x', tip: 'what x is' }, 0, 0, 200).svg;
+  assert.match(routed, /data-title-tip="what x is" data-title-tip-tap="none"/);
+  assert.doesNotMatch(Diagram.box({ title: 'x', addr: '?view=x' }, 0, 0, 200).svg, /data-title-tip/);
+  // A keyed box is a button, whose tap the title-tip kit leaves to it.
+  assert.match(Diagram.box({ key: 'k', title: 'x', tip: 't' }, 0, 0, 200).svg, /role="button"[^>]*data-title-tip="t"/);
+  const nodes = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }];
+  const edges = [{ from: 'a', to: 'b', tip: 'a feeds b' }];
+  for (const fig of [Diagram.flow(nodes, edges, { width: 600 }), Diagram.flow(nodes, edges, { width: 340, columns: false }),
+    Diagram.flow(nodes.map(n => ({ ...n, band: 'r' })), edges, { width: 600, bands: [{ key: 'r', label: 'Row' }] })]) {
+    assert.doesNotMatch(fig.svg, /<title>/);
+    // The tipped edge carries an unseen stroke wide enough for a finger, along the line's own path.
+    const m = fig.svg.match(/<g data-title-tip="a feeds b"[^>]*><path d="([^"]+)" fill="none" stroke="transparent" stroke-width="18" pointer-events="stroke"\/><path d="([^"]+)"/);
+    assert.ok(m, fig.svg);
+    assert.equal(m[1], m[2]);
+  }
+  assert.doesNotMatch(Diagram.flow(nodes, [{ from: 'a', to: 'b' }], { width: 600 }).svg, /data-title-tip|stroke="transparent"/);
 });
