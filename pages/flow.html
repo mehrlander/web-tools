@@ -17,11 +17,14 @@
   change container, swiped between before, the change, and after.
 
     flow/1  { schema, title, repo?,
+              source?:  { path, section? }               the file the flow was written from, linked beside the title
               actors:   [{ id, label, icon }]           the map's columns, in order
               variants: [{ id, label }]?                 at most two: the versions compared
               steps:    [{ id, actor, label,
                            gloss,     what the step does, in a sentence; where the versions
                                       differ, a list of { v, gloss }, one per variant
+                           more?,     the rest of the step's words, a line each, a bullet
+                                      as `- words`; drawn under the sentence
                            change?:   { gloss }, what the change to this step does, in a
                                       sentence for a reader new to it; on a step one version
                                       lacks or whose sentence differs, and on such an exit.
@@ -126,6 +129,10 @@ document.addEventListener('alpine:init', () => {
     heading: null,   // the slide a smooth move is on its way to
     F: null, err: '', v: '', cur: 0, deck: null, passes: 0, repo: 'mehrlander/web-tools', ref: 'main', svg: '', mapH: 0,
 
+    // The file the flow was written from (source), opened from the header.
+    get sourceHref() { const p = this.F?.source?.path; return p ? window.RepoAddress.github.blob(this.repo, this.ref, p) : ''; },
+    get sourcePeek() { const p = this.F?.source?.path; return p ? this.addr({ path: p }) || '' : ''; },
+    get sourceTip() { const x = this.F?.source; return x?.path ? 'Written from ' + x.path + (x.section ? ', ' + x.section : '') : ''; },
     get variants() { return this.F?.variants || []; },
     get both() { return this.variants.length > 1 && !this.v; },
     // Compare: the two versions as two maps, one above the other, on shared
@@ -659,6 +666,17 @@ document.addEventListener('alpine:init', () => {
         }).catch(() => {});
       } else root.append(inline(h('p'), gloss(this.cmp ? this.cardV() : (this.v || this.variants[0]?.id))));
 
+      // The rest of the step's own words (`more`), a line each: a line that
+      // opens `- ` is a bullet, any other a paragraph.
+      const more = String(s.more || '').split('\n').filter(Boolean);
+      const prose = more.filter(l => !l.startsWith('- ')), bullets = more.filter(l => l.startsWith('- '));
+      prose.forEach(l => root.append(inline(h('p', 'text-base-content/70 break-words'), l)));
+      if (bullets.length) {
+        const ul = h('ul', 'list-disc pl-5 grid gap-1 text-base-content/70');
+        bullets.forEach(l => ul.append(inline(h('li', 'break-words'), l.slice(2))));
+        root.append(ul);
+      }
+
       // The branches the reader can take from here, one row each.
       const exits = (s.exits || []).filter(x => this.active().some(vid => this.inV(x, vid)) && this.vis.some(y => y.id === x.to));
       if (exits.length) {
@@ -720,6 +738,8 @@ document.addEventListener('alpine:init', () => {
       <i class="ph ph-flow-arrow text-xl"></i>
       <h1 class="font-semibold text-lg truncate" x-text="F ? F.title : 'Flow'"></h1>
       <span x-show="F" class="flex items-center gap-2 text-sm text-base-content/70 tabular-nums">
+        <a x-show="F?.source?.path" :href="sourceHref" :data-peek="sourcePeek" target="_blank" rel="noopener" class="flex items-center text-lg hover:text-primary"
+           :aria-label="sourceTip" :data-title-tip="sourceTip"><i class="ph ph-file-text"></i></a>
 <nav x-show="F && !cmp" aria-label="Lanes" class="join shrink-0">
       <button type="button" class="btn btn-xs join-item" :class="o === 'h' ? 'btn-neutral' : 'btn-ghost'" @click="setO('h')" aria-label="Lanes across"><i class="ph ph-rows text-sm"></i></button>
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>

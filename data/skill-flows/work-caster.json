@@ -1,0 +1,72 @@
+{
+  "schema": "flow/1",
+  "title": "work-caster",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/work-caster/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "work-caster",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "choose-a-subagent-or-a-worker-session",
+      "actor": "skill",
+      "label": "Choose a subagent or a worker session",
+      "gloss": "Use a subagent (Agent tool) for a read, a review or a search whose conclusion the caller needs this turn and that needs no branch.",
+      "more": "Use a worker session (`create_session`) for work that needs a branch or a PR, runs long, or would fill the caller's context."
+    },
+    {
+      "id": "draft",
+      "actor": "skill",
+      "label": "Draft",
+      "gloss": "Draft the brief in the order above."
+    },
+    {
+      "id": "replace-restatements",
+      "actor": "skill",
+      "label": "Replace restatements",
+      "gloss": "For each rule in the draft, link the document that states it instead:",
+      "more": "- the house policies, cited as `h:<key>`;\n- CONVERSATION.md, for the PR guide and how a reply ends;\n- documentation and user-calls, for documentation;\n- the repository's `CLAUDE.md` (in web-tools, CLAUDE.md), for setup, the commit hook and tests.\nWhere no document states a rule, keep the rule in the brief and tell the owner which rule has no document.",
+      "artifacts": [
+        {
+          "kind": "doc",
+          "label": "house policies",
+          "path": "docs/house-policies.md"
+        },
+        {
+          "kind": "doc",
+          "label": "CONVERSATION.md",
+          "path": "docs/CONVERSATION.md"
+        },
+        {
+          "kind": "skill",
+          "label": "documentation",
+          "path": "skills/documentation/SKILL.md"
+        },
+        {
+          "kind": "skill",
+          "label": "user-calls",
+          "path": "skills/user-calls/SKILL.md"
+        },
+        {
+          "kind": "doc",
+          "label": "CLAUDE.md",
+          "path": "CLAUDE.md"
+        }
+      ]
+    },
+    {
+      "id": "hand-over",
+      "actor": "skill",
+      "label": "Hand over",
+      "gloss": "Send the brief.",
+      "more": "For a worker session, record its session id in the record from part 8."
+    }
+  ]
+}
