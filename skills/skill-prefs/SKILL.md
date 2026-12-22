@@ -19,7 +19,7 @@ In Claude Code a skill can declare its mode in frontmatter (disable-model-invoca
 
 - **Structure.** The default sections are below; omit one that would state nothing, as this skill omits Goal and output, Process, and Extending:
   - *Premise:* the situation the skill answers, a constraint or an opportunity. State the forces either way, so the skill's later choices read as consequences, and lead with what the skill enables rather than what the model lacks. The reader should come away understanding the situation, not the fix.
-  - *Goal and output:* shape or behavior. If the skill produces artifacts with a fixed shape, name it; if it shapes behavior, say so, and invent no schema.
+  - *Goal and output:* shape or behavior. If the skill produces artifacts with a fixed shape, name it; if it shapes behavior, say so, and invent no schema. A skill whose artifacts are kept writes them where `skill-outputs/README.md` in web-tools-private directs, and names each artifact's role in this section.
   - *Process:* how the work plays out, when the skill has a sequenced process or an interaction with the user; a skill that offers reference material only has none. A step exists only if it yields a named, inspectable artifact. A step that lives inside one generation is a disposition: it shapes output and cannot be verified or relied on as a stage. Only an output-to-output chain honestly claims to be a pipeline.
   - *Key insights:* the heart of a skill. Don't over-explain.
   - *Extending:* a growth path, when there is one. For example, a skill may address certain libraries and could address others. It's good to highlight parts that we intend to expand.

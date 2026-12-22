@@ -13,6 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import createDOMPurify from 'dompurify';
 import { repoRoot, withTraffic, makeWindow } from './bootstrap.mjs';
 
 const stub = withTraffic({});
@@ -140,6 +141,8 @@ test('inside a fence nothing is read as a mark, and the fence is kept whole', ()
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener(){}, removeEventListener(){} }));
 const mdHtml = (md) => String(md).split(/\n{2,}/).map(x => `<p>${x}</p>`).join('');
+// chat-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 window.marked = globalThis.marked = {
   lexer: (md) => String(md).split(/\n{2,}/).map(raw => ({ type: 'paragraph', raw })),
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
