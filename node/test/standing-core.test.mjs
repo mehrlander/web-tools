@@ -92,6 +92,19 @@ test('a core set past the parts, or a document that cannot be read, gives the in
   }
 });
 
+test('the opening line counts toward the cap, however many documents it names', () => {
+  const core = Array.from({ length: 16 }, (_, i) => `docs/${'a-long-folder-name/'.repeat(5)}document-number-${i}.md`);
+  const text = Array.from({ length: 18 }, (_, i) => `## Heading ${i}\n${'word '.repeat(6)}\n`).join('');
+  const p = project(config({}, { core }), Object.fromEntries(core.map(c => [`mehrlander/web-tools/${c}`, text])));
+  const printed = p.parts(holder.code).filter(Boolean);
+  assert.equal(printed.length, 3);
+  for (const t of printed) {
+    assert.ok([...t].length < CAP, `${[...t].length} characters`);
+    assert.ok(t.split('\n')[0].includes(core[15]) && t.split('\n')[0].length > 2000, 'the line names every document');
+  }
+  assert.equal(printed.join('\n').match(/^## Heading /gm).length, 16 * 18, 'and no section is lost');
+});
+
 test('a section longer than a part is cut between lines, and a page GitHub does not give comes from the checkout', () => {
   const lines = Array.from({ length: 300 }, (_, i) => `- line ${i} ${'x'.repeat(40)}`);
   const p = project(config({ page: 'cast/bach.md' }));
@@ -127,6 +140,8 @@ print(sp.reading(json.loads(sys.argv[2]), sys.argv[3], sp.sessions_module()))
   assert.match(charter, /^What the role is: the program's charter, /);
   assert.match(core, / mehrlander\/web-tools:docs\/APP\.md \(on main\)\./);
   assert.equal(read(CODE, 'programs').length, 1);
+  assert.deepEqual(read({ ...CODE, page: 'cast/code.md' }, 'programs'), read(CODE, 'programs'), 'a program\'s charter is its page, so a page key on one is ignored');
+  assert.equal(project(config({}, { page: 'cast/code.md' })).start(holder.code).filter(l => LINE.test(l)).length, 0);
 });
 
 test('registered for compact alone, one entry a part, matching the script\'s count', () => {

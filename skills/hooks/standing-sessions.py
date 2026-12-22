@@ -25,8 +25,9 @@ session it found to have a parent, one another session created, is not asked
 again. The added line is printed only from GitHub's main: a checkout made
 before a pass names an earlier holder.
 
-CORE DOCUMENTS. A role's entry may name a role page, `page`, a path in
-web-tools-private that says what the role is, and a core set, `core`, a list of
+CORE DOCUMENTS. An entry of `standing` may name a role page, `page`, a path in
+web-tools-private that says what the role is; a program has its charter for
+that, so a `page` on a program is ignored. Either kind may name a core set, `core`, a list of
 what its holder keeps in context. An item of `core` with neither a slash nor a
 dot is a skill of this plugin (html-style). Any other is a path in the entry's
 `repo`, else in web-tools-private, or owner/repo:path in another repository, as
@@ -186,7 +187,7 @@ def core_docs(entry):
         return {"label": f"{repo}:{value}", "skill": "", "repo": repo, "path": value.lstrip("/")}
     out = []
     page, core = entry.get("page"), entry.get("core")
-    if isinstance(page, str) and page.strip():
+    if isinstance(page, str) and page.strip() and entry.get("group") != "programs":
         out.append(named(page.strip(), REGISTRY))
     for item in core if isinstance(core, list) else []:
         item = item.strip() if isinstance(item, str) else ""

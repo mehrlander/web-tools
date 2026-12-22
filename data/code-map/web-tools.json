@@ -8000,8 +8000,8 @@
    "path": "skills/hooks/standing-core.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 169,
-   "bytes": 7091,
+   "lines": 179,
+   "bytes": 7799,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
@@ -8010,7 +8010,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 637,
-   "bytes": 33119,
+   "bytes": 33135,
    "tests": 3,
    "invocation": "argv"
   },
@@ -8018,8 +8018,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 404,
-   "bytes": 19048,
+   "lines": 405,
+   "bytes": 19183,
    "tests": 4,
    "invocation": "hook:SessionStart"
   },

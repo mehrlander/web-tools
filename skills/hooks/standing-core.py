@@ -18,8 +18,9 @@ starts there.
 
 THE PARTS. Claude Code caps each hook command's output at 10,000 characters and
 replaces a longer one with a file path and a preview, so the text is cut before
-its `## ` headings into parts of at most PART_BUDGET characters, and hooks.json
-registers one entry for each of PARTS. A core set that needs more parts, or a
+its `## ` headings into parts of at most PART_BUDGET characters, the opening
+line that names every document included, and hooks.json registers one entry for
+each of PARTS. A core set that needs more parts, or a
 document that cannot be read, makes part 1 print the instruction instead and
 the other parts nothing. PARTS is therefore the most a role can have reprinted.
 
@@ -41,7 +42,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PARTS, PART_BUDGET = 3, 9000
+PARTS, PART_BUDGET = 3, 9500
+HEADER = ("The core documents of the standing role {title}, which this session holds, part {n} of {of}, "
+          "reprinted after compaction: follow this text where the summary paraphrases it. Where another part is "
+          "missing, read its documents: {names}.\n\n")
 WAIT = 5    # seconds GitHub gets for one document; hooks.json stops the hook at 10
 
 
@@ -81,7 +85,7 @@ def text_of(doc, root):
     return ""
 
 
-def sections(text):
+def sections(text, budget):
     """A document cut before each `## ` heading outside a code fence, and a
     section longer than a part cut again between lines."""
     pieces, fence = [""], False
@@ -89,24 +93,26 @@ def sections(text):
         if line.lstrip().startswith("```"):
             fence = not fence
         heading = not fence and line.startswith("## ")
-        if pieces[-1] and (heading or len(pieces[-1]) + len(line) > PART_BUDGET - 200):
+        if pieces[-1] and (heading or len(pieces[-1]) + len(line) > budget):
             pieces.append("")
         pieces[-1] += line
     return pieces
 
 
-def parts(docs, texts):
-    """The documents' text packed in order into parts, or None where a document
-    has no text or a single line is longer than a part."""
+def parts(docs, texts, budget):
+    """The documents' text packed in order into parts of at most `budget`
+    characters, or None where a document has no text or a single line is longer
+    than a part."""
     out, cur = [], ""
     for doc, text in zip(docs, texts):
         if not text.strip():
             return None
-        for i, piece in enumerate(sections(text)):
-            label = f"===== {doc['label']}" + (" (continued)" if i else "") + " =====\n"
-            if len(label) + len(piece) > PART_BUDGET:
+        longest = f"===== {doc['label']} (continued) =====\n"
+        for i, piece in enumerate(sections(text, budget - len(longest))):
+            label = longest if i else longest.replace(" (continued) =====\n", " =====\n")
+            if len(label) + len(piece) > budget:
                 return None
-            if cur and len(cur) + len(label) + len(piece) + 1 > PART_BUDGET:
+            if cur and len(cur) + len(label) + len(piece) + 1 > budget:
                 out.append(cur)
                 cur = ""
             if not cur or i == 0:
@@ -120,19 +126,21 @@ def read_all(docs, root):
         return list(pool.map(lambda d: text_of(d, root), docs))
 
 
+def outputs(row, docs, texts, ss):
+    """What each part prints for a role's holder, or the instruction alone
+    where the text does not fit or a document has none."""
+    head = {"title": ss.title(row), "names": ss.core_names(docs)}
+    got = parts(docs, texts, PART_BUDGET - len(HEADER.format(n=PARTS, of=PARTS, **head)))
+    if not got or len(got) > PARTS:
+        return [ss.core_line(row)]
+    return [HEADER.format(n=i, of=len(got), **head) + text for i, text in enumerate(got, 1)]
+
+
 def printed(row, n, ss, root):
     """What part `n` prints for a role's holder, or ""."""
     docs = ss.core_docs(row)
-    if not docs:
-        return ""
-    got = parts(docs, read_all(docs, root))
-    if not got or len(got) > PARTS:
-        return ss.core_line(row) if n == 1 else ""
-    if not 1 <= n <= len(got):
-        return ""
-    return (f"The core documents of the standing role {ss.title(row)}, which this session holds, part {n} of {len(got)}, "
-            "reprinted after compaction: follow this text where the summary paraphrases it. Where another part is "
-            f"missing, read its documents: {ss.core_names(docs)}.\n\n{got[n - 1]}")
+    out = outputs(row, docs, read_all(docs, root), ss) if docs else []
+    return out[n - 1] if 1 <= n <= len(out) else ""
 
 
 def main(argv):
@@ -147,9 +155,11 @@ def main(argv):
         texts = read_all(docs, root)
         for doc, text in zip(docs, texts):
             print(f"{len(text):>7} characters  {doc['label']}" + ("" if text.strip() else "  (could not be read)"))
-        got = parts(docs, texts)
-        size = sum(len(p) for p in got or [])
-        print(f"{size:>7} characters in {len(got or [])} parts, of at most {PARTS}")
+        out = outputs(row, docs, texts, ss) if docs else []
+        if out == [ss.core_line(row)]:
+            print("Printed after a compaction: the instruction alone, since the text does not fit or a document has none")
+        else:
+            print(f"{sum(map(len, out)):>7} characters printed after a compaction, in {len(out)} of {PARTS} parts")
         return 0
     try:
         n = int(argv[argv.index("--part") + 1])
