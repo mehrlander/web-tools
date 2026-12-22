@@ -5841,6 +5841,10 @@
       height: var(--size);
     }
   }
+  .\!size-4 {
+    width: calc(var(--spacing) * 4) !important;
+    height: calc(var(--spacing) * 4) !important;
+  }
   .\!size-10 {
     width: calc(var(--spacing) * 10) !important;
     height: calc(var(--spacing) * 10) !important;
@@ -6371,6 +6375,9 @@
   }
   .max-h-\[min\(60vh\,26rem\)\] {
     max-height: min(60vh, 26rem);
+  }
+  .max-h-\[min\(70vh\,26rem\)\] {
+    max-height: min(70vh, 26rem);
   }
   .max-h-\[min\(70vh\,32rem\)\] {
     max-height: min(70vh, 32rem);
@@ -10866,6 +10873,9 @@
       padding-inline: calc(0.25rem * 2);
       padding-block: 0.25rem;
     }
+  }
+  .\!px-0 {
+    padding-inline: 0px !important;
   }
   .px-0 {
     padding-inline: 0px;
@@ -17188,11 +17198,27 @@
     .\@7xl\:grid {
       display: grid;
     }
+    .\@7xl\:inline {
+      display: inline;
+    }
+    .\@7xl\:size-auto {
+      width: auto;
+      height: auto;
+    }
+    .\@7xl\:h-7 {
+      height: calc(var(--spacing) * 7);
+    }
+    .\@7xl\:w-auto {
+      width: auto;
+    }
     .\@7xl\:w-full {
       width: 100%;
     }
     .\@7xl\:min-w-0 {
       min-width: 0px;
+    }
+    .\@7xl\:flex-none {
+      flex: none;
     }
     .\@7xl\:auto-cols-fr {
       grid-auto-columns: minmax(0, 1fr);
@@ -17212,20 +17238,42 @@
     .\@7xl\:items-stretch {
       align-items: stretch;
     }
+    .\@7xl\:justify-start {
+      justify-content: flex-start;
+    }
     .\@7xl\:gap-0 {
       gap: 0px;
     }
     .\@7xl\:gap-1 {
       gap: var(--spacing);
     }
+    .\@7xl\:\!border-neutral {
+      border-color: var(--color-neutral) !important;
+    }
+    .\@7xl\:\!bg-neutral {
+      background-color: var(--color-neutral) !important;
+    }
+    .\@7xl\:\!px-1\.5 {
+      padding-inline: calc(var(--spacing) * 1.5) !important;
+    }
     .\@7xl\:px-1 {
       padding-inline: var(--spacing);
+    }
+    .\@7xl\:px-1\.5 {
+      padding-inline: calc(var(--spacing) * 1.5);
     }
     .\@7xl\:pt-4 {
       padding-top: calc(var(--spacing) * 4);
     }
     .\@7xl\:pl-2 {
       padding-left: calc(var(--spacing) * 2);
+    }
+    .\@7xl\:text-sm {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+    .\@7xl\:text-neutral-content {
+      color: var(--color-neutral-content);
     }
     .\@7xl\:before\:absolute::before {
       content: var(--tw-content);
