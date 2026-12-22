@@ -106,3 +106,24 @@ test('every drawn figure carries data-diagram, and every data-diagram names a ro
   const idle = ROWS.filter(r => r.drawn === 'no' && tagged.has(r.id)).map(r => r.id);
   assert.deepEqual(idle, [], 'a row marked not drawn is on an element; set drawn to yes');
 });
+
+// An SVG <title> shows on a mouse hover only: a phone and a screenshot never
+// see it (html-style, "Title-tips and panel-tips"). A diagram's tip is a
+// title-tip (data-title-tip). Each <title> still written under lib/ is named
+// here with the count of them and why it stands; a new one fails.
+const TITLES = {
+  'lib/alpineComponents/connections-map.js': [2, 'SVG: a chord\'s reference count, and a pair curve\'s label and count, which the ranked pair buttons beside the curves also give; each curve\'s tap selects its pair'],
+  'lib/kits/compression.js': [1, 'the <title> of an HTML document the kit writes, not a diagram\'s'],
+  'lib/kits/peek.js': [1, 'the <title> of an HTML document the kit writes, not a diagram\'s'],
+  'lib/kits/findings.js': [1, 'a placeholder in a comment that states the record'],
+};
+
+test('no diagram under lib/ keeps a fact in an SVG <title>', () => {
+  const found = {};
+  for (const f of jsFiles('lib')) {
+    const n = (readFileSync(path.join(repoRoot, f), 'utf8').match(/<title>/g) || []).length;
+    if (n) found[f.split(path.sep).join('/')] = n;
+  }
+  const want = Object.fromEntries(Object.entries(TITLES).map(([f, [n]]) => [f, n]));
+  assert.deepEqual(found, want, 'write the tip as data-title-tip (kits/title-tip.js), or name the file, its count and the reason in TITLES');
+});
