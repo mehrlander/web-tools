@@ -82,6 +82,7 @@ node/test/components-index.test.mjs,gate,"The generated component index covers l
 node/test/compression.test.mjs,behavior,Gzip round-trips through the GZ64 prefix protocol without corrupting the payload.
 node/test/concept-index.test.mjs,gate,A term declared canonical in a hub doc is not silently redefined elsewhere.
 node/test/config-form.test.mjs,behavior,"The config form edits one manifest entry without restructuring the file, so an authored shape, an unrendered field, and a cleared key all survive an edit to something else."
+node/test/config-strict-save.test.mjs,behavior,"The Config view or the repo dialog saves .web-tools.json without the sha it read or without strict, retries past a conflict instead of showing it, or saves its template after a read that failed for a reason other than 404."
 node/test/connection-index.test.mjs,behavior,Map retains repeated and reciprocal references without drawing missing targets. Each shared item counts once per subject pair. Expansion stops after one step. The address keeps the selected grouping and item across Graph and Links and clears both on exit.
 node/test/console-scan.test.mjs,behavior,The console scanner persists fresh records and dedups by key across passes.
 node/test/console-suite.test.mjs,behavior,"The console query language: chained scopes, staged selection, and the operators it documents."
