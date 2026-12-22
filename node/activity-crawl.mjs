@@ -5,7 +5,7 @@
 // mehrlander/web-tools-private). Conversation/session indexing lives separately
 // in node/sessions-crawl.mjs (.github/workflows/sessions-cache.yml).
 //
-//   npm run activity-refresh -- --repo mehrlander/home [--repo …] [--dry-run]
+//   npm run activity-refresh -- --repo mehrlander/home [--repo …] [--git-repo owner/repo=path] [--dry-run]
 //   npm run activity-refresh -- --all [--dry-run]
 //
 // The crawl itself is lib/kits/activity-crawl.js and the fold is
@@ -35,6 +35,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createGitBatch, createGitClient, parseGitRepoArgs } from './git-gh.mjs';
 import { installTrafficMeter } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
@@ -47,8 +48,11 @@ const values = (name) => argv.reduce((out, a, i) => (a === name && argv[i + 1] ?
 const dryRun = flag('--dry-run');
 const wantAll = flag('--all');
 const named = values('--repo').map(r => (r.includes('/') ? r : `mehrlander/${r}`));
+let gitRepos;
+try { gitRepos = parseGitRepoArgs(values('--git-repo')); }
+catch (e) { console.error(e.message); process.exit(2); }
 if (!wantAll && !named.length) {
-  console.error('usage: activity-crawl.mjs (--repo <owner/name> … | --all) [--dry-run]');
+  console.error('usage: activity-crawl.mjs (--repo <owner/name> … | --all) [--git-repo <owner/name>=<path>] [--dry-run]');
   process.exit(2);
 }
 // A repository_dispatch payload reaches this argument, so it is shaped here
@@ -93,6 +97,20 @@ const meter = installTrafficMeter({
   tallyOutPath: process.env.GH_TALLY_OUT || '',
 });
 process.once('exit', () => meter.finish());
+
+const gitBatches = new Map();
+const batchFor = (repo) => {
+  const dir = gitRepos.get(repo);
+  if (!dir) return null;
+  if (!gitBatches.has(repo)) gitBatches.set(repo, createGitBatch(dir));
+  return gitBatches.get(repo);
+};
+const makeRepoGH = (repo, ref) => {
+  const real = new GH({ token, repo, ref });
+  const dir = gitRepos.get(repo);
+  return dir ? createGitClient(real, dir, { batch: batchFor(repo) }) : real;
+};
+const closeBatches = () => Promise.all([...gitBatches.values()].map(b => b.close().catch(() => {})));
 
 // ── The preflight the header explains ───────────────────────────────────────
 {
@@ -192,7 +210,7 @@ for (const repo of targets) {
   }
   try {
     fetched[repo] = await C.crawlRepo(repo, meta, now, {
-      makeGH: (r, ref) => new GH({ token, repo: r, ref }),
+      makeGH: makeRepoGH,
       B, checks: RepoChecks, cfg: cfgByName.get(repo), deep, prev,
     });
     const scan = fetched[repo].scan;
@@ -238,6 +256,8 @@ await crawlContent(targets, next).catch(e => {
   failed.push(CI.MANIFEST);
   console.warn(`Content index: ${e?.message || e}`);
 });
+
+await closeBatches();
 
 if (!changed.length) {
   console.log(`No material change across ${targets.length} repo(s); nothing to commit.`);
@@ -308,7 +328,7 @@ async function crawlIndex({ kit, label, about }, repos, act) {
     const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
     const activity = act?.repos?.[repo];
     const refs = authorRefs(activity);
-    const e = await kit.crawlRepo(repo, head, { makeGH: (r) => new GH({ token, repo: r }), prev: prevIdx?.repos?.[repo] || null, refs })
+    const e = await kit.crawlRepo(repo, head, { makeGH: makeRepoGH, prev: prevIdx?.repos?.[repo] || null, refs })
       .catch(err => { console.warn(`${repo}: ${label.toLowerCase()} failed (${err?.message || err})`); return null; });
     if (!e) continue;
     got[repo] = e;
@@ -349,7 +369,7 @@ async function crawlContent(repos, act) {
   for (const repo of repos) {
     const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
     const e = await CI.crawlRepo(repo, head, {
-      makeGH: (r) => new GH({ token, repo: r }),
+      makeGH: makeRepoGH,
       prev: prevIdx?.repos?.[repo] || null,
       read: async (p) => (await readFile(p))?.doc || null,
     }).catch(err => { console.warn(`${repo}: content index failed (${err?.message || err})`); return null; });

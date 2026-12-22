@@ -24,13 +24,16 @@ const Alpine = await startAlpine(window, [
 ]);
 
 let CALLS = [];
+// EstateSearch.sessions answers months (months of talk read) beside
+// searched (sessions searched); the coverage line counts months.
+let SESSION_MONTHS = 1;
 let NAMES = { hits: [], total: 0, note: '' };
 let TEXT = { hits: [], total: 0, note: '', indexed: true, exts: ['md'], at: '' };
 window.EstateSearch = {
   async files(a) { CALLS.push(a); return a.mode === 'contents' ? TEXT : NAMES; },
   async snippet({ path }) { return 'a line of ' + path; },
   async level(a) { CALLS.push({ level: a }); return { dirs: [{ name: 'docs', path: 'docs', n: 3 }], files: [{ path: 'README.md', size: 10 }], truncated: false }; },
-  async sessions(a) { CALLS.push({ sessions: a }); return { hits: [{ id: 'abc12345', day: '2026-12-01', title: 'Floor work', frag: 'the floor panel' }], indexed: true, missing: [], searched: 1 }; },
+  async sessions(a) { CALLS.push({ sessions: a }); return { hits: [{ id: 'abc12345', day: '2026-12-01', title: 'Floor work', frag: 'the floor panel' }], indexed: true, missing: [], months: SESSION_MONTHS, searched: 574 }; },
   async chats(a) { CALLS.push({ chats: a }); return { hits: [{ url: 'u1', open: 'https://claude.ai/chat/u1', title: 'A chat', date: '2026-11-02', provider: 'Claude', frag: 'about floors' }], total: 1, months: 3, of: 40, missing: [] }; },
   async policies() { return [{ id: 'salt', names: ['salt'], title: 'Salt the hash', group: 'Writing' }, { id: 'other', names: ['other'], title: 'Something', group: '' }]; },
 };
@@ -245,6 +248,13 @@ test('Sessions, Chats and Policies answer under their own pills', async () => {
     assert.equal(CALLS[0].sessions.recent, 1, 'the newest month until Search older');
     assert.match(host.querySelector('[data-fab-search-hit]').textContent, /Floor work/);
     assert.match(host.querySelector('[data-fab-search-reach]').textContent, /older/);
+    const covers = () => host.querySelector('[data-fab-search-covers]').textContent;
+    assert.match(covers(), /the newest month of captured talk/);
+    assert.doesNotMatch(covers(), /574/, 'the count of sessions searched is not a count of months');
+    SESSION_MONTHS = 3;
+    await d.floorSearchOpen({ q: 'floors', group: 'sessions' });
+    await until(() => /newest 3 months of captured talk/.test(covers()));
+    SESSION_MONTHS = 1;
     d.floorSearchGroupSet('chats');
     await until(() => host.querySelector('[data-fab-search-hit][data-kind="chat"]'));
     assert.equal(CALLS.at(-1).chats.months, 3);
