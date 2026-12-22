@@ -3,7 +3,7 @@
 // render (crawlLabel / crawlActive / crawlPct).
 //
 // The shell owns the crawl and writes the progress; the view only reads it, so
-// __shell is a plain stub here and the assertions are about the projection:
+// __app is a plain stub here and the assertions are about the projection:
 // repos finished over repos total, every repo in flight named (the pool runs
 // two at once), and no denominator before the member list resolves.
 //
@@ -44,7 +44,7 @@ const shell = {
   anchorMenu: (ev, rows, opts = {}) => ({ x: 10, y: 20, rows, ...opts }),
   menuStyle: () => 'left:-9999px;top:-9999px',
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',

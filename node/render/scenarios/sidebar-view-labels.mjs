@@ -17,7 +17,7 @@
 export default async function (page) {
   const collide = process.env.COLLIDE !== '0';
   const ok = await page.evaluate((collide) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const growth = (path, query, label, slug) => ({
@@ -53,14 +53,14 @@ export default async function (page) {
       return origGet.call(this, name);
     };
     // The crawl would overwrite the fixture with a real read it cannot make.
-    window.__shell.refreshConfigCache = async () => ({ skipped: true });
-    window.__shell.goDashboard();
+    window.__app.refreshConfigCache = async () => ({ skipped: true });
+    window.__app.goDashboard();
     return true;
   }, collide);
   if (ok !== true) throw new Error('sidebar-view-labels scenario: ' + ok);
 
-  await page.evaluate(() => window.__shell.loadEstateSidebar());
-  await page.waitForFunction(() => (window.__shell?.appViews || []).length >= 4, { timeout: 20000 });
-  await page.evaluate(() => { window.__shell.sidebarOpen = true; });
+  await page.evaluate(() => window.__app.loadEstateSidebar());
+  await page.waitForFunction(() => (window.__app?.appViews || []).length >= 4, { timeout: 20000 });
+  await page.evaluate(() => { window.__app.sidebarOpen = true; });
   await page.waitForTimeout(400);
 }

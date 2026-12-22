@@ -33,7 +33,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
+window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/crawl-runs.js', 'lib/kits/repo-activity-cache.js',
   'lib/alpineComponents/state-view.js',

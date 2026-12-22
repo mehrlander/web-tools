@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, writeCsv } from '../build/registries-load.mjs';
 
 const DRIVER = path.join(repoRoot, 'node/derived-csv-merge.mjs');

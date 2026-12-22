@@ -275,23 +275,45 @@ def parse(css):
 # ---------------------------------------------------------------- inline styles
 
 INLINE = re.compile(r'''(?<![:\w-])style\s*=\s*(\\?["'])''')
+SRCDOC = re.compile(r'''(?<![:\w-])srcdoc\s*=\s*(\\?["'])''')
+OPEN_TAG = re.compile(r'<[A-Za-z][\w:-]*(?=[\s/>])')
+QUOTE = re.compile(r'''\\?["']''')
 
 
 def inline_styles(text):
     """(line, declarations, hexes) per static style="" attribute."""
-    for m in INLINE.finditer(text):
-        q = m.group(1)
-        st = m.end()
-        en = text.find(q, st)
-        if en < 0:
-            continue
-        val = text[st:en]
-        if '${' in val or '{' in val or '\n' in val:
-            continue
-        parts = [p for p in val.split(';') if DECL.match(p)]
-        if parts:
-            yield (text.count('\n', 0, m.start()) + 1, len(parts),
-                   [h.lower() for p in parts for h in HEX.findall(p.split(':', 1)[1])])
+    text = re.sub(r'%3[ce]', lambda m: '<' if m[0].lower() == '%3c' else '>', text, flags=re.I)
+    pos = 0
+    while tag := OPEN_TAG.search(text, pos):
+        i, styles = tag.end(), []
+        while i < len(text) and text[i] not in '<>':
+            attr = INLINE.match(text, i) or SRCDOC.match(text, i)
+            quote = QUOTE.match(text, i) if attr is None else None
+            if attr is None and quote is None:
+                i += 1
+                continue
+            q = attr.group(1) if attr else quote.group()
+            st = attr.end() if attr else quote.end()
+            en = text.find(q, st)
+            if en < 0:
+                i = len(text)
+                break
+            if attr:
+                val = text[st:en]
+                if attr.re is SRCDOC:
+                    offset = text.count('\n', 0, st)
+                    styles.extend((offset + line, count, hexes) for line, count, hexes in inline_styles(val))
+                elif '${' not in val and '{' not in val and '\n' not in val:
+                    parts = [p for p in val.split(';') if DECL.match(p)]
+                    if parts:
+                        styles.append((text.count('\n', 0, attr.start()) + 1, len(parts),
+                                       [h.lower() for p in parts for h in HEX.findall(p.split(':', 1)[1])]))
+            i = en + len(q)
+        if i < len(text) and text[i] == '>':
+            yield from styles
+            pos = i + 1
+        else:
+            pos = i
 
 
 # ---------------------------------------------------------------- per file

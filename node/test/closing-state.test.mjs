@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/closing-state.js'), 'utf8'))(win);
@@ -92,7 +92,7 @@ test('a lead that is its own link still opens a state, and the link stays out of
   }
 });
 
-test('sign-off needed reads in both spellings', () => {
+test('a past sign-off needed close still reads, in both spellings', () => {
   assert.deepEqual(CS.marks('✍️ **Sign-off needed:** the wording above.'), ['signoff']);
   assert.deepEqual(CS.marks('✍ **Sign-off needed:** the wording above.'), ['signoff']);
 });

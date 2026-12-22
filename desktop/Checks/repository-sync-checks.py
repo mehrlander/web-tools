@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -74,10 +75,12 @@ class RepositorySyncChecks(unittest.TestCase):
     def entry(self, path):
         return {'path': path, 'repo': 'fixture/project', 'common': command('-C', path, 'rev-parse', '--path-format=absolute', '--git-common-dir')}
 
-    def git(self, path, *args, timeout=30, strip=True):
+    def git(self, path, *args, timeout=30, strip=True, input=None, max_output=None):
         self.calls.append(args)
-        result = subprocess.run(['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(path), *args],
-                                capture_output=True, encoding='utf-8', errors='replace', timeout=timeout)
+        result = subprocess.run(['git', '--no-lazy-fetch', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(path), *args],
+                                input=input, capture_output=True, encoding='utf-8', errors='replace', timeout=timeout)
+        if max_output is not None and len(result.stdout.encode('utf-8')) > max_output:
+            return None
         return (result.stdout.strip() if strip else result.stdout) if result.returncode == 0 else None
 
     def run_sync(self, **kwargs):
@@ -105,6 +108,80 @@ class RepositorySyncChecks(unittest.TestCase):
         self.assertEqual(self.run_sync()['updatedAt'], row['updatedAt'])
         self.assertEqual(self.run_sync()['state'], 'current')
 
+    def ordinary_clone(self):
+        # Advertise the future target so a complete clone receives its objects,
+        # while keeping the checked-out main at the old commit.
+        command('-C', self.local, 'branch', 'fixture/server-target', self.target)
+        checkout = self.root / 'ordinary-clone'
+        command('clone', '--no-local', str(self.local), checkout)
+        self.local = checkout
+        command('-C', checkout, 'config', 'remote.origin.url', 'https://github.com/fixture/project.git')
+        command('-C', checkout, 'config', 'core.hooksPath', str(self.root / 'no-hooks'))
+        command('-C', checkout, 'update-ref', 'refs/remotes/origin/main', self.target)
+        self.entries = [self.entry(checkout)]
+
+    def assert_complete_clone_needs_no_download(self, *, simulate_large_tree=False):
+        real_git = self.git
+        def only_missing_output(path, *args, **kwargs):
+            if 'rev-list' in args and '--objects' in args:
+                self.assertIn('--quiet', args)
+                if simulate_large_tree:
+                    self.calls.append(args)
+                    # Quiet missing-object enumeration has the same empty
+                    # result for a huge fully present tree and a small one.
+                    return ''
+            if 'fetch' in args:
+                raise AssertionError('A complete clone must not fetch hydration content')
+            return real_git(path, *args, **kwargs)
+        self.git = only_missing_output
+        with patch.object(sync, 'MAX_MISSING_CHECKOUT_OBJECTS', 0):
+            row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(self.head(), self.target)
+        self.assertEqual((self.local / 'remote.txt').read_text(encoding='utf-8'), 'remote')
+        self.assertFalse(any('fetch' in call for call in self.calls))
+        self.assertTrue(any('rev-list' in call and '--objects' in call and '--quiet' in call for call in self.calls))
+
+    def test_complete_clone_updates_without_hydration_or_target_tree_limit(self):
+        self.ordinary_clone()
+        self.assert_complete_clone_needs_no_download()
+
+    def test_large_complete_target_needs_no_existing_object_output_budget(self):
+        self.ordinary_clone()
+        self.assert_complete_clone_needs_no_download(simulate_large_tree=True)
+
+    def test_false_promisor_flag_keeps_the_complete_clone_update_path(self):
+        self.ordinary_clone()
+        command('-C', self.local, 'config', 'remote.origin.promisor', 'false')
+        self.assert_complete_clone_needs_no_download()
+        self.assertEqual(command('-C', self.local, 'config', '--bool', 'remote.origin.promisor'), 'false')
+
+    def test_nested_default_folder_retains_relative_sync_observation(self):
+        container = self.root / 'project'
+        container.mkdir()
+        path = container / 'main'
+        self.local.rename(path)
+        self.local = path
+        self.entries = [self.entry(path)]
+        row = self.run_sync(root=self.root)
+        self.assertEqual((row['state'], row['folder']), ('updated', 'project/main'))
+        import repositories
+        source = {**self.source, 'mainSync': row, 'mainSyncBasis': {
+            'defaultBranch': 'main', 'target': self.target, 'branch': 'main', 'head': self.target,
+            'defaultFolders': ['project/main']}}
+        observation = repositories.main_sync_observation(source, [{'name': 'project/main', 'branch': 'main', 'head': self.target}])
+        self.assertEqual(observation['folder'], 'project/main')
+
+    def test_maintenance_published_during_activity_check_prevents_merge(self):
+        self.entries[0]['_root'] = self.root
+        self.state.mkdir()
+        def busy(_path, _profile):
+            (self.state / 'workspace-layout.json').write_text(json.dumps({
+                'schemaVersion': 1, 'recordedRoot': str(self.root.resolve()), 'aliases': {},
+                'maintenance': {'fixture/project': {'owner': 'fixture', 'phase': 'moving'}}}), encoding='utf-8')
+            return {'allow': True}
+        self.assert_blocked('workspace-maintenance', activity_probe=busy)
+
     def test_dirty_tracked_and_untracked_files_stay_untouched(self):
         (self.local / 'base.txt').write_text('owner edit', encoding='utf-8')
         (self.local / 'note.txt').write_text('local only', encoding='utf-8')
@@ -129,7 +206,8 @@ class RepositorySyncChecks(unittest.TestCase):
             self.assert_blocked('fetch-stale')
 
     def test_unknown_and_active_activity_never_expire_into_idle(self):
-        for reason in ('active-session', 'activity-uncertain', 'activity-unavailable'):
+        for reason in ('active-session', 'activity-uncertain', 'activity-unavailable',
+                       'activity-process-unavailable', 'activity-provider-unavailable', 'gemini-scope-unknown'):
             self.assert_blocked(reason, activity_probe=lambda _p, _profile, reason=reason: {'allow': False, 'reason': reason})
         self.assert_blocked('activity-uncertain', activity_probe=lambda _p, _profile: {'allow': False, 'reason': 'a private path'})
 
@@ -138,6 +216,34 @@ class RepositorySyncChecks(unittest.TestCase):
             command('-C', self.local, 'update-ref', 'refs/remotes/origin/main', self.base_head)
             return {'allow': True}
         self.assert_blocked('refs-changed', activity_probe=changed)
+
+    def test_unreadable_remote_ref_at_every_checkpoint_never_merges(self):
+        real_git = self.git
+        for checkpoint in (1, 2, 3):
+            with self.subTest(checkpoint=checkpoint):
+                self.calls = []
+                self.source['checkedAt'] = datetime.now(timezone.utc).isoformat()
+                seen = [0]
+                def unavailable(path, *args, **kwargs):
+                    if args == ('rev-parse', '--verify', 'refs/remotes/origin/main^{commit}'):
+                        seen[0] += 1
+                        if seen[0] == checkpoint:
+                            self.calls.append(args)
+                            return None
+                    return real_git(path, *args, **kwargs)
+                self.git = unavailable
+                self.assert_blocked('refs-unavailable')
+                self.assertEqual(seen[0], checkpoint)
+
+    def test_remote_ref_requires_a_valid_sha_before_comparing(self):
+        for value in (None, '', 'not a SHA', self.target + '\n', 123):
+            with self.subTest(value=value):
+                with self.assertRaises(sync.Blocked) as blocked:
+                    sync._remote_ref(self.local, 'main', self.target, lambda *_args: value)
+                self.assertEqual(blocked.exception.reason, 'refs-unavailable')
+        with self.assertRaises(sync.Blocked) as changed:
+            sync._remote_ref(self.local, 'main', self.target, lambda *_args: self.base_head)
+        self.assertEqual(changed.exception.reason, 'refs-changed')
 
     def test_branch_changed_during_activity_probe(self):
         def changed(_path, _profile):
@@ -177,6 +283,13 @@ class RepositorySyncChecks(unittest.TestCase):
         command('-C', self.local, 'update-index', '--assume-unchanged', 'base.txt')
         (self.local / 'base.txt').write_text('hidden edit', encoding='utf-8')
         self.assert_blocked('index-flags')
+
+    def test_sparse_checkout_is_identified_before_its_skip_worktree_flags(self):
+        command('-C', self.local, 'config', 'core.sparseCheckout', 'true')
+        command('-C', self.local, 'update-index', '--skip-worktree', 'base.txt')
+        (self.local / 'base.txt').unlink()
+        self.assertIn('S base.txt', command('-C', self.local, 'ls-files', '-v'))
+        self.assert_blocked('sparse-checkout')
 
     def test_local_commits_are_not_rebased_or_discarded(self):
         command('-C', self.local, 'commit', '--allow-empty', '-m', 'local commit')
@@ -274,6 +387,242 @@ class RepositorySyncChecks(unittest.TestCase):
         self.assertNotIn('private diagnostic', json.dumps(row))
 
 
+class PartialCloneSyncChecks(unittest.TestCase):
+    """A real promisor store must hydrate checkout blobs without filling history."""
+
+    def setUp(self):
+        clean_environment = {name: value for name, value in os.environ.items() if not name.upper().startswith('GIT_')}
+        environment = patch.dict(os.environ, clean_environment, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.temp = tempfile.TemporaryDirectory(prefix='web-tools-partial-main-sync-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.remote = self.root / 'origin.git'
+        self.seed = self.root / 'seed'
+        self.local = self.root / 'laptop'
+        self.state = self.root / 'state'
+        self.profile = self.root / 'profile'
+        self.profile.mkdir()
+        command('init', '--bare', '--initial-branch=main', self.remote)
+        command('-C', self.remote, 'config', 'uploadpack.allowFilter', 'true')
+        command('-C', self.remote, 'config', 'uploadpack.allowAnySHA1InWant', 'true')
+        command('init', '--initial-branch=main', self.seed)
+        command('-C', self.seed, 'config', 'user.name', 'Fixture')
+        command('-C', self.seed, 'config', 'user.email', 'fixture@example.test')
+        (self.seed / 'history-only.txt').write_text('Historical content is not needed for this checkout.', encoding='utf-8')
+        command('-C', self.seed, 'add', '.')
+        command('-C', self.seed, 'commit', '-m', 'historical content')
+        self.history_blob = command('-C', self.seed, 'rev-parse', 'HEAD:history-only.txt')
+        command('-C', self.seed, 'rm', 'history-only.txt')
+        (self.seed / 'base.txt').write_text('base content', encoding='utf-8')
+        command('-C', self.seed, 'add', '.')
+        command('-C', self.seed, 'commit', '-m', 'current base')
+        self.base_head = command('-C', self.seed, 'rev-parse', 'HEAD')
+        self.base_blob = command('-C', self.seed, 'rev-parse', 'HEAD:base.txt')
+        command('-C', self.seed, 'push', str(self.remote), 'main')
+        command('clone', '--no-local', '--filter=blob:none', '--no-checkout', self.remote.as_uri(), self.local)
+        # Initial checkout content is fetched explicitly; historical blobs stay
+        # absent. The update under test introduces another genuinely absent blob.
+        command('-C', self.local, 'fetch', '--no-write-fetch-head', 'origin', self.base_blob)
+        command('-C', self.local, 'reset', '--hard', 'HEAD')
+        self.new_content = b'Updated workbook fixture\x00with binary content\n'
+        (self.seed / 'report.xlsx').write_bytes(self.new_content)
+        command('-C', self.seed, 'add', 'report.xlsx')
+        command('-C', self.seed, 'commit', '-m', 'new workbook')
+        self.target = command('-C', self.seed, 'rev-parse', 'HEAD')
+        self.new_blob = command('-C', self.seed, 'rev-parse', 'HEAD:report.xlsx')
+        command('-C', self.seed, 'push', str(self.remote), 'main')
+        command('-C', self.local, 'fetch', '--filter=blob:none', '--no-write-fetch-head', 'origin',
+                '+refs/heads/main:refs/remotes/origin/main')
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual(command('-C', self.local, 'config', '--bool', 'remote.origin.promisor'), 'true')
+        self.assertEqual(command('-C', self.local, 'config', 'remote.origin.partialclonefilter'), 'blob:none')
+        command('-C', self.local, 'config', 'remote.origin.url', 'https://github.com/fixture/project.git')
+        self.entries = [{'path': self.local, 'repo': 'fixture/project',
+                         'common': command('-C', self.local, 'rev-parse', '--path-format=absolute', '--git-common-dir')}]
+        self.source = {'defaultBranch': 'main', 'checkedAt': datetime.now(timezone.utc).isoformat(),
+                       'tips': {'main': self.target}}
+        self.calls = []
+
+    def has_object(self, oid):
+        result = subprocess.run(['git', '--no-lazy-fetch', '-C', str(self.local), 'cat-file', '-e', oid],
+                                capture_output=True, timeout=15)
+        return result.returncode == 0
+
+    def git(self, path, *args, timeout=30, strip=True, input=None, max_output=None):
+        self.calls.append(args)
+        # Only transport routing is substituted. Enumeration, object negotiation,
+        # partial-store behavior and fast-forwarding all run through actual Git.
+        routed = [self.remote.as_uri() if value == 'https://github.com/fixture/project.git' else value for value in args]
+        env = {name: value for name, value in os.environ.items() if not name.upper().startswith('GIT_')}
+        env.update(GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='Never')
+        result = subprocess.run(['git', '--no-lazy-fetch', '--no-optional-locks', '-c', 'core.fsmonitor=false',
+                                 '-c', 'core.hooksPath=' + str(self.root / 'no-hooks'), '-C', str(path), *routed],
+                                input=input.encode('utf-8') if isinstance(input, str) else input,
+                                capture_output=True, env=env, timeout=timeout)
+        if max_output is not None and len(result.stdout) > max_output:
+            return None
+        output = result.stdout.decode('utf-8', errors='replace')
+        return (output.strip() if strip else output) if result.returncode == 0 else None
+
+    def run_sync(self):
+        return sync.sync_default(self.entries, self.source, self.state, self.git, root=self.root,
+                                 profile=self.profile, activity_probe=lambda _path, _profile: {'allow': True})
+
+    def working_files(self):
+        return {path.relative_to(self.local).as_posix(): path.read_bytes()
+                for path in self.local.rglob('*') if path.is_file() and '.git' not in path.relative_to(self.local).parts}
+
+    def tree_filtered_checkout(self, filter_spec='tree:0'):
+        # tree:0 omits the root and child trees; tree:1 keeps the root but
+        # omits child trees. Materialize only the old working state first.
+        reports = self.seed / 'reports'
+        reports.mkdir()
+        (reports / 'nested.xlsx').write_bytes(b'Nested workbook fixture\x00\n')
+        command('-C', self.seed, 'add', 'reports/nested.xlsx')
+        command('-C', self.seed, 'commit', '-m', 'nested target subtree')
+        self.target = command('-C', self.seed, 'rev-parse', 'HEAD')
+        self.target_tree = command('-C', self.seed, 'rev-parse', 'HEAD^{tree}')
+        self.target_subtree = command('-C', self.seed, 'rev-parse', 'HEAD:reports')
+        base_tree = command('-C', self.seed, 'rev-parse', self.base_head + '^{tree}')
+        command('-C', self.seed, 'push', str(self.remote), 'main')
+        checkout = self.root / 'tree-filtered'
+        command('clone', '--no-local', '--filter=' + filter_spec, '--no-checkout', self.remote.as_uri(), checkout)
+        self.local = checkout
+        self.assertEqual(self.has_object(self.target_tree), filter_spec == 'tree:1')
+        self.assertFalse(self.has_object(self.target_subtree))
+        command('--no-lazy-fetch', '-C', checkout, '-c', 'fetch.negotiationAlgorithm=noop',
+                'fetch', '--no-write-fetch-head', '--refmap=', self.remote.as_uri(), base_tree, self.base_blob)
+        command('-C', checkout, 'update-ref', 'refs/heads/main', self.base_head, self.target)
+        command('-C', checkout, 'reset', '--hard', 'HEAD')
+        self.assertEqual(self.has_object(self.target_tree), filter_spec == 'tree:1')
+        self.assertFalse(self.has_object(self.target_subtree))
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual(command('-C', checkout, 'config', 'remote.origin.partialclonefilter'), filter_spec)
+        command('-C', checkout, 'config', 'remote.origin.url', 'https://github.com/fixture/project.git')
+        self.entries = [{'path': checkout, 'repo': 'fixture/project',
+                         'common': command('-C', checkout, 'rev-parse', '--path-format=absolute', '--git-common-dir')}]
+        self.source.update(checkedAt=datetime.now(timezone.utc).isoformat(), tips={'main': self.target})
+        self.calls = []
+
+    def test_tree_filtered_target_hydrates_missing_root_and_subtree(self):
+        self.tree_filtered_checkout()
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.target)
+        self.assertEqual((self.local / 'report.xlsx').read_bytes(), self.new_content)
+        self.assertEqual((self.local / 'reports' / 'nested.xlsx').read_bytes(), b'Nested workbook fixture\x00\n')
+        self.assertTrue(self.has_object(self.target_tree))
+        self.assertTrue(self.has_object(self.target_subtree))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        self.assertFalse((self.local / '.git' / 'FETCH_HEAD').exists())
+
+    def test_tree_filtered_target_hydrates_missing_subtree_below_present_root(self):
+        self.tree_filtered_checkout('tree:1')
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.target)
+        self.assertEqual((self.local / 'reports' / 'nested.xlsx').read_bytes(), b'Nested workbook fixture\x00\n')
+        self.assertTrue(self.has_object(self.target_tree))
+        self.assertTrue(self.has_object(self.target_subtree))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        self.assertFalse((self.local / '.git' / 'FETCH_HEAD').exists())
+
+    def test_ignored_file_arriving_during_tree_download_is_preserved(self):
+        self.tree_filtered_checkout()
+        (self.local / '.git' / 'info' / 'exclude').write_text('report.xlsx\n', encoding='utf-8')
+        before_index = (self.local / '.git' / 'index').read_bytes()
+        original_git = self.git
+        inserted = []
+        def insert_after_download(path, *args, **kwargs):
+            result = original_git(path, *args, **kwargs)
+            if 'fetch' in args and result is not None and not inserted:
+                (self.local / 'report.xlsx').write_bytes(b'Owner workbook retained during download\x00\n')
+                inserted.append(True)
+            return result
+        self.git = insert_after_download
+        row = self.run_sync()
+        self.assertTrue(inserted)
+        self.assertTrue(self.has_object(self.target_tree))
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'ignored-collision'), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertEqual((self.local / 'report.xlsx').read_bytes(), b'Owner workbook retained during download\x00\n')
+        self.assertEqual((self.local / '.git' / 'index').read_bytes(), before_index)
+        self.assertFalse((self.local / 'reports').exists())
+        self.assertFalse(any('merge' in call for call in self.calls))
+
+    def test_partial_clone_hydrates_target_blobs_without_historical_content(self):
+        before_refs = command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)')
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.target)
+        self.assertEqual((self.local / 'report.xlsx').read_bytes(), self.new_content)
+        self.assertTrue(self.has_object(self.new_blob))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual(command('-C', self.local, 'config', 'remote.origin.partialclonefilter'), 'blob:none')
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        fetches = [call for call in self.calls if 'fetch' in call]
+        self.assertTrue(fetches, self.calls)
+        self.assertTrue(all('--no-write-fetch-head' in call and '--refmap=' in call for call in fetches), fetches)
+        self.assertFalse((self.local / '.git' / 'FETCH_HEAD').exists())
+        # The only ref changed by the whole operation is the intended local main.
+        self.assertEqual(command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)'),
+                         before_refs.replace('refs/heads/main ' + self.base_head, 'refs/heads/main ' + self.target))
+
+    def test_unavailable_checkout_blob_preserves_head_index_and_working_bytes(self):
+        before_head = command('-C', self.local, 'rev-parse', 'HEAD')
+        before_index = (self.local / '.git' / 'index').read_bytes()
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        before_work = self.working_files()
+        before_refs = command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)')
+        self.remote.rename(self.root / 'unavailable-origin.git')
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'checkout-content-unavailable'), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), before_head)
+        self.assertEqual((self.local / '.git' / 'index').read_bytes(), before_index)
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        self.assertEqual(self.working_files(), before_work)
+        self.assertEqual(command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)'), before_refs)
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(any('merge' in call for call in self.calls))
+
+    def test_dirty_partial_checkout_is_preserved_without_hydration(self):
+        (self.local / 'base.txt').write_text('owner edit', encoding='utf-8')
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'local-changes'), row)
+        self.assertEqual((self.local / 'base.txt').read_text(encoding='utf-8'), 'owner edit')
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(any('fetch' in call for call in self.calls))
+
+    def test_owner_edit_during_hydration_blocks_the_fast_forward(self):
+        original_git = self.git
+        edited = []
+        def edit_after_download(path, *args, **kwargs):
+            result = original_git(path, *args, **kwargs)
+            if 'fetch' in args and result is not None:
+                (self.local / 'base.txt').write_text('owner edit during download', encoding='utf-8')
+                edited.append(True)
+            return result
+        self.git = edit_after_download
+        row = self.run_sync()
+        self.assertTrue(edited)
+        self.assertTrue(self.has_object(self.new_blob))
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'local-changes'), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertEqual((self.local / 'base.txt').read_text(encoding='utf-8'), 'owner edit during download')
+        self.assertFalse((self.local / 'report.xlsx').exists())
+        self.assertFalse(any('merge' in call for call in self.calls))
+
+
 class ActivityChecks(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='web-tools-workspace-evidence-')
@@ -328,7 +677,29 @@ class ActivityChecks(unittest.TestCase):
     def test_absent_provider_stores_are_not_unreadable_installed_stores(self):
         self.assertEqual(self.probe(), {'allow': True, 'reason': None})
         (self.profile / '.codex').mkdir()
-        self.assertEqual(self.probe()['reason'], 'activity-unavailable')
+        self.assertEqual(self.probe()['reason'], 'activity-provider-unavailable')
+
+    def test_active_provider_does_not_start_process_inspection(self):
+        self.codex(events=[{'type': 'task_started', 'turn_id': 'working'}])
+        with patch.object(activity, '_cli_processes', side_effect=AssertionError('Process probe must not run')):
+            self.assertEqual(self.probe(), {'allow': False, 'reason': 'active-session'})
+
+    def test_idle_provider_evidence_still_requires_fresh_process_inspection(self):
+        with patch.object(activity, '_cli_processes', return_value='activity-process-unavailable') as process:
+            self.assertEqual(self.probe(), {'allow': False, 'reason': 'activity-process-unavailable'})
+            process.return_value = None
+            self.assertTrue(self.probe()['allow'])
+            self.assertEqual(process.call_count, 2)
+
+    def test_provider_read_failure_is_distinct_and_does_not_expose_diagnostics(self):
+        with patch.object(activity, '_codex', side_effect=sqlite3.Error('private path and provider diagnostics')):
+            with patch.object(activity, '_cli_processes', side_effect=AssertionError('Process probe must not run')):
+                result = self.probe()
+        self.assertEqual(result, {'allow': False, 'reason': 'activity-provider-unavailable'})
+        self.assertNotIn('private', json.dumps(result))
+
+    def test_unavailable_profile_keeps_legacy_boundary_reason(self):
+        self.assertEqual(activity.probe(self.target, self.profile / 'missing')['reason'], 'activity-unavailable')
 
     def test_codex_stale_unfinished_turn_blocks_and_completed_turn_clears(self):
         rollout = self.codex(events=[{'type': 'task_started', 'turn_id': 'a'}])
@@ -363,7 +734,7 @@ class ActivityChecks(unittest.TestCase):
         path = self.codex()
         self.assertEqual(self.probe()['reason'], 'activity-uncertain')
         path.write_text('{"type":"event_msg"', encoding='utf-8')
-        self.assertEqual(self.probe()['reason'], 'activity-unavailable')
+        self.assertEqual(self.probe()['reason'], 'activity-provider-unavailable')
 
     def test_archived_codex_threads_do_not_block(self):
         self.codex(events=[{'type': 'task_started'}], archived=1)
@@ -462,7 +833,7 @@ class ActivityChecks(unittest.TestCase):
         path = root / 'conversation_summaries.db'
         with database(path) as conn:
             conn.execute('CREATE TABLE conversation_summaries(workspace_uris TEXT,status TEXT)')
-        self.assertEqual(self.probe()['reason'], 'activity-unavailable')
+        self.assertEqual(self.probe()['reason'], 'activity-provider-unavailable')
 
     def test_gemini_old_terminal_record_does_not_need_historical_scope(self):
         root = self.profile / '.gemini' / 'antigravity'
@@ -474,7 +845,7 @@ class ActivityChecks(unittest.TestCase):
         self.assertTrue(self.probe()['allow'])
         with database(path) as conn:
             conn.execute("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_RUNNING',not_fully_idle=1")
-        self.assertEqual(self.probe()['reason'], 'activity-uncertain')
+        self.assertEqual(self.probe(), {'allow': False, 'reason': 'gemini-scope-unknown'})
 
     def test_claude_unarchived_metadata_is_not_idle_proof(self):
         root = self.profile / 'AppData' / 'Roaming' / 'Claude' / 'claude-code-sessions'
@@ -566,27 +937,101 @@ class ActivityChecks(unittest.TestCase):
         sync._activity(self.target, self.profile, lambda path, profile: seen.append((path, profile)) or {'allow': True}, state)
         self.assertEqual(seen, [(self.target, self.profile)])
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows argv and CIM boundary')
-    def test_process_guard_parses_modes_and_never_prompt_substrings(self):
-        with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, 'idle\n', '')) as mocked:
-            self.assertIsNone(self.original_cli())
-            script = mocked.call_args.args[0][-1]
-        def quote(value):
-            return "'" + value.replace("'", "''") + "'"
+
+class ProcessEvidenceChecks(unittest.TestCase):
+    @staticmethod
+    def row(name='codex.exe', line='fixture', executable='C:\\fixture\\process.exe'):
+        return {'Name': name, 'CommandLine': line, 'ExecutablePath': executable}
+
+    def test_modes_and_initial_script_arguments_control_classification(self):
         cases = [
-            ('codex.exe', '"C:\\fixture\\codex.exe" -c "setting=value" app-server', 'idle'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" -c a=b --config c=d exec-server', 'idle'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" app-server', 'idle'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" exec "codex.exe app-server"', 'cli'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" --unknown app-server', 'unknown'),
-            ('node.exe', 'node.exe C:\\fixture\\node_modules\\@google\\gemini-cli\\dist\\index.js --prompt hello', 'cli'),
-            ('node.exe', 'node.exe C:\\fixture\\safe.js "C:\\node_modules\\@google\\gemini-cli\\dist\\index.js"', 'idle')]
-        lines = ['function Get-CimInstance { param($ClassName,$Filter,$OperationTimeoutSec) $global:CompanionFixture }', '$check = {' + script + '}']
-        for name, line, _expected in cases:
-            lines.append('$global:CompanionFixture=[pscustomobject]@{Name=' + quote(name) + ';CommandLine=' + quote(line) + ";ExecutablePath='C:\\fixture\\process.exe'}; & $check")
-        result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', '\n'.join(lines)], capture_output=True, encoding='utf-8', errors='replace', timeout=20)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.split(), [row[2] for row in cases])
+            ('codex.exe', ['codex.exe', '-c', 'setting=value', 'app-server'], None),
+            ('codex.exe', ['codex.exe', '-c', 'a=b', '--config', 'c=d', 'exec-server'], None),
+            ('codex.exe', ['codex.exe', '--config=a=b', 'mcp-server'], None),
+            ('codex.exe', ['codex.exe', 'exec', 'codex.exe app-server'], 'activity-uncertain'),
+            ('codex.exe', ['codex.exe', '--unknown', 'app-server'], 'activity-process-unavailable'),
+            ('codex.exe', ['codex.exe', '-c'], 'activity-process-unavailable'),
+            ('node.exe', ['node.exe', r'C:\fixture\node_modules\@google\gemini-cli\dist\index.js', '--prompt', 'hello'], 'activity-uncertain'),
+            ('bun.exe', ['bun.exe', r'C:\fixture\node_modules\@anthropic-ai\claude-code\cli.JS'], 'activity-uncertain'),
+            ('node.exe', ['node.exe', r'C:\fixture\safe.js', r'C:\node_modules\@google\gemini-cli\dist\index.js'], None),
+            ('node.exe', ['node.exe', r'C:\fixture\safe.js', '--prompt', r'C:\node_modules\@anthropic-ai\claude-code\cli.js'], None)]
+        for name, tokens, expected in cases:
+            with self.subTest(name=name, tokens=tokens):
+                with patch.object(activity, '_windows_argv', return_value=tokens):
+                    self.assertEqual(activity._processes_reason([self.row(name)]), expected)
+
+    def test_direct_vendor_binaries_and_missing_process_fields_remain_conservative(self):
+        self.assertEqual(activity._processes_reason([self.row('gemini.exe')]), 'activity-uncertain')
+        self.assertEqual(activity._processes_reason([self.row('gemini.exe', None)]), 'activity-process-unavailable')
+        self.assertIsNone(activity._processes_reason([self.row('claude.exe')]))
+        self.assertEqual(activity._processes_reason([self.row('claude.exe', executable=r'C:\fixture\.local\bin\claude.exe')]), 'activity-uncertain')
+        self.assertEqual(activity._processes_reason([self.row('claude.exe', executable=None)]), 'activity-process-unavailable')
+        self.assertEqual(activity._processes_reason([self.row('codex.exe', None)]), 'activity-process-unavailable')
+        self.assertEqual(activity._processes_reason([self.row('gemini.exe'), self.row('codex.exe', None)]), 'activity-uncertain')
+
+    def test_malformed_or_oversized_process_records_never_establish_idle(self):
+        cases = [None, {}, [None], [{}], [self.row('unexpected.exe')],
+                 [dict(self.row(), CommandLine=123)], [dict(self.row(), ExecutablePath=[])],
+                 [dict(self.row(), CommandLine='a\0b')],
+                 [dict(self.row(), CommandLine='x' * (activity.MAX_PROCESS_CHARS + 1))],
+                 [self.row()] * (activity.MAX_PROCESS_ROWS + 1)]
+        for rows in cases:
+            with self.subTest(case=type(rows).__name__):
+                with self.assertRaises(activity.EvidenceError):
+                    activity._processes_reason(rows)
+        self.assertIsNone(activity._processes_reason([]))
+
+    def test_process_command_failures_and_output_limits_have_distinct_reason(self):
+        results = [None, subprocess.CompletedProcess([], 1, '[]'),
+                   subprocess.CompletedProcess([], 0, 'not JSON'),
+                   subprocess.CompletedProcess([], 0, 'null'),
+                   subprocess.CompletedProcess([], 0, '{}'),
+                   subprocess.CompletedProcess([], 0, '[' * 2000 + '0' + ']' * 2000),
+                   subprocess.CompletedProcess([], 0, ' ' * (activity.MAX_PROCESS_BYTES + 1)),
+                   subprocess.CompletedProcess([], 0, '\ud800')]
+        with patch.object(activity, 'os', SimpleNamespace(name='nt')):
+            for result in results:
+                with self.subTest(result_type=type(result).__name__):
+                    with patch.object(activity, 'run_bounded', return_value=result):
+                        self.assertEqual(activity._cli_processes(), 'activity-process-unavailable')
+            for error in (OSError('private process diagnostic'), subprocess.TimeoutExpired('private command', 15)):
+                with patch.object(activity, 'run_bounded', side_effect=error):
+                    self.assertEqual(activity._cli_processes(), 'activity-process-unavailable')
+            with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, '[]')) as bounded:
+                self.assertIsNone(activity._cli_processes())
+                self.assertEqual(bounded.call_args.kwargs['timeout'], 15)
+                self.assertEqual(bounded.call_args.kwargs['max_output'], activity.MAX_PROCESS_BYTES)
+
+    def test_unreadable_windows_arguments_do_not_become_idle(self):
+        row = self.row()
+        with patch.object(activity, 'os', SimpleNamespace(name='nt')):
+            with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, json.dumps([row]))):
+                with patch.object(activity, '_windows_argv', side_effect=activity.EvidenceError):
+                    self.assertEqual(activity._cli_processes(), 'activity-process-unavailable')
+
+    @unittest.skipUnless(os.name == 'nt', 'Native Windows argument parsing')
+    def test_native_argument_parser_round_trips_quotes_spaces_and_backslashes(self):
+        cases = [
+            [r'C:\Program Files\codex.exe', '-c', 'setting=value', 'app-server'],
+            ['node.exe', r'C:\with spaces\node_modules\@google\gemini-cli\index.js', '--prompt', 'hello "quoted" world'],
+            ['node.exe', 'trailing\\', 'slash\\"quote', '', 'café']]
+        for tokens in cases:
+            with self.subTest(tokens=tokens):
+                self.assertEqual(activity._windows_argv(subprocess.list2cmdline(tokens)), tokens)
+        with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, json.dumps([
+                self.row(line=subprocess.list2cmdline(cases[0]))]))):
+            self.assertIsNone(activity._cli_processes())
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows PowerShell JSON boundary')
+    def test_cim_empty_result_is_an_explicit_json_array(self):
+        with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, '[]')) as bounded:
+            self.assertIsNone(activity._cli_processes())
+            script = bounded.call_args.args[0][-1]
+        fixture = 'function Get-CimInstance { param($ClassName,$Filter,$OperationTimeoutSec) @() }\n' + script
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', fixture],
+                                capture_output=True, encoding='utf-8', errors='replace', timeout=25)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout), [])
 
 
 if __name__ == '__main__':

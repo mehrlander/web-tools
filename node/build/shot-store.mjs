@@ -11,9 +11,11 @@
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { repoRoot } from '../repo-root.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
 
 export const SHOT_REPO = 'mehrlander/web-tools-private';
-export const STORE_ROOT = path.resolve(repoRoot, '..', 'web-tools-private');
+export const STORE_ROOT = findRepositoryCheckout(repoRoot, 'web-tools-private')
+  || path.resolve(repoRoot, '..', 'web-tools-private');
 
 // A gallery page's shot, as a path in the store: the page's source path with
 // .html swapped for .png, under thumbs/mehrlander/web-tools/.

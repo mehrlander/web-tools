@@ -145,6 +145,9 @@ def scan_text(text, path):
         # line above is not a convenience: markup built inside a JS template
         # literal cannot carry a `//` comment, and an HTML one would render
         # into the page. lib/alpineComponents/viewer.js is that case.
+        # Every class attribute names `class`, in any case; most lines do not.
+        if 'class' not in line.lower():
+            continue
         if OPT_OUT in line or (i > 1 and OPT_OUT in lines[i - 2]):
             continue
         for run in _class_runs(line):

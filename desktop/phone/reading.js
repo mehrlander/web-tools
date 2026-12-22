@@ -37,12 +37,7 @@
     const status = Object.hasOwn(states,rawStatus) ? states[rawStatus] : 'Update';
     return {summary:field('summary') || field('message') || 'Background task update',status};
   }
-  function markdown(value) {
-    const source = String(value ?? '').slice(0,20000);
-    if (cache.has(source)) return cache.get(source);
-    const notice = notification(source), text = notice?.summary || source;
-    const tone = notice?.status === 'Completed' ? 'bg-emerald-50 text-emerald-800' : notice?.status === 'Failed' ? 'bg-rose-50 text-rose-800' : 'bg-stone-100 text-stone-600';
-    const prefix = notice ? `<p data-notification class="mb-1 text-[10px] text-stone-500">Background task <span class="ml-1 rounded px-1.5 py-0.5 ${tone}">${notice.status}</span></p>` : '';
+  function renderMarkdown(text,prefix='') {
     if (!parser || !window.DOMPurify) return prefix + `<p class="whitespace-pre-wrap">${escape(text)}</p>`;
     const host = document.createElement('div');
     host.append(window.DOMPurify.sanitize(parser.parse(text),{RETURN_DOM_FRAGMENT:true,
@@ -60,10 +55,21 @@
       const wrap = document.createElement('div'); wrap.className = 'my-2 max-w-full overflow-x-auto';
       table.replaceWith(wrap); wrap.append(table);
     });
-    const result = prefix + host.innerHTML;
+    return prefix + host.innerHTML;
+  }
+  function markdown(value) {
+    const source = String(value ?? '').slice(0,20000);
+    if (cache.has(source)) return cache.get(source);
+    const notice = notification(source), text = notice?.summary || source;
+    const tone = notice?.status === 'Completed' ? 'bg-emerald-50 text-emerald-800' : notice?.status === 'Failed' ? 'bg-rose-50 text-rose-800' : 'bg-stone-100 text-stone-600';
+    const prefix = notice ? `<p data-notification class="mb-1 text-[10px] text-stone-500">Background task <span class="ml-1 rounded px-1.5 py-0.5 ${tone}">${notice.status}</span></p>` : '';
+    const result = renderMarkdown(text,prefix);
     cache.set(source,result);
     if (cache.size > 40) cache.delete(cache.keys().next().value);
     return result;
   }
-  window.NowReading = {markdown,notification};
+  function markdownDocument(value) {
+    return renderMarkdown(String(value ?? ''));
+  }
+  window.NowReading = {markdown,document:markdownDocument,notification};
 })();

@@ -23,7 +23,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -45,10 +45,11 @@ window.gh = { load: async () => {} };
 // under test is that each names the right lane, not what the Files view then
 // does with it.
 const SEARCHES = [];
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', CHATS_REPO: 'me/chats',
   quickLinks: [], hasToken: () => true, _authState: 'auth',
   goSearch: (opts) => SEARCHES.push(opts),
+  goChats() { this.view = 'chats'; },
 };
 
 const Alpine = await startAlpine(window, [
@@ -59,8 +60,13 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
   'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/chats-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+// The Chats pane is its own component (chats-view.js), mounted inside the
+// estate on the first visit; the query stays the estate's, so tests write it on `data`.
+data.chatsSeen = true;
+const chats = await until(() => Alpine.$data(window.document.querySelector('[x-data^="chatsView"]')), 'the Chats pane mounts');
 
 const DAY = 864e5;
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
@@ -100,7 +106,7 @@ const ROWS = [
 
 function seedSessions() {
   data.activityQuery = '';
-  data.sessionDiscussion = false;
+  data.discussionReach = false;
   data.sessionRows_ = ROWS;
   data.activity = {};
   data.sessionScope = 'all';
@@ -219,8 +225,7 @@ test('Discussion stays in Activity; Enter is the explicit query handoff', async 
   seedSessions();
   SEARCHES.length = 0;
   data.activityQuery = '  merge guide  ';
-  data.openSessionGrep();
-  assert.equal(data.sessionDiscussion, true);
+  data.discussionReach = true;
   assert.equal(SEARCHES.length, 0);
   window.EstateSearch = { sessions: async () => ({ hits: [], indexed: true, missing: [] }) };
   window.SessionIndex = {};
@@ -231,8 +236,6 @@ test('Discussion stays in Activity; Enter is the explicit query handoff', async 
   assert.equal(SEARCHES.length, 1);
   assert.equal(SEARCHES[0].q, 'merge guide', 'trimmed, so a stray space is not searched');
   assert.equal(SEARCHES[0].mode, 'sessions');
-  data.openSessionGrep();
-  assert.equal(data.sessionDiscussion, false);
   // An empty box hands off nothing rather than opening the whole store.
   data.activityQuery = '   ';
   data.openSessionResults();
@@ -253,59 +256,68 @@ const CHAT_ROWS = [
 ];
 
 function seedChats() {
-  data.chatLoadedMonths = ['2026-07'];
-  data.chatRowsByMonth = { '2026-07': CHAT_ROWS };
-  data.chatProvider = ''; data.chatTag = ''; data.chatHandOnly = false; data.activityQuery = '';
+  chats.chatLoadedMonths = ['2026-07'];
+  chats.chatRowsByMonth = { '2026-07': CHAT_ROWS };
+  chats.chatProvider = ''; chats.chatTag = ''; chats.chatHandOnly = false; data.activityQuery = '';
 }
 
 test('the chats box matches title, tags and summary, and composes with the chips', () => {
   seedChats();
-  assert.equal(data.visibleChatRows.length, 2);
+  assert.equal(chats.visibleChatRows.length, 2);
   data.activityQuery = 'base64url';
-  assert.deepEqual([...data.visibleChatRows.map(r => r.provider)], ['claude']);
+  assert.deepEqual([...chats.visibleChatRows.map(r => r.provider)], ['claude']);
   data.activityQuery = 'allotment';
-  assert.deepEqual([...data.visibleChatRows.map(r => r.provider)], ['gemini']);
+  assert.deepEqual([...chats.visibleChatRows.map(r => r.provider)], ['gemini']);
   data.activityQuery = 'wa-budget';
-  assert.deepEqual([...data.visibleChatRows.map(r => r.provider)], ['gemini']);
+  assert.deepEqual([...chats.visibleChatRows.map(r => r.provider)], ['gemini']);
   // The query narrows what the chips leave, rather than replacing them.
   data.activityQuery = 'allotment';
-  data.chatHandOnly = true;
-  assert.equal(data.visibleChatRows.length, 0);
+  chats.chatHandOnly = true;
+  assert.equal(chats.visibleChatRows.length, 0);
 });
 
 test('the provider chips recount under the query, as the session chips do', () => {
   seedChats();
-  const count = (key) => (data.chatProviders.find(p => p.key === key) || {}).count;
-  assert.equal(data.queriedChatRows.length, 2);
+  const count = (key) => (chats.chatProviders.find(p => p.key === key) || {}).count;
+  assert.equal(chats.queriedChatRows.length, 2);
   assert.equal(count('claude'), 1);
   assert.equal(count('gemini'), 1);
   data.activityQuery = 'allotment';
-  assert.equal(data.queriedChatRows.length, 1);
+  assert.equal(chats.queriedChatRows.length, 1);
   // Which provider holds the thing is the answer a chip row owes a query.
   assert.equal(count('claude'), undefined, 'a provider with nothing left drops its chip');
   assert.equal(count('gemini'), 1);
-  assert.equal(data.chatHandCount, 0, 'and the hand chip counts what the query left too');
+  assert.equal(chats.chatHandCount, 0, 'and the hand chip counts what the query left too');
 });
 
 test('a query counts as a filter, so the clear control appears for it', () => {
   seedChats();
-  assert.equal(data.chatFiltered, false);
+  assert.equal(chats.chatFiltered, false);
   data.activityQuery = 'gzip';
-  assert.equal(data.chatFiltered, true);
+  assert.equal(chats.chatFiltered, true);
   // But "clear filters" clears the chips only: the query is every pane's.
-  assert.equal(data.chatChipFiltered, false);
+  assert.equal(chats.chatChipFiltered, false);
   data.activityQuery = '   ';
-  assert.equal(data.chatFiltered, false, 'whitespace is not a filter');
+  assert.equal(chats.chatFiltered, false, 'whitespace is not a filter');
 });
 
 test('the archive-wide search is a named hop to the Chats lane', () => {
   seedChats();
   SEARCHES.length = 0;
   data.activityQuery = 'gzip';
-  data.openChatSearch();
+  chats.openChatSearch();
   assert.equal(SEARCHES.length, 1);
   assert.equal(SEARCHES[0].q, 'gzip');
   assert.equal(SEARCHES[0].mode, 'chats');
+});
+
+test('Show all from a pill count clears the Chats chips and keeps the query', () => {
+  seedChats();
+  data.activityQuery = 'gzip';
+  chats.chatProvider = 'claude'; chats.chatTag = 'ios'; chats.chatHandOnly = true;
+  data.showQueryIn('chats');
+  assert.equal(chats.chatChipFiltered, false);
+  assert.equal(data.activityQuery, 'gzip');
 });
 
 // ── One query across the Activity view ──────────────────────────────────────

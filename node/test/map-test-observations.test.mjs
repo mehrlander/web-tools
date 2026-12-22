@@ -9,7 +9,7 @@ const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-window.__shell = Alpine.reactive({ mapTab: 'tests', ref: 'codex/observations', _authState: 'public',
+window.__app = Alpine.reactive({ mapTab: 'tests', ref: 'codex/observations', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=tests&use=codex/observations');
 window.TOKEN = '';
@@ -33,7 +33,7 @@ let publicPayload = reach, latestPath = capturePath, failPrivate = false, heldPu
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
-  static refFor(repo){ return repo === hub ? window.__shell.ref : 'main'; }
+  static refFor(repo){ return repo === hub ? window.__app.ref : 'main'; }
   constructor(options){ this.options = options; }
   async get(file){
     asked.push({ ...this.options, file });
@@ -59,7 +59,7 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('map'), data = Alpine.$data(el);
@@ -157,14 +157,12 @@ test('large dependency groups keep a bounded sample and render file names and so
   }
 });
 
-test('last observed costs retain failed, selected and incomplete status at their actual venue and source', async () => {
-  window.TOKEN = 'fixture'; window.__shell._authState = 'auth'; await settled();
+test('per-file costs keep their venue, and the suite cost points to the testing program\'s measure', async () => {
+  window.TOKEN = 'fixture'; window.__app._authState = 'auth'; await settled();
   assert.equal(data.testObservedRun.source.checkout_sha, 'b'.repeat(40));
-  const summary = panel().querySelector('[data-test-observed-cost]').textContent;
-  assert.match(summary, /Selected run.*observations incomplete.*exit 1/);
-  assert.match(summary, /win32\/arm64.*Node 24\.22\.3/);
-  assert.match(summary, /Suite wall\s*5\.00 s/);
-  assert.match(summary, /Accumulated process elapsed\s*10\.00 s/);
+  assert.equal(panel().querySelector('[data-test-observed-cost]'), null);
+  assert.match(panel().querySelector('[data-test-cost-measure]').textContent, /Testing program, Measures/);
+  assert.match(panel().textContent, /win32\/arm64.*Node 24\.22\.3/);
   assert.equal(data.testObservationRows.find(row => row.path === a).cost_ms, 1200);
   assert.equal(data.testObservationRows.find(row => row.path === b).cost_ms, null);
   assert.ok(asked.filter(row => row.file === 'data/tests/latest.json' || row.file === capturePath)
@@ -187,7 +185,7 @@ test('sign-out clears private costs on another tab and a late response cannot re
   heldPrivate = new Promise(resolve => { release = resolve; });
   const old = data.loadTestObservations(true); await tick(3);
   await until(() => asked.at(-1)?.file === capturePath, 'private capture starts', 5000);
-  data.setTab('harness'); window.TOKEN = ''; window.__shell._authState = 'public'; await tick(3);
+  data.setTab('harness'); window.TOKEN = ''; window.__app._authState = 'public'; await tick(3);
   assert.equal(data.testObservedRun, null);
   assert.equal(data.testObservedRecord, '');
   release({ text: JSON.stringify(cost) }); await old;
@@ -200,7 +198,7 @@ test('a late public response cannot replace observations for the newly selected 
   heldPublic = new Promise(resolve => { release = resolve; });
   const old = data.loadTestObservations(true); await tick(2);
   publicPayload = { ...reach, source: { ...reach.source, checkout_sha: 'c'.repeat(40) } };
-  window.__shell.ref = 'codex/new-observations'; await settled();
+  window.__app.ref = 'codex/new-observations'; await settled();
   assert.equal(data.testReach.source.checkout_sha, 'c'.repeat(40));
   release({ text: JSON.stringify(reach) }); await old;
   assert.equal(data.testReach.source.checkout_sha, 'c'.repeat(40));

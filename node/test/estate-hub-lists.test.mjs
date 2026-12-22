@@ -1,4 +1,4 @@
-// alpineComponents/estate.js: the Lists view reads the hub's lists/ (the app's
+// alpineComponents/lists-view.js: the Lists view reads the hub's lists/ (the app's
 // own repo, the shell's DEFAULT_REPO) beside the registry's, as web-tools keeps
 // the house policies and the peeves there. What breaks without these: a hub
 // list missing from the view, an edit to one written into the registry
@@ -46,12 +46,12 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: HUB,
   quickLinks: [],
@@ -68,7 +68,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/notes.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));

@@ -94,7 +94,7 @@ const indicator=doc.querySelector('[data-commit]');indicator.focus();setTop(130)
 check(doc.activeElement.dataset.commit===indicator.dataset.commit&&doc.querySelector('#wt-title-tip').hasAttribute('data-open')&&position()===130,'Explorer branch tooltips and focus stay anchored through repository polling.');
 doc.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
 
-const mainCopy={...checkout,key:'e'.repeat(24),name:'project-main',branch:'main',localFiles:null,tracked:{...comp,branch:'main',behind:0}};
+const mainCopy={...checkout,key:'e'.repeat(24),name:'project-main',branch:'main',localFiles:null,tracked:{...comp,state:'current',branch:'main',behind:0}};
 const taskCopy={...checkout,key:'f'.repeat(24),name:'project-review',branch:'review',localFiles:null};
 snapshot.repositories[0].checkouts.push(mainCopy,taskCopy);
 folders.get('').entries.push(entry('project-main'),entry('project-review'));
@@ -110,13 +110,13 @@ mainRow().querySelector('[data-branch-signal]').focus();setTop(145);await poll()
 check(doc.activeElement.dataset.branchSignal===mainCopy.key&&position()===145&&!doc.getElementById('branch-'+mainCopy.key).hidden,'The main-folder detail panel preserves focus and reading position during updates.');
 doc.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
 check(doc.getElementById('branch-'+mainCopy.key).hidden&&doc.activeElement.dataset.branchSignal===mainCopy.key,'Escape dismisses main-folder details and returns focus to its icon.');
-mainCopy.tracked.behind=3;await poll();
+mainCopy.tracked.state='behind';mainCopy.tracked.behind=3;await poll();
 check(mainRow().querySelectorAll('[data-commit]').length===1&&mainRow().querySelector('[data-commit]').dataset.commit.endsWith(':behind')&&mainRow().querySelector('[data-commit]').textContent.trim()==='3','Main rows show only nonzero commit differences.');
 mainCopy.tracked.behind=16005;await poll();
 check(mainRow().querySelector('[data-commit]').textContent.trim()==='16k'&&mainRow().querySelector('[data-commit]').getAttribute('data-title-tip').includes('16,005 commits behind'),'Large main-row differences stay compact while their tooltips retain exact totals.');
 mainCopy.tracked={branch:'main',state:'not-checked',ahead:null,behind:null};await poll();
 check(mainRow().querySelector('[data-commit$=":state"]'),'Unavailable main comparisons remain visibly flagged.');
-mainCopy.tracked={...comp,branch:'main',ahead:0,behind:0};snapshot.repositories[0].notice='GitHub check failed.';await poll();
+mainCopy.tracked={...comp,state:'current',branch:'main',ahead:0,behind:0};snapshot.repositories[0].notice='GitHub check failed.';await poll();
 check(mainRow().querySelector('[data-commit]').getAttribute('data-title-tip').includes('GitHub check failed.'),'A failed GitHub check remains visible even when retained commit counts are zero.');
 snapshot.repositories[0].notice=null;await poll();
 check(group().hidden&&toggle().textContent.trim()==='2'&&toggle().getAttribute('aria-expanded')==='false','Secondary folders start collapsed under an icon and exact count.');
@@ -156,3 +156,4 @@ denied=false;await poll();click('[data-view=now]');
 check(doc.querySelector('#panel-files').inert,'Leaving Files returns to the selected main view.');
 check(requests.every(r=>!r.method||r.method==='GET'),'Browsing only issues read requests.');
 console.log(`${checks} explorer routing, filtering, refresh and privacy checks passed.`);dom.window.close();
+await import('./workspace-layout-ui-checks.mjs');

@@ -120,7 +120,7 @@ data.changes[0].id = 'later-result'; snapshot();
 check(doc.querySelectorAll('#errands [data-pick="errand:result"]').length === 1, 'A later update keeps one result in Recent without a new-change badge.');
 data.daemon.activity = {kind:'topics',headline:'Summarising 2 sessions',at:earlier(30)}; snapshot();
 check(doc.querySelector('#worker-activity').textContent.includes('Summarising 2 sessions') && doc.querySelector('#worker-activity').textContent.includes('Reported'), 'The worker shows its last reported task with an observation age.');
-data.cloud.items[0].checkpoint = {summary:'Published summary <b>text</b>',headline:'Latest useful checkpoint',at:earlier(300),turns:[{turn:2,headline:'A checkpoint',summary:'Work completed',files:2,pushes:1,agents:3}],links:[{label:'home #72',url:'https://github.com/mehrlander/home/pull/72'}]};
+data.cloud.items[0].checkpoint = {summary:'Published summary <b>text</b>',headline:'Latest useful checkpoint',at:earlier(300),turns:[{turn:2,headline:'A checkpoint',summary:'Work completed',files:2,pushes:1,agents:3}],links:[{label:'repo #72',url:'https://github.com/example/repo/pull/72'}]};
 snapshot(); click('[data-assistant=claude]'); click('[data-filter=all]');
 check(doc.querySelector('#assistants').textContent.includes('Latest useful checkpoint') && doc.querySelector('#detail').textContent.includes('Published checkpoint'), 'Cloud cards and details show published checkpoints separately from live activity.');
 check(!doc.querySelector('#detail b') && doc.querySelector('#detail').textContent.includes('<b>text</b>'), 'Checkpoint summaries remain text.');

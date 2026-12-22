@@ -18,7 +18,7 @@ export default async function (page) {
   const reg = await page.evaluate(() => fetch('../../docs/tests.csv').then(r => r.text()));
   const authored = await page.evaluate(() => fetch('../../docs/tests-authored.csv').then(r => r.text()));
   const ok = await page.evaluate(([regText, authoredText]) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
 
     const origGet = window.GH.prototype.get;
     window.GH.prototype.get = async function (name) {
@@ -31,7 +31,7 @@ export default async function (page) {
       return origGet.call(this, name);
     };
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, [reg, authored]);
   if (ok !== true) throw new Error('map-tests scenario: ' + ok);

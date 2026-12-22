@@ -31,7 +31,7 @@ const BRANCHES = [
 const STATE = process.env.STATE || 'open';
 
 export default async (page) => {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
 
   await page.evaluate((branches) => {
     window.GH = class {

@@ -34,7 +34,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    ACTIVITY_SCAN_CAP: 30 };
 

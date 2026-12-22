@@ -60,7 +60,7 @@ names the file and whether the text is the estate's own voice or quoted source.
 
 Every authored data file in budget-DRS is named by a registry, a README, or
 `CLAUDE.md`. web-tools has one exception,
-[`tracker/assessments/2026-08-07.json`](../tracker/assessments/2026-08-07.json).
+[`tracker/assessments/2026-08-07.json`](https://github.com/mehrlander/web-tools-private/blob/main/tracker/assessments/2026-08-07.json).
 Whatever else is wrong here, text is not being filed into files nobody knows
 about.
 

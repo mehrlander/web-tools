@@ -3,7 +3,7 @@
 // Map's Programs tab until 2026-11-18, and these checks moved with it from
 // map-research.test.mjs: the masthead, the tabs and which of them a program
 // gets, the count each carries as a badge, the charter's Areas table, the
-// commits joined by sha, the open tasks from board.csv, the notes on the
+// commits joined by sha, the open inquiries naming the program, the notes on the
 // charter, the measures drawn in their tab, and the signed-out read limits.
 // Also window.Programs, the one reading of a declaration that the Map's list,
 // this view and the shell's sidebar share, and the Areas tab drawn from the
@@ -18,7 +18,7 @@
 // commits matched by path, a row a week, in its top line. The views that display it open
 // from the masthead in the shell's anchored menu. On a wide pane the tiles stand
 // beside a side panel of the commits both reads found, by day and marked with
-// their areas, the open tasks and the notes; a picked tile narrows the commits
+// their areas, the open inquiries and the notes; a picked tile narrows the commits
 // and rides the address as &area=, and a commit and its tiles mark each other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,11 +29,16 @@ import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
+// A declaration outside web-tools-private is ignored with one console warning
+// per repository (Programs.rows); the fixture holds some on purpose, so
+// those warnings are checked on their own and set aside here.
+const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
+const unexpected = () => problems.filter(p => !strayWarning(p));
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 const menus = [], maps = [], picks = [];
-window.__shell = Alpine.reactive({
+window.__app = Alpine.reactive({
   _authState: 'auth', programName: 'surfacing', programTab: '', programArea: '', estateConfigs: {}, estateHidden: [],
   REGISTRY_REPO: 'mehrlander/web-tools-private',
   hasToken(){ return this._authState === 'auth'; },
@@ -45,8 +50,11 @@ window.__shell = Alpine.reactive({
 window.history.replaceState({}, '', '?view=program&program=surfacing&use=codex/program-preview');
 window.TOKEN = 'fixture-token';
 window.marked = marked;
-const hub = 'mehrlander/web-tools', home = 'mehrlander/home';
+// Every program is declared in web-tools-private (Programs.HOME); the site's
+// own manifest declares none.
+const hub = 'mehrlander/web-tools-private', site = 'mehrlander/web-tools', home = 'mehrlander/home';
 const manifests = {
+  [site]: { tracker: 'tracker/board.md' },
   [hub]: { tracker: 'tracker/board.md',
     programs: [{ name: 'surfacing', label: 'Surfacing', icon: 'ph-megaphone', path: 'programs/surfacing',
       scope: 'replies and render links', governs: ['docs/CONVERSATION.md', 'python/showing.py'],
@@ -59,7 +67,7 @@ const manifests = {
           { kind: 'gallery', registry: 'docs/showing-mechanisms.csv', label: 'label', glyph: 'glyph' },
           { kind: 'breakdown', registry: 'docs/harness.csv', by: 'invocation', split: ':', only: ['hook', 'ci', 'git'] },
           { kind: 'gallery', registry: 'docs/docs.csv', where: { path: '^docs/envelopes/(?!README)' }, label: 'path' },
-          { kind: 'gallery', registry: 'pages/pages.csv', label: 'label', thumb: 'thumb', href: 'href' },
+          { kind: 'gallery', registry: 'pages/pages.csv', label: 'label', thumb: 'thumb', href: 'href', repo: site },
           { kind: 'views', views: ['?view=waiting'] }] },
         { name: 'Resources', icon: 'ph-toolbox', panels: [
           { kind: 'groups', registry: 'skills/manifest.csv', by: 'group', label: 'name', text: 'description', file: 'skills/{name}/SKILL.md',
@@ -92,12 +100,12 @@ const commits = {
   'docs/a0.md': Array.from({ length: 130 }, (_, i) => commit('b' + String(i).padStart(9, '0'), ago(1 + i % 20), 'Busy ' + i)),
 };
 const charterAbout = hub + ':programs/surfacing/README.md';
-// A charter whose Areas table the page lists: links resolve from the charter's
+// A charter whose Plots table the page lists: links resolve from the charter's
 // folder, code stays code, and the table under Measures is not read.
-// Its Measures table attaches a row by the area's exact name, and a measure by
+// Its Measures table attaches a row by the plot's exact name, and a measure by
 // the file its Measure cell names.
-const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Areas', '',
-  '| Area | Covers |', '| --- | --- |',
+const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Plots', '',
+  '| Plot | Covers |', '| --- | --- |',
   '| Reply | what a reply hands over, in [`CONVERSATION.md`](../../docs/CONVERSATION.md), counted in [`portable.csv`](../../docs/portable.csv) and framed in [`portable.md`](../../docs/portable.md) |',
   '| Showing | the link, from `showing.py` and the [Map](https://example.com/?view=map) |',
   '| Forms | the forms in [`docs/forms/`](../../docs/forms/) and the [envelopes](../../docs/envelopes/README.md "Envelopes"), again [here](../../docs/forms/) |',
@@ -108,10 +116,34 @@ const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Areas'
   '| Forms and more | `state/closings.json` | not this area |', ''].join('\n');
 const notes = [
   { id: 'n1', at: '2026-11-02T10:00:00Z', author: 'owner', about: charterAbout, text: 'The first note' },
-  { id: 'n2', at: '2026-11-03T10:00:00Z', author: 'claude', about: charterAbout + '#scope', text: 'On a section' },
+  { id: 'n2', at: '2026-11-03T10:00:00Z', author: 'claude', about: charterAbout + '#measures', text: 'On a section' },
   { id: 'n3', at: '2026-11-04T10:00:00Z', author: 'owner', about: 'note:n1', text: 'A reply' },
   { id: 'n4', at: '2026-11-05T10:00:00Z', author: 'owner', about: hub + ':docs/APP.md', text: 'Another file' },
+  // Run notes: one marked, one read by its opening; both go to Log.
+  { id: 'n5', at: '2026-11-06T10:00:00Z', author: 'claude:abc', about: charterAbout, text: 'The report showed two commits.', kind: 'run' },
+  { id: 'n6', at: '2026-11-07T10:00:00Z', author: 'claude:abc', about: charterAbout, text: 'Run of 2026-11-07: nothing moved.' },
+  { id: 'n7', at: '2026-11-04T11:00:00Z', author: 'invited:claude:x', about: 'note:n3', text: 'A reply to the reply' },
 ];
+// The store as the fake API holds it; a PUT must name its sha, as GitHub's does.
+// The registry's progress digests (python/progress-digest.py): an index and
+// two days, each item already attributed to its programs.
+const progressFiles = {
+  'progress/index.json': { schema: 'progress-index/1',
+    daily: [{ label: '2026-12-02', path: 'progress/daily/2026-12-02.json', counts: { surfacing: 3, other: 1 } },
+            { label: '2026-12-01', path: 'progress/daily/2026-12-01.json', counts: { other: 1 } }],
+    weekly: [{ label: '2026-W49', path: 'progress/weekly/2026-W49.json', counts: { surfacing: 3 } }] },
+  'progress/daily/2026-12-02.json': { schema: 'progress-digest/1', items: [
+    { kind: 'pr-merged', at: '2026-12-02T18:16:00Z', ref: 'web-tools#1727', title: 'Accept a charter', url: 'https://github.com/x/pull/1727',
+      programs: ['surfacing'], why: { surfacing: ['watches docs/CONVERSATION.md'] } },
+    { kind: 'pr-merged', at: '2026-12-02T19:00:00Z', ref: 'web-tools#1728', title: 'Reprint the conventions', url: 'https://github.com/x/pull/1728',
+      programs: ['surfacing', 'other'], why: { surfacing: ['standing session'] } },
+    { kind: 'call-answered', at: '2026-12-02T20:00:00Z', title: 'Keep the wording?', answer: 'Approved', url: 'https://example.com/call',
+      programs: ['surfacing'], why: {} },
+    { kind: 'note', at: '2026-12-02T21:00:00Z', title: 'x', text: 'not ours', author: 'claude/x', url: 'https://example.com/n', programs: ['other'], why: {} }] },
+  'progress/daily/2026-12-01.json': { schema: 'progress-digest/1', items: [
+    { kind: 'note', at: '2026-12-01T21:00:00Z', title: 'x', text: 'not ours', url: 'https://example.com/n', programs: ['other'], why: {} }] },
+};
+const store = { text: notes.map(n => JSON.stringify(n)).join('\n') + '\n', sha: 's0', puts: 0, race: null };
 const closings = { generated: '2026-11-14T00:00:00Z', states: { ok: 'Closed', open: 'Open' },
   summary: { columns: ['week', 'from', 'turns', 'Closed'] }, caveats: ['A caveat'],
   days: [{ day: '2026-11-03', closings: { ok: 3, open: 1 } }, { day: '2026-11-10', closings: { ok: 2, open: 2 } }] };
@@ -123,45 +155,76 @@ const csvs = {
   'docs/docs.csv': 'path,status\ndocs/envelopes/README.md,living\ndocs/envelopes/approval.md,living\ndocs/envelopes/audit.md,\ndocs/APP.md,living\n',
   'pages/pages.csv': 'top,label,thumb,href\n' + Array.from({ length: 5 }, (_, i) => `main,p${i},thumbs/p${i}.png,p${i}.html`).join('\n') + '\n',
   'skills/manifest.csv': 'name,group,description\nbake-page,web,Bakes a page.\ncaveman,prose,Says less.\ndefault,session,The conventions.\n'
-    + 'sessions,session,Logs the session.\ntasks,session,Runs the tracker.\n',
+    + 'session-logging,session,Sets up session logging.\ntasks,session,Runs the tracker.\n',
   'docs/agents.csv': 'id,kind,path,icon,role\nportable:closer,definition,skills/agents/closer.md,skills/agents/icons/closer.svg,Weighs the findings.\n'
     + 'portable:owner-proxy,definition,skills/agents/owner-proxy.md,,Gives the owner\'s view.\ngold-set:reader,inline,skills/gold-set/SKILL.md,,Labels rows.\n',
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
     .map((a, i) => 's' + i + ',' + a).join('\n') + '\n',
 };
+// The inquiry store's records: two of surfacing's open or draft, one closed,
+// one another program's.
+const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
+const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
+  'c.md': inq('c', 'C', 'open', 'app'), 'e.md': inq('e', 'Draft the page', 'open', 'surfacing') };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
-  static refFor(repo){ return repo === hub ? 'codex/program-preview' : 'main'; }
+  static refFor(repo){ return repo === hub || repo === site ? 'codex/program-preview' : 'main'; }
   constructor(opts){ this.opts = opts; }
-  async req(url){
+  static toBase64(t){ return Buffer.from(t, 'utf8').toString('base64'); }
+  async req(url, init){
     asked.push({ ...this.opts, file: url });
+    if (url === '/user') return { login: 'mehrlander' };
+    if (url === 'contents/notes/notes.jsonl' && init?.method === 'PUT') {
+      // A writer that lands between this one's read and its write.
+      if (store.race) { store.text += store.race + '\n'; store.sha = 's' + (++store.puts); store.race = null; }
+      const body = JSON.parse(init.body);
+      if (body.sha !== store.sha) { const e = new Error('409 does not match'); e.status = 409; throw e; }
+      store.text = Buffer.from(body.content, 'base64').toString('utf8'); store.sha = 's' + (++store.puts);
+      return { content: { sha: store.sha } };
+    }
+    // The inquiry store's folder as a tree, each record's blob named by a sha (InquiryRecords.readAll).
+    if (url === 'git/trees/main:inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return { tree: Object.keys(inquiries).map(name => ({ type: 'blob', path: name, sha: 'sha-' + name })) };
     if (url.startsWith('commits?')) {
       const q = new URLSearchParams(url.slice(8)), since = q.get('since'), per = +q.get('per_page') || 30, page = +q.get('page') || 1;
       return (commits[q.get('path')] || []).filter(c => !since || c.commit.committer.date >= since).slice((page - 1) * per, page * per);
     }
     return [];
   }
+  async _blobBytes(sha){
+    asked.push({ ...this.opts, file: 'blob:' + sha });
+    const t = this.opts.repo === 'mehrlander/web-tools-private' && inquiries[String(sha).replace(/^sha-/, '')];
+    if (t == null || t === false) { const e = new Error('Not found'); e.status = 404; throw e; }
+    return new TextEncoder().encode(t);
+  }
+  async ls(dir){
+    if (dir === 'inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return Object.keys(inquiries).map(name => ({ type: 'file', name }));
+    const e = new Error('Not found'); e.status = 404; throw e;
+  }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
+    if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
+      return { text: inquiries[file.slice(10)] };
     if (file === '.web-tools.json') return { text: JSON.stringify(manifests[this.opts.repo]) };
-    if (file === 'tracker/board.csv' && this.opts.repo === hub)
-      return { text: 'id,title,status,project,href\na,A,backlog,surfacing,tasks/a.md\nb,B,done,surfacing,tasks/b.md\n'
-        + 'c,C,in-progress,app,tasks/c.md\ne,Draft the page,in-progress,surfacing,tasks/e.md\n' };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
     if (csvs[file]) return { text: csvs[file] };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
     if (file === 'notes/notes.jsonl' && this.opts.repo === 'mehrlander/web-tools-private')
-      return { text: notes.map(n => JSON.stringify(n)).join('\n') + '\n' };
+      return { text: store.text, sha: store.sha };
     if (file === 'state/closings.json') return { text: JSON.stringify(closings) };
+    if (file.startsWith('progress/') && this.opts.repo === 'mehrlander/web-tools-private' && progressFiles[file])
+      return { text: JSON.stringify(progressFiles[file]) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
+    // A charter not yet recut to plots: its Areas table stands in.
     if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
       ...Array.from({ length: 5 }, (_, i) => `| A${i} | [one](../../docs/a${i}.md) and [two](../../docs/b${i}.md) |`)].join('\n') };
     const e = new Error('Not found'); e.status = 404; throw e;
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -179,13 +242,14 @@ async function settled(){
 }
 await settled();
 
-test('Programs reads every named declaration, the hub first, as the list, the view and the sidebar do', () => {
+test('Programs reads every named declaration in web-tools-private alone, as the list, the view and the sidebar do', () => {
   const rows = window.Programs.rows([
     { repo: home, ref: 'main', config: manifests[home] },
     { repo: hub, ref: 'x', config: manifests[hub] },
     { repo: 'mehrlander/none', config: null },
   ]);
-  assert.deepEqual(rows.map(p => p.key), [hub + ':surfacing', hub + ':plain', home + ':budget'], 'a program without a name is not a row');
+  assert.deepEqual(rows.map(p => p.key), [hub + ':surfacing', hub + ':plain'],
+    'a program without a name is not a row, and another repository\'s declarations are not read');
   const p = rows[0];
   assert.equal(p.charter, 'programs/surfacing/README.md');
   assert.equal(p.path, 'programs/surfacing');
@@ -200,27 +264,48 @@ test('Programs reads every named declaration, the hub first, as the list, the vi
   assert.equal(window.Programs.viewIcon('?view=waiting'), 'ph-arrow-square-out');
 });
 
-test('the hub is read at the selected revision, and the page opens on its masthead and Areas', async () => {
-  assert.deepEqual(problems, []);
+test('a program declared in web-tools-private keeps the talk at its charter\'s old web-tools address and its former folder', () => {
+  const priv = hub, old = site;
+  const [p] = window.Programs.rows([{ repo: priv, ref: 'main', config: { programs: [
+    { name: 'sessions', path: 'programs/sessions', formerly: ['programs/surfacing/'], repo: old }] } }]);
+  assert.deepEqual([...p.charters], [priv + ':programs/sessions/README.md', priv + ':programs/surfacing/README.md',
+    old + ':programs/sessions/README.md', old + ':programs/surfacing/README.md']);
+  assert.equal(data.charterAbout(p), priv + ':programs/sessions/README.md', 'a new note goes to the current address');
+  const at = d => '2026-11-0' + d + 'T10:00:00Z';
+  const shaped = data.shapeNotes(p, [
+    { id: 'a', at: at(1), author: 'owner', about: old + ':programs/sessions/README.md', text: 'The old address' },
+    { id: 'b', at: at(2), author: 'owner', about: old + ':programs/surfacing/README.md#scope', text: 'A former folder, at a section' },
+    { id: 'c', at: at(3), author: 'owner', about: priv + ':programs/sessions/README.md', text: 'The current address' },
+    { id: 'd', at: at(4), author: 'owner', about: old + ':programs/sessions/README.mdx', text: 'Not the charter' },
+    { id: 'e', at: at(5), author: 'owner', about: old + ':programs/testing/README.md', text: 'Another program' },
+  ]);
+  assert.deepEqual([...shaped.rows].map(t => [t.id, t.fragment]), [['c', ''], ['b', 'scope'], ['a', '']]);
+  assert.deepEqual(window.Programs.rows([{ repo: old, config: { programs: [{ name: 's', path: 'programs/s' }] } }]), [],
+    'a declaration in web-tools is not read');
+});
+
+test('the hub is read at the selected revision, and the page opens on its masthead and Plots', async () => {
+  assert.deepEqual(unexpected(), []);
   assert.ok(asked.some(a => a.repo === hub && a.file === '.web-tools.json' && a.ref === 'codex/program-preview' && a.cache === 'no-store'));
   const page = el.querySelector('[data-program-page]');
   assert.equal(page.dataset.program, 'surfacing');
   assert.equal(page.querySelector('h1').textContent, 'Surfacing');
   assert.ok(page.querySelector('[data-program-charter-open]'), 'the charter opens from beside the name');
-  assert.equal(page.querySelector('[data-program-repo]').textContent, hub);
+  assert.equal(page.querySelector('[data-program-repo]'), null, 'the masthead does not repeat the declaring repository');
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
-    ['areas', 'measures', 'changes', 'tasks', 'notes']);
-  assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Areas');
+    ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
+  assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Plots');
+  assert.match(page.querySelector('[data-program-tab="areas"]').textContent, /Plots/, 'the first tab is labelled Plots');
   assert.ok(shown('[data-program-areas]'));
-  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-notes]'])
+  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
   assert.equal(page.querySelector('[data-program-measures]'), null, 'the measures mount with their tab');
 
   const areas = [...page.querySelectorAll('[data-program-area]')];
   assert.deepEqual(areas.map(r => r.dataset.area), ['Reply', 'Showing', 'Forms', 'Resources'],
-    'the rows of the table under Areas only; a declared area the charter lacks gets no tile');
+    'the rows of the table under Plots only; a declared area the charter lacks gets no tile');
   assert.equal(page.querySelector('[data-part="summary"]'), null, 'what an area covers is not printed on its tile');
   // It opens from the icon beside the name, as the charter writes it.
   areas[0].querySelector('[data-area-covers]').click(); await tick(3);
@@ -262,7 +347,7 @@ test('Programs reads a charter cell\'s links, resolves them as repository paths,
   const from = 'programs/sessions/README.md';
   assert.equal(window.Programs.repoPath(from, '../../docs/CONVERSATION.md'), 'docs/CONVERSATION.md');
   assert.equal(window.Programs.repoPath(from, '../../docs/forms/'), 'docs/forms/', 'a folder keeps its slash');
-  assert.equal(window.Programs.repoPath(from, 'manager.md#processes'), 'programs/sessions/manager.md', 'an anchor is not the path');
+  assert.equal(window.Programs.repoPath(from, 'survey.md#processes'), 'programs/sessions/survey.md', 'an anchor is not the path');
   assert.equal(window.Programs.repoPath(from, 'https://example.com/a.md'), '', 'a link with a scheme leaves the repository');
   assert.equal(window.Programs.repoPath(from, '#scope'), '');
 
@@ -369,7 +454,7 @@ test('Programs breaks a registry down, packs tiles in order, counts the columns 
   const g = window.Programs.groups(skills, { by: 'group', icons: { session: 'ph-terminal-window' } });
   assert.deepEqual([...g.groups.map(x => [x.key, x.n, x.icon])], [['session', 3, 'ph-terminal-window'], ['prose', 1, ''], ['web', 1, '']],
     'all of them, ties by name, none summed as the rest');
-  assert.deepEqual([...g.groups[0].rows.map(r => r.name)], ['default', 'sessions', 'tasks']);
+  assert.deepEqual([...g.groups[0].rows.map(r => r.name)], ['default', 'session-logging', 'tasks']);
   assert.deepEqual([g.total, g.of], [5, 5]);
   const named = window.Programs.groups(window.Csv.rows(csvs['docs/agents.csv']), { by: 'kind', only: ['definition', 'retired'], labels: { definition: 'agents' } });
   assert.deepEqual([...named.groups.map(x => [x.label, x.n])], [['agents', 2], ['retired', 0]]);
@@ -517,7 +602,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.deepEqual(chips.map(c => c.textContent), ['approval', 'audit'], 'README left out by its pattern');
   const thumbs = [...galleries[2].querySelectorAll('[data-gallery-item]')];
   assert.equal(thumbs.length, 2, 'a tile one column wide shows one row of two');
-  assert.equal(thumbs[0].querySelector('img').getAttribute('src'), 'https://raw.githubusercontent.com/' + hub + '/codex/program-preview/pages/thumbs/p0.png');
+  assert.equal(thumbs[0].querySelector('img').getAttribute('src'), 'https://raw.githubusercontent.com/' + site + '/main/pages/thumbs/p0.png');
   assert.equal(thumbs[0].getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/p0.html');
   assert.equal(galleries[2].querySelector('[data-gallery-more]').textContent, '+3');
   assert.deepEqual([...tile('Showing').querySelectorAll('[data-area-view]')].map(a => a.textContent.trim()), ['Waiting']);
@@ -568,7 +653,9 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.ok(heat.classList.contains('grid-cols-[repeat(7,6px)]') && heat.classList.contains('grid-rows-[repeat(4,6px)]')
     && !heat.classList.contains('grid-flow-col'), 'seven columns of a weekday and four rows of a week, filled a row at a time');
   const name = tile('Forms').querySelector('[data-part="title"] h3');
-  assert.ok(name.classList.contains('truncate') && (name.getAttribute('x-effect') || '').includes('fitTip'), 'the name cut short before the grid gives way, whole in a title-tip');
+  // The name is authored, so its tip (areaTip, kits/authored-tip.js) leads
+  // with the whole name before the kind and source, cut short or not.
+  assert.ok(name.classList.contains('truncate') && (name.getAttribute('data-title-tip') || '').startsWith('Forms · '), 'the name cut short before the grid gives way, whole in a title-tip');
   assert.ok(heat.classList.contains('shrink-0'));
   assert.equal(heat.dataset.areaState, 'ok');
   const cells = [...heat.querySelectorAll('[data-day]')];
@@ -598,7 +685,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.equal(page.querySelector('[data-program-areas-read]').style.display, 'none', 'every linked path read');
   assert.ok(asked.some(a => a.file === 'docs/portable.csv' && a.ref === 'codex/program-preview'), 'a registry is read at the selected revision');
   assert.equal(asked.filter(a => a.file === 'docs/harness.csv').length, 1, 'once, however many panels read it');
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a run of groups panels draws one row of chips that open their rows, and a folded breakdown one line that opens its groups', async () => {
@@ -635,14 +722,14 @@ test('a run of groups panels draws one row of chips that open their rows, and a 
   assert.equal(data.chartTip.body.sourceTip, 'Open skills/manifest.csv', 'the registry, peeked from beside the title');
   const items = [...tip.querySelectorAll('[data-chart-tip-item]')];
   assert.deepEqual(items.map(li => li.querySelector('button').textContent + ' | ' + li.querySelector('p').textContent),
-    ['default | The conventions.', 'sessions | Logs the session.', 'tasks | Runs the tracker.'], 'the registry\'s order');
+    ['default | The conventions.', 'session-logging | Sets up session logging.', 'tasks | Runs the tracker.'], 'the registry\'s order');
   assert.ok(items[0].querySelector('button').classList.contains('font-semibold'), 'a name in bold');
   assert.ok(items[0].querySelector('p').classList.contains('line-clamp-2'), 'its text two lines at most');
   assert.equal(items[0].dataset.file, 'skills/default/SKILL.md', 'the file the declaration\'s template names');
   const opened = [], was = window.open;
   window.open = u => { opened.push(u); };
   try { items[1].querySelector('button').click(); await tick(3); } finally { window.open = was; }
-  assert.deepEqual(opened, ['https://github.com/' + hub + '/blob/codex/program-preview/skills/sessions/SKILL.md'],
+  assert.deepEqual(opened, ['https://github.com/' + hub + '/blob/codex/program-preview/skills/session-logging/SKILL.md'],
     'a name opens its file as the charter does: the deck, or GitHub without it');
   assert.equal(data.chartTip, null, 'and the panel-tip closes');
 
@@ -670,7 +757,7 @@ test('a run of groups panels draws one row of chips that open their rows, and a 
     'every group, where a drawn breakdown sums past six');
   assert.ok(tip.querySelector('i.ph-lightning'), 'a group\'s icon beside its label');
   data.closeChartTip(); await tick();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Programs joins commits read under several sets of paths by sha, by local day, with the areas each touched', () => {
@@ -691,13 +778,13 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([...a.areas], ['Forms', 'Reply'], 'the areas whose links it touched, in the charter\'s order');
   assert.equal(a.url, 'u-a', 'a link either read carried');
   assert.equal(a.short, 'a');
-  assert.deepEqual([...b.areas], [], 'a governed path no area links marks none');
+  assert.deepEqual([...b.areas], [], 'a watched path no area links marks none');
   assert.deepEqual([...r.days[1].commits[0].paths], ['docs/envelopes/README.md', 'docs/forms/']);
   const none = commitDays([], areas);
   assert.deepEqual([none.days.length, none.count], [0, 0]);
 });
 
-test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open tasks and the notes', async () => {
+test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open inquiries and the notes', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   for (let i = 0; i < 30 && Object.values(data.registries).some(r => r.state === 'loading'); i++) await tick();
   await frame();
@@ -716,12 +803,12 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(data.railOn, false, 'jsdom lays nothing out, so it stands as a narrow pane does');
 
   // Three sections, each named by the tab it shortens, which its name opens.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'notes']);
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
   rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
-  assert.equal(window.__shell.programTab, 'tasks');
+  assert.equal(window.__app.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and notes leave');
-  assert.ok(['[data-rail-tasks]', '[data-rail-notes]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the inquiries and talk leave');
+  assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
   // heading in the label tier, newest first.
@@ -761,12 +848,12 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The tasks, in progress first, and the notes on the charter, as their tabs list them.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['in-progress Draft the page', 'backlog A']);
+  // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
   assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
-  assert.equal(rail.querySelectorAll('[data-rail-note]').length, 2);
-  assert.ok(rail.querySelector('[data-rail-note] p').classList.contains('line-clamp-2'));
-  assert.deepEqual(problems, []);
+  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
+  assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
+  assert.deepEqual(unexpected(), []);
 });
 
 test('beside the panel a tile picks its area, which narrows the commits under a chip that clears it, and a commit and its tiles mark each other', async () => {
@@ -801,8 +888,8 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
     'its commits, as its heat grid counts them');
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
-  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the tasks name no file, so they stay whole');
-  assert.equal(rail.querySelectorAll('[data-rail-note]').length, 2, 'and so do the notes');
+  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the inquiries name no file, so they stay whole');
+  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
   assert.deepEqual(picks.at(-1), '', 'the chip\'s cross clears it');
@@ -814,7 +901,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   assert.equal(picks.at(-1), '', 'a commit\'s mark picks its area, and again clears it');
   rail.querySelector('[data-rail-commit][data-sha="a1a1a1a1a1"] [data-rail-mark]').click(); await frame();
   assert.equal(picks.at(-1), 'Forms');
-  window.__shell.programArea = ''; await frame();
+  window.__app.programArea = ''; await frame();
 
   // Hover: a commit marks its areas' tiles and its day in each one's heat
   // grid; a tile marks its commits.
@@ -833,7 +920,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   forms.dispatchEvent(new window.Event('mouseleave')); await frame();
   assert.equal(rail.querySelectorAll('[data-rail-commit][data-hot]').length, 0);
   data.railOn = false; await frame();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a picked area rides the address on the Areas tab: a link reopens it, Back clears it, and a tab or another program leaves it', async () => {
@@ -873,23 +960,23 @@ test('a picked area rides the address on the Areas tab: a link reopens it, Back 
   assert.equal(shell.deepLinkParams(new URLSearchParams(location.search)).has('area'), false, 'and rides no other view');
 });
 
-test('each tab carries its count as a badge, and the tabs hold the changes, tasks, notes and measures', async () => {
+test('each tab carries its count as a badge, and the tabs hold the changes, tasks, talk and measures', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   assert.equal(page.querySelector('[data-program-marks], [data-program-mark]'), null, 'no row of counts apart from the tabs');
   const badges = Object.fromEntries([...page.querySelectorAll('[data-program-tab]')].map(b => {
     const n = b.querySelector('[data-program-badge]');
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
-  assert.equal(badges.tasks, '2', 'the open tasks');
+  assert.equal(badges.tasks, '2', 'the open inquiries');
   assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
-  assert.equal(badges.notes, '2');
+  assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
   assert.equal(badges.measures, null);
-  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 governed paths$/,
+  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 watched paths$/,
     'the one count whose window its tab does not say');
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
-  assert.equal(window.__shell.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
+  assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
   assert.ok(shown('[data-program-commits]'));
   assert.equal(shown('[data-program-areas]'), false);
   const shas = [...page.querySelectorAll('[data-program-commit]')].map(li => li.dataset.sha);
@@ -902,23 +989,35 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.deepEqual([...data.commitsOf(p).rows[0].paths], ['docs/CONVERSATION.md', 'python/showing.py']);
   const reads = asked.filter(a => a.file.startsWith('commits?') && !new URLSearchParams(a.file.slice(8)).get('since'));
   assert.ok(reads.length && reads.every(a => a.repo === hub && new URLSearchParams(a.file.slice(8)).get('per_page') === '5'),
-    'the Changes tab reads five a governed path');
+    'the Changes tab reads five a watched path');
 
   page.querySelector('[data-program-tab="tasks"]').click(); await frame();
-  assert.equal(window.__shell.programTab, 'tasks');
+  assert.equal(window.__app.programTab, 'tasks');
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, in progress first');
-  assert.deepEqual(tasks.map(t => t.dataset.status), ['in-progress', 'backlog']);
-  assert.deepEqual([...data.taskRows(p).map(t => t.path)], ['tracker/tasks/e.md', 'tracker/tasks/a.md']);
+  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, open first');
+  assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries');
 
-  page.querySelector('[data-program-tab="notes"]').click(); await frame();
-  assert.ok(shown('[data-program-notes]'));
-  const noted = [...page.querySelectorAll('[data-program-note]')].map(li => li.textContent.replace(/\s+/g, ' ').trim());
-  assert.equal(noted.length, 2, 'notes on the charter and its sections, not on other files or replies');
-  assert.match(noted[0], /On a section/);
-  assert.match(noted[1], /The first note.*1 reply/);
+  page.querySelector('[data-program-tab="talk"]').click(); await frame();
+  assert.ok(shown('[data-program-talk]'));
+  const threads = [...page.querySelectorAll('[data-talk-thread]')];
+  assert.deepEqual(threads.map(t => t.dataset.id), ['n1', 'n2'],
+    'threads on the charter and its sections, the latest activity first; not other files, replies or run notes');
+  assert.deepEqual([...threads[0].querySelectorAll('[data-talk-reply]')].map(r => [...r.querySelectorAll('span, p')].map(e => e.textContent).join(' ')),
+    ['owner 2026-11-04 A reply', 'invited:claude:x 2026-11-04 A reply to the reply'], 'replies nested, in order');
+  assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[1].classList.contains('ph-envelope-open'), 'an invited voice is marked');
+  assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[0].classList.contains('ph-user-circle'), 'the owner is marked');
+  assert.ok(threads[1].querySelector('i').classList.contains('ph-robot'), 'and a session');
+  assert.equal(threads[1].querySelector('[data-talk-section]').textContent, '§ Measures', 'a section by its charter heading');
+  assert.equal(threads[1].querySelector('[data-talk-noreply]').style.display, '', 'an unanswered thread is marked');
+  assert.equal(threads[0].querySelector('[data-talk-noreply]').style.display, 'none');
+  page.querySelector('[data-talk-sub="log"]').click(); await frame();
+  assert.deepEqual([...page.querySelectorAll('[data-talk-run]')].map(r => r.querySelector('p').textContent),
+    ['Run of 2026-11-07: nothing moved.', 'The report showed two commits.'], 'run notes, by kind or by opening, under Log');
+  page.querySelector('[data-talk-sub="talk"]').click(); await frame();
 
   page.querySelector('[data-program-tab="measures"]').click(); await frame();
   for (let i = 0; i < 20 && data.measureState(p.measures[0]) === 'loading'; i++) await tick();
@@ -930,41 +1029,38 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(data.measureMarkOf(p.measures[0]), 'ok', 'the summary\'s lead category is marked');
 
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.equal(window.__shell.programTab, '', 'Areas is the first tab, so the address leaves it out');
-  assert.deepEqual(problems, []);
+  assert.equal(window.__app.programTab, '', 'Areas is the first tab, so the address leaves it out');
+  assert.deepEqual(unexpected(), []);
 });
 
-test('a charter without an Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
+test('a charter without a Plots or Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
   const plain = data.rows.find(p => p.name === 'plain');
   await data.loadCharter(plain);
   const c = data.charterOf(plain);
   assert.equal(c.state, 'ok');
   assert.deepEqual([...c.areas], [], 'a table under another heading is not the areas');
-  assert.match(c.lead, /^A charter with <a href="https:\/\/github\.com\/mehrlander\/web-tools\/blob\/codex\/program-preview\/docs\/APP\.md"/);
+  assert.match(c.lead, /^A charter with <a href="https:\/\/github\.com\/mehrlander\/web-tools-private\/blob\/codex\/program-preview\/docs\/APP\.md"/);
   assert.equal([...data.tabs({ ...plain, charter: '' }).map(t => t.k)].includes('areas'), false,
     'a program without a charter has no Areas tab');
   assert.equal([...data.tabs(plain).map(t => t.k)].includes('measures'), false, 'nor Measures without measures');
-  window.__shell.programTab = 'measures';
+  window.__app.programTab = 'measures';
   assert.equal(data.tabOf(plain), 'areas', 'an asked tab the program lacks falls back to its first');
-  window.__shell.programTab = '';
+  window.__app.programTab = '';
 });
 
 test('signed in, the estate repositories add their programs, except a hidden one and a non-member', async () => {
-  window.__shell.estateConfigs = { [home]: manifests[home], 'mehrlander/hidden': manifests['mehrlander/hidden'],
+  window.__app.estateConfigs = { [home]: manifests[home], 'mehrlander/hidden': manifests['mehrlander/hidden'],
     'mehrlander/outside': manifests['mehrlander/outside'], [hub]: { programs: [{ name: 'stale', label: 'Stale' }] } };
-  window.__shell.estateHidden = ['mehrlander/hidden'];
+  window.__app.estateHidden = ['mehrlander/hidden'];
   await tick(3);
-  assert.deepEqual([...data.rows.map(p => p.key)], [hub + ':surfacing', hub + ':plain', home + ':budget'],
-    'the hub at its selected revision, not the cache\'s copy');
-  window.__shell.programName = 'budget';
-  await frame();
-  assert.equal(el.querySelector('[data-program-page]').dataset.program, 'budget');
-  window.__shell.programName = 'nothing';
+  assert.deepEqual([...data.rows.map(p => p.key)], [hub + ':surfacing', hub + ':plain'],
+    'web-tools-private at its selected revision, not the cache\'s copy, and no other repository\'s declarations');
+  window.__app.programName = 'budget';
   await frame();
   assert.equal(el.querySelector('[data-program-page]'), null);
-  assert.ok(shown('[data-program-missing]'), 'a name no repository declares says so');
-  window.__shell.programName = 'surfacing';
-  window.__shell.estateConfigs = {}; window.__shell.estateHidden = [];
+  assert.ok(shown('[data-program-missing]'), 'a name web-tools-private does not declare says so, though another repository does');
+  window.__app.programName = 'surfacing';
+  window.__app.estateConfigs = {}; window.__app.estateHidden = [];
   await settled();
 });
 
@@ -974,20 +1070,20 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
   const fetched = [];
   window.fetch = async u => { fetched.push(u); const f = Object.keys(csvs).find(k => u.endsWith('/' + k));
     return f ? { ok: true, status: 200, text: async () => csvs[f] } : { ok: false, status: 404, text: async () => '' }; };
-  window.TOKEN = ''; window.__shell._authState = 'public';
+  window.TOKEN = ''; window.__app._authState = 'public';
   try {
     await settled();
-    const p = data.page;
-    assert.ok(p, 'the hub program stays');
+    assert.equal(data.page, null, 'signed out, web-tools-private\'s declarations are not read');
+    // The page's reads, driven on the row web-tools-private declares.
+    const p = window.Programs.rows([{ repo: hub, ref: 'codex/program-preview', config: manifests[hub] }])[0];
+    data.loadCommits(p, true);
     for (let i = 0; i < 30 && !(data.commitsOf(p).state === 'ok' && data.commitsOf(p).authed === false); i++) await tick();
     assert.equal(data.commitsOf(p).authed, false, 'a sign-out reads the changes again, unauthenticated');
-    await frame();
-    assert.equal(el.querySelector('[data-program-notes]').style.display, 'none');
-    assert.equal(el.querySelector('[data-program-tab="notes"]'), null, 'signed out, no Notes tab');
-    assert.equal(data.tabCount(p, 'notes'), 0, 'nor a count of notes');
-    const big = { ...p, key: 'x:big', governs: Array.from({ length: 12 }, (_, i) => 'docs/f' + i + '.md') };
+    assert.equal(data.tabs(p).some(t => t.k === 'talk'), false, 'signed out, no Talk tab');
+    assert.equal(data.tabCount(p, 'talk'), 0, 'nor a count of threads');
+    const big = { ...p, key: 'x:big', watches: Array.from({ length: 12 }, (_, i) => ({ repo: p.repo, path: 'docs/f' + i + '.md' })) };
     await data.loadCommits(big);
-    assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight governed paths');
+    assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight watched paths');
     assert.equal(data.measureState(p.measures[0]), 'locked', 'another repository\'s measure needs a token');
     // The areas read their linked paths to the same limit, in the charter's
     // order, and an area past it reads as unread rather than quiet.
@@ -1001,15 +1097,377 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     assert.equal(data.areaDays(wide, areas[0]).count, 130, 'a busy file read past its first page');
     assert.ok(asked.some(a => a.file.includes('path=docs%2Fa0.md') && a.file.includes('&page=2')));
     assert.equal(data.areaDays(wide, areas[4]), null, 'one whose links were not is unread, not quiet');
-    for (let i = 0; i < 20 && Object.values(data.registries).some(r => r.state === 'loading' || r.authed); i++) await tick();
-    assert.ok(fetched.includes('https://raw.githubusercontent.com/' + hub + '/codex/program-preview/docs/portable.csv'));
-    assert.equal(data.regOf(p, 'docs/portable.csv').state, 'ok');
+    // A registry in web-tools-private is locked signed out; one in web-tools
+    // comes from raw.githubusercontent.
+    await data.readRegistry(p, 'docs/portable.csv', true);
+    assert.equal(data.regOf(p, 'docs/portable.csv').state, 'locked', 'a private registry needs a token');
+    await data.readRegistry(p, 'docs/portable.csv', true, site);
+    assert.ok(fetched.includes('https://raw.githubusercontent.com/' + site + '/main/docs/portable.csv'));
+    assert.equal(data.regOf(p, 'docs/portable.csv', site).state, 'ok');
     assert.equal(data.galleryOf(p, { source: 'repos' }).state, 'locked', 'the estate\'s repositories need a token');
     assert.equal(data.galleryOf(p, { source: 'research', repo: 'owner/unread' }).state, 'locked', 'another repository\'s research needs a token');
   } finally {
     delete window.fetch;
-    window.TOKEN = 'fixture-token'; window.__shell._authState = 'auth';
+    window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
     await settled();
   }
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
+});
+
+test('Progress shows this program\'s items in the latest day\'s digest by kind, and a week or an earlier day on request', async () => {
+  window.__app.programTab = 'progress'; await frame();
+  for (let i = 0; i < 20 && data.progressDigest()?.state !== 'ok'; i++) await tick();
+  await frame();
+  assert.ok(shown('[data-program-progress]'));
+  const sec = el.querySelector('[data-program-progress]');
+  assert.deepEqual([...sec.querySelectorAll('[data-progress-group]')].map(g => g.dataset.kind), ['pr-merged', 'call-answered'],
+    'the kinds in the digest\'s order, and only this program\'s items: the other program\'s note is left out');
+  assert.equal(sec.querySelectorAll('[data-progress-item]').length, 3);
+  assert.match(sec.querySelector('[data-progress-item] a').textContent, /^web-tools#1727 Accept a charter$/);
+  assert.equal(sec.querySelector('[data-progress-item] a').dataset.titleTip, 'watches docs/CONVERSATION.md', 'why the item is this program\'s');
+  assert.match(sec.querySelector('[data-kind="call-answered"] a').textContent, /Keep the wording\?: Approved/);
+  assert.deepEqual([...sec.querySelectorAll('[data-progress-pick] option')].map(o => o.textContent), ['2026-12-02 (3)', '2026-12-01 (0)']);
+  assert.match(sec.querySelector('[data-progress-file]').href, /web-tools-private\/blob\/main\/progress\/daily\/2026-12-02\.md$/);
+
+  data.pickProgress('daily', '2026-12-01');
+  for (let i = 0; i < 20 && data.progressDigest()?.state !== 'ok'; i++) await tick();
+  await frame();
+  assert.equal(sec.querySelectorAll('[data-progress-group]').length, 0);
+  assert.notEqual(sec.querySelector('[data-progress-empty]')?.style.display, 'none');
+
+  data.pickProgress('weekly');
+  assert.equal(data.progress.label, '2026-W49', 'a week opens on the latest');
+  window.__app.programTab = ''; await frame();
+  assert.deepEqual(unexpected(), []);
+});
+
+test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
+  const p = data.page, page = el.querySelector('[data-program-page]');
+  window.__app.programTab = 'talk'; await frame();
+  page.querySelector('[data-talk-new]').click(); await frame();
+  const form = page.querySelector('[data-talk-compose="new"]');
+  assert.ok(form, 'New topic opens a composer');
+  assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'plots', 'measures'], 'the whole charter, or a section of it');
+  data.compose.text = 'Should this charter count page load?'; data.compose.section = 'measures';
+  // Another writer appends after this one reads and before it writes.
+  store.race = JSON.stringify({ id: 'nrace', at: '2026-11-08T10:00:00Z', author: 'claude:other', about: hub + ':docs/APP.md', text: 'Elsewhere' });
+  await data.post(p); await frame();
+  const lines = store.text.trim().split('\n').map(l => JSON.parse(l));
+  assert.ok(lines.some(n => n.id === 'nrace'), 'the racing note survives');
+  const mine = lines.find(n => n.text === 'Should this charter count page load?');
+  assert.ok(mine, 'and the post lands after a retry');
+  assert.deepEqual([mine.author, mine.about], ['mehrlander', charterAbout + '#measures'], 'signed by the login, about the section');
+  assert.equal(data.compose.open, '', 'the composer closes');
+  assert.equal(page.querySelector('[data-talk-thread]').dataset.id, mine.id, 'the new topic leads');
+
+  page.querySelector('[data-talk-thread] [data-talk-reply-open]').click(); await frame();
+  data.compose.text = 'A first answer.';
+  await data.post(p); await frame();
+  const reply = store.text.trim().split('\n').map(l => JSON.parse(l)).find(n => n.text === 'A first answer.');
+  assert.equal(reply.about, 'note:' + mine.id);
+  assert.equal(page.querySelector('[data-talk-thread] [data-talk-noreply]').style.display, 'none', 'answered now');
+
+  const prompt = data.invitePrompt(p);
+  assert.match(prompt, /Surfacing program/);
+  assert.match(prompt, new RegExp(charterAbout.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')));
+  assert.match(prompt, /- n2 \(§ Measures\)/, 'names the unanswered threads');
+  assert.doesNotMatch(prompt, /- n1 /, 'not an answered one');
+  assert.match(prompt, /--author invited:claude:<short>/);
+  window.__app.programTab = '';
+  await frame();
+});
+
+test('a panel repo reads from the named repository', async () => {
+  const cross = {
+    key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
+    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'example/private-repo:tracker/board.md' },
+    areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'example/private-repo',
+      registry: 'tracker/board.csv', by: 'status', only: ['in-progress', 'backlog'], labels: {}, icons: {}, where: {},
+      sig: '{"kind":"breakdown","repo":"example/private-repo","registry":"tracker/board.csv","by":"status"}' }] }],
+  };
+  const origGet = window.GH.prototype.get;
+  window.GH.prototype.get = async function (file, opts) {
+    if (this.opts.repo === 'example/private-repo' && file === 'tracker/board.csv') {
+      return { text: 'id,title,status,project,href\nx,Cross task,in-progress,surfacing,tasks/x.md\n' };
+    }
+    return origGet.call(this, file, opts);
+  };
+  try {
+    await data.loadPanels(cross, true);
+    await tick(3);
+    assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
+    assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
+  } finally {
+    window.GH.prototype.get = origGet;
+  }
+});
+
+test('a measure with per-day figures and a latest run draws a bar a day and the run beside it', async () => {
+  const m = 'owner/private@background:data/tests/daily.json';
+  data.measureData[m] = { state: 'ok', authed: true, data: {
+    generated: '2026-11-26T10:00:00Z', outcomes: { passed: 'Passed', failed: 'Failed' },
+    values: { wall_s: 'Median suite wall time (s)', files: 'Median test files' },
+    days: [{ day: '2026-11-23', runs: { passed: 2, failed: 1 }, values: { wall_s: 400, files: 470 } },
+      { day: '2026-11-25', runs: { passed: 1 }, values: { wall_s: 200, files: 480 } }],
+    latest: { title: 'Latest full run', at: '2026-11-25T10:00:00Z', path: 'data/tests/runs/2026-11/9-1.json',
+      rows: [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']] },
+    summary: { columns: ['Day', 'Median test files', 'Full runs', 'Passed', 'Failed'] } } };
+  const v = data.measureView(m), plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(v.cats.map(c => c.key)), ['passed', 'failed']);
+  assert.equal(v.unit, 'full runs');
+  assert.equal(data.measureMarkOf(m), 'passed');
+  assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
+    [['2026-11-23', 400, 100], ['2026-11-24', null, 0], ['2026-11-25', 200, 50]], 'every day, a missing one empty');
+  data.measureValue[m] = 'files';
+  assert.equal(data.measureDays(m)[2].label, '480');
+  assert.equal(data.measureDayLast(m, 'wall_s'), '200');
+  assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
+  delete data.measureData[m]; delete data.measureValue[m];
+});
+
+// A figure tab (programs[].figures): parsed with the declaration, a tab of its
+// own after Measures, and its rows read as Diagram.flow takes them.
+test('a declared figure is a tab, and its rows become a flow with owners, tones and dashes', () => {
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', icon: 'ph-gauge', figures: [
+    { key: 'gemini', label: 'Gemini', nodes: 'programs/x/jobs.csv', edges: 'programs/x/edges.csv', caption: 'One line.' },
+    { key: 'areas', nodes: 'a.csv', edges: 'b.csv' }, { key: 'bad', nodes: '../up.csv', edges: 'b.csv' }] }] } }]);
+  assert.deepEqual(p.figures.map(f => [f.key, f.label, f.icon]), [['gemini', 'Gemini', 'ph-flow-arrow']], 'a built-in key and a climbing path are dropped');
+  const f = window.Programs.flowOf([
+    { id: 'a', label: 'A', script: 'o/r:tools/a.py', trigger: 'by hand', engine: 'none', owner: 'sessions', confirmed: 'no' },
+    { id: 'b', label: 'B', script: 'o/r:tools/b.py', engine: 'gemini', owner: 'discovery', confirmed: 'yes' },
+    { id: '', label: 'no id' }],
+    [{ from: 'a', to: 'b', via: 'records', confirmed: 'no' }, { from: 'b', to: '' }], { sessions: 'Sessions', discovery: 'Discovery' }, 'sessions');
+  assert.deepEqual(f.nodes.map(n => [n.key, n.sub, n.tone, n.lines.join('|')]),
+    [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
+  assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
+});
+
+test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
+  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
+  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
+  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].filter(r => warned.includes(r)).sort());
+  const before = problems.length;
+  window.Programs.rows([{ repo: 'mehrlander/home', config: { programs: [{ name: 'again' }] } }]);
+  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
+  assert.ok(warned.every(r => ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].includes(r)), 'only repositories other than web-tools-private');
+});
+
+// A figure's bands: parsed from the declaration, and with them each node
+// takes its band from the named column and its host from `within`.
+test('a figure with bands passes each node its band and host', () => {
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
+    { key: 'gemini', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }, { label: 'no key' }] } },
+    { key: 'plain', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'Bad Col', rows: [{ key: 'turn' }] } }] }] } }]);
+  assert.equal(JSON.stringify(p.figures.map(f => f.bands)), JSON.stringify([{ by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }] }, null]), 'a row without a key and a malformed column are dropped');
+  const f = window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }, { id: 'b', label: 'B', level: 'turn', within: 'a' }], [], {}, '', p.figures[0].bands);
+  assert.equal(JSON.stringify(f.nodes.map(n => [n.key, n.band, n.within])), JSON.stringify([['a', 'turn', ''], ['b', 'turn', 'a']]));
+  assert.ok(!('band' in window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }], []).nodes[0]), 'without bands a node has none');
+});
+
+test('a figure carries agent, model, clickable prompt, told and resources details', () => {
+  const bands = { by: 'level', rows: [{ key: 'turn', label: 'One turn' }] };
+  const rows = [
+    { id: 'plumb', label: 'Poller', level: 'none', engine: 'none', agent: 'ignored', model: 'ignored' },
+    {
+      id: 'step1', label: 'Step 1', level: 'turn', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py',
+      trigger: 'poller pass', reads: 'exchanges', writes: 'turns', engine: 'gemini', owner: 'sessions', confirmed: 'yes',
+      agent: 'text-only worker (synthesize_text, no tools)', model: 'gemini-4-hydrogen-low',
+      prompt: 'mehrlander/web-tools-private:sessions/tools/turn_prompt.md',
+      told: 'Summarize each exchange into JSON.',
+      resources: 'mehrlander/web-tools-private:sessions/topics/README.md; inline note',
+    },
+    {
+      id: 'flags', label: 'Flags', level: 'turn', within: 'step1', engine: 'gemini',
+      agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low',
+    },
+  ];
+  const f = window.Programs.flowOf(rows, [], { sessions: 'Sessions' }, 'sessions', bands);
+  const plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(f.nodes.map(n => [n.key, n.lines])), [
+    ['plumb', []],
+    ['step1', ['text-only worker · 4-hydrogen-low', 'poller pass']],
+    ['flags', []],
+  ], 'only top-level model boxes show the short agent · model line');
+
+  const d = window.Programs.detailOf(rows[1], rows, [{ from: 'plumb', to: 'step1', via: 'tick', confirmed: 'yes' }], { sessions: 'Sessions' }, bands);
+  assert.equal(d.title, 'Step 1');
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Prompt')), {
+    k: 'Prompt', v: 'mehrlander/web-tools-private:sessions/tools/turn_prompt.md',
+    repo: 'mehrlander/web-tools-private', path: 'sessions/tools/turn_prompt.md',
+  });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Agent')), { k: 'Agent', v: 'text-only worker (synthesize_text, no tools)' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Model')), { k: 'Model', v: 'gemini-4-hydrogen-low' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Told')), { k: 'Told', v: 'Summarize each exchange into JSON.' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Resources')?.links), [
+    { v: 'mehrlander/web-tools-private:sessions/topics/README.md', repo: 'mehrlander/web-tools-private', path: 'sessions/topics/README.md' },
+    { v: 'inline note', repo: '', path: '' },
+  ]);
+});
+
+test('Programs.figureList orders rows by band and nests within children under hosts', () => {
+  const bands = { by: 'level', rows: [{ key: 'none', label: 'Plumbing' }, { key: 'turn', label: 'One turn' }] };
+  const rows = [
+    { id: 'flags', label: 'Preference flags', level: 'turn', within: 'step1', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py', engine: 'gemini', agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low', confirmed: 'yes' },
+    { id: 'step1', label: 'Step 1', level: 'turn', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py', engine: 'gemini', agent: 'text-only worker (no tools)', model: 'gemini-4-hydrogen-low', confirmed: 'yes' },
+    { id: 'poller', label: 'Poller', level: 'none', script: 'mehrlander/web-tools-private:sessions/tools/poll_followup.py', engine: 'none', confirmed: 'yes' },
+    { id: 'unconfirmed', label: 'Import', level: 'none', script: 'import_antigravity.py', engine: 'none', confirmed: 'no' },
+  ];
+  const plain = x => JSON.parse(JSON.stringify(x));
+  const banded = window.Programs.figureList(rows, [], {}, 'sessions', bands);
+  assert.deepEqual(plain(banded.groups.map(g => [g.key, g.label, g.items.map(i => [i.id, i.depth, i.tone, i.sub])])), [
+    ['none', 'Plumbing', [
+      ['poller', 0, 'plain', 'poll_followup.py'],
+      ['unconfirmed', 0, 'ghost', 'import_antigravity.py'],
+    ]],
+    ['turn', 'One turn', [
+      ['step1', 0, 'primary', 'text-only worker · 4-hydrogen-low'],
+      ['flags', 1, 'primary', 'gemini_followup.py'],
+    ]],
+  ]);
+  assert.deepEqual(plain(banded.items.map(i => i.id)), ['poller', 'unconfirmed', 'step1', 'flags']);
+
+  const unbanded = window.Programs.figureList(rows, [], {}, 'sessions', null);
+  assert.equal(unbanded.groups.length, 1);
+  assert.deepEqual(plain(unbanded.items.map(i => [i.id, i.depth])), [
+    ['step1', 0],
+    ['flags', 1],
+    ['poller', 0],
+    ['unconfirmed', 0],
+  ]);
+});
+
+// ── Per-path reads kept between opens ───────────────────────────────────────
+// The Sessions program read 77 paths' commits on every open. pathReads keeps
+// them by head sha: at the kept head no path is read, past it only the paths
+// a compare names, and where no compare answers, every path, as before.
+test('Programs.pathReads reads a path again only when the files between two heads touch it', async () => {
+  const kept = new Map();
+  const store = {
+    async getMany(keys) { return new Map(keys.filter(k => kept.has(k)).map(k => [k, kept.get(k)])); },
+    async putMany(entries) { for (const [k, v] of entries) kept.set(k, v); },
+  };
+  let head = 'h1', files = [];
+  const read = [];
+  const run = () => window.Programs.pathReads({
+    key: 'heat:o/r@main', paths: ['docs/a.md', 'lib/', 'pages/x.html'], store,
+    head: async () => head, changed: async () => files,
+    read: async p => { read.push(p); return [{ sha: p + '@' + head }]; },
+  });
+  let got = await run();
+  assert.equal(got.reads, 3, 'a first open reads every path');
+  read.length = 0;
+  got = await run();
+  assert.equal(got.reads, 0, 'at the kept head no path is read');
+  assert.equal(JSON.stringify(got.rows.get('lib/')), JSON.stringify([{ sha: 'lib/@h1' }]));
+  head = 'h2'; files = ['lib/kits/x.js'];
+  got = await run();
+  assert.deepEqual(read, ['lib/'], 'a file under a folder path stales the folder, and nothing else');
+  assert.equal(JSON.stringify(got.rows.get('docs/a.md')), JSON.stringify([{ sha: 'docs/a.md@h1' }]));
+  read.length = 0; head = 'h3'; files = null;
+  got = await run();
+  assert.equal(got.reads, 3, 'a compare that cannot list the files reads every path');
+  read.length = 0;
+  got = await window.Programs.pathReads({ key: 'x', paths: ['a'], store, head: async () => '', changed: async () => [], read: async () => [] });
+  assert.equal(got.reads, 1, 'no head: read, and nothing kept');
+  assert.equal(kept.has('x'), false);
+});
+
+test('Programs.readInquiries prefers InquiryRecords.readAll when GH supports tree and blob reads', async () => {
+  const savedGH = window.GH;
+  const savedInq = window.InquiryRecords;
+  const seenFresh = [];
+  let blobReads = 0;
+  let lsCalls = 0;
+  try {
+    window.GH = class {
+      constructor(opts) { this.opts = opts; }
+      async req(u) { return u; }
+      async _blobBytes() { blobReads++; return new Uint8Array(); }
+      async ls() { lsCalls++; return []; }
+    };
+    window.InquiryRecords = {
+      async readAll(gh, opts) {
+        seenFresh.push(opts?.fresh);
+        return {
+          dir: 'inquiries',
+          records: [
+            { name: 'open-123abc.md', text: '---\nid: open-123abc\ntitle: Open Item\nstatus: open\nprogram: surfacing\n---\n' },
+            { name: 'closed-456def.md', text: '---\nid: closed-456def\ntitle: Closed Item\nstatus: closed\nprogram: surfacing\n---\n' },
+          ],
+        };
+      },
+      parse(name, text, dir) {
+        const id = name.replace(/\.md$/, '');
+        const title = /title: (.+)/.exec(text)?.[1] || '';
+        const status = /status: (.+)/.exec(text)?.[1] || '';
+        const program = /program: (.+)/.exec(text)?.[1] || '';
+        return { id, title, status, program, file: dir + '/' + name };
+      },
+    };
+    const res = await window.Programs.readInquiries('o/private', 'tok', true);
+    assert.deepEqual(seenFresh, [true]);
+    assert.equal(lsCalls, 0);
+    assert.equal(res.byProgram.surfacing.length, 1);
+    assert.equal(res.byProgram.surfacing[0].id, 'open-123abc');
+    assert.equal(blobReads, 0, 'InquiryRecords.readAll owns tree and blob batching');
+  } finally {
+    window.GH = savedGH;
+    window.InquiryRecords = savedInq;
+  }
+});
+
+test('a hidden tab reads nothing for the page until it is shown, and then reads it', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  let hid = true;
+  Object.defineProperty(window.document, 'hidden', { configurable: true, get: () => hid });
+  try {
+    const before = asked.length;
+    data.loadPage(p, true);
+    await tick(3);
+    assert.equal(asked.length, before, 'no read while hidden');
+    hid = false;
+    window.document.dispatchEvent(new window.Event('visibilitychange'));
+    await settled();
+    assert.ok(asked.slice(before).some(a => String(a.file).startsWith('commits?')), 'the watched paths are read once shown');
+  } finally { delete window.document.hidden; }
+});
+
+// Each read the page starts runs as a job (gh-boot.js, the job ledger). A
+// loader checks its guards before it opens one, since the page's effect
+// re-runs on every write. The ledger's credit by stack is not checked here:
+// jsdom runs the component in a realm of its own, and V8's async frames do
+// not cross into it, so view-jobs.test.mjs checks that half in Node's realm.
+test('the page\'s reads run as named jobs, a guarded loader opens none, and no read runs outside a job', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  await settled();
+  const jobs = [], outside = [];
+  let running = 0;
+  window.__job = (name, opts, fn) => {
+    jobs.push({ name, cause: opts.cause });
+    running++;
+    return (async () => { try { return await fn(); } finally { running--; } })();
+  };
+  const origGet = window.GH.prototype.get, origReq = window.GH.prototype.req;
+  window.GH.prototype.get = function (file, opts) { if (!running) outside.push(file); return origGet.call(this, file, opts); };
+  window.GH.prototype.req = function (url, init) { if (!running) outside.push(url); return origReq.call(this, url, init); };
+  try {
+    data.loadPage(p);
+    await tick(3);
+    assert.deepEqual(jobs, [], 'every loader already holds its page: no job opens');
+    data.loadPage(p, true);
+    await settled();
+    const names = jobs.map(j => j.name);
+    for (const want of ['Program: charter', 'Program: path history', 'Program: notes', 'Program: progress', 'Program: measures'])
+      assert.ok(names.includes(want), want + ' runs as a job');
+    assert.ok(names.some(n => n.startsWith('Program: registry ')), 'a panel\'s registry runs as a job');
+    assert.ok(jobs.every(j => j.cause === 'tap'), 'a forced read is a tap');
+    assert.deepEqual(outside, [], 'no read runs while no job does');
+  } finally {
+    delete window.__job;
+    window.GH.prototype.get = origGet;
+    window.GH.prototype.req = origReq;
+  }
 });

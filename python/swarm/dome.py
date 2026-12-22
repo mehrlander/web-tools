@@ -63,7 +63,7 @@ def init(run, path, l0, l1, title=None, about=None, tasks=None, bouts=3, fighter
     file = Path(path).resolve()
     root = swarm.git(file.parent, 'rev-parse', '--show-toplevel') or str(file.parent)
     jobs = (0 if tasks else 1) + (bouts + 1) + bouts * len(fighters)
-    led = {'kind': 'dome/1', 'title': title or file.name,
+    led = {'schema': 'dome/1', 'title': title or file.name,
            'source': {'path': path, 'lines': [l0, l1], **at, 'file': str(file),
                       'words': words(text), 'text': text},
            'brief': {'about': about or f'lines {l0} to {l1} of `{at.get("path", file.name)}`', 'root': root,

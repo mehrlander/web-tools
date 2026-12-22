@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse, buildSchema, validate } from 'graphql';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCHEMA = path.join(repoRoot, 'node', 'graphql', 'github-schema.pruned.graphql');
 const sdl = readFileSync(SCHEMA, 'utf8');

@@ -61,7 +61,7 @@ const FIELDS_CSV = readFileSync(path.join(repoRoot, 'docs', 'manifest-fields.csv
 
 let treeCalls = 0;
 window.TOKEN = 'ignored-in-test';
-window.__shell = { hasToken: () => true, _authState: 'auth' };
+window.__app = { hasToken: () => true, _authState: 'auth' };
 window.GH = class {
   constructor(opts) { this.opts = opts; }
   async get(p) {

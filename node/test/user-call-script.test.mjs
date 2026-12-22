@@ -10,9 +10,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
+// A documentation change is a doc release now, whose script holds a release to
+// the limits this script once held a documentation call to, with its functions.
+const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 
 // The script's functions, each [name, args] called in one interpreter, since
@@ -23,17 +26,18 @@ spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyMany = (calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' });
+const pyAt = (script, calls) => {
+  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
+const pyMany = (calls) => pyAt(SCRIPT, calls);
 const py = (fn, ...args) => pyMany([[fn, args]])[0];
 const lines = (answer, call) => py('answer_lines', answer, call ?? null);
 // Rows of [what, call, words]: the call passes `check` when words is null, and
 // otherwise one of its errors contains the words.
-const verdicts = (rows) => {
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+const verdicts = (rows, script = SCRIPT) => {
+  const got = pyAt(script, rows.map(([, c]) => ['check', [c]]));
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
@@ -47,7 +51,7 @@ function store(files = {}, others = {}) {
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
   const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "programs": [{"name": "content"}]}\n');
   mkdirSync(path.join(dir, 'user-calls'));
   writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
   for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, 'user-calls', name), body);
@@ -89,7 +93,7 @@ const DEC = {
   options: ['Close all', 'Keep some'], recommend: 'Close all', why: 'their work landed',
 };
 const FULL = {
-  ...DEC, name: 'Nine Ghost PRs', size: 'XS', confidence: 'firm', reversible: true,
+  ...DEC, program: 'content', name: 'Nine Ghost PRs', addresses: 'Nine PRs stay open after their work landed on main.', size: 'XS', confidence: 'firm', reversible: true,
   depends_on: ['mehrlander/web-tools#870', '2708d02c-merge-886',
     'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md'],
 };
@@ -103,10 +107,10 @@ const IB = {
   board: { ideas: 'mehrlander/web-tools@708efe810b89:docs/prototypes/model-diagram-ideas.json' },
 };
 
-test('a documentation call is held to its limits', () => {
+test('a doc release is held to the limits a documentation call was', () => {
   const edit = DOC.edits[0];
   verdicts([
-    ['a well-formed documentation call', DOC, null],
+    ['a well-formed release', DOC, null],
     ['a ref on the file', { ...DOC, file: 'mehrlander/web-tools@dev:docs/x.md' }, null],
     ['a CSV file', { ...DOC, file: 'mehrlander/web-tools:docs/registries.csv' }, null],
     ['prose inside code', { ...DOC, file: 'mehrlander/web-tools@dev:skills/user-calls/user-call.py' }, 'markdown or CSV'],
@@ -114,9 +118,9 @@ test('a documentation call is held to its limits', () => {
     ['no edits', { ...DOC, edits: [] }, 'edits'],
     ['an edit that changes nothing', { ...DOC, edits: [{ from: 'a', to: 'a' }] }, 'changes nothing'],
     ['an edit without a from', { ...DOC, edits: [{ to: 'a' }] }, 'from'],
-    ['options, since each edit is answered on its card', { ...DOC, options: ['Yes', 'No'] }, 'options'],
-    ['a long question', { ...DOC, question: 'q'.repeat(81) }, 'question'],
-    ['a new document with no edits', { ...DOC, new: true, edits: [] }, null],
+    ['a long summary', { ...DOC, brief: 'b'.repeat(201) }, 'summary'],
+    ['a new document with no edits', { ...DOC, new: true, edits: [], content: '# New\n' }, null],
+    ['a new document with no content', { ...DOC, new: true, edits: [] }, 'content'],
     ['a new document with edits', { ...DOC, new: true }, 'new document'],
     ['an old document with no edits', { ...DOC, edits: [] }, '1 to 40'],
     ['a base ref', { ...DOC, file: 'mehrlander/web-tools@topic:docs/x.md', base: 'main' }, null],
@@ -127,7 +131,11 @@ test('a documentation call is held to its limits', () => {
     ['a note of another kind', { ...DOC, edits: [{ ...edit, notes: [{ kind: 'tighten', text: 't' }] }] }, 'kind'],
     ['a note without text', { ...DOC, edits: [{ ...edit, notes: [{ kind: 'correct' }] }] }, 'text'],
     ['notes that are not a list', { ...DOC, edits: [{ ...edit, notes: 'fix it' }] }, 'notes'],
-  ]);
+  ], RELEASE_SCRIPT);
+});
+
+test('check refuses a documentation call, which add refuses before it', () => {
+  verdicts([['a documentation call', DOC, 'kind must be one of']]);
 });
 
 test('edits pairs the blocks of two copies so every from is text the old copy holds', () => {
@@ -208,12 +216,15 @@ test("an answer prints its decisions, each edit's note line by line, and notes o
     ['Adjust, then return (draft the change and file a new call before acting)  (owner t)  "split at 47"']);
 });
 
-test('the five fields that say what sort of call it is', () => {
+test('the six fields that say what sort of call it is', () => {
   const task = { kind: 'task', ref: 'mehrlander/web-tools:tracker/tasks/pr-body-open-threads-z5o66p.md', label: 'Open threads' };
   verdicts([
-    ['a call carrying all five', FULL, null],
+    ['a call carrying all six', FULL, null],
     ['a call carrying none', DEC, null],
     ['a long name', { ...DEC, name: 'n'.repeat(25) }, 'name'],
+    ['a long addresses', { ...DEC, addresses: 'a'.repeat(121) }, 'addresses'],
+    ['an addresses of two lines', { ...DEC, addresses: 'one\ntwo' }, 'addresses'],
+    ['an empty addresses', { ...DEC, addresses: ' ' }, 'addresses'],
     ["a size off the tracker's scale", { ...DEC, size: 'huge' }, 'size'],
     ['confidence with no recommendation', { ...DEC, recommend: null, confidence: 'firm' }, 'needs one'],
     ['a lean recommendation without a why', { ...DEC, why: '', confidence: 'lean' }, 'lean'],
@@ -297,9 +308,22 @@ test('add refuses a merge call before looking for a store', () => {
   assert.match(r.stderr, /a merge is not a call/);
 });
 
+test('add refuses a documentation call before looking for a store', () => {
+  const r = spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(tmpdir(), 'no-such-store')],
+    { encoding: 'utf8', input: JSON.stringify(DOC) });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /a documentation change is not a user call/);
+});
+
 test('add writes the call to main, whatever branch the checkout is on, and leaves the working tree alone', () => {
   const dir = store();
-  const r = run(dir, ['add'], JSON.stringify(FULL));
+  // FULL's task wait is a call from before tasks were retired; a new call
+  // may not name one, but one already on main keeps it when refiled.
+  const NEW = { ...FULL, depends_on: FULL.depends_on.filter((x) => !x.includes('/tracker/tasks/')) };
+  const retired = run(dir, ['add'], JSON.stringify(FULL));
+  assert.notEqual(retired.status, 0, 'a new call may not name a tracker task');
+  assert.match(retired.stderr, /tracker tasks are retired/);
+  const r = run(dir, ['add'], JSON.stringify(NEW));
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'user-calls/2708d02c-close-nine-prs.json');
   const c = JSON.parse(onMain(dir, '2708d02c-close-nine-prs.json'));
@@ -308,7 +332,7 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
   assert.equal(git(dir, 'branch', '--show-current').trim(), 'claude/elsewhere');
   assert.equal(existsSync(path.join(dir, 'user-calls', '2708d02c-close-nine-prs.json')), false);
 
-  const taken = run(dir, ['add'], JSON.stringify({ ...FULL, slug: 'close-four-tasks' }));
+  const taken = run(dir, ['add'], JSON.stringify({ ...NEW, slug: 'close-four-tasks' }));
   assert.notEqual(taken.status, 0, 'a second open call may not take a name already in use');
   assert.match(taken.stderr, /2708d02c-close-nine-prs/);
   const again = run(dir, ['add'], JSON.stringify(FULL));
@@ -319,7 +343,7 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
   assert.equal(listed.stdout, '2708d02c-close-nine-prs: Close nine PRs?\n');
   const closed = run(dir, ['close', '2708d02c-close-nine-prs', 'Close all']);
   assert.equal(closed.status, 0, closed.stderr);
-  assert.equal(JSON.parse(onMain(dir, '2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
+  assert.equal(JSON.parse(onMain(dir, 'closed/2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
   assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
 });
 
@@ -342,6 +366,13 @@ test('answers prints the notes on the call after its answers, at any repo or ref
   assert.equal(run(dir, ['list']).stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
 });
 
+test('--store given as the checkout root is refused before anything is read', () => {
+  const dir = store();
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list', '--store', dir], { env: ENV, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /checkout's root; pass its user-calls folder/);
+});
+
 test('without --store, the store is the folder a checkout declares as "user-calls"', () => {
   const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
   const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
@@ -357,6 +388,25 @@ test('without --store, the store is the folder a checkout declares as "user-call
   assert.match(none.stderr, /no checkout declares a user-call store/);
 });
 
+test('without --store, a worktree away from its main checkout finds the store beside that checkout', () => {
+  const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
+  // The main checkout sits beside the store; its worktrees sit in a scratch
+  // folder elsewhere, so a worktree's siblings are only other worktrees.
+  const main = path.join(path.dirname(dir), 'project');
+  mkdirSync(main);
+  git(main, 'init', '-q', '-b', 'main');
+  git(main, 'commit', '-q', '--allow-empty', '-m', 'init');
+  const scratch = path.join(mkdtempSync(path.join(tmpdir(), 'scratch-')), 'worktrees');
+  mkdirSync(scratch);
+  const wt = path.join(scratch, 'one');
+  git(main, 'worktree', 'add', '-q', '-b', 'one', wt);
+  git(main, 'worktree', 'add', '-q', '-b', 'two', path.join(scratch, 'two'));
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
+    { env: { ...ENV, CLAUDE_PROJECT_DIR: wt }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
+});
+
 test('link, answers and patch read the call and its answers from main', () => {
   const dir = store({
     [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID }),
@@ -369,7 +419,7 @@ test('link, answers and patch read the call and its answers from main', () => {
   assert.ok(run(dir, ['link', '8be17d0e-surfacing-mark-picks']).stdout
     .startsWith('https://mehrlander.github.io/web-tools/pages/image-board.html#user-call='));
   assert.ok(run(dir, ['link', '8be17d0e-model-diagram-picks']).stdout
-    .startsWith('https://mehrlander.github.io/web-tools/pages/idea-board.html#user-call='));
+    .startsWith('https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick='));
   const missing = run(dir, ['link', 'a710e806-no-such-call']);
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /no call a710e806-no-such-call on main/);
@@ -384,4 +434,19 @@ test('link, answers and patch read the call and its answers from main', () => {
   const refusal = run(committed, ['patch', DOC_ID]);
   assert.notEqual(refusal.status, 0, 'refused when the latest answer was committed');
   assert.match(refusal.stderr, /committed/);
+});
+
+test('close moves the call and its answers into closed/, and the store still reads it there', () => {
+  const id = '2708d02c-close-nine-prs';
+  const NEW = { ...FULL, depends_on: FULL.depends_on.filter((x) => !x.includes('/tracker/tasks/')) };
+  const dir = store({ [`${id}.answers.jsonl`]: `${JSON.stringify(ANS)}\n` });
+  assert.equal(run(dir, ['add'], JSON.stringify(NEW)).status, 0);
+  const r = run(dir, ['close', id, 'Close all']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(onMain(dir, `closed/${id}.json`)).closed.answer, 'Close all');
+  assert.ok(onMain(dir, `closed/${id}.answers.jsonl`).includes('Good cuts.'), 'the answers move beside it');
+  const live = git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/');
+  assert.ok(!live.includes(`user-calls/${id}.json`) && !live.includes(`user-calls/${id}.answers.jsonl`), live);
+  assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
+  assert.ok(run(dir, ['answers', id]).stdout.length > 0, 'answers still reads a closed call');
 });

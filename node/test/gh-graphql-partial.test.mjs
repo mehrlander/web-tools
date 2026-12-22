@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { makeWindow } from './bootstrap.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 window.GH = class { constructor() { this.headers = {}; } };

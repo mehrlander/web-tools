@@ -23,7 +23,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 
 // The per-value glosses, read from the table that owns them. KINDS itself is
@@ -254,4 +254,19 @@ test('node/test holds only tests and its declared helpers', () => {
     .filter(n => n.endsWith('.mjs') && !NOT_A_TEST.has(n))
     .filter(n => !registry.tests.some(t => t.path.endsWith('/' + n)));
   assert.deepEqual(stray, [], 'unregistered files in node/test/');
+});
+
+// bootstrap.mjs loads jsdom at import, about half a second per test file. A
+// test that takes only repoRoot from it, and loads jsdom no other way, pays
+// that for nothing; repo-root.mjs exports the same value without jsdom.
+test('tests needing only repoRoot import it from repo-root.mjs', () => {
+  const dir = path.join(repoRoot, 'node', 'test');
+  const only = /import\s*\{\s*repoRoot\s*\}\s*from\s*['"]\.\/bootstrap\.mjs['"]/;
+  const other = /from\s*['"]\.\/bootstrap\.mjs['"]/g;
+  const viaJsdom = /from\s*['"]jsdom|import\(\s*['"](\.\/bootstrap\.mjs|jsdom)/;
+  const heavy = readdirSync(dir).filter(n => n.endsWith('.test.mjs')).filter(n => {
+    const src = readFileSync(path.join(dir, n), 'utf8');
+    return only.test(src) && (src.match(other) || []).length === 1 && !viaJsdom.test(src);
+  });
+  assert.deepEqual(heavy, [], "import { repoRoot } from '../repo-root.mjs' instead of './bootstrap.mjs'");
 });

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/mehrlander/web-tools/main/docs/envelopes/schemas/profiles/approval-v1.schema.json",
   "title": "approval profile (v1)",
-  "description": "Profile schema for a surface that asks for a DECISION rather than a reading. Like inquiry/1 it is self-addressed, and it adds the two things a decision needs that an answer does not: a verdict for the set, and a reason the author owes before asking. A document claiming this profile must validate against BOTH the core surface v2 schema and this schema. Documentation: docs/envelopes/approval.md.",
+  "description": "Profile schema for a surface that asks for a DECISION rather than a reading. It is self-addressed, and it adds the two things a decision needs that an answer does not: a verdict for the set, and a reason the author owes before asking. A document claiming this profile must validate against BOTH the core surface v2 schema and this schema. Documentation: docs/envelopes/approval.md.",
   "type": "object",
   "required": ["manifest", "context", "items"],
   "properties": {
@@ -36,7 +36,7 @@
         },
         "reply_to": {
           "type": "string",
-          "description": "Where the verdict is posted, as owner/repo[:dir]. Same field and same meaning as inquiry/1's: the answer's address, not a claim about where the items should live. The request is conventionally committed beside the verdict it will receive."
+          "description": "Where the verdict is posted, as owner/repo[:dir]. The answer's address, not a claim about where the items should live. The request is conventionally committed beside the verdict it will receive."
         },
         "reply_ref": {
           "type": "string",

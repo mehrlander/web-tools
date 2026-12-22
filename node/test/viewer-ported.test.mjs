@@ -326,7 +326,8 @@ test('parsePlace reads the three shapes a cite is written in', () => {
   assert.deepEqual(place('DP Addendum!H11'), { sheet: 'DP Addendum', cell: 'H11' });
   assert.deepEqual(place('H11'), { sheet: null, cell: 'H11' });
   assert.deepEqual(place('$H$11'), { sheet: null, cell: 'H11' }, 'absolute refs are still refs');
-  assert.deepEqual(place('A1:C3'), { sheet: null, cell: 'A1' }, 'a range lands on its corner');
+  assert.deepEqual(place('A1:C3'), { sheet: null, cell: 'A1', to: 'C3' }, 'a range lands on its corner and names the far one');
+  assert.deepEqual(place("'It''s'!B2"), { sheet: "It's", cell: 'B2' }, 'a doubled quote in a sheet name is one');
   assert.deepEqual(place("'Fed Funding'!Total"), { sheet: 'Fed Funding', text: 'Total' });
   assert.deepEqual(place('Reductions - Adds Prioritized'),
     { sheet: 'Reductions - Adds Prioritized' });

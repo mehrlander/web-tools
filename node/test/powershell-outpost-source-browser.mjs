@@ -77,7 +77,7 @@ window.GH = class {
     throw Object.assign(new Error('Not found'), { status: 404 });
   }
 };
-window.__shell = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStage() {}, openFile() {},
+window.__app = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStage() {}, openFile() {},
   compared: [], pasted: 0,
   async openCorrespondence(target, text, name, source) { this.compared.push({ path: target.path, text, name, source }); },
   pasteAnywhere() { this.pasted++; } };
@@ -198,7 +198,7 @@ try {
     // The paste zone closes the Changes tab; a drop anywhere on the column still lands.
     await desk.page.locator('[data-detail-tabs] [data-tab=changes]').click();
     await desk.page.locator('[data-copy-zone]').click();
-    assert.equal(await desk.page.evaluate(() => window.__shell.pasted), 1);
+    assert.equal(await desk.page.evaluate(() => window.__app.pasted), 1);
     await desk.page.locator('[data-detail-tabs] [data-tab=code]').click();
     await desk.page.evaluate(async () => {
       const target = document.querySelector('[data-source] .cm-content'), dt = new DataTransfer();
@@ -217,7 +217,7 @@ try {
     assert.match(await desk.page.locator('[data-copy-summary]').innerText(), /differs from GitHub[\s\S]*Get-Message\s+Differs from GitHub/);
     if (process.env.SHOTS) await desk.page.screenshot({ path: path.join(process.env.SHOTS, 'copy-summary-desktop.png'), fullPage: true });
     await desk.page.locator('[data-change-strip] [data-unit]').first().waitFor({ state: 'visible' });
-    assert.equal(await desk.page.evaluate(() => window.__shell.compared.length), 0);
+    assert.equal(await desk.page.evaluate(() => window.__app.compared.length), 0);
     assert.equal(await desk.page.evaluate(() => Alpine.$data(document.querySelector('#mount')).checks[0].content), 'function Get-Message {}\n');
     await desk.page.locator('[data-detail-tabs] [data-tab=code]').click();
     assert.equal((await desk.editor()).text, display(files[A]), 'a drop compares; it does not insert into the read-only view');
@@ -273,9 +273,9 @@ try {
     assert.equal(await view(() => Alpine.$data(document.querySelector('#mount')).shownTab), 'code');
     await desk.page.locator('[data-source] .cm-editor').waitFor({ state: 'visible' });
     await desk.page.locator('[data-detail-tabs] [data-tab=outline]').click();
-    assert.equal(await view(() => window.__shell.powershellOutpostTab), 'outline');
+    assert.equal(await view(() => window.__app.powershellOutpostTab), 'outline');
     await desk.page.locator('[data-detail-tabs] [data-tab=changes]').click();
-    assert.equal(await view(() => window.__shell.powershellOutpostTab), '', 'the tab the file opens on by itself is left out');
+    assert.equal(await view(() => window.__app.powershellOutpostTab), '', 'the tab the file opens on by itself is left out');
     await desk.page.locator('[data-detail-tabs] [data-tab=code]').click();
     await view(() => history.replaceState(null, '', location.pathname));
   });

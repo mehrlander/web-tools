@@ -16,7 +16,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const tool = path.join(repoRoot, 'python', 'vba-project.py');
 const budgetWa = process.env.BUDGET_WA || path.join(repoRoot, '..', 'budget-wa');

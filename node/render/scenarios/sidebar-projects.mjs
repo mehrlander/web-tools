@@ -14,7 +14,7 @@
 // pixels are comparable to what the user is looking at.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const CONFIGS = { repos: {
@@ -24,7 +24,7 @@ export default async function (page) {
         projects: ['projects/news', 'projects/bills', 'projects/budget-drs',
                    'projects/budget-wa', 'projects/fiscal-notes', 'projects/wps'],
       } },
-      'mehrlander/web-tools':         { config: { estate: true, icon: 'ph-toolbox',       group: 'core',  order: 1, tracker: 'tracker/board.md' } },
+      'mehrlander/web-tools':         { config: { estate: true, icon: 'ph-toolbox',       group: 'core',  order: 1, tracker: 'mehrlander/web-tools-private:tracker/board.md' } },
       'mehrlander/web-tools-private': { config: { estate: true, icon: 'ph-shield-check',  group: 'core',  order: 2 } },
       'mehrlander/chat-histories':    { config: { estate: true, icon: 'ph-chats',         group: 'core',  order: 3 } },
       'mehrlander/spend-wa':          { config: { estate: true, icon: 'ph-currency-dollar', group: 'data', order: 4 } },
@@ -36,7 +36,7 @@ export default async function (page) {
     const origGet = window.GH.prototype.get;
     const origReq = window.GH.prototype.req;
     window.GH.prototype.get = async function (name) {
-      if (/configs\.json$/.test(name) && this.repo === window.__shell.REGISTRY_REPO) {
+      if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
       }
       throw Object.assign(new Error('404'), { status: 404 });
@@ -55,7 +55,7 @@ export default async function (page) {
     // The sidebar is filled by the shell itself, so re-run its loader now that
     // the fixture is in place: that path assigns through the component, which
     // is what makes the new rows reactive.
-    return window.__shell.loadEstateSidebar().then(() => true);
+    return window.__app.loadEstateSidebar().then(() => true);
   });
   if (ok !== true) throw new Error('sidebar-projects scenario: ' + ok);
 

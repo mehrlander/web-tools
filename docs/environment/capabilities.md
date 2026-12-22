@@ -19,125 +19,63 @@ layer** does to a call and to the text it carries is
 > 3. **One path's refusal is not the whole host's.** A 403 on a specific bucket
 >    path (e.g. a GCS listing) is the origin's, not the proxy's. Don't table the
 >    host as blocked from a single path.
+> 4. **Record the container's boot time with a reachability result.** A host can
+>    be reached in one container and refused in the next. The workspace disk
+>    survives a container replacement, which `/proc/uptime` shows as a new boot
+>    time.
 
-## Runtime basics
-
-*(verified 2026-05-30)*
-
-- `node` **v22.22.2**.
-- `git` works; GitHub actions go through the GitHub MCP tools, not `gh`.
-- A real **Chromium is pre-installed** (see Browsers below). Headless rendering
-  and screenshots *are* available in-sandbox.
+Each limit below is a dated row in
+[`docs/harness-limits.csv`](../harness-limits.csv), shown in the Map view's
+[Harness › Tools](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools)
+tab under Limits. This file keeps what a row cannot hold: how to detect a limit,
+and the workaround.
 
 ## SessionStart hooks: a per-hook size ceiling, and where the cut lands
 
-*(measured 2026-08-30)*
+When a hook command's stdout passes a size threshold, the harness saves it to a
+file. The session then receives only a 1,997-byte preview of the output's head.
+The threshold is undocumented; the smallest saved output in the session records
+is 29.4 KB (measured 2026-08-30). The hook still exits 0 and reports success.
+The threshold applies to each hook command separately. A hook therefore prints
+its most important line first, as
+[`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) prints its
+warning first.
 
-Past a size threshold the harness saves a hook's whole stdout to a file and
-passes the session a preview wrapped in `<persisted-output>`, opening
-`Output too large (28KB). Full output saved to: …` and then
-`Preview (first 2KB):`. The hook exits 0 and reports success, so from inside the
-script the cut is invisible.
-
-Four things measured on one live session:
-
-- **The preview is 1,997 bytes.** Only the head of a payload is guaranteed to
-  arrive, so a hook prints what matters first, as
-  [`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) prints its
-  warning first.
-- **The cap is per hook command, not across the event.** In the same session the
-  dispatcher's 28,670-character payload was cut while a separate 298-character
-  SessionStart hook arrived whole. Each registered hook command gets its own
-  attachment and its own verdict, so the dispatcher's guard is correctly scoped
-  to its own output.
-- **The transcript keeps both halves**, which is what makes the cut detectable
-  after the fact rather than only at the moment it happens: the `hook_success`
-  attachment's `stdout` is the full output and its `content` is what was
-  injected. `web-tools-private` `sessions/tools/record.py` reads the pair into
-  each record's `startup_delivery` (schema 7), and the Map view's Context tab
-  (Delivery lens) renders it.
-- **The receipts are the half that is lost.** They print last, so a cut
-  session's `startup_context` is byte-identical to a delivered session's. Any
-  reading of what a session *received* has to come from the delivery pair above,
-  never from the receipts.
-
-The exact ceiling is still undocumented. The bound is that the smallest
-persisted output in the session archive is 29.4 KB, so it sits at or below that;
-`session-dispatch.sh` guards at 28,000 (`OUTPUT_BUDGET`).
-
-## Git transport: a per-push size ceiling
-
-*(verified 2026-07-20)*
-
-`git push` runs through the same proxy, which caps a single push's request
-body. A push of ~757 MB returns **HTTP 413** and the whole pack is rejected:
-
-```
-error: RPC failed; HTTP 413 curl 22 The requested URL returned error: 413
-send-pack: unexpected disconnect while reading sideband packet
-```
-
-`http.postBuffer` does not help: the 413 is the proxy refusing the body, not a
-client buffer. The fix uses the fact that a push carries only the objects the
-remote lacks, so a smaller commit is a smaller push: **split a large addition
-across several commits and push after each.** Batches of ~90-130 MB cleared
-reliably; ~757 MB did not (the exact ceiling is unprobed, somewhere between).
-For a large tracked corpus, commit it in slices (by year, by prefix) and push
-per slice; the branch and any draft PR come up on the first small push, and the
-rest stream in behind it.
+The transcript records both versions of the output. The `hook_success`
+attachment's `stdout` field holds the full output, and its `content` field holds
+what the session received.
+[`sessions/tools/record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py)
+in web-tools-private reads the pair into each session record's
+`startup_delivery`. A cut removes the end of the output. To learn what a session
+received, read the `content` field.
 
 ## Git transport: a fetched ref can be stale, and the merge that follows lies
 
-*(measured 2026-08-14)*
+`git fetch origin main` through the proxy can name a commit older than the one
+GitHub has, with no error or warning. A local merge check then passes. GitHub
+refuses the merge with 405 `Pull Request has merge conflicts`. `PUT
+.../update-branch` answers 422. When local git reports that the branch contains main
+and the API reports a conflict, trust the API.
 
-`git fetch origin main` through the proxy can return a ref **behind** what
-GitHub has. Not an error, not a warning: `origin/main` simply names an older
-commit, and everything downstream reasons from it. `git merge-tree --write-tree
-origin/main HEAD` then certifies a merge that GitHub refuses with **405 `Pull
-Request has merge conflicts`**, and `PUT .../update-branch` refuses the same way
-with 422.
+1. Read the base SHA from the API (`pull_request_read` → `base.sha`).
+2. Fetch that SHA explicitly with `git fetch origin <sha>`.
+3. Merge, resolve, push, and then check mergeability again.
 
-Local git says the branch already contains main (`git merge-base --is-ancestor
-origin/main HEAD` passes, so the merge is a fast-forward and cannot conflict)
-while the API insists on a conflict. **That contradiction is the tell, and the
-API is the one telling the truth.** `pull_request_read` returns the real base
-SHA, and closing and reopening the PR forces GitHub to recompute it.
-
-The corrected move, in order:
-
-1. Read the base SHA from the API (`pull_request_read` → `base.sha`), not from
-   `origin/main`.
-2. Fetch **that SHA explicitly** (`git fetch origin <sha>`), which defeats
-   whatever is caching the ref name.
-3. Merge, resolve, push, and only then check mergeability again.
-
-When the base is moving, re-read it from the API immediately before every
-merge attempt rather than once at the start.
+When the base is moving, repeat step 1 before every merge attempt.
 
 ## Toolchain: `check-tools`, and what it omits
 
-*(verified 2026-05-30)*
-
-`check-tools` (a cloud-only command) prints a dated version table for the
-language/build toolchain: the fastest way to read versions. But it's a **version
-probe, not a capability manifest**, and its checklist is incomplete. It silently
-omits things that *are* installed. Verified present though unlisted: **Ruby
-3.3.6**, **PHP 8.4.19** + Composer, **PostgreSQL 16.13** and **Redis 7.0.15**
-(installed, not running; start with `service postgresql start` /
-`service redis-server start`), and **bun** (`~/.bun/bin/bun`, but it has known
-proxy issues fetching packages; use npm/pip to install). Absent: `mongod`,
-`deno`, `bundler`. Treat a `check-tools` omission as "unchecked," not "absent."
-Confirm with `command -v`.
+`check-tools` (a cloud-only command) prints a version table for the language and
+build toolchain. It omits installed tools such as Ruby, PHP, PostgreSQL, Redis
+and bun. Treat an omission as unchecked and confirm with `command -v`:
 
 ```bash
 for t in ruby php composer psql redis-server bun; do command -v "$t" || echo "missing: $t"; done
 ```
 
 **A pip install can leave a broken system `cryptography` in place.**
-*(verified 2026-07-20)* Installing a package that depends on `pdfminer.six`
-(e.g. `pdfplumber`, common for PDF table work) finds the system
-`cryptography` 41.0.7 already satisfying the requirement and keeps it, but its
-Rust binding then panics at import under this Python:
+Installing a package that depends on `pdfminer.six` (e.g. `pdfplumber`) keeps
+the system `cryptography` 41.0.7. Its Rust binding panics at import:
 
 ```
 pyo3_runtime.PanicException: Python API call failed
@@ -145,61 +83,37 @@ pyo3_runtime.PanicException: Python API call failed
 
 The failing line is innocuous (`import pdfplumber`), so it reads as a broken
 package rather than a version conflict. `pip install --user --upgrade
-cryptography` (reached 49.0.0) shadows the system copy and resolves it. Suspect
-this for any `pyo3_runtime.PanicException` on import from a freshly
-pip-installed library.
+cryptography` shadows the system copy and resolves it. Suspect this for any
+`pyo3_runtime.PanicException` on import from a freshly pip-installed library.
 
-**NLP toolchain, including small models, installs and runs.** *(verified
-2026-08-02)* `pip install wordfreq scikit-learn spacy model2vec` all
-succeed, `python3 -m spacy download en_core_web_sm` fetches and loads its
-model (install `click` first; the spacy CLI imports it and errors without
-it), and model2vec pulls `minishlab/potion-base-8M` from the Hugging Face
-Hub unauthenticated, so a tiny static-embedding model runs in-session with
-no torch. Heavier stacks (torch, sentence-transformers) untested.
+Install `click` before running `python3 -m spacy download`. The spaCy CLI
+imports it and fails without it.
 
 ## Network access: two gates, and a browser with unreliable egress
 
-*(host reachability measured 2026-08-05; browser egress 2026-09-29)*
+**Booting a repo page in the headless browser requires interception.** Through
+Playwright's `proxy:` option, Chromium loses one to three requests per page
+load. A page served from a loopback server gets 405 from the proxy, even with a
+`bypass` set. Serving the page by interception, at an `https://` address the
+script answers itself, works
+([`node/test/showing-refs-live.mjs`](../../node/test/showing-refs-live.mjs)).
+Every render depends on [node/render/cdn.mjs](../../node/render/cdn.mjs)'s
+interception, for every host. [`../headless-vendoring.md`](../headless-vendoring.md)
+describes the technique for use outside this repo, and [testing.md](testing.md)
+lists where the interceptor differs from jsDelivr.
 
-**The shell reaches arbitrary hosts.** Ten probed with `curl -D -` all answered
-with the origin's own status and none carried `x-deny-reason`; the JS CDNs, MDN,
-Wikipedia and `docs.anthropic.com` are reachable.
-
-**The headless browser's egress is unreliable** *(measured 2026-09-29)*.
-Through Playwright's `proxy:` option, Chromium reached Pages, raw, the contents
-API and jsDelivr, and the proxy authenticated GitHub API calls (a 15,000-request
-budget, private repositories readable). But one to three requests per page load
-died with `net::ERR_TOO_MANY_RETRIES`, over HTTP/2 and still with
-`--disable-http2`, scattered across hosts, and the proxy's own
-`recentRelayFailures` named none of them; one contents read answered 403. A
-loopback page server does not work alongside it: Chromium sent the page load to
-the proxy despite a `bypass`, and the proxy answered 405. What worked is serving
-the page by interception at a stand-in `https://` origin and letting every other
-request go live ([`node/test/showing-refs-live.mjs`](../../node/test/showing-refs-live.mjs)).
-So a live run can confirm what a page asked for and where it booted, but a
-complete page load is not something to count on. A repo page therefore cannot
-be booted as-is in the headless browser even where its CDNs answer:
-[node/render/cdn.mjs](../../node/render/cdn.mjs)'s interception is what every
-render depends on, for every host rather than only the CDN ones. The technique in portable form is [`../headless-vendoring.md`](../headless-vendoring.md),
-and where the interceptor still falls short of jsDelivr's value-adds
-(default-entry selection, generated `.min.*`, server-side CJS to ESM bundling)
-is catalogued in [testing.md](testing.md).
-
-**Two gates, not one.** Traffic goes through a TLS-inspecting proxy, and GitHub
-git traffic goes through a **separate** GitHub proxy that scopes operations to
-the authorized repo. It does not limit push to the current branch: a push to
-`main` or another branch lands, though deleting a branch does not
-(the snag `web-session-cannot-delete-branches`). A sibling repo like
-`<repo>.wiki.git` returns `Proxy error: repository not authorized` (502) even
-though `github.com` itself is allowed, which is a different failure mode from a
+**Traffic passes two proxies.** General traffic goes through a TLS-inspecting
+proxy. GitHub git traffic goes through a separate GitHub proxy, which limits
+operations to the authorized repositories. On 2026-08-05 a push to `main` or
+another branch landed, though the platform documentation says pushes are
+restricted to the current branch. Deleting a branch is refused (the snag
+`web-session-cannot-delete-branches`). A sibling repo such as `<repo>.wiki.git`
+returns `Proxy error: repository not authorized` (502), which differs from a
 host denial.
 
-**A denial carries `x-deny-reason: host_not_allowed`;** an allowed host returns
-whatever the origin says, with no deny header. Three origin behaviours that get
-misread as denials: `api.github.com` 403s without auth or a
-user agent, a 403 on a Google Cloud Storage *bucket path* is the origin's own,
-and `docs.github.com` throws intermittent 503s (twice in about twenty tries), so
-retry before calling it unreachable.
+Two origin behaviours read like denials. `api.github.com` answers 403 without
+authentication or a user agent. `docs.github.com` returns intermittent 503s;
+retry before recording it as unreachable.
 
 ```bash
 probe () { echo "== $1 =="; curl -sS -o /dev/null -D - --max-time 12 "$1" \
@@ -207,64 +121,30 @@ probe () { echo "== $1 =="; curl -sS -o /dev/null -D - --max-time 12 "$1" \
 for h in https://registry.npmjs.org/alpinejs https://cdn.jsdelivr.net/ ; do probe "$h"; done
 ```
 
-
-## GraphQL: cannot be sent, can be typechecked
-
-*(measured 2026-07-30)*
-
-The box cannot POST GraphQL. The proxy serves only a pinned set of operations
-(`This GraphQL query is not enabled for this session`), and repository-scoped
-REST is refused on the same shell ([../github/mcp.md](../github/mcp.md)), so a
-query written here ships without ever having run.
-
-The shape question does not need the network, though, and this is the general
-move rather than a GitHub trick: an API that publishes a **static schema** turns
-"will this be accepted" into a typecheck. GitHub's SDL is a plain document on
-`docs.github.com`, and `graphql`'s `parse` + `validate` answer offline, catching
-the failure this code actually hits: a wrong field name, a wrong nesting, a
-missing required argument. `npm run graphql-schema` prunes the 1.5 MB document to
-the ~2 KB slice the repo's queries reach, which is what makes it committable;
-[`node/test/graphql-schema.test.mjs`](../../node/test/graphql-schema.test.mjs)
-runs the check in the normal suite.
-
-What stays out of reach is semantics: whether a field holds what we assume, how
-pagination behaves, whether permissions silently elide nodes. Those still need a
-browser with a token.
-
 ## Browsers / headless rendering: available
 
-*(verified 2026-05-30)*
+A Chromium build is pre-installed under `/opt/pw-browsers`.
+`PLAYWRIGHT_BROWSERS_PATH` points at that folder, and a plain
+`chromium.launch()` finds the binary with no download. Do not run
+`npx playwright install chromium`; its CDN is blocked.
 
-A real Chromium is **pre-installed and works**, no download needed, despite the
-download CDNs being blocked. The image bakes the binary in precisely so the
-blocked download doesn't matter.
+**The installed build can be newer than the one this repo's Playwright
+expects.** Each Playwright version looks for one Chromium build number.
+This repo pins `playwright@1.56.0`, which looks for build 1194. When the image
+ships a later build, `npm run shot` fails with "Executable doesn't exist at
+…/chromium_headless_shell-1194/…". The render tools in [`node/render/`](../../node/render/) and
+[`node/build/`](../../node/build/) launch through
+[`node/render/chromium.mjs`](../../node/render/chromium.mjs). That module falls
+back to `$PLAYWRIGHT_BROWSERS_PATH/chromium`. A script that calls `chromium.launch()`
+itself must set up a scratch folder:
 
-- Binary: `/opt/pw-browsers/chromium-1194/chrome-linux/chrome`. **Chromium
-  141.0.7390.37**, build **1194**.
-- **`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` is set in the env.** This is the
-  canonical pointer: Playwright auto-discovers the binary through it, so a plain
-  `chromium.launch()` finds it with no `executablePath` and no download.
-- Playwright clients are version-pinned to a Chromium build. Build 1194 matches
-  **`playwright@1.56.x`**; other client versions error with "executable doesn't
-  exist". `npx playwright install chromium` is unnecessary here (and its CDN is
-  blocked anyway).
-- **The image can move ahead of the pin.** On 2026-10-28 the container shipped
-  build 1243 only (`/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, and
-  an empty `chromium_headless_shell-1243`), so `npm run shot` under this repo's
-  `playwright@1.56.0` failed with "Executable doesn't exist at
-  …/chromium_headless_shell-1194/…". A scratch browsers folder that names the
-  installed binary at the pinned build's paths runs it unchanged:
-  `chromium_headless_shell-1194/chrome-linux/headless_shell` and
-  `chromium-1194/chrome-linux/chrome`, each a symlink to the 1243 `chrome`,
-  each folder holding an empty `INSTALLATION_COMPLETE`, with
-  `PLAYWRIGHT_BROWSERS_PATH` set to that folder for the one command. The
-  render tools in `node/render/` and `node/build/` need no such folder: they
-  launch through `node/render/chromium.mjs`, which retries on
-  `$PLAYWRIGHT_BROWSERS_PATH/chromium` when the pinned build is missing. The
-  folder serves a script that calls `chromium.launch()` itself.
-- No `PUPPETEER_*` var is set, so puppeteer needs `PUPPETEER_EXECUTABLE_PATH`
-  (or an explicit `executablePath`) pointed at the binary above. Playwright is
-  the frictionless driver.
+1. Create `chromium_headless_shell-1194/chrome-linux/headless_shell` and
+   `chromium-1194/chrome-linux/chrome`, each a symlink to the installed `chrome`.
+2. Put an empty `INSTALLATION_COMPLETE` file in each build folder.
+3. Set `PLAYWRIGHT_BROWSERS_PATH` to the scratch folder for that one command.
+
+Puppeteer needs `PUPPETEER_EXECUTABLE_PATH`, or an explicit `executablePath`,
+pointed at the binary.
 
 Smoke-test the binary directly (no npm needed):
 
@@ -275,107 +155,42 @@ B="$PLAYWRIGHT_BROWSERS_PATH/chromium"
   --dump-dom 'data:text/html,<h1>ok</h1>' 2>/dev/null | grep -o '<h1>ok</h1>'
 ```
 
-**It decodes no H.264, so a page carrying video cannot be verified here**
-*(measured 2026-09-05)*. `canPlayType('video/mp4; codecs="avc1.42E01E"')` returns
-the empty string: this is an open-source Chromium build, which ships without the
-proprietary codecs. A `<video>` element then never learns its intrinsic size, so
-a screenshot shows a 300x150 default box and no frame, which reads exactly like a
-broken file. Check the file itself with `ffprobe` before believing the pixels.
-`document.pictureInPictureEnabled` is true, so the PiP *API* is present and
-feature detection works; only playback is missing. Neither WebM nor VP9 was
-tested, so an all-open-codec file may well render.
+**The Chromium build lacks the H.264 codec.** A `<video>` element playing an
+H.264 file never gets its intrinsic size. A screenshot then shows an empty
+300x150 box that looks like a broken file. Check the file with `ffprobe` before
+drawing a conclusion from the screenshot.
 
-**WebKit is not pre-installed** *(measured 2026-11-02)*. It can show where Safari renders a page differently from Chromium. In the one case measured, under `text-wrap: pretty`, WebKit 26.6 evened out every line of a paragraph, as the owner's iPhone did, and Chromium did not. The globally installed Playwright, 1.63.0 in `/opt/node-tools`, installs it: in that folder run `npx playwright install webkit`, then `apt-get update` and `npx playwright install-deps webkit`. This repo's `playwright@1.56.0` looks for a different WebKit build and does not find 26.6; launch through the global one: `require('/opt/node-tools/node_modules/playwright').webkit.launch()`. WebKit's Linux build refused to construct a synthetic `Touch` event; drive touches in Chromium.
+**WebKit shows where Safari renders differently.** It is not pre-installed. To
+install it with the global Playwright in `/opt/node-tools`:
 
-**Driving it** is in [testing.md](testing.md): launching Playwright,
+1. In that folder, run `npx playwright install webkit`.
+2. Run `apt-get update`, then `npx playwright install-deps webkit`.
+3. Launch with `require('/opt/node-tools/node_modules/playwright').webkit.launch()`.
+   This repo's `playwright@1.56.0` looks for a different WebKit build.
+
+WebKit's Linux build refuses to construct a synthetic `Touch` event; drive
+touches in Chromium.
+
+[testing.md](testing.md) covers driving the browser: launching Playwright,
 screenshotting, the TLS-proxy launch flag, and rendering a full repo page.
-
-## Surfacing files to the user: the file card
-
-*(observed 2026-06-26)*
-
-Output is via chat, but a *file* reaches the user through the `SendUserFile`
-tool, not markdown: a `![](local-path)` image link renders as inert text or a
-broken thumbnail, so write the file to disk and hand its path to the tool. The
-UI draws each delivered file as a clickable element, a **file card** (also
-**file chip**): image types preview inline; HTML, ZIP, and MP3 (and similar
-non-previewable types) render as a chip that downloads on click.
-[CONVERSATION.md](../CONVERSATION.md)'s *A file card* bullet says when to send one; the
-screenshot-specific case (show a rendered PNG) is in
-[headless-vendoring.md](../headless-vendoring.md#showing-the-result-in-chat).
-
-The precise type→rendering map is visible only on the **user's** side: the
-agent gets back a bare "delivered" with no view of the chip, so this is one of
-the few capabilities here that can't be self-verified by rendering. Treat the
-list above as observed, not exhaustive, and extend it (re-date) as more types
-are confirmed.
-
-## WebSearch is metered per session and shared across every subagent
-
-*(measured 2026-08-13)* The refusal is explicit and names its own lever:
-
-```
-this session has used its web search budget (200 of 200 WebSearch calls).
-Continue with the information already gathered instead of issuing more
-searches. If more searches are genuinely needed, ask the user to raise
-CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION.
-```
-
-**The pool is shared, not per-agent.** Agents dispatched later in a fan-out
-find the budget already spent by earlier agents: in one run of 75 agents, 45 of
-541 searches were refused, across 19 agents. The counter resets on some
-boundary the transcripts cannot pin down (496 searches ran across subagents
-alone, past the stated cap), so plan against 200 in a window, not 200 for all
-time.
-
-**WebFetch is not metered.** When the search budget runs out, agents fall back
-to fetching search-engine result pages through WebFetch, which degrades
-*discovery* while leaving *retrieval* intact: anything from a known URL is
-unaffected, and anything that required locating a document is exposed.
 
 ## Subagents share the container, not just the budget
 
-A subagent reads a file the main loop just wrote and the reverse: same
-hostname, same boot, same `HTTPS_PROXY`, same user, same checkouts, branch and
-HEAD.
+A subagent runs on the same machine as the main loop: same hostname, boot,
+`HTTPS_PROXY`, user, checkouts, branch and HEAD. A file one writes, the other
+can read. Every subagent draws on the session's one WebSearch quota and one
+subagent concurrency cap. Each has its own context window. The shared machine
+also lets agents write into the repo for the main loop to commit. The `Agent`
+tool's `isolation: "worktree"` and `isolation: "remote"` options give an agent
+its own copy.
 
-**What is separate is the context window, not the machine.** That single fact
-explains the shared search budget, the shared concurrency cap, and why agents
-can write directly into the repo for the main loop to commit. The `Agent`
-tool's `isolation: "worktree"` and `isolation: "remote"` options are the
-exceptions; by default everything is shared.
-
-**Concurrency caps at 20 subagents.** Larger dispatches partially fail with
-`Concurrent subagent limit reached`, raisable with
-`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. The cap's real cost is not the visible
-rejection but a **silent drop**: an item that was in the roster, never
-dispatched successfully, and therefore never reports. Reconcile the roster
-against what actually launched, never against what was dispatched.
-`ListAgents` settles it in one call.
-
-**The Workflow tool's cap is a different number, and it is a function of the
-machine** *(measured 2026-09-06)*: min(16, CPUs minus 2) per run, per the
-authoring reference, and this container reported 4 CPUs (`nproc`), so a
-Workflow would have run two agents at a time against the Agent tool's twenty.
-Read `nproc` before choosing the venue for a fan-out; on this box the Agent
-tool wins by a factor of ten. From the same run of 124 agents (17 minutes at
-the cap):
-
-- The Agent tool has no effort parameter; only Workflow's `agent()` takes one.
-  A "low effort" instruction has to travel in the prompt.
-- **Output on disk is not agent done.** An agent that has written its file and
-  run a checker still holds its slot until it returns, so a ledger kept from
-  file arrivals overcounts free slots by one or two and the next launch is
-  refused. `ListAgents` is the count; the refusal is cheap and the relaunch is
-  the fix.
-- A validator the agent runs on its own output before returning, one script
-  named in the prompt, made 124 of 124 outputs parse and conform. It is the
-  Agent-tool equivalent of Workflow's `schema` option, and it is committed.
-- Cost lives in the transcripts, not the notification: each transcript line's
-  `message.usage` block sums to the agent's spend. That run: 91.3M tokens, of
-  which 74.4M were cache reads of the shared prompt and 300k were output;
-  readers averaged 105k tokens and about two minutes, skeptics 97k and about
-  90 seconds.
+The Agent tool refuses a launch past its concurrency cap. An agent whose launch
+was refused never reports. Check which agents launched with `ListAgents`, and
+compare that list with the agents dispatched. An agent keeps its slot until it
+returns, even after it has written its output file. To check each agent's
+output, name a validator script in the prompt for the agent to run before it
+returns. For the Workflow tool, read `nproc` first: its cap scales with the CPU
+count.
 
 ## Subagent transcripts are durable, greppable, and outside every repo
 
@@ -394,44 +209,3 @@ matters into a committed artifact while the environment is alive.
 **One contaminant worth knowing:** the WebFetch summarizer sometimes returns
 `Anthropic` or `Anthropic's Claude Agent SDK` as page content on unrelated
 pages; exclude it.
-
-## `web.archive.org` is gated per container, and the container can change under a session
-
-Diagnosed end to end 2026-08-13. A Wayback CDX harvest of hundreds of thousands
-of URLs succeeded at 07:00, and every request failed by 15:05 in what presented
-as the same session.
-
-**It is not the model.** A Sonnet subagent dispatched in the same container at
-the same moment as an Opus main loop returned byte-identical failures.
-
-**It is a container swap.** `/proc/uptime` put the second container's boot eight
-hours after the successful harvest. The workspace disk persists across the
-swap, which is precisely what hides the transition and makes it read as one
-continuous session.
-
-Two distinct blocks, which fail differently and are worth telling apart:
-
-- **WebFetch** returns a named harness refusal, `Claude Code is unable to fetch
-  from web.archive.org`. Not a timeout, and probably constant, so anyone whose
-  habit is fetching Wayback URLs that way would conclude it never works.
-- **Bash `curl`** fails at the proxy with exit 35 `CURLE_SSL_CONNECT_ERROR`
-  after about 11.4s. The gateway logs `connect_rejected`, "gateway answered 502
-  to CONNECT (policy denial or upstream failure)". `archive.org` returns 200
-  from the same shell while `web.archive.org` does not, so it is a per-host
-  allowlist entry rather than an outage, and `timetravel.mementoweb.org` is
-  denied too, so the obvious fallback is not one.
-
-Rate limiting was considered and does not fit: a limit answers 429 rather than
-refusing the TLS handshake, and the sibling host stayed up.
-
-**Probe before planning around it, and never trust a reachability note that
-carries no container boot time.** This supersedes both an older "archive.org is
-unreachable from the sandbox" note and the same day's "verified reachable":
-each was true of one container.
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" --max-time 20 \
-  "https://web.archive.org/cdx/search/cdx?url=example.com&limit=1"
-```
-
-`000` means plan without it.

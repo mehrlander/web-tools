@@ -180,9 +180,9 @@ const TASKS = [
 ];
 
 export default async (page) => {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
   await page.evaluate(([tasks, showDone]) => {
-    const s = window.__shell;
+    const s = window.__app;
     s.syncUrl = () => {};
     s.loadProjectBoard = async () => {};      // the seed stands in for the fetch
     s.view = 'project';

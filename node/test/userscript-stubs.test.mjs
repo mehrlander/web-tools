@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
 
 const stubs = fs.readdirSync(path.join(ROOT, 'userscripts'))
@@ -147,6 +148,19 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
   assert.match(text, /data-slide-id="snap"/, 'launcher must provide a dedicated Image slide for viewport snapshots');
   assert.match(text, /const renderViewportCanvas =/, 'launcher must include Canvas 2D DOM/Range viewport painter');
   assert.match(text, /const renderViewportSvg =/, 'launcher must include SVG foreignObject viewport cloner');
+  assert.match(text, /data-wt-dock/, 'launcher drawer must include the bottom quick-links dock');
+  assert.match(text, /\.dock-link svg\s*\{\s*width:\s*20px;\s*height:\s*20px;/, 'launcher dock icons must be 20px');
+  assert.match(text, /data-bridge-link/, 'launcher quick-links dock must include Bridge slot');
+  assert.match(text, /wt-ag-clip/, 'launcher Antigravity mark must use rainbow arch SVG');
+  assert.match(text, /wt_bridge_url/, 'launcher must store Bridge URL in GM storage');
+  assert.doesNotMatch(text, /https:\/\/[a-z0-9.-]+\.ts\.net/i, 'public launcher must not hardcode a .ts.net URL');
+  assert.match(text, /https:\/\/antigravity\.google\.com\//, 'launcher quick-links dock must link Antigravity');
+  assert.match(text, /https:\/\/claude\.ai\/code/, 'launcher quick-links dock must link Claude Code');
+  assert.match(text, /https:\/\/chatgpt\.com\/codex/, 'launcher quick-links dock must link Codex');
+  assert.match(text, /https:\/\/gemini\.google\.com/, 'launcher quick-links dock must link Gemini');
+  assert.match(text, /data-slide-id="shortcuts"/, 'launcher must provide a Shortcuts slide');
+  assert.match(text, /userscripts\/links\.json/, 'launcher Shortcuts slide must read userscripts/links.json');
+  assert.match(text, /wt_shortcut_links/, 'launcher Shortcuts slide must cache links in GM storage');
 });
 
 test('stubs include @version, versioned @require, and auto-update storage loader', () => {
@@ -160,7 +174,20 @@ test('stubs include @version, versioned @require, and auto-update storage loader
     assert.match(src, /@grant\s+GM\.setValue/, `${stub}: missing @grant GM.setValue`);
     assert.match(src, /@grant\s+GM\.xmlHttpRequest/, `${stub}: missing @grant GM.xmlHttpRequest`);
     assert.match(src, new RegExp(`wt_${lib}_code`), `${stub}: missing storage cache key`);
+    assert.match(src, new RegExp(`wt_${lib}_built`), `${stub}: must guard cached code with build timestamp`);
+    assert.match(src, /@inject-into\s+content/, `${stub}: must declare @inject-into content so Safari Userscripts exposes GM.* APIs`);
+    assert.match(src, /gmBridge/, `${stub}: must forward gm bridge into launcher body`);
+    assert.match(src, /EvalError|Content Security Policy/, `${stub}: must preserve cached code on page CSP eval block`);
   }
+});
+
+test('app/index.html wires Bridge rail sync status for Safari Userscripts GM storage', () => {
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app', 'index.html'), 'utf8');
+  assert.match(appHtml, /publishBridgeForUserscript/, 'app/index.html must publish Bridge URL to userscript');
+  assert.match(appHtml, /data-wt-bridge-url/, 'app/index.html must set data-wt-bridge-url attribute');
+  assert.match(appHtml, /data-wt-bridge-synced/, 'app/index.html must read data-wt-bridge-synced confirmation');
+  assert.match(appHtml, /data-bridge-gm-status/, 'app/index.html sidebar rail must show Bridge GM sync status pill');
+  assert.match(appHtml, /<a\b[^>]*href="https:\/\/raw\.githubusercontent\.com\/mehrlander\/web-tools\/main\/userscripts\/launcher\.user\.js"[^>]*data-bridge-gm-status="missing"/s, 'Not in GM badge must link directly to launcher.user.js');
 });
 
 
@@ -179,5 +206,496 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
       assert.ok(m, `${stub}: no auto-update fetch of ${f}`);
       assert.equal(m[1], req[1], `${stub}: auto-update fetch of ${f} reads a different ref than @require`);
     }
+  }
+});
+
+function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, xhr = null, passGmArg = false, prompt = null, alert = null, autoCheck = false, fetch = null } = {}) {
+  const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
+  const { window } = dom;
+  window.CSSStyleSheet = class { replaceSync() {} };
+  window.HTMLElement.prototype.setPointerCapture = () => {};
+  window.Element.prototype.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollTo = () => {};
+  window.requestAnimationFrame = () => 0;
+  window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
+  window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
+  window.localStorage.setItem('wt_autocheck_updates', autoCheck ? 'true' : 'false');
+  const gmObj = (gmStore || xhr) ? {
+    getValue: gmStore ? (async k => (gmStore.has(k) ? gmStore.get(k) : null)) : null,
+    setValue: gmStore ? (async (k, v) => { gmStore.set(k, v); }) : null,
+    xmlHttpRequest: xhr || null,
+  } : null;
+  if (gmObj && !passGmArg) {
+    window.GM = gmObj;
+  }
+  if (prompt) window.prompt = prompt;
+  if (alert) window.alert = alert;
+
+  vm.runInContext(bodyCode, dom.getInternalVMContext(), { filename: 'launcher.js' });
+  window.wtLauncher(passGmArg && gmObj ? { gm: gmObj } : {});
+
+  const host = window.document.getElementById('wt-launcher');
+  const root = host ? host.shadowRoot : null;
+  if (root) {
+    const btn = root.querySelector('.btn');
+    const pd = new window.Event('pointerdown');
+    pd.clientX = 10;
+    pd.clientY = 10;
+    pd.pointerId = 1;
+    btn.dispatchEvent(pd);
+    btn.dispatchEvent(new window.Event('pointerup'));
+  }
+
+  return { dom, window, root };
+}
+
+test('combined Markdown tab handles Local links, Text mode, and multi-article Auto/Full scope', () => {
+  const { dom, root } = mountLauncherInJsdom(`<!doctype html><html><head><title>Feed Page</title></head><body>
+    <nav><a href="https://example.test/nav">Nav Home</a></nav>
+    <main>
+      <article>
+        <h2><a href="https://example.test/posts/one">First Post Heading</a></h2>
+        <p>First article body paragraph with enough prose to count as a real article card in a feed layout.</p>
+      </article>
+      <article>
+        <a href="https://example.test/posts/two"><div><h3>Multi-line Card Title</h3><p>Card summary paragraph inside anchor.</p></div></a>
+        <p>Second article paragraph with <a href="https://en.wikipedia.org/wiki/Foo_(bar)">[1] Wiki (paren)</a> and bare https://example.test/bare-url.</p>
+        <p><a href="https://example.test/img-target"><img src="https://example.test/pic.png" alt="Chart"></a></p>
+        <blockquote><p>Quoted <a href="https://example.test/quote-ref">reference inside quote</a>.</p></blockquote>
+        <table>
+          <tr><th>Col</th><th>Link</th></tr>
+          <tr><td>Row 1</td><td><a href="https://example.test/cell-link">Cell Target</a></td></tr>
+        </table>
+      </article>
+    </main>
+    <footer><p>Site footer boilerplate text.</p></footer>
+  </body></html>`);
+
+  try {
+    // Combined tab: no standalone Text tab or slide; 3-way mode + scope toggle present.
+    assert.equal(root.querySelector('[data-slide-id="text"]'), null);
+    assert.ok(root.querySelector('[data-md-engine="local"]'));
+    assert.ok(root.querySelector('[data-md-engine="text"]'));
+    assert.ok(root.querySelector('[data-md-engine="jina"]'));
+    assert.ok(root.querySelector('[data-md-scope]'));
+
+    // Auto mode keeps both articles in the <main> feed rather than collapsing to one card.
+    const rawMd = root.querySelector('.md-raw-wrap').textContent;
+    assert.match(rawMd, /First Post Heading/);
+    assert.match(rawMd, /Multi-line Card Title/);
+    assert.doesNotMatch(rawMd, /Nav Home/);
+    assert.doesNotMatch(rawMd, /Site footer boilerplate text/);
+
+    // Links inside headings, multi-line cards, brackets, parens, images, quotes, tables, and bare URLs
+    // all render as clickable <a> elements in the Markdown preview.
+    const preview = root.querySelector('.md-preview-wrap');
+    const hrefs = Array.from(preview.querySelectorAll('a.md-link')).map(a => a.getAttribute('href'));
+    for (const expected of [
+      'https://example.test/posts/one',
+      'https://example.test/posts/two',
+      'https://en.wikipedia.org/wiki/Foo_%28bar%29',
+      'https://example.test/bare-url',
+      'https://example.test/img-target',
+      'https://example.test/quote-ref',
+      'https://example.test/cell-link',
+    ]) {
+      assert.ok(hrefs.includes(expected), `expected preview link ${expected} in ${JSON.stringify(hrefs)}`);
+    }
+    const imgEl = preview.querySelector('a.md-link[href="https://example.test/img-target"] img.md-img');
+    assert.ok(imgEl, 'linked image must render <img> inside <a class="md-link">');
+    assert.equal(imgEl.getAttribute('src'), 'https://example.test/pic.png');
+
+    // Also verify balanced parentheses in raw Markdown URLs via Sandbox preview.
+    root.querySelector('.paste-head-btn').click();
+    root.querySelector('.paste-input').value = 'See [Wiki](https://en.wikipedia.org/wiki/Bar_(baz)).';
+    root.querySelector('.paste-save-btn').click();
+    const sbHref = root.querySelector('.sb-unit-preview a.md-link')?.getAttribute('href');
+    assert.equal(sbHref, 'https://en.wikipedia.org/wiki/Bar_(baz)');
+
+    // Return to Markdown slide and switch to Text sub-mode.
+    root.querySelector('.deck-tab[data-slide-id="md"]').click();
+    root.querySelector('.slide-tools [data-md-engine="text"]').click();
+    const textWrap = root.querySelector('.md-text-wrap');
+    assert.equal(textWrap.hidden, false);
+    assert.equal(preview.hidden, true);
+    assert.equal(root.querySelector('.slide-tools .md-view-toggle').hidden, true);
+    assert.match(textWrap.textContent, /First Post Heading/);
+    assert.match(textWrap.textContent, /Second article paragraph/);
+    assert.doesNotMatch(textWrap.textContent, /https:\/\/example\.test\/posts\/one/);
+
+    // Switch back to Local and toggle Full page scope.
+    root.querySelector('.slide-tools [data-md-engine="local"]').click();
+    root.querySelector('.slide-tools [data-md-scope]').click();
+    const fullRaw = root.querySelector('.md-raw-wrap').textContent;
+    assert.equal(root.querySelector('.slide-tools [data-md-scope]').classList.contains('on'), true);
+    assert.match(fullRaw, /Multi-line Card Title/);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('Bridge dock link auto-registers from .ts.net Bridge DOM, rejects spoofing, and supports manual edit/clear', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const sharedGm = new Map();
+  const bridgeDomHtml = `<!doctype html><html><head><title>Now | Bridge</title></head><body>
+    <a id="web-tools-link" href="https://example.test/app/">Web Tools</a>
+    <nav id="view-menu"></nav>
+    <section id="panel-now"><p>Now</p></section>
+  </body></html>`;
+
+  // 1. Non-.ts.net origin carrying identical Bridge markers must NOT register Bridge URL.
+  const spoofMount = mountLauncherInJsdom(bridgeDomHtml, { url: 'https://evil.test/', gmStore: sharedGm });
+  try {
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), undefined);
+    const link = spoofMount.root.querySelector('[data-bridge-link]');
+    assert.equal(link.getAttribute('href'), null);
+    assert.equal(link.classList.contains('is-unset'), true);
+    assert.ok(spoofMount.root.querySelector('[aria-label="Antigravity"] svg clipPath#wt-ag-clip'));
+  } finally {
+    spoofMount.dom.window.close();
+  }
+
+  // 2. Real https://*.ts.net Bridge page auto-registers location.origin + '/' into GM storage.
+  const bridgeMount = mountLauncherInJsdom(bridgeDomHtml, { url: 'https://lenovo.fixture.ts.net/', gmStore: sharedGm });
+  try {
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(bridgeMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    bridgeMount.dom.window.close();
+  }
+
+  // 3. Another origin sharing GM storage picks up Bridge link and supports validation/edit/clear.
+  let promptReply = null;
+  let alertCount = 0;
+  const pubMount = mountLauncherInJsdom('<!doctype html><html><body><p>Hello world article body.</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore: sharedGm,
+    prompt: () => promptReply,
+    alert: () => { alertCount += 1; },
+  });
+  try {
+    await flush();
+    const link = pubMount.root.querySelector('[data-bridge-link]');
+    const disp = pubMount.root.querySelector('[data-bridge-display]');
+    const editBtn = pubMount.root.querySelector('[data-edit-bridge]');
+    assert.equal(link.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(link.classList.contains('is-unset'), false);
+    assert.equal(disp.textContent, 'https://lenovo.fixture.ts.net/');
+    assert.equal(editBtn.textContent, 'Edit');
+
+    // Clearing via Details Edit button removes href and restores unset state.
+    promptReply = '';
+    editBtn.click();
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), '');
+    assert.equal(link.getAttribute('href'), null);
+    assert.equal(link.classList.contains('is-unset'), true);
+    assert.equal(editBtn.textContent, 'Set');
+
+    // Invalid URL when clicking unset dock link triggers alert and remains unset.
+    promptReply = 'javascript:alert(1)';
+    link.click();
+    await flush();
+    assert.equal(alertCount, 1);
+    assert.equal(link.getAttribute('href'), null);
+    assert.equal(link.classList.contains('is-unset'), true);
+
+    // Hostname without scheme normalizes to https://.../ and updates dock + Details.
+    promptReply = 'lenovo.fixture.ts.net';
+    link.click();
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(link.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(link.classList.contains('is-unset'), false);
+    assert.equal(disp.textContent, 'https://lenovo.fixture.ts.net/');
+    assert.equal(editBtn.textContent, 'Edit');
+  } finally {
+    pubMount.dom.window.close();
+  }
+});
+
+test('Shortcuts slide loads userscripts/links.json, preserves same-tab shortcuts:// links, refreshes, and falls back to GM cache', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const linksPath = path.join(ROOT, 'userscripts', 'links.json');
+  assert.ok(fs.existsSync(linksPath), 'userscripts/links.json must exist');
+  const committed = JSON.parse(fs.readFileSync(linksPath, 'utf8'));
+  assert.ok(Array.isArray(committed.links) && committed.links.length >= 1, 'userscripts/links.json must have at least one link');
+  for (const item of committed.links) {
+    assert.ok(typeof item.label === 'string' && item.label.trim(), 'each link in links.json must have a non-empty label');
+    assert.match(String(item.url || ''), /^(shortcuts:\/\/|https:\/\/)/i, `invalid URL scheme in links.json: ${item.url}`);
+  }
+
+  const sharedGm = new Map();
+  let mode = 'initial';
+  let fetches = 0;
+  const mockXhr = req => {
+    if (!req.url.includes('/userscripts/links.json')) {
+      req.onload({ status: 404, responseText: '' });
+      return;
+    }
+    fetches += 1;
+    if (mode === 'fail') {
+      req.onload({ status: 500, responseText: 'upstream error' });
+      return;
+    }
+    const baseLinks = committed.links.slice();
+    if (mode === 'refreshed') {
+      baseLinks.push({
+        label: 'Added Later',
+        note: 'Freshly committed shortcut',
+        url: 'shortcuts://run-shortcut?name=Added-Later',
+      });
+    }
+    const payload = {
+      links: [
+        ...baseLinks,
+        { label: 'Web Tools Home', note: 'HTTPS link', url: 'https://mehrlander.github.io/web-tools/' },
+        { label: 'Blocked XSS', note: 'Must be filtered', url: 'javascript:alert(1)' },
+      ],
+    };
+    req.onload({ status: 200, responseText: JSON.stringify(payload) });
+  };
+
+  const html = '<!doctype html><html><body><p>Hello world article body.</p></body></html>';
+  const mount1 = mountLauncherInJsdom(html, { url: 'https://antigravity.google.com/', gmStore: sharedGm, xhr: mockXhr, passGmArg: true });
+  try {
+    const shortcutsTab = mount1.root.querySelector('.deck-tab[data-slide-id="shortcuts"]');
+    assert.ok(shortcutsTab, 'Shortcuts deck tab must exist');
+    shortcutsTab.click();
+    await flush();
+    await flush();
+
+    assert.equal(fetches, 1);
+    const items1 = Array.from(mount1.root.querySelectorAll('[data-shortcut-item]'));
+    assert.equal(items1.length, committed.links.length + 1);
+    assert.equal(items1.some(a => a.textContent.includes('Blocked XSS')), false, 'javascript: links must be rejected');
+
+    for (const a of items1) {
+      const href = a.getAttribute('href');
+      if (/^shortcuts:\/\//i.test(href)) {
+        assert.equal(a.getAttribute('target'), null, `shortcuts:// anchor ${href} must omit target so Safari does not leave a blank tab`);
+      } else {
+        assert.equal(a.getAttribute('target'), '_blank', `https:// anchor ${href} should open in a new tab`);
+      }
+    }
+
+    const cached = JSON.parse(sharedGm.get('wt_shortcut_links'));
+    assert.equal(cached.length, committed.links.length + 1);
+
+    mode = 'refreshed';
+    mount1.root.querySelector('[data-shortcuts-refresh]').click();
+    await flush();
+    await flush();
+    assert.equal(fetches, 2);
+    const items2 = Array.from(mount1.root.querySelectorAll('[data-shortcut-item]'));
+    assert.equal(items2.length, committed.links.length + 2);
+    assert.ok(items2.some(a => a.textContent.includes('Added Later')));
+  } finally {
+    mount1.dom.window.close();
+  }
+
+  mode = 'fail';
+  const mount2 = mountLauncherInJsdom(html, { url: 'https://antigravity.google.com/', gmStore: sharedGm, xhr: mockXhr });
+  try {
+    mount2.root.querySelector('.deck-tab[data-slide-id="shortcuts"]').click();
+    await flush();
+    await flush();
+
+    const cachedItems = Array.from(mount2.root.querySelectorAll('[data-shortcut-item]'));
+    assert.equal(cachedItems.length, committed.links.length + 2, 'offline fallback should keep cached links visible');
+    const errEl = mount2.root.querySelector('.shortcuts-error');
+    assert.ok(errEl, 'failed refresh should show a non-fatal error banner');
+    assert.match(errEl.textContent, /Refresh failed \(showing cached\): HTTP 500/);
+  } finally {
+    mount2.dom.window.close();
+  }
+});
+
+test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a second FAB, and skips ack without real GM', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const sharedGm = new Map();
+
+  // 1. With real { gm } passed into wtLauncher on Web Tools app origin: yields FAB, syncs attribute -> GM, and confirms back.
+  const wtMount = mountLauncherInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    gmStore: sharedGm,
+    passGmArg: true,
+  });
+  try {
+    assert.equal(wtMount.window.document.getElementById('wt-launcher'), null, 'must not mount duplicate FAB on Web Tools');
+    let syncedEvents = 0;
+    wtMount.window.addEventListener('wt:bridge-synced', () => { syncedEvents += 1; });
+    wtMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+    wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
+    await flush();
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), 'https://lenovo.fixture.ts.net/');
+    assert.ok(syncedEvents >= 1);
+  } finally {
+    wtMount.dom.window.close();
+  }
+
+  // 2. Without real GM (gm = null and no window.GM): must NOT claim sync confirmation.
+  const noGmMount = mountLauncherInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+  });
+  try {
+    noGmMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+    noGmMount.window.dispatchEvent(new noGmMount.window.Event('wt:bridge-url'));
+    await flush();
+    assert.equal(noGmMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), null);
+  } finally {
+    noGmMount.dom.window.close();
+  }
+
+  // 3. Subsequent off-site page receiving only { gm } (simulating new Function isolation) reads synced Bridge URL.
+  const offSiteMount = mountLauncherInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore: sharedGm,
+    passGmArg: true,
+  });
+  try {
+    await flush();
+    assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    const trioLinks = Array.from(offSiteMount.root.querySelectorAll('.dock-trio .dock-link'));
+    assert.equal(trioLinks.length, 3, 'all three AI tools must render as labeled dock-link tiles');
+    assert.deepEqual(trioLinks.map(el => el.querySelector('span')?.textContent), ['Claude Code', 'Codex', 'Gemini']);
+  } finally {
+    offSiteMount.dom.window.close();
+  }
+});
+
+test('sidebar update banner prompts one-tap wrapper reinstall when real GM bridge is missing', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 20));
+  const currentBuild = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8').match(STAMP)[1];
+  const { dom, root } = mountLauncherInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore: null,
+    autoCheck: true,
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ launcher: { build: currentBuild } }) }),
+  });
+  try {
+    await flush();
+    const banner = root.querySelector('.stale');
+    const link = banner.querySelector('a');
+    assert.equal(banner.hidden, false);
+    assert.ok(link);
+    assert.match(link.textContent, /Wrapper update available/);
+    assert.match(link.getAttribute('href'), /\/userscripts\/launcher\.user\.js\?_=/);
+  } finally {
+    dom.window.close();
+  }
+});
+
+async function runRealStubInJsdom(html, { url = 'https://example.test/article', gmStore = new Map(), cspEvalBlock = false, fetch = null, autoCheck = false } = {}) {
+  const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
+  const stubSrc = fs.readFileSync(path.join(ROOT, 'userscripts', 'launcher.user.js'), 'utf8');
+  const stubExpr = stubSrc.slice(stubSrc.indexOf('(async () =>')).replace(/;\s*$/, '');
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
+  const { window } = dom;
+  window.CSSStyleSheet = class { replaceSync() {} };
+  window.HTMLElement.prototype.setPointerCapture = () => {};
+  window.Element.prototype.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollTo = () => {};
+  window.requestAnimationFrame = () => 0;
+  window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
+  window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
+  window.localStorage.setItem('wt_autocheck_updates', autoCheck ? 'true' : 'false');
+
+  const ctx = dom.getInternalVMContext();
+  // Simulate @require running launcher.js before the stub IIFE, with window.GM undefined.
+  vm.runInContext(bodyCode, ctx, { filename: 'launcher.js' });
+
+  const closureGm = {
+    getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
+    setValue: async (k, v) => { gmStore.set(k, v); },
+    xmlHttpRequest: () => {},
+  };
+  const fnCtor = cspEvalBlock
+    ? function BlockedFunction() {
+        throw new window.EvalError("Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script");
+      }
+    : vm.runInContext('Function', ctx);
+
+  await vm.runInContext(`(GM, Function) => (${stubExpr})`, ctx, { filename: 'launcher.user.js' })(closureGm, fnCtor);
+
+  const host = window.document.getElementById('wt-launcher');
+  const root = host ? host.shadowRoot : null;
+  if (root) {
+    const btn = root.querySelector('.btn');
+    const pd = new window.Event('pointerdown');
+    pd.clientX = 10;
+    pd.clientY = 10;
+    pd.pointerId = 1;
+    btn.dispatchEvent(pd);
+    btn.dispatchEvent(new window.Event('pointerup'));
+  }
+
+  return { dom, window, root };
+}
+
+test('real generated launcher.user.js stub passes closure GM across fresh install, cached eval, and strict CSP', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 25));
+  const realBody = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
+  const currentBuild = realBody.match(STAMP)[1];
+  const gmStore = new Map();
+
+  // 1. Fresh reinstall ignores older stale cache and still syncs Bridge URL from Web Tools app.
+  gmStore.set('wt_launcher_code', 'window.wtLauncher = () => { window.__ranStaleCache = true; };');
+  gmStore.set('wt_launcher_built', '2020-01-01T00:00:00Z');
+  const wtMount = await runRealStubInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    gmStore,
+  });
+  try {
+    assert.equal(wtMount.window.__ranStaleCache, undefined);
+    wtMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+    wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
+    await flush();
+    assert.equal(gmStore.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    wtMount.dom.window.close();
+  }
+
+  // 2. Newer cached code runs via new Function, still receives real { gm }, reads Bridge URL, and hides .stale.
+  gmStore.set('wt_launcher_code', realBody);
+  gmStore.set('wt_launcher_built', '2099-01-01T00:00:00Z');
+  const offSiteMount = await runRealStubInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore,
+    autoCheck: true,
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ launcher: { build: currentBuild } }) }),
+  });
+  try {
+    await flush();
+    assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(offSiteMount.root.querySelector('[data-gm-status]').textContent, `Active · ${currentBuild}`);
+    assert.equal(offSiteMount.root.querySelector('.stale').hidden, true);
+  } finally {
+    offSiteMount.dom.window.close();
+  }
+
+  // 3. Strict CSP EvalError preserves cached code and still mounts launcher with real GM.
+  const cspMount = await runRealStubInJsdom(`<!doctype html><html><body>
+    <a id="web-tools-link" href="https://example.test/app/">Web Tools</a>
+    <nav id="view-menu"></nav>
+    <section id="panel-now"><p>Now</p></section>
+  </body></html>`, {
+    url: 'https://lenovo.fixture.ts.net/',
+    gmStore,
+    cspEvalBlock: true,
+  });
+  try {
+    await flush();
+    assert.equal(gmStore.get('wt_launcher_code'), realBody);
+    assert.equal(cspMount.root.querySelector('[data-gm-status]').textContent, `Active · ${currentBuild}`);
+    assert.equal(cspMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    cspMount.dom.window.close();
   }
 });

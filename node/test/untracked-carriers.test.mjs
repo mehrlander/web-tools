@@ -19,7 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 // The extensions some registry or scan in this suite governs. A `.png` or a
 // `.zip` is enumerated by nothing, so leaving one untracked misleads no gate.

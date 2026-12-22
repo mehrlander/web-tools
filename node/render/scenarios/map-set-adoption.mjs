@@ -16,11 +16,11 @@
 export default async function (page) {
   const manifest = await page.evaluate(() => fetch('../../docs/portable.csv').then(r => r.text()));
   const ok = await page.evaluate((manifestText) => {
-    if (!window.Alpine || !window.__shell || !window.GH || !window.PortableAlign) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH || !window.PortableAlign) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const HUB = 'mehrlander/web-tools';
-    const REG = window.__shell.REGISTRY_REPO;
+    const REG = window.__app.REGISTRY_REPO;
     const REG_CFG = {
       repos: [
         { repo: 'mehrlander/home', icon: 'ph-house', group: 'core' },
@@ -54,7 +54,7 @@ export default async function (page) {
       return origGet.call(this, name);
     };
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, manifest);
   if (ok !== true) throw new Error('map scenario: ' + ok);

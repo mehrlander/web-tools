@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -83,6 +83,23 @@ test('the store is found by the declaration on main, whatever branch the checkou
   git(path.join(root, 'store'), 'rm', '-rqf', '.');
   const r = spawnSync('python3', [NOTE, 'show', 'mehrlander/web-tools#803'],
     { env: { ...ENV, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Merged cleanly\./);
+});
+
+test('from a folder inside a checkout, the store is found beside the checkout holding the script', () => {
+  // The snag notes-store-search-from-the-skill-folder: findings.py run from
+  // skills/tend, with the store checked out beside web-tools.
+  const estate = path.join(tmp, 'estate');
+  const tools = path.join(estate, 'web-tools');
+  mkdirSync(path.join(tools, 'skills', 'notes'), { recursive: true });
+  mkdirSync(path.join(tools, 'skills', 'tend'), { recursive: true });
+  git(tools, 'init', '-q');
+  copyFileSync(NOTE, path.join(tools, 'skills', 'notes', 'note.py'));
+  git(estate, 'clone', '-q', path.join(tmp, 'origin.git'), 'store');
+  const { CLAUDE_PROJECT_DIR, ...env } = ENV;
+  const r = spawnSync('python3', [path.join(tools, 'skills', 'notes', 'note.py'), 'show', 'mehrlander/web-tools#803'],
+    { cwd: path.join(tools, 'skills', 'tend'), env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Merged cleanly\./);
 });
@@ -168,4 +185,14 @@ test('a note may vote, withdraw writes an empty vote, and anything else is refus
   assert.equal(run('add', about, 'Taken back.', '--author', 'gemini', '--vote', 'withdraw').status, 0);
   assert.equal(onMain().at(-1).vote, '', 'withdraw is the empty vote, as in the Text collection');
   assert.notEqual(run('add', about, 'x', '--author', 'gemini', '--vote', 'agrees').status, 0);
+});
+
+test('a note may be marked a run note, and no other kind', () => {
+  const about = 'mehrlander/web-tools:programs/sessions/README.md';
+  const r = run('add', about, 'Run of today: nothing moved.', '--author', 'claude:abc', '--kind', 'run');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(onMain().at(-1).kind, 'run');
+  assert.equal(run('add', about, 'Talk.', '--author', 'claude:abc').status, 0);
+  assert.equal('kind' in onMain().at(-1), false, 'unmarked, a note has no kind');
+  assert.notEqual(run('add', about, 'x', '--author', 'claude:abc', '--kind', 'chat').status, 0);
 });

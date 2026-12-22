@@ -1,0 +1,182 @@
+// The matter store (inquiry matters-gz4meg): the `matter/1` schema as
+// kits/matters.js checks it and skills/documentation/matters.py writes it,
+// every file in a sibling web-tools-private checkout's matters/ where one is
+// present, and doc-release.py's hold, matters and close against a throwaway
+// store.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { makeWindow } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
+
+const { window } = makeWindow();
+window.eval(readFileSync(join(repoRoot, 'lib/kits/matters.js'), 'utf8'));
+// The kit runs in the jsdom window's realm: its arrays are copied into this
+// one before a deep comparison.
+const K = window.Matters, J = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
+const M = { check: (o) => J(K.check(o)), edits: (m, r) => J(K.edits(m, r)), href: K.href,
+  byRelease: (ms) => new Map([...K.byRelease(ms)].map(([k, v]) => [k, [...v].map((x) => ({ matter: x.matter, edits: J(x.edits) }))])) };
+const SCRIPT = join(repoRoot, 'skills/documentation/doc-release.py');
+const MATTERS_PY = join(repoRoot, 'skills/documentation/matters.py');
+
+const GOOD = {
+  schema: 'matter/1', id: 'guide-intro-a1b2c3', title: 'Guide intro', why: 'The guide opens with a vague sentence.',
+  status: 'open', created: '2026-12-15T00:00:00+00:00', updated: '2026-12-15T00:00:00+00:00',
+  releases: [{ id: 'abcd1234-guide', edits: [1, 3] }, { id: 'abcd1234-new-doc' }], sessions: ['abcd1234'],
+};
+const BAD = [
+  ['no why', { ...GOOD, why: '' }, /why is one sentence/],
+  ['an unknown status', { ...GOOD, status: 'held' }, /status is open, released or dropped/],
+  ['no release', { ...GOOD, releases: [] }, /releases names at least one release/],
+  ['unsorted edits', { ...GOOD, releases: [{ id: 'abcd1234-guide', edits: [3, 1] }] }, /sorted list of edit numbers/],
+  ['a long session id', { ...GOOD, sessions: ['abcd12345'] }, /eight-hex/],
+  ['drafted false', { ...GOOD, drafted: false }, /drafted is true or absent/],
+  ['a need on itself', { ...GOOD, needs: [GOOD.id] }, /needs is a list of other matters/],
+  ['an unknown link', { ...GOOD, links: { pr: 'x' } }, /links holds inquiry/],
+];
+
+// matters.py's errors() on each object, one Python run.
+const pyErrors = (objs) => JSON.parse(execFileSync('python3', ['-B', '-c', `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("matters", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(json.dumps([m.errors(o) for o in json.load(sys.stdin)]))`, MATTERS_PY], { input: JSON.stringify(objs), encoding: 'utf8' }));
+
+test('the kit and matters.py accept a valid matter and refuse each fault with the same words', () => {
+  assert.deepEqual(M.check(GOOD), []);
+  const py = pyErrors([GOOD, ...BAD.map(([, o]) => o)]);
+  assert.deepEqual(py[0], []);
+  BAD.forEach(([name, o, re], i) => {
+    assert.match(M.check(o).join('; '), re, name);
+    assert.deepEqual(py[i + 1], M.check(o), `${name}: the two checks agree`);
+  });
+});
+
+test('byRelease and edits read which edits of a release each matter covers', () => {
+  const other = { ...GOOD, id: 'other-zzzzzz', releases: [{ id: 'abcd1234-guide', edits: [2] }] };
+  const map = M.byRelease([GOOD, other]);
+  assert.deepEqual(map.get('abcd1234-guide').map((x) => [x.matter.id, x.edits]), [['guide-intro-a1b2c3', [1, 3]], ['other-zzzzzz', [2]]]);
+  assert.equal(map.get('abcd1234-new-doc')[0].edits, null, 'a whole release');
+  assert.deepEqual(M.edits(GOOD, 'abcd1234-guide'), [1, 3]);
+  assert.equal(M.edits(GOOD, 'abcd1234-new-doc'), null);
+  assert.deepEqual(M.edits(GOOD, 'nope0000-x'), []);
+  assert.match(M.href(GOOD), /\?view=docs&group=matter&matter=guide-intro-a1b2c3$/);
+});
+
+// The live store, where this workspace has the registry checked out beside
+// this repo; skipped elsewhere (CI has no private checkout).
+const LIVE = join(dirname(repoRoot), 'web-tools-private', 'matters');
+test('every matter in the sibling web-tools-private checkout is valid and names a release that exists', { skip: !existsSync(LIVE) && 'no sibling web-tools-private/matters' }, () => {
+  const rels = join(dirname(LIVE), 'doc-releases');
+  for (const f of readdirSync(LIVE).filter((n) => n.endsWith('.json'))) {
+    const m = JSON.parse(readFileSync(join(LIVE, f), 'utf8'));
+    assert.deepEqual(M.check(m), [], f);
+    assert.equal(m.id + '.json', f, `${f}: the file is named by its id`);
+    for (const x of m.releases) assert.ok(existsSync(join(rels, x.id + '.json')), `${f}: release ${x.id} exists`);
+  }
+});
+
+// A throwaway store and document repo, as doc-release-script.test.mjs builds them.
+const ENV = { ...process.env, DOC_DRAFTS_LOCAL: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
+const git = (cwd, ...a) => execFileSync('git', ['-c', 'gc.auto=0', '-C', cwd, ...a], { env: ENV, encoding: 'utf8' });
+function initRepo(box, name, files) {
+  const origin = join(box, name + '.git'), work = join(box, name);
+  mkdirSync(origin, { recursive: true });
+  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  git(box, 'clone', '-q', origin, work);
+  git(work, 'checkout', '-q', '-b', 'main');
+  for (const [p, body] of Object.entries(files)) { mkdirSync(join(work, dirname(p)), { recursive: true }); writeFileSync(join(work, p), body); }
+  git(work, 'add', '-A'); git(work, 'commit', '-qm', 'seed'); git(work, 'push', '-q', 'origin', 'main');
+  return work;
+}
+
+test('hold requires a matter, writes it to matters/ in the same commit, matters lists it, a second hold joins it, close settles it', () => {
+  const box = mkdtempSync(join(tmpdir(), 'matters-'));
+  try {
+    const store = initRepo(box, 'store', { '.web-tools.json': JSON.stringify({ 'doc-releases': 'doc-releases' }), 'doc-releases/.keep': '' });
+    const repo = initRepo(box, 'widget', { 'docs/a.md': '# A\n\nOne.\n\nTwo.\n', 'docs/b.md': '# B\n\nThree.\n' });
+    const S = ['--store', join(store, 'doc-releases')];
+    const run = (args) => spawnSync('python3', ['-B', SCRIPT, ...args], { cwd: repo, env: ENV, encoding: 'utf8' });
+    const draft = (file, text, session, slug) => {
+      writeFileSync(join(repo, file), text);
+      const out = join(box, slug + '.json');
+      assert.equal(run(['draft', join(repo, file), '--session', session, '--slug', slug, '--summary', 'Tighten', '-o', out]).status, 0);
+      const spans = run(['review', out, join(repo, file), '--spans']);
+      const report = join(box, slug + '.txt');
+      writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
+      assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      git(repo, 'checkout', '--', file);
+      return out;
+    };
+    const fileAt = (p) => JSON.parse(git(store, 'show', 'origin/main:' + p));
+    const d1 = draft('docs/a.md', '# A\n\nOne, said plainly.\n\nTwo, said plainly.\n', 'aaaa1111', 'a-plain');
+
+    let r = run(['hold', d1, ...S]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /every held edit belongs to a matter/);
+    r = run(['hold', d1, ...S, '--new-matter', 'Plain openings']);
+    assert.equal(r.status, 1, 'a new matter without its why');
+    assert.match(r.stderr, /--matter-why/);
+    r = run(['hold', d1, ...S, '--matter', 'no-such-matter']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /no matter no-such-matter in the store/);
+    assert.equal(git(store, 'ls-remote', 'origin', 'main').split('\t')[0], git(store, 'rev-parse', 'origin/main').trim(), 'a refusal writes nothing');
+
+    r = run(['hold', d1, ...S, '--new-matter', 'Plain openings', '--matter-why', 'Each document opens on a sentence a newcomer can follow.']);
+    assert.equal(r.status, 0, r.stderr);
+    const mid = r.stdout.match(/^Matter: (plain-openings-[a-z0-9]{6}) \(open\)/m)?.[1];
+    assert.ok(mid, r.stdout);
+    git(store, 'fetch', '-q', 'origin');
+    assert.match(git(store, 'log', '-1', '--format=%s', 'origin/main'), new RegExp('doc hold aaaa1111-a-plain: held; matter ' + mid));
+    let m = fileAt(`matters/${mid}.json`);
+    assert.deepEqual(M.check(m), []);
+    assert.deepEqual(m.releases, [{ id: 'aaaa1111-a-plain', edits: [1, 2] }]);
+    assert.deepEqual(m.sessions, ['aaaa1111']);
+    const rec = fileAt('doc-releases/aaaa1111-a-plain.json');
+    assert.deepEqual(rec.matters, [{ id: mid, title: 'Plain openings', covers: [{ edit: 1 }, { edit: 2 }] }]);
+
+    const listed = run(['matters', ...S]);
+    assert.equal(listed.status, 0, listed.stderr);
+    assert.match(listed.stdout, new RegExp(`^${mid} \\[open, 1 doc\\(s\\), 2 edit\\(s\\)\\] Plain openings\\n    Each document`, 'm'));
+
+    const d2 = draft('docs/b.md', '# B\n\nThree, said plainly.\n', 'bbbb2222', 'b-plain');
+    r = run(['hold', d2, ...S, '--matter', mid]);
+    assert.equal(r.status, 0, r.stderr);
+    git(store, 'fetch', '-q', 'origin');
+    m = fileAt(`matters/${mid}.json`);
+    assert.deepEqual(m.releases.map((x) => x.id), ['aaaa1111-a-plain', 'bbbb2222-b-plain']);
+    assert.deepEqual(m.sessions, ['aaaa1111', 'bbbb2222']);
+
+    assert.equal(run(['close', 'aaaa1111-a-plain', 'released', ...S]).status, 0);
+    git(store, 'fetch', '-q', 'origin');
+    assert.equal(fileAt(`matters/${mid}.json`).status, 'open', 'still open while b is held');
+    r = run(['close', 'bbbb2222-b-plain', 'Dropped', ...S]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`Matter: ${mid} is now released`));
+    git(store, 'fetch', '-q', 'origin');
+    assert.equal(fileAt(`matters/${mid}.json`).status, 'released');
+    assert.match(run(['matters', ...S]).stdout, /no open matter/);
+    r = run(['hold', d2, ...S, '--matter', mid]);
+    assert.equal(r.status, 1, 'a released matter takes no more edits');
+    assert.match(r.stderr, new RegExp(`matter ${mid} is released`));
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+// The floor panel's Matters tab does not scroll as a whole page: the page box
+// (lib/alpineComponents/fab.js, FLOOR_PART_PAGE) is a bounded column that
+// hides its overflow, and the list (lib/alpineComponents/floor-matters.js)
+// alone scrolls in the height its head leaves.
+test('the Matters tab scrolls its list inside a bounded page, never the page itself', () => {
+  const src = readFileSync(join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
+  const page = src.match(/FLOOR_PART_PAGE\('matters', '([^']+)'/)?.[1];
+  assert.ok(page, 'the page is on the track');
+  const cls = page.split(/\s+/);
+  for (const c of ['h-full', 'flex', 'flex-col', 'overflow-hidden']) assert.ok(cls.includes(c), `the page carries ${c}`);
+  assert.ok(!cls.some((c) => c.startsWith('overflow-y-')), 'the page itself does not scroll');
+  const part = readFileSync(join(repoRoot, 'lib/alpineComponents/floor-matters.js'), 'utf8');
+  const list = part.match(/<ul [^>]*data-fab-matters-list[^>]*>/s)?.[0];
+  const lc = list.match(/class="([^"]+)"/)[1].split(/\s+/);
+  for (const c of ['flex-1', 'min-h-0', 'overflow-y-auto']) assert.ok(lc.includes(c), `the list carries ${c}`);
+});

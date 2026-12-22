@@ -1,4 +1,4 @@
-// alpineComponents/estate.js and app/index.html: the Lists view's tabs. Every
+// alpineComponents/lists-view.js and app/index.html: the Lists view's tabs. Every
 // list is a tab and one is open at a time; the open one is the shell's
 // listsTab, stamped as &tab=, and the estate draws listOpen. Driven over a
 // fake GH and a stubbed shell for the estate's side; the shell's route row is
@@ -38,12 +38,12 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -60,7 +60,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/lists.js',
   'lib/kits/notes.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -69,7 +69,7 @@ const json = (v) => JSON.stringify(v);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 async function seed(extra = {}) {
-  window.__shell.listsTab = 'to-do';
+  window.__app.listsTab = 'to-do';
   data.createdNew = false;
   FILES = {
     'lists/to-do.json': json({ items: [
@@ -106,12 +106,12 @@ test('the tabs run To-do, Jot, Pin, Snag, Ping and Note, then the created lists 
 
 test('a key no list answers to opens To-do, but not while the created lists are still read', async () => {
   await seed();
-  window.__shell.listsTab = 'nope';
+  window.__app.listsTab = 'nope';
   assert.equal(data.listOpen, 'to-do');
   data.createdLoading = true;
   assert.equal(data.listOpen, 'nope', 'a link to a created list does not flash To-do first');
   data.createdLoading = false;
-  window.__shell.listsTab = 'aphorisms';
+  window.__app.listsTab = 'aphorisms';
   assert.equal(data.listOpen, 'aphorisms');
   assert.equal(data.listIsCreated, true);
   assert.equal(data.createdList.title, 'Aphorisms');
@@ -126,14 +126,14 @@ test('a created list named like a built-in tab takes -list, and a hand-named fil
   assert.ok(keys.includes('ping-list'));
   assert.equal(keys.filter(k => k === 'ping').length, 1, 'the built-in Ping keeps its key');
   assert.ok(keys.includes('my-reading'));
-  window.__shell.listsTab = 'my-reading';
+  window.__app.listsTab = 'my-reading';
   assert.equal(data.createdPick, 'lists/My_Reading.json');
 });
 
 test("a row's note button opens the Note tab on that item", async () => {
   await seed();
   data.noteOn('lists/to-do.json', { id: 't2' });
-  assert.equal(window.__shell.listsTab, 'note');
+  assert.equal(window.__app.listsTab, 'note');
   assert.equal(data.noteAbout, REGISTRY + ':lists/to-do.json#t2');
 });
 
@@ -143,7 +143,7 @@ test('picking a tab closes the new-list form', async () => {
   assert.equal(data.createdNew, true);
   data.goList('snag');
   assert.equal(data.createdNew, false);
-  assert.equal(window.__shell.listsTab, 'snag');
+  assert.equal(window.__app.listsTab, 'snag');
 });
 
 test("Snag's tab reads how many match while the add box filters", async () => {
@@ -175,4 +175,13 @@ test('the key is a slug, and a bare goLists keeps the open list', () => {
   for (const ok of ['to-do', 'snag', 'useful-words', 'ping-list']) assert.ok(re.test(ok), ok);
   for (const bad of ['', 'Snag', '../x', 'a b', '-lead']) assert.ok(!re.test(bad), JSON.stringify(bad));
   assert.match(shell, /goLists\(tab\)\{\n\s+if \(tab !== undefined\) this\.listsTab = LISTS_TAB\.test\(tab\) \? tab : LISTS_HOME;/);
+});
+
+test('a link by a renamed list\'s old file name opens it, by its header\'s formerly', async () => {
+  await seed({ 'lists/invocations.json': json({ title: 'Invocations', formerly: ['lists/acronyms.json'], items: [] }) });
+  window.__app.listsTab = 'acronyms';
+  assert.equal(data.listOpen, 'invocations');
+  assert.equal(data.createdList.title, 'Invocations');
+  window.__app.listsTab = 'nope';
+  assert.equal(data.listOpen, 'to-do', 'a key no list ever had still opens To-do');
 });

@@ -16,9 +16,9 @@
 // carries the application pills. Nothing private reaches a public shot.
 export default async function (page) {
   const ok = await page.evaluate(async () => {
-    if (!window.Alpine || !window.__shell) return 'no shell';
+    if (!window.Alpine || !window.__app) return 'no shell';
     window.TOKEN = 'stand-in-token';
-    const shell = window.__shell;
+    const shell = window.__app;
     const store = window.Alpine.store('browser');
     const P = 'wps';
     const MANIFEST = { projects: [{ path: P, label: 'wps', powershellOutpost: P + '/data/outpost.json' }] };

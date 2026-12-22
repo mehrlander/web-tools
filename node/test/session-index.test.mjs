@@ -21,14 +21,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { pathToFileURL } from 'node:url';
+import { repoRoot } from '../repo-root.mjs';
 
 // The reply prints go through gh-api.js's base64 codec, as every caller has it.
-const { default: GH } = await import(path.join(repoRoot, 'lib/gh-api.js'));
+const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const window = { GH };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(window);
 const X = window.SessionIndex;
 const set = (s) => [...s].sort();
+
+test('technical child inputs do not duplicate parent conversation search results', () => {
+  const record = { format: 'local-conversation/2', kind: 'guardian_review', opening_ask: 'copiedhistory',
+    prompts: [{ text: 'copiedhistory privatepreference' }], replies: [{ text: 'Review verdict' }],
+    source_items: [{ data: { text: 'nativepayload' } }] };
+  assert.equal(X.docText(record), 'Review verdict');
+  assert.equal(X.docText({ ...record, kind: 'subagent' }), 'Review verdict');
+  assert.match(X.docText({ ...record, kind: 'unknown' }), /copiedhistory/);
+  const user = { ...record, kind: 'user', opening_ask: '', prompts: [{ origin: 'harness', text: 'machinetext' }, { text: 'Owner question' }] };
+  assert.equal(X.docText(user), 'Owner question\nReview verdict');
+});
 
 test('a compound is a term, and so is every part of it', () => {
   const t = X.tokens('Read lib/kits/estate-search.js and ROW_V today');
@@ -248,4 +260,54 @@ test('a short reply keeps every run, and a long one keeps its first and last', (
 test('reply words ignore Markdown, punctuation, case and a link\'s address', () => {
   assert.deepEqual(X.printWords('**Bold**, `code` and a [link](https://x.y/z?q=1).'),
     ['bold', 'code', 'and', 'a', 'link']);
+});
+
+// ── Filing by turn month ───────────────────────────────────────────────────
+
+test('turns are filed under the month they were said, and the months joined are docText', () => {
+  const r = {
+    opening_ask: 'open the work',
+    prompts: [{ at: '2026-11-30T23:00:00Z', text: 'november prompt' },
+              { at: '2026-12-02T10:00:00Z', text: 'december prompt' },
+              { at: '2026-12-02T10:05:00Z', text: 'scaffold', origin: { kind: 'system' } },
+              { text: 'unstamped prompt' }],
+    replies: [{ at: '2026-12-02T10:01:00Z', text: 'a december reply with five words' }],
+  };
+  const by = X.turnsByMonth(r, '2026-10');
+  assert.deepEqual(Object.keys(by).sort(), ['2026-11', '2026-12']);
+  // The opening ask and an unstamped turn go to the first stamped prompt's month.
+  assert.equal(by['2026-11'].text, 'open the work\nnovember prompt\nunstamped prompt');
+  assert.deepEqual([by['2026-11'].prompts, by['2026-11'].replies, by['2026-11'].words], [2, 0, 7]);
+  assert.deepEqual([by['2026-12'].prompts, by['2026-12'].replies, by['2026-12'].words], [1, 1, 8]);
+  assert.ok(!by['2026-12'].text.includes('scaffold'), 'a technical prompt is not prose');
+  const joined = new Set(Object.values(by).flatMap(e => [...X.tokens(e.text)]));
+  assert.deepEqual([...joined].sort(), [...X.tokens(X.docText(r))].sort());
+});
+
+test('a record with no stamps files under the start month the caller passes', () => {
+  assert.deepEqual(Object.keys(X.turnsByMonth({ opening_ask: 'hello there' }, '2026-07')), ['2026-07']);
+  assert.deepEqual(X.turnsByMonth({}, '2026-07'), {}, 'no prose, no entry');
+});
+
+test('a session shard carries counts beside its docs, and a merge keeps them', () => {
+  const a = X.buildShard({ b: new Set(['x']), a: new Set(['y']) }, { a: [1, 2, 3], b: [4, 5, 6] });
+  assert.equal(a.v, X.TURN_V);
+  assert.deepEqual(a.docs, ['a', 'b']);
+  assert.deepEqual(a.n, [[1, 2, 3], [4, 5, 6]]);
+  const m = X.mergeShard(a, { c: new Set(['z']) }, ['a', 'c'], { c: [7, 8, 9] });
+  assert.deepEqual(m.docs, ['a', 'c']);
+  assert.deepEqual(m.n, [[1, 2, 3], [7, 8, 9]]);
+  // Without counts the encoding is the plain one the content index shares.
+  assert.deepEqual(X.buildShard({ a: new Set(['y']) }), { v: X.SHARD_V, docs: ['a'], post: { y: [0] } });
+  assert.ok(!X.shardText(a).includes('\n'), 'a shard is committed compact');
+});
+
+test('the reach summary sums a month from its shard and keeps a lane the pass did not read', () => {
+  const shard = X.buildShard({ a: new Set(['x']), b: new Set(['x']) }, { a: [1, 2, 30], b: [3, 4, 50] });
+  assert.deepEqual(X.reachMonth(shard, 999), { sessions: 2, prompts: 4, replies: 6, words: 80, bytes: 999 });
+  const prev = X.buildReach(null, { chats: { months: { '2026-01': { chats: 5, bytes: 10, sha: 's' } } } }, 't0');
+  const next = X.buildReach(prev, { sessions: { months: { '2026-12': X.reachMonth(shard, 1), '2026-11': X.reachMonth(shard, 2) } }, chats: null }, 't1');
+  assert.deepEqual(Object.keys(next.lanes.sessions.months), ['2026-11', '2026-12'], 'months sorted');
+  assert.deepEqual(next.lanes.chats, prev.lanes.chats, 'a lane read as null carries over');
+  assert.equal(X.reachChanged(next, { ...next, generatedAt: 't2' }), false, 'the clock alone is not a change');
 });

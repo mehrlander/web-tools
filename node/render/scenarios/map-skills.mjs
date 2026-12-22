@@ -20,7 +20,7 @@ export default async function (page) {
   const manifest = await page.evaluate(() => fetch('../../skills/manifest.csv').then(r => r.text()));
   const portable = await page.evaluate(() => fetch('../../docs/portable.csv').then(r => r.text()));
   const ok = await page.evaluate(([manifestText, portableText]) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const CONFIGS = { repos: {
@@ -45,7 +45,7 @@ export default async function (page) {
       return origGet.call(this, name);
     };
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, [manifest, portable]);
   if (ok !== true) throw new Error('map-skills scenario: ' + ok);

@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 // chat-render.js hangs itself on `window` and touches the DOM only inside the
 // render functions, so a stub window reaches parse() and exchanges() without

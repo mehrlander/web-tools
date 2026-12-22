@@ -60,7 +60,7 @@ export default async (page) => {
   if (!box) throw new Error('no topic line for ' + id);
   // A hover where the page can hover, a tap where it cannot: the two routes a
   // reader has into the card.
-  const fine = await page.evaluate(() => !!window.__shell?.finePointer);
+  const fine = await page.evaluate(() => !!window.__app?.finePointer);
   if (fine) await page.mouse.move(box.x, box.y);
   else await page.mouse.click(box.x, box.y);
   await page.waitForTimeout(900);

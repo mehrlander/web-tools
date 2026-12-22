@@ -12,7 +12,7 @@ const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-window.__shell = Alpine.reactive({ mapTab: 'watch', _authState: 'auth', hasToken(){ return true; } });
+window.__app = Alpine.reactive({ mapTab: 'watch', _authState: 'auth', hasToken(){ return true; } });
 window.history.replaceState({}, '', '?view=map&tab=watch');
 window.TOKEN = 'fixture';
 const triggers = `id,machine,path,starts
@@ -33,7 +33,7 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('map'), data = Alpine.$data(el);

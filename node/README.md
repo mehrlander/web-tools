@@ -53,7 +53,7 @@ contract that makes all of this possible is in [`../docs/loader.md`](../docs/loa
 |---|---|
 | `npm run setup` | Configure this checkout's committed Git hooks and registry CSV merge driver, install usable development dependencies without a Playwright browser, and finish by checking readiness. Safe to repeat; never regenerates tracked artifacts. `node node/checkout-setup.mjs` is the dependency-free bootstrap when npm itself cannot start; Windows PowerShell can use `npm.cmd run setup` to bypass a broken `.ps1` shim. |
 | `npm run ready` | Read-only checkout diagnosis: effective hook paths, merge-driver configuration and attributes, required runtimes, and npm's installed dependency metadata. Works for ordinary clones and linked worktrees without assuming `.git` is a directory. |
-| `npm run artifacts:refresh` | Run every commit rule whose `repair` is `yes` over the whole tree, in order, staging what each writes (see [The refresh model](#the-refresh-model)). If verification names a generated file no rule writes, run the command it names. |
+| `npm run artifacts:refresh` | Run every commit rule whose `repair` is `yes` over the whole tree, dependent rules in file order, staging what each writes (see [The refresh model](#the-refresh-model)). If verification names a generated file no rule writes, run the command it names. |
 | `npm run build`, `generate`, `package`, `check` | Run one kind of commit rule over the whole tree, as `artifacts:refresh` does for every kind. |
 | `npm test` | Run the unit/logic suite under [`test/`](test/) with Node's built-in runner: kit behavior, a registration smoke test across every kit, and jsdom + real-Alpine component logic tests. Offline; third-party libs come vendored from `node_modules`. |
 | `npm run preview <page>` | **Logic** render under jsdom: runs the full `gh.load` chain, mounts Alpine, reports which `x-data` containers mounted + their state. No pixels; how it rewrites the page is in [`testing.md`](../docs/environment/testing.md). |
@@ -265,17 +265,11 @@ Generated files are refreshed in three places:
   per session, as root `CLAUDE.md` says under
   [Per-session refresh: thumbnails](../CLAUDE.md#per-session-refresh-thumbnails).
 
-**Deterministic generated files are committed with their source.**
-[`.githooks/pre-commit`](../.githooks/pre-commit) runs
-[`build/commit-rules.mjs`](build/commit-rules.mjs) over the rules in
-[`docs/commit-rules.csv`](../docs/commit-rules.csv). A rule is a Make rule:
-sources, a command, outputs. In file order, each rule whose sources have a
-pending change runs its command and, when the command succeeds, stages its
-outputs. A failed command or a missing output prints a warning, and the commit
-proceeds. A rule's `kind` is `build` (a built script under `dist/` or
-`console/`), `generate` (a catalog, registry or index), `package` (a copy a
-plugin ships) or `check` (a warning that writes nothing, printed when its
-command exits nonzero).
+**Deterministic generated files are committed with their source.** [`.githooks/pre-commit`](../.githooks/pre-commit) runs [`build/commit-rules.mjs`](build/commit-rules.mjs) over the rules in [`docs/commit-rules.csv`](../docs/commit-rules.csv). A rule is a Make rule: sources, a command, outputs. Each rule whose sources have a pending change runs its command and, when the command succeeds, stages its outputs. A failed command or a missing output prints a warning, and the commit proceeds.
+
+Rules run at the same time unless one depends on another. A later rule waits for an earlier one in three cases: either rule writes a file the other's command reads, both write the same file, or either declares no sources. A command reads the sources of every rule that runs it. Two checks never wait for each other. A dependent rule sees the files it would see if every rule ran one at a time in file order. Warnings print in file order.
+
+A rule's `kind` is `build` (a built script under `dist/` or `console/`), `generate` (a catalog, registry or index), `package` (a copy a plugin ships) or `check` (a warning that writes nothing, printed when its command exits nonzero).
 
 Most generated files are written whole. Four are not:
 [`docs/docs.csv`](../docs/docs.csv), [`docs/harness.csv`](../docs/harness.csv),
@@ -284,14 +278,7 @@ Most generated files are written whole. Four are not:
 for the fields or rows a generator writes. Edit a row freely and leave those
 fields alone.
 
-**A rule that writes a file runs before any rule that measures it.** `docs-reach`
-writes the word count of every `docs/` file into `docs/docs.csv`. Each rule that
-writes under `docs/` comes before it. `docs/README.md` is generated from
-`docs/docs.csv` and is also a row in it. After `docs-readme` rewrites it,
-`docs-reach-again` runs `docs-reach` once more. `csv-census` measures the staged
-bytes of every CSV and comes after every rule that writes one. A word count
-written too early fails [`docs-registry.test.mjs`](test/docs-registry.test.mjs) in
-CI.
+**A rule that writes a file comes before any rule that measures it.** `docs-reach` writes the word count of every `docs/` file into `docs/docs.csv`. Each rule that writes under `docs/` comes before it. `docs/README.md` is generated from `docs/docs.csv` and is also a row in it. After `docs-readme` rewrites it, `docs-reach-again` runs `docs-reach` once more. `csv-census` measures the staged bytes of every CSV and comes after every rule that writes one. A word count written too early fails [`docs-registry.test.mjs`](test/docs-registry.test.mjs) in CI.
 
 Every generator is byte-deterministic: a commit whose sources did not change
 gets identical generated files back. The suite tests determinism directly.

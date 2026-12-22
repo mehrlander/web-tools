@@ -111,7 +111,7 @@ const shell = {
   goSessions() { this.view = 'sessions'; },
   goLists() { this.view = 'lists'; },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -371,7 +371,7 @@ test('the token headline is output, not the cache reads that dwarf it', () => {
 });
 
 test('the finder\'s open-session event opens the shared brief with the submitted query', async () => {
-  const shellStub = window.__shell;
+  const shellStub = window.__app;
   shellStub.goSessions = () => { shellStub._wentSessions = true; };
   seed([rec()]);
   const mount = data.mountSessionDeck;
@@ -622,7 +622,7 @@ test('a spinner only while a crawl is actually running', () => {
   const V = window.RepoSessionsCache.ROW_V;
   const behind = statesRow([], { v: V - 1 });
   const current = statesRow([]);
-  const shellObj = window.__shell;
+  const shellObj = window.__app;
   shellObj.sessionsRefreshing = false;
   assert.equal(data.sessionStateSpinning(behind), false, 'nothing in flight, no spinner');
   shellObj.sessionsRefreshing = true;
@@ -1319,6 +1319,9 @@ test('a handed document lands without a read', async () => {
   };
   await data.loadSessions(reg());
   assert.equal(data.sessionsGeneratedAt, '2026-08-05T10:00:00Z');
+  // The topics read loadSessions starts beside it asks for the rollup's sha
+  // before its body, so its body read can land a tick later; let it settle.
+  await new Promise(r => setTimeout(r, 0));
 
   GETS = [];
   await data.reloadSessions({
@@ -1383,11 +1386,11 @@ test('a captured path resolves to the owner and the branch the session was on', 
 test('a checkout the session did not name falls back to the default branch', () => {
   // The merged case: the row lists one checkout and the path names another the
   // estate still knows. Reading it at the default beats not linking it.
-  data.entries = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
-  data.activity = { 'mehrlander/home': { defaultBranch: 'main' } };
+  data.entries = [{ repo: 'mehrlander/web-tools' }, { repo: 'example/home' }];
+  data.activity = { 'example/home': { defaultBranch: 'main' } };
   const row = window.RepoSessionsCache.summarize(rec(), 'x');
   assert.equal(data.sessionFileUrl(row, 'home/b.md'),
-    'https://github.com/mehrlander/home/blob/main/b.md');
+    'https://github.com/example/home/blob/main/b.md');
 });
 
 test('an unresolvable checkout yields no link rather than a guessed one', () => {
@@ -1902,7 +1905,7 @@ function seedLaunched() {
 const shownMarks = () => [...window.document.querySelectorAll('[data-session-launched-mark]')]
   .filter(el => el.style.display !== 'none');
 
-test('a launched session is labelled in the List, and every session shows by default', async () => {
+test('a launched session is labelled in the Cards layout, and every session shows by default', async () => {
   seedLaunched();
   await Alpine.nextTick();
   assert.equal(data.sessionNodes.length, 5, 'none is left out by default');
@@ -1946,12 +1949,14 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
     assert.deepEqual(reposRows(), ['own00001', 'own00002'], 'home no longer counts the batches');
     assert.equal(data.countsClosingStates.total, 2);
 
-    // The Table at the session grain is built off the same rows.
+    // The Table at the session grain is built off the same nodes, the stub
+    // as a marked row of its own.
     data.sessionTab = 'table';
-    assert.deepEqual(plain(data.grainRows.map(r => r.id).sort()), ['own00001', 'own00002']);
-    // At the branch grain the rows are branches, so the chips stand down.
-    data.sessionGrain = 'branch';
-    assert.equal(data.showLaunchedChips, false);
+    assert.deepEqual(plain(data.grainRows.map(r => r.id)), plain(data.sessionNodes.map(n => n.id)));
+    assert.equal(data.grainRows.filter(r => r.stub).length, 1, 'the stub rides along, marked');
+    // And at the pair grain, whose rows are sessions too, the chips stay.
+    data.sessionGrain = 'edge';
+    assert.equal(data.showLaunchedChips, true);
     data.sessionGrain = 'session';
 
     data.sessionLaunched = '';

@@ -9,9 +9,9 @@ const PLAN_SCHEMA = 'web-tools-test-selection/1';
 const shaPattern = /^(?:[a-f\d]{40}|[a-f\d]{64})$/i;
 const broadPaths = new Set([
   'package.json', 'package-lock.json', 'npm-shrinkwrap.json', '.npmrc',
-  '.node-version', '.nvmrc', '.web-tools.json',
+  '.node-version', '.nvmrc',
   'node/test/bootstrap.mjs', 'node/test/runtime-command.cjs',
-  'node/repo-root.mjs', 'docs/tests-authored.csv',
+  'node/repo-root.mjs',
 ]);
 
 function relativePath(value, directory = false) {
@@ -29,7 +29,7 @@ function nodeVersion(value) {
 
 function broadChange(value) {
   return broadPaths.has(value) || value.startsWith('node/testing/') ||
-    value.startsWith('.github/') || value.startsWith('.githooks/') ||
+    value === '.github/workflows/test.yml' || value.startsWith('.githooks/') ||
     /(?:^|\/)(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|\.npmrc)$/.test(value) ||
     /(?:^|\/)[^/]+\.config\.(?:[cm]?js|json|ts)$/.test(value);
 }

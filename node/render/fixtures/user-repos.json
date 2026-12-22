@@ -1,12 +1,12 @@
 [
  {
-  "full_name": "mehrlander/fn-data",
+  "full_name": "example/fn-data",
   "name": "fn-data",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-07-30T00:13:39Z",
-  "html_url": "https://github.com/mehrlander/fn-data"
+  "html_url": "https://github.com/example/fn-data"
  },
  {
   "full_name": "mehrlander/web-tools",
@@ -18,22 +18,22 @@
   "html_url": "https://github.com/mehrlander/web-tools"
  },
  {
-  "full_name": "mehrlander/home",
+  "full_name": "example/home",
   "name": "home",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-07-30T00:03:15Z",
-  "html_url": "https://github.com/mehrlander/home"
+  "html_url": "https://github.com/example/home"
  },
  {
-  "full_name": "mehrlander/web-tools-private",
+  "full_name": "example/web-tools-private",
   "name": "web-tools-private",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-07-29T23:17:44Z",
-  "html_url": "https://github.com/mehrlander/web-tools-private"
+  "html_url": "https://github.com/example/web-tools-private"
  },
  {
   "full_name": "mehrlander/wa-bills",
@@ -54,22 +54,22 @@
   "html_url": "https://github.com/mehrlander/shortcut-tools"
  },
  {
-  "full_name": "mehrlander/chat-histories",
+  "full_name": "example/chat-histories",
   "name": "chat-histories",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-07-28T14:03:40Z",
-  "html_url": "https://github.com/mehrlander/chat-histories"
+  "html_url": "https://github.com/example/chat-histories"
  },
  {
-  "full_name": "mehrlander/spend-wa",
+  "full_name": "example/spend-wa",
   "name": "spend-wa",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-07-26T16:18:23Z",
-  "html_url": "https://github.com/mehrlander/spend-wa"
+  "html_url": "https://github.com/example/spend-wa"
  },
  {
   "full_name": "mehrlander/ise-tools",
@@ -81,22 +81,22 @@
   "html_url": "https://github.com/mehrlander/ise-tools"
  },
  {
-  "full_name": "mehrlander/Mnemonics",
+  "full_name": "example/Mnemonics",
   "name": "Mnemonics",
   "private": false,
   "visibility": "public",
   "archived": false,
   "pushed_at": "2026-07-03T02:22:48Z",
-  "html_url": "https://github.com/mehrlander/Mnemonics"
+  "html_url": "https://github.com/example/Mnemonics"
  },
  {
-  "full_name": "mehrlander/fun",
+  "full_name": "example/fun",
   "name": "fun",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-06-14T21:34:51Z",
-  "html_url": "https://github.com/mehrlander/fun"
+  "html_url": "https://github.com/example/fun"
  },
  {
   "full_name": "mehrlander/Wring",
@@ -108,13 +108,13 @@
   "html_url": "https://github.com/mehrlander/Wring"
  },
  {
-  "full_name": "mehrlander/claude-tools",
+  "full_name": "example/claude-tools",
   "name": "claude-tools",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-06-02T16:06:54Z",
-  "html_url": "https://github.com/mehrlander/claude-tools"
+  "html_url": "https://github.com/example/claude-tools"
  },
  {
   "full_name": "mehrlander/Alp",
@@ -126,13 +126,13 @@
   "html_url": "https://github.com/mehrlander/Alp"
  },
  {
-  "full_name": "mehrlander/VBA",
+  "full_name": "example/VBA",
   "name": "VBA",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2026-05-07T18:32:09Z",
-  "html_url": "https://github.com/mehrlander/VBA"
+  "html_url": "https://github.com/example/VBA"
  },
  {
   "full_name": "mehrlander/UWMBSA",
@@ -144,12 +144,12 @@
   "html_url": "https://github.com/mehrlander/UWMBSA"
  },
  {
-  "full_name": "mehrlander/hello-world",
+  "full_name": "example/hello-world",
   "name": "hello-world",
   "private": true,
   "visibility": "private",
   "archived": false,
   "pushed_at": "2018-05-15T05:10:28Z",
-  "html_url": "https://github.com/mehrlander/hello-world"
+  "html_url": "https://github.com/example/hello-world"
  }
 ]

@@ -295,7 +295,7 @@ Stated plainly, because the honest limit is more useful than the feature list.
 
 The Python side of the same problem (scanned pages, OCR, multi-method
 agreement) is docstruct, in `projects/pdf/` in `mehrlander/home`
-([its filing](../tracker/tasks/document-structure-harness-4mz7wk.md)).
+([its tracker task](https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/document-structure-harness-4mz7wk.md)).
 This kit is the born-digital front end of the same question: it handles the case
 where a text layer exists and the difficulty is geometry. The two want the same
 output vocabulary, and settling that vocabulary is open work on both sides.

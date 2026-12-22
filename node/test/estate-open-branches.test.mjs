@@ -38,7 +38,7 @@ window.TOKEN = 'tkn';
 window.GH = FakeGH;
 const opened = [];
 window.open = (url) => { opened.push(url); return null; };
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry',
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],

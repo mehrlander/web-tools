@@ -132,10 +132,10 @@ const JOTS = [
 ];
 
 export default async (page) => {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
   await page.evaluate((configs) => {
-    window.__shell.goActivity();
-    window.__shell.estateConfigs = configs;
+    window.__app.goActivity();
+    window.__app.estateConfigs = configs;
   }, CONFIGS);
   await page.waitForFunction(() => !!document.querySelector('[x-data^="estate"]'), null, { timeout: 15000 });
   await page.evaluate(([activity, entries, todo, jots]) => {

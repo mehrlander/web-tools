@@ -3,7 +3,8 @@
 // what lets the routes live in two places without drifting: docs/routes-routes.csv
 // owns the table, toss-render.html keeps an inlined literal so its critical
 // render path takes no fetch, and adding a route to one without the other fails
-// here.
+// here. Since 2026-12 node/build/toss-inline.mjs writes that literal from the
+// CSV at commit, so this test catches a write that ran no hook.
 //
 // Four files since 2026-08-18. The three tables (modes, routes, showing
 // mechanisms) are CSV registries of their own; docs/routes.json keeps what is
@@ -17,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 // An independent CSV reader, not the loader under node/build/: this file is a
 // gate on what those files hold, so borrowing the parser it checks against
@@ -138,7 +139,7 @@ test('the fab knows every delivery mode, so it never reads one as a route key', 
   // toss-render read and the manifest did not describe: a known one-member gap,
   // pinned so it could not grow. `u` has its own row since 2026-09-17, because
   // `carries` stopped being a note and became the boundary a visit log filters
-  // on (lib/kits/visit-log.js). A mode the table does not describe is invisible
+  // on (lib/kits/visit-log.js, retired 2026-12-15). A mode the table does not describe is invisible
   // to anything reading the table to decide what may be stored, which is the
   // one gap an allowlist cannot fail safe through, so the answer was to
   // describe it rather than to keep pinning it.
@@ -211,10 +212,21 @@ test('every showing mechanism names subject types that exist', () => {
       assert.ok(subjectKeys.has(t), `${m.key}: subject "${t}" is not a row of docs/subjects.csv`);
 });
 
+// kits/authored-tip.js carries the label and icon columns into the tip on an
+// authored label (the kind line), for the same reason SUBJECT_ICON does.
+test('the authored-label tip kinds are the subjects table, verbatim', () => {
+  const src = readFileSync(path.join(repoRoot, 'lib/kits/authored-tip.js'), 'utf8');
+  const block = src.match(/const KIND = \{([\s\S]*?)\};/);
+  assert.ok(block, 'KIND literal not found in lib/kits/authored-tip.js');
+  const kinds = Object.fromEntries([...block[1].matchAll(/'?([\w-]+)'?:\s*\['([^']+)',\s*'([^']+)'\]/g)].map(m => [m[1], m[2] + ' ' + m[3]]));
+  const fromTable = Object.fromEntries(manifest.subjects.map(t => [t.key, t.label + ' ' + t.icon]));
+  assert.deepEqual(kinds, fromTable, 'authored-tip.js KIND and docs/subjects.csv label/icon have drifted; the CSV is the owner');
+});
+
 test('the FAB glyph literal and the repo-view list are the registries, verbatim', () => {
   const block = fabSrc.match(/const SUBJECT_ICON = \{([\s\S]*?)\};/);
   assert.ok(block, 'SUBJECT_ICON literal not found in lib/alpineComponents/fab.js');
-  const icons = Object.fromEntries([...block[1].matchAll(/(\w+):\s*'([^']+)'/g)].map(m => [m[1], m[2]]));
+  const icons = Object.fromEntries([...block[1].matchAll(/'?([\w-]+)'?:\s*'([^']+)'/g)].map(m => [m[1], m[2]]));
   const fromTable = Object.fromEntries(manifest.subjects.map(t => [t.key, t.icon]));
   assert.deepEqual(icons, fromTable, 'fab.js SUBJECT_ICON and docs/subjects.csv icon have drifted; the CSV is the owner');
 
@@ -447,8 +459,10 @@ test('the aim test is src-doc\'s, and tests both halves', () => {
 // extensions, the JSON table test, and the size guard all differed. A private
 // re-implementation is what this forbids, by name.
 test('no page keeps a private copy of the read-mode policy', () => {
-  const dataView = readFileSync(path.join(repoRoot, 'pages/data-view.html'), 'utf8');
+  const dataView = readFileSync(path.join(repoRoot, 'lib/alpineComponents/data-view.js'), 'utf8');
   assert.match(dataView, /ViewRegistry\.READ_MODE/, 'data-view no longer delegates the policy');
   assert.doesNotMatch(dataView, /ext === 'csv'|startsWith\('\['\)/,
-    'pages/data-view.html has grown its own classifier again');
+    'the file host has grown its own classifier again');
+  const legacy = readFileSync(path.join(repoRoot, 'pages/data-view.html'), 'utf8');
+  assert.doesNotMatch(legacy, /ext === 'csv'|startsWith\('\['\)/, 'the compatibility entry must not classify files');
 });

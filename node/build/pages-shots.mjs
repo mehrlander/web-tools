@@ -23,6 +23,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STORE_ROOT, pageShot, requireStore, storeReady } from './shot-store.mjs';
+import { forwardTally } from '../render/api-tally.mjs';
 
 const WIDTH = 1000, HEIGHT = 625;            // 16:10, matches the card aspect ratio
 
@@ -136,6 +137,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       '--out', out, '--width', String(WIDTH), '--height', String(HEIGHT),
       ...(q ? ['--query', q[1]] : []),
     ], { cwd: repoRoot, encoding: 'utf8' });
+    r.stdout = forwardTally(r.stdout);   // the render's GitHub API tally line
     const ok = r.status === 0;
     // Surface any [pageerror]/[fatal] lines so broken pages are visible, not silent.
     const flags = (r.stdout || '').split('\n').filter(l => /\[(pageerror|fatal|requestfailed)\]/.test(l));

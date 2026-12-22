@@ -1,12 +1,15 @@
 #!/bin/bash
-# PostToolUse hook on Edit|Write: when the edited file is governed by a program
-# the repo declares (.web-tools.json "programs"[].governs, where an entry ending
-# in / covers everything under it), exit 2 so the line on
-# stderr reaches Claude: the file's program, its charter, and the skill that
-# reviews a change against them. Once per program per session, so a run of
-# edits to one standard hears it once. A governed file may also be
-# documentation, in which case warn-governing-docs.sh speaks for the wording.
-HOOK_PAYLOAD="$(cat)" python3 <<'PY'
+# PostToolUse hook on Edit|Write: when the edited file is watched by a program
+# (.web-tools.json "programs"[].watches, where an entry ending in / covers
+# everything under it and `owner/repo:path` names a path in another
+# repository), exit 2 so the line on stderr reaches Claude: the file's program,
+# its charter, and the skill that reviews a change against them. Declarations
+# are read from the edited file's checkout and the checkouts beside it
+# (skills/programs/watches.py), so a program declared in one repository can
+# watch a file in another. Once per program per session, so a run of edits to
+# one standard hears it once. A watched file may also be documentation, in
+# which case warn-governing-docs.sh speaks for the wording.
+HOOK_PAYLOAD="$(cat)" HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" python3 <<'PY'
 import json, os, subprocess, sys, tempfile
 
 data = json.loads(os.environ.get("HOOK_PAYLOAD") or "{}")
@@ -22,17 +25,15 @@ ap, aroot = os.path.abspath(path), os.path.abspath(root) if root else ""
 if not aroot or not os.path.normcase(ap).startswith(os.path.normcase(aroot + os.sep)):
     sys.exit(0)
 rel = os.path.relpath(ap, aroot).replace(os.sep, "/")
+sys.path.insert(0, os.path.join(os.environ.get("HOOK_DIR") or ".", "..", "programs"))
 try:
-    with open(os.path.join(root, ".web-tools.json"), encoding="utf-8") as fh:
-        programs = json.load(fh).get("programs") or []
-except (OSError, ValueError, AttributeError):
+    import watches
+except ImportError:
     sys.exit(0)
-def covers(g, rel):
-    return rel == g or (g.endswith("/") and rel.startswith(g))
-prog = next((p for p in programs if isinstance(p, dict)
-             and any(isinstance(g, str) and covers(g, rel) for g in p.get("governs") or [])), None)
-if not prog or not prog.get("name"):
+hit = watches.watcher(aroot, watches.slug(aroot), rel)
+if not hit:
     sys.exit(0)
+repo, _, prog = hit
 session = str(data.get("session_id") or "nosession").replace(os.sep, "_")
 mark = os.path.join(tempfile.gettempdir(), "program-files", f"{session}-{prog['name']}")
 if os.path.exists(mark):
@@ -40,7 +41,7 @@ if os.path.exists(mark):
 os.makedirs(os.path.dirname(mark), exist_ok=True)
 open(mark, "w").close()
 label = prog.get("label") or prog["name"]
-print(f"{rel} is governed by the {label} program (charter {prog.get('path', '')}/README.md). "
+print(f"{rel} is watched by the {label} program (charter {repo}:{prog.get('path', '')}/README.md). "
       f"Before handing the change over, run /portable:programs {prog['name']} to report "
       "the change against the charter's measures and send it to the program's reviewers.",
       file=sys.stderr)

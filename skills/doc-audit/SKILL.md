@@ -7,7 +7,7 @@ description: "Summoned when someone wants a document's wording checked sentence 
 
 ## Premise
 
-An owner approving a document reads it one sentence at a time, and many objections are to wording: a phrase without a referent, a term a general reader does not know, a claim stronger than the document supports. Readers working in parallel can make that pass first, every sentence read twice, and `pages/audit-render.html` lets the owner step through what they flagged and record a verdict on each unit. The readers propose; the owner decides. Family: text processing.
+An owner approving a document reads it one sentence at a time, and many objections are to wording: a phrase without a referent, a term a general reader does not know, a claim stronger than the document supports. Readers working in parallel can make that pass first, every sentence read twice, and `pages/audit-render.html` lets the owner step through what they flagged and record a verdict on each unit. The readers propose; the owner decides. Before this audit, the outlining skill's [assessment](https://github.com/mehrlander/web-tools/blob/main/skills/outlining/assessment.md) checks a document's higher-order concerns, such as premise, audience, flow and placement. Family: text processing.
 
 ## Goal and output
 
@@ -27,7 +27,7 @@ Run the commands from a web-tools checkout, with `S` set to this skill's folder 
    python3 python/annotate/ops.py $RUN/standoff.json $RUN/notes.json $RUN/<name>.md --write
    python3 python/annotate/audit-payload.py payload $RUN/<name>.md $RUN > $RUN/payload.json
    ```
-6. **Check provenance.** For each DROP, and each note that cuts a phrase, run `python3 $S/scripts/run.py provenance <sessions-store> "<phrase>"`, where the store is the checkout the `sessions` skill attaches, and read its top hits.
+6. **Check provenance.** For each DROP, and each note that cuts a phrase, run `python3 $S/scripts/run.py provenance <sessions-store> "<phrase>"`, where the store is the checkout the `session-logging` skill attaches, and read its top hits.
 7. **Hand it over.** `python3 $S/scripts/run.py link $RUN/payload.json` prints the link. Hand it over as `🔷 [Document audit: <document>](<url>)`, followed by the fifth reader's findings, the peeves-critic's, and any provenance match.
 8. **Apply the review.** The owner's verdicts return as the patch the page's patch dialog copies or downloads, or in chat. `python3 python/annotate/ops.py $RUN/standoff.json <patch.json> $RUN/<name>.md --write` applies a patch. `python3 python/annotate/materialize.py $RUN/standoff.json $RUN/<name>.md --out <draft.md>` then removes the DROP units and lists each kept unit's note as the brief for the rewrite.
 

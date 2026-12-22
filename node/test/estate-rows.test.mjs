@@ -10,7 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 // The config cache each load() reads (the registry's state/configs.json). Tests
 // swap it between loads via loadWith(); asCache wraps a flat name→config map in
@@ -36,12 +36,12 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="estate()"></div><div x-data="reposView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry',
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -54,13 +54,15 @@ const Alpine = await startAlpine(window, [
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// The Repos grid is its own component, mounted inside the estate.
+const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
 // [ [group, [repo, …]], … ] over the visible sections, nested cards dropped.
-const sections = () => plain_(data.groupSections.map(s => [s.group, s.items.map(e => e.repo)]));
+const sections = () => plain_(repos.groupSections.map(s => [s.group, s.items.map(e => e.repo)]));
 const loadWith = async (map) => { CONFIGS = asCache(map); await data.load(); };
 
 // Membership + fields as each repo's own config would carry them. me/skip opts
@@ -116,15 +118,15 @@ test('a -private companion nests into its parent card and leaves the sections', 
 test('face(): the visibility toggle flips a nested card between parent and companion', async () => {
   await loadWith(CONFIG_MAP);
   const parent = data.entries.find(e => e.repo === 'me/tools');
-  assert.equal(data.face(parent).repo, 'me/tools');
+  assert.equal(repos.face(parent).repo, 'me/tools');
   parent.showChild = true;
-  assert.equal(data.face(parent).repo, 'me/tools-private');
+  assert.equal(repos.face(parent).repo, 'me/tools-private');
   parent.showChild = false;
-  assert.equal(data.face(parent).repo, 'me/tools');
+  assert.equal(repos.face(parent).repo, 'me/tools');
   // A card with no companion never flips, whatever the flag says.
   const lone = data.entries.find(e => e.repo === 'me/archive');
   lone.showChild = true;
-  assert.equal(data.face(lone).repo, 'me/archive');
+  assert.equal(repos.face(lone).repo, 'me/archive');
 });
 
 test('an ungrouped member forms the empty-name section', async () => {
@@ -138,9 +140,9 @@ test('an ungrouped member forms the empty-name section', async () => {
 });
 
 test('signed out: just the public default card, no registry membership', async () => {
-  window.__shell.hasToken = () => false;
+  window.__app.hasToken = () => false;
   await data.load();
   assert.equal(data.authed, false);
   assert.deepEqual(plain_(data.entries.map(e => e.repo)), ['me/tools']);   // DEFAULT_REPO
-  window.__shell.hasToken = () => true;                            // restore for any later test
+  window.__app.hasToken = () => true;                            // restore for any later test
 });

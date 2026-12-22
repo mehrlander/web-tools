@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — checking a to-do off is deliberate, and visible.
+// alpineComponents/lists-view.js — checking a to-do off is deliberate, and visible.
 //
 // Both halves are regressions waiting to happen, because both are absences. The
 // row used to be a <label> wrapping its checkbox, so a click anywhere on it
@@ -41,12 +41,12 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -60,7 +60,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -76,7 +76,7 @@ async function seed(items) {
   FILES['lists/to-do.json'] = { items };
   await data.loadTodos(reg());
   data.todoShowDone = false;
-  window.__shell.view = 'lists';
+  window.__app.view = 'lists';
   SAVES = [];
   await settle();
 }

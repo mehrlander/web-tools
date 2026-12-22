@@ -1,8 +1,8 @@
 # Inspection: the envelope contract
 
-An **inspection** shows model outputs, one by one. Each output is anchored to a passage of an input, or is a version of the whole input. The owner may add a note to each output. Where a set of verdicts is declared, the owner may also give each output one verdict from it.
+An **inspection** shows model outputs, one by one. Each output is anchored to a passage of an input, or is a version of the whole input; a version may carry a picture. The owner may add a note to each output. Where a set of verdicts is declared, the owner may also give each output one verdict from it.
 
-An `inspection/1` payload holds its inputs and outputs as runs, where a run is one input and the outputs made from it. 🔷 [pages/inspection.html](https://mehrlander.github.io/web-tools/pages/inspection.html) shows a run's input with each output's passages marked, and the selected output below it, numbered to match. It appends the notes and verdicts to the payload's [answers file](#answers).
+An `inspection/1` payload holds its inputs and outputs as runs, where a run is one input and the outputs made from it. 🔷 [pages/inspection.html](https://mehrlander.github.io/web-tools/pages/inspection.html) draws a payload in one of three [layouts](#layouts) and appends the notes and verdicts to the payload's [answers file](#answers).
 
 The first producer is [`flag_inspection.py`](https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-11-06-prompt-sentiment/src/flag_inspection.py) in [home](https://github.com/mehrlander/home). The script's outputs are the preferences a model flagged in the owner's messages, each anchored at the sentence it quotes.
 
@@ -27,6 +27,7 @@ The page reads `#gz=` before `?src=`:
 | `tags` | Optional: the values an output's `tag` takes, each with `tag`, `label` and optionally an `icon` and a `tone` |
 | `answers` | Optional: where the notes and verdicts are saved, as [Answers](#answers) describes |
 | `made` | Optional: `by` (the producer's address) and `from` (the addresses it read) |
+| `source` | Optional: an input every run shares, shaped as a run's `source` |
 | `runs` | In order |
 
 Without `verdicts`, each output has only a note field.
@@ -35,7 +36,7 @@ A verdict may also have an `icon`, a Phosphor class such as `ph-check`. Its `ton
 
 A tag with an `icon` is drawn as that icon alone, in the tag's tone, with its label in a tooltip. A tag without one is a badge in its tone. The tone also colours the passages the tag's output rests on. Without a `tone`, `like` is `success`, `dislike` is `error`, and any other tag is neutral.
 
-A **run** has an `id` unique in the payload, a `title`, a `meta` line (a date and a count, say), a `source` and its `outputs`. `source` holds `blocks`, each with `id`, `label` and `text`, and optionally an `address` where the input lives.
+A **run** has an `id` unique in the payload, a `title`, a `meta` line (a date and a count, say), a `source` (optional when the payload has a shared `source`) and its `outputs`. `source` holds `blocks`, each with `id`, `label` and `text`, and optionally an `address` where the input lives.
 
 An **output** has an `id` unique in its run and a `text`, and may have:
 
@@ -47,8 +48,14 @@ An **output** has an `id` unique in its run and a `text`, and may have:
 | `note` | The producer's remark, shown as the tooltip of an icon after the text |
 | `anchor` | The passage the output rests on, as `{block, start, end}`. `start` and `end` are offsets into that block's text in code points, with `end` exclusive. Where no span applies, the anchor is `{block}` alone. |
 | `anchors` | A list of anchors, in place of `anchor`, for an output that rests on several passages. The page marks each passage and scrolls to the first. |
+| `sketch` | A picture: a complete SVG document or an HTML fragment, under [sketch rules](../idea-board.md#sketches) |
+| `image` | A picture, in place of `sketch`: a URL or a `data:` URI |
 
-**Versions.** When no output in the payload has an `anchor` or `anchors`, the page shows each run's input first and then its outputs side by side as cards. Each card is headed by its `title`, or by "Output" and its number where it has none. Its verdict and note sit at its foot.
+## Layouts
+
+- **Passages:** used when any output has `anchor` or `anchors`; marks passages in each run's input beside the selected output.
+- **Versions:** used when no output has anchors; shows tabs per output plus any run/shared `source` ([`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json)).
+- **Lineup:** used when 2+ runs share the same 2+ output `id`s (each `id` is an **assignment**, addressable via `#asg=<id>`). Cards switch among Diagram, Report (`text` as Markdown), and Input. An `input` block belongs to an assignment when the assignment `id` is a whole word of the block `id` (as `commit` matches `commit-log`); blocks naming no assignment belong to all.
 
 ## Answers
 

@@ -110,10 +110,27 @@ test('svg renders distinct marks with appropriate stroke colors', () => {
   assert.match(geminiSvg, /stroke:#1a73e8/);
   assert.ok(geminiSvg.includes(assistantMark.PATH.gemini));
 
-  // Codex renders swirl in OpenAI teal
+  // Antigravity renders orbital planet mark in indigo
+  const agSvg = assistantMark.svg('antigravity');
+  assert.match(agSvg, /stroke:#4f46e5/);
+  assert.ok(agSvg.includes(assistantMark.PATH.antigravity));
+
+  // Codex renders 6-loop OpenAI hexagonal blossom in OpenAI teal
   const codexSvg = assistantMark.svg('codex');
   assert.match(codexSvg, /stroke:#10a37f/);
   assert.ok(codexSvg.includes(assistantMark.PATH.codex));
+  assert.ok(!assistantMark.PATH.codex.includes('A8,8'), 'codex is no longer a plain circle');
+  const codexLoops = assistantMark.PATH.codex.split('M').filter(Boolean);
+  assert.equal(codexLoops.length, 6, 'codex has 6 interlocked loops');
+  for (const loop of codexLoops) {
+    assert.match(loop, /\bA\d+\.\d+,\d+\.\d+\b.*\bL\d+\.\d+,\d+\.\d+\b.*\bL\d+\.\d+,\d+\.\d+/, 'each loop carries arc and 120-deg elbow');
+  }
+  assert.equal(assistantMark.codexBlossomPath(), assistantMark.PATH.codex, 'default codexBlossomPath matches PATH.codex');
+  const fullScale = assistantMark.codexBlossomPath({ scale: 1 });
+  assert.notEqual(fullScale, assistantMark.PATH.codex, 'custom parameters vary the generated path');
+  assert.equal(fullScale.split('M').filter(Boolean).length, 6, 'custom parameters still yield 6 loops');
+  const launcherSrc = readFileSync(path.join(repoRoot, 'userscripts/lib/launcher.js'), 'utf8');
+  assert.ok(launcherSrc.includes(assistantMark.PATH.codex), 'userscripts launcher carries PATH.codex verbatim');
 
   // Grok renders slash in dark slate
   const grokSvg = assistantMark.svg('grok');
@@ -311,6 +328,9 @@ test('only assistant-mark.js lists the assistant branch prefixes', async () => {
     'lib/ops/session-menu.js': 'a standalone op',
     // whoOf names the AUTHOR of a vote ("Claude", "Gemini"), not a branch.
     'lib/alpineComponents/waiting.js': 'an author name, not a branch',
+    // The renderer's render path loads no lib; node/build/toss-inline.mjs
+    // writes PREFIX_RE in from this module at commit.
+    'pages/toss-render.html': 'a generated copy of PREFIX_RE',
   };
   const { execFileSync } = await import('node:child_process');
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })

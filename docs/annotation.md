@@ -16,8 +16,8 @@ save to the branch.
 ## Vocabularies
 
 A vocabulary is a TSV of `label`, `side`, `gloss`, and an optional `color`
-(`r,g,b`). The default is doc-craft's
-[`skills/doc-craft/binding/vocab.tsv`](../skills/doc-craft/binding/vocab.tsv).
+(`r,g,b`). The default is the documentation skill's
+[`skills/documentation/binding/vocab.tsv`](../skills/documentation/binding/vocab.tsv).
 
 ## The pass
 

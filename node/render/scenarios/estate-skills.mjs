@@ -17,7 +17,7 @@
 // case and reads as quiet rather than as a missing check.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const align = (verdict, extra) => Object.assign({
@@ -56,8 +56,12 @@ export default async function (page) {
     const origGet = window.GH.prototype.get;
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
+    // No account list: a live /user/repos here is anonymous and answers 401,
+    // which sends the shell to the token page instead of the grid. Each card's
+    // metadata comes from req below instead.
+    window.GH.prototype.repos = async function () { return []; };
     window.GH.prototype.get = async function (name) {
-      if (/configs\.json$/.test(name) && this.repo === window.__shell.REGISTRY_REPO) {
+      if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
       }
       return origGet.call(this, name);
@@ -74,7 +78,7 @@ export default async function (page) {
       return origLs.call(this, path);
     };
 
-    window.__shell.goEstate();
+    window.__app.goRepos();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';
@@ -98,7 +102,7 @@ export default async function (page) {
   // puts on the chip and on its own name.
   await page.evaluate((fork) => {
     const host = [...document.querySelectorAll('[x-data]')]
-      .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+      .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
     window.Alpine.$data(host).skillsOpen = fork ? 'mehrlander/wa-bills' : 'mehrlander/home';
   }, !!process.env.SKILLS_FORK);
   await page.waitForTimeout(400);

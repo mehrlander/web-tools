@@ -20,7 +20,7 @@
 // shape sidebar-view-labels.mjs uses, cut to one repo and one view.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const CONFIGS = { repos: {
@@ -48,25 +48,25 @@ export default async function (page) {
         throw Object.assign(new Error('404'), { status: 404 });
       return origGet.call(this, name);
     };
-    window.__shell.refreshConfigCache = async () => ({ skipped: true });
-    window.__shell.goDashboard();
+    window.__app.refreshConfigCache = async () => ({ skipped: true });
+    window.__app.goDashboard();
     return true;
   });
   if (ok !== true) throw new Error('approve-app-view scenario: ' + ok);
 
-  await page.evaluate(() => window.__shell.loadEstateSidebar());
-  await page.waitForFunction(() => (window.__shell?.appViews || []).length >= 1, { timeout: 20000 });
+  await page.evaluate(() => window.__app.loadEstateSidebar());
+  await page.waitForFunction(() => (window.__app?.appViews || []).length >= 1, { timeout: 20000 });
   // Open the view and draw the header around it, which is the state the bare
   // address does NOT produce and the one a reader asking "show me it in the
   // app" means.
   await page.evaluate(() => {
-    window.__shell.goAppView(window.__shell.appViews[0]);
+    window.__app.goAppView(window.__app.appViews[0]);
     // sidebarStart, not sidebarOpen: the boot and the view change re-derive
     // sidebarOpen from sidebarStart, so writing the live state alone is undone
     // by the next re-derive and looks exactly like the bug this scenario
     // exists to rule out.
-    window.__shell.sidebarStart = '1';
-    window.__shell.sidebarOpen = true;
+    window.__app.sidebarStart = '1';
+    window.__app.sidebarOpen = true;
   });
   await page.waitForTimeout(6000);
 }

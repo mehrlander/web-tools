@@ -308,6 +308,31 @@ test('a file over the contents cap comes back through its blob, raw', async () =
   assert.equal(asked.length, 2);
 });
 
+// ── rawText(): a file's text in one read, at any size ──────────────────────
+test('rawText reads the raw media type in one call, at a URL of its own', async () => {
+  const gh = new GH({ repo: 'o/r', ref: 'main' });
+  const asked = [];
+  const text = await withFetch(async (url, init) => {
+    asked.push([url.replace('https://api.github.com/repos/o/r/', ''), init.headers.Accept]);
+    return typed('application/vnd.github.raw; charset=utf-8', BIG);
+  }, () => gh.rawText('state/big.json'));
+  assert.equal(text, BIG);
+  assert.deepEqual(asked, [['contents/state/big.json?ref=main&media=raw', 'application/vnd.github.raw']],
+    'one read, never the contents envelope and then the blob');
+});
+
+test('rawText falls back to get() when the raw read fails, so errors read as before', async () => {
+  const gh = new GH({ repo: 'o/r', ref: 'main' });
+  const asked = [];
+  const text = await withFetch(async (url) => {
+    asked.push(url.replace('https://api.github.com/repos/o/r/', ''));
+    if (url.includes('media=raw') && !url.includes('git/blobs/')) return { ok: false, status: 502, headers: new Map(), text: async () => '' };
+    return url.includes('git/blobs/') ? rawBody('application/vnd.github.raw+json; charset=utf-8', BIG) : bigMeta();
+  }, () => gh.rawText('state/big.json'));
+  assert.equal(text, BIG);
+  assert.equal(asked.length, 3, 'the raw read, then the envelope and its blob');
+});
+
 test('a blob answered from a cached JSON copy is decoded from its envelope', async () => {
   const gh = new GH({ repo: 'o/r' });
   const env = JSON.stringify({ sha: 'b1g', size: 2_000_000, encoding: 'base64',
@@ -347,4 +372,191 @@ test('lists the commits of the client\'s ref, not the default branch', async () 
   const { gh, calls } = makeGh([['a'], ['b'], ['c']], { ref: 'dev' });
   await gh.recentFiles(3);
   assert.equal(calls.paths[0], '/repos/o/r/commits?sha=dev&per_page=6');
+});
+
+test('conditional requests send If-None-Match on GH.FRESH repeats and reuse the body on 304', async () => {
+  const gh = new GH({ token: 'tok-1', repo: 'o/r' });
+  const seen = [];
+  let mode = 'first';
+  await withFetch(async (_url, init) => {
+    seen.push(init.headers['If-None-Match'] || null);
+    if (mode === 'first') {
+      return {
+        ok: true, status: 200,
+        headers: { get: k => ({ etag: '"e1"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+        text: async () => JSON.stringify({ v: 1 }),
+      };
+    }
+    if (mode === '304') {
+      return { ok: false, status: 304, headers: { get: () => null } };
+    }
+    return {
+      ok: true, status: 200,
+      headers: { get: k => ({ etag: '"e2"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+      text: async () => JSON.stringify({ v: 2 }),
+    };
+  }, async () => {
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 1 });
+    mode = '304';
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 1 });
+    mode = 'updated';
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 2 });
+    mode = '304';
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 2 });
+  });
+  assert.deepEqual(seen, [null, '"e1"', '"e1"', '"e2"']);
+});
+
+test('cache reload skips If-None-Match and ETag cache isolates credentials', async () => {
+  const a = new GH({ token: 'tok-a', repo: 'o/r' });
+  const b = new GH({ token: 'tok-b', repo: 'o/r' });
+  const seen = [];
+  await withFetch(async (_url, init) => {
+    seen.push({ auth: init.headers.Authorization, inm: init.headers['If-None-Match'] || null });
+    return {
+      ok: true, status: 200,
+      headers: { get: k => ({ etag: `"${init.headers.Authorization}"`, 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+      text: async () => JSON.stringify({ ok: true }),
+    };
+  }, async () => {
+    await a.req('contents/x.json', GH.FRESH);
+    await b.req('contents/x.json', GH.FRESH);
+    await a.req('contents/x.json', { cache: 'reload' });
+  });
+  assert.deepEqual(seen, [
+    { auth: 'Bearer tok-a', inm: null },
+    { auth: 'Bearer tok-b', inm: null },
+    { auth: 'Bearer tok-a', inm: null },
+  ]);
+});
+
+test('exportEtags and importEtags round-trip validators across fresh GH state', async () => {
+  const gh1 = new GH({ token: 'tok-1', repo: 'o/r' });
+  let exported;
+  await withFetch(async () => ({
+    ok: true, status: 200,
+    headers: { get: k => ({ etag: '"e9"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+    text: async () => JSON.stringify({ n: 9 }),
+  }), async () => {
+    await gh1.req('pulls?state=open', GH.FRESH);
+    exported = GH.exportEtags();
+  });
+
+  await withFetch(async (_url, init) => {
+    assert.equal(init.headers['If-None-Match'], '"e9"');
+    return { ok: false, status: 304, headers: { get: () => null } };
+  }, async () => {
+    GH.importEtags(exported);
+    const gh2 = new GH({ token: 'tok-1', repo: 'o/r' });
+    assert.deepEqual(await gh2.req('pulls?state=open', GH.FRESH), { n: 9 });
+  });
+});
+
+test('a read pinned to a commit sha keeps no ETag; a status, PR, or branch-compare read on a sha does', async () => {
+  GH.memoClear();
+  const gh = new GH({ token: 'tok', repo: 'o/r' });
+  const sha = 'a'.repeat(40);
+  const sha2 = 'b'.repeat(40);
+  const seen = [];
+  await withFetch(async (url, init) => {
+    seen.push([String(url).split('/repos/o/r/')[1], init.headers['If-None-Match'] || null]);
+    return {
+      ok: true, status: 200,
+      headers: { get: k => ({ etag: '"e"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+      text: async () => '{}',
+    };
+  }, async () => {
+    for (let i = 0; i < 2; i++) {
+      await gh.req(`git/trees/${sha}?recursive=1`, GH.FRESH);
+      await gh.req(`compare/${sha}...${sha2}`, GH.FRESH);
+      await gh.req(`compare/main...${sha}`, GH.FRESH);
+      await gh.req(`compare/${sha}...claude/x`, GH.FRESH);
+      await gh.req(`commits/${sha}/status`, GH.FRESH);
+      await gh.req(`commits/${sha}/pulls`, GH.FRESH);
+    }
+  });
+  assert.deepEqual(seen.slice(6).map(([, h]) => h), [null, null, '"e"', '"e"', '"e"', '"e"']);
+  GH.memoClear();
+});
+
+test('writes invalidate only the written repo memo and written URL validator while keeping other ETags intact', async () => {
+  const { default: GH } = await import('../../lib/gh-api.js');
+  GH.memoClear();
+  const savedFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || 'GET', inm: init.headers?.['If-None-Match'] || null });
+    if (init.method === 'PUT') return new Response('{}', { status: 200 });
+    return new Response(JSON.stringify({ url }), { status: 200, headers: { ETag: '"e-' + calls.length + '"' } });
+  };
+  try {
+    const a = new GH({ token: 'tok-1', repo: 'o/r1' });
+    const b = new GH({ token: 'tok-1', repo: 'o/r2' });
+    await a.req('contents/one.json?ref=main');
+    await b.req('contents/two.json?ref=main');
+    assert.equal(GH._etags.size, 2);
+
+    await a.req('contents/one.json?ref=main', { method: 'PUT', body: '{}' });
+    assert.equal([...GH._etags.keys()].some((k) => k.includes('/repos/o/r2/')), true, 'other repo ETag survives write');
+    assert.equal([...GH._etags.keys()].some((k) => k.includes('/repos/o/r1/contents/one.json')), false, 'written path ETag dropped');
+    assert.equal([...GH._memo.keys()].some((k) => k.includes('/repos/o/r2/')), true, 'other repo memo survives write');
+    assert.equal([...GH._memo.keys()].some((k) => k.includes('/repos/o/r1/')), false, 'written repo memo invalidated');
+
+    await b.req('contents/two.json?ref=main', GH.FRESH);
+    assert.equal(calls.at(-1).inm, '"e-2"', 'preserved ETag is sent as If-None-Match on subsequent fresh read');
+  } finally {
+    globalThis.fetch = savedFetch;
+    GH.memoClear();
+  }
+});
+
+test('concurrent GH.FRESH calls with matching identity share one network request', async () => {
+  const { default: GH } = await import('../../lib/gh-api.js');
+  GH.memoClear();
+  const savedFetch = globalThis.fetch;
+  let hits = 0;
+  globalThis.fetch = async () => {
+    const n = ++hits;
+    await new Promise((r) => setTimeout(r, 15));
+    return new Response(JSON.stringify({ hits: n }), { status: 200 });
+  };
+  try {
+    const ghA = new GH({ token: 'tok-1', repo: 'o/r' });
+    const ghB = new GH({ token: 'tok-2', repo: 'o/r' });
+    const [r1, r2, r3] = await Promise.all([
+      ghA.req('contents/a.json', GH.FRESH),
+      ghA.req('contents/a.json', GH.FRESH),
+      ghB.req('contents/a.json', GH.FRESH),
+    ]);
+    assert.equal(hits, 2, 'tok-1 shares one concurrent FRESH request while tok-2 runs separately');
+    assert.deepEqual(r1, r2);
+    assert.notEqual(r1.hits, r3.hits);
+
+    await ghA.req('contents/a.json', GH.FRESH);
+    assert.equal(hits, 3, 'a subsequent FRESH read after completion hits the network again');
+  } finally {
+    globalThis.fetch = savedFetch;
+    GH.memoClear();
+  }
+});
+
+// A re-read window (GH.freshFor): every read in it is a FRESH one, past the
+// shared minute memo and with no-store, unless the caller named a cache of
+// its own; after it, reads share the memo again. The Map's declared re-read
+// opens one (inquiry refresh-shortcut-k8qopw).
+test('GH.freshFor makes the reads inside its window fresh, and only those', async () => {
+  GH._memo.clear();
+  const gh = new GH({ repo: 'o/fresh' });
+  const caches = [];
+  await withFetch(async (_url, options) => { caches.push(options.cache || ''); return ok({ n: caches.length }); }, async () => {
+    await gh.req('contents/a.json');
+    await gh.req('contents/a.json');
+    assert.deepEqual(caches, [''], 'a repeat read inside the minute is the memo\'s');
+    GH.freshFor(1000);
+    await gh.req('contents/a.json');
+    await gh.req('contents/a.json', { cache: 'reload' });
+    GH._freshUntil = 0;
+    await gh.req('contents/a.json');
+  });
+  assert.deepEqual(caches, ['', 'no-store', 'reload'], 'fresh inside the window, the caller\'s own option kept, and the memo after it');
 });

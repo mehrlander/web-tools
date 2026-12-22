@@ -4,8 +4,12 @@ name: Page measures
 # what node/render/measure.mjs reads off it: sideways scroll at phone width and
 # the element causing it, blank icons, empty tables, text the design system
 # never reached, house-style markup, and how far the page moved from its
-# committed thumbnail. The report is the run's job summary; the desktop and
-# phone shots are its `page-measures` artifact.
+# committed thumbnail. After the shots, node/render/boot-timing.mjs times each
+# page's boot (DOMContentLoaded, load, alpine:initialized, network quiet), the
+# median of three loads run one at a time, with app/index.html timed on every
+# run as the reference to read a change against, since runner speed varies.
+# The report is the run's job summary; the desktop and phone shots are its
+# `page-measures` artifact.
 #
 # A workflow of its own because it drives a browser, and test.yml is
 # browser-free by construction. The two run side by side, so on a PR that
@@ -16,7 +20,8 @@ name: Page measures
 # REPORT ONLY. Findings never turn this red. Under this repo's PR rules a red
 # check on a session's own PR is work that session must come back for, and the
 # measures are signals, not verdicts: a page may scroll sideways on purpose, a
-# table may be empty because the render could not reach its data. It goes red
+# table may be empty because the render could not reach its data, and a boot
+# time moves with the runner as much as with the page. It goes red
 # only when the pass itself is broken, and the first thing it does is prove it
 # is not: node/test/page-measures.mjs runs every measure against a page with
 # known defects, so a "none" in the report comes from detectors shown to fire

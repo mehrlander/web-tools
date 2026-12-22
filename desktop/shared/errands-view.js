@@ -56,7 +56,7 @@
   const find = id => items().find(item=>item.id===id);
   const canHandoff = item => valid(item) && item.state==='queued' && ['Codex','Claude'].includes(item.provider);
   function workPrompt(item){
-    const workflow=item.provider==='Codex'?'sessions/tools/codex_errand.py':'sessions/tools/agent_errand.py --agent claude and the claude-errands skill';
+    const workflow=item.provider==='Codex'?'sessions/tools/codex_errand.py':'sessions/tools/agent_errand.py --agent claude and the errands skill';
     return `Please handle this waiting ${item.provider} errand in mehrlander/web-tools-private.
 
 Errand ID: ${item.id}

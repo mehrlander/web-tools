@@ -1,0 +1,92 @@
+{
+  "title": "Held docs in Activity",
+  "subject": "Observability into documentation edits held under folder staging",
+  "made": "2026-11-30",
+  "brief": {
+    "background": "Held documentation edits now accumulate on one branch per folder, each document with one open documentation user call, and the owner wants to see both the documents and the branches that hold them, with problems such as a document held twice or a stale branch marked without asking.",
+    "methodology": "Eight concepts sketched before any was judged. Each had to place a document's path, its holding branch and PR, its call, its word change against main, the critic's last verdict and its age, and to mark the four flags."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Branch groups",
+      "kind": "information structure",
+      "commentary": "A group head per branch carries the branch's pull request, drift and age, and the documents it holds list under it, so a branch is read as one unit that merges together.",
+      "sketch": "<div class=\"flex items-center gap-2 border-b border-base-300 pb-1 pt-2 font-mono text-base font-medium\"><i class=\"ph ph-folder-simple\"></i>docs/envelopes/<span class=\"ml-auto text-sm\">#1579 ↑5 ↓25</span></div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">README.md<span class=\"ml-auto font-mono text-sm\">−1 +1</span></div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">inspection.md<span class=\"ml-auto font-mono text-sm\">−18 +431</span></div>"
+    },
+    {
+      "n": 2,
+      "title": "Document list, branch as a chip",
+      "kind": "information structure",
+      "commentary": "One flat row per document with its branch as a chip; reads every document at the same level but leaves the branch's merge state a tap away.",
+      "sketch": "<div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">README.md <span class=\"badge badge-sm\">docs/envelopes</span><span class=\"ml-auto\">#1579</span></div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">CLAUDE.md <span class=\"badge badge-sm\">root</span><span class=\"ml-auto\">#1575</span></div>"
+    },
+    {
+      "n": 3,
+      "title": "Folder by branch matrix",
+      "kind": "borrowed form",
+      "commentary": "A grid with folders down and branches across marks every document held twice at a crossing, but most cells are empty with 48 branches.",
+      "sketch": "<div class=\"grid grid-cols-4 gap-1 text-sm font-mono\"><span></span><span>root</span><span>docs</span><span>codex/…</span><span>CLAUDE.md</span><span>●</span><span></span><span>●</span><span>TRACKER.md</span><span></span><span>●</span><span></span></div>"
+    },
+    {
+      "n": 4,
+      "title": "State lanes",
+      "kind": "borrowed form",
+      "commentary": "Kanban lanes for drafted, critic passed, PR ready and stale show where the queue piles up, at the cost of the branch as a unit.",
+      "sketch": "<div class=\"grid grid-cols-3 gap-2 text-sm\"><div class=\"rounded bg-base-200 p-1\">Critic failing<br>2</div><div class=\"rounded bg-base-200 p-1\">Passed<br>60</div><div class=\"rounded bg-base-200 p-1\">Stale<br>12</div></div>"
+    },
+    {
+      "n": 5,
+      "title": "Path tree",
+      "kind": "information structure",
+      "commentary": "The repo's folder tree with held documents badged gives a reader the path they know, but buries branch and PR state below the tree.",
+      "sketch": "<div class=\"font-mono text-sm\">docs/<br>&nbsp;├ envelopes/ <span class=\"badge badge-sm\">2</span><br>&nbsp;└ forms/ <span class=\"badge badge-sm\">1</span><br>skills/ <span class=\"badge badge-sm\">19</span></div>"
+    },
+    {
+      "n": 6,
+      "title": "Triage queue",
+      "kind": "explanatory mechanism",
+      "commentary": "The flagged documents first, each with the reason, and the rest folded below: puts the problems in front at the cost of an overview.",
+      "sketch": "<div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\"><i class=\"ph ph-copy text-warning\"></i>CLAUDE.md, also on codex/workspace…</div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\"><i class=\"ph ph-hourglass-low text-error\"></i>manifest.md, PR merged</div>"
+    },
+    {
+      "n": 7,
+      "title": "Age timeline",
+      "kind": "borrowed form",
+      "commentary": "A bar per document from filing to now shows what has waited longest, which the age column only states.",
+      "sketch": "<div class=\"flex flex-col gap-1 text-sm\"><div class=\"h-3 w-1/4 rounded bg-primary/40\"></div><div class=\"h-3 w-3/4 rounded bg-primary/40\"></div><div class=\"h-3 w-full rounded bg-warning/50\"></div></div>"
+    },
+    {
+      "n": 8,
+      "title": "Merge-order graph",
+      "kind": "explanatory mechanism",
+      "commentary": "Branches as nodes, with an arrow where one's edits link to a file only another holds, gives the order to merge in, but the graph is sparse today.",
+      "sketch": "<div class=\"font-mono text-sm\">docs/forms → skills/design-sprint<br>root ⇄ codex/workspace…</div>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      1
+    ],
+    "grafts": [
+      [
+        2,
+        "a Folder grouping that lists the same rows by the document's folder, so a document held on two branches sits beside itself"
+      ],
+      [
+        6,
+        "a Flagged chip that narrows to the rows with a flag, each flag an icon with its reason in a title-tip"
+      ],
+      [
+        5,
+        "filter pills per repo and top-level folder, to dial in on a path"
+      ]
+    ],
+    "rationale": "Branch groups keep the branch as the unit that merges, which is what folder staging made it, and the group head is where the PR, its checks and its drift belong; the rows stay one per document. The Folder grouping and the flags answer the cross-branch questions the branch view hides.",
+    "assumptions": [
+      "Is one row per call close enough to one row per document, given that a document on two branches shows twice and is flagged?",
+      "Do the owner's 74 open calls, 40 of them on working branches, belong in this tab, or only the folder and held branches?",
+      "Is the top-level folder the right grain for the path pills, or does the owner dial in at the second level?"
+    ]
+  }
+}

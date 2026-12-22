@@ -141,7 +141,7 @@ window.gh = { load: async () => {} };
 // memo and the guard, with the fetching delegated to the kit. A page is not
 // loadable in this harness, which is why the fetching is in the kit and only
 // these dozen lines are restated.
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth',
   routed: [],
@@ -235,10 +235,10 @@ test('only a bare ?view= address is offered as a tap', () => {
   assert.equal(view.viewIsOpenable(rows.find(r => r.key === 'map')), true);
   assert.equal(view.viewIsOpenable(rows.find(r => r.key === 'landing')), false);
   view.openAppView(rows.find(r => r.key === 'map'));
-  assert.deepEqual(plain_(window.__shell.routed), [{ view: 'map' }]);
+  assert.deepEqual(plain_(window.__app.routed), [{ view: 'map' }]);
   // A row that cannot be honoured does not navigate at all.
   view.openAppView(rows.find(r => r.key === 'landing'));
-  assert.equal(window.__shell.routed.length, 1);
+  assert.equal(window.__app.routed.length, 1);
 });
 
 // The pane reads its manifest and its dates at the ref the CODE came from, not
@@ -291,7 +291,7 @@ test('a branch row reports the routes it touches, and only for the hub', async (
 });
 
 test('the shared half loads without the dating, and only once', async () => {
-  const sh = window.__shell;
+  const sh = window.__app;
   sh.routeJoinTried = false;
   sh.routeManifest = null;
   asked = [];

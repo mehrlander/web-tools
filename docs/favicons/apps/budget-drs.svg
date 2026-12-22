@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="Budget lens">
+  <title>Budget lens</title>
+  <desc>Three rising levels over a detached base bar: this app's own funding picture, a carried base with each biennium's layers stacked above it. Drawn as solid ink with one gap, because a favicon is 16 CSS pixels and the silhouette is the only channel that survives a toss desaturating it.</desc>
+  <path fill="#059669" d="M2 21.4 L2 16.5 L11.3 16.5 L11.3 10 L20.6 10 L20.6 3.5 L30 3.5 L30 21.4 Z"/>
+  <rect x="2" y="24.4" width="28" height="4.6" fill="#059669"/>
+</svg>

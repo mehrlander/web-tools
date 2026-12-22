@@ -14,7 +14,8 @@ whose `about` is `note:<id>`.
 
 The store is found the way the session recorder finds its own: a checkout whose
 .web-tools.json on origin/main declares "notes" (a path relative to that
-checkout), searched in the project root, its children and its siblings.
+checkout), searched in the project root, its children and its siblings, then
+in the checkout holding this script, its children and its siblings.
 --store overrides.
 
 Writes land on the store's origin/main by git plumbing, never through the
@@ -23,7 +24,7 @@ refetches and retries on the new tip. Reads come from origin/main after a fetch,
 not from the working tree, which may be days behind.
 
 Usage:
-  note.py add <about> <text> [--author A] [--anchor JSON] [--vote up|down|withdraw]
+  note.py add <about> <text> [--author A] [--anchor JSON] [--vote up|down|withdraw] [--kind run]
   note.py reply <note-id> <text> [--author A] [--vote up|down|withdraw]
   note.py show <about>        notes about a subject, replies nested
   note.py list [--author A]   every note, newest first
@@ -47,6 +48,7 @@ for stream in (sys.stdout, sys.stderr):
 
 # A vote on a user call's recommendation (lib/kits/notes.js); withdraw writes "".
 VOTES = ("up", "down", "withdraw")
+KINDS = ("run",)
 # A note's subject, with no whitespace anywhere. Two forms are the notes' own:
 # another note, and a pull request. The other two are the grammar of
 # lib/kits/repo-address.js, pattern for pattern: ADDR_RE, a file with any
@@ -89,7 +91,35 @@ def find_store(explicit):
             probe = os.path.dirname(probe)
         top = git(probe, "rev-parse", "--show-toplevel").stdout.strip()
         return top, os.path.relpath(path, top)
+    seen = set()
     root = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    found = _search_from(root, seen)
+    # A script run from inside a checkout (skills/tend, say) sees only that
+    # checkout's folders from the working directory; the checkout holding this
+    # file, and its siblings, come next.
+    own = _own_checkout()
+    if not found and own:
+        found = _search_from(own, seen)
+    if found:
+        return found
+    raise SystemExit("note.py: no checkout declares a notes store (.web-tools.json \"notes\"); "
+                     "attach the store repo or pass --store")
+
+
+def _own_checkout():
+    """The top of the git checkout holding this file, found without running Git."""
+    d = os.path.dirname(os.path.realpath(__file__))
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        parent = os.path.dirname(d)
+        if parent == d:
+            return None
+        d = parent
+
+
+def _search_from(root, seen):
+    """Search root, its children and its parent's children; skip paths in seen."""
     cands = [root]
     for base in (root, os.path.dirname(root)):
         try:
@@ -99,7 +129,7 @@ def find_store(explicit):
     # Working declarations are cheap hints, never authority over origin/main.
     # Most neighboring paths are files or unrelated folders; avoid launching
     # Git for each one before looking at a plausible store.
-    candidates, working, seen = [], {}, set()
+    candidates, working = [], {}
     for repo in cands:
         if not os.path.isdir(repo):
             continue
@@ -130,8 +160,7 @@ def find_store(explicit):
             continue
         if isinstance(declared, str) and declared:
             return repo, declared.strip("/")
-    raise SystemExit("note.py: no checkout declares a notes store (.web-tools.json \"notes\"); "
-                     "attach the store repo or pass --store")
+    return None
 
 
 def default_author():
@@ -201,6 +230,9 @@ def main(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add"); a.add_argument("about"); a.add_argument("text")
     a.add_argument("--author"); a.add_argument("--anchor"); a.add_argument("--vote", choices=VOTES)
+    # A run note: the record a program run leaves on its charter, which the
+    # program view's Talk tab lists under Log rather than as a thread.
+    a.add_argument("--kind", choices=KINDS)
     r = sub.add_parser("reply"); r.add_argument("id"); r.add_argument("text"); r.add_argument("--author")
     r.add_argument("--vote", choices=VOTES)
     s = sub.add_parser("show"); s.add_argument("about")
@@ -227,6 +259,8 @@ def main(argv):
             except ValueError:
                 raise SystemExit("note.py: --anchor takes a JSON text-quote anchor (lib/kits/annotate.js), "
                                  'such as \'{"exact": "the quoted words"}\'; nothing was written')
+        if getattr(args, "kind", None):
+            note["kind"] = args.kind
         if args.vote:
             note["vote"] = "" if args.vote == "withdraw" else args.vote
         append(repo, store, note)

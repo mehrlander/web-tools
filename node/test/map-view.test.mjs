@@ -5,12 +5,15 @@
 // estate-adoption.test.mjs.) The set
 // an inline scope story from a file-pointer scope. Not covered: the live
 // adoption probe (token-gated; window.PortableAlign + private reads).
+// The shared stub and mount are in map-fixture.mjs; the Context tab's tests
+// are in map-context.test.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
+import { mountMap } from './map-fixture.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -22,135 +25,8 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 
-// The stub serves CSV for the CSV-backed registries, so it has to emit some.
-const toCsv = (rows) => {
-  const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
-  const cell = v => /[",\n]/.test(v ?? '') ? '"' + String(v).replace(/"/g, '""') + '"' : (v ?? '');
-  return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n') + '\n';
-};
-
-// A CSV fixture since 2026-08-16, because that is what the tab now parses. The
-// hub and plugin keys went with the format: a CSV holds rows, and both were
-// copies of .claude-plugin/marketplace.json anyway.
-const manifest = {
-  items: [
-    { kind: 'skill', command: '/portable:tasks', path: 'skills/tasks/SKILL.md', title: 'tasks', role: 'the tracker', use: 'plugin' },
-    { kind: 'doc', path: 'docs/CONVENTIONS.md', title: 'Working conventions', role: 'the conventions', use: 'live' },
-    { kind: 'script', path: 'python/sunset-scan.py', title: 'sunset-scan.py', role: 'sunset markers', use: 'on-demand' },
-  ],
-};
-// The Showing and Docs tabs read the real docs/routes.json and docs/docs.csv,
-// so the stub serves by path: the set gets the fixture above, the other two
-// tabs get the committed manifests (routes-manifest.test.mjs and
-// docs-registry.test.mjs are what hold those files to their own shapes).
-const routesJson = readFileSync(path.join(repoRoot, 'docs', 'routes.json'), 'utf8');
-// The Showing tab assembles one object from four files, so all four are
-// served; a stub that answered only routes.json would leave the tables empty
-// and every row assertion below would pass on nothing.
-const routesModesCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-modes.csv'), 'utf8');
-const routesRoutesCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-routes.csv'), 'utf8');
-const routesKindsCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-kinds.csv'), 'utf8');
-const mechanismsCsv = readFileSync(path.join(repoRoot, 'docs', 'showing-mechanisms.csv'), 'utf8');
-const routesPasteCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-paste.csv'), 'utf8');
-const fabSignalsCsv = readFileSync(path.join(repoRoot, 'docs', 'fab-signals.csv'), 'utf8');
-const docsCsv = readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8');
-const aimsJson = readFileSync(path.join(repoRoot, 'docs', 'aims.json'), 'utf8');
-const aimsGoalsCsv = readFileSync(path.join(repoRoot, 'docs', 'aims-goals.csv'), 'utf8');
-const aimsInitiativesCsv = readFileSync(path.join(repoRoot, 'docs', 'aims-initiatives.csv'), 'utf8');
-const aimsReadingCsv = readFileSync(path.join(repoRoot, 'docs', 'aims-reading.csv'), 'utf8');
-const surfDoc = readFileSync(path.join(repoRoot, 'docs', 'CONVERSATION.md'), 'utf8');
-// The Overview and every Sources panel read the real sentences.
-const mapTabsCsv = readFileSync(path.join(repoRoot, 'docs', 'map-tabs.csv'), 'utf8');
-const propsRegCsv = readFileSync(path.join(repoRoot, 'docs', 'registries.csv'), 'utf8');
-const propsDeclCsv = readFileSync(path.join(repoRoot, 'docs', 'properties.csv'), 'utf8');
-const propsVocabCsv = readFileSync(path.join(repoRoot, 'docs', 'vocabularies.csv'), 'utf8');
-const skillsCsv = readFileSync(path.join(repoRoot, 'skills', 'manifest.csv'), 'utf8');
-const textFieldsCsv = readFileSync(path.join(repoRoot, 'docs', 'text-fields.csv'), 'utf8');
-const testsCsv = readFileSync(path.join(repoRoot, 'docs', 'tests.csv'), 'utf8');
-const testsAuthoredCsv = readFileSync(path.join(repoRoot, 'docs', 'tests-authored.csv'), 'utf8');
-const kitsCsv = readFileSync(path.join(repoRoot, 'docs', 'kits.csv'), 'utf8');
-const ctxCsv = readFileSync(path.join(repoRoot, 'docs', 'context-sources.csv'), 'utf8');
-const ctxTopicsCsv = readFileSync(path.join(repoRoot, 'docs', 'context-topics.csv'), 'utf8');
-const ctxLinksCsv = readFileSync(path.join(repoRoot, 'docs', 'context-links.csv'), 'utf8');
-const ctxHooksJson = readFileSync(path.join(repoRoot, 'skills', 'hooks', 'hooks.json'), 'utf8');
-const explainCsv = readFileSync(path.join(repoRoot, 'data', 'checks-reading', 'explanations.csv'), 'utf8');
-// The Events view's three files, read from the working tree like the rest.
-const automationFiles = Object.fromEntries(['docs/harness.csv', 'docs/commit-rules.csv', 'docs/hook-events.csv']
-  .map(p => [p, readFileSync(path.join(repoRoot, p), 'utf8')]));
-// The private registry's sessions cache, trimmed to the rollup the Docs tab
-// reads. Paths are repo-qualified there and hub-relative in the registry, which
-// is the join the readership column has to get right.
-const sessions = {
-  generatedAt: '2026-08-06T12:00:00Z',
-  count: 42,
-  docAttention: [
-    { path: 'web-tools/docs/APP.md', sessions: 9, count: 31, last: '2026-08-05T20:00:00Z' },
-    { path: 'home/docs/elsewhere.md', sessions: 7, count: 7, last: '2026-08-04T20:00:00Z' },
-  ],
-};
-// The read counts the Growth chart draws (python/doc-reads.py), served only
-// once a test sets them, so the cache-only cases above run as they did.
-let docReadsFile = null;
-const asked = [];
-window.TOKEN = 'ignored-in-test';
-window.GH = class {
-  constructor(opts) { this.opts = opts; }
-  async get(p) {
-    asked.push({ ref: this.opts.ref, path: p });
-    if (p === 'docs/routes.json') return { text: routesJson };
-    if (p === 'docs/routes-modes.csv') return { text: routesModesCsv };
-    if (p === 'docs/routes-routes.csv') return { text: routesRoutesCsv };
-    if (p === 'docs/routes-kinds.csv') return { text: routesKindsCsv };
-    if (p === 'docs/showing-mechanisms.csv') return { text: mechanismsCsv };
-    if (p === 'docs/routes-paste.csv') return { text: routesPasteCsv };
-    if (p === 'docs/fab-signals.csv') return { text: fabSignalsCsv };
-    if (p === 'docs/favicons/fab/frisbee.svg') return { text: '<svg fill="currentColor"></svg>' };
-    if (p === 'docs/docs.csv') return { text: docsCsv };
-    if (p === 'docs/aims.json') return { text: aimsJson };
-    if (p === 'docs/aims-goals.csv') return { text: aimsGoalsCsv };
-    if (p === 'docs/aims-initiatives.csv') return { text: aimsInitiativesCsv };
-    if (p === 'docs/aims-reading.csv') return { text: aimsReadingCsv };
-    if (p === 'docs/CONVERSATION.md') return { text: surfDoc };
-    if (p === 'docs/map-tabs.csv') return { text: mapTabsCsv };
-    if (p === 'docs/registries.csv') return { text: propsRegCsv };
-    if (p === 'docs/properties.csv') return { text: propsDeclCsv };
-    if (p === 'docs/vocabularies.csv') return { text: propsVocabCsv };
-    if (p === 'skills/manifest.csv') return { text: skillsCsv };
-    if (p === 'skills/peeves/peeves.csv') return { text: readFileSync(path.join(repoRoot, p), 'utf8') };
-    if (p === 'docs/text-fields.csv') return { text: textFieldsCsv };
-    if (p === 'docs/tests.csv') return { text: testsCsv };
-    if (p === 'docs/tests-authored.csv') return { text: testsAuthoredCsv };
-    if (p === 'docs/kits.csv') return { text: kitsCsv };
-    if (p === 'docs/context-sources.csv') return { text: ctxCsv };
-    if (p === 'docs/context-topics.csv') return { text: ctxTopicsCsv };
-    if (p === 'docs/context-links.csv') return { text: ctxLinksCsv };
-    if (p === 'skills/hooks/hooks.json') return { text: ctxHooksJson };
-    if (Object.hasOwn(automationFiles, p)) return { text: automationFiles[p] };
-    if (p === 'data/checks-reading/explanations.csv') return { text: explainCsv };
-    if (p === 'state/sessions.json') return { text: JSON.stringify(sessions) };
-    if (p === 'state/doc-reads.json') {
-      if (docReadsFile) return { text: JSON.stringify(docReadsFile) };
-      throw Object.assign(new Error('404'), { status: 404 });
-    }
-    return { text: toCsv(manifest.items) };
-  }
-};
-// No window.__shell in the test, so hasToken() is falsy and the token-gated
-// adoption probe never runs; only the public set half loads.
-
-// The Registries tab reads three CSVs, so the kit that parses them has to be in
-// the window the same way the pre-build puts it there.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-// The ambient bundle, in the same position gh-boot's BOOT manifest gives it
-// (first): the doc deck's rendition escapes through window.esc.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
-Alpine.start();
-await tick(3);
-
-const el = window.document.getElementById('map');
-const data = Alpine.$data(el);
+const fixture = await mountMap(window, Alpine);
+const { el, data, asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv } = fixture;
 
 // What a tab is and reads went to the app drawer's About tab on 2026-10-22
 // (fab.js, pageAbout): every address supplies it through `about`, and a tab's
@@ -204,9 +80,6 @@ test('source provenance follows the selected collection and preserves an externa
     assert.ok(!paths().includes('state/configs.json'), 'Yours reads no crawl');
     data.mapTab = 'agents'; data.agentSet = 'estate';
     assert.deepEqual(paths(), ['state/configs.json']);
-    data.mapTab = 'docs'; data.docRepo = 'mehrlander/home';
-    assert.ok(paths().includes('state/docs.json'));
-    assert.ok(!paths().includes('docs/docs.csv'));
     data.mapTab = 'themes';
     for (const p of ['docs/themes.csv', 'data/doc-overlap/matches.csv']) assert.ok(paths().includes(p), p);
     data.mapTab = 'data'; data.dataScope = 'mehrlander/home';
@@ -367,7 +240,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     { path: 'CLAUDE.md', gloss: 'Agent contract.' },
     { path: 'docs/README.md', gloss: 'Documentation index.' },
     { path: 'docs/X.md', gloss: 'Hub doc.' },
-    { repo: 'mehrlander/home', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
+    { repo: 'example/notes', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
   ] };
   assert.equal(data.aimsMd(),
     '# Purpose\n\n## Mission\n\nM.\n\n## Goals\n\n1. **One.** First.\n2. **Two.** Second.\n'
@@ -376,7 +249,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     + '- [CLAUDE.md](' + data.hubUrl('CLAUDE.md') + ') Agent contract.\n'
     + '- [docs/README.md](' + data.hubUrl('docs/README.md') + ') Documentation index.\n'
     + '- [docs/X.md](' + data.hubUrl('docs/X.md') + ') Hub doc.\n'
-    + '- [mehrlander/home created/Y.md](https://github.com/mehrlander/home/blob/main/created/Y.md)'
+    + '- [example/notes created/Y.md](https://github.com/example/notes/blob/main/created/Y.md)'
     + ' (private) Elsewhere.\n');
   data.aims = null;
   assert.equal(data.aimsMd(), '', 'nothing loaded copies nothing rather than a heading');
@@ -430,6 +303,58 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
   // A repository script remains Automation-owned; only helpers nested inside
   // .claude/skills inherit a parent skill.
   assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
+});
+
+test('a named skill or agent is marked and its tab cleared to show it, the other cards kept', async () => {
+  const keep = { mapTab: data.mapTab, shell: window.__app, agentsReg: data.agentsReg, estateAgents: data.estateAgents, skillsReg: data.skillsReg };
+  try {
+    window.__app = Alpine.reactive({ mapCtx: { skill: 'tasks', agent: '' } });
+    await data.loadSkillsReg();
+    data.skillQ = 'zzz'; data.skillSet = 'outside';
+    data.mapTab = 'skills';
+    data.revealMapItem('skills');
+    assert.equal(data.skillPickKey, 'yours:tasks');
+    assert.deepEqual([data.skillQ, data.skillSet], ['', 'all'], 'the filters that hid the card are cleared');
+    await tick();
+    // The strip's list row is the mark: the kit's aria-selected, and the
+    // card beside it follows the same selection (skillSel).
+    assert.equal(data.skillSel, 'yours:tasks');
+    const card = el.querySelector('[data-map-item="yours:tasks"]');
+    assert.equal(card?.getAttribute('aria-selected'), 'true');
+    assert.ok(el.querySelectorAll('[data-map-item^="yours:"]').length > 1, 'the other skills stay in view');
+    // A second pass on the same name leaves the reader's own filter alone.
+    data.skillQ = 'doc';
+    data.revealMapItem('skills');
+    assert.equal(data.skillQ, 'doc');
+    data.skillQ = '';
+    window.__app.mapCtx.skill = 'me/tools:salt-lick';
+    assert.equal(data.skillPickKey, 'estate:me/tools:salt-lick', 'owner/repo:name names an estate skill');
+    window.__app.mapCtx.skill = 'no-such-skill';
+    assert.equal(data.skillPickKey, '', 'a name nothing holds marks nothing');
+
+    data.agentsReg = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/agents.csv'), 'utf8'));
+    data.estateAgents = [{ repo: 'me/tools', short: 'tools', agents: [{ name: 'salt-reader', repo: 'me/tools' }] }];
+    for (const [want, at] of [['closer', { set: 'panel', key: 'portable:closer' }],
+                              ['portable:peeves-critic', { set: 'critic', key: 'portable:peeves-critic' }],
+                              ['reduction-panel:judge', { set: 'inline', key: 'reduction-panel:judge' }],
+                              ['me/tools:salt-reader', { set: 'estate', key: 'estate:me/tools:salt-reader' }],
+                              ['nobody', null]]) {
+      window.__app.mapCtx.agent = want;
+      assert.deepEqual(data.agentPickAt ? { ...data.agentPickAt } : null, at, want);
+    }
+    window.__app.mapCtx.agent = 'closer';
+    data.agentSet = 'critic'; data.agentQ = 'zzz';
+    data.mapTab = 'agents';
+    data.revealMapItem('agents');
+    assert.deepEqual([data.agentSet, data.agentQ], ['panel', '']);
+    await tick();
+    assert.equal(data.agentSel, 'portable:closer');
+    assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-selected'), 'true');
+  } finally {
+    window.__app = keep.shell;
+    Object.assign(data, { mapTab: keep.mapTab, agentsReg: keep.agentsReg, estateAgents: keep.estateAgents, skillsReg: keep.skillsReg,
+                          skillQ: '', skillSet: 'all', agentQ: '', agentSet: 'critic' });
+  }
 });
 
 test('Distribution search spans the row name, path, command, and inherited role', () => {
@@ -549,7 +474,7 @@ test('the conversation icon family reads its glyphs from CONVERSATION.md, on dem
   assert.equal(data.convRules, null, 'the doc is not fetched until the Icons tab asks');
   await data.loadConvRules();
   assert.equal(data.CONV_DOC, 'docs/CONVERSATION.md');
-  const bullets = [...surfDoc.split('\n---\n')[1].matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
+  const bullets = [...surfDoc.slice(surfDoc.indexOf('\n## ')).matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
   assert.deepEqual([...data.convRules.map(p => p.lead)], bullets, 'one rule per bullet, in the doc\'s order');
   const rule = (t) => data.convRules.find(p => p.title === t);
   assert.equal(rule('Open the branch').glyph, '🌿', 'the glyph that ends a lead-in is drawn apart');
@@ -935,7 +860,7 @@ test('without a token the registry renders and the readership column does not', 
 });
 
 test('readership joins the repo-qualified cache path to the hub-relative registry row', async () => {
-  window.__shell = { hasToken: () => true, REGISTRY_REPO: 'mehrlander/web-tools-private' };
+  window.__app = { hasToken: () => true, REGISTRY_REPO: 'mehrlander/web-tools-private' };
   await data.loadDocReads();
 
   assert.equal(data.registry(), 'mehrlander/web-tools-private');
@@ -970,7 +895,7 @@ test('an injected doc says what this column cannot see, not that the text arrive
 // hold the repo, so Inventory and Growth count reads alike; the cache answers
 // only for a repo the counts do not hold.
 test('readership reads the Growth read counts on background, the cache only where they lack the repo', async () => {
-  docReadsFile = {
+  fixture.docReads = {
     from: '2026-07-29', sessions: 600,
     repos: { 'mehrlander/web-tools': {
       'docs/APP.md': { opened: [3, 40, 80], context: [], via: { shell: 2, tool: 1 } },
@@ -990,7 +915,7 @@ test('readership reads the Growth read counts on background, the cache only wher
   data.docRepo = 'mehrlander/budget-wa';
   assert.equal(data.docCounted({ path: 'docs/APP.md' }), null, 'a repo the counts lack falls back to the cache');
   data.docRepo = '';
-  docReadsFile = null; data.docReadsDoc = null; data._growthReads = null;
+  fixture.docReads = null; data.docReadsDoc = null; data._growthReads = null;
 });
 
 test('an absent check renders as visibly absent, and only where one is owed', () => {
@@ -1053,7 +978,7 @@ const { page, makeShell } = await import('./shell.mjs');
 // set here first: the rows are the strip's own arrays and the sentences the
 // CSV's own cells, so neither can be a second list that drifts.
 test('the Overview\'s Contents lists every address under its tab with its sentence, itself pinned as here, and finds one by name or by file', async () => {
-  window.__shell = undefined;
+  window.__app = undefined;
   const el3 = window.document.createElement('div');
   el3.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el3);
@@ -1094,8 +1019,8 @@ test('the Overview\'s Contents lists every address under its tab with its senten
 });
 
 test('a tab tap renders, loads, and hands the tab to the shell', async () => {
-  const taps = [];
-  window.__shell = { mapTab: 'distribution', goMapTab: (t) => taps.push(t) };
+  const taps = [], docs = [];
+  window.__app = { mapTab: 'distribution', goMapTab: (t) => taps.push(t), goDocs: (t) => docs.push(t) };
   const el2 = window.document.createElement('div');
   el2.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el2);
@@ -1104,47 +1029,75 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   const d2 = Alpine.$data(el2);
   assert.equal(d2.mapTab, 'distribution', 'the shell says distribution, so Distribution renders');
 
-  d2.setTab('docs');
+  d2.setTab('model');
   await tick(2);
-  assert.equal(d2.mapTab, 'docs');
-  assert.equal(d2.displayTab, 'docs');
-  assert.equal(JSON.stringify(d2.subviews.map(s => s.k)), JSON.stringify(['docs', 'growth', 'policy', 'themes', 'comments']),
-    'Docs exposes Inventory first, then Growth, Policy, Themes and Comments; Registries moved to Data on 2026-10-23');
-  assert.deepEqual([...taps], ['docs'], 'the shell is told, so the URL gets stamped');
-  assert.ok(d2.docsReg, 'the tab fetched its own manifest');
+  assert.equal(d2.mapTab, 'model');
+  assert.equal(d2.displayTab, 'model');
+  assert.equal(d2.subviews[0]?.k, 'model', 'Browser lands on Model, its first subview');
+  assert.deepEqual([...taps], ['model'], 'the shell is told, so the URL gets stamped');
+
+  d2.setTab('model');
+  assert.deepEqual([...taps], ['model'], 're-tapping the open tab is not a navigation');
 
   d2.setTab('docs');
-  assert.deepEqual([...taps], ['docs'], 're-tapping the open tab is not a navigation');
-  window.__shell = undefined;
+  assert.equal(d2.mapTab, 'model', 'the documents inventory is not a Map tab');
+  assert.deepEqual([...docs], ['documents'], 'it opens the Docs view on Documents');
+
+  // The Map's Docs group left for the Docs view on 2026-12-08.
+  d2.setTab('growth');
+  assert.equal(d2.mapTab, 'model', 'Growth is not a Map tab');
+  assert.deepEqual([...docs], ['documents', 'growth'], 'it opens the Docs view on Growth');
+  assert.deepEqual([...taps], ['model'], 'the Map\'s address is not touched');
+  window.__app = undefined;
 });
 
-test('the Docs top-level tap opens Inventory, the route its key has always named', async () => {
-  const taps = [];
-  window.__shell = { mapTab: 'distribution', goMapTab: t => taps.push(t) };
+// The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
+// Categories) left for the Docs view on 2026-12-08 (inquiry
+// doc-release-u24wev, phase 3): the Map's strip no longer offers it, and the
+// Docs view mounts the same component as map({ host: 'docs' }), pinned to
+// those sections and following the shell's docsTab.
+test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections in the Docs view', async () => {
+  window.__app = { mapTab: 'distribution', goMapTab: () => {} };
   const el2b = window.document.createElement('div');
   el2b.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el2b);
   Alpine.initTree(el2b);
   await tick(2);
-  const topStrip = el2b.querySelector('[role="tablist"]');
-  const docsButton = [...topStrip.querySelectorAll('button[role="tab"]')]
-    .find(b => b.textContent.trim() === 'Docs');
-  assert.ok(docsButton, 'Docs is still a top-level stop');
-  docsButton.click();
-  await tick(3);
-  const d2b = Alpine.$data(el2b);
-  assert.equal(d2b.mapTab, 'docs');
-  assert.equal(d2b.displayTab, 'docs');
-  assert.ok(d2b.docsReg?.documents.length, 'Inventory loads its registry');
-  assert.equal(d2b.aims, null, 'Purpose is not fetched until the reader chooses it');
-  assert.deepEqual(taps, ['docs']);
-  window.__shell = undefined;
+  const labels = [...el2b.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
+  assert.ok(!labels.includes('Docs'), 'Docs is not a top-level stop: ' + labels);
+  el2b.remove();
+
+  const docs = [], maps = [];
+  // Reactive, as the shell is, so the component's watch on docsTab fires.
+  window.__app = Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) });
+  const el2c = window.document.createElement('div');
+  el2c.setAttribute('x-data', "map({ host: 'docs' })");
+  window.document.body.appendChild(el2c);
+  Alpine.initTree(el2c);
+  await tick(2);
+  const d2c = Alpine.$data(el2c);
+  assert.equal(d2c.host, 'docs');
+  assert.equal(d2c.mapTab, 'glossary', 'the section is the shell\'s docsTab, not its mapTab');
+  assert.equal(el2c.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'the Map\'s strip is hidden');
+  d2c.setTab('policy');
+  assert.deepEqual(docs, ['policy'], 'a section tap goes through the Docs view\'s address');
+  d2c.setTab('kits');
+  assert.deepEqual(maps, ['kits'], 'any other tab opens in the Map');
+  assert.equal(d2c.mapTab, 'policy', 'the section tapped renders here; a Map tab does not');
+  window.__app.docsTab = 'comments';
+  await tick(2);
+  assert.equal(d2c.mapTab, 'comments', 'Back and Forward move the section with the shell');
+  window.__app.docsTab = '';
+  await tick(2);
+  assert.equal(d2c.mapTab, 'comments', 'the list, docsTab \'\', leaves the section as it was');
+  el2c.remove();
+  window.__app = undefined;
 });
 
 test('a deep-linked tab opens on that tab and fetches its manifest', async () => {
   // The click handler is what used to fetch, and it does not run when the URL
   // picked the tab, so mount has to cover it or the pane renders empty.
-  window.__shell = { mapTab: 'tests', goMapTab: () => {} };
+  window.__app = { mapTab: 'tests', goMapTab: () => {} };
   const el3 = window.document.createElement('div');
   el3.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el3);
@@ -1153,8 +1106,8 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   const d3 = Alpine.$data(el3);
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes']),
-    'Harness exposes Automation, Scheduled, Set, Tests, Skills, Agents, Peeves, Context and Lifetimes');
+  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'records', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes']),
+    'Harness exposes Automation, Tools, Lenovo, Records, Scheduled, Set, Tests, Skills, Agents, Peeves, Context and Lifetimes');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   // The comparison-grain reading rides the same load, non-fatally, and joins
   // on the test file named first in each row's `check`.
@@ -1202,379 +1155,12 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   // Every committed row carries the hash it was read at.
   const stamped = window.Csv.rows(explainCsv).filter(r => r.script && /^[0-9a-f]{40}$/.test(r.script_sha)).length;
   assert.equal(stamped, rowsInFile, 'every row is stamped with its script blob hash');
-  window.__shell = undefined;
-});
-
-test('Context opens under Harness and derives question membership from the public inventory', async () => {
-  window.__shell = { mapTab: 'context', goMapTab: () => {} };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el);
-  Alpine.initTree(el);
-  await tick(3);
-  const state = Alpine.$data(el);
-  assert.equal(state.displayTab, 'harness', 'Context is a Harness subview, still addressed as ?tab=context');
-  assert.ok(state.ctxReg, 'the public registry loaded on the deep link');
-  const rows = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs', 'context-sources.csv'), 'utf8'));
-  assert.equal(state.ctxReg.rows.length, rows.length, 'every public row is in the model');
-
-  assert.equal(state.ctxAll.filter(r => r.circle === 'account').length, 0);
-  assert.equal(state.ctxSourceTable.length, rows.length, 'the table projects the complete loaded inventory');
-  assert.match(el.textContent, /private sources need a token/);
-
-  // Overlap membership is derived from the rows, never authored on the topic.
-  const ask = state.ctxQuestions.find(o => o.topic === 'askuserquestion');
-  assert.ok(ask && ask.rows.length >= 2, 'the AskUserQuestion ban is spoken to by more than one source');
-  assert.ok(ask.rows.every(r => r.topicList.includes('askuserquestion')));
-  assert.equal(state.ctxQuestion, null, 'with no question picked the table holds every source');
-  assert.equal(state.ctxGroupedSources.length, rows.length);
-  state.openCtxTopic('askuserquestion');
-  assert.equal(state.ctxQuestion.topic, 'askuserquestion');
-  assert.equal(state.ctxGroupedSources.length, ask.rows.length);
-  state.ctxTopic = '';
-
-  // The tally joins by key, and "not measured" never reads as zero.
-  const wt = state.ctxReg.rows.find(r => r.tally === 'startup:web-tools/CLAUDE.md');
-  assert.equal(state.ctxTally(wt), '', 'no cache, no tally text');
-  state.docStartup = { 'web-tools/CLAUDE.md': { path: 'web-tools/CLAUDE.md', sessions: 12, receipt: 0, reconstructed: 12, last: '2026-09-27T00:00:00Z' },
-                       'stray/CLAUDE.md': { path: 'stray/CLAUDE.md', sessions: 3, receipt: 0, reconstructed: 3, last: '2026-09-20T00:00:00Z' } };
-  assert.equal(state.ctxTally(wt), '12 sessions');
-  const measured = state.ctxMeasuredStartup;
-  assert.equal(measured[0].row.id, 'wt-claude', 'a tallied file joins its registry row');
-  assert.equal(measured.find(m => m.path === 'stray/CLAUDE.md').row, null, 'an unclaimed file is flagged, not dropped');
-
-  const section = el.querySelector('section[x-show="mapTab===\'context\'"]');
-  assert.ok(section, 'the Context section exists');
-  assert.equal(section.querySelector('iframe'), null, 'the old embedded page is gone');
-  window.__shell = undefined;
-});
-
-async function contextState(query = '') {
-  window.history.replaceState({}, '', '?view=map&tab=context' + query);
-  // The shell owns the address; this one records what Context hands it.
-  window.__shell = { mapTab: 'context', mapCtx: {}, goMapTab: () => {}, setMapCtx(spec) { this.mapCtx = spec; } };
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { state: Alpine.$data(host), host, close() {
-    Alpine.destroyTree(host); host.remove(); window.__shell = undefined;
-    window.history.replaceState({}, '', '/');
-  } };
-}
-
-test('The source table uses every registry source, including later additions and the legacy private schema', async () => {
-  const { state, host, close } = await contextState();
-  try {
-    assert.deepEqual([...state.ctxSpectraMechanisms.map(m => m.id)], [...state.ctxAll.map(r => r.id)]);
-    const r = state.ctxReg.rows.find(r => r.id === 'plugin-default');
-    r.item = 'Updated skill title'; r.gloss = 'A changed registry description';
-    state.ctxPrivate = [state.ctxRow({ id: 'private-preferences', item: 'Private preferences', circle: 'account',
-      arrives: 'instructions', when: 'start', reach: 'every', evidence: 'none', topics: 'writing-rules',
-      defined_in: 'Account settings', status: 'current', gloss: 'Private registry fixture' }, 'test/private', true)];
-    const skill = state.ctxSpectraMechanisms.find(m => m.id === r.id);
-    assert.equal(skill.title, r.item); assert.equal(skill.gloss, r.gloss);
-    const legacy = state.ctxSpectraMechanisms.find(m => m.id === 'private-preferences');
-    assert.equal(legacy.env, 'claude');
-    assert.equal(state.ctxDiscretionLabel(legacy.source.discretion), 'Not classified', 'missing data is not guessed');
-    assert.equal(state.ctxRoleLabel(legacy.source.role), 'Role not classified');
-    // The labels are the vocabulary's, not a copy kept in the component.
-    await state.loadPropsReg();
-    const vocab = (property, value) => state.propsReg.vocab.find(x => x.registry === 'context-sources'
-      && x.property === property && x.value === value).label;
-    assert.equal(state.ctxDiscretionLabel('outside'), vocab('discretion', 'outside'));
-    assert.equal(state.ctxRoleLabel('automation'), vocab('role', 'automation'));
-    assert.deepEqual([...state.ctxSourceTable.map(m => m.id)].sort(), [...state.ctxAll.map(r => r.id)].sort());
-    assert.ok(state.ctxQuestions.find(t => t.topic === 'writing-rules').rows.some(r => r.id === legacy.id));
-    await tick(2);
-    assert.equal(host.querySelectorAll('[data-context-source-row]').length, state.ctxAll.length);
-    assert.equal(host.querySelector('[data-context-matrix]'), null);
-    await state.showCtxTip(legacy.id, host.querySelector('[data-context-source="' + legacy.id + '"]'), true);
-    await tick(2);
-    const panel = host.querySelector('[data-context-inspector]');
-    assert.equal(window.__shell.mapCtx.ctxsource, legacy.id, 'a pinned panel is the source the address names');
-    // Each property is drawn as its whole scale, the source's own value lit.
-    const lit = key => [...panel.querySelectorAll('[data-context-scale="' + key + '"] [aria-current="true"]')].map(e => e.textContent);
-    assert.deepEqual(lit('evidence'), [vocab('evidence', 'none')]);
-    assert.equal(panel.querySelectorAll('[data-context-scale="evidence"] [aria-current]').length + 3,
-      panel.querySelectorAll('[data-context-scale="evidence"] .rounded').length, 'the other evidence values are drawn unlit');
-    assert.deepEqual(lit('circle'), ['claude.ai account']);
-    assert.deepEqual(lit('discretion'), [], 'an unclassified source lights nothing rather than a guess');
-    assert.equal(panel.querySelector('[data-context-scale="sessions"]'), null, 'a source with no tally key has no sessions row');
-    assert.doesNotMatch(panel.textContent, /tokens|Footprint/);
-    state.closeCtxTip();
-    assert.equal(window.__shell.mapCtx.ctxsource, '', 'closing a pinned panel clears the address');
-  } finally { close(); }
-});
-
-test('A question filters the one source table, and clearing it restores the complete inventory', async () => {
-  const { state, close } = await contextState();
-  try {
-    const count = state.ctxSourceTable.length;
-    assert.equal(state.ctxQuestion, null, 'an address with no question lands on every source');
-    assert.equal(state.ctxGroupedSources.length, count);
-    state.selectCtxSource('wt-claude');
-    state.setCtxAssistant('gemini');
-    assert.equal(state.ctxSpectraActive, null, 'empty results have no unrelated selection');
-    state.openCtxDeliveryTopic('askuserquestion');
-    assert.equal(state.ctxSpectraEnv, 'all');
-    assert.equal(state.ctxSourceTable.length, count, 'the underlying inventory remains complete');
-    const members = state.ctxAll.filter(r => r.topicList.includes('askuserquestion'));
-    assert.deepEqual([...state.ctxSpectraVisible.filter(m => m.topics.includes('askuserquestion')).map(m => m.id)], [...members.map(r => r.id)]);
-    assert.deepEqual([...state.ctxGroupedSources.map(m => m.id)].sort(), [...members.map(r => r.id)].sort());
-    assert.equal(state.ctxSpectraActive, null, 'picking a question does not select an arbitrary source');
-    state.selectCtxSource(members[0].id);
-    const id = state.ctxSpectraActive.id;
-    const address = window.__shell.mapCtx;
-    assert.equal(address.ctxtopic, 'askuserquestion'); assert.equal(address.ctxsource, id);
-    assert.equal(address.ctxlens, '', 'the retired grouping key is cleared from the address');
-    state.openCtxDeliveryTopic('askuserquestion');
-    assert.equal(state.ctxQuestion, null, 'picking the picked question again clears the filter');
-    assert.equal(state.ctxGroupedSources.length, count);
-    assert.equal(state.ctxSpectraActive.id, id, 'clearing the filter preserves the selection');
-    state.openCtxDeliveryTopic('askuserquestion', true);
-    state.openCtxDeliveryTopic('askuserquestion', true);
-    assert.equal(state.ctxQuestion.topic, 'askuserquestion', 'a forced pick never toggles off');
-    const outsider = state.ctxAll.find(r => !r.topicList.includes('askuserquestion'));
-    state.selectCtxSource(outsider.id);
-    assert.equal(state.ctxQuestion, null, 'a source outside the question drops the filter so its row stays in the table');
-    assert.equal(state.ctxSpectraActive.id, outsider.id);
-  } finally { close(); }
-});
-
-test('Retired grouping addresses land on the one table', async () => {
-  for (const lens of ['sources', 'circles', 'when', 'delivery', 'overlaps']) {
-    const { state, close } = await contextState('&ctxlens=' + lens);
-    try {
-      assert.equal(state.ctxQuestion, null, lens + ': no question is picked');
-      assert.equal(state.ctxGroupedSources.length, state.ctxSourceTable.length, lens + ': every source is listed');
-    } finally { close(); }
-  }
-});
-
-test('Question paths separate a request from its material and never turn shared topics into arrows', async () => {
-  const { state, host, close } = await contextState('&ctxtopic=conventions-delivery');
-  try {
-    assert.equal(state.ctxQuestionPaths.length, 2);
-    const [prompt, reading] = state.ctxQuestionPaths;
-    assert.equal(prompt.from.id, 'hook-invoke-default');
-    assert.equal(prompt.kind, 'prompts');
-    assert.equal(prompt.triggers[0].event, 'SessionStart');
-    assert.match(prompt.triggers[0].matcher, /compact/);
-    assert.equal(reading.from.id, 'plugin-default');
-    assert.equal(reading.kind, 'asks to read');
-    assert.deepEqual([...reading.targets.map(r => r.id)].sort(), ['plugin-surfacing', 'plugin-writing']);
-    assert.ok(state.ctxGroupedSources.some(r => r.id === 'wt-claude'), 'related instructions remain in the table without an invented delivery edge');
-    state.skillUses = { default: { sessions: 7 } };
-    assert.equal(state.ctxMeasurement(reading.targets[0]), 'No joined tally', 'a skill invocation does not prove a document was read');
-    await tick(2);
-    host.querySelector('[data-context-path-source="plugin-writing"]').click();
-    await tick(2);
-    assert.equal(state.ctxSpectraActive.id, 'plugin-writing');
-    assert.equal(window.__shell.mapCtx.ctxsource, 'plugin-writing');
-    state.openCtxDeliveryTopic('askuserquestion');
-    assert.equal(state.ctxQuestionPaths.length, 0, 'a shared topic supplies no causal edges');
-    assert.equal(state.ctxGroupedSources.length, state.ctxQuestion.rows.length);
-    state.openCtxDeliveryTopic('repo-hooks');
-    const before = state.ctxQuestionPaths[0].triggers.length;
-    state.ctxReg.hooks.TestEvent = [{ matcher: 'a second trigger', hooks: [{ command: 'bash /plugin/hooks/session-dispatch.sh' }] }];
-    assert.equal(state.ctxQuestionPaths[0].triggers.length, before + 1, 'every registration condition survives');
-  } finally { close(); }
-});
-
-test('Every question is listed above one detail and the shared table, with no Context subtab row', async () => {
-  const { state, host, close } = await contextState();
-  try {
-    const workspace = host.querySelector('[data-context-workspace]');
-    assert.equal(workspace.querySelector('[data-slot="frame:subtabs"]'), null);
-    assert.equal(workspace.querySelector('[role="tablist"]'), null);
-    assert.equal(workspace.querySelector('select[aria-label="Context question"]'), null);
-    assert.equal(workspace.querySelectorAll('[data-context-question]').length, state.ctxQuestions.length);
-    workspace.querySelector('[data-context-question="house-style"]').click();
-    await tick(3);
-    assert.equal(state.ctxQuestion.topic, 'house-style');
-    assert.equal(workspace.querySelectorAll('[data-context-question-detail]').length, 1);
-    assert.equal(workspace.querySelectorAll('[data-context-table]').length, 1);
-    assert.match(workspace.querySelector('[data-context-question-detail]').textContent, /conflicting/);
-    assert.equal(window.document.activeElement, workspace.querySelector('[data-context-question-heading]'));
-    assert.equal(workspace.querySelectorAll('[data-context-source-row]').length, state.ctxQuestion.rows.length);
-    assert.equal(workspace.querySelectorAll('[data-context-show-all]').length, 1);
-    workspace.querySelector('[data-context-source="plugin-skill-list"]').click();
-    await tick(3);
-    assert.equal(state.ctxSpectraActive.id, 'plugin-skill-list');
-    assert.equal(host.querySelectorAll('[data-context-inspector]').length, 1, 'a click pins the source panel');
-    assert.equal(workspace.querySelectorAll('[data-context-source-row]').length, state.ctxQuestion.rows.length, 'a panel never changes the table');
-    workspace.querySelector('[data-context-question="house-style"]').click();
-    await tick(3);
-    assert.equal(state.ctxQuestion, null, 'picking the picked question again shows every source');
-    assert.equal(workspace.querySelectorAll('[data-context-source-row]').length, state.ctxAll.length);
-    assert.equal(workspace.querySelectorAll('[data-context-question-detail]').length, 0);
-  } finally { close(); }
-});
-
-test('Usage sorting keeps missing measurements distinct from zero and retains unclaimed session records', async () => {
-  const { state, host, close } = await contextState('&ctxlens=measured');
-  try {
-    assert.equal(state.ctxQuestion, null, 'an old Measured address opens the whole table');
-    assert.equal(state.ctxSort, 'usage');
-    const row = id => state.ctxAll.find(r => r.id === id);
-    assert.equal(state.ctxUsage(row('plugin-default')).sessions, null);
-    state.docStartup = {
-      'web-tools/CLAUDE.md': { path: 'web-tools/CLAUDE.md', sessions: 12, receipt: 5, reconstructed: 7, last: '2026-10-01' },
-      'stray/CLAUDE.md': { path: 'stray/CLAUDE.md', sessions: 3, reconstructed: 3, last: '2026-09-30' },
-    };
-    state.skillUses = Object.fromEntries(Array.from({ length: 27 }, (_, i) =>
-      ['outside-' + i, { path: 'outside-' + i, sessions: i + 1, last: '2026-10-01' }]));
-    state.skillUses.default = { path: 'default', sessions: 7, last: '2026-10-01' };
-    state.skillsReg = [{ name: 'default' }];
-    assert.equal(state.ctxSourceTable[0].id, 'wt-claude');
-    assert.equal(state.ctxSourceTable[1].id, 'plugin-default');
-    assert.equal(state.ctxUsage(row('wt-claude')).basis, 'At session start');
-    assert.equal(state.ctxUsage(row('plugin-default')).basis, 'Skill invoked');
-    assert.equal(state.ctxUsage(row('plugin-writing')).sessions, null, 'invoking default is not evidence of reading its documents');
-    const startup = state.docStartup['web-tools/CLAUDE.md'];
-    delete state.docStartup['web-tools/CLAUDE.md'];
-    assert.equal(state.ctxUsage(row('wt-claude')).sessions, 0, 'an absent entry in a loaded tally is a measured zero');
-    const firstUnknown = state.ctxSourceTable.findIndex(m => m.usage.sessions === null);
-    assert.ok(state.ctxSourceTable.slice(0, firstUnknown).every(m => m.usage.sessions >= 0));
-    assert.ok(state.ctxSourceTable.slice(firstUnknown).every(m => m.usage.sessions === null));
-    state.docStartup['web-tools/CLAUDE.md'] = startup;
-    assert.equal(state.ctxMeasuredSkills.length, 28, 'records beyond the old 24-row limit remain available');
-    assert.equal(state.ctxMeasuredStartup.find(m => m.path === 'stray/CLAUDE.md').row, null);
-    await tick(2);
-    const records = host.querySelector('[data-context-session-records]');
-    assert.match(records.textContent, /stray\/CLAUDE.md/);
-    assert.match(records.textContent, /outside-0/);
-    assert.match(records.textContent, /5 receipt · 7 reconstructed/);
-    state.selectCtxSource('plugin-default');
-    state.setCtxSort('name');
-    state.setCtxSort('usage');
-    assert.equal(state.ctxSpectraActive.id, 'plugin-default');
-    assert.equal(window.__shell.mapCtx.ctxsort, 'usage');
-    assert.equal(window.__shell.mapCtx.ctxlens, '', 'the retired grouping key is never written');
-  } finally { close(); }
-});
-
-test('Source panels close in place and never carry an unrelated selection into a question', async () => {
-  const { state, host, close } = await contextState('&ctxlens=sources');
-  try {
-    assert.equal(state.ctxSpectraActive, null, 'the inventory opens with no panel');
-    const count = state.ctxSourceTable.length;
-    const button = host.querySelector('[data-context-source="session-messages"]');
-    button.click();
-    await tick(2);
-    assert.equal(host.querySelectorAll('[data-context-inspector]').length, 1);
-    assert.equal(window.__shell.mapCtx.ctxsource, 'session-messages');
-    button.click();
-    await tick(2);
-    assert.equal(host.querySelectorAll('[data-context-inspector]').length, 0, 'a second click closes the pinned panel');
-    assert.equal(host.querySelectorAll('[data-context-source-row]').length, count);
-    assert.equal(window.__shell.mapCtx.ctxsource, '');
-    state.selectCtxSource('session-messages');
-    state.openCtxDeliveryTopic('conventions-delivery');
-    assert.equal(state.ctxSpectraActive, null, 'a source with no matching topic is not shown as part of a question');
-    state.selectCtxSource('env-setup');
-    assert.equal(state.ctxQuestion, null, 'following a source outside the question drops the filter');
-    assert.equal(state.ctxSpectraActive.id, 'env-setup');
-  } finally { close(); }
-});
-
-test('Context connections navigate source identity and keep registration separate from delivery receipts', async () => {
-  const { state, host, close } = await contextState('&ctxsource=plugin-default');
-  try {
-    await tick(2);
-    assert.equal(state.ctxTip?.id, 'plugin-default', 'a ?ctxsource= address opens that source pinned');
-    const prompts = state.ctxTipConnections.find(e => e.kind === 'prompts');
-    assert.equal(prompts.from.id, 'hook-invoke-default');
-    assert.equal(prompts.to.id, 'plugin-default');
-    assert.equal(prompts.basis, 'skills/hooks/invoke-default.sh');
-    await tick(2);
-    [...host.querySelectorAll('[data-context-connections] button')].find(b => b.textContent === 'Conventions directive').click();
-    await tick(2);
-    assert.equal(state.ctxSpectraActive.id, prompts.from.id);
-    assert.equal(state.ctxTip.id, prompts.from.id, 'a connection opens its source in the same panel');
-    const registration = state.ctxTipConnections.find(e => e.kind === 'registers');
-    assert.equal(registration.from.id, 'plugin-package');
-    assert.equal(registration.basis, 'skills/hooks/hooks.json');
-    assert.equal(state.ctxSpectraActive.source.evidence, 'receipt', 'a connection never rewrites the source evidence');
-    let opened;
-    state.openFileDeck = rows => { opened = rows[0].path; };
-    state.openCtxConnectionBasis(registration);
-    assert.equal(opened, 'skills/hooks/hooks.json');
-    // New registrations are derived, including their actual matcher, without
-    // needing another row in the curated connection table.
-    state.ctxReg.rows.push(state.ctxRow({ id: 'new-hook', item: 'New hook', repo: 'mehrlander/web-tools',
-      path: 'skills/hooks/new-hook.sh', circle: 'plugin', arrives: 'hook', discretion: 'reactive' }));
-    state.ctxReg.hooks.TestEvent = [{ matcher: 'example', hooks: [{ command: 'bash /plugin/hooks/new-hook.sh' }] }];
-    await state.showCtxTip('new-hook', host.querySelector('[data-context-source="plugin-default"]'), true);
-    assert.equal(state.ctxTipConnections[0].from.id, 'plugin-package');
-    assert.equal(state.ctxTipConnections[0].gloss, 'TestEvent: example');
-    state.ctxReg.links.push({ from: 'missing', to: 'plugin-default', kind: 'prompts', gloss: 'Unavailable endpoint' });
-    assert.ok(state.ctxConnections.every(e => e.from && e.to));
-  } finally { close(); }
-});
-
-test('Context sources remain usable when connection files are unavailable or malformed', async () => {
-  const { state, close } = await contextState('&ctxsource=plugin-default');
-  const get = window.GH.prototype.get;
-  try {
-    const count = state.ctxAll.length;
-    for (const failure of ['missing', 'malformed']) {
-      window.GH.prototype.get = async function (name, ...args) {
-        if (failure === 'missing' && name === 'docs/context-links.csv') throw new Error('Not found');
-        if (failure === 'malformed' && name === 'skills/hooks/hooks.json') return { text: '{' };
-        return get.call(this, name, ...args);
-      };
-      state.ctxReg = null;
-      await state.loadContextReg();
-      assert.equal(state.ctxAll.length, count);
-      assert.equal(state.ctxSpectraActive.id, 'plugin-default');
-      assert.equal(state.ctxErr, '');
-      assert.match(state.ctxConnectionsErr, /unavailable/);
-      assert.equal(state.ctxConnections.length, 0, 'an unavailable graph cannot leave partial connections behind');
-    }
-  } finally { window.GH.prototype.get = get; close(); }
-});
-
-test('Context ignores retired lens addresses, restores source/topic links and joins real measurements', async () => {
-  const { state, host, close } = await contextState('&ctxlens=unknown&ctxtopic=conventions-delivery&ctxsource=plugin-default');
-  try {
-    assert.equal(state.ctxSpectraActive.id, 'plugin-default');
-    assert.equal(state.ctxTopic, 'conventions-delivery');
-    const source = state.ctxSpectraActive.source;
-    state.skillUses = null;
-    assert.equal(state.ctxMeasurement(source), 'Measurements not loaded');
-    state.skillUses = { default: { sessions: 7 } };
-    assert.equal(state.ctxMeasurement(source), 'invoked in 7 sessions');
-    let opened;
-    state.openCtxDeck = row => { opened = row.id; };
-    await tick(2);
-    [...host.querySelectorAll('[data-context-inspector] button')].find(b => b.textContent === 'Read source').click();
-    assert.equal(opened, 'plugin-default');
-    window.history.replaceState({}, '', '?view=map&tab=context&ctxlens=spectra&ctxsource=wt-claude');
-    window.dispatchEvent(new window.PopStateEvent('popstate'));
-    assert.equal(state.ctxQuestion, null); assert.equal(state.ctxSpectraActive.id, 'wt-claude');
-    assert.equal(state.ctxTopic, '');
-    for (const [lens, sort] of [['overlaps', 'name'], ['measured', 'usage'],
-      ['circles', 'name'], ['when', 'name'], ['unknown', 'name']]) {
-      window.history.replaceState({}, '', '?view=map&tab=context&ctxlens=' + lens + '&ctxsort=invalid&ctxtopic=writing-rules&ctxsource=plugin-writing');
-      window.dispatchEvent(new window.PopStateEvent('popstate'));
-      assert.equal(state.ctxSort, sort, lens + ' sort');
-      assert.equal(state.ctxSpectraActive.id, 'plugin-writing');
-      assert.equal(state.ctxQuestion.topic, 'writing-rules');
-    }
-    // A pop anywhere else in the app is not a Context address.
-    window.history.replaceState({}, '', '?view=map&tab=tests');
-    window.dispatchEvent(new window.PopStateEvent('popstate'));
-    assert.equal(state.ctxTopic, 'writing-rules', 'a pop onto another tab leaves Context as it was');
-    assert.equal(state.ctxSpectraSelected, 'plugin-writing');
-  } finally { close(); }
+  window.__app = undefined;
 });
 
 test('Events lays out every kind of event in the order a change meets them, with what runs on each', async () => {
   window.history.replaceState({}, '', '?view=map&tab=events');
-  window.__shell = { mapTab: 'events', goMapTab: () => {} };
+  window.__app = { mapTab: 'events', goMapTab: () => {} };
   const host = window.document.createElement('div');
   host.setAttribute('x-data', 'map()');
   window.document.body.appendChild(host);
@@ -1629,13 +1215,13 @@ test('Events lays out every kind of event in the order a change meets them, with
     state.harnessInvoke = 'events';
     assert.equal(state.harnessVia({ path: 'skills/hooks/commit-consent.py' }), 'commit-msg', 'the file list names the caller a trigger arrives through');
   } finally {
-    Alpine.destroyTree(host); host.remove(); window.__shell = undefined;
+    Alpine.destroyTree(host); host.remove(); window.__app = undefined;
     window.history.replaceState({}, '', '/');
   }
 });
 
 test('an Aims deep link opens Overview/Purpose and loads its existing sources', async () => {
-  window.__shell = { mapTab: 'aims', goMapTab: () => {} };
+  window.__app = { mapTab: 'aims', goMapTab: () => {} };
   const el4 = window.document.createElement('div');
   el4.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el4);
@@ -1643,7 +1229,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   await tick(3);
   const d4 = Alpine.$data(el4);
   assert.equal(d4.mapTab, 'aims', 'the route key remains valid');
-  assert.equal(d4.displayTab, 'overview', 'Overview stays selected while Purpose is open');
+  assert.equal(d4.displayTab, 'structure', 'Overview (keyed by Structure, its first subview) stays selected while Purpose is open');
   assert.equal(d4.subviews.find(s => s.k === 'aims')?.n, 'Purpose');
   assert.equal(d4.aims?.mission, JSON.parse(aimsJson).mission);
   assert.equal(d4.aims?.goals.length, window.Csv.rows(aimsGoalsCsv).length);
@@ -1651,7 +1237,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   assert.deepEqual([...d4.aims.reading.slice(0, 3).map(d => d.path)],
     ['README.md', 'CLAUDE.md', 'docs/CONSTELLATION.md']);
   assert.equal(d4.aims?.reading.length, window.Csv.rows(aimsReadingCsv).length);
-  window.__shell = undefined;
+  window.__app = undefined;
 });
 
 test('the shell stamps ?tab= for every tab but the default', () => {
@@ -1661,47 +1247,63 @@ test('the shell stamps ?tab= for every tab but the default', () => {
   history.replaceState = (a, b, url) => stamped.push(url);
 
   shell.goMap();
-  assert.equal(shell.mapTab, 'overview', 'a bare Map lands on its front door');
+  assert.equal(shell.mapTab, 'structure', 'a bare Map lands on its front door');
   assert.doesNotMatch(stamped.at(-1), /tab=/, 'the default stays out of the URL');
   assert.match(stamped.at(-1), /view=map/);
 
+  shell.goMapTab('kits');
+  assert.match(stamped.at(-1), /view=map&tab=kits|tab=kits/);
+
   shell.goMapTab('docs');
-  assert.match(stamped.at(-1), /view=map&tab=docs|tab=docs/);
+  assert.equal(shell.mapTab, 'kits', 'the documents inventory is the Docs view\'s, not a Map tab');
 
   shell.goMapTab('bogus');
-  assert.equal(shell.mapTab, 'docs', 'a tab tap naming an unknown tab is refused');
+  assert.equal(shell.mapTab, 'kits', 'a tab tap naming an unknown tab is refused');
   assert.doesNotMatch(stamped.at(-1), /tab=bogus/);
 
   // The nav button calls goMap() with nothing and must KEEP the open tab;
   // only a route call (which always passes url.tab) is authoritative.
   shell.goMap();
-  assert.equal(shell.mapTab, 'docs', 'returning to Map does not reset the tab');
+  assert.equal(shell.mapTab, 'kits', 'returning to Map does not reset the tab');
   shell.goMap('');
-  assert.equal(shell.mapTab, 'overview', 'an absent param means the default');
+  assert.equal(shell.mapTab, 'structure', 'an absent param means the default');
 
   shell.goMap('bogus');
-  assert.equal(shell.mapTab, 'overview', 'an unknown tab falls back rather than hiding every section');
+  assert.equal(shell.mapTab, 'structure', 'an unknown tab falls back rather than hiding every section');
+
+  // A tab of the Map's old Docs group is the Docs view's since 2026-12-08.
+  shell.goMapTab('glossary');
+  assert.equal(shell.mapTab, 'structure', 'Glossary is not a Map tab');
+  assert.equal(shell.view, 'docs');
+  assert.match(stamped.at(-1), /view=context&tab=glossary/);
+  shell.goMap();
 
   // Leaving the view drops the key rather than stranding it on the next URL.
-  shell.mapTab = 'docs';
+  shell.mapTab = 'kits';
   shell.view = 'landing';
   shell.syncUrl();
   assert.doesNotMatch(stamped.at(-1), /tab=/);
 });
 
 test('the shell reads the tab back off a deep link, on both boot paths', () => {
-  const { shell } = makeShell({ search: '?view=map&tab=docs' });
+  const { shell } = makeShell({ search: '?view=map&tab=kits' });
   const url = shell.parseUrl();
   assert.equal(url.view, 'map');
-  assert.equal(url.tab, 'docs');
+  assert.equal(url.tab, 'kits');
   // Boot and popstate share one dispatch through the VIEWS table, so routing
   // the tab is the map row's job rather than a line copied into two chains.
   // That the two paths cannot disagree is shell-routing.test.mjs's beat.
   shell.routeFor('map').open.call(shell, url);
-  assert.equal(shell.mapTab, 'docs', 'the map row does not route the tab off the URL');
+  assert.equal(shell.mapTab, 'kits', 'the map row does not route the tab off the URL');
 
+  // The documents inventory, ?tab=docs until 2026-12-06, is the Docs view's
+  // Documents tab, and the old address lands there with its document.
+  const old = makeShell({ search: '?view=map&tab=docs&doc=docs/APP.md' }).shell.parseUrl();
+  assert.deepEqual([old.view, old.tab, old.doc], ['docs', 'documents', 'docs/APP.md']);
+
+  // The former Growth tab is the Docs view's since 2026-12-08.
   shell.goMap('growth');
-  assert.equal(shell.mapTab, 'growth', 'the former Growth tab remains a valid deep link');
+  assert.deepEqual([shell.view, shell.docsTab], ['docs', 'growth'], 'the former Growth tab opens in the Docs view');
   shell.goMap('aims');
   assert.equal(shell.mapTab, 'aims', 'the former Aims tab remains a valid deep link');
   shell.goMap('tests');
@@ -1746,7 +1348,45 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', field: '', doc: '', tool: '', node: '', term: '', component: '', floortab: '' });
+});
+
+// A figure's selection rides in the address (map.js, figPick): Structure's
+// &node= and Model's &term=, each armed only on its own tab. The first pick
+// pushes an entry, so the browser's Back closes the detail; a later pick
+// replaces it.
+test("a figure's node rides with its tab, and its first pick pushes an entry", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=structure&node=sessions' });
+  assert.equal(shell.mapCtx.node, 'sessions', 'an address that opens Structure arms its node');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('node'), 'sessions', 'the node survives the stamp');
+  assert.equal(makeShell({ search: '?view=map&tab=model&node=sessions' }).shell.mapCtx.node, '', 'node is Structure\'s alone');
+  assert.equal(makeShell({ search: '?view=map&node=sessions' }).shell.mapCtx.node, 'sessions', 'a Map address with no tab opens the home tab, Structure');
+  const pushed = [], replaced = [];
+  history.pushState = (a, b, url) => pushed.push(url);
+  history.replaceState = (a, b, url) => replaced.push(url);
+  shell.setMapCtx({ node: 'calls' }, { push: true });
+  assert.match(pushed.at(-1), /node=calls/, 'a first pick pushes');
+  shell.setMapCtx({ node: 'docs' });
+  assert.match(replaced.at(-1), /node=docs/, 'a later pick replaces');
+});
+
+test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=skills&skill=tasks' });
+  assert.equal(shell.mapCtx.skill, 'tasks', 'an address that opens Skills arms its name');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('skill'), 'tasks', 'the name survives the stamp');
+  const stamped = [];
+  history.pushState = (a, b, url) => stamped.push(url);
+  history.replaceState = (a, b, url) => stamped.push(url);
+  shell.goMapItem('agents', 'closer');
+  assert.equal(shell.mapTab, 'agents');
+  const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
+  assert.deepEqual([q.get('tab'), q.get('agent'), q.has('skill')], ['agents', 'closer', false]);
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('agent'), false, 'agent rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&skill=tasks' }).shell;
+  assert.equal(other.mapCtx.skill, '', 'an address that does not open Skills arms none of its keys');
 });
 
 test("a policy link's entry rides with the Policies tab alone", async () => {
@@ -1754,10 +1394,28 @@ test("a policy link's entry rides with the Policies tab alone", async () => {
   assert.equal(shell.mapCtx.h, 'show', 'an address that opens Policies arms its entry');
   await shell.routeFromUrl(shell.parseUrl());
   assert.equal(shell.deepLinkParams().get('h'), 'show', 'the entry survives the stamp');
-  shell.goMapTab('docs');
+  shell.goMapTab('glossary');
   assert.equal(shell.deepLinkParams().has('h'), false, 'h rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=docs&h=show' }).shell;
+  const other = makeShell({ search: '?view=map&tab=glossary&h=show' }).shell;
   assert.equal(other.mapCtx.h, '', 'an address that does not open Policies arms none of its keys');
+});
+
+test("a component link's file rides with the Components tab alone, and goMapItem stamps it", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=components&component=lib%2FalpineComponents%2Fmap.js' });
+  assert.equal(shell.mapCtx.component, 'lib/alpineComponents/map.js', 'an address that opens Components arms its component');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('component'), 'lib/alpineComponents/map.js', 'the component survives the stamp');
+  const stamped = [];
+  history.pushState = (a, b, url) => stamped.push(url);
+  history.replaceState = (a, b, url) => stamped.push(url);
+  shell.goMapItem('components', 'app/index.html#app');
+  assert.equal(shell.mapTab, 'components');
+  const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
+  assert.deepEqual([q.get('tab'), q.get('component')], ['components', 'app/index.html#app']);
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('component'), false, 'component rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&component=lib%2FalpineComponents%2Fmap.js' }).shell;
+  assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
 });
 
 // A program's page left the Programs tab for a view of its own on
@@ -1779,8 +1437,8 @@ test("a program opened from the Programs tab is a view of its own, and Back retu
   assert.equal(q.get('tab'), 'measures');
   shell.goProgramTab('changes');
   assert.equal(calls.at(-1)[0], 'push', 'a tab tap is an entry too');
-  shell.goMapTab('docs');
-  shell.goMap('docs');
+  shell.goMapTab('glossary');
+  shell.goMap('glossary');
   assert.equal(shell.deepLinkParams().has('program'), false, 'program rode onto the Map');
   const other = makeShell({ search: '?view=map&tab=programs&program=sessions' }).shell;
   assert.equal('program' in other.mapCtx, false, 'the Map holds no program key of its own');
@@ -1791,16 +1449,27 @@ test("a form link's row rides with the Forms tab alone", async () => {
   assert.equal(shell.mapCtx.form, 'answer:choice', 'an address that opens Forms arms its row');
   await shell.routeFromUrl(shell.parseUrl());
   assert.equal(shell.deepLinkParams().get('form'), 'answer:choice', 'the row survives the stamp');
-  shell.goMapTab('docs');
+  shell.goMapTab('glossary');
   assert.equal(shell.deepLinkParams().has('form'), false, 'form rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=docs&form=answer:choice' }).shell;
+  const other = makeShell({ search: '?view=map&tab=glossary&form=answer:choice' }).shell;
   assert.equal(other.mapCtx.form, '', 'an address that does not open Forms arms none of its keys');
+});
+
+test("a peeve link's entry rides with the Peeves tab alone", async () => {
+  const { shell } = makeShell({ search: '?view=map&tab=peeves&peeve=P05' });
+  assert.equal(shell.mapCtx.peeve, 'P05', 'an address that opens Peeves arms its entry');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('peeve'), 'P05', 'the entry survives the stamp');
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('peeve'), false, 'peeve rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&peeve=P05' }).shell;
+  assert.equal(other.mapCtx.peeve, '', 'an address that does not open Peeves arms none of its keys');
 });
 
 test("Growth's corpus rides with Growth alone", () => {
   const { shell } = makeShell({ search: '?view=map&tab=growth&growthrepo=mehrlander/home' });
   assert.equal(shell.mapCtx.growthrepo, 'mehrlander/home');
-  const other = makeShell({ search: '?view=map&tab=docs&growthrepo=mehrlander/home' }).shell;
+  const other = makeShell({ search: '?view=map&tab=glossary&growthrepo=mehrlander/home' }).shell;
   assert.equal(other.mapCtx.growthrepo, '', 'an address that does not open Growth arms none of its keys');
 });
 
@@ -2094,15 +1763,13 @@ test('what is not a table declines rather than rendering as one', () => {
 });
 
 // Proposals on the page: the reading deck labels the paragraph each pending
-// edit would change. A Text proposal names a whole block; a documentation
-// call's edit names a phrase, widened here to the block it sits in. Matched on
-// rendered text, so the real marked renders both the document and the block.
+// edit would change. A Text proposal names a whole block. Matched on rendered
+// text, so the real marked renders both the document and the block.
 test('the reading deck labels the paragraph a pending edit would change', async () => {
   const { marked } = await import('marked');
   const prior = window.marked;
   window.marked = marked;
-  // A call's edit opens as a change container, so md-diff's renderer and its
-  // two kits are here as they are in md-diff.test.mjs.
+  // md-diff's renderer and its two kits are here as they are in md-diff.test.mjs.
   window.Diff ||= await import('diff');
   for (const f of ['lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/md-diff.js'])
     new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
@@ -2111,21 +1778,17 @@ test('the reading deck labels the paragraph a pending edit would change', async 
   box.innerHTML = marked.parse(md);
   window.document.body.append(box);   // a container opens only on a connected paragraph
   data.docPending = new Map([['docs/x.md', {
-    staged: 1, calls: [{ id: 'c1', kind: 'documentation', question: 'Fix the phrase?', why: 'general',
-      edits: [{ from: 'a phrase here', to: 'a better phrase', why: 'the old phrase misleads' }] }],
+    staged: 1,
     items: [{ from: 'An **old** paragraph to tighten.', to: 'A paragraph, tightened.', kind: 'tighten',
       purpose: 'tighten', gloss: 'Remove words.', author: 'Claude', basis: 'https://example.com/run' }],
   }]]);
   try {
     const n = await data.markDeckProposals(box, 'docs/x.md', md);
-    assert.equal(n, 2, 'both edits find their paragraph');
+    assert.equal(n, 1, 'the edit finds its paragraph');
     const chips = [...box.querySelectorAll('[data-deck-proposal]')];
-    assert.deepEqual(chips.map(c => c.dataset.deckProposal), ['tighten', 'call']);
+    assert.deepEqual(chips.map(c => c.dataset.deckProposal), ['tighten']);
     assert.match(chips[0].parentElement.textContent, /paragraph to tighten/);
-    assert.match(chips[1].parentElement.textContent, /phrase here inside/);
     const edits = data.deckEdits('docs/x.md');
-    const call = edits.find(e => e.kind === 'call');
-    assert.equal(call.why, 'the old phrase misleads', "a call edit's own reason wins over the call's");
     const note = data.deckProposalNote({ ...edits[0], notes: [{ by: 'owner', at: 't', note: 'check the tone' }] }).textContent;
     assert.doesNotMatch(note, /Remove words/, "a purpose's general definition is not a note");
     assert.match(note, /check the tone/, 'a comment left on the proposal is');
@@ -2140,151 +1803,9 @@ test('the reading deck labels the paragraph a pending edit would change', async 
   }
 });
 
-// Answering a documentation call where it is read: each edit confirmed or
-// discarded from its paragraph or the call's sheet, and one answer line
-// recorded beside the call with the confirmed edits as a patch, through
-// kits/call-answer.js. Nothing commits the document.
-test('a call is answered from the Docs deck: decisions, notes, a patch of the confirmed edits, and no commit', async () => {
-  const { marked } = await import('marked');
-  const Diff = await import('diff');
-  const prior = { marked: window.marked, gh: window.gh, GH: window.GH };
-  window.marked = marked;
-  window.Diff = Diff;
-  for (const f of ['lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/md-diff.js', 'lib/kits/call-answer.js', 'lib/kits/md-surface.js'])
-    new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  const md = '# Title\n\nKeep this paragraph.\n\nA paragraph with a phrase here inside.\n\nAn ending to drop.\n';
-  const call = { id: 'c-test', kind: 'documentation', question: 'Apply 3 edits to docs/x.md?', pr: 'mehrlander/web-tools#9',
-    file: 'mehrlander/web-tools@main:docs/x.md', _repo: 'mehrlander/web-tools-private', _ref: 'main', _path: 'user-calls/c-test.json',
-    edits: [{ from: 'a phrase here', to: 'a better phrase', why: 'the phrase misleads' },
-            { from: 'An ending to drop.', to: 'A kept ending.' },
-            { from: 'not in the file', to: 'anything' }] };
-  const posted = [], wrote = [];
-  window.UserCallForm = { prOf: () => ({ slug: 'mehrlander/web-tools', n: 9 }),
-                          postAnswer: async (o) => { posted.push(o); return o.entry; } };
-  window.UserCalls = { where: (c) => c._repo + ':' + c._path, href: () => '#dictate', clear() {} };
-  window.GH = class extends prior.GH {
-    async get(p) { return p === 'docs/x.md' ? { text: md } : super.get(p); }
-    async req(p, o) { wrote.push(p); return {}; }
-  };
-  window.gh = { load: async () => {} };
-  const box = window.document.createElement('div');
-  box.dataset.deckContent = '';
-  box.innerHTML = marked.parse(md);
-  const host = window.document.createElement('div');
-  const slide = window.document.createElement('div');
-  slide.append(box);
-  window.document.body.append(slide);
-  const actionsSet = [];
-  data._deck = { el: host, deck: { active: () => 0, track: { children: [slide] } }, setActions: (a) => actionsSet.push(a) };
-  data._deckFiles = [{ path: 'docs/x.md' }];
-  data.docPending = new Map([['docs/x.md', { staged: 0, items: [], calls: [call] }]]);
-  data._callAns = null;
-  try { window.localStorage.removeItem('map:call-answer:c-test'); } catch {}
-  try {
-    assert.equal(await data.markDeckProposals(box, 'docs/x.md', md), 2, 'the two edits the file holds are labelled');
-    assert.ok(data.deckActions('docs/x.md').some(a => a.title === 'User call'), 'the header can open the sheet');
-    // From the container's chip, which stands in md-diff's index: Confirm.
-    const chip = box.querySelector('[data-call-edit="c-test:0"]');
-    assert.ok(chip.closest('.md-diff-change')?.querySelector('.md-diff-idx.hidden'), "the chip takes the index's place");
-    chip.querySelector('[data-act="confirmed"]').click();
-    assert.equal(chip.dataset.callDecision, 'confirmed');
-    await data.openCallSheet(call, 'docs/x.md');
-    const sheet = host.querySelector('[data-call-sheet]');
-    assert.ok(sheet, 'the sheet opens on the deck');
-    assert.deepEqual([...data.callDecisions(call)], ['confirmed', 'open', 'stale'], 'an edit the file lacks keeps its standing');
-    assert.equal(sheet.querySelectorAll('[data-call-set]').length, 0, 'a drawn edit is decided on its chip, a stale one not at all');
-    assert.ok(sheet.querySelector('[data-decision="stale"]'), 'the edit the file lacks shows its standing');
-    assert.equal(sheet.querySelector('[data-call-answer-note]').value, 'Apply the verdicts as given.', 'Send speaks for itself');
-    // A walk: stepping keeps the sheet and marks the edit's row.
-    data.stepCallEdit(call, 1);
-    data.stepCallEdit(call, 1);
-    assert.ok(host.querySelector('[data-call-sheet]'), 'the sheet stays open while the reader moves');
-    assert.equal(host.querySelector('[data-call-here]')?.dataset.callRow, '1');
-    assert.match(host.querySelector('[data-call-at]').textContent, /2\/3/);
-    assert.equal(data.docCallCount, 0, 'counted against the registry, which has no docs/x.md');
-    // From edit 2's chip: discard, with a note; then a note on the answer.
-    const chip2 = box.querySelector('[data-call-edit="c-test:1"]');
-    chip2.querySelector('[data-act="discarded"]').click();
-    chip2.querySelector('[data-act="note"]').click();
-    const ta = box.querySelector('[data-call-edit-box="c-test:1"] [data-call-note-box] textarea');
-    ta.value = 'keep the ending';
-    ta.dispatchEvent(new window.Event('input'));
-    ta.dispatchEvent(new window.Event('blur'));
-    assert.match(box.querySelector('[data-call-edit-box="c-test:1"] [data-call-note-box]').textContent, /keep the ending/);
-    assert.ok(host.querySelector('[data-call-row="1"] [data-call-note-mark]'), 'the sheet marks the row with a note');
-    const say = host.querySelector('[data-call-answer-note]');
-    say.value = 'Good call.';
-    say.dispatchEvent(new window.Event('input'));
-    assert.equal(box.querySelector('[data-call-edit="c-test:1"]').dataset.callDecision, 'discarded', 'the sheet repaints the paragraph');
-    assert.match(host.querySelector('[data-call-tally]').textContent, /1 confirmed, 1 discarded, 1 stale/);
-    // The draft outlives a reload of the view.
-    data._callAns = null;
-    assert.deepEqual([...data.callState(call).decisions], ['confirmed', 'discarded', 'open'], 'the draft outlives a reload');
-    data._callAns = null;
-    await data.openCallSheet(call, 'docs/x.md');
-    window.TOKEN = 'a-token';
-    await data.recordCallAnswer(call);
-    assert.equal(posted.length, 1, 'one line is recorded');
-    const line = posted[0].entry;
-    assert.equal(posted[0].path, 'user-calls/c-test.answers.jsonl');
-    assert.equal(line.answer, '1 confirmed, 1 discarded, 1 stale');
-    assert.equal(line.note, 'Good call.');
-    assert.deepEqual(JSON.parse(JSON.stringify(line.decisions)), [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'keep the ending' },
-                                      { edit: 3, decision: 'stale' }]);
-    assert.equal(line.apply, 'session');
-    assert.match(line.patch, /^diff --git a\/docs\/x\.md b\/docs\/x\.md/);
-    assert.match(line.patch, /\+A paragraph with a better phrase inside\./, 'the confirmed edit is in the patch');
-    assert.doesNotMatch(line.patch, /A kept ending/, 'the discarded one is not');
-    assert.ok(posted[0].pr, 'posted on the PR, the default for a call that names one');
-    assert.match(posted[0].comment, /answered in the Docs tab/);
-    assert.deepEqual(wrote, [], 'nothing was committed');
-    // Answered, the call is off the deck.
-    assert.equal(host.querySelector('[data-call-sheet]'), null);
-    assert.equal(box.querySelector('[data-call-edit]'), null);
-    assert.equal(data.docPending.has('docs/x.md'), false);
-    assert.equal(window.localStorage.getItem('map:call-answer:c-test'), null);
-  } finally {
-    data.closeCallSheet();
-    data._deck = null; data._deckFiles = null; data.docPending = null; data._callAns = null;
-    window.TOKEN = 'ignored-in-test';
-    for (const k of ['marked', 'gh', 'GH']) { if (prior[k] === undefined) delete window[k]; else window[k] = prior[k]; }
-    delete window.UserCallForm; delete window.UserCalls;
-  }
-});
-
-// Each note on a call's edit is for a kind, correct or clarify, and every
-// note shows on the edit's mark, corrections first; a `why` alone is one note
-// of no kind, and past four notes the rest fold into a "+n" that lists them.
-test("a call edit's mark shows a glyph per note, corrections first, and folds only past four", () => {
-  const note = (kind, text) => ({ kind, text });
-  const call = { id: 'k-test', question: 'Q?', edits: [
-    { from: 'a', to: 'b', notes: [note('clarify', 'reworded'), note('correct', 'was false')] },
-    { from: 'c', to: 'd', why: 'an old call' },
-    { from: 'e', to: 'f', notes: [1, 2, 3, 4, 5].map(n => note('clarify', 'n' + n)) },
-  ] };
-  data._callAns = null;
-  const kinds = (i) => {
-    const chip = window.document.createElement('div');
-    data.paintCallChip(chip, call, i);
-    return { glyphs: [...chip.querySelectorAll('[data-call-kind]')].map(g => g.dataset.callKind),
-             tips: [...chip.querySelectorAll('[data-call-kind]')].map(g => g.dataset.titleTip),
-             leads: [...chip.querySelectorAll('[data-call-kind]')].map(g => g.dataset.titleTipLead || ''),
-             more: chip.querySelector('[data-call-kinds] span')?.dataset.titleTip || '' };
-  };
-  const mixed = kinds(0);
-  assert.deepEqual(mixed.glyphs, ['correct', 'clarify'], 'both shown, the correction first');
-  assert.deepEqual(mixed.tips, ['was false', 'reworded']);
-  assert.deepEqual(mixed.leads, ['Correct', 'Clarify'], 'each tip leads with its kind, drawn as a pill');
-  assert.deepEqual(kinds(1).glyphs, ['none'], 'a why is one note of no kind');
-  const many = kinds(2);
-  assert.equal(many.glyphs.length, 3);
-  assert.equal(many.more, 'Clarify: n4; Clarify: n5', 'nothing is dropped: the fold lists the rest');
-  data._callAns = null;
-});
-
 test('a proposal basis is read into fields, and its tip counts from the collection', () => {
   if (!window.TextCollection) new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/text-collection.js'), 'utf8'))();
-  const RUN = 'https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
+  const RUN = 'https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
   assert.deepEqual({ ...data.basisOf(RUN) }, { kind: 'run', run: '2026-09-27-doc-simplification', date: '2026-09-27',
     name: 'Doc simplification run', short: 'Sep 27' });
   assert.deepEqual({ ...data.basisOf('https://github.com/mehrlander/web-tools/pull/807') },
@@ -2343,7 +1864,7 @@ test('Peeves searches the real list and preserves repository identity in its ref
     const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
     assert.equal(source.repo, 'mehrlander/home');
     assert.equal(source.path, 'CLAUDE.md');
-    assert.equal(source.href, 'https://github.com/mehrlander/home/blob/main/CLAUDE.md');
+    assert.equal(source.href, 'https://github.com/' + source.repo + '/blob/main/CLAUDE.md');
     const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'P42'));
     assert.equal(hub.repo, 'mehrlander/web-tools');
     assert.equal(hub.path, 'skills/html-style/SKILL.md');
@@ -2430,8 +1951,7 @@ test('a rejected or applied proposal leaves the row count and the paragraph', ()
 
 // The Scheduled tab's editor opens a schedule in the pickers it fits, writes
 // the cron the pickers name, and saves by rewriting one row's two cells in the
-// registry file as read, guarded by its sha; a row that moved is refused. The
-// suite runs in UTC, so a local hour is a UTC hour here.
+// registry file as read, guarded by its sha; a row that moved is refused.
 test('a schedule edit rewrites one registry row, guarded by the sha it read', async () => {
   const realGH = window.GH, realToken = window.TOKEN;
   const file = 'id,keeps,watches,runner,entry,schedule,with,authority,budget,findings_to,status\n'
@@ -2448,11 +1968,18 @@ test('a schedule edit rewrites one registry row, guarded by the sha it read', as
   window.TOKEN = 'gh_test';
   try {
     const t = window.Csv.rows(file)[0];
+    const expectedOpen = data.schedNext(data.schedCron('0 14 * * 1'));
+    const localPickerForUtc = (dow, hour) => {
+      const now = new Date(), u = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1, hour, 0));
+      u.setUTCDate(1 + ((dow - u.getUTCDay() + 7) % 7));
+      return { dow: u.getDay(), hour: u.getHours() };
+    };
     data.schedEditOpen(t);
-    assert.deepEqual([data.schedEdit.freq, data.schedEdit.dow, data.schedEdit.hour, data.schedEdit.status], ['weekly', 1, 14, 'dry'],
+    assert.deepEqual([data.schedEdit.freq, data.schedEdit.dow, data.schedEdit.hour, data.schedEdit.status],
+      ['weekly', expectedOpen.getDay(), expectedOpen.getHours(), 'dry'],
       'a weekly cron opens in the weekly pickers, at its own day and hour');
     assert.equal(data.schedEditCron(), '0 14 * * 1', 'opening rewrites nothing');
-    Object.assign(data.schedEdit, { dow: 2, hour: 9, status: 'on' });
+    Object.assign(data.schedEdit, { ...localPickerForUtc(2, 9), status: 'on' });
     assert.equal(data.schedEditCron(), '0 9 * * 2');
     assert.match(data.schedEditPreview().text, /^Weekly, Tuesdays at 09:00 UTC \(0 9 \* \* 2\); next .*, on\.$/);
     await data.schedSave(t);

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 
 export const RUN_SCHEMA = 'web-tools-test-run/1';
 export const OBSERVATION_SCHEMA = 'web-tools-test-observation/1';
@@ -129,6 +130,17 @@ export function buildRunRecord({ source, runtime, mode, run, startedAt, finished
     ...(candidateSelection ? { candidate_selection: candidateSelection, candidate_sum_process_wall_ms: candidateElapsed } : {}),
     ...(problems.length ? { observation_errors: problems } : {}),
   };
+}
+
+// The size of each built bundle, dist/*.js, raw and gzipped at level 9: a
+// deterministic measure of what the app ships, read without a browser.
+export function bundleSizes(root) {
+  const directory = path.join(root, 'dist');
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory).filter(name => name.endsWith('.js')).sort().map(name => {
+    const body = fs.readFileSync(path.join(directory, name));
+    return { path: `dist/${name}`, bytes: body.length, gzip_bytes: gzipSync(body, { level: 9 }).length };
+  });
 }
 
 export function dependencyFingerprint(root) {

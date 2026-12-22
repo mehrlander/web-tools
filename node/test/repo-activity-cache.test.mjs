@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8');
 const window = {};
@@ -303,6 +303,7 @@ const STATE_SUBJECTS = [
   'Update session search index (state/sessions-index/2026-10.json)',
   'Log activity crawl calls (state/calls.json)',
   'Log tab traffic (logs/traffic)',
+  'Store traffic (logs/traffic-store)',
 ];
 const ACTIVITY_SUBJECTS = ['sessions: 2026-10-29-7674990d', 'Merge pull request #12 from o/b',
   'notes: a finding', 'Update README.md', 'Snag: a daisyUI join drawn by x-for has a square left end'];

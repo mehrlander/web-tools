@@ -1,11 +1,14 @@
-// The Sessions pane's Table tab, seeded so the token-gated pane renders and
-// the columns take realistic widths.
+// The Sessions tab's Table layout, and the Branches view's, seeded so the
+// token-gated pane renders and the columns take realistic widths.
 //
 //   node node/render/screenshot.mjs app/index.html --query view=sessions \
 //     --script node/render/scenarios/session-table.mjs
 //
 // GRAIN and COLS ride the environment, so one scenario shoots every case:
 //   GRAIN=session|branch|edge   COLS=<comma-separated extra column keys>
+// GRAIN=branch draws the Branches view's Table (?view=branches&tab=table),
+// where the branch grain has lived since 2026-12-13; shoot it with
+// --query view=branches&tab=table.
 //
 // TWO SOURCES, AND THE FALLBACK IS THE COMMITTED ONE. Where a sibling
 // web-tools-private checkout is on disk, the seed is folded from its real
@@ -132,24 +135,33 @@ export default async (page) => {
 
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
-    window.__shell.estateSeen = true;
+    window.__app.estateSeen = true;
   });
   await page.waitForTimeout(600);
   await page.evaluate(({ seed, grain, cols, late }) => {
     const el = document.querySelector('[x-data="estate()"]');
     const d = window.Alpine.$data(el);
     d.authed = true; d.loading = false;
-    window.__shell.estateRepos = seed.estateRepos || [];
+    window.__app.estateRepos = seed.estateRepos || [];
     if (!late) {
       d.sessionRows_ = seed.rows;
       d.activity = seed.activity;
       d._activityRev = (d._activityRev || 0) + 1;
     }
     d.sessionsLoading = false;
-    d.tab = 'sessions';
-    d.sessionTab = 'table';
-    d.sessionScope = 'all';
-    d.sessionGrain = grain;
+    d.activityLoading = false;
+    // The view is the shell's; estate's `tab` reads it.
+    if (grain === 'branch') {
+      window.__app.view = 'branches';
+      window.__app.branchesTab = 'table';
+      d.branchTab = 'table';
+      d.branchScope = 'all';
+    } else {
+      window.__app.view = 'sessions';
+      d.sessionTab = 'table';
+      d.sessionScope = 'all';
+      d.sessionGrain = grain;
+    }
     for (const c of cols) d.toggleCol(c);
   }, { seed, grain, cols, late });
   await page.waitForTimeout(900);

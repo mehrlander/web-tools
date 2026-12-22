@@ -3,17 +3,24 @@
 //   node node/build/commit-rules.mjs                 what .githooks/pre-commit runs
 //   node node/build/commit-rules.mjs --all           every rule whose repair is yes
 //   node node/build/commit-rules.mjs --kind <kind>   only that kind's rules
+//   COMMIT_RULES_TIMES=1 git hook run pre-commit     also print each rule's time
 //
 // A rule is a Make rule: sources, a command, outputs. Without --all a rule runs
-// when `git status --porcelain -- <sources>` lists anything, asked again before
-// each rule so a rule sees what earlier rules staged; a rule with no sources
-// runs every time. Rules run in file order. When a command succeeds its outputs
-// are staged. A check has no outputs, and its command's output is printed when
-// the command exits nonzero. Nothing here blocks a commit: every failure is a
-// warning and the exit code is 0.
+// when `git status --porcelain -- <sources>` lists anything, asked when the
+// rules before it that it depends on have finished, so a rule sees what they
+// staged; a rule with no sources runs every time. When a command succeeds its
+// outputs are staged. A check has no outputs, and its command's output is
+// printed when the command exits nonzero. Nothing here blocks a commit: every
+// failure is a warning and the exit code is 0.
+//
+// Rules run at the same time unless one depends on the other (dependsOn below).
+// A rule that depends on an earlier one starts after it finishes, so it sees
+// the same files it would see if every rule ran one after another in file
+// order. Warnings print in file order.
 
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
@@ -33,29 +40,119 @@ const warn = (msg) => process.stderr.write('commit-rules: ' + msg + '\n');
 const git = (...args) => spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const pending = (sources) => (git('status', '--porcelain', '--', ...sources).stdout || '').trim() !== '';
 // Through a shell, so `npm` and a python3 shim resolve on Windows as they do in a terminal.
-const sh = (command, stdio) => spawnSync(command, { cwd: repoRoot, shell: true, encoding: 'utf8', stdio });
+const sh = (command, capture) => new Promise((resolve) => {
+  const child = spawn(direct(command), { cwd: repoRoot, shell: true, windowsHide: true,
+    stdio: ['ignore', capture ? 'pipe' : 'ignore', capture ? 'pipe' : 'ignore'] });
+  let out = '';
+  if (capture) for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (d) => { out += d; });
+  child.on('error', (e) => resolve({ status: 1, out: e.message }));
+  child.on('close', (status) => resolve({ status, out }));
+});
+
+// Whether writing `out` can change a file the git pathspec `spec` names. A
+// pattern's * crosses folders, as in a git pathspec. A pattern against an
+// output folder is compared by its literal start, so *.md reaches any folder.
+const glob = (s) => /[*?[]/.test(s);
+const under = (a, b) => a === b || a.startsWith(b + '/');
+function reaches(out, spec) {
+  out = out.replace(/\/$/, '');
+  if (!glob(spec)) { spec = spec.replace(/\/$/, ''); return under(out, spec) || under(spec, out); }
+  let folder = false;
+  try { folder = statSync(path.join(repoRoot, out)).isDirectory(); } catch {}
+  if (folder) {
+    const start = spec.slice(0, spec.search(/[*?[]/));
+    return out.startsWith(start) || start.startsWith(out + '/');
+  }
+  const re = new RegExp('^' + spec.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+  return re.test(out);
+}
+
+// What a rule reads: its sources, and the sources of every rule that runs the
+// same command, since the command reads the same files whichever rule runs it.
+const readsOf = (rule, rules) => [...new Set([rule, ...rules.filter(r => r.command === rule.command)].flatMap(r => r.sources))];
+
+// Whether the later rule `b` must wait for the earlier rule `a`. Two checks
+// write nothing and never wait for each other. A rule with no sources may read
+// anything. Otherwise b waits when either writes what the other reads, or both
+// write the same file.
+export function dependsOn(b, a, rules) {
+  if (!a.outputs.length && !b.outputs.length) return false;
+  if (!a.sources.length || !b.sources.length) return true;
+  const ra = readsOf(a, rules), rb = readsOf(b, rules);
+  return a.outputs.some(o => rb.some(s => reaches(o, s)) || b.outputs.some(p => reaches(o, p)))
+    || b.outputs.some(o => ra.some(s => reaches(o, s)));
+}
+
+// `npm run <script>` runs the script's own command here, without starting npm.
+// The PATH below is the one npm would give it. A script with a pre or post
+// script still goes through npm, which runs those.
+let scripts;
+function direct(command) {
+  const m = command.match(/^npm run ([\w:.-]+)$/);
+  if (!m) return command;
+  try { scripts ??= JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts || {}; }
+  catch { scripts = {}; }
+  const own = scripts[m[1]];
+  return own && !scripts['pre' + m[1]] && !scripts['post' + m[1]] ? own : command;
+}
 
 // A missing output is reported rather than skipped: `git add X || true` cannot
 // tell "nothing to stage" from "the generator writes somewhere else now".
+// Returns the warnings.
 function stage(rule) {
+  const said = [];
   for (const f of rule.outputs) {
-    if (existsSync(path.join(repoRoot, f))) git('add', '--', f);
-    else warn(`${rule.rule}: nothing at ${f} to stage; was it renamed, or does '${rule.command}' write elsewhere now?`);
+    if (!existsSync(path.join(repoRoot, f))) {
+      said.push(`${rule.rule}: nothing at ${f} to stage; was it renamed, or does '${rule.command}' write elsewhere now?`);
+      continue;
+    }
+    let r = git('add', '--', f);
+    // Another git process can hold the index lock for a moment; wait and retry.
+    for (let n = 0; r.status !== 0 && /index\.lock/.test(r.stderr || '') && n < 40; n++) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      r = git('add', '--', f);
+    }
+    if (r.status !== 0) said.push(`${rule.rule}: git add ${f} failed: ${(r.stderr || r.error?.message || r.signal || '').trim()}`);
   }
+  return said;
 }
 
-export function run({ all = false, kind = '' } = {}) {
-  for (const rule of readRules()) {
-    if (kind && rule.kind !== kind) continue;
-    if (all ? rule.repair !== 'yes' : rule.sources.length && !pending(rule.sources)) continue;
-    if (rule.kind === 'check') {
-      const r = sh(rule.command, 'pipe');
-      if (r.status !== 0) {
-        for (const line of ((r.stdout || '') + (r.stderr || '')).split('\n')) if (line.trim()) warn(line);
+// COMMIT_RULES_TIMES=1 prints each rule that ran and how long it took.
+const timesOn = !!process.env.COMMIT_RULES_TIMES;
+const took = (name, t0) => `${name} ${Math.round(performance.now() - t0)}ms`;
+
+export async function run({ all = false, kind = '' } = {}) {
+  const start = performance.now();
+  const every = readRules();
+  const rules = every.filter(r => !kind || r.kind === kind);
+  let free = Math.max(2, availableParallelism());
+  const waiting = [];
+  const slot = () => (free > 0 ? (free--, Promise.resolve()) : new Promise(r => waiting.push(r)));
+  const release = () => (waiting.length ? waiting.shift()() : free++);
+  const said = rules.map(() => []);
+  const finished = [];
+  rules.forEach((rule, i) => {
+    const before = rules.slice(0, i).map((a, j) => (dependsOn(rule, a, every) ? finished[j] : null)).filter(Boolean);
+    finished.push(Promise.all(before).then(async () => {
+      if (all ? rule.repair !== 'yes' : rule.sources.length && !pending(rule.sources)) return;
+      await slot();
+      const t0 = performance.now();
+      try {
+        const check = rule.kind === 'check';
+        const r = await sh(rule.command, check);
+        if (check) {
+          if (r.status !== 0) for (const line of r.out.split('\n')) if (line.trim()) said[i].push(line);
+        } else if (r.status === 0) said[i].push(...stage(rule));
+        else said[i].push(`${rule.rule}: '${rule.command}' failed; ${rule.outputs.join(', ')} may be stale`);
+      } finally {
+        release();
       }
-    } else if (sh(rule.command, 'ignore').status === 0) stage(rule);
-    else warn(`${rule.rule}: '${rule.command}' failed; ${rule.outputs.join(', ')} may be stale`);
-  }
+      if (timesOn) said[i].push(took(rule.rule, t0));
+    }));
+  });
+  await Promise.all(finished);
+  for (const lines of said) for (const line of lines) warn(line);
+  if (timesOn) warn(took('total', start));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
@@ -67,9 +164,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   process.env.PATH = path.join(repoRoot, 'node_modules', '.bin') + path.delimiter + process.env.PATH;
   process.env.PYTHONUTF8 = '1';
   process.env.PYTHONIOENCODING = 'utf-8';
+  // Rules run at the same time, and only this process may take the index lock:
+  // a rule's own `git status` must not refresh the index while a stage runs.
+  process.env.GIT_OPTIONAL_LOCKS = '0';
   try {
     if (kind && !KINDS.includes(kind)) throw new Error(`--kind is one of ${KINDS.join(', ')}`);
-    run({ all: args.includes('--all'), kind });
+    await run({ all: args.includes('--all'), kind });
   } catch (e) {
     warn(e.message);
   }

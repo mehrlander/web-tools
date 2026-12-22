@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const win = { GH: { FRESH: { cache: 'no-store' }, toBase64: s => Buffer.from(s).toString('base64') } };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
@@ -267,4 +267,10 @@ test('a note may vote up or down on a user call, or withdraw with an empty vote,
   assert.equal('vote' in note('a/b', 'plain'), false, 'a plain note carries no vote');
   assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', vote: 'agrees' }), /vote/);
   assert.deepEqual([...N.VOTES], ['up', 'down']);
+});
+
+test('a note may be a run note, the record a program run leaves, and no other kind', () => {
+  assert.equal(N.make({ about: 'a/b:programs/x/README.md', text: 'Run of today.', author: 'me', kind: 'run' }).kind, 'run');
+  assert.equal('kind' in note('a/b', 'plain'), false, 'a plain note carries no kind');
+  assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', kind: 'chat' }), /kind/);
 });

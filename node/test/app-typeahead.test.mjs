@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { makeShell, page as shellSource } from './shell.mjs';
 
 // A finder box the router can find, focus, and write into. `rects` stands in
@@ -126,6 +126,38 @@ test('Ctrl or Cmd+F opens the view\'s filter, and a second press is the browser\
   assert.equal(other.type('f', { ctrlKey: true, shiftKey: true }), false);
 });
 
+test('Alt+H opens route history in Traffic unless a modal dialog is open', () => {
+  const h = wired({ box: fakeBox() });
+  let routed = 0;
+  h.shell.goRoutes = () => { routed++; };
+  assert.equal(h.type('h', { altKey: true }), true, 'Alt+H is handled');
+  assert.equal(routed, 1);
+  assert.equal(h.type('H', { altKey: true }), true, 'Alt+H case-insensitive');
+  assert.equal(routed, 2);
+  assert.equal(h.type('h', { altKey: true, ctrlKey: true }), false, 'Ctrl+Alt+H is ignored');
+  assert.equal(routed, 2);
+  const modal = wired({ box: fakeBox(), dialogOpen: true });
+  let modalRouted = 0;
+  modal.shell.goRoutes = () => { modalRouted++; };
+  assert.equal(modal.type('h', { altKey: true }), false, 'left alone over an open dialog');
+  assert.equal(modalRouted, 0);
+});
+
+test('Ctrl+F over a deck goes to the deck find, not to a view box behind it', () => {
+  const own = fakeBox();
+  const h = wired({ box: fakeBox(), viewBoxes: [own], deck: 1 });
+  // No kit loaded: the key is left to the browser, as before.
+  assert.equal(h.type('f', { ctrlKey: true }), false);
+  assert.equal(h.doc.activeElement, null);
+  // With kits/deck-find.js loaded, the router hands it the event and stops.
+  const seen = [];
+  const withKit = wired({ box: fakeBox(), viewBoxes: [fakeBox()], deck: 1 });
+  withKit.win.DeckFind = { key(e){ seen.push(e.key); e.preventDefault(); return true; } };
+  assert.equal(withKit.type('f', { metaKey: true }), true);
+  assert.deepEqual(seen, ['f']);
+  assert.equal(withKit.doc.activeElement, null, 'no view box behind the deck takes focus');
+});
+
 test('an overlay that owns the screen takes the key off the router', () => {
   for (const [why, opts] of [['a deck', { deck: 1 }], ['a modal dialog', { dialogOpen: true }]]) {
     const box = fakeBox();
@@ -221,7 +253,6 @@ test('the id the router names is the id the finder carries', () => {
 // down; it is NOT the overlay case, where both boxes are laid out at once.
 const DECLARED = [
   ['app/index.html', 'the Pages filter and the project Docs path filter', 2],
-  ['lib/alpineComponents/search-view.js', 'the Files view query', 1],
   ['lib/alpineComponents/estate.js', "the Activity query, one box above the pane pills", 1],
   // Overview, Distribution, Docs Inventory, Skills, Agents and Peeves are
   // sibling mapTab sections. x-show leaves only the selected section with client
@@ -233,9 +264,20 @@ const DECLARED = [
   // 12 to 13 on 2026-10-23: Overview's Icons. 13 to 14 the same day: Data's
   // Primitives, beside CSVs, which kept its box when it moved under Data.
   // 13 to 14 on 2026-10-29: Data's Attributes, which finds files by path.
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Tables, Attributes, Skills, Agents, Peeves, Public and Names searches", 14],
+  // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
+  // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
+  // box was unmarked, so Ctrl+F there fell through to the browser's find.
+  ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
+  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 16],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
+  ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
+  ['lib/alpineComponents/tasks.js', "the Tasks pane's task filter", 1],
+  ['lib/alpineComponents/research.js', "the Research pane's entry filter", 1],
+  // 2026-12-02: the Sessions program's session search. Only that program's
+  // page draws it, and a program page is one view, so it is never laid out
+  // beside another view's box.
+  ['lib/alpineComponents/program.js', "the Sessions program's session search", 1],
 ];
 
 test('every declared view search box carries the attribute', () => {

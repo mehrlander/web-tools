@@ -12,7 +12,7 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync 
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const GUARD = path.join(repoRoot, 'skills/hooks/ask-question-guard.sh');
 const REFRESH = path.join(repoRoot, 'skills/hooks/refresh-plugin.sh');

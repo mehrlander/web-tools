@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — Ping, questions put to Gemini from the Lists
+// alpineComponents/lists-view.js — Ping, questions put to Gemini from the Lists
 // view. Sending files a lenovo-daemon `ping` errand in the registry; the pane
 // then follows each ask through the folder listings (sent, thinking once
 // claimed, reply arriving until explicitly settled) and shows Gemini's reply. Driven over
@@ -46,6 +46,12 @@ class FakeGH {
     if (this.repo === REGISTRY && FILES[name] && branchOf(name) === this.ref) return { text: JSON.stringify(FILES[name]), sha: sha(FILES[name]) };
     throw Object.assign(new Error('404'), { status: 404 });
   }
+  async _blobBytes(s) {
+    READS.push('blob:' + s);
+    const p = Object.keys(FILES).find(k => this.repo === REGISTRY && branchOf(k) === this.ref && sha(FILES[k]) === s);
+    if (!p) throw Object.assign(new Error('404'), { status: 404 });
+    return new TextEncoder().encode(JSON.stringify(FILES[p]));
+  }
   async req(path) {
     if (typeof path === 'string' && path.startsWith('commits?path=sessions/')) return COMMITS;
     if (typeof path === 'string' && path.startsWith('/repos/'))
@@ -60,11 +66,11 @@ class FakeGH {
 }
 
 const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
 };
@@ -73,10 +79,14 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
   'lib/kits/errands.js',
-  'lib/alpineComponents/estate.js',
+  'lib/kits/user-calls.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const reg = () => new FakeGH({ repo: REGISTRY });
+// Reads of one file's content as it stands now: asks and replies are read by
+// blob sha, so a rewrite is a new sha and an unchanged file is never reread.
+const readsOf = (path) => READS.filter(r => r === 'blob:' + sha(FILES[path])).length;
 const settle = () => { clearTimeout(data.pingTimer); data.pingTimer = null; };
 
 async function seed(files = {}) {
@@ -143,7 +153,7 @@ test('an interim reply stays visible and polling until the final result replaces
   assert.ok(data.pingTimer, 'an interim result does not disarm polling');
   settle();
   await data.loadPings({ quiet: true }); settle();
-  assert.equal(READS.filter(path => path === result).length, 2, 'an unchanged interim result is still revalidated');
+  assert.equal(readsOf(result), 1, 'an unchanged interim result comes from the sha store; the fresh listing is what notices a change');
 
   FILES[result] = { id, ok: true, closedAt: '2026-10-02T17:03:00Z', data: { settled: true, reply: 'Final reply' } };
   await data.loadPings({ quiet: true });
@@ -152,7 +162,7 @@ test('an interim reply stays visible and polling until the final result replaces
   assert.equal(data.pingItems[0].reply, 'Final reply');
   assert.equal(data.pingTimer, null, 'the final result ends polling');
   await data.loadPings({ quiet: true });
-  assert.equal(READS.filter(path => path === result).length, 3, 'only a known final reply with unchanged SHA is reused');
+  assert.equal(readsOf(result), 1, 'the final reply is read once, under its own sha');
 });
 
 test('a rewritten terminal result is reread while the unchanged request stays cached', async () => {
@@ -160,12 +170,12 @@ test('a rewritten terminal result is reread while the unchanged request stays ca
   await seed({ [request]: { id, createdAt: '2026-10-02T17:00:00Z', run: { args: { prompt: 'rivers?' } } },
     [result]: { id, ok: true, data: { reply: 'First answer' } } });
   await data.loadPings({ quiet: true });
-  assert.equal(READS.filter(path => path === result).length, 1);
+  assert.equal(readsOf(result), 1);
   FILES[result] = { id, ok: true, data: { reply: 'Corrected answer' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].reply, 'Corrected answer');
-  assert.equal(READS.filter(path => path === result).length, 2);
-  assert.equal(READS.filter(path => path === request).length, 1);
+  assert.equal(readsOf(result), 1, 'the rewrite is a new sha, read once');
+  assert.equal(readsOf(request), 1, 'the unchanged request is read once across both loads');
 });
 
 test('a temporarily unreadable final result preserves the interim reply and keeps polling', async () => {

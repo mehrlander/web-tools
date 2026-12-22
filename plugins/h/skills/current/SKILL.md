@@ -14,4 +14,4 @@ Living text says what is true now; history goes to the records built to hold it.
 - When a living sentence is wrong, fix the sentence; add no "formerly" or "corrected" note and no dated update line.
 - History belongs in commit messages, a task's progress log and dated or write-once records.
 
-**Backed by:** [doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#general-principles), "State current reality".
+**Backed by:** [documentation](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#general-principles), "State current reality".

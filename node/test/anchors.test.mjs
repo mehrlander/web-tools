@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const ANCHORS = path.join(repoRoot, 'python', 'annotate', 'anchors.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -126,4 +126,18 @@ test('a store whose only quote is unverifiable passes --strict', () => {
   git(d, 'add', '.'); git(d, 'commit', '-qm', 'init');
   const r = spawnSync('python3', [ANCHORS, '--strict'], { cwd: d, env: ENV, encoding: 'utf8' });
   assert.equal(r.status, 0, 'unverifiable is not bad: ' + r.stdout + r.stderr);
+});
+
+// Each file's answer is kept by its size and modification time, so an edit
+// that makes a file a standoff, or stops it being one, must be seen.
+test('a file that becomes a standoff, or stops being one, is seen on the next run', () => {
+  const d = repo('later', { 'doc.md': DOC, 'runs/y/s.json': '{"kind": "other"}' });
+  const so = path.join(d, 'runs/y/s.json');
+  const count = () => spawnSync('python3', [ANCHORS, '--json'], { cwd: d, env: ENV, encoding: 'utf8' })
+    .stdout.split('\n').filter((l) => l.includes('standoff o/later:runs/y/s.json')).length;
+  assert.equal(count(), 0);
+  writeFileSync(so, JSON.stringify({ ...standoff, self: { repo: 'o/later', path: 'runs/y/s.json' } }));
+  assert.equal(count(), 1, 'the edited file is read again');
+  writeFileSync(so, '{"kind": "other"}');
+  assert.equal(count(), 0, 'and again when it stops being one');
 });

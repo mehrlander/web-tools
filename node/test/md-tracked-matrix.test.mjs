@@ -251,7 +251,7 @@ function checkAgainst(base, text) {
   return { out, runs };
 }
 
-const CORPUS = ['skills/skill-prefs/SKILL.md', 'skills/doc-craft/SKILL.md', 'docs/annotation.md', 'docs/QUALIFIED-WRITING.md'];
+const CORPUS = ['skills/skill-prefs/SKILL.md', 'skills/documentation/SKILL.md', 'docs/annotation.md', 'docs/QUALIFIED-WRITING.md'];
 test('a seeded walk of joins, splits and moves over real documents keeps every card honest', () => {
   const failures = [];
   for (const file of CORPUS) {

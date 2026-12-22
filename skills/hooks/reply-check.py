@@ -40,6 +40,7 @@ WHAT PASSES. A reply this hook already sent back in the same turn
 (stop_hook_active), and any run where something fails.
 """
 import json
+import importlib.util
 import os
 import re
 import subprocess
@@ -73,12 +74,65 @@ def turn_start(transcript):
     return last
 
 
+def workspace_checkouts(root):
+    helper = Path(__file__).resolve().parents[2] / 'python/web_tools_workspace_paths.py'
+    if helper.is_file():
+        spec = importlib.util.spec_from_file_location('_web_tools_reply_workspace_paths', helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.discover_checkouts(root)
+    # Installed hooks are portable and can run without the public checkout.
+    # Inspect metadata only, stopping at a checkout instead of entering it.
+    import stat
+    def plain(path):
+        try:
+            return all(stat.S_ISDIR(v.st_mode) and not stat.S_ISLNK(v.st_mode)
+                       and not getattr(v, 'st_file_attributes', 0) & 0x400
+                       for v in (p.lstat() for p in (path, *path.parents)))
+        except OSError:
+            return False
+    def marker(path):
+        try:
+            v = (path / '.git').lstat()
+            return (stat.S_ISDIR(v.st_mode) or stat.S_ISREG(v.st_mode)) and not (
+                stat.S_ISLNK(v.st_mode) or getattr(v, 'st_file_attributes', 0) & 0x400)
+        except OSError:
+            return False
+    def children(path):
+        try:
+            with os.scandir(path) as entries:
+                paths = []
+                for index, entry in enumerate(entries):
+                    if index >= 4096:
+                        return []
+                    if entry.name.casefold() != '_archive' and not entry.name.startswith('.workspace-migration-'):
+                        paths.append(Path(entry.path))
+                return sorted(paths)
+        except OSError:
+            return []
+    found = []
+    for top in children(root):
+        if not plain(top):
+            continue
+        if marker(top):
+            found.append(top)
+        else:
+            if plain(top / 'main') and marker(top / 'main'):
+                found.append(top / 'main')
+            tasks = top / 'worktrees'
+            if plain(tasks) and not marker(tasks):
+                found.extend(p for p in children(tasks) if plain(p) and marker(p))
+        if len(found) > 256:
+            return []
+    return found
+
+
 def checkouts(cwd):
     root = Path(cwd)
     top = subprocess.run(['git', '-C', cwd, 'rev-parse', '--show-toplevel'],
                          capture_output=True, text=True, timeout=10).stdout.strip()
     found = [Path(top)] if top else []
-    found += [p for p in sorted(root.iterdir()) if (p / '.git').exists()]
+    found += workspace_checkouts(root)
     return list(dict.fromkeys(found))
 
 

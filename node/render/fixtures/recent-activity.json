@@ -1,0 +1,128 @@
+{
+ "generatedAt": "2026-12-03T20:06:28.088Z",
+ "repos": {
+  "mehrlander/web-tools": {
+   "openPRs": [
+    {
+     "number": 1757,
+     "title": "One resolver for a dropped or pasted link",
+     "head": "claude/link-route",
+     "draft": true,
+     "updatedAt": "2026-12-03T20:04:07Z",
+     "pages": [
+      "app/index.html"
+     ],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CXAqWHW6BgX6YjgMpTe"
+     ]
+    },
+    {
+     "number": 1755,
+     "title": "Calls view groups by inquiry; Inquiries view lists the calls naming a record",
+     "head": "claude/calls-by-inquiry",
+     "draft": true,
+     "updatedAt": "2026-12-03T19:37:25Z",
+     "pages": [
+      "app/index.html"
+     ],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CXCAZHAKXVh2J6DagzR"
+     ]
+    },
+    {
+     "number": 1753,
+     "title": "programs: watches replaces governs, read across repositories",
+     "head": "claude/programs-watches",
+     "draft": true,
+     "updatedAt": "2026-12-03T15:41:29Z",
+     "pages": [
+      "programs/alignment/current/boundaries.html"
+     ],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CXBMPPA7MBQvis543tg"
+     ]
+    },
+    {
+     "number": 1583,
+     "title": "Docs held: skills/user-calls",
+     "head": "docs/skills.user-calls",
+     "draft": true,
+     "updatedAt": "2026-12-03T19:48:58Z",
+     "pages": [],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CX8oDZA5wUvGbpM163L",
+      "https://claude.ai/code/session_01Ug8CXCMNfK11fseyFirw9y",
+      "https://claude.ai/code/session_01Ug8CXBAhgXcgR7ywrjLcni",
+      "https://claude.ai/code/session_01Ug8CX7om2HS33pCWeDe1S3",
+      "https://claude.ai/code/session_01Ug8CX8wpEhx8uBeMFFx6LG",
+      "https://claude.ai/code/session_01Ug8CXBRvjUPuFrd4LTV9X6"
+     ]
+    },
+    {
+     "number": 1579,
+     "title": "Docs held: docs/envelopes",
+     "head": "docs/docs.envelopes",
+     "draft": true,
+     "updatedAt": "2026-12-03T19:48:57Z",
+     "pages": [],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CX8oDZA5wUvGbpM163L",
+      "https://claude.ai/code/session_01Ug8CXCMNfK11fseyFirw9y",
+      "https://claude.ai/code/session_01Ug8CXBAhgXcgR7ywrjLcni",
+      "https://claude.ai/code/session_01Ug8CX9rpdgn12fchusJxFi",
+      "https://claude.ai/code/session_01Ug8CX8xBZW2Tc9WYVN3zPH",
+      "https://claude.ai/code/session_01Ug8CX8wpEhx8uBeMFFx6LG",
+      "https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H",
+      "https://claude.ai/code/session_01Ug8CXBRvjUPuFrd4LTV9X6"
+     ]
+    },
+    {
+     "number": 1693,
+     "title": "Docs held: skills/inquiries",
+     "head": "docs/skills.inquiries",
+     "draft": true,
+     "updatedAt": "2026-12-03T19:48:23Z",
+     "pages": [],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CX8oDZA5wUvGbpM163L",
+      "https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a"
+     ]
+    }
+   ]
+  },
+  "mehrlander/budget-drs": {
+   "openPRs": [
+    {
+     "number": 81,
+     "title": "App: write the route inside a toss frame, so the Web Tools app can relay it",
+     "head": "claude/toss-route-writes",
+     "draft": false,
+     "updatedAt": "2026-12-03T09:13:07Z",
+     "pages": [
+      "app/view/app.html"
+     ],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CXB8QmkmZnMcGjJCF1j"
+     ]
+    }
+   ]
+  },
+  "mehrlander/web-tools-private": {
+   "openPRs": [
+    {
+     "number": 241,
+     "title": "Document the Harness and Sessions process improvement exercise",
+     "head": "codex/harness-sessions-exercise",
+     "draft": true,
+     "updatedAt": "2026-11-30T23:36:37Z",
+     "pages": [
+      "research/2026-11-29-harness-sessions/map.html"
+     ],
+     "sessions": [
+      "https://claude.ai/code/session_01Ug8CXAn6PjvNaLedvtVYe5"
+     ]
+    }
+   ]
+  }
+ }
+}

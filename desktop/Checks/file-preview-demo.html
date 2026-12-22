@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Folder file preview demo | Web Tools</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
+  <script src="../../lib/kits/swipe-deck.js"></script>
+  <script src="../../lib/kits/land.js"></script>
+  <script src="../../lib/kits/look.js"></script>
+  <script src="../phone/reading.js"></script>
+  <script src="../phone/file-preview.js"></script>
+</head>
+<body class="m-0 h-full bg-stone-50 font-sans text-stone-900">
+  <main id="overview" class="mx-auto max-w-xl p-6">
+    <p class="text-xs font-medium uppercase tracking-widest text-emerald-800">Web Tools / file preview demo</p>
+    <h1 class="mt-2 text-2xl font-semibold">One folder, three files</h1>
+    <p class="mt-3 text-base leading-7 text-stone-600">The real Bridge file reader uses public sample files held in this page. Swipe, use the arrow buttons, or press Left and Right. Back returns here.</p>
+    <button id="open-preview" data-at="open-preview" class="mt-5 min-h-11 rounded-lg bg-emerald-800 px-4 text-sm font-medium text-white">Open file preview</button>
+    <ol class="mt-5 list-decimal space-y-2 pl-5 text-sm text-stone-600"><li>01-diagram.png: image preview</li><li>02-notes.md: rendered Markdown</li><li>03-download.bin: Open and Download fallback</li></ol>
+  </main>
+  <script type="application/json" id="look-walkthroughs">
+  {"file-preview":[{"at":"css:#file-preview-title","say":"The filename and position belong to the current file in this folder."},{"at":"css:.sd-slide[aria-hidden=false] [data-preview-zoom]","say":"Zoom into an image and pan without changing files. Fit image returns to the full view."},{"at":"css:[data-preview-next]","tap":"Next file","say":"Drag left or use Next to move through this folder."},{"at":"css:[data-preview-track] .sd-slide[aria-hidden=false] article h1","say":"Markdown stays readable in its own column. Keep swiping to reach the download-only file."}]}
+  </script>
+  <script>
+  addEventListener('DOMContentLoaded', async () => {
+    const canvas=document.createElement('canvas');canvas.width=900;canvas.height=920;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,900,920);
+    ctx.fillStyle='#22634f';ctx.font='600 38px system-ui';ctx.fillText('A folder is the collection',64,90);
+    ctx.fillStyle='#53645a';ctx.font='28px system-ui';ctx.fillText('Open one file. Swipe through its neighbors.',64,140);
+    ['Image','Markdown','Download'].forEach((name,index)=>{
+      const y=220+index*210;ctx.fillStyle=index===0?'#edf3fc':index===1?'#eef6f2':'#fcf4e6';ctx.strokeStyle='#bfc9c2';ctx.lineWidth=2;
+      ctx.beginPath();ctx.roundRect(130,y,640,130,20);ctx.fill();ctx.stroke();ctx.fillStyle='#20392d';ctx.font='600 36px system-ui';ctx.fillText(name,180,y+77);
+      if(index<2){ctx.strokeStyle='#64766c';ctx.beginPath();ctx.moveTo(450,y+143);ctx.lineTo(450,y+190);ctx.moveTo(440,y+178);ctx.lineTo(450,y+190);ctx.lineTo(460,y+178);ctx.stroke();}
+    });
+    const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const note='# A quick note\n\nEach file keeps its own preview and scroll position. The folder supplies the order.\n\n## Try the controls\n\n- Swipe left or right to move between files.\n- Zoom into an image, then choose **Fit image** to see it all.\n- Use the arrow keys on a desktop.\n- Choose **Close** to return to the folder.\n\nUnsupported files keep **Open** and **Download** available. No collection envelope is needed.\n';
+    const records=new Map([
+      ['demo/01-diagram.png',image],
+      ['demo/02-notes.md',new Blob([note],{type:'text/plain;charset=utf-8'})],
+      ['demo/03-download.bin',new Blob(['Sample download file.'],{type:'application/octet-stream'})]
+    ]);
+    const nativeFetch=window.fetch.bind(window);
+    window.fetch=async (input,options={})=>{
+      const url=new URL(typeof input==='string'?input:input.url,'https://demo.invalid');
+      if(url.pathname!=='/api/v1/files/content')return nativeFetch(input,options);
+      const method=(options.method||'GET').toUpperCase();
+      if(!['GET','HEAD'].includes(method))return new Response('Read-only demo',{status:405});
+      const blob=records.get(url.searchParams.get('path'));
+      if(!blob||url.searchParams.get('root')!=='outputs')return new Response('File not found',{status:404});
+      return new Response(method==='HEAD'?null:blob,{headers:{'Content-Type':blob.type,'Content-Length':String(blob.size)}});
+    };
+    // File actions use the same in-memory bytes as the protected preview reads.
+    document.addEventListener('click',async event=>{
+      const anchor=event.target.closest('a[href]');if(!anchor)return;
+      const url=new URL(anchor.href,'https://demo.invalid'),blob=records.get(url.searchParams.get('path'));
+      if(url.pathname!=='/api/v1/files/content'||!blob)return;
+      event.preventDefault();const objectUrl=URL.createObjectURL(blob);
+      if(anchor.hasAttribute('download')){const save=document.createElement('a');save.href=objectUrl;save.download=url.searchParams.get('path').split('/').at(-1);save.click();}
+      else window.open(objectUrl,'_blank','noopener');
+      setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+    });
+    function launch(){
+      const params=new URLSearchParams(location.hash.slice(1));
+      const selected=records.has(params.get('file'))?params.get('file'):'demo/01-diagram.png';
+      window.NowFilePreview.open({root:'outputs',path:selected,files:[...records.keys()].map(path=>({name:path.split('/').at(-1),kind:'file'})),
+        onSelect:path=>{const state=new URLSearchParams(location.hash.slice(1));state.set('file',path);history.replaceState(history.state,'','#'+state);},
+        onClose:()=>{document.title='Folder file preview demo | Web Tools';document.getElementById('open-preview').focus();}
+      });
+    }
+    document.getElementById('open-preview').addEventListener('click',launch);launch();
+  });
+  </script>
+</body>
+</html>

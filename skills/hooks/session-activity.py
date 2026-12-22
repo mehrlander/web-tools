@@ -20,6 +20,7 @@ UTC = dt.timezone.utc
 LIMITS = {"prompt": 2000, "response": 4000, "title": 180}
 EVENTS = {"UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "SessionEnd"}
 BASE_REF = "refs/web-tools/turn-activity"
+TOOL_SIGNAL_SECONDS = 90
 
 
 def text(value, limit):
@@ -134,9 +135,13 @@ def capture(payload, env, now=None):
             elapsed = (now - last).total_seconds()
             if elapsed <= 0:
                 return None
-            # A prompt is not a tool report. First tools and meaningful changes
-            # stage immediately; the publisher coalesces bursts before writing.
-            if prior.get("state") == "working" and prior.get("lastTool") == tool and elapsed < 30:
+            # Once a turn has reported a tool, later tools stage nothing until
+            # TOOL_SIGNAL_SECONDS have passed, whatever the tool. The signal shares
+            # the background branch with the Lenovo daemon, whose pushes lose
+            # non-fast-forward races to each turn-activity commit. A prompt is not a
+            # tool report (it leaves lastTool empty), so a turn's first tool stages
+            # at once, as do prompts, stops, failures and session ends.
+            if prior.get("state") == "working" and prior.get("lastTool") and elapsed < TOOL_SIGNAL_SECONDS:
                 return None
     at = now.isoformat(timespec="microseconds")
     signal = dict(prior) if prior.get("agent") == "https://claude.ai/code/" + remote_id else {}

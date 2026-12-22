@@ -26,7 +26,7 @@ disable-model-invocation: true
 
 ## Process
 
-`/tend` tends the four subjects below. `/tend <subject>` tends one: any named
+`/tend` tends the five subjects below. `/tend <subject>` tends one: any named
 subject, such as `snags`, a project folder, or a pull request.
 `/tend prod` instead asks each session with open work to tend its own work
 (Prod, below).
@@ -137,6 +137,27 @@ reading and triggers nothing.
   fix in place), and items whose titles name the same trap.
 - **Propose:** a task for a snag that still bites.
 
+## Inquiries
+
+The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log format, close criteria, and scripts. `/tend inquiries` runs [`inquiry_check.py`](../inquiries/inquiry_check.py) `state` over open and draft records and `queue` over open records.
+
+- **Act:** apply these factual and coordination updates directly on `main` under [`inquiries`'s Structure section](../inquiries/SKILL.md#structure):
+  1. record closed user calls in `## Decisions` from `web-tools-private`'s [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) folder;
+  2. refresh pull request states in `## Landing` and `branch:` values in front matter from GitHub;
+  3. fix broken links and add missing reciprocal `## Related` entries across records sharing files or pull requests;
+  4. update `Next:` in `## Progress log` to name the lead once a blocking user call closes;
+  5. add a dated entry under `## Positions` when cross-record evidence settles or reframes an open question;
+  6. file a user call via [`user-calls`](../user-calls/SKILL.md) for each owner `Next:` step in `queue` output that lacks an open call;
+  7. message the lead with the record link and its last `Next:` when an open or draft record's last log entry is older than three days.
+- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, leaderless open records, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by a tracker task.
+- **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these changes:
+  1. closing a record whose `Goal:` is met or whose question is duplicated by a tracker task, naming where any remaining work goes;
+  2. assigning a lead to a leaderless open record;
+  3. reassigning records from a lead holding five or more waiting `Next:` steps;
+  4. splitting one record whose scope covers separate decisions;
+  5. dropping an abandoned or overtaken record.
+- **Owner only:** dropping a record, or changing its `Goal:` or settled rulings in `## Decisions`.
+
 ## Prod
 
 `/tend prod` asks each session with open work to tend its own work. List the
@@ -170,12 +191,13 @@ before sending it.
   session's open work.
 - **Connected work:** `Connected work: <session link> (<title>, <pull
   request>).`, another session's open work on the same files or question.
+- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for an inquiry's lead session.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
-  (`/portable:sessions`).
+  (`/portable:session-logging`).
 
 > This session is missing from the session records in <store>. Invoke
-> /portable:sessions. If that skill is unknown, recover the portable plugin as
+> /portable:session-logging. If that skill is unknown, recover the portable plugin as
 > mehrlander/web-tools docs/environment/container.md describes under "If the
 > installed plugin fails to load".
 
@@ -192,12 +214,9 @@ principles above:
 - **Land what is already approved,** up to a pull request ready to merge:
   merge main into the branch, fix conflicts and failing checks, sync the
   body.
-- **Ripen the open decision:** one question, a recommendation, the evidence.
-  Where cheap and reversible, build the recommended option on the branch as a
-  commit of its own, so the owner's answer is keep or revert. Ripen only
-  decisions already open.
-- **Review documentation edits again,** even after an earlier pass: revise
-  each against doc-craft and show it as its Review section directs.
+- **Advance an inquiry named by an `Inquiry:` line:** act on `Next:` when `Next:` names the session. When `Next:` names another actor, take unblocked branch work or inquiry-record updates toward the `Goal:` line. Leave the pending step untouched and keep settled decisions unchanged.
+- **Develop an open decision:** present one question, a recommendation, and the supporting evidence. When building the recommended option on the branch is cheap and reversible, place that built option in its own commit. Do not open new decisions under this step.
+- **Re-check documentation edits:** after making or modifying a documentation edit on the branch, revise the wording against the [`documentation`](../documentation/SKILL.md) skill and present the update as [`documentation`'s Review section](../documentation/SKILL.md#review) directs.
 - **Stand in for a hand check** the session asked the owner to make: a
   headless screenshot, a measurement at phone width, a test.
 - **Mark where to pick up** when the work continues until the owner is

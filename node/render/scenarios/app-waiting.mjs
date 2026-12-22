@@ -34,10 +34,10 @@
 const STEP = process.env.WAITING_STEP || 'view';
 const C = 'document.querySelector(\'[data-pane="waiting"] [x-data="waiting()"]\')?._x_dataStack?.[0]';
 export default async function (page) {
-  await page.waitForFunction(() => window.__shell && window.Alpine && window.UserCalls, null, { timeout: 30000 });
-  await page.evaluate(async () => { window.TOKEN = 'shot-token'; await window.__shell.loadWaitingCount(); });
+  await page.waitForFunction(() => window.__app && window.Alpine && window.UserCalls, null, { timeout: 30000 });
+  await page.evaluate(async () => { window.TOKEN = 'shot-token'; await window.__app.loadWaitingCount(); });
   if (STEP === 'docs') {
-    await page.evaluate(() => window.__shell.goMap('docs'));
+    await page.evaluate(() => window.__app.goMap('docs'));
     await page.waitForFunction(() => { const m = document.querySelector('[x-data="map()"]')?._x_dataStack?.[0];
       return m && m.docsReg && m.docPending; }, null, { timeout: 90000 });
     await page.evaluate(() => { const m = document.querySelector('[x-data="map()"]')._x_dataStack[0]; m.toggleDocPending();
@@ -45,7 +45,7 @@ export default async function (page) {
     await page.waitForTimeout(600);
     return;
   }
-  await page.evaluate(() => window.__shell.goWaiting());
+  await page.evaluate(() => window.__app.goWaiting());
   await page.waitForFunction(`(() => { const x = ${C}; return x && !x.loadingCalls && !x.loadingPending && x.pending; })()`, null, { timeout: 90000 });
   if (STEP === 'branch') {
     await page.locator('[data-waiting-call][data-kind="merge"]').first().click();
@@ -54,7 +54,7 @@ export default async function (page) {
     const want = await page.evaluate(`(() => { const x = ${C}; return x.branchOf(x.cur.c); })()`);
     await page.locator('[data-waiting-head] [data-waiting-branch]').click();
     await page.waitForTimeout(4000);
-    await page.evaluate((want) => console.log('BRANCH ' + JSON.stringify({ want, search: location.search, view: window.__shell.view,
+    await page.evaluate((want) => console.log('BRANCH ' + JSON.stringify({ want, search: location.search, view: window.__app.view,
       open: (() => { const e = [...document.querySelectorAll('[x-data]')].map((n) => n._x_dataStack?.[0]).find((d) => d && 'detailRow' in d);
         return e?.detailRow ? e.detailRow.repo + '@' + e.detailRow.name : e ? { authed: e.authed, fromUrl: e._detailFromUrl, err: e.error || e.err || null } : 'no estate'; })(),
       deck: 'deckOpen' in document.documentElement.dataset })), want);
@@ -85,6 +85,6 @@ export default async function (page) {
       diffs: document.querySelectorAll('[data-waiting-diff] .md-diff-ins, [data-waiting-diff] .md-diff-del').length,
       answers: [...document.querySelectorAll('[data-waiting-foot] [data-waiting-answer-btn]')].map((b) => b.textContent.trim()), armed: x.armed,
       status: (document.querySelector('[data-waiting-head] [data-waiting-status]')?.textContent || '').replace(/\s+/g, ' ').trim(),
-      groups: x.groupsOf(x.tab === 'calls' ? 'edit' : x.tab).map((g) => g.repo + ' ' + g.staged + '/' + g.files.length), badge: window.__shell.waitingCount,
+      groups: x.groupsOf(x.tab === 'calls' ? 'edit' : x.tab).map((g) => g.repo + ' ' + g.staged + '/' + g.files.length), badge: window.__app.waitingCount,
       pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth })); })()`);
 }

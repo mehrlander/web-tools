@@ -1,0 +1,4 @@
+app,name,mark,address
+web-tools,Web Tools,lib/favicon.svg,https://mehrlander.github.io/web-tools/app/
+budget-drs,Budget Lens,docs/favicons/apps/budget-drs.svg,https://mehrlander.github.io/web-tools/app/?app=budget-drs
+engram,Engram,docs/favicons/apps/engram.svg,https://mehrlander.github.io/web-tools/app/?app=engram

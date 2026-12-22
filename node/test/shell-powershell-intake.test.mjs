@@ -17,7 +17,7 @@ const { window, problems } = makeWindow();
 window.TextDecoder = TextDecoder;
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 window.Alpine = Alpine; captureAlpineErrors(Alpine);
-for (const name of ['csv', 'file-correspondence', 'repo-address', 'assistant-mark'])
+for (const name of ['csv', 'file-correspondence', 'repo-address', 'assistant-mark', 'link-route'])
   new window.Function(readFileSync(new URL('../../lib/kits/' + name + '.js', import.meta.url), 'utf8'))();
 const correspondence = window.FileCorrespondence, address = window.RepoAddress;
 const app = new window.Function(shellScript() + '\nreturn app;')();
@@ -239,8 +239,8 @@ test('the Outpost tab takes a copy in place, and Files keeps the Stage compariso
   await h.shell.takeCorrespondence('overview copy');
   assert.equal(h.received[0].target.path, A);
   assert.deepEqual(h.comparisons, []);
-  h.shell.view = 'search'; h.shell.searchOpenFile = { repo: REPO, ref: REF, path: B };
-  await h.shell.takeCorrespondence('search copy');
+  h.shell.view = 'files'; h.shell.filesFile = B;
+  await h.shell.takeCorrespondence('files copy');
   assert.equal(h.comparisons[0].target.path, B);
   assert.equal(h.shell.view, 'stage');
   assert.equal(h.received.length, 1);

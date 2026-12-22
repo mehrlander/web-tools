@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const dir = path.join(repoRoot, 'node', 'test');
 const checks = readdirSync(dir).filter(f => f.endsWith('.mjs') && !f.includes('.test.'));

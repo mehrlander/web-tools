@@ -1,6 +1,6 @@
 // What waits on the owner (lib/kits/user-calls.js). The fixture is a store
-// with four user calls (one answered, one closed, two open, one of them a
-// documentation call), home's Text collection with four proposals, and the
+// with four live user calls (one answered, one closed, two open) and one
+// moved to user-calls/closed/, home's Text collection with four proposals, and the
 // document three of them name. Of those three, one is pending as Dictate
 // would stage it (one block the file still holds), one spans two blocks and
 // so is never staged, and one was applied long ago; the fourth names a file
@@ -19,9 +19,8 @@ const sha = (s) => createHash('sha256').update(s.trim(), 'utf8').digest('hex');
 const DOC = '# Title\n\nKept as it is.\n\nFirst of a run.\n\nSecond of the run.\n\nTail.\n';
 const STORE = 'mehrlander/web-tools-private';
 const CALLS = {
-  'a1-doc.json': { schema: 'user-call/1', id: 'a1-doc', kind: 'documentation', status: 'open', created: '2026-10-04T02:00:00Z',
-                   question: 'Apply 1 edit to docs/x.md?', file: 'mehrlander/web-tools@dev:docs/x.md',
-                   edits: [{ from: 'Kept as it is.', to: 'Kept.', why: 'shorter' }] },
+  'a1-open.json': { schema: 'user-call/1', id: 'a1-open', kind: 'decision', status: 'open', created: '2026-10-04T02:00:00Z',
+                    question: 'Open?' },
   'a1-merge.json': { schema: 'user-call/1', id: 'a1-merge', kind: 'merge', status: 'open', created: '2026-10-04T01:00:00Z', question: 'Merge #9?' },
   'a1-done.json': { schema: 'user-call/1', id: 'a1-done', kind: 'decision', status: 'open', created: '2026-10-04T03:00:00Z', question: 'Done?' },
   'a1-closed.json': { schema: 'user-call/1', id: 'a1-closed', kind: 'decision', status: 'closed', created: '2026-10-04T04:00:00Z', question: 'Old?' },
@@ -51,6 +50,12 @@ const FILES = {
   'mehrlander/web-tools:docs/x.md': DOC,
 };
 for (const [n, c] of Object.entries(CALLS)) FILES[STORE + ':user-calls/' + n] = JSON.stringify(c);
+// A call closed and moved: user-call.py close puts its files in closed/.
+FILES[STORE + ':user-calls/closed/a1-gone.json'] = JSON.stringify({ schema: 'user-call/1', id: 'a1-gone', kind: 'decision',
+  status: 'closed', created: '2026-09-01T00:00:00Z', question: 'Gone?', closed: { answer: 'No' } });
+FILES[STORE + ':user-calls/closed/a1-gone.answers.jsonl'] = JSON.stringify({ answer: 'No', at: 't0' }) + '\n';
+// Every read the fake serves, so a test can say what was never fetched.
+const READS = [];
 
 class FakeGH {
   static FRESH = { cache: 'no-store' };
@@ -62,7 +67,27 @@ class FakeGH {
     if (!names.length) throw Object.assign(new Error('404'), { status: 404 });
     return [...names, 'user-call.py'].map((name) => ({ name, type: 'file' }));
   }
+  // The store's directory as one git tree, and its blobs by sha, as list() reads them.
+  // Not recursive, as GitHub's is not: a subfolder is one `tree` entry.
+  async req(p) {
+    READS.push('req ' + p);
+    const m = /^git\/trees\/main:(.+)$/.exec(p);
+    if (!m) throw Object.assign(new Error('404'), { status: 404 });
+    const pre = this.repo + ':' + m[1] + '/';
+    const names = Object.keys(FILES).filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length));
+    if (!names.length) throw Object.assign(new Error('404'), { status: 404 });
+    const dirs = [...new Set(names.filter((n) => n.includes('/')).map((n) => n.split('/')[0]))];
+    return { tree: [...names.filter((n) => !n.includes('/')).map((n) => ({ path: n, type: 'blob', sha: sha(FILES[pre + n]) })),
+                    ...dirs.map((d) => ({ path: d, type: 'tree', sha: 'tree-' + d })), { path: 'sub', type: 'tree', sha: 'x' }] };
+  }
+  async _blobBytes(h) {
+    const k = Object.keys(FILES).find((key) => sha(FILES[key]) === h);
+    READS.push('blob ' + (k || h));
+    if (k == null) throw Object.assign(new Error('404'), { status: 404 });
+    return new TextEncoder().encode(FILES[k]);
+  }
   async get(p) {
+    READS.push('get ' + this.repo + ':' + p);
     const t = FILES[this.repo + ':' + p];
     if (t == null) throw Object.assign(new Error('404'), { status: 404 });
     return { text: t, sha: sha(t), size: t.length, path: p };
@@ -77,8 +102,8 @@ const U = window.UserCalls;
 
 test('a call is open while its status is open and no answer has come back; newest first', async () => {
   const all = await U.list();
-  assert.deepEqual(all.map((c) => c.id), ['a1-closed', 'a1-done', 'a1-doc', 'a1-merge']);
-  assert.deepEqual(all.filter((c) => c.open).map((c) => c.id), ['a1-doc', 'a1-merge']);
+  assert.deepEqual(all.map((c) => c.id), ['a1-closed', 'a1-done', 'a1-open', 'a1-merge']);
+  assert.deepEqual(all.filter((c) => c.open).map((c) => c.id), ['a1-open', 'a1-merge']);
   assert.equal(all.find((c) => c.id === 'a1-done').answers[0].answer, 'Yes');
 });
 
@@ -91,7 +116,7 @@ test('a proposal counts only as Dictate would stage it: one block the file still
     basis: 'https://github.com/mehrlander/web-tools/pull/1', why: 'The old sentence names a file that is gone.', gloss: '', fromId: sha('Kept as it is.'), toId: sha('Kept.'),
     notes: [{ by: 'owner', at: '2026-10-07T00:00:01Z', note: 'check the tone' }] }],
     'each staged block carries its text as it stands and as proposed, its kind, its reason, its passage ids and its comments');
-  assert.deepEqual(x.calls.map((c) => c.id), ['a1-doc'], 'the open documentation call is filed under its document, ref dropped');
+  assert.equal('calls' in x, false, 'documentation calls are retired: no call is filed under a document');
   assert.deepEqual(x.unstaged.map((u) => [u.from, u.reason, u.kind, u.basis]), [
     ['First of a run.\n\nSecond of the run.', 'spans', 'edit', 'https://github.com/mehrlander/web-tools/pull/2'],
   ], 'what Dictate cannot stage and a person still could is kept beside, with its reason; the rejected one is answered and left out');
@@ -114,10 +139,7 @@ test('a pair whose proposed text is in the file has been applied, and is not cou
 });
 
 test("links: a pick call answered on its board and every other call on its call page, Dictate for a file's proposals, at the version the page runs at", () => {
-  const doc = { kind: 'documentation', file: 'mehrlander/web-tools@dev:docs/x.md', _repo: STORE, _ref: 'main', _path: 'user-calls/a1-doc.json' };
   const merge = { kind: 'merge', _repo: STORE, _ref: 'main', _path: 'user-calls/a1-merge.json' };
-  assert.equal(U.href(doc), 'https://mehrlander.github.io/web-tools/pages/user-call.html#src=' + STORE + ':user-calls/a1-doc.json',
-    'a documentation call is answered on its call page, not in Dictate');
   assert.equal(U.href(merge), 'https://mehrlander.github.io/web-tools/pages/user-call.html#src=' + STORE + ':user-calls/a1-merge.json');
   const pick = { kind: 'pick', _repo: STORE, _ref: 'main', _path: 'user-calls/a1-picks.json' };
   assert.equal(U.href(pick), 'https://mehrlander.github.io/web-tools/pages/image-board.html#user-call=' + STORE + ':user-calls/a1-picks.json',
@@ -154,4 +176,38 @@ test('a proposal is a tightening when its purpose only rewords, and an edit othe
   assert.deepEqual(['update', 'repair', 'document', 'qualify'].map(K), ['edit', 'edit', 'edit', 'edit']);
   assert.equal(K('a-purpose-not-yet-named'), 'edit', 'a new purpose arrives with the corrections, not among the cuts');
   assert.equal(K(undefined), 'edit');
+});
+
+test('list reads the live folder alone: nothing under user-calls/closed/ is fetched or listed', async () => {
+  READS.length = 0;
+  const all = await U.list({ fresh: true });
+  assert.equal(all.some((c) => c.id === 'a1-gone'), false, 'a moved call is not in the list');
+  assert.deepEqual(READS.filter((r) => r.startsWith('req ')), ['req git/trees/main:user-calls'], 'one tree read, of the live folder');
+  assert.deepEqual(READS.filter((r) => r.includes('closed/')), [], 'no blob or file under closed/ is read');
+});
+
+test('get finds a closed call on demand, falling back from the live folder to closed/', async () => {
+  READS.length = 0;
+  const c = await U.get('a1-gone', { fresh: true });
+  assert.equal(c.id, 'a1-gone');
+  assert.equal(c._path, 'user-calls/closed/a1-gone.json', 'its path is where it was found');
+  assert.equal(c.open, false);
+  assert.equal(c.answers[0].answer, 'No', 'its answers are read beside it in closed/');
+  assert.deepEqual(READS, ['get ' + STORE + ':user-calls/a1-gone.json', 'get ' + STORE + ':user-calls/closed/a1-gone.json',
+    'get ' + STORE + ':user-calls/closed/a1-gone.answers.jsonl'], 'the live path first, then closed/, and nothing else');
+  const live = await U.get('a1-merge', { fresh: true });
+  assert.equal(live._path, 'user-calls/a1-merge.json', 'a live call is read where it is');
+  assert.equal(await U.get('a1-nowhere', { fresh: true }), null, 'a call in neither folder is null');
+});
+
+test('readAt and closedPath: a call address falls back to closed/ on a 404 only', async () => {
+  assert.equal(U.closedPath('user-calls/a.json'), 'user-calls/closed/a.json');
+  assert.equal(U.closedPath('user-calls/closed/a.json'), 'user-calls/closed/a.json');
+  assert.equal(U.closedPath('doc-releases/a.json'), 'doc-releases/a.json');
+  const g = new FakeGH({ repo: STORE });
+  assert.deepEqual(await U.readAt(g, 'user-calls/a1-gone.json'),
+    { text: FILES[STORE + ':user-calls/closed/a1-gone.json'], path: 'user-calls/closed/a1-gone.json' });
+  assert.equal((await U.readAt(g, 'user-calls/a1-merge.json')).path, 'user-calls/a1-merge.json');
+  await assert.rejects(U.readAt(g, 'user-calls/a1-nowhere.json'), (e) => e.status === 404);
+  await assert.rejects(U.readAt(g, 'doc-releases/none.json'), (e) => e.status === 404);
 });

@@ -91,7 +91,7 @@ export default async (page, { repoRoot }) => {
       const el = document.querySelector('[x-data^="powershellOutpostView"]');
       if (!el) return { mounted: false };
       const d = window.Alpine.$data(el);
-      return { mounted: true, loading: d.loading, err: d.err, items: d.items?.length, tab: window.__shell?.projectTab };
+      return { mounted: true, loading: d.loading, err: d.err, items: d.items?.length, tab: window.__app?.projectTab };
     });
     console.log('[wps-debug] ' + JSON.stringify(state));
   }

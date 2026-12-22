@@ -116,7 +116,7 @@
       const row = {key:'claude',id:usage.id,identity:'cloud:' + usage.id,kind:'cloud',place:'cloud',
         title:usage.title || 'Claude session',state:'recorded',at:usage.usageAt,itemAt:null,activityAt:usage.usageAt,
         usageAt:usage.usageAt,contextTokens:usage.contextTokens,usage,sessionUrl:usage.sessionUrl,
-        url:'https://mehrlander.github.io/web-tools/app/?view=sessions&session=' + encodeURIComponent(usage.id),
+        url:'https://mehrlander.github.io/web-tools/app/?view=sessions&item=' + encodeURIComponent(usage.id),
         metadataObservedAt:past(metadata?.observedAt,now)};
       if (!cloud(row)) selected.push(row);
     }

@@ -1,88 +1,66 @@
-// screenshot.mjs interaction scenario: data-view's `#item=` addressing, read
-// and written. The delivery half (toss-render handing a trailing #frag to the
-// rendered page) is proved by node/render/scenarios/toss-fragment.mjs; this
-// is the consumer, driven directly so the assertions are about the page rather
-// than the shell around it.
-//
-//   node node/render/screenshot.mjs pages/data-view.html \
-//     --hash "item=README.md" \
-//     --script node/render/scenarios/data-view-item.mjs
-//
-// The built-in demo envelope is the fixture: three items (contributions.csv,
-// shape.json, README.md), inline, so nothing here touches the network.
-//
-// Six assertions, printed as ASSERT lines for the caller to read:
-//   1. name form     — #item=README.md opens item 2, in that item's own view.
-//   2. index form    — #item=1 opens item 1.
-//   3. miss          — an unknown name opens item 0 and raises no error,
-//                      and the address is corrected to what is on screen.
-//   4. write-back    — selecting an item puts its name in the fragment.
-//   5. neighbours    — a sibling key in the fragment survives the write.
-//   6. no back stack — the writes are replaceState, so one entry, not four.
-export default async function (page) {
-  const base = page.url().split('#')[0];
+// Exercise item addressing through the legacy entry's redirect into the direct viewer.
+// node node/render/screenshot.mjs pages/data-view.html --hash "item=README.md"
+//   --script node/render/scenarios/data-view-item.mjs
+// The inline demo envelope supplies three files without a remote data fixture.
 
-  const state = () => page.evaluate(() => {
-    const app = window.Alpine.$data(document.querySelector('[x-data^="app"]'));
-    const v = document.getElementById('dv-viewer')?.__viewer;
-    return { sel: app.sel, error: app.error, hash: location.hash, file: v?.file || '', mode: v?.mode || '' };
-  });
-
-  // Load the page AT a fragment. The reload is not belt and braces: a goto
-  // that changes only the fragment is a same-document navigation, so the page
-  // would keep the state it already had and every read here would be of the
-  // previous case.
-  const at = async (frag) => {
-    await page.goto(base + (frag ? '#' + frag : ''), { waitUntil: 'load' });
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForTimeout(1800);
-    return state();
+export async function exerciseItems(page, label) {
+  const settled = async (file) => {
+    await page.waitForFunction((name) => {
+      const root = window.__tossSurface?.root, host = root?.firstElementChild;
+      const state = host && window.Alpine?.$data(host);
+      const viewer = root?.querySelector('#dv-viewer')?.__viewer;
+      return state?.error || (state?.items?.length === 3 && viewer?.file === name && !viewer.viewLoading);
+    }, file);
+    return page.evaluate(() => {
+      const root = window.__tossSurface.root;
+      const state = window.Alpine.$data(root.firstElementChild);
+      const viewer = root.querySelector('#dv-viewer')?.__viewer;
+      const hash = location.hash, split = hash.indexOf('#', 1);
+      return { sel: state.sel, error: state.error, hash, prefix: split < 0 ? hash : hash.slice(0, split),
+        fragment: split < 0 ? '' : hash.slice(split + 1), file: viewer?.file || '', mode: viewer?.mode || '',
+        direct: !window.__tossFrame && root.ownerDocument === document };
+    });
+  };
+  const check = (name, passed, value) => {
+    if (!passed) throw new Error(label + ': ' + name + ': ' + JSON.stringify(value));
+    console.log('ASSERT PASS ' + label + ': ' + name + ': ' + JSON.stringify(value));
   };
 
-  const ok = (label, cond, detail) =>
-    console.log(`ASSERT ${cond ? 'PASS' : 'FAIL'} ${label}${detail ? ' — ' + detail : ''}`);
+  const named = await settled('README.md');
+  check('the legacy address reaches Toss with a direct data host',
+    new URL(page.url()).pathname.endsWith('/pages/toss-render.html') && named.direct && named.prefix === '#data=inline', named);
+  check('name form opens item 2 in its declared preview mode',
+    named.sel === 2 && named.file === 'README.md' && named.mode === 'preview' && named.error === '', named);
 
-  // 1. The name form, as delivered by the harness's own --hash.
-  const named = await state();
-  ok('name form: #item=README.md opens item 2', named.sel === 2 && named.file === 'README.md',
-     JSON.stringify(named));
-  ok('name form: the item\'s declared view still wins', named.mode === 'preview',
-     'mode ' + JSON.stringify(named.mode));
+  const base = page.url().split('#')[0] + named.prefix + '#';
+  const at = async (fragment, file) => {
+    // A new document avoids reusing item state or racing Toss's hash-change reload.
+    await page.goto('about:blank');
+    await page.goto(base + fragment, { waitUntil: 'load' });
+    return settled(file);
+  };
+  const indexed = await at('item=1', 'shape.json');
+  check('index form opens item 1', indexed.sel === 1 && indexed.file === 'shape.json' && indexed.error === '', indexed);
 
-  // 2. The index form.
-  const indexed = await at('item=1');
-  ok('index form: #item=1 opens item 1', indexed.sel === 1 && indexed.file === 'shape.json',
-     JSON.stringify(indexed));
+  const missed = await at('item=nope.txt', 'contributions.csv');
+  check('an unknown item falls back to item 0 without an error', missed.sel === 0 && missed.error === '', missed);
+  check('a miss corrects the item address', new URLSearchParams(missed.fragment).get('item') === 'contributions.csv', missed);
 
-  // 3. A miss falls back to item 0 without erroring, and says so in the URL.
-  const missed = await at('item=nope.txt');
-  ok('miss: falls back to item 0, no error', missed.sel === 0 && missed.error === '',
-     JSON.stringify(missed));
-  ok('miss: the address is corrected to what is shown', missed.hash === '#item=contributions.csv',
-     'got ' + JSON.stringify(missed.hash));
-
-  // 4 and 5. Selecting writes back, beside a key the page does not own.
-  await at('item=0&keep=me');
-  const entriesBefore = await page.evaluate(() => history.length);
-  await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="app"]')).open(2));
-  await page.waitForTimeout(1200);
-  const written = await state();
-  ok('write-back: selecting an item addresses it', /(^|[#&])item=README\.md([&]|$)/.test(written.hash),
-     'hash ' + JSON.stringify(written.hash));
-  ok('write-back: a neighbouring key survives', /(^|[#&])keep=me([&]|$)/.test(written.hash),
-     'hash ' + JSON.stringify(written.hash));
-
-  // 6. Two more selections, to show the back stack is not growing.
-  await page.evaluate(async () => {
-    const app = window.Alpine.$data(document.querySelector('[x-data^="app"]'));
-    await app.open(1); await app.open(0);
-  });
-  await page.waitForTimeout(1200);
-  const entriesAfter = await page.evaluate(() => history.length);
-  ok('no back stack: three selections add no history entries',
-     entriesAfter === entriesBefore, `history.length ${entriesBefore} -> ${entriesAfter}`);
-
-  // Land on a real item for the shot itself.
-  await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="app"]')).open(2));
-  await page.waitForTimeout(1200);
+  await at('item=0&keep=me', 'contributions.csv');
+  const before = await page.evaluate(() => history.length);
+  const choose = async (name) => {
+    await page.locator('[x-data^="dataView("]').getByRole('button', { name, exact: true }).click();
+    return settled(name);
+  };
+  const written = await choose('README.md');
+  check('clicking an item writes its name into the nested fragment',
+    new URLSearchParams(written.fragment).get('item') === 'README.md' && written.prefix === '#data=inline', written);
+  check('the neighboring fragment key survives', new URLSearchParams(written.fragment).get('keep') === 'me', written);
+  await choose('shape.json');
+  await choose('contributions.csv');
+  const after = await page.evaluate(() => history.length);
+  check('three item clicks add no back-stack entries', before === after, { before, after });
+  await choose('README.md');
 }
+
+export default async function (page) { await exerciseItems(page, 'legacy Data View entry'); }

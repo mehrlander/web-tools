@@ -78,9 +78,9 @@ test('a lone landing with nothing to say draws no dock', async () => {
 
 test('an absent anchor says so on screen rather than landing nowhere', async () => {
   const w = realm('<p data-at="x">Hello</p>');
-  w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60 });
+  w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
-  assert.match(said(w), /^Not on this page: nowhere$/);
+  assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the nowhere\.$/);
   assert.equal(card(w).querySelector('code').textContent, 'nowhere');
 });
 
@@ -97,20 +97,20 @@ test('a page that says it is busy is waited for past the anchor wait, then answe
   await wait(250);
   assert.equal(said(w), 'found it', 'and lands once the anchor renders');
   const v = realm('<main aria-busy="true"></main>');
-  v.Look.start([{ at: 'never', say: 'unused' }], { wait: 60 });
+  v.Look.start([{ at: 'never', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
   v.document.querySelector('main').setAttribute('aria-busy', 'false');
   await wait(700);
-  assert.match(said(v), /^Not on this page: never$/, 'a miss is still said once the page goes quiet');
+  assert.match(said(v), /^This step didn't work: the walkthrough couldn't find the never\.$/, 'a miss is still said once the page goes quiet');
 });
 
 test('a target that exists but never shows is reported as hidden, not absent', async () => {
   // Two different repairs: an absent anchor is a wrong name, a hidden one is a
   // region that names no opener.
   const w = realm('<section hidden><p data-at="h">x</p></section>');
-  w.Look.start([{ at: 'h', say: 'unused' }], { wait: 60 });
+  w.Look.start([{ at: 'h', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
-  assert.match(said(w), /^Hidden on this page: h$/);
+  assert.match(said(w), /^This step didn't work: the walkthrough found the h, but it is hidden\.$/);
 });
 
 test('a page Alpine has not started is waited for, not called hidden', async () => {
@@ -593,6 +593,33 @@ test('a page that rewrites its fragment as it boots keeps the walkthrough the li
   assert.equal(said(w), 'and here', 'the walkthrough starts, at the stop the link named');
 });
 
+// A STOP AT ANOTHER ADDRESS ON THIS PAGE'S PATH IS OFFERED TO THE PAGE FIRST
+// (the owner, 2026-12-01: each call in a Calls walkthrough reloaded the app).
+const twoCalls = encodeURIComponent(JSON.stringify([
+  { at: 'test/?call=a!', say: 'call a' }, { at: 'test/?call=b!', say: 'call b' }]));
+test('a page that routes in place takes a stop on its own path, and nothing reloads', async () => {
+  const w = realm('<p>calls</p>', 'steps=' + twoCalls, 'https://localhost/test/?call=a');
+  await loaded(w);
+  await wait(30);
+  let went = '', offered = '';
+  w.Look.leave = (href) => { went = href; };
+  w.addEventListener('look:route', (e) => { offered = e.detail.href; e.preventDefault(); w.history.pushState(null, '', e.detail.href); });
+  card(w).querySelector('[aria-label="Next"]').click();
+  await wait(30);
+  assert.equal(went, '', 'not left');
+  assert.equal(new URL(offered).search, '?call=b');
+  assert.equal(said(w), 'call b');
+});
+test('a page that does not take the offer is left as before', async () => {
+  const w = realm('<p>calls</p>', 'steps=' + twoCalls, 'https://localhost/test/?call=a');
+  await loaded(w);
+  await wait(30);
+  let went = '';
+  w.Look.leave = (href) => { went = href; };
+  card(w).querySelector('[aria-label="Next"]').click();
+  assert.equal(new URL(went).search, '?call=b');
+});
+
 test('on the far page, Back goes to the stop before it', async () => {
   const w = realm('<p data-at="b">b</p>', 'steps=' + twoPages + '&stop=2', 'https://localhost/pages/other.html');
   await loaded(w);
@@ -724,13 +751,13 @@ test('a tapped link to the next stop\'s page carries the walkthrough; any other 
 
 test('a missing target after a tap that was done names the target, not the tap', async () => {
   const w = realm('<button data-at="go">Go</button>');
-  w.Look.start([{ at: 'go', tap: true, say: 'Press' }, { at: 'gone', say: 'unused' }], { wait: 60 });
+  w.Look.start([{ at: 'go', tap: true, say: 'Press' }, { at: 'gone', say: 'unused' }], { wait: 60, search: 0 });
   await wait(30);
   w.document.querySelector('[data-at="go"]').click();
   await wait(30);
   card(w).querySelector('[aria-label="Next"]').click();
   await wait(150);
-  assert.match(said(w), /^Not on this page: gone$/);
+  assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the gone\.$/);
 });
 
 test('the mark is a fixed highlighter yellow, not the theme\'s warning colour', () => {
@@ -826,13 +853,13 @@ test('typing opens a folded dock, and it folds again only when the field is left
 
 test('a folded walkthrough opens on a step whose target is missing', async () => {
   const w = realm('<p data-at="a">Alpha</p>');
-  w.Look.start([{ at: 'a', say: 'First' }, { at: 'gone', say: 'Second' }], { wait: 0 });
+  w.Look.start([{ at: 'a', say: 'First' }, { at: 'gone', say: 'Second' }], { wait: 0, search: 0 });
   await wait(30);
   await fold(w);
   assert.ok(folded(w));
   w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight' }));
   await wait(60);
-  assert.match(said(w), /Not on this page/);
+  assert.match(said(w), /^This step didn't work/);
   assert.ok(!folded(w), 'the miss is shown whole');
 });
 
@@ -1243,11 +1270,11 @@ test('a target an earlier tap makes, reached by Next, sends the reader back to t
 
 test('a missing target with no tap before it is still a wrong name', async () => {
   const w = realm('<p data-at="a">a</p>');
-  w.Look.start([{ at: 'a', say: 'one' }, { at: 'nowhere', say: 'two' }], { wait: 60 });
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'nowhere', say: 'two' }], { wait: 60, search: 0 });
   await wait(30);
   card(w).querySelector('[data-go="1"]').click();
   await wait(150);
-  assert.match(said(w), /^Not on this page: nowhere$/);
+  assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the nowhere\.$/);
   assert.equal(card(w).querySelector('[aria-label^="Go to step"]'), null);
 });
 
@@ -1337,7 +1364,8 @@ test('an anchor that renders after the miss is landed on, and the miss message g
   const lines = lookLines(w);
   w.Look.start([{ at: 'late', say: 'found it' }], { wait: 60 });
   await wait(150);
-  assert.match(said(w), /^Not on this page: late$/, 'the miss is said first');
+  assert.equal(said(w), 'Looking for the late…', 'the miss is said first, as a search still going');
+  assert.equal(card(w).hasAttribute('data-look-failed'), false, 'not yet a failure');
   w.document.querySelector('main').innerHTML = '<p data-at="late">here</p>';
   await wait(500);
   assert.equal(said(w), 'found it', 'and the step lands once the anchor is there');
@@ -1351,7 +1379,7 @@ test('a reader who has moved on is not pulled back when the missed anchor turns 
   const w = realm('<main><p data-at="b">second</p></main>');
   w.Look.start([{ at: 'late', say: 'first' }, { at: 'b', say: 'second' }], { wait: 60 });
   await wait(150);
-  assert.match(said(w), /^Not on this page: late$/);
+  assert.equal(said(w), 'Looking for the late…');
   card(w).querySelector('[data-go]:not([disabled])').click();
   await wait(100);
   assert.equal(said(w), 'second');
@@ -1363,20 +1391,20 @@ test('a reader who has moved on is not pulled back when the missed anchor turns 
 test('a missed anchor offers Look again, and the console where a page has a FAB', async () => {
   const w = realm('<main></main>');
   const lines = lookLines(w);
-  w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60 });
+  w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
   const again = card(w).querySelector('[data-again]');
   assert.equal(again.getAttribute('aria-label'), 'Look again');
   assert.equal(card(w).querySelector('[data-console]'), null, 'no FAB on the page, so no console to point at');
   again.click();
   await wait(150);
-  assert.match(said(w), /^Not on this page: nowhere$/, 'looked again, and said so again');
+  assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the nowhere\.$/, 'looked again, and said so again');
   assert.ok(lines.some(l => /step 1: asked to look again/.test(l)), lines.join('\n'));
 
-  const v = realm('<main></main><div x-data="fab()"></div>');
+  const v = realm('<main></main><div x-data="fab()"><div data-fab-wrap style="position:absolute"></div></div>');
   let asked = null;
   v.addEventListener('web-tools:open-drawer', (e) => { asked = e.detail; });
-  v.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60 });
+  v.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
   card(v).querySelector('[data-console]').click();
   assert.deepEqual({ ...asked }, { console: true }, 'the FAB is asked for its drawer with the console open');
@@ -1433,9 +1461,9 @@ test('a component that draws nothing is opened by the control its root names, or
   assert.ok(ringed(w));
 
   const v = realm(body(''), '', undefined, { before: sized });
-  v.Look.start([{ at: 'component:repoMenu', say: 'unused' }], { wait: 60 });
+  v.Look.start([{ at: 'component:repoMenu', say: 'unused' }], { wait: 60, search: 0 });
   await wait(250);
-  assert.match(said(v), /^Hidden on this page: component:repoMenu$/, 'mounted, drawing nothing, and no opener declared');
+  assert.match(said(v), /^This step didn't work: the walkthrough found the repoMenu component, but it is hidden\.$/, 'mounted, drawing nothing, and no opener declared');
 });
 
 test('linkTo writes a look link for the page the reader is on, nested inside a toss', () => {
@@ -1493,7 +1521,7 @@ test('component:<name> prefers the instance with the most of itself in sight', (
 // arrows for it and says so on the root; the FAB's drag out of the slot is the
 // way to leave, so the corner ✕ gives way. Without a FAB the ✕ stays.
 test('a walkthrough keeps a slot for the FAB between its arrows, in place of the ✕', async () => {
-  const w = realm('<div x-data="fab()"></div><p id="a">A</p><p id="b">B</p>');
+  const w = realm('<div x-data="fab()"><div data-fab-wrap style="position:absolute"></div></div><p id="a">A</p><p id="b">B</p>');
   w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0 });
   await wait(30);
   const slot = card(w).querySelector('[data-look-fab-slot]');
@@ -1501,7 +1529,7 @@ test('a walkthrough keeps a slot for the FAB between its arrows, in place of the
   const row = [...slot.parentElement.children];
   const back = row.find(b => b.getAttribute('aria-label') === 'Back');
   assert.ok(back && row.indexOf(slot) === row.indexOf(back) + 1, 'right after Back');
-  assert.equal(card(w).querySelector('[aria-label="Close"]'), null, 'and no ✕');
+  assert.equal(card(w).querySelector('[aria-label="Close"]').style.display, 'none', 'the exit gives way to the launcher');
   const next = row.find(b => b.getAttribute('aria-label') === 'Next');
   assert.ok(next, 'Next follows the slot');
   assert.doesNotMatch(next.getAttribute('style'), /background:\s*var\(--color-primary/, 'a bare chevron in the FAB\'s dock, not a solid block');
@@ -1512,13 +1540,73 @@ test('a walkthrough keeps a slot for the FAB between its arrows, in place of the
   assert.equal(w.document.documentElement.hasAttribute('data-look-open'), false, 'the end of the walkthrough says so');
 });
 
-test('with no FAB on screen, a walkthrough keeps its ✕ and leaves no slot', async () => {
+test('without a mounted FAB, a walkthrough uses the same chevrons and keeps its exit', async () => {
   const w = realm('<p id="a">A</p><p id="b">B</p>');
   w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0 });
   await wait(30);
-  assert.equal(card(w).querySelector('[data-look-fab-slot]'), null);
-  assert.ok(card(w).querySelector('[aria-label="Close"]'));
+  assert.equal(card(w).querySelector('[data-look-fab-slot]').style.display, 'none');
+  assert.equal(card(w).querySelector('[aria-label="Close"]').style.display, '');
+  const next = card(w).querySelector('[aria-label="Next"]');
+  assert.match(next.getAttribute('style'), /border:\s*0px/, 'a bare chevron before equipment arrives');
+  assert.doesNotMatch(next.getAttribute('style'), /background:\s*var\(--color-primary/, 'no boxed-arrow variant');
   assert.equal(w.document.documentElement.hasAttribute('data-look-open'), false);
+});
+
+test('a late FAB attaches and leaves without replacing the focused note or changing the step', async () => {
+  const w = realm('<p id="a">A</p><p id="b">B</p>');
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0 });
+  await wait(30);
+  const dock = card(w), field = dock.querySelector('[data-draft]');
+  const slot = dock.querySelector('[data-look-fab-slot]'), close = dock.querySelector('[aria-label="Close"]');
+  field.focus();
+  field.value = 'Keep this note';
+  field.dispatchEvent(new w.Event('input', { bubbles: true }));
+  field.setSelectionRange(2, 7);
+  const events = [];
+  w.addEventListener('look:slot', () => events.push(w.document.documentElement.hasAttribute('data-look-open')));
+  const mount = w.document.createElement('div');
+  mount.setAttribute('x-data', 'fab()');
+  w.document.body.append(mount);
+  await wait(30);
+  assert.equal(slot.style.display, 'none', 'empty FAB markup cannot serve the slot');
+  assert.equal(close.style.display, '');
+  mount.innerHTML = '<div data-fab-wrap hidden></div>';
+  await wait(30);
+  assert.equal(slot.style.display, 'none', 'an unstyled launcher does not take away the exit');
+  mount.firstElementChild.style.position = 'absolute';
+  await wait(50);
+  assert.equal(slot.style.display, '', 'a tucked launcher can still serve the walkthrough');
+  assert.equal(close.style.display, 'none');
+  assert.equal(said(w), 'one', 'still the same step');
+  assert.equal(card(w), dock, 'still the same panel');
+  assert.equal(dock.querySelector('[data-draft]'), field, 'the field is not rebuilt');
+  assert.equal(w.document.activeElement, field);
+  assert.equal(field.value, 'Keep this note');
+  assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 7]);
+  assert.deepEqual(events, [true], 'the serving window hears the slot becoming available once');
+  mount.remove();
+  await wait(50);
+  assert.equal(slot.style.display, 'none');
+  assert.equal(close.style.display, '', 'the exit returns when the launcher disappears');
+  assert.equal(w.document.activeElement, field);
+  assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 7]);
+  assert.deepEqual(events, [true, false]);
+  close.click();
+  assert.equal(card(w), null, 'the available exit ends the walkthrough');
+});
+
+test('a folded panel releases its hidden FAB slot and reattaches when its note opens', async () => {
+  const w = realm('<div x-data="fab()"><div data-fab-wrap style="position:absolute"></div></div><p id="a">A</p><p id="b">B</p>');
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0, folded: true });
+  await wait(30);
+  const dock = card(w), field = dock.querySelector('[data-draft]');
+  assert.equal(dock.hasAttribute('data-folded'), true);
+  assert.equal(w.document.documentElement.hasAttribute('data-look-open'), false, 'the launcher cannot stand in an invisible slot');
+  field.focus();
+  await wait(30);
+  assert.equal(dock.hasAttribute('data-folded'), false);
+  assert.equal(w.document.documentElement.hasAttribute('data-look-open'), true);
+  assert.equal(w.document.activeElement, field);
 });
 
 test('the step list shows a step\'s message as text, never as markup', async () => {
@@ -1530,4 +1618,23 @@ test('the step list shows a step\'s message as text, never as markup', async () 
   const list = w.document.querySelector('[data-look="steps"]');
   assert.equal(list.querySelector('b, img'), null, 'no element came out of the message');
   assert.equal(list.querySelector('[data-jump]').textContent, '1<b>bold</b> <img src=x>');
+});
+
+
+test('a legacy file step lands in Toss only for the exact source, without a redirect loop',async()=>{
+  const source='owner/repo@abc123:docs/readme.md';
+  const w=realm('<h2>File heading</h2>','','https://localhost/pages/toss-render.html#data='+source);
+  await loaded(w);
+  w.Look.start([{at:'pages/data-view.html?src='+source+'!text:File heading',say:'Same file'}],{link:false});await wait(30);
+  assert.equal(card(w).querySelector('[data-go-page]'),null);
+  assert.equal(said(w),'Same file');
+});
+
+test('legacy file identity does not equate different refs, paths or extra view options',async()=>{
+  const actual='owner/repo@abc123:docs/readme.md';
+  for(const wanted of ['owner/repo@abc123ffff:docs/readme.md','owner/repo@abc123:docs/other.md','owner/repo@abc123:docs/readme.md&item=other']){
+    const w=realm('<h2>File heading</h2>','','https://localhost/pages/toss-render.html#data='+actual);await loaded(w);
+    w.Look.start([{at:'pages/data-view.html?src='+wanted+'!text:File heading',say:'Other file'}],{link:false});await wait(30);
+    assert.ok(card(w).querySelector('[data-go-page]'),wanted+' remains a distinct address');
+  }
 });

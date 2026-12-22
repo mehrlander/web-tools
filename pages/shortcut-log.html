@@ -346,7 +346,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
   async boot() {
     await this.load(false);
     window.ghAuth.bootDone();
-    setInterval(() => { if (!document.hidden) this.load(false); }, 15000);
+    setInterval(() => { if (!document.hidden) this.load(false); }, 60000);
     // Back from Shortcuts: reload at once rather than at the next poll, so a
     // run's row shows as the reader looks for it.
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(false); });

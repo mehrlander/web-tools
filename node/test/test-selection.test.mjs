@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { runInNewContext } from 'node:vm';
+import yaml from 'js-yaml';
+import { repoRoot } from '../repo-root.mjs';
 import { planSelection, changesSince, testFiles } from '../testing/select.mjs';
 
 const sha = 'a'.repeat(40);
@@ -102,6 +105,26 @@ test('unobserved code and shared test infrastructure expand to the complete suit
     assert.equal(result.mode, 'full', changedPaths[0]);
     assert.deepEqual(picked(result), [alpha, beta, gate]);
   }
+});
+
+test('non-suite workflows, .web-tools.json, and docs/tests-authored.csv select their readers and current gates', () => {
+  const observed = snapshot({ tests: [
+    row(alpha, { files: [alpha, '.github/workflows/desktop.yml'] }),
+    row(beta, { files: [beta, '.web-tools.json', 'docs/tests-authored.csv'] }),
+    row(gate),
+  ] });
+  const desktopEdit = plan({ snapshot: observed, changedPaths: ['.github/workflows/desktop.yml'] });
+  assert.equal(desktopEdit.mode, 'selected');
+  assert.deepEqual(picked(desktopEdit), [alpha, gate]);
+
+  const configEdit = plan({
+    snapshot: observed,
+    tests: [alpha, beta, gate],
+    gates: [alpha, gate],
+    changedPaths: ['.web-tools.json', 'docs/tests-authored.csv'],
+  });
+  assert.equal(configEdit.mode, 'selected');
+  assert.deepEqual(picked(configEdit), [alpha, beta, gate]);
 });
 
 test('publishing only the reach snapshot still runs gates without forcing unrelated tests', () => {
@@ -232,4 +255,52 @@ test('test discovery includes nested suite files and excludes browser scripts an
   for (const file of ['node/test/z.test.mjs', 'node/test/nested/a.test.mjs',
     'node/test/browser.mjs', 'node/test/not-a-test.js', 'other/other.test.mjs']) write(file);
   assert.deepEqual(testFiles(root), ['node/test/nested/a.test.mjs', 'node/test/z.test.mjs']);
+});
+
+test('CI gives observed runs full history and 20 minutes while ordinary branch checks stay shallow at 12 minutes', () => {
+  const workflow = yaml.load(readFileSync(new URL('../../.github/workflows/test.yml', import.meta.url), 'utf8'));
+  const job = workflow.jobs.test;
+  const checkouts = job.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
+  assert.equal(checkouts.length, 1, 'the test job has one checkout for every event');
+  const checkout = checkouts[0];
+  assert.equal(checkout.with.filter, 'blob:none', 'history excludes unneeded file contents');
+  const suite = job.steps.find(step => Object.hasOwn(step.env ?? {}, 'OBSERVE_FULL_RUN'));
+  assert.ok(suite, 'the suite step declares whether the full run is observed');
+
+  const valueFor = (value, github, inputs) => {
+    if (typeof value !== 'string' || !value.trim().startsWith('${{')) return value;
+    const expression = /^\s*\$\{\{([\s\S]*?)\}\}\s*$/.exec(value);
+    assert.ok(expression, 'a configured expression is complete');
+    // These workflow fields use literals, contexts and boolean operators only.
+    return runInNewContext(`(${expression[1]})`, { github, inputs }, { timeout: 1000 });
+  };
+  const contexts = [
+    ['main push', 'push', 'refs/heads/main', {}, '0', 20, true],
+    ['branch push', 'push', 'refs/heads/codex/example', {}, '1', 12, false],
+    ['pull request', 'pull_request', 'refs/pull/123/merge', {}, '1', 12, false],
+    ['manual observation', 'workflow_dispatch', 'refs/heads/codex/example', { observe: true }, '0', 20, true],
+    ['manual preflight', 'workflow_dispatch', 'refs/heads/codex/example', { preflight: true }, '1', 20, false],
+    ['manual ordinary run', 'workflow_dispatch', 'refs/heads/codex/example', {}, '1', 12, false],
+    ['manual main run', 'workflow_dispatch', 'refs/heads/main', {}, '0', 20, true],
+    ['pull request with main ref', 'pull_request', 'refs/heads/main', {}, '1', 12, false],
+  ];
+  for (const [label, event_name, ref, inputs, depth, minutes, observed] of contexts) {
+    const github = { event_name, ref };
+    assert.equal(String(valueFor(checkout.with['fetch-depth'], github, inputs)), depth, `${label}: checkout depth`);
+    assert.equal(Number(valueFor(job['timeout-minutes'], github, inputs)), minutes, `${label}: job budget`);
+    assert.equal(String(valueFor(suite.env.OBSERVE_FULL_RUN, github, inputs)) === 'true', observed,
+      `${label}: observation mode`);
+  }
+});
+
+test('observed GitHub runs retain ancestor history in the actual checkout', {
+  skip: process.env.GITHUB_ACTIONS !== 'true' || process.env.OBSERVE_FULL_RUN !== 'true',
+}, () => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+    !/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|PREFIX|NAMESPACE|CEILING_DIRECTORIES)$/i.test(name)));
+  const shallow = execFileSync('git', ['-C', repoRoot, '-c', 'core.fsmonitor=false',
+    'rev-parse', '--is-shallow-repository'], {
+    encoding: 'utf8', windowsHide: true, timeout: 30000, env,
+  }).trim();
+  assert.equal(shallow, 'false', 'observed CI runs need ancestor commits for baseline comparisons');
 });

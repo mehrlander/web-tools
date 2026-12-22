@@ -18,7 +18,7 @@ export default async (page) => {
     // The controls are gated on the shell's own auth verdict, not on TOKEN
     // alone, so without this every Refresh renders disabled and the colour
     // treatment cannot be seen.
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
     const now = Date.now();
     const iso = (h) => new Date(now - h * 3600e3).toISOString();
 
@@ -217,7 +217,7 @@ export default async (page) => {
 
     // Honor an `?item=` on the address so the scenario can shoot an aimed link
     // (what an age pill opens) as well as the bare view.
-    window.__shell.goState(new URLSearchParams(location.search).get('item') || '');
+    window.__app.goState(new URLSearchParams(location.search).get('item') || '');
     // A `?view=state` address mounts the view during boot, so its first read ran
     // before these stubs and found no token. Announcing auth is exactly what the
     // shell does when a real token resolves, and it is what makes the deep-link
@@ -246,7 +246,7 @@ export default async (page) => {
   // counting with nothing to name.
   await page.evaluate(() => {
     if (!window.__STATE_CRAWL) return;
-    const s = window.__shell;
+    const s = window.__app;
     s.configRefreshing = true;
     s.activityRefreshing = true;
     s.sessionsRefreshing = true;

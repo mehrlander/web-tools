@@ -223,8 +223,17 @@
     return !connected || !Number.isFinite(at) || Date.now()-at >= 15000;
   }
 
-  const syncNames = {errands:'Errands',sessions:'Session history',summaries:'Session summaries'};
-  const syncErrors = {timeout:'The refresh took too long.', 'fetch-failed':'Could not refresh from GitHub.', 'read-failed':'The saved records could not be read.', 'invalid-data':'The received records could not be interpreted.', 'repository-unavailable':'The local activity repository is unavailable.'};
+  const syncNames = {errands:'Errand list',sessions:'Session history',summaries:'Session summaries'};
+  const syncErrors = {
+    timeout:'The last update took too long.',
+    'fetch-failed':'The last download from GitHub did not finish.',
+    'local-busy':'Another task on the Lenovo is using the repository. Updates will retry automatically.',
+    'local-maintenance':'Repository maintenance on the Lenovo is holding updates. Updates will retry automatically.',
+    'local-access-blocked':'A local repository safety check is preventing updates. Check repository status on the Lenovo.',
+    'read-failed':'The saved records could not be read.',
+    'invalid-data':'The received records could not be interpreted.',
+    'repository-unavailable':'The local activity repository is unavailable.'
+  };
   const syncError = code => Object.hasOwn(syncErrors,code) ? syncErrors[code] : 'The refresh failed.';
   function syncFeeds() {
     return Object.entries(syncNames).flatMap(([key,label]) => {
@@ -233,11 +242,28 @@
     });
   }
   const validTime = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+  const transientSyncErrors = new Set(['timeout','fetch-failed','local-busy','local-maintenance']);
+  function syncWarning(feed) {
+    if (!(feed.state === 'error' || feed.state === 'refreshing' && feed.errorCode)) return false;
+    if (!transientSyncErrors.has(feed.errorCode) || !validTime(feed.succeededAt)) return true;
+    // A saved brief failure must not become a new outage as the phone clock advances.
+    const observed = Date.parse(data.observedAt), succeeded = Date.parse(feed.succeededAt);
+    const since = feed.firstFailedAt == null ? succeeded : Date.parse(feed.firstFailedAt);
+    return !Number.isFinite(observed) || !Number.isFinite(since)
+      || succeeded > since || since > observed || observed - since >= 120000;
+  }
   function syncNotice() {
-    return syncFeeds().filter(feed => feed.state === 'error' || feed.state === 'refreshing' && feed.errorCode).map(feed => {
-      const saved = savedObservation(), label = `${feed.label} ${saved ? 'status' : feed.state === 'refreshing' ? 'retrying' : feed.errorCode === 'timeout' ? 'timed out' : 'delayed'}`;
-      return `<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5"><a data-sync-status="${feed.key}" href="#view=now&amp;session=status%3Async" class="inline-flex min-h-7 items-center gap-1 rounded text-sm font-medium underline decoration-amber-700/40 underline-offset-4 ${focusStyle}" aria-label="${escape(feed.label+': '+syncError(feed.errorCode)+' Open connection status.')}"${saved?' data-saved-observation':''}>${escape(label)}<span aria-hidden="true">›</span></a><span class="text-xs">${validTime(feed.succeededAt)?`Last synced ${observedTime(feed.succeededAt)}`:'No successful refresh recorded'}</span>${saved?'<span class="w-full text-xs">Saved sync status</span>':''}</div>`;
+    const feeds = syncFeeds().filter(syncWarning);
+    if (!feeds.length) return '';
+    const saved = savedObservation();
+    const rows = feeds.map(feed => {
+      const label = `${feed.label} ${saved ? 'status' : validTime(feed.succeededAt) ? 'may be out of date' : 'update unavailable'}`;
+      return `<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5"><a data-sync-status="${feed.key}" href="#view=now&amp;session=status%3Async" class="inline-flex min-h-7 items-center gap-1 rounded text-sm font-medium underline decoration-amber-700/40 underline-offset-4 ${focusStyle}" aria-label="${escape(feed.label+': '+syncError(feed.errorCode)+' Open connection status.')}"${saved?' data-saved-observation':''}>${escape(label)}<span aria-hidden="true">›</span></a><span class="text-xs">${validTime(feed.succeededAt)?`Last checked ${observedTime(feed.succeededAt)}`:'No successful refresh recorded'}</span></div>`;
     }).join('');
+    const note = saved ? 'Saved sync status. Current updates are not confirmed.'
+      : feeds.some(feed => validTime(feed.succeededAt)) ? 'Showing the last successful refresh. Updates retry automatically.'
+      : 'Updates retry automatically.';
+    return rows + `<p class="text-xs leading-5">${note}</p>`;
   }
 
   function queueNotice() {
@@ -293,7 +319,7 @@
     const value=metadata().sessions?.find(row=>row.provider==='claude'&&'cloud:'+row.id===key),at=Date.parse(value?.usageAt);
     if(value&&Number.isFinite(at)&&at<=Date.now()&&Date.now()-at<=86400000){
       const known=data?.items.find(i=>i.provider==='Claude'&&i.kind==='cloud'&&i.id===value.id);
-      temporaryItem=known||{key,id:value.id,kind:'cloud',provider:'Claude',location:'Cloud',title:value.title||'Claude session',state:'recorded',detail:'',at:value.usageAt,createdAt:value.usageAt,needsAttention:false,url:'https://mehrlander.github.io/web-tools/app/?view=sessions&session='+encodeURIComponent(value.id),sessionUrl:value.sessionUrl};
+      temporaryItem=known||{key,id:value.id,kind:'cloud',provider:'Claude',location:'Cloud',title:value.title||'Claude session',state:'recorded',detail:'',at:value.usageAt,createdAt:value.usageAt,needsAttention:false,url:'https://mehrlander.github.io/web-tools/app/?view=sessions&item='+encodeURIComponent(value.id),sessionUrl:value.sessionUrl};
       return temporaryItem;
     }
     return temporaryItem?.key===key?temporaryItem:null;
@@ -481,14 +507,18 @@
     const feeds = syncFeeds(), saved = savedObservation(), busy = syncRetryPending || feeds.some(feed => feed.state === 'refreshing');
     const cooldown = Math.max(0,Math.ceil((syncRetryUntil-Date.now())/1000));
     const cards = feeds.map(feed => {
-      const state = {unknown:'Not checked',refreshing:'Refreshing',ok:'Up to date',error:'Delayed'}[feed.state];
+      const waiting = ['local-busy','local-maintenance'].includes(feed.errorCode);
+      const state = {unknown:'Not checked',refreshing:'Checking for updates',ok:'Up to date',error:waiting?'Waiting for repository access':'Update not completed'}[feed.state];
       const tone = saved ? 'text-stone-600' : feed.state === 'ok' ? 'text-emerald-700' : feed.state === 'error' ? 'text-amber-800' : 'text-blue-700';
       const schedule = validTime(feed.nextAttemptAt) && Date.parse(feed.nextAttemptAt) > Date.now() ? `<p class="mt-2 text-xs text-stone-500">Automatic retry ${escape(stamp(feed.nextAttemptAt))}</p>` : feed.state === 'error' ? '<p class="mt-2 text-xs text-stone-500">Retries automatically while the companion is running.</p>' : '';
-      return `<section data-sync-feed="${feed.key}" class="border-b border-stone-100 py-4"><div class="flex flex-wrap items-baseline justify-between gap-2"><h3 class="font-semibold text-stone-800">${feed.label}</h3><span class="text-sm ${tone}">${state}${saved?' · Saved observation':''}</span></div>${feed.errorCode?`<p class="mt-2 text-sm text-amber-800">${escape(syncError(feed.errorCode))}</p>`:''}<dl class="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm text-stone-600"><dt>Last successful refresh</dt><dd class="text-right">${validTime(feed.succeededAt)?observedTime(feed.succeededAt):'Not yet'}</dd><dt>Last attempt</dt><dd class="text-right">${validTime(feed.attemptedAt)?observedTime(feed.attemptedAt):'Not yet'}</dd>${feed.key === 'sessions' && validTime(data.sources.cloudCapturedAt)?`<dt>Snapshot captured</dt><dd class="text-right">${observedTime(data.sources.cloudCapturedAt)}</dd>`:''}</dl>${schedule}</section>`;
+      const episode = validTime(feed.firstFailedAt) ? `<dt>First unsuccessful attempt</dt><dd class="text-right">${observedTime(feed.firstFailedAt)}</dd>` : '';
+      const attempts = Number.isSafeInteger(feed.consecutiveFailures) && feed.consecutiveFailures > 0 ? `<dt>Unsuccessful attempts</dt><dd class="text-right tabular-nums">${feed.consecutiveFailures}</dd>` : '';
+      const problem = feed.errorCode ? `<p class="mt-2 text-sm ${feed.state==='refreshing'?'text-stone-600':'text-amber-800'}">${feed.state==='refreshing'?'Previous attempt: ':''}${escape(syncError(feed.errorCode))}</p>` : '';
+      return `<section data-sync-feed="${feed.key}" class="border-b border-stone-100 py-4"><div class="flex flex-wrap items-baseline justify-between gap-2"><h3 class="font-semibold text-stone-800">${feed.label}</h3><span class="text-sm ${tone}">${state}${saved?' · Saved observation':''}</span></div>${problem}<dl class="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm text-stone-600"><dt>Last successful refresh</dt><dd class="text-right">${validTime(feed.succeededAt)?observedTime(feed.succeededAt):'Not yet'}</dd><dt>Last attempt</dt><dd class="text-right">${validTime(feed.attemptedAt)?observedTime(feed.attemptedAt):'Not yet'}</dd>${episode}${attempts}${feed.key === 'sessions' && validTime(data.sources.cloudCapturedAt)?`<dt>Snapshot captured</dt><dd class="text-right">${observedTime(data.sources.cloudCapturedAt)}</dd>`:''}</dl>${schedule}</section>`;
     }).join('');
     const daemon = {detected:'Detected',absent:'Not detected',unknown:'Status unavailable'}[data.sources.workerState] || 'Status unavailable';
     const retryMessage = saved ? (connected ? 'Wait for a fresh Lenovo observation before retrying.' : 'Reconnect to the Lenovo to request a refresh.') : (syncRetryMessage || 'Refreshes the GitHub feeds; local branches and files stay unchanged.');
-    html('detail',`<header class="${ui.detailHeader}"><button data-back class="${ui.back}">${backLabel()}</button><span class="text-xs text-stone-500">Lenovo</span></header><div id="detail-connection"></div><article class="px-4 pt-5 pb-10"><h2 tabindex="-1" class="text-xl font-semibold text-stone-800">Connection status</h2><p class="mt-2 text-sm leading-5 text-stone-500">Lenovo access, the errand daemon and GitHub feeds are checked separately.</p><a data-worker-status="gemini" href="#view=now&amp;session=worker%3Agemini" class="mt-4 flex min-h-11 items-center justify-between gap-3 border-b border-stone-100 py-2 text-sm text-blue-800 ${focusStyle}"><span>Gemini errand daemon</span><span>${daemon}${saved?' · Saved':''} ›</span></a>${cards || '<p class="py-4 text-sm text-stone-500">Feed status is not available in this snapshot.</p>'}<div class="mt-5"><button data-sync-retry class="min-h-11 rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-emerald-800 disabled:opacity-50 ${focusStyle}" ${saved || busy || cooldown || !feeds.length?'disabled':''}>${busy?'Refreshing…':cooldown?'Retry in '+cooldown+'s':'Retry sync'}</button><p role="status" aria-live="polite" class="mt-2 text-sm text-stone-600">${escape(retryMessage)}</p></div></article>`);
+    html('detail',`<header class="${ui.detailHeader}"><button data-back class="${ui.back}">${backLabel()}</button><span class="text-xs text-stone-500">Lenovo</span></header><div id="detail-connection"></div><article class="px-4 pt-5 pb-10"><h2 tabindex="-1" class="text-xl font-semibold text-stone-800">Connection status</h2><p class="mt-2 text-sm leading-5 text-stone-500">The Lenovo connection and the Gemini errand daemon are separate from these GitHub refreshes. A retry keeps the last available records on screen.</p><a data-worker-status="gemini" href="#view=now&amp;session=worker%3Agemini" class="mt-4 flex min-h-11 items-center justify-between gap-3 border-b border-stone-100 py-2 text-sm text-blue-800 ${focusStyle}"><span>Gemini errand daemon</span><span>${daemon}${saved?' · Saved':''} ›</span></a>${cards || '<p class="py-4 text-sm text-stone-500">Feed status is not available in this snapshot.</p>'}<div class="mt-5"><button data-sync-retry class="min-h-11 rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-emerald-800 disabled:opacity-50 ${focusStyle}" ${saved || busy || cooldown || !feeds.length?'disabled':''}>${busy?'Refreshing…':cooldown?'Retry in '+cooldown+'s':'Retry sync'}</button><p role="status" aria-live="polite" class="mt-2 text-sm text-stone-600">${escape(retryMessage)}</p></div></article>`);
     if (headingFocused) el('detail').querySelector('h2')?.focus({preventScroll:true});
     else if (focusAttribute) {
       const target = [...el('detail').querySelectorAll('['+focusAttribute+']')].find(node => node.getAttribute(focusAttribute) === focusValue);

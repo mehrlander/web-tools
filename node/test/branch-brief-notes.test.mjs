@@ -50,7 +50,7 @@ class FakeGH {
   }
 }
 window.GH = FakeGH;
-window.__shell = { REGISTRY_REPO: REG };
+window.__app = { REGISTRY_REPO: REG };
 
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);

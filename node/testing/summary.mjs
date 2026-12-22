@@ -4,15 +4,36 @@ import { fileURLToPath } from 'node:url';
 import { RUN_SCHEMA } from './records.mjs';
 
 const seconds = value => Number.isFinite(value) ? `${(value / 1000).toFixed(2)} s` : 'unknown';
+const kilobytes = value => Number.isFinite(value) ? `${(value / 1024).toFixed(1)} KB` : 'unknown';
 const cell = value => String(value ?? 'unknown').replace(/[\r\n]/g, ' ').replaceAll('|', '\\|').replaceAll('`', "'");
+
+// The test files whose worker exited nonzero, in record order.
+export const failingFiles = record => (record?.tests || [])
+  .filter(row => Number.isInteger(row.exit_code) && row.exit_code !== 0).map(row => row.path);
+
+// What the shadow selection proposed for this run, beside the failures: its
+// share, whether it fell back to the full suite and why, and which failing
+// files it left out. Null when the run collected no proposal.
+export function candidateReport(record) {
+  const candidate = record?.candidate_selection;
+  if (!candidate || !Array.isArray(candidate.tests)) return null;
+  const picked = new Set(candidate.tests.map(row => row.path));
+  return {
+    mode: candidate.mode ?? null,
+    reason: candidate.reason ?? null,
+    selected: Number.isInteger(candidate.selected) ? candidate.selected : candidate.tests.length,
+    total: Number.isInteger(candidate.total) ? candidate.total : record.tests.length,
+    omitted_failures: failingFiles(record).filter(file => !picked.has(file)),
+  };
+}
+
+const share = (selected, total) => `${selected}/${total}${total ? ` (${Math.round(100 * selected / total)}%)` : ''}`;
 
 export function runMeasures(record) {
   if (record?.schema !== RUN_SCHEMA || !Array.isArray(record.tests)) throw new Error('Unsupported test run record');
   const known = record.tests.filter(row => Number.isFinite(row.elapsed_ms));
   const opaque = record.tests.filter(row => row.opaque?.length).length;
-  const candidate = record.candidate_selection;
-  const candidates = candidate ? new Set(candidate.tests.map(row => row.path)) : null;
-  const omittedFailures = candidates ? record.tests.filter(row => row.complete && row.exit_code !== 0 && !candidates.has(row.path)) : null;
+  const candidate = candidateReport(record);
   return {
     schema: 'web-tools-test-measures/1',
     generated: record.finished_at,
@@ -30,12 +51,15 @@ export function runMeasures(record) {
         ['Files with elapsed observations', known.length],
         ['Files with opaque dependencies', opaque],
         ['Selected share', `${record.selection?.selected ?? record.tests.length}/${record.selection?.total ?? record.tests.length}`],
-        ['Candidate selected share', candidate ? `${candidate.selected}/${candidate.total}` : 'not collected'],
+        ['Failing files', failingFiles(record).length],
+        ['Candidate selected share', candidate ? share(candidate.selected, candidate.total) : 'not collected'],
+        ['Candidate selection', candidate ? (candidate.mode === 'full' ? `full-suite fallback: ${candidate.reason ?? 'no reason recorded'}` : candidate.reason ?? candidate.mode ?? 'unknown') : 'not collected'],
         ['Candidate process elapsed time', seconds(record.candidate_sum_process_wall_ms)],
-        ['Omitted failing files', omittedFailures ? omittedFailures.length : 'not collected'],
+        ['Omitted failing files', candidate ? candidate.omitted_failures.length : 'not collected'],
         ['Run mode', record.mode],
         ['Exit code', record.exit_code ?? record.signal ?? 'unknown'],
         ['Worker observations', record.complete ? 'complete' : 'incomplete'],
+        ...(record.bundles || []).map(row => [`Bundle ${row.path}`, `${kilobytes(row.bytes)} (${kilobytes(row.gzip_bytes)} gzip)`]),
       ],
     },
     caveats: [
@@ -49,11 +73,26 @@ export function runMeasures(record) {
   };
 }
 
+// One line per failing file, saying whether the proposed subset would have run it.
+function failureLines(record) {
+  const failing = failingFiles(record);
+  if (!failing.length) return ['No test file failed.', ''];
+  const candidate = candidateReport(record), omitted = new Set(candidate?.omitted_failures || []);
+  const exits = new Map(record.tests.map(row => [row.path, row.exit_code]));
+  const verdict = file => !candidate ? 'no proposal collected' : omitted.has(file) ? '**omitted**' : 'included';
+  return [
+    `Failing test files (${failing.length}):`, '',
+    '| Test file | Exit code | Proposed subset |', '| --- | --- | --- |',
+    ...failing.map(file => `| \`${cell(file)}\` | ${cell(exits.get(file))} | ${verdict(file)} |`), '',
+  ];
+}
+
 export function markdownSummary(record) {
   const measures = runMeasures(record);
   const lines = [
     '### Test run observations', '',
     `Source: \`${cell(record.source?.checkout_sha)}\` · ${cell(record.runtime?.platform)}/${cell(record.runtime?.arch)} · Node ${cell(record.runtime?.node)} · concurrency ${cell(record.runtime?.concurrency)}`, '',
+    ...failureLines(record),
     '| Measure | Value |', '| --- | --- |',
     ...measures.summary.rows.map(row => `| ${row.map(cell).join(' | ')} |`), '',
     'Observed process cost, largest first:', '',

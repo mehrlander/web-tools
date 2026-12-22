@@ -10,15 +10,24 @@ const selectedRoot=doc=>doc.querySelector('[data-file-root][aria-selected="true"
 let checks=0;
 const check=(condition,message)=>{assert.ok(condition,message);checks++;};
 
-async function fixture(hash,{repositoryStatus=503}={}){
+async function fixture(hash,{repositoryStatus=503,deck=false,entries=null,folderStatus=200}={}){
   const dom=new JSDOM(read('../phone/index.html'),{url:'https://fixture.example.ts.net/?private=discard'+hash,runScripts:'outside-only',pretendToBeVisual:true});
-  const w=dom.window,doc=w.document,requests=[],created=[],revoked=[],copied=[],timers=new Map(),historyWrites=[];
-  const state={status:200,mime:'image/png',bytes:new Uint8Array([137,80,78,71]),length:null,hold:null,oversized:false,cancelled:0};
+  const w=dom.window,doc=w.document,requests=[],created=[],revoked=[],copied=[],timers=new Map(),historyWrites=[],scriptReviews=[];
+  const state={status:200,mime:'image/png',bytes:new Uint8Array([137,80,78,71]),length:null,hold:null,oversized:false,cancelled:0,entries,folderStatus,files:new Map()};
   let timerId=0;
   w.setTimeout=(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId;};w.clearTimeout=id=>timers.delete(id);
   w.scrollTo=()=>{};w.AbortController=AbortController;w.TextDecoder=TextDecoder;w.Blob=Blob;
   w.matchMedia=()=>({matches:false});
-  for(const method of ['pushState','replaceState']){const original=w.history[method].bind(w.history);w.history[method]=(...args)=>{historyWrites.push({method,url:args[2]});return original(...args);};}
+  if(deck){
+    w.requestAnimationFrame=fn=>w.setTimeout(()=>fn(w.performance.now()),0);w.cancelAnimationFrame=id=>w.clearTimeout(id);
+    w.HTMLElement.prototype.scrollTo=function(value,y){
+      if(typeof value==='object'){if(value.left!==undefined)this.scrollLeft=value.left;if(value.top!==undefined)this.scrollTop=value.top;}
+      else{this.scrollLeft=value;this.scrollTop=y||0;}
+      this.dispatchEvent(new w.Event('scroll'));
+    };
+  }
+  w.NowScripts={setActive(){},connection(){},openFromFile:(root,path,name)=>scriptReviews.push({root,path,name})};
+  for(const method of ['pushState','replaceState']){const original=w.history[method].bind(w.history);w.history[method]=(...args)=>{historyWrites.push({method,url:args[2],state:args[0]});return original(...args);};}
   Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async value=>copied.push(value)}});
   w.URL.createObjectURL=blob=>{const url='blob:https://fixture.example.ts.net/'+created.length;created.push({url,blob});return url;};
   w.URL.revokeObjectURL=url=>revoked.push(url);
@@ -28,27 +37,30 @@ async function fixture(hash,{repositoryStatus=503}={}){
     if(url.pathname==='/api/v1/repositories')return {ok:repositoryStatus===200,status:repositoryStatus,headers:new Headers(),json:async()=>({schemaVersion:1,machineName:'Lenovo',observedAt:at,refreshing:[],repositories:[]})};
     if(url.pathname==='/api/v1/files'){
       const path=url.searchParams.get('path'),root=url.searchParams.get('root')||'gh';
-      const entries=root==='downloads'?(path?[entry('photo.png')]:[entry('Photos','folder'),entry('existing.png')]):path==='run'?[entry('validation.png'),entry('<img onerror=x>.txt')]:[entry(root==='outputs'?'run':'project','folder')];
-      return {ok:true,status:200,headers:new Headers(),json:async()=>({schemaVersion:1,path,rootName:root==='downloads'?'Downloads':root==='outputs'?'Assistant outputs':'gh',state:'ready',observedAt:at,partial:false,notice:null,entries})};
+      const entries=path==='run'&&state.entries?state.entries.map(value=>typeof value==='string'?entry(value):({...entry(value.name,value.kind||'file'),...value})):root==='downloads'?(path?[entry('photo.png')]:[entry('Photos','folder'),entry('existing.png')]):path==='run'?[entry('validation.png'),entry('<img onerror=x>.txt')]:[entry(root==='outputs'?'run':'project','folder')];
+      return {ok:state.folderStatus===200,status:state.folderStatus,headers:new Headers(),json:async()=>({schemaVersion:1,path,rootName:root==='downloads'?'Downloads':root==='outputs'?'Assistant outputs':'gh',state:'ready',observedAt:at,partial:false,notice:null,entries})};
     }
     assert.equal(url.pathname,'/api/v1/files/content');
-    const status=state.status,mime=state.mime,bytes=state.bytes,oversized=state.oversized;
-    if(method==='GET'&&state.hold)await state.hold;
+    const source=state.files.get(url.searchParams.get('path'))||state;
+    const status=source.status??state.status,mime=source.mime??state.mime,bytes=source.bytes??state.bytes,oversized=source.oversized??state.oversized;
+    const hold=source.hold??state.hold;if(method==='GET'&&hold)await hold;
     const body=method==='HEAD'?null:new ReadableStream({
       start(controller){controller.enqueue(bytes);if(!oversized)controller.close();},
       cancel(){state.cancelled++;},
     });
-    return {ok:status===200,status,headers:new Headers({'Content-Type':mime,'Content-Length':String(state.length??bytes.byteLength)}),body};
+    return {ok:status===200,status,headers:new Headers({'Content-Type':mime,'Content-Length':String(source.length??state.length??bytes.byteLength)}),body};
   };
-  w.eval(read('../../lib/kits/title-tip.js'));w.eval(read('../phone/local-files.js'));w.eval(read('../phone/repositories.js'));
-  w.eval(read('../../lib/kits/swipe-deck.js'));w.eval(read('../phone/views.js'));
+  for(const path of ['../../node_modules/marked/lib/marked.umd.js','../../node_modules/dompurify/dist/purify.min.js','../phone/reading.js','../../lib/kits/title-tip.js'])w.eval(read(path));
+  if(deck){w.eval(read('../../lib/kits/swipe-deck.js'));w.eval(read('../phone/file-preview.js'));}
+  for(const path of ['../phone/local-files.js','../phone/repositories.js'])w.eval(read(path));
+  if(!deck)w.eval(read('../../lib/kits/swipe-deck.js'));w.eval(read('../phone/views.js'));
   await flush();
   const click=selector=>{assert.ok(doc.querySelector(selector),selector);doc.querySelector(selector).click();};
   const settle=async()=>{for(let n=0;n<5;n++){for(const [id,timer] of [...timers])if(!timer.delay){timers.delete(id);timer.fn();}await flush();}};
   const route=async hash=>{w.history.replaceState(null,'',hash);w.dispatchEvent(new w.PopStateEvent('popstate'));await settle();};
   const poll=async()=>{w.dispatchEvent(new w.Event('online'));await flush();};
   const travel=async direction=>{w.history[direction]();await settle();};
-  return {dom,w,doc,state,requests,created,revoked,copied,historyWrites,click,settle,route,travel,poll,close:()=>w.close()};
+  return {dom,w,doc,state,requests,created,revoked,copied,historyWrites,scriptReviews,click,settle,route,travel,poll,close:()=>w.close()};
 }
 
 const first=await fixture(fileRoute('run/validation.png'));
@@ -99,6 +111,63 @@ try{
   text.state.status=404;await text.poll();
   check(text.doc.querySelector('#file-status').textContent==='File not found'&&text.doc.querySelector('#file-actions').hidden,'A missing file cannot leave stale content or download controls visible.');
 }finally{text.close();}
+
+const powershell=await fixture('#view=files&root=outputs&folder=run');
+try{
+  const {doc,state,route,poll,click,scriptReviews,requests}=powershell;
+  state.mime='text/plain; charset=utf-8';state.bytes=encoder.encode('Get-Date');
+  await route(fileRoute('run/check.PS1'));
+  check(!doc.querySelector('#file-review-script').hidden&&doc.querySelector('#file-preview pre')?.textContent==='Get-Date',
+    'A readable PowerShell file exposes Review and run beside the literal source preview.');
+  check(scriptReviews.length===0&&requests.every(request=>['GET','HEAD'].includes(request.method)),
+    'Opening a PowerShell file neither invokes the script editor nor sends an execution request.');
+  click('[data-file-review-script]');
+  check(scriptReviews.length===1&&scriptReviews[0].root==='outputs'&&scriptReviews[0].path==='run/check.PS1'&&scriptReviews[0].name==='check.PS1',
+    'Review and run hands the named root, relative path and filename to the in-app Scripts editor.');
+  check(requests.every(request=>['GET','HEAD'].includes(request.method)),
+    'The review handoff issues no mutation or execution from the Files view.');
+  state.bytes=new Uint8Array([255,254,...Buffer.from('Write-Output "Ω"','utf16le')]);await poll();
+  check(doc.querySelector('#file-preview pre')?.textContent==='Write-Output "Ω"'&&!doc.querySelector('#file-review-script').hidden,
+    'A Windows PowerShell UTF-16 file with a byte-order mark previews the correct source and retains Review and run.');
+  const reviewed=scriptReviews.length;click('[data-file-review-script]');
+  check(scriptReviews.length===reviewed+1&&scriptReviews.at(-1).path==='run/check.PS1'&&requests.every(request=>['GET','HEAD'].includes(request.method)),
+    'Reviewing a UTF-16 PowerShell file opens its same protected file path without executing it.');
+  state.bytes=encoder.encode('x'.repeat(65537));await poll();
+  check(doc.querySelector('#file-review-script').hidden,'PowerShell files over the script limit retain their preview without a runnable handoff.');
+  const count=scriptReviews.length;click('[data-file-review-script]');
+  check(scriptReviews.length===count,'A hidden oversized script handoff cannot invoke the Scripts module.');
+  state.bytes=encoder.encode('Get-Date');await route(fileRoute('run/readme.txt'));
+  check(doc.querySelector('#file-review-script').hidden,'A non-PowerShell text file has no run action.');
+  state.mime='application/octet-stream';await route(fileRoute('run/binary.ps1'));
+  check(doc.querySelector('#file-review-script').hidden,'A PowerShell extension with unreadable binary content does not get a run action.');
+}finally{powershell.close();}
+
+const markdown=await fixture('#view=files&root=outputs&folder=run');
+try{
+  const {doc,w,state,route,poll}=markdown;
+  state.mime='text/plain; charset=utf-8';
+  state.bytes=encoder.encode('# Readable document\n\nA **private draft** with `code`.\n\n- First item\n- Second item\n\n| Column | Value |\n| --- | --- |\n| Example | 12 |\n\n```js\nconst value = 1;\n```\n\n[Safe](https://example.test/review) [Unsafe](javascript:alert(1)) [Credentials](https://user:secret@example.test/) [Relative](../other.md)\n\n![Image description](https://example.test/private-image.png)\n\n<script>unsafe()</script>');
+  await route(fileRoute('run/review.MD'));
+  const article=doc.querySelector('#file-preview article');
+  check(article?.querySelector('h1')?.textContent==='Readable document'&&article.querySelector('strong')?.textContent==='private draft'&&article.querySelectorAll('li').length===2,'Markdown files render headings, emphasis and lists with document typography, including uppercase extensions.');
+  check(article.querySelector('table td')?.textContent==='Example'&&article.querySelector('pre code')?.textContent==='const value = 1;\n'&&article.classList.contains('px-4'),'Markdown tables and fenced code retain the shared reader styles and phone padding.');
+  const links=[...article.querySelectorAll('a')];
+  check(links.length===1&&links[0].href==='https://example.test/review'&&links[0].target==='_blank'&&links[0].rel==='noopener noreferrer'
+    &&!article.querySelector('script,img,[onerror]')&&article.textContent.includes('<script>unsafe()</script>'),'Markdown renders through the existing sanitizer without active markup, fetched images, unsafe URLs or credential links.');
+  const source=doc.querySelector('#file-open'),sourceUrl=new URL(source.href);
+  check(source.textContent==='Open source ↗'&&sourceUrl.pathname==='/api/v1/files/content'&&sourceUrl.searchParams.get('path')==='run/review.MD'&&sourceUrl.searchParams.get('root')==='outputs'
+    &&new URL(doc.querySelector('#file-download').href).searchParams.get('download')==='1','The rendered document retains protected raw-source and download actions.');
+  check(Object.keys(w.localStorage).every(key=>!w.localStorage.getItem(key).includes('private draft')),'Rendered Markdown stays out of persistent storage.');
+  const long='# Full document\n\n'+'A paragraph of document content.\n\n'.repeat(900)+'## Final section\n\nEnd of the complete file.';
+  state.bytes=encoder.encode(long);await poll();
+  check(doc.querySelector('#file-preview article h2')?.textContent==='Final section'&&doc.querySelector('#file-preview article').textContent.includes('End of the complete file.')
+    &&!w.NowReading.markdown(long).includes('Final section'),'File rendering includes content beyond the activity excerpt limit while activity excerpts keep their existing bound.');
+  state.bytes=encoder.encode('<task-notification>\n<summary>A task summary</summary>\n<details>Keep these document details.</details>\n</task-notification>');
+  await route(fileRoute('run/notification.md'));
+  check(doc.querySelector('#file-preview article').textContent.includes('Keep these document details.')&&!doc.querySelector('#file-preview [data-notification]'),'A Markdown document is not rewritten into an activity notification summary.');
+  delete w.NowReading;await poll();
+  check(doc.querySelector('#file-preview pre')?.textContent.includes('<task-notification>')&&doc.querySelector('#file-open').textContent==='Open ↗','If the reader is unavailable, Markdown remains readable as literal text.');
+}finally{markdown.close();}
 
 const binary=await fixture('#view=files&root=outputs&folder=run');
 try{
@@ -222,5 +291,138 @@ try{
   check(panel?.getAttribute('aria-labelledby')==='file-location-'+hostileRoot&&!hostile.doc.querySelector('[data-injected]'),
     'A root from a copied URL remains an escaped label reference rather than introducing markup.');
 }finally{hostile.close();}
+
+const mixed=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:[
+  {name:'nested',kind:'folder'},'zeta.png','alpha.md','notes.bin','omega.jpg','last.txt',
+]});
+try{
+  const {w,doc,state,requests,historyWrites,click,settle,created,revoked}=mixed;
+  state.files.set('run/alpha.md',{mime:'text/plain',bytes:encoder.encode('# Selected document\n\nReadable body.')});
+  state.files.set('run/notes.bin',{mime:'application/octet-stream',bytes:new Uint8Array([0,1,2])});
+  w.NowViews.scrollTo(135,'files');
+  const length=w.history.length,pushes=historyWrites.filter(row=>row.method==='pushState').length,folder=w.location.hash;
+  click('[data-file="run/alpha.md"]');await settle();
+  const host=doc.querySelector('[data-file-deck]');
+  check(host?.parentElement===doc.body&&doc.querySelector('#overview').inert===true,'The folder reader mounts outside the app view strip and makes the covered background inert.');
+  check(host.querySelector('#file-preview-title').textContent==='alpha.md'&&host.querySelector('[data-preview-position]').textContent==='2 of 5'
+    &&host.querySelector('article h1')?.textContent==='Selected document','A middle file opens at its folder position, excludes directories, and uses its Markdown renderer.');
+  check(requests.filter(row=>row.url.pathname.endsWith('/content')&&row.method==='HEAD').length===3,'Opening a middle file reads only the current file and its two neighbors.');
+  check(w.history.length===length+1,'Opening the file reader adds one route entry without a second overlay entry.');
+  const modifiedArrow=new w.KeyboardEvent('keydown',{key:'ArrowLeft',altKey:true,bubbles:true,cancelable:true});
+  doc.activeElement.dispatchEvent(modifiedArrow);await settle();
+  check(!modifiedArrow.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='alpha.md','Alt+Left remains a browser navigation shortcut rather than moving the file reader.');
+  const firstControl=host.querySelector('[data-preview-close]'),copyControl=host.querySelector('[data-preview-copy]'),lastControl=host.querySelector('.sd-slide[aria-hidden="false"]');
+  check(lastControl.tabIndex===0&&[...host.querySelectorAll('.sd-slide')].every(slide=>slide===lastControl||slide.tabIndex===-1),
+    'The selected reading surface is a keyboard stop and neighboring file surfaces are excluded.');
+  copyControl.focus();const intoReading=new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});copyControl.dispatchEvent(intoReading);
+  check(!intoReading.defaultPrevented,'Tab can leave the header controls for the selected reading surface.');
+  lastControl.focus();const pageDown=new w.KeyboardEvent('keydown',{key:'PageDown',bubbles:true,cancelable:true});lastControl.dispatchEvent(pageDown);
+  check(!pageDown.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='alpha.md','PageDown remains native on the focused reading surface without changing files.');
+  lastControl.focus();const tab=new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});lastControl.dispatchEvent(tab);
+  const forwardWrapped=tab.defaultPrevented&&doc.activeElement===firstControl;
+  const shiftTab=new w.KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true});firstControl.dispatchEvent(shiftTab);
+  check(forwardWrapped&&shiftTab.defaultPrevented&&doc.activeElement===lastControl,'Tab and Shift+Tab include the reading surface and wrap without entering the inert background.');
+  lastControl.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));await settle();
+  check(doc.activeElement===host.querySelector('.sd-slide[aria-hidden="false"]')&&lastControl.tabIndex===-1,
+    'Keyboard paging carries reading focus to the new file and removes the previous surface from tab order.');
+  check(host===doc.querySelector('[data-file-deck]')&&host.querySelector('#file-preview-title').textContent==='notes.bin'
+    &&host.querySelector('[data-preview-position]').textContent==='3 of 5','Next reuses the same reader and preserves the folder-provided file order.');
+  check(host.textContent.includes('Preview unavailable for this file.')&&!host.querySelector('[data-preview-actions]').hidden
+    &&!requests.some(row=>row.url.searchParams.get('path')==='run/notes.bin'&&row.method==='GET'),'An unsupported file stays in the sequence as a download card without fetching its body.');
+  check(w.history.length===length+1&&historyWrites.filter(row=>row.method==='pushState').length===pushes+1
+    &&w.history.state.filesBack===folder&&new URLSearchParams(w.location.hash.slice(1)).get('file')==='run/notes.bin','Swiping replaces the selected-file route while retaining its original folder return state.');
+  click('[data-preview-previous]');await settle();click('[data-preview-previous]');await settle();
+  check(host.querySelector('#file-preview-title').textContent==='zeta.png'&&host.querySelector('[data-preview-previous]').disabled,'The first folder file disables Previous instead of wrapping or entering its subfolder.');
+  const imagePane=host.querySelector('.sd-slide[aria-hidden="false"] [data-preview-image]');
+  check(imagePane.tabIndex===0,'The image viewport is reachable from the keyboard for native zoomed-image scrolling.');
+  Object.defineProperties(imagePane,{clientWidth:{value:100},scrollWidth:{value:400}});
+  imagePane.focus();const imageArrow=new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true});imagePane.dispatchEvent(imageArrow);await settle();
+  check(!imageArrow.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='zeta.png',
+    'An overflowing image viewport keeps horizontal keys for native scrolling rather than changing files.');
+  for(let i=0;i<4;i++){click('[data-preview-next]');await settle();}
+  check(host.querySelector('#file-preview-title').textContent==='last.txt'&&host.querySelector('[data-preview-next]').disabled
+    &&w.NowViews.current()==='files','The last file disables Next and file navigation never changes the app view.');
+  click('[data-preview-copy]');await settle();
+  const copied=new URL(mixed.copied.at(-1));
+  check(copied.search===''&&new URLSearchParams(copied.hash.slice(1)).get('file')==='run/last.txt','Copy link follows the currently selected file without incidental browser query data.');
+  doc.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await settle();
+  check(!doc.querySelector('[data-file-deck]')&&w.location.hash===folder&&w.NowViews.scrollPosition('files')===135
+    &&doc.activeElement?.dataset.file==='run/last.txt','Escape closes once and returns to the original folder position with the last selected file focused.');
+  check(created.length===revoked.length&&!doc.querySelector('#overview').inert,'Closing the reader releases every image URL and restores background interaction.');
+  await mixed.travel('forward');
+  check(doc.querySelector('[data-file-deck] #file-preview-title')?.textContent==='last.txt','Forward reopens the last selected file recorded in the one preview entry.');
+}finally{mixed.close();}
+
+const horizontal=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:['wide.md','next.txt']});
+try{
+  const {w,doc,state,click,settle}=horizontal;
+  state.files.set('run/wide.md',{mime:'text/plain',bytes:encoder.encode('# Wide content\n\n```text\na long code row\n```\n\n| Column | Value |\n| --- | --- |\n| Example | A long table cell |\n')});
+  const outside=doc.createElement('pre');doc.body.append(outside);
+  click('[data-file="run/wide.md"]');await settle();
+  const host=doc.querySelector('[data-file-deck]'),code=host.querySelector('pre'),table=host.querySelector('table').parentElement;
+  check([code,table].every(node=>node.style.overscrollBehaviorX==='contain'&&node.tabIndex===0)&&outside.style.overscrollBehaviorX==='',
+    'Code and table horizontal scrollers are keyboard stops contained within the file preview only.');
+  for(const scroller of [code,table]){
+    Object.defineProperties(scroller,{clientWidth:{value:100},scrollWidth:{value:400}});
+    scroller.focus();const arrow=new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true});scroller.dispatchEvent(arrow);await settle();
+    check(!arrow.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='wide.md',
+      'An overflowing '+(scroller===code?'code block':'table')+' keeps horizontal arrow keys for native scrolling rather than changing files.');
+  }
+}finally{horizontal.close();}
+
+const filtered=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:[
+  {name:'nested',kind:'folder',gitState:'tracked'},
+  {name:'keep-first.png',gitState:'tracked'},{name:'keep-hidden.png',gitState:'untracked'},
+  {name:'other.png',gitState:'tracked'},{name:'keep-last.png',gitState:'tracked'},
+]});
+try{
+  const {w,doc,click,settle}=filtered;
+  click('[data-file-filter="tracked"]');
+  const search=doc.querySelector('[data-local-search]');search.value='keep';search.dispatchEvent(new w.Event('input',{bubbles:true}));
+  click('[data-file="run/keep-last.png"]');await settle();
+  check(doc.querySelector('[data-preview-position]').textContent==='2 of 2','The reader uses the folder search and Git filter rather than quietly adding hidden files.');
+  click('[data-preview-close]');await settle();
+  check(doc.querySelector('[data-local-search]')?.value==='keep'&&doc.querySelector('[data-file-filter="tracked"]')?.getAttribute('aria-pressed')==='true'
+    &&new URLSearchParams(w.location.hash.slice(1)).get('filter')==='tracked','Back restores the folder search and Git filter used to create the sequence.');
+}finally{filtered.close();}
+
+const deniedDeck=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:['one.png','two.png','three.png','four.png']});
+try{
+  const {w,doc,state,created,revoked,requests,click,settle}=deniedDeck;
+  click('[data-file="run/two.png"]');await settle();state.status=403;w.NowFilePreview.refresh();await settle();
+  check(!doc.querySelector('[data-file-deck] img')&&doc.querySelector('[data-preview-actions]').hidden
+    &&doc.querySelector('[data-preview-status]').textContent==='Access unavailable'&&created.length===revoked.length,'A denied file wipes images across the whole reader and hides all content actions.');
+  const reads=requests.filter(row=>row.url.pathname.endsWith('/content')).length;
+  click('[data-preview-next]');await settle();click('[data-preview-next]');await settle();
+  check(requests.filter(row=>row.url.pathname.endsWith('/content')).length===reads&&!doc.querySelector('[data-file-deck] img'),'After denial, moving to an unbuilt neighbor cannot restart private reads or restore cached image bytes.');
+  click('[data-preview-close]');await settle();
+  check(!new URLSearchParams(w.location.hash.slice(1)).has('file'),'Closing a denied reader leaves a folder route rather than remembering the denied private file.');
+}finally{deniedDeck.close();}
+
+const lateDeck=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:['slow.png','next.txt','third.bin','last.png']});
+try{
+  const {w,doc,state,requests,created,revoked,click,settle}=lateDeck;
+  let finish;state.files.set('run/slow.png',{hold:new Promise(resolve=>{finish=resolve;})});
+  state.files.set('run/next.txt',{mime:'text/plain',bytes:encoder.encode('Next file')});
+  state.files.set('run/third.bin',{mime:'application/octet-stream'});
+  click('[data-file="run/slow.png"]');await settle();
+  click('[data-preview-next]');await settle();click('[data-preview-next]');await settle();
+  const slow=requests.find(row=>row.url.searchParams.get('path')==='run/slow.png'&&row.method==='GET');
+  check(slow?.signal.aborted&&doc.querySelector('#file-preview-title').textContent==='third.bin','Moving beyond the retained neighbor aborts the old pending body without changing the selected filename.');
+  click('[data-preview-close]');await settle();const before=created.length;finish();await settle();
+  check(!doc.querySelector('[data-file-deck]')&&created.length===before&&state.cancelled>0&&revoked.length===created.length,'A late body after closure is canceled and cannot recreate a reader or allocate another image URL.');
+  check(!new URLSearchParams(w.location.hash.slice(1)).has('file'),'Late content completion does not rewrite the restored folder route.');
+}finally{lateDeck.close();}
+
+const fallbackDeck=await fixture(fileRoute('run/only.png'),{deck:true,folderStatus:503});
+try{
+  await fallbackDeck.settle();
+  const {w,doc,click,settle}=fallbackDeck,length=w.history.length;
+  check(doc.querySelector('[data-preview-position]')?.textContent==='1 of 1'&&doc.querySelector('[data-file-deck] img'),'A direct file still opens as a one-file reader when its parent listing is unavailable.');
+  check(doc.querySelector('[data-preview-position]').hidden&&doc.querySelector('[data-preview-previous]').hidden&&doc.querySelector('[data-preview-next]').hidden
+    &&doc.querySelector('[data-preview-previous]').disabled&&doc.querySelector('[data-preview-next]').disabled,'A one-file fallback hides its redundant count and exposes no phantom sibling navigation.');
+  click('[data-preview-close]');await settle();
+  check(w.history.length===length&&new URLSearchParams(w.location.hash.slice(1)).get('folder')==='run'&&!doc.querySelector('[data-file-deck]'),'Closing a fresh deep link replaces it with its parent without adding overlay history.');
+}finally{fallbackDeck.close();}
 
 console.log(`${checks} file preview, root routing, bounded read and privacy checks passed.`);

@@ -29,7 +29,7 @@ rows = select([item('record'),item('session_agent',{sessionUrl:'https://claude.a
     usage('outside-feed',600000,{title:'Indexed title',sessionUrl:'https://claude.ai/code/session_outside'}),
     usage('old-metadata',900000,{usageAt:iso(now-2*60*minute)}),usage('unknown-metadata',null)]);
 check(rows.length === 4 && rows[0].identity === 'cloud:outside-feed' && rows[0].title === 'Indexed title'
-  && rows[0].at === now-6*minute && rows[0].url.endsWith('session=outside-feed') && rows[0].sessionUrl.endsWith('session_outside')
+  && rows[0].at === now-6*minute && rows[0].url.endsWith('item=outside-feed') && rows[0].sessionUrl.endsWith('session_outside')
   && rows.filter(row => row.kind === 'cloud' && row.usage?.id === 'record').length === 1,
   'Recent measured metadata fills gaps in a bounded activity feed, while record and agent joins avoid duplicate cloud rows and preserve Lenovo work.');
 rows = select([item('record',{at:now-10*minute}),item('session_agent',{at:now-minute,sessionUrl:'https://claude.ai/code/session_agent'})],

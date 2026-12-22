@@ -23,7 +23,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { pathToFileURL } from 'node:url';
+import { repoRoot } from '../repo-root.mjs';
 
 const read = (...p) => readFileSync(path.join(repoRoot, ...p), 'utf8');
 const shellSrc = read('app', 'index.html');
@@ -32,7 +33,7 @@ const workflowSrc = read('.github', 'workflows', 'activity-cache.yml');
 
 // gh-api.js's codec, which the app and the runner both have booted: the reply
 // prints are base64'd through it.
-const { default: GH } = await import(path.join(repoRoot, 'lib/gh-api.js'));
+const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const win = { GH };
 for (const f of ['lib/kits/csv.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
                  'lib/kits/session-index.js', 'lib/kits/crawl-runs.js', 'lib/kits/sessions-crawl.js'])
@@ -90,6 +91,7 @@ const recordPath = (r) => `sessions/${r.day.slice(0, 4)}/${r.day.slice(5, 7)}/${
 
 function store(records) {
   const blobs = new Map(), tree = [];
+  const unavailable = new Set();
   let shaN = 0;
   const put = (r) => {
     const sha = 'b' + (++shaN);
@@ -102,7 +104,11 @@ function store(records) {
   const files = {}, writes = [], reads = [];
   const reg = {
     req: async (p) => {
-      if (p.startsWith('git/blobs/')) { reads.push(p); return { content: Buffer.from(blobs.get(p.slice(10))).toString('base64') }; }
+      if (p.startsWith('git/blobs/')) {
+        reads.push(p);
+        if (unavailable.has(p.slice(10))) throw new Error('record temporarily unavailable');
+        return { content: Buffer.from(blobs.get(p.slice(10))).toString('base64') };
+      }
       return { tree: tree.map(e => ({ ...e })) };
     },
     decode: (b64) => Buffer.from(b64, 'base64').toString('utf8'),
@@ -117,7 +123,8 @@ function store(records) {
       readFold: async (p) => files[p] || null,
       saveFold: async (p, doc, message) => {
         order.push('save'); writes.push(p);
-        files[p] = { doc: JSON.parse(JSON.stringify(doc)), sha: 'w' + (++w) };
+        // A shard is saved as its compact text; a later read parses it.
+        files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) };
         return { content: { sha: files[p].sha } };
       },
       readTitles: async () => null, loadIndex: async () => X, runs: CrawlRuns, warn: () => {},
@@ -126,7 +133,7 @@ function store(records) {
     });
     return { ...r, reads: reads.length, writes: [...writes], order };
   };
-  return { put, pass, files, tree };
+  return { put, pass, files, tree, unavailable };
 }
 
 // ── The fold ───────────────────────────────────────────────────────────────
@@ -157,6 +164,46 @@ test('a Lenovo record, named by a 16-character id, reaches the search index', as
   assert.deepEqual([...said], ['991771759e3098e9']);
 });
 
+test('a packed record reaches prose search without retaining or inflating its evidence payload', async () => {
+  const original = record(1, { format: 'local-conversation/2', assistant: 'codex',
+    prompts: [{ text: 'A vermilion packed conversation' }],
+    replies: [{ text: 'The owner conversation stays available' }],
+    evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'], original_bytes: 900,
+      compressed_bytes: 100, sha256: 'a'.repeat(64), payload: 'intact-archive-payload' } });
+  const s = store([original]);
+  let projected = false;
+  await s.pass({ S: { ...S, recordForCache(record) {
+    const projection = S.recordForCache(record);
+    assert.ok(record.evidence_encoding.payload);
+    assert.equal('payload' in projection.evidence_encoding, false);
+    projected = true;
+    return projection;
+  } } });
+  assert.ok(projected);
+  assert.equal(original.evidence_encoding.payload, 'intact-archive-payload');
+  assert.equal(s.files[S.CACHE_PATH].doc.rows[0].docShell, null);
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'));
+  assert.deepEqual([...X.search([shard[1].doc], 'vermilion')], [original.short]);
+});
+
+test('chunk assets are excluded from session discovery and owner text needs no chunk reads', async () => {
+  const asset = 'sessions/evidence/' + 'a'.repeat(64) + '.json';
+  const original = record(2, { format: 'local-conversation/2', assistant: 'codex',
+    prompts: [{ text: 'A copper owner conversation' }],
+    evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'], original_bytes: 900,
+      compressed_bytes: 100, sha256: 'b'.repeat(64),
+      chunks: [{ path: asset, sha256: 'c'.repeat(64), bytes: 100, blob: 'd'.repeat(40) }] } });
+  const s = store([original]);
+  s.tree.push({ path: asset, type: 'blob', sha: 'sidecar-blob' });
+  const result = await s.pass();
+  assert.equal(result.total, 1);
+  assert.equal(result.reads, 1);
+  assert.equal(result.doc.rows.length, 1);
+  assert.equal(result.doc.rows[0].docShell, null);
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'));
+  assert.deepEqual([...X.search([shard[1].doc], 'copper')], [original.short]);
+});
+
 test('a pass over an unmoved store reads nothing and writes nothing', async () => {
   const s = store(Array.from({ length: 30 }, (_, i) => record(i)));
   await s.pass();
@@ -174,6 +221,69 @@ test('a capped pass says it was not complete, before anything is written', async
   assert.equal(r.deferred, 20);
   assert.equal(r.complete, false);
   assert.equal(r.order[0], 'built:false', 'onBuilt comes first, so a failed save cannot skip it');
+});
+
+test('a bounded caller checkpoints source-only progress and reaches a later semantic change', async () => {
+  const s = store([record(0), record(1, { calls: [{ output: 'old native evidence' }] }),
+    record(2, { calls: [{ output: 'old native evidence' }] })]);
+  await s.pass();
+  // Only the oldest change affects the derived cache and search. The two
+  // newer records have fresh native evidence without new owner prose.
+  s.put(record(2, { calls: [{ output: 'native-only change' }] }));
+  s.put(record(1, { calls: [{ output: 'another native-only change' }] }));
+  s.put(record(0, { opening_ask: 'later semantic change', prompts: [{ text: 'chartreuse continuation' }] }));
+
+  const unchanged = await s.pass({ maxFetch: 2 });
+  assert.equal(unchanged.complete, false);
+  assert.equal(unchanged.committed, false, 'the default keeps the semantic change policy');
+  assert.equal(unchanged.checkpointed, false);
+  assert.deepEqual(unchanged.writes, []);
+  assert.equal(S.stalePaths(s.files[S.CACHE_PATH].doc, s.tree).length, 3);
+
+  const first = await s.pass({ maxFetch: 2, checkpointProgress: true });
+  assert.equal(first.requested, 2);
+  assert.equal(first.read, 2);
+  assert.equal(first.deferred, 1);
+  assert.equal(first.complete, false);
+  assert.equal(first.checkpointed, true);
+  assert.deepEqual(first.writes, [S.CACHE_PATH], 'only official source SHA progress changes');
+  assert.equal(S.stalePaths(s.files[S.CACHE_PATH].doc, s.tree).length, 1);
+
+  const second = await s.pass({ maxFetch: 2, checkpointProgress: true });
+  assert.equal(second.requested, 1);
+  assert.equal(second.read, 1);
+  assert.equal(second.complete, true);
+  assert.equal(second.checkpointed, false);
+  assert.equal(S.stalePaths(s.files[S.CACHE_PATH].doc, s.tree).length, 0);
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'));
+  assert.deepEqual([...X.search([shard[1].doc], 'chartreuse')], [hex8(0)]);
+  const final = await s.pass({ maxFetch: 2, checkpointProgress: true });
+  assert.equal(final.complete, true);
+  assert.equal(final.requested, 0);
+  assert.equal(final.read, 0);
+  assert.deepEqual(final.writes, []);
+});
+
+test('a failed source read remains incomplete and resumes after successful SHA progress', async () => {
+  const s = store([record(0, { calls: [{ output: 'old native evidence' }] }),
+    record(1, { calls: [{ output: 'old native evidence' }] })]);
+  await s.pass();
+  s.put(record(0, { calls: [{ output: 'native evidence zero' }] }));
+  s.put(record(1, { calls: [{ output: 'native evidence one' }] }));
+  const failedSha = s.tree.find(e => e.path === recordPath(record(0))).sha;
+  s.unavailable.add(failedSha);
+  const first = await s.pass({ maxFetch: 2, checkpointProgress: true });
+  assert.equal(first.requested, 2);
+  assert.equal(first.read, 1);
+  assert.equal(first.deferred, 0);
+  assert.equal(first.complete, false);
+  assert.equal(first.checkpointed, true);
+  assert.deepEqual(S.stalePaths(s.files[S.CACHE_PATH].doc, s.tree), [recordPath(record(0))]);
+  s.unavailable.clear();
+  const resumed = await s.pass({ maxFetch: 2, checkpointProgress: true });
+  assert.equal(resumed.requested, 1, 'the successful source is not retried');
+  assert.equal(resumed.read, 1);
+  assert.equal(resumed.complete, true);
 });
 
 test('records past the row cap are read once, not on every pass', async () => {
@@ -245,8 +355,194 @@ test('a titles read that fails returns null, so the fold carries the titles it h
   assert.equal(await C.readTitles(gh, S, () => {}), null);
 });
 
+// ── Filing by turn month, and the reach summary ────────────────────────────
+
+test('a session that talks across two months is filed in both, and the reach summary counts each', async () => {
+  // Started in July, spoke again in August: the August talk belongs to the
+  // August shard, which is what makes "the newest month" mean recent talk.
+  const standing = record(0, {
+    prompts: [{ at: '2026-07-01T00:10:00Z', text: 'a cobalt question in july' },
+              { at: '2026-08-03T09:00:00Z', text: 'a saffron question in august' }],
+    replies: [{ at: '2026-07-01T00:11:00Z', text: 'july answer' },
+              { at: '2026-08-03T09:01:00Z', text: 'august answer here' }],
+  });
+  const s = store([standing, record(1)]);
+  const r = await s.pass();
+  assert.ok(r.writes.includes('state/sessions-index/2026-07.json'));
+  assert.ok(r.writes.includes('state/sessions-index/2026-08.json'));
+  const jul = s.files['state/sessions-index/2026-07.json'].doc;
+  const aug = s.files['state/sessions-index/2026-08.json'].doc;
+  assert.equal(aug.v, X.TURN_V);
+  assert.deepEqual(aug.docs, ['00000000']);
+  assert.deepEqual([...X.search([aug], 'saffron')], ['00000000']);
+  assert.deepEqual([...X.search([aug], 'cobalt')], [], 'July talk stays in July');
+  assert.deepEqual([...X.search([jul, aug], 'cobalt saffron')], ['00000000'], 'AND across months still matches');
+  const reach = s.files['state/search-reach.json'].doc;
+  assert.deepEqual(reach.lanes.sessions.months['2026-08'],
+    { sessions: 1, prompts: 1, replies: 1, words: 8, bytes: JSON.stringify(aug).length });
+  assert.equal(reach.lanes.sessions.months['2026-07'].sessions, 2);
+});
+
+test('a later pass that adds talk to a running session rewrites only the months it spoke in', async () => {
+  const base = { prompts: [{ at: '2026-07-01T00:10:00Z', text: 'first words' }] };
+  const s = store([record(0, base), record(1)]);
+  await s.pass();
+  s.put(record(0, { prompts: [...base.prompts, { at: '2026-08-02T00:00:00Z', text: 'viridian later' }] }));
+  const r = await s.pass();
+  assert.ok(r.writes.includes('state/sessions-index/2026-08.json'));
+  assert.ok(!r.writes.includes('state/sessions-index/2026-07.json'), 'July did not move');
+  assert.ok(r.writes.includes('state/search-reach.json'));
+  const reach = s.files['state/search-reach.json'].doc;
+  assert.deepEqual(Object.keys(reach.lanes.sessions.months), ['2026-07', '2026-08']);
+  assert.equal(reach.lanes.sessions.months['2026-07'].sessions, 2, 'an unmoved month keeps its count');
+});
+
+test('reindex merges two records that share a short id instead of keeping the last', async () => {
+  const a = record(0, { prompts: [{ at: '2026-07-01T00:00:00Z', text: 'amber only here' }] });
+  const b = record(30, { short: '00000000', session_id: '00000000-y', prompts: [{ at: '2026-07-02T00:00:00Z', text: 'indigo only here' }] });
+  const s = store([a, b]);
+  const listing = await C.listRecords({ req: async (p) => p.startsWith('git/trees') ? { tree: s.tree.map(e => ({ ...e })) } : null }, S);
+  assert.equal(listing.length, 2);
+  const files = {};
+  const blobs = new Map([[s.tree[0].sha, a], [s.tree[1].sha, b]]);
+  const reg = { req: async (p) => ({ content: Buffer.from(JSON.stringify(blobs.get(p.slice(10)))).toString('base64') }),
+                decode: (c) => Buffer.from(c, 'base64').toString('utf8') };
+  const ri = await C.reindex({ reg, listing, loadIndex: async () => X, warn: () => {},
+    readFold: async (p) => files[p] || null,
+    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)) }; return {}; } });
+  assert.deepEqual(ri.months, ['2026-07']);
+  const shard = files['state/sessions-index/2026-07.json'].doc;
+  assert.deepEqual([...X.search([shard], 'amber')], ['00000000']);
+  assert.deepEqual([...X.search([shard], 'indigo')], ['00000000']);
+  assert.deepEqual(shard.n, [[2, 0, 10]], 'counts add up across the two records, opening asks included');
+});
+
+test('the chats lane counts each month once and rereads only a month whose layers moved', async () => {
+  const blobs = { s1: [{ url: 'u1' }, { url: 'u2' }], c1: [{ url: 'u2' }, { url: 'u3' }], s2: [{ url: 'u4' }] };
+  const reads = [];
+  const gh = {
+    repo: 'mehrlander/chat-histories',
+    req: async (p) => {
+      if (p.startsWith('git/trees/')) return { tree: [
+        { type: 'blob', path: 'summaries/by-month/2026-07.json', sha: 's1', size: 100 },
+        { type: 'blob', path: 'catalog/by-month/2026-07.json', sha: 'c1', size: 50 },
+        { type: 'blob', path: 'summaries/by-month/2026-08.json', sha: 's2', size: 30 },
+        { type: 'blob', path: 'catalog/frontier.json', sha: 'f', size: 9 }] };
+      reads.push(p);
+      return { content: JSON.stringify(blobs[p.slice(10)]) };
+    },
+    decode: (c) => c,
+  };
+  const lane = await C.readChatReach(gh, null, () => {});
+  assert.equal(lane.months['2026-07'].chats, 3, 'a chat in both layers counts once');
+  assert.equal(lane.months['2026-07'].bytes, 150);
+  assert.equal(reads.length, 3);
+  reads.length = 0;
+  const again = await C.readChatReach(gh, lane, () => {});
+  assert.deepEqual(again, lane);
+  assert.equal(reads.length, 0, 'unmoved months are not reread');
+});
+
 test('the runner supports --git and --out for local git reads and disk writes', () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'sc-git-test-'));
+  const repo = path.join(tmp, 'repo');
+  const out1 = path.join(tmp, 'out1');
+  const out2 = path.join(tmp, 'out2');
+  const out3 = path.join(tmp, 'out3');
+  const git = (...args) => execFileSync('git', ['-c', 'core.protectNTFS=false', ...args], { cwd: repo, encoding: 'utf8' });
+  try {
+    mkdirSync(repo);
+    git('init', '-b', 'main');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Tester');
+    mkdirSync(path.join(repo, 'sessions', '2026', '07'), { recursive: true });
+    for (const n of [0, 1, 2])
+      writeFileSync(path.join(repo, recordPath(record(n))), JSON.stringify(record(n)));
+    git('add', '.');
+    git('commit', '-m', 'add record');
+    git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
+
+    const env = { ...process.env, GH_TOKEN: '', GH_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
+    const runner = path.join(repoRoot, 'node', 'sessions-crawl.mjs');
+    const reportPath = path.join(tmp, 'result.json');
+    // --reindex rebuilds the shards and the reach summary and nothing else.
+    const out4 = path.join(tmp, 'out4');
+    const res4 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out4, '--reindex'], { env, encoding: 'utf8' });
+    assert.match(res4, /3 records reindexed into 1 months/);
+    assert.ok(!existsSync(path.join(out4, 'state', 'sessions.json')), 'a reindex leaves the cache alone');
+    const reach = JSON.parse(readFileSync(path.join(out4, 'state', 'search-reach.json'), 'utf8'));
+    assert.equal(reach.lanes.sessions.months['2026-07'].sessions, 3);
+    const shardText = readFileSync(path.join(out4, 'state', 'sessions-index', '2026-07.json'), 'utf8');
+    assert.ok(!shardText.includes('\n'), 'a shard is written compact');
+    assert.equal(reach.lanes.sessions.months['2026-07'].bytes, shardText.length);
+
+    // A derived write can fail after the main cache was built. The shared
+    // browser fold catches that failure, but a publisher needs a failed run
+    // without a completion report, followed by a normal retry.
+    const blockedOutput = path.join(out1, 'state', 'session-menu.json');
+    mkdirSync(blockedOutput, { recursive: true });
+    writeFileSync(reportPath, JSON.stringify({ complete: true }));
+    assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out1,
+      '--result', reportPath, '--max-fetch', '3'], { env, stdio: 'pipe' }), /Session cache outputs failed: menu/);
+    assert.ok(!existsSync(reportPath), 'a failed derived write cannot certify completion');
+    rmSync(blockedOutput, { recursive: true });
+    const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1, '--result', reportPath, '--max-fetch', '2'], { env, encoding: 'utf8' });
+    assert.match(res1, /Wrote: state\/sessions\.json/);
+    assert.ok(existsSync(path.join(out1, 'state', 'sessions.json')));
+    assert.ok(existsSync(path.join(out1, 'state', 'session-menu.json')));
+    assert.ok(existsSync(path.join(out1, 'state', 'reply-prints.json')));
+    const cacheDoc = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions.json'), 'utf8'));
+    assert.equal(cacheDoc.rows.length, 2);
+    assert.equal(cacheDoc.rows[0].id, '00000002');
+    const firstReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    assert.deepEqual(firstReport, { schema: 'sessions-crawl-result/1', complete: false,
+      total: 3, requested: 2, read: 2, deferred: 1, checkpointed: false,
+      written: ['state/reply-prints.json', 'state/search-reach.json', 'state/session-menu.json', 'state/sessions-index/2026-07.json', 'state/sessions.json'] });
+    assert.ok(!existsSync(path.join(out1, 'result.json')), 'the result is outside the publishable output');
+
+    // Simulate committing the generated state back into the repo at origin/main
+    const publish = (out, report) => {
+      for (const p of report.written) {
+        mkdirSync(path.dirname(path.join(repo, p)), { recursive: true });
+        writeFileSync(path.join(repo, p), readFileSync(path.join(out, p)));
+      }
+      git('add', '.');
+      git('commit', '-m', 'Update sessions cache');
+      git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
+    };
+    publish(out1, firstReport);
+
+    // The second bounded pass reaches the deferred record. A later no-op
+    // reports complete without pretending the first bounded pass was one.
+    execFileSync(process.execPath, [runner, '--git', repo, '--out', out2, '--result', reportPath, '--max-fetch=2'], { env, encoding: 'utf8' });
+    const secondReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    assert.equal(secondReport.complete, true);
+    assert.equal(secondReport.total, 3);
+    assert.equal(secondReport.requested, 1);
+    assert.equal(secondReport.read, 1);
+    assert.equal(JSON.parse(readFileSync(path.join(out2, 'state', 'sessions.json'))).rows.length, 3);
+    publish(out2, secondReport);
+    const res3 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out3, '--result', reportPath, '--max-fetch', '2'], { env, encoding: 'utf8' });
+    assert.match(res3, /No material change; nothing to commit\./);
+    assert.ok(!existsSync(path.join(out3, 'state', 'sessions.json')));
+    assert.deepEqual(JSON.parse(readFileSync(reportPath, 'utf8')), {
+      schema: 'sessions-crawl-result/1', complete: true, total: 3, requested: 0,
+      read: 0, deferred: 0, checkpointed: false, written: [] });
+
+    assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out3,
+      '--max-fetch', '0'], { env, stdio: 'pipe' }), /positive integer/);
+    assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out2,
+      '--result', path.join(out2, 'result.json')], { env, stdio: 'pipe' }), /outside the cache output/);
+    assert.throws(() => execFileSync(process.execPath, [runner, '--git', path.join(tmp, 'missing'),
+      '--out', out2, '--result', reportPath], { env, stdio: 'pipe' }));
+    assert.ok(!existsSync(reportPath), 'a failed invocation removes the stale completion report');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the runner reads concurrent multi-byte UTF-8 records accurately over git cat-file --batch', () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'sc-batch-utf8-'));
   const repo = path.join(tmp, 'repo');
   const out1 = path.join(tmp, 'out1');
   const out2 = path.join(tmp, 'out2');
@@ -257,35 +553,49 @@ test('the runner supports --git and --out for local git reads and disk writes', 
     git('config', 'user.email', 'test@example.com');
     git('config', 'user.name', 'Tester');
     mkdirSync(path.join(repo, 'sessions', '2026', '07'), { recursive: true });
-    writeFileSync(path.join(repo, 'sessions', '2026', '07', '2026-07-01-00000001.json'), JSON.stringify(record(1)));
+    // 10 records (> pool 6) with multi-byte UTF-8 characters (emojis + en dashes)
+    // so byte lengths exceed UTF-16 code unit counts.
+    const count = 10;
+    for (let n = 0; n < count; n++) {
+      const marker = `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`;
+      const rec = record(n, {
+        opening_ask: marker,
+        prompts: [{ text: marker }],
+        replies: [{ text: `reply ${n}: ${marker}` }],
+      });
+      writeFileSync(path.join(repo, recordPath(rec)), JSON.stringify(rec), 'utf8');
+    }
     git('add', '.');
-    git('commit', '-m', 'add record');
+    git('commit', '-m', 'add utf8 records');
     git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
 
     const env = { ...process.env, GH_TOKEN: '', GH_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
     const runner = path.join(repoRoot, 'node', 'sessions-crawl.mjs');
-    const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1], { env, encoding: 'utf8' });
-    assert.match(res1, /Wrote: state\/sessions\.json/);
-    assert.ok(existsSync(path.join(out1, 'state', 'sessions.json')));
-    assert.ok(existsSync(path.join(out1, 'state', 'session-menu.json')));
-    assert.ok(existsSync(path.join(out1, 'state', 'reply-prints.json')));
-    const cacheDoc = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions.json'), 'utf8'));
-    assert.equal(cacheDoc.rows.length, 1);
-    assert.equal(cacheDoc.rows[0].id, '00000001');
+    const reportPath = path.join(tmp, 'result.json');
 
-    // Simulate committing the generated state back into the repo at origin/main
-    mkdirSync(path.join(repo, 'state'), { recursive: true });
-    writeFileSync(path.join(repo, 'state', 'sessions.json'), readFileSync(path.join(out1, 'state', 'sessions.json')));
-    writeFileSync(path.join(repo, 'state', 'session-menu.json'), readFileSync(path.join(out1, 'state', 'session-menu.json')));
-    writeFileSync(path.join(repo, 'state', 'reply-prints.json'), readFileSync(path.join(out1, 'state', 'reply-prints.json')));
+    const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1, '--result', reportPath], { env, encoding: 'utf8' });
+    assert.match(res1, /10 records listed; read 10\./);
+    const cacheDoc = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions.json'), 'utf8'));
+    assert.equal(cacheDoc.rows.length, count);
+    for (let n = 0; n < count; n++) {
+      const row = cacheDoc.rows.find(r => r.id === hex8(n));
+      assert.ok(row, `row ${hex8(n)} present`);
+      assert.equal(row.ask, `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`);
+    }
+    const shard = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions-index', '2026-07.json'), 'utf8'));
+    assert.equal(X.search([shard], 'batchutf8').size, count);
+
+    for (const p of JSON.parse(readFileSync(reportPath, 'utf8')).written) {
+      mkdirSync(path.dirname(path.join(repo, p)), { recursive: true });
+      writeFileSync(path.join(repo, p), readFileSync(path.join(out1, p)));
+    }
     git('add', '.');
-    git('commit', '-m', 'Update sessions cache');
+    git('commit', '-m', 'commit state');
     git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
 
-    // Second pass over the updated origin/main writes nothing
-    const res2 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out2], { env, encoding: 'utf8' });
+    // Second pass exercises readFold() against existing multi-byte UTF-8 state files.
+    const res2 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out2, '--result', reportPath], { env, encoding: 'utf8' });
     assert.match(res2, /No material change; nothing to commit\./);
-    assert.ok(!existsSync(path.join(out2, 'state', 'sessions.json')));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

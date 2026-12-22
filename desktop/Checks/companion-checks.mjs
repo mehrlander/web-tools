@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,writeFile,rm,mkdir,symlink,open} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,rm,mkdir,symlink,open} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,dirname,resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {get,createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
+import {scriptApiChecks} from './script-api-checks.mjs';
 
 const fixture = await mkdtemp(join(tmpdir(),'web-tools-companion-check-'));
 const token = randomBytes(32).toString('hex');
@@ -21,6 +22,8 @@ await mkdir(join(outputsRoot,'project'),{recursive:true});
 await writeFile(join(outputsRoot,'project','note.txt'),'OUTPUT NOTE');
 const unicodeText='# Caf\u00e9 result\n\nA file named with spaces and \u00e9.\n';
 await writeFile(join(outputsRoot,'r\u00e9sult with spaces.md'),unicodeText);
+await writeFile(join(outputsRoot,'review.ps1'),"Write-Output 'Café fixture'\n");
+await writeFile(join(outputsRoot,'review-unicode.ps1'),Buffer.concat([Buffer.from([255,254]),Buffer.from("Write-Output 'Unicode fixture'\n",'utf16le')]));
 const picture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQAAAABJRU5ErkJggg==','base64');
 await writeFile(join(folderRoot,'project','picture.png'),picture);
 for(const [name,bytes] of [
@@ -88,6 +91,33 @@ try {
   check((await request('/')).status === 403,'The phone page also requires owner access.');
   check((await request('/api/v1/now',{'Tailscale-User-Login':'other@example.test'})).status === 403,'Another Tailscale identity cannot read the owner activity.');
   check((await request('/api/v1/desktop',owner)).status === 403,'The phone identity cannot read the desktop snapshot.');
+  for(const path of ['/api/v1/workspace/protocol','/api/v1/workspace/probe?identity=%7B%7D']) {
+    check((await request(path,owner)).status===403 && (await request(path)).status===403,
+      'Migration runtime evidence requires the local bearer, even for the Tailscale owner.');
+    check((await request(path,local,'POST')).status===405,
+      'Migration evidence routes have no mutation action.');
+  }
+  const protocolResponse=await request('/api/v1/workspace/protocol',local),protocol=await protocolResponse.json();
+  check(protocolResponse.ok&&protocol.schemaVersion===1&&protocol.protocol===1
+    &&protocol.state==='unavailable'&&protocol.reason==='runtime-bundle-unavailable',
+    'An isolated development host reports missing installed-package evidence explicitly.');
+  check(JSON.stringify(protocol)===JSON.stringify(JSON.parse(await readFile(join(fixture,'workspace-runtime.json'),'utf8')))
+    &&!JSON.stringify(protocol).includes(token),'The runtime record matches its frozen local API response and omits the bearer.');
+  for(const path of ['/api/v1/workspace/protocol?extra=1','/api/v1/workspace/probe',
+    '/api/v1/workspace/probe?identity=%5B%5D','/api/v1/workspace/probe?identity=%7B',
+    '/api/v1/workspace/probe?identity=%7B%7D&extra=1',
+    '/api/v1/workspace/probe?identity=%7B%7D&identity=%7B%7D',
+    '/api/v1/workspace/probe?identity='+encodeURIComponent(JSON.stringify({oversized:'x'.repeat(2048)}))])
+    check((await request(path,local)).status===400,'Runtime probes reject missing, malformed, duplicate or excessive query data.');
+  const lockResponse=await request('/api/v1/workspace/probe?identity=%7B%7D',local),lockReading=await lockResponse.json();
+  check(lockResponse.ok&&lockReading.protocol===1&&lockReading.probe.state==='blocked'
+    &&JSON.stringify(lockReading.witness)===JSON.stringify(protocol),
+    'An invalid store identity receives a bounded lock refusal without Git operations.');
+  await writeFile(join(fixture,'settings.json'),JSON.stringify({RepositoriesRoot:outputsRoot}));
+  check((await request('/api/v1/workspace/protocol',local)).status===503
+    &&(await request('/api/v1/workspace/probe?identity=%7B%7D',local)).status===503,
+    'Changing live root settings invalidates the startup witness.');
+  await writeFile(join(fixture,'settings.json'),JSON.stringify({RepositoriesRoot:folderRoot}));
   const native = await request('/api/v1/desktop',local);
   check(native.ok && (await native.json()).snapshot.places,'The local desktop bearer can read its native snapshot.');
   const first = await request('/api/v1/now',owner);
@@ -125,6 +155,9 @@ try {
   const controls={...owner,Origin:`http://127.0.0.1:${port}`,'X-WebTools-Action':'1'};
   check(['errands','sessions','summaries'].every(key=>phone.sources.sync?.[key] && ['unknown','refreshing','ok','error'].includes(phone.sources.sync[key].state))
     &&Array.isArray(phone.sources.syncNotices),'The phone exposes separately classified feed health and exact safe legacy notices.');
+  check(['errands','sessions','summaries'].every(key=>Object.hasOwn(phone.sources.sync[key],'firstFailedAt')
+    &&Number.isSafeInteger(phone.sources.sync[key].consecutiveFailures)),
+    'The actual phone API carries failure-episode evidence and counts for stable retry presentation.');
   for(const headers of [owner,{...owner,Origin:controls.Origin},{...owner,'X-WebTools-Action':'1'},{...controls,Origin:'https://foreign.example'},{...controls,'Sec-Fetch-Site':'cross-site'}, {...controls,'Tailscale-User-Login':'other@example.test'}])
     check((await request('/api/v1/sync/retry',headers,'POST')).status===403,'Sync retry requires owner access, deliberate-action header and same origin.');
   check((await request('/api/v1/sync/retry',controls)).status===405
@@ -145,6 +178,7 @@ try {
   check((await request('/api/v1/repositories/all/pull',controls,'POST')).status===405 && (await request('/api/v1/repositories',owner,'POST')).status===405,'Repository routes offer no pull or branch integration actions.');
   check((await request('/repositories.js',owner)).ok && repositoryResponse.headers.get('cache-control')==='no-store','Repository assets are explicit and private observations are not HTTP cached.');
   check((await request('/local-files.js',owner)).ok && (await request('/local-files.js')).status===403,'The local-files interface shares the existing private asset boundary.');
+  check((await request('/file-preview.js',owner)).ok && (await request('/file-preview.js')).status===403,'The folder swipe reader shares the existing private asset boundary.');
   check((await request('/vendor/title-tip.js',owner)).ok && (await request('/vendor/title-tip.js')).status===403,'The shared commit tooltip is an explicit private asset.');
   check((await request('/api/v1/files')).status===403&&(await request('/api/v1/files',{'Tailscale-User-Login':'other@example.test'})).status===403,'Folder names require the same owner access as activity.');
   const rootFiles=await request('/api/v1/files',owner);
@@ -260,6 +294,12 @@ try {
   check(released,'Aborting a streamed download releases the file handle for a writer.');
   console.log(`${checks-contentChecksBefore} rooted file content checks passed.`);
   const command='/api/v1/devices/stereo/';
+  const ps1Preview=await request('/api/v1/files/content?root=outputs&path=review.ps1',owner);
+  check(ps1Preview.headers.get('content-type')?.startsWith('text/plain')&&(await ps1Preview.text()).includes('Café fixture'),
+    'A real UTF-8 PowerShell file can be reviewed as text, without execution.');
+  const ps1Unicode=await request('/api/v1/files/content?root=outputs&path=review-unicode.ps1',owner);
+  check(ps1Unicode.headers.get('content-type')?.includes('charset=utf-16le')&&Buffer.from(await ps1Unicode.arrayBuffer()).subarray(2).toString('utf16le').includes('Unicode fixture'),
+    'BOM-marked UTF-16 PowerShell files retain their original bytes and declared encoding.');
   check((await request('/devices.js',owner)).ok && (await request('/views.js',owner)).ok,'Devices and shared navigation are explicit private assets.');
   check((await request('/api/v1/devices')).status===403 && (await request(command+'mute',{},'POST')).status===403,'Anonymous requests cannot read devices or control media.');
   check((await request(command+'mute',{'Tailscale-User-Login':'other@example.test',Origin:controls.Origin,'X-WebTools-Action':'1'},'POST')).status===403,'Other Tailscale identities cannot control media.');
@@ -296,6 +336,7 @@ try {
   const later = await (await request('/api/v1/now',owner)).json();
   check(new Date(later.observedAt) > new Date(phone.observedAt),'Collection continues between requests with no desktop process.');
   console.log(`${checks} companion access and API checks passed.`);
+  await scriptApiChecks(`http://127.0.0.1:${port}`,owner,local,check);
 } finally {
   bridge.closeAllConnections();await new Promise(resolve=>bridge.close(resolve));
   child.kill();

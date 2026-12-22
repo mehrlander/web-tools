@@ -4,7 +4,7 @@
 //   npm run shot -- app/index.html --script node/render/scenarios/showing-paste-rows.mjs --wait 4000
 
 export default async function (page) {
-  await page.evaluate(() => window.__shell?.goMap?.());
+  await page.evaluate(() => window.__app?.goMap?.());
   await page.waitForTimeout(800);
   await page.evaluate(() => {
     const m = document.querySelector('[x-data*="mapView"]')?.__x?.$data

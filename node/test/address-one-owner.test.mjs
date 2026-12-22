@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const BUILT = /https:\/\/github\.com\/[^'"`\s]*(?:['"`]\s*\+|\$\{)|\+\s*['"`]https:\/\/github\.com\/|['"`]https:\/\/github\.com\/?['"`]\s*,/;
 const SHAPE = /@\((?!\?)[^\n]{0,30}:\(/;
@@ -28,8 +28,9 @@ const ALLOWED = {
   'lib/kits/repo-address.js': 'the grammar itself',
   // The refs= selection (owner/repo@ref[:path], ref required) is read at boot,
   // before any kit can load, and refs-select.test.mjs holds the copies to one
-  // regular expression. toss-render.html also keeps two address readers: its
-  // critical render path loads no lib on purpose (its head comment).
+  // regular expression. toss-render.html also keeps an address reader: its
+  // critical render path loads no lib on purpose (its head comment), so
+  // node/build/toss-inline.mjs writes repo-address.js's parse into it.
   'lib/gh-api.js': 'refs= at boot',
   'lib/entry.js': 'refs= at boot',
   'pages/toss-render.html': 'refs= at boot, and a render path that loads no lib',

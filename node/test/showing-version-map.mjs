@@ -64,7 +64,7 @@ const CASES = [
   { id: 'C2', expect: { 1: 'main' }, what: 'web-tools page with no @ref',
     addr: `${WT}:pages/diff-tool.html` },
   { id: 'C3', expect: { 1: REF }, what: 'pre-build page (own ?use= blob boot of a dist bundle), at a ref',
-    addr: `${WT}@${REF}:pages/inquiry.html` },
+    addr: `${WT}@${REF}:pages/shortcut-errand.html` },
   { id: 'C4', expect: { 1: REF }, what: 'the whole app at a ref (dist/app.js)',
     addr: `${WT}@${REF}:app/index.html` },
   { id: 'C5', expect: { 1: REF, 3: REF }, what: 'the app at a ref, framing a promoted page (app view)',

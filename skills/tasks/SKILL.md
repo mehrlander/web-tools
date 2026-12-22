@@ -1,80 +1,82 @@
 ---
 name: tasks
-description: >-
-  Operate a repo's project tracker: propose and file a task, claim one, update
-  or close it, assess the tracker as a whole, refine the backlog, and
-  regenerate the board, following the docs/TRACKER.md schema and the rule that
-  task files and board.md commit straight to main (not a feature branch).
-  Carries the filing rules: the bar for what deserves a task, the gate that a
-  new task is proposed rather than filed unprompted, and the rule against
-  fragmenting one outcome into several tasks. Invoking this skill bare (no
-  further ask) surfaces a caption of the current board. Use when the user says
-  "add a task", "file a task", "make a tracker task", "claim a task", "check
-  the tracker", "what's on the board", "regenerate the board", "close task X",
-  "assess the tracker", "refine the tracker", "groom the tracker", "clean up
-  the backlog", "audit the tasks", or "prune stale tasks", or when a follow-up
-  needs to survive across sessions. Owns the tracker's operations and filing
-  rules; the default skill loads the conventions for PR bodies and surfacing
-  links, so route those there.
+description: "Operate and enforce a repository's project tracker across sessions: file, claim, update, assess, refine, and close tasks, and regenerate board files. Owns both the tracker file contracts (tasks, generated board files, and tracker-assessment/1 records) and the operating rules, including committing tracker files directly to main. Invoke bare (/tasks) to display open-task tables. Use when asked to add, file, make, claim, update, check, close, assess, refine, groom, audit, or prune tasks, check the board, regenerate the board, or persist cross-session work."
 ---
 
 # tasks
 
-The tracker is cross-session memory on `main`: `tracker/tasks/<id>.md` is the
-source of truth, `tracker/board.md` a generated rollup. **This skill owns every
-rule about operating a tracker**, including when a task should exist.
-[`docs/TRACKER.md`](https://raw.githubusercontent.com/mehrlander/web-tools/main/docs/TRACKER.md)
-is the contract behind it (file schema, id scheme, board shape, parser
-guarantees); fetch it for the schema in full.
-Substitute the current repo into URL templates.
+## Premise
 
-## The filing rules
+A project tracker stores cross-session work on `main`: individual task files in `tracker/tasks/`, generated board files beside `tasks/`, and optional dated assessment records in `tracker/assessments/`. Each repository's `CLAUDE.md` sets tracker placement, which may name another repository.
 
-The failure a tracker actually has is not too few tasks.
+## Resources
 
-**1. The bar.** File only work a later session would otherwise have to rebuild
-context to rediscover. Never work this session could do now, and never a
-finding already durable in a report, a chron entry, or a PR body.
+- **Tracker folder:** `tracker/` on the tracker repository's `main` branch (`tasks/<id>.md`, generated board files `board.md`, `board.csv`, and `board-tags.csv`, dated `assessments/YYYY-MM-DD.json`, and `inquiries/<id>.md`).
+- **Board generator:** [`build-board.py`](build-board.py) (Python 3, stdlib only, shipped with the plugin). A repository running without the plugin fetches the same tracked file from its [raw GitHub path](https://raw.githubusercontent.com/mehrlander/web-tools/main/skills/tasks/build-board.py) into a gitignored path.
+- **Contract tests:** [`node/test/tracker-tasks.test.mjs`](../../node/test/tracker-tasks.test.mjs) (task file contract) and [`node/test/tracker-assessments.test.mjs`](../../node/test/tracker-assessments.test.mjs) (assessment JSON contract).
+- **App views and calls:** the Web Tools app's [Board view](https://mehrlander.github.io/web-tools/app/?view=board) (reads `board.csv`) and [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) (links tasks with `awaiting: user-call <call id>` to an open [user call](../../docs/envelopes/user-call.md), verified by [`user-call.py`](../user-calls/user-call.py)).
+- **Adjacent skills and docs:** [`inquiries`](../inquiries/SKILL.md) (cross-session inquiry records), [`default`](../default/SKILL.md) (loads [`docs/CONVERSATION.md`](../../docs/CONVERSATION.md) for PR bodies and `[new]`, `[main]`, and `[diff]` links), and [`docs/manifest.md`](../../docs/manifest.md#errands-errandsrequests--errandsresults) (errands).
 
-**2. The gate.** Creating a task needs the user's assent: propose in your reply,
-one line each, batched at the end of a pass, and file the ones they name. The
-scarce thing is the backlog, not permission to write `main`. Everything else
-is unattended and is a standing decision, so do not ask whether to ask:
-claiming, updating, closing (a refinement close included, once its findings
-are confirmed), an assessment record the user asked for, regenerating the
-board, and pushing to `main`.
+## Task file contract
 
-**3. No fragmenting.** File by outcome, not by observation: related fixes that
-land together are one task with a scoped list. Split only where the pieces
-decouple (different claimants, different timing, a real dependency boundary),
-and never pre-authorize a split inside the file. Delivery stays elastic the
-other way: a branch may deliver several tasks and a task may span several PRs;
-bundle adjacent small items into the open branch rather than minting a branch
-per item.
+Task frontmatter consists of flat `key: value` scalar pairs split on the first colon, with no YAML lists or nesting. Recognized keys drive [`build-board.py`](build-board.py); any unknown scalar key becomes an open tag preserved in the file and exported to `board-tags.csv`. Task files contain no em dashes.
 
-## Dormant: preserved, and not to be raised
+### Frontmatter keys
 
-`status: dormant` is kept but off the table. The board renders it in no
-section, and you do not surface, count, assess, summarize, or propose reviving
-it unless the user names it; mentioning that you are not mentioning it is the
-same failure. It is not a weaker `blocked` or a tidier `backlog`, both of which
-still ask to be read on every pass. Setting it is the user's call: propose it
-the way you propose a close.
+| Key | Role | Holds |
+| --- | --- | --- |
+| `id` | required | `<slug>-<rrrrrr>`: lowercase hyphenated slug (under 40 characters) plus six random base36 characters matching the filename without `.md`, frozen at filing |
+| `title` | required | short imperative title repeated in the `#` heading |
+| `status` | required | `backlog`, `in-progress`, `blocked`, `done`, or `dormant` |
+| `project` | recognized, optional | workspace or partition name within a tracker |
+| `depends-on` | recognized, optional | comma-separated task ids within the same `tasks/` folder; omit when empty, and name cross-repo dependencies in prose with `owner/repo` and title |
+| `opened` | recognized, optional | `YYYY-MM-DD` date filed |
+| `closed` | recognized, optional | `YYYY-MM-DD` date completed (required when `status` is `done`) |
+| `session` | recognized, optional | owning branch while `in-progress`, kept on `done` as the completing branch |
+| `size` | recognized, optional | session effort: `XS` (folds into another pass), `S` (under one session), `M` (one full session), `L` (several sessions), `XL` (oversized, split into phases), `?` (needs a design pass) |
+| `awaiting` | recognized, optional | free-text blocker cleared by hand; colons after the first are preserved (example: `awaiting: Office of Financial Management ruling: candidate 1`), and `awaiting: user-call <call id>` links the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls); valid on `backlog` and `blocked` tasks |
+| `venue` | open tag, conventional | execution channel (`cli`, `cowork`, `dispatch`, or `daemon`) when work requires a specific machine or environment; omit for anywhere |
+| `action` | open tag, conventional | skill name (`<skill>` or `<namespace>:<skill>`, resolved repo-first then plugin) when the procedure is already a skill |
+| any other scalar | open tag | unpromoted metadata preserved in `board-tags.csv` (examples: `priority: high`, `resolution: superseded`); promote a tag to `board.csv` only when board grouping or sorting requires code support |
 
-## Bare invocation: caption the board
+### Body sections
 
-`/tasks` with no further ask captions the board first. Read
-`tracker/tasks/*.md` directly, not `board.md`, so rows can link. One
-single-column table per status section, no header row, the section name in
-caps as the column header; in-progress grouped by owning branch (branch bold
-on its own row, each task under it prefixed `↳`, always); backlog and blocked
-flat; empty sections omitted; dormant absent. Close with a one-line offer of
-the next action.
+| Section | Order | Holds |
+| --- | --- | --- |
+| Intro (under `# <title>`) | first | what the task is, why it matters, and the machine constraint for any `venue`-pinned task |
+| `## Parameters` | when `action` is set | inputs for `action`, preferring a derivation rule ("every month in X missing Y") over a literal list |
+| `## Related` | optional, before `## Done when` | one pointer per line (`path/to/file`: role, `task <id>`: role, or `PR #<n>`: role); [`node/test/tracker-tasks.test.mjs`](../../node/test/tracker-tasks.test.mjs) verifies that backticked tokens before the first colon resolve to existing repo paths, while backticks after the colon are unchecked prose |
+| `## Done when` | before `## Progress log` | one or two sentences stating the observable exit condition; folding a task into another copies its exit condition into the host task's `## Done when` |
+| `## Progress log` | always last | dated entries appended at the bottom, oldest first (`- YYYY-MM-DD: <what happened>. Next: <next step>`); append a new entry to correct a past fact instead of rewriting an old entry |
 
-```
+### Generated board files
+
+[`build-board.py`](build-board.py) reads `tracker/tasks/*.md` and writes three deterministic, timestamp-free files beside `tasks/`. Do not hand-edit any generated board file.
+
+| File | Reader | Holds |
+| --- | --- | --- |
+| `board.md` | sessions, GitHub diffs, clones | four sections (`On deck` for `backlog`, `In progress` with `session`, `Blocked`, `Done`), omitting `dormant` rows and open tags; each line formats `🎫 [title](tasks/<file>.md)` relative to the board's folder and shows unmet dependencies as `(needs: <blocker title>; ...)` or raw dangling ids |
+| `board.csv` | Web Tools app, scripts | one row per task (including `dormant`) with every recognized column plus derived `href`, `lastActivity` (newest log date, blank when no log exists), and `logEntries` |
+| `board-tags.csv` | scripts | one row per `(task, tag)` pair joined on `id`, written with a header row even when no task has open tags |
+
+## Filing rules
+
+1. **The bar:** File only work a future session would otherwise need rebuilt context to rediscover. Complete small tasks directly during the session instead of filing them, and keep durable findings in reports or PR bodies rather than duplicating them in the tracker.
+2. **The gate:** Creating a task requires the owner's explicit assent. Propose candidate tasks in one line each at the end of a pass, and file only the ones the owner approves. All other tracker updates run unattended: claiming, updating logs, delivery closes, approved refinement closes, requested assessments, board regeneration, and pushing `tracker/` to `main`.
+3. **No fragmenting:** File by outcome rather than by observation. Combine fixes that land together into one task with a scoped list, and split tasks only along real dependency, timing, or claimant boundaries without pre-authorizing future splits inside a task file.
+
+### Dormant tasks
+
+Exclude `status: dormant` tasks from summaries, counts, assessments, and revival proposals unless the owner explicitly names them. Mentioning their exclusion violates this rule. Propose setting `dormant` the same way as a close.
+
+## Bare invocation: open-task table
+
+When `/tasks` runs without arguments, read `tracker/tasks/*.md` directly instead of `board.md`. Render one single-column table per non-empty open status, omitting `Done` and `dormant`. Group `In progress` rows under a bold owning-branch row with each task prefixed `↳ 🎫`. Keep `BACKLOG` and `BLOCKED` flat. Link each task title to its GitHub blob URL. End with a one-line next-action offer.
+
+```markdown
 | IN PROGRESS |
 |---|
-| **claude/some-branch-abc123** |
+| **branch-name-abc123** |
 | ↳ 🎫 [Task title](<blob url>) |
 
 | BACKLOG |
@@ -82,199 +84,100 @@ the next action.
 | 🎫 [Task title](<blob url>) |
 ```
 
-## No tracker yet
+## File, claim, update, close
 
-If `tracker/tasks/` does not exist, say so and offer to bootstrap one (an empty
-`tracker/tasks/` plus a first task) rather than improvising a format. A repo
-may deliberately run none.
+If `tracker/tasks/` does not exist and the repo's `CLAUDE.md` places the tracker nowhere else, report the absence and offer to bootstrap `tracker/tasks/` with an initial task rather than inventing a custom layout.
 
-## File a task
+1. **Mint an id** after owner approval:
 
-After the gate clears. Mint `<slug>-<rrrrrr>`, a short slug from the title plus
-six base36 characters so two sessions cannot collide:
-
-```
-python3 -c "import random,string,sys;print(sys.argv[1]+'-'+''.join(random.choices(string.digits+string.ascii_lowercase,k=6)))" cross-corpus-note-index
+```bash
+python3 -c "import random,string,sys;print(sys.argv[1]+'-'+''.join(random.choices(string.digits+string.ascii_lowercase,k=6)))" <slug>
 ```
 
-Write `tracker/tasks/<id>.md`:
+2. **Write `tracker/tasks/<id>.md`:**
 
 ```markdown
 ---
 id: <minted id>
 title: <short imperative>
 status: backlog
-opened: <YYYY-MM-DD>
+opened: YYYY-MM-DD
 project: <optional workspace>
 ---
 # <title>
 
-<what the task is, why, and what "done" means>
+<what the task is, why it matters, and any machine constraint>
 
 ## Related
 
-- `path/to/file`: why this file matters for the task
+- `path/to/file`: role in this task
 
 ## Done when
 
-<observable condition>
+<observable exit condition>
 
 ## Progress log
-- <YYYY-MM-DD>: <what happened, and the intended next step>
+- YYYY-MM-DD: <what happened>. Next: <next step>
 ```
 
-`status` is `backlog | in-progress | blocked | done | dormant`. Three optional
-keys render on open rows:
+- **Skill-backed tasks:** When a task's procedure is already a skill, set `action: <skill-name>` (and `venue: <channel>` when pinned to a specific machine), keep the intro to one line plus any machine constraint, and add `## Parameters` above `## Done when`.
+- **One-off machine runs:** Use an errand ([`docs/manifest.md`](../../docs/manifest.md#errands-errandsrequests--errandsresults)) rather than `venue` or `action` for one-off machine execution.
+- **Multi-target batch tasks:** Structure batch work so repository state reflects what has completed instead of relying on progress-log lines.
 
-- `size: XS | S | M | L | XL | ?`, in sessions: XS folds into another task's
-  pass, S is one with room to spare, M one full, L several, XL a project and a
-  smell, `?` needs a design pass before sizing.
-- `awaiting: <free text>`: what a person has yet to decide. Cleared by hand,
-  and valid on a `backlog` row, since a task can be startable in part.
-- `depends-on: <id>[, <id>...]`: the tasks this one waits on. Absence means no
-  dependency; never write a value meaning "none".
+3. **Claim:** Set `status: in-progress`, set `session: <working branch>`, and append a progress-log entry. Put feature commits on the working branch and update `tracker/` on `main` only when status, owning branch, or logs change.
+4. **Close:** Set `status: done`, set `closed: YYYY-MM-DD`, keep `session:` on the completing branch, and append a final log line naming the branch and delivery PR. Close each task when branch work completes instead of waiting for PR merge, and report the close in the reply.
 
-Any other scalar (`priority: high`, `owner: marcus`) is an open tag: kept,
-shown, not acted on.
+## Inquiries
 
-## File a runnable task
+For a question that two or more sessions take positions on, open an inquiry with [`inquiries`](../inquiries/SKILL.md) instead of filing a tracker task.
 
-A task whose method is already a skill carries `action: <skill-name>` and is
-written thin, since the reasoning lives in the skill; the claiming session
-discusses scope and results, not method. Add `venue: <channel>` when the session
-must happen somewhere particular, and give the body one line naming the
-constraint that parked it: a task parked for token cost can move back when
-tokens are cheap, one parked because its data stays on the machine never can.
-If the procedure is not a skill yet, writing the skill is part of filing the
-task. Work needing no session belongs in a hook, a test, or CI, not here.
-Prefer a parameter that derives ("every month in X with no file in Y") over a
-literal list, and a batch whose progress the repo itself shows, so a run that
-stops halfway is legible without trusting the log; such a batch is the one
-honest `XL`.
+## Assess and refine
 
-```markdown
----
-id: <minted id>
-title: <short imperative>
-status: backlog
-opened: <YYYY-MM-DD>
-action: <skill-name>
-venue: <channel, when it is pinned>
----
-# <title>
+Assessment inspects the whole tracker without mutating files. Refinement mutates task files to align task scope and status with the repository and requires separate confirmation. An assessment-only ask does not authorize refinement. An ask for both, or confirmation in the same session, runs both in one pass.
 
-Run `<action>` for <the subject, in one line>.
+### Assessment
 
-## Parameters
-- <key>: <value, or the rule that derives it>
+Read every non-dormant task and recent repository history, then report in chat: open workstreams, task descriptions outdated relative to the codebase, unresolved decisions inside tasks, scale and readiness across tasks, related tasks that group into one pass, next-session candidates, and a prompt brief for launching a worker session on each group. The chat report is the primary output; offer rather than write unprompted a durable `tracker/assessments/YYYY-MM-DD.json` (append `-slug` only for a second assessment on the same day). Supersede prior assessments instead of editing them.
 
-## Done when
-<the observable condition>
-```
+An assessment file obeys the `tracker-assessment/1` contract checked by [`node/test/tracker-assessments.test.mjs`](../../node/test/tracker-assessments.test.mjs):
 
-Both tags ride into `board-tags.csv`. Neither is a queue: one-off work for a
-machine goes out as an errand (`docs/TRACKER.md`).
+- Required keys: `schema` (`"tracker-assessment/1"`), `assessedAt` (ISO 8601 timestamp matching the filename date), `basis` (`{ "repository": "<owner/repo>", "commit": "<40-char main sha>" }`), and `summary` (one paragraph).
+- Optional prose sections (`workstreams`, `hygiene`, `decisions`, `dispatch`, `watch`) cite task ids rather than copying task titles, statuses, or logs; `basis` may include snapshot open counts (`onDeck`, `inProgress`, `blocked`).
 
-## Claim, update, close
+### Refinement
 
-**Claim:** `status: in-progress`, `session: <your working branch>`, a
-progress-log line. Feature work goes on that branch; the task file on `main`
-changes when status, owning branch, or the log does.
+Compare every non-dormant task body and log against the current repository tree. Flag tasks that are superseded, stale, duplicated, overtaken by landed work, oversized (`XL`), or `in-progress` on a merged or deleted `session` branch.
 
-**Close:** `status: done`, `closed: <YYYY-MM-DD>`, `session:` to the completing
-branch, and a final log line citing branch and delivery PR. Close when the
-branch work is complete, not at merge: nothing updates a task at merge time,
-so a close deferred to merge never happens. Close each task as it finishes and
-report the close in your reply.
+Flag status-to-key mismatches: tasks waiting on a decision or machine use `backlog` with `awaiting:` or `venue:` rather than `blocked`, and `backlog` has no `session:`.
 
-## Assess the tracker
+Closing a task when a merged pull request satisfies `## Done when` is a delivery close, unattended. Closing, reframing, or splitting for staleness or scope drift requires owner confirmation.
 
-Assessment interprets and never mutates. Read every task body and log plus the
-repo's recent motion, then report: the workstreams the open tasks form,
-framing that lags the implementation, decisions hiding inside tasks, scale and
-readiness, bundles that travel together, next-session candidates, and a
-dispatch brief per bundle. Skip dormant tasks entirely, counts included.
+Where an earlier session left an explicit merge or fold condition in writing, cite that condition instead of claiming owner agreement.
 
-The chat report is the deliverable. Offer, rather than write unprompted, a
-durable `tracker/assessments/YYYY-MM-DD.json` (schema `tracker-assessment/1`,
-keys in TRACKER.md), anchored to the commit of `main` you read, citing task ids
-rather than copying them, pushed by the recipe below. Never edit a past
-assessment; supersede it. Acting on what an assessment recommends is
-refinement, and the boundary is permission: an assessment-only ask does not
-imply consent to refine, while an ask for both, or confirmation in the same
-conversation, runs the two as one pass.
-
-## Refine the tracker
-
-Refinement restores scope truth by mutating task files ("groom the tracker"
-still invokes it). Read every body and log against the tree, since a task
-decays by the repo moving under it while every line in the file stays true.
-Flag a `backlog` or `blocked` task
-that is superseded, stale, a duplicate, framed for work that has since landed
-or shifted, or oversized, and an `in-progress` task whose `session:` branch is
-merged or gone. Check status, not only prose: waiting on an event or a machine
-is `backlog` with `awaiting:` or `venue:`, since `blocked` reads as "do not
-try"; a `done` without `closed:` or a `backlog` with `session:` is the same
-class of finding. Propose; confirm before closing, reframing, or splitting.
-A task whose `## Done when` a merged pull request meets is not a refinement
-finding: closing it is a delivery close, unattended like any other.
-Dormant tasks are out of scope unless the user just asked about one. Where an
-earlier session left a condition for the change you are making ("fold these two
-once the owner says so"), cite that condition rather than asserting the owner
-agreed. A condition is checkable in the repo afterwards and an assent is not.
-
-**What a refinement pass adds, and what it leaves alone.** The highest-value
-output is a `## Related` block: paths, sibling task ids, premise PRs, one line
-and one clause of why each matters, per `docs/TRACKER.md`. Against that, do
-not disturb what is already true. Never reflow a
-paragraph you are not changing, never rewrite a dated log entry to restamp a
-fact (add a new entry that corrects it), and write one log line for the pass
-rather than one per edit, so a reviewer can see what moved.
-
-A refinement close is `status: done`, `closed: <date>`, the open tag
-`resolution: superseded | stale | duplicate | dropped`, and the cause in a log
-line.
+- Add missing `## Related` pointers. Move retired prose references into `## Related` with their updated status.
+- Preserve untouched paragraphs and prior dated log entries verbatim.
+- Append one `## Progress log` entry covering the pass.
+- For a refinement close, set `status: done`, `closed: YYYY-MM-DD`, and `resolution: superseded | stale | duplicate | dropped`. State the reason in `## Progress log`.
 
 ## Commit tracker state to main
 
-**Task files and `board.md` commit directly to `main`, never to a feature
-branch.** Edit on a scratch branch cut from `origin/main`, push it to `main`,
-return:
+Commit task files, assessment records, and regenerated board files straight to the tracker repository's `main` branch via a temporary branch, then return to your working branch:
 
-```
+```bash
 git fetch origin main
 git checkout -B tmp-tracker origin/main
-#   ... edit tracker/tasks/*.md ...
+# ... edit tracker/tasks/*.md or tracker/assessments/*.json ...
 python3 "${CLAUDE_PLUGIN_ROOT}/tasks/build-board.py" tracker/tasks tracker/board.md
-git add tracker/ && git commit -m "tracker: <what>"
+git add tracker/ && git commit -m "tracker: <summary>"
 git push origin tmp-tracker:main
 git checkout <your-branch> && git branch -D tmp-tracker
 ```
 
-This push is the standing exception to keeping commits on the feature branch;
-it needs no confirmation, only a note in your reply. A non-fast-forward
-rejection means another session advanced `main`: fetch, rebase, regenerate,
-push again. Task files with distinct ids never conflict; `board.md` is
-generated, so take either side and rerun. Never hand-edit `board.md`; where a
-commit hook regenerates it, the explicit call is belt-and-suspenders.
+When pushing fails non-fast-forward because another session advanced `main`, fetch `origin/main`, rebase, rerun [`build-board.py`](build-board.py), and push again. When two sessions file new tasks concurrently, distinct `<slug>-<rrrrrr>` filenames prevent filename collisions; resolve any `board.md` or CSV conflict by regenerating from the combined `tasks/` directory.
 
-## Another repo's tracker
+### Another repository's tracker
 
-The same recipe against that repo's clone. A statement now false (a moved path,
-a dependency closed elsewhere) is corrected unattended and reported in your
-reply; a new task there takes the filing gate, since it spends that repo's
-backlog. Name the origin in the commit message and in a dated log line. If the
-repo is not in session scope, leave the correction in your reply rather than
-filing a task at home to remember it.
-
-A task naming material in another repository writes its `owner/repo` prefix,
-even where a reader could infer it, since a bare path reads as in-repo. A
-session that moves material across a repo boundary repoints every tracker that
-names it, grepping the old path and repo name across every tracker in scope,
-before calling the move done.
-
-## Boundary with web-tools
-
-This skill owns the tracker, the 🎫 rows of its board caption included. The
-`default` skill loads the conversation rules (`docs/CONVERSATION.md`), which own
-PR bodies and the `[new]`, `[main]` and `[diff]` links.
+- **Push procedure:** Run the same temporary-branch push procedure in the target repository's clone, naming the originating repository in both the commit message and the dated log line.
+- **Edits versus new tasks:** Correct factually stale paths or resolved cross-repo dependencies unattended and report the change in the reply. Apply rule 2 (the filing gate) before opening a new task in another repository.
+- **Cross-repo references:** Write cross-repo paths with an explicit `owner/repo` prefix. Whenever files move across repositories, grep every tracker in scope and repoint affected links before closing the move.
+- **Out-of-scope repositories:** When a repository is outside local checkout scope, note the needed tracker correction in the reply instead of filing a local reminder task.

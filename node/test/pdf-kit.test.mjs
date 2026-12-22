@@ -259,6 +259,21 @@ test('split fills a full table', () => {
   assert.deepEqual(plain(rows[1].cells), ['Retirement Systems', '1240', '457,833']);
 });
 
+test('split keeps a tight header row apart at each boundary, as the overlay colours it', () => {
+  // Three header cells set close enough that `chunks` alone merges them into
+  // one run. With boundaries between them, each lands in its own column, and
+  // `parts` (what an overlay colours from) holds the same assignment as `cells`.
+  const header = [item('Agency', 100, 700, 40), item('FTE', 142, 700, 20), item('Amount', 164, 700, 40)];
+  assert.equal(pdf.stream.chunks(header).length, 1);
+  const bounds = [100, 141, 163];
+  const [row] = pdf.stream.split(header, bounds);
+  assert.deepEqual(plain(row.cells), ['Agency', 'FTE', 'Amount']);
+  row.parts.forEach((col, k) => col.forEach(c => c.items.forEach(it => {
+    const owner = bounds.reduce((idx, b, i) => (it.x1 >= b - 0.5 ? i : idx), 0);
+    assert.equal(owner, k, `${it.str} coloured in column ${k} but starts in ${owner}`);
+  })));
+});
+
 // ---- lattice -------------------------------------------------------------
 
 // A 2x2 ruled grid: x at 100/200/300, y at 700/680/660.

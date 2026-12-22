@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — the Lists view's Note section: load, the about
+// alpineComponents/lists-view.js — the Lists view's Note section: load, the about
 // field as prefix filter and address, replies nested under their note, the
 // note key on a jot row that addresses the next note to that jot, and what the
 // tab's list, chips and cards read: a note that answers no other as a list
@@ -51,12 +51,12 @@ class FakeGH {
 }
 
 const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
 window.scrollTo = () => {}; // jsdom has no scrolling; adopting opens the Repos form above the row.
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
   listsTab: 'note', goListsTab(tab) { this.listsTab = tab; },
@@ -70,7 +70,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/notes.js',
   'lib/kits/findings.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const reg = () => new FakeGH({ repo: REGISTRY });
@@ -244,16 +244,16 @@ test('a list item in another repo, or in no list here, links to its file and swi
   assert.equal(pill('o/r@feat/x:lists/snag.json#a-slug'), 'ph-list-bullets | r snag.json#a-slug | https://github.com/o/r/blob/feat/x/lists/snag.json#a-slug | true | undefined');
   assert.equal(pill(REGISTRY + ':lists/no-such-list.json#x'), 'ph-list-bullets | registry no-such-list.json#x | https://github.com/me/registry/blob/HEAD/lists/no-such-list.json#x | true | undefined');
   assert.equal(pill(REGISTRY + ':lists/to-do.json#x'), 'ph-list-bullets | to-do: x | ?view=lists&tab=to-do | false | function', "this registry's own still opens its tab");
-  window.__shell.listsTab = 'note';
+  window.__app.listsTab = 'note';
   data.openListItem(window.Notes.subject('o/r:lists/to-do.json#x'));
-  assert.equal(window.__shell.listsTab, 'note');
+  assert.equal(window.__app.listsTab, 'note');
 });
 
 test('a list item pill opens its Lists tab and picks the snag it names', async () => {
   await seedKinds();
   data.snagDraft = 'filtering'; data.snagOpen = '';
   data.aboutPill('o/tools:docs/SNAGS.md#a-slug').go();
-  assert.equal(window.__shell.listsTab, 'snag');
+  assert.equal(window.__app.listsTab, 'snag');
   assert.equal(data.snagOpen, 'a-slug');
   assert.equal(data.snagDraft, '', 'out from under the add box filter');
 });
@@ -284,15 +284,13 @@ test('a note just added is the picked note when the chosen chip lets it into the
   data.noteAbout = ''; data.noteKind = '';
 });
 
-test('a Lists note still saves after entering a repository note, adding and adopting', async () => {
-  data.openAdd();
-  data.addName = 'me/new-repo';
-  const input = window.document.querySelector('input[placeholder="note (optional)"]');
-  input.value = 'A repository card note';
-  input.dispatchEvent(new window.Event('input', { bubbles: true }));
-  await tick();
-  await data.addRepo();
-  data.adoptUnfiled({ repo: 'me/another-repo' });
+// The Repos add form's note once shared the name addNote with this view's
+// method, in the one component both views used to share, and the form's
+// field overwrote the method (fixed 2026-11-18). The Lists view is its own
+// component now, so the Repos form's fields are not on it to collide.
+test('a Lists note saves, and the Repos add form shares no state with the Lists view', async () => {
+  assert.equal(typeof data.addNote, 'function');
+  for (const k of ['openAdd', 'addRepo', 'addRepoNote', 'addName', 'adoptUnfiled']) assert.ok(!(k in data), k);
   data.noteAbout = 'me/new-repo';
   data.noteDraft = 'A separate Lists note';
   await data.addNote();

@@ -16,7 +16,7 @@ export default async (page) => {
       }
       return realGet.call(this, p);
     };
-    const app = window.__shell;
+    const app = window.__app;
     app.hasToken = () => true;
     const s = window.Alpine.store('browser');
     s.stage = [{ repo: 'mehrlander/web-tools', ref: '', path: 'docs/CONVENTIONS.md' },

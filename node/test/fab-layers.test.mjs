@@ -97,6 +97,22 @@ test('the app view is three layers, and the outermost stops calling itself the s
   assert.equal(layers[2].path, subject.path);
 });
 
+test('an inline file inside a nested toss is a content layer without a data-view frame', async () => {
+  const d = await mountFab();
+  const root = doc.createElement('main');
+  doc.body.append(root);
+  const subject = { repo: 'mehrlander/home', ref: 'aaaaaaa11111', path: 'docs/a.md', route: 'data',
+    via: { repo: 'mehrlander/web-tools', path: 'pages/toss-render.html', ref: 'feature-viewer' } };
+  const renderer = pagesWin('pages/toss-render.html', { subject });
+  renderer.__tossSurface = { root, win: renderer, gh: { ref: 'feature-viewer' } };
+  try {
+    const layers = d.readLayers({ frames: [renderer] });
+    assert.deepEqual(Array.from(layers, L => L.path), ['app/index.html', 'pages/toss-render.html', 'docs/a.md']);
+    assert.equal(layers.at(-1).ref, 'aaaaaaa11111');
+    assert.deepEqual({ ...layers.at(-1).lib }, { got: 'feature-viewer', want: 'feature-viewer' });
+  } finally { root.remove(); }
+});
+
 // ── The typed subject: the second reading of the same walk ─────────────────
 //
 // The role says where a row sits; the type says what it is, in the terms of
@@ -132,7 +148,7 @@ test('the shell on the window supplies the nav label', async () => {
   const d = await mountFab();
   const shell = { estateCtx: true,
     estateNav: [{ view: 'sessions', views: ['sessions', 'branches'], label: 'Activity' }] };
-  const [L] = d.readLayers({ frames: [], __shell: shell, location: { search: '?view=branches', hash: '' } });
+  const [L] = d.readLayers({ frames: [], __app: shell, location: { search: '?view=branches', hash: '' } });
   assert.equal(L.typeLabel, 'Activity › Branches');
 });
 

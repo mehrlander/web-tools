@@ -4,7 +4,7 @@ last read them, so it reviews them before it answers.
 
 THE FILES. skills/default/ holds SKILL.md and two of the documents it tells the
 session to read, CONVERSATION.md and QUALIFIED-WRITING.md (copies of docs/,
-rewritten by the commit hook); the third, doc-craft/SKILL.md, sits beside the
+rewritten by the commit hook); the third, documentation/SKILL.md, sits beside the
 folder. A session takes them in once, at start or after a compaction, and keeps
 that copy for the rest of its life.
 
@@ -61,7 +61,7 @@ def last_load(transcript):
             parts = content if isinstance(content, list) else [{"type": "text", "text": content}]
             for part in parts:
                 text = part.get("text") if isinstance(part, dict) else None
-                m = LOAD.match(text) if isinstance(text, str) else None
+                m = LOAD.match(text.replace("\\", "/")) if isinstance(text, str) else None
                 if m:
                     found = (Path(m.group(1)), m.group(2))
     return found
@@ -73,12 +73,12 @@ def files(folder):
 
 def changed(read, now):
     """Names of the files that differ between two copies of the folder, with
-    doc-craft/SKILL.md from beside each."""
+    documentation/SKILL.md from beside each."""
     a, b = files(read), files(now)
     for side, folder in ((a, read), (b, now)):
-        craft = folder.parent / "doc-craft" / "SKILL.md"
+        craft = folder.parent / "documentation" / "SKILL.md"
         if craft.is_file():
-            side["doc-craft/SKILL.md"] = craft
+            side["documentation/SKILL.md"] = craft
     return sorted(n for n in a.keys() | b.keys()
                   if n not in a or n not in b or a[n].read_bytes() != b[n].read_bytes())
 

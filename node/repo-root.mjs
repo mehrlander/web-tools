@@ -11,8 +11,9 @@
 // line of CSV. A merge driver that only works where the dev dependencies are
 // installed is not one.
 //
-// bootstrap.mjs re-exports this, so all 207 of its importers are unaffected and
-// this file is additive rather than a migration.
+// bootstrap.mjs re-exports this for the tests that also use a window. A test
+// that needs only `repoRoot` imports it from here and skips loading jsdom,
+// about half a second per test process.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 

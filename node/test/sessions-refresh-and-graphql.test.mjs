@@ -25,7 +25,7 @@ class FakeGH {
 
 test('sessions agePill markup invokes refreshActivityGroup directly and shows refresh icon', () => {
   assert.ok(
-    estateSrc.includes(`agePill('sessions', "['sessions','activity']", 'Sessions and branches', 0, 'window.__shell?.refreshActivityGroup()', 'tap to check both now')`),
+    estateSrc.includes(`agePill('sessions', "['sessions','activity']", 'Sessions and branches', 0, 'window.__app?.refreshActivityGroup()', 'tap to check both now')`),
     'sessions header passes both caches, refreshActivityGroup and its tip to agePill'
   );
   assert.ok(
@@ -41,7 +41,7 @@ test('sessionsBusy reflects both sessionsRefreshing and activityGroupRefreshing'
   window.TOKEN = 'tok';
   window.GH = FakeGH;
   const shell = { sessionsRefreshing: false, activityGroupRefreshing: false };
-  window.__shell = shell;
+  window.__app = shell;
 
   const Alpine = await startAlpine(window, [
     'lib/alpine-bundle.js',
@@ -75,7 +75,7 @@ test('crawlLabel falls back to activity progress during activityGroupRefreshing'
       activity: { verb: 'Refreshing activity', done: 4, total: 10, unit: 'repos' },
     },
   };
-  window.__shell = shell;
+  window.__app = shell;
 
   const Alpine = await startAlpine(window, [
     'lib/alpine-bundle.js',
@@ -93,7 +93,7 @@ test('crawlLabel prefers sessions progress over activity while activityGroupRefr
   });
   window.TOKEN = 'tok';
   window.GH = FakeGH;
-  window.__shell = {
+  window.__app = {
     activityGroupRefreshing: true,
     crawlProgress: {
       sessions: { verb: 'Reading sessions', done: 1, total: 2, unit: 'files' },
@@ -167,7 +167,7 @@ test('State view GraphQL Activity Discovery inspector state, methods, and layout
   });
   window.TOKEN = 'test-tok';
   window.GH = FakeGH;
-  window.__shell = {
+  window.__app = {
     REGISTRY_REPO: 'mehrlander/web-tools-private',
     estateRepos: [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/other-repo' }],
   };

@@ -10,11 +10,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
+import { floorPartFiles } from '../build/floor-anatomy.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
 
-function drawerTemplate() {
+function drawerTemplate(SRC) {
   const start = SRC.indexOf('template: `');
   assert.notEqual(start, -1, 'the drawer template moved');
   let i = start + 'template: `'.length;
@@ -24,9 +25,8 @@ function drawerTemplate() {
   return new Function('return `' + SRC.slice(body, i).replace(/\$\{/g, '\\${') + '`;')();
 }
 
-test('every value binding in the drawer parses as JavaScript', () => {
-  const tpl = drawerTemplate();
-  const re = /\s(x-text|x-show|x-if|x-html|:class|:title|:href|:disabled)="([^"]*)"/g;
+function badBindings(tpl) {
+  const re = /\s(x-text|x-show|x-if|x-html|:class|:title|:href|:disabled|:data-title-tip|:aria-label)="([^"]*)"/g;
   let m, n = 0;
   const bad = [];
   while ((m = re.exec(tpl))) {
@@ -34,6 +34,21 @@ test('every value binding in the drawer parses as JavaScript', () => {
     const expr = m[2].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
     try { new Function('return (' + expr + ')'); } catch { bad.push(`${m[1]}="${expr.slice(0, 100)}"`); }
   }
+  return { n, bad };
+}
+
+test('every value binding in the drawer parses as JavaScript', () => {
+  const { n, bad } = badBindings(drawerTemplate(SRC));
   assert.ok(n > 300, `found only ${n} bindings; the template read is broken`);
   assert.deepEqual(bad, [], 'bindings Alpine cannot parse');
+});
+
+// The floor tabs moved into files of their own (fab.js, FLOOR_PARTS) carry
+// their markup the same way, in each component's `template` literal.
+test('every value binding in each FLOOR_PARTS tab parses as JavaScript', () => {
+  for (const f of floorPartFiles(SRC)) {
+    const { n, bad } = badBindings(drawerTemplate(readFileSync(path.join(repoRoot, f), 'utf8')));
+    assert.ok(n > 3, `${f}: found only ${n} bindings; the template read is broken`);
+    assert.deepEqual(bad, [], `${f}: bindings Alpine cannot parse`);
+  }
 });

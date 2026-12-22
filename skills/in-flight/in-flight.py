@@ -55,6 +55,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 CLAIM_STATUS = 'in-progress'
+# A claim's mark in the report: a tracker task's ticket, an inquiry's compass.
+MARK = {'task': '🎫', 'inquiry': '🧭'}
 
 
 # ── git ─────────────────────────────────────────────────────────────────────
@@ -298,18 +300,22 @@ SKIP_DIRS = {'.git', 'node_modules', 'dist', '.venv', '__pycache__', 'archive'}
 
 
 def find_task_dirs(repo):
-    """Every tracker/tasks directory in the repo. A repo may hold several
-    trackers, one per workspace."""
+    """Every tracker/tasks directory in the repo, and the inquiry folder at its
+    root (inquiries/, or tracker/inquiries/ before the 2026-12-09 move). A repo
+    may hold several trackers, one per workspace."""
     found = []
     for root, dirs, _files in os.walk(repo):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         if os.path.basename(root) == 'tasks' and os.path.basename(os.path.dirname(root)) == 'tracker':
             found.append(root)
+    for rel in ('inquiries', os.path.join('tracker', 'inquiries')):
+        if os.path.isdir(os.path.join(repo, rel)):
+            found.append(os.path.join(repo, rel))
     return sorted(found)
 
 
 def parse_frontmatter(text):
-    """The TRACKER.md parser contract: a leading --- block of flat key: value
+    """The skills/tasks/SKILL.md parser contract: a leading --- block of flat key: value
     scalars, split on the first colon. Malformed input degrades to fewer keys,
     never to an exception, because task files arrive from channels that never
     ran a YAML validator."""
@@ -333,12 +339,14 @@ def parse_frontmatter(text):
 
 
 TASK_PATH_RE = re.compile(r'(?:^|/)tracker/tasks/[^/]+\.md$')
+# An inquiry record sits at the repo's root folder, never under skills/.
+INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.md$')
 
 
 def base_task_files(repo, base):
-    """Task file paths as the BASE branch has them.
+    """Task and inquiry record paths as the BASE branch has them.
 
-    Tracker state lives on the base branch by design (see TRACKER.md): that is
+    Tracker state lives on the base branch by design (see skills/tasks/SKILL.md): that is
     what makes it the one place every session checks. Reading the working tree
     instead reads whatever the checked-out branch happens to carry, which is
     stale the moment another session commits a task to base, and which reports a
@@ -347,43 +355,85 @@ def base_task_files(repo, base):
     branch until the source moved here.
     """
     out = git(repo, 'ls-tree', '-r', '--name-only', base)
-    return sorted(p for p in out.split('\n') if p and TASK_PATH_RE.search(p))
+    return sorted(p for p in out.split('\n') if p and (TASK_PATH_RE.search(p) or INQUIRY_PATH_RE.match(p)))
+
+
+def sibling_private_repo(repo):
+    """Sibling web-tools-private checkout when scanning web-tools after tracker/ moved."""
+    slug = repo_slug(repo)
+    name = os.path.basename(os.path.abspath(repo))
+    if slug != 'mehrlander/web-tools' and not (name == 'web-tools' or (name.startswith('web-tools-') and not name.startswith('web-tools-private'))):
+        return None
+    parent = os.path.dirname(os.path.abspath(repo))
+    for cand in (
+        os.path.join(parent, 'web-tools-private', 'main'),
+        os.path.join(parent, 'web-tools-private-main'),
+        os.path.join(parent, 'web-tools-private'),
+    ):
+        if is_repo(cand):
+            return cand
+    return None
 
 
 def read_claims(repo, base, worktree=False):
-    """Tasks marked in-progress, across every tracker in the repo.
+    """Tasks marked in-progress, across every tracker in the repo, and open
+    inquiry records that name a branch: (front matter `branch:`). Tracker
+    tasks were retired on 2026-12-09; their in-progress claims are still read
+    so a stale one shows, and inquiries carry new claims.
 
     Reads the base branch unless `worktree` is set or the base carries no
     tracker at all (an unadopted repo, or a task dir that only exists on this
     branch), in which case the checked-out files are the only source there is.
+    For web-tools after tracker/ moved to web-tools-private, falls back to a
+    sibling web-tools-private checkout when present.
     """
     claims, total = [], 0
+    task_repo, task_base = repo, base
     source = 'base'
-    files = [] if worktree else base_task_files(repo, base)
+    files = [] if worktree else base_task_files(task_repo, task_base)
     if not files:
-        source = 'worktree'
-        files = [os.path.relpath(os.path.join(d, fn), repo)
-                 for d in find_task_dirs(repo)
-                 for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+        local_dirs = find_task_dirs(task_repo)
+        if local_dirs:
+            source = 'worktree'
+            files = [os.path.relpath(os.path.join(d, fn), task_repo)
+                     for d in local_dirs
+                     for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+        else:
+            priv = sibling_private_repo(repo)
+            if priv:
+                task_repo = priv
+                task_base = default_base(priv)
+                files = [] if worktree else base_task_files(task_repo, task_base)
+                if not files:
+                    source = 'worktree'
+                    files = [os.path.relpath(os.path.join(d, fn), task_repo)
+                             for d in find_task_dirs(task_repo)
+                             for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
 
     for path in files:
         if source == 'base':
-            text = git(repo, 'show', f'{base}:{path}')
+            text = git(task_repo, 'show', f'{task_base}:{path}')
         else:
             try:
-                with open(os.path.join(repo, path), encoding='utf-8', errors='replace') as fh:
+                with open(os.path.join(task_repo, path), encoding='utf-8', errors='replace') as fh:
                     text = fh.read(8192)
             except OSError:
                 continue
         fm = parse_frontmatter(text[:8192])
         total += 1
-        if fm.get('status') == CLAIM_STATUS:
+        title = fm.get('title') or os.path.splitext(os.path.basename(path))[0]
+        if INQUIRY_PATH_RE.match(path):
+            if fm.get('status') == 'open' and fm.get('branch'):
+                claims.append({'title': title, 'session': fm['branch'], 'next': '',
+                               'opened': fm.get('opened') or '', 'path': path, 'kind': 'inquiry'})
+        elif fm.get('status') == CLAIM_STATUS:
             claims.append({
-                'title': fm.get('title') or os.path.splitext(os.path.basename(path))[0],
+                'title': title,
                 'session': fm.get('session') or '',
                 'next': fm.get('next') or '',
                 'opened': fm.get('opened') or '',
                 'path': path,
+                'kind': 'task',
             })
     return claims, total, source
 
@@ -403,12 +453,17 @@ def reconcile(claims, index, quiet_days):
         b = b[len('origin/'):] if b.startswith('origin/') else b
         c['session'] = b
         rec = index.get(b)
-        if rec is None:
+        if rec is None and c.get('kind') == 'inquiry':
+            # An inquiry in web-tools-private often names a branch of another
+            # repository, so a branch missing here proves nothing.
+            c['verdict'] = 'unverifiable'
+            c['why'] = 'no such branch in this repo; the record may name another repo\'s branch'
+        elif rec is None:
             c['verdict'] = 'stale'
             c['why'] = 'branch no longer exists'
         elif rec['state'] == 'landed':
             c['verdict'] = 'stale'
-            c['why'] = 'branch fully merged; close the task'
+            c['why'] = 'branch fully merged; close the ' + c.get('kind', 'task')
         elif rec['state'] == 'unrelated':
             c['verdict'] = 'stale'
             c['why'] = 'branch shares no history with the base branch'
@@ -571,34 +626,34 @@ def render(results, args):
         live_claims = [x for x in r['claims'] if x['verdict'] in ('live', 'quiet')]
         bad_claims = [x for x in r['claims'] if x['verdict'] not in ('live', 'quiet')]
         if not r['claims']:
-            out.append(f"**Claimed:** nothing. 0 of {r['total_tasks']} tracker tasks "
-                       f"on `{r['base']}` are marked `{CLAIM_STATUS}`"
+            out.append(f"**Claimed:** nothing. 0 of {r['total_tasks']} tracker tasks and inquiry records "
+                       f"on `{r['base']}` are marked `{CLAIM_STATUS}` or open on a branch"
                        + (', so the claim layer is unfed here and says nothing about '
                           'what is live.' if r['total_tasks'] else '.'))
             out.append('')
         else:
             src = 'the working tree' if r['claims_source'] == 'worktree' else f"`{r['base']}`"
-            out.append(f"**Claimed:** {len(r['claims'])} of {r['total_tasks']} tasks on {src} "
-                       f"marked `{CLAIM_STATUS}`, {len(live_claims)} confirmed against "
+            out.append(f"**Claimed:** {len(r['claims'])} of {r['total_tasks']} tasks and inquiries on {src} "
+                       f"marked `{CLAIM_STATUS}` or open on a branch, {len(live_claims)} confirmed against "
                        f"a live branch.")
             out.append('')
             if live_claims or args.all_claims:
-                out.append('| Task | Branch | State | Next |')
+                out.append('| Claim | Branch | State | Next |')
                 out.append('|---|---|---|---|')
                 for x in (live_claims if not args.all_claims else r['claims']):
                     nxt = (x['next'][:80] + '...') if len(x['next']) > 80 else (x['next'] or '')
-                    out.append(f"| 🎫 {x['title']} | {blink(r['slug'], x['session']) if x['session'] else ''} "
+                    out.append(f"| {MARK.get(x.get('kind'), '🎫')} {x['title']} | {blink(r['slug'], x['session']) if x['session'] else ''} "
                                f"| {x['verdict']} | {nxt} |")
                 out.append('')
             if bad_claims:
                 out.append(f'**Stale claims ({len(bad_claims)}).** These say work is in '
                            'progress; the branch says otherwise. Close or re-point them.')
                 out.append('')
-                out.append('| Task | Names branch | Reality |')
+                out.append('| Claim | Names branch | Reality |')
                 out.append('|---|---|---|')
                 for x in bad_claims:
                     b = blink(r['slug'], x['session']) if x['session'] else '_none_'
-                    out.append(f"| 🎫 {x['title']} | {b} | {x['why']} |")
+                    out.append(f"| {MARK.get(x.get('kind'), '🎫')} {x['title']} | {b} | {x['why']} |")
                 out.append('')
 
         if r['live']:

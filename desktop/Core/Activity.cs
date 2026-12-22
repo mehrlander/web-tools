@@ -27,8 +27,20 @@ public record ActivitySnapshot(DateTimeOffset ObservedAt, DateTimeOffset? Synced
 
 public record FeedHealth(string State = "unknown", DateTimeOffset? AttemptedAt = null,
     DateTimeOffset? SucceededAt = null, string? ErrorCode = null,
-    DateTimeOffset? NextAttemptAt = null, double? DurationMilliseconds = null);
+    DateTimeOffset? NextAttemptAt = null, double? DurationMilliseconds = null,
+    DateTimeOffset? FirstFailedAt = null, int ConsecutiveFailures = 0);
 public record SyncHealth(FeedHealth Errands, FeedHealth Sessions, FeedHealth Summaries);
+
+public sealed class SyncFetchException : IOException
+{
+    public string Code { get; }
+
+    public SyncFetchException(string code) : base("Activity refresh unavailable.")
+    {
+        Code = code is "local-busy" or "local-maintenance" or "local-access-blocked" or "fetch-failed"
+            ? code : "local-access-blocked";
+    }
+}
 
 public record ApplicationSignal(string Name, string State, string Detail, int Processes);
 public record WorkerActivity(string Kind, string Headline, DateTimeOffset At, string? ItemId = null);
@@ -146,12 +158,16 @@ public static class NavigationPolicy
     public static bool IsLocal(string? address) => Uri.TryCreate(address, UriKind.Absolute, out var uri)
         && uri.GetLeftPart(UriPartial.Path) == LocalUrl && uri.Query.Length == 0;
 
-    public static string? FilesUrl(string? phoneUrl) => Uri.TryCreate(phoneUrl, UriKind.Absolute, out var uri)
+    public static string? FilesUrl(string? phoneUrl) => PhoneRoot(phoneUrl) is { } root ? root + "/#view=files" : null;
+
+    public static string? NowUrl(string? phoneUrl) => PhoneRoot(phoneUrl) is { } root ? root + "/#view=now" : null;
+
+    private static string? PhoneRoot(string? phoneUrl) => Uri.TryCreate(phoneUrl, UriKind.Absolute, out var uri)
         && uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0
         && Uri.CheckHostName(uri.Host) == UriHostNameType.Dns && uri.Host.Length > ".ts.net".Length
         && uri.Host.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase)
         && uri.AbsolutePath == "/" && uri.Query.Length == 0 && uri.Fragment.Length == 0
-        ? uri.GetLeftPart(UriPartial.Authority) + "/#view=files" : null;
+        ? uri.GetLeftPart(UriPartial.Authority) : null;
 
     public static string ErrandUrl(string id, bool hasResult = false) => Activity.ValidId(id)
         ? hasResult

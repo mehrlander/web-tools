@@ -14,9 +14,9 @@
 // Web Tools' own favicon. Nothing private reaches a public shot.
 export default async function (page) {
   const ok = await page.evaluate(async () => {
-    if (!window.Alpine || !window.__shell) return 'no shell';
+    if (!window.Alpine || !window.__app) return 'no shell';
     window.TOKEN = 'stand-in-token';
-    const shell = window.__shell;
+    const shell = window.__app;
     const store = window.Alpine.store('browser');
     const ICON = 'lib/favicon.svg';
     const MANIFEST = { projects: [{ path: 'site', label: 'site', landing: 'pages/doc-growth.html', icon: ICON }] };

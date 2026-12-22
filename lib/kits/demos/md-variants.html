@@ -22,8 +22,7 @@
   // cannot load it; what this page shows is the SURFACE, against a fixture at
   // the density variants actually have: nine blocks, three with variants, one
   // of those with two alternatives, and one variant proposed for the file the
-  // demo pretends to be. The viewer's Preview marks the same paragraphs from
-  // the live collection (mdVariants.mark).
+  // demo pretends to be. Text Lab draws the live collection the same way.
   const P = {
     lanes: 'Fund 600 is reported as one number and read as two. The appropriated lane\ncarries recordkeeping and the agency\'s own operations, and it is the lane a\nbudget bill moves.',
     lanesClarity: 'Fund 600 is reported as one number and read as two. The appropriated lane carries recordkeeping and the agency\'s own operations. It is the only lane a budget bill moves.',
@@ -68,7 +67,7 @@ python3 tools/allotment.py --fund 600 --lane appropriated
       { id: 'demo-base-half', from: 'c', to: 'c1', author: 'Chief of Staff (Grok)', purpose: 'half-length' },
     ],
     proposals: [
-      { from: 'b', to: 'b1', ...FILE, basis: 'https://github.com/mehrlander/home/pulls' },
+      { from: 'b', to: 'b1', ...FILE, basis: 'https://github.com/example/notes/pulls' },
     ],
     passages: { a: P.lanes, a1: P.lanesClarity, a2: P.lanesHalf, b: P.schedule, b1: P.scheduleQualify, c: P.base, c1: P.baseHalf },
   };

@@ -133,6 +133,8 @@ async function openPage(f, viewport, address) {
     }
     addEventListener('popstate', () => window.__fixtureHistory.push({ action: 'pop', url: location.search, length: history.length }));
     localStorage.setItem('ghToken', 'synthetic-browser-fixture');
+    // Keep the read-only fixture independent of the five-minute traffic writer.
+    localStorage.setItem('trafficLog:off', '1');
     // These timestamps suppress the periodic writer, but seed no cached data:
     // both the session rows and the discussion index start completely cold.
     for (const key of ['wt:configCacheCheckedAt', 'wt:activityCacheCheckedAt', 'wt:sessionsCacheCheckedAt'])
@@ -192,7 +194,6 @@ async function filterActivity(page, text) {
   await box.fill(text);
   return box;
 }
-const discussionSwitch = page => page.locator('[data-session-discussion] input');
 
 async function readyResults(page, count) {
   await page.waitForFunction(n => document.querySelectorAll('[data-session-result]').length === n, count, { timeout: 45000 });
@@ -236,13 +237,12 @@ async function activityScenario(viewport) {
   const { page, context } = await openPage(f, viewport, routeUrl({ view: 'sessions' }));
   const estate = page.locator('[x-data="estate()"]');
   await (await filterActivity(page, 'cobalt')).blur();
-  await discussionSwitch(page).check();
   await page.waitForFunction(() => {
     const el = document.querySelector('[x-data="estate()"]');
     return el && Alpine.$data(el).sessionNodes.length === 3;
   }, null, { timeout: 45000 });
   check('cold Activity discussion stays in Day', params(page).get('view') === 'sessions' && !params(page).has('ascope'));
-  check('discussion selection is announced', await discussionSwitch(page).isChecked());
+  check('the pane has no discussion switch', await page.locator('[data-session-discussion]').count() === 0);
   check('cold discussion fetched its index', f.reads.some(p => p.startsWith('state/sessions-index/')));
   check('Activity matches without reading full records', !f.reads.some(p => p.startsWith('sessions/')));
   const ids = () => estate.evaluate(el => Alpine.$data(el).sessionNodes.map(n => n.id));
@@ -289,7 +289,7 @@ async function activityScenario(viewport) {
   check('record failure is visible', /unavailable|could not|failed|503/i.test(await briefText(page, 'a0000006')));
   await page.goBack();
   await page.waitForFunction(() => new URLSearchParams(location.search).get('view') === 'sessions');
-  check('Back restores Activity query, discussion and Week', params(page).get('aq') === 'cobalt' && params(page).get('discussion') === '1' && params(page).get('ascope') === 'week');
+  check('Back restores Activity query and Week', params(page).get('aq') === 'cobalt' && params(page).get('ascope') === 'week');
   await context.close();
 }
 
@@ -432,6 +432,8 @@ async function staleQueryScenario() {
   const { page, context } = await openPage(f, { width: 1280, height: 900 },
     routeUrl({ view: 'sessions', aq: 'cobalt', discussion: '1' }));
   await within(Promise.race([...f.gates.values()].map(gate => gate.started)), 'the held discussion index request');
+  await page.waitForFunction(() => !!document.querySelector('[x-data="estate()"] [data-find-input][data-find-busy]'));
+  check('a held discussion search marks the find box busy', true);
   await (await filterActivity(page, '東京')).blur();
   await page.waitForFunction(() => new URLSearchParams(location.search).get('aq') === '東京');
   for (const gate of f.gates.values()) gate.release();
@@ -442,6 +444,8 @@ async function staleQueryScenario() {
       && d.sessionNodes.length === 1 && d.sessionNodes[0].id === 'a0000005';
   }, null, { timeout: 45000 });
   check('a stale cold-index request cannot republish the old Activity query', params(page).get('aq') === '東京');
+  check('a settled search clears the busy mark', !(await page.locator('[x-data="estate()"] [data-find-input][data-find-busy]').count()));
+  check('a retired discussion=1 link opens and is not written back', !params(page).has('discussion'));
   check('cold query replacement does not read every record', !f.reads.some(p => p.startsWith('sessions/')));
   await context.close();
 }
@@ -491,6 +495,46 @@ async function queryHistoryScenario() {
   await context.close();
 }
 
+async function overflowScenario(viewport) {
+  const base = Array.from({ length: kit.RepoSessionsCache.ROW_CAP }, (_, i) =>
+    record('d' + i.toString(16).padStart(7, '0'), 'Cached session ' + i, 'Ordinary recorded prose.', 0, i % 40));
+  const overflow = [record('aaaaaaaaaaaaaaaa', 'Uncached recent', 'Overflowneedle conversation.', 1),
+    record('bbbbbbbbbbbbbbbb', 'Uncached older', 'Overflowneedle conversation.', 70)];
+  const f = fixture([...base, ...overflow]);
+  f.files['state/sessions.json'] = JSON.stringify({ generatedAt: new Date(NOW).toISOString(), rows: f.rows.slice(0, base.length), cappedV: kit.RepoSessionsCache.ROW_V,
+    capped: Object.fromEntries(overflow.map(r => {
+      const file = kit.RepoSessionsCache.pathOf({ id: r.short, day: r.day });
+      return [file, blobSha(Buffer.from(f.files[file]))];
+    })) });
+  const { page, context } = await openPage(f, viewport,
+    routeUrl({ view: 'sessions', aq: 'overflowneedle', discussion: '1', ascope: 'all' }));
+  const estate = page.locator('[x-data="estate()"]');
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[x-data="estate()"]');
+    const d = el && Alpine.$data(el);
+    return d && !d.sessionSearchPending && d.sessionNodes.length === 2;
+  }, null, { timeout: 45000 });
+  check('overflow ' + viewport.width + ' shows both indexed identities without topic rows',
+    await estate.locator('[data-session-light-row]').count() === 2);
+  check('overflow metadata stays explicitly unavailable',
+    /Session details unavailable until opened/.test(await estate.locator('[data-session-light-row]').first().textContent()));
+  check('overflow source summaries remain capped', await estate.evaluate(el => Alpine.$data(el).allSessionRows.length) === base.length);
+  check('overflow discovery reads no session records or chunks', !f.reads.some(file => file.startsWith('sessions/')));
+  check('overflow ' + viewport.width + ' has no horizontal overflow',
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1);
+  if (process.env.SHOTS) {
+    mkdirSync(process.env.SHOTS, { recursive: true });
+    await page.screenshot({ path: path.join(process.env.SHOTS, 'session-overflow-' + viewport.width + '.png') });
+  }
+  await (await filterActivity(page, '')).blur();
+  await page.waitForFunction(() => {
+    const d = Alpine.$data(document.querySelector('[x-data="estate()"]'));
+    return !d.activityQuery.trim() && !d.discussionRows_.length;
+  });
+  check('clearing overflow query removes projected rows', await estate.locator('[data-session-light-row]').count() === 0);
+  await context.close();
+}
+
 try {
   const launchErrors = [];
   for (const option of [{}, { channel: 'chrome' }, { channel: 'msedge' }]) {
@@ -499,13 +543,17 @@ try {
   }
   assert.ok(browser, 'Chromium, Chrome or Edge must launch:\n' + launchErrors.join('\n'));
   const part = process.env.ACTIVITY_SEARCH_PART;
-  if (part !== 'search') {
+  if (part === 'overflow') {
+    await overflowScenario({ width: 1280, height: 900 });
+    await overflowScenario({ width: 390, height: 844 });
+  }
+  if (part !== 'search' && part !== 'overflow') {
     await activityScenario({ width: 1280, height: 900 });
     await activityScenario({ width: 390, height: 844 });
     await resultsScenario({ width: 1280, height: 900 });
     await resultsScenario({ width: 390, height: 844 });
   }
-  if (part !== 'activity') {
+  if (part !== 'activity' && part !== 'overflow') {
     await readerScenario({ width: 1280, height: 900 }, 'desktop');
     await readerScenario({ width: 390, height: 844 }, 'phone');
     await readerScenario({ width: 320, height: 760 }, 'narrow');
@@ -517,7 +565,7 @@ try {
       Array.from({ length: scale }, (_, i) => record('c' + i.toString(16).padStart(7, '0'),
         'Scale result ' + String(i + 1), 'Manymatch source number ' + (i + 1) + '.', 0, i)));
   }
-  if (part !== 'search') await staleQueryScenario();
+  if (part !== 'search' && part !== 'overflow') await staleQueryScenario();
   assert.deepEqual(fixtures.flatMap(f => f.writes), [], 'the browser made no writes');
   assert.deepEqual(errors, [], 'the browser emitted no runtime errors');
   console.log('CHECK OK activity-session-search-browser (' + checks + ' checks)');

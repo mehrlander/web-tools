@@ -19,7 +19,7 @@ const paste = (text) => {
 };
 
 export default async function (page) {
-  await page.evaluate(() => window.__shell?.goMap?.());
+  await page.evaluate(() => window.__app?.goMap?.());
   await page.waitForTimeout(600);
 
   const run = async (label, text) => {
@@ -29,8 +29,8 @@ export default async function (page) {
     const state = await page.evaluate(() => {
       const s = window.Alpine?.store('browser') || {};
       return {
-        view: window.__shell?.view,
-        openFile: window.__shell?.openFilePath || '',
+        view: window.__app?.view,
+        openFile: window.__app?.openFilePath || '',
         repo: s.repo,
         staged: (s.stage || []).map(it => it.name || it.path),
       };
@@ -42,7 +42,7 @@ export default async function (page) {
   // 1. the bare grammar
   await run('address        ', 'mehrlander/web-tools:docs/routes-paste.csv');
   // 2. a toss link, whose subject is what pasting it means
-  await page.evaluate(() => window.__shell?.goMap?.());
+  await page.evaluate(() => window.__app?.goMap?.());
   await page.waitForTimeout(500);
   await run('toss link      ',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=mehrlander/web-tools:docs/routes-modes.csv');

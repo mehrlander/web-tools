@@ -10,7 +10,7 @@
 
 export default async function (page) {
   // Land on the Map, a view with no intake of its own and no bench mounted.
-  await page.evaluate(() => window.__shell?.goMap?.());
+  await page.evaluate(() => window.__app?.goMap?.());
   await page.waitForTimeout(600);
 
   await page.evaluate(() => {
@@ -31,7 +31,7 @@ export default async function (page) {
   const state = await page.evaluate(() => {
     const s = window.Alpine?.store('browser') || {};
     return {
-      view: window.__shell?.view,
+      view: window.__app?.view,
       staged: (s.stage || []).map(it => it.name || it.path),
       offers: (s.stageOffers || []).map(o => o.name),
       focusCleared: s.stageFocus === '',

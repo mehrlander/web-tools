@@ -17,7 +17,7 @@ const LISTING = {
   fffffffffff6: { 'SKILL.md': 's0', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q0' },
   ggggggggggg7: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q1' },
 };
-// doc-craft's SKILL.md, the third file /portable:default loads, read beside the folder.
+// documentation's SKILL.md, the third file /portable:default loads, read beside the folder.
 const CRAFT = { main: 'd2', aaaaaaaaaaa1: 'd2', bbbbbbbbbbb2: 'd2', ddddddddddd4: 'd2', eeeeeeeeeee5: 'd1', fffffffffff6: 'd2', ggggggggggg7: 'd2' };
 const reads = [];
 class StubGH {
@@ -26,7 +26,7 @@ class StubGH {
   async get() { throw new Error('404'); }
   async ls() { throw new Error('404'); }
   async req(p) {
-    const c = /^contents\/skills\/doc-craft\/SKILL\.md\?ref=(.+)$/.exec(p);
+    const c = /^contents\/skills\/documentation\/SKILL\.md\?ref=(.+)$/.exec(p);
     if (c) return { type: 'file', name: 'SKILL.md', sha: CRAFT[decodeURIComponent(c[1])] };
     const m = /^contents\/skills\/default\?ref=(.+)$/.exec(p);
     if (!m) return { default_branch: 'main', description: '', private: true, pushed_at: '' };
@@ -42,7 +42,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -84,10 +84,10 @@ test('repeated synchronous asks about an unread commit start one read', async ()
   assert.equal(reads.filter(r => r === 'ggggggggggg7').length, 1);
 });
 
-test('a change to doc-craft marks the session, as the hint that clears it watches doc-craft too', async () => {
+test('a change to documentation marks the session, as the hint that clears it watches documentation too', async () => {
   data.sessionDefaultStale(row('eeeeeeeeeee5'));
   await settle(); await settle();
-  assert.deepEqual([...data.sessionDefaultChanged(row('eeeeeeeeeee5'))], ['doc-craft/SKILL.md']);
+  assert.deepEqual([...data.sessionDefaultChanged(row('eeeeeeeeeee5'))], ['documentation/SKILL.md']);
 });
 
 test('a session holding main\'s copy is not marked', async () => {
@@ -101,7 +101,7 @@ test('each commit is read once, and kept for the next page', async () => {
   for (let i = 0; i < 3; i++) data.sessionDefaultStale(row('aaaaaaaaaaa1'));
   await settle();
   assert.equal(reads.length, before, 'no second read of a listing already held');
-  const kept = JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:2') || '{}');
+  const kept = JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:3') || '{}');
   assert.ok(kept.aaaaaaaaaaa1, 'a commit\'s listing is stored, since it never changes');
   assert.ok(!('main' in kept), 'main\'s listing is not stored, since main moves');
 });

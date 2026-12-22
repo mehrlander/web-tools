@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
-"""What a declared program's manager reports from, gathered the same way each run.
+"""What a declared program's standing session reports from, gathered the same way each run.
 
-A program is declared under `programs` in a checkout's .web-tools.json
+A program is declared under `programs` in web-tools-private's .web-tools.json
 (docs/CONSTELLATION.md, "Projects and research"). This reads the declaration
-and collects what needs no judgment: commits to the governed files since the
+and collects what needs no judgment: commits to the watched files since the
 program's last note (a generator-written registry left out, and a warning
-where the checkout's history is shallower than the window), its open tasks, the snags whose targets include a governed
+where a checkout's history is shallower than the window), its open inquiries, the snags whose targets include a watched
 file, the notes addressed to the charter (the README.md of the program's folder,
-or of a folder the declaration's `formerly` names) or a governed file, and each measure's
+or of a folder the declaration's `formerly` names) or a watched file, and each measure's
 summary. Reading it is the session's job.
+
+The watched files are the declaration's `watches` (`governs`, its deprecated
+alias), read by watches.py beside this file: a path in the declaring
+repository, or in the declaration's `repo` when it names one, or
+`owner/repo:path` in another. A watched path in another repository is read
+from that repository's checkout beside the declaring one, and is reported as
+unread when there is none.
 
   python3 program.py list
   python3 program.py report <name> [--since YYYY-MM-DD]
 
-The declaring checkout is the working directory's repository when it declares
-programs, else the first child or sibling that does. The notes store, and the
+Declarations are read from the web-tools-private checkout only: the working
+directory's repository or a checkout beside it, else a child of the working
+directory. PROGRAMS_HOME (owner/repo) names another declaring repository, for
+tests. The notes store, and the
 snag list in the same checkout, are found as note.py finds the store.
 
 A measure is a repo-root-relative path or an 'owner/repo[@ref]:path' locator
@@ -26,7 +35,6 @@ import csv
 import io
 import json
 import os
-import posixpath
 import re
 import subprocess
 import sys
@@ -37,10 +45,26 @@ if hasattr(sys.stdout, "reconfigure"):
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notes"))
 import note  # noqa: E402  (skills/notes/note.py, the notes store's one reader and writer)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
+
+# The one repository that declares programs (docs/manifest.md, `programs`).
+HOME = "mehrlander/web-tools-private"
 
 
 def git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def fetch(repo, ref="main", since=None):
+    """Fetch origin's ref into a checkout. A shallow checkout fetches no blobs
+    and only the commits after `since` (only the tip without it), because a
+    plain fetch pulls every commit since its old tip, blobs included; blobs the
+    report reads later arrive on demand."""
+    args = ["fetch", "-q"]
+    if git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+        args += ["--filter=blob:none", f"--shallow-since={since[:10]}" if since else "--depth=1"]
+    git(repo, *args, "origin", ref)
 
 
 def git_blobs(repo, specs):
@@ -73,18 +97,26 @@ def declared(repo):
     return progs if isinstance(progs, list) and progs else None
 
 
-def find_checkout():
+def find_declarations():
+    """[(slug, checkout, program)] declared in the web-tools-private checkout
+    (HOME): the working directory's repository or one beside it, else the
+    first child of the working directory that is that checkout."""
+    home = os.environ.get("PROGRAMS_HOME") or HOME
     here = git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip() or os.getcwd()
-    cands = [here]
-    for base in (here, os.path.dirname(here)):
+    every = watches.declarations(here)
+    for stray in sorted({d[0] for d in every if d[0] != home}):
+        print(f"program.py: {stray} declares programs, which are read only from {home}; ignored", file=sys.stderr)
+    found = [d for d in every if d[0] == home]
+    if not found:
         try:
-            cands += [os.path.join(base, d) for d in sorted(os.listdir(base))]
+            kids = [os.path.join(here, d) for d in sorted(os.listdir(here))]
         except OSError:
-            pass
-    for repo in cands:
-        if os.path.isdir(repo) and declared(repo):
-            return repo
-    raise SystemExit("program.py: no checkout here or beside it declares programs in .web-tools.json")
+            kids = []
+        kid = next((k for k in kids if os.path.isdir(k) and declared(k) and watches.slug(k) == home), None)
+        found = [d for d in watches.declarations(kid) if d[0] == home] if kid else []
+    if not found:
+        raise SystemExit(f"program.py: no {home} checkout here or beside it declares programs in .web-tools.json")
+    return found
 
 
 def slug(repo):
@@ -121,8 +153,8 @@ def complete_from(repo):
     return max((d for d in dates if d), default=None)
 
 
-def generator_written(repo, governs):
-    """The governed files a generator writes whole: registries whose every
+def generator_written(repo, watched):
+    """The watched files a generator writes whole: registries whose every
     column is `computed` in docs/properties.csv (docs/registries.md). A commit
     to one records another file's change, so it is no change to the program."""
     def rows(path):
@@ -131,73 +163,39 @@ def generator_written(repo, governs):
     for r in rows("docs/properties.csv"):
         modes.setdefault(r.get("registry"), set()).add(r.get("mode"))
     paths = {r.get("path") for r in rows("docs/registries.csv") if modes.get(r.get("id")) == {"computed"}}
-    return [g for g in governs if g in paths]
+    return [g for g in watched if g in paths]
 
 
-def target_matcher(me, paths):
-    """Compiled regex matching repo-relative governed paths (or me:path), while
-    ignoring URL path segments, other repos' locators, and sibling prefixes."""
-    alts = []
-    for p in paths:
-        if not p:
+def open_program_inquiries(repos, prog):
+    """The open and draft inquiry records whose program: is this program (or a
+    name its `formerly` gave it), read at origin/main of the first repository
+    that holds inquiry records: inquiries/, or tracker/inquiries/ before the
+    2026-12-09 move. Tracker tasks, which this listed before, are retired."""
+    names = {prog["name"]} | {old.rstrip("/").split("/")[-1] for old in prog.get("formerly") or [] if old.strip("/")}
+    for repo in dict.fromkeys(r for r in repos if r):
+        listing = git(repo, "ls-tree", "--name-only", "origin/main:inquiries").stdout
+        folder = "inquiries"
+        if not listing.strip():
+            listing = git(repo, "ls-tree", "--name-only", "origin/main:tracker/inquiries").stdout
+            folder = "tracker/inquiries"
+        files = [f for f in listing.splitlines() if f.endswith(".md")]
+        if not files:
             continue
-        if p.endswith("/"):
-            stem = p.rstrip("/")
-            if "/" in stem:
-                alts.append(re.escape(stem) + r"(?:/|(?![A-Za-z0-9_.-]))")
-            else:
-                alts.append(re.escape(p))
-        else:
-            alts.append(re.escape(p) + r"(?![A-Za-z0-9_.-])")
-    if not alts:
-        return None
-    prefix = rf"(?:(?<![A-Za-z0-9_./:-])|(?<=\.\./)|(?<={re.escape(me)}:))"
-    return re.compile(prefix + "(?:" + "|".join(alts) + ")")
-
-
-def open_program_tasks(repo, me, prog, governs, charter_path):
-    tracker = ""
-    try:
-        with open(os.path.join(repo, ".web-tools.json"), encoding="utf-8") as fh:
-            tracker = json.load(fh).get("tracker") or ""
-    except (OSError, ValueError):
-        pass
-    if not tracker.endswith(".md"):
-        return []
-    stem = tracker.removesuffix(".md")
-    tdir = posixpath.dirname(tracker)
-    blobs = git_blobs(repo, [f"origin/main:{stem}.csv", f"origin/main:{stem}-tags.csv"])
-    board = blobs.get(f"origin/main:{stem}.csv") or ""
-    if not board:
-        return []
-    prog_names = {prog["name"]} | {old.rstrip("/").split("/")[-1] for old in prog.get("formerly") or [] if old.strip("/")}
-    tagged = set()
-    for tr in csv.DictReader(io.StringIO(blobs.get(f"origin/main:{stem}-tags.csv") or "")):
-        if (tr.get("tag") or "").strip() in ("program", "programs"):
-            vals = {v for v in re.split(r"[,\s;]+", (tr.get("value") or "").strip()) if v}
-            if vals & prog_names and tr.get("task"):
-                tagged.add(tr["task"])
-    candidates = [r for r in csv.DictReader(io.StringIO(board)) if r.get("status") not in ("done", "dormant")]
-    rx = target_matcher(me, [charter_path, *(f"{old.rstrip('/')}/README.md" for old in prog.get("formerly") or []), *governs])
-    need_body = []
-    for r in candidates:
-        if (r.get("project") or "").strip() in prog_names or r.get("id") in tagged:
-            continue
-        href = (r.get("href") or "").strip()
-        if rx and href:
-            rel = posixpath.normpath(posixpath.join(tdir, href)) if tdir else posixpath.normpath(href)
-            need_body.append((r["id"], f"origin/main:{rel}"))
-    task_blobs = git_blobs(repo, [spec for _, spec in need_body]) if need_body else {}
-    body_by_id = {tid: task_blobs.get(spec, "") for tid, spec in need_body}
-    matched = []
-    for r in candidates:
-        if (r.get("project") or "").strip() in prog_names or r.get("id") in tagged:
-            matched.append(r)
-        elif rx:
-            haystack = "\n".join([r.get("title") or "", r.get("awaiting") or "", body_by_id.get(r.get("id"), "")])
-            if rx.search(haystack):
-                matched.append(r)
-    return matched
+        blobs = git_blobs(repo, [f"origin/main:{folder}/{f}" for f in files])
+        rows = []
+        for f in files:
+            text = blobs.get(f"origin/main:{folder}/{f}", "")
+            m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+            front = dict((k.strip(), v.strip()) for k, v in
+                         (l.split(":", 1) for l in (m.group(1).splitlines() if m else []) if ":" in l))
+            if front.get("status") not in ("open", "draft") or front.get("program") not in names:
+                continue
+            log = [l for l in text.split("## Progress log", 1)[-1].splitlines() if l.startswith("- ")] if "## Progress log" in text else []
+            nxt = log[-1].split("Next:", 1)[1].strip() if log and "Next:" in log[-1] else ""
+            rows.append({"id": front.get("id") or f[:-3], "status": front["status"],
+                         "next": nxt[:120], "title": front.get("title") or ""})
+        return sorted(rows, key=lambda r: (r["status"] != "open", r["id"]))
+    return []
 
 
 def table(columns, rows):
@@ -208,21 +206,27 @@ def table(columns, rows):
 
 def report(repo, prog, since):
     me = slug(repo)
-    governs = prog.get("governs") or []
+    pairs = watches.watched(prog, me)
+    # The watched paths by repository, each read from its own checkout: this
+    # one for the declaring repository, a sibling for another.
+    by_repo = {}
+    for r, p in pairs:
+        by_repo.setdefault(r, []).append(p)
     charter_path = f"{prog['path']}/README.md"
     charter = f"{me}:{charter_path}"
-    # A program that moved folders keeps its notes: a note addressed to the
-    # charter under a folder `formerly` names counts as addressed to this one.
-    charters = {charter} | {f"{me}:{old.rstrip('/')}/README.md" for old in prog.get("formerly") or []}
-    subjects = charters | {f"{me}:{g}" for g in governs}
+    # A program that moved keeps its notes: a note addressed to the charter
+    # under a folder `formerly` names, or at the repository its declaration
+    # moved from, counts as addressed to this one (watches.charters).
+    charters = {charter, *watches.charters(prog, me)}
+    subjects = charters | {f"{r}:{p}" for r, p in pairs}
 
     def about_program(locator):
-        # A locator names the program when it is the charter or a governed
-        # path, or sits under a governed folder (an entry ending in /).
+        # A locator names the program when it is the charter or a watched
+        # path, or sits under a watched folder (an entry ending in /).
         loc = (locator or "").split("#")[0]
         return loc in subjects or any(s.endswith("/") and loc.startswith(s) for s in subjects)
     print(f"# {prog.get('label') or prog['name']}: program report\n")
-    print(f"Charter: `{charter_path}` · {len(governs)} governed paths\n")
+    print(f"Charter: `{charter}` · {len(pairs)} watched paths\n")
 
     try:
         store_repo, store = note.find_store(None)
@@ -237,30 +241,44 @@ def report(repo, prog, since):
         # current clock time, which drops the commits made earlier that day.
         since = last[-1] if last else (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")
 
-    print(f"## Changes to governed files since {since}\n")
+    fetch(repo, "main", since)
+    print(f"## Changes to watched files since {since}\n")
     # Each commit with the files it touched, so the count can be read per
-    # governed entry: a month of a broad program runs to hundreds of commits.
-    cut, start = complete_from(repo), parse_time(since)
-    if cut and start and start < cut:
-        print(f"This checkout's history is shallow and complete only from {cut.date()}, so earlier "
-              f"commits are missing from the counts below. `git fetch --shallow-since={since[:10]} origin main` deepens it.\n")
-    generated = generator_written(repo, governs)
-    counted = [g for g in governs if g not in generated]
-    commits, per_entry = [], {}
-    log = git(repo, "log", "--no-merges", f"--since={since}", "--format=@%h %ad %s", "--date=short",
-              "--name-only", "origin/main", "--", *counted).stdout if counted else ""
-    for line in log.splitlines():
-        if line.startswith("@"):
-            commits.append(line[1:])
-        elif line and commits:
-            for g in counted:
-                if line == g or (g.endswith("/") and line.startswith(g)):
-                    per_entry.setdefault(g, set()).add(commits[-1])
+    # watched entry: a month of a broad program runs to hundreds of commits.
+    # A path in another repository is named owner/repo:path, and its commits
+    # are that repository's.
+    start, commits, per_entry, generated, unread = parse_time(since), [], {}, [], []
+    for r, paths in by_repo.items():
+        base = repo if r == me else watches.sibling(repo, r)
+        label = (lambda g: g) if r == me else (lambda g, r=r: f"{r}:{g}")
+        if not base:
+            unread.append(r)
+            continue
+        if base != repo:
+            fetch(base, "main", since)
+        cut = complete_from(base)
+        if cut and start and start < cut:
+            print(f"The {r} checkout's history is shallow and complete only from {cut.date()}, so earlier "
+                  f"commits are missing from the counts below. `git fetch --shallow-since={since[:10]} origin main` deepens it.\n")
+        gen = generator_written(base, paths)
+        generated += [label(g) for g in gen]
+        counted = [g for g in paths if g not in gen]
+        log = git(base, "log", "--no-merges", f"--since={since}", "--format=@%h %ad %s", "--date=short",
+                  "--name-only", "origin/main", "--", *counted).stdout if counted else ""
+        for line in log.splitlines():
+            if line.startswith("@"):
+                commits.append(line[1:] if r == me else f"{r} {line[1:]}")
+            elif line and commits:
+                for g in counted:
+                    if watches.covers(g, line):
+                        per_entry.setdefault(label(g), set()).add(commits[-1])
+    if unread:
+        print("Not read, as no checkout of it sits beside this one: " + ", ".join(f"`{r}`" for r in unread) + ".\n")
     if not commits:
         print("None.")
     else:
         top = sorted(per_entry.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-        print(f"{len(commits)} commits. By governed path, a commit counting once for each it touched:\n")
+        print(f"{len(commits)} commits. By watched path, a commit counting once for each it touched:\n")
         print(table(["path", "commits"], [[f"`{g}`", len(c)] for g, c in top[:12]]))
         if len(top) > 12:
             print(f"\n{len(top) - 12} more paths with fewer commits.")
@@ -276,7 +294,7 @@ def report(repo, prog, since):
         ref = ref or "main"
         base = sibling(repo, owner) if owner else repo
         if base and ref != "main":
-            git(base, "fetch", "-q", "origin", ref)
+            fetch(base, ref)
         raw = git(base, "show", f"origin/{ref}:{path}").stdout if base else ""
         if not raw:
             print(f"- `{m}`: not readable from this checkout\n")
@@ -298,12 +316,12 @@ def report(repo, prog, since):
             print(f"- {c}")
         print()
 
-    print("## Open tasks\n")
-    open_rows = open_program_tasks(repo, me, prog, governs, charter_path)
-    print(table(["id", "status", "awaiting", "title"],
-                [[r["id"], r["status"], r.get("awaiting", ""), r["title"]] for r in open_rows]) if open_rows else "None.")
+    print("## Open inquiries\n")
+    open_rows = open_program_inquiries([repo, store_repo], prog)
+    print(table(["id", "status", "next", "title"],
+                [[r["id"], r["status"], r["next"].replace("|", "/"), r["title"]] for r in open_rows]) if open_rows else "None.")
 
-    print("\n## Snags on governed files\n")
+    print("\n## Snags on watched files\n")
     snag_file = os.path.join(store_repo, "lists", "snag.json") if store_repo else ""
     try:
         items = json.loads(git(store_repo, "show", "origin/main:lists/snag.json").stdout)["items"] if store_repo else []
@@ -329,19 +347,17 @@ def main(argv):
     sub.add_parser("list")
     r = sub.add_parser("report"); r.add_argument("name"); r.add_argument("--since")
     a = ap.parse_args(argv)
-    repo = find_checkout()
-    git(repo, "fetch", "-q", "origin", "main")
-    progs = declared(repo)
+    found = find_declarations()
     if a.cmd == "list":
-        for p in progs:
-            print(f"{p['name']}\t{p.get('label', '')}\t{p['path']}\t{p.get('status') or len(p.get('governs') or [])}"
+        for _, _, p in found:
+            print(f"{p['name']}\t{p.get('label', '')}\t{p['path']}\t{p.get('status') or len(watches.entries(p))}"
                   + ("" if p.get("status") else " paths"))
         return
-    prog = next((p for p in progs if p.get("name") == a.name), None)
+    repo, prog = next(((d, p) for _, d, p in found if p.get("name") == a.name), (None, None))
     if not prog:
-        raise SystemExit(f"program.py: {slug(repo)} declares no program named {a.name!r}")
+        raise SystemExit(f"program.py: no checkout here or beside it declares a program named {a.name!r}")
     if prog.get("status") == "proposed":
-        raise SystemExit(f"program.py: {a.name} is proposed; it has no charter or governed files to report on")
+        raise SystemExit(f"program.py: {a.name} is proposed; it has no charter or watched files to report on")
     report(repo, prog, a.since)
 
 

@@ -35,7 +35,7 @@
 // THE SIGNALS are counts of call sites, per file, of the shared kits a pattern
 // is built from, plus three signatures of a hand-built equivalent: a snap track
 // in a file that never calls swipeDeck, a drag divider in one that never calls
-// dockSplit, and a fixed full-window layer in one that does neither. A signature
+// dragSplitter, and a fixed full-window layer in one that does neither. A signature
 // is a reason to read the file, not a finding: a page may carry scroll-snap for
 // a reason that has nothing to do with decks.
 //
@@ -54,6 +54,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from './build/registries-load.mjs';
+import { SHELL_SURFACES } from './ui-units-surfaces.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.resolve(HERE, '..');
@@ -104,6 +105,10 @@ for (const m of subBlock.matchAll(/(\w+):\s*\[([\s\S]*?)\]/g)) for (const o of o
 // that subview: "Map: Harness › Automation › Scheduled".
 const mapWithin = new Map([...(mapSrc.match(/\n\s*WITHIN:\s*\[([\s\S]*?)\n\s*\],/)?.[1] || '')
   .matchAll(/\{ k: '([a-z]+)', n: '([^']+)', i: (?:'[^']+'|[A-Z_]+), host: '([a-z]+)' \}/g)].map(m => [m[1], { n: m[2], host: m[3] }]));
+// The sections the Docs view draws with map() (MAP_STRIP.DOCS), the Map's
+// Docs group until 2026-12-08: units of the Docs view, not of the Map, though
+// docs/map-tabs.csv keeps their sentences.
+const mapDocs = new Set(optionsIn(mapSrc.match(/\n\s*DOCS:\s*\[([\s\S]*?)\n\s*\],/)?.[1]).map(o => o.k));
 const mapLabel = (k) => {
   const within = mapWithin.get(k);
   if (within) return mapLabel(within.host) + ' › ' + within.n;
@@ -137,7 +142,7 @@ for (const r of routes) {
   const own = files.length ? files : ['app/index.html'];
   const attribution = files.length ? 'declared' : 'shell';
   if (r.key === 'map') {
-    for (const t of mapTabs) add({ ...base, unit: `web-tools:map/${t.tab}`, kind: 'tab', tab: t.tab,
+    for (const t of mapTabs.filter(t => !mapDocs.has(t.tab))) add({ ...base, unit: `web-tools:map/${t.tab}`, kind: 'tab', tab: t.tab,
       label: mapLabel(t.tab), ring_basis: 'docs/map-tabs.csv', address: `?view=map&tab=${t.tab}`,
       files: 'lib/alpineComponents/map.js', attribution: 'shared' });
     continue;
@@ -149,9 +154,13 @@ for (const r of routes) {
     const tab = { ...base, unit: `web-tools:view/${r.key}/${t}`, kind: 'tab', tab: t,
       label: `${r.label}: ${title(t)}`, address: `?view=${r.key}&tab=${t}`, files: own.join(';'), attribution: 'shared' };
     if (OWN_TABS[r.key] && !OWN_TABS[r.key].includes(t)) { add({ ...tab, files: 'app/index.html', attribution: 'shell' }); continue; }
+    // A Docs view section is drawn by map() (map({ host: 'docs' })).
+    if (r.key === 'docs' && mapDocs.has(t)) { add({ ...tab, files: 'lib/alpineComponents/map.js' }); continue; }
     add(tab);
   }
 }
+// Shell surfaces no route declares (node/ui-units-surfaces.mjs).
+for (const s of SHELL_SURFACES) add({ repo: 'web-tools', app_ring: 0, host: 'Web Tools app', group: 'shell', address: '', ...s });
 for (const l of landed) {
   const hit = units.filter(u => u.address.split(' | ')[0] === l.to);
   if (!hit.length) throw new Error(`app-routes.csv: ${l.from} lands on ${l.to}, which no unit has`);
@@ -369,7 +378,7 @@ const SIG = {
   deck_entry: /swipeDeck\.entry\s*\(|ph-cards-three/g,
   record_deck: /recordDeck\.(open|fromGrid)\s*\(/g,
   file_deck: /fileDeck\.(open|jumpTo)\s*\(/g,
-  dock_split: /dockSplit\s*\(|dockSplit\.\w+\s*\(/g,
+  dock_split: /(?:dragSplitter|dockSplit)\s*\(|(?:dragSplitter|dockSplit)\.\w+\s*\(/g,
   source_peek: /\bx-blob\b|data-peek\b/g,
   land: /\bLand\.\w+\s*\(|\bland\s*\(/g,
   row_menu: /rowMenu\.\w+\s*\(|kits\/row-menu\.js/g,

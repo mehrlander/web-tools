@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Machine/WebTools.Desktop.Machine.csproj" />
+    <Compile Include="../Companion/ScriptRunner.cs" Link="ScriptRunner.cs" />
+    <Compile Include="../Companion/ScriptProcess.cs" Link="ScriptProcess.cs" />
+  </ItemGroup>
+</Project>

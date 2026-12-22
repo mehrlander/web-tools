@@ -8,7 +8,7 @@
 export default async (page) => {
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
-    window.__shell.estateSeen = true;
+    window.__app.estateSeen = true;
   });
   await page.waitForTimeout(600);
   await page.evaluate(() => {
@@ -69,7 +69,7 @@ export default async (page) => {
       },
     };
     // Every seeded row inside one window, so the pane shows the whole set.
-    window.__shell.branchWindow = 7;
+    window.__app.branchWindow = 7;
     // The scope the harness opens on, overridable per shot: `--script` cannot
     // take an argument, so the caller sets window.__scenarioScope before the
     // page settles when it wants a different chip lit.

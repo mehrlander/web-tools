@@ -10,4 +10,4 @@ disable-model-invocation: true
 
 Misalignment of terminology or logic creates friction: obscuring what has been discovered, what exists, and what should come next. It creates redundancy and technical debt. Align early and often. Notice a conflict and propose a fix. Do not set it aside simply because the costs are hidden.
 
-**Backed by:** the peeves [P38, Unfinished work](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md#unfinished-work--p38), [P65, Compatibility clutter](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md#compatibility-clutter--p65) and [P12, One name per thing](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md#one-name-per-thing--p12).
+**Backed by:** the peeves [P38, Unfinished work](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve=P38), [P65, Compatibility clutter](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve=P65) and [P12, One name per thing](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve=P12).

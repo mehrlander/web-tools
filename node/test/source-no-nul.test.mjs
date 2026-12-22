@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 // Binary formats that legitimately hold NUL bytes; every other tracked file is text.
 const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.xlsx', '.xlsm', '.mp4']);

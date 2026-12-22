@@ -11,7 +11,8 @@ public record RepositoryBranchStatus(string State, string? Url, int? Number, str
     DateTimeOffset? CheckedAt, string? PullRequestState = null);
 public record RepositoryCheckout(string Key, string Name, string Branch, string? Upstream,
     int? Changed, int? Untracked, int? Conflicts, RepositoryComparison Tracked, RepositoryComparison Main,
-    RepositoryFileInventory? LocalFiles = null, RepositoryBranchStatus? BranchStatus = null);
+    RepositoryFileInventory? LocalFiles = null, RepositoryBranchStatus? BranchStatus = null,
+    string? Path = null, string? DisplayName = null);
 public record RepositoryMainSync(string State, string? Reason, string? Folder,
     DateTimeOffset CheckedAt, DateTimeOffset? UpdatedAt);
 public record RepositoryGroup(string Key, string Name, string? Url, DateTimeOffset? CheckedAt,

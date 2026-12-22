@@ -1,6 +1,6 @@
 ## Where the rest of the system lives
 
-[docs/CONVERSATION.md](docs/CONVERSATION.md), [docs/QUALIFIED-WRITING.md](docs/QUALIFIED-WRITING.md) and [doc-craft](skills/doc-craft/SKILL.md) are the whole cross-repo contract: how a session's work reaches a reader, how the prose carrying it is written, and how documentation is edited. Everything below is web-tools-specific.
+[docs/CONVERSATION.md](docs/CONVERSATION.md), [docs/QUALIFIED-WRITING.md](docs/QUALIFIED-WRITING.md) and [documentation](skills/documentation/SKILL.md) are the whole cross-repo contract: how a session's work reaches a reader, how the prose carrying it is written, and how documentation is edited. Everything below is web-tools-specific.
 
 **Delivery is the plugin, here as everywhere.** At startup and compaction, the `portable` plugin's `invoke-default` hook adds one instruction to the session's context, to invoke `/portable:default`, which loads all three, unless a checkout's CLAUDE.md already imports them. This file imports none of them, on purpose: an import would make the hub the one repo that could not notice the plugin path failing. If the conventions are missing from a session here, either the hook did not add its instruction or the session did not act on it, and that is worth knowing rather than papering over. Two one-line defaults: this sandbox is one machine among several ([docs/machines.md](docs/machines.md)); before adding to a doc, ask whether the app derives it, the suite enforces it, or another document owns it, and link instead. What travels to other repos is indexed in [`docs/portable.csv`](docs/portable.csv); the distribution channel is the plugin marketplace ([docs/MARKETPLACE.md](docs/MARKETPLACE.md)).
 
@@ -12,7 +12,7 @@
 
 The mechanisms, what each reaches and misses, and the rule for picking one are **not restated here**. They live as data in [`docs/showing-mechanisms.csv`](docs/showing-mechanisms.csv) and render in the app's **Map view, Showing tab**; the frame and the record are in [`docs/showing.md`](docs/showing.md).
 
-**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repo checkout beside this one whose branch is ahead of main. For each page or file that branch changed, it prints a render link; where no link reaches the change, it prints a `No render link:` line giving the reason. In that case, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
+**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repository checkout it discovers in the workspace whose branch is ahead of main. It prints a render link for each page those branches changed. Where no link reaches a change, it prints a `No render link:` line with the reason. For that change, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
 
 ## Per-session refresh: thumbnails
 
@@ -42,12 +42,11 @@ Don't hand-edit a file the hook writes; edit the source and let the hook refresh
 
 [`.github/workflows/test.yml`](.github/workflows/test.yml) runs `npm test` on every pull request and reports it as a check on the PR, so the test speaks even when no session runs the suite. `page-measures.yml` also runs on pull requests that touch a page and gives advisory output only, so a red result is not expected or intended. The suite is browser-free by construction (`node --test` globs `node/test/**/*.test.mjs`, and every Playwright-driven check is named without `.test.`), so keep it that way or the runner grows a browser install. `package-lock.json` is gitignored, so CI resolves dependency ranges fresh on each run and a green check is not a claim about a pinned tree.
 
-## Project tracker
+## Inquiries
 
-Root-level `tracker/` scoped to repo-wide work (conventions, build tooling, docs, environment). Follows [`docs/TRACKER.md`](docs/TRACKER.md).
+Cross-session work for the repo (conventions, build tooling, docs, environment) is kept as inquiry records in web-tools-private, at [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries), by the [`inquiries`](skills/inquiries/SKILL.md) skill.
 
-- **Placement:** `tracker/` (single tracker, no registry).
-- **Board generator:** `npm run tracker-board` (wired into the commit hook above).
+- **Placement:** a single store, no registry. Commit inquiry records to web-tools-private's `main`. Do not create `inquiries/` or `tracker/` in this repo.
 
 ## Registries
 

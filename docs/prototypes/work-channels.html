@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work channels: current and proposed</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+</head>
+<body class="bg-base-100 text-base-content" x-data="channels()" @popstate.window="fromAddress()">
+<header class="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 md:gap-5 border-b border-base-300 bg-base-100 px-4 pt-3 pb-2.5 md:px-7 md:pt-4 md:pb-3.5 min-[1500px]:px-[4vw] print:static">
+  <div class="w-full md:w-auto md:mr-auto">
+    <h1 class="text-xl font-semibold leading-tight">How work reaches an assistant</h1>
+    <div class="flex flex-wrap gap-2.5 text-xs text-base-content/70"><span>Estate work channels</span><span>24 November 2026</span></div>
+  </div>
+  <div class="join flex-1 md:flex-none print:hidden" role="group" aria-label="Compare work channels" data-at="state-switch">
+    <template x-for="s in ['current','proposed']" :key="s">
+      <button type="button" class="btn join-item flex-1 md:flex-none md:px-5" :class="state === s ? 'btn-neutral' : 'btn-ghost bg-base-200'" :data-state="s" :aria-pressed="String(state === s)" @click="setState(s)" x-text="s === 'current' ? 'Current' : 'Proposed'"></button>
+    </template>
+  </div>
+  <a class="link link-primary text-xs md:text-sm print:hidden" href="https://mehrlander.github.io/web-tools/app/?view=map&amp;tab=set">Existing map ↗</a>
+</header>
+<main class="px-4 pt-4 pb-7 md:px-7 md:pt-5 min-[1500px]:px-[4vw]">
+  <div class="mb-2 md:mb-4 md:flex md:items-center md:justify-between md:gap-3">
+    <h2 class="mb-2 md:mb-0 text-base font-semibold" id="view-label" x-text="state === 'current' ? 'Recorded setup' : 'Proposed connections'"></h2>
+    <div class="flex flex-wrap gap-3 md:gap-4 text-xs text-base-content/70">
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-emerald-700"></i>Automatic</span>
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-amber-700"></i>Owner pickup</span>
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-dashed border-blue-700"></i>Proposed</span>
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-dotted border-slate-500"></i>Not mapped</span>
+    </div>
+  </div>
+  <div class="hidden md:grid grid-cols-[9rem_repeat(4,minmax(0,1fr))] gap-x-[22px] min-[1500px]:grid-cols-[11rem_repeat(4,minmax(0,1fr))] min-[1500px]:gap-x-[34px] mb-1.5 text-xs uppercase tracking-widest text-base-content/70" aria-hidden="true">
+    <span>Assistant</span>
+    <template x-for="(stage, i) in model.stages" :key="stage"><span class="pl-3.5" x-text="'0' + (i + 1) + ' · ' + stage"></span></template>
+  </div>
+  <div id="routes" data-at="route-map" aria-label="Assistant work routes" @keydown.arrow-down.prevent="step(1)" @keydown.arrow-up.prevent="step(-1)">
+    <template x-for="agent in model.agents" :key="agent.id">
+      <div class="grid grid-cols-4 gap-x-2.5 gap-y-2 items-center min-h-32 md:min-h-24 py-3.5 -mx-2 px-2 md:-mx-3 md:px-3 rounded-lg border-b border-base-300 transition-colors motion-reduce:transition-none break-inside-avoid md:grid-cols-[9rem_repeat(4,minmax(0,1fr))] md:gap-x-[22px] min-[1500px]:grid-cols-[11rem_repeat(4,minmax(0,1fr))] min-[1500px]:gap-x-[34px]"
+           :class="agent.id === selected && 'bg-base-200'" :data-agent="agent.id" :data-tone="agent[state].tone">
+        <button type="button" class="col-span-full md:col-span-1 self-stretch flex items-baseline justify-between gap-2.5 md:flex-col md:items-start md:justify-center md:gap-1 text-left cursor-pointer rounded focus:outline-none focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-blue-400"
+                :data-select="agent.id" :aria-pressed="String(agent.id === selected)" :aria-label="'Inspect ' + agent.name + ' route'" @click="select(agent.id)">
+          <span class="flex items-center gap-2 font-semibold"><span class="size-2 rounded-full" :class="agent.id === selected ? 'bg-blue-700' : 'bg-base-content/20'"></span><span x-text="agent.name"></span></span>
+          <span class="text-xs text-right md:text-left transition-colors motion-reduce:transition-none" :class="toneText[agent[state].tone]" x-text="agent[state].status"></span>
+        </button>
+        <template x-for="(s, i) in agent[state].steps" :key="i">
+          <div class="relative min-w-0 self-stretch min-h-20 md:min-h-16 flex flex-col justify-start md:justify-center gap-1 rounded md:rounded-lg border px-1.5 py-2 md:px-3 md:py-2.5 transition-colors motion-reduce:transition-none"
+               :class="stepClass(agent[state], i)" :data-stage="model.stages[i].toLowerCase()">
+            <span class="md:hidden text-xs text-base-content/70" x-text="model.stages[i]"></span>
+            <span class="leading-snug" x-text="s[0]"></span>
+            <span class="hidden md:block text-xs text-base-content/70" x-text="s[1]"></span>
+            <span x-show="i < 3" aria-hidden="true" class="absolute left-full top-1/2 -translate-y-1/2 w-2.5 md:w-[22px] min-[1500px]:w-[34px] text-center text-sm md:text-xl" :class="arrowClass(agent[state], i)" x-text="agent[state].tone === 'proposed' ? '⇢' : '→'"></span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+  <section class="grid grid-cols-1 gap-5 pt-4 md:grid-cols-2 md:gap-8 md:pt-5 break-inside-avoid" aria-label="Selected route details" data-at="route-detail">
+    <div>
+      <div class="mb-3 flex flex-wrap items-baseline gap-2.5">
+        <h2 class="text-lg font-semibold" id="detail-title" x-text="agent.name"></h2>
+        <span class="text-xs" :class="toneText[route.tone]" id="detail-state" x-text="route.status"></span>
+      </div>
+      <ul class="flex flex-wrap gap-1.5 md:gap-2" id="facts">
+        <template x-for="f in route.facts" :key="f"><li class="rounded bg-base-200 px-2 py-1 text-sm" x-text="f"></li></template>
+      </ul>
+      <div class="mt-3 leading-relaxed" :class="state === 'proposed' && route.tone === 'proposed' && 'text-blue-700'" id="route-note" x-text="route.note"></div>
+    </div>
+    <div>
+      <h3 class="mb-2 text-xs uppercase tracking-widest text-base-content/70">Evidence and prerequisites</h3>
+      <div class="flex flex-col gap-2 text-sm" id="sources">
+        <template x-for="[kind, label, url] in route.sources" :key="url">
+          <div class="flex items-baseline gap-2.5"><span class="min-w-20 text-xs uppercase tracking-wide text-base-content/70" x-text="kind"></span><a class="link link-primary" :href="url" x-text="label + ' ↗'"></a></div>
+        </template>
+      </div>
+      <div class="mt-3.5 text-xs text-base-content/70" id="evidence-note" x-text="route.evidence"></div>
+    </div>
+  </section>
+  <footer class="mt-5 md:mt-6 flex flex-wrap justify-between gap-3 border-t border-base-300 pt-3.5 text-xs text-base-content/70">
+    <div class="flex flex-wrap gap-3 md:gap-3.5">
+      <a class="link link-primary" href="https://github.com/mehrlander/web-tools/blob/main/docs/run-methods.csv">Recorded run methods ↗</a>
+      <a class="link link-primary" href="https://github.com/mehrlander/web-tools/blob/main/docs/inbound.md">Inbound channels ↗</a>
+      <a class="link link-primary" id="source-page" href="https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/work-channels.html">Page source ↗</a>
+    </div>
+    <span>Evidence snapshot · no tasks dispatched</span>
+  </footer>
+</main>
+<script type="application/json" id="route-model">
+{
+  "asOf":"2026-11-24",
+  "repositoryCommit":"8f127e6a0",
+  "stages":["Request","Wake","Run","Return"],
+  "agents":[
+    {"id":"gemini","name":"Gemini",
+      "current":{"status":"Automatic pickup","tone":"auto","steps":[["File errand","GitHub background"],["Daemon polls","Lenovo queue consumer"],["Lenovo worker","New Antigravity conversation"],["File result","Reply and output files"]],"facts":["Lenovo awake","New worker conversation","Signed-in subscription"],"note":"Queue → Lenovo daemon → Antigravity worker → shared result.","sources":[["Recorded","Errand route","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/run-methods.csv"],["Recorded","Worker environment","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/environment/antigravity-local.md"]],"evidence":"Recorded implementation; no new dispatch test in this design."},
+      "proposed":{"status":"Keep existing route","tone":"auto","steps":[["File errand","GitHub background"],["Daemon polls","Lenovo queue consumer"],["Lenovo worker","New Antigravity conversation"],["File result","Reply and output files"]],"changed":[],"facts":["No new bridge","Lenovo awake","Signed-in subscription"],"note":"Keep the established Gemini route as the baseline.","sources":[["Recorded","Existing queue consumer","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/run-methods.csv"]],"evidence":"The proposed view preserves the same Gemini path."}},
+    {"id":"codex","name":"Codex",
+      "current":{"status":"Owner pickup","tone":"manual","steps":[["File errand","GitHub background"],["You prompt","Ask Codex to pick up"],["Lenovo session","Chosen Codex conversation"],["Close errand","Report and output files"]],"manual":[1],"facts":["You start pickup","Chosen session","Account sign-in determines billing"],"note":"The errand waits until you ask Codex to do its errands.","sources":[["Recorded","Codex errand contract","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/run-methods.csv"],["Recorded","Scheduled Codex worker","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/writers.csv"]],"evidence":"Scheduled polling capability is recorded separately; automatic errand pickup is not wired here."},
+      "proposed":{"status":"Add automatic pickup","tone":"proposed","steps":[["File errand","GitHub background"],["Daemon starts","New queue adapter"],["Codex CLI","Saved ChatGPT sign-in"],["File result","Existing close contract"]],"changed":[1,2,3],"facts":["Proposed local adapter","Lenovo awake","Subscription allowance"],"note":"A lightweight queue check starts Codex only when an errand is waiting.","sources":[["Documented","Scripted runs and session resume","https://learn.chatgpt.com/docs/non-interactive-mode"],["Documented","ChatGPT sign-in","https://learn.chatgpt.com/docs/auth"],["Alternative","Scheduled follow-up in a thread","https://learn.chatgpt.com/docs/automations"]],"evidence":"CLI support is documented. The queue adapter and result handoff still need implementation and a dispatch test."}},
+    {"id":"claude","name":"Claude",
+      "current":{"status":"Owner pickup","tone":"manual","steps":[["File errand","GitHub background"],["You prompt","Ask Claude to pick up"],["Chosen session","Cloud or Lenovo"],["Close errand","Report and output files"]],"manual":[1],"facts":["You start pickup","Cloud or Lenovo venue","Account sign-in determines billing"],"note":"The errand names a venue; you ask a session on that venue to take the work.","sources":[["Recorded","Claude errand contract","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/run-methods.csv"],["Recorded","Recipient workflow","https://github.com/mehrlander/web-tools/blob/8f127e6a0/skills/claude-errands/SKILL.md"]],"evidence":"An existing Claude conversation picks up the request. The queue does not itself wake Claude."},
+      "proposed":{"status":"Connect cloud trigger","tone":"proposed","steps":[["File errand","GitHub background"],["HTTP trigger","Proposed dispatch bridge"],["Cloud task","New Claude Code run"],["File result","Proposed return bridge"]],"changed":[1,2,3],"facts":["Cloud execution","Subscription allowance","Feature in research preview"],"note":"A saved cloud task receives the errand; its completed report returns to the queue.","sources":[["Documented","Cloud task triggers and billing","https://code.claude.com/docs/en/routines"],["Local option","Official programmatic CLI","https://code.claude.com/docs/en/headless"]],"evidence":"HTTP triggers are documented. Trigger credentials, repository access and the queue return still need wiring."}},
+    {"id":"grok","name":"Grok Bot",
+      "current":{"status":"Queue route not mapped","tone":"missing","steps":[["Direct chat","Your existing Bot"],["You prompt","User-reported setup"],["Grok Bot","Repository access reported"],["Bot chat","No queue return mapped"]],"manual":[1],"unmapped":[0,2,3],"facts":["Repo access reported by you","Bot configuration not inspected","Check plan entitlement"],"note":"Grok can already reach your repositories; a connection to the estate errand queue was not found.","sources":[["Recorded","Mapped writers","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/writers.csv"],["Recorded","Mapped errand methods","https://github.com/mehrlander/web-tools/blob/8f127e6a0/docs/run-methods.csv"]],"evidence":"Not mapped means no bridge found in the inspected records, not that Grok cannot do the work."},
+      "proposed":{"status":"Verify plan; connect routine","tone":"proposed","steps":[["File errand","Add Grok recipient"],["Webhook","Proposed dispatch bridge"],["Cloud routine","Grok Bot"],["File result","Proposed return bridge"]],"changed":[0,1,2,3],"facts":["Cloud execution","Check Bot allowance","Check delegated coding charges"],"note":"Webhook acceptance starts a run. A separate return bridge files the completed result.","sources":[["Documented","Routine webhooks","https://docs.x.ai/grok-bot/skills-routines-and-automations"],["Prerequisite","Bot subscription entitlement","https://docs.x.ai/x-subscription/grok-bot"],["Billing","Included usage and extra charges","https://docs.x.ai/x-subscription/usage-limits"]],"evidence":"The product feature is documented. Your Bot entitlement and both queue bridges remain unverified."}}
+  ]
+}
+</script>
+<script>
+function channels() {
+  const model = JSON.parse(document.getElementById('route-model').textContent);
+  const ids = model.agents.map(a => a.id);
+  const read = () => {
+    const q = new URLSearchParams(location.search);
+    return { state: q.get('state') === 'proposed' ? 'proposed' : 'current', selected: ids.includes(q.get('agent')) ? q.get('agent') : 'codex' };
+  };
+  const has = (list, i) => (list || []).includes(i);
+  return {
+    model, ...read(),
+    toneText: { auto: 'text-emerald-700', manual: 'text-amber-700', proposed: 'text-blue-700', missing: 'text-slate-500' },
+    get agent() { return model.agents.find(a => a.id === this.selected); },
+    get route() { return this.agent[this.state]; },
+    init() { this.$nextTick(() => { document.body.dataset.ready = '1'; }); },
+    stepClass(r, i) {
+      if (has(r.changed, i)) return 'border-dashed border-blue-700 bg-blue-50';
+      if (has(r.manual, i)) return 'border-amber-300 bg-amber-50';
+      if (has(r.unmapped, i)) return 'border-dotted border-base-300 bg-base-100 text-slate-500';
+      return 'border-base-300 bg-base-100';
+    },
+    arrowClass(r, i) {
+      if (has(r.changed, i) || r.tone === 'proposed') return 'text-blue-700';
+      if (has(r.manual, i)) return 'text-amber-700';
+      return r.tone === 'auto' ? 'text-emerald-700' : 'text-base-content/60';
+    },
+    write() {
+      if (location.protocol === 'about:' || location.protocol === 'blob:') return;
+      const url = new URL(location.href);
+      url.searchParams.set('state', this.state); url.searchParams.set('agent', this.selected);
+      history.replaceState(null, '', url);
+    },
+    fromAddress() { Object.assign(this, read()); },
+    setState(s) { this.state = s; this.write(); },
+    select(id) { this.selected = id; this.write(); this.$nextTick(() => document.querySelector(`[data-select="${id}"]`).focus({ preventScroll: true })); },
+    step(d) {
+      if (!document.activeElement?.closest('[data-select]')) return;
+      this.select(ids[(ids.indexOf(this.selected) + d + ids.length) % ids.length]);
+    }
+  };
+}
+</script>
+</body>
+</html>

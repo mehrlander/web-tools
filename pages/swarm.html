@@ -17,7 +17,7 @@
     await gh.load('kits/repo-address.js');
     await gh.load('kits/guide-render.js');   // house markdown type for both sides
     await gh.load('kits/swipe-deck.js');     // the strip under linked-swiper
-    await gh.load('kits/dock-split.js');
+    await gh.load('kits/drag-splitter.js');
     await gh.load('kits/linked-swiper.js');  // an edit ladder's steps, a list over a strip
     await gh.load('alpine-bundle.js');
   </script>
@@ -25,18 +25,18 @@
   <!--
     Reduction swarm: one passage shortened by rounds of model readers who add
     notes to a shared ledger, with one assembled result per round. The ledger
-    (kind swarm/1) is written by python/swarm/swarm.py; the readers' briefs are
-    python/swarm/roles.md. An edit ladder (kind ladder/1, python/swarm/ladder.py)
+    (schema swarm/1) is written by python/swarm/swarm.py; the readers' briefs are
+    python/swarm/roles.md. An edit ladder (schema ladder/1, python/swarm/ladder.py)
     holds single edits per paragraph, judged and ordered from safest to boldest:
     its Edits tab swipes through them, and Before / after reads the passage
-    through green, yellow or red. A dome (kind dome/1, python/swarm/dome.py)
+    through green, yellow or red. A dome (schema dome/1, python/swarm/dome.py)
     puts one paragraph in front of bouts of fighters whose edits all land on
     one text: its Edits tab swipes through every edit that landed, in order,
     and Reader tasks shows the referee's check of each question on the
     original and after each bout, ★ marking the result.
 
     Input, first match wins: #gz=<base64url> (the gzipped ledger, from
-    `swarm.py gz <run>`), then ?src=owner/repo[@ref]:path (via the contents
+    `swarm.py gz <run>`), then #src= or ?src=owner/repo[@ref]:path (via the contents
     API; ↻ re-reads it, so a run in progress can be followed).
   -->
   <script>
@@ -109,9 +109,11 @@
           }
           document.title = this.heading + ' · Reduction swarm';
         },
-        get isLadder() { return !!this.led && /^(ladder|dome)\//.test(this.led.kind); },
-        get isDome() { return !!this.led && this.led.kind === 'dome/1'; },
-        get isBold() { return !!this.led && this.led.kind === 'ladder/2'; },
+        // `kind` is the key ledgers used before 2026-12-14; links already handed out still carry it.
+        get ledId() { return this.led ? this.led.schema || this.led.kind || '' : ''; },
+        get isLadder() { return /^(ladder|dome)\//.test(this.ledId); },
+        get isDome() { return this.ledId === 'dome/1'; },
+        get isBold() { return this.ledId === 'ladder/2'; },
         get tabs() {
           if (this.isBold) return [['edits', 'Edits'], ['compare', 'Before / after'], ['ideas', 'Ideas']];
           if (this.tasks.length) return [['edits', 'Edits'], ['compare', 'Before / after'], ['tasks', 'Reader tasks']];
@@ -419,7 +421,7 @@
           this.$refs.llist.innerHTML = this.listHtml(ids);
           if (!this._ls) {
             this._ls = linkedSwiper.attach({
-              root: this.$refs.lroot, list: this.$refs.llist, card: this.$refs.lcard, key: 'step',
+              root: this.$refs.lroot, list: this.$refs.llist, detail: this.$refs.lcard, key: 'step',
               ids: () => this.stepIds(), sel: () => this.lsel, noun: 'step', listMax: 'max-h-[22vh]',
               name: id => id === '0' ? { code: this.para || 'passage', title: 'as written' } : { code: 'step ' + this.stepAt(id).i + ' of ' + this.steps.length, title: this.stepTitle(id) },
               body: id => this.cardHtml(id),

@@ -12,9 +12,9 @@
 // instance the shell holds.
 export default async function (page) {
   const ok = await page.evaluate(async () => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
-    const shell = window.__shell;
+    const shell = window.__app;
     const store = window.Alpine.store('browser');
 
     const MANIFEST = {

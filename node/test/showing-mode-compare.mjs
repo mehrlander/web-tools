@@ -174,7 +174,7 @@ for (const s of S) {
     if (s.appNav) {
       // The document running the app: the top in B, the blob frame otherwise.
       const appFrame = async () => {
-        for (const f of page.frames()) if (await f.evaluate(() => !!window.__shell).catch(() => false)) return f;
+        for (const f of page.frames()) if (await f.evaluate(() => !!window.__app).catch(() => false)) return f;
         return null;
       };
       const state = async (label) => {
@@ -182,8 +182,8 @@ for (const s of S) {
         const d = f && await f.evaluate(() => ({
           gh: window.gh && window.gh.ref, lib: window.__lib || null,
           sees: new URLSearchParams(location.search).get('lib'),
-          view: window.__shell.view,
-          viewUrl: (() => { const sh = window.__shell; sh.appView = { key: 'probe', repo: 'mehrlander/web-tools', path: 'pages/diff-tool.html' }; return sh.appViewUrl; })(),
+          view: window.__app.view,
+          viewUrl: (() => { const sh = window.__app; sh.appView = { key: 'probe', repo: 'mehrlander/web-tools', path: 'pages/diff-tool.html' }; return sh.appViewUrl; })(),
         })).catch(e => ({ error: e.message.slice(0, 80) }));
         console.log(`     ${label}: tab URL ${page.url().replace(base, '').slice(0, 110)}`);
         console.log(`        app: lib ${d && d.gh}, __lib=${d && d.lib}, reads lib=${d && d.sees}, view=${d && d.view}`);
@@ -191,7 +191,7 @@ for (const s of S) {
       };
       await state('loaded');
       let f = await appFrame();
-      await f.evaluate(() => { window.__shell.goTools(); }).catch(e => console.log('     goTools threw: ' + e.message.slice(0, 80)));
+      await f.evaluate(() => { window.__app.goTools(); }).catch(e => console.log('     goTools threw: ' + e.message.slice(0, 80)));
       await page.waitForTimeout(600);
       await state('after the app navigates to Tools');
       await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForTimeout(9000);

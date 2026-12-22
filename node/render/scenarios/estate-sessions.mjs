@@ -501,7 +501,7 @@ export default async function (page) {
     st.jotLoading = false;
     st.jotItems = JOTS;
     // The shell gates the header nav and the pane chrome on a token too.
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
     st.sessionLaunched = launchedShow;
   }, { SESSIONS, ATTENTION, ACTIVITY, TODOS, JOTS, lane: process.env.LANE || '',
        launched: String(process.env.LAUNCHED || '').split(',').map(Number).filter(Boolean),

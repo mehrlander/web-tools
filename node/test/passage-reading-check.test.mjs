@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SKILL = path.join(repoRoot, 'skills', 'passage-reading');
 const CHECK = path.join(SKILL, 'scripts', 'check.py');
@@ -41,4 +41,17 @@ test('a link end on the far sentence that is part of an atom is refused', () => 
   const r = check(file);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /s4 link there: 'Write for that one decis' is not an atom's or a mention's quote in s3/);
+});
+
+test('a reading under the older key `format` still passes, and one under neither is refused', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'passage-reading-'));
+  const { schema, ...rest } = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
+  assert.equal(schema, 'passage-reading/1');
+  const legacy = path.join(dir, 'legacy.json'), bare = path.join(dir, 'bare.json');
+  writeFileSync(legacy, JSON.stringify({ format: schema, ...rest }));
+  writeFileSync(bare, JSON.stringify(rest));
+  assert.equal(check(legacy).status, 0, check(legacy).stderr);
+  const r = check(bare);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /schema is not passage-reading\/1/);
 });

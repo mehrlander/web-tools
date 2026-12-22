@@ -5,9 +5,11 @@
   "description": "A model's sentence-by-sentence reading of one passage. The shape only: that every quote is an exact, unique substring of its sentence, and every context quote of its document at its ref, is checked by skills/passage-reading/scripts/check.py. Contract: docs/envelopes/passage-reading.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "title", "made", "source", "gist", "entities", "sentences"],
+  "required": ["title", "made", "source", "gist", "entities", "sentences"],
+  "oneOf": [{ "required": ["schema"] }, { "required": ["format"] }],
   "properties": {
-    "format": { "const": "passage-reading/1" },
+    "schema": { "const": "passage-reading/1" },
+    "format": { "const": "passage-reading/1", "description": "The key readings used before 2026-12-14." },
     "title": { "type": "string" },
     "made": { "type": "string", "format": "date" },
     "source": {

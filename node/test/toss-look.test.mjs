@@ -14,8 +14,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
+const shell = new JSDOM(SRC).window;
 
 function lift(name) {
   let start = SRC.indexOf(`function ${name}(`);
@@ -39,16 +41,35 @@ const KITS = {
   'lib/kits/land.js': 'window.Land = { mark() {} };',
   'lib/kits/look.js': 'window.Look = { start() {} }; var s = "</' + 'script>";',
 };
+const CHUNKS = ['theme/light.css', 'theme/dark.css', 'base/reset.css', 'base/rootcolor.css',
+  'base/rootscrollgutter.css', 'base/rootscrolllock.css', 'base/scrollbar.css', 'base/properties.css', 'base/svg.css',
+  'components/button.css', 'components/input.css', 'utilities/join.css', 'colors/states.css']
+  .map(p => `@import url(${p});`).join('\n');
 
-function build(files = KITS) {
+function build(files = KITS, manifest = CHUNKS) {
   const fetched = [];
-  const fn = new Function('ghText', `${lift('escapeClose')}\n${lift('withLook')}\nreturn withLook;`);
+  const styleFetches = [], warnings = [];
+  const fn = new Function('ghText', 'document', 'fetch', 'console',
+    `${lift('escapeClose')}\n${lift('lookEquipment')}\n${lift('lookThemeHref')}\n${lift('withLook')}\nreturn withLook;`);
   const ghText = async (owner, name, ref, p) => {
     fetched.push(`${owner}/${name}@${ref}:${p}`);
     if (!(p in files)) throw new Error('HTTP 404');
     return files[p];
   };
-  return { withLook: fn(ghText), fetched };
+  const readStyles = async url => {
+    styleFetches.push(url);
+    return { ok: manifest !== null, status: manifest === null ? 503 : 200, text: async () => manifest };
+  };
+  return { withLook: fn(ghText, shell.document, readStyles, { warn: (...args) => warnings.push(args) }), fetched, styleFetches, warnings };
+}
+
+function equipment(html = PAGE, state = {}) {
+  const w = new JSDOM(html).window;
+  Object.assign(w, state);
+  const warnings = [];
+  const run = new Function('window', 'document', 'console', lift('lookEquipment') + '\nreturn lookEquipment;')(
+    w, w.document, { warn: (...args) => warnings.push(args) });
+  return { run, w, warnings };
 }
 
 const PAGE = '<!doctype html><html><head></head><body><p id="x">x</p><script>window.page = 1;</' + 'script></body></html>';
@@ -57,6 +78,7 @@ test('no look key in the fragment: the page is untouched and nothing is fetched'
   const { withLook, fetched } = build();
   for (const frag of ['', 'tab=x', 'gh=o/r&pr=12', 'showcase=1', 'x=show=y']) {
     assert.equal(await withLook(PAGE, frag, 'main'), PAGE, `frag ${JSON.stringify(frag)}`);
+    assert.equal(await withLook(PAGE, frag, 'main', true), PAGE, `top-mode frag ${JSON.stringify(frag)}`);
   }
   assert.deepEqual(fetched, []);
 });
@@ -100,4 +122,180 @@ test('a page with no closing body still gets the kit, at the end', async () => {
   const { withLook } = build();
   const out = await withLook('<p>bare fragment of html', 'steps=W10', 'main');
   assert.ok(out.startsWith('<p>bare fragment of html<script>window.Land'));
+});
+
+test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to the kit\'s', () => {
+  // A source scan: lifting showAddress would need the whole renderer.
+  const show = SRC.slice(SRC.indexOf('async function showAddress('));
+  assert.equal((show.match(/withLook\(addressHtml\(/g) || []).length, 2, 'both the top-mode and the framed render');
+  assert.match(show, /writeTop\(await withLook\(addressHtml\([\s\S]*?pageFrag, lib, true, baked\)\)/, 'top mode asks for standing equipment based on the original page');
+});
+
+test('a plain top-mode walkthrough gets the shared loader and the shell\'s styling stack', async () => {
+  const { withLook, fetched, styleFetches } = build();
+  const out = await withLook(PAGE, 'steps=W10', 'codex/preview', true);
+  assert.deepEqual(fetched, ['mehrlander/web-tools@codex/preview:lib/kits/land.js', 'mehrlander/web-tools@codex/preview:lib/kits/look.js']);
+  assert.ok(out.includes('lookEquipment("codex/preview")'), 'equipment follows the same effective library version as Look');
+  assert.ok(out.includes('type="module"'), 'the loader entry remains a module');
+  const rendered = new JSDOM(out, { runScripts: 'dangerously' }).window;
+  try {
+    const theme = rendered.document.querySelector('[data-toss-equipment="theme"]').href;
+    assert.match(theme, /\/combine\/npm\/daisyui@5\/themes\.css,/);
+    assert.match(theme, /components\/button\.css/);
+    assert.match(theme, /utilities\/join\.css/);
+    assert.match(theme, /colors\/states\.css/);
+    assert.match(theme, /base\/properties\.css/);
+    assert.match(theme, /base\/svg\.css/);
+    assert.doesNotMatch(theme, /reset\.css|rootcolor\.css|rootscrollgutter\.css|rootscrolllock\.css|scrollbar\.css/);
+    assert.deepEqual(styleFetches, ['https://cdn.jsdelivr.net/npm/daisyui@5/chunks.css']);
+    const utilities = shell.document.querySelector('[data-toss-equipment="utilities"]');
+    assert.ok(out.includes(utilities.outerHTML), 'the existing utility compiler and icons are reused');
+    const config = rendered.document.querySelector('style[type="text/tailwindcss"]');
+    assert.match(config.textContent, /@import "tailwindcss\/theme\.css" layer\(theme\)/);
+    assert.match(config.textContent, /@import "tailwindcss\/utilities\.css" layer\(utilities\)/);
+    assert.doesNotMatch(config.textContent, /preflight|@import "tailwindcss";/);
+    assert.ok(!out.includes('<style type="text/tailwindcss">'), 'the HTML preload scanner never receives virtual CSS import markup');
+    const init = [...rendered.document.scripts].find(s => s.textContent.includes('tailwindcss/theme.css'));
+    assert.ok(init && out.indexOf(init.outerHTML) < out.indexOf(utilities.outerHTML), 'the reset-free configuration is created before the compiler');
+  } finally { rendered.close(); }
+  assert.ok(out.indexOf('window.page = 1') < out.indexOf('lookEquipment("codex/preview")'), 'the page runs before its optional equipment');
+});
+
+test('framed pages keep the shell\'s equipment instead of booting another copy', async () => {
+  const { withLook, styleFetches } = build();
+  const out = await withLook(PAGE, 'steps=W10', 'main');
+  assert.ok(!out.includes('lookEquipment('));
+  assert.ok(!out.includes('data-toss-equipment'));
+  assert.deepEqual(styleFetches, []);
+});
+
+test('an address prelude naming a selected loader file is not mistaken for the page booting it', async () => {
+  const { withLook } = build();
+  // Exercise the real address prelude. Its history, params and fetch shims
+  // are unrelated to the equipment decision and can be empty here.
+  const wrap = new Function('SELECTED', 'refForSource', 'topHistoryShim', 'topParamsShim', 'hashNavigationShim', 'fetchShim',
+    lift('addressHtml') + '\nreturn addressHtml;');
+  for (const path of ['lib/gh-api.js', 'dist/app.js']) {
+    const addressHtml = wrap({ ['mehrlander/web-tools:' + path]: 'preview' }, 'function(){}', () => '', () => '', () => '', () => '');
+    const html = addressHtml(PAGE, { owner: 'mehrlander', name: 'web-tools-private', ref: 'private-pin', path: 'research/map.html',
+      lib: 'main', pageQuery: '', libAsked: '', top: { repo: 'mehrlander/web-tools-private', path: 'research/map.html' } });
+    assert.ok(html.includes('mehrlander/web-tools:' + path), 'the selection is in the actual address metadata');
+    const out = await withLook(html, 'steps=W10', 'main', true, PAGE);
+    assert.ok(out.includes('lookEquipment("main")'), 'the original plain page still needs equipment');
+    assert.ok(out.includes('window.__tossTop='), 'subject addressing is preserved');
+  }
+});
+
+test('top-mode pages that boot themselves, own a FAB or opt out keep their equipment choice', async () => {
+  const { withLook } = build();
+  const pages = [
+    PAGE.replace('window.page = 1;', 'await import("https://mehrlander.github.io/web-tools/lib/entry.js");'),
+    PAGE.replace('window.page = 1;', 'await import("../dist/web-tools.js");'),
+    PAGE.replace('window.page = 1;', 'await import("../dist/app.js");'),
+    PAGE.replace('window.page = 1;', 'window.__ghBlobBoot = { ref: "own" };'),
+    PAGE.replace('window.page = 1;', 'window.gh = new GH();'),
+    PAGE.replace('<body>', '<body><div x-data="fab()"></div>'),
+    PAGE.replace('<body>', '<body><div x-data="fab"></div>'),
+    PAGE.replace('<html>', '<html data-no-fab>'),
+    PAGE.replace('<body>', '<body data-no-fab>'),
+  ];
+  for (const html of pages) {
+    const out = await withLook(html, 'steps=W10', 'main', true);
+    assert.ok(!out.includes('lookEquipment('), 'no second boot for ' + html);
+    assert.ok(!out.includes('data-toss-equipment'));
+    assert.ok(out.includes('window.Look ='), 'Look remains available');
+  }
+});
+
+test('existing page styles are reused, and mentioning a loader does not suppress equipment', async () => {
+  const { withLook, styleFetches } = build();
+  const theme = shell.document.querySelector('[data-toss-equipment="theme"]').outerHTML;
+  const utilities = shell.document.querySelector('[data-toss-equipment="utilities"]').outerHTML;
+  const ownConfig = '<style type="text/tailwindcss">@theme { --color-custom: red; }</style>';
+  const own = PAGE.replace('<head>', '<head>' + theme + ownConfig + utilities)
+    .replace('<p id="x">x</p>', '<a href="https://github.com/mehrlander/web-tools/blob/main/lib/entry.js">Loader source</a>');
+  const out = await withLook(own, 'steps=W10', 'main', true);
+  assert.equal(out.split(theme).length - 1, 1);
+  assert.equal(out.split(utilities).length - 1, 1);
+  assert.ok(out.includes(ownConfig), 'the page keeps its own compiler configuration');
+  assert.ok(!out.includes('@import "tailwindcss/theme.css"'), 'no alternate compiler configuration is added');
+  assert.deepEqual(styleFetches, []);
+  assert.ok(out.includes('lookEquipment("main")'));
+});
+
+test('the official chunk manifest is read once and stays below the CDN combine address limit', async () => {
+  const official = fs.readFileSync(new URL('../../node_modules/daisyui/chunks.css', import.meta.url), 'utf8');
+  const { withLook, styleFetches } = build(KITS, official);
+  const outputs = await Promise.all([withLook(PAGE, 'steps=W10', 'main', true), withLook(PAGE, 'steps=W10', 'main', true)]);
+  assert.equal(styleFetches.length, 1, 'one cacheable manifest read serves repeated requests');
+  const w = new JSDOM(outputs[0]).window;
+  try {
+    const href = w.document.querySelector('[data-toss-equipment="theme"]').href;
+    assert.ok(href.length < 8000, 'the combined official stylesheet remains a usable CDN address');
+    assert.doesNotMatch(href, /\/base\/(?:reset|rootcolor|rootscrollgutter|rootscrolllock|scrollbar)\.css/);
+  } finally { w.close(); }
+});
+
+test('unavailable or unreadable style manifests leave the compact walkthrough without adding equipment', async () => {
+  for (const manifest of [null, '<html>Not a stylesheet</html>']) {
+    const { withLook, warnings } = build(KITS, manifest);
+    const out = await withLook(PAGE, 'steps=W10', 'main', true);
+    assert.ok(out.includes('window.Look ='), 'the walkthrough still loads');
+    assert.ok(!out.includes('lookEquipment('), 'no unstyled FAB boot');
+    assert.ok(!out.includes('data-toss-equipment'), 'no partial stack that could restyle the page');
+    assert.equal(warnings.length, 1);
+  }
+});
+
+test('a page that loads Look directly still gets missing top-mode equipment', async () => {
+  const { withLook, fetched } = build();
+  const html = PAGE.replace('window.page = 1;', 'window.Look = {};');
+  const out = await withLook(html, 'steps=W10', 'main', true);
+  assert.deepEqual(fetched, []);
+  assert.ok(out.includes('lookEquipment("main")'));
+});
+
+test('the equipment boot respects a page\'s published boot and uses the pinned entry point', async () => {
+  let release;
+  const { run, w } = equipment(PAGE, { __pageBoot: new Promise(r => { release = r; }) });
+  const loaded = [];
+  try {
+    const pending = run('codex/preview', async src => loaded.push(src));
+    await Promise.resolve();
+    assert.deepEqual(loaded, [], 'the page gets to finish its own boot first');
+    release();
+    await pending;
+    assert.deepEqual(loaded, ['https://mehrlander.github.io/web-tools/lib/entry.js?ref=codex%2Fpreview']);
+  } finally { w.close(); }
+});
+
+test('equipment that appeared during the page boot is reused, and equipment failures stay optional', async () => {
+  const { run, w, warnings } = equipment(PAGE);
+  try {
+    w.__pageBoot = Promise.resolve().then(() => { w.gh = { load() {} }; });
+    await run('main', async () => { throw new Error('should not load twice'); });
+    assert.deepEqual(warnings, []);
+    delete w.gh;
+    await run('main', async () => { throw new Error('offline'); });
+    assert.equal(warnings.length, 1);
+    assert.equal(w.document.getElementById('x').textContent, 'x', 'the page remains intact');
+  } finally { w.close(); }
+});
+
+test('runtime equipment guards honor opt-out and an existing FAB without loading dependencies', async () => {
+  for (const html of [PAGE.replace('<html>', '<html data-no-fab>'),
+    PAGE.replace('<body>', '<body data-no-fab>'),
+    PAGE.replace('<body>', '<body><div x-data="fab()"></div>')]) {
+    const { run, w } = equipment(html);
+    try { await run('main', async () => assert.fail('equipment was already supplied or declined')); }
+    finally { w.close(); }
+  }
+});
+
+test('a failed Look fetch still leaves the page and optional equipment boot in place', async () => {
+  const { withLook } = build({});
+  const out = await withLook(PAGE, 'steps=W10', 'main', true);
+  assert.ok(out.includes('window.page = 1'));
+  assert.ok(out.includes('lookEquipment("main")'));
+  assert.ok(!out.includes('window.Look ='));
 });

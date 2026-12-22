@@ -1,11 +1,14 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WebTools.Desktop;
 
 public sealed class UserSettings
 {
     public string RepositoriesRoot { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "gh");
+    [JsonIgnore]
+    public string PrivateRepositoryPath => KnownFolders.RepositoryPath(RepositoriesRoot, "web-tools-private");
     public string WebUrl { get; set; } = NavigationPolicy.AppUrl;
     public DateTimeOffset SeenThrough { get; set; } = DateTimeOffset.UtcNow.AddDays(-1);
     public double Width { get; set; } = 1440;

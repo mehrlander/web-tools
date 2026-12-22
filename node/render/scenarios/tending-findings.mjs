@@ -14,7 +14,7 @@ export default async (page) => {
   const scroll = process.env.TENDING_SCROLL || '';
 
   // A token the shim does not check: the view only needs to believe it has one.
-  await page.evaluate((tab) => { window.TOKEN = 'FAKE'; window.__shell.goTending({ tab }); }, tab);
+  await page.evaluate((tab) => { window.TOKEN = 'FAKE'; window.__app.goTending({ tab }); }, tab);
   await page.waitForFunction(() => {
     const el = document.querySelector('[x-data="tending()"]');
     const d = el && window.Alpine.$data(el);

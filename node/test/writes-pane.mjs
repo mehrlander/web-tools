@@ -83,8 +83,8 @@ check(await page.evaluate(() => !!window.WriteKinds), 'the classifier kit is on 
 // From the pill, the way a reader arrives. A pill with no arm renders and does
 // nothing, which is the failure this reaches and a unit test does not.
 await page.getByRole('tab', { name: 'Writes' }).click();
-await page.waitForFunction(() => window.__shell?.view === 'writes', null, { timeout: 10000 }).catch(() => {});
-check(await page.evaluate(() => window.__shell?.view === 'writes'), 'the pill arms: tapping it routes the shell');
+await page.waitForFunction(() => window.__app?.view === 'writes', null, { timeout: 10000 }).catch(() => {});
+check(await page.evaluate(() => window.__app?.view === 'writes'), 'the pill arms: tapping it routes the shell');
 check(page.url().includes('view=writes'), 'and stamps the URL, so the pane has an address: ' + page.url().split('?')[1]);
 
 const d = await page.evaluateHandle(() => window.Alpine.$data(document.querySelector('[x-data*="estate"]')));

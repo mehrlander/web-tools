@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { STORE_ROOT, UNIT_SHOTS, pageShot } from '../build/shot-store.mjs';
 import { STORES } from '../build/ui-recipes.mjs';
 
@@ -26,7 +26,9 @@ test('this repository tracks no screenshot folder', () => {
 });
 
 test('every screenshot writer aims at the private store', () => {
-  assert.equal(path.basename(STORE_ROOT), 'web-tools-private');
+  assert.ok(path.basename(STORE_ROOT) === 'web-tools-private'
+    || path.basename(STORE_ROOT) === 'web-tools-private-main'
+    || path.basename(STORE_ROOT) === 'main' && path.basename(path.dirname(STORE_ROOT)) === 'web-tools-private');
   for (const s of STORES) assert.ok(s.thumbs.startsWith(STORE_ROOT + path.sep), `${s.name} units' shots go to ${s.thumbs}`);
   assert.match(src('node/build/pages-shots.mjs'), /path\.join\(STORE_ROOT, pageShot\(src\)\)/, 'pages-shots writes each page shot into the store');
   assert.match(src('node/build/component-shots.mjs'), /const OUT = path\.join\(STORE_ROOT, UNIT_SHOTS\)/, 'component-shots writes into the store');

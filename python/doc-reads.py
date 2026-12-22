@@ -40,7 +40,7 @@ from the records, so it belongs in the store, never in a public repo; the
 Lenovo daemon refreshes it there daily (web-tools-private
 sessions/tools/doc_reads.py).
 """
-import argparse, json, posixpath, re, shlex, subprocess, sys, threading, time
+import argparse, hashlib, json, os, posixpath, re, shlex, shutil, subprocess, sys, threading, time
 from collections import defaultdict
 from datetime import date
 
@@ -52,17 +52,58 @@ SEGMENT = re.compile(r'&&|\|\||;|\||\n')
 HEREDOC = re.compile(r'''<<-?\s*(['"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)''', re.S)
 MD = re.compile(r'''[^\s'"`<>|;&(){}=]+\.md\b''')
 
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+_SUBPROCESS_KW = {'creationflags': NO_WINDOW} if os.name == 'nt' and NO_WINDOW else {}
+GIT_RETRIES = 3
+GIT_RETRY_DELAY = 1.0
+
+
+def _find_git_bin():
+    """Prefer mingw64/mingw32 git.exe on Windows to bypass the cmd/git.exe shim."""
+    if os.name == 'nt':
+        candidates = [r'C:\Program Files\Git\mingw64\bin\git.exe']
+        which = shutil.which('git')
+        if which:
+            base = os.path.dirname(os.path.dirname(os.path.realpath(which)))
+            candidates.extend([
+                os.path.join(base, 'mingw64', 'bin', 'git.exe'),
+                os.path.join(base, 'mingw32', 'bin', 'git.exe'),
+            ])
+        for cand in candidates:
+            if os.path.isfile(cand):
+                return cand
+    return 'git'
+
+
+GIT_BIN = _find_git_bin()
+GIT_PREFIX = [GIT_BIN, '--no-optional-locks', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false']
+
+
+def _format_returncode(rc):
+    """Format an exit code, appending 32-bit unsigned hex for negative or NTSTATUS values."""
+    if rc < 0 or rc > 0xFFFF:
+        return f'{rc} (0x{rc & 0xFFFFFFFF:08X})'
+    return str(rc)
+
 
 def git(repo, *args):
-    r = subprocess.run(['git', '-C', repo, *args], capture_output=True)
-    if r.returncode:
-        sys.exit(f"git -C {repo} {' '.join(args)}: {r.stderr.decode()[:400]}")
-    return r.stdout.decode('utf-8', 'replace')
+    """Run a read-only Git command, retrying transient failures and reporting exit codes."""
+    cmd = [*GIT_PREFIX, '-C', repo, *args]
+    for attempt in range(1, GIT_RETRIES + 1):
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, **_SUBPROCESS_KW)
+        if r.returncode == 0:
+            return r.stdout.decode('utf-8', 'replace')
+        if attempt < GIT_RETRIES:
+            time.sleep(GIT_RETRY_DELAY * attempt)
+    err = r.stderr.decode('utf-8', 'replace').strip()
+    detail = err[:400] if err else '(empty stderr)'
+    sys.exit(f"git -C {repo} {' '.join(args)} (rc={_format_returncode(r.returncode)}): {detail}")
 
 
 def shown(repo, ref, path):
     """One file's text at a ref, or None where the ref has no such file."""
-    r = subprocess.run(['git', '-C', repo, 'show', f'{ref}:{path}'], capture_output=True)
+    r = subprocess.run([*GIT_PREFIX, '-C', repo, 'show', f'{ref}:{path}'],
+                       stdin=subprocess.DEVNULL, capture_output=True, **_SUBPROCESS_KW)
     return r.stdout.decode('utf-8', 'replace') if r.returncode == 0 else None
 
 
@@ -280,11 +321,62 @@ def in_context(repos, rec):
     return out
 
 
+class ShardError(Exception):
+    pass
+
+
+def assemble(head, read):
+    """The full record of a sharded head (format "sharded/1"), its shards read
+    through `read(path)` -> bytes or None; any other record as read. Mirrors
+    web-tools-private sessions/tools/shards.py (assemble_state, apply_ops,
+    full_record), which owns the format."""
+    if not (isinstance(head, dict) and head.get('format') == 'sharded/1'
+            and isinstance(head.get('shards'), list)):
+        return head
+    state = {}
+    for entry in head['shards']:
+        raw = read(entry['path'])
+        if raw is None:
+            raise ShardError(f"missing shard {entry['path']}")
+        if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+            raise ShardError(f"shard {entry['path']} does not match its sha256")
+        for field, ops in json.loads(raw.decode('utf-8'))['ops'].items():
+            rows = state.setdefault(field, [])
+            for op in ops:
+                at, n = op['at'], op['del']
+                if at < 0 or at + n > len(rows):
+                    raise ShardError(f'op out of range on {field}: at {at} del {n} of {len(rows)}')
+                rows[at:at + n] = op['rows']
+    return {k: head[k] if k in head else state.get(k, []) for k in head['keys']}
+
+
+def shard_reader(store, ref):
+    """Paths at `ref` through a second `cat-file --batch`, opened on first use:
+    the records' batch is already fed in one stream."""
+    proc = None
+
+    def read(path):
+        nonlocal proc
+        if proc is None:
+            proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, **_SUBPROCESS_KW)
+        proc.stdin.write(f'{ref}:{path}\n'.encode())
+        proc.stdin.flush()
+        header = proc.stdout.readline()
+        if header.endswith(b'missing\n'):
+            return None
+        body = proc.stdout.read(int(header.split()[2]))
+        proc.stdout.read(1)
+        return body
+    read.close = lambda: proc and (proc.stdin.close(), proc.wait())
+    return read
+
+
 def records(store, ref):
     paths = [p for p in git(store, 'ls-tree', '-r', '--name-only', ref, 'sessions').split('\n')
              if RECORD.match(p)]
-    proc = subprocess.Popen(['git', '-C', store, 'cat-file', '--batch'],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, **_SUBPROCESS_KW)
 
     # Fed from a thread, as python/doc-growth.py does: the batch outgrows a
     # pipe buffer long before it ends.
@@ -292,15 +384,19 @@ def records(store, ref):
         proc.stdin.write(''.join(f'{ref}:{p}\n' for p in paths).encode())
         proc.stdin.close()
     threading.Thread(target=feed, daemon=True).start()
+    shards = shard_reader(store, ref)
     for p in paths:
         header = proc.stdout.readline().split()
         body = proc.stdout.read(int(header[2]))
         proc.stdout.read(1)
         try:
-            yield json.loads(body)
-        except ValueError:
-            print(f'skipped unreadable record {p}', file=sys.stderr)
+            rec = assemble(json.loads(body), shards)
+        except (ValueError, ShardError) as e:
+            print(f'skipped unreadable record {p}: {e}', file=sys.stderr)
+            continue
+        yield rec
     proc.wait()
+    shards.close()
 
 
 def main():
@@ -357,4 +453,5 @@ def main():
     print(f'{a.out}: {n} sessions, {first}..{max(days)}')
 
 
-main()
+if __name__ == '__main__':
+    main()

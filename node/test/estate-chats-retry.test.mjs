@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — the Chats pane's loader must attempt ONCE.
+// alpineComponents/chats-view.js — the Chats pane's loader must attempt ONCE.
 //
 // This pins a fault that shipped and froze a phone. The pane is driven by
 // `x-effect="tab === 'chats' && authed && loadChats()"`, and the loader writes
@@ -16,7 +16,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
 const CHATS = 'me/chats';
@@ -75,7 +75,7 @@ const shell = {
   goChats() { this.view = 'chats'; },
   goLists() { this.view = 'lists'; },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -84,13 +84,17 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/chat-archive.js',
   'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/chats-view.js',
 ]);
-const data = Alpine.$data(window.document.getElementById('es'));
+const estate = Alpine.$data(window.document.getElementById('es'));
+// The pane is its own component, mounted inside the estate.
+const data = await until(() => Alpine.$data(window.document.querySelector('[x-data^="chatsView"]')), 'the Chats pane mounts');
 
 test('chats is an Activity sub-tab and resolves its own view key', () => {
   shell.view = 'chats';
-  assert.equal(data.tab, 'chats');
-  assert.equal(data.isActivityTab, true);
+  assert.equal(estate.tab, 'chats');
+  assert.equal(estate.isActivityTab, true);
+  assert.equal(data.tab, 'chats', 'and the pane reads it from the estate');
 });
 
 test('a failing load is attempted once, however often the loader is re-entered', async () => {

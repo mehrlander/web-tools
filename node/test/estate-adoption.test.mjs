@@ -20,7 +20,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const CACHE = {
   generatedAt: '2026-08-03T12:00:00Z',
@@ -55,11 +55,11 @@ class FakeGH {
 }
 
 const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
 };
@@ -67,42 +67,44 @@ window.__shell = {
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+// The Repos grid is its own component, mounted inside the estate.
+const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 data.readAdoption(CACHE);
 
 test('a scope is either the repo telling its own story, or pointing at where it told it', () => {
-  assert.equal(data.scopeIsFile('docs/SCOPE.md'), true);
-  assert.equal(data.scopeIsFile('projects/x/SCOPE.md'), true);
-  assert.equal(data.scopeIsFile('A private orchestration base. Holds content, not conventions.'), false);
-  assert.equal(data.scopeText({ scope: 'A private base.' }), 'A private base.');
-  assert.equal(data.scopeText({ scope: 'docs/SCOPE.md' }), '', 'a file pointer is not inline text');
-  assert.equal(data.scopeFile({ scope: 'docs/SCOPE.md' }), 'docs/SCOPE.md');
-  assert.equal(data.scopeFile({ scope: 'A private base.' }), '', 'prose is not a path');
-  assert.equal(data.scopeFileGh({ repo: 'me/x', scope: 'docs/SCOPE.md' }),
+  assert.equal(repos.scopeIsFile('docs/SCOPE.md'), true);
+  assert.equal(repos.scopeIsFile('projects/x/SCOPE.md'), true);
+  assert.equal(repos.scopeIsFile('A private orchestration base. Holds content, not conventions.'), false);
+  assert.equal(repos.scopeText({ scope: 'A private base.' }), 'A private base.');
+  assert.equal(repos.scopeText({ scope: 'docs/SCOPE.md' }), '', 'a file pointer is not inline text');
+  assert.equal(repos.scopeFile({ scope: 'docs/SCOPE.md' }), 'docs/SCOPE.md');
+  assert.equal(repos.scopeFile({ scope: 'A private base.' }), '', 'prose is not a path');
+  assert.equal(repos.scopeFileGh({ repo: 'me/x', scope: 'docs/SCOPE.md' }),
     'https://github.com/me/x/blob/HEAD/docs/SCOPE.md');
 });
 
 test('a scope is a file only when the whole string is the path, and padding is trimmed', () => {
-  assert.equal(data.scopeIsFile('See the notes in docs/SCOPE.md'), false);
-  assert.equal(data.scopeText({ scope: 'See the notes in docs/SCOPE.md' }), 'See the notes in docs/SCOPE.md');
-  assert.equal(data.scopeFile({ scope: 'See the notes in docs/SCOPE.md' }), '');
-  assert.equal(data.scopeIsFile(' docs/SCOPE.md '), true);
-  assert.equal(data.scopeFile({ scope: ' docs/SCOPE.md ' }), 'docs/SCOPE.md');
+  assert.equal(repos.scopeIsFile('See the notes in docs/SCOPE.md'), false);
+  assert.equal(repos.scopeText({ scope: 'See the notes in docs/SCOPE.md' }), 'See the notes in docs/SCOPE.md');
+  assert.equal(repos.scopeFile({ scope: 'See the notes in docs/SCOPE.md' }), '');
+  assert.equal(repos.scopeIsFile(' docs/SCOPE.md '), true);
+  assert.equal(repos.scopeFile({ scope: ' docs/SCOPE.md ' }), 'docs/SCOPE.md');
 });
 
 test('the grade comes out of the cache, with no reads of its own', () => {
-  const a = data.adopt({ repo: 'me/aligned' });
+  const a = repos.adopt({ repo: 'me/aligned' });
   assert.ok(a, 'no row for a graded repo');
   assert.equal(a.verdict, 'aligned');
   assert.equal(a.scope, 'A private base. Holds content, not conventions.');
-  assert.match(data.verdictCls(a), /^badge-/);
-  assert.equal(data.scopeFile(data.adopt({ repo: 'me/bare' })), 'docs/SCOPE.md');
+  assert.match(repos.verdictCls(a), /^badge-/);
+  assert.equal(repos.scopeFile(repos.adopt({ repo: 'me/bare' })), 'docs/SCOPE.md');
 });
 
 test('the chips show every check, including the failing ones', () => {
-  const chips = data.adoptChips({ repo: 'me/bare' });
+  const chips = repos.adoptChips({ repo: 'me/bare' });
   assert.deepEqual([...chips].map(c => c.label), ['marketplace', 'plugins', 'conventions', 'config']);
   // A failing check is the next step, which is why it stays visible rather than
   // collapsing into a score.
@@ -112,8 +114,8 @@ test('the chips show every check, including the failing ones', () => {
 });
 
 test('the hub carries a role, not a grade', () => {
-  assert.equal(data.adopt({ repo: 'me/hub' }).role, 'hub');
-  assert.deepEqual([...data.adoptChips({ repo: 'me/hub' })], [],
+  assert.equal(repos.adopt({ repo: 'me/hub' }).role, 'hub');
+  assert.deepEqual([...repos.adoptChips({ repo: 'me/hub' })], [],
     'grading the hub against its own set says nothing');
 });
 
@@ -122,16 +124,16 @@ test('ungraded is not the same as failing', () => {
   // all, must both claim nothing. Rendering them as four failing checks would
   // report a cold cache as an estate that has adopted nothing.
   for (const repo of ['me/ungraded', 'me/never-heard-of']) {
-    assert.equal(data.adopt({ repo }), null, repo);
-    assert.deepEqual([...data.adoptChips({ repo })], [], repo);
-    assert.equal(data.scopeOf({ repo }), '', repo);
+    assert.equal(repos.adopt({ repo }), null, repo);
+    assert.deepEqual([...repos.adoptChips({ repo })], [], repo);
+    assert.equal(repos.scopeOf({ repo }), '', repo);
   }
 });
 
 test('a cache with no repos leaves every card silent rather than red', () => {
   data.readAdoption({ repos: {} });
   assert.deepEqual({ ...data.adoptRows }, {});
-  assert.equal(data.adopt({ repo: 'me/aligned' }), null);
+  assert.equal(repos.adopt({ repo: 'me/aligned' }), null);
   data.readAdoption(CACHE);
 });
 

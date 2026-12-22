@@ -55,7 +55,7 @@ const shell = {
   refreshSessions(){ calls.push('sessions'); },
   refreshConfigs(){ calls.push('configs'); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -132,7 +132,7 @@ test('nothing on the heading escalates, because nothing here is behind', () => {
 // ── The wiring, read out of the shell ──────────────────────────────────────
 // The view names a shell method by string, since the shell is not up when the
 // component registers. That is the right call and it is also unchecked at
-// runtime: `window.__shell?.[name]?.()` on a name nobody defines is a silent
+// runtime: `window.__app?.[name]?.()` on a name nobody defines is a silent
 // no-op behind an enabled button. So the name is checked here instead.
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const viewSrc = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
@@ -179,11 +179,12 @@ test('the group runs both crawls, and each is forced', () => {
 
 test('a cache row draws the views that declare a read of it', async () => {
   await data.loadRouteReads();
-  // Both directions on one relation. Repos declares configs, so configs draws
-  // Repos; anything the manifest does not name draws nothing at all.
-  assert.ok(data.routeReads.repos.includes('configs'), 'the manifest parsed no reads for Repos');
-  assert.ok(data.feedsOf('configs').includes('repos'));
-  assert.ok(data.feedsOf('sessions').includes('search'));
+  // Both directions on one relation. The Map declares configs (its Reach ›
+  // Estate grid, the Repos view until 2026-12-16), so configs draws the Map;
+  // anything the manifest does not name draws nothing at all.
+  assert.ok(data.routeReads.map.includes('configs'), 'the manifest parsed no reads for the Map');
+  assert.ok(data.feedsOf('configs').includes('map'));
+  assert.ok(data.feedsOf('sessions').includes('sessions'));
   // Joined, not deep-compared, for the reason the fold assertion above states:
   // Alpine hands these back through a reactive proxy, which fails deepEqual on
   // the prototype while reporting the values as identical.

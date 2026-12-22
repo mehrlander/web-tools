@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { makeShell, page, BASE_ICON, BASE_TOUCH_ICON, BASE_MOBILE_TITLE } from './shell.mjs';
 
 const toss = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');

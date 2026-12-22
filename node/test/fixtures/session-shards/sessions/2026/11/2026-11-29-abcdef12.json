@@ -1,0 +1,61 @@
+{
+  "schema": 18,
+  "session_id": "abcdef12-0000-0000-0000-000000000000",
+  "short": "abcdef12",
+  "day": "2026-11-29",
+  "started": "2026-11-29T00:00:00Z",
+  "ended": "2026-11-29T00:00:09Z",
+  "exchanges": 2,
+  "calls_total": 4,
+  "not_kept": {},
+  "format": "sharded/1",
+  "keys": [
+    "schema",
+    "session_id",
+    "short",
+    "day",
+    "started",
+    "ended",
+    "exchanges",
+    "prompts",
+    "calls_total",
+    "calls",
+    "replies",
+    "not_kept",
+    "thinking"
+  ],
+  "shards": [
+    {
+      "seq": 1,
+      "path": "sessions/shards/2026/11/2026-11-29-abcdef12/0001.json",
+      "level": 0,
+      "rows": 5,
+      "bytes": 497,
+      "sha256": "f887b4074ccf4c4f58e88f6147d2200ffe91606683acff03153ffd2202b7ba44",
+      "first": "2026-11-29T00:00:00.000Z",
+      "last": "2026-11-29T00:00:04.000Z"
+    },
+    {
+      "seq": 2,
+      "path": "sessions/shards/2026/11/2026-11-29-abcdef12/0002.json",
+      "level": 0,
+      "rows": 2,
+      "bytes": 291,
+      "sha256": "0c9e85ef56fe30f4eb69dba4e2cb88cb50c82277595731d9876f18b74e104783",
+      "first": "2026-11-29T00:00:05.000Z",
+      "last": "2026-11-29T00:00:06.000Z"
+    },
+    {
+      "seq": 3,
+      "path": "sessions/shards/2026/11/2026-11-29-abcdef12/0003.json",
+      "level": 0,
+      "rows": 4,
+      "bytes": 494,
+      "sha256": "88f294855aeff0529644785b2e9432d99dbdc550e72dcc93741bb6c2492249c8",
+      "first": "2026-11-29T00:00:02.000Z",
+      "last": "2026-11-29T00:00:09.000Z"
+    }
+  ],
+  "record_sha256": "122de9c81c411182080a622a495c8f5b94f26ee0c8a6f17b301ff9e19ee280fb",
+  "record_bytes": 1262
+}

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, parseCsvLine } from '../build/registries-load.mjs';
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'icon-families.csv'), 'utf8'));

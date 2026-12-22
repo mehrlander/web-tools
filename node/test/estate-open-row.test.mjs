@@ -36,7 +36,7 @@ const shell = {
   menuStyle: () => 'left:-9999px;top:-9999px',
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
 };
-window.__shell = shell;
+window.__app = shell;
 deckGeometry(window);
 window.gh = { load: async () => {} };
 

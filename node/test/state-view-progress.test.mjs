@@ -39,7 +39,7 @@ const shell = {
   configRefreshing: false, activityRefreshing: false, sessionsRefreshing: false,
   crawlProgress: { configs: null, activity: null, sessions: null },
 };
-window.__shell = shell;
+window.__app = shell;
 // The drawn row is read from the DOM, and the shell is not reactive, so the
 // running crawl is set before Alpine starts.
 shell.activityRefreshing = true;

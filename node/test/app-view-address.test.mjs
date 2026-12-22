@@ -19,7 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { makeShell } from './shell.mjs';
 
 const shell = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
@@ -75,7 +75,8 @@ test('a self that is a function is read as one, and a boolean still works', () =
 test('?app= implies its own view, or it would never dispatch', () => {
   // routeFromUrl keys on url.view. A short address names no view, so parseUrl
   // supplies it; without this the whole form is inert and lands on the estate.
-  assert.match(shell, /view: p\.get\('view'\) \|\| \(p\.has\('app'\) \? 'app' : null\)/,
+  // ?app= wins over a view= beside it, which is the view's own (appQueryOn).
+  assert.match(shell, /view: p\.has\('app'\) \? 'app' : p\.get\('view'\) \|\| null/,
     'parseUrl must read ?app= as view=app');
   // And the gate that decides an address is an address at all.
   assert.match(shell, /!p\.has\('repo'\) && !p\.has\('file'\) && !p\.has\('view'\) && !p\.has\('app'\)/,
@@ -88,15 +89,15 @@ test('a slug waits for the crawl it can only be resolved against', () => {
   // the slug branch on purpose: every other address still routes at first
   // paint. A test that only checked "await appViewsReady appears somewhere"
   // would pass if the wait were hoisted to the top and slowed every open.
-  const slugBranch = appViewFromUrlSource().match(/if \(!addr\) \{([\s\S]*?)\n {6}\}/);
-  assert.ok(slugBranch, 'the slug branch of appViewFromUrl was not found');
-  assert.match(slugBranch[1], /await this\.appViewsReady/,
-    'the slug lookup must await the crawl');
-  assert.match(slugBranch[1], /this\.appViews\.find\(v => v\.slug === url\.app\)/,
-    'the slug resolves against the collected app views');
+  assert.match(appViewFromUrlSource(), /if \(url\.app && !\(window\.RepoAddress && window\.RepoAddress\.parse\(url\.app\)\)\) await this\.appViewsReady;\n\s*return this\.appViewIn\(url, this\.appViews\);/,
+    'only the slug form awaits the crawl, then resolves against the collected app views');
+  const slugBranch = appViewInSource().match(/if \(!addr\) \{([\s\S]*?)\n {6}\}/);
+  assert.ok(slugBranch, 'the slug branch of appViewIn was not found');
+  assert.match(slugBranch[1], /views\.find\(v => v\.slug === \(at < 0 \? url\.app : url\.app\.slice\(0, at\)\)\)/,
+    'the slug, up to any @<ref>, resolves against the list it is handed');
   // And the promise has to be held, not dropped, or the await never settles
   // against anything real.
-  assert.match(shell, /this\.appViewsReady = this\.loadEstateSidebar\(\)/,
+  assert.match(shell, /this\.appViewsReady = this\.asJob\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
     'loadEstateSidebar must be held as appViewsReady');
   assert.match(shell, /appViewsReady: Promise\.resolve\(\)/,
     'appViewsReady needs a resolved default so a pre-init caller awaits nothing');
@@ -105,15 +106,15 @@ test('a slug waits for the crawl it can only be resolved against', () => {
 test('a slug naming nothing lands somewhere real', () => {
   // A link that silently resolves to an empty frame is worse than one that
   // resolves to the front door.
-  assert.match(appRoute, /if \(v\) this\.goAppView\(v\); else this\.goDashboard\(\);/,
+  assert.match(appRoute, /if \(v\) this\.goAppView\(v\); else \{ if \(this\._bootRouting\) this\.appView = null; this\.goDashboard\(\); \}/,
     'an unresolved app view must fall back to the estate');
 });
 
 test('the slug is what gets written back, when there is one', () => {
   // A short link that is only ever READ becomes the long one the moment the
   // reader touches anything, which is not an address anybody can keep.
-  assert.match(appRoute, /if \(this\.appView\.slug\) \{ p\.set\('app', this\.appView\.slug\); return; \}/,
-    'stamp must emit ?app=<slug> and stop there');
+  assert.match(appRoute, /if \(this\.appView\.slug\) \{\s*const v = this\.appView;\s*p\.set\('app', v\.slug \+ \(v\.pinned \? [^\n]*\);\s*return;\s*\}/,
+    'stamp must emit ?app=<slug>, with the ref of a pinned view after it, and stop there');
 });
 
 test('the promoting repo is where a slug is declared', () => {
@@ -125,7 +126,7 @@ test('the subject query rides the toss address, captured not read live', () => {
   // v.query holds what was captured when the address arrived. A LIVE read here
   // would hand the next app view the fragment belonging to the one before it,
   // which is bug two below.
-  assert.match(shell, /const q = v\.query \|\| '';/,
+  assert.match(shell, /const q = \(v\.query \|\| ''\)\.split\('&'\)/,
     'appViewUrl must read only the captured query');
   assert.match(shell, /\(q \? '\?' \+ q : ''\)/,
     'the subject params ride as a ?query on the addressed path');
@@ -235,12 +236,21 @@ test('the shell and a framed app already collide in the query, two ways', () => 
   assert.deepEqual(byRoute, ['col', 'find', 'tab', 'view'],
     'the route table\'s own collisions moved; re-read the rule in url-params.js ' +
     'before concluding that non-conflicting names would have been fine');
-  assert.deepEqual(byOther, ['q'],
+  // Since 2026-12-04 the shell writes ?dock= (the dock beside the view)
+  // outside the route table, as it writes ?header=. A framed budget-drs reads
+  // its own dock key from the fragment. Under the split namespaces the two
+  // keys do not conflict; under one namespace they would.
+  assert.deepEqual(byOther, ['dock', 'q'],
     'a component outside the route table claims a different key now; this is the ' +
     'class a reserved-name convention cannot see, which is why the namespaces are split');
 });
 
 // appViewFromUrl's body, for the branch assertions above.
+function appViewInSource() {
+  const at = shell.indexOf('  appViewIn(url, views){');
+  assert.ok(at > 0, 'appViewIn was not found');
+  return shell.slice(at, shell.indexOf('\n  },', at));
+}
 function appViewFromUrlSource() {
   const at = shell.indexOf('  async appViewFromUrl(url){');
   assert.ok(at > 0, 'appViewFromUrl was not found');
@@ -276,7 +286,7 @@ test('a slug that misses refreshes the cache once and asks again', () => {
     'immediately when one is running, so awaiting it would prove nothing');
   assert.ok(open.lastIndexOf('appViewFromUrl') > open.indexOf('_slugRefetched'),
     'the retry has to re-resolve AFTER the refresh, not reuse the first answer');
-  assert.match(open, /if \(v\) this\.goAppView\(v\); else this\.goDashboard\(\)/,
+  assert.match(open, /if \(v\) this\.goAppView\(v\); else \{ if \(this\._bootRouting\) this\.appView = null; this\.goDashboard\(\); \}/,
     'a genuinely dead slug still lands on the estate rather than an empty frame');
 });
 
@@ -304,4 +314,34 @@ test('a restoring syncUrl consumes _nextHash, so the next one does not replay th
   app._restoring = false;
   app.syncUrl();
   assert.ok(!loc.hash.includes('data=budget') && !String(app._nextHash ?? '').includes('data=budget'));
+});
+
+// ── A remembered view is seated before the boot's reads ──────────────────────
+test('seatAppView seats a remembered slug, and the route then resolves the same frame address', () => {
+  // The frame is keyed on its address, so the seated view and the routed one
+  // must produce the same appViewUrl or the frame loads twice.
+  const kept = globalThis.localStorage;
+  const mem = {};
+  globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  try {
+    const { shell: app } = makeShell({ browserStore: { repo: '' } });
+    const views = [{ repo: 'me/drs', ref: '', path: 'app.html', slug: 'drs', query: '', key: 'me/drs:app.html',
+                     label: 'DRS', icon: 'ph-x', order: 0, declaredBy: 'me/drs', fullApp: true, extra: 'not kept' }];
+    app.saveAppViewHint(views);
+    assert.equal(JSON.parse(mem['wt:appViews'])[0].extra, undefined, 'only the fields a view needs are kept');
+
+    app.seatAppView({ view: 'app', app: 'drs' });
+    assert.equal(app.appView?.key, 'me/drs:app.html', 'the slug is seated from the remembered list');
+    const seated = app.appViewUrl;
+
+    app.appViews = views;
+    const routed = app.appViewIn({ view: 'app', app: 'drs' }, app.appViews);
+    if (!routed.query) routed.query = app.subjectParamsFor({});
+    app.appView = routed;
+    assert.equal(app.appViewUrl, seated, 'the routed view frames at the address the seated one did');
+
+    app.appView = null;
+    app.seatAppView({ view: 'app', app: 'unknown' });
+    assert.equal(app.appView, null, 'a slug the hint does not know seats nothing');
+  } finally { globalThis.localStorage = kept; }
 });

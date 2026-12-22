@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-sessions-cache.js'), 'utf8');
 // The title join parses the export through the shared CSV kit, so the fixture
@@ -31,6 +31,43 @@ function load() {
 }
 
 const S = load();
+
+test('local evidence metadata survives the cache without presenting missing usage as zero', () => {
+  const r = { schema: 2, format: 'local-conversation/2', short: 'local123', assistant: 'codex', kind: 'subagent',
+    parent: { session_id: 'native', short: 'parent123' }, capture: { state: 'partial', gaps: ['Missing rollout'] },
+    models: ['model-a'], usage: { state: 'unavailable', scope: 'request-traffic', ledger_records: 0 },
+    usage_ledger: [{ data: { native: 'kept in full record' } }] };
+  const row = S.summarize(r, 'blob');
+  for (const key of ['format', 'kind', 'parent', 'capture', 'models', 'usage']) assert.deepEqual(row[key], r[key]);
+  assert.equal(row.tokens, null);
+  assert.equal('usage_ledger' in row, false);
+  assert.ok(S.ROW_V >= 29);
+});
+
+test('local final replies win native order ties and technical prompts do not fill the owner activity rail', () => {
+  const t = '2026-11-24T10:00:00Z';
+  const r = { schema: 2, format: 'local-conversation/2', assistant: 'codex', kind: 'guardian_review', started: t,
+    opening_ask: 'copied parent history', exchanges: 0,
+    prompts: [{ at: t, text: 'copied parent history', ordinal: 0 }],
+    replies: [{ at: t, ordinal: 1, phase: 'commentary', text: 'Checking' },
+      { at: t, ordinal: 2, phase: 'final', text: 'Final verdict' }] };
+  const row = S.summarize(r, 'blob');
+  assert.equal(row.reply, 'Final verdict');
+  assert.equal(row.ask, 'Approval review');
+  assert.equal(row.askAt, '');
+  assert.equal(row.exchanges, 0);
+  assert.deepEqual(row.beats, []);
+  assert.ok(!JSON.stringify(row.turns).includes('copied parent history'));
+});
+
+test('local schema 2 does not inherit Claude schema 2 command truncation assumptions', () => {
+  const path = 'docs/local.md';
+  const cmd = 'cat ' + 'x'.repeat(200 - 5 - path.length) + ' ' + path;
+  assert.equal(cmd.length, 200);
+  const r = { schema: 2, repos: [{ name: 'web-tools' }], calls: [{ name: 'Bash', arg: cmd }] };
+  assert.deepEqual(S.shellDocsOf(r), {});
+  assert.deepEqual(S.shellDocsOf({ ...r, format: 'local-conversation/2' }), { 'web-tools/docs/local.md': 1 });
+});
 
 test('local provider metadata and native title survive title-export joins', () => {
   const row = S.summarize({ schema: 5, short: 'abc12345', assistant: 'codex', engine: 'codex',
@@ -167,6 +204,29 @@ test('summarize marks a session another session launched, from its first prompt 
   // The flag survives the fold that strips the prose from a stored row.
   assert.equal(S.leanRow(seeded).launched, true);
   assert.ok(S.ROW_V >= 26, 'a new field reaches the stored rows only through a version bump');
+});
+
+// The sessions this one started. The child's record cannot name its parent, so
+// the parent's create_session call is the edge: its input gives the title and
+// tags, its result the id the platform assigned. The Standing sessions page
+// finds the standing sessions and their workers from this field alone.
+test('summarize lists the sessions a record started, from its create_session calls', () => {
+  const call = (name, input, body) => ({ at: '2026-11-26T06:00:53Z', name, input, body });
+  const started = S.summarize(record({ calls: [
+    call('mcp__claude-code-remote__create_session', { title: '🎙️ Sessions', tags: ['program-session', 'program:sessions'] },
+      '{"ccr":{"id":"session_01Ug8CX9xPk1ZyngCSXmxb2a", "title":"🎙️ Sessions"}}'),
+    call('mcp__claude-code-remote__create_session', { title: 'worker' }, '{"ccr":{"id":"session_01ABC"}}'),
+    // Refused, or cut before the id: no edge rather than a guessed one.
+    call('mcp__claude-code-remote__create_session', { title: 'refused' }, 'Error: permission denied'),
+    call('mcp__claude-code-remote__send_message', { session_id: 'session_01XYZ' }, '{"status":"delivered"}'),
+  ] }), 'x');
+  assert.deepEqual(started.spawned, [
+    ['session_01Ug8CX9xPk1ZyngCSXmxb2a', '🎙️ Sessions', ['program-session', 'program:sessions'], '2026-11-26T06:00:53Z'],
+    ['session_01ABC', 'worker', [], '2026-11-26T06:00:53Z'],
+  ]);
+  assert.equal('spawned' in S.summarize(record(), 'x'), false, 'present only where non-empty');
+  assert.deepEqual(S.leanRow(started).spawned, started.spawned, 'and kept by the stored row');
+  assert.ok(S.ROW_V >= 28);
 });
 
 test('summarize carries each repo position against main, keeping null apart from absent', () => {
@@ -1754,6 +1814,65 @@ test('carriesTopic: the filter takes a topic name or an area', () => {
   assert.ok(S.carriesTopic(A_ROWS[1], ''), 'no filter passes everything');
 });
 
+// ── The Topics tab: items, areas by month, threads, names, inquiries ────────
+const W_ROWS = [
+  { id: 'w1', day: '2026-11-03', topicInquiries: ['topics-view-b7jhda'], topicAgenda: S.topicStretches([
+    { topic: 'Fund 600 ledger', kind: 'new', area: 'Budget DRS', turns: [0, 2], at: '2026-11-03T10:00:00Z', prs: ['budget-drs#5'] },
+    { topic: 'Pill row', kind: 'improve', area: 'App shell', turns: [3, 4], at: '2026-11-03T11:00:00Z', prs: ['web-tools#10'] },
+    { topic: 'fund 600 ledger', kind: 'fix', area: 'Budget DRS', turns: [5, 6], at: '2026-11-03T12:00:00Z', prs: ['budget-drs#6'] },
+    { topic: 'Aside', kind: 'explore', area: 'Other', minor: true, turns: [7, 7] }]) },
+  { id: 'w2', day: '2026-12-01', topicAgenda: S.topicStretches([
+    { topic: 'Pill row', kind: 'fix', area: 'App shell', turns: [0, 1], at: '2026-12-01T09:00:00Z', prs: ['web-tools#10', 'web-tools#11'] }]) },
+  { id: 'w3', day: '2026-12-02', topicInquiries: ['topics-view-b7jhda'], topicAgenda: S.topicStretches([
+    { topic: 'Chip spacing', kind: 'improve', area: 'App shell', turns: [0, 1], at: '2026-12-02T09:00:00Z', prs: ['web-tools#11'] },
+    { topic: 'Decision package memo', kind: 'new', area: 'Budget DRS', turns: [2, 3], at: '2026-12-02T10:00:00Z' }]) },
+];
+
+test('drsSubArea places a Budget DRS topic by the first rule its name matches', () => {
+  assert.equal(S.drsSubArea('Decision package memo'), 'DRS packages');
+  assert.equal(S.drsSubArea('Fund 600 ledger'), 'DRS ledgers and spend');
+  assert.equal(S.drsSubArea('ACFR trends'), 'DRS pensions and ACFR');
+  assert.equal(S.drsSubArea('Zzz'), 'DRS other', 'the last rule takes what no other does');
+  assert.equal(S.DRS_SUB_AREAS.length, 9);
+});
+
+test('topicItems: one item per topic of a session, asides left out, newest first', () => {
+  const items = S.topicItems(W_ROWS);
+  assert.deepEqual(items.map(i => i.key), ['w3|chip spacing', 'w3|decision package memo', 'w2|pill row', 'w1|fund 600 ledger', 'w1|pill row']);
+  const fund = items.find(i => i.key === 'w1|fund 600 ledger');
+  assert.equal(fund.kind, 'new', 'a topic keeps the kind of its first stretch');
+  assert.deepEqual(fund.prs, ['budget-drs#5', 'budget-drs#6'], 'and the pull requests of all its stretches');
+  assert.equal(fund.sub, 'DRS ledgers and spend');
+  assert.equal(items.find(i => i.key === 'w1|pill row').sub, '', 'only Budget DRS topics take a sub-area');
+  assert.deepEqual(fund.inquiries, ['topics-view-b7jhda']);
+});
+
+test('topicAreaMonths counts areas by month, with Budget DRS carrying its draft split', () => {
+  const g = S.topicAreaMonths(S.topicItems(W_ROWS));
+  assert.deepEqual(g.months, ['2026-11', '2026-12']);
+  assert.deepEqual(g.areas.map(a => [a.area, a.total, a.cells]), [['App shell', 3, [1, 2]], ['Budget DRS', 2, [1, 1]]]);
+  assert.deepEqual(g.areas[1].subs.map(x => [x.area, x.total]), [['DRS packages', 1], ['DRS ledgers and spend', 1]], 'ties keep the order of the rules');
+  assert.equal(g.max, 2);
+});
+
+test('topicThreads joins topics of different sessions through shared pull requests, transitively', () => {
+  const [t, ...rest] = S.topicThreads(S.topicItems(W_ROWS));
+  assert.equal(rest.length, 0, 'budget-drs#5 and #6 are one session\'s, so they join nothing');
+  assert.deepEqual(t.items.map(i => i.key), ['w1|pill row', 'w2|pill row', 'w3|chip spacing']);
+  assert.deepEqual(t.prs, ['web-tools#10', 'web-tools#11']);
+  assert.equal(t.sessions, 3);
+  assert.deepEqual([t.first, t.last], ['2026-11-03', '2026-12-02']);
+});
+
+test('recurringTopics and topicInquiries group items across sessions', () => {
+  const items = S.topicItems(W_ROWS);
+  assert.deepEqual(S.recurringTopics(items).map(n => [n.topic, n.sessions]), [['Pill row', 2]]);
+  const [q] = S.topicInquiries(items);
+  assert.equal(q.id, 'topics-view-b7jhda');
+  assert.equal(q.sessions, 2);
+  assert.equal(q.items.length, 4, 'every topic of each session that addressed the inquiry');
+});
+
 // ── Topic status (rollup 3, web-tools-private sessions/topics format 7) ─────
 const STATUS_DOC = { sessions: { s7000001: {
   title: 'T', topics: ['Share sheet', 'Doc wording'],
@@ -1805,4 +1924,64 @@ test('statusMark gives an open topic one mark per waiting party, and none otherw
   assert.equal(S.statusMark({ status: 'open', waits_on: null }).icon, 'ph-hourglass-medium');
   assert.equal(S.statusMark({ status: 'done' }), null);
   assert.equal(S.statusMark(null), null);
+});
+
+// ── The list's slim copy of the rollup, kept by blob sha ────────────────────
+// The Sessions list joins a slim copy (readSlimTopics). Two things can go
+// wrong quietly: a field the join reads is dropped, so rows lose a chip or a
+// status with nothing failing, and the sha key misses, so every open downloads
+// the whole rollup again. Both are pinned here.
+const FULL_ROLLUP = { version: 4, count: 1, sessions: { b8fae678: {
+  day: '2026-12-01', path: 'sessions/topics/2026/12/2026-12-01-b8fae678.json', analyzed_at: '2026-12-02T00:00:00Z',
+  title: 'A title', topics: ['One', 'Two'], turn_count: 4, summary: 'What it did.',
+  engine: 'worker', model: 'flash', prompt_sha: 'abc', switches: 1, returns: 0,
+  agenda: [
+    { topic: 'One', kind: 'new', area: 'App shell', minor: false, turns: [0, 1], at: '2026-12-01T10:00:00Z',
+      state: { glyph: '🟣', name: 'Merged', line: '🟣 **Merged:** it shipped', at: '2026-12-01T10:05:00Z' }, prs: ['web-tools#1'] },
+    { topic: 'Two', kind: 'fix', area: 'Other', minor: true, turns: [2, 3], at: '2026-12-01T11:00:00Z', state: null },
+  ],
+  topic_status: [{ topic: 'Two', status: 'open', waits_on: 'owner', waiting: 'a pick', basis: 'gemini', evidence: 'a long quote' }],
+  inquiries: { 'topics-view-b7jhda': { first: '2026-12-01T10:00:00Z', last: '2026-12-01T10:00:00Z', how: 'named' } },
+} } };
+
+test('slimTopics keeps every field the list join reads, and drops the rest', () => {
+  const S = load();
+  const slim = S.slimTopics(FULL_ROLLUP);
+  const e = slim.sessions.b8fae678;
+  assert.equal(slim.slim, true);
+  assert.equal(e.engine, undefined);
+  assert.equal(e.topic_status[0].evidence, undefined);
+  const row = { id: 'b8fae678' };
+  const [fromFull] = S.withTopics([row], FULL_ROLLUP);
+  fromFull.topicStatus.forEach(x => { x.evidence = ''; });
+  assert.deepEqual(S.withTopics([row], slim), [fromFull],
+    'a row joined from the slim copy equals one joined from the rollup, but for evidence the list never draws');
+  assert.equal(e.path, FULL_ROLLUP.sessions.b8fae678.path, 'the topic card reads the companion by this path');
+  assert.deepEqual(fromFull.topicInquiries, ['topics-view-b7jhda'], 'the inquiries a session addressed reach the row');
+});
+
+test('readSlimTopics downloads a rollup sha once and reads it from the store after', async () => {
+  const S = load();
+  const kept = new Map();
+  const store = {
+    async getMany(shas) { return new Map(shas.filter(s => kept.has(s)).map(s => [s, kept.get(s)])); },
+    async putMany(entries) { for (const [k, v] of entries) kept.set(k, v); },
+    async keep(shas) { for (const k of [...kept.keys()]) if (!shas.has(k)) kept.delete(k); },
+  };
+  let sha = 'sha-1', gets = 0;
+  const gh = {
+    async req(p) { assert.match(p, /^contents\/state\/session-topics\.json\?ref=background$/); return { sha, content: '' }; },
+    async get() { gets++; return { text: JSON.stringify(FULL_ROLLUP) }; },
+  };
+  const first = await S.readSlimTopics(gh, { store });
+  assert.equal(first.how, 'read');
+  const second = await S.readSlimTopics(gh, { store });
+  assert.equal(second.how, 'kept');
+  assert.equal(gets, 1, 'the second open does not download the rollup');
+  assert.deepEqual(second.doc, first.doc);
+  sha = 'sha-2';
+  assert.equal((await S.readSlimTopics(gh, { store })).how, 'read', 'a new rollup sha is read again');
+  assert.deepEqual([...kept.keys()], ['sha-2'], 'only the current sha is kept');
+  const blind = { req: async () => { throw new Error('403'); }, get: gh.get };
+  assert.equal((await S.readSlimTopics(blind, { store })).how, 'whole', 'no sha: slimmed, not kept');
 });

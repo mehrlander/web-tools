@@ -21,6 +21,7 @@ const b64ToBytes = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 function makeGH({ failPuts = 0, lsRows = [{ name: 'todo.json', sha: 'cursha' }] } = {}) {
   const puts = [];
   const reads = [];   // every sha refetch: the opts it was made with
+  const delays = [];
   let failed = 0;
   function GH() {}
   GH.FRESH = { cache: 'no-store' };
@@ -43,8 +44,14 @@ function makeGH({ failPuts = 0, lsRows = [{ name: 'todo.json', sha: 'cursha' }] 
   };
   // save() encodes through gh-api.js's GH.toBase64, which a real GH carries.
   const window = { GH: withBase64(GH) };
-  new Function('window', src)(window);
-  return { gh: new GH(), puts, reads };
+  // Record backoff with fixed jitter, then resume asynchronously without waiting.
+  const timer = (callback, delay) => {
+    delays.push(delay);
+    queueMicrotask(callback);
+  };
+  const math = Object.assign(Object.create(Math), { random: () => 0.5 });
+  new Function('window', 'setTimeout', 'Math', src)(window, timer, math);
+  return { gh: new GH(), puts, reads, delays };
 }
 
 test('saveBytes writes byte-exact content', async () => {
@@ -77,19 +84,22 @@ test('save serializes a non-string value as pretty JSON', async () => {
 });
 
 test('a 409 recovers by refetching the SHA and retrying', async () => {
-  const { gh, puts } = makeGH({ failPuts: 1 });
+  const { gh, puts, reads, delays } = makeGH({ failPuts: 1 });
   await gh.saveBytes('p', new Uint8Array([7]));
   assert.equal(puts.length, 2, 'one failed PUT, one retry');
   assert.equal(puts[1].body.sha, 'cursha', 'retry carries the refetched SHA');
+  assert.equal(reads.length, 1, 'the conflict refetches the SHA once');
+  assert.deepEqual(delays, [], 'the first retry is immediate');
 });
 
 test('a strict save hands a 409 back instead of writing over the newer version', async () => {
-  const { gh, puts, reads } = makeGH({ failPuts: 1 });
+  const { gh, puts, reads, delays } = makeGH({ failPuts: 1 });
   await assert.rejects(gh.save('docs/a.md', 'mine', 'm', { sha: 'readsha', strict: true }),
     (e) => e.status === 409);
   assert.equal(puts.length, 1, 'no second PUT');
   assert.equal(puts[0].body.sha, 'readsha', 'the PUT named the sha the caller read');
   assert.equal(reads.length, 0, 'no sha refetch, which is what the overwrite would have used');
+  assert.deepEqual(delays, [], 'a strict conflict schedules no retry');
 });
 
 test('the instance ref rides the PUT as branch; empty ref stays default', async () => {
@@ -106,19 +116,23 @@ test('the instance ref rides the PUT as branch; empty ref stays default', async 
 test('repeated conflicts keep retrying, backing off, until one lands', async () => {
   // The registry branch takes a commit on every session Stop, so losing the
   // race twice in a row is a normal afternoon, not an error worth surfacing.
-  const { gh, puts } = makeGH({ failPuts: 3 });
+  const { gh, puts, reads, delays } = makeGH({ failPuts: 3 });
   await gh.saveBytes('p', new Uint8Array([7]));
   assert.equal(puts.length, 4, 'three failed PUTs, then success');
+  assert.equal(reads.length, 3, 'each conflict refetches the SHA');
+  assert.deepEqual(delays, [1725, 3725], 'later retries use quadratic backoff and jitter');
 });
 
 test('a branch that never stops conflicting gets a bounded number of attempts', async () => {
-  const { gh, puts } = makeGH({ failPuts: 99 });
+  const { gh, puts, reads, delays } = makeGH({ failPuts: 99 });
   await assert.rejects(() => gh.saveBytes('p', new Uint8Array([7])), /conflict/);
   // Six rather than four since 2026-08-16: the layer under the HTTP cache is
   // GitHub's own read-after-write lag, where the recovery re-read can be
   // answered by a replica that has not seen the commit, and two seconds of
   // patience was not enough to outlast it.
   assert.equal(puts.length, 6, 'gives up after PUT_TRIES attempts');
+  assert.equal(reads.length, 5, 'the final conflict does not refetch the SHA');
+  assert.deepEqual(delays, [1725, 3725, 6525, 10125], 'the final conflict schedules no further delay');
 });
 
 // The sha is 40 characters and the file can be 370 KB. Measured 2026-08-17 off

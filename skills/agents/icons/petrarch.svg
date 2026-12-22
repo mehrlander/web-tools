@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="petrarch agent">
+  <title>petrarch agent</title>
+  <desc>A quill, the chat's 🪶: a feather vane rising to the upper right with a notch cut in its lower edge, and a separate pointed nib below it, in Sessions' cyan-600, for the agent that runs the session survey. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#0891b2">
+    <path d="M29 3 C20 3.5 11.5 9.5 9.5 20.5 L11.5 22.5 C15 22 18 20.8 20.5 19 L17.5 17.5 L23.2 16.4 C27 12.5 29 8 29 3 Z"/>
+    <path d="M7.8 22.8 L9.2 24.2 L3.6 29.2 L2.8 28.4 Z"/>
+  </g>
+</svg>

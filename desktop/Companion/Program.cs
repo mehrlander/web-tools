@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using WebTools.Desktop;
 
+GitIsolation.ClearInheritedEnvironment();
+if (await AlertCommands.Run(args) is { } alertExit) { Environment.ExitCode = alertExit; return; }
 var port = int.TryParse(Environment.GetEnvironmentVariable("WEBTOOLS_COMPANION_PORT"), out var configuredPort) ? configuredPort : CompanionAccess.Port;
 using var instance = new Mutex(true, "Local\\WebTools.Companion." + port, out var first);
 if (!first) return;
@@ -12,13 +14,23 @@ var computer = new ComputerReader();
 var repositories = new RepositoryReader();
 var folders = new FolderReader();
 var fileContents = new FileContentReader();
+await using var scripts = new ScriptRunner(UserSettings.DataDirectory, new ScriptProcess());
 try { Directory.CreateDirectory(FileRoots.OutputsDirectory); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 using var stereo = new StereoBridgeClient();
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Logging.ClearProviders();
 builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, port));
 var app = builder.Build();
+using var scriptShutdown = app.Lifetime.ApplicationStopping.Register(scripts.Stop);
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+var workspaceWitness = WorkspaceRuntimeWitness.Capture(UserSettings.Load().RepositoriesRoot,
+    UserSettings.DataDirectory, port);
+workspaceWitness.Publish();
+// Alerts ride the collector's scans; the daemon reading inside each snapshot is refreshed every ten seconds.
+var alerts = new AlertMonitor(UserSettings.DataDirectory, new GmailAlertSender(), AlertLog.Write);
+var alertPhoneUrl = CompanionAccess.Load().PhoneUrl;
+collector.Observed += activity => _ = alerts.Observe(
+    AlertObservation.From(activity.Snapshot, activity.ObservedAt, alertPhoneUrl), app.Lifetime.ApplicationStopping);
 
 app.Use(async (context, next) => {
     var request = context.Request;
@@ -45,7 +57,9 @@ app.Use(async (context, next) => {
     var repositoryAction = request.Method == "POST" && request.Path.StartsWithSegments("/api/v1/repositories")
         && request.Path.Value!.EndsWith("/fetch", StringComparison.Ordinal);
     var syncAction = request.Method == "POST" && request.Path == "/api/v1/sync/retry";
-    if (request.Method is not ("GET" or "HEAD") && !mediaAction && !repositoryAction && !syncAction) {
+    var scriptAction = request.Method == "POST" && ScriptsHttp.IsAction(request.Path, out _);
+    var scriptJson = scriptAction && ScriptsHttp.IsAction(request.Path, out var jsonBody) && jsonBody;
+    if (request.Method is not ("GET" or "HEAD") && !mediaAction && !repositoryAction && !syncAction && !scriptAction) {
         context.Response.StatusCode = 405;
         context.Response.Headers.Allow = "GET, HEAD";
         return;
@@ -58,9 +72,10 @@ app.Use(async (context, next) => {
     }
     // Browser controls need a same-origin POST and a custom header. Cross-site
     // forms cannot supply that header, and no preflight/CORS access is offered.
-    if ((mediaAction || repositoryAction || syncAction) && (request.Headers["X-WebTools-Action"] != "1" || !local && request.Headers.Origin.Count != 1
+    if ((mediaAction || repositoryAction || syncAction || scriptAction) && (request.Headers["X-WebTools-Action"] != "1" || !local && request.Headers.Origin.Count != 1
         || request.Headers["Sec-Fetch-Site"] == "cross-site" || request.QueryString.HasValue
-        || request.ContentLength is > 0 || request.Headers.TransferEncoding.Count > 0)) {
+        || !scriptJson && (request.ContentLength is > 0 || request.Headers.TransferEncoding.Count > 0)
+        || scriptAction && !local && request.Headers.Origin != "https://" + request.Host)) {
         context.Response.StatusCode = 403;
         return;
     }
@@ -69,6 +84,29 @@ app.Use(async (context, next) => {
 
 app.MapGet("/api/v1/desktop", () => collector.Latest is { } activity
     ? Results.Json(activity, json) : Results.StatusCode(503));
+app.MapGet("/api/v1/workspace/protocol", (HttpContext context) => {
+    if (!CompanionAccess.Load().AcceptsLocal(context.Request.Headers.Authorization.ToString())) return Results.StatusCode(403);
+    if (context.Request.QueryString.HasValue) return Results.BadRequest();
+    if (!workspaceWitness.MatchesBindings(UserSettings.Load().RepositoriesRoot, UserSettings.DataDirectory)) return Results.StatusCode(503);
+    return Results.Json(workspaceWitness.Snapshot, json);
+});
+app.MapGet("/api/v1/workspace/probe", async Task<IResult> (HttpContext context) => {
+    if (!CompanionAccess.Load().AcceptsLocal(context.Request.Headers.Authorization.ToString())) return Results.StatusCode(403);
+    var query = context.Request.Query;
+    if (query.Count != 1 || !query.TryGetValue("identity", out var identity) || identity.Count != 1
+        || identity.ToString().Length is < 2 or > 2048) return Results.BadRequest();
+    if (!workspaceWitness.MatchesBindings(UserSettings.Load().RepositoriesRoot, UserSettings.DataDirectory)) return Results.StatusCode(503);
+    try {
+        using var document = JsonDocument.Parse(identity.ToString(), new JsonDocumentOptions { MaxDepth = 8 });
+        if (document.RootElement.ValueKind != JsonValueKind.Object) return Results.BadRequest();
+        var result = await WorkspaceWriter.ProbeAsync(workspaceWitness.Root, workspaceWitness.State,
+            document.RootElement, context.RequestAborted);
+        return Results.Json(new { schemaVersion = 1, protocol = WorkspaceRuntimeWitness.Protocol,
+            witness = workspaceWitness.Snapshot, probe = result }, json);
+    } catch (Exception e) when (e is IOException or JsonException or System.ComponentModel.Win32Exception or OperationCanceledException) {
+        return Results.StatusCode(503);
+    }
+});
 app.MapGet("/api/v1/now", (HttpContext context) => {
     if (collector.Latest is not { } activity) return Results.StatusCode(503);
     var payload = JsonSerializer.SerializeToUtf8Bytes(PhoneActivity.Create(activity.Snapshot, activity.ObservedAt, collector.Error), json);
@@ -140,6 +178,7 @@ app.MapPost("/api/v1/devices/stereo/{action}", async (HttpContext context, strin
 });
 app.MapGet("/api/v1/results/{id}", (string id) => collector.Latest is { } activity && Activity.ValidId(id)
     && PhoneActivity.Reply(activity.Snapshot, id) is { } reply ? Results.Json(new { reply }, json) : Results.NotFound());
+ScriptsHttp.Map(app, scripts);
 
 // Explicit assets only. Folder metadata has its own root-bound API.
 var assets = new Dictionary<string, (string File, string Type)> {
@@ -147,12 +186,16 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/phone.js"] = ("phone.js", "text/javascript; charset=utf-8"),
     ["/phone-usage.js"] = ("phone-usage.js", "text/javascript; charset=utf-8"),
     ["/phone-usage.css"] = ("phone-usage.css", "text/css; charset=utf-8"),
+    ["/session-storage-model.js"] = ("session-storage-model.js", "text/javascript; charset=utf-8"),
+    ["/session-storage.js"] = ("session-storage.js", "text/javascript; charset=utf-8"),
     ["/phone-ui.css"] = ("phone-ui.css", "text/css; charset=utf-8"),
     ["/computer.js"] = ("computer.js", "text/javascript; charset=utf-8"),
     ["/devices.js"] = ("devices.js", "text/javascript; charset=utf-8"),
     ["/views.js"] = ("views.js", "text/javascript; charset=utf-8"),
     ["/repositories.js"] = ("repositories.js", "text/javascript; charset=utf-8"),
     ["/local-files.js"] = ("local-files.js", "text/javascript; charset=utf-8"),
+    ["/file-preview.js"] = ("file-preview.js", "text/javascript; charset=utf-8"),
+    ["/scripts.js"] = ("scripts.js", "text/javascript; charset=utf-8"),
     ["/sw.js"] = ("sw.js", "text/javascript; charset=utf-8"),
     ["/reading.js"] = ("reading.js", "text/javascript; charset=utf-8"),
     ["/now-shared.js"] = ("now-shared.js", "text/javascript; charset=utf-8"),
@@ -179,6 +222,7 @@ var usageArchive = Task.Run(() => UsageArchiveRunner.Run(app.Lifetime.Applicatio
 var machineSampling = Task.Run(() => computer.Run(app.Lifetime.ApplicationStopping));
 var repositorySampling = Task.Run(() => repositories.Run(app.Lifetime.ApplicationStopping));
 await app.RunAsync();
+await scripts.DisposeAsync();
 await sampling;
 await summaries;
 await usageArchive;

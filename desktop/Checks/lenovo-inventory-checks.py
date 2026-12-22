@@ -1,6 +1,7 @@
 """Metadata-only traversal and real non-forced background publication."""
 import builtins
 import csv
+import gc
 import io
 import json
 import os
@@ -9,9 +10,12 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import weakref
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'worker'))
 import lenovo_inventory as inventory
@@ -21,7 +25,7 @@ class Fixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='web-tools-inventory-')
         self.addCleanup(self.temp.cleanup)
-        self.base = Path(self.temp.name)
+        self.base = Path(self.temp.name).resolve()
         self.root = self.base / 'repos'
         self.root.mkdir()
 
@@ -136,6 +140,36 @@ class MetadataChecks(Fixture):
         self.assertEqual(rows['project/nested']['commit'], head)
         self.assertTrue(all(not r['branch'] and not r['commit'] for r in rows.values() if r['kind'] != 'checkout'))
 
+    def test_checkout_metadata_released_per_checkout(self):
+        alpha = self.repo('alpha')
+        beta = self.repo('beta')
+        (alpha / 'empty-ignored').mkdir()
+        (alpha / 'empty-only').mkdir()
+        nested = self.repo('alpha/nested')
+        (nested / 'empty-ignored').mkdir()
+        refs = []
+        seen_second = False
+        first_dead_before_second_done = False
+        original = inventory.Checkout
+
+        def tracked_checkout(path):
+            nonlocal seen_second, first_dead_before_second_done
+            instance = original(path)
+            if Path(path).parent == self.root and refs:
+                gc.collect()
+                first_dead_before_second_done = all(ref() is None for ref in refs)
+                seen_second = True
+            refs.append(weakref.ref(instance))
+            return instance
+
+        with patch.object(inventory, 'Checkout', side_effect=tracked_checkout):
+            rows, _ = self.entries()
+        self.assertTrue(seen_second)
+        self.assertTrue(first_dead_before_second_done)
+        self.assertEqual(rows['alpha/empty-ignored']['git'], 'ignored')
+        self.assertEqual(rows['alpha/empty-only']['git'], 'untracked')
+        self.assertEqual(rows['alpha/nested/empty-ignored']['git'], 'ignored')
+
     def test_links_do_not_expose_external_names(self):
         outside = self.base / 'external'
         outside.mkdir()
@@ -147,6 +181,41 @@ class MetadataChecks(Fixture):
         rows, body = self.entries()
         self.assertIn('link', rows)
         self.assertNotIn(b'MUST_NOT_APPEAR', body)
+
+    def test_invalid_worktree_metadata_preserves_healthy_checkouts(self):
+        healthy = self.repo()
+        head = self.git(healthy, 'rev-parse', 'HEAD')
+        for name in ('broken', 'project/nested-broken'):
+            folder = self.root / name
+            folder.mkdir(parents=True)
+            (folder / '.git').write_text('gitdir: ' + str(self.base / 'missing-administration') + '\n', encoding='utf-8')
+            (folder / 'TRACKED_NAME_MUST_NOT_APPEAR.txt').write_bytes(b'private')
+        rows, body = self.entries()
+        self.assertEqual((rows['project']['branch'], rows['project']['commit']), ('main', head))
+        for name in ('broken', 'project/nested-broken'):
+            self.assertEqual(rows[name], {'path': name, 'kind': 'checkout', 'git': 'unavailable',
+                                         'files': '', 'bytes': '', 'branch': '', 'commit': ''})
+        self.assertNotIn(b'TRACKED_NAME_MUST_NOT_APPEAR', body)
+        self.assertNotIn(b'missing-administration', body)
+        self.assertEqual((rows['.']['files'], rows['project']['bytes']), ('', ''))
+
+    def test_checkout_metadata_timeout_preserves_the_rest_of_the_inventory(self):
+        self.repo()
+        folder = self.root / 'unavailable'
+        folder.mkdir()
+        (folder / '.git').mkdir()
+        (folder / 'TRACKED_NAME_MUST_NOT_APPEAR.txt').write_bytes(b'private')
+        original = inventory.Checkout
+        def checkout(path):
+            if path == folder:
+                raise subprocess.TimeoutExpired(['git'], 120)
+            return original(path)
+        with patch.object(inventory, 'Checkout', side_effect=checkout):
+            rows, body = self.entries()
+        self.assertEqual(rows['unavailable']['git'], 'unavailable')
+        self.assertEqual((rows['unavailable']['files'], rows['.']['bytes']), ('', ''))
+        self.assertEqual(rows['project']['branch'], 'main')
+        self.assertNotIn(b'TRACKED_NAME_MUST_NOT_APPEAR', body)
 
     def test_unreadable_folder_does_not_claim_zero_totals(self):
         path = self.root / 'unavailable'
@@ -229,13 +298,165 @@ class PublicationChecks(Fixture):
     def head(self):
         return self.git(self.remote, 'rev-parse', 'background')
 
+    def probe(self, operation):
+        source = '''
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+import workspace_writer as writer
+root, state, repository = map(Path, sys.argv[2:5])
+try:
+    guard = writer.dispatch_barrier(root, state) if sys.argv[5] == 'barrier' else writer.mutation_lease(root, state, repository)
+    with guard:
+        print('acquired')
+except writer.WriterBlocked as error:
+    print(error.reason)
+    sys.exit(3)
+'''
+        return subprocess.run([sys.executable, '-B', '-c', source, str(Path(inventory.__file__).parent),
+                               str(self.root), str(self.base / 'state'), str(self.repo_path), operation],
+                              capture_output=True, text=True, timeout=30)
+
+    def test_measurement_releases_private_store_but_keeps_family_barrier(self):
+        measuring, resume = threading.Event(), threading.Event()
+        results, errors = [], []
+        def build(root):
+            measuring.set()
+            if not resume.wait(30):
+                raise AssertionError('Fixture measurement was not resumed')
+            return inventory.collect(root)
+        def publish():
+            try:
+                results.append(inventory.publish(self.root, state=self.base / 'state', build=build))
+            except BaseException as error:
+                errors.append(error)
+        worker = threading.Thread(target=publish, daemon=True)
+        worker.start()
+        try:
+            self.assertTrue(measuring.wait(30), 'Publisher did not reach measurement')
+            writer = self.probe('mutation')
+            self.assertEqual((writer.returncode, writer.stdout.strip()), (0, 'acquired'), writer.stderr)
+            barrier = self.probe('barrier')
+            self.assertEqual((barrier.returncode, barrier.stdout.strip()), (3, 'updater-busy'), barrier.stderr)
+        finally:
+            resume.set()
+            worker.join(45)
+        self.assertFalse(worker.is_alive(), 'Fixture publisher did not finish')
+        if errors:
+            raise errors[0]
+        self.assertEqual(results[0]['state'], 'published')
+
+    def test_remote_inventory_written_during_measurement_is_rechecked_before_commit(self):
+        other_head = []
+        def build(root):
+            result = inventory.publish(root, state=self.base / 'state',
+                                       build=lambda _: (inventory.HEADER.encode(), {}))
+            self.assertEqual(result['state'], 'published')
+            other_head.append(self.head())
+            return inventory.collect(root)
+        result = inventory.publish(self.root, state=self.base / 'state', build=build)
+        self.assertEqual(result['state'], 'throttled')
+        self.assertEqual(self.head(), other_head[0])
+        self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), inventory.HEADER.strip())
+
+    def test_origin_changed_during_measurement_is_rejected_before_publication(self):
+        before = self.head()
+        def build(root):
+            body = inventory.collect(root)
+            self.git(self.repo_path, 'remote', 'set-url', 'origin', 'https://github.com/other/private.git')
+            return body
+        with self.assertRaises(inventory.InventoryError):
+            inventory.publish(self.root, state=self.base / 'state', build=build)
+        self.assertEqual(self.head(), before)
+
+    def test_fetch_and_push_retry_waits_release_private_store(self):
+        original = inventory.git
+        failed, waits = set(), []
+        def fetch(repository, *args, **kwargs):
+            if args[0] in ('fetch', 'push') and args[0] not in failed:
+                failed.add(args[0])
+                raise inventory.InventoryError('fixture network failure')
+            return original(repository, *args, **kwargs)
+        def wait(seconds):
+            acquired = self.probe('mutation')
+            self.assertEqual((acquired.returncode, acquired.stdout.strip()), (0, 'acquired'), acquired.stderr)
+            waits.append(seconds)
+        with patch.object(inventory, 'git', side_effect=fetch), \
+             patch.object(inventory, 'time', SimpleNamespace(sleep=wait)):
+            result = inventory.publish(self.root, state=self.base / 'state')
+        self.assertEqual(result['state'], 'published')
+        self.assertEqual(failed, {'fetch', 'push'})
+        self.assertEqual(waits, [.25, .25])
+
+    def test_busy_reacquisition_retries_without_remeasuring_or_dropping_dispatch(self):
+        import workspace_writer as writer
+        payload, competing, waits = [], [], []
+        def build(root):
+            body, summary = inventory.collect(root)
+            payload.append(body)
+            lease = writer.mutation_lease(root, self.base / 'state', self.repo_path)
+            lease.__enter__()
+            competing.append(lease)
+            return body, summary
+        def wait(seconds):
+            blocked = self.probe('mutation')
+            self.assertEqual((blocked.returncode, blocked.stdout.strip()), (3, 'updater-busy'), blocked.stderr)
+            competing.pop().__exit__(None, None, None)
+            barrier = self.probe('barrier')
+            self.assertEqual((barrier.returncode, barrier.stdout.strip()), (3, 'updater-busy'), barrier.stderr)
+            available = self.probe('mutation')
+            self.assertEqual((available.returncode, available.stdout.strip()), (0, 'acquired'), available.stderr)
+            (self.root / 'appeared-during-wait.txt').touch()
+            waits.append(seconds)
+        try:
+            with patch.object(inventory, 'time', SimpleNamespace(sleep=wait)):
+                result = inventory.publish(self.root, state=self.base / 'state', build=build)
+        finally:
+            for lease in competing:
+                lease.__exit__(None, None, None)
+        self.assertEqual(result['state'], 'published')
+        self.assertEqual(waits, [.25])
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), payload[0].decode().strip())
+        self.assertNotIn(b'appeared-during-wait.txt', payload[0])
+
+    def test_only_busy_leases_retry_and_retries_remain_bounded(self):
+        from workspace_writer import WriterBlocked
+        for reason in ('updater-busy', 'workspace-maintenance', 'identity-changed'):
+            with self.subTest(reason=reason), \
+                 patch('workspace_writer.mutation_lease', side_effect=WriterBlocked(reason)) as leases, \
+                 patch.object(inventory, 'time') as clock:
+                result = inventory.publish(self.root, state=self.base / 'state',
+                                           build=lambda _: self.fail('A blocked initial lease must not scan'))
+                self.assertEqual(result['state'], 'unavailable')
+                if reason == 'updater-busy':
+                    self.assertEqual(leases.call_count, 4)
+                    self.assertEqual([call.args[0] for call in clock.sleep.call_args_list], [.25, .5, .75, 1.0])
+                else:
+                    self.assertEqual(result['reason'], reason)
+                    self.assertEqual(leases.call_count, 1)
+                    clock.sleep.assert_not_called()
+
+    def test_container_private_checkout_is_resolved_and_censused(self):
+        original = self.repo_path
+        moved = self.root / 'private-staging'
+        original.rename(moved)
+        original.mkdir()
+        self.repo_path = original / 'main'
+        moved.rename(self.repo_path)
+        result = inventory.publish(self.root, state=self.base / 'state')
+        self.assertEqual(result['state'], 'published')
+        rows = self.git(self.remote, 'show', 'background:' + inventory.TARGET)
+        self.assertIn('web-tools-private/main\tcheckout\t', rows)
+        self.assertNotIn('web-tools-private/main/src/tracked.txt\t', rows)
+
     def test_first_publication_keeps_working_folder_and_index(self):
         (self.repo_path / 'src/tracked.txt').write_bytes(b'dirty working contents')
         (self.repo_path / 'staged.txt').write_bytes(b'staged')
         self.git(self.repo_path, 'add', 'staged.txt')
         before = [self.git(self.repo_path, 'rev-parse', 'HEAD'), self.git(self.repo_path, 'ls-files', '--stage')]
         body, _ = inventory.collect(self.root)
-        result = inventory.publish(self.root)
+        result = inventory.publish(self.root, state=self.base / 'state')
         self.assertEqual(result['state'], 'published')
         self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), body.decode().strip())
         self.assertEqual(before, [self.git(self.repo_path, 'rev-parse', 'HEAD'), self.git(self.repo_path, 'ls-files', '--stage')])
@@ -244,27 +465,32 @@ class PublicationChecks(Fixture):
         self.assertIn('Co-Authored-By: Codex <codex@openai.com>', self.git(self.remote, 'log', '-1', '--format=%B', 'background'))
 
     def test_unchanged_inventory_creates_no_commit(self):
-        inventory.publish(self.root)
+        inventory.publish(self.root, state=self.base / 'state')
         before = self.head()
-        result = inventory.publish(self.root, clock=lambda: time.time() + 901)
+        result = inventory.publish(self.root, state=self.base / 'state', clock=lambda: time.time() + 901)
         self.assertEqual(result['state'], 'unchanged')
         self.assertEqual(self.head(), before)
 
     def test_remote_timestamp_throttles_before_scanning(self):
-        inventory.publish(self.root)
+        inventory.publish(self.root, state=self.base / 'state')
         before = self.head()
-        result = inventory.publish(self.root, build=lambda _: self.fail('early scan'))
+        result = inventory.publish(self.root, state=self.base / 'state', build=lambda _: self.fail('early scan'))
         self.assertEqual(result['state'], 'throttled')
         self.assertEqual(self.head(), before)
 
     def test_wrong_origin_is_not_a_publication_destination(self):
         self.git(self.repo_path, 'remote', 'set-url', 'origin', 'https://github.com/other/private.git')
         with self.assertRaises(inventory.InventoryError):
-            inventory.publish(self.root, build=lambda _: self.fail('unapproved destination scanned'))
+            inventory.publish(self.root, state=self.base / 'state', build=lambda _: self.fail('unapproved destination scanned'))
 
     def test_racing_writer_is_preserved_without_force_push(self):
         original = inventory.git
         raced = False
+        payload = []
+        def build(root):
+            body, summary = inventory.collect(root)
+            payload.append(body)
+            return body, summary
         def racing(repository, *args, **kwargs):
             nonlocal raced
             if args[0] == 'push':
@@ -276,12 +502,30 @@ class PublicationChecks(Fixture):
                     tree = self.git(self.remote, 'mktree', data=('100644 blob ' + blob + '\tother.txt\n').encode())
                     commit = self.git(self.remote, 'commit-tree', tree, '-p', parent, '-m', 'other worker')
                     self.git(self.remote, 'update-ref', 'refs/heads/background', commit, parent)
+                    (self.root / 'appeared-during-push.txt').touch()
             return original(repository, *args, **kwargs)
         with patch.object(inventory, 'git', side_effect=racing):
-            result = inventory.publish(self.root)
+            result = inventory.publish(self.root, state=self.base / 'state', build=build)
         self.assertEqual(result['state'], 'published')
+        self.assertEqual(len(payload), 1, 'A racing push must reuse the already measured payload')
         self.assertEqual(self.git(self.remote, 'show', 'background:other.txt'), 'other worker')
-        self.assertTrue(self.git(self.remote, 'show', 'background:' + inventory.TARGET).startswith(inventory.HEADER.strip()))
+        self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), payload[0].decode().strip())
+        self.assertNotIn(b'appeared-during-push.txt', payload[0])
+
+    def test_scan_does_not_hold_private_store_lock(self):
+        import workspace_writer
+        identity = workspace_writer.checkout_context(self.repo_path)['identity']
+        observed = []
+
+        def probe_during_build(root):
+            observed.append(workspace_writer.probe_locks(self.root, self.base / 'state', identity))
+            return inventory.collect(root)
+
+        result = inventory.publish(self.root, state=self.base / 'state', build=probe_during_build)
+        self.assertEqual(result['state'], 'published')
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(observed[0]['dispatch'], 'available')
+        self.assertEqual(observed[0]['store'], 'available')
 
 
 if __name__ == '__main__':

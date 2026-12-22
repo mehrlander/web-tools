@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companion options</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<!--
+  A lineup (skills/design-sprint, "Comparing working options"), built
+  2026-11-30 for the inquiry inquiries/session-companion-k7rm2q.md:
+  three forms of a page that sits in a 420px Chrome split-screen column beside
+  one Claude Code session. Each column is a static sketch populated by hand
+  from the Sessions standing session (28cc5a0f) as its records stood at
+  18:45Z: the live turn signal on web-tools-private's background branch, the
+  session record, the Gemini topics file, and user-calls/. Times are Pacific.
+  The "cleaned" prompt line is written for the sketch, not produced by Gemini.
+  Not app code; nothing here reads or writes.
+-->
+</head>
+<body class="bg-base-200 text-base-content">
+<div class="flex gap-6 p-4 overflow-x-auto items-start">
+
+<!-- ── A · Prompt pin ─────────────────────────────────────────────── -->
+<section class="w-[420px] shrink-0">
+  <div class="font-mono text-xs opacity-60 mb-1">A · Prompt pin</div>
+  <div class="bg-base-100 rounded-box border border-base-300 h-[860px] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] overflow-hidden">
+    <header class="flex items-center gap-2 px-3 py-2 border-b border-base-300">
+      <i class="ph ph-broadcast text-success"></i>
+      <span class="font-semibold">Sessions standing</span>
+      <span class="font-mono text-xs opacity-60">28cc5a0f</span>
+      <span class="ml-auto badge badge-sm badge-ghost">idle 4m</span>
+      <i class="ph ph-caret-down"></i>
+    </header>
+    <main class="overflow-y-auto p-4 space-y-4">
+      <div>
+        <div class="font-mono text-xs opacity-60 mb-1">you · 10:32am</div>
+        <p class="text-xl leading-8">I'd like to build out the companion page. We could make an inquiry of it and then push forward with the design? Please move that forward using your judgment.</p>
+        <div class="mt-2 p-2 rounded bg-base-200 text-sm"><span class="font-mono text-xs opacity-60">cleaned</span> Build out the companion page: open an inquiry for it and drive the design forward on your own judgment.</div>
+      </div>
+      <div class="border-l-4 border-warning pl-3">
+        <div class="font-mono text-xs opacity-60">reply · 10:41am</div>
+        <p>🟡 The agents worker has sent drafts. Nothing needs you yet. One question will follow: "work-farmer" or "brief-writer".</p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-sm">
+        <span class="badge badge-outline gap-1">⚖️ inquiries list now or later?</span>
+        <span class="badge badge-outline gap-1">✍️ 1 programs/sessions/README.md</span>
+        <span class="badge badge-outline gap-1"><i class="ph ph-git-pull-request"></i>#1589 draft</span>
+        <span class="badge badge-outline gap-1"><i class="ph ph-users-three"></i>6 workers today</span>
+      </div>
+      <div class="font-mono text-xs opacity-60">earlier prompts</div>
+      <ul class="space-y-2 text-sm opacity-80">
+        <li><span class="font-mono text-xs">10:31</span> I asked about a page to see inquiries just this morning, don't you see that…</li>
+        <li><span class="font-mono text-xs">10:11</span> I notice incidentally we need a new way to present the standing sessions…</li>
+      </ul>
+    </main>
+    <footer class="flex gap-2 p-2 border-t border-base-300">
+      <button class="btn btn-sm flex-1"><i class="ph ph-copy"></i>Copy cleaned</button>
+      <button class="btn btn-sm flex-1"><i class="ph ph-microphone"></i>Dictate</button>
+    </footer>
+  </div>
+</section>
+
+<!-- ── B · Whose move ────────────────────────────────────────────── -->
+<section class="w-[420px] shrink-0">
+  <div class="font-mono text-xs opacity-60 mb-1">B · Whose move</div>
+  <div class="bg-base-100 rounded-box border border-base-300 h-[860px] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] overflow-hidden">
+    <header class="px-3 py-2 border-b border-base-300">
+      <div class="flex items-center gap-2">
+        <i class="ph ph-broadcast text-success"></i>
+        <span class="font-semibold">Sessions standing</span>
+        <span class="font-mono text-xs opacity-60">28cc5a0f</span>
+        <span class="ml-auto badge badge-sm badge-ghost">idle 4m</span>
+      </div>
+      <p class="text-sm mt-1 truncate opacity-80"><span class="font-mono text-xs">10:32</span> I'd like to build out the companion page. We could make an…</p>
+    </header>
+    <main class="overflow-y-auto p-3 space-y-4">
+      <div>
+        <div class="flex items-center gap-2 font-semibold"><i class="ph ph-user text-primary"></i>You <span class="badge badge-sm badge-primary">3</span></div>
+        <ul class="mt-2 space-y-2">
+          <li class="p-2 rounded border-l-4 border-primary bg-base-200">⚖️ Should a worker build an inquiries list now, or wait for the Docs tab to settle? <span class="font-mono text-xs opacity-60">10:12</span></li>
+          <li class="p-2 rounded border-l-4 border-primary bg-base-200">✍️ Apply 1 edit to programs/sessions/README.md? <span class="font-mono text-xs opacity-60">Skills, Agents, Context split</span></li>
+          <li class="p-2 rounded border-l-4 border-primary bg-base-200">"work-farmer" or "brief-writer"? <span class="font-mono text-xs opacity-60">announced, not asked</span></li>
+        </ul>
+        <div class="text-xs font-mono opacity-60 mt-2">+15 older topics marked waiting on you, 4 days back</div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 font-semibold"><i class="ph ph-users-three text-secondary"></i>Workers <span class="badge badge-sm">6 today</span></div>
+        <ul class="mt-2 text-sm space-y-1">
+          <li class="flex gap-2"><span class="font-mono text-xs w-10">10:35</span>Lead: session companion page inquiry</li>
+          <li class="flex gap-2"><span class="font-mono text-xs w-10">10:11</span>Sessions view: standing sessions apart</li>
+          <li class="flex gap-2"><span class="font-mono text-xs w-10">9:26</span>Docs: working-branch calls to folder staging</li>
+          <li class="flex gap-2"><span class="font-mono text-xs w-10">9:19</span>Agents: term-explorer, program ownership <span class="badge badge-xs">#1589</span></li>
+          <li class="flex gap-2"><span class="font-mono text-xs w-10">8:16</span>Sessions: open inquiries, branch fields</li>
+          <li class="flex gap-2"><span class="font-mono text-xs w-10">7:45</span>Activity view: Docs tab</li>
+        </ul>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 font-semibold"><i class="ph ph-hourglass text-warning"></i>Elsewhere <span class="badge badge-sm">3</span></div>
+        <ul class="mt-2 text-sm space-y-1">
+          <li>Flow page Compare view: the Flow session is building it</li>
+          <li>Work channels page rewrite: in progress</li>
+          <li>Skills, Agents, Context split: worker's PR</li>
+        </ul>
+      </div>
+    </main>
+    <footer class="flex gap-2 p-2 border-t border-base-300">
+      <button class="btn btn-sm flex-1"><i class="ph ph-copy"></i>Copy an answer</button>
+    </footer>
+  </div>
+</section>
+
+<!-- ── C · Turn rail ─────────────────────────────────────────────── -->
+<section class="w-[420px] shrink-0">
+  <div class="font-mono text-xs opacity-60 mb-1">C · Turn rail</div>
+  <div class="bg-base-100 rounded-box border border-base-300 h-[860px] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] overflow-hidden">
+    <header class="flex items-center gap-2 px-3 py-2 border-b border-base-300">
+      <i class="ph ph-broadcast text-success"></i>
+      <span class="font-semibold">Sessions standing</span>
+      <span class="font-mono text-xs opacity-60">28cc5a0f · 128 turns</span>
+      <span class="ml-auto badge badge-sm badge-ghost">idle 4m</span>
+    </header>
+    <main class="overflow-y-auto">
+      <ol class="divide-y divide-[var(--color-base-300)]">
+        <li class="p-3 bg-base-200">
+          <div class="flex gap-2 font-mono text-xs opacity-60"><span>10:40</span><span>wake · message from a worker</span><span class="ml-auto">🟡</span></div>
+          <p class="mt-1">Agents worker sent drafts; #1589 opened. Nothing needs you yet.</p>
+        </li>
+        <li class="p-3">
+          <div class="flex gap-2 font-mono text-xs opacity-60"><span>10:32</span><span class="text-primary">you</span><span class="ml-auto">🟢</span></div>
+          <p class="mt-1 text-lg leading-7">I'd like to build out the companion page. We could make an inquiry of it and then push forward with the design?…</p>
+          <p class="text-sm opacity-70 mt-1">Inquiry opened; lead worker started.</p>
+        </li>
+        <li class="p-3">
+          <div class="flex gap-2 font-mono text-xs opacity-60"><span>10:31</span><span class="text-primary">you</span><span class="ml-auto">🔵</span></div>
+          <p class="mt-1 text-lg leading-7">I asked about a page to see inquiries just this morning…</p>
+          <p class="text-sm opacity-70 mt-1">Found it: the ask was in this session at 8:15.</p>
+        </li>
+        <li class="p-3">
+          <div class="flex gap-2 font-mono text-xs opacity-60"><span>10:11</span><span class="text-primary">you</span><span class="ml-auto">⚖️</span></div>
+          <p class="mt-1 text-lg leading-7">I notice incidentally we need a new way to present the standing sessions…</p>
+          <p class="text-sm opacity-70 mt-1">Worker started for the Sessions view; asks whether to build an inquiries list now.</p>
+        </li>
+        <li class="p-3">
+          <div class="flex gap-2 font-mono text-xs opacity-60"><span>10:03</span><span class="text-primary">you</span><span class="ml-auto">🔵</span></div>
+          <p class="mt-1 text-lg leading-7">Also where did we get with the idea of a session companion page…</p>
+          <p class="text-sm opacity-70 mt-1">Traced to session 134a70ce; never built.</p>
+        </li>
+      </ol>
+    </main>
+    <footer class="flex gap-2 p-2 border-t border-base-300">
+      <button class="btn btn-sm flex-1"><i class="ph ph-arrow-square-out"></i>Turn page</button>
+      <button class="btn btn-sm flex-1"><i class="ph ph-copy"></i>Copy prompt</button>
+    </footer>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

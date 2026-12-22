@@ -39,7 +39,7 @@ window.TOKEN = '';
 // What the shell offers the estate: a sink for the spec. The real one stamps
 // the URL; here it records, which is the contract the component depends on.
 const stamped = [];
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/private',
   hasToken: () => false,
   setDetail: (spec) => stamped.push(spec),
@@ -57,6 +57,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/swipe-deck.js',
   'lib/kits/repo-config-cache.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
   'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/repos-view.js',
 ]);
 // A slide mounts the real branch view, which is a network-reading component
 // covered in its own suites. Here the deck's bookkeeping is the subject, so a
@@ -172,7 +173,7 @@ const freshSlide = async (before, limit = 400) => {
 test('a link opens a branch the window hides, and it arrives carrying its row', async () => {
   data.closeDetail();
   data._detailFromUrl = false;
-  window.__shell.branchWindow = 1;                // the shell's own default
+  window.__app.branchWindow = 1;                // the shell's own default
   try {
     assert.equal(data.openRows.length, 0, 'the fixture really is outside the window');
     const before = slideKeys();
@@ -187,7 +188,7 @@ test('a link opens a branch the window hides, and it arrives carrying its row', 
     assert.deepEqual(opts.facts.sessions, [SESS]);
     assert.equal(opts.facts.sessionsExact, true,
       'the crawl read them off its own compare, so the slide is told they are exact');
-  } finally { window.__shell.branchWindow = 0; }
+  } finally { window.__app.branchWindow = 0; }
 });
 
 test('a branch no row exists for still gets a base', async () => {
@@ -222,7 +223,8 @@ test('the copyable link names the view and the branch', () => {
   data.openBranchDetail(ROWS[0]);
   const url = data.detailLink();
   assert.match(url, /view=branches/);
-  assert.match(url, /detail=me%2Ftools%40claude%2Ffeat-a/);
+  assert.match(url, /[?&]item=me%2Ftools%40claude%2Ffeat-a/);
+  assert.doesNotMatch(url, /[?&]detail=/);
 });
 
 test('a deep link opens even when the branch list could not be read at all', async () => {

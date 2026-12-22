@@ -24,7 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const runnerSrc = readFileSync(path.join(repoRoot, 'node', 'activity-crawl.mjs'), 'utf8');
@@ -33,6 +33,31 @@ const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/activity-crawl.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8'))(win);
 const { ActivityCrawl: C, RepoActivityCache: A } = win;
+
+test('author refresh uses current PR heads over retained scans and keeps unresolved refs for lookup', () => {
+  const body = runnerSrc.match(/^function authorRefs\(activity\) \{([\s\S]+?)^\}/m);
+  assert.ok(body, 'the runner declares its author-ref selection');
+  const authorRefs = new Function('activity', body[1]);
+  const prev = { scan: { branches: [
+    { name: 'docs/docs', sha: 'old-held' },
+    { name: 'docs/docs.envelopes', sha: 'known-held' },
+    { name: 'docs/missing', sha: '' },
+    { name: 'codex/not-open', sha: 'not-needed' },
+  ] } };
+  const refreshed = A.mergeRepo(prev, { partial: true, openPRs: [
+    { head: 'docs/docs', headSha: 'current-held' },
+    { head: 'docs/docs.envelopes', headSha: '' },
+    { head: 'docs/missing', headSha: '' },
+    { head: 'codex/open', headSha: '' },
+    { head: '', headSha: 'no-name' },
+  ] }, '2026-12-10T21:00:00Z');
+  assert.deepEqual(authorRefs(refreshed), {
+    'docs/docs': 'current-held',
+    'docs/docs.envelopes': 'known-held',
+    'docs/missing': '',
+    'codex/open': '',
+  });
+});
 
 // ── One crawler ────────────────────────────────────────────────────────────
 
@@ -194,4 +219,17 @@ test('a compare with nothing ahead says nothing about authorship, so the walk st
   const row = await crawlOne({ aheadBy: 0, guess });
   assert.deepEqual(row.sessions, [guess]);
   assert.equal(row.sessionsExact, false);
+});
+
+test('activity-cache skips reach.json pushes and --all gates quiet repos by pushedAt and PR watermark', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { repoRoot } = await import('./bootstrap.mjs');
+  const yml = readFileSync(join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
+  assert.match(yml, /paths-ignore:[\s\S]*data\/tests\/reach\.json/, 'reach.json pushes do not trigger an extra activity crawl');
+
+  const runner = readFileSync(join(repoRoot, 'node/activity-crawl.mjs'), 'utf8');
+  assert.match(runner, /prevMaxPrUpdated/, 'runner computes prior max PR updated timestamp');
+  assert.match(runner, /wantAll\s*&&\s*prevRepo[\s\S]*prevRepo\.pushedAt\s*===\s*pushedAt\s*&&\s*!deep/, 'runner gates quiet repos in --all sweeps');
+  assert.match(runner, /\.prWatermark\(\)/, 'runner verifies PR watermark before carrying a quiet repo');
 });

@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — the Lists pane's Snag list (kits/lists.js,
+// alpineComponents/lists-view.js — the Lists pane's Snag list (kits/lists.js,
 // lists/snag.json): load, last-bitten-first order, the add box filtering to a
 // likely repeat, a row's short name, a new snag's id and repo,
 // an edit of the title and the entry, a delete with its undo, notes
@@ -46,12 +46,12 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -69,7 +69,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-address.js',
   'lib/kits/notes.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));

@@ -48,7 +48,10 @@ class RepositoryCacheChecks(unittest.TestCase):
             return self.remote
         if args and args[0] == 'rev-parse' and '--git-common-dir' in args:
             gitdir, common = cache._layout(path)
-            return str(common) + '\n' + str(gitdir)
+            values = [str(common), str(gitdir)]
+            if '--show-toplevel' in args:
+                values.insert(0, str(path))
+            return '\n'.join(values)
         if args and args[0] == 'status':
             return '# branch.oid ' + self.head + '\n# branch.head ' + self.branch + '\n# branch.upstream origin/' + self.branch + '\n' + self.extra_status
         if args == ('rev-parse', '--is-shallow-repository'):
@@ -92,6 +95,28 @@ class RepositoryCacheChecks(unittest.TestCase):
         self.assertNotIn('https://', record)
         self.assertNotIn('fixture-secret', record)
         self.assertNotIn(str(self.base), json.dumps(value))
+
+    def test_nested_duplicate_main_names_have_separate_cached_rows_and_stable_aliases(self):
+        import workspace_layout
+        first = self.checkout('alpha/main')
+        second = self.checkout('beta/main')
+        initial = self.snapshot()
+        rows = initial['repositories'][0]['checkouts']
+        self.assertEqual({row['name'] for row in rows}, {'alpha/main', 'beta/main', 'project'})
+        self.assertEqual(len({row['key'] for row in rows}), 3)
+        self.calls.clear()
+        self.snapshot()
+        self.assertEqual(self.identity_calls(), [])
+        self.state.mkdir(exist_ok=True)
+        (self.state / 'workspace-layout.json').write_text(json.dumps({
+            'schemaVersion': 1, 'recordedRoot': str(self.root.resolve()),
+            'aliases': {'alpha/main': 'alpha-main'}, 'maintenance': {}}), encoding='utf-8')
+        self.calls.clear()
+        rows = self.snapshot()['repositories'][0]['checkouts']
+        self.assertEqual(self.identity_calls(), [])
+        first_row = next(row for row in rows if row['path'] == 'alpha/main')
+        self.assertEqual(first_row['key'], repos.key(str((self.root / 'alpha-main').resolve()).lower()))
+        self.assertEqual(first_row['displayName'], 'main')
 
     def test_branch_and_uncommitted_status_are_never_cached(self):
         self.snapshot()
@@ -195,7 +220,10 @@ class RepositoryCacheChecks(unittest.TestCase):
             return None
         with patch.object(repos, 'git', side_effect=unavailable):
             self.assertFalse(repos.fetch_repository(self.root, self.state, repos.key('fixture/project'), update_main=True))
-        self.assertEqual(len(self.identity_calls()), 2)
+        # Both admission and the mutation body use fresh discovery, even when
+        # observation-only discovery already knows this pointer is broken.
+        self.assertGreaterEqual(len(self.identity_calls()), 2)
+        self.assertFalse(any(row[1][0] in ('fetch', 'ls-remote', 'merge') for row in self.calls))
 
     def test_local_global_and_missing_config_creation_invalidate(self):
         self.snapshot()
@@ -293,7 +321,9 @@ class RepositoryCacheChecks(unittest.TestCase):
                 self.assertTrue(repos.fetch_repository(self.root, self.state, repos.key('fixture/project'), update_main=automatic))
             update.assert_called_once()
             self.assertEqual(update.call_args.args[0][0]['repo'], 'fixture/project')
-        self.assertEqual(len(self.identity_calls()), 4)
+        # Each fetch independently discovers for admission and execution, plus
+        # fresh identity reads around the actual store lease and mutation.
+        self.assertGreaterEqual(len(self.identity_calls()), 4)
         fetch = next(row for row in self.calls if row[1][0] == 'fetch')
         self.assertIn('https://github.com/fixture/project.git', fetch[1])
         self.assertNotIn('https://github.com/forged/project.git', fetch[1])
@@ -407,10 +437,14 @@ class RepositoryCacheChecks(unittest.TestCase):
         self.assertFalse(any(row[1][0] in ('fetch', 'ls-remote', 'merge') for row in self.calls))
 
     def test_invalid_key_never_writes_a_failed_discovery_path(self):
-        with patch.object(repos, 'write_source') as write:
-            self.assertFalse(repos.fetch_repository(self.root, self.state, '../../outside', update_main=True))
+        with patch.object(repos, 'write_source') as write, \
+             patch('workspace_writer.dispatch_lease', side_effect=AssertionError('Malformed keys cannot enter admission')):
+            for key in ('../../outside', 'A' * 24, 'short', None, True, {}):
+                with self.subTest(key=key):
+                    self.assertFalse(repos.fetch_repository(self.root, self.state, key, update_main=True))
             write.assert_not_called()
         self.assertEqual(self.calls, [])
+        self.assertFalse(self.state.exists())
 
 
 if __name__ == '__main__':

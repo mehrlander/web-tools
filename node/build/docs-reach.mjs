@@ -101,6 +101,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
+import { matcher } from './needles.mjs';
 
 // Column order is fixed here so a restamp cannot reorder the file.
 const DOC_COLS = ['path', 'subject', 'status', 'reach', 'words', 'maintenance', 'formerly'];
@@ -257,14 +258,21 @@ export function deriveReach(repoRoot, paths) {
   const skills = readCorpus(repoRoot, SKILL_DIRS, SKILL_EXT);
   const app = readCorpus(repoRoot, APP_DIRS, APP_EXT, true);
   const injected = new Set(INJECTED);
+  // The first file of each corpus that names a path, found in one scan per file.
+  const m = matcher(paths);
+  const first = (corpus) => {
+    const at = m.within(corpus.map(([, text]) => text));
+    return (p) => { const i = at.get(p); return i.length ? corpus[i[0]] : undefined; };
+  };
+  const inProject = first(project), inSkills = first(skills), inApp = first(app);
   const out = new Map();
   for (const p of paths) {
     if (injected.has(p)) { out.set(p, { channel: 'injected', via: null }); continue; }
-    const byProject = project.find(([, text]) => text.includes(p));
+    const byProject = inProject(p);
     if (byProject) { out.set(p, { channel: 'project', via: byProject[0] }); continue; }
-    const bySkill = skills.find(([, text]) => text.includes(p));
+    const bySkill = inSkills(p);
     if (bySkill) { out.set(p, { channel: 'skill', via: bySkill[0] }); continue; }
-    const byApp = app.find(([, text]) => text.includes(p));
+    const byApp = inApp(p);
     if (byApp) { out.set(p, { channel: 'app', via: byApp[0] }); continue; }
     out.set(p, { channel: 'orphan', via: null });
   }

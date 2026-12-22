@@ -14,7 +14,7 @@
 export default async function (page) {
   const out = await page.evaluate(async () => {
     window.io = { pasteItems: async () => [] };
-    const row = (window.__shell.menu || []).find(m => /paste/i.test(m.label));
+    const row = (window.__app.menu || []).find(m => /paste/i.test(m.label));
     if (!row) return { error: 'the shell contributes no paste row to the fab menu' };
     await row.run();
     await new Promise(r => setTimeout(r, 600));
@@ -23,7 +23,7 @@ export default async function (page) {
       toasts: t.map(x => ({ icon: x.icon, msg: x.msg, cls: x.cls })),
       // The regression this guards: nothing on this path may paint alert-error.
       anyError: t.some(x => x.cls === 'alert-error'),
-      view: window.__shell.view,
+      view: window.__app.view,
     };
   });
   console.log('\n--- an empty clipboard ---\n  ' + JSON.stringify(out) + '\n');
