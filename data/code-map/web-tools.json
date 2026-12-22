@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11203708,
-   "gz": 3261236,
+   "raw": 11208108,
+   "gz": 3262467,
    "files": 223,
-   "cached": 11155869,
+   "cached": 11160269,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12445616,
-   "gz": 3655165,
+   "raw": 12450016,
+   "gz": 3656408,
    "files": 265,
-   "cached": 12397027,
+   "cached": 12401427,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1464,17 +1464,17 @@
    "path": "lib/alpineComponents/floor-anatomy.js",
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
-   "lines": 206,
-   "bytes": 12000,
+   "lines": 262,
+   "bytes": 16298,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 12434,
-     "gz": 4449
+     "raw": 16834,
+     "gz": 5776
     },
     "lib": {
-     "raw": 12434,
-     "gz": 4449
+     "raw": 16834,
+     "gz": 5776
     }
    },
    "reads": [
@@ -15200,8 +15200,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11148473,
-    "gz": 3365043,
+    "raw": 11152873,
+    "gz": 3366370,
     "files": 222
    }
   },
@@ -15378,8 +15378,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4895969,
-    "gz": 1479342,
+    "raw": 4900369,
+    "gz": 1480669,
     "files": 92
    }
   },
