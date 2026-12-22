@@ -995,7 +995,9 @@ def cmd_apply(argv, store_dir):
     keep_idx = None
     if matter_id:
         res = UC.closure(r, matter_id, lambda oid: json.loads(store.read(f"{oid}.json") or "null"))
-        keep_idx = [i - 1 for i in res["own"]]
+        # closure() returns the edits a matter needs as {call, edit, ...}; this
+        # release's own are those with call None (another release's carry its id).
+        keep_idx = [x["edit"] - 1 for x in res["edits"] if x["call"] is None]
     decs = None
     if not all_edits:
         rows = store.decisions(rid)
