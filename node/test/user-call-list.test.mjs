@@ -112,7 +112,7 @@ const add = (p, call) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--
 
 test("hold files a list release only when each edit's entry is in the list at the base, as its from reads", () => {
   const p = project();
-  const ok = add(p, CALL);
+  const ok = add(p, { ...CALL, edits: CALL.edits.map((e) => ({ ...e, why: 'The entry reads plainly.' })) });
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(ok.stdout.trim().split('\n')[0], 'doc-releases/a710e806-useful-sweep.json');
   const missing = add(p, { ...CALL, slug: 'useful-missing', edits: [{ ...CALL.edits[1], item: 'no-such-entry' }] });
