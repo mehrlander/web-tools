@@ -2,7 +2,7 @@
 // a space of its own, at ?view=program&program=<name>. It was a page inside the
 // Map's Programs tab until 2026-11-18, and these checks moved with it from
 // map-research.test.mjs: the masthead, the tabs and which of them a program
-// gets, the count each carries as a badge, the charter's Areas table, the
+// gets, the count each carries as a badge, the charter's Plots table, the
 // commits joined by sha, the open inquiries naming the program, the notes on the
 // charter, the measures drawn in their tab, and the signed-out read limits.
 // Also window.Programs, the one reading of a declaration that the Map's list,
@@ -225,8 +225,7 @@ window.GH = class {
     if (file.startsWith('progress/') && this.opts.repo === 'mehrlander/web-tools-private' && progressFiles[file])
       return { text: JSON.stringify(progressFiles[file]) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
-    // A charter not yet recut to plots: its Areas table stands in.
-    if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
+    if (file === 'programs/wide/README.md') return { text: ['## Plots', '', '| Plot | Covers |', '| --- | --- |',
       ...Array.from({ length: 5 }, (_, i) => `| A${i} | [one](../../docs/a${i}.md) and [two](../../docs/b${i}.md) |`)].join('\n') };
     const e = new Error('Not found'); e.status = 404; throw e;
   }
@@ -1108,7 +1107,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.deepEqual(unexpected(), []);
 });
 
-test('a charter without a Plots or Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
+test('a charter without a Plots table gives its first paragraph, and a tab a program lacks falls back', async () => {
   const plain = data.rows.find(p => p.name === 'plain');
   await data.loadCharter(plain);
   const c = data.charterOf(plain);
