@@ -6827,6 +6827,9 @@
   .max-w-\[18rem\] {
     max-width: 18rem;
   }
+  .max-w-\[26rem\] {
+    max-width: 26rem;
+  }
   .max-w-\[28rem\] {
     max-width: 28rem;
   }
@@ -6844,9 +6847,6 @@
   }
   .max-w-\[40\%\] {
     max-width: 40%;
-  }
-  .max-w-\[40rem\] {
-    max-width: 40rem;
   }
   .max-w-\[40vw\] {
     max-width: 40vw;
@@ -16059,14 +16059,14 @@
     .lg\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr);
     }
+    .lg\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,26rem\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(0,26rem);
+    }
     .lg\:grid-cols-\[minmax\(0\,5fr\)_minmax\(0\,7fr\)\] {
       grid-template-columns: minmax(0,5fr) minmax(0,7fr);
     }
     .lg\:grid-cols-\[minmax\(0\,19rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,19rem) minmax(0,1fr);
-    }
-    .lg\:grid-cols-\[minmax\(0\,24rem\)_minmax\(0\,1fr\)\] {
-      grid-template-columns: minmax(0,24rem) minmax(0,1fr);
     }
     .lg\:grid-cols-\[minmax\(0\,26rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,26rem) minmax(0,1fr);
