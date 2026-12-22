@@ -2,7 +2,7 @@
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties;
 @layer theme, base, components, utilities;
-/*! 🌼 daisyUI 5.8.3 - MIT License */
+/*! 🌼 daisyUI 5.8.2 - MIT License */
 @layer base {
   *,:after,:before,::file-selector-button {
     box-sizing: border-box;
@@ -2297,7 +2297,6 @@
       background-color: transparent;
       vertical-align: middle;
       box-sizing: content-box;
-      print-color-adjust: exact;
       --value: 0;
       --size: 5rem;
       --thickness: calc(var(--size) / 10);
@@ -8588,6 +8587,18 @@
   .border-amber-400\! {
     border-color: var(--color-amber-400) !important;
   }
+  .border-amber-400\/70 {
+    border-color: color-mix(in srgb, oklch(82.8% 0.189 84.429) 70%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-amber-400) 70%, transparent);
+    }
+  }
+  .border-amber-400\/80 {
+    border-color: color-mix(in srgb, oklch(82.8% 0.189 84.429) 80%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-amber-400) 80%, transparent);
+    }
+  }
   .border-amber-500 {
     border-color: var(--color-amber-500);
   }
@@ -8673,6 +8684,12 @@
     border-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    }
+  }
+  .border-base-content\/15 {
+    border-color: var(--color-base-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-base-content) 15%, transparent);
     }
   }
   .border-base-content\/20 {
@@ -8860,6 +8877,12 @@
   }
   .border-primary {
     border-color: var(--color-primary);
+  }
+  .border-primary-content\/25 {
+    border-color: var(--color-primary-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-primary-content) 25%, transparent);
+    }
   }
   .border-primary-content\/30 {
     border-color: var(--color-primary-content);
@@ -12173,6 +12196,12 @@
   .text-primary-content {
     color: var(--color-primary-content);
   }
+  .text-primary-content\/85 {
+    color: var(--color-primary-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab, var(--color-primary-content) 85%, transparent);
+    }
+  }
   .text-primary\/40 {
     color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
@@ -13481,6 +13510,9 @@
     :is(:where(.group):hover .group-hover\:block) {
       display: block;
     }
+    :is(:where(.group):hover .group-hover\:inline-flex) {
+      display: inline-flex;
+    }
     :is(:where(.group):hover .group-hover\:border-\[var\(--program\)\]) {
       border-color: var(--program);
     }
@@ -14361,6 +14393,14 @@
     .hover\:bg-primary:hover {
       background-color: var(--color-primary);
     }
+    .hover\:bg-primary-content\/15:hover {
+      background-color: var(--color-primary-content);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-primary-content\/15:hover {
+        background-color: color-mix(in oklab, var(--color-primary-content) 15%, transparent);
+      }
+    }
     .hover\:bg-primary\/5:hover {
       background-color: var(--color-primary);
     }
@@ -14461,6 +14501,22 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-warning\/30:hover {
         background-color: color-mix(in oklab, var(--color-warning) 30%, transparent);
+      }
+    }
+    .hover\:bg-warning\/35:hover {
+      background-color: var(--color-warning);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-warning\/35:hover {
+        background-color: color-mix(in oklab, var(--color-warning) 35%, transparent);
+      }
+    }
+    .hover\:bg-warning\/40:hover {
+      background-color: var(--color-warning);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-warning\/40:hover {
+        background-color: color-mix(in oklab, var(--color-warning) 40%, transparent);
       }
     }
     .hover\:stroke-current:hover {
@@ -14611,6 +14667,9 @@
       content: var(--tw-content);
       color: var(--color-primary);
     }
+  }
+  .focus\:inline-flex:focus {
+    display: inline-flex;
   }
   .focus\:border-primary:focus {
     border-color: var(--color-primary);
