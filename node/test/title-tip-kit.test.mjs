@@ -178,6 +178,23 @@ test('pills take the place of the text, each one text, and the plain reading sta
   TitleTip.close();
 });
 
+test('a repository opens the first line with the mark the page draws for it, and none without a drawer', () => {
+  const el = $('#c'), panel = () => window.document.getElementById('wt-title-tip');
+  el.setAttribute('data-title-tip-repo', 'o/r');
+  TitleTip.open(el);
+  assert.equal(panel().querySelector('.wt-title-tip-repo'), null);
+  TitleTip.repoMark = (repo) => (repo === 'o/r' ? '<i class="ph ph-cube"></i>' : '');
+  TitleTip.open(el);
+  assert.ok(panel().querySelector('.wt-title-tip-lead > .wt-title-tip-repo:first-child i.ph-cube'), 'the lead line carries it');
+  assert.equal(panel().querySelector('.wt-title-tip-lead').textContent, 'slm4303:');
+  const lead = el.getAttribute('data-title-tip-lead');
+  el.removeAttribute('data-title-tip-lead');
+  TitleTip.open(el);
+  assert.ok(panel().querySelector(':scope > span > .wt-title-tip-repo:first-child'), 'with no lead, the text does');
+  el.setAttribute('data-title-tip-lead', lead); el.removeAttribute('data-title-tip-repo'); delete TitleTip.repoMark;
+  TitleTip.close();
+});
+
 test('a lead line written as text stays text', () => {
   const el = $('#c');
   el.setAttribute('data-title-tip-lead', '<img src=x onerror=alert(1)>');
