@@ -32,14 +32,12 @@ pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concept
 docs/envelopes/user-call.md,skills/user-calls/SKILL.md,10,,in web tools private https github com mehrlander web tools private tree main user calls 's user calls folder,10,238
 skills/html-style/SKILL.md,skills/html-style/references/mechanics.md,9,,js https github com mehrlander web tools blob main lib kits title tip js;github com mehrlander web tools blob main lib kits panel tip js;csv https github com mehrlander web tools blob main docs,10,238
 docs/house-policies.md,skills/work-caster/SKILL.md,9,,conversation md https github com mehrlander web tools blob main docs conversation md;web tools claude md https github com mehrlander web tools blob main;md https github com mehrlander web tools blob main claude md,10,238
-skills/scour/SKILL.md,skills/wayback/SKILL.md,8,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md the,10,238
 skills/notes/SKILL.md,skills/tend/SKILL.md,8,,lib kits findings js https github com mehrlander web tools blob main lib kits findings js;md https github com mehrlander web tools blob main docs,10,238
 pages/drop/fills-concepts/2-tagged-factory/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,238
 pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,238
 docs/house-policies.md,skills/html-style/SKILL.md,8,,https github com mehrlander web tools blob main docs code layers md;csv https github com mehrlander web tools blob main docs showing;js https github com mehrlander web tools blob main lib kits,10,238
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,238
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
-skills/gold-set/SKILL.md,skills/scour/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
 skills/documentation/SKILL.md,skills/user-calls/SKILL.md,7,,https github com mehrlander web tools blob main docs envelopes user call md needs and matters,10,238
 skills/default/SKILL.md,skills/work-caster/SKILL.md,7,,conversation md https github com mehrlander web tools blob main docs conversation md;https github com mehrlander web tools blob main docs house policies md,10,238
 skills/default/SKILL.md,skills/design-sprint/SKILL.md,7,,https github com mehrlander web tools blob main skills user calls skill md;md https github com mehrlander web tools blob main docs conversation md,10,238
@@ -47,12 +45,15 @@ skills/agents/work-caster.md,skills/default/SKILL.md,7,,conversation md https gi
 skills/agents/owner-proxy.md,skills/doc-audit/SKILL.md,7,,the outlining skill's assessment https github com mehrlander web tools blob main skills outlining assessment md,10,238
 docs/house-policies.md,skills/tend/SKILL.md,7,,md https github com mehrlander web tools blob main docs conversation md every reply;js https github com mehrlander web tools blob main lib kits,10,238
 docs/house-policies.md,skills/look-markers/SKILL.md,7,,lib kits look js https github com mehrlander web tools blob main lib kits look js,10,238
-docs/environment/capabilities.md,skills/scour/SKILL.md,7,true,the webfetch summarizer sometimes returns anthropic or anthropic's claude agent sdk as page content;webfetch returns a small model's answer rather than the page's markdown,10,238
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,238
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,238
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,238
 docs/house-policies.md,skills/documentation/SKILL.md,6,,https github com mehrlander web tools blob main docs conversation md every reply the;https github com mehrlander web tools blob main skills documentation,10,238
-skills/scour/PRIOR-ART.md,skills/scour/SKILL.md,5,,relevant cluster can sit behind a page that scores low on its own;leads harvested from a business association return more business associations,10,238
+skills/scour/SKILL.md,skills/wayback/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
+skills/gold-set/SKILL.md,skills/scour/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
+skills/fan-out/SKILL.md,skills/wayback/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
+skills/fan-out/SKILL.md,skills/scour/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
+skills/fan-out/SKILL.md,skills/gold-set/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
 skills/agents/house-style-critic.md,skills/screenshot-review/SKILL.md,5,,a style verdict on a broken render grades the failure as a design choice,10,238
 docs/environment/capabilities.md,docs/environment/extending.md,5,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab tools,10,238
 docs/envelopes/audit.md,docs/envelopes/shorter.md,5,,pages audit render html https mehrlander github io web tools pages audit render html,10,238
