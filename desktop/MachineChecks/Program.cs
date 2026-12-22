@@ -10,6 +10,11 @@ void Check(bool condition, string description)
     if (!condition) throw new InvalidOperationException(description);
     checks++;
 }
+if (args.Contains("--result-output-only")) {
+    await ActivityCollectorResultChecks.Run(Check);
+    Console.WriteLine($"{checks} focused saved-result fallback checks passed.");
+    return;
+}
 
 var writerProbe = WorkspaceWriter.Start("root with spaces", "state", null, "probe", null,
     "{\"scheme\":\"windows-file-id-v1\",\"volume\":\"0000000000000001\",\"fileId\":\"00000000000000000000000000000001\"}");
@@ -47,6 +52,7 @@ using (var malformed = JsonDocument.Parse("""{"protocol":1,"state":"blocked","re
     Check(safe, "An unexpected guard reason shape stays a local access failure with a fixed safe message.");
 }
 await ActivityFetchRetryChecks.Run(Check);
+await ActivityCollectorResultChecks.Run(Check);
 
 var redirected = Path.Combine(Path.GetTempPath(), "redirected downloads", "résult with spaces");
 Check(FileRoots.TryGet("downloads", () => redirected, out var root)

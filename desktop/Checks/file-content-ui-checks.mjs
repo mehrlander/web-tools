@@ -10,7 +10,7 @@ const selectedRoot=doc=>doc.querySelector('[data-file-root][aria-selected="true"
 let checks=0;
 const check=(condition,message)=>{assert.ok(condition,message);checks++;};
 
-async function fixture(hash,{repositoryStatus=503,deck=false,entries=null,folderStatus=200}={}){
+async function fixture(hash,{repositoryStatus=503,deck=false,entries=null,folderStatus=200,contentRoute='/api/v1/files/content'}={}){
   const dom=new JSDOM(read('../phone/index.html'),{url:'https://fixture.example.ts.net/?private=discard'+hash,runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,doc=w.document,requests=[],created=[],revoked=[],copied=[],timers=new Map(),historyWrites=[],scriptReviews=[];
   const state={status:200,mime:'image/png',bytes:new Uint8Array([137,80,78,71]),length:null,hold:null,oversized:false,cancelled:0,entries,folderStatus,files:new Map()};
@@ -40,7 +40,7 @@ async function fixture(hash,{repositoryStatus=503,deck=false,entries=null,folder
       const entries=path==='run'&&state.entries?state.entries.map(value=>typeof value==='string'?entry(value):({...entry(value.name,value.kind||'file'),...value})):root==='downloads'?(path?[entry('photo.png')]:[entry('Photos','folder'),entry('existing.png')]):path==='run'?[entry('validation.png'),entry('<img onerror=x>.txt')]:[entry(root==='outputs'?'run':'project','folder')];
       return {ok:state.folderStatus===200,status:state.folderStatus,headers:new Headers(),json:async()=>({schemaVersion:1,path,rootName:root==='downloads'?'Downloads':root==='outputs'?'Assistant outputs':'gh',state:'ready',observedAt:at,partial:false,notice:null,entries})};
     }
-    assert.equal(url.pathname,'/api/v1/files/content');
+    assert.equal(url.pathname,contentRoute);
     const source=state.files.get(url.searchParams.get('path'))||state;
     const status=source.status??state.status,mime=source.mime??state.mime,bytes=source.bytes??state.bytes,oversized=source.oversized??state.oversized;
     const hold=source.hold??state.hold;if(method==='GET'&&hold)await hold;
@@ -424,5 +424,90 @@ try{
   click('[data-preview-close]');await settle();
   check(w.history.length===length&&new URLSearchParams(w.location.hash.slice(1)).get('folder')==='run'&&!doc.querySelector('[data-file-deck]'),'Closing a fresh deep link replaces it with its parent without adding overlay history.');
 }finally{fallbackDeck.close();}
+
+const resultContent='/api/v1/results/result-1/files/content';
+const result=await fixture('#view=now&item=errand%3Aresult-1',{deck:true,contentRoute:resultContent});
+try{
+  const {w,doc,state,requests,copied,scriptReviews,click,settle}=result,detail=doc.getElementById('detail'),overview=doc.getElementById('overview');
+  const paths=['notes/report.md','scripts/check.ps1','logs/final.txt'],selected=[];let closed=0;
+  detail.hidden=false;detail.inert=false;
+  state.files.set(paths[0],{mime:'text/plain',bytes:encoder.encode('# Result notes\n\nReadable attachment.')});
+  state.files.set(paths[1],{mime:'text/plain',bytes:encoder.encode('Write-Output "Review only"')});
+  state.files.set(paths[2],{mime:'text/plain',bytes:encoder.encode('Final log')});
+  const options={root:'result:result-1',path:paths[1],paths,
+    contentUrl:(path,download)=>resultContent+'?'+new URLSearchParams({path,...(download?{download:'1'}:{})}),
+    shareUrl:path=>new URL('/#'+new URLSearchParams({view:'now',item:'errand:result-1',resultFile:path}),w.location.origin).href,
+    closeLabel:'Back to result',background:detail,allowScript:false,onSelect:path=>selected.push(path),onClose:()=>closed++};
+  w.NowFilePreview.open(options);await settle();
+  const host=doc.querySelector('[data-file-deck]'),copy=host.querySelector('[data-preview-copy]');
+  check(host.querySelector('#file-preview-title').textContent==='check.ps1'&&host.querySelector('[data-preview-position]').textContent==='2 of 3'
+    &&host.querySelector('pre')?.textContent.includes('Review only'),'A result reader opens the selected attachment at its explicit position without deriving sibling paths from its parent folder.');
+  check(requests.filter(row=>row.url.pathname===resultContent&&row.method==='HEAD').map(row=>row.url.searchParams.get('path')).sort().join('|')===[...paths].sort().join('|')
+    &&requests.filter(row=>row.url.pathname===resultContent&&row.method==='GET').length===3
+    &&!requests.some(row=>row.url.pathname==='/api/v1/files/content'),'Every result attachment uses its protected custom endpoint for HEAD and GET, including files in different directories.');
+  check(detail.inert===true&&!overview.inert&&host.querySelector('[data-preview-close]').getAttribute('aria-label')==='Back to result',
+    'A result preview makes the supplied detail surface inert and labels its close control for that result.');
+  check(new URL(host.querySelector('[data-preview-open]').href).pathname===resultContent
+    &&new URL(host.querySelector('[data-preview-download]').href).searchParams.get('download')==='1'
+    &&host.querySelector('[data-preview-download]').download==='check.ps1','Open and Download use the result URL adapter and preserve the selected filename.');
+  check(host.querySelector('[data-preview-script]').hidden&&!host.querySelector('[data-preview-meta]').hidden,
+    'Disabling scripts leaves the token-free file metadata visible and removes the Review and run action.');
+  host.querySelector('[data-preview-script]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  check(scriptReviews.length===0,'A synthetic click cannot launch a result attachment as a PowerShell script when scripts are disabled.');
+  copy.click();await settle();
+  const shared=new URL(copied.at(-1)),params=new URLSearchParams(shared.hash.slice(1));
+  check(shared.origin===w.location.origin&&shared.search===''&&params.get('view')==='now'&&params.get('item')==='errand:result-1'&&params.get('resultFile')===paths[1],
+    'Copy link uses the absolute result-detail route rather than a filesystem root or incidental browser query.');
+  click('[data-preview-next]');await settle();
+  check(host.querySelector('#file-preview-title').textContent==='final.txt'&&selected.join('|')===paths[2],
+    'Paging result attachments notifies the caller with the exact canonical attachment path.');
+  check(w.NowFilePreview.select(options.root,paths[0])&&!w.NowFilePreview.select(options.root,'private/unlisted.txt'),'Route synchronization accepts an approved result attachment and rejects paths outside the explicit sequence.');
+  await settle();
+  check(host===doc.querySelector('[data-file-deck]')&&host.querySelector('article h1')?.textContent==='Result notes'&&selected.length===1,
+    'Route synchronization retains the existing native reader and does not create another selection callback.');
+  w.NowFilePreview.open({...options,path:paths[0]});await settle();
+  check(host===doc.querySelector('[data-file-deck]'),'Opening the same result adapter reuses its existing reader.');
+  doc.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await settle();
+  check(!w.NowFilePreview.active()&&detail.inert===false&&!overview.inert&&closed===1,'Escape closes the result reader once and restores the detail surface’s prior interactivity.');
+  detail.inert=true;w.NowFilePreview.open({...options,path:paths[0]});await settle();w.NowFilePreview.stop();
+  check(detail.inert===true&&closed===1,'External teardown restores a previously inert result surface without calling its navigation close callback.');
+}finally{result.close();}
+
+for(const invalid of [()=>undefined,()=> 'javascript:alert(1)',()=> 'https://foreign.example/files',()=> 'https://user:password@fixture.example.ts.net/files',()=>{throw new Error('Unavailable');},(path,download)=>download?undefined:resultContent+'?path='+encodeURIComponent(path)]){
+  const refused=await fixture('#view=now',{deck:true,contentRoute:resultContent});
+  try{
+    refused.w.NowFilePreview.open({root:'result:result-1',path:'notes/readme.txt',paths:['notes/readme.txt'],contentUrl:invalid});await refused.settle();
+    const host=refused.doc.querySelector('[data-file-deck]');
+    check(host.querySelector('[data-preview-status]').textContent==='File unavailable'&&host.querySelector('[data-preview-actions]').hidden
+      &&!host.querySelector('[data-preview-open]').hasAttribute('href')&&!host.querySelector('[data-preview-download]').hasAttribute('href')
+      &&!refused.requests.some(row=>row.url.pathname.endsWith('/content')),'A missing, unsafe, foreign, credentialed or failing content URL produces a safe unavailable reader without sending a request.');
+  }finally{refused.close();}
+}
+
+for(const invalid of [()=>undefined,()=> 'javascript:alert(1)',()=> 'https://foreign.example/result',()=> 'https://user@fixture.example.ts.net/result',()=> 'https://fixture.example.ts.net/result\nInjected']){
+  const refused=await fixture('#view=now',{deck:true,contentRoute:resultContent});
+  try{
+    refused.state.mime='text/plain';refused.state.bytes=encoder.encode('Safe result attachment');
+    refused.w.NowFilePreview.open({root:'result:result-1',path:'notes/readme.txt',paths:['notes/readme.txt'],contentUrl:path=>resultContent+'?path='+encodeURIComponent(path),shareUrl:invalid});await refused.settle();
+    const host=refused.doc.querySelector('[data-file-deck]'),copy=host.querySelector('[data-preview-copy]');
+    copy.dispatchEvent(new refused.w.MouseEvent('click',{bubbles:true}));await refused.settle();
+    check(host.querySelector('pre')?.textContent==='Safe result attachment'&&copy.disabled&&refused.copied.length===0
+      &&host.querySelector('[data-preview-status]').textContent==='Copy unavailable','An invalid share URL cannot reach the clipboard, while a safe result attachment remains readable.');
+  }finally{refused.close();}
+}
+
+const explicit=await fixture('#view=now',{deck:true,contentRoute:resultContent});
+try{
+  const {w,doc,requests,settle}=explicit;
+  const options={root:'result:result-1',path:'nested/safe.txt',paths:['../hidden.txt','nested/safe.txt','nested/safe.txt','other/final.txt','bad\\name.txt','.git/config'],
+    contentUrl:path=>resultContent+'?path='+encodeURIComponent(path)};
+  w.NowFilePreview.open(options);await settle();
+  check(doc.querySelector('[data-preview-position]').textContent==='1 of 2'&&requests.filter(row=>row.url.pathname===resultContent&&row.method==='HEAD').map(row=>row.url.searchParams.get('path')).join('|')==='nested/safe.txt|other/final.txt',
+    'An explicit attachment sequence filters noncanonical paths and duplicate entries while retaining valid nested paths in source order.');
+  w.NowFilePreview.stop();const before=requests.length;
+  w.NowFilePreview.open({...options,path:'unlisted/secret.txt'});await settle();
+  check(doc.querySelector('[data-preview-status]').textContent==='File unavailable'&&requests.length===before&&!w.NowFilePreview.select(options.root,'unlisted/secret.txt'),
+    'A selected path outside the explicit attachment whitelist is never appended or fetched.');
+}finally{explicit.close();}
 
 console.log(`${checks} file preview, root routing, bounded read and privacy checks passed.`);

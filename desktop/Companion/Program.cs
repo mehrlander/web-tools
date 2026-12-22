@@ -187,8 +187,22 @@ app.MapPost("/api/v1/devices/stereo/{action}", async (HttpContext context, strin
     var result = await stereo.Execute(action, context.RequestAborted);
     return Results.Json(new { result.Ok, result.Message }, json, statusCode: result.Status);
 });
-app.MapGet("/api/v1/results/{id}", (string id) => collector.Latest is { } activity && Activity.ValidId(id)
-    && PhoneActivity.Reply(activity.Snapshot, id) is { } reply ? Results.Json(new { reply }, json) : Results.NotFound());
+app.MapGet("/api/v1/results/{id}", async Task<IResult> (HttpContext context, string id) => {
+    if (context.Request.QueryString.HasValue) return Results.BadRequest();
+    var result = await collector.ReadResult(id, context.RequestAborted);
+    return result.Value is { } value ? Results.Json(value, json) : Results.StatusCode(result.Status);
+});
+app.MapMethods("/api/v1/results/{id}/files/{**path}", ["GET", "HEAD"], async Task<IResult> (HttpContext context, string id, string path) => {
+    var query = context.Request.Query;
+    if (query.Any(pair => pair.Key != "download" || pair.Value.Count != 1 || pair.Value != "1")) return Results.BadRequest();
+    var result = await collector.ReadResultFile(id, path, query.ContainsKey("download"), context.RequestAborted);
+    if (result.Value is not { } value) return Results.StatusCode(result.Status);
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox allow-downloads; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        + (value.ContentType.StartsWith("image/", StringComparison.Ordinal) ? "; style-src 'unsafe-inline'" : "");
+    // FileContentHttpResult handles HEAD without a response body, including a
+    // legitimate zero-byte output, with the same length and disposition as GET.
+    return Results.File(value.Bytes, value.ContentType, value.DownloadName, enableRangeProcessing: true);
+});
 ScriptsHttp.Map(app, scripts);
 
 // Explicit assets only. Folder metadata has its own root-bound API.
