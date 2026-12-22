@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
+import createDOMPurify from 'dompurify';
 import { repoRoot } from './bootstrap.mjs';
 
 const win = {};
@@ -29,7 +30,10 @@ const marked = {
       (_, text, href) => '<a href="' + href + '">' + text + '</a>') + '</p>')
     .join('\n'),
 };
-const render = (md, opts) => G.render(md, { marked, DOMParser: dom.window.DOMParser, ...opts });
+// render() refuses to run without a sanitizer; markdown-sanitize.test.mjs
+// holds what it strips.
+const DOMPurify = createDOMPurify(dom.window);
+const render = (md, opts) => G.render(md, { marked, DOMParser: dom.window.DOMParser, DOMPurify, ...opts });
 
 const BLOB = (ref, p) => 'https://github.com/mehrlander/web-tools/blob/' + ref + '/' + p;
 
