@@ -2381,7 +2381,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 85,
+   "tests": 86,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -6771,7 +6771,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 280,
+   "tests": 281,
    "invocation": "imported"
   },
   {
@@ -7021,8 +7021,8 @@
    "path": "python/cite.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 138,
-   "bytes": 5535,
+   "lines": 141,
+   "bytes": 5570,
    "tests": 1,
    "invocation": "npm:cite"
   },
@@ -7744,6 +7744,15 @@
    "lines": 150,
    "bytes": 5201,
    "tests": 1,
+   "invocation": "hook:SessionStart"
+  },
+  {
+   "path": "skills/hooks/standing-sessions.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 117,
+   "bytes": 4532,
+   "tests": 3,
    "invocation": "hook:SessionStart"
   },
   {
@@ -9411,6 +9420,7 @@
     "skills/hooks/session-dispatch.sh",
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
+    "skills/hooks/standing-sessions.py",
     "skills/hooks/stat-cards-guard.sh",
     "skills/hooks/stat-cards.py",
     "skills/hooks/topic-context.py",
@@ -14932,6 +14942,11 @@
    "kind": "calls"
   },
   {
+   "from": "python/cite.py",
+   "to": "skills/hooks/standing-sessions.py",
+   "kind": "calls"
+  },
+  {
    "from": "python/comment-blocks.py",
    "to": "python/embedded-prose.py",
    "kind": "calls"
@@ -15079,6 +15094,11 @@
   {
    "from": "skills/hooks/session-detail-caption.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-sessions.py",
+   "to": "skills/hooks/session-detail-caption.py",
    "kind": "calls"
   },
   {
