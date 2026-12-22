@@ -118,8 +118,8 @@
    "path": "pages/audit-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2600,
-   "bytes": 140668,
+   "lines": 2606,
+   "bytes": 140917,
    "tests": 3,
    "boot": "loader",
    "reach": {

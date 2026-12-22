@@ -460,8 +460,14 @@ window.__audit = {
   // render rather than an error. Found by looking at the pixels.
   window.marked = (await import('https://cdn.jsdelivr.net/npm/marked@12/+esm')).marked;
   // md-doc sanitizes through DOMPurify and shows the source as text without
-  // it: a #gz= payload is whatever the link's author put there.
-  window.DOMPurify = (await import('https://cdn.jsdelivr.net/npm/dompurify@3/+esm')).default;
+  // it: a #gz= payload is whatever the link's author put there. The same UMD
+  // build the kits load, and a failed load leaves the text view, not a dead page.
+  if (!window.DOMPurify) await new Promise((res) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js';
+    s.onload = s.onerror = res;
+    document.head.appendChild(s);
+  });
 
   // One hue per label. Side decides the family; the label picks the shade.
   const HUE = { WHAT: '16,185,129', HOW: '13,148,136', WHY: '245,158,11',

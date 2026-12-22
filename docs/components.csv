@@ -77,7 +77,7 @@ lib/alpineComponents/waiting.js,waiting,library,"Waiting view: the open user cal
 lib/alpineComponents/xlsx-picker.js,xlsxPicker,library,the reactive wrapper over kits/xlsx-write.js.,190,0,,,1,1,pages/xlsx-picker.html,web-tools:pages/xlsx-picker.html,0,,,,,,,0,,,no
 pages/annotate.html,annotatePage,page,,181,0,,,0,1,pages/annotate.html,web-tools:pages/annotate.html,0,annotate;dictate;md-doc;peek;src-doc,,,,,,0,,,yes
 pages/approve.html,approveApp,page,,371,0,,,0,1,pages/approve.html,web-tools:pages/approve.html,0,annotate;cm6-merge;file-deck;gz-payload;subject-channel;swipe-deck,,,,,,0,,,yes
-pages/audit-render.html,auditPage,page,,2600,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;standoff;swipe-deck;title-tip,,,,,,0,,,yes
+pages/audit-render.html,auditPage,page,,2606,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;standoff;swipe-deck;title-tip,,,,,,0,,,yes
 pages/branch.html,branchPage,page,,449,0,,,0,1,pages/branch.html,web-tools:pages/branch.html,0,branch-brief;branch-status;cm6-merge;content-registry;csv;guide-render;gz-payload;review-target;route-activity;swipe-deck,,,,,,0,,,yes
 pages/cat-map.html,catMap,page,What kind of thing is it?,169,0,,,0,1,pages/cat-map.html,web-tools:pages/cat-map.html,0,gz-payload,,,,,,0,,,no
 pages/chat-results.html,app,page,,394,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;proof;swipe-deck;url-params,,,,,,0,,,yes
