@@ -169,6 +169,19 @@ test('silent for another session, no cloud id, or no checkout', () => {
   assert.equal(run(empty, 'cse_01Lead'), '');
 });
 
+test('a role that passed on GitHub\'s main moves its inquiry steps, though the checkout still names the earlier holder', () => {
+  const estate = path.join(tmp, 'passed');
+  const store = path.join(estate, 'web-tools-private');
+  checkout(store, [['step-aaaaaa', 'open', 'fixture']]);
+  writeFileSync(path.join(store, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_08Earlier' }] }));
+  const live = { WEB_TOOLS_PROGRAMS: '' };
+  assert.match(run(estate, 'cse_08Earlier', live), /step-aaaaaa/, 'with nothing saved, the checkout is read');
+  mkdirSync(path.join(store, '.git'));
+  writeFileSync(path.join(store, '.git/standing-declarations.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_08Holder' }] }));
+  assert.match(run(estate, 'cse_08Holder', live), /step-aaaaaa/);
+  assert.equal(run(estate, 'cse_08Earlier', live), '');
+});
+
 test('silent and exit 0 when a record cannot be parsed or the programs file is unreadable', () => {
   const bad = path.join(tmp, 'bad');
   mkdirSync(path.join(bad, 'tracker', 'inquiries'), { recursive: true });
