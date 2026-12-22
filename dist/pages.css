@@ -6866,6 +6866,9 @@
   .max-w-\[64ch\] {
     max-width: 64ch;
   }
+  .max-w-\[70\%\] {
+    max-width: 70%;
+  }
   .max-w-\[72rem\] {
     max-width: 72rem;
   }
