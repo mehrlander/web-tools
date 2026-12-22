@@ -16,6 +16,33 @@
       const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return bytes;
     }finally{if(!done)await reader.cancel().catch(()=>{});reader.releaseLock();}
   }
+  function displayText(path,state){
+    if(!/\.json$/i.test(path)||!Number.isSafeInteger(state.bytes)||state.bytes>65536)return state.text;
+    try{
+      JSON.parse(state.text);
+      // Keep the validated lexical values: reserializing parsed numbers can
+      // round large integers and high-precision decimals in a source preview.
+      const tokens=state.text.match(/"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:]+/g)||[],parts=[];
+      let depth=0,length=0;
+      const append=value=>{if(length+value.length>1048576)return false;parts.push(value);length+=value.length;return true;};
+      const line=()=>{const size=1+depth*2;if(length+size>1048576)return false;parts.push('\n','  '.repeat(depth));length+=size;return true;};
+      for(let index=0;index<tokens.length;index++){
+        const token=tokens[index];
+        if(token==='}'||token===']'){
+          depth--;if(tokens[index-1]!==('}'===token?'{':'[')&&!line())return state.text;
+          if(!append(token))return state.text;
+        }else if(token==='{'||token==='['){
+          if(!append(token))return state.text;depth++;
+          if(tokens[index+1]!==('{'===token?'}':']')&&!line())return state.text;
+        }else if(token===','){
+          if(!append(token)||!line())return state.text;
+        }else if(!append(token===':'?': ':token))return state.text;
+      }
+      const formatted=parts.join('');
+      if(new Blob([formatted]).size<=1048576)return formatted;
+    }catch{}
+    return state.text;
+  }
   function open({root,path,files=[],paths:providedPaths,contentUrl,shareUrl,closeLabel='Back to folder',background,allowScript=true,onSelect,onClose,onDenied}){
     const explicit=providedPaths!==undefined,parent=valid(path)?path.split('/').slice(0,-1).join('/'):'';
     const listed=explicit?(Array.isArray(providedPaths)?providedPaths:[]):files.filter(entry=>entry.kind==='file').map(entry=>(parent?parent+'/':'')+entry.name);
@@ -85,7 +112,7 @@
           image.onload=()=>restore(true);image.onerror=()=>{if(states.get(index)===state){state.message='Image unavailable';if(index===selected)chrome();}};
           viewport.append(image);canvas.append(viewport,zoom);slide.append(canvas);
         }
-        else if(state.text!==undefined){const markdown=/\.md$/i.test(paths[index])&&window.NowReading?.document;const node=document.createElement(markdown?'article':'pre');node.className=markdown?'mx-auto max-w-3xl min-w-0 break-words px-4 py-4 sm:px-8 sm:py-6 text-base leading-7':'mx-auto max-w-5xl m-0 whitespace-pre-wrap break-words p-4 text-base leading-7';if(markdown)node.innerHTML=window.NowReading.document(state.text);else node.textContent=state.text;slide.append(node);}
+        else if(state.text!==undefined){const markdown=/\.md$/i.test(paths[index])&&window.NowReading?.document;const node=document.createElement(markdown?'article':'pre');node.className=markdown?'mx-auto max-w-3xl min-w-0 break-words px-4 py-4 sm:px-8 sm:py-6 text-base leading-7':'mx-auto max-w-5xl m-0 whitespace-pre-wrap break-words p-4 text-base leading-7';if(markdown)node.innerHTML=window.NowReading.document(state.text);else node.textContent=displayText(paths[index],state);slide.append(node);}
         else{slide.style.height='100%';const note=document.createElement('div');note.className='flex h-full min-h-0 items-center justify-center px-6 py-8';note.innerHTML=`<div class="max-w-sm text-center"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" class="mx-auto mb-4 size-12 text-stone-400" aria-hidden="true"><path d="M13 6h15l8 8v28H13zM28 6v9h8M19 24h11M19 30h11"/></svg><p class="text-base font-medium">Preview unavailable for this file.</p><p class="mt-2 text-sm leading-6 text-stone-500">Open it in another app, or download a copy.</p><a class="mt-5 inline-flex min-h-10 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-emerald-800" download>Download</a></div>`;const link=note.querySelector('a');href(link,state.urls.download);link.download=paths[index].split('/').at(-1);slide.append(note);}
       }else{const note=document.createElement('p');note.className='p-6 text-sm text-stone-500';note.textContent=state.message||'Reading file…';slide.append(note);}
       const restore=force=>{if(states.get(index)!==state||state.status!=='ready'||state.restored)return;const scroller=slide.parentElement;if(!scroller)return;const top=positions.get(root+'\0'+paths[index])||0;scroller.scrollTop=top;if(force||!top||scroller.scrollTop===top)state.restored=true;};
