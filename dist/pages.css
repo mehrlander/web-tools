@@ -13800,6 +13800,10 @@
     content: var(--tw-content);
     top: calc(var(--spacing) * -2);
   }
+  .before\:top-1\/2::before {
+    content: var(--tw-content);
+    top: calc(1 / 2 * 100%);
+  }
   .before\:top-\[calc\(0\.375rem\+0\.95em\)\]::before {
     content: var(--tw-content);
     top: calc(0.375rem + 0.95em);
@@ -13820,9 +13824,28 @@
     content: var(--tw-content);
     left: 0px;
   }
+  .before\:left-1\/2::before {
+    content: var(--tw-content);
+    left: calc(1 / 2 * 100%);
+  }
+  .before\:size-11::before {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 11);
+    height: calc(var(--spacing) * 11);
+  }
   .before\:w-\[1em\]::before {
     content: var(--tw-content);
     width: 1em;
+  }
+  .before\:-translate-x-1\/2::before {
+    content: var(--tw-content);
+    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .before\:-translate-y-1\/2::before {
+    content: var(--tw-content);
+    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .before\:rounded-full::before {
     content: var(--tw-content);
