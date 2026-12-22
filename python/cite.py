@@ -59,16 +59,19 @@ def short_from_cloud(ident):
     return None
 
 
+def standing_module():
+    spec = importlib.util.spec_from_file_location("standing_sessions", ROOT / "skills" / "hooks" / "standing-sessions.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def standing_sessions():
-    """The standing sessions a web-tools-private checkout declares, each with a
-    name, an emoji and a cloud session id."""
+    """The standing sessions a web-tools-private checkout declares
+    (skills/hooks/standing-sessions.py)."""
     for repo in private_checkouts():
-        try:
-            config = json.loads((repo / ".web-tools.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        return [r for key in ("standing", "programs") for r in config.get(key) or []
-                if r.get("session") and r.get("emoji")]
+        if (repo / ".web-tools.json").is_file():
+            return [r for r in standing_module().read(repo) if r["emoji"]]
     return []
 
 
@@ -81,8 +84,8 @@ def resolve(kind, ident):
     """The id as the registry's forms take it, after the lookups."""
     if kind in ("session", "turn"):
         head, sep, at = ident.partition("@")
-        named = next((r["session"] for r in standing_sessions() if r.get("name") == head.lower()), None)
-        ident = (named or head) + sep + at
+        named = standing_module().find(standing_sessions(), head)
+        ident = (named["session"] if named else head) + sep + at
     if kind in ("session", "turn") and re.match(r"(?:https://claude\.ai/code/)?(?:session_|cse_)", ident):
         head, _, at = ident.partition("@")
         short = short_from_cloud(head)
