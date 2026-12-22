@@ -63,6 +63,8 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     d._age = () => '5m';
     d._findSeats = async () => ({ search: '🔎', content: '📚' });
     window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/questions.json'); return { header: {}, items: ITEMS }; };
+    // The rollup's titles, for a session whose item stores none (q-old's).
+    window.RepoSessionsCache.readSlimTopics = async (gh) => { assert.equal(gh.ref, 'background'); return { doc: { sessions: { bbbbbbbb: { title: 'Slow boot' } } } }; };
     d.openFloor('questions');
     await tick(3); await new Promise(r => setTimeout(r, 30));
     assert.equal(reads, 1, 'read on opening: ' + tab(host).floorQuestionsError);
@@ -87,6 +89,8 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     assert.match(sub.querySelector('[data-fab-question-link]').textContent, /Remind me how subagents/, "the newest asking's words lead");
     assert.deepEqual(marks(sub), ['📚', '🔎2', '⛺', '⛺'], 'one emoji per session, newest first, with a count where asked more than once');
     assert.deepEqual(marks(rows[2]), ['⛺'], 'a session that is not standing takes the tent');
+    assert.equal(page.querySelector('[data-fab-question="q-old"] [data-fab-question-session]').getAttribute('aria-label'), 'Asked in Slow boot',
+      'with no title on the item, the one the rollup holds');
     assert.deepEqual([...sub.querySelectorAll('[data-fab-question-session]')].slice(2).map(m => m.getAttribute('aria-label')),
       ['Asked in Cross-repo cleanup', 'Asked in House Policies'], 'and each tent names its own session');
     const em = sub.querySelector('[data-fab-question-session] span');

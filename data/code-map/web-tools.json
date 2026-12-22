@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11217520,
-   "gz": 3266477,
+   "raw": 11219937,
+   "gz": 3267038,
    "files": 223,
-   "cached": 11169681,
+   "cached": 11172098,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12459428,
-   "gz": 3660413,
+   "raw": 12461845,
+   "gz": 3661033,
    "files": 265,
-   "cached": 12410839,
+   "cached": 12413256,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3500887,
-    "gz": 1126557,
-    "files": 90
+    "raw": 3643733,
+    "gz": 1176648,
+    "files": 91
    }
   },
   {
@@ -402,9 +402,9 @@
    "tests": 110,
    "boot": "loader",
    "reach": {
-    "raw": 3438256,
-    "gz": 1105603,
-    "files": 84
+    "raw": 3581102,
+    "gz": 1155694,
+    "files": 85
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5387115,
-    "gz": 1726203,
-    "files": 124
+    "raw": 5529961,
+    "gz": 1776294,
+    "files": 125
    },
    "routes": [
     "app"
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 16049,
-   "bytes": 1010338,
+   "lines": 16071,
+   "bytes": 1012225,
    "tests": 60,
    "bundle": {
     "app": {
-     "raw": 1032953,
-     "gz": 286385
+     "raw": 1034863,
+     "gz": 286878
     },
     "lib": {
-     "raw": 1032953,
-     "gz": 286385
+     "raw": 1034863,
+     "gz": 286878
     }
    },
    "reads": [
@@ -1485,17 +1485,17 @@
    "path": "lib/alpineComponents/floor-finds.js",
    "layer": "component",
    "family": "alpineComponents/floor-finds",
-   "lines": 171,
-   "bytes": 12713,
+   "lines": 173,
+   "bytes": 12953,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13118,
-     "gz": 4396
+     "raw": 13360,
+     "gz": 4451
     },
     "lib": {
-     "raw": 13118,
-     "gz": 4396
+     "raw": 13360,
+     "gz": 4451
     }
    },
    "reads": [
@@ -1524,17 +1524,17 @@
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 132,
-   "bytes": 9514,
+   "lines": 135,
+   "bytes": 9776,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 9790,
-     "gz": 3526
+     "raw": 10055,
+     "gz": 3597
     },
     "lib": {
-     "raw": 9790,
-     "gz": 3526
+     "raw": 10055,
+     "gz": 3597
     }
    },
    "reads": [
@@ -10499,6 +10499,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/repo-sessions-cache.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/route-activity.js",
    "kind": "loads"
   },
@@ -15200,8 +15205,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11162285,
-    "gz": 3370359,
+    "raw": 11164702,
+    "gz": 3370978,
     "files": 222
    }
   },
