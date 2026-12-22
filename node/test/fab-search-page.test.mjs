@@ -308,3 +308,53 @@ test('words are searched in prose first, and in code and data once asked', async
     await until(() => host.querySelector('[data-fab-search-widen]').style.display === 'none', 'the widen row goes');
   } finally { host.remove(); window.ContentIndex = held; }
 });
+
+// Enter on the Activity view's Sessions pane hands its scope over (estate.js
+// openSessionResults, through the app's goSearch): the Sessions group keeps
+// only the sessions that pane showed, in its order, says so over the list,
+// and widens to every session on a tap; the address keys carry the scope.
+test('Sessions keeps the Activity pane\'s scope, marks it, and widens to every session', async () => {
+  reset();
+  const was = window.EstateSearch.sessions;
+  window.EstateSearch.sessions = async (a) => {
+    CALLS.push({ sessions: a });
+    return { hits: ['aaaa1111', 'bbbb2222', 'cccc3333', 'dddd4444'].map((id, i) => ({ id, day: '2026-12-1' + i, title: 'Session ' + id, frag: '', onActivity: id === 'dddd4444' })),
+             indexed: true, missing: [], searched: 1 };
+  };
+  const { host, d } = await mount();
+  const marker = () => host.querySelector('[data-fab-search-session-scope]');
+  const ids = () => [...host.querySelectorAll('[data-fab-search-hit]')].map(el => el.dataset.key);
+  try {
+    await d.floorSearchOpen({ q: 'floor', group: 'sessions', sessionIds: ['cccc3333', 'aaaa1111', 'eeee5555'], sessionScope: 'Day · web-tools', sessionExtraIds: ['dddd4444'] });
+    await until(() => ids().length === 2);
+    assert.deepEqual(ids(), ['s:cccc3333', 's:aaaa1111'], 'only the pane\'s sessions, in its order');
+    assert.deepEqual(plain(CALLS[0].sessions.includeIds), ['dddd4444'], 'the pane\'s branch-name matches ride along');
+    await until(() => marker().style.display !== 'none');
+    assert.match(marker().textContent, /Only these 3 sessions/);
+    assert.match(host.querySelector('[data-fab-search-session-scope-words]').textContent, /^Activity · Day · web-tools$/);
+    assert.equal(JSON.stringify(d.floorSearchSpec), JSON.stringify({ q: 'floor', group: 'sessions', repo: '', ref: '', path: '', file: '',
+      sessionIds: ['cccc3333', 'aaaa1111', 'eeee5555'], sessionScope: 'Day · web-tools', sessionExtraIds: ['dddd4444'] }));
+    // The widen: every session, the branch-name matches kept.
+    host.querySelector('[data-fab-search-session-widen]').click();
+    await until(() => ids().length === 4);
+    assert.deepEqual(plain(CALLS.at(-1).sessions.includeIds), ['dddd4444']);
+    assert.match(host.querySelector('[data-fab-search-hit][data-key="s:dddd4444"]').textContent, /branch name matched/);
+    await until(() => marker().style.display === 'none');
+    assert.equal('sessionIds' in d.floorSearchSpec, false);
+    // A new word drops the branch-name matches, gathered for the old one.
+    await submit(host, 'other');
+    await until(() => !d.floorSearchBusy);
+    assert.deepEqual(plain(CALLS.at(-1).sessions.includeIds), []);
+    // An opening without a scope asks every session; another group drops it.
+    await d.floorSearchOpen({ q: 'floor', group: 'sessions', sessionIds: ['aaaa1111'] });
+    await until(() => ids().length === 1);
+    await d.floorSearchOpen({ q: 'floor', group: 'sessions' });
+    await until(() => ids().length === 4);
+    await d.floorSearchOpen({ q: 'floor', group: 'sessions', sessionIds: [] });
+    await until(() => d.floorSearchRan && !d.floorSearchBusy);
+    assert.deepEqual(ids(), [], 'a scope that showed no session answers none');
+    assert.match(marker().textContent, /Only these 0 sessions/);
+    d.floorSearchGroupSet('chats');
+    assert.equal(d.floorSearchSessionIds, null);
+  } finally { window.EstateSearch.sessions = was; host.remove(); }
+});

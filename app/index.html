@@ -1285,15 +1285,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               <i class="ph text-base shrink-0" :class="it.icon"></i><span class="truncate" x-text="it.title"></span>
             </a>
             <a x-show="it.isBridge && bridgeGmSync === 'missing'"
-               href="https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/launcher.user.js"
+               :href="it.url || null"
                target="_blank" rel="noopener"
                data-bridge-gm-status="missing"
-               data-title-tip="Bridge URL is not yet saved in Safari Userscripts GM storage. Tap to update wt launcher."
-               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Not in GM</a>
+               data-title-tip="Open Bridge with Userscripts enabled to save its address in this browser."
+               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Register Bridge</a>
             <span x-show="it.isBridge && bridgeGmSync === 'synced'"
                   data-bridge-gm-status="synced"
-                  data-title-tip="Bridge URL is saved in Safari Userscripts GM storage for off-site pages."
-                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">GM ✓</span>
+                  data-title-tip="This browser's userscript has the same Bridge address saved."
+                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">Registered ✓</span>
             <!-- Doors: further ways into the SAME destination, the board's own
                  idiom. They fit here and they do not fit in an icon cluster,
                  which is the other half of why the rail renders twice. -->
@@ -3961,8 +3961,10 @@ function app(){ searchViewRedirect(); return {
   },
   isRepoHidden(repo){ return this.estateHidden.includes(repo); },
   // Flip one repo and write the registry back. The read is FRESH and its sha
-  // rides into the save, so two hides in quick succession fold onto each
-  // other rather than the loser overwriting the winner.
+  // rides into a STRICT save, so a commit that landed after the read fails the
+  // save rather than being replaced by this edit of the older file. A read that
+  // fails for any reason but a 404 stops here: saving after it would replace
+  // the whole manifest with a stub holding only the hide list.
   async toggleRepoHidden(repo){
     if (!this.hasToken() || !repo) return;
     this.closeRepoMenu();
@@ -3972,9 +3974,12 @@ function app(){ searchViewRedirect(); return {
       let cfg = {}, sha;
       try {
         const r = await reg.get('.web-tools.json', window.GH.FRESH);
-        cfg = JSON.parse(r.text); sha = r.sha;
-      } catch {}
-      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) cfg = {};
+        sha = r.sha; cfg = JSON.parse(r.text);
+      } catch (e) {
+        if (e?.status !== 404) throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')');
+      }
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg))
+        throw new Error('.web-tools.json is not a JSON object, so nothing was saved');
       const list = (Array.isArray(cfg.hidden) ? cfg.hidden : []).filter(x => typeof x === 'string' && x !== repo);
       if (hide) list.push(repo);
       list.sort();
@@ -3985,7 +3990,7 @@ function app(){ searchViewRedirect(); return {
       if (typeof reg.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');
       await reg.save('.web-tools.json', cfg,
                      (hide ? 'Hide ' : 'Show ') + repo + ' on the estate via Web Tools',
-                     { sha });
+                     { sha, strict: true });
       this._hiddenOverride = list;
       this.estateHidden = [...list];
       await this.loadEstateSidebar();
@@ -8278,7 +8283,12 @@ function app(){ searchViewRedirect(); return {
   // search group (kits/search-groups.js), `mode` a retired lane's name read
   // as its group; `repo`, `ref` and `path` scope the Files group; `file`, an
   // owner/repo[@ref]:path address, opens above; `tab: 'finds'` with `find`
-  // opens the Finds page on that find.
+  // opens the Finds page on that find. For the Sessions group, `sessionIds`
+  // (the sessions the Activity view's Sessions pane showed, null for every
+  // session), `sessionScope` (that pane's { scope, repo, state, topic }, put
+  // in words for the floor's marker) and `sessionExtraIds` (the pane's
+  // branch-name matches) narrow the answer, as estate.js
+  // openSessionResults passes them.
   async goSearch(opts){
     opts = opts || {};
     const G = window.SearchGroups;
@@ -8290,7 +8300,16 @@ function app(){ searchViewRedirect(); return {
       await this.ensureBrowser(file.repo, file.ref || undefined);
       this.openFile(file.path);
     }
-    return this.floorOpen({ tab: 'search', search: { q: opts.q || '', group, repo: opts.repo || '', ref: opts.ref || '', path: opts.path || '' } });
+    const search = { q: opts.q || '', group, repo: opts.repo || '', ref: opts.ref || '', path: opts.path || '' };
+    if (group === 'sessions') {
+      if (Array.isArray(opts.sessionIds)) {
+        search.sessionIds = [...opts.sessionIds];
+        const words = G ? G.sessionScopeLabel(opts.sessionScope) : '';
+        if (words) search.sessionScope = words;
+      }
+      if (opts.sessionExtraIds?.length) search.sessionExtraIds = [...opts.sessionExtraIds];
+    }
+    return this.floorOpen({ tab: 'search', search });
   },
   // The floor panel up on a view, as an address would put it (readFloorParams),
   // once the launcher has mounted. A framed copy of the app has no panel of
@@ -8859,7 +8878,8 @@ function app(){ searchViewRedirect(); return {
   // landed, so the page in view stays; the page lists the set, opens a repo
   // file above it by its kind, and sends to a declared inbox. The Stage view
   // (?view=stage) stays as the bench, for what the page does not do: compare,
-  // notes, conversions, a git change and a typed destination. A framed copy
+  // notes, conversions, a git change and a typed destination; the page's
+  // "Stage view" button (fab.js, stageOpenView) opens it. A framed copy
   // of the app, or one whose launcher has not mounted, opens the view.
   stageFloor(added = []){
     const fab = framedWindow() ? null : this._fabData();

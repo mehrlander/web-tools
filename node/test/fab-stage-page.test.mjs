@@ -105,7 +105,13 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     page.querySelector('[data-fab-stage-do="link"]').click();
     await until(() => clips.length === 2);
     assert.match(clips[1], /#stage=2$/, 'the binary is left out of the link');
-    page.querySelector('[data-fab-stage-do="view"]').click();
+    // The Stage view, the bench, on the same set: a card that leads the page
+    // as it does off the app, labeled, outside the bar of icons.
+    const toView = page.querySelector('[data-fab-stage-do="view"]');
+    assert.equal(toView.textContent.trim(), 'Stage view');
+    assert.equal(toView.closest('[data-fab-stage-bar]'), null, 'not one of the bar\'s icons');
+    assert.ok(toView.compareDocumentPosition(page.querySelector('[data-fab-stage-bar]')) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'above the bar');
+    toView.click();
     assert.equal(staged, 1, 'Stage view opens the app\'s Stage');
     // A declared inbox sends from here: the first tap arms it, the second
     // sends the set in one commit, each file read in full first.

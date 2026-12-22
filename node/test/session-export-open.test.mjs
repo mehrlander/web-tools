@@ -23,6 +23,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import createDOMPurify from 'dompurify';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
 // read-aloud is in the list because the row's reply preview reduces its
@@ -65,6 +66,8 @@ window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListe
 // use, and it is enough: what is asserted below is that the markup came from
 // that kit at all, not what its markdown parser makes of a paragraph.
 const mdHtml = (md) => String(md).split(/\n{2,}/).map(x => `<p>${x}</p>`).join('');
+// chat-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 window.marked = globalThis.marked = {
   lexer: (md) => String(md).split(/\n{2,}/).map(raw => ({ type: 'paragraph', raw })),
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
