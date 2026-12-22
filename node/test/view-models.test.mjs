@@ -15,13 +15,19 @@
 //      text before the placeholder. Where that text is under three characters
 //      the source is not checked.
 //   4. A data path that a view's own files name is a declared source of the
-//      view or one of SHARED. A view that begins to read a new file fails
-//      this check until the file is declared.
-//   5. The kit and the About tab's Data section: see the last three tests.
+//      view, one of SHARED, or listed for that file or the declaring file in OUTSIDE
+//      (fixtures/view-reads-outside-model.json): the paths a file reads or
+//      names that no row of its views draws on. A view that begins to read a
+//      new file fails this check until the file is declared or listed. A path
+//      in OUTSIDE that the file no longer names fails too.
+//   5. dist/view-models.json is the declarations, and neither bundle carries
+//      a literal.
+//   6. The kit and the About tab's Data section: see the last tests.
 //
 // Not checked: an endpoint or browser source beyond its form, which role a
 // source has, the row sentence and the key, and a path the code assembles at
-// run time.
+// run time. The third test prints how many file sources each form of check 3
+// covered.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +36,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
-import { OUT, COLS, KINDS, ROLES, declarations, routeIds, deriveRows, stripModels } from '../build/view-models.mjs';
+import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, routeIds, deriveRows, deriveJson, stripModels } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
@@ -47,6 +53,9 @@ const READS_THROUGH = { 'token-usage': ['lib/alpineComponents/estate.js'] };
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
 const SHARED = ['state/configs.json', 'state/activity.json'];
+// Per file, the repository paths it reads or names that no row of its views
+// draws on: a link target, a path constant, a file read for a control.
+const OUTSIDE = JSON.parse(read('node/test/fixtures/view-reads-outside-model.json'));
 // Routes with no declaration, and why. A route that is neither declared nor
 // listed here fails check 2.
 const UNDECLARED = {
@@ -96,7 +105,6 @@ test('every declaration names a route, sits in its code and is well formed', () 
         assert.ok(KINDS.includes(s.kind), `${at} ${s.source}: kind ${s.kind} is not one of ${KINDS.join(', ')}`);
         assert.ok(ROLES.includes(s.role), `${at} ${s.source}: role ${s.role} is not one of ${ROLES.join(', ')}`);
         if (s.role === 'joined') assert.ok(s.on, `${at} ${s.source}: a joined source says what it is matched by (on)`);
-        if (s.role === 'also') assert.ok(s.note, `${at} ${s.source}: a source no row draws on says what it is read for (note)`);
         if (s.kind === 'file') assert.match(s.source, /^(\{[^}]+\}|[^:\s]+):.+/, `${at}: a file source is owner/repo:path`);
         if (s.kind === 'endpoint') assert.match(s.source, /^(GET|POST|PUT|PATCH|DELETE) \/\S+/, `${at}: an endpoint source is METHOD /path`);
         if (s.kind === 'browser') assert.match(s.source, /^(localStorage|sessionStorage|indexedDB|memory):.+/, `${at}: a browser source names its store`);
@@ -134,16 +142,33 @@ test('a declared file source with a fixed path matches the code the view reaches
       }
     }
   }
+  console.log(`view-models check 3: ${how.map} file sources matched a code-map read site, ${how.literal} a string in the code, ${how.leading} a file name or the text before a placeholder, ${how.unheld} not checked`);
   assert.ok(how.map > 0, 'no declared source matched a read site of the code map; check that files[].reads and the declared paths are still written the same way');
 });
 
-test('every read site of a declared view\'s own files is a declared source or a shared read', () => {
+test('every read site of a declared view\'s own files is a declared source, a shared read or listed outside the model', () => {
   for (const d of DECLS) {
     const declared = new Set(sources(d).filter(s => s.kind === 'file').map(pathOf));
-    for (const f of ownFiles(d))
+    for (const f of ownFiles(d)) {
+      const outside = new Set([...(OUTSIDE[f] || []), ...(OUTSIDE[d.file] || [])].map(x => x.slice(x.indexOf(':') + 1)));
       for (const p of byPath.get(f)?.reads || [])
-        assert.ok(declared.has(p) || SHARED.includes(p),
-          `${f} names ${p}. The model of ${d.id} in ${d.file} does not declare it. Add it to sources; use role 'also' and a note if no row takes a field from it.`);
+        assert.ok(declared.has(p) || SHARED.includes(p) || outside.has(p),
+          `${f} names ${p}. The model of ${d.id} in ${d.file} does not declare it. Add it to sources if a row draws on it, else to ${f} in node/test/fixtures/view-reads-outside-model.json.`);
+    }
+  }
+});
+
+test('a path listed outside the model is still named by the code its views reach', () => {
+  for (const [f, list] of Object.entries(OUTSIDE)) {
+    assert.ok(DECLS.some(d => d.file === f), `view-reads-outside-model.json lists ${f}, which declares no model`);
+    const starts = DECLS.filter(d => d.file === f).flatMap(d => [...ownFiles(d), ...(READS_THROUGH[d.id] || [])]);
+    const text = [...reach([...starts, f].filter(x => x !== SHELL)), SHELL].map(code).join('\n');
+    for (const src of list) {
+      const p = src.slice(src.indexOf(':') + 1);
+      const lead = /[{*]/.test(p) || p.endsWith('/') ? p.split(/[{*]/)[0].replace(/\/$/, '') : p.split('/').pop();
+      if (lead.length < 3) continue;
+      assert.ok(text.includes(lead), `view-reads-outside-model.json lists ${src} for ${f}, and no file its views reach names ${lead}`);
+    }
   }
 });
 
@@ -151,8 +176,22 @@ test('docs/view-models.csv is the declarations, derived', () => {
   assert.equal(read(OUT), writeCsv(deriveRows(), COLS), OUT + ' is behind the declarations; run: npm run view-models');
   const r = spawnSync(process.execPath, [path.join(repoRoot, 'node/build/view-models.mjs'), '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const ids = deriveRows().map(r => r.id);
-  assert.equal(new Set(ids).size, ids.length, 'a row id repeats');
+  const ids = deriveRows().map(r => r.view + ' ' + r.source);
+  assert.equal(new Set(ids).size, ids.length, 'a view and source pair repeats');
+});
+
+test('dist/view-models.json is the declarations, and the bundles carry no literal', () => {
+  assert.equal(read(JSON_OUT), deriveJson(), JSON_OUT + ' is behind the declarations; run: npm run view-models');
+  const built = JSON.parse(read(JSON_OUT));
+  assert.deepEqual(Object.keys(built).sort(), DECLS.map(d => d.id).sort());
+  for (const f of ['dist/app.js', 'dist/web-tools.js']) {
+    const text = read(f);
+    for (const d of DECLS) {
+      const row = d.tabs[0].row;
+      assert.ok(!text.includes(JSON.stringify(row).slice(1, -1)) && !text.includes(row.replace(/'/g, "\\'")),
+        `${f} carries the row sentence of ${d.id}; build-app.mjs and build-lib.mjs strip the view-model literals`);
+    }
+  }
 });
 
 // The kit in a bare vm, as node/test/view-declarations.test.mjs boots it.
@@ -187,11 +226,36 @@ test('declare keeps a model without changing the view\'s refreshes, and modelFor
   assert.equal(D.modelFor('tabbed'), null, 'the default tab declares no rows');
   assert.equal(D.modelFor('tabbed', 'list').row, 'One item.');
   assert.equal(D.modelFor('tabbed', 'mine').row, 'One made item.', 'a {placeholder} tab stands for an unnamed one');
+  D.declare('tabbed', { model: { tabs: [
+    { tab: '', row: 'One document.', key: 'path', sources: [SRC('o/r:docs/docs.csv', 'file', 'base')] },
+    { tab: 'sources', row: 'One source.', key: 'id', sources: [SRC('o/r:docs/context-sources.csv', 'file', 'base')] },
+  ] } });
+  assert.equal(D.modelFor('tabbed').row, 'One document.', 'a second model replaces the first');
+  assert.equal(D.modelFor('tabbed', 'sources').row, 'One source.');
+  assert.equal(D.modelFor('tabbed', 'growth'), null, 'a tab the model does not name has no model; it does not show another tab\'s');
   D.declare('tabbed', { model: null });
-  assert.equal(D.modelFor('tabbed', 'list'), null, 'a second model replaces the first');
+  assert.equal(D.modelFor('tabbed', 'sources'), null);
 });
 
-test('fetched() marks each declared source fetched, not-fetched or browser, and lists the other calls', () => {
+test('loadModels reads the built file once, and a declared model wins over a built one', async () => {
+  const D = boot();
+  let reads = 0;
+  const reader = async (p) => { reads++; assert.equal(p, JSON_OUT); return read(JSON_OUT); };
+  assert.equal(D.model('tasks').length, 0, 'a page booted from a bundle holds no model before the read');
+  assert.equal(D.modelsLoaded(), false);
+  assert.equal(await D.loadModels(reader), true);
+  assert.equal(await D.loadModels(reader), false);
+  assert.equal(reads, 1);
+  assert.equal(D.modelsLoaded(), true);
+  assert.match(D.modelFor('tasks').row, /task/);
+  D.declare('tasks', { model: { row: 'One thing.', key: 'id', sources: [SRC('o/r:a/thing.json', 'file', 'base')] } });
+  assert.equal(D.modelFor('tasks').row, 'One thing.');
+  const E = boot();
+  assert.equal(await E.loadModels(async () => { throw new Error('offline'); }), false, 'a failed read adds nothing');
+  assert.equal(E.modelsLoaded(), false, 'and is tried again on the next call');
+});
+
+test('fetched() marks each declared source fetched, none, untold or browser', () => {
   const D = boot();
   D.declare('v', { model: { row: 'One record.', key: 'id', sources: [
     SRC('me/store:inquiries/*.md', 'file', 'base'),
@@ -199,8 +263,8 @@ test('fetched() marks each declared source fetched, not-fetched or browser, and 
     SRC('me/store:state/never.json', 'file', 'joined', { on: 'id', cache: 'indexedDB:db/blobs' }),
     SRC('{repo}:{tracker}/board.csv', 'file', 'joined', { on: 'task id' }),
     SRC('GET /repos/{owner}/{repo}/pulls/{number}', 'endpoint', 'joined', { on: 'number' }),
-    SRC('POST /graphql (Branches)', 'endpoint', 'also', { note: 'x' }),
-    SRC('localStorage:v:shut', 'browser', 'also', { note: 'x' }),
+    SRC('POST /graphql (Branches)', 'endpoint', 'joined', { on: 'branch' }),
+    SRC('localStorage:v:shut', 'browser', 'joined', { on: 'id' }),
   ] } });
   const api = 'https://api.github.com';
   const traffic = [
@@ -211,19 +275,34 @@ test('fetched() marks each declared source fetched, not-fetched or browser, and 
     { url: api + '/repos/a/b/pulls/12', method: 'GET', t: 8, where: 'v' },
     { url: api + '/repos/a/b/pulls/12', method: 'PATCH', t: 8, where: 'v' },
     { url: api + '/graphql', method: 'POST', op: 'Branches#9z', t: 9, where: 'v' },
-    { url: api + '/repos/a/b/contents/lib/kits/x.js', method: 'GET', t: 9, where: 'v' },
-    { url: api + '/user', method: 'GET', t: 9, where: 'elsewhere' },
-    { url: api + '/repos/a/b/git/blobs/' + 'a'.repeat(40), method: 'GET', t: 9, where: 'v' },
-    { url: api + '/repos/a/b/git/blobs/' + 'b'.repeat(40), method: 'GET', t: 9, where: 'v' },
   ];
-  const got = D.fetched(D.modelFor('v'), { traffic, files: {}, view: 'v' });
-  assert.deepEqual([...got.sources.map(s => s.state)], ['fetched', 'fetched', 'not-fetched', 'fetched', 'fetched', 'fetched', 'browser']);
+  const got = D.fetched(D.modelFor('v'), { traffic, files: {} });
+  assert.deepEqual([...got.sources.map(s => s.state)], ['fetched', 'fetched', 'none', 'fetched', 'fetched', 'fetched', 'browser']);
   assert.equal(got.sources[1].calls, 1, 'another repository\'s file of the same path is not this source');
-  assert.equal(got.sources[1].at, 6);
-  assert.deepEqual([...got.other.map(o => o.name)], ['GET /repos/a/b/git/blobs/{sha}', 'other/store:state/sessions.json', 'PATCH /repos/a/b/pulls/12'],
-    'other lists the calls made on this view that match no declared source');
-  const held = D.fetched(D.modelFor('v'), { traffic: [], files: { 'state/never.json': { path: 'state/never.json', t: 3 } }, view: 'v' });
+  assert.equal(got.sources[4].calls, 1, 'a PATCH is not the declared GET');
+  const held = D.fetched(D.modelFor('v'), { traffic: [], files: { 'state/never.json': { path: 'state/never.json', t: 3 } } });
   assert.equal(held.sources[2].state, 'fetched', 'a path get() returned counts as fetched');
+});
+
+test('a source whose path is set at run time claims no fetch', () => {
+  const D = boot();
+  D.declare('docs', { model: { row: 'One document.', key: 'path', sources: [
+    SRC('{owner}/{repo}:{path}', 'file', 'base'),
+    SRC('{repo}:{registry}.csv', 'file', 'joined', { on: 'path' }),
+    SRC('GET /repos/{owner}/{repo}/contents/{write-up folder}', 'endpoint', 'joined', { on: 'path' }),
+    SRC('GET /repos/{owner}/{repo}/git/blobs/{sha}', 'endpoint', 'joined', { on: 'sha' }),
+    SRC('{repo}:{project}/data/observations.csv', 'file', 'joined', { on: 'id' }),
+  ] } });
+  const api = 'https://api.github.com';
+  // Two fetches no source above describes.
+  const traffic = [
+    { url: api + '/repos/me/home/contents/some/unrelated.txt', method: 'GET', via: 'some/unrelated.txt' },
+    { url: api + '/repos/me/web-tools/contents/docs/zzz-not-declared.csv', method: 'GET', via: 'docs/zzz-not-declared.csv' },
+  ];
+  const files = { 'some/unrelated.txt': { path: 'some/unrelated.txt' }, 'docs/zzz-not-declared.csv': { path: 'docs/zzz-not-declared.csv' } };
+  const got = D.fetched(D.modelFor('docs'), { traffic, files });
+  assert.deepEqual([...got.sources.map(s => s.state)], ['untold', 'untold', 'untold', 'untold', 'none']);
+  assert.equal(got.sources.reduce((n, s) => n + s.calls, 0), 0, 'no source claims an unrelated fetch');
 });
 
 test('the About tab builds the Data section only while open, with no timer and no listener', () => {
@@ -240,5 +319,6 @@ test('the About tab builds the Data section only while open, with no timer and n
   for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
     assert.ok(!body.includes(word), `the Data section uses ${word}`);
   assert.match(body, /x-effect="\(tick, load\(/, 'it redraws on the Refresh scope\'s tick');
-  assert.match(body, /not fetched yet/);
+  assert.match(body, /no fetch recorded/);
+  assert.ok(!/__traffic|__ghFiles/.test(body.replace(/<!--[^]*?-->/g, '')), 'the section reads the fetch records through the kit, in load(), and binds neither');
 });

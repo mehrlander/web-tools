@@ -1,0 +1,105 @@
+{
+ "app/index.html": [
+  "mehrlander/web-tools-private:state/configs.json",
+  "{board repo}:{board path}.md",
+  "{repo}:.web-tools.json",
+  "{repo}:{applications file}",
+  "{repo}:{board path}.md",
+  "{repo}:{loads file}",
+  "{repo}:{path}",
+  "{repo}:{project}/docs/README.md",
+  "{repo}:{project}/{path}",
+  "{target repo}:{page path}"
+ ],
+ "lib/alpineComponents/chats-view.js": [
+  "mehrlander/chat-histories:annotations/catalog/frontier.json",
+  "mehrlander/web-tools-private:state/configs.json",
+  "mehrlander/web-tools-private:state/files.json",
+  "mehrlander/web-tools-private:state/session-topics.json",
+  "mehrlander/web-tools-private:state/sessions.json",
+  "mehrlander/web-tools:docs/house-policies.md"
+ ],
+ "lib/alpineComponents/docs-held.js": [
+  "mehrlander/web-tools-private:lists/invocations.json",
+  "mehrlander/web-tools-private:notes/notes.jsonl",
+  "mehrlander/web-tools-private:state/configs.json",
+  "mehrlander/web-tools:docs/CONVERSATION.md",
+  "mehrlander/web-tools:docs/QUALIFIED-WRITING.md",
+  "mehrlander/web-tools:docs/context-sources.csv",
+  "mehrlander/web-tools:skills/default/CONVERSATION.md",
+  "mehrlander/web-tools:skills/default/QUALIFIED-WRITING.md",
+  "mehrlander/web-tools:skills/default/SKILL.md",
+  "mehrlander/web-tools:skills/default/cite-kinds.csv",
+  "mehrlander/web-tools:skills/documentation/SKILL.md",
+  "mehrlander/web-tools:skills/peeves/peeves.csv",
+  "mehrlander/web-tools:{path}"
+ ],
+ "lib/alpineComponents/estate.js": [
+  "mehrlander/web-tools-private:notes/notes.jsonl",
+  "mehrlander/web-tools-private:sessions/tools/topic-areas.csv",
+  "mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json",
+  "mehrlander/web-tools-private:sessions/usage/{yyyy}/{mm}/",
+  "mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json",
+  "mehrlander/web-tools-private:state/activity.json",
+  "mehrlander/web-tools-private:state/configs.json",
+  "mehrlander/web-tools-private:state/files.json",
+  "mehrlander/web-tools-private:state/reply-prints.json",
+  "mehrlander/web-tools-private:state/search-reach.json",
+  "mehrlander/web-tools-private:state/session-menu.json",
+  "mehrlander/web-tools-private:state/session-topics.json",
+  "mehrlander/web-tools-private:state/sessions.json",
+  "mehrlander/web-tools:docs/app-routes.csv",
+  "mehrlander/web-tools:docs/assistant-branches.csv",
+  "mehrlander/web-tools:docs/house-policies.md",
+  "mehrlander/web-tools:docs/map-tabs.csv",
+  "mehrlander/web-tools:docs/vocabularies.csv",
+  "{owner}/{repo}:.web-tools.json",
+  "{repo}:data/design/content.csv"
+ ],
+ "lib/alpineComponents/inquiries.js": [
+  "mehrlander/web-tools-private:sessions/workthreads/current.json",
+  "mehrlander/web-tools:.web-tools.json"
+ ],
+ "lib/alpineComponents/lists-view.js": [
+  "mehrlander/web-tools-private:lists/finds.json",
+  "mehrlander/web-tools-private:lists/snag.json",
+  "mehrlander/web-tools-private:state/session-topics.json"
+ ],
+ "lib/alpineComponents/looks.js": [
+  "mehrlander/web-tools-private:state/session-menu.json",
+  "mehrlander/web-tools-private:state/sessions.json"
+ ],
+ "lib/alpineComponents/program.js": [
+  "mehrlander/web-tools-private:.web-tools.json",
+  "mehrlander/web-tools-private:lists/finds.json",
+  "mehrlander/web-tools-private:progress/index.json",
+  "mehrlander/web-tools-private:state/sessions.json",
+  "{owner}/{repo}:{board}.json"
+ ],
+ "lib/alpineComponents/public-browse.js": [
+  "{owner}/{repo}:{path}"
+ ],
+ "lib/alpineComponents/stage.js": [
+  "mehrlander/web-tools:bookmarklets/courier-stage.js",
+  "{owner}/{repo}:.web-tools.json",
+  "{owner}/{repo}:{path}"
+ ],
+ "lib/alpineComponents/state-view.js": [
+  "mehrlander/web-tools-private:state/calls.json",
+  "mehrlander/web-tools-private:state/{file}"
+ ],
+ "lib/alpineComponents/tasks.js": [
+  "mehrlander/web-tools-private:sessions/workthreads/current.json",
+  "{repo}:{tracker folder}/tasks/{task id}.md"
+ ],
+ "lib/alpineComponents/tending.js": [
+  "mehrlander/web-tools-private:lists/snag.json"
+ ],
+ "lib/alpineComponents/token-usage.js": [
+  "mehrlander/web-tools-private:state/configs.json"
+ ],
+ "lib/alpineComponents/waiting.js": [
+  "mehrlander/home:projects/text/proposals.jsonl",
+  "mehrlander/web-tools-private:state/configs.json"
+ ]
+}

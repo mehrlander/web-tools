@@ -20,6 +20,7 @@
 // the committed dist/web-tools.js only changes when lib/ actually changes. The
 // pre-build rule in docs/commit-rules.csv keeps it in sync.
 
+import { stripModels } from './view-models.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
@@ -28,7 +29,9 @@ import { repoRoot } from '../repo-root.mjs';
 // Git stores source text with LF, but a Windows checkout may present CRLF.
 // Normalize embedded source so the committed bundle is byte-identical on
 // every platform that runs the generator.
-const sourceText = file => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// Without the view-model literals: dist/view-models.json carries those, so a
+// page that boots from this bundle parses none of them (view-models.mjs).
+const sourceText = file => stripModels(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
 
 const REPO = 'mehrlander/web-tools';
 const libDir = path.join(repoRoot, 'lib');

@@ -3,8 +3,14 @@
 // view (inquiry view-data-model-7zlexc in web-tools-private): one row per view
 // and source, with what one row of the view is and what identifies it.
 //
-//   node node/build/view-models.mjs           -> docs/view-models.csv
-//   node node/build/view-models.mjs --check   -> exit 1 if the CSV is stale
+//   node node/build/view-models.mjs           -> docs/view-models.csv, dist/view-models.json
+//   node node/build/view-models.mjs --check   -> exit 1 if either is stale
+//
+// dist/view-models.json is the same declarations keyed by view id, without the
+// notes, for the page to read: build-app.mjs and build-lib.mjs leave the
+// literals out of the bundles (stripModels), so a page that boots from a
+// bundle parses none of them, and the FAB's About tab fetches this one file
+// the first time it opens on a view that holds no model.
 //
 // The source is each view's own declaration, written beside its code where the
 // view calls declareView (lib/kits/view-declarations.js):
@@ -31,9 +37,10 @@ import { writeCsv, parseCsv } from './registries-load.mjs';
 
 export const OUT = 'docs/view-models.csv';
 export const ROUTES = 'docs/app-routes.csv';
-export const COLS = ['id', 'view', 'row', 'key', 'source', 'kind', 'role', 'on', 'cache', 'note', 'file'];
+export const JSON_OUT = 'dist/view-models.json';
+export const COLS = ['view', 'row', 'key', 'source', 'kind', 'role', 'on', 'cache', 'note', 'file'];
 export const KINDS = ['file', 'endpoint', 'browser'];
-export const ROLES = ['base', 'joined', 'also'];
+export const ROLES = ['base', 'joined'];
 
 const OPEN = '/* view-model */', CLOSE = '/* /view-model */';
 // A file's text without its view-model literals. A declaration names the
@@ -59,7 +66,7 @@ const walk = (root, dir) => readdirSync(path.join(root, dir)).flatMap(n => {
 // The files a view's code lives in: the shell and every lib file.
 export const viewFiles = (root = repoRoot) => ['app/index.html', ...walk(root, 'lib').filter(f => f.endsWith('.js')).sort()];
 
-// Every declaration in one file's text: { id, file, tabs: [{ tab, label, row, key, sources }] }.
+// Every declaration in one file's text: { id, file, default, tabs: [{ tab, label, row, key, sources }] }.
 export function readDeclarations(src, file) {
   const out = [];
   for (let a = src.indexOf(OPEN); a >= 0; a = src.indexOf(OPEN, a + 1)) {
@@ -73,7 +80,7 @@ export function readDeclarations(src, file) {
     // eslint-disable-next-line no-new-func
     try { m = new Function('return (' + src.slice(a + OPEN.length, b) + ')')(); }
     catch (e) { throw new Error(`${file}: the model of ${head[1]} is not a plain literal (${e.message})`); }
-    out.push({ id: head[1], file, tabs: Array.isArray(m.tabs) ? m.tabs : [{ tab: '', ...m }] });
+    out.push({ id: head[1], file, default: Array.isArray(m.tabs) ? m.default : undefined, tabs: Array.isArray(m.tabs) ? m.tabs : [{ tab: '', ...m }] });
   }
   return out;
 }
@@ -104,22 +111,40 @@ export function deriveRows(root = repoRoot) {
     for (const t of d.tabs) {
       const view = d.id + (t.tab ? '/' + t.tab : '');
       for (const s of t.sources || [])
-        rows.push({ id: view + ' <- ' + s.source, view, row: t.row || '', key: t.key || '', source: s.source, kind: s.kind || '',
+        rows.push({ view, row: t.row || '', key: t.key || '', source: s.source, kind: s.kind || '',
           role: s.role || '', on: s.on || '', cache: s.cache || '', note: s.note || '', file: d.file });
     }
   return rows;
 }
 
+// dist/view-models.json: { <view id>: { default?, tabs: [{ tab, label?, row, key, sources }] } },
+// each source as { source, kind, role, on?, cache? }.
+export function deriveJson(root = repoRoot) {
+  const out = {};
+  for (const d of declarations(root).sort((a, b) => a.id.localeCompare(b.id))) {
+    out[d.id] = {
+      ...(d.default == null ? {} : { default: String(d.default) }),
+      tabs: d.tabs.map(t => ({
+        tab: t.tab || '', ...(t.label ? { label: t.label } : {}), row: t.row || '', key: t.key || '',
+        sources: (t.sources || []).map(s => ({ source: s.source, kind: s.kind, role: s.role,
+          ...(s.on ? { on: s.on } : {}), ...(s.cache ? { cache: s.cache } : {}) })),
+      })),
+    };
+  }
+  return JSON.stringify(out) + '\n';
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const file = path.join(repoRoot, OUT);
   const rows = deriveRows();
-  const bytes = writeCsv(rows, COLS);
+  const want = [[OUT, writeCsv(rows, COLS)], [JSON_OUT, deriveJson()]];
   if (process.argv.includes('--check')) {
-    let current = null;
-    try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-    if (current !== bytes) { console.error(OUT + ' is behind the views\' declarations; run: npm run view-models'); process.exit(1); }
+    for (const [rel, bytes] of want) {
+      let current = null;
+      try { current = readFileSync(path.join(repoRoot, rel), 'utf8'); } catch { /* absent counts as stale */ }
+      if (current !== bytes) { console.error(rel + ' is behind the views\' declarations; run: npm run view-models'); process.exit(1); }
+    }
     process.exit(0);
   }
-  writeFileSync(file, bytes);
+  for (const [rel, bytes] of want) writeFileSync(path.join(repoRoot, rel), bytes);
   console.log(`view-models: ${new Set(rows.map(r => r.view)).size} views, ${rows.length} sources`);
 }
