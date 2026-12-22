@@ -77,6 +77,20 @@ See readiness.json for the captured blocker.
     ...Object.fromEntries(['claude-mark','assistant-mark','title-tip','panel-tip','swipe-deck'].map(name=>['/vendor/'+name+'.js','../../lib/kits/'+name+'.js']))
   };
   const shared=new Set(['now-shared.js','usage-view.js','recent-usage.js','phone-info.js','errands-view.js']);
+  function shareFile(path){
+    const route=new URLSearchParams({view:'now',session:key,resultFile:path}),top=window.__tossTop;
+    const origin=location.origin==='null'?'https://demo.invalid':location.origin;
+    let outer;try{outer=new URL(/^https?:$/.test(location.protocol)?location.href:parent.location.href);}catch{outer=new URL('/web-tools/desktop/Checks/errand-detail-demo.html',origin);}
+    const hash=new URLSearchParams(outer.hash.slice(1));
+    const source=top?top.repo+'@'+top.ref+':'+top.path:(outer.searchParams.get('gh')||hash.get('gh')||'').split('#')[0];
+    if(source){
+      // Keep the renderer's source in its query, separate from the phone route.
+      // A copied blob-frame address is a fresh top-level Toss, never a blob URL.
+      outer=new URL('/web-tools/pages/toss-render.html',origin);outer.search='?top&gh='+encodeURIComponent(source);
+      for(const [repo,ref] of Object.entries(window.__refs||{}))outer.searchParams.append('refs',repo+'@'+ref);
+    }
+    outer.hash=route;return outer.href;
+  }
   const asset=path=>vendors[path]||(path==='/icon.svg'?'../../lib/favicon.svg':path==='/apple-touch-icon.png'?'../../apple-touch-icon.png':(shared.has(path.slice(1))?'../shared':'../phone')+path);
   const text=async path=>{const value=await originalFetch(path);if(!value.ok)throw new Error('Demo source unavailable: '+path);return value.text();};
   const load=async path=>{const script=document.createElement('script');script.textContent=await text(path);document.head.append(script);};
@@ -102,7 +116,7 @@ See readiness.json for the captured blocker.
         window.NowFilePreview.open=options=>{
           const {contentUrl,shareUrl}=options,origin=location.origin==='null'?'https://demo.invalid':location.origin;
           return open({...options,contentUrl:contentUrl&&((path,download)=>new URL(contentUrl(path,download),origin).href),
-            shareUrl:shareUrl&&(path=>{let target;try{target=new URL(/^https?:$/.test(location.protocol)?location.href:parent.location.href);}catch{target=new URL('/web-tools/desktop/Checks/errand-detail-demo.html',origin);}target.hash=new URLSearchParams({view:'now',session:key,resultFile:path});return target.href;})});
+            shareUrl:shareUrl&&shareFile});
         };
       }
     }
@@ -110,7 +124,7 @@ See readiness.json for the captured blocker.
     new MutationObserver(label).observe(title,{childList:true});label();
     document.body.removeAttribute('aria-busy');
     await load('../../lib/kits/land.js');await load('../../lib/kits/look.js');
-    if(!['walkthrough','look','steps','show','tap'].some(name=>params.has(name)))window.Look.start(JSON.parse(walkthrough.textContent)['errand-detail']);
-    else window.Look.fromLocation();
+    if(['walkthrough','look','steps','show','tap'].some(name=>params.has(name)))window.Look.fromLocation();
+    else if(!params.has('resultFile'))window.Look.start(JSON.parse(walkthrough.textContent)['errand-detail']);
   }catch(error){document.body.removeAttribute('aria-busy');const note=document.createElement('p');note.setAttribute('role','status');note.textContent='The synthetic demo could not load: '+error.message;document.body.replaceChildren(note);}
 })();
