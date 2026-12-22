@@ -429,6 +429,7 @@ figures,source,recorded,,value,column,yes,,,value,"what the figure reads: regist
 figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, such as scatter, bars, tree, layered, swimlane or overlay-edges; open while the inventory grows"
 figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"
 figures,drawn,recorded,,value,column,yes,yes;no,,label,"yes where a view calls the function and the figure carries data-diagram with its id; no where the function has no caller in the app"
+figures,name,recorded,,value,column,yes,,,value,"the few words the gallery shows for the diagram, taken from words the app shows where it draws it: a program declaration's label, else the tab's name, with one distinguishing word after a colon where a tab has several; unique"
 apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's row shows it"
 apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
 apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
