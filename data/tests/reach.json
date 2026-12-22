@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "700ad708d67e93ccd4e0760c650b544943255a91",
-    "head_sha": "700ad708d67e93ccd4e0760c650b544943255a91",
+    "checkout_sha": "a036664504a34ca6193c188ffd7b47126a434fd5",
+    "head_sha": "a036664504a34ca6193c188ffd7b47126a434fd5",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-22T00:40:26.194Z",
+  "finished_at": "2026-12-22T00:49:03.822Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -18388,6 +18388,7 @@
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test/glossary.test.mjs",
+        "skills/find-session/SKILL.md",
         "skills/html-style/SKILL.md",
         "skills/inquiries/SKILL.md",
         "skills/look-markers/SKILL.md",
