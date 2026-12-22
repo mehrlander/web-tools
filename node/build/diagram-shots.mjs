@@ -17,7 +17,8 @@
 // THE RECIPE. A row's `view` is the whole recipe for most diagrams. RECIPES
 // holds the rest by id: `query` where the diagram needs more of an address
 // than the row gives, `act` for a tap the address cannot carry (JS run in the
-// page before the shot), `width` for another window, and `why` where no
+// page before the shot), `page` where the app frames a page that has to be
+// opened itself, `width` for another window, and `why` where no
 // headless run reaches the diagram, which leaves no picture and tells the tab
 // what to say. A row whose `drawn` is no gets no picture and the reason that
 // no view draws it. An address whose element does not appear is recorded with
@@ -47,8 +48,31 @@ const sleep = (ms) => `await new Promise((ok) => setTimeout(ok, ${ms}));`;
 const tap = (sel, ms = 900) => `(async () => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
 
 const NOT_DRAWN = 'No view draws it: its function has no caller in the app.';
+// A tap on the first visible element whose Alpine click handler holds `call`,
+// for a row a template draws with no attribute of its own to select by.
+const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.querySelectorAll('[\\@click]')].find(x => x.getAttribute('@click').includes(${JSON.stringify(call)}) && x.offsetParent); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
+const LIVE = 'It draws from session usage files the app reads one by one through the live GitHub API, which a headless run keeps off.';
 const RECIPES = {
-
+  // The scatter is in a file's panel: the first file in the list is picked.
+  'map-growth-scatter': { act: tapCall('growthPickRow') },
+  // A body pattern's wireframe is in the detail of a picked term.
+  'map-model-pattern': { query: 'view=map&tab=model&term=list-detail' },
+  // One box draws all three; a reader's last choice is kept, so each is tapped.
+  'map-themes-ribbons': { act: tap('[data-theme-view="ribbons"]') },
+  'map-themes-bars': { act: tap('[data-theme-view="bars"]') },
+  'map-themes-dots': { act: tap('[data-theme-view="dots"]') },
+  'map-repos-radial': { act: tapCall('pick(r.repo)', 4000) },
+  'map-context-paths': { act: tap('[data-context-question]', 2500) },
+  'viewer-xlsx-chart': { query: 'repo=mehrlander/web-tools&file=docs/examples/demonstration-charts.xlsx', wait: 12000 },
+  // The app frames pages/repo-atlas.html, and a selector does not reach into
+  // a frame, so the page itself is opened.
+  'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
+  'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
+  'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
+  'usage-compactions-scatter': { why: LIVE },
+  'brief-cost-sparkline': { why: LIVE },
+  'brief-cost-panel': { why: LIVE },
+  'sessions-topic-grid': { why: 'Its topics come from Gemini\'s session summaries, which do not load in a headless run.' },
 };
 
 requireStore('diagram-shots');
@@ -84,10 +108,10 @@ const shootOne = async (r) => {
   const query = (rec.query || r.view).replace(/^\?/, '');
   const png = path.join(TMP, file);
   rmSync(png, { force: true });
-  const a = ['node/render/screenshot.mjs', 'app/index.html', '--query', query, '--width', String(rec.width || WIDTH),
+  const a = ['node/render/screenshot.mjs', rec.page || 'app/index.html', '--query', query, '--width', String(rec.width || WIDTH),
     '--height', String(rec.height || HEIGHT), '--wait', String(rec.wait || 9000), '--out', png,
     '--clip', `[data-diagram="${r.id}"]`];
-  if (!process.env.UI_WORKTREE) a.push('--ref', head);
+  if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
   if (rec.act) a.push('--eval', rec.act);
   const env = { ...process.env, SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
   let res = await run(a, env);
