@@ -335,7 +335,7 @@ document.addEventListener('alpine:init', () => {
       const L = this.F.actors.length;
       return this.o === 'h'
         ? `grid-template-columns: 5.5rem repeat(${this.n}, max-content); grid-template-rows: repeat(${this.cmp ? 2 * (L + 1) : L}, auto); margin-bottom: ${this.gutter ? this.gutter * 12 + 8 : 0}px`
-        : `grid-template-columns: repeat(${L}, minmax(5rem, 1fr)); grid-template-rows: 1.25rem; max-width: ${L * 16}rem; margin-right: ${this.gutter ? this.gutter * 12 + 8 : 0}px`;
+        : `grid-template-columns: repeat(${L}, minmax(5rem, 1fr)); grid-template-rows: 1.25rem; max-width: ${L * 16}rem; margin-right: ${this.gutter ? this.gutter * 12 + 12 : 0}px`;
     },
     bandStyle(k, bi = 0) {
       return (this.o === 'h'
@@ -538,13 +538,14 @@ document.addEventListener('alpine:init', () => {
           e.labels.forEach(l => pills.push({ d, first, label: l.label, hue: all.length > 1 ? this.hue(l.vid) : null, stroke: p.stroke }));
         });
       }
-      s += this.bubbles(pills, [...map.querySelectorAll('[data-step]')].map(el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })));
       // The loops' lanes widen the map's margin, and in Compare the space
       // between the maps, which moves the grid: draw again.
       const lane = layers[layers.length - 1].lane, gutters = layers.map(L => L.lane);
       if (lane !== this.gutter || gutters.join() !== this.gutters.join()) { this.gutter = lane; this.gutters = gutters; this.$nextTick(() => this.draw()); }
       const gyEnd = layers[layers.length - 1].gy0;
-      const W = H_ ? Math.max(map.clientWidth, grid.offsetLeft + grid.offsetWidth + 12) : Math.max(map.clientWidth, gx0 + lane * 12);
+      const W = H_ ? Math.max(map.clientWidth, grid.offsetLeft + grid.offsetWidth + 12) : Math.max(map.clientWidth, lane ? gx0 + lane * 12 : 0);
+      // Lanes down, the map is as wide as its pane, so a label keeps inside W.
+      s += this.bubbles(pills, [...map.querySelectorAll('[data-step]')].map(el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })), H_ ? Infinity : W);
       const H = H_ ? Math.max(map.clientHeight, gyEnd + lane * 12) : map.scrollHeight;
       const defs = [...heads].map(([c, id]) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join('');
       this.svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="absolute left-0 top-0 pointer-events-none" aria-hidden="true"><defs>${defs}</defs>${s}</svg>`;
@@ -557,7 +558,7 @@ document.addEventListener('alpine:init', () => {
     // slides along it in 12px steps; it takes the
     // first place that covers no step and no bubble already placed, else the
     // place that covers least, nearest its point.
-    bubbles(pills, nodes) {
+    bubbles(pills, nodes, maxX = Infinity) {
       if (!pills.length) return '';
       if (!this._ruler) {
         const NS = 'http://www.w3.org/2000/svg';
@@ -581,7 +582,7 @@ document.addEventListener('alpine:init', () => {
           const c = this._path.getPointAtLength(dist);
           const slide = Array.from({ length: 24 }, (_, k) => (k >> 1) * 12 + 12).map((v, k) => [k % 2 ? -v : v, 0]);
           for (const [dx, dy] of [[0, 0], [0, -(H + 2)], [0, H + 2], ...slide, [0, -(2 * H + 4)], [0, 2 * H + 4]]) {
-            const r = { x: c.x + dx - W / 2, y: c.y + dy - H / 2, w: W, h: H };
+            const r = { x: Math.max(2, Math.min(c.x + dx - W / 2, maxX - W - 2)), y: c.y + dy - H / 2, w: W, h: H };
             const k = cover(r);
             if (!best || k < best.k) best = { r, k };
             if (!k) break;
@@ -821,7 +822,7 @@ document.addEventListener('alpine:init', () => {
                   :class="nodeClass(i) + (o === 'h' ? ' self-center max-w-[10rem]' : ' max-w-full')" :style="nodeAt(s, i, bi) + nodeStyle(i)">
             <span class="tabular-nums text-xs opacity-60 pt-px" x-text="i + 1"></span>
             <span class="grid">
-              <span :class="status(s).k === 'only' ? status(s).hue.strike : ''" x-text="s.label"></span>
+              <span class="min-w-0 [overflow-wrap:anywhere]" :class="status(s).k === 'only' ? status(s).hue.strike : ''" x-text="s.label"></span>
               <span x-show="files(s).length || (cmp && changedNote(s))" class="flex gap-0.5 mt-0.5">
                 <template x-if="cmp && changedNote(s)">
                   <span class="inline-flex" x-init="$el.append(bookEl(changedNote(s), $el.closest('[data-step]')))"></span>
