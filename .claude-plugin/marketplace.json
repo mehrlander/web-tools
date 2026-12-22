@@ -31,6 +31,7 @@
         "./docent",
         "./file-retrieval",
         "./scour",
+        "./fan-out",
         "./gold-set",
         "./research-method",
         "./naming",
