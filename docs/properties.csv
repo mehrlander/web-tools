@@ -228,6 +228,7 @@ machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names
 machines,icon,recorded,,value,column,yes,,,value,the Phosphor icon the app shows beside the label
 machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Set tab shows it on hover"
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
+machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Set tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
 credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"
@@ -430,6 +431,7 @@ figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, suc
 figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"
 figures,drawn,recorded,,value,column,yes,yes;no,,label,"yes where a view calls the function and the figure carries data-diagram with its id; no where the function has no caller in the app"
 figures,name,recorded,,value,column,yes,,,value,"the few words the gallery shows for the diagram, taken from words the app shows where it draws it: a program declaration's label, else the tab's name, with one distinguishing word after a colon where a tab has several; unique"
+figures,phone,recorded,,value,column,yes,yes;no,,label,"yes where a phone-width pane shows the diagram as a different drawing, so diagram-shots stores a second picture of it from a 390 px window; no where the same drawing reflows"
 apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's row shows it"
 apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
 apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
