@@ -267,8 +267,9 @@ const DECLARED = [
   // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
   // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
+  // 16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.
   ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 16],
+  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names, Comments and Diagrams searches", 17],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],

@@ -262,7 +262,9 @@ SECOND = "\n".join((
     "Check-in, second of two, and the last. The owner has not written since the first. This "
     "turn is automatic. Spend at most four model calls on it.",
     "1. Write a recap for a reader coming back cold: how the session started, what waits on "
-    "the owner as one question per decision, and where to pick up.",
+    "the owner as one question per decision, and where to pick up. Give each question a "
+    "link to where it is answered or judged: its user call, doc hold, inquiry or pull request, "
+    "else a look link or a rendered page.",
     "2. Close the session out: write a pick-up point wherever one is missing, such as an open "
     "pull request's guide; unsubscribe from every pull request this session is subscribed to; "
     "and arm no further check-in.",

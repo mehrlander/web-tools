@@ -15,7 +15,7 @@
 // it (node/sibling-checkout.mjs).
 // A program with status "proposed" has a folder and a mark but no charter,
 // and watches nothing until it is adopted. Its `areas`, the Program view's
-// tiles, name rows of its charter's Areas table, icons the font carries, and
+// tiles, name rows of its charter's Plots table, icons the font carries, and
 // registries on disk whose header has every column a panel reads. A groups
 // panel draws a chip a group, so it names an icon for every group it draws,
 // and each row's `file` is a file on disk.
@@ -143,11 +143,9 @@ test('reviewers are listed agents, measures are paths or locators, views are app
 });
 
 // The Plots table's first column, as the Program view reads it (program.js,
-// mdSectionTable): the rows of the first table under `## Plots`, or under
-// `## Areas` in a charter not yet recut to plots.
+// mdSectionTable): the rows of the first table under `## Plots`.
 const charterAreas = md => {
-  const lines = md.split('\n'), find = h => lines.findIndex(l => l.trim().toLowerCase() === h);
-  const at = find('## plots') >= 0 ? find('## plots') : find('## areas');
+  const lines = md.split('\n'), at = lines.findIndex(l => l.trim().toLowerCase() === '## plots');
   if (at < 0) return [];
   let i = at + 1;
   while (i < lines.length && !/^#{1,2}\s/.test(lines[i]) && !lines[i].trim().startsWith('|')) i++;

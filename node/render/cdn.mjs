@@ -111,13 +111,28 @@ function refAt(root, ref) {
   return newestRef.get(key);
 }
 
+// Where a sibling checkout named `name` sits: beside this one, or, in the
+// Lenovo's layout (each repository a folder holding `main` and `worktrees/`),
+// `<repo>/main` beside this checkout's repository folder, so web-tools/main
+// reads web-tools-private/main. Returns the beside path when neither holds a
+// checkout, so a caller's own existence check still answers the miss.
+export function siblingRoot(repoRoot, name) {
+  const beside = path.resolve(repoRoot, '..', name);
+  if (existsSync(path.join(beside, '.git'))) return beside;
+  if (path.basename(path.resolve(repoRoot)) === 'main') {
+    const alt = path.resolve(repoRoot, '..', '..', name, 'main');
+    if (existsSync(path.join(alt, '.git'))) return alt;
+  }
+  return beside;
+}
+
 // A checkout of another repo in this estate, beside this one. Returns the file
 // path when the sibling exists, is a git checkout, and holds the file; null
 // otherwise, so every caller falls through to its own rule. It never leaves the
 // parent directory: `rel` is resolved and then required to stay inside.
 function siblingFile(repoRoot, owner, name, rel) {
   if (!/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(name) || !siblingAllowed(name)) return null;
-  const root = path.resolve(repoRoot, '..', name);
+  const root = siblingRoot(repoRoot, name);
   if (root === path.resolve(repoRoot)) return null;
   if (!existsSync(path.join(root, '.git'))) return null;
   const fp = path.resolve(root, decodeURIComponent(rel));
@@ -389,7 +404,7 @@ function gitEvidence(u, repoRoot) {
   const m = /^\/repos\/([^/]+)\/([^/]+)\/(branches|compare|pulls|contents|commits)(?:\/(.*))?$/.exec(u.pathname);
   if (!m) return null;
   const [, owner, name, what, rest = ''] = m;
-  const root = `${owner}/${name}` === REPO ? repoRoot : path.join(repoRoot, '..', name);
+  const root = `${owner}/${name}` === REPO ? repoRoot : siblingRoot(repoRoot, name);
   if (!existsSync(path.join(root, '.git'))) return null;
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 << 20 });
   const json = (body, tag, status = 200) => ({ kind: 'fulfill', status, contentType: 'application/json; charset=utf-8',
@@ -428,7 +443,7 @@ function gitEvidence(u, repoRoot) {
   if (what === 'pulls') {
     // Pull requests are not in git; the crawl's cache in the registry is the
     // nearest record, which is also what findings.py check reads.
-    const store = path.join(repoRoot, '..', 'web-tools-private');
+    const store = siblingRoot(repoRoot, 'web-tools-private');
     const r = spawnSync('git', ['-C', store, 'show', 'origin/main:state/activity.json'], { encoding: 'utf8', maxBuffer: 256 << 20 });
     let e = null;
     try { e = (JSON.parse(r.stdout).repos || {})[`${owner}/${name}`]; } catch {}
@@ -770,7 +785,7 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   const sibGit = /^\/repos\/[^/]+\/([^/]+)\/git\/(trees|blobs)\/(.+)$/.exec(u.pathname);
   if (host === 'api.github.com' && sibGit && sibGit[1] !== REPO.split('/')[1] && siblingAllowed(sibGit[1])) {
     const [, name, what, arg] = sibGit;
-    const root = path.join(repoRoot, '..', name);
+    const root = siblingRoot(repoRoot, name);
     if (!existsSync(path.join(root, '.git'))) return notFound(`MISS api ${name} git/${what}`);
     if (what === 'trees') {
       const spec = decodeURIComponent(arg), i = spec.indexOf(':');
@@ -798,7 +813,7 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   const sibling = /^\/repos\/[^/]+\/([^/]+)\/contents\/(.*)$/.exec(u.pathname);
   if (host === 'api.github.com' && sibling && siblingAllowed(sibling[1])) {
     const [, name, tail] = sibling;
-    const root = path.join(repoRoot, '..', name);
+    const root = siblingRoot(repoRoot, name);
     const rel = decodeURIComponent(tail).replace(/\/$/, '').replace(/\?.*$/, '');
     const fp = path.join(root, rel);
     if (existsSync(path.join(root, '.git')) && existsSync(fp)) {

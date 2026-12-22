@@ -354,27 +354,30 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, An
   const d = await mountFab();
   d.toggle();
   await tick(3);
-  const dock = doc.body.querySelector('[data-fab-dock]');
+  const dock = d.$root.querySelector('[data-fab-dock]');
   assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
+  assert.ok(d.$root.hasAttribute('data-web-tools-fab'), 'the normal FAB identifies itself across the userscript isolated world');
   const home = dock.querySelector('[data-fab-dock-home]');
   assert.equal(home?.getAttribute('href'), d.homeUrl);
   assert.ok(home?.querySelector('svg.size-5'), 'Tools link uses larger 20px icon');
   assert.equal(home?.querySelector('span')?.textContent, 'Tools');
 
   const bridge = dock.querySelector('[data-fab-dock-bridge]');
-  assert.ok(bridge, 'dock includes Bridge button');
+  assert.ok(bridge, 'dock reserves the Bridge binding for a userscript registration');
   assert.equal(bridge.getAttribute('href'), null);
+  assert.equal(bridge.style.display, 'none', 'unregistered browsers see no Bridge button');
   assert.equal(bridge.querySelector('svg')?.classList.contains('size-5'), true);
   assert.equal(bridge.querySelectorAll('span')[1]?.textContent, 'Bridge');
 
-  doc.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+  doc.documentElement.setAttribute('data-wt-bridge-registered-url', 'https://lenovo.fixture.ts.net/');
   try {
-    window.dispatchEvent(new window.Event('wt:bridge-url'));
-    await tick(2);
+    window.dispatchEvent(new window.Event('wt:bridge-registration'));
+    await shown(() => bridge);
     assert.equal(bridge.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
-    assert.equal(bridge.classList.contains('opacity-60'), false);
+    assert.notEqual(bridge.style.display, 'none');
+    assert.equal(bridge.getAttribute('data-title-tip'), 'Open Bridge');
   } finally {
-    doc.documentElement.removeAttribute('data-wt-bridge-url');
+    doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
   }
 
   const expectedLinks = [
@@ -393,6 +396,101 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, An
     assert.equal(spans[spans.length - 1]?.textContent, label, `dock link ${url} displays ${label} label`);
   }
   assert.ok(dock.querySelector('a[href="https://antigravity.google.com/"] clipPath#fab-ag-clip'), 'Antigravity dock mark uses rainbow arch SVG');
+});
+
+test('a token and old app addresses do not opt an unregistered browser into Bridge', async () => {
+  const previousApp = window.__app;
+  const previousToken = window.TOKEN;
+  const previousUrl = window.localStorage.getItem('wt_bridge_url');
+  window.__app = { bridgeUrl: 'https://app-cache.fixture.ts.net/' };
+  window.TOKEN = 'fixture-token';
+  window.localStorage.setItem('wt_bridge_url', 'https://site-cache.fixture.ts.net/');
+  doc.documentElement.setAttribute('data-wt-bridge-url', 'https://configured.fixture.ts.net/');
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  try {
+    const d = await mountFab();
+    d.toggle();
+    await tick(3);
+    const bridge = d.$root.querySelector('[data-fab-dock-bridge]');
+    assert.ok(bridge);
+    assert.equal(d.dockBridgeUrl, '');
+    assert.equal(bridge.style.display, 'none');
+    assert.equal(bridge.getAttribute('href'), null);
+    window.dispatchEvent(new window.Event('wt:bridge-url'));
+    await tick(2);
+    assert.equal(d.dockBridgeUrl, '', 'legacy configuration announcements do not enable the button');
+  } finally {
+    window.__app = previousApp;
+    window.TOKEN = previousToken;
+    if (previousUrl === null) window.localStorage.removeItem('wt_bridge_url');
+    else window.localStorage.setItem('wt_bridge_url', previousUrl);
+    doc.documentElement.removeAttribute('data-wt-bridge-url');
+  }
+});
+
+test('Bridge registration can arrive after the drawer opens and disappear when cleared', async () => {
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  const d = await mountFab();
+  d.toggle();
+  await tick(3);
+  const bridge = d.$root.querySelector('[data-fab-dock-bridge]');
+  assert.equal(bridge.style.display, 'none');
+  doc.documentElement.setAttribute('data-wt-bridge-registered-url', 'https://lenovo.fixture.ts.net/');
+  await shown(() => bridge);
+  assert.notEqual(bridge.style.display, 'none', 'late userscript discovery updates the already-open drawer');
+  assert.equal(bridge.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  assert.equal(bridge.getAttribute('target'), '_blank');
+  assert.match(bridge.getAttribute('rel'), /noopener/);
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  for (let i = 0; i < 20 && bridge.style.display !== 'none'; i++) await tick(1);
+  assert.equal(d.dockBridgeUrl, '');
+  assert.equal(bridge.style.display, 'none', 'clearing registration removes the shortcut');
+  assert.equal(bridge.getAttribute('href'), null, 'clearing also removes its old destination');
+});
+
+test('opening the FAB asks for the userscript registration again', async () => {
+  let registered = 'https://first.fixture.ts.net/';
+  let requests = 0;
+  const reply = () => {
+    requests++;
+    doc.documentElement.setAttribute('data-wt-bridge-registered-url', registered);
+    window.dispatchEvent(new window.Event('wt:bridge-registration'));
+  };
+  window.addEventListener('wt:bridge-registration-request', reply);
+  try {
+    const d = await mountFab();
+    assert.equal(d.dockBridgeUrl, registered, 'registration is requested on mount');
+    const initialRequests = requests;
+    registered = 'https://changed.fixture.ts.net/';
+    d.toggle();
+    await tick(3);
+    const bridge = await shown(() => d.$root.querySelector('[data-fab-dock-bridge]'));
+    assert.ok(requests > initialRequests, 'opening asks for a fresh read');
+    assert.equal(bridge.getAttribute('href'), registered);
+  } finally {
+    window.removeEventListener('wt:bridge-registration-request', reply);
+    doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
+  }
+});
+
+test('Bridge registration rejects unsafe addresses and removes query and fragment state', async () => {
+  const d = await mountFab();
+  for (const [raw, expected] of [
+    ['https://lenovo.fixture.ts.net/bridge/?token=fixture#view=now', 'https://lenovo.fixture.ts.net/bridge/'],
+    ['http://localhost:47831/', 'http://localhost:47831/'],
+    ['http://127.0.0.1:47831/', 'http://127.0.0.1:47831/'],
+    ['http://lenovo.fixture.ts.net/', ''],
+    ['https://user:password@lenovo.fixture.ts.net/', ''],
+    ['javascript:alert(1)', ''],
+    ['data:text/html,fixture', ''],
+    ['not a URL', ''],
+    ['', ''],
+  ]) {
+    doc.documentElement.setAttribute('data-wt-bridge-registered-url', raw);
+    d._syncBridgeUrl();
+    assert.equal(d.dockBridgeUrl, expected, raw);
+  }
+  doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
 });
 
 test('running a row calls its run', async () => {
