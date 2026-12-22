@@ -8000,8 +8000,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 615,
-   "bytes": 31469,
+   "lines": 625,
+   "bytes": 32498,
    "tests": 2,
    "invocation": "argv"
   },
@@ -8009,8 +8009,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 334,
-   "bytes": 15713,
+   "lines": 336,
+   "bytes": 15917,
    "tests": 3,
    "invocation": "hook:SessionStart"
   },

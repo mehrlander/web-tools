@@ -311,10 +311,14 @@ test('hand-off has the holder write a brief, composes the prompt from it, and ma
   assert.ok(dry.stdout.includes(text), 'the dry run prints the prompt the real run writes');
   assert.ok(text.endsWith(`# Brief from the retired session, ${day}\n\n${BRIEF}\n`), text);
   const order = ['Set this session\'s own title to exactly "⚙️ Code"', 'take code --title "⚙️ Code" --created <created_at>',
-    'Read what take prints', 'Read the brief below. Do not ask the retired session'].map(s => text.indexOf(s));
+    'Read what take prints', 'Read the brief below. Do not ask the retired session',
+    'recreate each one so that it fires into this session', 'send session_01HolderCode0001 one message naming the tasks recreated', '# Brief from'].map(s => text.indexOf(s));
   assert.ok(order[0] > 0 && order.every((at, i) => !i || at > order[i - 1]), `${order}`);
   assert.ok(out.stdout.includes(`1. Rename this session: set_session_title, session_id session_01HolderCode0001, title "⚙️ Code - retired ${day}".`), out.stdout);
   assert.ok(out.stdout.includes(`npm run -s stage-link -- ${prompt}`));
+  assert.match(first.stdout, /scheduled tasks that fire into this session, other than its own check-in, each with its trigger id, prompt and schedule/);
+  assert.match(out.stdout, /\n3\. Give the owner the prompt .*the repositories, the environment, the model and the effort\. get_session with no id gives them \(sources, environment_id, model and effort_level\)/);
+  assert.match(out.stdout, /\n4\. Leave the scheduled tasks the brief lists running, .*until the new session reports that it has recreated them\. Then disable each one here \(update_trigger, enabled false\)/);
   assert.deepEqual([JSON.parse(readFileSync(mark, 'utf8')).title, JSON.parse(readFileSync(mark, 'utf8')).prompt], [`⚙️ Code - retired ${day}`, prompt]);
   assert.equal(r.manifest(), FIXTURE, 'the manifest is the new holder\'s to write');
 

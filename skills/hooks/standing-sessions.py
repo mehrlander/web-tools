@@ -79,9 +79,11 @@ TAKE = ("Read this session's title, created_at and parent_session_id (get_sessio
         "It gives this session a standing role when the title is that role's ({titles}) and the session "
         "has no parent.")
 HOLDER = ("This session holds the standing role {title}. When the owner says to pass the baton, run: "
-          "python3 {script} hand-off, and carry out the steps it prints.")
+          "python3 {script} hand-off, and carry out the steps it prints. "
+          "If its title ends \"- retired <date>\", it has already handed the role off: start no new work for it.")
 HANDED = ("This session has retired from the standing role {title} and gave the owner the prompt that starts the next "
-          "holder, {prompt}; no session has taken the role yet. Start no new work for the role. If the owner asks for "
+          "holder, {prompt}; no session has taken the role yet. Start no new work for the role beyond what its scheduled "
+          "tasks ask until the new holder has recreated them. If the owner asks for "
           "the prompt, give it again. If the owner keeps the role here, set this session's title back to \"{title}\" "
           "and run: python3 {script} take {name} --title \"{title}\"")
 WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "

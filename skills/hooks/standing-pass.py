@@ -63,7 +63,9 @@ write to a file. With --brief it composes the hand-off prompt from that file
 (PROMPT below is the fixed part), writes it beside the brief as
 hand-off-<role>-<day>.md, and prints the steps left to the model: renaming its
 own session "<title> - retired <day>", the title take gives a previous holder;
-stopping its check-in and pull request events; and giving the owner the prompt.
+stopping its check-in and pull request events; giving the owner the prompt with
+the settings to start the session with; and disabling its scheduled tasks once
+the new session has recreated them.
 It does not touch the manifest, which names this session as the holder until
 the new session's take. For that interval it adds the prompt's path to the saved
 title check (standing-sessions.py, HANDED OFF), and a take that leaves this
@@ -483,6 +485,7 @@ This session takes over the standing role {title} from {session}, which has reti
 4. Read what take prints, and what it names to read, and carry out its steps.
 5. Read the brief below. Do not ask the retired session for a brief unless this one leaves a gap.
 6. Send each child session the brief lists as running this session's id, since its @parent is still the retired session. Subscribe to the pull requests the brief lists as this role's.
+7. If the brief lists scheduled tasks, recreate each one so that it fires into this session (create_trigger, with the same prompt and schedule). Then send {session} one message naming the tasks recreated, so that it disables its own.
 
 # Brief from the retired session, {day}
 
@@ -491,7 +494,8 @@ This session takes over the standing role {title} from {session}, which has reti
 
 COVERS = ("what the role is doing now and what comes next; open pull requests, each with its state and whether this "
           "session watched it; held documents and user calls, by id; child sessions, each with its id, its job and "
-          "whether it is running; scheduled tasks that fire into this session, by trigger id; decisions waiting on the "
+          "whether it is running; scheduled tasks that fire into this session, other than its own check-in, each with its "
+          "trigger id, prompt and schedule (list_triggers); decisions waiting on the "
           "owner; and what the owner has told this session that no document records")
 
 
@@ -545,8 +549,14 @@ def hand_off(args, environ, now, out=print):
         f"Give the owner the prompt unchanged, to paste as the first message of a session the owner starts. With a "
         f"web-tools checkout, give it as a link that opens it with a Copy button, which this prints when run there: "
         f"npm run -s stage-link -- {path}. Without one, or where that command refuses, give it in a fenced block whose "
-        "fence is longer than any inside it. Say that the new session needs the repositories and the environment this one has.",
-        f"Start no new work for the role. {title} stays recorded as this session's until the new session runs take. "
+        "fence is longer than any inside it. Name beside it what the owner chooses when starting the "
+        "session, as this session has them: the repositories, the environment, the model and the effort. get_session with no "
+        "id gives them (sources, environment_id, model and effort_level), and list_environments gives the environment's name. "
+        "Where it gives no effort, say so and do not guess one.",
+        "Leave the scheduled tasks the brief lists running, and carry out what they ask, until the new session reports that "
+        "it has recreated them. Then disable each one here (update_trigger, enabled false). Step 2's check-in is this "
+        "session's own and is not recreated.",
+        f"Start no other work for the role. {title} stays recorded as this session's until the new session runs take. "
         f"When a child session messages this one after that, forward the message to the holder, whose id this prints: "
         f"python3 {os.path.join(os.path.dirname(script), 'standing-sessions.py')} {row['name']}",
     ), 1):

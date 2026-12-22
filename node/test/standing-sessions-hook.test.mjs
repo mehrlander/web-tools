@@ -142,14 +142,15 @@ test('a role\'s holder is told what answers "pass the baton", and after its hand
     assert.equal(got.length, 2);
     assert.match(got[0], /^The owner's standing sessions: /);
     assert.equal(got[1], `This session holds the standing role ${title}. When the owner says to pass the baton, run: ` +
-      `python3 ${PASS} hand-off, and carry out the steps it prints.`);
+      `python3 ${PASS} hand-off, and carry out the steps it prints. ` +
+      'If its title ends "- retired <date>", it has already handed the role off: start no new work for it.');
   }
   mkdirSync(path.join(tmp, 'standing-title'), { recursive: true });
   const mark = path.join(tmp, 'standing-title', '01HolderCode0001.json');
   writeFileSync(mark, JSON.stringify({ title: '⚙️ Code - retired 2026-12-22', parent: '', prompt: '/s/hand-off-code.md' }));
   const [, retired] = lines(run(root, [], FIXTURE, 'cse_01HolderCode0001'));
   rmSync(mark);
-  assert.match(retired, /^This session has retired from the standing role ⚙️ Code and gave the owner the prompt that starts the next holder, \/s\/hand-off-code\.md; no session has taken the role yet\. Start no new work for the role\./);
+  assert.match(retired, /^This session has retired from the standing role ⚙️ Code and gave the owner the prompt that starts the next holder, \/s\/hand-off-code\.md; no session has taken the role yet\. Start no new work for the role beyond what its scheduled tasks ask/);
   assert.ok(retired.endsWith(`run: python3 ${PASS} take code --title "⚙️ Code"`), retired);
   assert.equal(lines(run(project('local', FIXTURE), [], FIXTURE)).length, 1, 'and so does a session that is not a cloud session');
 });
