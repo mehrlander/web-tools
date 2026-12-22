@@ -7043,6 +7043,9 @@
   .grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,6rem\)_3\.5rem\] {
     grid-template-columns: minmax(0,1fr) minmax(0,6rem) 3.5rem;
   }
+  .grid-cols-\[minmax\(0\,7rem\)_minmax\(0\,1fr\)\] {
+    grid-template-columns: minmax(0,7rem) minmax(0,1fr);
+  }
   .grid-cols-\[minmax\(0\,9rem\)_minmax\(0\,1fr\)\] {
     grid-template-columns: minmax(0,9rem) minmax(0,1fr);
   }
@@ -9665,6 +9668,9 @@
   }
   .object-cover {
     object-fit: cover;
+  }
+  .object-center {
+    object-position: center;
   }
   .object-left-top {
     object-position: left top;
@@ -14592,6 +14598,9 @@
     }
     .\@6xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .\@6xl\:grid-cols-5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
   @container (width >= 80rem) {

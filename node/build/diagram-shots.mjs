@@ -1,0 +1,158 @@
+// A picture of every diagram the app draws: for each row of docs/figures.csv,
+// the row's address opened headless and the element that carries
+// data-diagram="<id>" shot whole (node/render/screenshot.mjs, --clip). The Map
+// view's Diagrams tab shows the pictures as a gallery.
+//
+// The images go to web-tools-private's thumbs/ (shot-store.mjs), since a
+// diagram can show private data. The app is opened as a signed-in reader
+// (SHOT_TOKEN) with the live API off (SHOT_NO_LIVE_API), so a diagram that
+// reads web-tools-private draws from the checkout beside this one.
+//
+// Writes thumbs/mehrlander/web-tools/diagrams/<id>.png and, beside them,
+// diagram-shots.json, which the tab reads first:
+//
+//   { "<id>": { "file": "<id>.png", "w": 1052, "h": 640, "shot_at": "YYYY-MM-DD" } }
+//   { "<id>": { "file": "", "why": "<why there is no picture>" } }
+//
+// THE RECIPE. A row's `view` is the whole recipe for most diagrams. RECIPES
+// holds the rest by id: `query` where the diagram needs more of an address
+// than the row gives, `act` for a tap the address cannot carry (JS run in the
+// page before the shot), `page` where the app frames a page that has to be
+// opened itself, `width` for another window, and `why` where no
+// headless run reaches the diagram, which leaves no picture and tells the tab
+// what to say. A row whose `drawn` is no gets no picture and the reason that
+// no view draws it. An address whose element does not appear is recorded with
+// `why` as well, and the previous picture is removed, so the gallery never
+// shows a picture of a diagram that has stopped drawing.
+//
+// Not byte-deterministic, so no commit hook owns it: `npm run diagram-shots`,
+// once per session at most, with `--only <id>[,<id>]` for some.
+
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { HUB, rowsOf, head } from './ui-recipes.mjs';
+import { forwardTally } from '../render/api-tally.mjs';
+import { STORE_ROOT, requireStore } from './shot-store.mjs';
+
+export const DIAGRAM_SHOTS = 'thumbs/mehrlander/web-tools/diagrams';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
+const ONLY = opt('--only', '').split(',').filter(Boolean);
+const JOBS = Math.max(1, +opt('--jobs', 3));
+const WIDTH = 1180, HEIGHT = 1000;
+
+// Taps, as JS for the page. Each waits for what it tapped to draw.
+const sleep = (ms) => `await new Promise((ok) => setTimeout(ok, ${ms}));`;
+const tap = (sel, ms = 900) => `(async () => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
+
+// Run last, before the shot: hides what the window pins over the page (the
+// FAB's launcher, the floor bar, a sticky header), which a shot of a tall
+// element would otherwise catch lying across the diagram. Anything the
+// diagram sits inside is kept. A rule in a stylesheet, since a component that
+// binds its own style attribute writes over an inline one, and with no
+// transition, since an element that transitions every property stays painted
+// for the transition's length after it is hidden.
+const clearChrome = (id) => `(() => { const d = document.querySelector('[data-diagram="${id}"]'); let n = 0;
+  for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position;
+    if ((p === 'fixed' || p === 'sticky') && !(d && (e.contains(d) || d.contains(e)))) { e.setAttribute('data-shot-hide', ''); n++; } }
+  const css = document.createElement('style');
+  css.textContent = '[data-shot-hide], [data-shot-hide] * { visibility: hidden !important; transition: none !important; }';
+  document.head.append(css);
+  return n; })()`;
+
+const NOT_DRAWN = 'No view draws it: its function has no caller in the app.';
+// A tap on the first visible element whose Alpine click handler holds `call`,
+// for a row a template draws with no attribute of its own to select by.
+const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.querySelectorAll('[\\@click]')].find(x => x.getAttribute('@click').includes(${JSON.stringify(call)}) && x.offsetParent); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
+const LIVE = 'It draws from session usage files the app reads one by one through the live GitHub API, which a headless run keeps off.';
+const RECIPES = {
+  'map-growth-scatter': { why: 'It is inside the panel-tip of one file in the Growth list, and a scripted click on the file\'s trigger did not open that panel in a headless run.' },
+  // One box draws all three; a reader's last choice is kept, so each is tapped.
+  'map-themes-ribbons': { act: tap('[data-theme-view="ribbons"]') },
+  'map-themes-bars': { act: tap('[data-theme-view="bars"]') },
+  'map-themes-dots': { act: tap('[data-theme-view="dots"]') },
+  // The hub's folders: its tree is the one a headless run answers locally.
+  // Its card's folder button is the one whose card names web-tools alone.
+  'map-repos-radial': { act: `(async () => { const e = [...document.querySelectorAll('button[aria-pressed]')].find(x => (x.getAttribute('@click.stop') || '').includes('folderRepo') && /(^|\\n)\\s*web-tools\\s*(\\n|$)/.test(x.parentElement.parentElement.innerText)); if (e) e.click(); ${sleep(5000)} return !!e; })()` },
+  'map-context-paths': { act: tap('[data-context-question]', 2500) },
+  'viewer-xlsx-chart': { query: 'repo=mehrlander/web-tools&file=docs/examples/demonstration-charts.xlsx', wait: 12000 },
+  // The app frames pages/repo-atlas.html, and a selector does not reach into
+  // a frame, so the page itself is opened.
+  'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
+  'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
+  // Both program diagrams are shot on the Map's Lenovo tab, which draws them
+  // on the page; the Program view holds each in a pane that scrolls, and a
+  // shot there is cut at the pane's height.
+  'program-figure-lanes': { query: 'view=map&tab=lenovo' },
+  'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
+  // A skill's process is in the card of a picked skill.
+  'map-skill-process': { query: 'view=map&tab=skills&skill=facets', wait: 11000 },
+  'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
+  'usage-compactions-scatter': { why: LIVE },
+  'brief-cost-sparkline': { why: LIVE },
+  'brief-cost-panel': { why: LIVE },
+  'sessions-topic-grid': { why: 'Its topics come from Gemini\'s session summaries, which do not load in a headless run.' },
+};
+
+requireStore('diagram-shots');
+const OUT = path.join(STORE_ROOT, DIAGRAM_SHOTS);
+const TMP = path.join(HUB, 'node/.preview/diagram-shots');
+mkdirSync(OUT, { recursive: true });
+mkdirSync(TMP, { recursive: true });
+
+const run = (argv, env) => new Promise((resolve) => {
+  const p = spawn('node', argv, { cwd: HUB, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', err = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.stderr.on('data', (d) => { err += d; });
+  p.on('close', (code) => resolve({ code, out: forwardTally(out), err }));
+});
+
+const rows = rowsOf(path.join(HUB, 'docs/figures.csv'));
+const work = rows.filter(r => !ONLY.length || ONLY.includes(r.id));
+console.log(`${work.length} diagrams, ${JOBS} at a time`);
+
+const store = path.join(OUT, 'diagram-shots.json');
+const all = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
+const today = new Date().toISOString().slice(0, 10);
+// A PNG's size, from its header.
+const sizeOf = (png) => { const b = readFileSync(png); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
+
+const shootOne = async (r) => {
+  const rec = RECIPES[r.id] || {};
+  const file = `${r.id}.png`, dest = path.join(OUT, file);
+  const none = (why) => { rmSync(dest, { force: true }); return { file: '', why }; };
+  if (r.drawn === 'no') return none(NOT_DRAWN);
+  if (rec.why) return none(rec.why);
+  const query = (rec.query || r.view).replace(/^\?/, '');
+  const png = path.join(TMP, file);
+  rmSync(png, { force: true });
+  const a = ['node/render/screenshot.mjs', rec.page || 'app/index.html', '--query', query, '--width', String(rec.width || WIDTH),
+    '--height', String(rec.height || HEIGHT), '--wait', String(rec.wait || 9000), '--out', png,
+    '--clip', `[data-diagram="${r.id}"]`];
+  if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
+  a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
+  const env = { ...process.env, SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
+  let res = await run(a, env);
+  if (!existsSync(png)) res = await run(a, env);
+  if (!existsSync(png)) return none(`The headless run found no diagram at ${r.view}.`);
+  writeFileSync(dest, readFileSync(png));
+  return { file, ...sizeOf(dest), shot_at: today };
+};
+
+const queue = work.slice();
+const worker = async () => {
+  for (let r = queue.shift(); r; r = queue.shift()) {
+    all[r.id] = await shootOne(r);
+    console.log(`${r.id}: ${all[r.id].file ? `${all[r.id].w}x${all[r.id].h}` : 'no picture: ' + all[r.id].why}`);
+  }
+};
+await Promise.all(Array.from({ length: JOBS }, worker));
+// A picture whose row has gone is removed with its entry.
+const ids = new Set(rows.map(r => r.id));
+for (const k of Object.keys(all)) if (!ids.has(k)) { rmSync(path.join(OUT, `${k}.png`), { force: true }); delete all[k]; }
+writeFileSync(store, JSON.stringify(Object.fromEntries(rows.filter(r => all[r.id]).map(r => [r.id, all[r.id]])), null, 1) + '\n');
+const shown = Object.values(all).filter(x => x.file).length;
+console.log(`${shown} pictures, ${Object.keys(all).length - shown} without, in ${path.relative(path.dirname(STORE_ROOT), store)}`);

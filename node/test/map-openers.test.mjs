@@ -8,13 +8,14 @@
 // markup is its <section> in map.js, or, where that section only mounts a
 // component, that component's file. A diagram is marked there by
 // data-diagram="<id>", written out or through map.js's opener() and
-// treeOpener() helpers. Before the opener's mark the markup may hold a
-// toolbar, a loading line and an error line, and no list, group, item or
-// other pattern, and no other diagram.
+// treeOpener() helpers. Before the tag that carries the opener's mark the
+// markup may hold a toolbar, a loading line, an error line and a diagram the
+// reader switches to, and no list, group, item or other pattern.
 //
-// A tab whose markup carries no mark for its opener is reported and passed:
-// the marks on diagrams that predate this column are added separately
-// (question 6, the gallery).
+// Source order is not render order in two cases, and the order check passes
+// both with a diagnostic line: a kit draws the diagram and carries the mark
+// (the file docs/figures.csv names for it), and a section is assembled from
+// named slots (SLOTTED).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,10 @@ import { parseCsv } from '../build/registries-load.mjs';
 
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const TABS = parseCsv(read('docs/map-tabs.csv'));
-const FIGURES = new Set(parseCsv(read('docs/figures.csv')).map(r => r.id));
+const FIGURE_ROWS = parseCsv(read('docs/figures.csv'));
+const FIGURES = new Set(FIGURE_ROWS.map(r => r.id));
+// Tabs whose section passes its parts to a layout helper as named slots.
+const SLOTTED = new Set(['model']);
 const COMPONENTS = 'lib/alpineComponents';
 const src = read(COMPONENTS + '/map.js');
 
@@ -61,24 +65,27 @@ test('map-tabs.csv has the opener column, and each opener is a registered diagra
 });
 
 test('each opener comes first in its tab\'s markup', t => {
-  const unmarked = [];
+  const unchecked = [];
   let checked = 0;
   for (const r of OPENERS) {
     const m = markupOf(r.tab);
     assert.ok(m, `${r.tab}: no <section> in map.js shows this tab`);
-    const all = marks(m.text), own = all.find(x => x.id === r.opener);
+    const own = marks(m.text).find(x => x.id === r.opener);
     if (!own) {
-      assert.equal(all.length, 0, `${r.tab}: ${m.where} marks ${all.map(x => x.id).join(', ')} and not its opener ${r.opener}`);
-      unmarked.push(r.tab);
+      const file = FIGURE_ROWS.find(f => f.id === r.opener).file;
+      assert.ok(marks(read(file)).some(x => x.id === r.opener), `${r.tab}: neither ${m.where} nor ${file} marks the opener ${r.opener} with data-diagram`);
+      unchecked.push(`${r.tab} (drawn by ${file})`);
       continue;
     }
-    assert.equal(all[0].id, r.opener, `${r.tab}: ${all[0].id} is drawn before the opener ${r.opener} in ${m.where}`);
-    const before = m.text.slice(0, own.at).match(CONTENT);
+    if (SLOTTED.has(r.tab)) { unchecked.push(`${r.tab} (slots)`); continue; }
+    // Up to the start of the tag that carries the mark: the diagram's own
+    // element may itself be a list part.
+    const before = m.text.slice(0, m.text.lastIndexOf('<', own.at)).match(CONTENT);
     assert.equal(before, null, `${r.tab}: ${before?.[0]} precedes the opener ${r.opener} in ${m.where}`);
     checked++;
   }
-  assert.ok(checked >= 2, 'the order check covered too few tabs: ' + checked);
-  if (unmarked.length) t.diagnostic('openers not yet marked with data-diagram, order unchecked: ' + unmarked.join(', '));
+  assert.ok(checked >= 8, 'the order check covered too few tabs: ' + checked);
+  if (unchecked.length) t.diagnostic('opener marked, order not read from source: ' + unchecked.join(', '));
 });
 
 test('a marked diagram that leads a tab is declared as its opener', () => {
