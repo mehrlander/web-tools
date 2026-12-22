@@ -50,10 +50,14 @@ const tap = (sel, ms = 900) => `(async () => { const e = document.querySelector(
 // Run last, before the shot: hides what the window pins over the page (the
 // FAB's launcher, the floor bar, a sticky header), which a shot of a tall
 // element would otherwise catch lying across the diagram. Anything the
-// diagram sits inside is kept.
+// diagram sits inside is kept. A rule in a stylesheet, since a component that
+// binds its own style attribute writes over an inline one.
 const clearChrome = (id) => `(() => { const d = document.querySelector('[data-diagram="${id}"]'); let n = 0;
   for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position;
-    if ((p === 'fixed' || p === 'sticky') && !(d && (e.contains(d) || d.contains(e)))) { e.style.visibility = 'hidden'; n++; } }
+    if ((p === 'fixed' || p === 'sticky') && !(d && (e.contains(d) || d.contains(e)))) { e.setAttribute('data-shot-hide', ''); n++; } }
+  const css = document.createElement('style');
+  css.textContent = '[data-shot-hide], [data-shot-hide] * { visibility: hidden !important; }';
+  document.head.append(css);
   return n; })()`;
 
 const NOT_DRAWN = 'No view draws it: its function has no caller in the app.';
