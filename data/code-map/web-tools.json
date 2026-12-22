@@ -71,7 +71,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12224,
-   "bytes": 734014,
+   "bytes": 734015,
    "tests": 110,
    "reads": [
     "docs/README.md",
