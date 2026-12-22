@@ -7769,8 +7769,8 @@
    "path": "skills/hooks/standing-compact-window.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 157,
-   "bytes": 5673,
+   "lines": 159,
+   "bytes": 5829,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
