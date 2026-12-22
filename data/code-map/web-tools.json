@@ -7714,8 +7714,8 @@
    "path": "skills/hooks/session-activity.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 260,
-   "bytes": 11588,
+   "lines": 275,
+   "bytes": 12344,
    "tests": 2,
    "invocation": "hook:SessionEnd"
   },
