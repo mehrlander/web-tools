@@ -14724,6 +14724,10 @@
       content: var(--tw-content);
       left: calc(var(--spacing) * 4);
     }
+    .\@7xl\:first\:after\:h-\[1\.125rem\]:first-child::after {
+      content: var(--tw-content);
+      height: 1.125rem;
+    }
     .\@7xl\:last\:before\:right-auto:last-child::before {
       content: var(--tw-content);
       right: auto;
