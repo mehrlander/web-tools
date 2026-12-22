@@ -584,9 +584,9 @@
   let MODE = 'versions';
   // The block every version starts from: a row and a card like the others.
   const ORIG = (TEXTLINE && P.source?.blocks?.find(b => b.id === P.baseline)) || null;
-  // Whether the background shows: open where there is room for it.
+  // Whether the background shows: open where there is room for it, or on #how=1.
   const HASHOW = TEXTLINE && !!(P.method || P.source?.blocks?.some(b => b !== ORIG));
-  let HOW = HASHOW && matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches;
+  let HOW = HASHOW && (window.UrlParams.get('how') === '1' || matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
   // One reading for every change container, set over the list: md-diff's
   // three stops, old (the baseline), inline (marked) and new (the version).
   const READINGS = [['old', 'Old'], ['inline', 'Inline'], ['new', 'New']];
