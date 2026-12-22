@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11217700,
-   "gz": 3266545,
+   "raw": 11254048,
+   "gz": 3274741,
    "files": 223,
-   "cached": 11169861,
+   "cached": 11206209,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12459608,
-   "gz": 3660491,
+   "raw": 12495956,
+   "gz": 3668757,
    "files": 265,
-   "cached": 12411019,
+   "cached": 12447367,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,8 +71,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12236,
-   "bytes": 734921,
+   "lines": 12224,
+   "bytes": 734015,
    "tests": 110,
    "reads": [
     "docs/README.md",
@@ -133,8 +133,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 1161454,
-    "gz": 393876,
+    "raw": 1161143,
+    "gz": 393741,
     "files": 23
    },
    "reads": [
@@ -150,8 +150,8 @@
    "tests": 2,
    "boot": "prebuild",
    "reach": {
-    "raw": 1295746,
-    "gz": 439070,
+    "raw": 1295435,
+    "gz": 438935,
     "files": 26
    }
   },
@@ -268,9 +268,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3499124,
-    "gz": 1126155,
-    "files": 90
+    "raw": 3645029,
+    "gz": 1177009,
+    "files": 91
    }
   },
   {
@@ -324,8 +324,8 @@
    "tests": 9,
    "boot": "standalone",
    "reach": {
-    "raw": 1039583,
-    "gz": 356734,
+    "raw": 1039272,
+    "gz": 356599,
     "files": 29
    },
    "reads": [
@@ -450,9 +450,9 @@
    "tests": 110,
    "boot": "loader",
    "reach": {
-    "raw": 3436493,
-    "gz": 1105201,
-    "files": 84
+    "raw": 3582398,
+    "gz": 1156055,
+    "files": 85
    }
   },
   {
@@ -953,9 +953,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5385352,
-    "gz": 1725801,
-    "files": 124
+    "raw": 5542759,
+    "gz": 1779384,
+    "files": 125
    },
    "routes": [
     "app"
@@ -1383,17 +1383,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1627,
-   "bytes": 109148,
+   "lines": 1679,
+   "bytes": 111403,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 111819,
-     "gz": 33875
+     "raw": 114130,
+     "gz": 34516
     },
     "lib": {
-     "raw": 111819,
-     "gz": 33875
+     "raw": 114130,
+     "gz": 34516
     }
    },
    "reads": [
@@ -1488,17 +1488,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 16026,
-   "bytes": 1008529,
+   "lines": 16076,
+   "bytes": 1012598,
    "tests": 60,
    "bundle": {
     "app": {
-     "raw": 1031106,
-     "gz": 285919
+     "raw": 1035241,
+     "gz": 286998
     },
     "lib": {
-     "raw": 1031106,
-     "gz": 285919
+     "raw": 1035241,
+     "gz": 286998
     }
    },
    "reads": [
@@ -1609,17 +1609,17 @@
    "path": "lib/alpineComponents/floor-finds.js",
    "layer": "component",
    "family": "alpineComponents/floor-finds",
-   "lines": 171,
-   "bytes": 12713,
+   "lines": 173,
+   "bytes": 12953,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13118,
-     "gz": 4396
+     "raw": 13360,
+     "gz": 4451
     },
     "lib": {
-     "raw": 13118,
-     "gz": 4396
+     "raw": 13360,
+     "gz": 4451
     }
    },
    "reads": [
@@ -1648,17 +1648,17 @@
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 132,
-   "bytes": 9514,
+   "lines": 135,
+   "bytes": 9776,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 9790,
-     "gz": 3526
+     "raw": 10055,
+     "gz": 3597
     },
     "lib": {
-     "raw": 9790,
-     "gz": 3526
+     "raw": 10055,
+     "gz": 3597
     }
    },
    "reads": [
@@ -1796,17 +1796,17 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1059,
-   "bytes": 67798,
+   "lines": 1096,
+   "bytes": 68103,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 69400,
-     "gz": 21052
+     "raw": 69678,
+     "gz": 21113
     },
     "lib": {
-     "raw": 69400,
-     "gz": 21052
+     "raw": 69678,
+     "gz": 21113
     }
    },
    "reads": [
@@ -2174,17 +2174,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 4215,
-   "bytes": 302153,
+   "lines": 4191,
+   "bytes": 301042,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 309634,
-     "gz": 79879
+     "raw": 308498,
+     "gz": 79532
     },
     "lib": {
-     "raw": 309634,
-     "gz": 79879
+     "raw": 308498,
+     "gz": 79532
     }
    },
    "reads": [
@@ -2581,7 +2581,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 90,
+   "tests": 91,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -4170,17 +4170,17 @@
    "path": "lib/kits/list-facets.js",
    "layer": "kit",
    "family": "kits/list-*",
-   "lines": 378,
-   "bytes": 25136,
+   "lines": 692,
+   "bytes": 42555,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 25832,
-     "gz": 7528
+     "raw": 43749,
+     "gz": 11063
     },
     "lib": {
-     "raw": 25832,
-     "gz": 7528
+     "raw": 43749,
+     "gz": 11063
     }
    }
   },
@@ -4206,17 +4206,17 @@
    "path": "lib/kits/lists.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 464,
-   "bytes": 26173,
-   "tests": 21,
+   "lines": 460,
+   "bytes": 25866,
+   "tests": 22,
    "bundle": {
     "app": {
-     "raw": 26719,
-     "gz": 9741
+     "raw": 26408,
+     "gz": 9606
     },
     "lib": {
-     "raw": 26719,
-     "gz": 9741
+     "raw": 26408,
+     "gz": 9606
     }
    },
    "reads": [
@@ -4268,17 +4268,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2909,
-   "bytes": 157052,
+   "lines": 2928,
+   "bytes": 158178,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 160141,
-     "gz": 52835
+     "raw": 161286,
+     "gz": 53147
     },
     "lib": {
-     "raw": 160141,
-     "gz": 52835
+     "raw": 161286,
+     "gz": 53147
     }
    },
    "reads": [
@@ -5586,17 +5586,17 @@
    "path": "lib/kits/tabular-explorer.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 1209,
-   "bytes": 65555,
+   "lines": 1424,
+   "bytes": 76842,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 66820,
-     "gz": 17714
+     "raw": 78322,
+     "gz": 20443
     },
     "lib": {
-     "raw": 66820,
-     "gz": 17714
+     "raw": 78322,
+     "gz": 20443
     }
    }
   },
@@ -10721,6 +10721,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/repo-sessions-cache.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/route-activity.js",
    "kind": "loads"
   },
@@ -15699,8 +15704,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11162465,
-    "gz": 3370434,
+    "raw": 11198813,
+    "gz": 3378435,
     "files": 222
    }
   },
@@ -15735,8 +15740,8 @@
     "lib/alpineComponents/viewer.js"
    ],
    "bundle": {
-    "raw": 2604298,
-    "gz": 849865,
+    "raw": 2615800,
+    "gz": 852594,
     "files": 66
    }
   },
@@ -15763,8 +15768,8 @@
     "lib/kits/text-diff.js"
    ],
    "bundle": {
-    "raw": 3156951,
-    "gz": 1009753,
+    "raw": 3168453,
+    "gz": 1012482,
     "files": 70
    }
   },
@@ -15778,8 +15783,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5806088,
-    "gz": 1808075,
+    "raw": 5835474,
+    "gz": 1814265,
     "files": 110
    }
   },
@@ -15803,8 +15808,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5806088,
-    "gz": 1808075,
+    "raw": 5835474,
+    "gz": 1814265,
     "files": 110
    }
   },
@@ -15840,8 +15845,8 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 720792,
-    "gz": 225938,
+    "raw": 720481,
+    "gz": 225803,
     "files": 15
    }
   },
@@ -15877,8 +15882,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4901331,
-    "gz": 1481886,
+    "raw": 4911697,
+    "gz": 1484268,
     "files": 92
    }
   },
@@ -15901,8 +15906,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 3020481,
-    "gz": 962485,
+    "raw": 3030847,
+    "gz": 964867,
     "files": 69
    }
   },
@@ -15937,8 +15942,8 @@
     "lib/kits/user-calls.js"
    ],
    "bundle": {
-    "raw": 2130807,
-    "gz": 694572,
+    "raw": 2151035,
+    "gz": 698748,
     "files": 57
    }
   },
@@ -15958,8 +15963,8 @@
     "docs/docs.csv"
    ],
    "bundle": {
-    "raw": 2982734,
-    "gz": 963543,
+    "raw": 3014153,
+    "gz": 970313,
     "files": 77
    }
   },
@@ -15973,8 +15978,8 @@
     "lib/alpineComponents/inquiry-brief.js"
    ],
    "bundle": {
-    "raw": 2778319,
-    "gz": 902001,
+    "raw": 2807705,
+    "gz": 908191,
     "files": 69
    }
   },
@@ -16038,8 +16043,8 @@
     "lib/kits/page-storage.js"
    ],
    "bundle": {
-    "raw": 2634929,
-    "gz": 857119,
+    "raw": 2646431,
+    "gz": 859848,
     "files": 67
    }
   },
@@ -16075,8 +16080,8 @@
     "lib/kits/page-reach.js"
    ],
    "bundle": {
-    "raw": 471715,
-    "gz": 162283,
+    "raw": 472549,
+    "gz": 162460,
     "files": 12
    }
   }
