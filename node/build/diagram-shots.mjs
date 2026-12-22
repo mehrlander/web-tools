@@ -18,7 +18,9 @@
 // holds the rest by id: `query` where the diagram needs more of an address
 // than the row gives, `act` for a tap the address cannot carry (JS run in the
 // page before the shot), `page` where the app frames a page that has to be
-// opened itself, `width` for another window, and `why` where no
+// opened itself, `width` for another window, `live` where the diagram draws
+// from files only the live GitHub API serves (shot when the run is started
+// with SHOT_LIVE_API=proxy, kept as stored otherwise), and `why` where no
 // headless run reaches the diagram, which leaves no picture and tells the tab
 // what to say. A row whose `drawn` is no gets no picture and the reason that
 // no view draws it. An address whose element does not appear is recorded with
@@ -66,7 +68,8 @@ const NOT_DRAWN = 'No view draws it: its function has no caller in the app.';
 // A tap on the first visible element whose Alpine click handler holds `call`,
 // for a row a template draws with no attribute of its own to select by.
 const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.querySelectorAll('[\\@click]')].find(x => x.getAttribute('@click').includes(${JSON.stringify(call)}) && x.offsetParent); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
-const LIVE = 'It draws from session usage files the app reads one by one through the live GitHub API, which a headless run keeps off.';
+const LIVE = 'It draws from session files the app reads through the live GitHub API, which a headless run keeps off unless it is started with SHOT_LIVE_API=proxy.';
+const LIVE_ON = process.env.SHOT_LIVE_API === 'proxy';
 const RECIPES = {
   'map-growth-scatter': { why: 'It is inside the panel-tip of one file in the Growth list, and a scripted click on the file\'s trigger did not open that panel in a headless run.' },
   // One box draws all three; a reader's last choice is kept, so each is tapped.
@@ -90,10 +93,14 @@ const RECIPES = {
   // A skill's process is in the card of a picked skill.
   'map-skill-process': { query: 'view=map&tab=skills&skill=facets', wait: 11000 },
   'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
-  'usage-compactions-scatter': { why: LIVE },
-  'brief-cost-sparkline': { why: LIVE },
-  'brief-cost-panel': { why: LIVE },
-  'sessions-topic-grid': { why: 'Its topics come from Gemini\'s session summaries, which do not load in a headless run.' },
+  // Four diagrams draw from files the app reads through the live GitHub API.
+  // A run with SHOT_LIVE_API=proxy shoots them; any other run keeps the
+  // picture the store has, or records LIVE where it has none.
+  'usage-compactions-scatter': { live: true, act: tap('[data-at="usage-tab-compactions"]', 4000), wait: 40000 },
+  // One long session's brief; the panel is in the tip its cost figure opens.
+  'brief-cost-sparkline': { live: true, query: 'view=sessions&session=5bb7471f', wait: 40000 },
+  'brief-cost-panel': { live: true, query: 'view=sessions&session=5bb7471f', act: tap('[data-fact-btn][data-at="cost"]', 2500), wait: 40000 },
+  'sessions-topic-grid': { live: true, wait: 40000 },
 };
 
 requireStore('diagram-shots');
@@ -126,6 +133,7 @@ const shootOne = async (r) => {
   const none = (why) => { rmSync(dest, { force: true }); return { file: '', why }; };
   if (r.drawn === 'no') return none(NOT_DRAWN);
   if (rec.why) return none(rec.why);
+  if (rec.live && !LIVE_ON) return all[r.id]?.file && existsSync(dest) ? all[r.id] : none(LIVE);
   const query = (rec.query || r.view).replace(/^\?/, '');
   const png = path.join(TMP, file);
   rmSync(png, { force: true });
@@ -134,7 +142,8 @@ const shootOne = async (r) => {
     '--clip', `[data-diagram="${r.id}"]`];
   if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
   a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
-  const env = { ...process.env, SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
+  const env = rec.live ? { ...process.env, SHOT_LIVE_API: 'proxy', SHOT_SIBLINGS: 'none', SHOT_TOKEN: '1' }
+    : { ...process.env, SHOT_LIVE_API: '', SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
   let res = await run(a, env);
   if (!existsSync(png)) res = await run(a, env);
   if (!existsSync(png)) return none(`The headless run found no diagram at ${r.view}.`);
