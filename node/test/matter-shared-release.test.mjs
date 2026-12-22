@@ -31,6 +31,9 @@ const A_EDITS = [1, 2], B_EDITS = [3];
 
 // The store as GitHub would hold it: the release and its log, written by PUT.
 const files = new Map();
+// A race: before the next PUT to the log lands, `race` (if set) runs once,
+// standing for another tab's write, and that PUT is refused with 409.
+let race = null;
 const reset = (log = '') => { files.clear(); files.set(REL_PATH, JSON.stringify(REL)); if (log) files.set(LOG_PATH, log); };
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; }
@@ -41,6 +44,10 @@ class FakeGH {
   }
   async req(p, o = {}) {
     if (p === '/user') return { login: 'owner' };
+    if (o.method === 'PUT' && this.repo === STORE && race) {
+      const r = race; race = null; await r();
+      throw Object.assign(new Error('409'), { status: 409 });
+    }
     if (o.method === 'PUT' && this.repo === STORE) {
       files.set(p.replace(/^contents\//, ''), Buffer.from(JSON.parse(o.body).content, 'base64').toString('utf8'));
       return {};
@@ -140,6 +147,18 @@ test('approved in another tab since B loaded: B reads the log before writing and
   await approve(A_EDITS);
   await approve(B_EDITS, stale);
   assert.deepEqual(verdicts(), { 1: 'confirmed', 2: 'confirmed', 3: 'confirmed' }, 'A\'s confirms survive B\'s stale copy');
+});
+
+test('a write that loses a race re-reads the log and carries what landed in between', async () => {
+  reset();
+  const forB = await held();
+  // B's write is refused because A's approval landed first.
+  race = async () => { await approve(A_EDITS); };
+  const entry = await approve(B_EDITS, forB);
+  assert.equal(race, null, 'the race ran');
+  assert.equal(lines().length, 2, 'A\'s line, then B\'s retried line');
+  assert.deepEqual(verdicts(), { 1: 'confirmed', 2: 'confirmed', 3: 'confirmed' }, 'both matters\' verdicts survive');
+  assert.deepEqual(J(entry.decisions).map((d) => d.decision), ['confirmed', 'confirmed', 'confirmed'], 'releaseCall resolves to the line it wrote');
 });
 
 // doc-hold.py apply reads the last line; after both approvals, applying one
