@@ -1,0 +1,15 @@
+action,glyph,label,leaves,words,retires,gloss
+open-elsewhere,ph-arrow-square-out,Open elsewhere,yes,new tab|on github|\b(on|at) [\w-]+\.[a-z]+|publish|on its own|own page|own address|elsewhere,ph-arrow-up-right,"leaves the app: opens another site, or this item at its own address in a new tab"
+go-to,ph-arrow-right,Go to,no,\b(the|this) [\w-]+ (view|tab|pane)\b|in the viewer|\bgo to\b|\bshow on the\b,ph-arrow-up-right;ph-arrow-square-in,"moves to another view, tab or pane of the same app"
+read-deck,ph-cards-three,Read one at a time,no,one at a time|one per screen|as cards|swipe|\bdeck\b|read from here,ph-arrows-out-simple;ph-cards,"opens a set of items in the swipe deck, one item per screen"
+full-screen,ph-arrows-out,Full screen,no,full[ -]?(screen|size|height|page)|enlarge|clean view,ph-arrows-out-simple;ph-frame-corners,"shows this one item over the whole screen, or at full size"
+expand,ph-caret-down,Expand,no,\bexpand\b|show more|unfold,,shows the hidden part of this item in place
+collapse,ph-caret-up,Collapse,no,\bcollapse\b|\bfold\b|show less,,hides the shown part of this item in place
+copy,ph-copy,Copy,no,\bcopy\b,ph-clipboard-text,puts this item's text on the clipboard
+copy-link,ph-link,Copy link,no,\blink\b,ph-link-simple,puts a link to this item on the clipboard
+paste,ph-clipboard-text,Paste,no,\bpaste\b|read the clipboard,,takes text from the clipboard
+close,ph-x,Close,no,\bclose\b|\bdismiss\b,,"closes this panel, dialog or card"
+download,ph-download-simple,Download,no,\bdownload\b,ph-download,saves this item as a file
+refresh,ph-arrows-clockwise,Refresh,no,\brefresh\b|\breload\b|\brescan\b|read again|re-read|re-fetch|check again,ph-arrow-clockwise,reads this item's source again
+edit,ph-pencil-simple,Edit,no,\bedit\b|\breword\b,,opens this item for editing
+delete,ph-trash,Delete,no,\bdelete\b,,removes this item for good
