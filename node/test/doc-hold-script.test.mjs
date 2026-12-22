@@ -100,6 +100,15 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     assert.match(noReview.stderr, /run peeves-critic/);
 
     s.passReport(draft1, guide);
+    // Hold refuses several edits until each says what it does.
+    const mute = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
+    assert.equal(mute.status, 1);
+    assert.match(mute.stderr, /what edit\(s\) 1, 2 each do/);
+    assert.match(s.run(s.repo, ['why', draft1, '1', 'x'.repeat(101)]).stderr, /edit 1's line is 101 characters/);
+    assert.match(s.run(s.repo, ['why', draft1, '3', 'Nothing.']).stderr, /no edit 3/);
+    const said = s.run(s.repo, ['why', draft1, '1', 'Opening made plain.']);
+    assert.match(said.stdout, /none yet on edit\(s\) 2/);
+    assert.equal(s.run(s.repo, ['why', draft1, '2', 'Second sentence kept, on purpose.']).status, 0);
     const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(h1.status, 0, h1.stderr);
     assert.match(h1.stdout, /doc-releases\/abcd1234-guide-wording\.json/);
@@ -123,6 +132,14 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
 
     const h2 = s.run(s.repo, ['hold', draft2, '--replaces', 'abcd1234-guide-wording', '--store', s.storeDir, ...M]);
     assert.equal(h2.status, 0, h2.stderr);
+
+    // The replacing hold keeps the lines on the edits it repeats, and `why`
+    // rewrites one on a held record.
+    const lines = () => { git(s.store, 'fetch', '-q', 'origin');
+      return JSON.parse(git(s.store, 'show', 'origin/main:doc-releases/ef567890-guide-wording-v2.json')).edits.map((e) => e.why); };
+    assert.deepEqual(lines(), ['Opening made plain.', 'Second sentence kept, on purpose.']);
+    assert.equal(s.run(s.repo, ['why', 'ef567890-guide-wording-v2', '2', 'Second sentence kept.', '--store', s.storeDir]).status, 0);
+    assert.deepEqual(lines(), ['Opening made plain.', 'Second sentence kept.']);
 
     // Owner records decisions: edit 1 amended, edit 2 discarded.
     git(s.store, 'pull', '--rebase', '-q', 'origin', 'main');
