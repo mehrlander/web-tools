@@ -7546,6 +7546,9 @@
   .grid-cols-\[3\.5rem_minmax\(0\,1fr\)_auto\] {
     grid-template-columns: 3.5rem minmax(0,1fr) auto;
   }
+  .grid-cols-\[3\.25rem_minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
+    grid-template-columns: 3.25rem minmax(0,1fr) minmax(0,1fr);
+  }
   .grid-cols-\[3rem_minmax\(0\,1fr\)_auto\] {
     grid-template-columns: 3rem minmax(0,1fr) auto;
   }
