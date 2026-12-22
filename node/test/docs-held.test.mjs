@@ -119,6 +119,51 @@ test('a matter\'s copy button copies its title, page and each held document, a n
   } finally { window.copy = copy; delete c2.new; data.copiedMatter = ''; }
 });
 
+// Owner, 2026-12-22: "whether it's a net add or a net removal of content.
+// As a pill?"
+test('a matter head shows its net words over the edits it covers, a new document counted as added', async () => {
+  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits];
+  c1.edits = [{ from: 'one two three four five', to: 'one two' }, { from: 'a', to: 'a b c d e f g h' }];
+  c2.edits = [{ from: 'x', to: 'x y' }];
+  try {
+    const m = MATTERS[0];
+    assert.equal(data.matterNet(m).n, -2, 'the edit the matter does not cover is left out');
+    assert.equal(data.matterNet(m).text, '−2');
+    assert.match(data.matterNet(m).tip, /3 out, 1 in, across 2 documents/);
+    assert.equal(data.matterNet({ releases: [{ id: 'c1' }] }).text, '+4', 'a matter naming no edits covers them all');
+    c2.new = true; c2.content = '# T\n\nfour more words here';
+    assert.equal(data.matterNet(m).text, '+3');
+    assert.equal(data.matterNet({ releases: [{ id: 'gone' }] }), null);
+    data.matters = [...MATTERS]; await tick();
+    const pill = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-net]');
+    assert.equal(pill.textContent, '+3');
+  } finally { [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
+});
+
+test('a tap anywhere on a row selects it; its controls keep their own tap, and a modified click on the name is left to the link', async () => {
+  const picked = [];
+  data.cfg.select = (id) => picked.push(id);
+  try {
+    await tick();
+    const row = el.querySelector('[data-docs-row="c1"]');
+    row.querySelector('[data-docs-delta]').click();
+    assert.deepEqual(picked, ['c1']);
+    row.click();
+    assert.deepEqual(picked, ['c1', 'c1']);
+    row.querySelector('[data-docs-matter-flair]').click();
+    assert.equal(picked.length, 2, 'the edits flair opens its panel only');
+    await tick();
+    row.querySelector('[data-docs-matter-edits]').click();
+    assert.equal(picked.length, 2, 'the opened panel selects nothing');
+    row.querySelector('[data-part="title"]').click();
+    assert.equal(picked.length, 3, 'the name selects once, not twice');
+    const ev = new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    row.querySelector('[data-part="title"]').dispatchEvent(ev);
+    assert.equal(picked.length, 3);
+    assert.equal(ev.defaultPrevented, false, 'the browser opens the link');
+  } finally { delete data.cfg.select; data.editsOpen = ''; await tick(); }
+});
+
 test('an address naming a matter marks its group and keeps the list grouped by matter', async () => {
   data.setGroup('repo');
   await tick();
