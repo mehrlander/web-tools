@@ -425,6 +425,35 @@ try{
   check(w.history.length===length&&new URLSearchParams(w.location.hash.slice(1)).get('folder')==='run'&&!doc.querySelector('[data-file-deck]'),'Closing a fresh deep link replaces it with its parent without adding overlay history.');
 }finally{fallbackDeck.close();}
 
+const jsonPreview=await fixture('#view=files&root=outputs&folder=run',{deck:true});
+try{
+  const {w,doc,state,requests,settle}=jsonPreview;
+  const minified='{"ready":true,"files":[{"name":"<img src=x onerror=unsafe()>","bytes":12}]}';
+  const invalid='{"ready":true, unfinished}';
+  const multibyte=JSON.stringify({note:'é'.repeat(32768)});
+  const expanded='{"a":'.repeat(800)+'0'+'}'.repeat(800);
+  for(const [name,text]of [['plan.JSON',minified],['invalid.json',invalid],['same.txt',minified],['large.json',multibyte],['expanded.json',expanded]])
+    state.files.set('run/'+name,{mime:'text/plain; charset=utf-8',bytes:encoder.encode(text)});
+  const open=async name=>{const path='run/'+name;w.NowFilePreview.open({root:'outputs',path,paths:[path]});await settle();return doc.querySelector('[data-file-deck]');};
+  const host=await open('plan.JSON'),source=new URL(host.querySelector('[data-preview-open]').href),download=new URL(host.querySelector('[data-preview-download]').href);
+  check(host.querySelector('pre')?.textContent===JSON.stringify(JSON.parse(minified),null,2)&&host.querySelector('pre').textContent.includes('\n  "ready": true'),
+    'A small minified JSON attachment displays two-space indentation, including uppercase filename extensions.');
+  check(!host.querySelector('pre img,[onerror]')&&host.querySelector('pre').textContent.includes('<img src=x onerror=unsafe()>'),
+    'Formatted JSON remains literal text rather than rendering values as objects or executable markup.');
+  check(source.pathname==='/api/v1/files/content'&&source.searchParams.get('root')==='outputs'&&source.searchParams.get('path')==='run/plan.JSON'&&!source.searchParams.has('download')
+    &&download.pathname===source.pathname&&download.searchParams.get('path')===source.searchParams.get('path')&&download.searchParams.get('download')==='1'
+    &&new TextDecoder().decode(state.files.get('run/plan.JSON').bytes)===minified&&host.querySelector('[data-preview-meta]').textContent===encoder.encode(minified).byteLength+' B'
+    &&requests.filter(row=>row.url.searchParams.get('path')==='run/plan.JSON').every(row=>row.method==='GET'||row.method==='HEAD'),
+    'JSON display formatting preserves the original source/download URLs, source bytes and measured size without any write request.');
+  check((await open('invalid.json')).querySelector('pre')?.textContent===invalid,'Invalid JSON keeps its raw text without a parse error replacing the preview.');
+  check((await open('same.txt')).querySelector('pre')?.textContent===minified,'JSON-looking content in a .txt file retains its literal formatting.');
+  check(encoder.encode(multibyte).byteLength>65536&&multibyte.length<65536&&(await open('large.json')).querySelector('pre')?.textContent===multibyte,
+    'The 64 KiB JSON formatting limit counts input bytes rather than just Unicode character length.');
+  check(encoder.encode(expanded).byteLength<=65536&&JSON.stringify(JSON.parse(expanded),null,2).length>1048576
+    &&(await open('expanded.json')).querySelector('pre')?.textContent===expanded,
+    'A small source whose indented display exceeds one MiB falls back to the raw JSON text.');
+}finally{jsonPreview.close();}
+
 const resultContent='/api/v1/results/result-1/files/content';
 const result=await fixture('#view=now&item=errand%3Aresult-1',{deck:true,contentRoute:resultContent});
 try{

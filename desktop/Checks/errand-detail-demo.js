@@ -4,6 +4,11 @@
   'use strict';
   const originalFetch=window.fetch.bind(window),id='demo-repository-move',key='errand:'+id;
   const walkthrough=document.getElementById('look-walkthroughs').cloneNode(true);
+  if(location.protocol==='blob:')for(const method of ['pushState','replaceState']){
+    const write=history[method].bind(history);
+    // A Toss frame's HTTPS base is for assets; its route belongs to this blob.
+    history[method]=(state,title,value)=>{if(typeof value==='string'&&value.startsWith('#')){const target=new URL(location.href);target.hash=value;value=target.href;}return write(state,title,value);};
+  }
   const report=String.raw`Repository-container migration
 
 Result: partially completed. The anchor was renamed and the linked-worktree pointer repaired. The migration plan stopped at active-session. No apply was attempted.
