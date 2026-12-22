@@ -114,6 +114,26 @@ test('a row leaves off the program mark grouping by program says, and marks its 
   assert.doesNotMatch(none, /data-row-card="session"/, 'no keeper declared and none found: no marks');
 });
 
+test('an ordinary session is the tent, and a standing session no program owns keeps its own emoji', async () => {
+  run('kits/lists.js');
+  const wasGH = window.GH;
+  const config = { programs: [{ name: 'content', label: 'Content', emoji: '🌱', session: 'session_x' }],
+    standing: [{ name: 'search', label: 'Search', emoji: '🔍', session: 'session_s' }] };
+  window.GH = class { async get() { return { text: JSON.stringify(config) }; } };
+  try {
+    const { c } = mount(['status']);
+    Object.assign(c, { registry: () => 'o/r', redraw() {}, known: { session_x: 'aaaa1111', session_s: 'cccc3333' }, titles: { bbbb2222: 'A worker session' },
+      addressed: window.InquiryRecords.addressed(Object.fromEntries(['bbbb2222', 'cccc3333'].map((k) => [k, { inquiries: { a: { last: '2026-12-04T09:00:00Z' } } }]))) });
+    await c.loadStanding(new window.GH(), true, 'main');
+    const got = c.sessionsOf(rows[0]);
+    assert.deepEqual(Object.fromEntries(got.map((x) => [x.key, x.emoji])), { aaaa1111: '🌱', bbbb2222: '⛺', cccc3333: '🔍' });
+    assert.equal(got.find((x) => x.key === 'cccc3333').title, 'Search standing session');
+    const card = c.rowCardHtml(rows[0], 'session', false, 'bbbb2222');
+    assert.match(card, /⛺/);
+    assert.match(card, /<a [^>]*href="[^"]*session\.html#id=bbbb2222"[^>]*>A worker session<\/a>/, "the card gives the tent's session by title, linked");
+  } finally { window.GH = wasGH; delete window.Lists; }
+});
+
 test('a row\'s counts are flair buttons that open cards, and its title runs to two lines', () => {
   const { c } = mount(['status']);
   const html = c.listHtml();

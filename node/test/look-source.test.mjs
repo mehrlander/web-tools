@@ -9,8 +9,8 @@
 // work. A record without a session draws no line.
 //
 // The session shows as a mark, not its id or title (the owner, 2026-12-10):
-// a program's standing session as its seat's emoji, any other as
-// Lists.sessionEmoji's. The mark's tooltip carries the title, the seat, the
+// a standing session as its own emoji, any other as Lists.sessionEmoji's ⛺.
+// The mark's tooltip carries the title, else the short id, the seat, the
 // topic and the date saved. A record holding a claude.ai id in place of the
 // local one is resolved to its short through the sessions cache rows, else
 // linked on claude.ai.
@@ -84,7 +84,8 @@ test('the dock names the session, the turn and the work a stored walkthrough cam
   const l = line(w);
   assert.ok(l, 'one source line');
   assert.equal(l.querySelector('[data-source-session]').href, SITE + 'session.html#id=32929c1e');
-  assert.equal(l.querySelector('[data-source-session]').textContent, w.Lists.sessionEmoji('32929c1e'), 'the session\'s emoji, not its id');
+  assert.equal(l.querySelector('[data-source-session]').textContent, '⛺', 'the tent, not its id');
+  assert.match(l.querySelector('[data-source-session]').title, /^Session 32929c1e\nSaved /, 'with no title to read, the tooltip names it by its short');
   assert.equal(l.querySelector('[data-source-turn]').href, SITE + 'turn.html#id=32929c1e&at=2026-12-08T21%3A20%3A00Z');
   assert.equal(l.querySelector('[data-source-work]').href, SITE + 'branch.html#gh=mehrlander/web-tools&pr=1962', 'a PR wins over the branch');
   assert.equal(l.querySelector('[data-source-turn]').textContent, '', 'the turn and the work are icons');
@@ -112,7 +113,8 @@ test('the session\'s title and its topic at the save come from the topics compan
 
 const MENU = 'state/session-menu.json';
 const CONFIG = '.web-tools.json';
-const programs = { programs: [{ name: 'testing', label: 'Testing', emoji: '🛡️', session: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' }] };
+const programs = { programs: [{ name: 'testing', label: 'Testing', emoji: '🛡️', session: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' }],
+  standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01Ug8CX7vPt3rBW9wDi6dRXB' }] };
 
 test('a claude.ai id is resolved to its record short through the sessions cache rows', async () => {
   const rec = { ...base, session: 'session_01Ug8CXB2xMHRLg67AMvi4ic' };
@@ -123,7 +125,7 @@ test('a claude.ai id is resolved to its record short through the sessions cache 
   const l = line(w);
   assert.equal(l.querySelector('[data-source-session]').href, SITE + 'session.html#id=d2c10576', 'not #id=01Ug8CXB');
   assert.equal(l.querySelector('[data-source-turn]').href, SITE + 'turn.html#id=d2c10576&at=2026-12-08T21%3A20%3A00Z');
-  assert.equal(l.querySelector('[data-source-session]').textContent, w.Lists.sessionEmoji('d2c10576'), 'keyed by the short, as lists.js keys it');
+  assert.equal(l.querySelector('[data-source-session]').textContent, '⛺');
 });
 
 test('the whole cache answers when the phone\'s copy does not, and a bare claude.ai id is read too', async () => {
@@ -143,7 +145,7 @@ test('a claude.ai id no cache row names links the session on claude.ai, with no 
   const l = line(w);
   assert.equal(l.querySelector('[data-source-session]').href, 'https://claude.ai/code/session_01Ug8CXADM9gNAysPyjTAzMs');
   assert.equal(l.querySelector('[data-source-turn]'), null);
-  assert.equal(l.querySelector('[data-source-session]').textContent, w.Lists.sessionEmoji('session_01Ug8CXADM9gNAysPyjTAzMs'));
+  assert.equal(l.querySelector('[data-source-session]').textContent, '⛺');
 });
 
 test('a standing session shows its seat\'s emoji, and the tooltip says whose seat, as a title-tip where the kit is loaded', async () => {
@@ -156,6 +158,16 @@ test('a standing session shows its seat\'s emoji, and the tooltip says whose sea
   assert.equal(a.textContent, '🛡️');
   assert.equal(a.getAttribute('title'), null, 'no native title beside the title-tip');
   assert.match(a.dataset.titleTip, /^Standing session of the Testing program\nSaved Dec [89], 2026/);
+});
+
+test('a standing session no program owns keeps its own emoji too', async () => {
+  const rec = { ...base, session: '5bb7471f', agent: 'session_01Ug8CX7vPt3rBW9wDi6dRXB' };
+  const w = realm({ [PATH]: rec, [CONFIG]: programs }, {}, { tips: true });
+  await loaded(w);
+  await wait(80);
+  const a = line(w).querySelector('[data-source-session]');
+  assert.equal(a.textContent, '🎼');
+  assert.match(a.dataset.titleTip, /^Bach standing session\nSaved Dec [89], 2026/);
 });
 
 test('a walkthrough saved without a session draws no source line', async () => {
