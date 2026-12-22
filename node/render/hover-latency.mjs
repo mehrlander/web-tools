@@ -24,7 +24,9 @@
 // --seed <n> gives the floor panel's New list n fixture rows (open pull
 //   requests in the activity cache's shape, spread over two weeks), since the
 //   page's own reads are answered 404 here and would leave the list empty.
-//   With --seed, before the sweep the page is watched with no input for
+//   With --seed, the panel is opened on New and closed again, so its body is
+//   built and live as after a reader's first open (a panel never opened
+//   holds no body). Then, before the sweep, the page is watched with no input for
 //   --idle-ms (default 4000) and the DOM mutation records under the fab's root
 //   are counted, outside the footer clock's own text ([data-fab-panel-clock],
 //   which a tick may change once a minute). The run exits 1 when that count
@@ -99,6 +101,9 @@ if (opt('seed')) {
     const openPRs = Array.from({ length: n }, (_, i) => ({ number: 1000 + i, head: 'claude/seed-' + i, title: 'Seeded change ' + i,
       updatedAt: new Date(now - 600000 - i * 14 * 86400000 / n).toISOString(), sessions: [], pages: ['pages/seed-' + i + '.html'] }));
     d._recentRepos = { 'mehrlander/web-tools': { openPRs } };
+    d.openFloor('new');
+    await new Promise(r => setTimeout(r, 1500));
+    d.bottom = '';
     return d.pageRows.length;
   }, n);
   console.log('seeded rows:', seeded);

@@ -6680,8 +6680,8 @@
    "path": "node/render/hover-latency.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 217,
-   "bytes": 14382,
+   "lines": 222,
+   "bytes": 14635,
    "tests": 0,
    "invocation": "npm:hover-idle"
   },
