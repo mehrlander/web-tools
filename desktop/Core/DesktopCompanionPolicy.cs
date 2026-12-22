@@ -8,7 +8,7 @@ public static class DesktopCompanionPolicy
     static readonly HashSet<string> Assets = new(StringComparer.Ordinal) {
         "/", "/phone.js", "/phone-ui.css", "/phone-usage.js", "/phone-usage.css",
         "/session-storage-model.js", "/session-storage.js", "/computer.js", "/devices.js",
-        "/views.js", "/repositories.js", "/local-files.js", "/scripts.js", "/sw.js",
+        "/views.js", "/repositories.js", "/local-files.js", "/file-preview.js", "/scripts.js", "/sw.js",
         "/reading.js", "/now-shared.js", "/usage-view.js", "/recent-usage.js", "/phone-info.js",
         "/errands-view.js", "/icon.svg", "/apple-touch-icon.png", "/manifest.webmanifest",
         "/vendor/tailwind.js", "/vendor/marked.js", "/vendor/purify.js", "/vendor/assistant-mark.js",
