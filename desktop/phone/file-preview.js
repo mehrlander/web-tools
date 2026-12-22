@@ -19,8 +19,27 @@
   function displayText(path,state){
     if(!/\.json$/i.test(path)||!Number.isSafeInteger(state.bytes)||state.bytes>65536)return state.text;
     try{
-      const formatted=JSON.stringify(JSON.parse(state.text),null,2);
-      if(typeof formatted==='string'&&formatted.length<=1048576&&new Blob([formatted]).size<=1048576)return formatted;
+      JSON.parse(state.text);
+      // Keep the validated lexical values: reserializing parsed numbers can
+      // round large integers and high-precision decimals in a source preview.
+      const tokens=state.text.match(/"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:]+/g)||[],parts=[];
+      let depth=0,length=0;
+      const append=value=>{if(length+value.length>1048576)return false;parts.push(value);length+=value.length;return true;};
+      const line=()=>{const size=1+depth*2;if(length+size>1048576)return false;parts.push('\n','  '.repeat(depth));length+=size;return true;};
+      for(let index=0;index<tokens.length;index++){
+        const token=tokens[index];
+        if(token==='}'||token===']'){
+          depth--;if(tokens[index-1]!==('}'===token?'{':'[')&&!line())return state.text;
+          if(!append(token))return state.text;
+        }else if(token==='{'||token==='['){
+          if(!append(token))return state.text;depth++;
+          if(tokens[index+1]!==('{'===token?'}':']')&&!line())return state.text;
+        }else if(token===','){
+          if(!append(token)||!line())return state.text;
+        }else if(!append(token===':'?': ':token))return state.text;
+      }
+      const formatted=parts.join('');
+      if(new Blob([formatted]).size<=1048576)return formatted;
     }catch{}
     return state.text;
   }

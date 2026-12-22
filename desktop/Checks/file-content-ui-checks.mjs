@@ -430,9 +430,10 @@ try{
   const {w,doc,state,requests,settle}=jsonPreview;
   const minified='{"ready":true,"files":[{"name":"<img src=x onerror=unsafe()>","bytes":12}]}';
   const invalid='{"ready":true, unfinished}';
+  const precise='{"integer":9007199254740993,"decimal":0.1234567890123456789}';
   const multibyte=JSON.stringify({note:'é'.repeat(32768)});
   const expanded='{"a":'.repeat(800)+'0'+'}'.repeat(800);
-  for(const [name,text]of [['plan.JSON',minified],['invalid.json',invalid],['same.txt',minified],['large.json',multibyte],['expanded.json',expanded]])
+  for(const [name,text]of [['plan.JSON',minified],['invalid.json',invalid],['precise.json',precise],['same.txt',minified],['large.json',multibyte],['expanded.json',expanded]])
     state.files.set('run/'+name,{mime:'text/plain; charset=utf-8',bytes:encoder.encode(text)});
   const open=async name=>{const path='run/'+name;w.NowFilePreview.open({root:'outputs',path,paths:[path]});await settle();return doc.querySelector('[data-file-deck]');};
   const host=await open('plan.JSON'),source=new URL(host.querySelector('[data-preview-open]').href),download=new URL(host.querySelector('[data-preview-download]').href);
@@ -446,6 +447,8 @@ try{
     &&requests.filter(row=>row.url.searchParams.get('path')==='run/plan.JSON').every(row=>row.method==='GET'||row.method==='HEAD'),
     'JSON display formatting preserves the original source/download URLs, source bytes and measured size without any write request.');
   check((await open('invalid.json')).querySelector('pre')?.textContent===invalid,'Invalid JSON keeps its raw text without a parse error replacing the preview.');
+  check((await open('precise.json')).querySelector('pre')?.textContent==='{\n  "integer": 9007199254740993,\n  "decimal": 0.1234567890123456789\n}',
+    'JSON indentation preserves the original integer and decimal tokens without rounding values through JavaScript numbers.');
   check((await open('same.txt')).querySelector('pre')?.textContent===minified,'JSON-looking content in a .txt file retains its literal formatting.');
   check(encoder.encode(multibyte).byteLength>65536&&multibyte.length<65536&&(await open('large.json')).querySelector('pre')?.textContent===multibyte,
     'The 64 KiB JSON formatting limit counts input bytes rather than just Unicode character length.');
