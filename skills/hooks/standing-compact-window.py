@@ -30,6 +30,8 @@ start", and the settings docs name modelSettings among them
 2026-12-02). The hook runs after that read, so its write reaches the next
 process start in the same container, not the session that ran it. For the
 same reason it does not fire on compact: a compaction starts no process.
+A session that has just taken a program's role is declared only after its own
+start, so its next start writes the window and the start after that reads it.
 
 It prints nothing and exits 0 on any failure, so it never blocks a session
 start.
