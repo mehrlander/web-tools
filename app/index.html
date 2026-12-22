@@ -9679,12 +9679,13 @@ function app(){ searchViewRedirect(); return {
     })().catch(() => (this._dropRoutes = null, []));
     return this._dropRoutes;
   },
-  // The icon the app draws for a ?view= key: the header's entry that holds
-  // it, else the finder's row for it (kits/app-views.js), else ''.
+  // The icon the app draws for a ?view= key: the finder's row for it, else
+  // its own mark (both in kits/app-views.js), else the header's entry that
+  // holds it, else ''.
   viewIconOf(key){
     const nav = this.estateNav || [];
     const own = nav.find(n => n.view === key), row = (window.AppViews?.ROWS || []).find(r => r.id === key);
-    return own?.icon || row?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
+    return row?.icon || window.AppViews?.ICONS?.[key] || own?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
   },
   // A session's claude.ai address, when the id is the full one.
   sessionElsewhere(id){
