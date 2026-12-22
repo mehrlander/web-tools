@@ -87,7 +87,7 @@ pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voi
 pages/diff-tool.html,diffApp,page,Side-by-side text diff tool.,1477,0,,,0,1,pages/diff-tool.html,web-tools:pages/diff-tool.html,0,gz-payload;io;repo-address;text-diff;url-params,,,path-descend;path-pick,,,0,,,yes
 pages/doc-growth.html,growth,page,,296,0,,,0,1,pages/doc-growth.html,web-tools:pages/doc-growth.html,0,,,,,,,0,,,yes
 pages/entities.html,entities,page,,418,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
-pages/flow.html,flow,page,,860,0,,,0,1,pages/flow.html,web-tools:pages/flow.html,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
+pages/flow.html,flow,page,,872,0,,,0,1,pages/flow.html,web-tools:pages/flow.html,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
 pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,242,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,no
 pages/index.html,index,page,,1431,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
 pages/inquiry.html,inquiryPage,page,,194,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,,0,,,yes
