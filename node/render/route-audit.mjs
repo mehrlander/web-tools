@@ -34,7 +34,8 @@
 //
 // The GitHub API reads no local rule answers go live, behind
 // live-budget.mjs's guard, which reads the credential's remaining core calls
-// once before the run, refuses to start below LIVE_FLOOR (default 1,000) and
+// once before the run, refuses to start below its floor (by default the limit
+// less 3,500 calls; LIVE_FLOOR sets another count of calls left) and
 // answers every further live read 404 locally once a live answer falls below
 // it. --live picks the credential:
 //   proxy  the sandbox's agent proxy (live-proxy.mjs), which attaches its own
