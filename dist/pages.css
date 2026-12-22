@@ -13484,6 +13484,14 @@
     :is(:where(.group\/id):hover .group-hover\/id\:text-primary) {
       color: var(--color-primary);
     }
+    :is(:where(.group\/p):hover .group-hover\/p\:fill-base-content\/10) {
+      fill: var(--color-base-content);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      :is(:where(.group\/p):hover .group-hover\/p\:fill-base-content\/10) {
+        fill: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+      }
+    }
     :is(:where(.group\/row):hover .group-hover\/row\:text-primary) {
       color: var(--color-primary);
     }
@@ -13493,6 +13501,12 @@
   }
   :is(:where(.group):focus-visible .group-focus-visible\:text-primary) {
     color: var(--color-primary);
+  }
+  :is(:where(.group\/p):focus-visible .group-focus-visible\/p\:fill-base-content\/15) {
+    fill: var(--color-base-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      fill: color-mix(in oklab, var(--color-base-content) 15%, transparent);
+    }
   }
   :is(:where(.group\/focus)[data-on] .group-data-\[on\]\/focus\:bg-\[color-mix\(in_oklab\,var\(--color-base-content\)_5\%\,var\(--color-base-100\)\)\]) {
     background-color: var(--color-base-content);
@@ -16058,6 +16072,9 @@
     }
     .lg\:grid-cols-\[minmax\(0\,26rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,26rem) minmax(0,1fr);
+    }
+    .lg\:grid-cols-\[minmax\(0\,28rem\)_minmax\(0\,1fr\)\] {
+      grid-template-columns: minmax(0,28rem) minmax(0,1fr);
     }
     .lg\:grid-cols-\[minmax\(0\,38rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,38rem) minmax(0,1fr);
