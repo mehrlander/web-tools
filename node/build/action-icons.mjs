@@ -10,7 +10,7 @@
 // (`:title`, `x-text`) is read as written, which is still enough to find a
 // literal word in it.
 //
-// Two findings, each chosen because it can be settled from the source alone:
+// Four findings, each chosen because it can be settled from the source alone:
 //   other-action  the label names another member's action, by that member's
 //                 `words` pattern, and not the glyph's own action;
 //   in-app-link   the leaving-the-app glyph (the `leaves` member) sits on an
