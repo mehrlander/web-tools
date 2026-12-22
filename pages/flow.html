@@ -808,7 +808,8 @@ document.addEventListener('alpine:init', () => {
                :class="o === 'h' ? 'left-0 self-stretch -my-1.5 py-1.5 px-1' : 'top-0 self-start h-[2.75rem]'" :style="headStyle(k, bi) + (o === 'h' && k === F.actors.length - 1 && (gutters[bi] ?? gutter) ? `; margin-bottom: -${(gutters[bi] ?? gutter) * 12 + 14}px; padding-bottom: ${(gutters[bi] ?? gutter) * 12 + 20}px` : '')">
             <span class="grid place-items-center size-7 rounded-full bg-base-100 border shadow-sm"
                   :class="step?.actor === a.id ? 'border-primary text-primary ring-2 ring-primary/30' : 'border-base-300'"><i class="ph text-lg" :class="a.icon"></i></span>
-            <span class="text-xs font-semibold leading-tight text-center px-1" :class="step?.actor === a.id ? 'text-primary' : ''" x-text="a.label"></span>
+            <!-- Lanes down, a head is one line high: a longer label is cut with an ellipsis, and the whole label is its tip. -->
+            <span class="text-xs font-semibold leading-tight text-center px-1" :class="(step?.actor === a.id ? 'text-primary ' : '') + (o === 'v' ? 'block w-full min-w-0 truncate' : '')" :data-title-tip="o === 'v' ? a.label : null" x-text="a.label"></span>
           </div>
         </template>
           </div>
