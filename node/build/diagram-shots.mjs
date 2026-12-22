@@ -53,8 +53,7 @@ const NOT_DRAWN = 'No view draws it: its function has no caller in the app.';
 const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.querySelectorAll('[\\@click]')].find(x => x.getAttribute('@click').includes(${JSON.stringify(call)}) && x.offsetParent); if (e) e.click(); ${sleep(ms)} return !!e; })()`;
 const LIVE = 'It draws from session usage files the app reads one by one through the live GitHub API, which a headless run keeps off.';
 const RECIPES = {
-  // The scatter is in a file's panel: the first file in the list is picked.
-  'map-growth-scatter': { act: tap('[x-ref="growthList"] [data-growth-tip-trigger]', 2000) },
+  'map-growth-scatter': { why: 'It is inside the panel-tip of one file in the Growth list, and a scripted click on the file\'s trigger did not open that panel in a headless run.' },
   // A body pattern's wireframe is in the detail of a picked term.
   'map-model-pattern': { query: 'view=map&tab=model&term=body:list-detail' },
   // One box draws all three; a reader's last choice is kept, so each is tapped.

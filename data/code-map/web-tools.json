@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11069530,
-   "gz": 3220851,
+   "raw": 11080838,
+   "gz": 3224237,
    "files": 223,
-   "cached": 11021694,
+   "cached": 11033002,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12311438,
-   "gz": 3614925,
+   "raw": 12322746,
+   "gz": 3618330,
    "files": 265,
-   "cached": 12262852,
+   "cached": 12274160,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,8 +71,8 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12214,
-   "bytes": 732865,
-   "tests": 106,
+   "bytes": 732886,
+   "tests": 107,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -399,7 +399,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 106,
+   "tests": 107,
    "boot": "loader",
    "reach": {
     "raw": 3426446,
@@ -1822,17 +1822,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19018,
-   "bytes": 1310784,
+   "lines": 19172,
+   "bytes": 1321852,
    "tests": 34,
    "bundle": {
     "app": {
-     "raw": 1345461,
-     "gz": 348680
+     "raw": 1356769,
+     "gz": 352181
     },
     "lib": {
-     "raw": 1345461,
-     "gz": 348680
+     "raw": 1356769,
+     "gz": 352181
     }
    },
    "reads": [
@@ -6220,9 +6220,9 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 139,
-   "bytes": 8318,
-   "tests": 0,
+   "lines": 138,
+   "bytes": 8329,
+   "tests": 1,
    "invocation": "npm:diagram-shots"
   },
   {
@@ -15164,8 +15164,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11014298,
-    "gz": 3324907,
+    "raw": 11025606,
+    "gz": 3328408,
     "files": 222
    }
   },
@@ -15342,8 +15342,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4762618,
-    "gz": 1439572,
+    "raw": 4773926,
+    "gz": 1443073,
     "files": 92
    }
   },
