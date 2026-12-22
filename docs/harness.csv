@@ -252,6 +252,7 @@ node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,
 node/render/scenarios/fab-ring-grow.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/fab-ring-home.mjs,,node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/fab-search-page.mjs,,node/render/scenarios,61,driver,,no,no,no
+node/render/scenarios/fab-search-session-scope.mjs,,node/render/scenarios,53,driver,,no,no,no
 node/render/scenarios/fab-stage-page.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-standing-page.mjs,,node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/fab-take-deck.mjs,the FAB Take browser after moving from deferred HTML to live Capture JSON,node/render/scenarios,51,driver,,no,no,no
@@ -494,6 +495,7 @@ skills/hooks/session-detail-caption.py,"prints the session detail caption a repl
 skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's own session-*.sh whatever the project root is,skills/hooks,251,hook:SessionStart,,no,yes,yes
 skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,103,hook:Stop,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,150,hook:SessionStart,,yes,no,yes
+skills/hooks/standing-sessions.py,,skills/hooks,117,hook:SessionStart,python/cite.py,no,no,yes
 skills/hooks/stat-cards-guard.sh,,skills/hooks,77,hook:PreToolUse,,no,no,yes
 skills/hooks/stat-cards.py,,skills/hooks,86,npm:stat-cards,,no,no,yes
 skills/hooks/topic-context.py,"gives the session its topics as Gemini read them and how fresh that reading is, at session start and at a prompt when the reading changed, and warns when the Gemini daemon has stopped reading sessions or a job it runs is failing",skills/hooks,536,hook:UserPromptSubmit,,no,no,yes
