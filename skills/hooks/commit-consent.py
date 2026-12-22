@@ -16,8 +16,8 @@ THE TWO TRIGGERS, both narrow on purpose.
   a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
   a document off its holding branch  -> Doc-branch-approved
 
-Unapproved documentation edits are held in doc-releases/ on web-tools-private
-main via doc-release.py rather than committed on feature branches or main. If
+Unapproved documentation edits are held in doc-holds/ on web-tools-private
+main via doc-hold.py rather than committed on feature branches or main. If
 a commit touches a document on a branch not holding it (including main or an
 unapproved feature branch), it is refused unless the commit quotes owner
 approval (`Doc-change-approved:` on main, `Doc-branch-approved:` on a feature
@@ -286,7 +286,7 @@ def main(argv):
         if held:
             what = "another branch holds " + ", ".join(held[:3])
         else:
-            what = "hold documentation changes in doc-releases/ (doc-release.py) instead of committing on this branch for " + ", ".join(p for p, _ in misplaced[:3])
+            what = "hold documentation changes in doc-holds/ (doc-hold.py) instead of committing on this branch for " + ", ".join(p for p, _ in misplaced[:3])
         print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
         return 1
 

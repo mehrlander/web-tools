@@ -1,10 +1,11 @@
-// The floor panel's New page, one row per page (PAGES_BODY in
-// lib/alpineComponents/fab.js): the pages and app views open pull requests
-// change and pull requests merged in the last two weeks changed, newest change
-// first, in recency bands, each a pill coloured by kind with its state (an
-// open branch's PR number, or main with the merge date), its PR's one-line
-// "What this PR does" under it, and an eye where the PR has a walkthrough,
-// struck through where it has none. No documents: renderables only.
+// The floor panel's New page, one row per change (PAGES_BODY in
+// lib/alpineComponents/fab.js): the open pull requests and those merged in
+// the last two weeks, newest change first, in recency bands, each its PR's
+// one-line "What this PR does" with its state (an open branch's PR number, or
+// main with the merge date), footprints where the PR has a walkthrough and a
+// diff mark where it has none, and under it a pill per page or app view it
+// changed, coloured by kind. Every PR is a row, one with no page and no
+// walkthrough included. No documents: renderables only.
 //
 //   FAB_PAGES_SHOTS=<dir> npm run shot -- app/index.html --width 390 --height 844 \
 //     --touch --script node/render/scenarios/fab-pages-list.mjs
@@ -13,15 +14,17 @@
 //
 // The harness has no token, so the page would read nothing: this sets sample
 // open pull requests (the activity cache's openPRs shape) and merged changes
-// (the shape _mergedLoad builds from the search) spread over today, yesterday, this week and
-// earlier, with one page changed on a branch and on main, a view, a page no
-// headline cites, another repo's page with its tone, a document an open PR
-// changed (which must not list), and a walkthrough. Then it taps the Map view's
-// row and checks that the app routed to it without a reload, the panel stayed
-// up on its page, and Back returned. FAB_PAGES_SHOTS saves list.png and
-// tapped.png. The script throws where a band is missing, a page repeats, a
-// document lists, the walkthrough marks are wrong, the page scrolls sideways,
-// or the tap reloads, closes the panel or does not go back.
+// (the shape _mergedLoad builds from the search) spread over today,
+// yesterday, this week and earlier, with one page changed on a branch and on
+// main, a view, a page no headline cites, another repo's page with its tone, a
+// document an open PR changed (which must not list), walkthroughs, one
+// merged PR that changed six views, and one with no page and no walkthrough. Then it taps the Map view's pill and
+// checks that the app routed to it without a reload, the panel stayed up on
+// its page, and Back returned. FAB_PAGES_SHOTS saves list.png and tapped.png.
+// The script throws where a band is missing, a change makes more than one
+// row, a PR is left out, a document lists, the walkthrough or diff marks are
+// wrong, the page scrolls
+// sideways, or the tap reloads, closes the panel or does not go back.
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -74,6 +77,11 @@ export default async function (page) {
       { pr: 'mehrlander/web-tools#1918', repo: 'mehrlander/web-tools', number: 1918, at: ago(sinceMidnight + 3), walk: '',
         summary: 'The Map view names the program each document answers to.',
         targets: [{ id: 'view:map', kind: 'view', label: 'Map', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'The Map view of the app' }] },
+      { pr: 'mehrlander/web-tools#1950', repo: 'mehrlander/web-tools', number: 1950, at: ago(sinceMidnight + 6),
+        walk: 'https://mehrlander.github.io/web-tools/app/?view=research#look=res1',
+        summary: 'The Activity group gains a Research pill (?view=research) that lists research runs beside their sources.',
+        targets: ['branches', 'sessions', 'state', 'research', 'probe', 'files'].map(k => ({ id: 'view:' + k, kind: 'view',
+          label: k[0].toUpperCase() + k.slice(1), url: 'https://mehrlander.github.io/web-tools/app/?view=' + k, title: 'The ' + k + ' view of the app' })) },
       { pr: 'mehrlander/web-tools#1922', repo: 'mehrlander/web-tools', number: 1922, at: ago(sinceMidnight + 30),
         walk: 'https://mehrlander.github.io/web-tools/pages/index.html#look=idx1', summary: 'The pages index groups its cards by purpose.',
         targets: [{ id: 'page:pages/index.html', kind: 'page', repo: 'mehrlander/web-tools', path: 'pages/index.html', title: 'pages/index.html' }] },
@@ -92,21 +100,27 @@ export default async function (page) {
     const el = document.querySelector('[data-fab-floor-page="new"]');
     return { bands: d.pageBands.map(b => b.key + ':' + b.rows.length),
              rows: document.querySelectorAll('[data-fab-floor-page="new"] [data-fab-page-row]').length,
-             branch: d.pageRows.filter(r => r.path === 'pages/branch.html').map(r => r.state + '#' + r.number),
-             left: d.pagesLeft,
-             docs: d.pageRows.filter(r => r.kind === 'doc').length,
-             walks: [...el.querySelectorAll('[data-fab-page-row]:not([data-kind="walk"]) [data-fab-page-walk="yes"]')].length,
-             noWalks: [...el.querySelectorAll('[data-fab-page-row]:not([data-kind="walk"]) [data-fab-page-walk="no"]')].length,
+             branch: d.pageItems.filter(r => r.path === 'pages/branch.html').map(r => r.state + '#' + r.number),
+             bare: d.pageRows.filter(r => !r.items.length && !r.walk).map(r => r.id),
+             diffs: [...el.querySelectorAll('[data-fab-page-diff]')].filter(e => getComputedStyle(e).display !== 'none').length,
+             docs: d.pageItems.filter(r => r.kind === 'doc').length,
+             walks: d.pageRows.filter(r => r.walk).length,
+             shown: [...el.querySelectorAll('[data-fab-page-walk]')].filter(e => getComputedStyle(e).display !== 'none').length,
+             wide: (() => { const r = [...el.querySelectorAll('[data-fab-page-row]')].find(e => e.dataset.key === 'main:mehrlander/web-tools#1950');
+                            return r ? r.querySelectorAll('[data-fab-page-pill]').length : -1; })(),
              summaries: [...el.querySelectorAll('[data-fab-page-line="summary"]')].length,
              pills: [...el.querySelectorAll('[data-fab-page-pill]')].map(p => p.textContent.trim()),
              sideways: el ? el.scrollWidth - el.clientWidth : -1 };
   });
   console.log('pages list:', JSON.stringify(out));
   for (const k of ['today', 'yesterday', 'week', 'earlier']) if (!out.bands.some(b => b.startsWith(k + ':'))) throw new Error('no ' + k + ' band: ' + out.bands.join());
-  if (out.branch.join() !== 'open#1925') throw new Error('pages/branch.html, on a branch and on main, lists as ' + out.branch.join());
-  if (out.left !== 1) throw new Error('expected one change left out, got ' + out.left);
+  if (out.branch.join() !== 'open#1925,main#1860') throw new Error('pages/branch.html, on a branch and on main, lists as ' + out.branch.join());
+  if (out.wide !== 6) throw new Error('the PR that changed six views draws ' + out.wide + ' pills in its one row');
+  if (out.bare.join() !== 'mehrlander/web-tools#1750') throw new Error('expected #1750, with no page and no walkthrough, as a row of its own, got ' + out.bare.join());
+  if (out.rows !== 11) throw new Error('expected a row per pull request, 11, got ' + out.rows);
+  if (out.diffs !== out.rows - out.walks) throw new Error('expected a diff mark on each of the ' + (out.rows - out.walks) + ' rows with no walkthrough, got ' + out.diffs);
   if (out.docs) throw new Error('New lists ' + out.docs + ' document rows; renderables only');
-  if (out.walks !== 1) throw new Error('expected one row with a walkthrough, got ' + out.walks);
+  if (out.walks !== 3) throw new Error('expected three rows with a walkthrough, got ' + out.walks);
   if (out.sideways > 1) throw new Error('the New page scrolls sideways by ' + out.sideways + 'px');
   if (dir) await page.screenshot({ path: path.join(dir, 'list.png') });
 

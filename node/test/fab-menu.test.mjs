@@ -156,56 +156,74 @@ const headerPage = () => mountPage(`<div x-data="{ hdr: true, get toggles() { re
     { key: 'width', label: 'Width', on: false, set() { window.__widthSet = true; } },
     { key: 'header', label: 'Header', on: this.hdr, set: v => { this.hdr = v; } }] } }"></div>`);
 
-test('a long press flips the page\'s header toggle, and only that', async () => {
+// Since 2026-12-18 the long press opens the ring (the owner: "a long tap would
+// bring up the array of buttons, the button ring"), and the header switch is
+// a circle on that ring, shown only where the page declares the toggle.
+
+test('the ring\'s header circle flips the page\'s header toggle, and only that', async () => {
   clearPages();
   window.__widthSet = false;
   const d = await mountFab();
   const host = await headerPage();
   const page = window.Alpine.$data(host.firstElementChild);
   d.open = false;
-  assert.equal(d.longPress(), true);
+  d.openRadial();
+  const hdr = d.radialItems.find(r => r.key === 'header');
+  assert.ok(hdr, 'the ring carries a header circle');
+  assert.equal(hdr.label, 'Hide the header');
+  d.runRadial(hdr);
   assert.equal(page.hdr, false, 'the header goes');
-  assert.equal(d.longPress(), true);
+  assert.equal(d.radial, false, 'and the ring is put away');
+  d.openRadial();
+  assert.equal(d.radialItems.find(r => r.key === 'header').label, 'Show the header', 'the circle reads the state as the ring opens');
+  d.runRadial(d.radialItems.find(r => r.key === 'header'));
   assert.equal(page.hdr, true, 'and comes back');
   assert.equal(window.__widthSet, false, 'the other toggles are left alone');
   assert.equal(d.open, false, 'no drawer');
-  assert.equal(d.radial, false, 'no ring');
   assert.equal(d.bottom, '', 'no floor panel');
 });
 
-test('on a page that declares no header toggle, the long press does nothing', async () => {
+test('on a page that declares no header toggle, the ring has no header circle', async () => {
   clearPages();
   const d = await mountFab();
   await mountPage(`<div x-data="{ toggles: [{ key: 'width', label: 'Width', on: false, set() {} }] }"></div>`);
-  d.open = false;
-  assert.equal(d.longPress(), false);
-  assert.equal(d.open, false);
-  assert.equal(d.radial, false);
+  d.openRadial();
+  assert.equal(d.radialItems.some(r => r.key === 'header'), false);
+  assert.equal(d.toggleHeader(), false);
+  d.closeRadial();
 });
 
-test('the long press puts an open ring away as it flips the header', async () => {
+test('a long press opens the ring, and a second one leaves it up', async () => {
   clearPages();
   const d = await mountFab();
-  const host = await headerPage();
-  d.openRadial();
+  await headerPage();
+  d.open = false;
+  assert.equal(d.longPress(), true);
   assert.equal(d.radial, true);
   d.longPress();
-  assert.equal(d.radial, false);
-  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, false);
+  assert.equal(d.radial, true);
+  assert.equal(d.open, false, 'no drawer');
+  d.closeRadial();
 });
 
-test('the long-press timer fires the header toggle and spends the release', async () => {
+test('the long-press timer opens the ring and spends the release', async () => {
   clearPages();
   const d = await mountFab();
   const host = await headerPage();
   const page = window.Alpine.$data(host.firstElementChild);
   d.open = false;
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, button: 0, currentTarget: { setPointerCapture(){} } });
+  assert.equal(d.lpCue, true, 'the press cue runs while the press is held');
   await new Promise(r => setTimeout(r, d.LONG_PRESS + 30));
-  assert.equal(page.hdr, false, 'the hold flipped the header');
+  assert.equal(d.radial, true, 'the hold opened the ring');
+  assert.equal(d.lpCue, false, 'and the cue is spent');
+  assert.equal(page.hdr, true, 'the header is left alone');
+  d.onMove({ clientX: 60, clientY: 60 });
+  assert.equal(d.dragged, false, 'a move after the long press fired is not a drag');
   d.onUp({});
-  assert.equal(d.radial, false, 'the release behind it is not a tap');
+  assert.equal(d.radial, true, 'the release behind it is not a tap');
   assert.equal(d.open, false);
+  d.closeRadial();
 });
 
 // ── The paste row ─────────────────────────────────────────────────────────
@@ -408,9 +426,10 @@ test('a malformed row is a no-op, not a crash', async () => {
 //
 // A right-click delivers pointerdown and pointerup around the contextmenu
 // event, so without the flag the pointerup behind it reads as a tap and opens
-// the ring as well.
+// the drawer as well. Since 2026-12-18 the right-click opens the ring, as the
+// long press does.
 
-test('a right-click flips the header and does not also open the ring or the drawer', async () => {
+test('a right-click opens the ring and does not also open the drawer or flip the header', async () => {
   clearPages();
   const d = await mountFab();
   const host = await headerPage();
@@ -418,25 +437,26 @@ test('a right-click flips the header and does not also open the ring or the draw
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, currentTarget: { setPointerCapture(){} } });
   d.onContextMenu();
   d.onUp({});
-  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, false, 'the header went');
-  assert.equal(d.radial, false, 'the pointerup behind it is not a tap');
-  assert.equal(d.open, false, 'nor opens the drawer');
+  assert.equal(d.radial, true, 'the ring opened');
+  assert.equal(d.open, false, 'the pointerup behind it is not a tap');
+  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, true, 'the header is left alone');
+  d.closeRadial();
 });
 
 test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   // The flag is per gesture. onDown clears it, so a contextmenu whose pointerup
   // never arrives (a platform that swallows it) cannot leave the launcher inert.
   const d = await mountFab();
+  d.open = false;
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, currentTarget: { setPointerCapture(){} } });
   d.onContextMenu();
   // no onUp: the gesture is abandoned
+  d.closeRadial();
   d.onDown({ clientX: 0, clientY: 0, pointerId: 2, currentTarget: { setPointerCapture(){} } });
   assert.equal(d._lpFired, false, 'a fresh press starts unspent');
-  d._clearLongPress();
   d.onUp({});
-  assert.equal(d.tapWait, true, 'so the next tap still counts as a tap');
-  d.tap(null);
-  assert.equal(d.open, true, 'and a second tap the drawer');
+  assert.equal(d.open, true, 'so the next tap opens the drawer');
+  d.close();
 });
 
 // ── The annotator's document ─────────────────────────────────────────────
@@ -662,9 +682,10 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
   assert.doesNotMatch(d.outMsg, /\?probe=/, 'the address goes through the same load, so it is no way round');
 });
 
-// ── The gesture that raises the menu must not also toggle the drawer ────────
+// ── The gesture that raises the ring must not also toggle the drawer ────────
 //
-// A long press and a right-click raise the SAME menu, and both have to spend
+// A long press and a right-click raise the SAME ring (a menu until
+// 2026-12-10, the header switch until 2026-12-18), and both have to spend
 // the gesture, since the release behind either still reaches onUp. The long
 // press does it with a flag set by its own timer. The right-click did it with
 // a flag set by onContextMenu, and that half was wrong for a reason no reading
@@ -695,7 +716,7 @@ const sendPointer = (el, type, init) =>
     bubbles: true, cancelable: true, clientX: 10, clientY: 10, button: 0, ...init,
   }));
 
-test('right-click flips the header without toggling the drawer, in either platform\'s event order', async () => {
+test('right-click opens the ring without toggling the drawer, in either platform\'s event order', async () => {
   clearPages();
   const { d, surface } = await mountFabSurface();
   const page = window.Alpine.$data((await headerPage()).firstElementChild);
@@ -706,9 +727,10 @@ test('right-click flips the header without toggling the drawer, in either platfo
   sendPointer(surface, 'contextmenu', { button: 2 });
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   await tick(2);
-  assert.equal(page.hdr, false, 'the header is what a right-click is for');
+  assert.equal(d.radial, true, 'the ring is what a right-click is for');
   assert.equal(d.open, false, 'and the drawer is not');
-  assert.equal(d.radial, false, 'nor the ring');
+  assert.equal(page.hdr, true, 'nor the header');
+  d.closeRadial();
 
   // Windows: the context menu is raised by the RELEASE, so pointerup arrives
   // first. This is the order the 2026-09-08 fix did not cover.
@@ -717,9 +739,9 @@ test('right-click flips the header without toggling the drawer, in either platfo
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   sendPointer(surface, 'contextmenu', { button: 2 });
   await tick(2);
-  assert.equal(page.hdr, true, 'flipped back');
+  assert.equal(d.radial, true);
   assert.equal(d.open, false, 'the release must not toggle the drawer');
-  assert.equal(d.radial, false);
+  d.closeRadial();
 
   // AND IT MUST NOT CLOSE ONE EITHER. toggle() is symmetric, so a right-click
   // over an open drawer failed the same way in the other direction.
@@ -729,12 +751,13 @@ test('right-click flips the header without toggling the drawer, in either platfo
   sendPointer(surface, 'contextmenu', { button: 2 });
   await tick(2);
   assert.equal(d.open, true, 'a right-click leaves the drawer exactly as it found it');
+  d.closeRadial();
 });
 
-test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the ring', async () => {
+test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the drawer', async () => {
   clearPages();
   const { d, surface } = await mountFabSurface();
-  const page = window.Alpine.$data((await headerPage()).firstElementChild);
+  await headerPage();
 
   // Safari on macOS reports button 0 for a ctrl+click and raises contextmenu
   // from it, so the button number says nothing and onContextMenu's flag is the
@@ -744,22 +767,19 @@ test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap 
   sendPointer(surface, 'contextmenu', { button: 0, ctrlKey: true });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0, ctrlKey: true });
   await tick(2);
-  assert.equal(page.hdr, false);
+  assert.equal(d.radial, true);
   assert.equal(d.open, false);
-  assert.equal(d.radial, false);
+  d.closeRadial();
 
   // The gesture the launcher exists for is untouched: press, release, the
-  // tap's ring, and a second quick tap for the drawer.
+  // drawer, at once.
   d.open = false;
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.tapWait, true, 'a left tap waits to open the ring');
-  sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
-  sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
-  await tick(2);
-  assert.equal(d.open, true, 'and a second opens the drawer');
+  assert.equal(d.open, true, 'a left tap opens the drawer');
   assert.equal(d.radial, false, 'with the ring never opened');
+  d.close();
 });
 
 // ── The touch guard, and what it must not cancel ─────────────────────────────

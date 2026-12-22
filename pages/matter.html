@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Matter</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎯</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   matter.html: one documentation matter as a page, beside inquiry.html and
@@ -89,8 +89,8 @@
           <i class="ph ph-target text-base"></i>
           <span class="font-semibold uppercase tracking-wide">Matter</span>
           <span class="badge badge-sm border" :class="statusTone().pill" x-text="m.status" data-part="status"></span>
-          <span x-show="m.drafted" class="badge badge-ghost badge-sm" data-part="drafted"
-                data-title-tip="Drafted by a session from the release's own rationale, for the owner's review">drafted</span>
+          <i x-show="m.drafted" class="ph ph-note-pencil text-base" role="img" aria-label="Drafted" data-part="drafted"
+             data-title-tip-lead="Drafted" data-title-tip="Drafted by a session from the release's own rationale, for the owner's review"></i>
           <span class="grow"></span>
           <span class="font-mono text-xs tabular-nums" x-text="shortDate(m.updated)" :data-title-tip="'Updated ' + m.updated"></span>
           <a :href="docsHref" target="_blank" rel="noopener" class="cursor-pointer hover:text-primary" aria-label="Its group in the Docs view"
@@ -316,7 +316,7 @@
         const held = [], history = [], extra = [], code = new Map();
         for (const x of m.releases) {
           const r = this.rels.get(x.id);
-          if (!r) { history.push({ at: '', id: x.id, icon: 'ph-question text-base-content/50', text: 'not in doc-releases/' }); continue; }
+          if (!r) { history.push({ at: '', id: x.id, icon: 'ph-question text-base-content/50', text: 'not in doc-holds/ or doc-releases/' }); continue; }
           const which = M.edits(m, r.id);
           const rows = W.edits(r), covered = which ? rows.filter((e) => which.includes(e.edit)) : rows;
           const last = (r.decisions || []).at(-1);

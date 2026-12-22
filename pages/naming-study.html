@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Naming study</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   naming-study.html: one naming study (the naming skill's output, Markdown in
@@ -709,7 +709,6 @@
       return PanelTip.place(a, t, { width: Math.min(360, this.w - 24), align: 'center', gutter: 12, gap: 0 }).style;
     },
     get tipStyle() { return this.tip ? this.tipPos : ''; },
-    get closeHTML() { return window.PanelTip ? PanelTip.closeHTML(!!this.pin) : ''; },
   })));
 })();
 </script>
@@ -835,7 +834,6 @@
                 <template x-for="c in tc.cs" :key="c.id"><span class="inline-flex items-center gap-1"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span x-text="fshort(fieldOf(c).name)"></span></span></template>
               </div>
             </div>
-            <span class="shrink-0" x-html="closeHTML"></span>
           </div>
           <p x-show="tc.c.meaning" x-html="md2(tc.c.meaning)"></p>
           <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-xs" x-show="bars(tc.c).length">

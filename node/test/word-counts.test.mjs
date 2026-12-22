@@ -1,14 +1,15 @@
 // kits/word-counts.js against Python difflib, by the rule in the kit's
 // header. The fixed pairs run everywhere. A second check covers every edit in
-// the doc-release records of a web-tools-private checkout beside this one,
-// and skips with its reason when there is none.
+// the doc-hold records of a web-tools-private checkout beside this one,
+// and skips with its reason when there is none or it is behind its main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeWindow } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
 const { window } = makeWindow();
 window.eval(readFileSync(join(repoRoot, 'lib/kits/word-counts.js'), 'utf8'));
@@ -59,10 +60,11 @@ test('a new document counts its content as added, one edit', () => {
   assert.deepEqual([rows[0].removed, rows[0].added], [0, 3]);
 });
 
-const store = join(dirname(repoRoot), 'web-tools-private', 'doc-releases');
-test('every edit in the sibling doc-release records counts as difflib does', { skip: !existsSync(store) && 'no web-tools-private checkout beside this one' }, () => {
+// doc-holds/, and doc-releases/ where a checkout still has the folder it moved from.
+const stores = ['doc-holds', 'doc-releases'].map(privateDir).filter(Boolean);
+test('every edit in the sibling doc-hold records counts as difflib does', { skip: !stores.length && privateSkip('doc-holds') }, () => {
   const pairs = [];
-  for (const f of readdirSync(store).filter((n) => n.endsWith('.json'))) {
+  for (const store of stores) for (const f of readdirSync(store).filter((n) => n.endsWith('.json'))) {
     const r = JSON.parse(readFileSync(join(store, f), 'utf8'));
     if (!r.new) for (const e of r.edits || []) pairs.push([e.from, e.to]);
   }

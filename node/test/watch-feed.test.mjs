@@ -1,6 +1,6 @@
-// kits/watch-feed.js, the data behind the FAB floor panel's Calls, Topics and Front
-// tabs: open calls newest first; the companions the background branch's
-// commit messages name, newest first and each once; and a companion's
+// kits/watch-feed.js, the data behind the Sessions view's Gemini tab and the
+// FAB floor panel's Standing page and Recent cards: open calls newest first;
+// the companions the background branch's commit messages name, newest first and each once; and a companion's
 // headlines, waiting lines, last closing state and flagged preferences.
 
 import test from 'node:test';
@@ -89,19 +89,7 @@ test('openCalls: open only, newest first', () => {
   assert.equal(rows[0].kind, 'decision');
 });
 
-// ── The Front tab ──────────────────────────────────────────────────────────
-
-test('renderItems: one row per file, pages apart from documents and data, each group capped', () => {
-  const cards = [
-    { key: 'k1', updatedAt: '2', seen: false, files: ['pages/a.html', 'docs/a.md', 'data/a.csv'] },
-    { key: 'k2', updatedAt: '1', seen: true, files: ['pages/b.html', 'pages/c.html'] },
-  ];
-  const g = W.renderItems(cards, { cap: 2 });
-  assert.deepEqual(g.pages.map(i => i.path), ['pages/a.html', 'pages/b.html']);
-  assert.deepEqual(g.docs.map(i => [i.path, i.kind]), [['docs/a.md', 'doc'], ['data/a.csv', 'data']]);
-  assert.equal(g.pages[1].seen, true);
-  assert.equal(g.pages[0].key, 'k1:pages/a.html');
-});
+// ── The standing sessions ──────────────────────────────────────────────────
 
 test('standing: the program-session entries any row spawned, started order, with their own and their workers\' branches', () => {
   const rows = [
@@ -134,4 +122,36 @@ test('ask: what a closing state asks of the owner', () => {
   assert.equal(W.ask('merged', ''), 'quiet');
   assert.equal(W.ask('', ''), 'quiet');
   assert.deepEqual(W.ASKS, ['answer', 'look', 'merge', 'working', 'quiet']);
+});
+
+// The Sessions view's Gemini tab states the reading the session-start hook
+// gives as "Gemini is behind ..." (skills/hooks/topic-context.py): records
+// waiting an hour or more after the last topic write, and whether the daemon
+// did other work since (its topic reader stuck) or nothing (the daemon stopped).
+test('geminiHealth: the hook\'s behind reading, from three commit lists', () => {
+  const now = Date.parse('2026-12-17T20:00:00Z');
+  const topicCommits = [
+    commit('t2', 'topics: correction to 2026-12-17-aaaaaaaa (status, claude:aaaaaaaa)', '2026-12-17T19:00:00Z'),
+    commit('t1', 'topics: 2026-12-17-bbbbbbbb (+1 more) via Gemini daemon', '2026-12-17T17:00:00Z'),
+  ];
+  const topics = W.lastTopicWrite(topicCommits);
+  assert.equal(topics, '2026-12-17T17:00:00Z', 'a correction is not a topic write');
+  const records = ['2026-12-17T19:30:00Z', '2026-12-17T18:10:00Z', '2026-12-17T16:00:00Z'];
+
+  const idle = W.daemonCommit([commit('d1', 'Merge main', '2026-12-17T19:50:00Z'),
+                               commit('d0', 'topics: 2026-12-17-bbbbbbbb (+1 more) via Gemini daemon', '2026-12-17T17:00:00Z')]);
+  const stopped = W.geminiHealth({ topics, records, alive: idle, now });
+  assert.equal(stopped.behind, true);
+  assert.equal(stopped.stuck, false, 'no daemon commit since the topic write: the daemon stopped');
+  assert.equal(stopped.waiting, 2, 'only records newer than the last topic write wait');
+  assert.equal(stopped.waitingSince, '2026-12-17T18:10:00.000Z');
+
+  const busy = W.daemonCommit([commit('d2', 'errands: lenovo-sweep via Gemini daemon', '2026-12-17T19:40:00Z')]);
+  assert.deepEqual(busy, { at: '2026-12-17T19:40:00Z', what: 'errands: lenovo-sweep' });
+  assert.equal(W.geminiHealth({ topics, records, alive: busy, now }).stuck, true, 'other daemon work since: the topic reader is stuck');
+
+  const fresh = W.geminiHealth({ topics, records: ['2026-12-17T19:30:00Z'], alive: busy, now });
+  assert.equal(fresh.behind, false, 'a record waiting under an hour is not behind');
+  assert.equal(fresh.waiting, 1);
+  assert.equal(W.geminiHealth({ topics, records: [], now }).behind, false);
 });
