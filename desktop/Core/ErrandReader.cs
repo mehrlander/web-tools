@@ -18,6 +18,7 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private CachedActivity publishedActivity = new(default, null, null, [], null);
     private readonly SemaphoreSlim syncGate = new(1, 1);
     private readonly SemaphoreSlim readGate = new(1, 1);
+    private readonly ErrandOutputReader outputs = new(repository);
     private readonly object healthGate = new();
     private FeedHealth errandsHealth = new(), sessionsHealth = new(), summariesHealth = new();
     private bool synchronizing, retryRequested;
@@ -56,6 +57,18 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private DateTimeOffset Now => clock?.Invoke() ?? DateTimeOffset.UtcNow;
 
     public SyncHealth Health { get { lock (healthGate) return new(errandsHealth, sessionsHealth, summariesHealth); } }
+
+    public Task<(int Status, ErrandOutputCatalog? Value)> ResultFiles(ActivitySnapshot snapshot, string id, CancellationToken stop = default)
+    {
+        if (!Activity.ValidId(id)) return Task.FromResult<(int, ErrandOutputCatalog?)>((400, null));
+        if (snapshot.Revision is not { } selectedRevision || !snapshot.Errands.Any(job => job.Id == id
+            && job.State is "reply" or "complete" or "failed" or "declined"))
+            return Task.FromResult<(int, ErrandOutputCatalog?)>((404, null));
+        return outputs.List(selectedRevision, id, stop);
+    }
+
+    public Task<(int Status, ErrandOutputContent? Value)> ResultFile(ErrandOutputCatalog catalog, string path,
+        bool download, CancellationToken stop = default) => outputs.Open(catalog, path, download, stop);
     private List<string> SyncNotices { get { lock (healthGate) return new[] { errandsNotice, sessionsNotice, summariesNotice }.OfType<string>().Distinct().ToList(); } }
     private static bool Due(FeedHealth feed, DateTimeOffset now) => feed.NextAttemptAt is null || feed.NextAttemptAt <= now;
     private static FeedHealth Begin(FeedHealth feed, DateTimeOffset now) => feed with { State = "refreshing", AttemptedAt = now, NextAttemptAt = null };
