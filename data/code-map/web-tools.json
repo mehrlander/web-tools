@@ -73,7 +73,7 @@
    "family": "app/index",
    "lines": 12224,
    "bytes": 734015,
-   "tests": 110,
+   "tests": 111,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -321,7 +321,7 @@
    "family": "pages:standalone",
    "lines": 5409,
    "bytes": 329227,
-   "tests": 9,
+   "tests": 10,
    "boot": "standalone",
    "reach": {
     "raw": 1039272,
@@ -447,7 +447,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 110,
+   "tests": 111,
    "boot": "loader",
    "reach": {
     "raw": 3582400,
@@ -773,7 +773,7 @@
    "family": "pages:standalone",
    "lines": 425,
    "bytes": 24643,
-   "tests": 3,
+   "tests": 4,
    "boot": "standalone",
    "reach": {
     "raw": 0,
@@ -857,7 +857,7 @@
    "family": "pages:prebuild",
    "lines": 328,
    "bytes": 17929,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild",
    "reach": {
     "raw": 8987,
@@ -888,7 +888,7 @@
    "family": "pages:prebuild",
    "lines": 403,
    "bytes": 22063,
-   "tests": 4,
+   "tests": 5,
    "boot": "prebuild",
    "reach": {
     "raw": 1969687,
@@ -922,7 +922,7 @@
    "family": "pages:loader",
    "lines": 791,
    "bytes": 49300,
-   "tests": 1,
+   "tests": 2,
    "boot": "loader",
    "reach": {
     "raw": 278391,
@@ -989,7 +989,7 @@
    "family": "pages:prebuild",
    "lines": 346,
    "bytes": 18603,
-   "tests": 10,
+   "tests": 11,
    "boot": "prebuild",
    "reach": {
     "raw": 491317,
@@ -1490,7 +1490,7 @@
    "family": "alpineComponents/fab",
    "lines": 16076,
    "bytes": 1012598,
-   "tests": 60,
+   "tests": 61,
    "bundle": {
     "app": {
      "raw": 1035241,
@@ -1728,7 +1728,7 @@
    "family": "alpineComponents/here-view",
    "lines": 934,
    "bytes": 53446,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 54990,
@@ -1780,7 +1780,7 @@
    "family": "alpineComponents/idea-board",
    "lines": 518,
    "bytes": 34192,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 35131,
@@ -1938,7 +1938,7 @@
    "family": "alpineComponents/map",
    "lines": 19994,
    "bytes": 1398015,
-   "tests": 37,
+   "tests": 38,
    "bundle": {
     "app": {
      "raw": 1434601,
@@ -2119,7 +2119,7 @@
    "family": "alpineComponents/powershell-file",
    "lines": 319,
    "bytes": 21115,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 21718,
@@ -2140,7 +2140,7 @@
    "family": "alpineComponents/powershell-outpost-view",
    "lines": 2499,
    "bytes": 184363,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 189041,
@@ -2176,7 +2176,7 @@
    "family": "alpineComponents/program",
    "lines": 4191,
    "bytes": 301042,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 308498,
@@ -2488,7 +2488,7 @@
    "family": "alpineComponents/state-view",
    "lines": 3058,
    "bytes": 186184,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 190872,
@@ -2625,7 +2625,7 @@
    "family": "alpineComponents/transform-workbench",
    "lines": 2484,
    "bytes": 154443,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 159431,
@@ -2643,7 +2643,7 @@
    "family": "alpineComponents/user-call-form",
    "lines": 3310,
    "bytes": 242654,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 248745,
@@ -2668,7 +2668,7 @@
    "family": "alpineComponents/viewer",
    "lines": 6565,
    "bytes": 375302,
-   "tests": 19,
+   "tests": 20,
    "bundle": {
     "app": {
      "raw": 383534,
@@ -2968,7 +2968,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 101,
    "bytes": 6046,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 6173,
@@ -6332,6 +6332,15 @@
    "invocation": "npm:activity-refresh"
   },
   {
+   "path": "node/build/action-icons.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 213,
+   "bytes": 10624,
+   "tests": 1,
+   "invocation": "npm:action-icons"
+  },
+  {
    "path": "node/build/bake.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -6571,7 +6580,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 44,
+   "tests": 45,
    "invocation": "imported"
   },
   {
@@ -7021,7 +7030,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 285,
+   "tests": 286,
    "invocation": "imported"
   },
   {
@@ -9465,6 +9474,7 @@
    "layer": "script",
    "head": "",
    "files": [
+    "node/build/action-icons.mjs",
     "node/build/bake.mjs",
     "node/build/build-app-css.mjs",
     "node/build/build-app.mjs",
@@ -14247,6 +14257,11 @@
   {
    "from": "node/activity-crawl.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/action-icons.mjs",
+   "to": "node/build/registries-load.mjs",
    "kind": "calls"
   },
   {
