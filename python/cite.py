@@ -9,7 +9,9 @@ rows of skills/default/cite-kinds.csv, read through skills/default/cite_kinds.py
 the module the plugin's hooks import. This file adds only the command line and
 one lookup a template cannot hold: a session named by its cloud id (session_ or
 cse_) is resolved to its short id through state/sessions.json in a
-web-tools-private checkout beside this one.
+web-tools-private checkout beside this one. That checkout's .web-tools.json
+also names the standing sessions (`standing`, and `programs` with a `session`):
+one of them is cited with its own emoji, and by its name as well as its id.
 
 By default the link text is the glyph, the in-sentence form of
 docs/CONVERSATION.md "Reference is a link"; --text gives the caption form.
@@ -57,8 +59,30 @@ def short_from_cloud(ident):
     return None
 
 
+def standing_sessions():
+    """The standing sessions a web-tools-private checkout declares, each with a
+    name, an emoji and a cloud session id."""
+    for repo in private_checkouts():
+        try:
+            config = json.loads((repo / ".web-tools.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        return [r for key in ("standing", "programs") for r in config.get(key) or []
+                if r.get("session") and r.get("emoji")]
+    return []
+
+
+def standing_emoji(short):
+    """The emoji of the standing session with this short id, or None."""
+    return next((r["emoji"] for r in standing_sessions() if short_from_cloud(r["session"]) == short), None)
+
+
 def resolve(kind, ident):
-    """The id as the registry's forms take it, after the one lookup."""
+    """The id as the registry's forms take it, after the lookups."""
+    if kind in ("session", "turn"):
+        head, sep, at = ident.partition("@")
+        named = next((r["session"] for r in standing_sessions() if r.get("name") == head.lower()), None)
+        ident = (named or head) + sep + at
     if kind in ("session", "turn") and re.match(r"(?:https://claude\.ai/code/)?(?:session_|cse_)", ident):
         head, _, at = ident.partition("@")
         short = short_from_cloud(head)
@@ -94,7 +118,10 @@ def main(argv=None):
     try:
         ident = resolve(args.kind, args.id)
         url = ck.url(args.kind, ident)
-        md = ck.link(args.kind, ident, args.text)
+        text = args.text
+        if not text and args.kind in ("session", "turn"):
+            text = standing_emoji(ident[:8])
+        md = ck.link(args.kind, ident, text)
     except (KeyError, ValueError) as e:
         print(f"cite: {e.args[0]}", file=sys.stderr)
         return 2
