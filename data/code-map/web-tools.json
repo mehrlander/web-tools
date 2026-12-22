@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11212227,
-   "gz": 3263905,
+   "raw": 11216511,
+   "gz": 3265251,
    "files": 223,
-   "cached": 11164388,
+   "cached": 11168672,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12454135,
-   "gz": 3657902,
+   "raw": 12458419,
+   "gz": 3659332,
    "files": 265,
-   "cached": 12405546,
+   "cached": 12409830,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3493217,
-    "gz": 1124208,
+    "raw": 3497501,
+    "gz": 1125581,
     "files": 90
    }
   },
@@ -402,8 +402,8 @@
    "tests": 110,
    "boot": "loader",
    "reach": {
-    "raw": 3430586,
-    "gz": 1103254,
+    "raw": 3434870,
+    "gz": 1104627,
     "files": 84
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5374928,
-    "gz": 1722385,
+    "raw": 5379212,
+    "gz": 1723758,
     "files": 124
    },
    "routes": [
@@ -4046,17 +4046,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2839,
-   "bytes": 152842,
-   "tests": 18,
+   "lines": 2909,
+   "bytes": 157050,
+   "tests": 19,
    "bundle": {
     "app": {
-     "raw": 155855,
-     "gz": 51462
+     "raw": 160139,
+     "gz": 52835
     },
     "lib": {
-     "raw": 155855,
-     "gz": 51462
+     "raw": 160139,
+     "gz": 52835
     }
    },
    "reads": [
@@ -15200,8 +15200,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11156992,
-    "gz": 3367764,
+    "raw": 11161276,
+    "gz": 3369137,
     "files": 222
    }
   },
@@ -15576,8 +15576,8 @@
     "lib/kits/page-reach.js"
    ],
    "bundle": {
-    "raw": 467429,
-    "gz": 160910,
+    "raw": 471713,
+    "gz": 162283,
     "files": 12
    }
   }
