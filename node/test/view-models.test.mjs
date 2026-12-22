@@ -1,30 +1,27 @@
-// docs/view-models.csv and the declarations it is derived from: each app
-// view's data model, written beside the view's code as a plain literal in a
-// declareView call (lib/kits/view-declarations.js; inquiry
-// view-data-model-7zlexc in web-tools-private). The FAB sidebar's About tab
-// draws the model of the view on screen; these checks hold a declaration to
-// the code it describes:
+// Checks each app view's declared data model against the view's code. The
+// declarations and docs/view-models.csv are described in
+// node/build/view-models.mjs; the inquiry is view-data-model-7zlexc in
+// web-tools-private.
 //
-//   1. a declaration names a route of docs/app-routes.csv, sits in one of that
-//      route's files or the shell (or a file HOSTS names), and is well formed;
-//   2. every declared file source matches a read site: a path the code map
-//      (data/code-map/web-tools.json, files[].reads) records for a file the
-//      view reaches, else a string in that code, else its file name where
-//      the code joins folder and name. A path with a {placeholder} or a
-//      folder is held by its fixed leading part only. The view's own
-//      declaration is left out of the code searched;
-//   3. every read site of the view's own files is a declared source of the
-//      view, or one of SHARED, so a view that starts reading a new file fails
-//      until its declaration says so;
-//   4. the kit keeps a model, picks the tab on screen and compares a model
-//      with the page's fetch records;
-//   5. the About tab builds its Data section only while that tab is open, and
-//      the section starts no timer and adds no listener.
+//   1. A declaration names a route of docs/app-routes.csv. It sits in one of
+//      that route's files, in the shell, or in the file HOSTS names for it.
+//      Each tab has a row sentence, a key and at least one base source.
+//   2. Every route is declared or listed in UNDECLARED with a reason.
+//   3. A declared file source is matched against the code the view reaches,
+//      with the view's own declaration left out of that code. A whole path
+//      must be a read site of the code map (data/code-map/web-tools.json,
+//      files[].reads), or a string in the code, or have its file name in the
+//      code. A path with a {placeholder} or a folder is matched on the fixed
+//      text before the placeholder. Where that text is under three characters
+//      the source is not checked.
+//   4. A data path that a view's own files name is a declared source of the
+//      view or one of SHARED. A view that begins to read a new file fails
+//      this check until the file is declared.
+//   5. The kit and the About tab's Data section: see the last three tests.
 //
-// What these do not hold: an endpoint or browser source (checked for form
-// only), which role a source has, the row sentence and the key, a path the
-// code assembles at run time, and whether a view that shows rows has declared
-// at all (UNDECLARED lists the routes that have not, each with its reason).
+// Not checked: an endpoint or browser source beyond its form, which role a
+// source has, the row sentence and the key, and a path the code assembles at
+// run time.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,8 +47,8 @@ const READS_THROUGH = { 'token-usage': ['lib/alpineComponents/estate.js'] };
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
 const SHARED = ['state/configs.json', 'state/activity.json'];
-// Routes with no declaration, and why. A route that shows rows and is not
-// here or declared fails check 1.
+// Routes with no declaration, and why. A route that is neither declared nor
+// listed here fails check 2.
 const UNDECLARED = {
   shell: 'every route\'s file, not a view',
   atlas: 'frames pages/repo-atlas.html, which draws a treemap',
@@ -77,7 +74,7 @@ const sources = (d) => d.tabs.flatMap(t => (t.sources || []).map(s => ({ tab: t.
 const ownFiles = (d) => (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
 
 test('every declaration names a route, sits in its code and is well formed', () => {
-  assert.ok(DECLS.length >= 8, 'declarations parsed short: ' + DECLS.length);
+  assert.ok(DECLS.length >= 8, 'read ' + DECLS.length + ' declarations where at least 8 are expected; the markers or the parser changed');
   const ids = DECLS.map(d => d.id);
   assert.equal(new Set(ids).size, ids.length, 'a view is declared twice; a second declaration replaces the first: ' + ids.filter((x, i) => ids.indexOf(x) !== i));
   for (const d of DECLS) {
@@ -117,7 +114,7 @@ test('every route is declared or listed with the reason it is not', () => {
   for (const k of Object.keys(UNDECLARED)) assert.ok(ROUTES.some(r => r.id === k), `UNDECLARED lists ${k}, which is no route`);
 });
 
-test('every declared file source matches a read site in the code the view reaches', () => {
+test('a declared file source with a fixed path matches the code the view reaches', () => {
   const how = { map: 0, literal: 0, leading: 0, unheld: 0 };
   for (const d of DECLS) {
     const files = reach([...ownFiles(d), d.file, ...(READS_THROUGH[d.id] || [])].filter(f => f !== SHELL));
@@ -137,7 +134,7 @@ test('every declared file source matches a read site in the code the view reache
       }
     }
   }
-  assert.ok(how.map > 0, 'no declared source met the code map; the map\'s reads or the declarations\' paths changed form');
+  assert.ok(how.map > 0, 'no declared source matched a read site of the code map; check that files[].reads and the declared paths are still written the same way');
 });
 
 test('every read site of a declared view\'s own files is a declared source or a shared read', () => {
@@ -146,7 +143,7 @@ test('every read site of a declared view\'s own files is a declared source or a 
     for (const f of ownFiles(d))
       for (const p of byPath.get(f)?.reads || [])
         assert.ok(declared.has(p) || SHARED.includes(p),
-          `${f} names ${p}, and the model of ${d.id} (${d.file}) does not declare it; add it as a source, with role also and a note where no row draws on it`);
+          `${f} names ${p}. The model of ${d.id} in ${d.file} does not declare it. Add it to sources; use role 'also' and a note if no row takes a field from it.`);
   }
 });
 
@@ -172,13 +169,13 @@ function boot() {
 }
 const SRC = (source, kind, role, more = {}) => ({ source, kind, role, ...more });
 
-test('declare keeps a model, merges it beside search and refresh, and picks the tab on screen', () => {
+test('declare keeps a model without changing the view\'s refreshes, and modelFor picks the entry for a tab', () => {
   const D = boot();
   D.declare('one', { refresh: [{ label: 'Read again', run: () => 1 }] });
   D.declare('one', { model: { row: 'One thing.', key: 'its id', sources: [SRC('o/r:state/x.json', 'file', 'base')] } });
   assert.equal(D.get('one').refresh.length, 1, 'a model leaves the refreshes alone');
   assert.equal(D.modelFor('one').row, 'One thing.');
-  assert.equal(D.modelFor('one', 'any').row, 'One thing.', 'a view with one grain has it on every tab');
+  assert.equal(D.modelFor('one', 'any').row, 'One thing.', 'a model with no tabs applies to every tab');
   assert.equal(D.model('none').length, 0);
   assert.equal(D.modelFor('none'), null);
   D.declare('tabbed', { model: { default: 'home', tabs: [
@@ -194,7 +191,7 @@ test('declare keeps a model, merges it beside search and refresh, and picks the 
   assert.equal(D.modelFor('tabbed', 'list'), null, 'a second model replaces the first');
 });
 
-test('a model is compared with what the page fetched, and a source with no fetch is not an error', () => {
+test('fetched() marks each declared source fetched, not-fetched or browser, and lists the other calls', () => {
   const D = boot();
   D.declare('v', { model: { row: 'One record.', key: 'id', sources: [
     SRC('me/store:inquiries/*.md', 'file', 'base'),
@@ -222,7 +219,7 @@ test('a model is compared with what the page fetched, and a source with no fetch
   assert.equal(got.sources[1].calls, 1, 'another repository\'s file of the same path is not this source');
   assert.equal(got.sources[1].at, 6);
   assert.deepEqual([...got.other.map(o => o.name)], ['other/store:state/sessions.json', 'PATCH /repos/a/b/pulls/12'].sort((a, b) => a.localeCompare(b)),
-    'the calls made on this view that no source accounts for, the library\'s code and other views\' calls left out');
+    'other lists the calls made on this view that match no declared source');
   const held = D.fetched(D.modelFor('v'), { traffic: [], files: { 'state/never.json': { path: 'state/never.json', t: 3 } }, view: 'v' });
   assert.equal(held.sources[2].state, 'fetched', 'a path get() returned counts as fetched');
 });
