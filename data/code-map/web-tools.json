@@ -2540,7 +2540,7 @@
    "family": "loader",
    "lines": 830,
    "bytes": 41405,
-   "tests": 41
+   "tests": 42
   },
   {
    "path": "lib/gh-auth.js",
@@ -2584,7 +2584,7 @@
    "family": "loader",
    "lines": 715,
    "bytes": 35859,
-   "tests": 16,
+   "tests": 17,
    "bundle": {
     "app": {
      "raw": 36660,
@@ -5986,8 +5986,8 @@
    "path": ".github/workflows/activity-cache.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 166,
-   "bytes": 8220,
+   "lines": 171,
+   "bytes": 8428,
    "tests": 3,
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
@@ -6103,8 +6103,8 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 411,
-   "bytes": 20702,
+   "lines": 431,
+   "bytes": 21442,
    "tests": 2,
    "invocation": "npm:activity-refresh"
   },
@@ -6523,6 +6523,15 @@
    "invocation": "argv"
   },
   {
+   "path": "node/git-gh.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 645,
+   "bytes": 24245,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/gold-set.mjs",
    "layer": "script",
    "family": "scripts:node",
@@ -6771,7 +6780,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 281,
+   "tests": 282,
    "invocation": "imported"
   },
   {
@@ -9174,6 +9183,7 @@
     "node/doc-index-seed.mjs",
     "node/gh-traffic.mjs",
     "node/git-change.mjs",
+    "node/git-gh.mjs",
     "node/gold-set.mjs",
     "node/powershell-units.mjs",
     "node/private-root.mjs",
@@ -13954,6 +13964,11 @@
   {
    "from": "node/activity-crawl.mjs",
    "to": "node/gh-traffic.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/activity-crawl.mjs",
+   "to": "node/git-gh.mjs",
    "kind": "calls"
   },
   {

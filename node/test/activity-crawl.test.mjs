@@ -289,3 +289,17 @@ test('changedPaths flags a list cut by its own cap or by the compare cap', () =>
   assert.equal(BS.changedPaths(Array.from({ length: 300 }, (_, i) => ({ filename: 'f' + i }))).pathsCapped, true);
   assert.equal(BS.changedPaths([{ filename: 'a' }]).pathsCapped, false);
 });
+
+test('activity-crawl supports --git-repo and activity-cache passes the checked-out repo on push', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { repoRoot } = await import('./bootstrap.mjs');
+  const yml = readFileSync(join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
+  assert.match(yml, /fetch-depth:\s*\$\{\{\s*github\.event_name == 'push' && 0 \|\| 1\s*\}\}/);
+  assert.match(yml, /--git-repo "\$THIS_REPO=\."/);
+
+  const runner = readFileSync(join(repoRoot, 'node/activity-crawl.mjs'), 'utf8');
+  assert.match(runner, /parseGitRepoArgs\(values\('--git-repo'\)\)/);
+  assert.match(runner, /createGitClient/);
+  assert.match(runner, /closeBatches/);
+});
