@@ -22,9 +22,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 // src-doc first: md-doc declares THROUGH kits/src-doc.js, which owns the
 // attribute, the property and the announcement for every kind that declares.
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8'))(window, window.document);
