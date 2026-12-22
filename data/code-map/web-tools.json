@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11053999,
-   "gz": 3216324,
+   "raw": 11062018,
+   "gz": 3218289,
    "files": 223,
-   "cached": 11006163,
+   "cached": 11014182,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12295907,
-   "gz": 3610512,
+   "raw": 12303926,
+   "gz": 3612505,
    "files": 265,
-   "cached": 12247321,
+   "cached": 12255340,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12194,
-   "bytes": 731747,
+   "lines": 12209,
+   "bytes": 732545,
    "tests": 106,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3479418,
-    "gz": 1120191,
+    "raw": 3487268,
+    "gz": 1122171,
     "files": 90
    }
   },
@@ -402,8 +402,8 @@
    "tests": 106,
    "boot": "loader",
    "reach": {
-    "raw": 3416787,
-    "gz": 1099237,
+    "raw": 3424637,
+    "gz": 1101217,
     "files": 84
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5359718,
-    "gz": 1717840,
+    "raw": 5367568,
+    "gz": 1719820,
     "files": 124
    },
    "routes": [
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13499,
-   "bytes": 866018,
-   "tests": 49,
+   "lines": 13501,
+   "bytes": 866183,
+   "tests": 51,
    "bundle": {
     "app": {
-     "raw": 884746,
-     "gz": 252053
+     "raw": 884915,
+     "gz": 252120
     },
     "lib": {
-     "raw": 884746,
-     "gz": 252053
+     "raw": 884915,
+     "gz": 252120
     }
    },
    "reads": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15878,
-   "bytes": 998849,
+   "lines": 15959,
+   "bytes": 1004627,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1021232,
-     "gz": 283214
+     "raw": 1027129,
+     "gz": 284562
     },
     "lib": {
-     "raw": 1021232,
-     "gz": 283214
+     "raw": 1027129,
+     "gz": 284562
     }
    },
    "reads": [
@@ -4989,17 +4989,17 @@
    "path": "lib/kits/search-groups.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 143,
-   "bytes": 7293,
+   "lines": 178,
+   "bytes": 9211,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 7481,
-     "gz": 2842
+     "raw": 9434,
+     "gz": 3474
     },
     "lib": {
-     "raw": 7481,
-     "gz": 2842
+     "raw": 9434,
+     "gz": 3474
     }
    }
   },
@@ -15099,8 +15099,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10998767,
-    "gz": 3320399,
+    "raw": 11006786,
+    "gz": 3322446,
     "files": 222
    }
   },
@@ -15178,8 +15178,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5796627,
-    "gz": 1804830,
+    "raw": 5796796,
+    "gz": 1804897,
     "files": 110
    }
   },
@@ -15203,8 +15203,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5796627,
-    "gz": 1804830,
+    "raw": 5796796,
+    "gz": 1804897,
     "files": 110
    }
   },
