@@ -84,6 +84,10 @@ See readiness.json for the captured blocker.
     const layout=new DOMParser().parseFromString(await text('../phone/index.html'),'text/html');
     const scripts=[...layout.querySelectorAll('script[src]')].map(node=>asset(node.getAttribute('src')));
     document.documentElement.className=layout.documentElement.className;document.body.className=layout.body.className;
+    document.documentElement.style.fontSize='16px';document.body.style.fontSize='inherit';
+    // Toss supplies utilities without a reset for arbitrary documents. This
+    // demo adopts the phone's full layout, so retain its real Tailwind reset.
+    const preflight=document.createElement('style');preflight.type='text/tailwindcss';preflight.textContent='@import "tailwindcss";';document.head.append(preflight);
     document.body.innerHTML=layout.body.innerHTML;document.body.append(walkthrough);
     for(const node of document.querySelectorAll('[src]'))if(node.getAttribute('src').startsWith('/'))node.setAttribute('src',asset(node.getAttribute('src')));
     for(const link of layout.querySelectorAll('link[rel="stylesheet"]')){const style=document.createElement('style');style.textContent=await text(asset(link.getAttribute('href')));document.head.append(style);}
