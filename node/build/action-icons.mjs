@@ -18,7 +18,12 @@
 //                 `?`) and that does not open a new tab. A JavaScript action
 //                 has no href, so only its label is checked;
 //   retired       a glyph a member retires, with a label naming that
-//                 member's action.
+//                 member's action;
+//   status-mark   a member's glyph on a status mark: an icon outside any
+//                 control that names itself to a reader, by role="img", an
+//                 aria-label or a data-title-tip on its own tag or on a
+//                 wrapper whose only child it is. A mark that wears an
+//                 action's glyph reads as that action's button.
 //
 //   node node/build/action-icons.mjs [root] [--uses] [--json]
 // prints the findings for a checkout (default: this one); --uses prints every
@@ -91,6 +96,43 @@ const objectLabel = (s, at) => {
   return m ? (m[1] ?? m[2] ?? m[3]) : null;
 };
 
+// The opening tag that contains position at, or null when at sits in text.
+const ownTag = (s, at) => {
+  const lt = s.lastIndexOf('<', at);
+  if (lt < 0 || s.lastIndexOf('>', at) > lt || !/^<[a-z]/i.test(s.slice(lt, lt + 2))) return null;
+  return openTag(s, lt);
+};
+// A wrapper whose opening tag ends just before the icon's, with nothing but
+// space between, and whose next tag after the icon closes it.
+const soleWrapper = (s, at) => {
+  const lt = s.lastIndexOf('<', at), gt = s.lastIndexOf('>', lt - 1);
+  if (gt < 0 || s.slice(gt + 1, lt).trim()) return null;
+  const open = s.lastIndexOf('<', gt);
+  if (open < 0 || s[open + 1] === '/') return null;
+  const tag = openTag(s, open);
+  if (!tag || open + tag.length !== gt + 1) return null;
+  const el = (tag.match(/^<([a-z][\w-]*)/i) || [])[1];
+  if (!el || /^(button|a|template)$/i.test(el)) return null;
+  const close = s.indexOf('>', at), after = s.slice(close + 1, close + 200);
+  return new RegExp(`^\\s*(</i>)?\\s*</${el}>`, 'i').test(after) ? tag : null;
+};
+// In order of preference for the label: a mark's words before its role.
+const MARK = [['title-tip', t => attr(t, 'data-title-tip') ?? attr(t, ':data-title-tip')],
+  ['aria-label', t => attr(t, 'aria-label') ?? attr(t, ':aria-label')],
+  ['role', t => attr(t, 'role') === 'img']];
+// A tag that takes a tap although it is neither <button> nor <a>: a click
+// handler, a button role, a tab stop, a <label for> (a drawer toggle) or a
+// pointer cursor (a handler bound from script, as repo-atlas's export chip).
+const tappable = t => /(^|\s)(@click|x-on:click|onclick|tabindex|for)\s*=|role\s*=\s*["']button|\bcursor-pointer\b/.test(t);
+// How a glyph outside a control names itself, or null. A tappable own tag or
+// wrapper makes the glyph a control's, so it is not a mark.
+const markLabel = (s, at) => {
+  const tags = [ownTag(s, at), soleWrapper(s, at)].filter(Boolean);
+  if (tags.some(tappable)) return null;
+  for (const [by, get] of MARK) for (const tag of tags) { const v = get(tag); if (v) return { by, label: v === true ? '' : v }; }
+  return null;
+};
+
 const lineOf = (s, at) => s.slice(0, at).split('\n').length;
 
 export const glyphsOf = family => [...new Set(family.flatMap(f => [f.glyph, ...(f.retires ? f.retires.split(';') : [])]))];
@@ -112,6 +154,10 @@ export function scan(root, family = loadFamily(), dirs) {
       } else {
         label = objectLabel(s, m.index);
         if (label != null) via = 'object';
+        else {
+          const mk = markLabel(s, m.index);
+          if (mk) { via = 'mark'; label = mk.label || `(${mk.by})`; }
+        }
       }
       if (!via) continue;
       uses.push({ file, line, glyph, via, label: label ?? '', href: href ?? '' });
@@ -128,6 +174,10 @@ export function findings(uses, family = loadFamily()) {
   const out = [];
   for (const u of uses) {
     const own = byGlyph[u.glyph], label = switches(u.label) ? '' : u.label;
+    if (u.via === 'mark') {
+      if (own && !switches(u.label)) out.push({ ...u, kind: 'status-mark', action: own.action, names: 'a status, not the action' });
+      continue;
+    }
     if (own && label && !own.re.test(label)) {
       const other = family.find(f => f !== own && f.re.test(label));
       if (other) out.push({ ...u, kind: 'other-action', action: own.action, names: other.action });
