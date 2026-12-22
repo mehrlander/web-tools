@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11216867,
-   "gz": 3265358,
+   "raw": 11217252,
+   "gz": 3265486,
    "files": 223,
-   "cached": 11169028,
+   "cached": 11169413,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12458775,
-   "gz": 3659448,
+   "raw": 12459160,
+   "gz": 3659554,
    "files": 265,
-   "cached": 12410186,
+   "cached": 12410571,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1711,17 +1711,17 @@
    "path": "lib/alpineComponents/lenovo-map.js",
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
-   "lines": 249,
-   "bytes": 17548,
-   "tests": 0,
+   "lines": 255,
+   "bytes": 17927,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18129,
-     "gz": 5792
+     "raw": 18514,
+     "gz": 5930
     },
     "lib": {
-     "raw": 18129,
-     "gz": 5792
+     "raw": 18514,
+     "gz": 5930
     }
    },
    "reads": [
@@ -1803,7 +1803,7 @@
    "family": "alpineComponents/map",
    "lines": 20180,
    "bytes": 1412885,
-   "tests": 36,
+   "tests": 37,
    "bundle": {
     "app": {
      "raw": 1449926,
@@ -2024,7 +2024,7 @@
    "family": "alpineComponents/program",
    "lines": 4105,
    "bytes": 294958,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 302172,
@@ -3243,7 +3243,7 @@
    "family": "shared:app",
    "lines": 583,
    "bytes": 37326,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 38149,
@@ -3549,7 +3549,7 @@
    "family": "shared:app",
    "lines": 611,
    "bytes": 48697,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 49688,
@@ -15200,8 +15200,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11161632,
-    "gz": 3369256,
+    "raw": 11162017,
+    "gz": 3369394,
     "files": 222
    }
   },
@@ -15378,8 +15378,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4900723,
-    "gz": 1480788,
+    "raw": 4901108,
+    "gz": 1480926,
     "files": 92
    }
   },
