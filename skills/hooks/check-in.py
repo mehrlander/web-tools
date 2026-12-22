@@ -153,6 +153,17 @@ no further check-in until the owner's next prompt arms one.
 session-detail-caption.py's standing() names such a session, and this hook
 loads it from beside it.
 
+A PASSED ROLE. standing-pass.py gives a standing role to a new session and
+lists the earlier holder in the role's `past`. A due check-in read in a session
+that a role lists there, and that holds no role, ends the practice for it: the
+instruction is standing-sessions.py's wind-down words and arms nothing. A due
+check-in read by a role's holder whose `since` is more than PASS_DAYS days old
+carries one more line, a reminder for the owner that names the title a fresh
+session would take. The reminder is all it is: nothing schedules or forces a
+pass. Both read the declarations on GitHub's main within ROLE_WAIT seconds,
+since a checkout made before a pass still names the earlier holder, and fall
+back to the checkout.
+
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
 that shows no response before the wake, or any failure along the way. It never
@@ -172,6 +183,9 @@ SLACK = 5        # minutes a turn told to end at once may take to do so
 ORDER_HOURS = 16 # hours an owner's instruction to keep working stands
 ONWARD = 8       # check-ins a standing instruction carries before the recap
 WORK_ROWS = 3    # inquiry steps a standing session's check-in lists
+PASS_DAYS = 7    # days a session holds a standing role before its check-ins remind the owner
+                 # to pass it; the interval is the owner's to confirm (inquiry standing-baton-lystgi)
+ROLE_WAIT = 2    # seconds a due check-in gives GitHub for the declarations; hooks.json stops it at 5
 TAIL = 400_000
 WAKE_TAIL = 4_000_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -258,6 +272,11 @@ ONWARD_TEXT = "\n".join((
     "4. Reply with exactly this line, with no caption and no closing state: \u00abCheck-in at {at}: "
     "working on under your standing instruction; the next one is at {then}.\u00bb",
 ))
+RETIRED = "{wind} This check-in is the last for this session: arm no further check-in."
+REMINDER = ("\nOne more line, a reminder for the owner: this session has held the standing role {title} for "
+            "{days} days, past the {limit} after which a role is due to pass. End this turn's reply with "
+            "exactly this line: \u00abThis session has held {title} for {days} days. A fresh session titled "
+            "\u201c{title}\u201d takes the role.\u00bb")
 SECOND = "\n".join((
     "Check-in, second of two, and the last. The owner has not written since the first. This "
     "turn is automatic. Spend at most four model calls on it.",
@@ -355,7 +374,31 @@ def shorten(text, n):
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
 
 
-def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid="", standing=False):
+def baton(environ, now):
+    """What a passed or long-held standing role adds to a due check-in:
+    (retired, reminder). `retired` is the wind-down instruction for a session a
+    role lists as an earlier holder, and `reminder` the line for a holder whose
+    `since` is more than PASS_DAYS days old; each is None where it does not
+    apply, and both where the declarations cannot be read."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("standing_sessions", os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "standing-sessions.py"))
+        ss = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ss)
+        kind, row, entry = ss.role(ss.declared(environ, ROLE_WAIT), environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
+        if kind == "past":
+            return RETIRED.format(wind=ss.wind_down(row, entry)), None
+        since = epoch(row["since"]) if kind == "holder" else None
+        if since is not None and now - since > PASS_DAYS * 86400:
+            return None, REMINDER.format(title=ss.title(row), days=int((now - since) // 86400), limit=PASS_DAYS)
+    except Exception:
+        pass
+    return None, None
+
+
+def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid="", standing=False,
+           retired=None, reminder=None):
     """What a check-in that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
@@ -364,7 +407,8 @@ def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid=""
     standing_order() finds it, or None; `work` the inquiry steps naming a
     standing session, as inquiry_work() finds them, and `sid` its id.
     `standing` says this is a program's standing session, which a check-in
-    never closes out."""
+    never closes out. `retired` and `reminder` are baton()'s: the first
+    replaces a due check-in's instruction, the second follows it."""
     if latest and read < latest:
         return "duplicate", DUPLICATE
     minutes = max(0, minutes)
@@ -372,6 +416,14 @@ def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid=""
         ago = "1 minute" if minutes == 1 else f"{minutes} minutes"
         d = max(1, DELAY - minutes)
         return "early", EARLY.format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
+    if retired:
+        return "retired", retired
+    kind, text = due(minutes, ran, fresh, now, order, work, sid, standing)
+    return kind, text + (reminder or "")
+
+
+def due(minutes, ran, fresh, now, order, work, sid, standing):
+    """decide(), for a check-in that is due in a session that holds its place."""
     work_text = work_step(work, sid)
     if standing:
         return "onward", STANDING_TEXT.format(
@@ -775,7 +827,8 @@ def on_read(payload, path, now):
             work = None
     sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     standing = not duplicate and minutes >= DUE and program_session(os.environ)
-    kind, text = decide(read, latest, minutes, ran, fresh, now, order, work, sid, standing)
+    retired, reminder = baton(os.environ, now) if not duplicate and minutes >= DUE else (None, None)
+    kind, text = decide(read, latest, minutes, ran, fresh, now, order, work, sid, standing, retired, reminder)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}

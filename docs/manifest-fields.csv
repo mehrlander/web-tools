@@ -44,6 +44,8 @@ programs[].scope,string,app,,no,"What the program covers, in a few words."
 programs[].icon,string,app,,yes,"A repo-root-relative SVG, drawn in its own colours wherever the program is named, or a `ph-` glyph."
 programs[].emoji,string,session-hook,,no,An emoji that marks the program where one glyph fits: its standing session's title and session detail caption.
 programs[].session,string,session-hook,,no,"The claude.ai id of the program's standing session, as session_<id>. In that session the session detail caption leads with the program's emoji and label, and the check-in hook arms no check-in."
+programs[].since,string,session-hook,,no,"When the session named in `session` took the role, as a UTC timestamp (2026-12-22T18:40:00Z). skills/hooks/standing-pass.py writes it at a pass, and the check-in hook reminds the owner to pass the role once it is more than seven days old. Absent on an entry no pass has touched."
+programs[].past,array,session-hook,,no,"The sessions that held the role before the one in `session`, oldest first, each `session` (session_<id>), `from` and `to` (UTC timestamps; `from` is left out where the entry had no `since`). skills/hooks/standing-pass.py appends the outgoing holder at a pass. A session listed here that holds no role is told to wind down at its next start and its next due check-in."
 programs[].path,string,app,,yes,"The program's folder, repo-root-relative. Its README.md is the charter, stating the program's purpose, standard, measures and reviewers; the program's own material accumulates beside it."
 programs[].formerly,array,app,,no,"Folders the program had before `path`, repo-root-relative. The programs skill counts a note addressed to the charter under one as addressed to the present charter."
 programs[].governs,array,session-hook,,yes,Repo-root-relative paths the program governs; an entry ending in / covers everything under it. A file belongs to at most one program; the program-files hook names the program when a session edits one.
@@ -107,6 +109,8 @@ checking.execution[].checks[].purpose,string,app,,yes,The behavior or observed f
 surface,string|array,app,,,"Path or paths to .surface files in this repo, surfaced under a per-repo section of the Stage's Saved pane and as a chip on the repo's card. Read-only in the estate."
 standing,array,app,,,"The standing sessions no program owns, each a long-running claude.ai session the owner keeps for a concern of its own. The Sessions list in the Activity view draws them as the Other standing sessions group, after the programs' standing sessions, and groups the sessions each one started under it. Read from web-tools-private only, as `programs` is."
 standing[].session,string,app,,yes,"The session's claude.ai id, as session_<id>: the whole test of membership. An entry without one is ignored."
+standing[].since,string,session-hook,,no,"When the session named in `session` took the role, as a UTC timestamp. Written and read as `programs[].since` is."
+standing[].past,array,session-hook,,no,"The sessions that held the role before the one in `session`, oldest first, each `session`, `from` and `to`. Written and read as `programs[].past` is."
 standing[].name,string,app,,no,"The entry's key, lowercase. Defaults to the session id."
 standing[].label,string,app,,no,"Display name, where the session index carries no title for the session. Defaults to the name."
 standing[].emoji,string,app,,no,"The glyph drawn beside the label."
