@@ -6,8 +6,8 @@
 //
 // Cold: IndexedDB's caches are deleted, then the link is loaded. It prints
 // when the matter's view first draws and when the docket's first row does,
-// in ms from the navigation, with the private-store reads by then; the
-// matter must not wait on the docket. Then Close (the matter off, the
+// in ms from the navigation, each with the private-store reads (and blob
+// reads) made by then; the matter must not wait on the docket. Then Close (the matter off, the
 // docket's address, the row ringed and in view), a tap on the row and Back
 // (the same), and a second matter by a tap and Close. Each step prints the
 // address and what shows; MATTER_SHOTS saves open-<width>.png (the cold
@@ -36,20 +36,32 @@ export default async (page) => {
   });
   const reqs = [];
   page.on('request', (r) => { const u = r.url(); if (u.startsWith('https://api.github.com/') && u.includes('web-tools-private')) reqs.push(u); });
+  // The matter's own reads (Matters.one, DocReleases.some): when each was
+  // asked for and answered, in ms from the navigation.
+  const own = [];
+  let nav = 0;
+  page.on('request', (r) => { if (/contents\/(matters|doc-holds|doc-releases)\//.test(r.url())) own.push({ path: r.url().replace(/^.*contents\//, '').replace(/\?.*$/, ''), asked: Date.now() - nav }); });
+  page.on('requestfinished', (r) => { const o = own.find((x) => r.url().includes('contents/' + x.path) && x.done == null); if (o) o.done = Date.now() - nav; });
   const base = page.url().replace(/[?#].*$/, '');
+  nav = Date.now();
   await page.goto(base + '?view=inquiries&floor=matters&floor.matter=' + encodeURIComponent(id), { waitUntil: 'domcontentloaded' });
-  const t = await page.evaluate(() => new Promise((done) => {
-    const out = {};
-    const look = () => {
-      if (!out.matter && document.querySelector('[data-fab-matter-overlay] [data-part="matter-page"]')) out.matter = Math.round(performance.now());
-      if (!out.docket && document.querySelector('[data-fab-matter]')) out.docket = Math.round(performance.now());
-      if (out.matter && out.docket) return done(out);
-      if (performance.now() > 60000) return done(out);
-      setTimeout(look, 50);
-    };
-    look();
-  }));
-  console.log(`matter-link cold: matter-ms=${t.matter} docket-ms=${t.docket} api=${reqs.length}`);
+  // Polled from here, so each draw is paired with the private-store reads
+  // made by then: the matter's own reads are a handful, the docket's the
+  // whole store.
+  const t = {}, t0 = Date.now();
+  while (Date.now() - t0 < 60000 && !(t.matter && t.docket)) {
+    const [m, d, from] = await page.evaluate(() => {
+      const b = document.querySelector('[data-fab-matter-overlay] [data-fab-matter-brief]');
+      const drawn = !!b?.querySelector('[data-part="matter-page"]');
+      return [drawn, !!document.querySelector('[data-fab-matter]'), drawn ? (Alpine.$data(b).all.length === 1 ? 'own reads' : 'whole store') : ''];
+    });
+    const now = await page.evaluate(() => Math.round(performance.now()));
+    if (m && !t.matter) t.matter = { ms: now, from, reads: reqs.length, blobs: reqs.filter((u) => /\/git\/blobs\//.test(u)).length };
+    if (d && !t.docket) t.docket = { ms: now, reads: reqs.length, blobs: reqs.filter((u) => /\/git\/blobs\//.test(u)).length };
+    await page.waitForTimeout(50);
+  }
+  console.log(`matter-link cold: matter=${JSON.stringify(t.matter)} docket=${JSON.stringify(t.docket)} api=${reqs.length}`);
+  console.log('matter-link own reads: ' + JSON.stringify(own));
   await page.waitForTimeout(1500);
   await state('cold');
   await shot('open');
