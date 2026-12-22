@@ -228,6 +228,7 @@ machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names
 machines,icon,recorded,,value,column,yes,,,value,the Phosphor icon the app shows beside the label
 machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Set tab shows it on hover"
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
+machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Set tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
 credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"

@@ -14774,6 +14774,9 @@
       border-color: color-mix(in oklab, var(--color-blue-600) 35%, transparent);
     }
   }
+  .aria-pressed\:border-primary[aria-pressed="true"] {
+    border-color: var(--color-primary);
+  }
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
   }
