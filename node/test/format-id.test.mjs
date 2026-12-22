@@ -52,6 +52,15 @@ test('target prefers the toss route, and a row with neither opens nowhere', () =
   assert.equal(FormatId.target(by('note'), ADDR), null);
 });
 
+test('a page that reads its store by name takes the file name, and an address with no .json file opens nowhere', () => {
+  const by = (id) => rows.find((r) => r.id === id);
+  assert.equal(FormatId.pick({ schema: 'matter/1', id: 'held-wording-2' }, rows).id, 'matter/1');
+  assert.equal(FormatId.target(by('matter/1'), 'mehrlander/web-tools-private@main:matters/held-wording-2.json'), 'pages/matter.html#id=held-wording-2');
+  assert.equal(FormatId.target(by('compaction/1'), 'mehrlander/web-tools-private:sessions/compactions/2026/11/2026-11-26-28cc5a0f-20261128T045132Z.json'),
+    'pages/compactions.html#at=2026-11-26-28cc5a0f-20261128T045132Z');
+  assert.equal(FormatId.target(by('matter/1'), 'mehrlander/web-tools-private:matters/'), null);
+});
+
 // Reads every tracked JSON file. Test selection cannot skip it on a JSON change.
 test('the tracked corpus: a document that writes a registered id resolves to its row', (t) => {
   const ids = new Set(rows.map((r) => r.id));

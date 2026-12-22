@@ -35,6 +35,16 @@ test('dist/app.js matches lib/ and the app page', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:app --check failed');
 });
 
+test('dist/app.css matches the app\'s sources', () => {
+  const r = check(['node/build/build-app-css.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:app-css --check failed');
+});
+
+test('dist/pages.css matches the pages\' sources', () => {
+  const r = check(['node/build/build-pages-css.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:pages-css --check failed');
+});
+
 test('dist/dictate.js matches lib/ and the dictation page', () => {
   const r = check(['node/build/build.mjs', 'pages/dictate.html', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:dictate --check failed');

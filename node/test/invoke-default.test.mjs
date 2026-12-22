@@ -154,7 +154,7 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
   }
   // The directive at startup and resume; after a compaction, which drops the
   // conventions from context with nothing on disk changed, the text itself, one
-  // entry per part. topic-context and inquiry-pending also fire again on compact.
+  // entry per part. topic-context, inquiry-pending and standing-sessions also fire again on compact.
   const directive = mine.filter(e => !/--part/.test(e.hooks[0].command));
   assert.equal(directive.length, 1, 'the directive is registered exactly once');
   assert.equal(directive[0].matcher, 'startup|resume');
@@ -162,7 +162,7 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
   assert.deepEqual(parts.map(e => e.hooks[0].command.match(/--part (\d+)$/)[1]), ['1', '2', '3'],
     'one entry per part, numbered from 1, matching PARTS in the script');
   for (const e of parts) assert.equal(e.matcher, 'compact', 'the parts fire only after a compaction');
-  const again = entries.filter(e => e.hooks.some(h => /topic-context\.py|inquiry-pending\.py/.test(h.command)));
+  const again = entries.filter(e => e.hooks.some(h => /(topic-context|inquiry-pending|standing-sessions)\.py/.test(h.command)));
   for (const e of entries.filter(e => !mine.includes(e) && !again.includes(e))) assert.equal(e.matcher, 'startup|resume', 'the other session-start hooks fire on the same two events');
 });
 

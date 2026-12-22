@@ -70,13 +70,13 @@ test('a modified documentation file is refused without a trailer, and passes wit
   assert.equal(yes.status, 0, yes.err);
 });
 
-test('on a feature branch without Doc-branch-approved or a holding branch, edits refuse and point to doc-releases', () => {
+test('on a feature branch without Doc-branch-approved or a holding branch, edits refuse and point to doc-holds', () => {
   const seed = { [DOC]: '# Thing\n\nOne.\n' };
   const stage = { [DOC]: '# Thing\n\nTwo.\n' };
 
   const wrongBranch = gate(seed, stage, 'Revise the thing\n', 'claude/revise-thing');
   assert.equal(wrongBranch.status, 1, 'unstaged doc edit on feature branch is refused');
-  assert.match(wrongBranch.err, /hold documentation changes in doc-releases\//);
+  assert.match(wrongBranch.err, /hold documentation changes in doc-holds\//);
 
   const escaped = gate(seed, stage, 'Revise the thing\n\nDoc-branch-approved: "keep on work branch" -> docs/thing.md\n', 'claude/revise-thing');
   assert.equal(escaped.status, 0, escaped.err);
@@ -103,7 +103,7 @@ test('a NEW documentation file passes on main and refuses unapproved on working 
 
   const work = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'claude/add-thing');
   assert.equal(work.status, 1, work.err);
-  assert.match(work.err, /hold documentation changes in doc-releases\/.*for docs\/thing\.md/);
+  assert.match(work.err, /hold documentation changes in doc-holds\/.*for docs\/thing\.md/);
 });
 
 test('a list whose header says "edit": "propose" is held as a document, read from the index', () => {

@@ -182,7 +182,9 @@ test('the row sits with Sessions, which is where the hand-off lands', async () =
   const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
   const groups = src.indexOf('x-for="g in rowGroups"');
   const titles = src.indexOf('x-if="titles"');
-  const offline = src.indexOf('x-if="offline"');
+  // The offline card is a const (OFFLINE_CARD, also the strip's detail
+  // since 2026-12-18); where the list template places it is the order.
+  const offline = src.indexOf('${OFFLINE_CARD}');
   assert.ok(groups > -1 && titles > -1 && offline > -1, 'all three blocks render');
   assert.ok(groups < titles, 'the crawled rows come first; Sessions is the last of them');
   assert.ok(titles < offline,

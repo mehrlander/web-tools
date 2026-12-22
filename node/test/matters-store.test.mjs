@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { makeWindow } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
 const { window } = makeWindow();
 window.eval(readFileSync(join(repoRoot, 'lib/kits/matters.js'), 'utf8'));
@@ -36,7 +37,17 @@ const BAD = [
   ['drafted false', { ...GOOD, drafted: false }, /drafted is true or absent/],
   ['a need on itself', { ...GOOD, needs: [GOOD.id] }, /needs is a list of other matters/],
   ['an unknown link', { ...GOOD, links: { pr: 'x' } }, /links holds inquiry/],
+  ['a two-line note', { ...GOOD, note: 'one\ntwo' }, /note is one line/],
+  ['a two-line condition', { ...GOOD, condition: 'one\ntwo' }, /condition is one line/],
+  ['a spot that is not a list', { ...GOOD, spot: 'docs/a.md' }, /spot is a list of passages/],
+  ['a placement without why', { ...GOOD, placements: [{ place: 'docs/a.md', taken: true }] }, /placements is a list of \{place, taken, why\}/],
+  ['a placement taken as a word', { ...GOOD, placements: [{ place: 'docs/a.md', taken: 'yes', why: 'It owns the rule.' }] }, /placements is a list/],
+  ['no release and no framing', { ...GOOD, releases: [], condition: 'Seen.' }, /unless the matter is filed/],
 ];
+// A filed matter: framed before any wording is held, so it names no release.
+const FILED = { ...GOOD, releases: [], condition: 'web-tools#1 renamed the flag.', spot: ['docs/a.md: Flags (L3-4)'],
+  placements: [{ place: 'docs/a.md', taken: true, why: 'It lists the flags.' }, { place: 'README.md', taken: false, why: 'It links to docs/a.md.' }],
+  links: { note: 'nabc123def456' } };
 
 // matters.py's errors() on each object, one Python run.
 const pyErrors = (objs) => JSON.parse(execFileSync('python3', ['-B', '-c', `
@@ -46,8 +57,10 @@ print(json.dumps([m.errors(o) for o in json.load(sys.stdin)]))`, MATTERS_PY], { 
 
 test('the kit and matters.py accept a valid matter and refuse each fault with the same words', () => {
   assert.deepEqual(M.check(GOOD), []);
-  const py = pyErrors([GOOD, ...BAD.map(([, o]) => o)]);
+  assert.deepEqual(M.check(FILED), [], 'a filed matter');
+  const py = pyErrors([GOOD, FILED, ...BAD.map(([, o]) => o)]);
   assert.deepEqual(py[0], []);
+  assert.deepEqual(py.splice(1, 1)[0], [], 'matters.py accepts a filed matter');
   BAD.forEach(([name, o, re], i) => {
     assert.match(M.check(o).join('; '), re, name);
     assert.deepEqual(py[i + 1], M.check(o), `${name}: the two checks agree`);
@@ -66,15 +79,17 @@ test('byRelease and edits read which edits of a release each matter covers', () 
 });
 
 // The live store, where this workspace has the registry checked out beside
-// this repo; skipped elsewhere (CI has no private checkout).
-const LIVE = join(dirname(repoRoot), 'web-tools-private', 'matters');
-test('every matter in the sibling web-tools-private checkout is valid and names a release that exists', { skip: !existsSync(LIVE) && 'no sibling web-tools-private/matters' }, () => {
-  const rels = join(dirname(LIVE), 'doc-releases');
+// this repo and current; skipped elsewhere (CI has no private checkout). A
+// release is read from doc-holds/ and from doc-releases/, its folder before
+// the move, in doc-hold.py's order.
+const LIVE = privateDir('matters');
+const HOLDS = ['doc-holds', 'doc-releases'].map(privateDir).filter(Boolean);
+test('every matter in the sibling web-tools-private checkout is valid and names a release that exists', { skip: !LIVE && privateSkip('matters') }, () => {
   for (const f of readdirSync(LIVE).filter((n) => n.endsWith('.json'))) {
     const m = JSON.parse(readFileSync(join(LIVE, f), 'utf8'));
     assert.deepEqual(M.check(m), [], f);
     assert.equal(m.id + '.json', f, `${f}: the file is named by its id`);
-    for (const x of m.releases) assert.ok(existsSync(join(rels, x.id + '.json')), `${f}: release ${x.id} exists`);
+    for (const x of m.releases) assert.ok(HOLDS.some((d) => existsSync(join(d, x.id + '.json'))), `${f}: release ${x.id} exists`);
   }
 });
 
@@ -161,6 +176,157 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
     r = run(['hold', d2, ...S, '--matter', mid]);
     assert.equal(r.status, 1, 'a released matter takes no more edits');
     assert.match(r.stderr, new RegExp(`matter ${mid} is released`));
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+// The store repairs of 2026-12-18 (Words program's matter docket): a hold
+// that replaces another inherits its matters, `matters` counts live edits
+// apart from closed ones, `matter assign` and `matter close` repair a matter
+// by hand, and `orphans` finds an open matter with no live hold or with its
+// held wording already on main.
+test('hold --replaces inherits matters; matters, matter assign, matter close and orphans repair the store', () => {
+  const box = mkdtempSync(join(tmpdir(), 'matters-'));
+  try {
+    const store = initRepo(box, 'store', { '.web-tools.json': JSON.stringify({ 'doc-holds': 'doc-holds' }), 'doc-holds/.keep': '' });
+    const repo = initRepo(box, 'widget', { 'docs/a.md': '# A\n\nOne.\n\nTwo.\n', 'docs/b.md': '# B\n\nThree.\n' });
+    const S = ['--store', join(store, 'doc-holds')];
+    const run = (args) => spawnSync('python3', ['-B', SCRIPT, ...args], { cwd: repo, env: ENV, encoding: 'utf8' });
+    const draft = (file, text, session, slug) => {
+      writeFileSync(join(repo, file), text);
+      const out = join(box, slug + '.json');
+      assert.equal(run(['draft', join(repo, file), '--session', session, '--slug', slug, '--summary', 'Tighten', '-o', out]).status, 0);
+      const spans = run(['review', out, join(repo, file), '--spans']);
+      const report = join(box, slug + '.txt');
+      writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
+      assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      git(repo, 'checkout', '--', file);
+      return out;
+    };
+    const fileAt = (p) => { git(store, 'fetch', '-q', 'origin'); return JSON.parse(git(store, 'show', 'origin/main:' + p)); };
+
+    let r = run(['hold', draft('docs/a.md', '# A\n\nOne, plainly.\n\nTwo, plainly.\n', 'aaaa1111', 'a-one'), ...S,
+      '--new-matter', 'Plain words', '--matter-why', 'Each line says what it means.']);
+    assert.equal(r.status, 0, r.stderr);
+    const mid = r.stdout.match(/^Matter: (plain-words-[a-z0-9]{6})/m)[1];
+
+    // The replacing hold names no matter: its one edit overlaps the old
+    // edit 2 and so inherits the matter.
+    r = run(['hold', draft('docs/a.md', '# A\n\nOne.\n\nTwo, again.\n', 'bbbb2222', 'a-two'), ...S, '--replaces', 'aaaa1111-a-one']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`^Matter: ${mid} \\(open\\)`, 'm'));
+    let m = fileAt(`matters/${mid}.json`);
+    assert.deepEqual(m.releases, [{ id: 'aaaa1111-a-one', edits: [1, 2] }, { id: 'bbbb2222-a-two', edits: [1] }]);
+    assert.deepEqual(fileAt('doc-holds/bbbb2222-a-two.json').matters, [{ id: mid, title: 'Plain words', covers: [{ edit: 1 }] }]);
+    assert.equal(fileAt('doc-holds/aaaa1111-a-one.json').status, 'closed');
+
+    // matters counts the live hold's edit and shows the closed hold's apart.
+    assert.match(run(['matters', ...S]).stdout,
+      new RegExp(`^${mid} \\[open, 1 doc\\(s\\), 1 edit\\(s\\); 2 edit\\(s\\) in 1 closed hold\\(s\\)\\] Plain words`, 'm'));
+
+    // matter assign puts a held hold under a second, new matter.
+    r = run(['hold', draft('docs/b.md', '# B\n\nThree, plainly.\n', 'cccc3333', 'b-one'), ...S, '--matter', mid]);
+    assert.equal(r.status, 0, r.stderr);
+    r = run(['matter', 'assign', 'cccc3333-b-one', ...S, '--new-matter', 'B reads well', '--matter-why', 'B opens on a plain line.']);
+    assert.equal(r.status, 0, r.stderr);
+    const mid2 = r.stdout.match(/^Matter: (b-reads-well-[a-z0-9]{6}) \(open\)/m)[1];
+    assert.deepEqual(fileAt('doc-holds/cccc3333-b-one.json').matters.map((x) => x.id), [mid, mid2]);
+    assert.deepEqual(fileAt(`matters/${mid2}.json`).releases, [{ id: 'cccc3333-b-one', edits: [1] }]);
+
+    // matter close refuses a matter that still covers a held hold.
+    r = run(['matter', 'close', mid2, 'released', 'Landed by hand.', ...S]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /still covers held cccc3333-b-one/);
+
+    // An open matter left covering only a closed hold, as a replace made
+    // before inheritance did.
+    git(store, 'fetch', '-q', 'origin'); git(store, 'reset', '-q', '--hard', 'origin/main');
+    const lost = { ...m, id: 'lost-matter-zzzzzz', title: 'Lost', releases: [{ id: 'aaaa1111-a-one', edits: [1] }] };
+    writeFileSync(join(store, 'matters/lost-matter-zzzzzz.json'), JSON.stringify(lost, null, 2) + '\n');
+    git(store, 'add', '-A'); git(store, 'commit', '-qm', 'lost'); git(store, 'push', '-q', 'origin', 'main');
+
+    // orphans: the lost matter has no live hold; once bbbb2222's wording
+    // reaches main, its matter is flagged too.
+    const orphans = () => JSON.parse(run(['orphans', '--days', '0', '--repos', box, '--json', ...S]).stdout);
+    let o = orphans();
+    assert.match(o.find((x) => x.id === 'lost-matter-zzzzzz').findings.join(), /no live hold for 0 day\(s\) \(its hold\(s\) closed\)/);
+    assert.deepEqual(o.find((x) => x.id === mid).findings, []);
+    writeFileSync(join(repo, 'docs/a.md'), '# A\n\nOne.\n\nTwo, again.\n');
+    git(repo, 'commit', '-qam', 'land'); git(repo, 'push', '-q', 'origin', 'main');
+    o = orphans();
+    assert.deepEqual(o.find((x) => x.id === mid).findings, ['wording on main: bbbb2222-a-two edit(s) 1']);
+    assert.equal(JSON.parse(run(['orphans', '--repos', box, '--json', ...S]).stdout).find((x) => x.id === 'lost-matter-zzzzzz').findings.length, 1,
+      'a matter whose holds are all closed is flagged at any age');
+
+    r = run(['matter', 'close', 'lost-matter-zzzzzz', 'released', 'Its wording reached main by another hold.', ...S]);
+    assert.equal(r.status, 0, r.stderr);
+    m = fileAt('matters/lost-matter-zzzzzz.json');
+    assert.equal(m.status, 'released');
+    assert.equal(m.note, 'Its wording reached main by another hold.');
+    assert.deepEqual(M.check(m), []);
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+// matter file (2026-12-18): a matter framed before any wording, from a
+// note, that orphans flags once it has waited --days with no hold, and that
+// a later hold joins; matter frame adds framing to an existing matter.
+test('matter file files a framed matter from a note; frame adds framing; a hold joins a filed matter', () => {
+  const box = mkdtempSync(join(tmpdir(), 'matters-'));
+  try {
+    const note = { id: 'nabc123def456', at: '2026-12-18T00:00:00Z', author: 'claude/x', about: 'mehrlander/widget', text: 'docs/a.md still names the old flag.' };
+    const store = initRepo(box, 'store', { '.web-tools.json': JSON.stringify({ 'doc-holds': 'doc-holds', notes: 'notes' }), 'doc-holds/.keep': '',
+      'notes/notes.jsonl': JSON.stringify(note) + '\n' });
+    const repo = initRepo(box, 'widget', { 'docs/a.md': '# A\n\nOne.\n' });
+    const S = ['--store', join(store, 'doc-holds')];
+    const run = (args) => spawnSync('python3', ['-B', SCRIPT, ...args], { cwd: repo, env: ENV, encoding: 'utf8' });
+    const fileAt = (p) => { git(store, 'fetch', '-q', 'origin'); return JSON.parse(git(store, 'show', 'origin/main:' + p)); };
+    const FR = ['--condition', 'web-tools#1 renamed the flag.', '--spot', 'docs/a.md: A (L3-3)',
+      '--taken', 'docs/a.md: It lists the flags.', '--not-taken', 'README.md: It only links to docs/a.md.'];
+
+    let r = run(['matter', 'file', '--title', 'The renamed flag', '--why', 'docs/a.md names the old flag.', '--note', 'nzzz', ...FR, ...S]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /no note nzzz/);
+    r = run(['matter', 'file', '--title', 'The renamed flag', '--why', 'docs/a.md names the old flag.', '--condition', 'Seen.', ...S]);
+    assert.equal(r.status, 1, 'a filed matter needs its framing');
+    assert.match(r.stderr, /needs --condition, at least one --spot/);
+
+    r = run(['matter', 'file', '--title', 'The renamed flag', '--why', 'docs/a.md names the old flag.', '--note', note.id, ...FR, ...S]);
+    assert.equal(r.status, 0, r.stderr);
+    const mid = r.stdout.match(/^Matter: (renamed-flag-[a-z0-9]{6}) \(open\)/m)[1];
+    let m = fileAt(`matters/${mid}.json`);
+    assert.deepEqual(M.check(m), []);
+    assert.deepEqual(m.releases, []);
+    assert.deepEqual(m.links, { note: note.id });
+    assert.equal(m.drafted, true);
+    assert.deepEqual(m.placements, [{ place: 'docs/a.md', taken: true, why: 'It lists the flags.' },
+      { place: 'README.md', taken: false, why: 'It only links to docs/a.md.' }]);
+    assert.match(run(['matters', ...S]).stdout, new RegExp(`^${mid} \\[open drafted filed, 0 doc\\(s\\), 0 edit\\(s\\)\\]`, 'm'));
+
+    // orphans spares a filed matter inside --days and flags it after.
+    const orph = (days) => JSON.parse(run(['orphans', '--days', days, '--repos', box, '--json', ...S]).stdout).find((x) => x.id === mid).findings;
+    assert.deepEqual(orph('7'), []);
+    assert.deepEqual(orph('0'), ['no live hold for 0 day(s) (no hold)']);
+
+    // A hold joins the filed matter.
+    writeFileSync(join(repo, 'docs/a.md'), '# A\n\nOne, renamed.\n');
+    const out = join(box, 'd.json');
+    assert.equal(run(['draft', join(repo, 'docs/a.md'), '--session', 'dddd4444', '--slug', 'a-flag', '--summary', 'Rename', '-o', out]).status, 0);
+    writeFileSync(join(box, 'rep.txt'), 'VERDICT: PASS\n- 1. pass: clear\n');
+    assert.equal(run(['review', out, join(repo, 'docs/a.md'), join(box, 'rep.txt')]).status, 0);
+    git(repo, 'checkout', '--', 'docs/a.md');
+    r = run(['hold', out, '--matter', mid, ...S]);
+    assert.equal(r.status, 0, r.stderr);
+    m = fileAt(`matters/${mid}.json`);
+    assert.deepEqual(m.releases, [{ id: 'dddd4444-a-flag', edits: [1] }]);
+    assert.equal(m.condition, 'web-tools#1 renamed the flag.', 'the framing stays');
+
+    // matter frame replaces framing on existing matters, from flags or JSON.
+    writeFileSync(join(box, 'frame.json'), JSON.stringify({ [mid]: { condition: 'web-tools#1 (merged) renamed the flag.' } }));
+    assert.equal(run(['matter', 'frame', '--json', join(box, 'frame.json'), ...S]).status, 0);
+    assert.equal(fileAt(`matters/${mid}.json`).condition, 'web-tools#1 (merged) renamed the flag.');
+    writeFileSync(join(box, 'frame.json'), JSON.stringify({ [mid]: { title: 'x' } }));
+    r = run(['matter', 'frame', '--json', join(box, 'frame.json'), ...S]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /frame sets condition, spot and placements only/);
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 

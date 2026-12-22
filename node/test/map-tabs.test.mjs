@@ -89,7 +89,7 @@ const GROUPS = [
   ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
   ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['programs', 'Programs'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
@@ -202,8 +202,8 @@ test('a phone holds only the navigation and the current group heading', () => {
 // keys: the component's list of them, the shell's and the strip agree, and
 // none is still a Map address.
 test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
-  assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
-    ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]);
+  assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
+    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning']]);
   assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
   for (const d of DOCS) {
     assert.ok(!MAP_ROUTES.includes(d.k), `${d.k} is not a Map route`);

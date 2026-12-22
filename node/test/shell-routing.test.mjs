@@ -552,6 +552,31 @@ test('goSearch opens the floor panel on the group a retired lane names, scoped',
   ]));
 });
 
+// Enter on the Activity view's Sessions pane (estate.js openSessionResults)
+// hands over the pane's scope; the panel's Sessions group keeps it, in words
+// for its marker, and the address carries it so a reload keeps it.
+test('goSearch hands the Sessions pane\'s scope to the panel, and the address keeps it', async () => {
+  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const opened = [];
+  shell.floorOpen = async (spec) => { opened.push(spec); };
+  await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: ['cccc3333'],
+    sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: { scope: 'day', repo: 'mehrlander/web-tools', state: '', topic: '', list: '' } });
+  await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: [], sessionIds: null, sessionScope: null });
+  await shell.goSearch({ q: 'plan', mode: 'names', sessionIds: ['aaaa1111'], sessionScope: { scope: 'day' } });
+  assert.equal(JSON.stringify(opened), JSON.stringify([
+    { tab: 'search', search: { q: 'floor', group: 'sessions', repo: '', ref: '', path: '', sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: 'Day · web-tools', sessionExtraIds: ['cccc3333'] } },
+    { tab: 'search', search: { q: 'floor', group: 'sessions', repo: '', ref: '', path: '' } },
+    { tab: 'search', search: { q: 'plan', group: 'files', repo: '', ref: '', path: '' } },
+  ]), 'only the Sessions group takes a session scope');
+  shell.view = 'activity';
+  shell.floorSpec = { tab: 'search', session: '', search: { ...opened[0].search, file: '' } };
+  const qs = shell.deepLinkParams(new URLSearchParams()).toString();
+  assert.match(qs, /floor=search&floor\.q=floor&floor\.group=sessions&floor\.sset=aaaa1111%2Cbbbb2222&floor\.sscope=Day\+%C2%B7\+web-tools&floor\.sextra=cccc3333$/);
+  const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
+  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'floor', group: 'sessions', repo: '', ref: '', path: '', file: '',
+    sessionIds: ['aaaa1111', 'bbbb2222'], sessionScope: 'Day · web-tools', sessionExtraIds: ['cccc3333'] }));
+});
+
 test('the floor\'s search keys round-trip beside a view, and a retired Search view address lands on them', () => {
   const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
   shell.view = 'map'; shell.mapTab = 'showing';
@@ -814,8 +839,14 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     ['?view=map&tab=themes', 'themes', {}],
     ['?view=map&tab=glossary', 'glossary', {}],
     ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
-    ['?view=map&tab=categories', 'categories', {}],
+    ['?view=map&tab=zoning', 'zoning', {}],
+    // Categories became Zoning on 2026-12-17; its old address still opens it.
+    ['?view=map&tab=categories', 'zoning', {}],
+    ['?view=context&tab=categories', 'zoning', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
+    // Skills left Map › Harness for the Context view on 2026-12-16.
+    ['?view=map&tab=skills', 'skills', {}],
+    ['?view=map&tab=skills&skill=naming', 'skills', { skill: 'naming' }],
   ];
   for (const [search, tab, keys] of cases) {
     const { shell: s } = makeShell({ search });
@@ -851,14 +882,16 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
   s.goDocs('themes'); s.goDocs();
   assert.equal(s.docsTab, 'themes', 'the Docs entry keeps the section in view');
   // In-app callers that named the Map land in the Docs view too.
+  s.goMap('zoning');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a moved tab opens it in the Docs view');
   s.goMap('categories');
-  assert.deepEqual([s.view, s.docsTab], ['docs', 'categories'], 'goMap of a moved tab opens it in the Docs view');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a retired section key opens the section it became');
   s.goMapTab('comments');
   assert.deepEqual([s.view, s.docsTab], ['docs', 'comments'], 'goMapTab of a moved tab opens it in the Docs view');
   s.goPolicy('bold');
   assert.deepEqual([s.view, s.docsTab, s.mapCtx.h], ['docs', 'policy', 'bold'], 'a house policy citation opens on its card in the Docs view');
   // Map addresses that did not move stay in the Map.
-  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=skills', '?view=map&tab=forms', '?view=map']) {
+  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=agents', '?view=map&tab=forms', '?view=map']) {
     const { shell: m } = makeShell({ search });
     assert.equal(m.parseUrl().view, 'map', search + ' stays in the Map');
   }

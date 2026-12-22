@@ -21,6 +21,10 @@
 // network went quiet for QUIET ms, bounded by CAP ms. node/render/boot-stats.mjs
 // takes the median per page and writes the table.
 //
+// Beside the marks, each load reports main-thread blocking before settled: the
+// long frames the browser observed (long-animation-frame, or longtask where it
+// lacks that), counted and summed by frameStats in boot-stats.mjs.
+//
 // Report only, like the pass it belongs to: no figure sets the exit code.
 // Drives a browser, so it is named without `.test.` and stays out of npm test.
 
@@ -31,7 +35,7 @@ import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
 import { serveRepo, guardAndRecord } from './net-harness.mjs';
 import { endRender } from './api-tally.mjs';
-import { summarize, bootTable } from './boot-stats.mjs';
+import { summarize, bootTable, frameStats } from './boot-stats.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 export const REFERENCE = 'app/index.html';
@@ -57,6 +61,16 @@ async function loadOnce(browser, origin, page, query) {
     const tab = await ctx.newPage();
     await tab.addInitScript(() => {
       document.addEventListener('alpine:initialized', () => { window.__bootAlpine = performance.now(); }, { once: true });
+      // Long frames from the first script on, for the blocking figures.
+      const types = PerformanceObserver.supportedEntryTypes || [];
+      const type = ['long-animation-frame', 'longtask'].find(t => types.includes(t)) || null;
+      window.__bootFrameType = type;
+      window.__bootFrames = [];
+      if (type) {
+        const keep = list => { for (const e of list.getEntries()) window.__bootFrames.push({ start: e.startTime, duration: e.duration }); };
+        window.__bootFrameObs = new PerformanceObserver(keep);
+        window.__bootFrameObs.observe({ type, buffered: true });
+      }
     });
     const reqs = [];
     await guardAndRecord(tab, { origin, root: repoRoot, reqs });
@@ -83,9 +97,14 @@ async function loadOnce(browser, origin, page, query) {
         load: nav?.loadEventEnd || null,
         alpine: window.__bootAlpine ?? null,
         settled: Math.max(nav?.loadEventEnd || 0, window.__bootAlpine || 0, ...ends),
+        frameType: window.__bootFrameType ?? null,
+        frames: [...(window.__bootFrames || []),
+          ...(window.__bootFrameObs?.takeRecords() || []).map(e => ({ start: e.startTime, duration: e.duration }))],
       };
     });
-    return { ...marks, capped };
+    const { frames, frameType, ...rest } = marks;
+    const blocking = frameType ? frameStats(frames, rest.settled) : { longFrames: null, blockingMs: null, worstFrame: null };
+    return { ...rest, ...blocking, frameType, capped };
   } finally {
     await ctx.close();
     endRender();
@@ -115,7 +134,8 @@ export async function timeBoots(pages, { runs = 3, reference = REFERENCE, refere
         for (let i = 0; i < n; i++) loads.push(await loadOnce(browser, origin, page, query));
         const summary = summarize(loads);
         rows.push({ page, loads, summary });
-        log(`boot ${page}: load ${Math.round(summary.load)} ms, settled ${Math.round(summary.settled)} ms`);
+        log(`boot ${page}: load ${Math.round(summary.load)} ms, settled ${Math.round(summary.settled)} ms, ` +
+          `${summary.longFrames ?? '?'} long frame(s), blocking ${Math.round(summary.blockingMs ?? NaN)} ms (${loads[0]?.frameType || 'no frame entries'})`);
       } catch (e) {
         rows.push({ page, error: String(e.message || e).split('\n')[0].slice(0, 160) });
         log(`boot ${page}: failed, ${e.message}`);

@@ -9,7 +9,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { resolveCdn, typeFor } from './cdn.mjs';
+import { resolveCdn, typeFor, siblingRoot } from './cdn.mjs';
 import { armTally, noteApi, watchPage } from './api-tally.mjs';
 
 /** Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }. */
@@ -29,10 +29,14 @@ export async function serveRepo(root) {
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
 
-/** A browser context through the session proxy (when set), with a token seeded when given. */
-export async function newContext(browser, { token = '', viewport = { width: 1280, height: 800 } } = {}) {
+/**
+ * A browser context through the session proxy (when set), with a token seeded
+ * when given. Other options (isMobile, hasTouch, deviceScaleFactor) pass to
+ * browser.newContext.
+ */
+export async function newContext(browser, { token = '', viewport = { width: 1280, height: 800 }, ...options } = {}) {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-  const ctx = await browser.newContext({ viewport, ignoreHTTPSErrors: true,
+  const ctx = await browser.newContext({ ...options, viewport, ignoreHTTPSErrors: true,
     ...(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {}) });
   if (token) await ctx.addInitScript(t => { try { localStorage.setItem('ghToken', t); } catch {} }, token);
   return ctx;
@@ -47,7 +51,7 @@ export async function newContext(browser, { token = '', viewport = { width: 1280
 export function siblingTree(url, root) {
   const m = /^https:\/\/api\.github\.com\/repos\/[^/]+\/([\w.-]+)\/git\/trees\/[^/?]+\?recursive=1$/.exec(url);
   if (!m) return null;
-  const dir = path.resolve(root, '..', m[1]);
+  const dir = siblingRoot(root, m[1]);
   if (dir === path.resolve(root) || !existsSync(path.join(dir, '.git'))) return null;
   const r = spawnSync('git', ['-C', dir, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) return null;
@@ -59,9 +63,15 @@ export function siblingTree(url, root) {
  * Route every request of `page` (or a context): loopback passes, writes to
  * api.github.com are answered 403 and marked WRITE-BLOCKED, the rest resolve
  * through cdn.mjs. Records into `reqs`, timed from `t0`. With `siblingTrees`,
- * a sibling checkout's recursive tree is answered by siblingTree above.
+ * a sibling checkout's recursive tree is answered by siblingTree above. With
+ * `live`, an api.github.com read no rule answered is handed to live(route,
+ * rec) instead of passing to the network (route-audit.mjs: the agent proxy
+ * or the machine's own token, behind live-budget.mjs's guard). `writeStatus`
+ * is the status a refused write gets (default 403); a run with a token seeded
+ * passes 409, since the app reads a 403 as a bad token and opens its token
+ * view, as live-proxy.mjs explains.
  */
-export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false }) {
+export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null, writeStatus = 403 }) {
   armTally();
   watchPage(page);
   await page.route('**/*', route => {
@@ -76,12 +86,13 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
     if (host === 'api.github.com' && r.method() !== 'GET' && !(r.method() === 'POST' && /\/graphql/.test(url))) {
       rec.kind = 'WRITE-BLOCKED';
       noteApi(url, 'blocked');
-      return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
+      return route.fulfill({ status: writeStatus, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
     if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
     const c = resolveCdn(url, root, null);
     rec.kind = c.kind;
+    if (c.kind === 'continue' && live && host === 'api.github.com') return live(route, rec);
     if (c.kind === 'continue') return route.continue();
     if (c.kind === 'empty') return route.fulfill({ status: 200, contentType: c.contentType, body: '' });
     rec.bytes = Buffer.byteLength(c.body);

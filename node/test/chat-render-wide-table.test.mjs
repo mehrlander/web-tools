@@ -20,6 +20,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import createDOMPurify from 'dompurify';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
 const { window } = makeWindow();
@@ -29,6 +30,8 @@ const { window } = makeWindow();
 const TABLE = '<p>before</p><table><thead><tr><th>a</th></tr></thead>'
             + '<tbody><tr><td>1</td></tr></tbody></table><p>after</p>';
 const marked = { lexer: md => [{ type: 'paragraph', text: md }], parser: () => TABLE, parse: () => TABLE };
+// chat-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 globalThis.marked = window.marked = marked;
 for (const k of ['addEventListener', 'removeEventListener', 'history', 'location'])
   globalThis[k] = typeof window[k] === 'function' ? window[k].bind(window) : window[k];

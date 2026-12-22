@@ -52,15 +52,31 @@ test('the app contributes no launcher row: a dock opens by its address or a drag
   assert.equal(shell.menu, undefined, 'no menu contribution, so no Dock row');
   assert.equal(shell.dockMenuRow, undefined);
   assert.equal(shell.dockShowing, undefined);
-  shell.readDockParams(new URLSearchParams('dock=front&dockat=below'));
-  assert.equal(shell.dock, 'front', 'Front docks by its address');
+  shell.readDockParams(new URLSearchParams('dock=recent&dockat=below'));
+  assert.equal(shell.dock, 'recent', 'the New page docks by ?dock=recent');
   assert.equal(shell.dockAt, 'below');
-  shell.setDock('');
-  shell.readDockParams(new URLSearchParams('dock=recent'));
-  assert.equal(shell.dock, 'recent', 'and the New page by ?dock=recent');
   shell.setDock('');
   assert.equal(shell.dock, '', 'the header\'s close is setDock(\'\')');
   assert.equal(shell.dockAt, '', 'and closing clears the orientation');
+});
+
+// The Front dock retired on 2026-12-17 for the Sessions view's Gemini tab
+// (the owner: "we can retire the dock version"). Its address opens that tab
+// rather than a dock, with the dock's keys dropped from the address.
+test('?dock=front opens the Sessions view on the Gemini tab, not a dock', () => {
+  assert.equal(makeShell().shell.DOCKS.front, undefined, 'no Front row');
+  const { shell, history } = makeShell({ search: '?dock=front&dockpct=40&dockat=below' });
+  const replaced = [];
+  history.replaceState = (...a) => replaced.push(a[2]);
+  const u = shell.parseUrl();
+  assert.equal(u.view, 'sessions');
+  assert.equal(u.tab, 'gemini');
+  assert.equal(replaced.length, 1, 'the address is rewritten in place');
+  assert.match(replaced[0], /[?&]view=sessions\b/);
+  assert.match(replaced[0], /[?&]tab=gemini\b/);
+  assert.doesNotMatch(replaced[0], /dock/);
+  shell.readDockParams(new URLSearchParams('dock=front'));
+  assert.equal(shell.dock, '', 'front is no dock key');
 });
 
 test('under sm a dock addressed beside shows below', () => {

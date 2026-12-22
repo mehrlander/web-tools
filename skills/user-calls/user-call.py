@@ -1956,7 +1956,7 @@ class Store:
                     git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
                 for path in gone:
                     git(self.repo, "update-index", "--force-remove", "--", path, env=env)
-                tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
+                tree = git(self.repo, "write-tree", "--missing-ok", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
                 git(self.repo, "fetch", "-q", "origin", "main", check=False)
@@ -2369,7 +2369,7 @@ def main(argv):
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "documentation":
-            sys.exit("user-call: a documentation change is not a user call; hold it in doc-releases/ with skills/documentation/doc-release.py")
+            sys.exit("user-call: a documentation change is not a user call; hold it in doc-holds/ with skills/documentation/doc-hold.py")
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
                      "reply, each linked to its branch view")

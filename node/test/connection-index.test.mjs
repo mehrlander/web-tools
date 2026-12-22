@@ -17,7 +17,7 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
   const [a,b] = model.nodes;
   assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0]}]);
   assert.equal(model.missing.length,1);
-  assert.equal(model.chords[0].count,3);
+  assert.equal(model.partition(model.ranked,'role').pairs[0].count,3);
   assert.equal(model.ranked.length,2);
   assert.equal(model.isolated[0].key,'home:alone.csv');
   assert.equal(model.byKey.get(b.key), b);
@@ -27,14 +27,17 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
 });
 
 test('Map preserves its selection between graph and links, clearing the address outside Connections', async () => {
-  const {shell,win} = makeShell({search:'?view=map&tab=links&focus=home%3Adoc.md'});
+  const {shell,win} = makeShell({search:'?view=map&tab=links&groupby=type&matchwords=a%20b&focus=home%3Adoc.md'});
   win.TOKEN='fixture';
   await shell.routeFromUrl(shell.parseUrl());
   assert.equal(shell.mapTab,'links');
   assert.equal(shell.mapCtx.focus,'home:doc.md');
   shell.goMapTab('connections');
   assert.equal(shell.deepLinkParams().get('focus'),'home:doc.md');
+  assert.equal(shell.deepLinkParams().get('groupby'),'type');
+  assert.equal(shell.deepLinkParams().get('matchwords'),'a b');
   shell.goMapTab('structure');
+  assert.equal(shell.deepLinkParams(new URLSearchParams('groupby=type&matchwords=a')).has('groupby'),false);
   assert.equal(shell.deepLinkParams(new URLSearchParams('focus=x')).has('focus'),false);
   assert.equal(shell.deepLinkParams().get('tab'),'structure');
   shell.goMap('');
@@ -44,4 +47,51 @@ test('Map preserves its selection between graph and links, clearing the address 
   await old.shell.routeFromUrl(old.shell.parseUrl());
   assert.equal(old.shell.mapTab,'structure');
   assert.equal(old.shell.mapCtx.node,'sessions');
+});
+
+test('Subjects can share a source. Expansion takes one step, independent of reference order or missing targets', () => {
+  const m = read({schema:'connected-web-map/1',refs:{home:'ref'},nodes:[
+    ['home:chron/chat-threads/tools.md','thread','Tools'],
+    ['home:chron/chat-threads/other.md','thread','Other'],
+    ['home:projects/lab/field-notes.md','file:md','Report'],
+    ['home:tracker/tasks/test.md','task','Check'],
+    ['home:gone.md','file:md','Gone'],
+    ['find:s','find','Evidence'],
+    ['home:user-calls/one.json','user-call','Choose']],
+    links:[[3,5,1,'find','direct'],[2,3,2,'Markdown link','direct'],[0,2,2,'thread manifest link','direct'],
+      [1,2,2,'thread manifest link','direct'],[0,4,2,'thread manifest link','missing'],[6,3,1,'decision','direct']],isolated:[]});
+  const [a,b,c,d,e,f,g] = m.nodes;
+  assert.equal(m.membership.get(c).length,2);
+  assert.equal(m.scope(a.key).direct,2);
+  const expanded=m.scope(a.key,'',true);
+  assert.equal(expanded.members.has(d),true);
+  assert.equal(expanded.members.has(f),false);
+  assert.equal(expanded.members.has(e),false);
+  assert.equal(m.scope('','field notes | choose').direct,2);
+  assert.equal(m.scope('missing').items.length,0);
+  assert.equal(m.partition(m.ranked,'project').buckets.get('lab')[0],c);
+  assert.equal(m.partition(m.ranked,'repo').covered.length,5);
+  assert.equal(m.partition(m.ranked,'type').buckets.get('Tasks')[0],d);
+  assert.equal(d.role,'Work');
+  assert.equal(g.role,'Decisions');
+  assert.equal(m.partition(m.scope(a.key).items,'role').pairs[0].count,1);
+});
+
+test('Shared subjects count distinct items per unordered pair, keeping thread pages and excluding missing or inferred matches', () => {
+  const t = 'thread manifest link';
+  const m = read({schema:'connected-web-map/1',nodes:[
+    ['a','thread','A'],['b','thread','B'],['c','thread','C'],['d','thread','D'],
+    ['doc','file:md','Shared'],['absent','file:md','Missing'],['unrelated','file:md','A and B']],
+    links:[[1,4,2,t,'direct'],[0,4,2,t,'direct'],[0,4,2,t,'moved'],[2,4,2,t,'direct'],
+      [1,0,2,t,'direct'],[1,5,2,t,'missing'],[0,5,2,t,'missing'],[3,4,2,'Markdown link','direct'],
+      [0,6,2,'Markdown link','direct'],[1,6,2,'Markdown link','direct']],isolated:[]});
+  const {pairs,subjects,shared} = m.overlap;
+  assert.deepEqual(shared.map(i => i.node.key),['doc','a']);
+  assert.deepEqual(shared[0].parents.map(t => t.key),['a','b','c']);
+  assert.deepEqual(pairs.map(p => [p.a.key,p.b.key,p.items.length]),[['a','b',2],['a','c',1],['b','c',1]]);
+  assert.equal(subjects.get('c').items.length,1);
+  assert.equal(subjects.get('d').pairs.length,0);
+  assert.equal(subjects.get('a').pairs[0],subjects.get('b').pairs[0]);
+  assert.equal(m.scope('a','',true).members.has(m.nodes[6]),true);
+  assert.equal(m.scope('','unrelated').direct,1);
 });
