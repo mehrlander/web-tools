@@ -18,7 +18,6 @@ import { scan, findings, loadFamily } from '../build/action-icons.mjs';
 
 const KNOWN = [
   ["app/index.html", "ph-arrow-square-out", "other-action", "Open in the viewer"],
-  ["lib/alpineComponents/fab.js", "ph-arrow-square-out", "other-action", "Open the Stage view"],
   ["lib/alpineComponents/fab.js", "ph-x", "other-action", "'Go to ' + (defaultBranch || 'main')"],
   ["lib/alpineComponents/fab.js", "ph-link-simple", "retired", "Copy a link that points at this component"],
   ["lib/alpineComponents/fab.js", "ph-arrow-clockwise", "retired", "Hard refresh"],

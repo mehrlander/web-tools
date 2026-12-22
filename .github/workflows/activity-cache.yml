@@ -91,6 +91,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Quote '0' because bare 0 is falsy in GitHub Actions expressions (&& 0 || 1 evaluates to 1).
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
 
       - uses: actions/setup-node@v5
         with:
@@ -135,7 +138,10 @@ jobs:
           fi
           ARGS=()
           case "$EVENT" in
-            push)                ARGS+=(--repo "$THIS_REPO") ;;
+            push)
+              git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*"
+              ARGS+=(--repo "$THIS_REPO" --git-repo "$THIS_REPO=.")
+              ;;
             repository_dispatch) if [ -n "$DISPATCH_REPO" ]; then ARGS+=(--repo "$DISPATCH_REPO"); else ARGS+=(--all); fi ;;
             workflow_dispatch)   if [ -n "$INPUT_REPO" ]; then ARGS+=(--repo "$INPUT_REPO"); else ARGS+=(--all); fi
                                  if [ "$INPUT_DRY_RUN" = "true" ]; then ARGS+=(--dry-run); fi ;;

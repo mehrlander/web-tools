@@ -381,13 +381,17 @@ def queue(recs):
 
 
 MARKETPLACE_PROGRAMS = Path("~/.claude/plugins/marketplaces/web-tools/.web-tools.json")
+SAVED_DECLARATIONS = "standing-declarations.json"   # skills/hooks/standing-sessions.py, THE SAVED DECLARATIONS
 SESSION_REF = re.compile(r"\b(?:session|cse)_([A-Za-z0-9]+)")
 
 
 def programs(environ=None, root=None):
     """The first available program declarations, or [] where none can be read.
     WEB_TOOLS_PROGRAMS is authoritative; otherwise prefer the canonical private
-    store, with record-root, public and plugin copies as legacy fallbacks."""
+    store, with record-root, public and plugin copies as legacy fallbacks. Beside
+    each, the copy standing-sessions.py saved from GitHub's main comes first: the
+    checkout's own manifest is as old as its last pull, and a role may have passed
+    to another session since."""
     environ = environ if environ is not None else {}
     given = environ.get("WEB_TOOLS_PROGRAMS")
     paths = [Path(given).expanduser()] if given else [
@@ -400,6 +404,7 @@ def programs(environ=None, root=None):
         # Programs moved to the private store. A stale plugin must not replace
         # the current standing session with its older declaration.
         paths = [repo / ".web-tools.json" for repo in tracker_checkouts(base)] + paths
+        paths = [p for path in paths for p in (path.parent / ".git" / SAVED_DECLARATIONS, path)]
     for path in paths:
         try:
             found = json.loads(path.read_text(encoding="utf-8")).get("programs") or []

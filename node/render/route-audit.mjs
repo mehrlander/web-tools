@@ -114,6 +114,15 @@ export function routeTargets(rows, samples = SAMPLES) {
   });
 }
 
+/**
+ * Whether a load ended off its route: on the app's token view (`here`) when
+ * the route asked for another, as when a failed read or write sends the app
+ * there. Such a load measured that view, not the route.
+ */
+export function offRoute(query, view) {
+  return view === 'here' && new URLSearchParams(query || '').get('view') !== 'here';
+}
+
 /** Which class a request's host falls in, for the Traffic split. */
 export function hostClass(url, origin) {
   if (origin && url.startsWith(origin)) return 'loopback';
@@ -131,7 +140,7 @@ export function hostClass(url, origin) {
  */
 export function traffic(reqs, origin) {
   const by = {};
-  const api = { calls: 0, local: 0, live: 0, blocked: 0, liveStatus: {} };
+  const api = { calls: 0, local: 0, live: 0, refused: 0, blocked: 0, liveStatus: {}, refusedPaths: [] };
   let bytes = 0;
   for (const r of reqs) {
     const c = hostClass(r.url, origin);
@@ -142,6 +151,11 @@ export function traffic(reqs, origin) {
     if (r.kind === 'live' || r.kind === 'continue') {
       api.live++;
       const s = String(r.status ?? '?'); api.liveStatus[s] = (api.liveStatus[s] || 0) + 1;
+    } else if (r.kind === 'refused') {
+      api.refused++;
+      let p = r.url; try { p = new URL(r.url).pathname; } catch {}
+      p = `${r.status ?? '?'} ${p}`;
+      if (api.refusedPaths.length < 5 && !api.refusedPaths.includes(p)) api.refusedPaths.push(p);
     } else if (r.kind === 'fulfill' || r.kind === 'empty') api.local++;
     else api.blocked++;
   }
@@ -270,11 +284,7 @@ async function readPage(tab) {
     let depth = 0;
     const walk = (el, d) => { if (d > depth) depth = d; for (const c of el.children) walk(c, d + 1); };
     walk(document.documentElement, 1);
-    let frameEls = 0, iframes = 0;
-    for (const f of document.querySelectorAll('iframe')) {
-      iframes++;
-      try { frameEls += f.contentDocument ? f.contentDocument.getElementsByTagName('*').length : 0; } catch (e) {}
-    }
+    const counts = BP?.elementCounts?.(document);
     return {
       frameType: BP ? (BP.state.kinds['long-animation-frame'] ? 'long-animation-frame' : BP.state.kinds.longtask ? 'longtask' : null) : null,
       frames,
@@ -285,10 +295,14 @@ async function readPage(tab) {
         alpine: window.__auditAlpine != null ? Math.round(window.__auditAlpine) : null,
         settled: Math.round(Math.max(nav?.loadEventEnd || 0, window.__auditAlpine || 0, ...ends)),
       },
-      dom: { elements: document.getElementsByTagName('*').length, depth, iframes, elementsInFrames: frameEls },
+      dom: { elements: counts?.elements ?? document.getElementsByTagName('*').length,
+        depth, iframes: document.querySelectorAll('iframe').length,
+        elementsInFrames: counts?.elementsInFrames ?? null, elementsWithFrames: counts?.total ?? null,
+        framesIncludingNested: counts?.frames.length ?? null, unreadableFrames: counts?.unreadable ?? null },
       heapPerf: performance.memory ? performance.memory.usedJSHeapSize : null,
       title: document.title,
       view: (window.__app && window.__app.view) || null,
+      authFail: (() => { try { const f = window.__app && window.__app.authFail; return f ? { status: f.status, method: f.method, path: String(f.path || '').slice(0, 120), repo: f.repo || '', hadToken: !!f.hadToken, message: String(f.message || '').slice(0, 160) } : null; } catch (e) { return null; } })(),
     };
   });
 }
@@ -314,7 +328,7 @@ async function auditOne({ browser, origin, target, width, mode, token, live, kit
     const tab = await ctx.newPage();
     const errors = [];
     tab.on('pageerror', e => errors.push(String(e.message).split('\n')[0].slice(0, 160)));
-    await guardAndRecord(tab, { origin, root: repoRoot, reqs, siblingTrees: true, live });
+    await guardAndRecord(tab, { origin, root: repoRoot, reqs, siblingTrees: true, live, writeStatus: 409 });
     let cdp = null;
     try { cdp = await ctx.newCDPSession(tab); await cdp.send('Performance.enable'); } catch { cdp = null; }
     let inflight = 0, lastChange = Date.now();
@@ -341,6 +355,8 @@ async function auditOne({ browser, origin, target, width, mode, token, live, kit
     if (cdp) { try { await cdp.send('HeapProfiler.collectGarbage'); gc = await metricsOf(cdp); } catch {} }
     return {
       key: target.key, width, query: target.query, ms: Date.now() - t0, capped, title: page.title, view: page.view,
+      offRoute: offRoute(target.query, page.view),
+      authFail: page.authFail,
       traffic: traffic(reqs, origin),
       dom: { ...page.dom, nodes: m.Nodes ?? null, listeners: m.JSEventListeners ?? null, documents: m.Documents ?? null,
              layouts: m.LayoutCount ?? null, styleRecalcs: m.RecalcStyleCount ?? null },
@@ -407,10 +423,26 @@ async function main() {
         return route.fulfill(f);
       } catch (e) { rec.kind = 'refused'; rec.status = 'FAIL'; return route.abort(); }
     }
-    // token: the page's own request, carrying the seeded token, goes to
-    // GitHub; its answer's rate figure feeds the guard (net-harness records
-    // the status and bytes, since the kind stays `continue`).
-    return route.continue();
+    // token: the page's own request, carrying the seeded token, is fetched
+    // here, so its answer's rate figure feeds the guard before the page sees
+    // it. A 401 or 403 is answered 404, as live-proxy.mjs answers it: the app
+    // sends any 401 or 403 to its token view (routeAuthFail), so passing one on
+    // measures that view instead of the route. The first audit on the Lenovo
+    // (2026-12-21) ended 54 of 58 loads on the token view, sent there by a
+    // refused write answered 403 (see writeStatus below), with 239 reads
+    // answered 403 besides.
+    try {
+      const resp = await route.fetch();
+      guard?.note(resp.headers());
+      const status = resp.status();
+      if (status === 401 || status === 403) {
+        rec.kind = 'refused'; rec.status = status;
+        return route.fulfill(notFound(`Not Found (route-audit: GitHub answered ${status})`));
+      }
+      const body = await resp.body();
+      rec.kind = 'live'; rec.status = status; rec.bytes = body.length;
+      return route.fulfill({ response: resp, body });
+    } catch (e) { rec.kind = 'refused'; rec.status = 'FAIL'; return route.abort(); }
   };
 
   const { origin, close } = await serveRepo(repoRoot);
@@ -427,13 +459,13 @@ async function main() {
   try {
     // One discarded load, so no figure carries the browser's first navigation.
     await auditOne({ browser, origin, target: { key: 'warm-up', query: '' }, width: 'desktop', mode, token: tok?.token, live, kit, repoRoot,
-      guardAndRecord: tokenAware(guardAndRecord, guard, mode), newContext }).catch(() => {});
+      guardAndRecord, newContext }).catch(() => {});
     endRender();
     for (const t of targets) for (const w of o.widths) {
       if (t.error) { results.push({ key: t.key, width: w, error: t.error }); continue; }
       try {
         const r = await auditOne({ browser, origin, target: t, width: w, mode, token: tok?.token, live, kit, repoRoot,
-          guardAndRecord: tokenAware(guardAndRecord, guard, mode), newContext });
+          guardAndRecord, newContext });
         results.push(r);
         log(`${t.key.padEnd(12)} ${w.padEnd(7)} ${String(r.traffic.requests).padStart(4)} req ${String(Math.round(r.traffic.bytes / 1024)).padStart(6)} KB ` +
             `api ${r.traffic.api.calls}/${r.traffic.api.live} live  ${String(r.dom.elements).padStart(6)} el  ` +
@@ -471,7 +503,7 @@ async function main() {
         end: budgetEnd && { remaining: budgetEnd.remaining, limit: budgetEnd.limit, reset: new Date(budgetEnd.reset).toISOString() } } : null,
     },
     totals: {
-      loads: results.length, failed: results.filter(r => r.error).length,
+      loads: results.length, failed: results.filter(r => r.error).length, offRoute: results.filter(r => r.offRoute).length,
       requests: results.reduce((s, r) => s + (r.traffic?.requests || 0), 0),
       bytes: results.reduce((s, r) => s + (r.traffic?.bytes || 0), 0),
     },
@@ -483,16 +515,6 @@ async function main() {
   log(`route-audit: ${results.length} load(s), ${header.totals.failed} failed, ${header.wallSeconds} s, ${liveCalls} live API call(s)` +
       (guard ? `, guard ${budgetStart?.remaining} -> ${budgetEnd?.remaining ?? '?'}${guard.tripped ? ' (TRIPPED)' : ''}` : ''));
   console.log('wrote: ' + out);
-}
-
-// In token mode the page's own live requests reach GitHub; watch their
-// answers so the guard sees each rate figure.
-function tokenAware(guardAndRecord, guard, mode) {
-  if (mode !== 'token' || !guard) return guardAndRecord;
-  return async (tab, opts) => {
-    await guardAndRecord(tab, opts);
-    tab.on('response', (resp) => { try { if (new URL(resp.url()).hostname === 'api.github.com') guard.note(resp.headers()); } catch {} });
-  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

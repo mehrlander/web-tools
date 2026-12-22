@@ -1,6 +1,5 @@
 key,name,gloss
-traceable,Traceable,A reader walks back to source one visible stop at a time.
+lean,Lean,"Work and writing cost the owner, sessions and machines as little as they can."
+observable,Observable,"Whatever a reader is told about, they can see and trace: a reference opens in a link, a system's state, cost and gaps show in a view, and judgment is declared where it is applied."
+aligned,Aligned,"Each thing has one name and one home, and a conflict is fixed when it is seen."
 mechanical,Mechanical,A process can be improved if it is reproducible and interpretable.
-attributable,Attributable,Judgment is declared where it is applied.
-compact,Compact,Focused ideas are modular and preserve context.
-connected,Connected,We see the relationships between ideas.

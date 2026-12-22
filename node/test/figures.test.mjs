@@ -5,6 +5,13 @@
 // completeness check (question 3, option C) runs the other way: every
 // function, getter or method under lib/ whose name ends in Svg has a row
 // naming it in its file, or is listed in NOT_DIAGRAMS with the reason.
+//
+// A row's `drawn` says whether a view draws the diagram. A drawn diagram
+// carries data-diagram="<id>" on its outermost element, which is how the shot
+// script (node/build/diagram-shots.mjs) and a look link find it, so the two are
+// held to each other: every drawn row's id is on an element, and every
+// data-diagram value is a row's id. A diagram added with the attribute and no
+// row fails here whatever its function is called, which the Svg scan misses.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,4 +66,64 @@ test('every Svg function, getter or method under lib/ has a figure row or a stat
   assert.deepEqual(missing, [], 'add a row to docs/figures.csv, or a reason to NOT_DIAGRAMS, for each');
   const stale = Object.keys(NOT_DIAGRAMS).filter(n => !names.includes(n));
   assert.deepEqual(stale, [], 'NOT_DIAGRAMS names a definition the scan no longer finds');
+});
+
+// Every file a view's markup can come from: lib/, the app shell and the pages.
+const MARKUP = [...jsFiles('lib'), path.join('app', 'index.html'),
+  ...readdirSync(path.join(repoRoot, 'pages')).filter(f => f.endsWith('.html')).map(f => path.join('pages', f))];
+
+test('every figure row says whether a view draws it', () => {
+  for (const r of ROWS) assert.match(r.drawn, /^(yes|no)$/, `${r.id}: drawn is yes or no`);
+});
+
+test('every figure row has a name a reader can recognise, and no two share one', () => {
+  const seen = new Map();
+  for (const r of ROWS) {
+    assert.ok(r.name && r.name.trim() === r.name, `${r.id}: name is set`);
+    assert.doesNotMatch(r.name, /figure/i, `${r.id}: a name a reader sees says diagram, not figure`);
+    assert.doesNotMatch(r.name, /-/, `${r.id}: a name is words, not an id fragment`);
+    assert.ok(!seen.has(r.name), `${r.id}: shares the name "${r.name}" with ${seen.get(r.name)}`);
+    seen.set(r.name, r.id);
+  }
+});
+
+test('every drawn figure carries data-diagram, and every data-diagram names a row', () => {
+  const ids = new Set(ROWS.map(r => r.id));
+  const tagged = new Set(), unknown = [];
+  for (const f of MARKUP) {
+    const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    if (!src.includes('data-diagram')) continue;
+    // A literal value, in markup or in a setAttribute call.
+    for (const m of src.matchAll(/(?<!:)data-diagram(?:=\\?"|',\s*')([a-z0-9-]+)/g)) {
+      if (ids.has(m[1])) tagged.add(m[1]); else unknown.push(f + ': ' + m[1]);
+    }
+    // A value chosen in code: the id, quoted, in a file that sets the attribute.
+    for (const id of ids) if (src.includes(`'${id}'`)) tagged.add(id);
+  }
+  assert.deepEqual(unknown, [], 'data-diagram names an id docs/figures.csv does not hold');
+  const untagged = ROWS.filter(r => r.drawn === 'yes' && !tagged.has(r.id)).map(r => r.id);
+  assert.deepEqual(untagged, [], 'a drawn row has no data-diagram element; tag it, or set drawn to no');
+  const idle = ROWS.filter(r => r.drawn === 'no' && tagged.has(r.id)).map(r => r.id);
+  assert.deepEqual(idle, [], 'a row marked not drawn is on an element; set drawn to yes');
+});
+
+// An SVG <title> shows on a mouse hover only: a phone and a screenshot never
+// see it (html-style, "Title-tips and panel-tips"). A diagram's tip is a
+// title-tip (data-title-tip). Each <title> still written under lib/ is named
+// here with the count of them and why it stands; a new one fails.
+const TITLES = {
+  'lib/alpineComponents/connections-map.js': [2, 'SVG: a chord\'s reference count, and a pair curve\'s label and count, which the ranked pair buttons beside the curves also give; each curve\'s tap selects its pair'],
+  'lib/kits/compression.js': [1, 'the <title> of an HTML document the kit writes, not a diagram\'s'],
+  'lib/kits/peek.js': [1, 'the <title> of an HTML document the kit writes, not a diagram\'s'],
+  'lib/kits/findings.js': [1, 'a placeholder in a comment that states the record'],
+};
+
+test('no diagram under lib/ keeps a fact in an SVG <title>', () => {
+  const found = {};
+  for (const f of jsFiles('lib')) {
+    const n = (readFileSync(path.join(repoRoot, f), 'utf8').match(/<title>/g) || []).length;
+    if (n) found[f.split(path.sep).join('/')] = n;
+  }
+  const want = Object.fromEntries(Object.entries(TITLES).map(([f, [n]]) => [f, n]));
+  assert.deepEqual(found, want, 'write the tip as data-title-tip (kits/title-tip.js), or name the file, its count and the reason in TITLES');
 });

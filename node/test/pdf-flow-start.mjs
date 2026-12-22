@@ -27,8 +27,7 @@
 //   2. `start: 0` stays on page 0
 //   3. the request lets go once the reader takes the column: a wheel and then
 //      a relayout leave the reader where they scrolled, not back on `start`
-//   4. a column mounted into a hidden host lands on `start` once the host is
-//      shown, rather than on the last page (this one failed before)
+//   4. a hidden column paints no pages and lands on `start` once shown
 //
 // A generated fixture, because the answer key has to be known: 60 pages, the
 // first twenty US Letter, the next twenty landscape (shorter at fit width),
@@ -154,11 +153,19 @@ try {
     const look = await window.pdf.firstLook(bytes);
     window.__mount = await window.pdf.flow(look, host, { start: 40 });
     await new Promise(r => setTimeout(r, 300));
+    const hidden = host.querySelectorAll('.viewer-pdf-page').length;
     host.style.display = '';
     await new Promise(r => setTimeout(r, 2500));
     const m = window.__mount, box = m.scroller;
-    return { active: m.active(), scrollTop: Math.round(box.scrollTop), height: box.scrollHeight };
+    const active = m.active(), visible = host.querySelectorAll('.viewer-pdf-page').length;
+    host.style.display = 'none';
+    m.relayout();
+    const afterHide = host.querySelectorAll('.viewer-pdf-page').length;
+    host.style.display = '';
+    return { active, hidden, visible, afterHide };
   });
+  ok('no canvas while hidden and a bounded window after reveal', !s.hidden && s.visible > 0 && s.visible < 10, JSON.stringify(s));
+  ok('a hidden relayout does not paint the entire document', s.afterHide <= s.visible, JSON.stringify(s));
   ok('start: 40 is on page 40 once the host has a layout', s.active === 40, JSON.stringify(s));
 } finally {
   await browser.close();

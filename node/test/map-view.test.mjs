@@ -1106,8 +1106,8 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   const d3 = Alpine.$data(el3);
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes']),
-    'Harness exposes Automation, Tools, Lenovo, Records, Scheduled, Set, Tests, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
+  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
+    'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   // The comparison-grain reading rides the same load, non-fatally, and joins
   // on the test file named first in each row's `check`.
@@ -1348,7 +1348,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', field: '', doc: '', tool: '', node: '', term: '', component: '', floortab: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', node: '', term: '', component: '', floortab: '', diagram: '' });
 });
 
 // A figure's selection rides in the address (map.js, figPick): Structure's
@@ -1418,14 +1418,11 @@ test("a component link's file rides with the Components tab alone, and goMapItem
   assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
 });
 
-// A program's page left the Programs tab for a view of its own on
-// 2026-11-18 (?view=program, alpineComponents/program.js). Opening one from
-// the list is a new entry, so Back returns to the list, and its key rides with
-// that view alone.
-test("a program opened from the Programs tab is a view of its own, and Back returns to the list", async () => {
+test("the old Map list opens the comparison, and choosing a program pushes its own address", async () => {
   const { shell, history } = makeShell({ search: '?view=map&tab=programs' });
   await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.view, 'map');
+  assert.equal(shell.view, 'program');
+  assert.equal(shell.programName, '');
   const calls = [];
   history.pushState = (a, b, url) => calls.push(['push', url]);
   history.replaceState = (a, b, url) => calls.push(['replace', url]);
@@ -1885,7 +1882,7 @@ test('Peeves presents the reviewed list and resolves merged IDs through their re
   const before = data.peeveQ;
   try {
     data.peeveQ = '';
-    assert.equal(data.peeveRows.length, 35);
+    assert.equal(data.peeveRows.length, 36);
     const names = Array.from(data.peeveRows, p => p.name);
     assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'all active entries share one alphabetical list');
     assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
