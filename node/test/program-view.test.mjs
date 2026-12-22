@@ -291,6 +291,20 @@ test('a program declared in web-tools-private keeps the talk at its charter\'s o
     'a declaration in web-tools is not read');
 });
 
+test('sidebar plot labels include charter rows without a panel and reuse the page read', async () => {
+  const fixture = window.document.createElement('div');
+  fixture.setAttribute('x-data', 'programPlots()');
+  window.document.body.append(fixture);
+  Alpine.initTree(fixture);
+  const menu = Alpine.$data(fixture);
+  const reads = asked.length;
+  await menu.readPlots(data.page, 'auth');
+  assert.equal(asked.length, reads);
+  assert.deepEqual([...menu.plotNames], ['Reply', 'Showing', 'Forms', 'Resources']);
+  Alpine.destroyTree(fixture);
+  fixture.remove();
+});
+
 test('the hub is read at the selected revision, and the page opens on its masthead and Plots', async () => {
   assert.deepEqual(unexpected(), []);
   assert.ok(asked.some(a => a.repo === hub && a.file === '.web-tools.json' && a.ref === 'codex/program-preview' && a.cache === 'no-store'));
@@ -409,6 +423,33 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   const plain = data.rows.find(q => q.name === 'plain');
   await data.loadBrief(plain);
   assert.deepEqual({ ...data.briefOf(plain) }, { state: 'none', brief: null }, 'a program without brief.json has none, and its tab is as it was');
+});
+
+test('the comparison exposes scope, watched paths, measures, reviewers and inquiry navigation', async () => {
+  const opened = [];
+  window.__app.goProgram = (...a) => opened.push(a);
+  const prev = window.__app.programName;
+  try {
+    window.__app.programName = '';
+    await frame();
+    const row = el.querySelector('[data-compare-program="surfacing"]');
+    assert.match(row.textContent, /replies and render links/);
+    const tap = async key => { row.querySelector('[data-compare-metric="' + key + '"]').click(); await frame(); };
+    await tap('watches');
+    assert.deepEqual([...row.querySelectorAll('[x-blob]')].map(a => a.textContent.split('/').pop()), ['CONVERSATION.md', 'showing.py']);
+    await tap('reviewers');
+    assert.match(row.querySelector('[data-compare-detail]').textContent, /owner-proxy/);
+    await tap('measures');
+    row.querySelector('[data-compare-detail] button').click();
+    assert.deepEqual(opened.at(-1), ['surfacing', 'measures']);
+    await tap('inquiries');
+    assert.deepEqual(opened.at(-1), ['surfacing', 'tasks']);
+    assert.deepEqual(unexpected(), []);
+  } finally {
+    delete window.__app.goProgram;
+    window.__app.programName = prev;
+    await settled();
+  }
 });
 
 test('Programs reads a charter cell\'s links, resolves them as repository paths, and matches a commit to an area by path', async () => {
@@ -947,7 +988,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   forms.click(); await frame();
   assert.deepEqual(picks, ['Forms'], 'a tap elsewhere on the tile picks it, by its name');
   assert.ok(forms.hasAttribute('data-picked'));
-  assert.match(forms.className, /@min-\[60rem\]:ring-2/, 'ringed, only where the panel shows');
+  assert.match(forms.className, /(?:^| )ring-2(?: |$)/, 'a linked plot stays visible even without a side panel');
   assert.equal(name.getAttribute('aria-pressed'), 'true');
   const chip = rail.querySelector('[data-rail-chip]');
   assert.equal(chip.dataset.area, 'Forms');
