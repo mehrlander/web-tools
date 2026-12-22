@@ -7259,6 +7259,9 @@
   .gap-x-0 {
     column-gap: 0px;
   }
+  .gap-x-0\.5 {
+    column-gap: calc(var(--spacing) * 0.5);
+  }
   .gap-x-1 {
     column-gap: var(--spacing);
   }
@@ -12911,6 +12914,9 @@
   }
   .has-\[details\[open\]\]\:z-30:has(:is(details[open])) {
     z-index: 30;
+  }
+  .aria-pressed\:border-primary[aria-pressed="true"] {
+    border-color: var(--color-primary);
   }
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
