@@ -45,12 +45,9 @@ const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] :
 const ONLY = opt('--only', '').split(',').filter(Boolean);
 const JOBS = Math.max(1, +opt('--jobs', 3));
 const WIDTH = 1180, HEIGHT = 1000;
-// Diagrams drawn as another drawing in a narrow pane get a second picture,
+// A diagram whose row has phone=yes gets a second picture,
 // <id>.phone.png, from a window this size.
 const PHONE_WIDTH = 390, PHONE_HEIGHT = 844;
-// The Lenovo jobs lanes are not here: their phone form is the compact diagram,
-// program-figure-compact, which has its own row and picture.
-const PHONE = new Set(['map-structure-org', 'map-model-tree', 'map-diagrams-tree', 'map-programs-tree']);
 
 // Taps, as JS for the page. Each waits for what it tapped to draw.
 const sleep = (ms) => `await new Promise((ok) => setTimeout(ok, ${ms}));`;
@@ -127,6 +124,8 @@ const run = (argv, env) => new Promise((resolve) => {
 });
 
 const rows = rowsOf(path.join(HUB, 'docs/figures.csv'));
+// The rows whose `phone` column says a phone shows a different drawing.
+const PHONE = new Set(rows.filter(r => r.phone === 'yes').map(r => r.id));
 const work = rows.filter(r => !ONLY.length || ONLY.includes(r.id));
 console.log(`${work.length} diagrams, ${JOBS} at a time`);
 
