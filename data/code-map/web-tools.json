@@ -467,15 +467,18 @@
    "path": "pages/matter.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 447,
-   "bytes": 28131,
+   "lines": 460,
+   "bytes": 29130,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
     "raw": 1819806,
     "gz": 604040,
     "files": 47
-   }
+   },
+   "reads": [
+    "state/sessions.json"
+   ]
   },
   {
    "path": "pages/naming-study.html",
@@ -707,7 +710,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 476,
-   "bytes": 25972,
+   "bytes": 25971,
    "tests": 34,
    "boot": "prebuild",
    "reach": {

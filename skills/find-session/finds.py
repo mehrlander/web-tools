@@ -11,7 +11,7 @@ entry adds `hits`, one row per thing found:
    "title": "…", "glyph": "…"}
 
 `glyph` is optional and only a session reads it: a standing session's seat
-emoji in place of 💬. A page (a Web Tools address) is drawn as 🔷 and its
+emoji in place of ⛺. A page (a Web Tools address) is drawn as 🔷 and its
 title. The printed block draws each row by kind. A PR, a commit
 and a file take no glyph, because their ids (repo#n, a short hash, a path)
 already say what they are; a session and a chat are shown by title, so they
@@ -152,7 +152,7 @@ def row(hit):
     kind, url, title = hit["kind"], hit["url"], (hit.get("title") or "").strip()
     after = f" {title}" if title else ""
     if kind == "session":
-        return f"{hit.get('glyph') or '💬'} [{title or 'Session'}]({url})"
+        return f"{hit.get('glyph') or '⛺'} [{title or 'Session'}]({url})"
     if kind == "chat":
         return f"🏷️ [{title or 'Chat'}]({url})"
     if kind in ("inquiry", "task"):

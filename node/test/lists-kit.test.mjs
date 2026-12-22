@@ -327,9 +327,7 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
   assert.equal(py.status, 0, py.stderr);
   const all = L.hitRows({ hits }, true);
-  // The one row that may differ: a session with no glyph of its own is ⛺ in
-  // the app, and finds.py prints 💬 until web-tools#2310 merges.
-  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout).map(l => l.replace(/^💬 /, '⛺ ')));
+  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
   assert.equal(all.more, 0);
   assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 

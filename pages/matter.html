@@ -202,7 +202,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <template x-for="s in m.sessions || []" :key="s">
               <a :href="SITE + 'pages/session.html#id=' + s" target="_blank" rel="noopener" class="badge badge-outline gap-1 font-mono cursor-pointer hover:text-primary"
-                 data-part="session" data-title-tip="The session that held these edits"><span>💬</span><span x-text="s"></span></a>
+                 data-part="session" data-title-tip="The session that held these edits"><span x-text="seats[s] || '⛺'"></span><span x-text="s"></span></a>
             </template>
             <template x-for="l in links" :key="l.key">
               <a :href="l.href" target="_blank" rel="noopener" class="badge badge-outline gap-1 cursor-pointer hover:text-primary" :data-part="l.key">
@@ -258,7 +258,7 @@
     Alpine.data('matterPage', () => ({
       SITE, input: '', id: '', err: '', loading: false,
       m: null, all: [], rels: new Map(), held: [], needs: [], code: [], extra: [], history: [],
-      links: [], quotes: [], quotesRead: false,
+      links: [], quotes: [], quotesRead: false, seats: {},
       armed: false, busy: false, at: 0, sent: '', sendErr: '',
       get token() { return token(); },
       get totals() {
@@ -308,7 +308,7 @@
           this.build(m);
           this.m = m;
           this.checkCode();
-          this.readQuotes();
+          this.readSeats(); this.readQuotes();
         } catch (e) {
           this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the matters are in a private repository.');
         } finally { this.loading = false; }
@@ -395,6 +395,19 @@
           } catch (e) { state = e?.status === 404 ? 'not found' : 'unread'; }
           this.code[i] = { ...this.code[i], state };
         }));
+      },
+
+      // The emoji of each standing or program session among this matter's
+      // sessions, by short id, as .web-tools.json declares it now. Every other
+      // session keeps the tent.
+      async readSeats() {
+        try {
+          const g = new window.GH({ token: token(), repo: STORE, ref: 'main' });
+          const [config, state] = await Promise.all(['.web-tools.json', 'state/sessions.json'].map(async (p) => JSON.parse((await g.get(p)).text)));
+          const emoji = new Map([...(config.standing || []), ...(config.programs || [])].filter((x) => x.emoji).flatMap((x) => [x, ...(x.past || [])].filter((h) => h.session).map((h) => [h.session, x.emoji])));
+          const mine = new Set(this.m?.sessions || []);
+          this.seats = Object.fromEntries((state.rows || []).map((r) => [String(r.id).slice(0, 8), emoji.get(String(r.agent || '').split(/[:/]/).pop())]).filter(([s, e]) => e && mine.has(s)));
+        } catch {}
       },
 
       // Owner words that name this matter or one of its releases, from the
