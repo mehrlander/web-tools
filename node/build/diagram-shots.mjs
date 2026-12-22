@@ -94,6 +94,8 @@ const RECIPES = {
   // shot there is cut at the pane's height.
   // A phone-width window: the compact form is as wide as its tiles, not its pane.
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
+  // The estate's repositories come from the config cache, a live read.
+  'map-reach-compact': { width: 400, live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
   'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
   // A skill's process is in the card of a picked skill.
