@@ -2382,7 +2382,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 88,
+   "tests": 89,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -6799,7 +6799,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 283,
+   "tests": 284,
    "invocation": "imported"
   },
   {
@@ -7508,8 +7508,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 832,
-   "bytes": 39731,
+   "lines": 886,
+   "bytes": 43091,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -7742,9 +7742,9 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1011,
-   "bytes": 46207,
-   "tests": 4,
+   "lines": 1014,
+   "bytes": 46457,
+   "tests": 5,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -7769,17 +7769,26 @@
    "path": "skills/hooks/standing-compact-window.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 150,
-   "bytes": 5201,
+   "lines": 157,
+   "bytes": 5673,
    "tests": 1,
    "invocation": "hook:SessionStart"
+  },
+  {
+   "path": "skills/hooks/standing-pass.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 487,
+   "bytes": 23292,
+   "tests": 2,
+   "invocation": "argv"
   },
   {
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 117,
-   "bytes": 4532,
+   "lines": 314,
+   "bytes": 14181,
    "tests": 3,
    "invocation": "hook:SessionStart"
   },
@@ -9451,6 +9460,7 @@
     "skills/hooks/session-dispatch.sh",
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
+    "skills/hooks/standing-pass.py",
     "skills/hooks/standing-sessions.py",
     "skills/hooks/stat-cards-guard.sh",
     "skills/hooks/stat-cards.py",
@@ -15108,6 +15118,11 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/check-in.py",
+   "to": "skills/hooks/standing-sessions.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/commit-consent.py",
    "to": "skills/hooks/doc-route.py",
    "kind": "calls"
@@ -15155,6 +15170,11 @@
   {
    "from": "skills/hooks/session-detail-caption.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-pass.py",
+   "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
   {
