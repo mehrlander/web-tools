@@ -161,6 +161,54 @@ test('a write that loses a race re-reads the log and carries what landed in betw
   assert.deepEqual(J(entry.decisions).map((d) => d.decision), ['confirmed', 'confirmed', 'confirmed'], 'releaseCall resolves to the line it wrote');
 });
 
+// A NEW DOCUMENT is held whole, with no edits array: it counts as one edit,
+// undecided until any line is written, and a second approval is refused,
+// on a retry too.
+const NEW_PATH = 'doc-holds/f00dcafe-new-doc.json', NEW_LOG = 'doc-holds/f00dcafe-new-doc.decisions.jsonl';
+const NEW = { schema: 'doc-release/1', id: 'f00dcafe-new-doc', status: 'held', session: 'f00dcafe', slug: 'new-doc', new: true,
+  content: '# New\n\nBody.\n', file: 'me/widget:docs/new.md', base: 'main', created: '2026-12-22T00:00:00+00:00',
+  matters: [{ id: 'b-matter-bbbbbb', covers: [{ edit: 1 }] }] };
+async function heldNew() {
+  const entries = [NEW_PATH, NEW_LOG].filter((p) => files.has(p)).map((p) => ({ path: p, type: 'blob', sha: p }));
+  const [r] = await D.fromTree(entries, { text: (p) => files.get(p), store: null });
+  return { ...r, _repo: STORE, _ref: 'main', _path: NEW_PATH };
+}
+const newLines = () => String(files.get(NEW_LOG) || '').split('\n').filter(Boolean);
+
+test('a new document is approvable before any decision and not after', async () => {
+  assert.deepEqual(J(D.undecided(NEW, [])), [1], 'one undecided edit, the whole document');
+  assert.deepEqual(J(D.undecided(NEW, [{ answer: 'approved', decisions: [] }])), [], 'decided by any line');
+  reset(); files.set(NEW_PATH, JSON.stringify(NEW));
+  const before = await heldNew();
+  assert.deepEqual(J(before.undecided), [1]);
+  await F.releaseCall(before, { token: 't', from: 'the matter page', note: 'Approved' });
+  assert.equal(newLines().length, 1, 'one line written');
+  assert.equal(JSON.parse(newLines()[0]).answer, 'approved');
+  const after = await heldNew();
+  assert.deepEqual(J(after.undecided), []);
+  await assert.rejects(F.releaseCall(after, { token: 't' }), /already answered/, 'a decided new document is refused');
+  await assert.rejects(F.releaseCall(before, { token: 't' }), /already answered/, 'a stale copy is refused too, from the log read before writing');
+  assert.equal(newLines().length, 1, 'nothing more written');
+});
+
+test('a second approval of a new document is refused on a retry after a lost race', async () => {
+  reset(); files.set(NEW_PATH, JSON.stringify(NEW));
+  const stale = await heldNew();
+  race = async () => { await F.releaseCall(await heldNew(), { token: 't', note: 'Approved elsewhere' }); };
+  await assert.rejects(F.releaseCall(stale, { token: 't' }), /already answered/);
+  assert.equal(newLines().length, 1, 'only the line that won');
+});
+
+test('a matter holding one new document and one shared release approves both', async () => {
+  reset(); files.set(NEW_PATH, JSON.stringify(NEW));
+  await approve(A_EDITS);
+  await approve(B_EDITS);
+  await F.releaseCall(await heldNew(), { token: 't', from: 'the matter page', note: 'Approved' });
+  assert.deepEqual(verdicts(), { 1: 'confirmed', 2: 'confirmed', 3: 'confirmed' });
+  assert.equal(JSON.parse(newLines()[0]).answer, 'approved');
+  assert.deepEqual(J((await heldNew()).undecided), []);
+});
+
 // doc-hold.py apply reads the last line; after both approvals, applying one
 // matter writes only that matter's edits.
 const ENV = { ...process.env, DOC_DRAFTS_LOCAL: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
