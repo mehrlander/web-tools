@@ -88,7 +88,8 @@ const RECIPES = {
   // Both program diagrams are shot on the Map's Lenovo tab, which draws them
   // on the page; the Program view holds each in a pane that scrolls, and a
   // shot there is cut at the pane's height.
-  'program-figure-compact': { query: 'view=map&tab=lenovo' },
+  // A phone-width window: the compact form is as wide as its tiles, not its pane.
+  'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
   'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
   // A skill's process is in the card of a picked skill.
