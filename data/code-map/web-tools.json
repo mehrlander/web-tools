@@ -6680,10 +6680,10 @@
    "path": "node/render/hover-latency.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 166,
-   "bytes": 11372,
+   "lines": 217,
+   "bytes": 14382,
    "tests": 0,
-   "invocation": "argv"
+   "invocation": "npm:hover-idle"
   },
   {
    "path": "node/render/live-budget.mjs",

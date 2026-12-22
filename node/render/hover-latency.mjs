@@ -21,6 +21,16 @@
 // --before '<js>' evaluates an expression after settling and before the sweep (an ablation).
 // --bare skips the profiler and the trace, for latency without their overhead.
 // --idle holds the pointer still for the same span, to separate background work.
+// --seed <n> gives the floor panel's New list n fixture rows (open pull
+//   requests in the activity cache's shape, spread over two weeks), since the
+//   page's own reads are answered 404 here and would leave the list empty.
+//   With --seed, before the sweep the page is watched with no input for
+//   --idle-ms (default 4000) and the DOM mutation records under the fab's root
+//   are counted, outside the footer clock's own text ([data-fab-panel-clock],
+//   which a tick may change once a minute). The run exits 1 when that count
+//   is over --max-idle-mutations (default 0) a second: a closed panel should
+//   change nothing while the page is idle.
+//   `npm run hover-idle` runs this check on the app's default view with 64 rows.
 import { launch } from './chromium.mjs';
 import { serveRepo } from './net-harness.mjs';
 import { resolveCdn } from './cdn.mjs';
@@ -77,6 +87,42 @@ if (o.floor) {
   await page.evaluate(() => { const f = document.querySelector('[x-data*="fab"]'); const d = f && window.Alpine?.$data(f); d?.openFloor?.('new'); });
   console.log('floor:', await page.evaluate(() => { const f = document.querySelector('[x-data*="fab"]'); const d = f && window.Alpine?.$data(f); return d ? d.bottom + ' open=' + d.open : 'no fab'; }));
   await page.waitForTimeout(2500);
+}
+let idleMut = null;
+if (opt('seed')) {
+  const n = +opt('seed');
+  const seeded = await page.evaluate(async (n) => {
+    const f = document.querySelector('[x-data*="fab()"]'); const d = f && window.Alpine?.$data(f);
+    if (!d) return 'no fab';
+    if (!window.RecentRenders) await d._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders);
+    const now = Date.now();
+    const openPRs = Array.from({ length: n }, (_, i) => ({ number: 1000 + i, head: 'claude/seed-' + i, title: 'Seeded change ' + i,
+      updatedAt: new Date(now - 600000 - i * 14 * 86400000 / n).toISOString(), sessions: [], pages: ['pages/seed-' + i + '.html'] }));
+    d._recentRepos = { 'mehrlander/web-tools': { openPRs } };
+    return d.pageRows.length;
+  }, n);
+  console.log('seeded rows:', seeded);
+  await page.waitForTimeout(2000);
+  const idleMs = +opt('idle-ms', 4000);
+  idleMut = await page.evaluate(async (ms) => {
+    const root = document.querySelector('[x-data*="fab()"]');
+    const clock = root.querySelector('[data-fab-panel-clock]');
+    const by = {}; let count = 0, clockCount = 0;
+    const obs = new MutationObserver(list => { for (const m of list) {
+      const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (clock && clock.contains(el)) { clockCount++; continue; }
+      count++;
+      const k = m.type + (m.attributeName ? ':' + m.attributeName : '');
+      by[k] = (by[k] || 0) + 1;
+    } });
+    obs.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    await new Promise(r => setTimeout(r, ms));
+    obs.disconnect();
+    const d = window.Alpine.$data(root);
+    return { perSec: +(count * 1000 / ms).toFixed(1), clockPerSec: +(clockCount * 1000 / ms).toFixed(1), by,
+      panel: d.bottom || 'closed', rootElements: root.getElementsByTagName('*').length };
+  }, idleMs);
+  console.log('idle mutations:', JSON.stringify(idleMut));
 }
 if (opt('before')) console.log('before:', JSON.stringify(await page.evaluate(opt('before'))));
 const domSize = await page.evaluate(() => document.getElementsByTagName('*').length);
@@ -155,6 +201,7 @@ const out = {
   frameGaps: rec.gaps.length, worstGap: Math.round(Math.max(0, ...rec.gaps)),
   threads, phases, styleRecalcCount: styleRecalcs.length, topStyleRecalcs: styleRecalcs.slice(0, 5).map(r => `${r.ms.toFixed(1)}ms/${r.n}el`),
   busyMs: Math.round(total - idle), profiledMs: Math.round(total), errors: errors.length,
+  ...(idleMut ? { idleMutationsPerSec: idleMut.perSec, fabRootElements: idleMut.rootElements } : {}),
 };
 if (o.json) console.log(JSON.stringify({ ...out, top }));
 else {
@@ -162,4 +209,8 @@ else {
   console.log('\nself ms  function');
   for (const [k, v] of top) console.log(v.toFixed(1).padStart(7), ' ', k);
   if (topSel.length) { console.log('\nselector ms  tries  hits  selector'); for (const [k, v] of topSel) console.log((v.us / 1000).toFixed(1).padStart(7), String(v.tries).padStart(7), String(v.hits).padStart(6), ' ', k.slice(0, 160)); }
+}
+if (idleMut && idleMut.perSec > +opt('max-idle-mutations', 0)) {
+  console.error(`FAIL: ${idleMut.perSec} mutation records a second under the fab's root at idle (panel ${idleMut.panel}), over ${+opt('max-idle-mutations', 0)}`);
+  process.exitCode = 1;
 }
