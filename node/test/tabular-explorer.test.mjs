@@ -253,3 +253,39 @@ test('Columns docks beside the table, returns to a tab, and stays a tab below th
   window.localStorage.removeItem('tabular-explorer.dock');
   explorer.destroy();
 });
+
+test('PivotFields supports exclusion sets, numeric ranges, badges, and filtering directly on a rows pill', () => {
+  const F = TabularExplorer.PivotFields;
+  const rows = [
+    { program: 'A', amount: 10 },
+    { program: 'A', amount: 25 },
+    { program: 'B', amount: 50 },
+    { program: 'C', amount: 100 },
+  ];
+  let s = F.place(F.blank(), 'program', 'rows');
+  s = F.toggleExclude(s, 'program', 'C');
+  assert.equal(F.isFiltered(s, 'program'), true);
+  assert.equal(F.filterBadge(s, 'program', ['A', 'B', 'C']), '2/3');
+  assert.deepEqual(F.keep(s, rows).map((r) => r.program), ['A', 'A', 'B']);
+  s = F.setRange(s, 'amount', 'lo', '20');
+  s = F.setRange(s, 'amount', 'hi', '60');
+  assert.equal(F.filterBadge(s, 'amount'), '≥20 ≤60');
+  assert.deepEqual(F.keep(s, rows).map((r) => r.amount), [25, 50]);
+
+  const container = window.document.createElement('div');
+  window.document.body.append(container);
+  const explorer = TabularExplorer.mount(container, { rows, name: 'test.csv' });
+  explorer.place('program', 'rows');
+  const pane = container.querySelector('[data-pane="pivot"]');
+  const fBtn = pane.querySelector('[data-pivot-filter="program"]');
+  assert.ok(fBtn, 'every placed pill carries a filter trigger button');
+  fBtn.click();
+  const card = window.document.querySelector('[data-pivot-filter-card]');
+  assert.ok(card && !card.classList.contains('hidden'), 'clicking the filter trigger opens the values card');
+  const cbC = card.querySelector('input[data-pivot-check="C"]');
+  cbC.checked = false;
+  cbC.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.deepEqual([...explorer.state().pivot.excluded.program], ['C']);
+  assert.equal(pane.querySelector('[data-pivot-filter="program"]').textContent.trim(), '2/3');
+  explorer.destroy();
+});
