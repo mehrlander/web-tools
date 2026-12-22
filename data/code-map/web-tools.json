@@ -2381,7 +2381,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 84,
+   "tests": 85,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -7030,8 +7030,8 @@
    "path": "python/cite.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 111,
-   "bytes": 4283,
+   "lines": 138,
+   "bytes": 5535,
    "tests": 1,
    "invocation": "npm:cite"
   },
@@ -7489,8 +7489,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 830,
-   "bytes": 39569,
+   "lines": 832,
+   "bytes": 39731,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
