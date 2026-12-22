@@ -160,3 +160,19 @@ test('a flow edge that skips a layer runs below a box in its way', () => {
   assert.ok(ys.some(y => y > bBottom), 'the skip edge drops below B: ' + d);
   assert.ok(fig.h >= Math.max(...ys), 'the figure grows to hold the lane');
 });
+
+test('a chain draws every node once, in balanced rows that fit the width', () => {
+  const nodes = Array.from({ length: 9 }, (_, i) => ({ key: 's' + i, title: `${i + 1} Step number ${i}` }));
+  const phone = Diagram.chain(nodes, { width: 340, sel: 's2' });
+  assert.equal(phone.per, 3);
+  assert.equal((phone.svg.match(/data-node=/g) || []).length, 9);
+  assert.equal((phone.svg.match(/aria-pressed="true"/g) || []).length, 1);
+  // Every box sits inside the width: no sideways scroll.
+  for (const m of phone.svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)) assert.ok(Number(m[1]) + Number(m[2]) <= 340, m[0]);
+  const desk = Diagram.chain(nodes, { width: 1200 });
+  assert.equal(desk.per, 9);
+  assert.ok(desk.h < phone.h);
+  // Four boxes where three fit are two rows of two, not three and one.
+  assert.equal(Diagram.chain(nodes.slice(0, 4), { width: 340 }).per, 2);
+  assert.equal(Diagram.chain([], { width: 340 }).h, 0);
+});

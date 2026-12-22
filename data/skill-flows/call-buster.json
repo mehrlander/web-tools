@@ -1,0 +1,59 @@
+{
+  "schema": "flow/1",
+  "title": "call-buster",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/call-buster/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "call-buster",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "gather",
+      "actor": "skill",
+      "label": "Gather",
+      "gloss": "For each call, read its JSON and its answers (`user-call.py answers <id>`).",
+      "more": "Then read what its `file`, `base`, `pr`, `depends_on` and `materials` fields name, as the user-call contract defines them. For each errand, read its request and look for its report and for commits that cite it.",
+      "artifacts": [
+        {
+          "kind": "doc",
+          "label": "user-call contract",
+          "path": "docs/envelopes/user-call.md"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "actor": "skill",
+      "label": "Check",
+      "gloss": "Run the checks in the table below, cheapest first.",
+      "more": "Record each finding as the pattern's name, the evidence as links pinned to a commit, and the effect on the call. Where a source could not be read, mark the call `not checked`."
+    },
+    {
+      "id": "rule",
+      "actor": "skill",
+      "label": "Rule",
+      "gloss": "Give each call one verdict:",
+      "more": "- Close: the evidence answers the call.\n- Reduce: the owner still answers part of the call, but a smaller part: fewer edits, a stated default, or a merge with another call.\n- Owner's: no check makes the call smaller."
+    },
+    {
+      "id": "restate",
+      "actor": "skill",
+      "label": "Restate",
+      "gloss": "Write each question left as a card, as The card describes."
+    },
+    {
+      "id": "hand-over",
+      "actor": "skill",
+      "label": "Hand over",
+      "gloss": "Give the owner the cards and each call's proposal together, in one message or one user call.",
+      "more": "One accept then covers the batch."
+    }
+  ]
+}

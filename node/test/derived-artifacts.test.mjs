@@ -80,6 +80,11 @@ test('skills/peeves/peeves.csv matches lists/peeves.json', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'peeves-csv --check failed');
 });
 
+test("data/skill-flows/ matches the skills' Process sections", () => {
+  const r = check(['node/build/skill-flows.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'skill-flows --check failed');
+});
+
 test('docs/README.md matches the documentation registry', () => {
   const r = check(['node/build/docs-readme.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'docs-readme --check failed');

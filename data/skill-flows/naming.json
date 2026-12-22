@@ -1,0 +1,46 @@
+{
+  "schema": "flow/1",
+  "title": "naming",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/naming/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "naming",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "state-the-concept",
+      "actor": "skill",
+      "label": "State the concept",
+      "gloss": "State the concept in one sentence: what the thing is, where it ends, and where the name will appear.",
+      "more": "List the distinctions the name must carry, such as one of a kind or one of several, a process or its product, a file or what the file describes. Where the caller cannot say which side of a distinction holds, stop and ask the caller which."
+    },
+    {
+      "id": "sweep",
+      "actor": "skill",
+      "label": "Sweep",
+      "gloss": "Sweep widely before narrowing.",
+      "more": "Collect candidates from these fields:\n- plain English;\n- the concept's own discipline, such as library science, software engineering, law, statistics or editing;\n- neighbouring trades, such as journalism, archaeology, cartography or medicine;\n- the art of memory and the commonplace book. A head is the subject an excerpt is filed under. A locus is a place in an imagined building where a memory image is set. A room holds several loci;\n- the platform's vocabulary: Claude Code, GitHub, Git;\n- the terms the repositories already use.\nAdd the caller's candidates only after the sweep."
+    },
+    {
+      "id": "check-each-candidate",
+      "actor": "skill",
+      "label": "Check each candidate",
+      "gloss": "",
+      "more": "- In the glossary's `terms.csv` and `senses.csv`: a sense in another domain is a collision. Follow a retired sense to its successor.\n- In the files: give the count per repository. Run `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`. Read three hits for the sense each uses.\n- In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped. In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), an empty result does not show that the name was never tried.\n- For a file name or an id: a skill, agent, registry or page that already has the name."
+    },
+    {
+      "id": "weigh-without-ranking",
+      "actor": "skill",
+      "label": "Weigh, without ranking",
+      "gloss": "Note against each candidate the faults that the owner's naming peeves P10, P12, P13 and P66 record.",
+      "more": "The art of memory judges a place and its image by three qualities. Note whether each candidate has them: distinct from its neighbours, stable in its order, vivid enough to recall. Do not rule a candidate out for these faults."
+    }
+  ]
+}
