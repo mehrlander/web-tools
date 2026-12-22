@@ -6220,8 +6220,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 154,
-   "bytes": 9564,
+   "lines": 156,
+   "bytes": 9734,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },

@@ -51,12 +51,14 @@ const tap = (sel, ms = 900) => `(async () => { const e = document.querySelector(
 // FAB's launcher, the floor bar, a sticky header), which a shot of a tall
 // element would otherwise catch lying across the diagram. Anything the
 // diagram sits inside is kept. A rule in a stylesheet, since a component that
-// binds its own style attribute writes over an inline one.
+// binds its own style attribute writes over an inline one, and with no
+// transition, since an element that transitions every property stays painted
+// for the transition's length after it is hidden.
 const clearChrome = (id) => `(() => { const d = document.querySelector('[data-diagram="${id}"]'); let n = 0;
   for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position;
     if ((p === 'fixed' || p === 'sticky') && !(d && (e.contains(d) || d.contains(e)))) { e.setAttribute('data-shot-hide', ''); n++; } }
   const css = document.createElement('style');
-  css.textContent = '[data-shot-hide], [data-shot-hide] * { visibility: hidden !important; }';
+  css.textContent = '[data-shot-hide], [data-shot-hide] * { visibility: hidden !important; transition: none !important; }';
   document.head.append(css);
   return n; })()`;
 
