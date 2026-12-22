@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11120085,
-   "gz": 3236448,
+   "raw": 11120295,
+   "gz": 3236541,
    "files": 223,
-   "cached": 11072246,
+   "cached": 11072456,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12361993,
-   "gz": 3630429,
+   "raw": 12362203,
+   "gz": 3630512,
    "files": 265,
-   "cached": 12313404,
+   "cached": 12313614,
    "label": "The whole library's pre-build"
   }
  ],
@@ -2022,17 +2022,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 4103,
-   "bytes": 294750,
+   "lines": 4105,
+   "bytes": 294958,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 301962,
-     "gz": 77898
+     "raw": 302172,
+     "gz": 77997
     },
     "lib": {
-     "raw": 301962,
-     "gz": 77898
+     "raw": 302172,
+     "gz": 77997
     }
    },
    "reads": [
@@ -15180,8 +15180,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11064850,
-    "gz": 3340201,
+    "raw": 11065060,
+    "gz": 3340300,
     "files": 222
    }
   },
@@ -15358,8 +15358,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4813149,
-    "gz": 1454863,
+    "raw": 4813359,
+    "gz": 1454962,
     "files": 92
    }
   },
@@ -15382,8 +15382,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 3002352,
-    "gz": 956928,
+    "raw": 3002562,
+    "gz": 957027,
     "files": 69
    }
   },
