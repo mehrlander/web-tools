@@ -1,0 +1,37 @@
+{
+  "schema": "flow/1",
+  "title": "Wayback",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/wayback/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "wayback",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "probe",
+      "actor": "skill",
+      "label": "Probe",
+      "gloss": "From the machine that will do the work: `curl -s -o /dev/null -w \"%{http_code}\\n\" --max-time 20 \"https://web.archive.org/cdx/search/cdx?url=example.com&limit=1\"`.",
+      "more": "`000` means this machine is refused."
+    },
+    {
+      "id": "index",
+      "actor": "skill",
+      "label": "Index",
+      "gloss": "Index the prefix into a file of captures."
+    },
+    {
+      "id": "read",
+      "actor": "skill",
+      "label": "Read",
+      "gloss": "Read each address from its best capture, keeping the page as served when it may be parsed again."
+    }
+  ]
+}

@@ -264,6 +264,7 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(other.full, 'House Policies');
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+  assert.deepEqual(['5b1e176c', 'session_01Ug8CXADM9gNAysPyjTAzMs', ''].map(L.sessionEmoji), ['⛺', '⛺', ''], 'one mark for every session that is not standing');
 });
 
 // A find's hits (finds.py writes them): each drawn by kind, the way the

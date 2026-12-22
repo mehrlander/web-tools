@@ -80,12 +80,17 @@ const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 // Outposts and Data). Icons joined Overview on 2026-10-23, Attributes joined
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
+// On 2026-12-16 Overview became the app itself (Structure, Contents, Purpose,
+// Icons) and Reach became Estate (key `reach`): Routes, Repos (the grid, key
+// `estate`, which took Overview › Repos), Projects and Outposts. The program
+// comparison moved to the Program view on 2026-12-22.
+// Checkouts and Distribution moved to Harness.
 const GROUPS = [
   ['Connections', [['connections', 'Graph'], ['links', 'Links'], ['coverage', 'Coverage']]],
-  ['Overview', [['structure', 'Structure'], ['repos', 'Repos'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
-  ['Reach', [['reach', 'Routes'], ['estate', 'Estate'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
+  ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
+  ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],

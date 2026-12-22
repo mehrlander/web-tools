@@ -153,11 +153,11 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     assert.equal(back.lastElementChild, asked, 'it closes the row, under the results');
     assert.match(asked.textContent.replace(/\s+/g, ' ').trim(), /^asked in \S+ Branch-Tracking Toss Render Links$/);
     const anon = asked.querySelector('[aria-hidden="true"]').textContent.trim();
-    assert.ok(d.SESSION_EMOJI.includes(anon) && anon === d._sessionEmoji('5b1e176c'), 'a session that is not standing wears the emoji its short picks');
+    assert.equal(anon, '⛺', 'a session that is not standing wears the tent, its title beside it');
     assert.match(asked.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'linking to the session it was asked in');
     assert.match(live.querySelector('[data-fab-find-asked]').textContent.replace(/\s+/g, ' ').trim(), /^asked in 🔎 Search$/, "a standing seat's emoji and name");
     const sessionHit = back.querySelector('[data-fab-find-hit][data-kind="session"]');
-    assert.ok(!/⛺/.test(sessionHit.textContent), 'a found session takes its emoji, not the tent');
+    assert.equal(sessionHit.textContent.replace(/\s+/g, ' ').trim(), '⛺ Acronym session', 'and so does a session found, by its title');
     assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
 
     const states = [...back.querySelectorAll('[data-fab-find-hit]')].map(h => h.dataset.kind + ':' + (h.querySelector('[data-fab-find-state]')?.textContent || ''));
@@ -239,6 +239,31 @@ test('the seat emoji map reads every standing seat start', async () => {
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
     assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
       "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
+    assert.deepEqual(seats.titles.bbbb2222, 'A worker', 'the title a session was started under, for one with no seat');
+    assert.deepEqual({ ...seats.nameOf }, { session_s1: 'Search', session_s2: 'Alignment', session_s4: 'Search', aaaa1111: 'Alignment' });
+  } finally { host.remove(); }
+});
+
+// A standing session the owner started has no `spawned` entry; the
+// registry's .web-tools.json declares it, and its emoji there wins.
+test('a declared standing session keeps its emoji and its name, whoever started it', async () => {
+  const { host, d } = await mount();
+  try {
+    d._estate = () => null;
+    const rows = [{ spawned: [['session_s1', '🧱 Code', ['program-session'], '2026-11-01']] },
+                  { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s1' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_b1' }];
+    const config = { programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_s1' }, { name: 'none', emoji: '🚫' }],
+                     standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_b1' }] };
+    const seats = await d._findSeats({ get: async (p) => ({ text: JSON.stringify(p === '.web-tools.json' ? config : { rows }) }) });
+    assert.deepEqual({ ...seats }, { code: '⚙️', bach: '🎼' });
+    const mark = (it) => { const a = d._askedMark(window.Lists.askedIn(it), seats); return [a.emoji, a.tip]; };
+    assert.deepEqual(mark({ session: 'bbbb2222' }), ['🎼', 'Asked in Bach'], 'an entry that names no seat still shows it');
+    assert.deepEqual(mark({ session: 'cccc3333', asked: { title: 'House Policies' } }), ['⛺', 'Asked in House Policies']);
+    assert.deepEqual(mark({ session: 'cccc3333' }), ['⛺', 'Asked in session cccc3333'], 'no title stored: its short');
+    const glyph = (url, title) => d._hitGlyph(window.Lists.hitRows({ hits: [{ kind: 'session', url, title }] }).rows[0], seats);
+    assert.equal(glyph('https://claude.ai/code/session_b1', 'Bach standing session'), '🎼');
+    assert.equal(glyph('https://mehrlander.github.io/web-tools/pages/session.html#id=aaaa1111', 'A title'), '⚙️');
+    assert.equal(glyph('https://claude.ai/code/session_c1', 'Some work'), '⛺');
   } finally { host.remove(); }
 });
 

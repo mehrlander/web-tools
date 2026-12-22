@@ -14,10 +14,10 @@ description: >-
 One line per matching session, newest first, at most five unless the owner asks for more:
 
 ```
-- <day> <claude.ai link> [⛺](https://mehrlander.github.io/web-tools/pages/session.html#id=<short>) · <why it matched, in one clause>
+- <day> <claude.ai link> [💬](https://mehrlander.github.io/web-tools/pages/session.html#id=<short>) · <why it matched, in one clause>
 ```
 
-Each session's record in the archive (step 1) holds the claude.ai link in its `agent_session` field and the `<short>` id in its `short` field. Where a record has no `agent_session`, the ⛺ link stands alone. When nothing matches, say in one line which filters and terms were searched.
+Each session's record in the archive (step 1) holds the claude.ai link in its `agent_session` field and the `<short>` id in its `short` field. Where a record has no `agent_session`, the 💬 link stands alone. When nothing matches, say in one line which filters and terms were searched.
 
 ## Process
 

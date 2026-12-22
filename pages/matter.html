@@ -186,11 +186,11 @@
             <template x-if="approvable.length">
               <button type="button" class="btn btn-sm" :class="armed ? 'btn-warning' : 'btn-primary'" :disabled="busy || !token" @click="approve()" data-matter-approve>
                 <i class="ph" :class="busy ? 'ph-circle-notch animate-spin' : armed ? 'ph-warning' : 'ph-check'"></i>
-                <span x-text="busy ? 'Approving ' + (at + 1) + '/' + approvable.length : armed ? 'Confirm' : 'Approve ' + approvable.reduce((n, d) => n + d.edits.length, 0) + ' edits'"></span>
+                <span x-text="busy ? 'Approving ' + (at + 1) + '/' + approvable.length : armed ? 'Confirm' : 'Approve ' + approvable.reduce((n, d) => n + pending(d).length, 0) + (approvable.reduce((n, d) => n + pending(d).length, 0) === 1 ? ' edit' : ' edits')"></span>
               </button>
             </template>
             <span x-show="approvable.length && !token" class="text-sm text-base-content/60">Save a GitHub token to approve.</span>
-            <span x-show="!approvable.length && held.length && m.status === 'open'" class="text-sm text-base-content/60">Every release here already has a recorded decision.</span>
+            <span x-show="!approvable.length && held.length && m.status === 'open'" class="text-sm text-base-content/60">Every edit of this matter already has a recorded decision.</span>
             <span x-show="sent" class="text-sm text-success" x-text="sent"></span>
             <span x-show="sendErr" class="text-sm text-error" x-text="sendErr"></span>
           </div>
@@ -267,7 +267,11 @@
         t.net = t.added - t.removed;
         return t;
       },
-      get approvable() { return this.m?.status === 'open' ? this.held.filter((d) => d.r.open) : []; },
+      // A held release in which some of this matter's edits are still
+      // undecided (DocReleases' `undecided`): a release another matter has
+      // already approved stays approvable for this one's edits.
+      pending(d) { const u = d.r.undecided || (d.r.open ? d.edits.map((e) => e.edit) : []); return d.edits.filter((e) => u.includes(e.edit)); },
+      get approvable() { return this.m?.status === 'open' ? this.held.filter((d) => d.r.status === 'held' && this.pending(d).length) : []; },
       get docsHref() { return window.Matters?.href(this.m) || ''; },
       get fileHref() { return window.RepoAddress.github.blob(STORE, 'main', 'matters/' + this.id + '.json'); },
       signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n); },
@@ -400,7 +404,7 @@
         try {
           const g = new window.GH({ token: token(), repo: STORE, ref: 'main' });
           const [config, state] = await Promise.all(['.web-tools.json', 'state/sessions.json'].map(async (p) => JSON.parse((await g.get(p)).text)));
-          const emoji = new Map([...(config.standing || []), ...(config.programs || [])].filter((x) => x.session && x.emoji).map((x) => [x.session, x.emoji]));
+          const emoji = new Map([...(config.standing || []), ...(config.programs || [])].filter((x) => x.emoji).flatMap((x) => [x, ...(x.past || [])].filter((h) => h.session).map((h) => [h.session, x.emoji])));
           const mine = new Set(this.m?.sessions || []);
           this.seats = Object.fromEntries((state.rows || []).map((r) => [String(r.id).slice(0, 8), emoji.get(String(r.agent || '').split(/[:/]/).pop())]).filter(([s, e]) => e && mine.has(s)));
         } catch {}
@@ -433,7 +437,9 @@
           if (!window.UserCallForm?.releaseCall) await window.gh.load('alpineComponents/user-call-form.js');
           const list = this.approvable;
           for (this.at = 0; this.at < list.length; this.at++) {
-            const d = list[this.at], mine = new Set(d.edits.map((e) => e.edit));
+            // This matter's undecided edits confirmed; every other edit left
+            // as it stands, which releaseCall carries from the log's last line.
+            const d = list[this.at], mine = new Set(this.pending(d).map((e) => e.edit));
             const decisions = d.r.new ? null : (d.r.edits || []).map((_, i) => (mine.has(i + 1) ? 'confirmed' : 'open'));
             await window.UserCallForm.releaseCall(d.r, { token: token(), from: 'the matter page',
               ...(decisions ? { decisions } : {}), note: 'Approved matter ' + this.m.id });

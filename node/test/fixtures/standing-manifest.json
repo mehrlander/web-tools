@@ -1,0 +1,25 @@
+{
+  "sessions": "sessions",
+  "standing": [
+    { "name": "bach", "label": "Bach", "emoji": "🎼", "session": "session_01HolderBach0001", "since": "2026-12-01T09:00:00Z", "past": [{ "session": "session_01EarlierBach001", "to": "2026-12-01T09:00:00Z" }] },
+    { "name": "feneon", "label": "Fénéon", "emoji": "✂️", "session": "session_01HolderFeneon01" }
+  ],
+  "programs": [
+    {
+      "name": "code",
+      "label": "Code",
+      "emoji": "⚙️",
+      "session": "session_01HolderCode0001",
+      "path": "programs/code",
+      "watches": [
+        "lib/"
+          ]
+    },
+    {
+      "name": "idle",
+      "label": "Idle",
+      "emoji": "🌱",
+      "path": "programs/idle"
+    }
+  ]
+}

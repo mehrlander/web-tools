@@ -24,6 +24,9 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py review DRAFT FILE [REPORT] [--local] [--store D]
     doc-hold.py pull <id> [-o FILE] [--store D]
     doc-hold.py review DRAFT --answers [RUN.]cN T[,T] | --kept [RUN.]N WHY | --note TEXT
+    doc-hold.py why DRAFT|<id> N TEXT [N TEXT ...] [--store D]
+      (one line per edit, what that edit does; the reading shows it as the
+      edit's tooltip, and hold refuses a draft of several edits without one)
     doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
                     [--replaces ID[,ID]] [--about TEXT] [--store D]
       (with --replaces, an edit overlapping a replaced hold's edit keeps
@@ -797,6 +800,79 @@ def about_trailer(r):
     return f"\n\nAbout: {about}" if about else ""
 
 
+# web-tools is public, and node/test/public-github-links.test.mjs counts each
+# file's links to the owner's private repositories exactly. The two lists are
+# held to each other by doc-hold-script.test.mjs.
+PUBLIC_REPOS = {"web-tools", "shortcut-tools", "wring", "wa-bills", "ise-tools", "alp", "uwmbsa"}
+OWNER_URL = re.compile(r"(?<!blob:)https?://(?:(?:www\.)?github\.com/mehrlander/|raw\.githubusercontent\.com/mehrlander/"
+                       r"|mehrlander\.github\.io/)([A-Za-z0-9._-]+)", re.I)
+
+
+def private_links(text):
+    """The links in `text` to a repository of the owner's that is not public."""
+    name = lambda s: re.sub(r"\.git$", "", s.rstrip(".").lower())
+    return [m.group(0) for m in OWNER_URL.finditer(str(text or "")) if name(m.group(1)) not in PUBLIC_REPOS]
+
+
+def private_link_change(r, ks=None):
+    """How many private links a hold on a web-tools document adds (negative:
+    removes), over edits `ks` or all, and the numbers of the edits that add."""
+    t = target_key(r)
+    if not t or t[0].lower() != "mehrlander/web-tools":
+        return 0, []
+    if r.get("new"):
+        n = len(private_links(r.get("content")))
+        return n, []
+    d = [(k, len(private_links(e.get("to"))) - len(private_links(e.get("from"))))
+         for k, e in enumerate(r.get("edits") or [], 1) if (not ks or k in ks) and isinstance(e.get("to"), str)]
+    return sum(n for _, n in d), [k for k, n in d if n > 0]
+
+
+def link_note(n):
+    return (f"adds {n} link(s) to a private repository, which web-tools' public-github-links test refuses" if n > 0 else
+            f"removes {-n} link(s) to a private repository; in the commit that lands it, make the file's count in "
+            "node/test/public-github-links.test.mjs match")
+
+
+def unsaid_edits(r):
+    """The numbers of the edits that carry no line of their own (`why`, a note
+    or a proposal), where the hold has several: a single edit is what the
+    hold's summary says."""
+    es = r.get("edits") or []
+    said = lambda e: any(str(x or "").strip() for x in
+                         [e.get("why"), e.get("proposal"), *((n or {}).get("text") for n in e.get("notes") or [])])
+    return [i for i, e in enumerate(es, 1) if not said(e)] if len(es) > 1 else []
+
+
+def cmd_why(argv, store_dir):
+    pairs = argv[3:]
+    if len(pairs) < 2 or len(pairs) % 2:
+        sys.exit("doc-hold: why DRAFT|<id> N TEXT [N TEXT ...]")
+    path = Path(argv[2])
+    store = None if path.is_file() else HoldStore(store_dir)
+    r = json.loads(path.read_text(encoding="utf-8")) if store is None else store.release(argv[2])
+    if not r:
+        sys.exit(f"doc-hold: no draft or hold {argv[2]}")
+    if store and r.get("status") != "held":
+        sys.exit(f"doc-hold: {argv[2]} is {r.get('status')}, not held")
+    edits = r.get("edits") or []
+    for n, text in zip(pairs[::2], pairs[1::2]):
+        if not n.isdigit() or not 1 <= int(n) <= len(edits):
+            sys.exit(f"doc-hold: no edit {n}; {argv[2]} has {len(edits)}")
+        text = " ".join(text.split())
+        if not 0 < len(text) <= 100:
+            sys.exit(f"doc-hold: edit {n}'s line is {len(text)} characters; write 1 to 100")
+        edits[int(n) - 1]["why"] = text
+    if store:
+        r["updated"] = UC.stamp()
+        store.write(store.at(argv[2]), json.dumps(r, indent=2, ensure_ascii=False) + "\n",
+                    f"doc hold {argv[2]}: a line on {len(pairs) // 2} edit(s)" + about_trailer(r))
+    else:
+        path.write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    left = unsaid_edits(r)
+    print(f"{argv[2]}: {len(pairs) // 2} line(s) written" + (f"; none yet on edit(s) {', '.join(map(str, left))}" if left else ""))
+
+
 def cmd_hold(argv, store_dir):
     argv, replaces = UC.flag(argv, "--replaces")
     argv, about = UC.flag(argv, "--about")
@@ -843,6 +919,11 @@ def cmd_hold(argv, store_dir):
                 old[i] = json.loads(existing[i])
             except (KeyError, ValueError):
                 pass
+        # An edit the replaced hold already made keeps the line written on it.
+        for e in r.get("edits") or []:
+            if not e.get("why"):
+                e.update({"why": o["why"] for x in old.values() for o in x.get("edits") or []
+                          if o.get("why") and (o.get("from"), o.get("to")) == (e.get("from"), e.get("to"))})
         own, inherited = MT.inherit(r, old, store.matters())
         if own:
             r = {**r, "matters": (r.get("matters") or []) + own}
@@ -877,6 +958,15 @@ def cmd_hold(argv, store_dir):
     if held:
         t = target_key(r)
         sys.exit(f"doc-hold: {', '.join(held)} already holds {t[0]}:{t[2]}; pass --replaces {','.join(held)}")
+
+    links, adds = private_link_change(r)
+    if links > 0:
+        sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, adds)) if adds else 'the document'}: {link_note(links)}. "
+                 "Name the path in backticks, without a link")
+    unsaid = unsaid_edits(r)
+    if unsaid:
+        sys.exit(f"doc-hold: say in one line what edit(s) {', '.join(map(str, unsaid))} each do, for the tooltip the "
+                 "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
 
     prev = json.loads(store.read(f"{rid}.json") or "{}")
     r = {
@@ -995,7 +1085,9 @@ def cmd_apply(argv, store_dir):
     keep_idx = None
     if matter_id:
         res = UC.closure(r, matter_id, lambda oid: json.loads(store.read(f"{oid}.json") or "null"))
-        keep_idx = [i - 1 for i in res["own"]]
+        # closure() returns the edits a matter needs as {call, edit, ...}; this
+        # release's own are those with call None (another release's carry its id).
+        keep_idx = [x["edit"] - 1 for x in res["edits"] if x["call"] is None]
     decs = None
     if not all_edits:
         rows = store.decisions(rid)
@@ -1032,6 +1124,10 @@ def cmd_apply(argv, store_dir):
         sys.exit(f"doc-hold: could not apply {rid} cleanly: {err}")
     dest.write_text(nxt, encoding="utf-8", newline="\n")
     print(f"Applied {applied} edit(s) ({skipped} already present) to {t[2]} from {rid}.")
+    if t[0].lower() == "mehrlander/web-tools":
+        links = len(private_links(nxt)) - len(private_links(cur))
+        if links:
+            print(f"warning: {t[2]} {link_note(links)}", file=sys.stderr)
     print_trailers(r, rid, t[2])
 
 
@@ -1273,6 +1369,9 @@ def release_findings(r, main_text, store_cover=None):
         out.append("matter: none named")
     elif edits and covered and not all(k in covered for k in range(1, len(edits) + 1)):
         out.append("matter: edits " + ", ".join(str(k) for k in range(1, len(edits) + 1) if k not in covered) + " under none")
+    links, _ = private_link_change(r)
+    if links:
+        out.append("links: " + link_note(links))
     if main_text is None:
         out.append("main: no local checkout to compare")
     elif r.get("new"):
@@ -1618,7 +1717,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -1627,6 +1726,8 @@ def main(argv):
         return cmd_review(argv, store_dir)
     if cmd == "pull":
         return cmd_pull(argv, store_dir)
+    if cmd == "why":
+        return cmd_why(argv, store_dir)
     if cmd == "hold":
         return cmd_hold(argv, store_dir)
     if cmd == "list":
