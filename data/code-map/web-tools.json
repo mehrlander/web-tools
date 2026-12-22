@@ -50,7 +50,7 @@
    "key": "app",
    "path": "dist/app.js",
    "raw": 11246323,
-   "gz": 3272889,
+   "gz": 3272886,
    "files": 223,
    "cached": 11198484,
    "label": "The app's pre-build"
@@ -59,7 +59,7 @@
    "key": "lib",
    "path": "dist/web-tools.js",
    "raw": 12488231,
-   "gz": 3666837,
+   "gz": 3666835,
    "files": 265,
    "cached": 12439642,
    "label": "The whole library's pre-build"
