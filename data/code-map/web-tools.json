@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11164294,
-   "gz": 3249675,
+   "raw": 11166709,
+   "gz": 3250242,
    "files": 223,
-   "cached": 11116455,
+   "cached": 11118870,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12406202,
-   "gz": 3643487,
+   "raw": 12408617,
+   "gz": 3644045,
    "files": 265,
-   "cached": 12357613,
+   "cached": 12360028,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1801,17 +1801,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19792,
-   "bytes": 1373978,
+   "lines": 19811,
+   "bytes": 1376322,
    "tests": 36,
    "bundle": {
     "app": {
-     "raw": 1410158,
-     "gz": 367948
+     "raw": 1412573,
+     "gz": 368484
     },
     "lib": {
-     "raw": 1410158,
-     "gz": 367948
+     "raw": 1412573,
+     "gz": 368484
     }
    },
    "reads": [
@@ -6221,8 +6221,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 170,
-   "bytes": 11118,
+   "lines": 186,
+   "bytes": 12308,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },
@@ -15180,8 +15180,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11109059,
-    "gz": 3353630,
+    "raw": 11111474,
+    "gz": 3354166,
     "files": 222
    }
   },
@@ -15358,8 +15358,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4856555,
-    "gz": 1467929,
+    "raw": 4858970,
+    "gz": 1468465,
     "files": 92
    }
   },

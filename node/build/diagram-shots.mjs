@@ -12,6 +12,7 @@
 // diagram-shots.json, which the tab reads first:
 //
 //   { "<id>": { "file": "<id>.png", "w": 1052, "h": 640, "shot_at": "YYYY-MM-DD" } }
+//   { "<id>": { ..., "phone": { "file": "<id>.phone.png", "w": 358, "h": 420 } } }   a diagram in PHONE
 //   { "<id>": { "file": "", "why": "<why there is no picture>" } }
 //
 // THE RECIPE. A row's `view` is the whole recipe for most diagrams. RECIPES
@@ -44,6 +45,9 @@ const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] :
 const ONLY = opt('--only', '').split(',').filter(Boolean);
 const JOBS = Math.max(1, +opt('--jobs', 3));
 const WIDTH = 1180, HEIGHT = 1000;
+// A diagram whose row has phone=yes gets a second picture,
+// <id>.phone.png, from a window this size.
+const PHONE_WIDTH = 390, PHONE_HEIGHT = 844;
 
 // Taps, as JS for the page. Each waits for what it tapped to draw.
 const sleep = (ms) => `await new Promise((ok) => setTimeout(ok, ${ms}));`;
@@ -120,6 +124,8 @@ const run = (argv, env) => new Promise((resolve) => {
 });
 
 const rows = rowsOf(path.join(HUB, 'docs/figures.csv'));
+// The rows whose `phone` column says a phone shows a different drawing.
+const PHONE = new Set(rows.filter(r => r.phone === 'yes').map(r => r.id));
 const work = rows.filter(r => !ONLY.length || ONLY.includes(r.id));
 console.log(`${work.length} diagrams, ${JOBS} at a time`);
 
@@ -131,26 +137,36 @@ const sizeOf = (png) => { const b = readFileSync(png); return { w: b.readUInt32B
 
 const shootOne = async (r) => {
   const rec = RECIPES[r.id] || {};
-  const file = `${r.id}.png`, dest = path.join(OUT, file);
-  const none = (why) => { rmSync(dest, { force: true }); return { file: '', why }; };
+  const file = `${r.id}.png`, phoneFile = `${r.id}.phone.png`, dest = path.join(OUT, file);
+  const none = (why) => { rmSync(dest, { force: true }); rmSync(path.join(OUT, phoneFile), { force: true }); return { file: '', why }; };
   if (r.drawn === 'no') return none(NOT_DRAWN);
   if (rec.why) return none(rec.why);
   if (rec.live && !LIVE_ON) return all[r.id]?.file && existsSync(dest) ? all[r.id] : none(LIVE);
   const query = (rec.query || r.view).replace(/^\?/, '');
-  const png = path.join(TMP, file);
-  rmSync(png, { force: true });
-  const a = ['node/render/screenshot.mjs', rec.page || 'app/index.html', '--query', query, '--width', String(rec.width || WIDTH),
-    '--height', String(rec.height || HEIGHT), '--wait', String(rec.wait || 9000), '--out', png,
-    '--clip', `[data-diagram="${r.id}"]`];
-  if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
-  a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
-  const env = rec.live ? { ...process.env, SHOT_LIVE_API: 'proxy', SHOT_SIBLINGS: 'none', SHOT_TOKEN: '1' }
-    : { ...process.env, SHOT_LIVE_API: '', SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
-  let res = await run(a, env);
-  if (!existsSync(png)) res = await run(a, env);
-  if (!existsSync(png)) return none(`The headless run found no diagram at ${r.view}.`);
-  writeFileSync(dest, readFileSync(png));
-  return { file, ...sizeOf(dest), shot_at: today };
+  // One shot of the diagram in a window `width` wide, to `name` in the store.
+  const shoot = async (name, width, height) => {
+    const png = path.join(TMP, name), to = path.join(OUT, name);
+    rmSync(png, { force: true });
+    const a = ['node/render/screenshot.mjs', rec.page || 'app/index.html', '--query', query, '--width', String(width),
+      '--height', String(height), '--wait', String(rec.wait || 9000), '--out', png,
+      '--clip', `[data-diagram="${r.id}"]`];
+    if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
+    a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
+    const env = rec.live ? { ...process.env, SHOT_LIVE_API: 'proxy', SHOT_SIBLINGS: 'none', SHOT_TOKEN: '1' }
+      : { ...process.env, SHOT_LIVE_API: '', SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
+    await run(a, env);
+    if (!existsSync(png)) await run(a, env);
+    if (!existsSync(png)) { rmSync(to, { force: true }); return null; }
+    writeFileSync(to, readFileSync(png));
+    return { file: name, ...sizeOf(to) };
+  };
+  const wide = await shoot(file, rec.width || WIDTH, rec.height || HEIGHT);
+  if (!wide) { rmSync(path.join(OUT, phoneFile), { force: true }); return { file: '', why: `The headless run found no diagram at ${r.view}.` }; }
+  const out = { ...wide, shot_at: today };
+  // The same diagram in a phone-width window, for one drawn differently there.
+  if (PHONE.has(r.id)) { const ph = await shoot(phoneFile, PHONE_WIDTH, PHONE_HEIGHT); if (ph) out.phone = ph; }
+  else rmSync(path.join(OUT, phoneFile), { force: true });
+  return out;
 };
 
 const queue = work.slice();
@@ -163,7 +179,7 @@ const worker = async () => {
 await Promise.all(Array.from({ length: JOBS }, worker));
 // A picture whose row has gone is removed with its entry.
 const ids = new Set(rows.map(r => r.id));
-for (const k of Object.keys(all)) if (!ids.has(k)) { rmSync(path.join(OUT, `${k}.png`), { force: true }); delete all[k]; }
+for (const k of Object.keys(all)) if (!ids.has(k)) { rmSync(path.join(OUT, `${k}.png`), { force: true }); rmSync(path.join(OUT, `${k}.phone.png`), { force: true }); delete all[k]; }
 writeFileSync(store, JSON.stringify(Object.fromEntries(rows.filter(r => all[r.id]).map(r => [r.id, all[r.id]])), null, 1) + '\n');
 const shown = Object.values(all).filter(x => x.file).length;
 console.log(`${shown} pictures, ${Object.keys(all).length - shown} without, in ${path.relative(path.dirname(STORE_ROOT), store)}`);
