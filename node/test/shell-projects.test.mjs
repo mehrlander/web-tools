@@ -394,7 +394,7 @@ test('both project lists hang off the same rule, and the card carries neither li
   // are one sidebar tap away. Asserted as an absence so a later change has to
   // be deliberate about putting them back.
   // repos-view.js draws the card; estate.js builds its entry (entryFor).
-  const estate = ['lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js']
+  const estate = ['lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js']
     .map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
   assert.doesNotMatch(estate, /face\(e\)\.projects/,
     'the estate card renders projects again');

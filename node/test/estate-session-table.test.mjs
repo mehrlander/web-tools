@@ -79,7 +79,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js',
   'lib/kits/closing-state.js',
   'lib/alpineComponents/estate.js',
-  'lib/alpineComponents/repos-view.js',
+  'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));

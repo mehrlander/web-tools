@@ -31,7 +31,7 @@ node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds a
 node/build/component-shots.mjs,,node/build,144,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
-node/build/diagram-shots.mjs,,node/build,156,npm:diagram-shots,,yes,no,yes
+node/build/diagram-shots.mjs,,node/build,157,npm:diagram-shots,,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
 node/build/floor-anatomy.mjs,,node/build,90,npm:floor-anatomy,node/build/commit-rules.mjs;node/test/,yes,no,yes
@@ -281,6 +281,7 @@ node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,143,driver,,no,no,no
 node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,no,yes
+node/render/scenarios/map-estate-repos.mjs,,node/render/scenarios,88,driver,,no,no,no
 node/render/scenarios/map-growth.mjs,"the Map's Growth tab with its corpus strip: a fixture config cache declaring two repos' growth payloads, so the federated selector renders and GROWTH_REPO switches the framed chart",node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/map-harness.mjs,drive the app's Map view onto the Harness tab with the committed registry served through GH.get,node/render/scenarios,52,driver,,no,no,no
 node/render/scenarios/map-peeves.mjs,,node/render/scenarios,130,driver,,no,no,no
