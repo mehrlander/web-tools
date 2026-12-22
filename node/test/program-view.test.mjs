@@ -420,6 +420,12 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   assert.equal(page.querySelector('[data-program-brief]'), null);
   assert.ok(shown('[data-program-mission]'), 'back to the tiles under the mission');
 
+  page.querySelector('[data-brief-mode="Brief"]').click(); await frame();
+  data.sfQ = 'x';
+  window.dispatchEvent(new window.CustomEvent('sidebar-plot')); await frame();
+  assert.equal(page.querySelector('[data-program-brief]'), null, 'a sidebar plot returns to the tiles');
+  assert.equal(data.sfQ, '', 'a previous search cannot hide the chosen plot');
+
   const plain = data.rows.find(q => q.name === 'plain');
   await data.loadBrief(plain);
   assert.deepEqual({ ...data.briefOf(plain) }, { state: 'none', brief: null }, 'a program without brief.json has none, and its tab is as it was');

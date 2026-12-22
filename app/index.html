@@ -1055,7 +1055,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                         :data-sidebar-plot="plot" :aria-current="sidebarProgramKey===p.key && programArea===plot ? 'location' : null"
                         :class="sidebarProgramKey===p.key && programArea===plot ? 'border-current font-semibold' : 'border-transparent'"
                         style="background:color-mix(in oklab,var(--plot-color) 12%,var(--color-base-100));color:color-mix(in oklab,var(--plot-color) 50%,var(--color-base-content))"
-                        @click="sidebarProgramGo(p.name, plot)" x-text="plot"></button>
+                        @click="$dispatch('sidebar-plot'); sidebarProgramGo(p.name, plot)" x-text="plot"></button>
               </template>
             </div>
           </div>
