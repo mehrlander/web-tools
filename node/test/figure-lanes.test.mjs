@@ -119,6 +119,7 @@ test('compact: every job a tile in px, the steps left to right, side lanes by th
     'step poller>step1', 'step step1>cache', 'step cache>rows',
     'edge step1>step2', 'cross step2>threads', 'edge rows>news', 'cross capture>poller',
   ], 'the step order once, then each edge that place does not already show');
+  assert.deepEqual(c.arrows.filter(a => a.flow === 'runs').map(a => a.from + '>' + a.to), ['poller>step1', 'step1>cache', 'cache>rows', 'rows>news'], 'solid arrows are what runs next; every other edge carries material');
   for (const a of c.arrows) assert.match(a.d, /^M[\d.]+ [\d.]+([HV][\d.]+)+$/, 'an arrow is straight segments: ' + a.d);
 });
 
@@ -134,6 +135,8 @@ test('compactHtml: tiles without words, a tip per tile, the caption names the pi
   assert.match(none, /data-node="capture"[\s\S]*?data-part="gate"[\s\S]*?data-part="cron"/, 'a condition and a schedule are marks on the tile');
   const picked = L.compactHtml(m, { sel: 'threads' });
   assert.match(picked, /data-node="threads"[^>]*aria-selected="true"/);
+  assert.match(none, /stroke-dasharray="0.1 4"[^>]*data-from="step2" data-to="threads"[^>]*data-flow="material"/, 'material into a job started by hand is dotted');
+  assert.doesNotMatch(none, /stroke-dasharray[^>]*data-from="rows" data-to="news"/, 'a runner to the row it runs is solid');
   assert.match(picked, /data-part="compact-caption"[\s\S]*Workthreads[\s\S]*Gemini agent · by hand/);
 });
 
