@@ -859,11 +859,10 @@ test('the two sidebar project lists are sized the same', () => {
   // for a while; the guideline made that argument unnecessary. Both now carry
   // the same row metrics, and this is what catches one drifting from the other.
   // The repo sidebar's Originals section (repoOriginals) takes the same row
-  // and rule on purpose, and the estate's Programs (2026-11-18) the same row
-  // without the rule, so the count is four: two project lists, it and them.
+  // and rule on purpose. Programs has a compact row for its inline plot buttons.
   const rows = [...page.matchAll(
     /class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1\.5 text-base text-left transition-colors/g)];
-  assert.equal(rows.length, 4, 'the project lists, the Originals list and the Programs list no longer share their row size');
+  assert.equal(rows.length, 3, 'the project lists and the Originals list no longer share their row size');
   const blocks = [...page.matchAll(/flex flex-col gap-0\.5 ml-4 pl-2 border-l border-base-300/g)];
   assert.equal(blocks.length, 3, 'the project blocks and the Originals block no longer share their guideline and gap');
   // The negative margin is gone with the size difference that needed it: at
@@ -1111,9 +1110,17 @@ test('the markup wires the project mark to the switcher', () => {
 });
 
 // ── The sidebar's Programs, and the program mark's switcher ─────────────────
-// Programs sit after the repos and their projects (2026-11-18), read through
-// window.Programs (lib/alpineComponents/program.js) as the Map's list and the
-// Program view read them. Every program is declared in web-tools-private
+test('programs keep their plot buttons in the row without a disclosure or a charter fetch', () => {
+  const row = page.slice(page.indexOf(':data-sidebar-program="p.name"'), page.indexOf('class="border-t border-base-200"', page.indexOf(':data-sidebar-program="p.name"')));
+  assert.match(row, /h-7 pl-1 text-base/, 'compact row with full-size text');
+  assert.match(row, /x-for="plot in \(p.charter \? p.areas : \[\]\)"/);
+  assert.match(row, /Programs\.areaIcon\(p, plot.name, plot\)/, 'same icon as the plot tile');
+  assert.match(row, /:data-title-tip="plot.name" :aria-label="plot.name"/);
+  assert.match(row, /sidebarProgramGo\(p.name, plot.name\)/);
+  assert.doesNotMatch(row, /aria-expanded|readPlots|sidebarPlotName/);
+});
+// The sidebar and Program view both read window.Programs
+// (lib/alpineComponents/program.js). Every program is declared in web-tools-private
 // (Programs.HOME), which is private, so signed out the list is empty.
 const withPrograms = (win) => new Function('window', 'document',
   readFileSync(path.join(repoRoot, 'lib/alpineComponents/program.js'), 'utf8'))(win, { addEventListener(){} });
