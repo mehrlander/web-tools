@@ -281,6 +281,7 @@ node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,143,driver,,no,no,no
 node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,no,yes
+node/render/scenarios/map-estate-repos.mjs,,node/render/scenarios,88,driver,,no,no,no
 node/render/scenarios/map-growth.mjs,"the Map's Growth tab with its corpus strip: a fixture config cache declaring two repos' growth payloads, so the federated selector renders and GROWTH_REPO switches the framed chart",node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/map-harness.mjs,drive the app's Map view onto the Harness tab with the committed registry served through GH.get,node/render/scenarios,52,driver,,no,no,no
 node/render/scenarios/map-peeves.mjs,,node/render/scenarios,130,driver,,no,no,no

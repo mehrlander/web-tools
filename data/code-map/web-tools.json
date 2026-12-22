@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11077527,
-   "gz": 3223043,
+   "raw": 11080709,
+   "gz": 3224547,
    "files": 223,
-   "cached": 11029691,
+   "cached": 11032870,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12319435,
-   "gz": 3617178,
+   "raw": 12322617,
+   "gz": 3618429,
    "files": 265,
-   "cached": 12270849,
+   "cached": 12274028,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12214,
-   "bytes": 732927,
+   "lines": 12217,
+   "bytes": 733169,
    "tests": 106,
    "reads": [
     "docs/README.md",
@@ -1377,11 +1377,11 @@
    "bundle": {
     "app": {
      "raw": 884915,
-     "gz": 252120
+     "gz": 252118
     },
     "lib": {
      "raw": 884915,
-     "gz": 252120
+     "gz": 252118
     }
    },
    "reads": [
@@ -1798,41 +1798,20 @@
    ]
   },
   {
-   "path": "lib/alpineComponents/map-repos.js",
-   "layer": "component",
-   "family": "alpineComponents/map-repos",
-   "lines": 276,
-   "bytes": 15831,
-   "tests": 0,
-   "bundle": {
-    "app": {
-     "raw": 16394,
-     "gz": 5842
-    },
-    "lib": {
-     "raw": 16394,
-     "gz": 5842
-    }
-   },
-   "reads": [
-    "docs/glossary/senses.csv"
-   ]
-  },
-  {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19112,
-   "bytes": 1317851,
+   "lines": 19107,
+   "bytes": 1317662,
    "tests": 34,
    "bundle": {
     "app": {
-     "raw": 1352679,
-     "gz": 350598
+     "raw": 1352479,
+     "gz": 350603
     },
     "lib": {
-     "raw": 1352679,
-     "gz": 350598
+     "raw": 1352479,
+     "gz": 350603
     }
    },
    "reads": [
@@ -2155,6 +2134,27 @@
    }
   },
   {
+   "path": "lib/alpineComponents/repo-folders.js",
+   "layer": "component",
+   "family": "alpineComponents/repo-folders",
+   "lines": 287,
+   "bytes": 16752,
+   "tests": 9,
+   "bundle": {
+    "app": {
+     "raw": 17355,
+     "gz": 6027
+    },
+    "lib": {
+     "raw": 17355,
+     "gz": 6027
+    }
+   },
+   "reads": [
+    "docs/glossary/senses.csv"
+   ]
+  },
+  {
    "path": "lib/alpineComponents/repo-menu.js",
    "layer": "component",
    "family": "alpineComponents/repo-menu",
@@ -2194,17 +2194,17 @@
    "path": "lib/alpineComponents/repos-view.js",
    "layer": "component",
    "family": "alpineComponents/repos-view",
-   "lines": 1063,
-   "bytes": 67339,
+   "lines": 1087,
+   "bytes": 69690,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 69157,
-     "gz": 19048
+     "raw": 71575,
+     "gz": 19879
     },
     "lib": {
-     "raw": 69157,
-     "gz": 19048
+     "raw": 71575,
+     "gz": 19879
     }
    }
   },
@@ -8259,16 +8259,6 @@
    "head": "lib/alpineComponents/map.js"
   },
   {
-   "key": "alpineComponents/map-repos",
-   "title": "map-repos",
-   "kind": "household",
-   "layer": "component",
-   "files": [
-    "lib/alpineComponents/map-repos.js"
-   ],
-   "head": "lib/alpineComponents/map-repos.js"
-  },
-  {
    "key": "alpineComponents/mention",
    "title": "mention",
    "kind": "household",
@@ -8388,6 +8378,16 @@
     "lib/alpineComponents/repo.js"
    ],
    "head": "lib/alpineComponents/repo.js"
+  },
+  {
+   "key": "alpineComponents/repo-folders",
+   "title": "repo-folders",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/repo-folders.js"
+   ],
+   "head": "lib/alpineComponents/repo-folders.js"
   },
   {
    "key": "alpineComponents/repo-menu",
@@ -10904,11 +10904,6 @@
   },
   {
    "from": "lib/alpineComponents/map.js",
-   "to": "lib/alpineComponents/map-repos.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/records-map.js",
    "kind": "mounts"
   },
@@ -11161,6 +11156,11 @@
    "from": "lib/alpineComponents/repo.js",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/repos-view.js",
+   "to": "lib/alpineComponents/repo-folders.js",
+   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/repos-view.js",
@@ -15155,8 +15155,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11022295,
-    "gz": 3327061,
+    "raw": 11025474,
+    "gz": 3328080,
     "files": 222
    }
   },
@@ -15235,7 +15235,7 @@
    ],
    "bundle": {
     "raw": 5799097,
-    "gz": 1805743,
+    "gz": 1805741,
     "files": 110
    }
   },
@@ -15260,7 +15260,7 @@
    ],
    "bundle": {
     "raw": 5799097,
-    "gz": 1805743,
+    "gz": 1805741,
     "files": 110
    }
   },
@@ -15333,8 +15333,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4770929,
-    "gz": 1441836,
+    "raw": 4774108,
+    "gz": 1442857,
     "files": 92
    }
   },
