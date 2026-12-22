@@ -24,6 +24,9 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py review DRAFT FILE [REPORT] [--local] [--store D]
     doc-hold.py pull <id> [-o FILE] [--store D]
     doc-hold.py review DRAFT --answers [RUN.]cN T[,T] | --kept [RUN.]N WHY | --note TEXT
+    doc-hold.py why DRAFT|<id> N TEXT [N TEXT ...] [--store D]
+      (one line per edit, what that edit does; the reading shows it as the
+      edit's tooltip, and hold refuses a draft of several edits without one)
     doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
                     [--replaces ID[,ID]] [--about TEXT] [--store D]
       (with --replaces, an edit overlapping a replaced hold's edit keeps
@@ -797,6 +800,45 @@ def about_trailer(r):
     return f"\n\nAbout: {about}" if about else ""
 
 
+def unsaid_edits(r):
+    """The numbers of the edits that carry no line of their own (`why`, a note
+    or a proposal), where the hold has several: a single edit is what the
+    hold's summary says."""
+    es = r.get("edits") or []
+    said = lambda e: any(str(x or "").strip() for x in
+                         [e.get("why"), e.get("proposal"), *((n or {}).get("text") for n in e.get("notes") or [])])
+    return [i for i, e in enumerate(es, 1) if not said(e)] if len(es) > 1 else []
+
+
+def cmd_why(argv, store_dir):
+    pairs = argv[3:]
+    if len(pairs) < 2 or len(pairs) % 2:
+        sys.exit("doc-hold: why DRAFT|<id> N TEXT [N TEXT ...]")
+    path = Path(argv[2])
+    store = None if path.is_file() else HoldStore(store_dir)
+    r = json.loads(path.read_text(encoding="utf-8")) if store is None else store.release(argv[2])
+    if not r:
+        sys.exit(f"doc-hold: no draft or hold {argv[2]}")
+    if store and r.get("status") != "held":
+        sys.exit(f"doc-hold: {argv[2]} is {r.get('status')}, not held")
+    edits = r.get("edits") or []
+    for n, text in zip(pairs[::2], pairs[1::2]):
+        if not n.isdigit() or not 1 <= int(n) <= len(edits):
+            sys.exit(f"doc-hold: no edit {n}; {argv[2]} has {len(edits)}")
+        text = " ".join(text.split())
+        if not 0 < len(text) <= 100:
+            sys.exit(f"doc-hold: edit {n}'s line is {len(text)} characters; write 1 to 100")
+        edits[int(n) - 1]["why"] = text
+    if store:
+        r["updated"] = UC.stamp()
+        store.write(store.at(argv[2]), json.dumps(r, indent=2, ensure_ascii=False) + "\n",
+                    f"doc hold {argv[2]}: a line on {len(pairs) // 2} edit(s)" + about_trailer(r))
+    else:
+        path.write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    left = unsaid_edits(r)
+    print(f"{argv[2]}: {len(pairs) // 2} line(s) written" + (f"; none yet on edit(s) {', '.join(map(str, left))}" if left else ""))
+
+
 def cmd_hold(argv, store_dir):
     argv, replaces = UC.flag(argv, "--replaces")
     argv, about = UC.flag(argv, "--about")
@@ -843,6 +885,11 @@ def cmd_hold(argv, store_dir):
                 old[i] = json.loads(existing[i])
             except (KeyError, ValueError):
                 pass
+        # An edit the replaced hold already made keeps the line written on it.
+        for e in r.get("edits") or []:
+            if not e.get("why"):
+                e.update({"why": o["why"] for x in old.values() for o in x.get("edits") or []
+                          if o.get("why") and (o.get("from"), o.get("to")) == (e.get("from"), e.get("to"))})
         own, inherited = MT.inherit(r, old, store.matters())
         if own:
             r = {**r, "matters": (r.get("matters") or []) + own}
@@ -877,6 +924,11 @@ def cmd_hold(argv, store_dir):
     if held:
         t = target_key(r)
         sys.exit(f"doc-hold: {', '.join(held)} already holds {t[0]}:{t[2]}; pass --replaces {','.join(held)}")
+
+    unsaid = unsaid_edits(r)
+    if unsaid:
+        sys.exit(f"doc-hold: say in one line what edit(s) {', '.join(map(str, unsaid))} each do, for the tooltip the "
+                 "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
 
     prev = json.loads(store.read(f"{rid}.json") or "{}")
     r = {
@@ -1620,7 +1672,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -1629,6 +1681,8 @@ def main(argv):
         return cmd_review(argv, store_dir)
     if cmd == "pull":
         return cmd_pull(argv, store_dir)
+    if cmd == "why":
+        return cmd_why(argv, store_dir)
     if cmd == "hold":
         return cmd_hold(argv, store_dir)
     if cmd == "list":
