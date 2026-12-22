@@ -141,6 +141,7 @@
     "code-map": "node node/build/code-map.mjs",
     "components-index": "node node/build/components-index.mjs",
     "floor-anatomy": "node node/build/floor-anatomy.mjs",
+    "view-models": "node node/build/view-models.mjs",
     "ui-units": "node node/ui-units.mjs",
     "ui-shots": "node node/build/ui-shots.mjs",
     "component-shots": "node node/build/component-shots.mjs",
