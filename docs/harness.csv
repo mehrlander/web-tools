@@ -49,6 +49,7 @@ node/build/registries-reach.mjs,"stamp renders_in into docs/registries.csv: the 
 node/build/repo-pages-shots.mjs,regenerate pages-gallery thumbnails for another repo's pages catalog,node/build,187,argv,node/README.md,no,yes,yes
 node/build/sample-workbook.mjs,,node/build,436,npm:sample-workbook,,yes,yes,yes
 node/build/shot-store.mjs,,node/build,37,imported,node/build/component-shots.mjs;node/build/pages-index.mjs;node/build/pages-shots.mjs;node/render/measure.mjs;node/test/,no,no,yes
+node/build/skill-flows.mjs,,node/build,208,npm:skill-flows,node/build/commit-rules.mjs,yes,no,yes
 node/build/tests-index.mjs,"restamp the derived half of docs/tests.csv, the test registry",node/build,265,npm:tests-index,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/tools-index.mjs,restamp the derived half of this registry,node/build,441,npm:tools-index,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/toss-inline.mjs,,node/build,151,npm:toss-inline,node/build/commit-rules.mjs,yes,no,yes
