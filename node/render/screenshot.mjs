@@ -5,11 +5,17 @@
 //   node node/render/screenshot.mjs <page-path> [--build] [--ref <ref>]
 //       [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]
 //       [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]
-//       [--eval <js>] [--measure]
+//       [--eval <js>] [--measure] [--clip <selector>]
 //
 // --eval runs a JS expression in the page after --script and before the shot,
 // and prints its result as `eval: <json>`, as home's tools/screenshot.mjs does,
 // so a caller can learn where something sits in the picture it gets back.
+//
+// --clip shoots one element instead of the window: the first visible match of
+// the selector, whole, even where it runs past the window. It prints
+// `clip: <box json>`, or `clip: none` and writes no PNG when nothing visible
+// matches, so a caller can tell a missing element from a picture of it
+// (node/build/diagram-shots.mjs shoots each [data-diagram] this way).
 //
 // The page is served from the on-disk working tree over loopback; every external
 // request is intercepted and resolved by node/render/cdn.mjs — own code (entry.js
@@ -55,7 +61,7 @@ import { repoRoot } from '../repo-root.mjs';
 
 
 function parseArgs(argv) {
-  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null };
+  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null, clip: null };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -73,6 +79,7 @@ function parseArgs(argv) {
     else if (a === '--scale') o.scale = +argv[++i];
     else if (a === '--script') o.script = argv[++i];
     else if (a === '--eval') o.eval = argv[++i];
+    else if (a === '--clip') o.clip = argv[++i];
     else rest.push(a);
   }
   o.page = rest[0];
@@ -230,7 +237,16 @@ try {
     log.push(`script ${opts.script}`);
   }
   if (opts.eval) console.log('eval:', JSON.stringify(await page.evaluate(opts.eval)));
-  await page.screenshot({ path: pngPath, fullPage: opts.full });
+  if (opts.clip) {
+    const all = page.locator(opts.clip);
+    let el = null;
+    for (let i = 0, n = await all.count(); i < n && !el; i++) {
+      const b = await all.nth(i).boundingBox().catch(() => null);
+      if (b && b.width >= 8 && b.height >= 8 && await all.nth(i).isVisible()) el = all.nth(i);
+    }
+    if (el) { await el.screenshot({ path: pngPath }); console.log('clip:', JSON.stringify(await el.boundingBox())); }
+    else console.log('clip: none');
+  } else await page.screenshot({ path: pngPath, fullPage: opts.full });
   if (opts.measure) measures = await measure(page, { repoRoot, pagePath: opts.page, pngPath,
     phonePng: pngPath.replace(/\.png$/, '.phone.png') });
 } catch (e) {
