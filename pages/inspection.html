@@ -56,6 +56,7 @@
   await gh.load('kits/gz-payload.js');
   await gh.load('kits/swipe-deck.js');
   await gh.load('kits/title-tip.js');
+  await gh.load('kits/panel-tip.js');
   await gh.load('kits/guide-render.js');
   await gh.load('kits/linked-swiper.js');
   await gh.load('alpineComponents/user-call-form.js');
@@ -628,15 +629,56 @@
     if (!sheets.has(spec)) sheets.set(spec, (async () => { const a = window.RepoAddress.parse(spec); return (await client(a).get(a.path)).text; })());
     return sheets.get(spec);
   };
+  const sheetErr = (r, e) => `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`;
   function openSheet(r) {
     const opts = { count: 1, start: 0, title: r.title, subtitle: 'Voice sheet', icon: 'ph-identification-card', innerClass: 'w-full min-w-0',
       render: (i, slide) => {
         slide.innerHTML = '<span class="loading loading-dots loading-md text-base-content/40"></span>';
         sheetText(r.sheet).then(t => { slide.innerHTML = `<div class="text-lg leading-8">${mdHTML(t)}</div>`; },
-          e => { slide.innerHTML = `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`; });
+          e => { slide.innerHTML = sheetErr(r, e); });
       } };
     const top = swipeDeck.top();
     return top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
+  }
+  // A writer's pill carries one name, the last, unless two writers share it.
+  const lastName = r => r.title.trim().split(/\s+/).pop();
+  const pillName = r => P.runs.some(x => x !== r && lastName(x) === lastName(r)) ? r.title : lastName(r);
+  // The panel a writer's pill drops: who it is, then its voice sheet. One
+  // panel serves every pill; a second tap on the open one's pill closes it.
+  let voiceTip, voiceOf = '';
+  function closeVoice() {
+    if (!voiceTip) return;
+    voiceTip.classList.add('hidden');
+    document.querySelector('[data-pill][aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+    voiceOf = '';
+  }
+  function toggleVoice(btn) {
+    const r = runOf(btn.dataset.pill);
+    if (voiceOf === r.id) return closeVoice();
+    closeVoice();
+    if (!voiceTip) {
+      voiceTip = document.createElement('div');
+      voiceTip.id = 'voice-panel';
+      voiceTip.className = 'hidden fixed z-50 overflow-y-auto overscroll-contain rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';
+      voiceTip.setAttribute('role', 'region');
+      document.body.append(voiceTip);
+      PanelTip.wire(voiceTip, { onClose: closeVoice, except: ['[data-pill]'], stale: 'geometry' });
+    }
+    const g = P.groupOf[r.group];
+    voiceOf = r.id;
+    btn.setAttribute('aria-expanded', 'true');
+    voiceTip.setAttribute('aria-label', r.title);
+    voiceTip.innerHTML = `<p class="flex items-center gap-1.5 font-medium">${g ? groupIcon(g) : ''}${esc(r.title)}</p>
+      <p class="text-sm text-base-content/60">${esc([g?.label, r.meta].filter(Boolean).join(' · '))}</p>
+      <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-sm"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
+    voiceTip.classList.remove('hidden');
+    voiceTip.scrollTop = 0;
+    // Under the whole roster, not the pill, so the other pills stay in reach;
+    // the edge clears the FAB's bar along the foot of the page.
+    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, edge: 36, apply: true });
+    const fill = html => { if (voiceOf !== r.id) return; voiceTip.querySelector('[data-sheet]').innerHTML = html; fit(); };
+    fit();
+    sheetText(r.sheet).then(t => fill(mdHTML(t.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^\s*# .*\n/, ''))), e => fill(sheetErr(r, e)));
   }
   // What a drawn card leaves to fill: each version's change container.
   async function hydrate(el) {
@@ -738,7 +780,7 @@
       ${box}${steps}${para}${slip}${arrow(186, 82, 9, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
   }
   // A text lineup's background, over the list behind its own button: the
-  // diagram, the roster (each name opens its voice sheet) and the prompt.
+  // diagram, the roster (each name drops its writer's panel) and the prompt.
   function paintMethod() {
     const el = $('method');
     if (!el || !TEXTLINE) return;
@@ -747,8 +789,8 @@
     el.classList.toggle('grid', HOW);
     if (!HOW || el.childElementCount) return;
     el.innerHTML = `${cascadeHTML(P.method) || methodHTML(P.method)}<div class="flex min-w-0 flex-col gap-2">
-      <div class="flex flex-wrap gap-1" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(r.title)}`;
-        return r.sheet ? `<button type="button" data-voice="${esc(r.id)}" class="btn btn-xs pointer-coarse:btn-sm gap-1 border-base-300 bg-base-100 font-normal">${inner}</button>` : `<span class="flex items-center gap-1 px-2 text-sm">${inner}</span>`; }).join('')}</div>
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
+        return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs pointer-coarse:btn-sm gap-1 border-base-300 bg-base-100 font-normal aria-expanded:border-primary aria-expanded:text-primary">${inner}</button>` : `<span class="flex items-center gap-1 px-2 text-sm">${inner}</span>`; }).join('')}</div>
       ${mdBlocksHTML(rest)}</div>`;
   }
   // A picture whole in the room it has, on white; a tap opens it full size.
@@ -1102,6 +1144,8 @@
       if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
       const vo = e.target.closest('[data-voice]');
       if (vo) return openSheet(runOf(vo.dataset.voice));
+      const pill = e.target.closest('[data-pill]');
+      if (pill) return toggleVoice(pill);
       if (e.target.closest('[data-how]')) { HOW = !HOW; paintFilter(); return; }
       const rd = e.target.closest('[data-read]');
       if (rd) { READ = +rd.dataset.read; paintFilter(); redrawLineup(); return; }

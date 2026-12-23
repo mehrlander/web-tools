@@ -14853,6 +14853,12 @@
   .has-\[details\[open\]\]\:z-30:has(:is(details[open])) {
     z-index: 30;
   }
+  .aria-expanded\:border-primary[aria-expanded="true"] {
+    border-color: var(--color-primary);
+  }
+  .aria-expanded\:text-primary[aria-expanded="true"] {
+    color: var(--color-primary);
+  }
   .aria-pressed\:border-blue-600\/35[aria-pressed="true"] {
     border-color: color-mix(in srgb, oklch(54.6% 0.245 262.881) 35%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
