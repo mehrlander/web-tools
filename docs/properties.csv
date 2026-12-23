@@ -447,3 +447,11 @@ floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,va
 floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
 floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
 floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
+tooltips,file,computed,python/build-tooltips.py,value,column,yes,,,locator,the file the tooltip is written in
+tooltips,line,computed,python/build-tooltips.py,value,column,yes,,,value,"the line its attribute, assignment or call starts on"
+tooltips,mechanism,computed,python/build-tooltips.py,value,column,yes,,,label,"how the tooltip reaches the reader: title-tip, title-tip-lead, title, data-tip, tip-prop (an object property a view hands to a tip) or panel-tip"
+tooltips,form,computed,python/build-tooltips.py,value,column,yes,literal;template;expression,,label,"whether the tooltip's words are fixed, fixed around runtime values, or computed"
+tooltips,text,computed,python/build-tooltips.py,counted,column,yes,,,value,"the fixed words, with each runtime value of a template shown as {…}; blank for an expression"
+tooltips,expression,computed,python/build-tooltips.py,counted,column,yes,,,value,the code that computes a template or an expression; blank for a literal
+tooltips,words,computed,python/build-tooltips.py,counted,column,yes,,,value,the number of words in a literal; blank otherwise
+tooltips,source,computed,python/build-tooltips.py,counted,column,yes,,,locator,"the data cell a tooltip's words come from, as path#column; blank while no data cell is listed"

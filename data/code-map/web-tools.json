@@ -7259,6 +7259,15 @@
    "invocation": "npm:bool-attr-scan"
   },
   {
+   "path": "python/build-tooltips.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 339,
+   "bytes": 13921,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
    "path": "python/build-tree.py",
    "layer": "script",
    "family": "scripts:python",
@@ -7640,8 +7649,8 @@
    "path": "python/text-carriers.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 553,
-   "bytes": 24264,
+   "lines": 554,
+   "bytes": 24348,
    "tests": 2,
    "invocation": "imported"
   },
@@ -9565,6 +9574,7 @@
    "files": [
     "python/blank-icons.py",
     "python/bound-boolean-attrs.py",
+    "python/build-tooltips.py",
     "python/build-tree.py",
     "python/cite.py",
     "python/code-shape.py",

@@ -29,6 +29,7 @@ docs/registries.csv merge=derived-csv
 docs/tests.csv merge=derived-csv
 docs/themes.csv merge=derived-csv
 docs/glossary/stats.csv merge=derived-csv
+docs/tooltips.csv merge=derived-csv
 
 # Authored registries: the driver unions the rows two branches each add, and
 # keeps the row order of whichever branch changed it. That three-way order is

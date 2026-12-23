@@ -75,6 +75,11 @@ test('the h plugin\'s skills match docs/house-policies.md', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'policy-skills --check failed');
 });
 
+test('docs/tooltips.csv matches the tooltips the code writes', () => {
+  const r = spawnSync('python3', ['python/build-tooltips.py', '--check'], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build-tooltips --check failed');
+});
+
 test('skills/peeves/peeves.csv matches lists/peeves.json', () => {
   const r = check(['node/build/peeves-csv.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'peeves-csv --check failed');
