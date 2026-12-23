@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11260419,
-   "gz": 3276571,
+   "raw": 11269256,
+   "gz": 3279512,
    "files": 223,
-   "cached": 11212580,
+   "cached": 11221417,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12502327,
-   "gz": 3670493,
+   "raw": 12511164,
+   "gz": 3673386,
    "files": 265,
-   "cached": 12453738,
+   "cached": 12462575,
    "label": "The whole library's pre-build"
   }
  ],
@@ -762,8 +762,8 @@
    "tests": 34,
    "boot": "prebuild",
    "reach": {
-    "raw": 1994301,
-    "gz": 669384,
+    "raw": 2002468,
+    "gz": 672280,
     "files": 48
    }
   },
@@ -891,8 +891,8 @@
    "tests": 5,
    "boot": "prebuild",
    "reach": {
-    "raw": 1970598,
-    "gz": 659985,
+    "raw": 1978765,
+    "gz": 662881,
     "files": 46
    },
    "reads": [
@@ -987,9 +987,9 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 348,
-   "bytes": 18734,
-   "tests": 11,
+   "lines": 359,
+   "bytes": 19556,
+   "tests": 12,
    "boot": "prebuild",
    "reach": {
     "raw": 492228,
@@ -1059,7 +1059,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 99,
+   "tests": 100,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1447,17 +1447,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13501,
-   "bytes": 866254,
+   "lines": 13512,
+   "bytes": 866913,
    "tests": 51,
    "bundle": {
     "app": {
-     "raw": 884990,
-     "gz": 252141
+     "raw": 885660,
+     "gz": 252318
     },
     "lib": {
-     "raw": 884990,
-     "gz": 252141
+     "raw": 885660,
+     "gz": 252318
     }
    },
    "reads": [
@@ -2405,17 +2405,17 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4119,
-   "bytes": 252809,
-   "tests": 18,
+   "lines": 4142,
+   "bytes": 254366,
+   "tests": 19,
    "bundle": {
     "app": {
-     "raw": 258931,
-     "gz": 74031
+     "raw": 260515,
+     "gz": 74454
     },
     "lib": {
-     "raw": 258931,
-     "gz": 74031
+     "raw": 260515,
+     "gz": 74454
     }
    },
    "reads": [
@@ -2763,7 +2763,7 @@
    "family": "loader",
    "lines": 830,
    "bytes": 41405,
-   "tests": 42
+   "tests": 43
   },
   {
    "path": "lib/gh-auth.js",
@@ -3025,7 +3025,7 @@
    "family": "alpineComponents/fab",
    "lines": 247,
    "bytes": 12422,
-   "tests": 34,
+   "tests": 35,
    "bundle": {
     "app": {
      "raw": 12713,
@@ -4990,7 +4990,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 15221,
@@ -5306,17 +5306,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 102,
-   "bytes": 4886,
-   "tests": 1,
+   "lines": 221,
+   "bytes": 11327,
+   "tests": 4,
    "bundle": {
     "app": {
-     "raw": 5027,
-     "gz": 2170
+     "raw": 11610,
+     "gz": 4643
     },
     "lib": {
-     "raw": 5027,
-     "gz": 2170
+     "raw": 11610,
+     "gz": 4643
     }
    }
   },
@@ -5786,7 +5786,7 @@
    "family": "kits/turn-*",
    "lines": 280,
    "bytes": 14454,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 14794,
@@ -12615,6 +12615,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/session-record.js",
+   "to": "lib/kits/gz-payload.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/sessions-crawl.js",
    "to": "lib/kits/session-record.js",
    "kind": "loads"
@@ -15749,8 +15754,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11205184,
-    "gz": 3380380,
+    "raw": 11214021,
+    "gz": 3383453,
     "files": 222
    }
   },
@@ -15828,8 +15833,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5836469,
-    "gz": 1814558,
+    "raw": 5845306,
+    "gz": 1817631,
     "files": 110
    }
   },
@@ -15853,8 +15858,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5836469,
-    "gz": 1814558,
+    "raw": 5845306,
+    "gz": 1817631,
     "files": 110
    }
   },
