@@ -223,6 +223,15 @@ test('existing page styles are reused, and mentioning a loader does not suppress
   assert.ok(out.includes('lookEquipment("main")'));
 });
 
+test('a plain page on a prebuilt stylesheet gets neither half of the equipment', async () => {
+  const { withLook, styleFetches } = build();
+  const own = PAGE.replace('<head>', '<head><link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />');
+  const out = await withLook(own, 'steps=W10', 'main', true);
+  assert.ok(!out.includes('data-toss-equipment'), 'no compiler or daisyUI sheet over the prebuilt one');
+  assert.deepEqual(styleFetches, []);
+  assert.ok(out.includes('lookEquipment("main")'), 'the walkthrough still boots');
+});
+
 test('the official chunk manifest is read once and stays below the CDN combine address limit', async () => {
   const official = fs.readFileSync(new URL('../../node_modules/daisyui/chunks.css', import.meta.url), 'utf8');
   const { withLook, styleFetches } = build(KITS, official);
