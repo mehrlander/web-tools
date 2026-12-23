@@ -162,3 +162,26 @@ test('a host with a slot in its header gets the head line there, and a later doc
   H.unmark(next);
   host.remove();
 });
+
+test('slides that share one header each draw in the slot they name, and a neighbour does not clear it', async () => {
+  const strip = window.document.createElement('div');
+  strip.innerHTML = '<div data-slots></div>';
+  window.document.body.append(strip);
+  const slide = () => {
+    const el = window.document.createElement('div'), slot = window.document.createElement('span'), box = render();
+    slot.dataset.heldEditsSlot = '';
+    strip.querySelector('[data-slots]').append(slot);
+    el.dataset.heldEditsHost = '';
+    el.__heldSlot = slot;
+    el.append(box);
+    strip.append(el);
+    return { slot, box };
+  };
+  const a = slide(), b = slide();
+  await H.mark(a.box, DOC, { file });
+  await H.mark(b.box, DOC, { file: { ...file, path: 'docs/other.md' } });
+  assert.ok(a.slot.querySelector('[data-held-edits-head]'), 'the first slide keeps its line');
+  assert.equal(b.slot.querySelector('[data-held-edits-head]'), null, 'the second has no held edit');
+  assert.equal(a.box.querySelector('[data-held-edits-head]'), null);
+  strip.remove();
+});

@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11273822,
-   "gz": 3280970,
+   "raw": 11275659,
+   "gz": 3281545,
    "files": 223,
-   "cached": 11225983,
+   "cached": 11227820,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12515730,
-   "gz": 3674794,
+   "raw": 12517567,
+   "gz": 3675363,
    "files": 265,
-   "cached": 12467141,
+   "cached": 12468978,
    "label": "The whole library's pre-build"
   }
  ],
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5558966,
-    "gz": 1785435,
+    "raw": 5559943,
+    "gz": 1785756,
     "files": 126
    },
    "routes": [
@@ -1543,17 +1543,17 @@
    "path": "lib/alpineComponents/file-browser.js",
    "layer": "component",
    "family": "alpineComponents/file-browser",
-   "lines": 326,
-   "bytes": 18962,
+   "lines": 343,
+   "bytes": 19803,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 19465,
-     "gz": 6698
+     "raw": 20325,
+     "gz": 6923
     },
     "lib": {
-     "raw": 19465,
-     "gz": 6698
+     "raw": 20325,
+     "gz": 6923
     }
    },
    "hears": [
@@ -2666,17 +2666,17 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 6565,
-   "bytes": 375302,
+   "lines": 6570,
+   "bytes": 375668,
    "tests": 20,
    "bundle": {
     "app": {
-     "raw": 383534,
-     "gz": 117085
+     "raw": 383907,
+     "gz": 117185
     },
     "lib": {
-     "raw": 383534,
-     "gz": 117085
+     "raw": 383907,
+     "gz": 117185
     }
    },
    "emits": [
@@ -3991,17 +3991,17 @@
    "path": "lib/kits/held-edits.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 420,
-   "bytes": 25739,
+   "lines": 429,
+   "bytes": 26334,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 26308,
-     "gz": 9018
+     "raw": 26912,
+     "gz": 9239
     },
     "lib": {
-     "raw": 26308,
-     "gz": 9018
+     "raw": 26912,
+     "gz": 9239
     }
    }
   },
@@ -15759,8 +15759,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11218587,
-    "gz": 3384898,
+    "raw": 11220424,
+    "gz": 3385444,
     "files": 222
    }
   },
@@ -15795,8 +15795,8 @@
     "lib/alpineComponents/viewer.js"
    ],
    "bundle": {
-    "raw": 2631616,
-    "gz": 858478,
+    "raw": 2633453,
+    "gz": 859024,
     "files": 67
    }
   },
@@ -15823,8 +15823,8 @@
     "lib/kits/text-diff.js"
    ],
    "bundle": {
-    "raw": 3184269,
-    "gz": 1018366,
+    "raw": 3185246,
+    "gz": 1018687,
     "files": 71
    }
   },
@@ -15838,8 +15838,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5848592,
-    "gz": 1818624,
+    "raw": 5849569,
+    "gz": 1818945,
     "files": 110
    }
   },
@@ -15863,8 +15863,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5848592,
-    "gz": 1818624,
+    "raw": 5849569,
+    "gz": 1818945,
     "files": 110
    }
   },
@@ -15937,8 +15937,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4927513,
-    "gz": 1490152,
+    "raw": 4928490,
+    "gz": 1490473,
     "files": 93
    }
   },
@@ -15961,8 +15961,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 3046663,
-    "gz": 970751,
+    "raw": 3047640,
+    "gz": 971072,
     "files": 70
    }
   },
@@ -15997,8 +15997,8 @@
     "lib/kits/user-calls.js"
    ],
    "bundle": {
-    "raw": 2174843,
-    "gz": 707476,
+    "raw": 2175447,
+    "gz": 707697,
     "files": 59
    }
   },
@@ -16018,8 +16018,8 @@
     "docs/docs.csv"
    ],
    "bundle": {
-    "raw": 3035301,
-    "gz": 977819,
+    "raw": 3036278,
+    "gz": 978140,
     "files": 78
    }
   },
@@ -16033,8 +16033,8 @@
     "lib/alpineComponents/inquiry-brief.js"
    ],
    "bundle": {
-    "raw": 2823605,
-    "gz": 914120,
+    "raw": 2824582,
+    "gz": 914441,
     "files": 70
    }
   },
@@ -16098,8 +16098,8 @@
     "lib/kits/page-storage.js"
    ],
    "bundle": {
-    "raw": 2662247,
-    "gz": 865732,
+    "raw": 2663224,
+    "gz": 866053,
     "files": 68
    }
   },
