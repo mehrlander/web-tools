@@ -7739,8 +7739,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 897,
-   "bytes": 44034,
+   "lines": 899,
+   "bytes": 44291,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -7811,8 +7811,8 @@
    "path": "skills/hooks/inquiry-pending.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 121,
-   "bytes": 4705,
+   "lines": 124,
+   "bytes": 4945,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
