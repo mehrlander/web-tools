@@ -11,8 +11,11 @@ compaction, naming each standing session with its emoji and the command that
 turns a name into an id. It prints nothing where no web-tools-private checkout
 is beside the project.
 
-In a cloud session the hook adds at most one more line, by where the session's
-id stands in the declarations. A session that holds a role gets none. A session
+In a cloud session the hook adds one line by where the session's
+id stands in the declarations. A session that holds a role gets the line that
+names the standard prompt, "pass the baton", and the command that answers it,
+`standing-pass.py hand-off`; once it has run that, it gets the line under HANDED
+OFF instead. A session
 in a role's `past` list, the earlier holders standing-pass.py records, gets
 the wind-down line. Any other session gets the line that asks for the title
 check: a script cannot read its session's title, so the model reads it with
@@ -21,6 +24,16 @@ the title is a role's. That check saves its result (TITLE CHECK below), and a
 session it found to have a parent, one another session created, is not asked
 again. The added line is printed only from GitHub's main: a checkout made
 before a pass names an earlier holder.
+
+CORE DOCUMENTS. An entry of `standing` may name a role page, `page`, a path in
+web-tools-private that says what the role is; a program has its charter for
+that, so a `page` on a program is ignored. Either kind may name a core set, `core`, a list of
+what its holder keeps in context. An item of `core` with neither a slash nor a
+dot is a skill of this plugin (html-style). Any other is a path in the entry's
+`repo`, else in web-tools-private, or owner/repo:path in another repository, as
+an entry of `watches` is written. At startup and on resume the hook tells the
+holder to read both, on a line of its own. After a compaction it leaves them to
+standing-core.py, which prints their text.
 
 THE SAVED DECLARATIONS. Each time GitHub's main answers, here at session start
 and in check-in.py's read at a due check-in, the `standing` and `programs` lists
@@ -33,6 +46,13 @@ is as old as the latest of those reads, and goes when the checkout does.
 TITLE CHECK. <temp dir>/standing-title/<session id>.json holds the title and
 parent the model last reported. It goes when the machine's temp directory is
 cleared; the session is then asked once more.
+
+HANDED OFF. When a holder runs `standing-pass.py hand-off`, that file also gets
+`prompt`, the path of the prompt the owner starts the next holder with. Until
+the next holder's take, GitHub's main still names this session, so this mark is
+what tells the two hooks that act on a holder, this one and check-in.py, that it
+has retired. A take or a check run in this session removes it, and where the
+temp directory is cleared first the session is treated as the holder again.
 
     standing-sessions.py <name>            print that session's id, for send_message
     standing-sessions.py --title <name>    the id, then its title on a second line
@@ -55,7 +75,8 @@ import sys
 import time
 import unicodedata
 
-REMOTE = "repos/mehrlander/web-tools-private/contents/.web-tools.json"
+REGISTRY = "mehrlander/web-tools-private"
+REMOTE = f"repos/{REGISTRY}/contents/.web-tools.json"
 HOOK_WAIT = 3    # seconds the hook gives GitHub; hooks.json stops it at 5
 PASS = "standing-pass"    # the stem of the script that gives a role to a session
 
@@ -68,10 +89,20 @@ TAKE = ("Read this session's title, created_at and parent_session_id (get_sessio
         "python3 {script} check --title \"<title>\" --created <created_at> [--parent <parent_session_id>]. "
         "It gives this session a standing role when the title is that role's ({titles}) and the session "
         "has no parent.")
+HOLDER = ("This session holds the standing role {title}. When the owner says to pass the baton, run: "
+          "python3 {script} hand-off, and carry out the steps it prints. "
+          "If its title ends \"- retired <date>\", it has already handed the role off: start no new work for it.")
+HANDED = ("This session has retired from the standing role {title} and gave the owner the prompt that starts the next "
+          "holder, {prompt}; no session has taken the role yet. Start no new work for the role beyond what its scheduled "
+          "tasks ask until the new holder has recreated them. If the owner asks for "
+          "the prompt, give it again. If the owner keeps the role here, set this session's title back to \"{title}\" "
+          "and run: python3 {script} take {name} --title \"{title}\"")
+CORE = ("As the holder of {title}, read these whole now, before other work, unless this conversation still holds "
+        "their full text: {names}.")
 WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "
              "send that session (send_message, session_id {holder}) a brief of work in flight: open pull "
              "requests, held documents, child sessions with their ids, decisions waiting. Tell each child "
-             "session the holder's id. If you have already sent the brief, do not send it again; only forward "
+             "session the holder's id. If you have already sent the brief, or the owner's hand-off prompt carried it, do not send it again; only forward "
              "what your children send. A child's @parent is still this session: while a child is running, "
              "forward what it sends to the holder, and ask not to be archived until the last one finishes. "
              "Disable this session's pending check-in (update_trigger, enabled false) and unsubscribe from "
@@ -86,8 +117,9 @@ def plain(name):
 
 def rows(config):
     """The declared standing sessions: [{name, label, emoji, session, group,
-    since, past}]. `since` is when the holder took the role, or ""; `past` the
-    earlier holders, oldest first, each {session, from, to}."""
+    since, past, page, core, repo}]. `since` is when the holder took the role,
+    or ""; `past` the earlier holders, oldest first, each {session, from, to};
+    the last three are the entry's own, for core_docs()."""
     out = []
     for group in ("standing", "programs"):
         for r in (config.get(group) if isinstance(config, dict) else None) or []:
@@ -96,7 +128,8 @@ def rows(config):
                         if isinstance(p, dict) and p.get("session")]
                 out.append({"name": r["name"], "label": r.get("label") or r["name"],
                             "emoji": r.get("emoji") or "", "session": r["session"], "group": group,
-                            "since": str(r.get("since") or ""), "past": past})
+                            "since": str(r.get("since") or ""), "past": past,
+                            "page": r.get("page"), "core": r.get("core"), "repo": r.get("repo")})
     return out
 
 
@@ -136,6 +169,45 @@ def role(found, session):
         _, _, r, p = max(was, key=lambda w: w[:2])
         return "past", r, p
     return None, None, None
+
+
+def holding(found, session, checked=None):
+    """The row of the role a session holds and has not handed off, or None."""
+    kind, row, _ = role(found, session)
+    return row if kind == "holder" and not (checked or {}).get("prompt") else None
+
+
+def core_docs(entry):
+    """The documents a role's entry names, its page first: [{label, skill,
+    repo, path}], where a skill has its name in `skill` and no repo or path."""
+    def named(value, repo):
+        head, sep, rest = value.partition(":")
+        if sep and head.count("/") == 1:
+            repo, value = head, rest
+        return {"label": f"{repo}:{value}", "skill": "", "repo": repo, "path": value.lstrip("/")}
+    out = []
+    page, core = entry.get("page"), entry.get("core")
+    if isinstance(page, str) and page.strip() and entry.get("group") != "programs":
+        out.append(named(page.strip(), REGISTRY))
+    for item in core if isinstance(core, list) else []:
+        item = item.strip() if isinstance(item, str) else ""
+        if item and "/" not in item and "." not in item:
+            out.append({"label": f"the {item} skill", "skill": item, "repo": "", "path": ""})
+        elif item:
+            out.append(named(item, str(entry.get("repo") or REGISTRY)))
+    return out
+
+
+def core_names(docs):
+    """The documents as a session is told to read them."""
+    return "; ".join(f"the {d['skill']} skill (invoke /portable:{d['skill']})" if d["skill"]
+                     else f"{d['label']} (on main)" for d in docs)
+
+
+def core_line(row):
+    """The instruction to read a role's page and core set, or ""."""
+    docs = core_docs(row)
+    return CORE.format(title=title(row), names=core_names(docs)) if docs else ""
 
 
 def wind_down(row, entry):
@@ -225,7 +297,8 @@ def title_path(environ, session):
 
 
 def title_check(environ, session):
-    """What the session's last title check saved, {title, parent, at}, or {}."""
+    """What the session's last title check saved, {title, parent, at}, with
+    `prompt` where it has handed its role off, or {}."""
     try:
         with open(title_path(environ, session), encoding="utf-8") as fh:
             got = json.load(fh)
@@ -261,21 +334,33 @@ def line(found, script):
 
 
 def added(found, session, script, checked=None):
-    """The second line a cloud session gets, or "" for a holder and for a
-    session whose saved title check, `checked`, found a parent."""
+    """The second line a cloud session gets, or "" for a session that holds no
+    role and whose saved title check, `checked`, found a parent."""
     kind, row, entry = role(found, session)
-    if kind == "holder" or not key(session):
+    if not key(session):
         return ""
+    # The hook prints the other script's command and does not load it; the name is
+    # built from its stem so that node/build/tools-index.mjs, which reads a quoted
+    # .py name beside spec_from_file_location as a load, lists no caller for it.
+    taker = os.path.join(os.path.dirname(script), PASS + ".py")
+    if kind == "holder":
+        prompt = (checked or {}).get("prompt")
+        return (HANDED if prompt else HOLDER).format(title=title(row), name=row["name"], script=taker, prompt=prompt)
     if kind == "past":
         return wind_down(row, entry)
     if (checked or {}).get("parent"):
         return ""
     titles = ", ".join(f"\"{title(r)}\"" for r in found if r["emoji"])
-    # The hook prints the other script's command and does not load it; the name is
-    # built from its stem so that node/build/tools-index.mjs, which reads a quoted
-    # .py name beside spec_from_file_location as a load, lists no caller for it.
-    taker = os.path.join(os.path.dirname(script), PASS + ".py")
     return TAKE.format(titles=titles, script=taker) if titles else ""
+
+
+def started_by():
+    """The SessionStart event's `source` from the hook's payload, or ""."""
+    try:
+        payload = {} if sys.stdin is None or sys.stdin.isatty() else json.load(sys.stdin)
+        return str(payload.get("source") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
 
 
 def main(argv):
@@ -293,6 +378,7 @@ def main(argv):
         print(f"standing-sessions: no standing session is named {name!r}", file=sys.stderr)
         return 2
     try:
+        source = started_by()
         local = archive(os.environ)
         current = live(HOOK_WAIT, local) if local else []
         script = os.path.abspath(__file__)
@@ -301,9 +387,14 @@ def main(argv):
             print(text)
             # Only from GitHub's main: a checkout made before a pass names an earlier holder.
             session = os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
-            more = added(current, session, script, title_check(os.environ, session))
+            checked = title_check(os.environ, session)
+            more = added(current, session, script, checked)
             if more:
                 print(more)
+            held = holding(current, session, checked)
+            core = core_line(held) if held and source != "compact" else ""
+            if core:
+                print(core)
     except Exception:  # a hook never fails into the session
         pass
     return 0

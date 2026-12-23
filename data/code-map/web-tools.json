@@ -2581,7 +2581,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 91,
+   "tests": 92,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -7030,7 +7030,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 285,
+   "tests": 286,
    "invocation": "imported"
   },
   {
@@ -7739,8 +7739,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 886,
-   "bytes": 43091,
+   "lines": 897,
+   "bytes": 44034,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -8006,21 +8006,30 @@
    "invocation": "hook:SessionStart"
   },
   {
+   "path": "skills/hooks/standing-core.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 179,
+   "bytes": 7799,
+   "tests": 2,
+   "invocation": "hook:SessionStart"
+  },
+  {
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 487,
-   "bytes": 23292,
-   "tests": 2,
+   "lines": 637,
+   "bytes": 33135,
+   "tests": 3,
    "invocation": "argv"
   },
   {
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 314,
-   "bytes": 14181,
-   "tests": 3,
+   "lines": 405,
+   "bytes": 19183,
+   "tests": 4,
    "invocation": "hook:SessionStart"
   },
   {
@@ -9692,6 +9701,7 @@
     "skills/hooks/session-dispatch.sh",
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
+    "skills/hooks/standing-core.py",
     "skills/hooks/standing-pass.py",
     "skills/hooks/standing-sessions.py",
     "skills/hooks/stat-cards-guard.sh",
@@ -15412,6 +15422,16 @@
   {
    "from": "skills/hooks/session-detail-caption.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-core.py",
+   "to": "skills/hooks/standing-sessions.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-pass.py",
+   "to": "node/stage-link.mjs",
    "kind": "calls"
   },
   {
