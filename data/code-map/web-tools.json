@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11260089,
-   "gz": 3276457,
+   "raw": 11260419,
+   "gz": 3276571,
    "files": 223,
-   "cached": 11212250,
+   "cached": 11212580,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12501997,
-   "gz": 3670391,
+   "raw": 12502327,
+   "gz": 3670493,
    "files": 265,
-   "cached": 12453408,
+   "cached": 12453738,
    "label": "The whole library's pre-build"
   }
  ],
@@ -176,8 +176,8 @@
    "path": "pages/bench.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 223,
-   "bytes": 10456,
+   "lines": 225,
+   "bytes": 10503,
    "tests": 1,
    "boot": "standalone",
    "reach": {
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3646010,
-    "gz": 1177293,
+    "raw": 3646340,
+    "gz": 1177424,
     "files": 91
    }
   },
@@ -305,8 +305,8 @@
    "path": "pages/delivery.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 473,
-   "bytes": 23298,
+   "lines": 475,
+   "bytes": 23345,
    "tests": 3,
    "boot": "standalone",
    "reach": {
@@ -358,8 +358,8 @@
    "path": "pages/doc-growth.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 296,
-   "bytes": 12931,
+   "lines": 298,
+   "bytes": 12954,
    "tests": 7,
    "boot": "standalone",
    "reach": {
@@ -403,8 +403,8 @@
    "path": "pages/gist-editor.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 242,
-   "bytes": 11076,
+   "lines": 243,
+   "bytes": 11089,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -450,8 +450,8 @@
    "tests": 111,
    "boot": "loader",
    "reach": {
-    "raw": 3583379,
-    "gz": 1156339,
+    "raw": 3583709,
+    "gz": 1156470,
     "files": 85
    }
   },
@@ -487,8 +487,8 @@
    "path": "pages/launcher.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 238,
-   "bytes": 12110,
+   "lines": 240,
+   "bytes": 12155,
    "tests": 1,
    "boot": "standalone",
    "reach": {
@@ -605,8 +605,8 @@
    "path": "pages/pip-steps.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 149,
-   "bytes": 6829,
+   "lines": 151,
+   "bytes": 6876,
    "tests": 0,
    "boot": "standalone",
    "reach": {
@@ -619,8 +619,8 @@
    "path": "pages/pivot-concepts.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 624,
-   "bytes": 44190,
+   "lines": 626,
+   "bytes": 44236,
    "tests": 0,
    "boot": "standalone",
    "reach": {
@@ -633,8 +633,8 @@
    "path": "pages/pivot-table.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 700,
-   "bytes": 33863,
+   "lines": 702,
+   "bytes": 33910,
    "tests": 0,
    "boot": "standalone",
    "reach": {
@@ -689,8 +689,8 @@
    "path": "pages/reception.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 182,
-   "bytes": 10851,
+   "lines": 181,
+   "bytes": 10708,
    "tests": 1,
    "boot": "standalone",
    "reach": {
@@ -771,8 +771,8 @@
    "path": "pages/shortcut-edit.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 425,
-   "bytes": 24643,
+   "lines": 427,
+   "bytes": 24690,
    "tests": 4,
    "boot": "standalone",
    "reach": {
@@ -813,8 +813,8 @@
    "path": "pages/shortcut-run.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 45,
-   "bytes": 1909,
+   "lines": 47,
+   "bytes": 1956,
    "tests": 1,
    "boot": "standalone",
    "reach": {
@@ -949,12 +949,12 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 2156,
-   "bytes": 119477,
+   "bytes": 119479,
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5543740,
-    "gz": 1779668,
+    "raw": 5544070,
+    "gz": 1779799,
     "files": 125
    },
    "routes": [
@@ -973,8 +973,8 @@
    "path": "pages/transform.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 53,
-   "bytes": 2945,
+   "lines": 55,
+   "bytes": 2991,
    "tests": 1,
    "boot": "standalone",
    "reach": {
@@ -2894,17 +2894,17 @@
    "path": "lib/kits/app-css-probe.js",
    "layer": "kit",
    "family": "kits/app-*",
-   "lines": 213,
-   "bytes": 10317,
+   "lines": 218,
+   "bytes": 10642,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10576,
-     "gz": 3917
+     "raw": 10906,
+     "gz": 4048
     },
     "lib": {
-     "raw": 10576,
-     "gz": 3917
+     "raw": 10906,
+     "gz": 4048
     }
    }
   },
@@ -6380,8 +6380,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 79,
-   "bytes": 4498,
+   "lines": 81,
+   "bytes": 4636,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -15739,8 +15739,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11204854,
-    "gz": 3380249,
+    "raw": 11205184,
+    "gz": 3380380,
     "files": 222
    }
   },
