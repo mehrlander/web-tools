@@ -53,5 +53,11 @@ export default async (page) => {
   const before = await picked();
   await page.click(`[data-docs-row="${RECORDS[2].id}"] [data-docs-delta]`);
   await page.waitForTimeout(700);
-  console.log('docs-held-net: ' + JSON.stringify({ heads, before, after: await picked(), url: page.url().split('?')[1] }));
+  // The tip on a row's name, as a hover opens it: a repository's mark, then the path.
+  const tip = await page.evaluate((id) => {
+    window.TitleTip.open(`[data-docs-row="${id}"] [data-part="title"]`);
+    const t = document.getElementById('wt-title-tip'), m = t.querySelector('.wt-title-tip-repo');
+    return { text: t.textContent, mark: m?.innerHTML.slice(0, 80), w: m && Math.round(m.getBoundingClientRect().width) };
+  }, RECORDS[0].id);
+  console.log('docs-held-net: ' + JSON.stringify({ heads, before, after: await picked(), tip, url: page.url().split('?')[1] }));
 };
