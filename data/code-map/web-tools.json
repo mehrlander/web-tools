@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11336070,
-   "gz": 3297740,
+   "raw": 11337533,
+   "gz": 3298388,
    "files": 226,
-   "cached": 11288171,
+   "cached": 11289634,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12574277,
-   "gz": 3690129,
+   "raw": 12575740,
+   "gz": 3690785,
    "files": 267,
-   "cached": 12525628,
+   "cached": 12527091,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4652657,
-    "gz": 1494353,
+    "raw": 4654120,
+    "gz": 1494839,
     "files": 111
    }
   },
@@ -450,8 +450,8 @@
    "tests": 112,
    "boot": "loader",
    "reach": {
-    "raw": 4600353,
-    "gz": 1477361,
+    "raw": 4601816,
+    "gz": 1477847,
     "files": 106
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5618964,
-    "gz": 1801712,
+    "raw": 5620427,
+    "gz": 1802198,
     "files": 128
    },
    "routes": [
@@ -1630,17 +1630,17 @@
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 400,
-   "bytes": 30931,
+   "lines": 411,
+   "bytes": 31629,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 31807,
-     "gz": 9059
+     "raw": 32516,
+     "gz": 9289
     },
     "lib": {
-     "raw": 31807,
-     "gz": 9059
+     "raw": 32516,
+     "gz": 9289
     }
    }
   },
@@ -4322,17 +4322,17 @@
    "path": "lib/kits/matter-docket.js",
    "layer": "kit",
    "family": "alpineComponents/floor-matters",
-   "lines": 147,
-   "bytes": 7928,
+   "lines": 159,
+   "bytes": 8668,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 8113,
-     "gz": 3078
+     "raw": 8867,
+     "gz": 3334
     },
     "lib": {
-     "raw": 8113,
-     "gz": 3078
+     "raw": 8867,
+     "gz": 3334
     }
    },
    "reads": [
@@ -15838,8 +15838,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11280775,
-    "gz": 3402520,
+    "raw": 11282238,
+    "gz": 3403006,
     "files": 225
    }
   },

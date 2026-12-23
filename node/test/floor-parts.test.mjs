@@ -139,6 +139,30 @@ test('a docket row copies a reference to its held edits without showing the matt
   } finally { window.copy = wasCopy; delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
 });
 
+// A box (matters whose edits sit in one held release) says what they share,
+// not that they land together: its link mark's tip names the documents.
+test('a box of matters names the documents they share in its tip', async () => {
+  const { host, d } = await mount();
+  const wasGH = window.GH;
+  try {
+    window.Matters = { list: async () => [
+        { id: 'm1', title: 'One', why: 'W', status: 'open', updated: '2026-12-15', releases: [{ id: 'r-a', edits: [1] }] },
+        { id: 'm2', title: 'Two', why: 'W', status: 'open', updated: '2026-12-14', releases: [{ id: 'r-a', edits: [2] }] }],
+      href: () => '#docs', page: () => '#page', edits: (m, rid) => m.releases.find((x) => x.id === rid)?.edits ?? null };
+    window.GH = class { async get() { return { text: '' }; } };
+    window.DocReleases = { list: async () => [{ id: 'r-a', status: 'held', file: 'mehrlander/web-tools:skills/find-session/SKILL.md' }], href: (r) => '#rel=' + r.id };
+    window.WordCounts = { edits: () => [{ edit: 1, added: 1, removed: 0 }, { edit: 2, added: 1, removed: 0 }] };
+    window.MatterDocket.clear();
+    d._savedToken = () => 'token';
+    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(4);
+    const mark = host.querySelector('[data-fab-matter-group] [data-fab-matter-holds]');
+    assert.ok(mark, 'the two matters sit in one box');
+    assert.equal(mark.getAttribute('data-title-tip'), '2 matters have edits held on the same document: find-session');
+    const part = Alpine.$data(host.querySelector('[data-fab-floor-part="matters"]'));
+    assert.equal(part.mattersBoxTip({ items: [1, 2], shared: [1, 2, 3, 4], docs: ['a', 'b', 'c', 'd'] }), '2 matters have edits held on the same documents: 4 documents', 'a count past three names');
+  } finally { delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
+});
+
 test('a page that cannot load the file says so in the box', async () => {
   const { host, d } = await mount();
   const was = window.__floorParts.matters;
