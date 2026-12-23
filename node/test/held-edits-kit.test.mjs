@@ -130,10 +130,35 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     const r = await H.mark(box, DOC, { file, call: 'rel-x', record: rel });
     assert.equal(r.count, 1);
     const head = box.querySelector('[data-held-edits-head]');
-    assert.match(head.textContent, /1 held edit.*in doc-releases\//);
+    assert.equal(head.querySelector('[data-held-count]').getAttribute('aria-label'), '1 held edit in doc-releases/');
     assert.equal(head.querySelector('a').getAttribute('href'), '?view=docs&item=rel-x');
   } finally {
     window.DocReleases = RELEASES;
     box.remove();
   }
+});
+
+test('a host with a slot in its header gets the head line there, and a later document clears it', async () => {
+  const host = window.document.createElement('div');
+  host.dataset.heldEditsHost = '';
+  host.innerHTML = '<div><span data-held-edits-slot></span></div>';
+  window.document.body.append(host);
+  const slot = host.querySelector('[data-held-edits-slot]');
+  const box = render();
+  host.append(box);
+  await H.mark(box, DOC, { file });
+  assert.ok(slot.querySelector('[data-held-edits-head]'), 'the head line is in the slot');
+  assert.equal(box.querySelector('[data-held-edits-head]'), null, 'and not on the document');
+  assert.equal(slot.querySelectorAll('[data-held-call]').length, 2, 'one cluster per call');
+  box.querySelector('[data-held-edit="c1-a:0"] [data-act="confirmed"]').click();
+  assert.equal(slot.querySelector('[data-held-call="c1-a"] [data-held-tally="confirmed"]').textContent, '1');
+  H.forget(CALLS[0]);
+  // The next document the host reads has no held edit: its mark clears the slot.
+  box.remove();
+  const next = render();
+  host.append(next);
+  await H.mark(next, DOC, { file: { ...file, path: 'docs/other.md' } });
+  assert.equal(slot.querySelector('[data-held-edits-head]'), null);
+  H.unmark(next);
+  host.remove();
 });
