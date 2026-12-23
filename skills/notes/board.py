@@ -196,7 +196,11 @@ def line(it):
 # checkout. A push that loses a race starts again from the new tip.
 
 def git(repo, *args, check=True, input=None):
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", input=input)
+    # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object or
+    # mktree; the output is decoded as text mode would, line endings included.
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True,
+                       input=None if input is None else input.encode("utf-8"))
+    r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
     if check and r.returncode:
         raise SystemExit(f"board.py: git {' '.join(args)} failed: {r.stderr.strip()[:300]}")
     return r

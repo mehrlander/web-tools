@@ -4,6 +4,10 @@
 # files remain binary because text=auto classifies them before applying eol.
 * text=auto eol=lf
 
+# Supplied statute text (data/design/content.csv), kept byte for byte: rcw-full.json
+# arrived with CRLF.
+pages/wsl-sync/rcw/** -text
+
 # Registry CSVs carry columns a deriver writes, so two branches that each add a
 # test or a page collide on numbers neither of them wrote. The merge driver
 # named here reads docs/properties.csv to tell a computed cell from an authored
