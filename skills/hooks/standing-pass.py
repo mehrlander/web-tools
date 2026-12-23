@@ -63,7 +63,7 @@ write to a file. With --brief it composes the hand-off prompt from that file
 (PROMPT below is the fixed part), writes it beside the brief as
 hand-off-<role>-<day>.md, and prints the steps left to the model: renaming its
 own session "<title> - retired <day>", the title take gives a previous holder;
-stopping its check-in and pull request events; giving the owner the prompt with
+stopping its idle prod and pull request events; giving the owner the prompt with
 the settings to start the session with; and disabling its scheduled tasks once
 the new session has recreated them.
 It does not touch the manifest, which names this session as the holder until
@@ -355,13 +355,13 @@ def publish(url, who, edit, message, dry=False, attempts=ATTEMPTS):
 # ── The commands ────────────────────────────────────────────────────────────
 
 def reading(entry, group, ss):
-    """What a new holder reads: what says what the role is, and then its core
-    set, where the entry names one."""
-    page = ss.core_docs({"page": entry.get("page"), "group": group})
-    core = ss.core_docs({"core": entry.get("core"), "repo": entry.get("repo")})
+    """What a new holder reads: what says what the role is, and then the
+    role's standing context, where the entry lists one."""
+    page = ss.context_docs({"page": entry.get("page"), "group": group})
+    context = ss.context_docs({"context": ss.listed_context(entry), "repo": entry.get("repo")})
     return account(entry, group, page) + (
-        f"\nThe role's core set, which its holder keeps in context: {ss.core_names(core)}. "
-        "Read each whole before the first step." if core else "")
+        f"\nThe role's standing context, which its holder keeps loaded: {ss.context_names(context)}. "
+        "Read each whole before the first step." if context else "")
 
 
 def account(entry, group, page):
@@ -509,7 +509,7 @@ This session takes over the standing role {title} from {session}, which has reti
 
 COVERS = ("what the role is doing now and what comes next; open pull requests, each with its state and whether this "
           "session watched it; held documents and user calls, by id; child sessions, each with its id, its job and "
-          "whether it is running; scheduled tasks that fire into this session, other than its own check-in, each with its "
+          "whether it is running; scheduled tasks that fire into this session, other than its own idle prod, each with its "
           "trigger id, prompt and schedule (list_triggers); decisions waiting on the "
           "owner; and what the owner has told this session that no document records")
 
@@ -559,7 +559,7 @@ def hand_off(args, environ, now, out=print):
     out(("After a real hand-off, the" if args.dry_run else "The") + " remaining steps are yours, in this order:")
     for n, step in enumerate((
         f"Rename this session: set_session_title, session_id {session}, title \"{retired}\".",
-        "Disable this session's pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests "
+        "Disable this session's pending idle prod (update_trigger, enabled false) and unsubscribe from its pull requests "
         "(unsubscribe_pr_activity), so the new session can subscribe to them.",
         f"Give the owner the prompt unchanged, to paste as the first message of a session the owner starts. With a "
         f"web-tools checkout, give it as a link that opens it with a Copy button, which this prints when run there: "
@@ -569,7 +569,7 @@ def hand_off(args, environ, now, out=print):
         "id gives them (sources, environment_id, model and effort_level), and list_environments gives the environment's name. "
         "Where it gives no effort, say so and do not guess one.",
         "Leave the scheduled tasks the brief lists running, and carry out what they ask, until the new session reports that "
-        "it has recreated them. Then disable each one here (update_trigger, enabled false). Step 2's check-in is this "
+        "it has recreated them. Then disable each one here (update_trigger, enabled false). Step 2's idle prod is this "
         "session's own and is not recreated.",
         f"Start no other work for the role. {title} stays recorded as this session's until the new session runs take. "
         f"When a child session messages this one after that, forward the message to the holder, whose id this prints: "

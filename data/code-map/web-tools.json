@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11262599,
-   "gz": 3277265,
+   "raw": 11271436,
+   "gz": 3280230,
    "files": 223,
-   "cached": 11214760,
+   "cached": 11223597,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12504507,
-   "gz": 3671186,
+   "raw": 12513344,
+   "gz": 3674095,
    "files": 265,
-   "cached": 12455918,
+   "cached": 12464755,
    "label": "The whole library's pre-build"
   }
  ],
@@ -762,8 +762,8 @@
    "tests": 34,
    "boot": "prebuild",
    "reach": {
-    "raw": 1994301,
-    "gz": 669384,
+    "raw": 2002468,
+    "gz": 672280,
     "files": 48
    }
   },
@@ -891,8 +891,8 @@
    "tests": 5,
    "boot": "prebuild",
    "reach": {
-    "raw": 1970598,
-    "gz": 659985,
+    "raw": 1978765,
+    "gz": 662881,
     "files": 46
    },
    "reads": [
@@ -987,9 +987,9 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 348,
-   "bytes": 18734,
-   "tests": 11,
+   "lines": 359,
+   "bytes": 19556,
+   "tests": 12,
    "boot": "prebuild",
    "reach": {
     "raw": 492228,
@@ -1059,7 +1059,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 99,
+   "tests": 100,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1447,17 +1447,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13501,
-   "bytes": 866254,
+   "lines": 13512,
+   "bytes": 866913,
    "tests": 51,
    "bundle": {
     "app": {
-     "raw": 884990,
-     "gz": 252141
+     "raw": 885660,
+     "gz": 252318
     },
     "lib": {
-     "raw": 884990,
-     "gz": 252141
+     "raw": 885660,
+     "gz": 252318
     }
    },
    "reads": [
@@ -2405,17 +2405,17 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4119,
-   "bytes": 252809,
-   "tests": 18,
+   "lines": 4142,
+   "bytes": 254366,
+   "tests": 19,
    "bundle": {
     "app": {
-     "raw": 258931,
-     "gz": 74031
+     "raw": 260515,
+     "gz": 74454
     },
     "lib": {
-     "raw": 258931,
-     "gz": 74031
+     "raw": 260515,
+     "gz": 74454
     }
    },
    "reads": [
@@ -2763,7 +2763,7 @@
    "family": "loader",
    "lines": 830,
    "bytes": 41405,
-   "tests": 42
+   "tests": 43
   },
   {
    "path": "lib/gh-auth.js",
@@ -3025,7 +3025,7 @@
    "family": "alpineComponents/fab",
    "lines": 247,
    "bytes": 12422,
-   "tests": 34,
+   "tests": 35,
    "bundle": {
     "app": {
      "raw": 12713,
@@ -4990,7 +4990,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 15221,
@@ -5306,17 +5306,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 102,
-   "bytes": 4886,
-   "tests": 1,
+   "lines": 221,
+   "bytes": 11327,
+   "tests": 4,
    "bundle": {
     "app": {
-     "raw": 5027,
-     "gz": 2170
+     "raw": 11610,
+     "gz": 4643
     },
     "lib": {
-     "raw": 5027,
-     "gz": 2170
+     "raw": 11610,
+     "gz": 4643
     }
    }
   },
@@ -5786,7 +5786,7 @@
    "family": "kits/turn-*",
    "lines": 280,
    "bytes": 14454,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 14794,
@@ -7736,15 +7736,6 @@
    "invocation": "imported"
   },
   {
-   "path": "skills/hooks/check-in.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 897,
-   "bytes": 44034,
-   "tests": 4,
-   "invocation": "hook:UserPromptSubmit"
-  },
-  {
    "path": "skills/hooks/commit-consent.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
@@ -7808,11 +7799,20 @@
    "invocation": "hook:PreToolUse"
   },
   {
+   "path": "skills/hooks/idle-prod.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 825,
+   "bytes": 40801,
+   "tests": 4,
+   "invocation": "hook:UserPromptSubmit"
+  },
+  {
    "path": "skills/hooks/inquiry-pending.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 121,
-   "bytes": 4705,
+   "lines": 124,
+   "bytes": 4945,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
@@ -7955,8 +7955,8 @@
    "path": "skills/hooks/send-later-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 72,
-   "bytes": 3595,
+   "lines": 73,
+   "bytes": 3705,
    "tests": 2,
    "invocation": "hook:PreToolUse"
   },
@@ -7974,7 +7974,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 1027,
-   "bytes": 46874,
+   "bytes": 46876,
    "tests": 6,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -8006,20 +8006,29 @@
    "invocation": "hook:SessionStart"
   },
   {
-   "path": "skills/hooks/standing-core.py",
+   "path": "skills/hooks/standing-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 179,
-   "bytes": 7799,
+   "bytes": 7850,
    "tests": 2,
    "invocation": "hook:SessionStart"
+  },
+  {
+   "path": "skills/hooks/standing-core.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 10,
+   "bytes": 453,
+   "tests": 1,
+   "invocation": "argv"
   },
   {
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 640,
-   "bytes": 33336,
+   "bytes": 33387,
    "tests": 3,
    "invocation": "argv"
   },
@@ -8027,8 +8036,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 411,
-   "bytes": 19361,
+   "lines": 419,
+   "bytes": 19803,
    "tests": 4,
    "invocation": "hook:SessionStart"
   },
@@ -8063,8 +8072,8 @@
    "path": "skills/hooks/wake-quiet-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 101,
-   "bytes": 4357,
+   "lines": 102,
+   "bytes": 4400,
    "tests": 2,
    "invocation": "hook:PostToolUse"
   },
@@ -9671,7 +9680,6 @@
     "skills/hooks/account-skills.py",
     "skills/hooks/ask-question-guard.sh",
     "skills/hooks/check-edit-policy.py",
-    "skills/hooks/check-in.py",
     "skills/hooks/commit-consent.py",
     "skills/hooks/context-size-hint.py",
     "skills/hooks/default-files-hint.py",
@@ -9679,6 +9687,7 @@
     "skills/hooks/environment-report.sh",
     "skills/hooks/governing-docs.py",
     "skills/hooks/held-edits.py",
+    "skills/hooks/idle-prod.py",
     "skills/hooks/inquiry-pending.py",
     "skills/hooks/invocation.py",
     "skills/hooks/invoke-default.sh",
@@ -9701,6 +9710,7 @@
     "skills/hooks/session-dispatch.sh",
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
+    "skills/hooks/standing-context.py",
     "skills/hooks/standing-core.py",
     "skills/hooks/standing-pass.py",
     "skills/hooks/standing-sessions.py",
@@ -12605,6 +12615,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/session-record.js",
+   "to": "lib/kits/gz-payload.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/sessions-crawl.js",
    "to": "lib/kits/session-record.js",
    "kind": "loads"
@@ -15365,16 +15380,6 @@
    "kind": "calls"
   },
   {
-   "from": "skills/hooks/check-in.py",
-   "to": "skills/hooks/session-detail-caption.py",
-   "kind": "calls"
-  },
-  {
-   "from": "skills/hooks/check-in.py",
-   "to": "skills/hooks/standing-sessions.py",
-   "kind": "calls"
-  },
-  {
    "from": "skills/hooks/commit-consent.py",
    "to": "skills/hooks/doc-route.py",
    "kind": "calls"
@@ -15397,6 +15402,16 @@
   {
    "from": "skills/hooks/held-edits.py",
    "to": "skills/hooks/doc-route.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/hooks/session-detail-caption.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
   {
@@ -15425,7 +15440,7 @@
    "kind": "calls"
   },
   {
-   "from": "skills/hooks/standing-core.py",
+   "from": "skills/hooks/standing-context.py",
    "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
@@ -15739,8 +15754,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11207364,
-    "gz": 3381051,
+    "raw": 11216201,
+    "gz": 3384124,
     "files": 222
    }
   },
@@ -15818,8 +15833,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5838485,
-    "gz": 1815188,
+    "raw": 5847322,
+    "gz": 1818261,
     "files": 110
    }
   },
@@ -15843,8 +15858,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5838485,
-    "gz": 1815188,
+    "raw": 5847322,
+    "gz": 1818261,
     "files": 110
    }
   },
