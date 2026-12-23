@@ -7424,9 +7424,9 @@
    "path": "python/doc-reads.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 458,
-   "bytes": 20388,
-   "tests": 1,
+   "lines": 589,
+   "bytes": 27391,
+   "tests": 2,
    "invocation": "argv"
   },
   {
