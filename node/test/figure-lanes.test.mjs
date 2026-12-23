@@ -1,9 +1,8 @@
-// Verifies kits/figure-lanes.js, the HTML lanes a program figure is drawn in
-// when its declaration names a `layout` (programs[].figures in web-tools-
-// private's .web-tools.json): the Lenovo jobs in lanes by what starts each
+// Verifies kits/figure-lanes.js, the HTML lanes a declared diagram (`diagrams`
+// in web-tools-private's .web-tools.json) is drawn in: the Lenovo jobs in lanes by what starts each
 // one, the daemon tick's steps numbered in order with daemon rows nested
-// under their schedule, and the session processing figure's lanes in stages
-// with the material and condition on each arrow. Loaded via the bootstrap's
+// under their schedule, and the session processing diagram's lanes in stages
+// with the material and condition on each arrow, each with its compact form. Loaded via the bootstrap's
 // loadKit, so what is tested is what pages run.
 
 import test from 'node:test';
@@ -170,6 +169,61 @@ test('flowHtml: material and conditions on the arrows, links across lanes', () =
   assert.match(html, /data-fig-link="gemini" data-fig-item="step1"/);
 });
 
+// Two sources into the record, which three lanes read; a correction feeds the
+// first of them, that one feeds a fourth, and a fifth has no edge.
+const WIDE = [
+  { id: 'a', stage: 'sources', kind: 'lane', order: '1', label: 'Cloud', starts: 'stop', when: 'each Stop hook' },
+  { id: 'a-step', stage: 'sources', kind: 'step', lane: 'a', call: 'script', label: 'record.py' },
+  { id: 'b', stage: 'sources', kind: 'lane', order: '2', label: 'Local' },
+  { id: 'record', stage: 'record', kind: 'lane', order: '1', label: 'The <record>', icon: 'ph-file-text' },
+  { id: 'record-1', lane: 'record', kind: 'field', label: 'prompts' },
+  ...['topics', 'fix', 'cache', 'questions', 'threads', 'lone'].map((id, i) => ({ id, stage: 'processing', kind: 'lane', order: String(i + 1), label: id, confirmed: id === 'lone' ? 'no' : 'yes' })),
+];
+const WIDE_EDGES = [
+  { from: 'a-step', to: 'record', gate: 'the session idles' }, { from: 'b', to: 'record' },
+  { from: 'record', to: 'topics', gate: 'record changed' }, { from: 'record', to: 'cache' }, { from: 'record', to: 'questions' },
+  { from: 'fix', to: 'topics' }, { from: 'topics', to: 'threads', confirmed: 'no' },
+];
+
+test('flowCompact: a tile per lane in a band per stage, the lanes that cross a stage nearest it', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES), c = L.flowCompact(m);
+  const at = Object.fromEntries(c.tiles.map(t => [t.id, t]));
+  assert.deepEqual(c.lanes.map(l => [l.key, l.n, l.rows]), [['sources', 1, 1], ['record', 2, 1], ['processing', 3, 2]]);
+  assert.equal(c.tiles.length, m.order.length, 'every lane once');
+  assert.deepEqual(['topics', 'cache', 'questions'].map(id => at[id].row), [0, 0, 0], 'the lanes the record feeds stand nearest it');
+  assert.deepEqual(['fix', 'threads', 'lone'].map(id => at[id].row), [1, 1, 1]);
+  assert.equal(at.fix.x, at.topics.x, 'a lane that feeds another stands under it');
+  const boxes = c.tiles.map(t => [t.x, t.y, t.x + t.size, t.y + t.size]);
+  boxes.forEach((p, i) => boxes.slice(i + 1).forEach(q => assert.ok(p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1], 'no two tiles overlap')));
+  assert.ok(c.tiles.every(t => t.x + t.size <= c.w && t.y + t.size <= c.h) && c.w <= 340 && c.h <= 300, 'inside a phone\'s width: ' + c.w + 'x' + c.h);
+  assert.equal(c.arrows.length, 7, 'an arrow per pair of lanes');
+  assert.ok(at.a.gate === '' && at.record.gate === 'the session idles' && at.topics.gate === 'record changed');
+  assert.equal(c.arrows.find(a => a.to === 'threads').dashed, true);
+  assert.equal(at.a.call, 'script', 'a tile\'s engine is its step\'s');
+  // No arrow runs over a tile it does not touch.
+  for (const a of c.arrows) {
+    let x = 0, y = 0; const seg = [];
+    for (const [, k, v] of a.d.matchAll(/([MVH ])(-?[\d.]+)/g)) { const p = [x, y]; if (k === 'M' || k === 'H') x = +v; else y = +v; if (k === 'H' || k === 'V') seg.push([...p, x, y]); }
+    for (const t of c.tiles) if (t.id !== a.from && t.id !== a.to) for (const [x1, y1, x2, y2] of seg)
+      assert.ok(Math.max(x1, x2) < t.x || Math.min(x1, x2) > t.x + t.size || Math.max(y1, y2) < t.y || Math.min(y1, y2) > t.y + t.size, `${a.from} to ${a.to} crosses ${t.id}`);
+  }
+  assert.equal(L.flowCompact(L.flow([], [], STAGES)), null);
+});
+
+test('flowCompactHtml: tiles without words, a tip per tile, the caption names the pick', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES);
+  const none = L.flowCompactHtml(m, {}), picked = L.flowCompactHtml(m, { sel: 'a' });
+  assert.match(none, /data-diagram="program-figure-stages-compact"/);
+  assert.match(none, /Tap a tile/);
+  assert.match(none, /data-title-tip="The &lt;record&gt;"/);
+  assert.match(none, /border-dashed[^>]*>(?:(?!<button).)*<\/button>/, 'an unconfirmed lane is dashed');
+  assert.match(picked, /data-node="a"[^>]*aria-selected="true"/);
+  assert.match(picked, /data-part="compact-caption"[\s\S]*A\. Cloud[\s\S]* · each Stop hook/);
+  const stage = L.flowCompactHtml(m, { sel: 'a', lane: 'record' });
+  assert.match(stage, /data-lane-pick="record"[^>]*aria-pressed="true"/);
+  assert.match(stage, /data-node="a"[^>]*aria-selected="false"/, 'a picked stage takes the caption from the selected lane');
+});
+
 test('flowDetail: a lane card with scripts as links, its arrows and its evidence', () => {
   const d = L.flowDetail('cloud', FLOW, FLOW_EDGES, STAGES);
   assert.equal(d.title, 'A. Cloud sessions');
@@ -191,6 +245,6 @@ test('crossLinks: a shared job links each way; usable needs the layout\'s column
   assert.deepEqual([...L.crossLinks(flow, jobs)].map(([k, v]) => [k, v.fig, v.id]), [['topics', 'gemini', 'step1']]);
   assert.equal(L.crossLinks(jobs, jobs).size, 0);
   assert.ok(L.usable('lanes', JOBS) && L.usable('stages', FLOW));
-  assert.ok(!L.usable('lanes', [{ id: 'a', label: 'A', level: 'turn' }]), 'rows without starts or tick_order fall back to the flow');
+  assert.ok(!L.usable('lanes', [{ id: 'a', label: 'A', level: 'turn' }]), 'rows without starts or tick_order have no lanes to draw');
   assert.ok(!L.usable('', JOBS));
 });

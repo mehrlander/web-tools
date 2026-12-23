@@ -32,7 +32,7 @@ node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds a
 node/build/component-shots.mjs,,node/build,144,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
-node/build/diagram-shots.mjs,,node/build,188,npm:diagram-shots,,yes,no,yes
+node/build/diagram-shots.mjs,,node/build,185,npm:diagram-shots,,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
 node/build/floor-anatomy.mjs,,node/build,90,npm:floor-anatomy,node/build/commit-rules.mjs;node/test/,yes,no,yes
@@ -131,8 +131,7 @@ node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the doc
 node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,87,driver,,no,no,no
 node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no,no,no
-node/render/scenarios/app-map-lenovo.mjs,,node/render/scenarios,66,driver,,no,no,no
-node/render/scenarios/app-program-figure.mjs,,node/render/scenarios,87,driver,,no,no,no
+node/render/scenarios/app-map-lenovo.mjs,,node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/app-switch-open.mjs,,node/render/scenarios,16,driver,,no,no,no
