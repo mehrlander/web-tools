@@ -7777,8 +7777,8 @@
    "path": "skills/hooks/default-files-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 128,
-   "bytes": 5286,
+   "lines": 132,
+   "bytes": 5553,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
