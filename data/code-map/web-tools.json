@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11275659,
-   "gz": 3281545,
-   "files": 223,
-   "cached": 11227820,
+   "raw": 11260674,
+   "gz": 3276818,
+   "files": 224,
+   "cached": 11212776,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12517567,
-   "gz": 3675363,
-   "files": 265,
-   "cached": 12468978,
+   "raw": 12502582,
+   "gz": 3671060,
+   "files": 266,
+   "cached": 12453934,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,9 +71,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11950,
-   "bytes": 714370,
-   "tests": 111,
+   "lines": 11945,
+   "bytes": 714047,
+   "tests": 112,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -447,7 +447,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 111,
+   "tests": 112,
    "boot": "loader",
    "reach": {
     "raw": 3599497,
@@ -1380,6 +1380,24 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/diagram-map.js",
+   "layer": "component",
+   "family": "alpineComponents/diagram-map",
+   "lines": 252,
+   "bytes": 15861,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 16291,
+     "gz": 5724
+    },
+    "lib": {
+     "raw": 16291,
+     "gz": 5724
+    }
+   }
+  },
+  {
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
@@ -1841,17 +1859,17 @@
    "path": "lib/alpineComponents/lenovo-map.js",
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
-   "lines": 255,
-   "bytes": 17927,
+   "lines": 65,
+   "bytes": 4483,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18514,
-     "gz": 5930
+     "raw": 4648,
+     "gz": 1937
     },
     "lib": {
-     "raw": 18514,
-     "gz": 5930
+     "raw": 4648,
+     "gz": 1937
     }
    },
    "reads": [
@@ -1936,17 +1954,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19994,
-   "bytes": 1398015,
-   "tests": 38,
+   "lines": 20011,
+   "bytes": 1399621,
+   "tests": 39,
    "bundle": {
     "app": {
-     "raw": 1434601,
-     "gz": 376024
+     "raw": 1436234,
+     "gz": 376317
     },
     "lib": {
-     "raw": 1434601,
-     "gz": 376024
+     "raw": 1436234,
+     "gz": 376317
     }
    },
    "reads": [
@@ -2046,6 +2064,8 @@
     "programs/background/README.md",
     "programs/background/gemini-edges.csv",
     "programs/background/gemini-jobs.csv",
+    "programs/background/session-flow-edges.csv",
+    "programs/background/session-flow.csv",
     "research/2026-11-22-doc-catalog-codes/catalog-view.json",
     "research/2026-11-22-doc-catalog-codes/first-desks.csv",
     "research/2026-11-22-doc-catalog-codes/group-files.json",
@@ -2174,17 +2194,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 4191,
-   "bytes": 301042,
+   "lines": 3778,
+   "bytes": 275114,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 308498,
-     "gz": 79532
+     "raw": 282000,
+     "gz": 71475
     },
     "lib": {
-     "raw": 308498,
-     "gz": 79532
+     "raw": 282000,
+     "gz": 71475
     }
    },
    "reads": [
@@ -2581,7 +2601,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 92,
+   "tests": 93,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -3387,7 +3407,7 @@
    "family": "shared:both",
    "lines": 68,
    "bytes": 2953,
-   "tests": 69,
+   "tests": 70,
    "bundle": {
     "app": {
      "raw": 3068,
@@ -3768,18 +3788,18 @@
   {
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
-   "family": "shared:app",
-   "lines": 611,
-   "bytes": 48697,
-   "tests": 3,
+   "family": "alpineComponents/diagram-map",
+   "lines": 704,
+   "bytes": 55992,
+   "tests": 2,
    "bundle": {
     "app": {
-     "raw": 49688,
-     "gz": 14160
+     "raw": 57084,
+     "gz": 16151
     },
     "lib": {
-     "raw": 49688,
-     "gz": 14160
+     "raw": 57084,
+     "gz": 16151
     }
    }
   },
@@ -6139,7 +6159,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 85,
+   "tests": 86,
    "bundle": {
     "app": {
      "raw": 10654,
@@ -6452,8 +6472,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 188,
-   "bytes": 12431,
+   "lines": 185,
+   "bytes": 12109,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },
@@ -7030,7 +7050,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 287,
+   "tests": 288,
    "invocation": "imported"
   },
   {
@@ -7146,7 +7166,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 484,
-   "bytes": 28431,
+   "bytes": 28432,
    "tests": 4,
    "invocation": "npm:ui-units"
   },
@@ -8259,6 +8279,17 @@
    "head": "lib/alpineComponents/default-bundle.js"
   },
   {
+   "key": "alpineComponents/diagram-map",
+   "title": "diagram-map",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/diagram-map.js",
+    "lib/kits/figure-lanes.js"
+   ],
+   "head": "lib/alpineComponents/diagram-map.js"
+  },
+  {
    "key": "alpineComponents/docs-held",
    "title": "docs-held",
    "kind": "household",
@@ -9288,7 +9319,6 @@
     "lib/kits/comment-view.js",
     "lib/kits/crawl-runs.js",
     "lib/kits/diagram.js",
-    "lib/kits/figure-lanes.js",
     "lib/kits/findings.js",
     "lib/kits/github-links.js",
     "lib/kits/held-edits.js",
@@ -10295,6 +10325,31 @@
    "kind": "mounts"
   },
   {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/alpineComponents/program.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/figure-lanes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/docs-held.js",
    "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
@@ -11046,23 +11101,8 @@
   },
   {
    "from": "lib/alpineComponents/lenovo-map.js",
-   "to": "lib/alpineComponents/program.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/lenovo-map.js",
-   "to": "lib/kits/csv.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/lenovo-map.js",
-   "to": "lib/kits/diagram.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/lenovo-map.js",
-   "to": "lib/kits/figure-lanes.js",
-   "kind": "loads"
+   "to": "lib/alpineComponents/diagram-map.js",
+   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/lists-view.js",
@@ -11162,6 +11202,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/connections-map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/diagram-map.js",
    "kind": "mounts"
   },
   {
@@ -11331,27 +11376,7 @@
   },
   {
    "from": "lib/alpineComponents/program.js",
-   "to": "lib/kits/diagram.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/program.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/program.js",
-   "to": "lib/kits/figure-lanes.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/inquiry-records.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/program.js",
-   "to": "lib/kits/linked-swiper.js",
    "kind": "loads"
   },
   {
@@ -15759,9 +15784,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11220424,
-    "gz": 3385444,
-    "files": 222
+    "raw": 11205380,
+    "gz": 3381402,
+    "files": 223
    }
   },
   {
@@ -15937,9 +15962,9 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4928490,
-    "gz": 1490473,
-    "files": 93
+    "raw": 4913446,
+    "gz": 1486431,
+    "files": 94
    }
   },
   {
@@ -15961,9 +15986,9 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 3047640,
-    "gz": 971072,
-    "files": 70
+    "raw": 2933305,
+    "gz": 936678,
+    "files": 68
    }
   },
   {
