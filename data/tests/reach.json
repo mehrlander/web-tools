@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "ddae05b4a0b84a988efd2f023c2b057c9a13ade9",
-    "head_sha": "ddae05b4a0b84a988efd2f023c2b057c9a13ade9",
+    "checkout_sha": "975f372d2fd766d07c0d9b5e00042eea9b980238",
+    "head_sha": "975f372d2fd766d07c0d9b5e00042eea9b980238",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-23T19:43:57.058Z",
+  "finished_at": "2026-12-23T19:57:48.855Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
