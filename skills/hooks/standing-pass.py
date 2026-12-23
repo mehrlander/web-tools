@@ -294,8 +294,12 @@ def passed(text, name, session, title, when, ss, created="", override=False):
 # ── The write ───────────────────────────────────────────────────────────────
 
 def git(cwd, *args, check=True, inp=None, env=None):
-    done = subprocess.run(["git", "-C", str(cwd), *args], input=inp, capture_output=True,
-                          encoding="utf-8", timeout=180, env={**os.environ, **(env or {})})
+    # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object;
+    # the output is decoded as text mode would, line endings included.
+    done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True,
+                          input=None if inp is None else inp.encode("utf-8"),
+                          timeout=180, env={**os.environ, **(env or {})})
+    done.stdout, done.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (done.stdout, done.stderr))
     if check and done.returncode != 0:
         raise RuntimeError(f"git {' '.join(args[:2])} failed: {done.stderr.strip()}")
     return done

@@ -2968,7 +2968,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 101,
    "bytes": 6046,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 6173,
@@ -6805,7 +6805,7 @@
    "family": "scripts:node",
    "lines": 25,
    "bytes": 1262,
-   "tests": 13,
+   "tests": 14,
    "invocation": "imported"
   },
   {
@@ -7460,9 +7460,9 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 777,
-   "bytes": 36138,
-   "tests": 5,
+   "lines": 781,
+   "bytes": 36446,
+   "tests": 6,
    "invocation": "imported"
   },
   {
@@ -8027,9 +8027,9 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 640,
-   "bytes": 33387,
-   "tests": 3,
+   "lines": 644,
+   "bytes": 33717,
+   "tests": 4,
    "invocation": "argv"
   },
   {

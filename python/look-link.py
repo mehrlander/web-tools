@@ -450,12 +450,16 @@ def working_branch(cwd="."):
 
 
 def git(repo, *args, env=None, inp=None, check=True):
+    # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object;
+    # the output is decoded as text mode would, line endings included.
     try:
-        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=inp,
-                           encoding="utf-8", timeout=120 if args[0] in ("clone", "fetch", "push") else 30,
+        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True,
+                           input=None if inp is None else inp.encode("utf-8"),
+                           timeout=120 if args[0] in ("clone", "fetch", "push") else 30,
                            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "Never", **(env or {})})
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {args[0]} timed out") from None
+    r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
     if check and r.returncode:
         raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
     return r
