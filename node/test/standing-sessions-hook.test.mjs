@@ -165,7 +165,7 @@ test('an earlier holder of a role is told to wind down, by GitHub\'s main where 
     'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
     'If you have already sent the brief, or the owner\'s hand-off prompt carried it, do not send it again; only forward what your children send. ' +
     'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
-    'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
+    'Disable this session\'s pending idle prod (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
     'Start no new work for the role.');
   // A session that took a role back is its holder again, though `past` still lists it.
   const back = { ...FIXTURE, standing: [{ ...FIXTURE.standing[0], session: 'session_01EarlierBach001' }, FIXTURE.standing[1]] };

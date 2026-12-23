@@ -38,7 +38,7 @@ hook tells the holder to read both, on a line of its own. After a compaction it
 leaves them to standing-context.py, which prints their text.
 
 THE SAVED DECLARATIONS. Each time GitHub's main answers, here at session start
-and in check-in.py's read at a due check-in, the `standing` and `programs` lists
+and in idle-prod.py's read at a due idle prod, the `standing` and `programs` lists
 are saved to .git/standing-declarations.json in the web-tools-private checkout.
 session-detail-caption.py's declarations() and standing-compact-window.py read
 that copy in place of the checkout's .web-tools.json, which stays as old as the
@@ -52,7 +52,7 @@ cleared; the session is then asked once more.
 HANDED OFF. When a holder runs `standing-pass.py hand-off`, that file also gets
 `prompt`, the path of the prompt the owner starts the next holder with. Until
 the next holder's take, GitHub's main still names this session, so this mark is
-what tells the two hooks that act on a holder, this one and check-in.py, that it
+what tells the two hooks that act on a holder, this one and idle-prod.py, that it
 has retired. A take or a check run in this session removes it, and where the
 temp directory is cleared first the session is treated as the holder again.
 
@@ -107,7 +107,7 @@ WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} h
              "session the holder's id. If you have already sent the brief, or the owner's hand-off prompt carried it, do not send it again; only forward "
              "what your children send. A child's @parent is still this session: while a child is running, "
              "forward what it sends to the holder, and ask not to be archived until the last one finishes. "
-             "Disable this session's pending check-in (update_trigger, enabled false) and unsubscribe from "
+             "Disable this session's pending idle prod (update_trigger, enabled false) and unsubscribe from "
              "its pull requests (unsubscribe_pr_activity). Start no new work for the role.")
 
 
@@ -225,10 +225,10 @@ def wind_down(row, entry):
 
 
 def declared(environ, wait):
-    """The rows check-in.py reads: the file WEB_TOOLS_PROGRAMS names where it
+    """The rows idle-prod.py reads: the file WEB_TOOLS_PROGRAMS names where it
     is set, as session-detail-caption.py's declarations() does, else GitHub's
     main within `wait` seconds, else []. The checkout is not read: one made
-    before a pass names an earlier holder, and would end a holder's check-ins.
+    before a pass names an earlier holder, and would end a holder's idle prods.
     What GitHub answers is saved beside the checkout."""
     override = environ.get("WEB_TOOLS_PROGRAMS")
     if override:

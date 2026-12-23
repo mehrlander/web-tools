@@ -7736,15 +7736,6 @@
    "invocation": "imported"
   },
   {
-   "path": "skills/hooks/check-in.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 897,
-   "bytes": 44034,
-   "tests": 4,
-   "invocation": "hook:UserPromptSubmit"
-  },
-  {
    "path": "skills/hooks/commit-consent.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
@@ -7806,6 +7797,15 @@
    "bytes": 14386,
    "tests": 2,
    "invocation": "hook:PreToolUse"
+  },
+  {
+   "path": "skills/hooks/idle-prod.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 823,
+   "bytes": 40544,
+   "tests": 4,
+   "invocation": "hook:UserPromptSubmit"
   },
   {
    "path": "skills/hooks/inquiry-pending.py",
@@ -7955,8 +7955,8 @@
    "path": "skills/hooks/send-later-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 72,
-   "bytes": 3595,
+   "lines": 73,
+   "bytes": 3705,
    "tests": 2,
    "invocation": "hook:PreToolUse"
   },
@@ -7974,7 +7974,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 1027,
-   "bytes": 46874,
+   "bytes": 46876,
    "tests": 6,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -8028,7 +8028,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 640,
-   "bytes": 33383,
+   "bytes": 33387,
    "tests": 3,
    "invocation": "argv"
   },
@@ -8037,7 +8037,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 419,
-   "bytes": 19797,
+   "bytes": 19803,
    "tests": 4,
    "invocation": "hook:SessionStart"
   },
@@ -8072,8 +8072,8 @@
    "path": "skills/hooks/wake-quiet-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 101,
-   "bytes": 4357,
+   "lines": 102,
+   "bytes": 4400,
    "tests": 2,
    "invocation": "hook:PostToolUse"
   },
@@ -9680,7 +9680,6 @@
     "skills/hooks/account-skills.py",
     "skills/hooks/ask-question-guard.sh",
     "skills/hooks/check-edit-policy.py",
-    "skills/hooks/check-in.py",
     "skills/hooks/commit-consent.py",
     "skills/hooks/context-size-hint.py",
     "skills/hooks/default-files-hint.py",
@@ -9688,6 +9687,7 @@
     "skills/hooks/environment-report.sh",
     "skills/hooks/governing-docs.py",
     "skills/hooks/held-edits.py",
+    "skills/hooks/idle-prod.py",
     "skills/hooks/inquiry-pending.py",
     "skills/hooks/invocation.py",
     "skills/hooks/invoke-default.sh",
@@ -15375,16 +15375,6 @@
    "kind": "calls"
   },
   {
-   "from": "skills/hooks/check-in.py",
-   "to": "skills/hooks/session-detail-caption.py",
-   "kind": "calls"
-  },
-  {
-   "from": "skills/hooks/check-in.py",
-   "to": "skills/hooks/standing-sessions.py",
-   "kind": "calls"
-  },
-  {
    "from": "skills/hooks/commit-consent.py",
    "to": "skills/hooks/doc-route.py",
    "kind": "calls"
@@ -15407,6 +15397,16 @@
   {
    "from": "skills/hooks/held-edits.py",
    "to": "skills/hooks/doc-route.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/hooks/session-detail-caption.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
   {
