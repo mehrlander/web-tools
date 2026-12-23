@@ -16,7 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, appendFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, appendFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -820,7 +820,7 @@ test('a due check-in read by an earlier holder of a role ends the practice with 
     assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
       'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
       'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
-      'If you have already sent the brief, do not send it again; only forward what your children send. ' +
+      'If you have already sent the brief, or the owner\'s hand-off prompt carried it, do not send it again; only forward what your children send. ' +
       'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
       'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
       'Start no new work for the role. This check-in is the last for this session: arm no further check-in.');
@@ -829,7 +829,30 @@ test('a due check-in read by an earlier holder of a role ends the practice with 
   } finally { s.done(); }
 });
 
-test('a due check-in read by a holder past seven days carries one reminder line naming the title', () => {
+test('a due check-in read by a holder that handed its role off takes no step, until its successor takes the role', () => {
+  const s = scratch();
+  try {
+    const manifest = path.join(repoRoot, 'node/test/fixtures/standing-manifest.json');
+    const mark = path.join(s.dir, 'standing-title');
+    mkdirSync(mark, { recursive: true });
+    const due = (key, programs = manifest) => {
+      writeFileSync(path.join(mark, `${key}.json`), JSON.stringify({ title: 'x', parent: '', prompt: '/tmp/hand-off.md' }));
+      const env = { CLAUDE_CODE_REMOTE_SESSION_ID: `cse_${key}`, WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir, TMPDIR: s.dir };
+      const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
+        { hook_event_name: 'UserPromptSubmit', prompt: 'Pass the baton.' }, 'true', env);
+      assert.equal(s.sent(quoted(asked)), '');
+      return s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+        tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    };
+    const said = due('01HolderCode0001');
+    assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further check-in\./);
+    assert.doesNotMatch(said, /send_later|reminder/);
+    assert.match(due('01HolderCode0001', path.join(s.dir, 'none.json')), /^This session gave the owner the prompt/, 'nor where the declarations cannot be read');
+    assert.match(due('01EarlierBach001'), /^This session held the standing role/, 'once the role is taken, the wind-down words');
+  } finally { s.done(); }
+});
+
+test('a due check-in read by a holder past seven days carries one reminder line naming the standard prompt', () => {
   const home = scratch();
   try {
     const DAY = 24 * 60 * MIN;
@@ -849,7 +872,7 @@ test('a due check-in read by a holder past seven days carries one reminder line 
           tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
       } finally { s.done(); }
     };
-    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. A fresh session titled “🎼 Bach” takes the role\.»$/;
+    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. Say “pass the baton” here for the prompt that starts its successor\.»$/;
     held(9 * DAY + 60 * MIN);
     const said = due('cse_01HolderBach0001');
     assert.match(said, /^Check-in, first of two\./);
