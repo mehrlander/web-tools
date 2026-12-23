@@ -12,8 +12,10 @@
 // every pages/*.html and dist/web-tools.js, the whole lib/ that a page reaches
 // by import or by the gh.load chain. Its run-time classes (SAFELIST, DERIVED)
 // are the app's, since they live in lib/. daisyUI carries the three themes the
-// pages set on <html> (winter, light, emerald); a page that sets another theme,
-// or none, keeps daisyUI's CDN sheet until the build names its theme.
+// pages set on <html> (winter, light, emerald), with light the default, as on
+// daisyUI's CDN sheet, whose :root is light whatever the device prefers, so a
+// page that sets none draws as it did there. A page that sets another theme
+// keeps daisyUI's CDN sheet until the build names it.
 //
 // The class probe's vocabulary is the app's, dist/app-css.json: it lists
 // Tailwind's and daisyUI's names, which do not depend on the sources scanned.
@@ -32,7 +34,7 @@ import { compile } from 'tailwindcss';
 import { tokens, SAFELIST, derived, input, variants, loadModule, loadStylesheet, rewriteHasClassAttr } from './build-app-css.mjs';
 
 const OUT_CSS = 'dist/pages.css';
-export const THEMES = 'winter --default, light, emerald';
+export const THEMES = 'light --default, winter, emerald';
 export const sources = () => ['dist/web-tools.js',
   ...readdirSync(path.join(repoRoot, 'pages')).filter((f) => f.endsWith('.html')).sort().map((f) => `pages/${f}`)];
 

@@ -64,8 +64,8 @@ CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 link carries, which a /clear does not change. The declarations are read from
 the plugin marketplace's clone of web-tools, which tracks main, so a declaration
 reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
-the tests. standing() below is the lookup, and check-in.py loads it to arm no
-check-in in such a session.
+the tests. standing() below is the lookup, and idle-prod.py loads it to arm no
+idle prod in such a session.
 
 THE SIGN-OFF is read from the session's held doc releases in the archive
 checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
@@ -901,15 +901,28 @@ def elapsed(seconds):
     return f"{hours // 24}{DAY} {hours % 24}{HOUR}"
 
 
-def clock(now, zone=OWNER_TZ):
-    """The time `now` as month/day hour:minute in the owner's zone, or in UTC
-    with a Z when the zone cannot be loaded."""
+def local(now, zone=OWNER_TZ):
+    """The time `now` in the owner's zone and True, or in UTC and False when
+    the zone cannot be loaded."""
     from datetime import datetime, timezone
     try:
         from zoneinfo import ZoneInfo
-        at = datetime.fromtimestamp(now, ZoneInfo(zone))
+        return datetime.fromtimestamp(now, ZoneInfo(zone)), True
     except Exception:
-        at = datetime.fromtimestamp(now, timezone.utc)
+        return datetime.fromtimestamp(now, timezone.utc), False
+
+
+def day(now, zone=OWNER_TZ):
+    """The owner's date at the time `now`, as YYYY-MM-DD; standing-pass.py
+    writes it where the owner reads a date."""
+    return local(now, zone)[0].strftime("%Y-%m-%d")
+
+
+def clock(now, zone=OWNER_TZ):
+    """The time `now` as month/day hour:minute in the owner's zone, or in UTC
+    with a Z when the zone cannot be loaded."""
+    at, zoned = local(now, zone)
+    if not zoned:
         return f"{at.month}/{at.day} {at.hour}:{at.minute:02d}Z"
     marker = "am" if at.hour < 12 else "pm"
     return f"{at.month}/{at.day} {(at.hour + 11) % 12 + 1}:{at.minute:02d}{marker}"

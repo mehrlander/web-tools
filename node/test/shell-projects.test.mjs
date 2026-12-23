@@ -355,8 +355,6 @@ test('the sidebar markup wires the project rows to the shell methods', () => {
     'project rows need a repo-scoped key (two repos may declare the same path)');
   assert.match(page, /@click\.stop="openProjectBoard\(r\.repo, p\)"/,
     'the board button no longer opens through openProjectBoard');
-  assert.match(page, /:href="projectGithubUrl\(r\.repo, p\)"/,
-    'the github button no longer links through projectGithubUrl');
   // The leading glyph came back as each project's OWN icon: it had gone because
   // every row took the same defaulted glyph, which distinguished nothing.
   assert.match(page, /:src="projectIconSrc\(r\.repo, p\)"/, 'an estate project row no longer draws its icon');
@@ -1045,32 +1043,14 @@ test('the outpost view is the Outpost tab in the pane, keyed per workspace and r
 });
 
 
-// ── The README peek on a project's GitHub icon ───────────────────────────────
-// Each project row in the two sidebar lists carries a GitHub icon: the tap
-// opens the folder, the hover shows the README. See kits/source-peek.js for why
-// a folder icon carries a card at all.
-
-test('projectReadmePeek addresses the workspace README, at the browsed ref only for the open repo', () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: 'feat/x', defaultRef: 'main' } });
-  win.SourcePeek = { addr: (repo, ref, path) => repo + (ref ? '@' + ref : '') + ':' + path };
-  assert.equal(shell.projectReadmePeek('mehrlander/home', { path: 'projects/wps' }),
-    'mehrlander/home@feat/x:projects/wps/README.md');
-  // Another repo's row is not being browsed, so its peek takes that repo's
-  // default branch rather than this one's branch name, which need not exist.
-  assert.equal(shell.projectReadmePeek('mehrlander/other', { path: 'projects/a' }),
-    'mehrlander/other:projects/a/README.md');
-  assert.equal(shell.projectReadmePeek('', { path: 'projects/wps' }), null);
-  assert.equal(shell.projectReadmePeek('mehrlander/home', null), null);
-  // No kit, no attribute: the call site binds null rather than a broken card.
-  win.SourcePeek = undefined;
-  assert.equal(shell.projectReadmePeek('mehrlander/home', { path: 'projects/wps' }), null);
-});
-
-test('every project GitHub icon carries the README peek', () => {
-  const icons = page.match(/:href="projectGithubUrl\([^"]*\)"/g) || [];
-  assert.equal(icons.length, 3, 'the two project rows and the program row; the masthead\'s GitHub door is a row of the project switcher');
-  assert.equal((page.match(/:data-peek="projectReadmePeek\([^"]*\)"/g) || []).length, icons.length,
-    'each one peeks, or the README is reachable from some project lists and not others');
+test('sidebar items keep their in-app actions without GitHub shortcuts', () => {
+  const sidebar = page.slice(page.indexOf('<aside '), page.indexOf('</aside>'));
+  assert.match(sidebar, /@click="openPinned\(r\.repo\)"/);
+  assert.match(sidebar, /@click\.stop="rowMenu\(r\.repo, \$event\)"/);
+  assert.match(sidebar, /@click\.stop="openProjectBoard\(\$store\.browser\.repo, p\)"/);
+  assert.match(sidebar, /@click="openPinned\(o\.repo\)"/);
+  assert.match(sidebar, /@click="openFile\(f\.path\)"/);
+  assert.doesNotMatch(sidebar, /ph-github-logo|projectGithubUrl|fileGhUrl|githubUrlFor|rowMenu(?:Hover)?\([^)]*'github'/);
 });
 
 
@@ -1113,6 +1093,9 @@ test('the markup wires the project mark to the switcher', () => {
 test('programs keep their plot buttons in the row without a disclosure or a charter fetch', () => {
   const row = page.slice(page.indexOf(':data-sidebar-program="p.name"'), page.indexOf('class="border-t border-base-200"', page.indexOf(':data-sidebar-program="p.name"')));
   assert.match(row, /h-7 pl-1 text-base/, 'compact row with full-size text');
+  assert.match(row, /grid-cols-\[minmax\(7rem,1fr\)_auto\]/, 'the label fills the space before the plots');
+  assert.match(row, /wt-row-btn min-w-0 h-6/, 'compact plots share the other sidebar actions’ target width');
+  assert.match(row, /ph-duotone text-base/, 'plot icons use the row’s type size');
   assert.match(row, /x-for="plot in \(p.charter \? p.areas : \[\]\)"/);
   assert.match(row, /Programs\.areaIcon\(p, plot.name, plot\)/, 'same icon as the plot tile');
   assert.match(row, /:data-title-tip="plot.name" :aria-label="plot.name"/);

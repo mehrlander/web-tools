@@ -133,7 +133,12 @@ function store(records) {
     });
     return { ...r, reads: reads.length, writes: [...writes], order };
   };
-  return { put, pass, files, tree, unavailable };
+  const reindex = async () => C.reindex({
+    reg, listing: await C.listRecords(reg, S), loadIndex: async () => X, warn: () => {},
+    readFold: async (p) => files[p] || null,
+    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) }; return {}; },
+  });
+  return { put, pass, reindex, files, tree, unavailable };
 }
 
 // ── The fold ───────────────────────────────────────────────────────────────
@@ -415,6 +420,71 @@ test('reindex merges two records that share a short id instead of keeping the la
   assert.deepEqual([...X.search([shard], 'amber')], ['00000000']);
   assert.deepEqual([...X.search([shard], 'indigo')], ['00000000']);
   assert.deepEqual(shard.n, [[2, 0, 10]], 'counts add up across the two records, opening asks included');
+});
+
+// ── Sessions archived out of main ──────────────────────────────────────────
+
+const SHARD_JUL = 'state/sessions-index/2026-07.json';
+const talk = (day, text) => ({ prompts: [{ at: `2026-07-0${day}T01:00:00Z`, text }] });
+
+test('a session archived out of main keeps its search entry, and one on main takes its current entry', async () => {
+  const s = store([record(0, talk(1, 'cobalt orchard')), record(1, talk(2, 'saffron lantern'))]);
+  await s.pass();
+  const was = s.files[SHARD_JUL].doc;
+  s.tree.splice(s.tree.findIndex(e => e.path === recordPath(record(0))), 1);
+  s.put(record(1, talk(2, 'viridian lantern')));
+  const r = await s.pass();
+  assert.equal(r.complete, true, 'only a complete pass prunes');
+  const now = s.files[SHARD_JUL].doc;
+  const [gone, here] = [record(0).short, record(1).short];
+  assert.deepEqual([...X.search([now], 'cobalt orchard')], [gone]);
+  assert.deepEqual(X.readCounts(now)[gone], X.readCounts(was)[gone], 'its counts stand too');
+  assert.deepEqual([...X.search([now], 'viridian')], [here]);
+  assert.deepEqual([...X.search([now], 'saffron')], [], 'the entry of a session on main is replaced');
+  assert.equal(s.files['state/search-reach.json'].doc.lanes.sessions.months['2026-07'].sessions, 2);
+  // Back on main with other words: the record wins over the kept entry.
+  s.put(record(0, talk(1, 'umber orchard')));
+  await s.pass();
+  assert.deepEqual([...X.search([s.files[SHARD_JUL].doc], 'cobalt')], []);
+  assert.deepEqual([...X.search([s.files[SHARD_JUL].doc], 'umber')], [gone]);
+});
+
+test('a session on main still leaves a month before it started', async () => {
+  const s = store([record(0, talk(1, 'cobalt'))]);
+  await s.pass();
+  const june = 'state/sessions-index/2026-06.json';
+  s.files[june] = { doc: X.buildShard({ [record(0).short]: new Set(['stray']), eeeeeeee: new Set(['kept']) },
+    { [record(0).short]: [1, 0, 1], eeeeeeee: [1, 0, 1] }), sha: 'x' };
+  s.put(record(2, { prompts: [{ at: '2026-06-30T23:59:00Z', text: 'early words' }] }));
+  await s.pass();
+  assert.deepEqual([...X.search([s.files[june].doc], 'kept')], ['eeeeeeee']);
+  assert.deepEqual([...X.search([s.files[june].doc], 'stray')], []);
+});
+
+test('reindex keeps what the shard holds for an archived session', async () => {
+  const s = store([record(0, talk(1, 'cobalt orchard')), record(1, talk(2, 'saffron lantern'))]);
+  await s.pass();
+  s.tree.splice(s.tree.findIndex(e => e.path === recordPath(record(0))), 1);
+  s.put(record(1, talk(2, 'viridian lantern')));
+  await s.reindex();
+  const now = s.files[SHARD_JUL].doc;
+  assert.deepEqual([...X.search([now], 'cobalt')], [record(0).short]);
+  assert.deepEqual([...X.search([now], 'saffron')], []);
+  assert.deepEqual([...X.search([now], 'viridian')], [record(1).short]);
+});
+
+test('the reach summary recounts a month whose shard was restored by hand', async () => {
+  const s = store([record(0, talk(1, 'cobalt'))]);
+  await s.pass();
+  const restored = X.buildShard({ ...X.readShard(s.files[SHARD_JUL].doc), eeeeeeee: new Set(['kept']) },
+    { ...X.readCounts(s.files[SHARD_JUL].doc), eeeeeeee: [1, 1, 5] });
+  s.files[SHARD_JUL] = { doc: restored, sha: 'x' };
+  s.tree.push({ path: SHARD_JUL, type: 'blob', sha: 'x', size: X.shardText(restored).length });
+  s.put(record(3, { prompts: [{ at: '2026-08-01T00:00:00Z', text: 'august words' }], opening_ask: '' }));
+  await s.pass();
+  assert.equal(s.files['state/search-reach.json'].doc.lanes.sessions.months['2026-07'].sessions,
+    s.files[SHARD_JUL].doc.docs.length);
+  assert.ok(s.files[SHARD_JUL].doc.docs.includes('eeeeeeee'));
 });
 
 test('the chats lane counts each month once and rereads only a month whose layers moved', async () => {

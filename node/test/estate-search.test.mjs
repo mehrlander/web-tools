@@ -608,6 +608,39 @@ test('sessions: the capped source path supplies the date while topics only enric
   assert.equal(result.hits[0].title, 'Known topic name');
 });
 
+test('sessions: an archived hit is placed from the archive tree, read once and only when needed', async () => {
+  const S = window.RepoSessionsCache, X = window.SessionIndex;
+  const live = 'a'.repeat(8), gone = 'b'.repeat(16), twin = 'cccccccc';
+  const files = (registry) => { FILES = {
+    'state/sessions.json': { rows: [{ id: live, day: '2026-10-02' }], capped: {} },
+    'state/sessions-index/2026-10.json': X.buildShard({ [live]: X.tokens('livingword'), [gone]: X.tokens('archivedword'),
+      [twin]: X.tokens('archivedword') }),
+  }; ES.reset(); return { registry, token: 'tkn', summaries: false }; };
+  const place = (path, sha) => [path, { sha: sha.repeat(40) }];
+  let fail = true, reads = 0;
+  window.SessionRecord = { STORE: REGISTRY, archived: async () => {
+    reads++;
+    if (fail) throw new Error('404');
+    // Two records share the third id, so it names neither.
+    return new Map([place(S.pathOf({ id: gone, day: '2026-10-01' }), 'd'),
+                    place(S.pathOf({ id: twin, day: '2026-10-03' }), 'e'), place(S.pathOf({ id: twin, day: '2026-10-05' }), 'f')]);
+  } };
+  try {
+    let o = files(REGISTRY);
+    assert.equal((await ES.sessions({ ...o, q: 'livingword' })).total, 1);
+    assert.equal(reads, 0, 'a hit the cache places costs no archive read');
+    assert.equal((await ES.sessions({ ...o, q: 'archivedword' })).total, 0, 'an unreadable archive fails no search');
+    fail = false; o = files(REGISTRY);
+    const res = await ES.sessions({ ...o, q: 'archivedword' });
+    assert.deepEqual(JSON.parse(JSON.stringify(res.lightRows)),
+      [{ id: gone, day: '2026-10-01', path: S.pathOf({ id: gone, day: '2026-10-01' }), sha: 'd'.repeat(40), light: true }]);
+    assert.deepEqual([...res.hits.map(h => h.id)], [gone]);
+    assert.equal(res.searched, 3, 'every indexed session was searched');
+    await ES.sessions({ ...o, q: 'archivedword' });
+    assert.equal(reads, 2, 'the tree is read once');
+  } finally { delete window.SessionRecord; }
+});
+
 // ── The chats lane ──────────────────────────────────────────────────────────
 // The sessions lane's opposite number: it matches what a SUMMARY says about a
 // chat rather than what a record quotes, so it reads about 10 MB of monthly

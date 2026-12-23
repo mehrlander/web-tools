@@ -6972,9 +6972,6 @@
   .grid-cols-\[7rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 7rem minmax(0,1fr);
   }
-  .grid-cols-\[7rem_minmax\(0\,1fr\)_auto\] {
-    grid-template-columns: 7rem minmax(0,1fr) auto;
-  }
   .grid-cols-\[auto_1fr\] {
     grid-template-columns: auto 1fr;
   }
@@ -7073,6 +7070,9 @@
   }
   .grid-cols-\[minmax\(0\,min\(var\(--ls-list\,340px\)\,calc\(100\%_-_394px\)\)\)_14px_minmax\(0\,1fr\)\] {
     grid-template-columns: minmax(0,min(var(--ls-list,340px), calc(100% - 394px))) 14px minmax(0,1fr);
+  }
+  .grid-cols-\[minmax\(7rem\,1fr\)_auto\] {
+    grid-template-columns: minmax(7rem,1fr) auto;
   }
   .grid-cols-\[repeat\(7\,6px\)\] {
     grid-template-columns: repeat(7,6px);
