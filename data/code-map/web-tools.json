@@ -7973,9 +7973,9 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1014,
-   "bytes": 46457,
-   "tests": 5,
+   "lines": 1027,
+   "bytes": 46874,
+   "tests": 6,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -8018,8 +8018,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 637,
-   "bytes": 33135,
+   "lines": 640,
+   "bytes": 33336,
    "tests": 3,
    "invocation": "argv"
   },
@@ -8027,8 +8027,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 405,
-   "bytes": 19183,
+   "lines": 411,
+   "bytes": 19361,
    "tests": 4,
    "invocation": "hook:SessionStart"
   },
