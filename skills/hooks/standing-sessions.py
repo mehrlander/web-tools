@@ -313,13 +313,19 @@ def find(found, name):
     return next((r for r in found if want in (plain(r["name"]), plain(r["label"]))), None)
 
 
-def archive(environ):
-    """The web-tools-private checkout, by session-detail-caption.py's search."""
+def caption_module():
+    """session-detail-caption.py, which holds the search for the
+    web-tools-private checkout and the owner's time zone."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py")
     spec = importlib.util.spec_from_file_location("session_detail_caption", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    return mod
+
+
+def archive(environ):
+    """The web-tools-private checkout, by session-detail-caption.py's search."""
+    return caption_module().archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
 def line(found, script):

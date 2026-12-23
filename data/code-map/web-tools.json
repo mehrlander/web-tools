@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11260459,
-   "gz": 3276593,
+   "raw": 11260419,
+   "gz": 3276571,
    "files": 223,
-   "cached": 11212620,
+   "cached": 11212580,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12502367,
-   "gz": 3670516,
+   "raw": 12502327,
+   "gz": 3670493,
    "files": 265,
-   "cached": 12453778,
+   "cached": 12453738,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,8 +71,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12224,
-   "bytes": 734015,
+   "lines": 11950,
+   "bytes": 714370,
    "tests": 111,
    "reads": [
     "docs/README.md",
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3646365,
-    "gz": 1177435,
+    "raw": 3646340,
+    "gz": 1177424,
     "files": 91
    }
   },
@@ -450,8 +450,8 @@
    "tests": 111,
    "boot": "loader",
    "reach": {
-    "raw": 3583734,
-    "gz": 1156481,
+    "raw": 3583709,
+    "gz": 1156470,
     "files": 85
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5544095,
-    "gz": 1779810,
+    "raw": 5544070,
+    "gz": 1779799,
     "files": 125
    },
    "routes": [
@@ -2322,16 +2322,16 @@
    "layer": "component",
    "family": "alpineComponents/repo-menu",
    "lines": 131,
-   "bytes": 8013,
+   "bytes": 7998,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8266,
-     "gz": 3383
+     "raw": 8251,
+     "gz": 3377
     },
     "lib": {
-     "raw": 8266,
-     "gz": 3383
+     "raw": 8251,
+     "gz": 3377
     }
    },
    "emits": [
@@ -3919,17 +3919,17 @@
    "path": "lib/kits/github-links.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 104,
-   "bytes": 5247,
+   "lines": 103,
+   "bytes": 5223,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 5391,
-     "gz": 2171
+     "raw": 5366,
+     "gz": 2160
     },
     "lib": {
-     "raw": 5391,
-     "gz": 2171
+     "raw": 5366,
+     "gz": 2160
     }
    }
   },
@@ -4639,7 +4639,7 @@
    "family": "shared:both",
    "lines": 823,
    "bytes": 41190,
-   "tests": 20,
+   "tests": 19,
    "bundle": {
     "app": {
      "raw": 42178,
@@ -5430,7 +5430,7 @@
    "family": "shared:both",
    "lines": 755,
    "bytes": 40676,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 41602,
@@ -7973,9 +7973,9 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1014,
-   "bytes": 46457,
-   "tests": 5,
+   "lines": 1027,
+   "bytes": 46874,
+   "tests": 6,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -8018,8 +8018,8 @@
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 637,
-   "bytes": 33135,
+   "lines": 640,
+   "bytes": 33336,
    "tests": 3,
    "invocation": "argv"
   },
@@ -8027,8 +8027,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 405,
-   "bytes": 19183,
+   "lines": 411,
+   "bytes": 19361,
    "tests": 4,
    "invocation": "hook:SessionStart"
   },
@@ -15739,8 +15739,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11205224,
-    "gz": 3380397,
+    "raw": 11205184,
+    "gz": 3380380,
     "files": 222
    }
   },
