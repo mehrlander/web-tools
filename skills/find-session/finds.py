@@ -230,7 +230,7 @@ FIND_PATTERNS = [
 ]
 FIND_RE = re.compile("|".join(f"(?:{p})" for p in FIND_PATTERNS), re.I | re.S)
 TRIM = 300
-NOISE = re.compile(r"`?Stop hook|Quiet check-in|\*\*Recap\b", re.I)
+NOISE = re.compile(r"`?Stop hook|Quiet (?:idle prod|check-in)|\*\*Recap\b", re.I)
 ENDED = re.compile(r'"ended":\s*"([^"]+)"')
 
 
@@ -338,7 +338,7 @@ def records(repo, since):
 def answer(prompt, prompts, replies):
     """The session's reply to a prompt: of its replies before the owner's next
     prompt, the longest, since a turn's answer outweighs its progress lines and
-    the Stop-hook and check-in notes that can follow it."""
+    the Stop-hook and idle-prod notes that can follow it."""
     at = prompt["at"]
     nxt = min((p["at"] for p in prompts if p["at"] > at), default="\uffff")
     turn = [str(r.get("text") or "").strip() for r in replies if at < str(r.get("at") or "") < nxt]

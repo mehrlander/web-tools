@@ -1,4 +1,4 @@
-// skills/hooks/check-in.py: the check-in a session schedules for itself shortly
+// skills/hooks/idle-prod.py: the idle prod a session schedules for itself shortly
 // before its prompt cache lapses. One session has run this path live, from
 // 2026-11-14, and the session archive recorded the shapes it reads: the wake's
 // envelope, the ReadNotifications result with the message under its
@@ -6,7 +6,7 @@
 // has no recorded call yet, so its shape here is assumed, and the hook falls
 // back to the time it was given.
 //
-// The rules, arming, moving and the decision on a check-in that was read, are
+// The rules, arming, moving and the decision on an idle prod that was read, are
 // called as functions first, a case for each branch. The rest drives the hook
 // as a subprocess over a scratch transcript, with TMPDIR pointed at the scratch
 // folder so each test keeps its own state file. The hook reads the real clock,
@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const HOOK = path.join(repoRoot, 'skills/hooks/check-in.py');
+const HOOK = path.join(repoRoot, 'skills/hooks/idle-prod.py');
 const GUARD = path.join(repoRoot, 'skills/hooks/send-later-guard.sh');
 const QUIET_HINT = path.join(repoRoot, 'skills/hooks/wake-quiet-hint.sh');
 const HOOKS_JSON = JSON.parse(
@@ -56,25 +56,26 @@ function times(text, ...offsets) {
 }
 
 // ── The texts, as the specification gives them ─────────────────────────────
-const MSG = (id) => `⏱ check-in ${id}. The check-in hook says what to do with this when it is read; if no such instruction follows, end the turn with no text.`;
-const ARM = (id) => `No check-in is pending for this session. Before this reply ends, call the send_later tool with delay_minutes 55 and exactly this message: «${MSG(id)}». Do it once; the check-in hook tracks it from here. If the session has no send_later tool, ignore this.`;
-const MOVE = (trigger, at) => `A check-in is pending for this session, as trigger ${trigger}. Move it to 55 minutes from now: call the update_trigger tool with trigger_id ${trigger} and run_once_at ${at}, sent in the same response as this turn's first other tool call and not in a response of its own. If the turn makes no tool call, skip it.`;
-const DUPLICATE = 'This check-in is a duplicate of one armed later. End the turn with no text.';
-const EARLY = (n, d, id, at) => `This check-in is early: the session's last response was ${n} minutes ago. Call send_later with delay_minutes ${d} and exactly this message: «${MSG(id)}». Then reply with exactly this line, below any reply that other work in this turn calls for, with no caption and no closing state: «Cache check-in fired while we were talking; moved to ${at}.»`;
+const MSG = (id) => `⏱ idle-prod ${id}. The idle-prod hook says what to do with this when it is read; if no such instruction follows, end the turn with no text.`;
+const ARM = (id) => `No idle prod is pending for this session. Before this reply ends, call the send_later tool with delay_minutes 55 and exactly this message: «${MSG(id)}». Do it once; the idle-prod hook tracks it from here. If the session has no send_later tool, ignore this.`;
+const MOVE = (trigger, at) => `An idle prod is pending for this session, as trigger ${trigger}. Move it to 55 minutes from now: call the update_trigger tool with trigger_id ${trigger} and run_once_at ${at}, sent in the same response as this turn's first other tool call and not in a response of its own. If the turn makes no tool call, skip it.`;
+const DUPLICATE = 'This idle prod is a duplicate of one armed later. End the turn with no text.';
+const EARLY = (n, d, id, at) => `This idle prod is early: the session's last response was ${n} minutes ago. Call send_later with delay_minutes ${d} and exactly this message: «${MSG(id)}». Then reply with exactly this line, below any reply that other work in this turn calls for, with no caption and no closing state: «Idle prod fired while we were talking; moved to ${at}.»`;
+const WORK = '2. Check this session\'s open work: the merge state and checks of each pull request it opened, and whether the owner has decided any doc hold or user call it filed. Act on what changed: merge the base into a conflicted pull request, fix a failing check, land a decided hold. Hand a fix that needs more than one further step to a subagent and go on to step 3 without waiting for it. Leave any choice that is the owner\'s. Where nothing changed, do nothing.';
 const FIRST = (n, id, at, then) => [
-  `Check-in, first of two. The session has been idle for ${n} minutes and its prompt cache lapses at 60. This turn is automatic: the owner has not written. Spend at most four model calls on it.`,
-  '1. If the session\'s work is closed (its last reply closed on ⚫, ⚪, 🟣 or 🔴), close the session out now: unsubscribe from every pull request this session is subscribed to, arm no further check-in, and reply with one line saying so. Steps 2 to 4 then do not apply.',
-  '2. Do work that needs no directional commitment, meaning no choice that is the owner\'s to make, such as the tend skill\'s Prod list. Hand anything longer than two calls to a subagent. Where there is no such work, do none.',
-  `3. Arm the second check-in: call send_later with delay_minutes 55 and exactly this message: «${MSG(id)}».`,
-  `4. Reply with exactly this line, with no caption and no closing state: «Quiet check-in at ${at}: the cache is warm, and a recap follows at ${then} if the session stays idle.»`,
+  `Idle prod, first of two. The session has been idle for ${n} minutes and its prompt cache lapses at 60. This turn is automatic: the owner has not written.`,
+  '1. If the session\'s work is closed (its last reply closed on ⚫, ⚪, 🟣 or 🔴), close the session out now: unsubscribe from every pull request this session is subscribed to, arm no further idle prod, and reply with one line saying so. Steps 2 to 4 then do not apply.',
+  WORK,
+  `3. Arm the second idle prod: call send_later with delay_minutes 55 and exactly this message: «${MSG(id)}».`,
+  `4. Reply with exactly this line, with no caption and no closing state, and, where step 2 changed something, one line above it that says what: «Quiet idle prod at ${at}: the cache is warm, and a recap follows at ${then} if the session stays idle.»`,
 ].join('\n');
 const SECOND = [
-  'Check-in, second of two, and the last. The owner has not written since the first. This turn is automatic. Spend at most four model calls on it.',
-  '1. Write a recap for a reader coming back cold: how the session started, what waits on the owner as one question per decision, and where to pick up. Give each question a link to where it is answered or judged: its user call, doc hold, inquiry or pull request, else a look link or a rendered page.',
-  '2. Close the session out: write a pick-up point wherever one is missing, such as an open pull request\'s guide; unsubscribe from every pull request this session is subscribed to; and arm no further check-in.',
-  '3. Close with the caption and one closing state, and say that this is the second and last check-in.',
+  'Idle prod, second of two, and the last. The owner has not written since the first. This turn is automatic.',
+  '1. Write a recap for a reader coming back cold: how the session started and where to pick up. Give each decision that waits on the owner one bullet: the question. Link each document the bullet names where it names it. Close the bullet with a walkthrough 👁️‍🗨️ of the pages that bear on the question, even when that is one page; its intro says what the pages are.',
+  '2. Close the session out: write a pick-up point wherever one is missing, such as an open pull request\'s guide; unsubscribe from every pull request this session is subscribed to; and arm no further idle prod.',
+  '3. Close with the caption and one closing state, and say that this is the second and last idle prod.',
 ].join('\n');
-// The first check-in as the hook wrote it a few seconds ago, its times checked.
+// The first idle prod as the hook wrote it a few seconds ago, its times checked.
 const firstOf = (text, n) => FIRST(n, idOf(text), ...times(text, 0, 55 * MIN));
 const earlyOf = (text, n, d) => EARLY(n, d, idOf(text), ...times(text, d * MIN));
 // The prompts that are not the owner's, as session-detail-caption.py tells them.
@@ -84,13 +85,13 @@ const WAKES = ['<task-notification>\n<task-type>queued-remote-notifications</tas
 
 // The message an instruction quotes, and the id a message carries.
 const quoted = (text) => /«(.*?)»/s.exec(text)[1];
-const idOf = (text) => /⏱ check-in ([\w:-]+)\./.exec(text)[1];
+const idOf = (text) => /⏱ idle-prod ([\w:-]+)\./.exec(text)[1];
 
 // ── The rules, called as functions: one Python process answers the list ────
 function rules(calls) {
   return JSON.parse(execFileSync('python3', ['-c', `
 import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("check_in", sys.argv[1])
+spec = importlib.util.spec_from_file_location("idle_prod", sys.argv[1])
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
 print(json.dumps([getattr(hook, name)(*args) for name, args in json.loads(sys.argv[2])]))
@@ -121,7 +122,7 @@ test('the arming rule: an owner\'s prompt in a cloud session, nothing pending, a
     [true, false, false, false, false, false], 'a cloud session is CLAUDE_CODE_REMOTE=true and nothing else');
 });
 
-test('the decision on a check-in that was read: duplicate, early, first or second', () => {
+test('the decision on an idle prod that was read: duplicate, early, first or second', () => {
   const A = '20261113T100000Z', B = '20261113T105500Z';
   // Read at 12:15pm in the owner's zone.
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
@@ -148,7 +149,7 @@ test('the decision on a check-in that was read: duplicate, early, first or secon
   rules(cases.map(([call]) => call)).forEach((got, i) => {
     assert.deepEqual(got, cases[i][1], cases[i][2]);
     assert.doesNotMatch(got[1], /[{}]/, 'no placeholder is left unfilled');
-    assert.doesNotMatch(got[1], /\bnothing\b/, 'and no instruction leans on the word');
+    assert.doesNotMatch(got[1].replace(WORK, ''), /\bnothing\b/, 'and no instruction but step 2 leans on the word');
   });
   const [[, one]] = rules([decide(A, A, 1, 0)]);
   assert.match(one, /last response was 1 minute ago\. Call send_later with delay_minutes 54 /, 'one minute is singular');
@@ -156,13 +157,13 @@ test('the decision on a check-in that was read: duplicate, early, first or secon
 
   // The supplied lines, word for word as the owner reads them.
   const line = (text) => /«([^«»]*)»$/.exec(text)[1];
-  assert.equal(line(EARLY(20, 35, 'NEW', '12:50pm')), 'Cache check-in fired while we were talking; moved to 12:50pm.');
-  assert.equal(line(first(55)[1]), 'Quiet check-in at 12:15pm: the cache is warm, and a recap follows at 1:10pm if the session stays idle.');
+  assert.equal(line(EARLY(20, 35, 'NEW', '12:50pm')), 'Idle prod fired while we were talking; moved to 12:50pm.');
+  assert.equal(line(first(55)[1]), 'Quiet idle prod at 12:15pm: the cache is warm, and a recap follows at 1:10pm if the session stays idle.');
 
   // Where the caption hook's clock cannot load the zone, the times are UTC with a Z.
   const utc = JSON.parse(execFileSync('python3', ['-c', `
 import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("check_in", sys.argv[1])
+spec = importlib.util.spec_from_file_location("idle_prod", sys.argv[1])
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
 print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
@@ -170,7 +171,7 @@ print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
   assert.equal(utc[1], FIRST(55, 'NEW', '20:15Z', '21:10Z'));
 });
 
-test('the moving rule: a pending check-in whose trigger is known and whose time is still ahead', () => {
+test('the moving rule: a pending idle prod whose trigger is known and whose time is still ahead', () => {
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
   const moving = (trigger, due) => ['moving', [trigger, due, NOW]];
   const [ahead, soon, past, now, none, odd, noTime] = rules([
@@ -230,16 +231,16 @@ const HEAD = '[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated backg
 const header = (origin) => `--- Notification 1 of 1 · id: 6e65590b-e79a-46c6-8ff8-5d76bcfebfcd · origin: ${origin} · queued at: 2026-10-13T00:14:39Z · reached this session 1s before this read ---`;
 const scheduled = (message) => `${header('scheduled trigger (the stored prompt of a routine or task on this account)')}\n${message}\n` +
   '<system-reminder>This task fired at Tue 2026-10-13 00:14:39 UTC. Treat this as the current date and time. ' +
-  'Fired by routine "check-in" (trigger_id: trig_014SNmXPbENApVUhjhYkMZ29).</system-reminder>';
+  'Fired by routine "idle prod" (trigger_id: trig_014SNmXPbENApVUhjhYkMZ29).</system-reminder>';
 const github = (kind) => `${header('GitHub activity on a subscribed PR')}\n<wake reason="external-event" current-time="2026-10-13T00:14:39Z">\n` +
   `  <event source="github" kind="${kind}" from="system" trust="relay">\n    {"pr":"mehrlander/web-tools#1"}\n  </event>\n</wake>`;
 const peer = (text) => `${header('message from another Claude session')}\n${text}`;
 const batch = (...bodies) => `${HEAD}\n\n${bodies.join('\n\n')}\n\n0 notifications remain queued.`;
 
 function scratch() {
-  const dir = mkdtempSync(path.join(tmpdir(), 'check-in-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'idle-prod-'));
   const transcript = path.join(dir, 'session.jsonl');
-  const file = (session = SESSION) => path.join(dir, 'check-in', session);
+  const file = (session = SESSION) => path.join(dir, 'idle-prod', session);
   // `entries` rewrites the transcript whole; null leaves it as it stands. The
   // run is a cloud session's unless `remote` gives the variable another value,
   // or null for unset, whatever machine the suite itself runs on.
@@ -266,7 +267,7 @@ function scratch() {
   // update_trigger moving `trigger` to `at`, with a result in the shape get_trigger describes.
   const moved = (trigger, at, more = {}) => run(null, { hook_event_name: 'PostToolUse', tool_name: UPDATE_TRIGGER[0],
     tool_input: { trigger_id: trigger, run_once_at: at },
-    tool_response: [{ type: 'text', text: JSON.stringify({ trigger: { id: trigger, name: 'check-in', enabled: true,
+    tool_response: [{ type: 'text', text: JSON.stringify({ trigger: { id: trigger, name: 'idle prod', enabled: true,
       run_once_at: at, next_run_at: at, created_at: ago(30 * MIN) } }) }], ...more });
   const read = (entries, result, more = {}) =>
     run(entries, { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications', tool_response: result, ...more });
@@ -308,12 +309,12 @@ test('at an owner\'s prompt it asks for the message, and stops asking once the m
     assert.equal(s.state().latest, id);
     assert.equal(s.state().pending, true);
     assert.equal(s.state().trigger, TRIG, 'and the trigger_id the result gave');
-    assert.match(s.prompt(null, 'And then?'), /^A check-in is pending for this session/, 'one is pending: it is moved, not armed again');
+    assert.match(s.prompt(null, 'And then?'), /^An idle prod is pending for this session/, 'one is pending: it is moved, not armed again');
     assert.equal(s.state().latest, id);
   } finally { s.done(); }
 });
 
-test('at an owner\'s prompt with a check-in pending, it asks for the check-in to be moved 55 minutes on', () => {
+test('at an owner\'s prompt with an idle prod pending, it asks for the idle prod to be moved 55 minutes on', () => {
   const s = scratch();
   try {
     const id = s.armed();
@@ -348,10 +349,10 @@ test('at an owner\'s prompt with a check-in pending, it asks for the check-in to
   } finally { s.done(); }
 });
 
-test('after an update_trigger on the pending check-in, it records when the check-in now fires', () => {
+test('after an update_trigger on the pending idle prod, it records when the idle prod now fires', () => {
   const s = scratch();
   try {
-    // A check-in due in 30 minutes, so that moving it to 55 sets it later.
+    // An idle prod due in 30 minutes, so that moving it to 55 sets it later.
     const id = idOf(quoted(s.prompt([typed('one'), reply(ago(MIN))])));
     assert.equal(s.sent(MSG(id), { tool_response: `{"fire_at":"${ago(-30 * MIN)}","trigger_id":"${TRIG}"}` }), '');
     const was = s.state().due;
@@ -368,7 +369,7 @@ test('after an update_trigger on the pending check-in, it records when the check
     const due = () => s.state().due;
     const later = new Date(Date.now() + 70 * MIN).toISOString().replace(/\.\d+Z$/, 'Z');
     assert.equal(s.moved('trig_01Other', later), '');
-    assert.equal(due(), Date.parse(at) / 1000, 'another trigger is not the check-in');
+    assert.equal(due(), Date.parse(at) / 1000, 'another trigger is not the idle prod');
     assert.equal(s.moved(TRIG, later, { tool_response: { is_error: true, content: 'not found' } }), '');
     assert.equal(due(), Date.parse(at) / 1000, 'a call that failed');
     assert.equal(s.moved(TRIG, later, { agent_id: 'a1' }), '');
@@ -380,9 +381,9 @@ test('after an update_trigger on the pending check-in, it records when the check
     assert.equal(s.moved(TRIG, later, { tool_response: `{"run_once_at":"${at}"}` }), '');
     assert.equal(due(), Date.parse(at) / 1000, 'run_once_at in the result before the one it was given');
 
-    // Once the check-in is read, the trigger is settled with it.
+    // Once the idle prod is read, the trigger is settled with it.
     const first = s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(id))));
-    assert.match(first, /^Check-in, first of two\./);
+    assert.match(first, /^Idle prod, first of two\./);
     assert.equal(s.state().trigger, undefined);
     assert.equal(s.moved(TRIG, later), '');
     assert.equal(s.state().due, undefined, 'and an update_trigger on it afterwards is passed over');
@@ -425,7 +426,7 @@ test('outside a cloud session it does not ask, and everything else it does stays
     assert.equal(asked, ARM(idOf(asked)), 'the same prompt in a cloud session');
 
     // The variable gates the asking alone: a message sent is tracked, a
-    // check-in read is judged, and an owner's prompt still starts the count again.
+    // idle prod read is judged, and an owner's prompt still starts the count again.
     const one = '20261113T100000Z';
     const sending = { hook_event_name: 'PostToolUse', tool_name: SEND_LATER[0], tool_input: { delay_minutes: 55, message: MSG(one) },
       tool_response: `{"fire_at":"${ago(-55 * MIN)}"}` };
@@ -451,9 +452,9 @@ test('it asks again at each prompt until a message is sent, each time under a la
 
     // Only a message that opens as the hook's does is tracked: the mark, an id
     // and its full stop, which is what a read looks for.
-    assert.equal(s.sent('Re-check PR 12, then ⏱ check-in 99999999T999999Z. as before'), '');
-    assert.equal(s.sent('⏱ check-in on PR 12: re-check CI and review threads'), '', 'the mark alone passes the guard and is not a check-in');
-    assert.equal(s.sent('⏱ check-in 29991231T235959Z The check-in hook says'), '', 'the full stop dropped');
+    assert.equal(s.sent('Re-check PR 12, then ⏱ idle-prod 99999999T999999Z. as before'), '');
+    assert.equal(s.sent('⏱ idle-prod on PR 12: re-check CI and review threads'), '', 'the mark alone passes the guard and is not an idle prod');
+    assert.equal(s.sent('⏱ idle-prod 29991231T235959Z The idle-prod hook says'), '', 'the full stop dropped');
     assert.equal(s.sent(undefined), '');
     assert.equal(s.sent(MSG('29991231T235959Z'), { tool_response: { is_error: true, content: 'trigger limit reached' } }), '', 'a send that failed');
     assert.equal(s.sent(MSG('29991231T235959Z'), { agent_id: 'a1' }), '', 'a subagent\'s send');
@@ -461,13 +462,13 @@ test('it asks again at each prompt until a message is sent, each time under a la
     const fourth = idOf(s.prompt(big));
     assert.ok(third < fourth, 'so it still asks');
 
-    assert.equal(s.sent('⏱️ check-in ' + fourth + '. The check-in hook says'), '', 'the mark with a variation selector');
+    assert.equal(s.sent('⏱️ idle-prod ' + fourth + '. The idle-prod hook says'), '', 'the mark with a variation selector');
     assert.equal(s.state().pending, true);
     assert.equal(s.state().latest, fourth);
   } finally { s.done(); }
 });
 
-test('a check-in still unread ten minutes after its time counts as lost', () => {
+test('an idle prod still unread ten minutes after its time counts as lost', () => {
   const s = scratch();
   try {
     const big = [typed('one'), reply(ago(MIN))];
@@ -487,19 +488,19 @@ test('a check-in still unread ten minutes after its time counts as lost', () => 
   } finally { s.done(); }
 });
 
-test('read after 55 idle minutes a check-in is the first of two, and the one it arms is the second', () => {
+test('read after 55 idle minutes an idle prod is the first of two, and the one it arms is the second', () => {
   const s = scratch();
   try {
     const one = s.armed();
     const first = s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(one))));
     const two = idOf(first);
     assert.equal(first, firstOf(first, 55));
-    assert.ok(one < two, 'the second check-in carries a later id');
+    assert.ok(one < two, 'the second idle prod carries a later id');
     assert.deepEqual(s.state(), { latest: two, pending: false, ran: 1, mark: readFileSync(s.transcript).length });
 
     assert.equal(s.sent(quoted(first)), '');
     assert.equal(s.state().pending, true);
-    // 55 minutes on: the first check-in's reply is the session's last response.
+    // 55 minutes on: the first idle prod's reply is the session's last response.
     const second = s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(two))));
     assert.equal(second, SECOND);
     assert.equal(s.state().pending, false, 'afterwards nothing is pending');
@@ -511,7 +512,53 @@ test('read after 55 idle minutes a check-in is the first of two, and the one it 
   } finally { s.done(); }
 });
 
-test('an early check-in is sent again for the minutes that remain, and then comes due', () => {
+test('an idle prod sent under the old mark is found, moved, read and tracked as one', () => {
+  const s = scratch();
+  try {
+    const OLD = (id) => MSG(id).replaceAll('idle-prod', 'check-in');
+    const one = '20261113T100000Z';
+    const old = path.join(s.dir, 'check-in', SESSION);
+    // The state as it was kept under the old folder name, with one pending.
+    const before = (more = {}) => {
+      rmSync(s.file(), { force: true });
+      mkdirSync(path.dirname(old), { recursive: true });
+      writeFileSync(old, JSON.stringify({ latest: one, pending: true, due: Date.now() / 1000 + 30 * 60, trigger: TRIG, ...more }));
+    };
+
+    before();
+    const asked = s.prompt([typed('one'), reply(ago(MIN))]);
+    const at = /run_once_at (\S+),/.exec(asked)[1];
+    assert.equal(asked, MOVE(TRIG, at), 'the owner\'s prompt moves it, and arms no second one');
+    assert.equal(s.moved(TRIG, at), '');
+    assert.equal(s.state().due, Date.parse(at) / 1000, 'the move is recorded under the new folder name');
+    assert.equal(s.state().latest, one);
+
+    // The new file is the one read from then on, whatever the old one holds.
+    before({ latest: '29991231T235959Z' });
+    writeFileSync(s.file(), JSON.stringify({ latest: one, pending: true }));
+    const first = s.read(idle(55 * MIN + 30_000), batch(scheduled(OLD(one))));
+    assert.equal(first, firstOf(first, 55), 'due, it runs as the first and arms the second under the new mark');
+
+    // Read with only the old file there: the count and the latest id carry over.
+    writeFileSync(s.transcript, idle(55 * MIN + 30_000).join('\n') + '\n');
+    before({ ran: 1, mark: readFileSync(s.transcript).length });
+    assert.equal(s.read(null, batch(scheduled(OLD(one)))), SECOND);
+    before({ latest: '20261113T105500Z' });
+    assert.equal(s.read(null, batch(scheduled(OLD(one)))), DUPLICATE);
+
+    before();
+    const early = s.read(idle(20 * MIN + 30_000), batch(scheduled(OLD(one))));
+    assert.equal(early, earlyOf(early, 20, 35), 'early, it is sent again under the new mark');
+
+    // One sent under the old mark is tracked.
+    rmSync(old);
+    rmSync(s.file());
+    assert.equal(s.sent(OLD(one)), '');
+    assert.deepEqual([s.state().latest, s.state().pending, s.state().trigger], [one, true, TRIG]);
+  } finally { s.done(); }
+});
+
+test('an early idle prod is sent again for the minutes that remain, and then comes due', () => {
   const s = scratch();
   try {
     const one = s.armed();
@@ -521,21 +568,21 @@ test('an early check-in is sent again for the minutes that remain, and then come
     assert.equal(early, earlyOf(early, 20, 35));
     assert.ok(one < two);
     assert.equal(s.state().pending, false);
-    assert.equal(s.state().ran, undefined, 'an early check-in is not one that ran');
+    assert.equal(s.state().ran, undefined, 'an early idle prod is not one that ran');
     assert.equal(s.sent(quoted(early)), '');
 
     // 35 minutes on. The turn that sent the message again made responses of its
-    // own, 35 minutes ago; counted, they would make this check-in early too,
+    // own, 35 minutes ago; counted, they would make this idle prod early too,
     // and every one after it.
     s.later(35 * MIN);
     const handling = [...woken(35 * MIN + 4000), reply(ago(35 * MIN - 5000)), reply(ago(35 * MIN - 9000))];
     const due = s.read(idle(55 * MIN + 30_000, handling), batch(scheduled(MSG(two))));
-    assert.equal(due, firstOf(due, 55), 'idle since the response before the early check-in');
+    assert.equal(due, firstOf(due, 55), 'idle since the response before the early idle prod');
     assert.equal(s.state().quiet, undefined);
   } finally { s.done(); }
 });
 
-test('work in the turn of an early check-in, or a prompt after it, counts as a response', () => {
+test('work in the turn of an early idle prod, or a prompt after it, counts as a response', () => {
   const s = scratch();
   try {
     // The turn that sent the message again worked on for ten minutes, past the slack.
@@ -546,13 +593,13 @@ test('work in the turn of an early check-in, or a prompt after it, counts as a r
     let again = s.read(idle(55 * MIN + 30_000, worked), batch(scheduled(MSG(idOf(early)))));
     assert.equal(again, earlyOf(again, 25, 30));
 
-    // The owner wrote two minutes after an early check-in and was answered at
+    // The owner wrote two minutes after an early idle prod and was answered at
     // once, inside the slack.
     rmSync(s.file());
     early = s.read(idle(20 * MIN + 30_000), batch(scheduled(MSG(s.armed()))));
     assert.equal(s.sent(quoted(early)), '');
-    assert.ok(s.state().quiet, 'the time of the response before the early check-in is kept');
-    assert.match(s.prompt(null, 'One more thing.'), /^A check-in is pending/, 'one is pending, and is asked to move');
+    assert.ok(s.state().quiet, 'the time of the response before the early idle prod is kept');
+    assert.match(s.prompt(null, 'One more thing.'), /^An idle prod is pending/, 'one is pending, and is asked to move');
     assert.equal(s.state().quiet, undefined, 'and dropped when the owner types');
     s.later(35 * MIN);
     const answered = [...woken(35 * MIN + 4000), reply(ago(35 * MIN - 5000)),
@@ -562,7 +609,7 @@ test('work in the turn of an early check-in, or a prompt after it, counts as a r
   } finally { s.done(); }
 });
 
-test('a check-in older than the latest id is a duplicate, and gives way to the later one', () => {
+test('an idle prod older than the latest id is a duplicate, and gives way to the later one', () => {
   const s = scratch();
   try {
     const big = [typed('one'), reply(ago(MIN))];
@@ -574,7 +621,7 @@ test('a check-in older than the latest id is a duplicate, and gives way to the l
     assert.equal(s.read(null, batch(scheduled(MSG(one))), { transcript_path: path.join(s.dir, 'missing.jsonl') }), DUPLICATE,
       'told from the state alone');
 
-    // The duplicate's turn made a response; the later check-in is not early for it.
+    // The duplicate's turn made a response; the later idle prod is not early for it.
     s.later(10 * MIN);
     const handling = [...woken(10 * MIN + 4000), reply(ago(10 * MIN - 5000))];
     const first = s.read(idle(65 * MIN + 30_000, handling), batch(scheduled(MSG(two))));
@@ -594,7 +641,7 @@ test('a prompt from the owner starts the count again, typed between turns or mid
     // Between turns: UserPromptSubmit sets the count back.
     let first = s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(s.armed()))));
     assert.equal(s.sent(quoted(first)), '');
-    assert.match(s.prompt(null, 'Thanks, carry on.'), /^A check-in is pending/, 'one is pending, so it asks to move it, not to arm one');
+    assert.match(s.prompt(null, 'Thanks, carry on.'), /^An idle prod is pending/, 'one is pending, so it asks to move it, not to arm one');
     assert.equal(s.state().ran, 0);
     assert.equal(s.state().mark, undefined);
     let next = s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(idOf(first)))));
@@ -617,25 +664,25 @@ test('a prompt from the owner starts the count again, typed between turns or mid
   } finally { s.done(); }
 });
 
-test('the last response is the main conversation\'s, before the wake that brought the check-in', () => {
+test('the last response is the main conversation\'s, before the wake that brought the idle prod', () => {
   const s = scratch();
   try {
     const one = '20261113T100000Z';
     const judged = (entries, i) => s.read(entries, batch(scheduled(MSG(one))), { session_id: 'case-' + i });
     const sidechain = reply(ago(MIN), 900_000, { isSidechain: true });
-    assert.match(judged(idle(55 * MIN + 30_000, [sidechain]), 0), /^Check-in, first of two\. The session has been idle for 55 minutes/,
+    assert.match(judged(idle(55 * MIN + 30_000, [sidechain]), 0), /^Idle prod, first of two\. The session has been idle for 55 minutes/,
       'a subagent\'s response is not the session\'s');
     const notice = line({ type: 'assistant', timestamp: ago(MIN), message: { role: 'assistant', model: '<synthetic>',
       content: [{ type: 'text', text: 'You\'ve reached your limit.' }], usage: { input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 } } });
-    assert.match(judged(idle(55 * MIN + 30_000, [notice]), 1), /^Check-in, first of two\./, 'nor is a notice written in the model\'s place');
+    assert.match(judged(idle(55 * MIN + 30_000, [notice]), 1), /^Idle prod, first of two\./, 'nor is a notice written in the model\'s place');
 
     // Queued into a turn the model was working in: the session answered seconds ago.
     const working = [typed('one', ago(90 * MIN)), reply(ago(80 * MIN)), typed('two', ago(12 * MIN)), reply(ago(5000)),
       queued(ENVELOPE, { kind: 'task-notification' }), reading(ago(1000))];
-    assert.match(judged(working, 2), /^This check-in is early: the session's last response was 0 minutes ago\. Call send_later with delay_minutes 55 /);
+    assert.match(judged(working, 2), /^This idle prod is early: the session's last response was 0 minutes ago\. Call send_later with delay_minutes 55 /);
     // The call that read the queue is not the response before the wake, even
     // when a text block came with it.
-    assert.match(judged([...idle(55 * MIN + 30_000), reply(ago(500))], 3), /^Check-in, first of two\./);
+    assert.match(judged([...idle(55 * MIN + 30_000), reply(ago(500))], 3), /^Idle prod, first of two\./);
 
     assert.equal(judged([...woken()], 4), '', 'no response before the wake: it says nothing');
     assert.equal(judged(['not json', reply(ago(55 * MIN + 30_000)).slice(0, 90), ...woken()], 5), '', 'nor over lines it cannot read');
@@ -652,17 +699,17 @@ test('the message is read in either shape of the result, and only at the start o
     const judged = (result, i) => s.read(idle(55 * MIN + 30_000), result, { session_id: 'case-' + i });
     const body = MSG(one) + '\n<system-reminder>This task fired at Tue 2026-10-13 00:14:39 UTC.</system-reminder>';
     assert.match(judged({ notifications: [{ notification_id: '6e65', origin: 'scheduled_trigger', queued_at: '2026-10-13T00:14:39Z', content: body }],
-      remaining: 0, read_at: '2026-10-13T00:14:41Z' }, 0), /^Check-in, first of two\./, 'the result as an object');
-    assert.match(judged([{ type: 'text', text: batch(scheduled(MSG(one))) }], 1), /^Check-in, first of two\./, 'as content blocks');
+      remaining: 0, read_at: '2026-10-13T00:14:41Z' }, 0), /^Idle prod, first of two\./, 'the result as an object');
+    assert.match(judged([{ type: 'text', text: batch(scheduled(MSG(one))) }], 1), /^Idle prod, first of two\./, 'as content blocks');
     assert.match(judged({ content: batch(scheduled(MSG(one))), structuredContent: { notifications: [{ content: body }] } }, 2),
-      /^Check-in, first of two\./, 'in both at once');
-    assert.match(judged(batch(scheduled('⏱️ check-in ' + one + '. The check-in hook says what to do')), 3), /^Check-in, first of two\./,
+      /^Idle prod, first of two\./, 'in both at once');
+    assert.match(judged(batch(scheduled('⏱️ idle-prod ' + one + '. The idle-prod hook says what to do')), 3), /^Idle prod, first of two\./,
       'with a variation selector on the mark');
 
     assert.equal(judged(batch(peer('The hook wrote «' + MSG(one) + '» for me to send.')), 4), '', 'quoted inside another message');
-    assert.equal(judged(batch(peer('Re: ⏱ check-in ' + one + '. Is that yours?')), 5), '');
-    assert.equal(judged(batch(scheduled('⏱ check-in. Is anything waiting?')), 6), '', 'the mark with no id');
-    assert.equal(judged(batch(github('check_suite.completed')), 7), '', 'a batch with no check-in');
+    assert.equal(judged(batch(peer('Re: ⏱ idle-prod ' + one + '. Is that yours?')), 5), '');
+    assert.equal(judged(batch(scheduled('⏱ idle-prod. Is anything waiting?')), 6), '', 'the mark with no id');
+    assert.equal(judged(batch(github('check_suite.completed')), 7), '', 'a batch with no idle prod');
     assert.equal(judged('0 notifications remain queued.', 8), '');
     assert.equal(judged(null, 9), '');
     assert.equal(s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG(one))), { session_id: 'case-10', agent_id: 'a1' }), '', 'a subagent\'s read');
@@ -677,21 +724,21 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
       const out = execFileSync('bash', [QUIET_HINT], { input: JSON.stringify({ tool_name: 'ReadNotifications', tool_response: result }), encoding: 'utf8' }).trim();
       return out ? JSON.parse(out).hookSpecificOutput.additionalContext : '';
     };
-    // Green rollups and a due check-in: one hook would end the turn silent, the other asks for a recap.
+    // Green rollups and a due idle prod: one hook would end the turn silent, the other asks for a recap.
     const quiet = batch(github('check_suite.completed'), scheduled(MSG(one)));
-    assert.match(s.read(idle(55 * MIN + 30_000), quiet, { session_id: 'case-0' }), /^Check-in, first of two\./);
+    assert.match(s.read(idle(55 * MIN + 30_000), quiet, { session_id: 'case-0' }), /^Idle prod, first of two\./);
     assert.match(quietHint(quiet), /^PR events read: check_suite\.completed\./);
-    assert.match(quietHint(quiet), /the check-in hook's instruction decides how the turn ends/);
+    assert.match(quietHint(quiet), /the idle-prod hook's instruction decides how the turn ends/);
     assert.doesNotMatch(quietHint(quiet), /Otherwise end the turn with no text|one line naming the events/);
 
-    // A failing check and an early check-in: one hook has work, the other ends the turn silent.
+    // A failing check and an early idle prod: one hook has work, the other ends the turn silent.
     const work = batch(github('check_run.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(20 * MIN + 30_000), work, { session_id: 'case-1' }),
       /below any reply that other work in this turn calls for, .*moved to \d{1,2}:\d\d[ap]m\.»$/);
     assert.match(quietHint(work), /Work: a failing check\. Act on it/);
     assert.match(quietHint(work), /this work and its reply stand even where that instruction ends the turn with no text/);
 
-    assert.equal(quietHint(batch(scheduled(MSG(one)))), '', 'a check-in alone is the check-in hook\'s');
+    assert.equal(quietHint(batch(scheduled(MSG(one)))), '', 'an idle prod alone is the idle-prod hook\'s');
     assert.match(quietHint(batch(github('check_suite.completed'))), /Otherwise end the turn with no text/, 'and PR events alone are as before');
   } finally { s.done(); }
 });
@@ -699,7 +746,7 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
 test('the state is saved before it speaks, so where it cannot be saved it says nothing', () => {
   const s = scratch();
   try {
-    writeFileSync(path.join(s.dir, 'check-in'), 'a file where the state folder would be');
+    writeFileSync(path.join(s.dir, 'idle-prod'), 'a file where the state folder would be');
     assert.equal(s.prompt([typed('one'), reply(ago(MIN))]), '');
     assert.equal(s.sent(MSG('20261113T100000Z')), '');
     assert.equal(s.read(idle(55 * MIN + 30_000), batch(scheduled(MSG('20261113T100000Z')))), '');
@@ -712,7 +759,7 @@ test('each session keeps its own state', () => {
     const big = [typed('one'), reply(ago(MIN))];
     const a = quoted(s.prompt(big, 'What next?', { session_id: 'sess-a' }));
     assert.equal(s.sent(a, { session_id: 'sess-a' }), '');
-    assert.match(s.prompt(big, 'What next?', { session_id: 'sess-a' }), /^A check-in is pending/);
+    assert.match(s.prompt(big, 'What next?', { session_id: 'sess-a' }), /^An idle prod is pending/);
     assert.notEqual(s.prompt(big, 'What next?', { session_id: 'sess-b' }), '', 'another session is asked for its own');
     assert.equal(s.state('sess-a').pending, true);
     assert.equal(s.state('sess-b').pending, false);
@@ -748,14 +795,14 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
 
 test('it is registered on its four entries, each of its own, through the plugin root', () => {
   const entries = (event) => (HOOKS_JSON.hooks[event] || [])
-    .filter(e => e.hooks.some(h => h.command.includes('check-in.py')));
+    .filter(e => e.hooks.some(h => h.command.includes('idle-prod.py')));
   const everywhere = Object.keys(HOOKS_JSON.hooks).flatMap(entries);
   assert.equal(everywhere.length, 4, 'four entries, and no fifth on another event');
   assert.match(readFileSync(HOOK, 'utf8'), /Removing this script's four entries from hooks\.json ends the\s+practice\./,
     'the header names the off switch, and its count is the count registered');
   for (const entry of everywhere) {
     assert.equal(entry.hooks.length, 1, 'an entry of its own, so that removing it removes nothing else');
-    assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/check-in\.py"$/);
+    assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/idle-prod\.py"$/);
   }
   assert.deepEqual(entries('UserPromptSubmit').map(e => e.matcher), ['']);
   const [reads, sends, moves] = entries('PostToolUse').sort((a, b) => a.matcher < b.matcher ? -1 : 1);
@@ -779,7 +826,7 @@ test('it is registered on its four entries, each of its own, through the plugin 
     tool_input: { trigger_id: TRIG, run_once_at: '2026-11-16T21:10:00Z' } }), encoding: 'utf8' }).trim(), '');
 });
 
-test('a program\'s standing session is armed, and its due check-ins go onward without closing it out', () => {
+test('a program\'s standing session is armed, and its due idle prods never close it out', () => {
   const s = scratch();
   try {
     const programs = path.join(s.dir, 'programs.json');
@@ -793,10 +840,10 @@ test('a program\'s standing session is armed, and its due check-ins go onward wi
       tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
     for (let k = 1; k <= 10; k++) {
       const said = due();
-      assert.match(said, new RegExp(`^Check-in ${k} of this program's standing session\\.`), `check-in ${k} is onward, past the cap`);
+      assert.match(said, new RegExp(`^Idle prod ${k} of this program's standing session\\.`), `idle prod ${k} leaves it open, with no cap`);
       assert.match(said, /\n1\. This is a program's standing session, which stays open between the owner's visits\. Do not close it out/);
       assert.doesNotMatch(said, /close the session out|second of two/);
-      assert.match(said, /«Check-in at \d{1,2}:\d\d[ap]m: no step waits on this session; the next prompt re-arms the check-in\.»$/);
+      assert.match(said, /«Idle prod at \d{1,2}:\d\d[ap]m: no step waits on this session; the next prompt re-arms the idle prod\.»$/);
       assert.equal(s.sent(quoted(said)), '');
     }
   } finally { s.done(); }
@@ -804,7 +851,7 @@ test('a program\'s standing session is armed, and its due check-ins go onward wi
 
 // ── A passed role, and a role held past its interval ───────────────────────
 
-test('a due check-in read by an earlier holder of a role ends the practice with the wind-down words', () => {
+test('a due idle prod read by an earlier holder of a role ends the practice with the wind-down words', () => {
   const s = scratch();
   try {
     const manifest = path.join(repoRoot, 'node/test/fixtures/standing-manifest.json');
@@ -814,7 +861,7 @@ test('a due check-in read by an earlier holder of a role ends the practice with 
     assert.equal(s.sent(quoted(asked)), '');
     const read = (ms) => s.run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
       tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
-    assert.match(read(20 * MIN), /^This check-in is early/, 'an early read is moved as any other is');
+    assert.match(read(20 * MIN), /^This idle prod is early/, 'an early read is moved as any other is');
     assert.equal(s.sent(quoted(read(20 * MIN))), '');
     const said = read(55 * MIN + 30_000);
     assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
@@ -822,14 +869,14 @@ test('a due check-in read by an earlier holder of a role ends the practice with 
       'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
       'If you have already sent the brief, or the owner\'s hand-off prompt carried it, do not send it again; only forward what your children send. ' +
       'A child\'s @parent is still this session: while a child is running, forward what it sends to the holder, and ask not to be archived until the last one finishes. ' +
-      'Disable this session\'s pending check-in (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
-      'Start no new work for the role. This check-in is the last for this session: arm no further check-in.');
+      'Disable this session\'s pending idle prod (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity). ' +
+      'Start no new work for the role. This idle prod is the last for this session: arm no further idle prod.');
     assert.doesNotMatch(said, /send_later/);
-    assert.equal(s.state().trigger, undefined, 'and no check-in is left pending');
+    assert.equal(s.state().trigger, undefined, 'and no idle prod is left pending');
   } finally { s.done(); }
 });
 
-test('a due check-in read by a holder that handed its role off takes no step, until its successor takes the role', () => {
+test('a due idle prod read by a holder that handed its role off takes no step, until its successor takes the role', () => {
   const s = scratch();
   try {
     const manifest = path.join(repoRoot, 'node/test/fixtures/standing-manifest.json');
@@ -845,14 +892,14 @@ test('a due check-in read by a holder that handed its role off takes no step, un
         tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
     };
     const said = due('01HolderCode0001');
-    assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further check-in\./);
+    assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further idle prod\./);
     assert.doesNotMatch(said, /send_later|reminder/);
     assert.match(due('01HolderCode0001', path.join(s.dir, 'none.json')), /^This session gave the owner the prompt/, 'nor where the declarations cannot be read');
     assert.match(due('01EarlierBach001'), /^This session held the standing role/, 'once the role is taken, the wind-down words');
   } finally { s.done(); }
 });
 
-test('a due check-in read by a holder past seven days carries one reminder line naming the standard prompt', () => {
+test('a due idle prod read by a holder past seven days carries one reminder line naming the standard prompt', () => {
   const home = scratch();
   try {
     const DAY = 24 * 60 * MIN;
@@ -860,7 +907,7 @@ test('a due check-in read by a holder past seven days carries one reminder line 
     const held = (ms) => writeFileSync(manifest, JSON.stringify({
       standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(ms) }],
       programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_01HolderCode0001' }] }));
-    // One armed check-in, read when due, in a session of its own.
+    // One armed idle prod, read when due, in a session of its own.
     const due = (session) => {
       const s = scratch();
       try {
@@ -875,7 +922,7 @@ test('a due check-in read by a holder past seven days carries one reminder line 
     const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. Say “pass the baton” here for the prompt that starts its successor\.»$/;
     held(9 * DAY + 60 * MIN);
     const said = due('cse_01HolderBach0001');
-    assert.match(said, /^Check-in, first of two\./);
+    assert.match(said, /^Idle prod, first of two\./);
     assert.match(said, REMINDER);
     assert.equal(said.split('\n').filter(l => /reminder for the owner/.test(l)).length, 1);
     held(6 * DAY);
@@ -883,102 +930,46 @@ test('a due check-in read by a holder past seven days carries one reminder line 
     held(9 * DAY);
     assert.doesNotMatch(due('cse_01SomeWorker0001'), /reminder for the owner/, 'not in a session that holds no role');
     assert.doesNotMatch(due('cse_01HolderCode0001'), /reminder for the owner/, 'not for a holder whose entry has no since');
-    assert.match(due('cse_01HolderCode0001'), /^Check-in \d+ of this program's standing session\./);
+    assert.match(due('cse_01HolderCode0001'), /^Idle prod \d+ of this program's standing session\./);
   } finally { home.done(); }
 });
 
 test('the decision for a passed role and for a reminder: retired replaces a due instruction, the reminder follows one', () => {
   const now = Date.parse('2026-11-16T20:15:00Z') / 1000;
-  const [early, retired, first, second, onward, duplicate] = rules([
-    ['decide', ['A', 'A', 20, 0, 'B', now, null, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, null, '', false, 'WIND', null]],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 1, 'B', now, null, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 3, 'B', now, null, null, '', true, null, ' NAG']],
-    ['decide', ['A', 'B', 60, 0, 'C', now, null, null, '', false, 'WIND', ' NAG']],
+  const [early, retired, first, second, standing, duplicate] = rules([
+    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND', null]],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null, ' NAG']],
+    ['decide', ['A', 'A', 60, 1, 'B', now, null, '', false, null, ' NAG']],
+    ['decide', ['A', 'A', 60, 3, 'B', now, null, '', true, null, ' NAG']],
+    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND', ' NAG']],
   ]);
   assert.equal(early[0], 'early');
   assert.doesNotMatch(early[1], /WIND|NAG/);
   assert.deepEqual(retired, ['retired', 'WIND']);
-  assert.deepEqual([first[0], second[0], onward[0]], ['first', 'second', 'onward']);
-  for (const [, text] of [first, second, onward]) assert.ok(text.endsWith(' NAG'));
+  assert.deepEqual([first[0], second[0], standing[0]], ['first', 'second', 'standing']);
+  for (const [, text] of [first, second, standing]) assert.ok(text.endsWith(' NAG'));
   assert.equal(duplicate[0], 'duplicate');
 });
 
-// ── A standing instruction, and a standing session's inquiry steps ─────────
-// The owner's words of 2026-12-08 that the first check-in then closed out on.
-const OVERNIGHT = 'Thanks. Please use your judgment and push forward what you can over night. I will look in the morning.';
-const ORDER = 'Please use your judgment and push forward what you can over night.';
+// ── A standing session's inquiry steps ─────────────────────────────────────
 
-test('the decision under a standing instruction: onward, up to its cap, then the second', () => {
-  const A = '20261113T100000Z';
+test('a standing session\'s step 2 names the inquiry steps that name it, three at most', () => {
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
-  const decide = (minutes, ran, order, work = null) => ['decide', ['A', 'A', minutes, ran, 'NEW', NOW, order, work, 'cse_01Abc']];
-  const [one, three, capped, early, plain] = rules([decide(55, 0, ORDER), decide(55, 2, ORDER),
-    decide(55, 8, ORDER), decide(20, 0, ORDER), decide(55, 0, null)]);
-  assert.equal(one[0], 'onward');
-  assert.match(one[1], /^Check-in 1 of at most 8, under the owner's standing instruction\./);
-  assert.match(one[1], /\n1\. The owner's latest standing instruction asks for continued work: “Please use your judgment and push forward what you can over night\.”\. Do not close the session out/);
-  assert.doesNotMatch(one[1], /close the session out now/, 'the close-out step is gone');
-  assert.equal(quoted(one[1]), MSG('NEW'), 'the first quoted text is the message to send');
-  assert.match(one[1], /«Check-in at 12:15pm: working on under your standing instruction; the next one is at 1:10pm\.»$/);
-  assert.match(three[1], /^Check-in 3 of at most 8/);
-  assert.deepEqual(capped, ['second', SECOND], 'past the cap the second recaps and closes out');
-  assert.equal(early[0], 'early', 'an early check-in is early whatever the instruction');
-  assert.equal(plain[0], 'first');
-  [one, three].forEach(([, text]) => assert.doesNotMatch(text, /[{}]/));
-
-  // A standing session's step 2 names the inquiry steps that name it.
   const work = [{ id: 'alpha-aaaaaa', next: 'the Testing standing session runs the trial.' },
     { id: 'beta-bbbbbb', next: 'the owner answers; the Testing standing session then builds it.' },
     { id: 'gamma-cccccc', next: 'x' }, { id: 'delta-dddddd', next: 'y' }];
-  const [[, first], [, onward]] = rules([decide(55, 0, null, work), decide(55, 0, ORDER, work)]);
-  for (const text of [first, onward]) {
-    assert.match(text, /take the next step of one open inquiry whose Next: names this session or its program/);
-    assert.match(text, /`inquiry_check\.py pending cse_01Abc`/);
-    assert.match(text, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- beta-bbbbbb: /);
-    assert.doesNotMatch(text, /delta-dddddd/, 'three rows at most');
-    assert.doesNotMatch(text, /Where there is no such work, do none\./);
-  }
+  const [[kind, text]] = rules([['decide', ['A', 'A', 55, 0, 'NEW', NOW, work, 'cse_01Abc', true]]]);
+  assert.equal(kind, 'standing');
+  assert.match(text, /take the next step of one open inquiry whose Next: names this session or its program/);
+  assert.match(text, /`inquiry_check\.py pending cse_01Abc`/);
+  assert.match(text, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- beta-bbbbbb: /);
+  assert.doesNotMatch(text, /delta-dddddd/, 'three rows at most');
+  assert.doesNotMatch(text, /Check this session's open work/);
+  assert.doesNotMatch(text, /[{}]/);
 });
 
-test('the standing instruction is the owner\'s newest, within sixteen hours, unless a later message stops it', () => {
-  const s = scratch();
-  try {
-    const find = (entries) => {
-      writeFileSync(s.transcript, entries.join('\n') + '\n');
-      return rules([['standing_order', [s.transcript, Date.now() / 1000]]])[0];
-    };
-    assert.equal(find([typed(OVERNIGHT, ago(90 * MIN)), reply(ago(80 * MIN))]), ORDER);
-    assert.equal(find([typed(OVERNIGHT, ago(90 * MIN)), typed('Looks good.', ago(70 * MIN))]), ORDER,
-      'a later message that is not an instruction leaves it standing');
-    assert.equal(find([typed(OVERNIGHT, ago(90 * MIN)), typed('Please hold off on the rest.', ago(70 * MIN))]), null);
-    assert.equal(find([typed(OVERNIGHT, ago(17 * 60 * MIN))]), null, 'older than sixteen hours');
-    assert.equal(find([typed('Thanks, carry on.')]), null);
-    assert.equal(find([queued('Keep going while I am away', { kind: 'human' })]), 'Keep going while I am away', 'queued mid-turn');
-    assert.equal(find([queued('push forward overnight', { kind: 'peer', from: 'a1' })]), null, 'not the owner');
-    assert.equal(find([line({ type: 'user', origin: { kind: 'human' }, timestamp: ago(MIN),
-      message: { role: 'user', content: [{ type: 'text', text: 'Keep working on it.' }] } })]), 'Keep working on it.');
-  } finally { s.done(); }
-});
-
-test('under the owner\'s instruction to push forward, a closed session reads check-ins onward', () => {
-  const s = scratch();
-  try {
-    const one = s.armed();
-    const asleep = (between = []) => [typed(OVERNIGHT, ago(3 * 60 * MIN)), reply(ago(55 * MIN + 30_000)), ...between, ...woken()];
-    const first = s.read(asleep(), batch(scheduled(MSG(one))));
-    assert.match(first, /^Check-in 1 of at most 8/);
-    assert.deepEqual(s.state(), { latest: idOf(first), pending: false, ran: 1, mark: readFileSync(s.transcript).length });
-    assert.equal(s.sent(quoted(first)), '');
-    const next = s.read(asleep(), batch(scheduled(MSG(idOf(first)))));
-    assert.match(next, /^Check-in 2 of at most 8/);
-    assert.equal(s.state().ran, 2);
-    assert.ok(idOf(first) < idOf(next));
-  } finally { s.done(); }
-});
-
-test('a standing session\'s check-in lists the open inquiry steps naming its program', () => {
+test('a standing session\'s idle prod lists the open inquiry steps naming its program', () => {
   const s = scratch();
   try {
     const store = path.join(s.dir, 'store');
@@ -997,7 +988,7 @@ test('a standing session\'s check-in lists the open inquiry steps naming its pro
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: store };
     const said = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
       tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
-    assert.match(said, /^Check-in 1 of this program's standing session\./);
+    assert.match(said, /^Idle prod 1 of this program's standing session\./);
     assert.match(said, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- aardvark-zzzzzz: the owner answers/,
       'a step that waits on the owner first is listed after one the session can take');
     assert.doesNotMatch(said, /beta-bbbbbb|gamma-cccccc/, 'only open records naming this program');
@@ -1006,7 +997,7 @@ test('a standing session\'s check-in lists the open inquiry steps naming its pro
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
     const none = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
       tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
-    assert.match(none, /subagent\. Where there is no such work, do none\.\n3\. /, 'with no step waiting, step 2 reads as for any session');
+    assert.match(none, /\n2\. Check this session's open work: .* Where nothing changed, do nothing\.\n3\. /, 'with no step waiting, step 2 reads as for any session');
     assert.doesNotMatch(none, /open inquiry/);
   } finally { s.done(); }
 });
