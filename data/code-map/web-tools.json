@@ -7803,7 +7803,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 823,
-   "bytes": 40541,
+   "bytes": 40544,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },

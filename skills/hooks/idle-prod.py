@@ -221,7 +221,7 @@ CLOSE_STEP = ("1. If the session's work is closed (its last reply closed on \u26
 WORK_STEP = ("2. Check this session's open work: the merge state and checks of each pull request it opened, "
              "and whether the owner has decided any doc hold or user call it filed. Act on what changed: merge "
              "the base into a conflicted pull request, fix a failing check, land a decided hold. Hand a fix that "
-             "needs more than one further step to a subagent and end the turn without waiting for it. Leave any "
+             "needs more than one further step to a subagent and go on to step 3 without waiting for it. Leave any "
              "choice that is the owner's. Where nothing changed, do nothing.")
 INQUIRY_STEP = ("2. Do work that needs no directional commitment, meaning no choice that is the owner's to "
                 "make, such as the tend skill's Prod list. Hand anything longer than two calls to a "
