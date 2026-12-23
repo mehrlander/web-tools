@@ -7802,8 +7802,8 @@
    "path": "skills/hooks/idle-prod.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 823,
-   "bytes": 40544,
+   "lines": 825,
+   "bytes": 40801,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -7811,8 +7811,8 @@
    "path": "skills/hooks/inquiry-pending.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 121,
-   "bytes": 4705,
+   "lines": 124,
+   "bytes": 4945,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },

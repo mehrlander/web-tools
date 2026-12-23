@@ -962,7 +962,7 @@ test('a standing session\'s step 2 names the inquiry steps that name it, three a
   const [[kind, text]] = rules([['decide', ['A', 'A', 55, 0, 'NEW', NOW, work, 'cse_01Abc', true]]]);
   assert.equal(kind, 'standing');
   assert.match(text, /take the next step of one open inquiry whose Next: names this session or its program/);
-  assert.match(text, /`inquiry_check\.py pending cse_01Abc`/);
+  assert.match(text, /`inquiry_check\.py pending cse_01Abc --main`/);
   assert.match(text, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- beta-bbbbbb: /);
   assert.doesNotMatch(text, /delta-dddddd/, 'three rows at most');
   assert.doesNotMatch(text, /Check this session's open work/);
@@ -992,6 +992,18 @@ test('a standing session\'s idle prod lists the open inquiry steps naming its pr
     assert.match(said, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- aardvark-zzzzzz: the owner answers/,
       'a step that waits on the owner first is listed after one the session can take');
     assert.doesNotMatch(said, /beta-bbbbbb|gamma-cccccc/, 'only open records naming this program');
+    // Once the store has an origin/main that moved on, that is what is listed.
+    const git = (...args) => execFileSync('git', ['-C', store, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'pipe' });
+    git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'one');
+    record('alpha-aaaaaa', 'open', 'the owner reads the result.');
+    git('commit', '-qam', 'two'); git('clone', '-q', '--bare', '.', path.join(s.dir, 'origin.git'));
+    git('reset', '-q', '--hard', 'HEAD~1'); git('remote', 'add', 'origin', path.join(s.dir, 'origin.git'));
+    writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
+    const moved = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    assert.match(moved, /aardvark-zzzzzz/);
+    assert.doesNotMatch(moved, /alpha-aaaaaa/, 'a step finished on main is not offered from a stale checkout');
+    rmSync(path.join(store, '.git'), { recursive: true });
     // Another session, or a standing session with no step waiting, reads step 2 as before.
     for (const id of ['alpha-aaaaaa', 'aardvark-zzzzzz']) rmSync(path.join(store, 'inquiries', `${id}.md`));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));

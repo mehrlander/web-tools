@@ -85,7 +85,9 @@ STEP 2 FOR A PROGRAM'S STANDING SESSION lists the open inquiry records whose
 Next: names that session or its program, as `inquiry_check.py pending` finds
 them (skills/inquiries, loaded from beside this hook's folder), those whose
 Next: opens on the owner last, and asks the session to take the next step of
-one of them. Where none is found, or the store cannot be read, step 2 reads as
+one of them. The records are read from the store's origin/main, since a
+standing session's checkout is often days behind; main_records() there bounds
+the fetch and says what is read where it fails. Where none is found, or the store cannot be read, step 2 reads as
 for any session.
 
 The lines the hook supplies give times in the owner's zone, by
@@ -228,7 +230,7 @@ INQUIRY_STEP = ("2. Do work that needs no directional commitment, meaning no cho
                 "subagent. As a program's standing session, take the next step of one open inquiry whose Next: "
                 "names this session or its program: the first listed whose step does not wait on the owner, "
                 "by the inquiries skill, with a log entry that ends with Next:. `inquiry_check.py pending "
-                "{sid}` in skills/inquiries lists them all.\n{rows}\n   Where none of them has a step that "
+                "{sid} --main` in skills/inquiries lists them all.\n{rows}\n   Where none of them has a step that "
                 "is this session's to take now, do none.")
 FIRST = "\n".join((
     "Idle prod, first of two. The session has been idle for {n} minutes and its prompt cache "
@@ -633,7 +635,7 @@ def owner_since(transcript, mark):
 
 def inquiry_work(environ):
     """For a program's standing session, the open inquiry records whose Next:
-    names it or its program, as inquiry_check.py's `pending` finds them: rows
+    names it or its program, as inquiry_check.py's `pending --main` finds them: rows
     of {id, next}. [] for any other session, or where no store is found."""
     sid = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "").strip()
     if not sid or not program_session(environ):
@@ -645,9 +647,9 @@ def inquiry_work(environ):
     ic = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ic)
     root = Path(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-    rows = []
+    rows, deadline = [], time.monotonic() + ic.MAIN_WAIT
     for repo in ic.tracker_checkouts(root):
-        rows += ic.nexts(ic.records(repo), sid, ic.programs(environ, repo))
+        rows += ic.nexts(ic.main_records(repo, deadline), sid, ic.programs(environ, repo))
     # A step that waits first on the owner goes after one the session can take now.
     rows.sort(key=lambda r: bool(OWNER_FIRST.match(r["next"])))
     return [{"id": r["id"], "next": r["next"]} for r in rows]
