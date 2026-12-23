@@ -473,8 +473,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1160,
-   "bytes": 81600,
+   "lines": 1234,
+   "bytes": 86440,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -13342,6 +13342,11 @@
   {
    "from": "pages/inspection.html",
    "to": "lib/kits/md-diff.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {

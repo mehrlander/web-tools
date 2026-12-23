@@ -56,6 +56,7 @@
   await gh.load('kits/gz-payload.js');
   await gh.load('kits/swipe-deck.js');
   await gh.load('kits/title-tip.js');
+  await gh.load('kits/panel-tip.js');
   await gh.load('kits/guide-render.js');
   await gh.load('kits/linked-swiper.js');
   await gh.load('alpineComponents/user-call-form.js');
@@ -628,15 +629,71 @@
     if (!sheets.has(spec)) sheets.set(spec, (async () => { const a = window.RepoAddress.parse(spec); return (await client(a).get(a.path)).text; })());
     return sheets.get(spec);
   };
+  const sheetErr = (r, e) => `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`;
   function openSheet(r) {
     const opts = { count: 1, start: 0, title: r.title, subtitle: 'Voice sheet', icon: 'ph-identification-card', innerClass: 'w-full min-w-0',
       render: (i, slide) => {
         slide.innerHTML = '<span class="loading loading-dots loading-md text-base-content/40"></span>';
         sheetText(r.sheet).then(t => { slide.innerHTML = `<div class="text-lg leading-8">${mdHTML(t)}</div>`; },
-          e => { slide.innerHTML = `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`; });
+          e => { slide.innerHTML = sheetErr(r, e); });
       } };
     const top = swipeDeck.top();
     return top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
+  }
+  // A writer's pill carries one name, the last, unless two writers share it.
+  const lastName = r => r.title.trim().split(/\s+/).pop();
+  const pillName = r => P.runs.some(x => x !== r && lastName(x) === lastName(r)) ? r.title : lastName(r);
+  // The panel a writer's pill drops: who it is, then its voice sheet. One
+  // panel serves every pill; a second tap on the open one's pill closes it.
+  let voiceTip, voiceOf = '';
+  function closeVoice() {
+    if (!voiceTip) return;
+    voiceTip.classList.add('hidden');
+    document.querySelector('[data-pill][aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+    voiceOf = '';
+  }
+  // Puts one writer in the silo and marks the pill to match.
+  function pickRobot(id) {
+    const fig = $('method').querySelector('figure:has([data-pick])');
+    if (!fig) return;
+    PICK = id;
+    const held = fig.contains(document.activeElement);
+    fig.outerHTML = cascadeHTML(P.method);
+    markPill();
+    if (held) $('method').querySelector(`[data-pick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }
+  function markPill() {
+    const id = $('method').querySelector('[data-pick][aria-pressed="true"]')?.dataset.pick;
+    for (const b of $('method').querySelectorAll('[data-pill]')) b.setAttribute('aria-current', b.dataset.pill === id);
+  }
+  function toggleVoice(btn) {
+    const r = runOf(btn.dataset.pill);
+    if (voiceOf === r.id) return closeVoice();
+    closeVoice();
+    pickRobot(r.id);
+    if (!voiceTip) {
+      voiceTip = document.createElement('div');
+      voiceTip.id = 'voice-panel';
+      voiceTip.className = 'hidden fixed z-50 overflow-y-auto overscroll-contain rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';
+      voiceTip.setAttribute('role', 'region');
+      document.body.append(voiceTip);
+      PanelTip.wire(voiceTip, { onClose: closeVoice, except: ['[data-pill]'], stale: 'geometry' });
+    }
+    const g = P.groupOf[r.group];
+    voiceOf = r.id;
+    btn.setAttribute('aria-expanded', 'true');
+    voiceTip.setAttribute('aria-label', r.title);
+    voiceTip.innerHTML = `<p class="flex items-center gap-1.5 font-medium">${g ? groupIcon(g) : ''}${esc(r.title)}</p>
+      <p class="text-sm text-base-content/60">${esc([g?.label, r.meta].filter(Boolean).join(' · '))}</p>
+      <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-sm"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
+    voiceTip.classList.remove('hidden');
+    voiceTip.scrollTop = 0;
+    // Under the whole roster, not the pill, so the other pills stay in reach;
+    // the edge clears the FAB's bar along the foot of the page.
+    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, edge: 36, apply: true });
+    const fill = html => { if (voiceOf !== r.id) return; voiceTip.querySelector('[data-sheet]').innerHTML = html; fit(); };
+    fit();
+    sheetText(r.sheet).then(t => fill(mdHTML(t.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^\s*# .*\n/, ''))), e => fill(sheetErr(r, e)));
   }
   // What a drawn card leaves to fill: each version's change container.
   async function hydrate(el) {
@@ -676,6 +733,9 @@
   // and the versions that come out. Every piece says what it is on a tap.
   // It draws up to four groups of two and two versions; else null, and the
   // caller falls back to the row of icons.
+  // The writer whose robot stands in the silo; a tap on a robot or on a
+  // writer's pill moves it.
+  let PICK = '';
   function cascadeHTML(m) {
     const gs = (P.groups || []).map(g => ({ g, rs: P.runs.filter(r => r.group === g.id) })).filter(x => x.rs.length);
     const vs = (m?.outputs || []).map(o => ({ ...o, n: +(o.label?.match(/\d+/)?.[0] || 0) }));
@@ -691,19 +751,22 @@
       <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" stroke="none" class="fill-transparent group-hover/p:fill-base-content/10 group-focus-visible/p:fill-base-content/15"/>${body}</g>`;
     const arrow = (x, y, k, down) => path(down ? `M${x} ${y} v${k} m-3 -3 l3 3 l3 -3` : `M${x} ${y} h${k} m-3 -3 l3 3 l-3 3`, `stroke="${shade(45)}"`);
     const lower = o => (o?.label || '').toLowerCase();
-    // One robot at every size, a sheet in its hand; y is the floor.
-    const robot = (r, left, y) => {
+    const open = P.runs.find(r => r.id === PICK) || P.runs[P.runs.length >> 1], og = P.groupOf[open.group], a = m.agent || {};
+    const wrote = vs.map((v, i) => (open.outputs[i]?.text || '').trim().split(/\s+/).filter(Boolean).length);
+    // One robot at every size, a sheet in its hand; y is the floor. One in the
+    // box is a button that puts it in the silo.
+    const robot = (r, left, y, siloed) => {
       const g = P.groupOf[r.group], c = hue(g), k = .6;
-      return piece([r.title, g?.label].filter(Boolean).join(' · '), `Read ${r.sheet.split('/').pop()} and the ${lower(m.inputs?.[0]) || 'original'}; wrote its ${r.outputs.map(o => o.title || o.id).join(' and ')}`,
-        [left - 2, y - 27, 28.6, 29], `<g transform="translate(${left + 7.3} ${y - 15.9}) scale(${k})" stroke="${c}" stroke-width="2.1">
+      const body = `<g transform="translate(${left + 7.3} ${y - 15.9}) scale(${k})" stroke="${c}" stroke-width="2.1">
         <path d="M0 -9 v-5"/><circle cy="-15.5" r="2" fill="${c}" stroke="none"/><rect x="-11" y="-9" width="22" height="17" rx="4" fill="${paper}"/>
         <circle cx="-4.5" cy="-1.5" r="2" fill="${c}" stroke="none"/><circle cx="4.5" cy="-1.5" r="2" fill="${c}" stroke="none"/>
         <path d="M-4 4 h8 M0 8 v3 M-4.5 23 v3 M4.5 23 v3"/><rect x="-9" y="11" width="18" height="12.5" rx="4" fill="${paper}"/><path d="M9 17 L14 20.5 L19 16"/>
         <g transform="translate(23.5 9) rotate(8)"><path d="M-5.5 -7 h7.5 l3.5 3.5 v10.5 h-11 z" fill="${tint(g, 18)}"/><path d="M-2.5 -1.5 h5 M-2.5 2 h5" stroke-width="1.5"/></g>
-        <circle cx="19.5" cy="15" r="2.9" fill="${c}" stroke="${paper}" stroke-width=".8"/></g>`);
+        <circle cx="19.5" cy="15" r="2.9" fill="${c}" stroke="${paper}" stroke-width=".8"/></g>`;
+      return siloed ? body : `<g data-pick="${esc(r.id)}" class="group/p cursor-pointer outline-none" role="button" tabindex="0" aria-pressed="${r === open}" aria-label="${esc([r.title, g?.label].filter(Boolean).join(' · '))}">
+        <rect x="${left - 2}" y="${y - 27}" width="28.6" height="29" rx="4" stroke="none" class="fill-transparent group-hover/p:fill-base-content/10 group-focus-visible/p:fill-base-content/15"/>${body}</g>`;
     };
-    // The agents, two groups to a line; the one opened is ringed.
-    const open = P.runs[P.runs.length >> 1], og = P.groupOf[open.group], a = m.agent || {};
+    // The agents, two groups to a line; the one in the silo is ringed.
     let box = `<rect x="2" y="26" width="137" height="${gs.length > 2 ? 97 : 50}" rx="7" stroke="${shade(20)}" fill="${shade(3)}"/>`
       + piece([a.label, a.model || P.model].filter(Boolean).join(' · ') || 'Agents', a.tip || `${n} agents`, [36, 9, 68, 15], text(70, 20, `${n} at once`, 'middle', shade(65)));
     gs.forEach(({ g, rs }, i) => {
@@ -722,23 +785,24 @@
       path('M162 20 H229 l7 7 V53 H162 z', `fill="${shade(6)}" ${b14}`) + path('M229 20 v7 h7', 'stroke-width="1"') + text(167, 33.5, lower(m.inputs?.[0]) || 'original', 'start'));
     const slip = piece('Order', `Two versions: ${vs.map(v => v.label).join(' and ')}. ${shared}`, [177, 37, 98, 42],
       path('M179 38 H273 V74' + ' l-3.917 4 l-3.917 -4'.repeat(12) + ' z', `fill="${paper}" ${b14}`) + vs.map((v, i) => text(185, 52 + 16 * i, `one ${v.label}`, 'start')).join(''));
-    // The folder, into the silo; the versions out of it.
+    // The folder, with the picked writer's sheet in it, into the silo; that
+    // writer's own versions out of it, each bar as long as its word count.
     const manila = k => `fill="color-mix(in oklab,var(--color-warning) ${k}%,${paper})" ${b14}`;
-    const folder = piece('Prompt', `One file per agent: the instructions, the ${lower(m.inputs?.[0]) || 'original'} and the order. Its sheet is the only part that differs.`, [167, 91, 41, 32],
-      path('M170 119 V96 a2 2 0 0 1 2 -2 h8 l3 3.5 h13 a2 2 0 0 1 2 2 V119 z', manila(14)) + path('M170 119 L175.5 104 H204 L198 119 z', manila(26)));
+    const folder = piece('Prompt', `One file per agent: the instructions, the ${lower(m.inputs?.[0]) || 'original'} and the order. The sheet is the only part that differs: here, ${open.title}'s.`, [167, 91, 41, 32],
+      path('M170 119 V96 a2 2 0 0 1 2 -2 h8 l3 3.5 h13 a2 2 0 0 1 2 2 V119 z', manila(14))
+        + `<g stroke="${hue(og)}" stroke-width="1.4" transform="rotate(-4 188 104)"><path d="M179 116 V93 h11 l4 4 V116 z" fill="${tint(og, 18)}"/><path d="M182.5 98 h6 M182.5 101.5 h8" stroke-width="1.2"/></g>` + path('M170 119 L175.5 104 H204 L198 119 z', manila(26)));
     const dome = 'M222.5 123 V101.5 A15.5 16.5 0 0 1 253.5 101.5 V123 z', c = hue(og);
-    const silo = piece('Siloed context', a.tip || 'Each agent starts with no conversation history.', [201, 124, 74, 13],
-      path(dome, `fill="${tint(og, 8)}" stroke="none"`) + path('M222.5 101.5 A15.5 16.5 0 0 1 253.5 101.5 z', `fill="${tint(og, 30)}" stroke="none"`) + path(dome, `stroke="${c}"`) + text(238, 135, 'siloed context'))
-      + robot(open, 226.5, 121);
-    const most = Math.max(...vs.map(v => v.n));
-    const bars = vs.map((v, i) => { const w = 27.5 * v.n / most, y = 98 + 16 * i;
-      return piece(v.label, `One version of this length from each agent.`, [270, y - 9, 49, 16], `<rect x="273" y="${y - 2.5}" width="${w}" height="5" rx="2.5" fill="${c}" stroke="none"/>` + text(277 + w, y + 4, v.n, 'start', shade(65))); }).join('');
+    const silo = piece(`${open.title}, siloed context`, a.tip || 'Each agent starts with no conversation history.', [187, 124, 102, 13],
+      path(dome, `fill="${tint(og, 8)}" stroke="none"`) + path('M222.5 101.5 A15.5 16.5 0 0 1 253.5 101.5 z', `fill="${tint(og, 30)}" stroke="none"`) + path(dome, `stroke="${c}"`) + robot(open, 226.5, 121, true) + text(238, 135, `${pillName(open)}, siloed`, 'middle', c));
+    const most = Math.max(1, ...wrote);
+    const bars = vs.map((v, i) => { const w = 27.5 * wrote[i] / most, y = 98 + 16 * i;
+      return piece(v.label, `${open.title}'s version: ${wrote[i]} words.`, [270, y - 9, 49, 16], `<rect x="273" y="${y - 2.5}" width="${w}" height="5" rx="2.5" fill="${c}" stroke="none"/>` + text(277 + w, y + 4, wrote[i], 'start', shade(65))); }).join('');
     return `<figure class="mx-auto w-full max-w-md text-base-content"><svg viewBox="0 0 320 139" width="100%" role="group" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
       aria-label="How the versions were made: ${n} agents in ${gs.length} groups; instructions, the ${esc(lower(m.inputs?.[0]) || 'original')} and an order go in a folder, the folder to one agent alone, and two versions come out">
-      ${box}${steps}${para}${slip}${arrow(186, 82, 9, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
+      ${box}${steps}${para}${slip}${arrow(186, 80, 7, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
   }
   // A text lineup's background, over the list behind its own button: the
-  // diagram, the roster (each name opens its voice sheet) and the prompt.
+  // diagram, the roster (each name drops its writer's panel) and the prompt.
   function paintMethod() {
     const el = $('method');
     if (!el || !TEXTLINE) return;
@@ -747,9 +811,10 @@
     el.classList.toggle('grid', HOW);
     if (!HOW || el.childElementCount) return;
     el.innerHTML = `${cascadeHTML(P.method) || methodHTML(P.method)}<div class="flex min-w-0 flex-col gap-2">
-      <div class="flex flex-wrap gap-1" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(r.title)}`;
-        return r.sheet ? `<button type="button" data-voice="${esc(r.id)}" class="btn btn-xs pointer-coarse:btn-sm gap-1 border-base-300 bg-base-100 font-normal">${inner}</button>` : `<span class="flex items-center gap-1 px-2 text-sm">${inner}</span>`; }).join('')}</div>
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
+        return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs pointer-coarse:btn-sm gap-1 border-base-300 bg-base-100 font-normal aria-[current=true]:border-base-content/50 aria-expanded:border-primary! aria-expanded:text-primary">${inner}</button>` : `<span class="flex items-center gap-1 px-2 text-sm">${inner}</span>`; }).join('')}</div>
       ${mdBlocksHTML(rest)}</div>`;
+    markPill();
   }
   // A picture whole in the room it has, on white; a tap opens it full size.
   function fitHTML(r, o) {
@@ -1090,6 +1155,11 @@
       redrawLineup();
     }, true);
 
+    // A robot is drawn in the diagram's SVG, so its keys are its own.
+    document.addEventListener('keydown', e => {
+      const pk = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-pick]');
+      if (pk) { e.preventDefault(); pickRobot(pk.dataset.pick); }
+    });
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
       const pic = e.target.closest('[data-picture]');
@@ -1102,6 +1172,10 @@
       if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
       const vo = e.target.closest('[data-voice]');
       if (vo) return openSheet(runOf(vo.dataset.voice));
+      const pk = e.target.closest('[data-pick]');
+      if (pk) return pickRobot(pk.dataset.pick);
+      const pill = e.target.closest('[data-pill]');
+      if (pill) return toggleVoice(pill);
       if (e.target.closest('[data-how]')) { HOW = !HOW; paintFilter(); return; }
       const rd = e.target.closest('[data-read]');
       if (rd) { READ = +rd.dataset.read; paintFilter(); redrawLineup(); return; }
