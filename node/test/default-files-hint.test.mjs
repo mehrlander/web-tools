@@ -110,6 +110,23 @@ test('a plugin that moved without touching the default skill files says nothing'
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 
+test('a bytecode cache beside the files is not a default file', () => {
+  const c = cache({ conversation: 'rules v1' });
+  try {
+    // Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its
+    // bytes differ between two copies of one source, and one copy may lack it.
+    const pyc = (sha, bytes) => {
+      const d = path.join(c.portable, sha, 'default', '__pycache__');
+      mkdirSync(d, { recursive: true });
+      writeFileSync(path.join(d, 'cite_kinds.cpython-313.pyc'), bytes);
+    };
+    pyc(NEW, 'compiled at one time');
+    assert.equal(run(c, [load(c.portable, OLD)]), '', 'a cache in the new copy alone');
+    pyc(OLD, 'compiled at another time');
+    assert.equal(run(c, [load(c.portable, OLD)]), '', 'caches whose bytes differ');
+  } finally { rmSync(c.dir, { recursive: true, force: true }); }
+});
+
 test('only the harness\'s own loads count, not the same phrase in tool output', () => {
   const c = cache();
   try {
