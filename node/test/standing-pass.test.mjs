@@ -17,6 +17,8 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const NEW = 'session_01NewSession0001';
 const WHEN = '2026-12-22T18:40:00Z';
+// The owner's date now, in the zone session-detail-caption.py reads.
+const ownerDay = () => new Date().toLocaleDateString('en-CA', { timeZone: process.env.OWNER_TZ || 'America/Los_Angeles' });
 const GIT_ENV = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
@@ -168,7 +170,7 @@ test('a take commits the change to main and prints the handover steps', () => {
   const r = registry('take');
   const out = r.run(['take', 'feneon', '--title', '✂️ Fénéon']);
   assert.equal(out.status, 0, out.stderr);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = ownerDay();
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
   assert.ok(out.stdout.includes('1. Read the previous holder\'s title: get_session, session_id session_01HolderFeneon01. If it is still "✂️ Fénéon", ' +
     `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If it carries another title, as after its own hand-off or an owner's rename, leave it as it is.`), out.stdout);
@@ -295,7 +297,7 @@ test('hand-off has the holder write a brief, composes the prompt from it, and ma
   assert.match(first.stdout, /^session_01HolderCode0001 holds ⚙️ Code\. To hand it off:\n1\. Write a brief /);
   assert.ok(first.stdout.includes(`python3 ${SCRIPT} hand-off --brief <that file>`), first.stdout);
 
-  const brief = path.join(r.dir, 'brief.md'), day = new Date().toISOString().slice(0, 10);
+  const brief = path.join(r.dir, 'brief.md'), day = ownerDay();
   const prompt = path.join(r.dir, `hand-off-code-${day}.md`), mark = path.join(r.dir, 'standing-title', '01HolderCode0001.json');
   writeFileSync(brief, ' \n');
   assert.equal(off(['--brief', brief]).status, 2, 'an empty brief is refused');
@@ -326,6 +328,40 @@ test('hand-off has the holder write a brief, composes the prompt from it, and ma
   assert.match(kept.stdout, /already holds ⚙️ Code/);
   const now = JSON.parse(readFileSync(mark, 'utf8'));
   assert.deepEqual([now.title, now.prompt], ['⚙️ Code', undefined], 'the holder that keeps the role is no longer marked');
+});
+
+test('a day a person reads is the owner\'s, and a stored time stays in UTC', () => {
+  const r = registry('day');
+  writeFileSync(path.join(r.dir, 'bin', 'gh'), `#!/bin/sh\nexec git -C '${r.bare}' show main:.web-tools.json\n`, { mode: 0o755 });
+  const brief = path.join(r.dir, 'brief.md');
+  writeFileSync(brief, 'The brief.\n');
+  // 03:00 UTC on 2 January, which is 19:00 on 1 January in Los Angeles. The
+  // year is ahead of the run, since take stamps no earlier than the clock.
+  const at = (zone) => JSON.parse(execFileSync('python3', ['-c', `
+import argparse, importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("standing_pass", sys.argv[1])
+sp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sp)
+now, out = sp.instant("2099-01-02T03:00:00Z"), []
+env = {**os.environ, "CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01HolderCode0001"}
+sp.hand_off(argparse.Namespace(brief=sys.argv[2], dry_run=False), env, now, out.append)
+off = "\\n".join(out)
+out.clear()
+env["CLAUDE_CODE_REMOTE_SESSION_ID"] = "cse_01NewSession0001"
+sp.take(argparse.Namespace(name="code", title="⚙️ Code", created="", override=False, dry_run=True), env, now, out.append)
+print(json.dumps([off, "\\n".join(out)]))
+`, SCRIPT, brief], { encoding: 'utf8', env: { ...process.env, ...GIT_ENV, OWNER_TZ: zone, TMPDIR: r.dir, SESSIONS_STORE: '',
+    CLAUDE_PROJECT_DIR: path.dirname(r.store), PATH: `${path.join(r.dir, 'bin')}${path.delimiter}${process.env.PATH}` } }));
+  for (const [zone, day] of [['America/Los_Angeles', '2099-01-01'], ['', '2099-01-01'], ['Nowhere/Atlantis', '2099-01-02']]) {
+    const [off, took] = at(zone);
+    const file = path.join(r.dir, `hand-off-code-${day}.md`);
+    assert.ok(off.includes(`title "⚙️ Code - retired ${day}"`) && off.includes(file), off);
+    assert.match(readFileSync(file, 'utf8'), new RegExp(`^# Brief from the retired session, ${day}$`, 'm'));
+    assert.ok(took.includes(`title "⚙️ Code - retired ${day}"`), took);
+    assert.match(took, /"since": "2099-01-02T03:00:00Z"/);
+    assert.match(took, /"to": "2099-01-02T03:00:00Z"/);
+    assert.equal(JSON.parse(readFileSync(path.join(r.dir, 'standing-title', '01HolderCode0001.json'), 'utf8')).at, '2099-01-02T03:00:00Z');
+  }
 });
 
 test('status lists each role with its holder, since and earlier holders', () => {

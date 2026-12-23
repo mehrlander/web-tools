@@ -72,6 +72,9 @@ title check (standing-sessions.py, HANDED OFF), and a take that leaves this
 session the holder removes it. --dry-run prints the prompt and the steps and
 writes nothing.
 
+THE DAY in a retired title, in the prompt's heading and in its file's name is the
+owner's, by session-detail-caption.py's day(). Every stored time is in UTC.
+
 STATUS prints each role with its holder, `since` and earlier holders, from
 GitHub's main, else from the checkout.
 
@@ -420,7 +423,7 @@ def take(args, environ, now, out=print):
     diff = "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True),
                                         f"a/{MANIFEST}", f"b/{MANIFEST}", n=1))
     previous = str(entry.get("session") or "")
-    day = when[:10]
+    day = ss.caption_module().day(instant(when))
     if args.dry_run:
         out(f"Dry run: nothing was written. {session} would take {title}"
             + (f" from {previous}" if previous else "") + " with this change to web-tools-private's main:\n")
@@ -540,7 +543,7 @@ def hand_off(args, environ, now, out=print):
         brief = fh.read().strip()
     if not brief:
         raise Refused(f"the brief {args.brief} is empty")
-    day = stamp(now)[:10]
+    day = ss.caption_module().day(now)
     retired = retired_title(title, day)
     prompt = PROMPT.format(title=title, session=session, name=row["name"], day=day, brief=brief)
     path = os.path.join(os.path.dirname(os.path.abspath(args.brief)), f"hand-off-{row['name']}-{day}.md")
