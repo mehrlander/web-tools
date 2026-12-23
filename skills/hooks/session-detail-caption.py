@@ -64,8 +64,8 @@ CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 link carries, which a /clear does not change. The declarations are read from
 the plugin marketplace's clone of web-tools, which tracks main, so a declaration
 reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
-the tests. standing() below is the lookup, and check-in.py loads it to arm no
-check-in in such a session.
+the tests. standing() below is the lookup, and idle-prod.py loads it to arm no
+idle prod in such a session.
 
 THE SIGN-OFF is read from the session's held doc releases in the archive
 checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
