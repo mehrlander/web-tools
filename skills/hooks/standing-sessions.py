@@ -25,15 +25,17 @@ session it found to have a parent, one another session created, is not asked
 again. The added line is printed only from GitHub's main: a checkout made
 before a pass names an earlier holder.
 
-CORE DOCUMENTS. An entry of `standing` may name a role page, `page`, a path in
-web-tools-private that says what the role is; a program has its charter for
-that, so a `page` on a program is ignored. Either kind may name a core set, `core`, a list of
-what its holder keeps in context. An item of `core` with neither a slash nor a
-dot is a skill of this plugin (html-style). Any other is a path in the entry's
-`repo`, else in web-tools-private, or owner/repo:path in another repository, as
-an entry of `watches` is written. At startup and on resume the hook tells the
-holder to read both, on a line of its own. After a compaction it leaves them to
-standing-core.py, which prints their text.
+STANDING CONTEXT. An entry of `standing` may name a role page, `page`, a path
+in web-tools-private that says what the role is; a program has its charter for
+that, so a `page` on a program is ignored. Either kind may name, in `context`,
+the documents and skills its holder keeps loaded. The page and that list are
+delivered together as the role's standing context. Where an entry has no
+`context`, its `core`, the former name, is read. An item with neither a slash
+nor a dot is a skill of this plugin (html-style). Any other is a path in the
+entry's `repo`, else in web-tools-private, or owner/repo:path in another
+repository, as an entry of `watches` is written. At startup and on resume the
+hook tells the holder to read both, on a line of its own. After a compaction it
+leaves them to standing-context.py, which prints their text.
 
 THE SAVED DECLARATIONS. Each time GitHub's main answers, here at session start
 and in idle-prod.py's read at a due idle prod, the `standing` and `programs` lists
@@ -97,8 +99,8 @@ HANDED = ("This session has retired from the standing role {title} and gave the 
           "tasks ask until the new holder has recreated them. If the owner asks for "
           "the prompt, give it again. If the owner keeps the role here, set this session's title back to \"{title}\" "
           "and run: python3 {script} take {name} --title \"{title}\"")
-CORE = ("As the holder of {title}, read these whole now, before other work, unless this conversation still holds "
-        "their full text: {names}.")
+CONTEXT = ("As the holder of {title}, read its standing context whole now, before other work, unless this "
+           "conversation still holds the full text: {names}.")
 WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "
              "send that session (send_message, session_id {holder}) a brief of work in flight: open pull "
              "requests, held documents, child sessions with their ids, decisions waiting. Tell each child "
@@ -117,9 +119,9 @@ def plain(name):
 
 def rows(config):
     """The declared standing sessions: [{name, label, emoji, session, group,
-    since, past, page, core, repo}]. `since` is when the holder took the role,
+    since, past, page, context, repo}]. `since` is when the holder took the role,
     or ""; `past` the earlier holders, oldest first, each {session, from, to};
-    the last three are the entry's own, for core_docs()."""
+    the last three are the entry's own, for context_docs()."""
     out = []
     for group in ("standing", "programs"):
         for r in (config.get(group) if isinstance(config, dict) else None) or []:
@@ -129,7 +131,7 @@ def rows(config):
                 out.append({"name": r["name"], "label": r.get("label") or r["name"],
                             "emoji": r.get("emoji") or "", "session": r["session"], "group": group,
                             "since": str(r.get("since") or ""), "past": past,
-                            "page": r.get("page"), "core": r.get("core"), "repo": r.get("repo")})
+                            "page": r.get("page"), "context": listed_context(r), "repo": r.get("repo")})
     return out
 
 
@@ -177,7 +179,13 @@ def holding(found, session, checked=None):
     return row if kind == "holder" and not (checked or {}).get("prompt") else None
 
 
-def core_docs(entry):
+def listed_context(entry):
+    """What an entry lists as its holder's standing context: `context`, else
+    `core`, the key's former name."""
+    return entry["context"] if "context" in entry else entry.get("core")
+
+
+def context_docs(entry):
     """The documents a role's entry names, its page first: [{label, skill,
     repo, path}], where a skill has its name in `skill` and no repo or path."""
     def named(value, repo):
@@ -186,10 +194,10 @@ def core_docs(entry):
             repo, value = head, rest
         return {"label": f"{repo}:{value}", "skill": "", "repo": repo, "path": value.lstrip("/")}
     out = []
-    page, core = entry.get("page"), entry.get("core")
+    page, context = entry.get("page"), listed_context(entry)
     if isinstance(page, str) and page.strip() and entry.get("group") != "programs":
         out.append(named(page.strip(), REGISTRY))
-    for item in core if isinstance(core, list) else []:
+    for item in context if isinstance(context, list) else []:
         item = item.strip() if isinstance(item, str) else ""
         if item and "/" not in item and "." not in item:
             out.append({"label": f"the {item} skill", "skill": item, "repo": "", "path": ""})
@@ -198,16 +206,16 @@ def core_docs(entry):
     return out
 
 
-def core_names(docs):
+def context_names(docs):
     """The documents as a session is told to read them."""
     return "; ".join(f"the {d['skill']} skill (invoke /portable:{d['skill']})" if d["skill"]
                      else f"{d['label']} (on main)" for d in docs)
 
 
-def core_line(row):
-    """The instruction to read a role's page and core set, or ""."""
-    docs = core_docs(row)
-    return CORE.format(title=title(row), names=core_names(docs)) if docs else ""
+def context_line(row):
+    """The instruction to read a role's standing context, or ""."""
+    docs = context_docs(row)
+    return CONTEXT.format(title=title(row), names=context_names(docs)) if docs else ""
 
 
 def wind_down(row, entry):
@@ -398,9 +406,9 @@ def main(argv):
             if more:
                 print(more)
             held = holding(current, session, checked)
-            core = core_line(held) if held and source != "compact" else ""
-            if core:
-                print(core)
+            context = context_line(held) if held and source != "compact" else ""
+            if context:
+                print(context)
     except Exception:  # a hook never fails into the session
         pass
     return 0

@@ -1,6 +1,7 @@
-// A standing role's page and core set, the documents its manifest entry names:
+// A standing role's standing context, its page and the documents its manifest
+// entry lists:
 // the line skills/hooks/standing-sessions.py gives the role's holder at startup
-// and on resume, the text skills/hooks/standing-core.py prints after a
+// and on resume, the text skills/hooks/standing-context.py prints after a
 // compaction, and what `standing-pass.py take` names to a new holder. The role
 // page is filler made here, in the five sections and at the 350 words a page in
 // web-tools-private's cast/ is held to, and is read through a stand-in `gh`;
@@ -14,11 +15,11 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const HOOKS = path.join(repoRoot, 'skills/hooks');
-const PAGE = '# Bach\n\n' + ['Named for', 'Purpose', 'How it works', 'Core set', 'Model and effort'].map((h, i) =>
+const PAGE = '# Bach\n\n' + ['Named for', 'Purpose', 'How it works', 'Standing context', 'Model and effort'].map((h, i) =>
   `## ${h}\n\n${Array.from({ length: 70 }, (_, w) => `filler${i}${w}`).join(' ')}.\n`).join('\n');
 const STYLE = readFileSync(path.join(repoRoot, 'skills/html-style/SKILL.md'), 'utf8');
 const CAP = 10_000, PARTS = 3;
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'standing-core-'));
+const tmp = mkdtempSync(path.join(os.tmpdir(), 'standing-context-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const BACH = { name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001' };
@@ -51,21 +52,21 @@ function project(cfg, served = {}) {
   };
   return { dir, store, asked: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean),
     start: (session, source = 'startup') => run('standing-sessions.py', [], session, source).trim().split('\n'),
-    parts: (session) => Array.from({ length: PARTS }, (_, i) => run('standing-core.py', ['--part', String(i + 1)], session, 'compact')) };
+    parts: (session, script = 'standing-context.py') => Array.from({ length: PARTS }, (_, i) => run(script, ['--part', String(i + 1)], session, 'compact')) };
 }
 const LINE = /^As the holder of /;
 const served = { 'mehrlander/web-tools-private/cast/bach.md': PAGE };
-const full = { page: 'cast/bach.md', core: ['html-style'] };
+const full = { page: 'cast/bach.md', context: ['html-style'] };
 
-test('at startup and on resume a holder is told to read its role page and core set, and after a compaction is not', () => {
-  const p = project(config(full, { core: ['html-style', 'docs/APP.md', 'mehrlander/home:README.md'] }));
+test('at startup and on resume a holder is told to read its standing context, and after a compaction is not', () => {
+  const p = project(config(full, { context: ['html-style', 'docs/APP.md', 'mehrlander/home:README.md'] }));
   for (const source of ['startup', 'resume']) {
-    assert.equal(p.start(holder.bach, source)[2], 'As the holder of 🎼 Bach, read these whole now, before other work, unless this conversation still holds their full text: ' +
+    assert.equal(p.start(holder.bach, source)[2], 'As the holder of 🎼 Bach, read its standing context whole now, before other work, unless this conversation still holds the full text: ' +
       'mehrlander/web-tools-private:cast/bach.md (on main); the html-style skill (invoke /portable:html-style).');
   }
   assert.ok(p.start(holder.code)[2].endsWith(': the html-style skill (invoke /portable:html-style); mehrlander/web-tools:docs/APP.md (on main); mehrlander/home:README.md (on main).'),
     'a path is in the entry\'s repo unless it names another');
-  assert.equal(p.start(holder.bach, 'compact').filter(l => LINE.test(l)).length, 0, 'standing-core.py prints the text then');
+  assert.equal(p.start(holder.bach, 'compact').filter(l => LINE.test(l)).length, 0, 'standing-context.py prints the text then');
   assert.equal(p.start('cse_01SomeWorker0001').filter(l => LINE.test(l)).length, 0);
   assert.equal(project(config()).start(holder.bach).filter(l => LINE.test(l)).length, 0, 'an entry that names none adds no line');
 });
@@ -76,16 +77,16 @@ test('after a compaction the parts carry the page and the skill whole, in order,
   assert.equal(printed.length, 2, 'a page of this length and html-style take two of the three parts');
   printed.forEach((text, i) => {
     assert.ok([...text].length < CAP, `part ${i + 1} is ${[...text].length} characters`);
-    assert.match(text, new RegExp(`^The core documents of the standing role 🎼 Bach, which this session holds, part ${i + 1} of 2, reprinted after compaction`));
+    assert.match(text, new RegExp(`^The standing context of 🎼 Bach, the role this session holds, part ${i + 1} of 2, reprinted after compaction`));
   });
   const body = printed.map(t => t.slice(t.indexOf('\n'))).join('\n').split('\n').filter(l => l.trim() && !/^===== /.test(l));
   assert.deepEqual(body, (PAGE + '\n' + STYLE).split('\n').filter(l => l.trim()), 'every non-blank line, and nothing else');
 });
 
-test('a core set past the parts, or a document that cannot be read, gives the instruction once', () => {
+test('a standing context past the parts, or a document that cannot be read, gives the instruction once', () => {
   const long = Array.from({ length: 4 }, (_, i) => `## Part ${i}\n${'word '.repeat(1700)}\n`).join('');
   for (const p of [project(config({ page: 'cast/bach.md' }), { 'mehrlander/web-tools-private/cast/bach.md': long }),
-    project(config(full)), project(config({ core: ['no-such-skill'] }))]) {
+    project(config(full)), project(config({ context: ['no-such-skill'] }))]) {
     const [first, ...rest] = p.parts(holder.bach);
     assert.match(first, LINE);
     assert.deepEqual(rest, ['', '']);
@@ -95,7 +96,7 @@ test('a core set past the parts, or a document that cannot be read, gives the in
 test('the opening line counts toward the cap, however many documents it names', () => {
   const core = Array.from({ length: 16 }, (_, i) => `docs/${'a-long-folder-name/'.repeat(5)}document-number-${i}.md`);
   const text = Array.from({ length: 18 }, (_, i) => `## Heading ${i}\n${'word '.repeat(6)}\n`).join('');
-  const p = project(config({}, { core }), Object.fromEntries(core.map(c => [`mehrlander/web-tools/${c}`, text])));
+  const p = project(config({}, { context: core }), Object.fromEntries(core.map(c => [`mehrlander/web-tools/${c}`, text])));
   const printed = p.parts(holder.code).filter(Boolean);
   assert.equal(printed.length, 3);
   for (const t of printed) {
@@ -125,7 +126,7 @@ test('a session that holds no role, or has handed its role off, gets nothing and
   assert.equal(p.start(holder.bach).filter(l => LINE.test(l)).length, 0);
 });
 
-test('take names the role page and the core set to a new holder', () => {
+test('take names the role page and the standing context to a new holder', () => {
   const read = (entry, group) => execFileSync('python3', ['-c', `
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("standing_pass", sys.argv[1])
@@ -135,19 +136,32 @@ print(sp.reading(json.loads(sys.argv[2]), sys.argv[3], sp.sessions_module()))
 `, path.join(HOOKS, 'standing-pass.py'), JSON.stringify(entry), group], { encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(read({ ...BACH, ...full }, 'standing'), [
     'What the role is: its role page, mehrlander/web-tools-private:cast/bach.md. Read it before the first step.',
-    'The role\'s core set, which its holder keeps in context: the html-style skill (invoke /portable:html-style). Read each whole before the first step.']);
-  const [charter, core] = read({ ...CODE, core: ['docs/APP.md'] }, 'programs');
+    'The role\'s standing context, which its holder keeps loaded: the html-style skill (invoke /portable:html-style). Read each whole before the first step.']);
+  const [charter, context] = read({ ...CODE, context: ['docs/APP.md'] }, 'programs');
   assert.match(charter, /^What the role is: the program's charter, /);
-  assert.match(core, / mehrlander\/web-tools:docs\/APP\.md \(on main\)\./);
+  assert.match(context, / mehrlander\/web-tools:docs\/APP\.md \(on main\)\./);
   assert.equal(read(CODE, 'programs').length, 1);
   assert.deepEqual(read({ ...CODE, page: 'cast/code.md' }, 'programs'), read(CODE, 'programs'), 'a program\'s charter is its page, so a page key on one is ignored');
   assert.equal(project(config({}, { page: 'cast/code.md' })).start(holder.code).filter(l => LINE.test(l)).length, 0);
 });
 
+test('an entry that still says `core` is read by it, and `context` wins where both are given', () => {
+  const page = { page: 'cast/bach.md' };
+  const line = (entry) => project(config(entry)).start(holder.bach)[2];
+  assert.equal(line({ ...page, core: ['html-style'] }), line(full));
+  assert.equal(line({ ...full, core: ['inquiries'] }), line(full));
+  assert.deepEqual(project(config({ ...page, core: ['html-style'] }), served).parts(holder.bach), project(config(full), served).parts(holder.bach));
+});
+
+test('standing-core.py, the hook\'s former name, prints what the hook prints', () => {
+  const p = project(config(full), served);
+  assert.deepEqual(p.parts(holder.bach, 'standing-core.py'), p.parts(holder.bach));
+});
+
 test('registered for compact alone, one entry a part, matching the script\'s count', () => {
   const conf = JSON.parse(readFileSync(path.join(HOOKS, 'hooks.json'), 'utf8'));
-  const mine = conf.hooks.SessionStart.filter(e => e.hooks.some(h => h.command.includes('standing-core.py')));
+  const mine = conf.hooks.SessionStart.filter(e => e.hooks.some(h => h.command.includes('standing-context.py')));
   assert.deepEqual(mine.map(e => [e.matcher, e.hooks.length, e.hooks[0].command.match(/--part (\d+)$/)[1]]),
     [['compact', 1, '1'], ['compact', 1, '2'], ['compact', 1, '3']]);
-  assert.match(readFileSync(path.join(HOOKS, 'standing-core.py'), 'utf8'), new RegExp(`^PARTS, PART_BUDGET = ${PARTS}, `, 'm'));
+  assert.match(readFileSync(path.join(HOOKS, 'standing-context.py'), 'utf8'), new RegExp(`^PARTS, PART_BUDGET = ${PARTS}, `, 'm'));
 });
