@@ -8006,20 +8006,29 @@
    "invocation": "hook:SessionStart"
   },
   {
-   "path": "skills/hooks/standing-core.py",
+   "path": "skills/hooks/standing-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 179,
-   "bytes": 7799,
+   "bytes": 7850,
    "tests": 2,
    "invocation": "hook:SessionStart"
+  },
+  {
+   "path": "skills/hooks/standing-core.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 10,
+   "bytes": 453,
+   "tests": 1,
+   "invocation": "argv"
   },
   {
    "path": "skills/hooks/standing-pass.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 640,
-   "bytes": 33340,
+   "bytes": 33387,
    "tests": 3,
    "invocation": "argv"
   },
@@ -8027,8 +8036,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 411,
-   "bytes": 19367,
+   "lines": 419,
+   "bytes": 19803,
    "tests": 4,
    "invocation": "hook:SessionStart"
   },
@@ -9701,6 +9710,7 @@
     "skills/hooks/session-dispatch.sh",
     "skills/hooks/session-record.sh",
     "skills/hooks/standing-compact-window.py",
+    "skills/hooks/standing-context.py",
     "skills/hooks/standing-core.py",
     "skills/hooks/standing-pass.py",
     "skills/hooks/standing-sessions.py",
@@ -15425,7 +15435,7 @@
    "kind": "calls"
   },
   {
-   "from": "skills/hooks/standing-core.py",
+   "from": "skills/hooks/standing-context.py",
    "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
