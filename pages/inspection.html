@@ -666,6 +666,11 @@
     const id = $('method').querySelector('[data-pick][aria-pressed="true"]')?.dataset.pick;
     for (const b of $('method').querySelectorAll('[data-pill]')) b.setAttribute('aria-current', b.dataset.pill === id);
   }
+  // A picked robot's pill can be off either end of the row: bring it to the middle.
+  function showPill() {
+    const b = $('method').querySelector('[data-pill][aria-current="true"]'), row = b?.parentElement;
+    if (b) row.scrollTo({ left: b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  }
   function toggleVoice(btn) {
     const r = runOf(btn.dataset.pill);
     if (voiceOf === r.id) return closeVoice();
@@ -793,7 +798,7 @@
         + `<g stroke="${hue(og)}" stroke-width="1.4" transform="rotate(-4 188 104)"><path d="M179 116 V93 h11 l4 4 V116 z" fill="${tint(og, 18)}"/><path d="M182.5 98 h6 M182.5 101.5 h8" stroke-width="1.2"/></g>` + path('M170 119 L175.5 104 H204 L198 119 z', manila(26)));
     const dome = 'M222.5 123 V101.5 A15.5 16.5 0 0 1 253.5 101.5 V123 z', c = hue(og);
     const silo = piece(`${open.title}, siloed context`, a.tip || 'Each agent starts with no conversation history.', [187, 124, 102, 13],
-      path(dome, `fill="${tint(og, 8)}" stroke="none"`) + path('M222.5 101.5 A15.5 16.5 0 0 1 253.5 101.5 z', `fill="${tint(og, 30)}" stroke="none"`) + path(dome, `stroke="${c}"`) + robot(open, 226.5, 121, true) + text(238, 135, `${pillName(open)}, siloed`, 'middle', c));
+      path(dome, `fill="${tint(og, 8)}" stroke="none"`) + path('M222.5 101.5 A15.5 16.5 0 0 1 253.5 101.5 z', `fill="${tint(og, 30)}" stroke="none"`) + path(dome, `stroke="${c}"`) + robot(open, 226.5, 121, true) + text(238, 135, 'subagent'));
     const most = Math.max(1, ...wrote);
     const bars = vs.map((v, i) => { const w = 27.5 * wrote[i] / most, y = 98 + 16 * i;
       return piece(v.label, `${open.title}'s version: ${wrote[i]} words.`, [270, y - 9, 49, 16], `<rect x="273" y="${y - 2.5}" width="${w}" height="5" rx="2.5" fill="${c}" stroke="none"/>` + text(277 + w, y + 4, wrote[i], 'start', shade(65))); }).join('');
@@ -811,8 +816,8 @@
     el.classList.toggle('grid', HOW);
     if (!HOW || el.childElementCount) return;
     el.innerHTML = `${cascadeHTML(P.method) || methodHTML(P.method)}<div class="flex min-w-0 flex-col gap-2">
-      <div class="flex flex-wrap gap-1" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
-        return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs pointer-coarse:btn-sm gap-1 border-base-300 bg-base-100 font-normal aria-[current=true]:border-base-content/50 aria-expanded:border-primary! aria-expanded:text-primary">${inner}</button>` : `<span class="flex items-center gap-1 px-2 text-sm">${inner}</span>`; }).join('')}</div>
+      <div class="flex gap-1 overflow-x-auto pr-6 mask-r-from-[calc(100%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
+        return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs shrink-0 gap-1 border-base-300 bg-base-100 px-1.5 font-normal aria-[current=true]:border-base-content aria-expanded:border-primary! aria-expanded:text-primary">${inner}</button>` : `<span class="flex shrink-0 items-center gap-1 px-1.5 text-xs">${inner}</span>`; }).join('')}</div>
       ${mdBlocksHTML(rest)}</div>`;
     markPill();
   }
@@ -1158,7 +1163,7 @@
     // A robot is drawn in the diagram's SVG, so its keys are its own.
     document.addEventListener('keydown', e => {
       const pk = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-pick]');
-      if (pk) { e.preventDefault(); pickRobot(pk.dataset.pick); }
+      if (pk) { e.preventDefault(); pickRobot(pk.dataset.pick); showPill(); }
     });
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
@@ -1173,7 +1178,7 @@
       const vo = e.target.closest('[data-voice]');
       if (vo) return openSheet(runOf(vo.dataset.voice));
       const pk = e.target.closest('[data-pick]');
-      if (pk) return pickRobot(pk.dataset.pick);
+      if (pk) { pickRobot(pk.dataset.pick); return showPill(); }
       const pill = e.target.closest('[data-pill]');
       if (pill) return toggleVoice(pill);
       if (e.target.closest('[data-how]')) { HOW = !HOW; paintFilter(); return; }
