@@ -223,7 +223,9 @@
         } finally { this.busy = false; }
       },
 
-      get short() { return String(this.record?.short || this.want?.id || '').slice(0, 8); },
+      // Whole: a Codex or Antigravity short is sixteen characters, and a cut
+      // one names no record.
+      get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
       get owner() { return STORE.split('/')[0]; },
       get title() {
         const r = this.record || {};
