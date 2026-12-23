@@ -117,8 +117,10 @@ def write(repo, change, message, attempts=5):
         doc = json.loads(git(repo, "show", f"{tip}:{LIST}").stdout)
         result = change(doc)
         body = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
-        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body,
-                              capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+        # Bytes, not text: a text pipe on Windows turns each LF into CRLF, and
+        # hash-object --stdin applies no .gitattributes conversion.
+        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
+                              capture_output=True, check=True).stdout.decode().strip()
         with tempfile.TemporaryDirectory() as tmp:
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
             git(repo, "read-tree", tip, env=env)
