@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "b548fbfc66f15a9ceb27b579062c591a9914a91b",
-    "head_sha": "b548fbfc66f15a9ceb27b579062c591a9914a91b",
+    "checkout_sha": "eb22fc0de1e6e66c10174c90a13e7f330ee71b9b",
+    "head_sha": "eb22fc0de1e6e66c10174c90a13e7f330ee71b9b",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-23T05:52:39.539Z",
+  "finished_at": "2026-12-23T06:13:43.423Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -7405,6 +7405,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -9783,6 +9784,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -11252,6 +11254,22 @@
         "skills/sessions/SKILL.md"
       ],
       "opaque": []
+    },
+    {
+      "path": "node/test/doc-reads-keep.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/doc-reads-keep.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync",
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/doc-releases-kit.test.mjs",
@@ -17952,6 +17970,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -24371,6 +24390,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -28045,6 +28065,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -30833,6 +30854,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -34779,6 +34801,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -37569,6 +37592,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -39764,6 +39788,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -44105,6 +44130,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -47347,6 +47373,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
@@ -49222,6 +49249,7 @@
         "node/test/doc-index.test.mjs",
         "node/test/doc-kinds.test.mjs",
         "node/test/doc-overlap.test.mjs",
+        "node/test/doc-reads-keep.test.mjs",
         "node/test/doc-releases-kit.test.mjs",
         "node/test/doc-route.test.mjs",
         "node/test/docs-claimed.test.mjs",
