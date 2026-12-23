@@ -170,6 +170,22 @@ print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
   assert.equal(utc[1], FIRST(55, 'NEW', '20:15Z', '21:10Z'));
 });
 
+// The hook's wording is the rows of check-in-strings.csv beside it. A key the
+// code looks up and the file lacks fails here by name, and a row no code looks
+// up is wording no session can receive.
+test('every key the hook looks up is a row of check-in-strings.csv with text, and every row is looked up', () => {
+  const [keys, rows] = JSON.parse(execFileSync('python3', ['-c', `
+import importlib.util, json, re, sys
+spec = importlib.util.spec_from_file_location("check_in", sys.argv[1])
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+source = open(sys.argv[1], encoding="utf-8").read()
+print(json.dumps([sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), hook.TEXT]))
+`, HOOK], { encoding: 'utf8' }));
+  for (const key of keys) assert.ok(rows[key], `check-in-strings.csv has text under ${key}`);
+  assert.deepEqual(Object.keys(rows).sort(), keys, 'every row is one the hook looks up');
+});
+
 test('the moving rule: a pending check-in whose trigger is known and whose time is still ahead', () => {
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
   const moving = (trigger, due) => ['moving', [trigger, due, NOW]];

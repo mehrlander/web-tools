@@ -206,6 +206,8 @@ cite-kinds,defaults,recorded,,none,column,yes,,,value,"values for groups an id m
 cite-kinds,template,recorded,,value,column,yes,,,value,"the URL, {name} filled from the id's fields and a [segment] dropped whole when a field in it is empty"
 cite-kinds,example,recorded,,value,column,yes,,,value,"an id in one of the kind's forms, which the gate fills and compares with what cite.py prints"
 cite-kinds,gloss,recorded,,value,column,yes,,,value,what the kind cites and how its id is written
+check-in-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+check-in-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that check-in.py fills"
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
 run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
