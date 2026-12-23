@@ -8098,12 +8098,6 @@
       border-color: color-mix(in oklab, var(--color-orange-500) 40%, transparent);
     }
   }
-  .border-orange-500\/50 {
-    border-color: color-mix(in srgb, oklch(70.5% 0.213 47.604) 50%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-orange-500) 50%, transparent);
-    }
-  }
   .border-primary {
     border-color: var(--color-primary);
   }
