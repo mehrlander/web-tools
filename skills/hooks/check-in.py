@@ -157,13 +157,17 @@ A PASSED ROLE. standing-pass.py gives a standing role to a new session and
 lists the earlier holder in the role's `past`. A due check-in read in a session
 that a role lists there, and that holds no role, gets standing-sessions.py's
 wind-down words as its instruction, which arms nothing; the owner's next prompt
-in that session arms a check-in as in any other. A due
-check-in read by a role's holder whose `since` is more than PASS_DAYS days old
-carries one more line, a reminder for the owner that names the title a fresh
-session would take. The reminder is all it is: nothing schedules or forces a
-pass. Both read the declarations on GitHub's main within ROLE_WAIT seconds
-and apply only where that read answers, since a checkout made before a pass
-still names the earlier holder.
+in that session arms a check-in as in any other. So does a holder that ran
+`standing-pass.py hand-off` and whose successor has not taken the role yet
+(standing-sessions.py, HANDED OFF): its instruction is one line that takes no
+step and arms nothing. That mark is a local file, so it applies where GitHub
+does not answer too. A due check-in read by any other holder of a role whose
+`since` is more than PASS_DAYS days old carries one more line, a reminder for
+the owner that names the standard prompt, "pass the baton". The reminder is all
+it is: nothing schedules or forces a pass. The wind-down and the reminder read
+the declarations on GitHub's main within ROLE_WAIT seconds and apply only where
+that read answers, since a checkout made before a pass still names the earlier
+holder.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -273,11 +277,15 @@ ONWARD_TEXT = "\n".join((
     "4. Reply with exactly this line, with no caption and no closing state: \u00abCheck-in at {at}: "
     "working on under your standing instruction; the next one is at {then}.\u00bb",
 ))
+HANDED = ("This session gave the owner the prompt that hands its standing role on, and no session is known to have "
+          "taken the role yet. Take no step of the role's work and arm no further check-in. Reply with exactly this "
+          "line, with no caption and no closing state: \u00abThis session has retired; its hand-off prompt waits for the "
+          "owner to start the next one.\u00bb")
 RETIRED = "{wind} This check-in is the last for this session: arm no further check-in."
 REMINDER = ("\nOne more line, a reminder for the owner: this session has held the standing role {title} for "
             "{days} days, past the {limit} after which a role is due to pass. Add this line after the reply "
-            "the steps above call for: \u00abThis session has held {title} for {days} days. A fresh session titled "
-            "\u201c{title}\u201d takes the role.\u00bb")
+            "the steps above call for: \u00abThis session has held {title} for {days} days. Say "
+            "\u201cpass the baton\u201d here for the prompt that starts its successor.\u00bb")
 SECOND = "\n".join((
     "Check-in, second of two, and the last. The owner has not written since the first. This "
     "turn is automatic. Spend at most four model calls on it.",
@@ -378,7 +386,8 @@ def shorten(text, n):
 def baton(environ, now):
     """What a passed or long-held standing role adds to a due check-in:
     (retired, reminder). `retired` is the wind-down instruction for a session a
-    role lists as an earlier holder, and `reminder` the line for a holder whose
+    role lists as an earlier holder, or the one-line instruction for a holder
+    that has handed its role off, and `reminder` the line for a holder whose
     `since` is more than PASS_DAYS days old; each is None where it does not
     apply, and both where the declarations cannot be read."""
     try:
@@ -390,6 +399,8 @@ def baton(environ, now):
         kind, row, entry = ss.role(ss.declared(environ, ROLE_WAIT), environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
         if kind == "past":
             return RETIRED.format(wind=ss.wind_down(row, entry)), None
+        if ss.title_check(environ, environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")).get("prompt"):
+            return HANDED, None
         since = epoch(row["since"]) if kind == "holder" else None
         if since is not None and now - since > PASS_DAYS * 86400:
             return None, REMINDER.format(title=ss.title(row), days=int((now - since) // 86400), limit=PASS_DAYS)
