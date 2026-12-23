@@ -1418,14 +1418,11 @@ test("a component link's file rides with the Components tab alone, and goMapItem
   assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
 });
 
-// A program's page left the Programs tab for a view of its own on
-// 2026-11-18 (?view=program, alpineComponents/program.js). Opening one from
-// the list is a new entry, so Back returns to the list, and its key rides with
-// that view alone.
-test("a program opened from the Programs tab is a view of its own, and Back returns to the list", async () => {
+test("the old Map list opens the comparison, and choosing a program pushes its own address", async () => {
   const { shell, history } = makeShell({ search: '?view=map&tab=programs' });
   await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.view, 'map');
+  assert.equal(shell.view, 'program');
+  assert.equal(shell.programName, '');
   const calls = [];
   history.pushState = (a, b, url) => calls.push(['push', url]);
   history.replaceState = (a, b, url) => calls.push(['replace', url]);

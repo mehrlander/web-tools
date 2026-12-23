@@ -207,15 +207,19 @@ test('?view=program opens a program, and its first tab stays out of the address'
   assert.equal(s.estateCtx, true, 'a program is estate-level, so the sidebar is the estate one');
 });
 
-test('a program address with no name lands on the landing, and goProgram with none opens the list', () => {
+test('the program comparison and sidebar plot picks share the Program address', () => {
   const { shell: s } = makeShell({ search: '?view=program', browserStore: { repo: '' } });
   s.syncUrl = () => {};
-  const url = s.parseUrl();
-  const r = s.routeFor(url.view);
-  assert.equal(r.when(url), false, 'the row needs a name');
-  s.goProgram('');
-  assert.equal(s.view, 'map');
-  assert.equal(s.mapTab, 'programs');
+  s.routeFor('program').open.call(s, s.parseUrl());
+  assert.equal(s.view, 'program');
+  assert.equal(s.programName, '');
+  s.sidebarProgramGo('sessions', "Owner's queue");
+  assert.equal(s.deepLinkParams().get('program'), 'sessions');
+  assert.equal(s.deepLinkParams().get('area'), "Owner's queue");
+  s.goMap('programs');
+  const params = s.deepLinkParams();
+  assert.equal(params.get('view'), 'program');
+  for (const key of ['tab', 'program', 'area']) assert.equal(params.has(key), false);
 });
 
 test("the Map's old program address opens the Program view and stamps the new one", () => {
@@ -230,12 +234,13 @@ test("the Map's old program address opens the Program view and stamps the new on
   assert.equal(p.get('view'), 'program');
   assert.equal(p.get('program'), 'sessions');
   assert.equal(p.has('tab'), false, 'the Programs tab key does not ride onto the program');
-  // And the Programs list itself is still the Map's.
+  // The old list address opens the same comparison as the sidebar.
   const { shell: m } = makeShell({ search: '?view=map&tab=programs', browserStore: { repo: '' } });
   m.syncUrl = () => {};
   m.routeFor('map').open.call(m, m.parseUrl());
-  assert.equal(m.view, 'map');
-  assert.equal(m.mapTab, 'programs');
+  assert.equal(m.view, 'program');
+  assert.equal(m.programName, '');
+  assert.equal(m.deepLinkParams().has('tab'), false);
 });
 
 // Local work and Compactions left Activity's row on 2026-12-09 (owner). Each

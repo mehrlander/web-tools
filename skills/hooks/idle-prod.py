@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
 """UserPromptSubmit, and PostToolUse on send_later, on update_trigger and on
-ReadNotifications: the check-in a session schedules for itself, to run shortly
-before its prompt cache lapses.
+ReadNotifications: the idle prod, a message a session schedules for itself, to
+run shortly before its prompt cache lapses.
 
 THE WHY. A session's prompt cache lives one hour from its last model call. The
 first call after that hour writes the whole context to the cache again, at
 eighty times the read price (docs/environment/container.md, "The prompt
 cache"). A session that wakes itself at 55 minutes keeps the cache warm while a
-call still costs the read price, and a second wake an hour on writes its recap
-and closes its work out. A call of its own to keep the timer current would cost
-a model call on every turn, so the hook asks for the move only at a prompt the
-owner types, sent beside the turn's first other tool call, and re-arms a
-message that still arrives early.
+call still costs the read price, and tends its own open work; a second wake an
+hour on writes its recap and closes its work out. A call of its own to keep the
+timer current would cost a model call on every turn, so the hook asks for the
+move only at a prompt the owner types, sent beside the turn's first other tool
+call, and re-arms a message that still arrives early.
 
 THE MESSAGE is what the session sends itself with send_later. Its id is the UTC
 time at which the hook wrote it, so a later id sorts after an earlier one. Two
 ids written in one second are told apart by a suffix on the second:
 
-    ⏱ check-in 20261113T221500Z. The check-in hook says what to do with this when it is read; if no such instruction follows, end the turn with no text.
+    ⏱ idle-prod 20261113T221500Z. The idle-prod hook says what to do with this when it is read; if no such instruction follows, end the turn with no text.
 
 send-later-guard.sh refuses every send_later whose message opens otherwise.
 
-ARMING. On a prompt the owner typed, in a cloud session, when no check-in is
+THE OLD MARK. A message that opens "⏱ check-in <id>." is read, tracked and moved
+as an idle prod, and passes the guard, because a session can hold a pending one
+under that name. Its state file is under `check-in` in the temp directory, and
+is read where the session has none under `idle-prod`. What the hook writes, a
+message or a state file, carries the new name.
+
+ARMING. On a prompt the owner typed, in a cloud session, when no idle prod is
 pending and the context is at least FLOOR tokens, the hook asks for the message
 to be sent with a delay of DELAY minutes. A cloud session is one whose
 environment has CLAUDE_CODE_REMOTE=true, the test .claude/hooks/session-start.sh
@@ -30,32 +36,32 @@ session is asked. FLOOR is the context size above which
 lib/kits/session-usage.js counts an idle re-load. The owner's prompt is told
 from a wake as session-detail-caption.py tells it, by how the prompt opens, and
 the context is read as context-size-hint.py reads it. The hook asks again at
-each such prompt until a check-in is pending. The instruction still says to
+each such prompt until an idle prod is pending. The instruction still says to
 ignore it where there is no send_later tool: a cloud session whose remote
 server did not connect has none.
 
 TRACKING. After a send_later whose message opens with the mark and an id, the
-hook records that id as the latest, that a check-in is pending, when it fires
+hook records that id as the latest, that an idle prod is pending, when it fires
 (fire_at in the tool's result, or now plus the delay), and the trigger_id the
-result gives. A check-in stays pending until it is read. One that is still
+result gives. An idle prod stays pending until it is read. One that is still
 unread GRACE minutes after its time counts as lost, so that a message the
 scheduler never delivered does not end the practice for the session.
 
-MOVING IT LATER. A check-in armed at one prompt fires DELAY minutes after it,
+MOVING IT LATER. An idle prod armed at one prompt fires DELAY minutes after it,
 however long the owner then keeps the session busy, so a busy session reads it
-early. At each later prompt the owner types in a cloud session, while a
-check-in is pending, its trigger_id is known and its time is still ahead, the
+early. At each later prompt the owner types in a cloud session, while an
+idle prod is pending, its trigger_id is known and its time is still ahead, the
 hook asks for it to be moved to DELAY minutes from the prompt: an
 update_trigger call with that trigger_id and a run_once_at the hook writes,
 sent in the same response as the turn's first other tool call, so that it
 costs no model call of its own. A turn that makes no tool call skips it, and
-its check-in may then arrive early and be sent again, as below. After an update_trigger on the pending trigger the
-hook records the time it now fires: next_run_at or run_once_at in the tool's
+its idle prod may then arrive early and be sent again, as below. After an
+update_trigger on the pending trigger the hook records the time it now fires: next_run_at or run_once_at in the tool's
 result, or else the run_once_at it was given. A time that names no zone is
 passed over, so a local time is never read as UTC.
 
-WHEN A CHECK-IN IS READ, in a ReadNotifications result, the hook prints one of
-five instructions. The newest id in the batch is the one judged.
+WHEN AN IDLE PROD IS READ, in a ReadNotifications result, the hook prints one of
+the instructions below. The newest id in the batch is the one judged.
 
     duplicate   The state holds a later id. The turn ends with no text.
     early       The session's last main-conversation response before the wake
@@ -63,34 +69,26 @@ five instructions. The newest id in the batch is the one judged.
                 kept the session busy since the message was armed. The message
                 is sent again for the minutes that remain of DELAY, and the
                 reply is one line the hook supplies, saying when it now fires.
-    first       Due, and no check-in has run since the owner last typed: work
-                that needs no decision of the owner's, a second check-in armed,
-                and one line the hook supplies as the whole reply, with no
-                caption and no closing state.
+    first       Due, and no idle prod has run since the owner last typed: a look
+                at the session's own open work, acting on what changed, a second
+                idle prod armed, and one line the hook supplies as the reply,
+                with no caption and no closing state. Where the look changed
+                something, one line above it says what.
     second      Due, and the first has run since the owner last typed, so the
                 last: a recap for a reader coming back cold, the session closed
-                out with no further check-in armed, and the caption.
-    onward      Due, and the owner's latest standing instruction asks for work
-                to go on: the first's steps without its close-out, the next
-                check-in armed only where a step was taken, up to ONWARD
-                check-ins; then the second.
-
-A STANDING INSTRUCTION is the sentence of the newest message the owner typed
-in the last ORDER_HOURS hours that asks for work to go on while the owner is
-away ("overnight", "push forward", "keep going", "while I am away"), unless a
-later message of the owner's says stop, pause, hold off or wrap up. Under one,
-a closed last reply does not close the session out. The case that led here:
-on 2026-12-08 the owner wrote "Please use your judgment and push forward what
-you can over night", the session merged two pull requests and closed on
-🟣, and the first check-in closed it out an hour later.
+                out with no further idle prod armed, and the caption.
+    standing    Due, in a program's standing session (below), in place of first
+                and second.
+    retired     Due, in a session whose standing role has passed (below).
 
 STEP 2 FOR A PROGRAM'S STANDING SESSION lists the open inquiry records whose
 Next: names that session or its program, as `inquiry_check.py pending` finds
 them (skills/inquiries, loaded from beside this hook's folder), those whose
 Next: opens on the owner last, and asks the session to take the next step of
-one of them. Where none is found, or the
-store cannot be read, step 2 reads as for any session: where there is no such
-work, do none.
+one of them. The records are read from the store's origin/main, since a
+standing session's checkout is often days behind; main_records() there bounds
+the fetch and says what is read where it fails. Where none is found, or the store cannot be read, step 2 reads as
+for any session.
 
 The lines the hook supplies give times in the owner's zone, by
 session-detail-caption.py's clock, which this hook loads from beside it; where
@@ -103,17 +101,17 @@ attachment. The last response is the newest main-conversation `assistant` entry
 before that wake that used any tokens.
 
 A turn this hook told to end at once, with one line or with no text (early,
-duplicate), makes responses of its own: the call that read the check-in and the
+duplicate), makes responses of its own: the call that read the idle prod and the
 call that sent the next one. Counted as the session's last response, they would
-make the re-armed check-in early in its turn, and no check-in would ever come
+make the re-armed idle prod early in its turn, and no idle prod would ever come
 due. So the hook keeps, for SLACK minutes after such an instruction, the time of
 the last response before it, and a last response found inside those minutes is
 read as that earlier one. Work the same turn does past SLACK counts as a
 response, and a prompt the owner types drops the kept time.
 
-A prompt the owner types also sets the count of check-ins run back to zero. A
-message the owner sends mid-turn fires no UserPromptSubmit, so at a check-in the
-hook reads the transcript from where it ended when the first check-in ran, and
+A prompt the owner types also sets the count of idle prods run back to zero. A
+message the owner sends mid-turn fires no UserPromptSubmit, so at an idle prod the
+hook reads the transcript from where it ended when the first idle prod ran, and
 a message of the owner's found there sets the count back too.
 
 HOW A SCHEDULED MESSAGE ARRIVES, read on 2026-11-13 from the session archive
@@ -123,35 +121,51 @@ whose prompt is only an envelope, so UserPromptSubmit sees a prompt opening
 result, at the start of the line under a `--- Notification` header whose origin
 reads "scheduled trigger". The archive holds six such reads, the last on
 2026-10-13. The path has run live since 2026-11-14: one session read eighteen
-check-ins by 2026-11-16, twelve of them early, four first and two second, and
+idle prods by 2026-11-16, twelve of them early, four first and two second, and
 its send_later results carried fire_at, now and trigger_id as JSON in a text
-block. The twelve early reads are why the hook now moves a pending check-in at
+block. The twelve early reads are why the hook now moves a pending idle prod at
 the owner's prompts.
 
-THE STATE is one small JSON file per session id under the temp directory, as
-session-detail-caption.py keeps its own: `latest`, the id the hook last asked
-for or last saw sent; `pending`, `due` and `trigger`, the pending check-in's
-time and trigger_id; `ran`, the check-ins run since the owner last typed;
+THE STATE is one small JSON file per session id under `idle-prod` in the temp
+directory, as session-detail-caption.py keeps its own: `latest`, the id the
+hook last asked for or last saw sent; `pending`, `due` and `trigger`, the
+pending idle prod's time and trigger_id; `ran`, the idle prods run since the owner last typed;
 `mark`, the transcript's length when the first one ran; and `quiet`, the kept
 time and the minute it holds until. The state is saved before an instruction
 is printed. Where the state cannot be saved the hook says nothing, and a
-session that reads a check-in with no instruction after it ends the turn, as
+session that reads an idle prod with no instruction after it ends the turn, as
 the message itself says. A new container starts without the state, so a due
-check-in read there runs as a first.
+idle prod read there runs as a first.
 
 THE OFF SWITCH. Removing this script's four entries from hooks.json ends the
-practice. A check-in already armed then arrives with no instruction after it,
+practice. An idle prod already armed then arrives with no instruction after it,
 and the turn ends with no text. send-later-guard.sh still lets the message
 through; restoring its refusal is a separate edit there.
 
-A PROGRAM'S STANDING SESSION is armed like any other, and a due check-in it
-reads is always onward, with no cap: it is meant to stay open between the
-owner's visits, so no check-in closes it out. Its step 1 says so in place of
-the owner's instruction, and its step 3 arms the next check-in only where step
-2 took a step; where it took none, the session replies with one line and arms
-no further check-in until the owner's next prompt arms one.
+A PROGRAM'S STANDING SESSION is armed like any other, and a due idle prod it
+reads is always the standing one, with no cap: it is meant to stay open between
+the owner's visits, so no idle prod closes it out. Its step 1 says so, and its
+step 3 arms the next idle prod only where step 2 took a step; where it took
+none, the session replies with one line and arms no further idle prod until the
+owner's next prompt arms one.
 session-detail-caption.py's standing() names such a session, and this hook
 loads it from beside it.
+
+A PASSED ROLE. standing-pass.py gives a standing role to a new session and
+lists the earlier holder in the role's `past`. A due idle prod read in a session
+that a role lists there, and that holds no role, gets standing-sessions.py's
+wind-down words as its instruction, which arms nothing; the owner's next prompt
+in that session arms an idle prod as in any other. So does a holder that ran
+`standing-pass.py hand-off` and whose successor has not taken the role yet
+(standing-sessions.py, HANDED OFF): its instruction is one line that takes no
+step and arms nothing. That mark is a local file, so it applies where GitHub
+does not answer too. A due idle prod read by any other holder of a role whose
+`since` is more than PASS_DAYS days old carries one more line, a reminder for
+the owner that names the standard prompt, "pass the baton". The reminder is all
+it is: nothing schedules or forces a pass. The wind-down and the reminder read
+the declarations on GitHub's main within ROLE_WAIT seconds and apply only where
+that read answers, since a checkout made before a pass still names the earlier
+holder.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -164,14 +178,17 @@ import re
 import sys
 import time
 
-FLOOR = 150_000  # context tokens below which no check-in is armed
-DELAY = 55       # minutes from a session's last response to its check-in
-DUE = 50         # minutes of idleness from which a check-in read counts as due
-GRACE = 10       # minutes past its time that an unread check-in still counts as pending
+FLOOR = 150_000  # context tokens below which no idle prod is armed
+DELAY = 55       # minutes from a session's last response to its idle prod
+DUE = 50         # minutes of idleness from which an idle prod read counts as due
+GRACE = 10       # minutes past its time that an unread idle prod still counts as pending
 SLACK = 5        # minutes a turn told to end at once may take to do so
-ORDER_HOURS = 16 # hours an owner's instruction to keep working stands
-ONWARD = 8       # check-ins a standing instruction carries before the recap
-WORK_ROWS = 3    # inquiry steps a standing session's check-in lists
+WORK_ROWS = 3    # inquiry steps a standing session's idle prod lists
+PASS_DAYS = 7    # days a session holds a standing role before its idle prods remind the owner
+                 # to pass it; the interval is the owner's to confirm (inquiry standing-baton-lystgi)
+ROLE_WAIT = 2    # seconds a due idle prod gives GitHub for the declarations; hooks.json stops it at 5
+FOLDER = "idle-prod"      # the state files' folder under the temp directory
+OLD_FOLDER = "check-in"   # the same under the old name, read where the new one has no file
 TAIL = 400_000
 WAKE_TAIL = 4_000_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -179,97 +196,88 @@ NOT_OWNER = ("<task-notification", "<agent-message", "[SYSTEM", "<system", "Anot
 
 # The message's opening, sent and read: the mark, with the variation selector a
 # model may add when it copies the clock, then the id and its full stop.
-SENT = re.compile("\\s*\u23f1\ufe0f? check-in ([\\w:-]+)\\.")
-READ = re.compile("^[ \\t]*\u23f1\ufe0f? check-in ([\\w:-]+)\\.", re.M)
+# `check-in` is the old mark.
+SENT = re.compile("\\s*\u23f1\ufe0f? (?:idle-prod|check-in) ([\\w:-]+)\\.")
+READ = re.compile("^[ \\t]*\u23f1\ufe0f? (?:idle-prod|check-in) ([\\w:-]+)\\.", re.M)
 TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
-# An owner's message that asks for work to go on while the owner is away, and
-# one that stops it.
-CONTINUE = re.compile(r"\bover ?night\b|\bpush (?:forward|ahead|on)\b|\bkeep (?:going|working|at it)\b"
-                      r"|\bwhile I(?:'m|\u2019m| am) (?:away|out|asleep|gone|sleeping)\b"
-                      r"|\buntil I(?:'m|\u2019m| am)? (?:back|return)", re.I)
 OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
-HALT = re.compile(r"\b(?:stop|pause|hold off|wrap (?:it )?up|stand down|that(?:'s|\u2019s| is) all)\b", re.I)
 
-MESSAGE = ("\u23f1 check-in {id}. The check-in hook says what to do with this when it is read; "
+MESSAGE = ("\u23f1 idle-prod {id}. The idle-prod hook says what to do with this when it is read; "
            "if no such instruction follows, end the turn with no text.")
-ARM = ("No check-in is pending for this session. Before this reply ends, call the send_later "
+ARM = ("No idle prod is pending for this session. Before this reply ends, call the send_later "
        "tool with delay_minutes {delay} and exactly this message: \u00ab{msg}\u00bb. Do it once; the "
-       "check-in hook tracks it from here. If the session has no send_later tool, ignore this.")
-MOVE = ("A check-in is pending for this session, as trigger {trigger}. Move it to {delay} minutes "
+       "idle-prod hook tracks it from here. If the session has no send_later tool, ignore this.")
+MOVE = ("An idle prod is pending for this session, as trigger {trigger}. Move it to {delay} minutes "
         "from now: call the update_trigger tool with trigger_id {trigger} and run_once_at {at}, "
         "sent in the same response as this turn's first other tool call and not in a response "
         "of its own. If the turn makes no tool call, skip it.")
-DUPLICATE = "This check-in is a duplicate of one armed later. End the turn with no text."
-EARLY = ("This check-in is early: the session's last response was {ago} ago. Call send_later "
+DUPLICATE = "This idle prod is a duplicate of one armed later. End the turn with no text."
+EARLY = ("This idle prod is early: the session's last response was {ago} ago. Call send_later "
          "with delay_minutes {d} and exactly this message: \u00ab{msg}\u00bb. Then reply with exactly "
          "this line, below any reply that other work in this turn calls for, with no caption and "
-         "no closing state: \u00abCache check-in fired while we were talking; moved to {at}.\u00bb")
+         "no closing state: \u00abIdle prod fired while we were talking; moved to {at}.\u00bb")
 CLOSE_STEP = ("1. If the session's work is closed (its last reply closed on \u26ab, \u26aa, \U0001f7e3 or "
               "\U0001f534), close the session out now: unsubscribe from every pull request this session is "
-              "subscribed to, arm no further check-in, and reply with one line saying so. Steps 2 to 4 "
+              "subscribed to, arm no further idle prod, and reply with one line saying so. Steps 2 to 4 "
               "then do not apply.")
-ORDER_STEP = ("1. The owner's latest standing instruction asks for continued work: \u201c{order}\u201d. Do not "
-              "close the session out because its last reply closed; go on to step 2.")
-WORK_STEP = ("2. Do work that needs no directional commitment, meaning no choice that is the owner's to "
-             "make, such as the tend skill's Prod list. Hand anything longer than two calls to a "
-             "subagent.")
-NO_WORK = " Where there is no such work, do none."
-INQUIRY_WORK = (" As a program's standing session, take the next step of one open inquiry whose Next: "
+WORK_STEP = ("2. Check this session's open work: the merge state and checks of each pull request it opened, "
+             "and whether the owner has decided any doc hold or user call it filed. Act on what changed: merge "
+             "the base into a conflicted pull request, fix a failing check, land a decided hold. Hand a fix that "
+             "needs more than one further step to a subagent and go on to step 3 without waiting for it. Leave any "
+             "choice that is the owner's. Where nothing changed, do nothing.")
+INQUIRY_STEP = ("2. Do work that needs no directional commitment, meaning no choice that is the owner's to "
+                "make, such as the tend skill's Prod list. Hand anything longer than two calls to a "
+                "subagent. As a program's standing session, take the next step of one open inquiry whose Next: "
                 "names this session or its program: the first listed whose step does not wait on the owner, "
                 "by the inquiries skill, with a log entry that ends with Next:. `inquiry_check.py pending "
-                "{sid}` in skills/inquiries lists them all.\n{rows}\n   Where none of them has a step that "
+                "{sid} --main` in skills/inquiries lists them all.\n{rows}\n   Where none of them has a step that "
                 "is this session's to take now, do none.")
 FIRST = "\n".join((
-    "Check-in, first of two. The session has been idle for {n} minutes and its prompt cache "
-    "lapses at 60. This turn is automatic: the owner has not written. Spend at most four model "
-    "calls on it.",
+    "Idle prod, first of two. The session has been idle for {n} minutes and its prompt cache "
+    "lapses at 60. This turn is automatic: the owner has not written.",
     "{close}",
     "{work}",
-    "3. Arm the second check-in: call send_later with delay_minutes {delay} and exactly this "
+    "3. Arm the second idle prod: call send_later with delay_minutes {delay} and exactly this "
     "message: \u00ab{msg}\u00bb.",
-    "4. Reply with exactly this line, with no caption and no closing state: \u00abQuiet check-in "
-    "at {at}: the cache is warm, and a recap follows at {then} if the session stays idle.\u00bb",
+    "4. Reply with exactly this line, with no caption and no closing state, and, where step 2 changed "
+    "something, one line above it that says what: \u00abQuiet idle prod at {at}: the cache is warm, and a "
+    "recap follows at {then} if the session stays idle.\u00bb",
 ))
 STANDING_STEP = ("1. This is a program's standing session, which stays open between the owner's "
                  "visits. Do not close it out; go on to step 2.")
 STANDING_TEXT = "\n".join((
-    "Check-in {k} of this program's standing session. The session has been idle for {n} minutes "
-    "and its prompt cache lapses at 60. This turn is automatic: the owner has not written. Spend "
-    "at most four model calls on it.",
+    "Idle prod {k} of this program's standing session. The session has been idle for {n} minutes "
+    "and its prompt cache lapses at 60. This turn is automatic: the owner has not written.",
     STANDING_STEP,
     "{work}",
-    "3. If step 2 took a step, arm the next check-in: call send_later with delay_minutes {delay} and "
+    "3. If step 2 took a step, arm the next idle prod: call send_later with delay_minutes {delay} and "
     "exactly this message: \u00ab{msg}\u00bb, and reply with exactly this line, with no caption and no "
-    "closing state: \u00abCheck-in at {at}: took a step; the next one is at {then}.\u00bb",
-    "4. If it took none, arm no further check-in and reply with exactly this line, with no caption "
-    "and no closing state: \u00abCheck-in at {at}: no step waits on this session; the next prompt "
-    "re-arms the check-in.\u00bb",
+    "closing state: \u00abIdle prod at {at}: took a step; the next one is at {then}.\u00bb",
+    "4. If it took none, arm no further idle prod and reply with exactly this line, with no caption "
+    "and no closing state: \u00abIdle prod at {at}: no step waits on this session; the next prompt "
+    "re-arms the idle prod.\u00bb",
 ))
-ONWARD_TEXT = "\n".join((
-    "Check-in {k} of at most {cap}, under the owner's standing instruction. The session has been "
-    "idle for {n} minutes and its prompt cache lapses at 60. This turn is automatic: the owner has "
-    "not written since the instruction. Spend at most four model calls on it.",
-    "{close}",
-    "{work}",
-    "3. If step 2 took a step, arm the next check-in: call send_later with delay_minutes {delay} and "
-    "exactly this message: \u00ab{msg}\u00bb. If it took none, write a recap for a reader coming back "
-    "cold, close the session out (unsubscribe from every pull request this session is subscribed to, "
-    "arm no further check-in), close with the caption and one closing state, and skip step 4.",
-    "4. Reply with exactly this line, with no caption and no closing state: \u00abCheck-in at {at}: "
-    "working on under your standing instruction; the next one is at {then}.\u00bb",
-))
+HANDED = ("This session gave the owner the prompt that hands its standing role on, and no session is known to have "
+          "taken the role yet. Take no step of the role's work and arm no further idle prod. Reply with exactly this "
+          "line, with no caption and no closing state: \u00abThis session has retired; its hand-off prompt waits for the "
+          "owner to start the next one.\u00bb")
+RETIRED = "{wind} This idle prod is the last for this session: arm no further idle prod."
+REMINDER = ("\nOne more line, a reminder for the owner: this session has held the standing role {title} for "
+            "{days} days, past the {limit} after which a role is due to pass. Add this line after the reply "
+            "the steps above call for: \u00abThis session has held {title} for {days} days. Say "
+            "\u201cpass the baton\u201d here for the prompt that starts its successor.\u00bb")
 SECOND = "\n".join((
-    "Check-in, second of two, and the last. The owner has not written since the first. This "
-    "turn is automatic. Spend at most four model calls on it.",
-    "1. Write a recap for a reader coming back cold: how the session started, what waits on "
-    "the owner as one question per decision, and where to pick up. Give each question a "
-    "link to where it is answered or judged: its user call, doc hold, inquiry or pull request, "
-    "else a look link or a rendered page.",
+    "Idle prod, second of two, and the last. The owner has not written since the first. This "
+    "turn is automatic.",
+    "1. Write a recap for a reader coming back cold: how the session started and where to pick up. "
+    "Give each decision that waits on the owner one bullet: the question. Link each document the "
+    "bullet names where it names it. Close the bullet with a walkthrough \U0001f441\ufe0f\u200d\U0001f5e8\ufe0f of the pages that bear "
+    "on the question, even when that is one page; its intro says what the pages are.",
     "2. Close the session out: write a pick-up point wherever one is missing, such as an open "
     "pull request's guide; unsubscribe from every pull request this session is subscribed to; "
-    "and arm no further check-in.",
+    "and arm no further idle prod.",
     "3. Close with the caption and one closing state, and say that this is the second and last "
-    "check-in.",
+    "idle prod.",
 ))
 
 
@@ -332,7 +340,7 @@ def arming(prompt, remote, pending, context, fresh):
 
 
 def moving(trigger, due, now):
-    """The instruction that moves a pending check-in to DELAY minutes from now,
+    """The instruction that moves a pending idle prod to DELAY minutes from now,
     or None when its trigger_id is unknown or its time is not still ahead."""
     if (not isinstance(trigger, str) or not re.fullmatch(r"[\w-]+", trigger)
             or not isinstance(due, (int, float)) or now >= due):
@@ -342,12 +350,12 @@ def moving(trigger, due, now):
 
 
 def work_step(work=None, sid=""):
-    """Step 2: the general step, then, for a program's standing session, the
-    open inquiries whose Next: names it, as `work` rows {id, next}."""
+    """Step 2: the general step or, for a program's standing session, the open
+    inquiries whose Next: names it, as `work` rows {id, next}."""
     if not work:
-        return WORK_STEP + NO_WORK
+        return WORK_STEP
     rows = "\n".join(f"   - {row['id']}: {shorten(row['next'], 300)}" for row in work[:WORK_ROWS])
-    return WORK_STEP + INQUIRY_WORK.format(sid=sid or "<session>", rows=rows)
+    return INQUIRY_STEP.format(sid=sid or "<session>", rows=rows)
 
 
 def shorten(text, n):
@@ -355,16 +363,43 @@ def shorten(text, n):
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
 
 
-def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid="", standing=False):
-    """What a check-in that was just read calls for: its kind and the
+def baton(environ, now):
+    """What a passed or long-held standing role adds to a due idle prod:
+    (retired, reminder). `retired` is the wind-down instruction for a session a
+    role lists as an earlier holder, or the one-line instruction for a holder
+    that has handed its role off, and `reminder` the line for a holder whose
+    `since` is more than PASS_DAYS days old; each is None where it does not
+    apply, and both where the declarations cannot be read."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("standing_sessions", os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "standing-sessions.py"))
+        ss = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ss)
+        kind, row, entry = ss.role(ss.declared(environ, ROLE_WAIT), environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
+        if kind == "past":
+            return RETIRED.format(wind=ss.wind_down(row, entry)), None
+        if ss.title_check(environ, environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")).get("prompt"):
+            return HANDED, None
+        since = epoch(row["since"]) if kind == "holder" else None
+        if since is not None and now - since > PASS_DAYS * 86400:
+            return None, REMINDER.format(title=ss.title(row), days=int((now - since) // 86400), limit=PASS_DAYS)
+    except Exception:
+        pass
+    return None, None
+
+
+def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=False,
+           retired=None, reminder=None):
+    """What an idle prod that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
-    counts the check-ins run since the owner last typed; `now` is when it was
-    read. `order` is the owner's standing instruction to keep working, as
-    standing_order() finds it, or None; `work` the inquiry steps naming a
-    standing session, as inquiry_work() finds them, and `sid` its id.
-    `standing` says this is a program's standing session, which a check-in
-    never closes out."""
+    counts the idle prods run since the owner last typed; `now` is when it was
+    read. `work` is the inquiry steps naming a standing session, as
+    inquiry_work() finds them, and `sid` its id.
+    `standing` says this is a program's standing session, which an idle prod
+    never closes out. `retired` and `reminder` are baton()'s: the first
+    replaces a due idle prod's instruction, the second follows it."""
     if latest and read < latest:
         return "duplicate", DUPLICATE
     minutes = max(0, minutes)
@@ -372,15 +407,18 @@ def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid=""
         ago = "1 minute" if minutes == 1 else f"{minutes} minutes"
         d = max(1, DELAY - minutes)
         return "early", EARLY.format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
+    if retired:
+        return "retired", retired
+    kind, text = due(minutes, ran, fresh, now, work, sid, standing)
+    return kind, text + (reminder or "")
+
+
+def due(minutes, ran, fresh, now, work, sid, standing):
+    """decide(), for an idle prod that is due in a session that holds its place."""
     work_text = work_step(work, sid)
     if standing:
-        return "onward", STANDING_TEXT.format(
+        return "standing", STANDING_TEXT.format(
             k=ran + 1, n=minutes, delay=DELAY, msg=message(fresh), work=work_text,
-            at=owner_clock(now), then=owner_clock(now + DELAY * 60))
-    if order and ran < ONWARD:
-        return "onward", ONWARD_TEXT.format(
-            k=ran + 1, cap=ONWARD, n=minutes, delay=DELAY, msg=message(fresh),
-            close=ORDER_STEP.format(order=order), work=work_text,
             at=owner_clock(now), then=owner_clock(now + DELAY * 60))
     if not ran:
         return "first", FIRST.format(n=minutes, delay=DELAY, msg=message(fresh), close=CLOSE_STEP,
@@ -405,6 +443,10 @@ def temp_dir():
 
 
 def load(path):
+    """The state at `path`, or where there is none yet, the one kept under the
+    old folder name."""
+    if not os.path.exists(path):
+        path = os.path.join(os.path.dirname(os.path.dirname(path)), OLD_FOLDER, os.path.basename(path))
     try:
         with open(path, encoding="utf-8") as fh:
             state = json.load(fh)
@@ -422,7 +464,7 @@ def save(path, state):
 
 
 def waiting(state, now):
-    """Whether an armed check-in is still to come: sent, not yet read, and not
+    """Whether an armed idle prod is still to come: sent, not yet read, and not
     more than GRACE minutes past its time."""
     if not state.get("pending"):
         return False
@@ -431,7 +473,7 @@ def waiting(state, now):
 
 
 def settled(state):
-    """Mark the state as holding no pending check-in."""
+    """Mark the state as holding no pending idle prod."""
     state["pending"] = False
     state.pop("due", None)
     state.pop("trigger", None)
@@ -591,53 +633,9 @@ def owner_since(transcript, mark):
     return False
 
 
-def said(entry):
-    """The text of a message the owner typed, between turns or mid-turn."""
-    if entry.get("type") == "attachment":
-        prompt = (entry.get("attachment") or {}).get("prompt")
-        return prompt if isinstance(prompt, str) else ""
-    content = (entry.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "\n".join(b.get("text", "") for b in content
-                         if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
-    return ""
-
-
-def standing_order(transcript, now):
-    """The owner's latest standing instruction to keep working: the sentence of
-    the newest message the owner typed in the last ORDER_HOURS hours that asks
-    for work to go on (overnight, push forward, keep going, while I am away),
-    unless a later message of the owner's says stop, pause, hold off or wrap up.
-    None where there is no such message."""
-    order = None
-    with open(transcript, "rb") as fh:
-        for raw in fh:
-            if b'"human"' not in raw:
-                continue
-            try:
-                entry = json.loads(raw)
-            except ValueError:
-                continue
-            if not owner_entry(entry):
-                continue
-            text = said(entry)
-            at = epoch(entry.get("timestamp"))
-            found = CONTINUE.search(text)
-            if found and (at is None or now - at <= ORDER_HOURS * 3600):
-                start = max(text.rfind(c, 0, found.start()) for c in ".!?\n") + 1
-                ends = [i for i in (text.find(c, found.end()) for c in ".!?\n") if i >= 0]
-                order = shorten(text[start:min(ends) + 1 if ends else len(text)].strip(), 200)
-                order = order.replace("\u201c", "'").replace("\u201d", "'")
-            elif HALT.search(text):
-                order = None
-    return order
-
-
 def inquiry_work(environ):
     """For a program's standing session, the open inquiry records whose Next:
-    names it or its program, as inquiry_check.py's `pending` finds them: rows
+    names it or its program, as inquiry_check.py's `pending --main` finds them: rows
     of {id, next}. [] for any other session, or where no store is found."""
     sid = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "").strip()
     if not sid or not program_session(environ):
@@ -649,9 +647,9 @@ def inquiry_work(environ):
     ic = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ic)
     root = Path(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-    rows = []
+    rows, deadline = [], time.monotonic() + ic.MAIN_WAIT
     for repo in ic.tracker_checkouts(root):
-        rows += ic.nexts(ic.records(repo), sid, ic.programs(environ, repo))
+        rows += ic.nexts(ic.main_records(repo, deadline), sid, ic.programs(environ, repo))
     # A step that waits first on the owner goes after one the session can take now.
     rows.sort(key=lambda r: bool(OWNER_FIRST.match(r["next"])))
     return [{"id": r["id"], "next": r["next"]} for r in rows]
@@ -744,8 +742,6 @@ def on_move(payload, path, now):
 
 def on_read(payload, path, now):
     body = "\n".join(strings(payload.get("tool_response", payload.get("tool_result"))))
-    if "check-in" not in body:
-        return None
     ids = READ.findall(body)
     if not ids:
         return None
@@ -763,31 +759,28 @@ def on_read(payload, path, now):
     if ran and found and owner_since(transcript, state.get("mark")):
         ran = 0
     fresh = new_id(now, max(read, latest or ""))
-    order = work = None
+    work = None
     if not duplicate and minutes >= DUE:
-        try:
-            order = standing_order(transcript, now) if found else None
-        except OSError:
-            order = None
         try:
             work = inquiry_work(os.environ)
         except Exception:
             work = None
     sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     standing = not duplicate and minutes >= DUE and program_session(os.environ)
-    kind, text = decide(read, latest, minutes, ran, fresh, now, order, work, sid, standing)
+    retired, reminder = baton(os.environ, now) if not duplicate and minutes >= DUE else (None, None)
+    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, reminder)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}
     else:
         state.pop("quiet", None)
-    if kind != "duplicate":  # the later check-in a duplicate gives way to is still to come
+    if kind != "duplicate":  # the later idle prod a duplicate gives way to is still to come
         settled(state)
     if kind == "early":
         state["latest"] = fresh
-    elif kind == "first" or (kind == "onward" and not ran):
+    elif kind == "first" or (kind == "standing" and not ran):
         state.update(latest=fresh, ran=1, mark=os.path.getsize(transcript))
-    elif kind == "onward":
+    elif kind == "standing":
         state.update(latest=fresh, ran=ran + 1)
     elif kind == "second":
         state["ran"] = ran + 1
@@ -807,7 +800,7 @@ def main():
         return
     event = payload.get("hook_event_name")
     tool = str(payload.get("tool_name") or "")
-    path = os.path.join(temp_dir(), "check-in", session)
+    path = os.path.join(temp_dir(), FOLDER, session)
     now = time.time()
     if event == "UserPromptSubmit":
         text = on_prompt(payload, path, now)

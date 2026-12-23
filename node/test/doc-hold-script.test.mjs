@@ -100,6 +100,15 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     assert.match(noReview.stderr, /run peeves-critic/);
 
     s.passReport(draft1, guide);
+    // Hold refuses several edits until each says what it does.
+    const mute = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
+    assert.equal(mute.status, 1);
+    assert.match(mute.stderr, /what edit\(s\) 1, 2 each do/);
+    assert.match(s.run(s.repo, ['why', draft1, '1', 'x'.repeat(101)]).stderr, /edit 1's line is 101 characters/);
+    assert.match(s.run(s.repo, ['why', draft1, '3', 'Nothing.']).stderr, /no edit 3/);
+    const said = s.run(s.repo, ['why', draft1, '1', 'Opening made plain.']);
+    assert.match(said.stdout, /none yet on edit\(s\) 2/);
+    assert.equal(s.run(s.repo, ['why', draft1, '2', 'Second sentence kept, on purpose.']).status, 0);
     const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(h1.status, 0, h1.stderr);
     assert.match(h1.stdout, /doc-releases\/abcd1234-guide-wording\.json/);
@@ -123,6 +132,14 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
 
     const h2 = s.run(s.repo, ['hold', draft2, '--replaces', 'abcd1234-guide-wording', '--store', s.storeDir, ...M]);
     assert.equal(h2.status, 0, h2.stderr);
+
+    // The replacing hold keeps the lines on the edits it repeats, and `why`
+    // rewrites one on a held record.
+    const lines = () => { git(s.store, 'fetch', '-q', 'origin');
+      return JSON.parse(git(s.store, 'show', 'origin/main:doc-releases/ef567890-guide-wording-v2.json')).edits.map((e) => e.why); };
+    assert.deepEqual(lines(), ['Opening made plain.', 'Second sentence kept, on purpose.']);
+    assert.equal(s.run(s.repo, ['why', 'ef567890-guide-wording-v2', '2', 'Second sentence kept.', '--store', s.storeDir]).status, 0);
+    assert.deepEqual(lines(), ['Opening made plain.', 'Second sentence kept.']);
 
     // Owner records decisions: edit 1 amended, edit 2 discarded.
     git(s.store, 'pull', '--rebase', '-q', 'origin', 'main');
@@ -441,4 +458,26 @@ test('review commits the draft to doc-drafts/ with each run naming its source; p
   } finally {
     s.done();
   }
+});
+
+test('private links: a hold on a web-tools document that adds one is refused, and the count a hold changes is told', () => {
+  // The rule is web-tools' own test's, and the two public lists are one.
+  const src = readFileSync(join(repoRoot, 'node/test/public-github-links.test.mjs'), 'utf8');
+  const names = [...src.match(/PUBLIC_REPOS = new Set\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  const at = 'https://github.com/' + 'mehr' + 'lander/';
+  const asks = {
+    adds: { file: 'mehr' + 'lander/web-tools:docs/x.md', edits: [{ from: 'See it.', to: `See [it](${at}secret-repo/blob/main/a.md).` }, { from: 'a', to: 'b' }] },
+    moves: { file: 'mehr' + 'lander/web-tools:docs/x.md', edits: [{ from: `${at}secret-repo.git`, to: 'gone' }, { from: 'x', to: `${at}secret-repo` }] },
+    drops: { file: 'mehr' + 'lander/web-tools:docs/x.md', edits: [{ from: `${at}secret-repo`, to: `${at}web-tools.` }] },
+    fresh: { file: 'mehr' + 'lander/web-tools:docs/y.md', new: true, content: `${at}secret-repo` },
+    away: { file: 'mehr' + 'lander/other:docs/x.md', edits: [{ from: 'a', to: `${at}secret-repo` }] },
+  };
+  const out = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
+s=importlib.util.spec_from_file_location('dh',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_link_change(v) for k,v in q.items()}]))`, SCRIPT],
+  { encoding: 'utf8', input: JSON.stringify(asks) });
+  assert.equal(out.status, 0, out.stderr);
+  const [py, got] = JSON.parse(out.stdout);
+  assert.deepEqual(py, names, 'doc-hold.py and public-github-links.test.mjs name the same public repositories');
+  assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
 });
