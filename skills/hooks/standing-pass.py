@@ -355,13 +355,13 @@ def publish(url, who, edit, message, dry=False, attempts=ATTEMPTS):
 # ── The commands ────────────────────────────────────────────────────────────
 
 def reading(entry, group, ss):
-    """What a new holder reads: what says what the role is, and then its core
-    set, where the entry names one."""
-    page = ss.core_docs({"page": entry.get("page"), "group": group})
-    core = ss.core_docs({"core": entry.get("core"), "repo": entry.get("repo")})
+    """What a new holder reads: what says what the role is, and then the
+    role's standing context, where the entry lists one."""
+    page = ss.context_docs({"page": entry.get("page"), "group": group})
+    context = ss.context_docs({"context": ss.listed_context(entry), "repo": entry.get("repo")})
     return account(entry, group, page) + (
-        f"\nThe role's core set, which its holder keeps in context: {ss.core_names(core)}. "
-        "Read each whole before the first step." if core else "")
+        f"\nThe role's standing context, which its holder keeps loaded: {ss.context_names(context)}. "
+        "Read each whole before the first step." if context else "")
 
 
 def account(entry, group, page):

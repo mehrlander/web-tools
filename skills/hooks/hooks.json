@@ -127,7 +127,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-core.py\" --part 1",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-context.py\" --part 1",
             "timeout": 10
           }
         ]
@@ -137,7 +137,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-core.py\" --part 2",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-context.py\" --part 2",
             "timeout": 10
           }
         ]
@@ -147,7 +147,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-core.py\" --part 3",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-context.py\" --part 3",
             "timeout": 10
           }
         ]
