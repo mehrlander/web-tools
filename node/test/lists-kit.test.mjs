@@ -288,6 +288,8 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(s.session, '39b6c9ca');
   assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
   assert.equal(s.pane, 'session');
+  const local = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=efdf18ae4d2d6504', title: 'Codex' });
+  assert.deepEqual([local.session, local.pane], ['efdf18ae4d2d6504', s.pane], 'a Codex or Antigravity short is sixteen characters');
   assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
   assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
   assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');

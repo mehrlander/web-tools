@@ -399,7 +399,7 @@
         const ref = window.gh?.ref || 'main';
         const run = ref === 'main' ? '' : 'running ' + (/^[0-9a-f]{7,40}$/i.test(ref) ? ref.slice(0, 7) : ref);
         const sub = (path) => {
-          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8})\.json$/);
+          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8,16})\.json$/);
           return [m ? m[1] : opts.day || '', m ? m[2] : opts.id || '', run].filter(Boolean).join(' · ');
         };
         let deck = null;
