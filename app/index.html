@@ -2694,13 +2694,13 @@ const DOCS_TABS = ['held', 'documents'];
 // Skills joined them on 2026-12-16 from Map › Harness (inquiry
 // top-level-views-f4ii4j, question 3): ?view=map&tab=skills&skill=<name>
 // still opens it, here.
-const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'];
+const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'];
 // A section's retired key and the key it answers to now: Categories became
 // Zoning on 2026-12-17, and ?tab=categories still opens it.
 const DOCS_ALIAS = { categories: 'zoning' };
 const docsKey = t => DOCS_ALIAS[t] || t;
 // The sections the Docs view's row draws before Documents, its list.
-const DOCS_LEAD = ['zoning'];
+const DOCS_LEAD = ['zoning', 'types'];
 // The Docs view's tabs drawn by a component of their own rather than the Map:
 // Default, the portable default skill as one bundle
 // (lib/alpineComponents/default-bundle.js), its selected part as `item`.
