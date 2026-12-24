@@ -117,3 +117,7 @@ test('a cross-repo tracker address resolves to the named repository and path', (
   assert.equal(GL.url('mehrlander/web-tools', 'tracker', { tracker: 'example/private-repo:tracker/board.md', ref: 'claude/x' }),
     'https://github.com/example/private-repo/blob/HEAD/tracker/board.md');
 });
+
+test('pathUrl takes the repo and the ref from a full address', () => {
+  assert.equal(GL.pathUrl('me/web-tools', 'me/private@topic:docs/a.md', 'other'), 'https://github.com/me/private/blob/topic/docs/a.md');
+});

@@ -10,7 +10,7 @@
 // above the launcher, with an X in the pad's place that ends the walkthrough.
 // A drag against the bottom or right edge opens nothing: the doink retired
 // with the standing footer (inquiry floor-footer-xquzyv). The corners keep
-// their meanings. fab.js, openRadial, radialItems and tap.
+// their meanings. kits/fab-ring.js, openRadial, radialItems and tap.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -469,7 +469,7 @@ test('a hosted view announced from a frame, or a frame that loads, is read at on
 // THE RING RECEDES FOR A LINK DRAG (the owner, 2026-12-08 20:50Z): the
 // circles fold in when a drag sends the launcher to the centre, so only the
 // drop ears show, and come back once the drag ends and the launcher is home,
-// unless the drop opened something. fab.js, _radialRecede and _radialReturn.
+// unless the drop opened something. kits/fab-ring.js, _radialRecede and _radialReturn.
 test('a link drag folds the open ring in, and the ring comes back when the drag ends', async () => {
   const { d, host } = await mountFab();
   const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
@@ -528,7 +528,7 @@ test('a drop that opens something keeps the ring away', async () => {
 // ── THE RING GROWS UNDER A HELD DRAG (the owner, 2026-12-20) ─────────────
 // After the long press fires, travel up from the press grows the circles and
 // travel down shrinks them; past 44px each circle carries its label in a
-// column beside the disc, the largest at the top of the travel. fab.js,
+// column beside the disc, the largest at the top of the travel. kits/fab-ring.js,
 // ringGrow, ringRate, ringArc, ringColumn, _ringDrag.
 
 const R = window.FabRing;

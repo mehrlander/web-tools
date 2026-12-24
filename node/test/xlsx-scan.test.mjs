@@ -65,6 +65,7 @@ const SHEET = `<?xml version="1.0" encoding="UTF-8"?>
   <row r="2" hidden="1"><c r='A2' s='2'/><c r="B2"><f>IF(A2&gt;0,"a&lt;b",'x')</f><v>a&lt;b</v></c><c r="C2"><f t="shared" ref="C2:C3" si="0">A2*2</f><v>0</v></c></row>
   <row r="3"><c r="C3"><f t="shared" si="0"/><v>0</v></c><c r="D3" t="str"><f>"q&gt;"</f><v>q&gt;</v></c></row>
   <row><c><v>  7  </v></c><c><v>8</v></c></row>
+  <row r="5"><c r="C5"><v>1</v></c><c><v>2</v></c></row>
   <row r="6"/>
   <row r="8" hidden="true" outlineLevel="9"/>
   <row r="7"><c r="A7" t="b"><v>1</v></c><c r="B7" t="e"><v>#N/A</v></c><c r="C7"><v>&#38;&#x41;</v><extLst><ext uri="x"/></extLst></c></row>
@@ -95,10 +96,11 @@ test('and read as the DOM reads them, value by value', () => {
   assert.equal(s.rows.find(x => x.row === 3).formulas[2], true, 'a shared follower stores no text');
   assert.equal(s.sharedFormulas[0], 'A2*2');
   assert.equal(at(4, 0), '  7  ', 'a row and cells with no r follow on, and the value is not trimmed');
+  assert.deepEqual([at(5, 1), at(5, 3)], [undefined, '2'], 'a cell with no r follows the cell before it, wherever that one stood');
   assert.equal(at(7, 2), '&A', 'numeric character references');
   assert.equal(s.rows.find(x => x.row === 2).hidden, true);
   assert.equal(s.rows.find(x => x.row === 1).height, 20);
-  assert.deepEqual([s.cellCount, s.formulas], [12, 4]);
+  assert.deepEqual([s.cellCount, s.formulas], [14, 4]);
 });
 
 // The browser's own inflate against JSZip's, on every committed workbook:
@@ -165,4 +167,24 @@ test('a string table past 16,384 entries reads, and reads the same both ways', a
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   const sliced = await xlsxKit.readZip(bytes, { fresh: true, sliceMs: 0 });
   assert.equal(sliced.xl.strings.length, n);
+});
+
+// Without `fresh`, readZip keeps its last reads by a key made of the length
+// and samples of the bytes. Two saves of one workbook can share a length and
+// their first 4,096 bytes, so the key has to see the end as well.
+test('the kept read is of these bytes: another workbook of the same length and head is read anew', async () => {
+  const book = async (last) => {
+    const zip = new JSZip();
+    zip.file('pad.bin', new Uint8Array(6000));
+    for (const [p, xml] of awkward()) zip.file(p, xml.replace('<v>8</v>', `<v>${last}</v>`));
+    return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+  };
+  const [one, two] = [await book(8), await book(9)];
+  assert.equal(one.length, two.length);
+  assert.deepEqual(one.slice(0, 4096), two.slice(0, 4096));
+  const cell = (r) => r.xl.sheets.sheet1.rows.find(x => x.row === 4).cells[1];
+  const first = await xlsxKit.readZip(one);
+  assert.equal(cell(first), '8');
+  assert.equal(cell(await xlsxKit.readZip(two)), '9', 'the first workbook answered for the second');
+  assert.ok(await xlsxKit.readZip(one) === first, 'and the same bytes are not read twice');
 });

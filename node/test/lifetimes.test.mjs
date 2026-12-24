@@ -1,4 +1,4 @@
-// The Map view's Lifetimes tab (lib/alpineComponents/map.js) and its data,
+// The Map view's Lifetimes tab (lib/alpineComponents/map-lifetimes.js) and its data,
 // docs/environment/lifetimes.json.
 //
 // The tab draws what docs/environment/container.md establishes: the layers a
@@ -18,9 +18,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot as ROOT } from '../repo-root.mjs';
+import { mapSource } from './map-source.mjs';
 
 const DATA_PATH = 'docs/environment/lifetimes.json';
-const VIEW_PATH = 'lib/alpineComponents/map.js';
+const VIEW_PATH = 'lib/alpineComponents/map-lifetimes.js';
 const data = JSON.parse(readFileSync(path.join(ROOT, DATA_PATH), 'utf8'));
 const view = readFileSync(path.join(ROOT, VIEW_PATH), 'utf8');
 
@@ -48,7 +49,7 @@ const checkCited = (where, e) => {
 };
 
 test('the tab reads this data file and colours every state it names', () => {
-  assert.ok(view.includes(`const LT_DATA = '${DATA_PATH}'`), `${VIEW_PATH} no longer reads ${DATA_PATH}`);
+  assert.ok(mapSource().includes(`const LT_DATA = '${DATA_PATH}'`), `${VIEW_PATH} no longer reads ${DATA_PATH}`);
   for (const st of STATES) {
     assert.match(view, new RegExp(`\\b${st}:\\s*\\{ icon:`), `${VIEW_PATH} has no LT_STATE entry for ${st}`);
   }

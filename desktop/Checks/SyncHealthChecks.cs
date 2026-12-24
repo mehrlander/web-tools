@@ -315,6 +315,8 @@ static class SyncHealthChecks
         failure = "local-busy";
         await reader.Synchronize(force:true);
         var first = source.Now;
+        check(reader.Health.Errands.NextAttemptAt == first.AddSeconds(5),
+            "A local lock conflict retries on the next collector cycle.");
         check(reader.Health.Errands is { ErrorCode:"local-busy",ConsecutiveFailures:1 }
             && reader.Health.Errands.FirstFailedAt == first
             && reader.Health.Summaries.ErrorCode == "local-busy"

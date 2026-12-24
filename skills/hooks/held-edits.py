@@ -129,10 +129,10 @@ def changed(root):
     names = set()
     if base:
         mb = (route.git(root, "merge-base", base, "HEAD") or "").strip()
-        names.update((route.git(root, "diff", "--name-only", mb or base) or "").split())
-    names.update((route.git(root, "diff", "--name-only", "HEAD") or "").split())
-    names.update((route.git(root, "ls-files", "--others", "--exclude-standard") or "").split())
-    return sorted(names)
+        names.update((route.git(root, "diff", "--name-only", "-z", mb or base) or "").split("\0"))
+    names.update((route.git(root, "diff", "--name-only", "-z", "HEAD") or "").split("\0"))
+    names.update((route.git(root, "ls-files", "-z", "--others", "--exclude-standard") or "").split("\0"))
+    return sorted(filter(None, names))
 
 
 def plugin_source(path):

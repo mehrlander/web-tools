@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
@@ -51,10 +52,10 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
-const data = Alpine.$data(window.document.getElementById('map'));
+const data = await mapScope(window.document.getElementById('map'), Alpine, tick);
 async function settled(){
   await tick(3);
   for (let i = 0; i < 40 && (data.dataLoading || data.estateColumnsLoading || data.workLoading || data.testExecutionLoading); i++) await tick();

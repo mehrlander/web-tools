@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { mapSource } from './map-source.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="m"></div></body></html>`,
@@ -114,7 +115,7 @@ test('the Map view spells its exact-file marks this way', () => {
   // A ceiling, not a count: the hand-written pair is what the directive
   // replaces, and a new one appearing in this file means the convention was
   // reverted somewhere rather than extended.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const src = mapSource();
   assert.equal((src.match(/:data-peek="peek\(/g) || []).length, 0,
     'a hand-written :href/:data-peek pair is back in map.js; use x-blob');
   assert.ok((src.match(/x-blob="/g) || []).length >= 19, 'and the converted sites are still converted');

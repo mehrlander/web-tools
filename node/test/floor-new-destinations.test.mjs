@@ -1,7 +1,7 @@
 // The floor panel's New list says where each row opens and opens it above
 // the panel in place (inquiry floor-consolidation-i43015, question 5, the
 // owner's message of 2026-12-10): a destination chip on every row
-// (PAGES_BODY in lib/alpineComponents/fab.js), a walkthrough's stops as
+// (PAGES_BODY in lib/kits/fab-new.js), a walkthrough's stops as
 // buttons, an open pull request's page framed at its branch rather than the
 // whole app reloaded at it (kits/recent-renders.js walkHref), and the
 // panel's place carried across any reload that remains (_floorCarry,

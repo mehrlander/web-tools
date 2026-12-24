@@ -137,3 +137,13 @@ test('doc-reads.py counts a sharded record and skips one whose shard is bad', ()
     assert.match(r.stderr, /skipped unreadable record sessions\/2026\/11\/2026-11-29-abcdef12\.json: .*sha256/);
   } finally { rmSync(store, { recursive: true, force: true }); }
 });
+
+test('a shard whose bytes are not UTF-8 is refused even when its sha256 matches', async () => {
+  const good = files.get(head.shards[1].path), at = good.indexOf('second ask');
+  assert.ok(at > 0);
+  const bad = Buffer.from(good); bad[at] = 0xff;
+  const h = structuredClone(head);
+  h.shards[1].sha256 = createHash('sha256').update(bad).digest('hex');
+  if ('bytes' in h.shards[1]) h.shards[1].bytes = bad.length;
+  await assert.rejects(R.assemble(h, async (p) => p === h.shards[1].path ? bad : files.get(p)), TypeError);
+});

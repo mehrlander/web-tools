@@ -2,7 +2,7 @@
 // questions 6 and 7): kits/headlines.js checks a week file, groups lines by
 // program and keeps acknowledged lines out of the open set. The FAB's floor
 // panel leads with a New page whose unit is a page (PAGES_BODY in
-// lib/alpineComponents/fab.js): its merged source is GitHub's search, never
+// lib/kits/fab-new.js): its merged source is GitHub's search, never
 // these lines; a line only rides under a page a pull request it cites
 // changed, the pill counts the shown lines not yet acknowledged, and a
 // right-click acknowledges through the New badge's review store. The week files live in

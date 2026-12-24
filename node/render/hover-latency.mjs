@@ -96,6 +96,7 @@ if (opt('seed')) {
   const seeded = await page.evaluate(async (n) => {
     const f = document.querySelector('[x-data*="fab()"]'); const d = f && window.Alpine?.$data(f);
     if (!d) return 'no fab';
+    await d._kitLoad?.('new');   // the New page's rows are that file's state
     if (!window.RecentRenders) await d._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders);
     const now = Date.now();
     const openPRs = Array.from({ length: n }, (_, i) => ({ number: 1000 + i, head: 'claude/seed-' + i, title: 'Seeded change ' + i,

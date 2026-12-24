@@ -18,6 +18,7 @@
 // marked is a CDN asset, and the sandbox resolves CDN requests from
 // node_modules or refuses them, so this stubs a minimal parser: enough markdown
 // for the shot to be about the pane, not about the parser.
+import { fabParts } from '../fab-parts.mjs';
 
 const BODY = `Promotes the fab's ref readout into the app's header, where it can be seen without opening anything.
 
@@ -49,6 +50,7 @@ const STATE = process.env.STATE || 'guide';
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 15000 });
+  await fabParts(page);
 
   await page.evaluate(([branches, state, prBody]) => {
     // A minimal markdown parser: paragraphs, bold, bullet lists, links.

@@ -657,3 +657,20 @@ test('a card\'s chrome shows only while it is the shown card', async () => {
   await tick(5);
   assert.equal(s.card.querySelector('[data-ls-note]'), null);
 });
+
+test('a pick made while the strip still has a scroll to report stands', async () => {
+  const w = page();
+  let picked = false, s;
+  s = mountList(w, ['a', 'b', 'c'], { extra: {
+    // The neighbour is drawn just after the strip scrolls to its first card,
+    // and that scroll is reported on the next frame: pick between the two.
+    body: (id, el) => {
+      el.innerHTML = `<p>body ${id}</p>`;
+      if (id === 'b' && !picked) { picked = true; queueMicrotask(() => s.handle.pick('b')); }
+    },
+  } });
+  await tick(10);
+  assert.ok(picked, 'the neighbour card was drawn');
+  assert.deepEqual(s.picks, [['b', 'api']], 'the old card\'s scroll did not pick it back');
+  assert.deepEqual(selected(s.list), ['b']);
+});

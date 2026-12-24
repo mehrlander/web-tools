@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { loadMap, mapScope } from './map-source.mjs';
 
 const BRANCH = 'claude/some-branch';
 
@@ -44,11 +45,11 @@ window.GH = class {
 // way the pre-build puts it there.
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
+loadMap(window);
 Alpine.start();
 await tick(3);
 
-const data = Alpine.$data(window.document.getElementById('map'));
+const data = await mapScope(window.document.getElementById('map'), Alpine, tick);
 await data.loadRoutes();
 
 test('the set manifest is fetched at the ?use= ref, not main', () => {

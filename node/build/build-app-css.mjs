@@ -68,11 +68,11 @@ export const SAFELIST = [
 // Run-time classes derived from their source, so an edit there reaches the
 // build: each reads its file and returns the class the code assembles.
 const DERIVED = [
-  // lib/alpineComponents/map.js REGISTRY_GLYPH: REGISTRY_SVG, URI-encoded into
+  // lib/kits/map-ui.js REGISTRY_GLYPH: REGISTRY_SVG, URI-encoded into
   // an arbitrary mask. Its string literals are joined here as the code joins them.
-  ['lib/alpineComponents/map.js', (src) => {
+  ['lib/kits/map-ui.js', (src) => {
     const m = src.match(/const REGISTRY_SVG = ((?:'[^']*'\s*\+?\s*)+);/);
-    if (!m) throw new Error('build-app-css: REGISTRY_SVG not found in lib/alpineComponents/map.js');
+    if (!m) throw new Error('build-app-css: REGISTRY_SVG not found in lib/kits/map-ui.js');
     const svg = [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1]).join('');
     return `[mask:url(data:image/svg+xml,${encodeURIComponent(svg)})_center/contain_no-repeat]`;
   }],
@@ -119,7 +119,7 @@ const DERIVED = [
     return hues.flatMap((v) => [`text-[${MIX(v, 85)}]`, `bg-[${MIX(v, 20)}]`,
       `border-[${MIX(v, 30)}]`, `border-[${MIX(v, 70)}]`]);
   }],
-  // lib/alpineComponents/fab.js pageDestClass: another repository's tone, from
+  // lib/kits/fab-links.js pageDestClass: another repository's tone, from
   // its .web-tools.json, as 'text-' + tone + '-700', for any Tailwind palette.
   ['node_modules/tailwindcss/theme.css', (src) =>
     [...src.matchAll(/--color-([a-z]+)-700:/g)].map((x) => `text-${x[1]}-700`)],

@@ -15,6 +15,7 @@ var repositories = new RepositoryReader();
 var folders = new FolderReader();
 var fileContents = new FileContentReader();
 await using var scripts = new ScriptRunner(UserSettings.DataDirectory, new ScriptProcess());
+var models = new ModelReader();
 try { Directory.CreateDirectory(FileRoots.OutputsDirectory); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 using var stereo = new StereoBridgeClient();
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -172,12 +173,36 @@ app.MapMethods("/api/v1/files/content", ["GET", "HEAD"], async Task<IResult> (Ht
     context.Response.RegisterForDisposeAsync(value.Stream);
     return Results.File(value.Stream, value.ContentType, value.DownloadName, enableRangeProcessing: true);
 });
+app.MapGet("/api/v1/models", async (HttpContext context) => {
+    if (context.Request.Query.Count != 0) return Results.BadRequest();
+    var result = await models.List(context.RequestAborted);
+    return result.Value is { } value ? Results.Json(value, json) : Results.StatusCode(result.Status);
+});
+app.MapGet("/api/v1/models/{id}", async (HttpContext context, string id) => {
+    if (context.Request.Query.Count != 0) return Results.BadRequest();
+    var result = await models.Read(id, context.RequestAborted);
+    return result.Value is { } value ? Results.Json(value, json) : Results.StatusCode(result.Status);
+});
 app.MapPost("/api/v1/devices/stereo/{action}", async (HttpContext context, string action) => {
     var result = await stereo.Execute(action, context.RequestAborted);
     return Results.Json(new { result.Ok, result.Message }, json, statusCode: result.Status);
 });
-app.MapGet("/api/v1/results/{id}", (string id) => collector.Latest is { } activity && Activity.ValidId(id)
-    && PhoneActivity.Reply(activity.Snapshot, id) is { } reply ? Results.Json(new { reply }, json) : Results.NotFound());
+app.MapGet("/api/v1/results/{id}", async Task<IResult> (HttpContext context, string id) => {
+    if (context.Request.QueryString.HasValue) return Results.BadRequest();
+    var result = await collector.ReadResult(id, context.RequestAborted);
+    return result.Value is { } value ? Results.Json(value, json) : Results.StatusCode(result.Status);
+});
+app.MapMethods("/api/v1/results/{id}/files/{**path}", ["GET", "HEAD"], async Task<IResult> (HttpContext context, string id, string path) => {
+    var query = context.Request.Query;
+    if (query.Any(pair => pair.Key != "download" || pair.Value.Count != 1 || pair.Value != "1")) return Results.BadRequest();
+    var result = await collector.ReadResultFile(id, path, query.ContainsKey("download"), context.RequestAborted);
+    if (result.Value is not { } value) return Results.StatusCode(result.Status);
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox allow-downloads; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        + (value.ContentType.StartsWith("image/", StringComparison.Ordinal) ? "; style-src 'unsafe-inline'" : "");
+    // FileContentHttpResult handles HEAD without a response body, including a
+    // legitimate zero-byte output, with the same length and disposition as GET.
+    return Results.File(value.Bytes, value.ContentType, value.DownloadName, enableRangeProcessing: true);
+});
 ScriptsHttp.Map(app, scripts);
 
 // Explicit assets only. Folder metadata has its own root-bound API.
@@ -196,6 +221,12 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/local-files.js"] = ("local-files.js", "text/javascript; charset=utf-8"),
     ["/file-preview.js"] = ("file-preview.js", "text/javascript; charset=utf-8"),
     ["/scripts.js"] = ("scripts.js", "text/javascript; charset=utf-8"),
+    ["/models.js"] = ("models.js", "text/javascript; charset=utf-8"),
+    ["/model-browser.js"] = ("model-browser.js", "text/javascript; charset=utf-8"),
+    ["/model-viewer.js"] = ("model-viewer.js", "text/javascript; charset=utf-8"),
+    ["/vendor/three.module.js"] = ("vendor/three.module.js", "text/javascript; charset=utf-8"),
+    ["/vendor/three.core.js"] = ("vendor/three.core.js", "text/javascript; charset=utf-8"),
+    ["/vendor/three.LICENSE.txt"] = ("vendor/three.LICENSE.txt", "text/plain; charset=utf-8"),
     ["/sw.js"] = ("sw.js", "text/javascript; charset=utf-8"),
     ["/reading.js"] = ("reading.js", "text/javascript; charset=utf-8"),
     ["/now-shared.js"] = ("now-shared.js", "text/javascript; charset=utf-8"),
