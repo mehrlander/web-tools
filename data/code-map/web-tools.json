@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11479111,
-   "gz": 3353904,
+   "raw": 11479426,
+   "gz": 3354021,
    "files": 276,
-   "cached": 11429610,
+   "cached": 11429925,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12717615,
-   "gz": 3746779,
+   "raw": 12717930,
+   "gz": 3746886,
    "files": 317,
-   "cached": 12667364,
+   "cached": 12667679,
    "label": "The whole library's pre-build"
   }
  ],
@@ -267,8 +267,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4792344,
-    "gz": 1559364,
+    "raw": 4792659,
+    "gz": 1559483,
     "files": 137
    }
   },
@@ -449,8 +449,8 @@
    "tests": 117,
    "boot": "loader",
    "reach": {
-    "raw": 4740040,
-    "gz": 1542372,
+    "raw": 4740355,
+    "gz": 1542491,
     "files": 132
    }
   },
@@ -947,13 +947,13 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2163,
-   "bytes": 119860,
+   "lines": 2174,
+   "bytes": 120886,
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5760136,
-    "gz": 1866899,
+    "raw": 5760451,
+    "gz": 1867018,
     "files": 153
    },
    "routes": [
@@ -5163,17 +5163,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2928,
-   "bytes": 158178,
+   "lines": 2932,
+   "bytes": 158489,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 161286,
-     "gz": 53147
+     "raw": 161601,
+     "gz": 53266
     },
     "lib": {
-     "raw": 161286,
-     "gz": 53147
+     "raw": 161601,
+     "gz": 53266
     }
    },
    "reads": [
@@ -17945,8 +17945,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11316425,
-    "gz": 3465396,
+    "raw": 11316740,
+    "gz": 3465515,
     "files": 272
    }
   },
@@ -18334,8 +18334,8 @@
     "lib/kits/page-reach.js"
    ],
    "bundle": {
-    "raw": 475004,
-    "gz": 163356,
+    "raw": 475319,
+    "gz": 163475,
     "files": 12
    }
   }
