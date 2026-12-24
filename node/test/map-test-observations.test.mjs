@@ -170,6 +170,19 @@ test('per-file costs keep their venue, and the suite cost points to the testing 
     .every(row => row.repo === registry && row.ref === 'background'));
 });
 
+test('a row names its cost and opens what it read in the panel-tip, and no accordion holds it', async () => {
+  const row = panel().querySelector('[data-test-observed-row]');
+  const shown = data.testObservationRows[0];
+  assert.match(row.textContent, /Last observed cost: /);
+  assert.equal(panel().querySelector('details'), null);
+  row.querySelector('[data-dep-open]').click(); await settled();
+  const tip = document.querySelector('[data-test-dependencies]');
+  for (const d of shown.dependencies) assert.ok(tip.textContent.includes(d.path), d.path);
+  assert.deepEqual([...tip.querySelectorAll('h4')].map(h => h.textContent.trim().split(/\s+/)[0]).filter(k => k !== 'Dependency'),
+    [...data.dependencyGroups(shown)].map(g => g.kind), 'one heading a way of reading');
+  data.closeTestTip(); await settled();
+});
+
 test('private absence and invalid pointers leave public reach available without requesting an unsafe path', async () => {
   failPrivate = true; await data.loadTestObservations(true); await tick(2);
   assert.match(data.testObservationPrivateError, /not captured yet/);

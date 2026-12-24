@@ -981,6 +981,8 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'session-processing', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
     'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Session processing, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
+  assert.deepEqual([...new Set(d3.testsReg.tests.map(t => t.kind))].filter(k => !d3.testsReg.kinds[k]), [],
+    'every kind a check carries has its meaning, from docs/vocabularies.csv');
   // The comparison-grain reading rides the same load, non-fatally, and joins
   // on the test file named first in each row's `check`.
   assert.ok(d3.testExplain, 'the explanations file loaded beside the registry');

@@ -71,6 +71,10 @@ test('workflow facts come from YAML at the selected public revision', () => {
   assert.equal(row.machine, 'GitHub-hosted machine: windows-latest');
   assert.equal(row.triggers, 'pull_request, workflow_dispatch');
   assert.match(row.conditions, /data\/\*\*/);
+  assert.match(row.conditions, /^pull_request: paths data\/\*\*/, 'an event filter reads as words');
+  assert.equal(data.eventFilters({ branches: ['main'], 'paths-ignore': ['a/**'], inputs: { why: { description: 'Reason' } } }),
+    'branches main; paths-ignore a/**', "a dispatch's inputs are parameters, not conditions");
+  assert.equal(data.eventFilters([{ cron: '0 3 * * *' }]), 'cron 0 3 * * *');
   assert.match(row.conditions, /job: github.event_name/);
   assert.match(row.conditions, /step: success/);
   assert.equal(el.querySelector('[data-test-execution] b'), null);

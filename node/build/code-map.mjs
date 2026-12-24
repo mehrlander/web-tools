@@ -194,8 +194,15 @@ for (const s of scripts) src.set(s.path, text(s.path));
 // TESTS that reach a file: the node/test files that name it by file name, as
 // docs/kits.csv's `tested` column reads it, counted.
 const testFiles = walk('node/test').filter(f => /\.test\.mjs$/.test(f));
-const testSrc = testFiles.map(f => text(f));
-const testsOf = f => { const b = path.basename(f); return testSrc.filter(t => t.includes(b)).length; };
+// Searching every test's whole text for every file was half this script's time.
+// A name made of NAME_RUN's characters can only sit inside one run of them, so
+// a name with a dot is looked for among each test's distinct dotted runs.
+const NAME_RUN = /[\w.-]+/g;
+const testSrc = testFiles.map(f => { const t = text(f); return { text: t, dotted: [...new Set(t.match(NAME_RUN))].filter(r => r.includes('.')).join('\n') }; });
+const testsOf = f => {
+  const b = path.basename(f), part = b.includes('.') && b.match(NAME_RUN)?.[0] === b ? 'dotted' : 'text';
+  return testSrc.filter(t => t[part].includes(b)).length;
+};
 
 const isPage = f => f.startsWith('pages/');
 const onMap = new Set([...files, ...scripts.map(s => s.path)]);
@@ -229,6 +236,9 @@ events.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) |
 const BUILDS = [['app', 'dist/app.js'], ['lib', 'dist/web-tools.js']];
 const gz = b => gzipSync(b).length;
 const contrib = new Map(), bundles = [];
+// The library's build repeats nearly every line of the app's, so a line's
+// gzipped size is kept for the second build.
+const lineGz = new Map();
 for (const [key, out] of BUILDS) {
   if (!existsSync(path.join(repoRoot, out))) continue;
   const whole = readFileSync(path.join(repoRoot, out));
@@ -238,7 +248,8 @@ for (const [key, out] of BUILDS) {
     if (!m) continue;
     const f = JSON.parse(m[1]), b = Buffer.from(line + '\n');
     if (!contrib.has(f)) contrib.set(f, {});
-    contrib.get(f)[key] = { raw: b.length, gz: gz(b) };
+    if (!lineGz.has(line)) lineGz.set(line, gz(b));
+    contrib.get(f)[key] = { raw: b.length, gz: lineGz.get(line) };
     n++; cached += b.length;
   }
   bundles.push({ key, path: out, raw: whole.length, gz: gz(whole), files: n, cached, label: key === 'app' ? 'The app\'s pre-build' : 'The whole library\'s pre-build' });
