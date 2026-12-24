@@ -139,9 +139,9 @@ test('a docket row copies a reference to its held edits without showing the matt
   } finally { window.copy = wasCopy; delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
 });
 
-// A box (matters whose edits sit in one held release) says what they share,
+// A group (matters whose edits sit in one hold) says what they share,
 // not that they land together: its link mark's tip names the documents.
-test('a box of matters names the documents they share in its tip', async () => {
+test('a group of matters names the documents they share in its tip', async () => {
   const { host, d } = await mount();
   const wasGH = window.GH;
   try {
@@ -156,10 +156,10 @@ test('a box of matters names the documents they share in its tip', async () => {
     d._savedToken = () => 'token';
     d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(4);
     const mark = host.querySelector('[data-fab-matter-group] [data-fab-matter-holds]');
-    assert.ok(mark, 'the two matters sit in one box');
+    assert.ok(mark, 'the two matters sit in one group');
     assert.equal(mark.getAttribute('data-title-tip'), '2 matters have edits held on the same document: find-session');
     const part = Alpine.$data(host.querySelector('[data-fab-floor-part="matters"]'));
-    assert.equal(part.mattersBoxTip({ items: [1, 2], shared: [1, 2, 3, 4], docs: ['a', 'b', 'c', 'd'] }), '2 matters have edits held on the same documents: 4 documents', 'a count past three names');
+    assert.equal(part.mattersGroupTip({ items: [1, 2], shared: [1, 2, 3, 4], docs: ['a', 'b', 'c', 'd'] }), '2 matters have edits held on the same documents: 4 documents', 'a count past three names');
   } finally { delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
 });
 
