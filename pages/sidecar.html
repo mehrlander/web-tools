@@ -243,7 +243,7 @@
     <span class="badge badge-sm tabular-nums shrink-0" :class="sig?.state === 'idle' ? 'badge-ghost' : 'badge-success'"
           x-show="sig" x-text="(sig?.state || '') + ' ' + ago(sig?.updatedAt)"></span>
     <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="loadList().then(() => pick(short, false))" :disabled="busy" aria-label="Read again">
-      <i class="ph ph-arrow-clockwise text-lg" :class="busy && 'animate-spin'"></i>
+      <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
     </button>
   </header>
 
