@@ -61,8 +61,9 @@ update_trigger call with that trigger_id and a run_once_at the hook writes,
 sent in the same response as the turn's first other tool call, so that it
 costs no model call of its own. A turn that makes no tool call skips it, and
 its idle prod may then arrive early and be sent again, as below, or late, and
-its recap with it. A turn that outlasts RECAP minutes also reads its idle prod
-early, once. After an
+its recap with it. A turn still answering more than RECAP - RECAP_DUE
+minutes after the prod was armed or moved also reads it early, which costs one
+short turn to send it again. After an
 update_trigger on the pending trigger the hook records the time it now fires: next_run_at or run_once_at in the tool's
 result, or else the run_once_at it was given. A time that names no zone is
 passed over, so a local time is never read as UTC.
