@@ -16,6 +16,7 @@
 // row by tab:part:field and keeps FLOOR_VIEWS' tab order and the declaration's
 // part and field order. It carries no line numbers, so an unrelated edit to a
 // tab leaves it alone.
+// An entry's `models` and `outside` are read by view-models.mjs, not here.
 // node/test/floor-anatomy.test.mjs holds the declaration to the code.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -39,10 +40,11 @@ export function floorPartFiles(src) {
   return [...src.slice(a, b).matchAll(/file:\s*'([^']+)'/g)].map(m => 'lib/' + m[1]);
 }
 export const fabKitFiles = (src) => [...src.matchAll(/path: '(kits\/fab-[\w-]+\.js)'/g)].map(m => 'lib/' + m[1]);
-export function floorSource(root = repoRoot) {
+export function floorFiles(root = repoRoot) {
   const src = readFileSync(path.join(root, FAB), 'utf8');
-  return [src, ...[...floorPartFiles(src), ...fabKitFiles(src)].map(f => readFileSync(path.join(root, f), 'utf8'))].join('\n');
+  return [FAB, ...floorPartFiles(src), ...fabKitFiles(src)];
 }
+export const floorSource = (root = repoRoot) => floorFiles(root).map(f => readFileSync(path.join(root, f), 'utf8')).join('\n');
 
 const START = 'const FLOOR_ANATOMY = ';
 const END = '}; // FLOOR_ANATOMY end';

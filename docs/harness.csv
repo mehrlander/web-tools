@@ -38,7 +38,7 @@ node/build/diagram-shots.mjs,,node/build,185,npm:diagram-shots,,yes,yes,yes
 node/build/doc-versions.mjs,,node/build,47,npm:doc-versions,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
-node/build/floor-anatomy.mjs,,node/build,100,npm:floor-anatomy,node/build/commit-rules.mjs;node/test/,yes,no,yes
+node/build/floor-anatomy.mjs,,node/build,102,npm:floor-anatomy,node/build/commit-rules.mjs;node/build/view-models.mjs;node/test/,yes,no,yes
 node/build/graph.mjs,the static resolver for a page's gh.load chain; feeds build.mjs its cache,node/build,116,imported,node/build/bake.mjs;node/build/build.mjs,no,yes,yes
 node/build/graphql-schema.mjs,regenerate the pruned GitHub GraphQL schema the suite typechecks queries against,node/build,230,npm:graphql-schema,node/test/,yes,no,no
 node/build/kit-shim.mjs,run a browser-shaped gh.load kit inside Node; the bridge build.mjs and the suite share,node/build,19,imported,node/build/bake.mjs;node/build/build-app.mjs;node/build/build-lib.mjs;node/build/build.mjs;node/build/registries-load.mjs;node/build/repo-pages-shots.mjs;node/test/;node/walkthrough-check.mjs,no,yes,yes
@@ -63,7 +63,7 @@ node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by
 node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,287,npm:ui-shots,,yes,yes,no
 node/build/vendor-docs.mjs,"copies each traveling doc from docs/ into the default skill, where the plugin ships it; --check compares bytes",node/build,52,npm:vendor-docs,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/verify-build.mjs,prove a page's dist build renders byte-identical to its live gh.load chain,node/build,87,npm:verify-build,,no,yes,no
-node/build/view-models.mjs,,node/build,151,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
+node/build/view-models.mjs,,node/build,179,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/check-branch-status.mjs,the stated agreement check for the branches view against home's unmerged-branches.sh,node,144,argv,,no,no,yes
 node/checkout-setup.mjs,"configures checkout hooks and the CSV merge driver, installs browser-free development dependencies, and diagnoses readiness without regenerating tracked artifacts",node,421,npm:setup,.claude/hooks/session-githooks.sh;.claude/hooks/session-start.sh;README.md;node/README.md;node/test/,yes,yes,yes
 node/content-index-seed.mjs,,node,112,argv,,yes,no,no

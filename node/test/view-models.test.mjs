@@ -22,7 +22,10 @@
 //      in OUTSIDE that the file no longer names fails too.
 //   5. dist/view-models.json is the declarations, and neither bundle carries
 //      a literal.
-//   6. The kit and the About tab's Data section: see the last tests.
+//   6. Checks 1 and 3 run on the floor panel's tabs too (FLOOR_ANATOMY's
+//      models), against the panel's own code. Every source a panel tab's
+//      fields name is in a model of the tab or in its `outside`.
+//   7. The kit and the About tab's Data section: see the last tests.
 //
 // Not checked: an endpoint or browser source beyond its form, which role a
 // source has, the row sentence and the key, and a path the code assembles at
@@ -36,11 +39,13 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
-import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, routeIds, deriveRows, deriveJson, stripModels } from '../build/view-models.mjs';
+import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
+import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const DECLS = declarations();
+const FLOOR = floorDeclarations();
 const ROUTES = routeIds();
 const SHELL = 'app/index.html';
 // A view drawn in another route's file: the Writes pane is in the estate
@@ -49,7 +54,12 @@ const SHELL = 'app/index.html';
 const HOSTS = { writes: 'lib/alpineComponents/estate.js' };
 // A view that draws on what another route's file read: Token usage takes the
 // session records and titles the estate component loaded.
-const READS_THROUGH = { 'token-usage': ['lib/alpineComponents/estate.js'] };
+// The Context view mounts these tabs from the Map's part files, by a name
+// built at run time, so the code map has no edge to them.
+const READS_THROUGH = {
+  'token-usage': ['lib/alpineComponents/estate.js'],
+  docs: ['lib/kits/map-ui.js', ...['harness', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'].map(p => `lib/alpineComponents/map-${p}.js`)],
+};
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
 const SHARED = ['state/configs.json', 'state/activity.json'];
@@ -82,6 +92,29 @@ const pathOf = (s) => s.source.slice(s.source.indexOf(':') + 1);
 const sources = (d) => d.tabs.flatMap(t => (t.sources || []).map(s => ({ tab: t.tab, ...s })));
 const ownFiles = (d) => (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
 
+// One declaration's tabs: a row sentence, a key and well-formed sources each.
+function wellFormed(d) {
+  const tabs = d.tabs.map(t => t.tab);
+  assert.equal(new Set(tabs).size, tabs.length, `${d.id}: a tab is declared twice`);
+  for (const t of d.tabs) {
+    const at = d.id + (t.tab ? '/' + t.tab : '');
+    assert.ok(t.row && /\.$/.test(t.row), `${at}: row is one sentence saying what one row is`);
+    assert.ok(t.key, `${at}: key says what identifies a row`);
+    assert.ok((t.sources || []).length, `${at}: declares no source`);
+    assert.ok(t.sources.some(s => s.role === 'base'), `${at}: no source supplies the rows (role base)`);
+    const names = t.sources.map(s => s.source);
+    assert.equal(new Set(names).size, names.length, `${at}: a source is declared twice: ${names.filter((x, i) => names.indexOf(x) !== i)}`);
+    for (const s of t.sources) {
+      assert.ok(KINDS.includes(s.kind), `${at} ${s.source}: kind ${s.kind} is not one of ${KINDS.join(', ')}`);
+      assert.ok(ROLES.includes(s.role), `${at} ${s.source}: role ${s.role} is not one of ${ROLES.join(', ')}`);
+      if (s.role === 'joined') assert.ok(s.on, `${at} ${s.source}: a joined source says what it is matched by (on)`);
+      if (s.kind === 'file') assert.match(s.source, /^(\{[^}]+\}|[^:\s]+):.+/, `${at}: a file source is owner/repo:path`);
+      if (s.kind === 'endpoint') assert.match(s.source, /^(GET|POST|PUT|PATCH|DELETE) \/\S+/, `${at}: an endpoint source is METHOD /path`);
+      if (s.kind === 'browser') assert.match(s.source, /^(localStorage|sessionStorage|indexedDB|memory):.+/, `${at}: a browser source names its store`);
+    }
+  }
+}
+
 test('every declaration names a route, sits in its code and is well formed', () => {
   assert.ok(DECLS.length >= 8, 'read ' + DECLS.length + ' declarations where at least 8 are expected; the markers or the parser changed');
   const ids = DECLS.map(d => d.id);
@@ -91,25 +124,19 @@ test('every declaration names a route, sits in its code and is well formed', () 
     assert.ok(route, `${d.file} declares a model for ${d.id}, which docs/app-routes.csv does not list`);
     assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file,
       `${d.id}: declared in ${d.file}, which is neither the shell nor one of the route's files`);
-    const tabs = d.tabs.map(t => t.tab);
-    assert.equal(new Set(tabs).size, tabs.length, `${d.id}: a tab is declared twice`);
-    for (const t of d.tabs) {
-      const at = d.id + (t.tab ? '/' + t.tab : '');
-      assert.ok(t.row && /\.$/.test(t.row), `${at}: row is one sentence saying what one row is`);
-      assert.ok(t.key, `${at}: key says what identifies a row`);
-      assert.ok((t.sources || []).length, `${at}: declares no source`);
-      assert.ok(t.sources.some(s => s.role === 'base'), `${at}: no source supplies the rows (role base)`);
-      const names = t.sources.map(s => s.source);
-      assert.equal(new Set(names).size, names.length, `${at}: a source is declared twice: ${names.filter((x, i) => names.indexOf(x) !== i)}`);
-      for (const s of t.sources) {
-        assert.ok(KINDS.includes(s.kind), `${at} ${s.source}: kind ${s.kind} is not one of ${KINDS.join(', ')}`);
-        assert.ok(ROLES.includes(s.role), `${at} ${s.source}: role ${s.role} is not one of ${ROLES.join(', ')}`);
-        if (s.role === 'joined') assert.ok(s.on, `${at} ${s.source}: a joined source says what it is matched by (on)`);
-        if (s.kind === 'file') assert.match(s.source, /^(\{[^}]+\}|[^:\s]+):.+/, `${at}: a file source is owner/repo:path`);
-        if (s.kind === 'endpoint') assert.match(s.source, /^(GET|POST|PUT|PATCH|DELETE) \/\S+/, `${at}: an endpoint source is METHOD /path`);
-        if (s.kind === 'browser') assert.match(s.source, /^(localStorage|sessionStorage|indexedDB|memory):.+/, `${at}: a browser source names its store`);
-      }
-    }
+    wellFormed(d);
+  }
+});
+
+test('every floor panel tab says what its rows are, and places each source its fields name', () => {
+  assert.deepEqual(FLOOR.map(d => d.id), floorViews(read('lib/alpineComponents/fab.js')).map(v => 'floor/' + v.key), 'a panel tab has no models in FLOOR_ANATOMY');
+  const anatomy = readDeclaration(floorSource());
+  for (const d of FLOOR) {
+    wellFormed(d);
+    const named = new Set(anatomy[d.id.slice(6)].parts.flatMap(p => p.fields).filter(f => f.kind !== 'derived').map(f => f.from));
+    const placed = new Set([...sources(d).map(s => s.source), ...Object.keys(d.outside)]);
+    for (const s of named) assert.ok(placed.has(s), `${d.id}: a field shows ${s}, which no model of the tab names; add it to a model, or to outside with what it is for`);
+    for (const s of placed) assert.ok(named.has(s), `${d.id}: ${s} is in a model or in outside, and no field of the tab names it`);
   }
 });
 
@@ -124,8 +151,8 @@ test('every route is declared or listed with the reason it is not', () => {
 
 test('a declared file source with a fixed path matches the code the view reaches', () => {
   const how = { map: 0, literal: 0, leading: 0, unheld: 0 };
-  for (const d of DECLS) {
-    const files = reach([...ownFiles(d), d.file, ...(READS_THROUGH[d.id] || [])].filter(f => f !== SHELL));
+  for (const d of [...DECLS, ...FLOOR]) {
+    const files = reach(FLOOR.includes(d) ? floorFiles() : [...ownFiles(d), d.file, ...(READS_THROUGH[d.id] || [])].filter(f => f !== SHELL));
     const reads = new Set([...files, SHELL].flatMap(f => byPath.get(f)?.reads || []));
     const text = [...files, SHELL].map(code).join('\n');
     for (const s of sources(d).filter(s => s.kind === 'file')) {
@@ -191,6 +218,7 @@ test('dist/view-models.json is the declarations, and the bundles carry no litera
       assert.ok(!text.includes(JSON.stringify(row).slice(1, -1)) && !text.includes(row.replace(/'/g, "\\'")),
         `${f} carries the row sentence of ${d.id}; build-app.mjs and build-lib.mjs strip the view-model literals`);
     }
+    assert.ok(!text.includes('const FLOOR_ANATOMY'), `${f} carries a FLOOR_ANATOMY; stripModels leaves them out`);
   }
 });
 
