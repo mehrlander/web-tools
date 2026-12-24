@@ -147,3 +147,27 @@ test('a list whose header sets show_id labels each item with its prefixed id, an
   assert.equal(data.createdIdLabel(hp, hp.items[0]), 'h:qualify');
   assert.equal(data.createdIdLabel(aph, aph.items[0]), '');
 });
+
+// Each repository's folder is its own read. The reader would see the hub's lists,
+// or their own, gone from the tabs with nothing said.
+test('a folder that cannot be read is named, and the other repository\'s lists stay', async () => {
+  const req = FakeGH.prototype.req;
+  const refuse = (repo) => {
+    FakeGH.prototype.req = async function (...a) {
+      if (this.repo === repo) throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
+      return req.apply(this, a);
+    };
+  };
+  try {
+    seed(); refuse(HUB);
+    await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+    assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/aphorisms.json']);
+    assert.equal(data.createdErr, 'The lists in tools could not be read: 403: API rate limit exceeded');
+    refuse(REGISTRY);
+    await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+    assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/house-policies.json']);
+    assert.equal(data.createdErr, 'The lists in registry could not be read: 403: API rate limit exceeded');
+  } finally { FakeGH.prototype.req = req; }
+  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  assert.equal(data.createdErr, '');
+});

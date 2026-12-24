@@ -16,9 +16,17 @@ const LISTING = {
   eeeeeeeeeee5: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
   fffffffffff6: { 'SKILL.md': 's0', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q0' },
   ggggggggggg7: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q1' },
+  hhhhhhhhhhh8: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
+  iiiiiiiiiii9: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
+  jjjjjjjjjj10: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
 };
 // documentation's SKILL.md, which /portable:default loads, read beside the folder.
-const CRAFT = { main: 'd2', aaaaaaaaaaa1: 'd2', bbbbbbbbbbb2: 'd2', ddddddddddd4: 'd2', eeeeeeeeeee5: 'd1', fffffffffff6: 'd2', ggggggggggg7: 'd2' };
+const CRAFT = { main: 'd2', aaaaaaaaaaa1: 'd2', bbbbbbbbbbb2: 'd2', ddddddddddd4: 'd2', eeeeeeeeeee5: 'd1', fffffffffff6: 'd2', ggggggggggg7: 'd2', jjjjjjjjjj10: 'd2' };
+// What reading documentation's SKILL.md at a commit is refused with, by commit.
+const CRAFT_FAILS = {
+  hhhhhhhhhhh8: Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }),
+  iiiiiiiiiii9: Object.assign(new Error('404: Not Found'), { status: 404 }),
+};
 const reads = [];
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -27,6 +35,7 @@ class StubGH {
   async ls() { throw new Error('404'); }
   async req(p) {
     const c = /^contents\/skills\/documentation\/SKILL\.md\?ref=(.+)$/.exec(p);
+    if (c && CRAFT_FAILS[decodeURIComponent(c[1])]) throw CRAFT_FAILS[decodeURIComponent(c[1])];
     if (c) return { type: 'file', name: 'SKILL.md', sha: CRAFT[decodeURIComponent(c[1])] };
     const m = /^contents\/skills\/default\?ref=(.+)$/.exec(p);
     if (!m) return { default_branch: 'main', description: '', private: true, pushed_at: '' };
@@ -42,6 +51,10 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
+// A listing an earlier version stored after its documentation read had failed.
+window.localStorage.setItem('wt:defaultFilesAt:3', JSON.stringify({ jjjjjjjjjj10: LISTING.jjjjjjjjjj10 }));
+const noted = [];
+window.__note = (e, at) => noted.push([e.message, at.where]);
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 const Alpine = await startAlpine(window, [
@@ -101,7 +114,7 @@ test('each commit is read once, and kept for the next page', async () => {
   for (let i = 0; i < 3; i++) data.sessionDefaultStale(row('aaaaaaaaaaa1'));
   await settle();
   assert.equal(reads.length, before, 'no second read of a listing already held');
-  const kept = JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:3') || '{}');
+  const kept = JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:4') || '{}');
   assert.ok(kept.aaaaaaaaaaa1, 'a commit\'s listing is stored, since it never changes');
   assert.ok(!('main' in kept), 'main\'s listing is not stored, since main moves');
 });
@@ -117,4 +130,47 @@ test('no mark for an old session, a row without the field, an unknown commit, or
   window.TOKEN = '';
   try { assert.equal(data.sessionDefaultStale(row('aaaaaaaaaaa1')), false); }
   finally { window.TOKEN = token; }
+});
+
+// The reader would be told documentation/SKILL.md "has changed on main since this
+// session loaded" it, when it was only not read.
+test('a documentation read that fails does not mark the session as changed', async () => {
+  data.sessionDefaultStale(row('hhhhhhhhhhh8'));
+  await settle(); await settle();
+  assert.ok(![...data.sessionDefaultChanged(row('hhhhhhhhhhh8'))].includes('documentation/SKILL.md'),
+    'a file that could not be read (403) is reported as changed on main');
+});
+
+// A commit's stored listing is never read again, so storing one with the unread
+// file missing keeps the false claim after the rate limit that caused it ends.
+test('a listing missing a file that could not be read is not stored', async () => {
+  data.sessionDefaultStale(row('hhhhhhhhhhh8'));
+  await settle(); await settle();
+  const kept = JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:4') || '{}').hhhhhhhhhhh8;
+  assert.ok(!kept || kept['documentation/SKILL.md'] !== undefined,
+    'the listing was stored as if the unread file did not exist: ' + JSON.stringify(kept));
+});
+
+test('a commit with no documentation file yet (404) is a real difference from main', async () => {
+  data.sessionDefaultStale(row('iiiiiiiiiii9'));
+  await settle(); await settle();
+  assert.deepEqual([...data.sessionDefaultChanged(row('iiiiiiiiiii9'))], ['documentation/SKILL.md']);
+});
+
+test('a row whose files could not be read says so in place of the mark', async () => {
+  const failed = row('hhhhhhhhhhh8');
+  data.sessionDefaultStale(failed);
+  await settle(); await settle();
+  assert.equal(data.sessionDefaultMark(failed), '?');
+  assert.equal(data.sessionDefaultNote(failed), 'Could not read the default skill files: 403: API rate limit exceeded');
+  assert.deepEqual(noted.filter(([m]) => /rate limit/.test(m)), [['403: API rate limit exceeded', 'alpineComponents/estate.js']], 'noted once, however often the row asks');
+  assert.equal(data.sessionDefaultMark(row('aaaaaaaaaaa1')), '!', 'a read that worked still marks what changed');
+  assert.equal(data.sessionDefaultMark(row('bbbbbbbbbbb2')), '', 'and a current session has no mark');
+});
+
+test('a listing stored without the file whose read had failed is read again', async () => {
+  data.sessionDefaultStale(row('jjjjjjjjjj10'));
+  await settle(); await settle();
+  assert.deepEqual([...data.sessionDefaultChanged(row('jjjjjjjjjj10'))], []);
+  assert.ok(reads.includes('jjjjjjjjjj10'));
 });
