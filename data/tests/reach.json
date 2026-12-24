@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "557403ae89e1d46effd573a616cb8e800f28b8bb",
-    "head_sha": "557403ae89e1d46effd573a616cb8e800f28b8bb",
+    "checkout_sha": "555dd99dd1a6d88fa21c12256922ea1d77fee0d7",
+    "head_sha": "555dd99dd1a6d88fa21c12256922ea1d77fee0d7",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T09:07:16.397Z",
+  "finished_at": "2026-12-24T09:09:08.798Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -18665,6 +18665,7 @@
         "data/ui-units/parts.csv",
         "docs/app-routes.csv",
         "docs/doc-versions.csv",
+        "docs/house-policies.md",
         "docs/vocabularies.csv",
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
@@ -18696,6 +18697,7 @@
         "lib/kits/fab-text.js",
         "lib/kits/fab-token.js",
         "lib/kits/fab-traffic.js",
+        "lists",
         "node/build/floor-anatomy.mjs",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
@@ -50815,6 +50817,7 @@
         "lib/vanilla-bundle.js",
         "node/build/cache-readers.mjs",
         "node/build/docs-reach.mjs",
+        "node/build/floor-anatomy.mjs",
         "node/build/kit-shim.mjs",
         "node/build/needles.mjs",
         "node/build/registries-load.mjs",
@@ -58393,6 +58396,7 @@
         "lib/ops/README.md",
         "lib/ops/session-menu.js",
         "lib/vanilla-bundle.js",
+        "node/build/floor-anatomy.mjs",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/build/view-models.mjs",
