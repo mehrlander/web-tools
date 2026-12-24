@@ -1,15 +1,17 @@
 name: Map openers
 
 # Holds each Map tab's opening diagram (docs/map-tabs.csv, `opener`) to a
-# phone's first screen: drawn, and ending within 390 by 844 px. The measure is
+# phone's first screen: drawn, and ending above the floor panel's header at 390
+# by 844 px. The measure is
 # node/render/scenarios/map-openers-measure.mjs in strict mode, so a red run
 # here is a finding about the branch, unlike page-measures.yml, which reports.
 #
 # A workflow of its own because it drives a browser, and test.yml is
 # browser-free by construction. The runner has no checkout of
 # web-tools-private, so the openers that draw only from it (NEEDS_REGISTRY in
-# the scenario) are reported as skipped; a session with that checkout beside
-# this one measures them all with the same command.
+# the scenario) are named in the log and the run's summary as not measured; a
+# session with that checkout beside this one measures them all with the same
+# command.
 
 on:
   pull_request:
@@ -53,5 +55,5 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Measure every opening diagram at 390 by 844 px
+      - name: Measure the opening diagrams at 390 by 844 px
         run: npm run map-openers
