@@ -7960,6 +7960,24 @@
    "invocation": "npm:stage-link"
   },
   {
+   "path": "node/testing/block-github.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 11,
+   "bytes": 557,
+   "tests": 0,
+   "invocation": "none found"
+  },
+  {
+   "path": "node/testing/browser.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 170,
+   "bytes": 8618,
+   "tests": 3,
+   "invocation": "npm:test:browser"
+  },
+  {
    "path": "node/testing/daily.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
@@ -10845,6 +10863,8 @@
    "layer": "script",
    "head": "",
    "files": [
+    "node/testing/block-github.mjs",
+    "node/testing/browser.mjs",
     "node/testing/daily.mjs",
     "node/testing/job-times.mjs",
     "node/testing/observe.cjs",
@@ -17334,6 +17354,16 @@
   {
    "from": "node/sibling-checkout.mjs",
    "to": "node/workspace-paths.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/browser.mjs",
+   "to": "node/build/tests-index.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/browser.mjs",
+   "to": "node/repo-root.mjs",
    "kind": "calls"
   },
   {
