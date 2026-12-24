@@ -279,7 +279,9 @@ def hook():
             return 0
         os.makedirs(os.path.dirname(mark), exist_ok=True)
         open(mark, "w").close()
-        where = ", ".join((f"{c.get('_dir') or 'doc-releases'}/ ({c.get('id')})" if not c["_branch"] else f"{c['_branch']} (release {c.get('id')})") for c in found)
+        place = lambda c: (f"Proposition {c['proposition']['n']}, {c['proposition']['title']} ({c.get('id')})" if c.get("proposition")
+                           else f"{c.get('_dir') or 'doc-releases'}/ ({c.get('id')})")
+        where = ", ".join((place(c) if not c["_branch"] else f"{c['_branch']} (release {c.get('id')})") for c in found)
         prefix = "in " if all(not c["_branch"] for c in found) else "on "
         command = f"python3 {os.path.abspath(__file__)} {os.path.join(root, rel)}"
         msg = (f"Held edits: {rel} has wording pending the owner's sign-off {prefix}{where}; it is a proposal, not "
