@@ -2642,7 +2642,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -2704,7 +2704,7 @@
    "family": "alpineComponents/user-call-form",
    "lines": 3317,
    "bytes": 243317,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 249415,
@@ -3140,7 +3140,7 @@
    "family": "kits/call-*",
    "lines": 268,
    "bytes": 16149,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 16482,
@@ -3686,7 +3686,7 @@
    "family": "kits/doc-*",
    "lines": 202,
    "bytes": 10824,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 11062,
@@ -4392,7 +4392,7 @@
    "family": "shared:both",
    "lines": 211,
    "bytes": 12812,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 13055,
@@ -4958,7 +4958,7 @@
    "family": "shared:both",
    "lines": 196,
    "bytes": 11853,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 12100,
@@ -5097,7 +5097,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 98,
+   "tests": 99,
    "bundle": {
     "app": {
      "raw": 15221,
@@ -6250,7 +6250,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 90,
+   "tests": 91,
    "bundle": {
     "app": {
      "raw": 10654,
@@ -6916,7 +6916,7 @@
    "family": "scripts:node",
    "lines": 25,
    "bytes": 1262,
-   "tests": 14,
+   "tests": 15,
    "invocation": "imported"
   },
   {
@@ -7141,7 +7141,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 290,
+   "tests": 291,
    "invocation": "imported"
   },
   {
@@ -7877,9 +7877,9 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 571,
-   "bytes": 27992,
-   "tests": 6,
+   "lines": 579,
+   "bytes": 28616,
+   "tests": 7,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -7904,8 +7904,8 @@
    "path": "skills/hooks/held-edits.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 328,
-   "bytes": 14386,
+   "lines": 330,
+   "bytes": 14563,
    "tests": 2,
    "invocation": "hook:PreToolUse"
   },
@@ -8084,9 +8084,9 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1027,
-   "bytes": 46876,
-   "tests": 6,
+   "lines": 1058,
+   "bytes": 48492,
+   "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
   {
