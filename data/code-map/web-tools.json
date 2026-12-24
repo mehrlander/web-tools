@@ -8116,7 +8116,7 @@
    "family": "scripts:python/annotate",
    "lines": 138,
    "bytes": 7143,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -8305,7 +8305,7 @@
    "family": "scripts:python",
    "lines": 272,
    "bytes": 11832,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:claims-scan"
   },
   {

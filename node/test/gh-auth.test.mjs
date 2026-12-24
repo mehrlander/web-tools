@@ -208,3 +208,22 @@ test('looksLikeToken accepts GitHub token shapes and refuses the rest', () => {
   assert.ok(!ok('not-a-token'));
   assert.ok(!ok('ghp_short'));
 });
+
+// ── The boot-failure screen ─────────────────────────────────────────────────
+
+// A script in the head can fail before the parser reaches <body>.
+test('a boot failure before the page has a body does not use up the screen for the next one', () => {
+  const h = harness();
+  const doc = h.window.document;
+  assert.equal(doc.readyState, 'loading', 'the screen is only for a page still loading');
+  const reject = message => h.window.dispatchEvent(
+    Object.assign(new h.window.Event('unhandledrejection'), { reason: new Error(message) }));
+  const body = doc.body;
+  body.remove();
+  reject('too early');
+  doc.documentElement.append(body);
+  reject('kit <x> did not load');
+  assert.match(body.textContent, /Boot failed\s+kit <x> did not load/);
+  reject('a later one');
+  assert.doesNotMatch(body.textContent, /a later one/, 'the first failure shown stays');
+});

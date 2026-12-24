@@ -370,6 +370,33 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
   } finally { Object.assign(kit, was); }
 });
 
+test('an arrow into a merged block lands on that block, not on another beside it', () => {
+  const kit = window.xlsxKit, was = { ...kit };
+  const cell = (col, text, rowSpan = 1) => ({ col, text, rowSpan, colSpan: 1, numeric: false, style: null, raw: null, spillLeft: 0, spillRight: 0 });
+  const sheet = { merges: [{ r1: 1, c1: 0, r2: 2, c2: 0 }, { r1: 1, c1: 2, r2: 2, c2: 2 }],
+    rows: [{ row: 1, cells: { 0: 'Left', 1: 'x', 2: 'Right' } }, { row: 2, cells: { 1: 'y' } }] };
+  Object.assign(kit, {
+    colLetter: (n) => String.fromCharCode(65 + n), formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    sheetLayout: () => ({ cols: [0, 1, 2].map(index => ({ index, width: 64 })), maxCol: 2, freeze: null, truncated: null, empty: false,
+      rows: [{ row: 1, height: 20, cells: [cell(0, 'Left', 2), cell(1, 'x'), cell(2, 'Right', 2)] }, { row: 2, height: 20, cells: [cell(1, 'y')] }] }),
+  });
+  const root = doc.createElement('div'), pane = doc.createElement('div');
+  try {
+    root.append(pane); doc.body.append(root);
+    root.getBoundingClientRect = () => ({ width: 300, height: 200, left: 0, right: 300, top: 0, bottom: 200 });
+    const drawn = R.drawSheet(sheet, {}, 'k');
+    pane.append(drawn);
+    const sel = R.mountSheetSelect(root, pane, () => ({ s: sheet, xl: {}, layout: drawn.__layout, name: 'Data' }));
+    const from = (a, key) => {
+      sel.select(pane.querySelector(`td[data-c="${a}"]`));
+      doc.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      return sel.range().address;
+    };
+    assert.equal(from('B2', 'ArrowRight'), 'C1:C2');
+    assert.equal(from('B2', 'ArrowLeft'), 'A1:A2');
+  } finally { root.remove(); window.xlsxKit = was; }
+});
+
 test('sheetEdge lands where Excel\'s Ctrl+arrow does', () => {
   // A line of eight: filled at 1, 2, 3 and 6.
   const on = new Set([1, 2, 3, 6]);
