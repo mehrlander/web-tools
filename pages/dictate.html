@@ -4184,7 +4184,10 @@
           const reg = new window.GH({ token: this.token, repo: REGISTRY, ref: 'main' });
           let items = [];
           try { const raw = JSON.parse((await reg.get(AUTOCORRECT)).text); items = Array.isArray(raw.items) ? raw.items : []; }
-          catch (e) { if (e?.status && e.status !== 404) throw e; }
+          // 404 alone is a list not begun. A read that failed any other way,
+          // a dropped connection included, would save this one change over
+          // every entry the file holds.
+          catch (e) { if (e?.status !== 404) throw e; }
           items = mutate(items);
           await reg.save(AUTOCORRECT, { items }, note);
           this.corrections = items; this.compile();
