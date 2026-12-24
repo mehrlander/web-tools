@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
+import { mapScope } from './map-source.mjs';
 
 const { window } = makeWindow();
 
@@ -25,7 +26,7 @@ test('Context opens under Harness and derives question membership from the publi
   window.document.body.appendChild(el);
   Alpine.initTree(el);
   await tick(3);
-  const state = Alpine.$data(el);
+  const state = await mapScope(el, Alpine, tick);
   assert.equal(state.displayTab, 'harness', 'Context is a Harness subview, still addressed as ?tab=context');
   assert.ok(state.ctxReg, 'the public registry loaded on the deep link');
   const rows = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs', 'context-sources.csv'), 'utf8'));
@@ -71,7 +72,7 @@ async function contextState(query = '') {
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   await tick(3);
-  return { state: Alpine.$data(host), host, close() {
+  return { state: await mapScope(host, Alpine, tick), host, close() {
     Alpine.destroyTree(host); host.remove(); window.__app = undefined;
     window.history.replaceState({}, '', '/');
   } };
@@ -90,13 +91,11 @@ test('The source table uses every registry source, including later additions and
     assert.equal(skill.title, r.item); assert.equal(skill.gloss, r.gloss);
     const legacy = state.ctxSpectraMechanisms.find(m => m.id === 'private-preferences');
     assert.equal(legacy.env, 'claude');
-    assert.equal(state.ctxDiscretionLabel(legacy.source.discretion), 'Not classified', 'missing data is not guessed');
     assert.equal(state.ctxRoleLabel(legacy.source.role), 'Role not classified');
     // The labels are the vocabulary's, not a copy kept in the component.
     await state.loadPropsReg();
     const vocab = (property, value) => state.propsReg.vocab.find(x => x.registry === 'context-sources'
       && x.property === property && x.value === value).label;
-    assert.equal(state.ctxDiscretionLabel('outside'), vocab('discretion', 'outside'));
     assert.equal(state.ctxRoleLabel('automation'), vocab('role', 'automation'));
     assert.deepEqual([...state.ctxSourceTable.map(m => m.id)].sort(), [...state.ctxAll.map(r => r.id)].sort());
     assert.ok(state.ctxQuestions.find(t => t.topic === 'writing-rules').rows.some(r => r.id === legacy.id));

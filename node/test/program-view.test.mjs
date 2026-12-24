@@ -27,6 +27,7 @@ import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
+import { MAP_FILES } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
 // A declaration outside web-tools-private is ignored with one console warning
@@ -232,7 +233,7 @@ window.GH = class {
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
 for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
-  'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
+  'lib/alpineComponents/program.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('program'), data = Alpine.$data(el);

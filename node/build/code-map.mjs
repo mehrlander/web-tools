@@ -12,7 +12,8 @@
 // EDGES are the two the app's pre-build walks (node/build/build-app.mjs):
 //   loads   a string literal naming a lib file (gh.load, _selfLoad, a BOOT
 //           manifest's path:), which is also what docs/kits.csv's used_by counts
-//   mounts  an x-data="name(" naming a component by its Alpine.data('name')
+//   mounts  an x-data="name(" naming a component by its Alpine.data('name'),
+//           or a row of a parts table naming it as `data`
 // Comment-only lines are dropped first, so a doc example is not an edge. A path
 // computed at runtime is invisible here, as it is to both builds.
 //
@@ -101,6 +102,8 @@ const code = src => src.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('
 const PATH_RE = /['"`]((?:kits|alpineComponents|ops)\/[\w.-]+\.js|gh-[\w-]+\.js|[\w-]+-bundle\.js|build\.js|entry\.js)['"`]/g;
 const DATA_RE = /['"`]((?:docs|data|state|lists|environment|inquiries|programs|sessions|user-calls|progress|skills|research)\/[\w./-]+\.(?:csv|json|jsonl|md))['"`]/g;
 const XDATA_RE = /x-data(?:=|['"]\s*,\s*)[`'"]\s*([A-Za-z_$][\w$]*)/g;
+// A row of a parts table (map.js MAP_PARTS, fab.js FLOOR_PARTS), whose x-data is filled in from it.
+const PART_RE = /file: 'alpineComponents\/[\w-]+\.js', data: '([A-Za-z_$][\w$]*)'/g;
 
 const src = new Map(files.map(f => [f, text(f)]));
 // How a page boots: the import its code makes.
@@ -112,7 +115,7 @@ for (const f of files) {
   reads.set(f, [...new Set([...c.matchAll(DATA_RE)].map(m => m[1]))].sort());
   const add = (to, kind) => { const k = to + '|' + kind; if (to !== f && !seen.has(k)) { seen.add(k); edges.push({ from: f, to, kind }); } };
   for (const m of c.matchAll(PATH_RE)) if (libSet.has(m[1])) add('lib/' + m[1], 'loads');
-  for (const m of c.matchAll(XDATA_RE)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
+  for (const re of [XDATA_RE, PART_RE]) for (const m of c.matchAll(re)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
   if (f.startsWith('pages/') && bootOf(f) === 'loader') add('lib/entry.js', 'imports');
 }
 edges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind));

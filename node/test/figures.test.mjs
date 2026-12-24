@@ -92,6 +92,8 @@ test('every drawn figure carries data-diagram, and every data-diagram names a ro
   const tagged = new Set(), unknown = [];
   for (const f of MARKUP) {
     const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    // The Map's opener() and treeOpener() (kits/map-ui.js) set the attribute from the id they are given.
+    for (const m of src.matchAll(/\b(?:opener|treeOpener)\('([a-z0-9-]+)'/g)) if (ids.has(m[1])) tagged.add(m[1]);
     if (!src.includes('data-diagram')) continue;
     // A literal value, in markup or in a setAttribute call.
     for (const m of src.matchAll(/(?<!:)data-diagram(?:=\\?"|',\s*')([a-z0-9-]+)/g)) {
