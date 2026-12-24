@@ -106,7 +106,8 @@
         "./agents/work-caster.md",
         "./agents/session-finder.md",
         "./agents/bach.md",
-        "./agents/feynman.md"
+        "./agents/feynman.md",
+        "./agents/sortal-critic.md"
       ],
       "keywords": [
         "conventions",
