@@ -37,8 +37,9 @@
 // SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
 // through the sandbox's agent proxy, which supplies credentials, so a private
 // read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
-// It reads that credential's limit first and stops below LIVE_FLOOR (default
-// 1,000 remaining; node/render/live-budget.mjs).
+// It reads that credential's limit first and stops below the guard's floor (by
+// default the limit less 3,500 calls; LIVE_FLOOR sets another count of calls
+// left; node/render/live-budget.mjs).
 // cdn.mjs answers a sibling repository's reads from its checkout beside this
 // one, so a run that needs live web-tools-private data (the Sessions view's
 // store) also sets SHOT_SIBLINGS=none.

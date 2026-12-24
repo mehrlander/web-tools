@@ -56,6 +56,15 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
                     [--needs ID[,ID]] [--store D]
     doc-hold.py matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" ... [--store D]
     doc-hold.py matter frame --json FILE [--store D]
+
+Once the store holds propositions/ids.json (convert-propositions.py), a matter
+and its holds are one numbered record, a proposition (propositions.py), and
+every command above reads and writes those. An ID is then a proposition's
+number, `<n>-<entry>` for one document of it, or an old hold or matter id;
+--matter takes a proposition, --new-matter starts one, and an edit belongs to
+one alone. `hold --replaces` rewrites a document in place, so its number stays
+and the decisions on the earlier draft no longer count. `hold`, `matter file`
+and `matter frame` take --pairs PAIR[,PAIR], what the change does.
 """
 import datetime
 import importlib.util
@@ -104,6 +113,16 @@ def _load_matters():
 
 
 MT = _load_matters()
+
+
+def _load_propositions():
+    spec = importlib.util.spec_from_file_location("propositions", HERE / "propositions.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+PR = _load_propositions()
 
 
 def git(repo, *args, env=None, check=True, data=None):
@@ -341,17 +360,48 @@ def read_folders(path):
     return out if path in out else [path] + out
 
 
+def propositions_folder(path):
+    """The proposition folder of the store at `path`: propositions/ beside it."""
+    return posixpath.join(posixpath.dirname(path), "propositions")
+
+
+def read_propositions(repo, folder, ref="origin/main"):
+    """({n: record}, ids, {n: decision rows}) of the store's propositions, or
+    None before the conversion, which is when ids.json is not there."""
+    files = folder_files(repo, folder, ref, (".json", ".decisions.jsonl"))
+    if PR.IDS not in files:
+        return None
+    props, logs = {}, {}
+    for name, text in files.items():
+        stem = name.split(".", 1)[0]
+        if not stem.isdigit():
+            continue
+        if name.endswith(".jsonl"):
+            logs[int(stem)] = [json.loads(l) for l in text.splitlines() if l.strip()]
+        else:
+            props[int(stem)] = json.loads(text)
+    return props, json.loads(files[PR.IDS]), logs
+
+
 class HoldStore:
     """The doc-hold store on `origin/main` in `web-tools-private`: written to
-    one folder (`path`), read from `doc-holds/` and `doc-releases/`."""
+    one folder (`path`), read from `doc-holds/` and `doc-releases/`. Once it is
+    converted (`converted`), it is written to propositions/ and read from there
+    first, in the same shapes, and the old folders hold only closed records."""
+
+    ref = "origin/main"  # what reads see; transact pins it to one commit
 
     def __init__(self, explicit=None):
         self.repo, self.path = self.find(explicit)
+        self.props_path = propositions_folder(self.path)
+        if self.path == self.props_path:
+            self.path = posixpath.join(posixpath.dirname(self.path), FOLDERS[0])
+        self._read = {}
         self.folders = read_folders(self.path)
         git(self.repo, "fetch", "-q", "origin", "main")
         # The matter store (matters.py): .web-tools.json "matters" on main,
         # else matters/ beside the hold folder.
-        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        r = git(self.repo, "show", f"{self.ref}:.web-tools.json", check=False)
         try:
             declared = json.loads(r.stdout).get("matters") if r.returncode == 0 else None
         except (ValueError, AttributeError):
@@ -417,12 +467,112 @@ class HoldStore:
         return f"{self.drafts_path}/{rid}.json"
 
     def draft(self, rid):
-        r = git(self.repo, "show", f"origin/main:{self.draft_at(rid)}", check=False)
+        r = git(self.repo, "show", f"{self.ref}:{self.draft_at(rid)}", check=False)
         return json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else None
+
+    # ── Propositions ────────────────────────────────────────────────────
+
+    @property
+    def state(self):
+        """(props, ids, logs) at `ref`, or None before the conversion."""
+        sha = git(self.repo, "rev-parse", self.ref).stdout.decode().strip()
+        if sha not in self._read:
+            self._read = {sha: read_propositions(self.repo, self.props_path, sha)}
+        return self._read[sha]
+
+    @property
+    def converted(self):
+        return self.state is not None
+
+    def named(self, ref):
+        """The hold records `ref` names, any status: a proposition's documents
+        by its number, its entry or an old id, else the old store's record."""
+        if self.converted:
+            props, ids, _ = self.state
+            hits = PR.resolve(ref, props, ids)
+            if hits:
+                return [r for n, i in hits for k, r in enumerate(PR.holds(props[n]), 1) if i in (None, k)]
+        text = self._old(f"{ref}.json")
+        return [json.loads(text)] if text is not None else []
+
+    def one(self, ref):
+        """The one record `ref` names, or None; exits where it names several
+        held documents, listing them."""
+        recs = self.named(ref)
+        live = [r for r in recs if r.get("status") == "held"]
+        if len(recs) > 1 and len(live) != 1:
+            sys.exit(f"doc-hold: {ref} names {len(recs)} documents; name one:\n"
+                     + "\n".join(f"  {r['id']} [{r.get('status')}] {r.get('file')}" for r in recs))
+        return (live or recs or [None])[0]
+
+    def matter_id(self, ref):
+        """An old matter id as its proposition's number; any other as it is."""
+        if self.converted:
+            hits = {n for n, _ in PR.resolve(ref, *self.state[:2])}
+            if len(hits) > 1:
+                sys.exit(f"doc-hold: {ref} was split among propositions {', '.join(map(str, sorted(hits)))}; name one")
+            if hits:
+                return str(hits.pop())
+        return ref
+
+    def log_text(self, n):
+        r = git(self.repo, "show", f"{self.ref}:{self.props_path}/{n}.decisions.jsonl", check=False)
+        text = r.stdout.decode("utf-8") if r.returncode == 0 else ""
+        return text + ("" if not text or text.endswith("\n") else "\n")
+
+    def prop_files(self, ps, ids=None):
+        """{repo path: text} for propositions, and ids.json, to write; exits
+        on a record that does not validate."""
+        bad = [f"proposition {p['n']}: {x}" for p in ps for x in PR.errors(p, MT.errors, check)]
+        if bad:
+            sys.exit("doc-hold: " + "; ".join(bad))
+        out = {f"{self.props_path}/{p['n']}.json": PR.dump(p) for p in ps}
+        if ids is not None:
+            out[f"{self.props_path}/{PR.IDS}"] = PR.dump(ids)
+        return out
+
+    def transact(self, build, attempts=8):
+        """Commit and push what `build()` returns, (files, message, result),
+        and return the result. Each attempt pins `ref` to one commit, builds
+        from it and pushes onto it, so a rejected push is built again from
+        what the other session wrote: a new number is counted again, and a
+        change to the same proposition is kept."""
+        for k in range(attempts):
+            tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
+            self.ref = tip
+            try:
+                files, msg, result = build()
+            finally:
+                self.ref = "origin/main"
+            if self._push(tip, files, msg):
+                return result
+            time.sleep(0.2 + k * 0.3 + secrets.randbelow(500) / 1000)
+            git(self.repo, "fetch", "-q", "origin", "main")
+        sys.exit("doc-hold: push to main kept losing the race; nothing was written")
+
+    def amend(self, ref, change, msg):
+        """Rewrite the proposition document `ref` names: `change(p, doc, rec)`
+        edits the record and its entry in place, on each attempt afresh, and
+        may return a decision line to append. Returns (path, the record)."""
+        def build():
+            rec = self.one(ref)
+            at = rec["proposition"]
+            p = PR.copy(self.state[0][at["n"]])
+            doc, before = p["documents"][at["document"] - 1], p["status"]
+            row = change(p, doc, rec)
+            p["updated"] = doc["updated"] = UC.stamp()
+            files = self.prop_files([p])
+            if row:
+                row = {**row, "document": at["document"], "draft": at["draft"]}
+                files[f"{self.props_path}/{p['n']}.decisions.jsonl"] = self.log_text(p["n"]) + json.dumps(row, ensure_ascii=False) + "\n"
+            return files, msg(p, rec) if callable(msg) else msg, (f"{self.props_path}/{p['n']}.json", p, p["status"] != before)
+        return self.transact(build)
+
+    # ── Records ─────────────────────────────────────────────────────────
 
     def _has(self, rel):
         # rev-parse resolves the path through tree objects alone: no blob fetch.
-        return git(self.repo, "rev-parse", "-q", "--verify", f"origin/main:{rel}", check=False).returncode == 0
+        return git(self.repo, "rev-parse", "-q", "--verify", f"{self.ref}:{rel}", check=False).returncode == 0
 
     def folder_of(self, rid):
         """The folder holding `<rid>.json`, else the folder new holds go to."""
@@ -433,15 +583,21 @@ class HoldStore:
         return f"{self.folder_of(rid)}/{rid}{suffix}"
 
     def read(self, name):
+        if self.converted and name.endswith(".json"):
+            r = self.one(name[:-5])
+            return None if r is None else json.dumps(r, ensure_ascii=False)
+        return self._old(name)
+
+    def _old(self, name):
         for folder in self.folders:
-            r = git(self.repo, "show", f"origin/main:{folder}/{name}", check=False)
+            r = git(self.repo, "show", f"{self.ref}:{folder}/{name}", check=False)
             if r.returncode == 0:
                 return r.stdout.decode("utf-8")
         return None
 
     def record(self, rid):
         for folder in (UC.INQUIRIES, UC.INQUIRIES_OLD):
-            r = git(self.repo, "show", f"origin/main:{folder}/{rid}.md", check=False)
+            r = git(self.repo, "show", f"{self.ref}:{folder}/{rid}.md", check=False)
             if r.returncode == 0:
                 return r.stdout.decode("utf-8")
         return None
@@ -449,22 +605,30 @@ class HoldStore:
     def release(self, rid):
         text = self.read(f"{rid}.json")
         if text is None:
+            if self.converted and PR.resolve(rid, *self.state[:2]):
+                sys.exit(f"doc-hold: proposition {self.matter_id(rid)} holds no wording yet")
             sys.exit(f"doc-hold: no hold {rid} on main")
         return json.loads(text)
 
     def decisions(self, rid):
-        r = git(self.repo, "show", f"origin/main:{self.at(rid, '.decisions.jsonl')}", check=False)
+        """The decision lines that count for `rid`: on a proposition, those on
+        the draft its document now holds."""
+        r = self.one(rid) if self.converted else None
+        if r and "proposition" in r:
+            at = r["proposition"]
+            return PR.lines(self.state[2].get(at["n"], []), at["document"], at["draft"])
+        r = git(self.repo, "show", f"{self.ref}:{self.at(rid, '.decisions.jsonl')}", check=False)
         text = r.stdout.decode("utf-8") if r.returncode == 0 else ""
         return [json.loads(l) for l in text.splitlines() if l.strip()]
 
     def notes(self):
-        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        r = git(self.repo, "show", f"{self.ref}:.web-tools.json", check=False)
         try:
             folder = json.loads(r.stdout).get("notes") if r.returncode == 0 else None
         except ValueError:
             folder = None
         folder = folder.strip("/") if isinstance(folder, str) and folder.strip("/") else "notes"
-        r = git(self.repo, "show", f"origin/main:{folder}/notes.jsonl", check=False)
+        r = git(self.repo, "show", f"{self.ref}:{folder}/notes.jsonl", check=False)
         out = []
         for line in (r.stdout.decode("utf-8") if r.returncode == 0 else "").splitlines():
             try:
@@ -476,9 +640,13 @@ class HoldStore:
     def releases(self, prefix=""):
         out = {}
         for folder in reversed(self.folders):
-            for name, text in folder_files(self.repo, folder).items():
+            for name, text in folder_files(self.repo, folder, self.ref).items():
                 if name.startswith(prefix):
                     out[name[:-5]] = text
+        if self.converted:
+            for p in self.state[0].values():
+                out.update({r["id"]: json.dumps(r, ensure_ascii=False) for r in PR.holds(p)
+                            if f"{PR.draft_id(r)}".startswith(prefix)})
         return out
 
     holds = releases
@@ -486,11 +654,13 @@ class HoldStore:
     def matters(self):
         """The matter store, id -> matter; a file that does not parse is skipped."""
         out = {}
-        for name, text in folder_files(self.repo, self.matters_path).items():
+        for name, text in folder_files(self.repo, self.matters_path, self.ref).items():
             try:
                 out[name[:-5]] = json.loads(text)
             except ValueError:
                 pass
+        if self.converted:
+            out.update({str(n): PR.matter(p) for n, p in self.state[0].items()})
         return out
 
     def matter_files(self, ms):
@@ -498,13 +668,13 @@ class HoldStore:
         return {f"{self.matters_path}/{m['id']}.json": json.dumps(m, indent=2, ensure_ascii=False) + "\n" for m in ms}
 
     def grant_at(self, gid):
-        return f"{self.path}/grants/{gid}.json"
+        return f"{self.props_path if self.converted else self.path}/grants/{gid}.json"
 
     def grant(self, gid):
         """A grant by id, or None."""
         if not re.fullmatch(r"g-\d{6}-[0-9a-f]{6}", str(gid or "")):
             return None
-        r = git(self.repo, "show", f"origin/main:{self.grant_at(gid)}", check=False)
+        r = git(self.repo, "show", f"{self.ref}:{self.grant_at(gid)}", check=False)
         return json.loads(r.stdout) if r.returncode == 0 else None
 
     def write(self, path, text, msg, attempts=5):
@@ -512,23 +682,30 @@ class HoldStore:
 
     def write_many(self, files, msg, attempts=5):
         """Commit `{repo path: text}` onto origin/main and push it."""
-        paths = list(files)
+        was = self.converted
+        for _ in range(attempts):
+            if self.converted != was:
+                sys.exit("doc-hold: the store was converted to propositions while this ran; run the command again")
+            if self._push(git(self.repo, "rev-parse", "origin/main").stdout.decode().strip(), files, msg):
+                return list(files)
+            time.sleep(1)
+            git(self.repo, "fetch", "-q", "origin", "main")
+        sys.exit("doc-hold: push to main kept losing the race; nothing was written")
+
+    def _push(self, tip, files, msg):
+        """Commit `{repo path: text}` (None removes) onto `tip` and push it to
+        main; whether the push was taken."""
         blobs = {
             p: None if text is None else
             git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
             for p, text in files.items()
         }
-        for _ in range(attempts):
-            tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
-            root = git(self.repo, "rev-parse", f"{tip}^{{tree}}").stdout.decode().strip()
-            tree = put_blobs(self.repo, root, blobs)
-            commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
-            if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
-                git(self.repo, "fetch", "-q", "origin", "main", check=False)
-                return paths
-            time.sleep(1)
-            git(self.repo, "fetch", "-q", "origin", "main")
-        sys.exit("doc-hold: push to main kept losing the race; nothing was written")
+        root = git(self.repo, "rev-parse", f"{tip}^{{tree}}").stdout.decode().strip()
+        commit = git(self.repo, "commit-tree", put_blobs(self.repo, root, blobs), "-p", tip, "-m", msg).stdout.decode().strip()
+        if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode:
+            return False
+        git(self.repo, "fetch", "-q", "origin", "main", check=False)
+        return True
 
 
 ReleaseStore = HoldStore  # the old name, for callers that load the script by it
@@ -539,13 +716,16 @@ def quote_safe(text):
     return " ".join(str(text or "").replace('"', "'").split())
 
 
-def grant_problem(g, rid, by, decision, at):
+def grant_problem(g, rid, by, decision, at, draft=None):
     """Why grant `g` does not cover `by` deciding `decision` on `rid` at `at`,
-    or None when it does."""
+    or None when it does. `draft` is the draft a proposition's document holds:
+    a grant covers the wording it was given on, and none that came later."""
     if not isinstance(g, dict) or g.get("schema") != GRANT_SCHEMA:
         return "no such grant"
     if rid not in (g.get("holds") or []):
         return f"grant {g.get('id')} does not list {rid}"
+    if draft is not None and (g.get("drafts") or {}).get(rid) != draft:
+        return f"grant {g.get('id')} lists an earlier draft of {rid}, which now holds draft {draft}"
     if by != g.get("to"):
         return f"grant {g.get('id')} is to {g.get('to')}, not {by}"
     if decision not in (g.get("allow") or []):
@@ -563,12 +743,13 @@ def authorization(store, rid):
     the owner's GitHub login), or one a delegate wrote under a grant that covers it. Returns the per-edit
     decisions (None: every edit) and the words for the commit trailer; exits
     when neither exists."""
+    draft = (store.release(rid).get("proposition") or {}).get("draft")
     for row in reversed(store.decisions(rid)):
         if not isinstance(row, dict):
             continue
         if row.get("grant"):
             g = store.grant(row["grant"])
-            bad = grant_problem(g, rid, row.get("by"), row.get("decision"), row.get("at"))
+            bad = grant_problem(g, rid, row.get("by"), row.get("decision"), row.get("at"), draft)
             if bad:
                 sys.exit(f"doc-hold: the latest grant decision on {rid} does not stand: {bad}")
             if row["decision"] != "released":
@@ -954,22 +1135,217 @@ def cmd_why(argv, store_dir):
         sys.exit(f"doc-hold: no draft or hold {argv[2]}")
     if store and r.get("status") != "held":
         sys.exit(f"doc-hold: {argv[2]} is {r.get('status')}, not held")
-    edits = r.get("edits") or []
-    for n, text in zip(pairs[::2], pairs[1::2]):
-        if not n.isdigit() or not 1 <= int(n) <= len(edits):
-            sys.exit(f"doc-hold: no edit {n}; {argv[2]} has {len(edits)}")
-        text = " ".join(text.split())
-        if not 0 < len(text) <= 100:
-            sys.exit(f"doc-hold: edit {n}'s line is {len(text)} characters; write 1 to 100")
-        edits[int(n) - 1]["why"] = text
-    if store:
+    said = lambda e: write_lines(argv[2], e, pairs)
+    if store and "proposition" in r:
+        def change(p, doc, rec):
+            said(doc.get("edits") or [])
+        store.amend(r["id"], change, f"doc hold {r['id']}: a line on {len(pairs) // 2} edit(s)" + about_trailer(r))
+        r = store.release(r["id"])
+    elif store:
+        said(r.get("edits") or [])
         r["updated"] = UC.stamp()
         store.write(store.at(argv[2]), json.dumps(r, indent=2, ensure_ascii=False) + "\n",
                     f"doc hold {argv[2]}: a line on {len(pairs) // 2} edit(s)" + about_trailer(r))
     else:
+        said(r.get("edits") or [])
         path.write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     left = unsaid_edits(r)
     print(f"{argv[2]}: {len(pairs) // 2} line(s) written" + (f"; none yet on edit(s) {', '.join(map(str, left))}" if left else ""))
+
+
+def write_lines(name, edits, pairs):
+    """Set each edit's `why` from the N TEXT pairs of `why`."""
+    for n, text in zip(pairs[::2], pairs[1::2]):
+        if not n.isdigit() or not 1 <= int(n) <= len(edits):
+            sys.exit(f"doc-hold: no edit {n}; {name} has {len(edits)}")
+        text = " ".join(text.split())
+        if not 0 < len(text) <= 100:
+            sys.exit(f"doc-hold: edit {n}'s line is {len(text)} characters; write 1 to 100")
+        edits[int(n) - 1]["why"] = text
+
+
+def pairs_flag(argv):
+    argv, text = UC.flag(argv, "--pairs")
+    try:
+        return argv, PR.pairs_of(text)
+    except ValueError as e:
+        sys.exit(f"doc-hold: --pairs: {e}")
+
+
+def check_record(store, r):
+    """Exits where the inquiry record a hold names, or a question of it, is
+    not in the store."""
+    if r.get("inquiry_record"):
+        m = re.fullmatch(UC.INQUIRY_RECORD, str(r["inquiry_record"]))
+        rec = store.record(m.group(1)) if m else None
+        rerrs = UC.record_errors(r["inquiry_record"], lambda _: rec)
+        if rerrs:
+            sys.exit("doc-hold: " + "; ".join(rerrs))
+
+
+def check_wording(r, existing, rid, replaces):
+    """The refusals on a hold's own wording, before it is written: text
+    another hold edits, a link to a private repository, an edit that says
+    nothing of itself."""
+    held = [i for i in same_target(r, existing, rid) if i not in replaces]
+    # Several holds may stand on one document while their edits touch
+    # different text (owner, 2026-12-23, inquiry matters-gz4meg).
+    clash = {i: p for i in held if (p := touching(r, json.loads(existing[i])))}
+    if clash:
+        t = target_key(r)
+        what = lambda p: ("" if p == [(0, 0)] else " (edit " + "; edit ".join(f"{a} here, {b} there" for a, b in p) + ")")
+        sys.exit(f"doc-hold: {', '.join(i + what(p) for i, p in clash.items())} already holds {t[0]}:{t[2]} text this "
+                 f"one edits; pass --replaces {','.join(clash)}, carrying its other edits, or leave that text alone")
+    if held:
+        print(f"note: also held on {target_key(r)[2]}, on other text: {', '.join(held)}. Check that the wording agrees",
+              file=sys.stderr)
+
+    links, adds = private_link_change(r)
+    if links > 0:
+        sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, adds)) if adds else 'the document'}: {link_note(links)}. "
+                 "Name the path in backticks, without a link")
+    unsaid = unsaid_edits(r)
+    if unsaid:
+        sys.exit(f"doc-hold: say in one line what edit(s) {', '.join(map(str, unsaid))} each do, for the tooltip the "
+                 "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
+
+
+def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
+    """`hold` on a converted store: each edit goes to one proposition. A
+    document --replaces names keeps its number and its entry, with the next
+    draft; the same <session>-<slug> held again replaces its own."""
+    check_record(store, r)
+    rid, target = f"{r['session']}-{r['slug']}", target_key(r)
+    where = lambda h: (lambda t: t and (t[0], t[2]))(target_key(h))
+
+    def build():
+        now = UC.stamp()
+        props, ids = PR.copy({str(n): p for n, p in store.state[0].items()}), dict(store.state[1])
+        ms, gone = store.matters(), []
+        for x in replaces:
+            hit = [h for h in store.named(x) if h.get("status") == "held"]
+            if not hit:
+                sys.exit(f"doc-hold: --replaces {x}: no held release with that id")
+            gone += [h for h in hit if h["id"] not in {g["id"] for g in gone}]
+        gone += [h for h in store.named(rid) if h.get("status") == "held" and h["id"] not in {g["id"] for g in gone}]
+        old = [h["id"] for h in gone if "proposition" not in h]
+        if old:
+            sys.exit(f"doc-hold: {', '.join(old)} is still in the old store; run convert-propositions.py again first")
+
+        # Which proposition each edit goes to: the draft's own `matters`, then
+        # the replaced edits it overlaps, then the flags for what is left.
+        q = PR.copy(r)
+        for e in q.get("edits") or []:
+            if not e.get("why"):
+                e.update({"why": o["why"] for h in gone for o in h.get("edits") or []
+                          if o.get("why") and (o.get("from"), o.get("to")) == (e.get("from"), e.get("to"))})
+        own = [{**m, "id": store.matter_id(str(m.get("id") or ""))} for m in q.get("matters") or []]
+        flags = [store.matter_id(x) for x in picked]
+        mine, inherited = MT.inherit(q, {h["id"]: h for h in gone}, ms)
+        said, over = MT.covered({"matters": own}), MT.covered({"matters": mine})
+        for m in mine:
+            keep = [c for c in m["covers"] if c["edit"] not in said
+                    and (len(over[c["edit"]]) == 1 or len(over[c["edit"]] & set(flags)) != 1 or m["id"] in flags)]
+            if keep:
+                own.append({**m, "covers": keep})
+        if own:
+            q["matters"] = own
+        else:
+            q.pop("matters", None)
+        use = flags or ([] if new_title or new_why else inherited)
+        n_edits = 0 if q.get("new") else len(q.get("edits") or [])
+        loose = [k for k in range(1, n_edits + 1) if k not in MT.covered(q)]
+        if len(use) + bool(new_title or new_why) > 1 and (loose or not n_edits):
+            sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, loose)) if loose else 'a new document'} would go under "
+                     f"several propositions ({', '.join(use + ([new_title] if new_title else []))}); an edit belongs to one, "
+                     "so name one with --matter, or list each edit's in the draft's `matters`")
+        try:
+            q, touched = MT.assign(q, ms, use, new_title, new_why, now)
+        except ValueError as e:
+            sys.exit(f"doc-hold: {e}")
+        cover = MT.covered(q)
+        twice = [k for k, v in sorted(cover.items()) if len(v) > 1]
+        if twice:
+            sys.exit(f"doc-hold: edit(s) {', '.join(map(str, twice))} fall under several propositions "
+                     f"({', '.join(sorted(set().union(*(cover[k] for k in twice))))}); an edit belongs to one, so name it "
+                     "with --matter, or list each edit's in the draft's `matters`")
+        bad = check(q)
+        if bad:
+            sys.exit("doc-hold: " + "; ".join(bad))
+        check_wording(q, store.releases(), rid, [h["id"] for h in gone])
+
+        # Write each part into its proposition.
+        changed, placed, outside = {}, {}, {}
+        for mid, m in touched.items():
+            ks = sorted(k for k, v in cover.items() if mid in v) if n_edits else None
+            if mid in props:
+                p = props[mid]
+            elif mid in ms:
+                sys.exit(f"doc-hold: matter {mid} is still in the old store; run convert-propositions.py again first")
+            else:
+                n = PR.next_number({int(k): 1 for k in props}, ids)
+                p = props[str(n)] = {"schema": PR.SCHEMA, "n": n, "title": m["title"], "why": m["why"], "pairs": [],
+                                     "status": "open", "created": now, "updated": now, "sessions": [], "documents": []}
+            if pairs:
+                p["pairs"] = pairs
+            doc, out = PR.part(q, ks)
+            doc = {"status": "held", "draft": 1, "created": now, "updated": now,
+                   **{k: v for k, v in doc.items() if k not in ("status", "draft", "created", "updated", "closed", "was")}}
+            spot = next((h["proposition"]["document"] for h in gone
+                         if h["proposition"]["n"] == p["n"] and where(h) == where(q)), None)
+            other = [i for i, d in enumerate(p["documents"], 1) if d["status"] == "held" and i != spot and where(d) == where(q)]
+            if other:
+                sys.exit(f"doc-hold: proposition {p['n']} already holds {target[0]}:{target[2]} as {p['n']}-{other[0]}; "
+                         f"pass --replaces {p['n']}-{other[0]}, carrying its other edits")
+            if spot:
+                was = p["documents"][spot - 1]
+                doc.update(draft=was["draft"] + 1, created=was["created"])
+                earlier = sorted({*(was.get("was") or []), PR.draft_id(was)} - {rid})
+                if earlier:
+                    doc["was"] = earlier
+                p["documents"][spot - 1] = doc
+            else:
+                p["documents"].append(doc)
+                spot = len(p["documents"])
+            if r["session"] not in p["sessions"]:
+                p["sessions"].append(r["session"])
+            p["updated"] = now
+            changed[p["n"]], placed[mid], outside[mid] = p, (p["n"], spot), out
+        for mid, out in outside.items():
+            for k in out:
+                need = {"proposition": placed[next(iter(cover[k]))][0]}
+                p = changed[placed[mid][0]]
+                if need not in p.setdefault("needs", []):
+                    p["needs"].append(need)
+        ids_here = [f"{n}-{i}" for n, i in placed.values()]
+        for h in gone:
+            if h["id"] in ids_here:
+                continue
+            p = props[str(h["proposition"]["n"])]
+            p["documents"][h["proposition"]["document"] - 1].update(
+                status="closed", updated=now, closed={"at": now, "decision": "Replaced", "note": f"replaced by {', '.join(ids_here)}"})
+            p["updated"] = now
+            changed[p["n"]] = p
+        for p in changed.values():
+            PR.settle(p, now, f"replaced by {', '.join(ids_here)}")
+        PR.point(ids, rid, [n for n, _ in placed.values()])
+        files = store.prop_files(changed.values(), ids)
+        msg = "; ".join(f"proposition {n}: " + ("draft " + str(changed[n]["documents"][i - 1]["draft"]) + " of" if
+                        changed[n]["documents"][i - 1]["draft"] > 1 else "held") + f" {n}-{i}" for n, i in placed.values()) + f" ({rid})"
+        if store.draft(rid) is not None:
+            files[store.draft_at(rid)] = None
+            msg += f"; draft {store.draft_at(rid)} removed"
+        return files, msg + about_trailer(r), (changed, list(placed.values()))
+
+    changed, placed = store.transact(build)
+    for n, i in placed:
+        print(f"{store.props_path}/{n}.json")
+    for n, p in changed.items():
+        print(f"Proposition {n} ({p['status']}): {p['title']}")
+    for n, i in placed:
+        print(f"Docs view: {APP_DOCS}{n}-{i}")
+    if target and not target[1]:
+        print(f"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {target[2]}")
 
 
 def cmd_hold(argv, store_dir):
@@ -978,6 +1354,7 @@ def cmd_hold(argv, store_dir):
     argv, picked = UC.flag(argv, "--matter")
     argv, new_title = UC.flag(argv, "--new-matter")
     argv, new_why = UC.flag(argv, "--matter-why")
+    argv, pairs = pairs_flag(argv)
     picked = [x.strip() for x in (picked or "").split(",") if x.strip()]
     replaces = [x.strip() for x in (replaces or "").split(",") if x.strip()]
     if len(argv) > 2:
@@ -1006,6 +1383,10 @@ def cmd_hold(argv, store_dir):
 
     rid = f"{r['session']}-{r['slug']}"
     store = HoldStore(store_dir)
+    if store.converted:
+        return hold_proposition(store, r, replaces, picked, new_title, new_why, pairs)
+    if pairs:
+        sys.exit("doc-hold: --pairs is a proposition's, and this store is not converted yet")
     existing = store.releases()
     # A replacing hold inherits the replaced holds' matters (matters.inherit):
     # each new edit goes under the matters whose old edits it overlaps, and
@@ -1037,12 +1418,7 @@ def cmd_hold(argv, store_dir):
     errs = check(r) + [f"matter {mid}: {x}" for mid, m in touched.items() for x in MT.errors(m)]
     if errs:
         sys.exit("doc-hold: " + "; ".join(errs))
-    if r.get("inquiry_record"):
-        m = re.fullmatch(UC.INQUIRY_RECORD, str(r["inquiry_record"]))
-        rec = store.record(m.group(1)) if m else None
-        rerrs = UC.record_errors(r["inquiry_record"], lambda _: rec)
-        if rerrs:
-            sys.exit("doc-hold: " + "; ".join(rerrs))
+    check_record(store, r)
 
     closing = {}
     for old_id in replaces:
@@ -1053,27 +1429,7 @@ def cmd_hold(argv, store_dir):
                        closed={"at": UC.stamp(), "decision": "Replaced", "note": f"replaced by {rid}"})
         closing[store.at(old_id)] = json.dumps(old_obj, indent=2, ensure_ascii=False) + "\n"
 
-    held = [i for i in same_target(r, existing, rid) if i not in replaces]
-    # Several holds may stand on one document while their edits touch
-    # different text (owner, 2026-12-23, inquiry matters-gz4meg).
-    clash = {i: p for i in held if (p := touching(r, json.loads(existing[i])))}
-    if clash:
-        t = target_key(r)
-        what = lambda p: ("" if p == [(0, 0)] else " (edit " + "; edit ".join(f"{a} here, {b} there" for a, b in p) + ")")
-        sys.exit(f"doc-hold: {', '.join(i + what(p) for i, p in clash.items())} already holds {t[0]}:{t[2]} text this "
-                 f"one edits; pass --replaces {','.join(clash)}, carrying its other edits, or leave that text alone")
-    if held:
-        print(f"note: also held on {target_key(r)[2]}, on other text: {', '.join(held)}. Check that the wording agrees",
-              file=sys.stderr)
-
-    links, adds = private_link_change(r)
-    if links > 0:
-        sys.exit(f"doc-hold: {'edit(s) ' + ', '.join(map(str, adds)) if adds else 'the document'}: {link_note(links)}. "
-                 "Name the path in backticks, without a link")
-    unsaid = unsaid_edits(r)
-    if unsaid:
-        sys.exit(f"doc-hold: say in one line what edit(s) {', '.join(map(str, unsaid))} each do, for the tooltip the "
-                 "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
+    check_wording(r, existing, rid, replaces)
 
     prev = json.loads(store.read(f"{rid}.json") or "{}")
     r = {
@@ -1153,6 +1509,10 @@ def cmd_decisions(argv, store_dir):
     if not rows:
         print(f"doc-hold: no decisions for {rid}")
     noted = UC.note_lines(store.notes(), rid, store.path)
+    if rel and "proposition" in rel:
+        noted = [l for i in [PR.draft_id(rel), *(rel.get("was") or [])] for f in store.folders
+                 for l in UC.note_lines(store.notes(), i, f)]
+        noted += UC.note_lines(store.notes(), str(rel["proposition"]["n"]), store.props_path)
     if noted:
         print("\n".join(noted))
 
@@ -1176,6 +1536,9 @@ def cmd_apply(argv, store_dir):
     rid = argv[2]
     store = HoldStore(store_dir)
     r = store.release(rid)
+    rid = r.get("id") or rid
+    if matter_id:
+        matter_id = store.matter_id(matter_id)
     t = target_key(r)
     if not t:
         sys.exit(f"doc-hold: release {rid} has invalid file {r.get('file')!r}")
@@ -1262,6 +1625,17 @@ def cmd_close(argv, store_dir):
     r = store.release(rid)
     now = UC.stamp()
     status = "released" if decision.strip().lower() in RELEASED_DECISIONS else "closed"
+    if "proposition" in r:
+        def change(p, doc, rec):
+            doc.update(status=status, closed={"at": now, "decision": decision, "note": note})
+            PR.settle(p, now, note)
+            return {"answer": decision, "decision": decision, "note": note, "at": now, "file": doc.get("file", ""),
+                    **({"by": by} if by else {})}
+        path, p, moved = store.amend(r["id"], change, f"proposition {r['id']}: {status}, {decision}" + about_trailer(r))
+        print(path)
+        if moved:
+            print(f"Proposition {p['n']} is now {p['status']}")
+        return
     r.update(status=status, updated=now, closed={"at": now, "decision": decision, "note": note})
     log = store.at(rid, ".decisions.jsonl")
     got = git(store.repo, "show", f"origin/main:{log}", check=False)
@@ -1326,11 +1700,23 @@ def cmd_grant(argv, store_dir):
         sys.exit("doc-hold: --hours takes a number")
     store = HoldStore(store_dir)
     rids = list(dict.fromkeys(i.strip() for i in ids.split(",") if i.strip()))
+    drafts = {}
+    if store.converted:
+        # A proposition's number lists each document it holds now, by draft.
+        recs = []
+        for rid in rids:
+            hit = [r for r in store.named(rid) if r.get("status") == "held"]
+            if not hit:
+                store.release(rid)
+                sys.exit(f"doc-hold: {rid} is not held; a grant lists held ones only")
+            recs += hit
+        rids = list(dict.fromkeys(r["id"] for r in recs))
+        drafts = {r["id"]: r["proposition"]["draft"] for r in recs if "proposition" in r}
     for rid in rids:
         if store.release(rid).get("status") != "held":
             sys.exit(f"doc-hold: {rid} is not held; a grant lists held ones only")
     t = now()
-    g = {"schema": GRANT_SCHEMA, "id": f"g-{t:%y%m%d}-{secrets.token_hex(3)}", "to": to, "holds": rids, "allow": acts,
+    g = {"schema": GRANT_SCHEMA, "id": f"g-{t:%y%m%d}-{secrets.token_hex(3)}", "to": to, "holds": rids, **({"drafts": drafts} if drafts else {}), "allow": acts,
          "words": words.strip(), "said": said.strip(),
          "granted": t.isoformat(), "expires": (t + datetime.timedelta(hours=span)).isoformat()}
     print(store.write(store.grant_at(g["id"]), text(g), f"doc hold grant {g['id']}: {len(rids)} hold(s) to {to}"))
@@ -1350,14 +1736,26 @@ def cmd_decide(argv, store_dir):
     r = store.release(rid)
     if r.get("status") != "held":
         sys.exit(f"doc-hold: {rid} is {r.get('status')}, not held")
-    at = UC.stamp()
-    bad = grant_problem(store.grant(gid), rid, by, decision, at)
-    if bad:
-        sys.exit(f"doc-hold: {bad}")
-    if decision == "discarded" and not note:
-        sys.exit("doc-hold: a discard under a grant needs --note, the reason")
-    rows = store.decisions(rid) + [{"answer": f"{decision} under grant {gid}", "decision": decision, "by": by,
-                                    "grant": gid, "note": note, "at": at, "file": r.get("file", "")}]
+    at, rid = UC.stamp(), r.get("id") or rid
+    line = {"answer": f"{decision} under grant {gid}", "decision": decision, "by": by, "grant": gid, "note": note, "at": at,
+            "file": r.get("file", "")}
+
+    def refuse(rec):
+        bad = grant_problem(store.grant(gid), rid, by, decision, at, (rec.get("proposition") or {}).get("draft"))
+        if bad:
+            sys.exit(f"doc-hold: {bad}")
+        if decision == "discarded" and not note:
+            sys.exit("doc-hold: a discard under a grant needs --note, the reason")
+    refuse(r)
+    if "proposition" in r:
+        def change(p, doc, rec):
+            if rec.get("status") != "held":
+                sys.exit(f"doc-hold: {rid} is {rec.get('status')}, not held")
+            refuse(rec)
+            return line
+        print(store.amend(rid, change, f"proposition {rid}: {decision} by {by} under grant {gid}")[0])
+        return
+    rows = store.decisions(rid) + [line]
     print(store.write(store.at(rid, ".decisions.jsonl"), "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows),
                       f"doc hold {rid}: {decision} by {by} under grant {gid}"))
 
@@ -1415,7 +1813,7 @@ def cmd_closure(argv, store_dir):
     if c is None:
         sys.exit(f"doc-hold: no release {argv[2]} in store or file")
     try:
-        res = UC.closure(c, argv[3], other)
+        res = UC.closure(c, store.matter_id(argv[3]) if store else argv[3], other)
     except ValueError as e:
         sys.exit(f"doc-hold: {e}")
     print(json.dumps(res, indent=2, ensure_ascii=False) if as_json else "\n".join(UC.closure_lines(res)))
@@ -1609,7 +2007,7 @@ def cmd_check(argv, store_dir):
     argv = [a for a in argv if a != "--json"]
     argv, repos = UC.flag(argv, "--repos")
     store = HoldStore(store_dir)
-    ids = argv[2:]
+    ids = [r.get("id") or x for x in argv[2:] for r in store.named(x) or [{}]]
     roots = [repos] if repos else [Path(store.repo).resolve().parent, Path.cwd().parent]
     cover = {}
     for m in store.matters().values():
@@ -1763,6 +2161,10 @@ def cmd_matter(argv, store_dir):
     matter close ID released|dropped NOTE: set an open matter's status by
     hand, with the reason in its `note`."""
     sub = argv[2] if len(argv) > 2 else ""
+    if sub in ("assign", "close", "file", "frame"):
+        store = HoldStore(store_dir)
+        if store.converted:
+            return cmd_proposition(argv, store, sub)
     if sub == "assign":
         argv, picked = UC.flag(argv, "--matter")
         argv, new_title = UC.flag(argv, "--new-matter")
@@ -1820,6 +2222,125 @@ def cmd_matter(argv, store_dir):
     if sub in ("file", "frame"):
         return cmd_matter_frame(argv, store_dir, sub)
     sys.exit("doc-hold: matter assign|close|file|frame ...")
+
+
+def cmd_proposition(argv, store, sub):
+    """matter assign|close|file|frame on a converted store."""
+    split = lambda t: [x.strip() for x in (t or "").split(",") if x.strip()]
+    if sub == "assign":
+        argv, picked = UC.flag(argv, "--matter")
+        argv, title = UC.flag(argv, "--new-matter")
+        argv, why = UC.flag(argv, "--matter-why")
+        picked = split(picked)
+        if len(argv) < 4 or len(picked) + bool(title) != 1 or bool(title) != bool(why):
+            sys.exit("doc-hold: matter assign ID (--matter N | --new-matter TITLE --matter-why WHY); a document belongs to one proposition")
+
+        def build():
+            now, ids = UC.stamp(), dict(store.state[1])
+            r = store.release(argv[3])
+            if "proposition" not in r or r.get("status") != "held":
+                sys.exit(f"doc-hold: {argv[3]} is {r.get('status')}, not held" if "proposition" in r else f"doc-hold: {argv[3]} is in the old store")
+            at, props = r["proposition"], PR.copy({str(n): p for n, p in store.state[0].items()})
+            src = props[str(at["n"])]
+            if title:
+                n = PR.next_number(store.state[0], ids)
+                dst = {"schema": PR.SCHEMA, "n": n, "title": title.strip(), "why": why.strip(), "pairs": [], "status": "open",
+                       "created": now, "updated": now, "sessions": [], "documents": []}
+            else:
+                dst = props.get(store.matter_id(picked[0]))
+                if not dst or dst["status"] != "open" or dst is src:
+                    sys.exit(f"doc-hold: {picked[0]} is not another open proposition")
+            clash = [i for i, d in enumerate(dst["documents"], 1) if d["status"] == "held" and target_key(d) == target_key(r)]
+            if clash:
+                sys.exit(f"doc-hold: proposition {dst['n']} already holds {r['file']} as {dst['n']}-{clash[0]}")
+            # The entry moves with its wording and starts again at draft 1,
+            # undecided: a decision was given under the other reason.
+            was = src["documents"][at["document"] - 1]
+            dst["documents"].append({**PR.copy(was), "draft": 1, "updated": now})
+            to = f"{dst['n']}-{len(dst['documents'])}"
+            was.update(status="closed", updated=now, closed={"at": now, "decision": "Moved", "note": f"moved to {to}"})
+            for p in (src, dst):
+                p["updated"] = now
+            if r["session"] not in dst["sessions"]:
+                dst["sessions"].append(r["session"])
+            PR.settle(src, now, f"its last document moved to {to}")
+            for old in [PR.draft_id(was), *(was.get("was") or [])]:
+                have = ids.get(old)
+                PR.point(ids, old, [dst["n"], *(x for x in (have if isinstance(have, list) else [have]) if x and x != src["n"])])
+            return store.prop_files([src, dst], ids), f"proposition {r['id']}: moved to {to}", [src, dst]
+        done = store.transact(build)
+    elif sub == "close":
+        if len(argv) < 6:
+            sys.exit("doc-hold: matter close ID released|dropped NOTE")
+        mid, status, note = argv[3], argv[4], argv[5].strip()
+        if status not in ("released", "dropped"):
+            sys.exit("doc-hold: a matter closes as released or dropped")
+
+        def build():
+            p = PR.copy(store.state[0].get(int(store.matter_id(mid)) if store.matter_id(mid).isdigit() else 0))
+            if not p:
+                sys.exit(f"doc-hold: no proposition {mid} in the store")
+            if p["status"] != "open":
+                sys.exit(f"doc-hold: proposition {p['n']} is already {p['status']}")
+            held = [r["id"] for r in PR.holds(p) if r["status"] == "held"]
+            if held:
+                sys.exit(f"doc-hold: proposition {p['n']} still holds {', '.join(held)}; close those instead")
+            now = UC.stamp()
+            p.update(status=status, updated=now, note=note, closed={"at": now, "decision": status, "note": note})
+            return store.prop_files([p]), f"proposition {p['n']}: {status}\n\n{note}", [p]
+        done = store.transact(build)
+    else:
+        argv, jfile = UC.flag(argv, "--json")
+        argv, title = UC.flag(argv, "--title")
+        argv, why = UC.flag(argv, "--why")
+        argv, note = UC.flag(argv, "--note")
+        argv, ann = UC.flag(argv, "--annotation")
+        argv, needs = UC.flag(argv, "--needs")
+        argv, pairs = pairs_flag(argv)
+        argv, fr = frame_flags(argv)
+        if sub == "file":
+            if not (title and why):
+                sys.exit("doc-hold: matter file --title TITLE --why WHY --condition TEXT --spot PASSAGE "
+                         '--taken "PLACE: WHY" [--not-taken "PLACE: WHY"] [--note ID | --annotation ID]')
+            if not MT.filed(fr):
+                sys.exit("doc-hold: a filed matter needs --condition, at least one --spot and at least one --taken or --not-taken")
+            if note and not any(x.get("id") == note for x in store.notes()):
+                sys.exit(f"doc-hold: no note {note} in the notes store")
+            links = {k: v for k, v in (("note", note), ("annotation", ann)) if v}
+
+            def build():
+                now, need = UC.stamp(), [store.matter_id(x) for x in split(needs)]
+                missing = [x for x in need if not x.isdigit() or int(x) not in store.state[0]]
+                if missing:
+                    sys.exit(f"doc-hold: --needs names no proposition {', '.join(missing)}")
+                n = PR.next_number(*store.state[:2])
+                p = {"schema": PR.SCHEMA, "n": n, "title": title.strip(), "why": why.strip(), "pairs": pairs, "status": "open",
+                     "created": now, "updated": now, "drafted": True, "sessions": [], "documents": [], **fr,
+                     **({"links": links} if links else {}), **({"needs": [{"proposition": int(x)} for x in need]} if need else {})}
+                return store.prop_files([p]), f"proposition {n}: filed", [p]
+        else:
+            if jfile:
+                want = json.loads(Path(jfile).read_text(encoding="utf-8"))
+            elif len(argv) > 3 and (fr or pairs):
+                want = {argv[3]: {**fr, **({"pairs": pairs} if pairs else {})}}
+            else:
+                sys.exit('doc-hold: matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" | matter frame --json FILE')
+            for mid, f in want.items():
+                extra = set(f) - {"condition", "spot", "placements", "pairs"}
+                if extra:
+                    sys.exit(f"doc-hold: {mid}: frame sets condition, spot, placements and pairs only, not {', '.join(sorted(extra))}")
+
+            def build():
+                now, out = UC.stamp(), []
+                for mid, f in want.items():
+                    k = store.matter_id(mid)
+                    if not k.isdigit() or int(k) not in store.state[0]:
+                        sys.exit(f"doc-hold: no proposition {mid} in the store")
+                    out.append({**PR.copy(store.state[0][int(k)]), **f, "updated": now})
+                return store.prop_files(out), "propositions framed: " + ", ".join(str(p["n"]) for p in out), out
+        done = store.transact(build)
+    for p in done:
+        print(f"Proposition {p['n']} ({p['status']}): {p['title']}")
 
 
 def frame_flags(argv):
