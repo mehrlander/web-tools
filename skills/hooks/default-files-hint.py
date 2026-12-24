@@ -26,6 +26,12 @@ the copy the plugin carries now.
 Old copies stay on disk beside the new one, so the two folders are compared
 file by file: no git, no network, no state.
 
+THE VERSIONS. hooks/doc-versions.csv in each copy of the plugin holds the
+versions of each document in the default skill, the last in force, copied from
+web-tools docs/doc-versions.csv by the commit hook. A file the message names gets the
+version now and the one the session read. A file with no version in either copy,
+or in an older plugin that carries no such CSV, gets its name alone.
+
 IT CLEARS ITSELF. Invoking /portable:default again writes a new base-directory
 line naming the current copy, and the next check finds nothing to say. When the
 copy the session read is no longer on disk (a fresh container), the files cannot
@@ -34,6 +40,7 @@ be compared, so it says they may have changed; one re-read settles that too.
 Silent and exit 0 on anything else: no transcript, no load of the default skill
 in it, a plugin root it cannot read, or an unparseable payload.
 """
+import csv
 import json
 import os
 import re
@@ -87,6 +94,26 @@ def changed(read, now):
                   if n not in a or n not in b or a[n].read_bytes() != b[n].read_bytes())
 
 
+def versions(folder):
+    """{document: version} as the plugin holding `folder` carries it, or {}."""
+    try:
+        with open(folder.parent / "hooks" / "doc-versions.csv", encoding="utf-8", newline="") as fh:
+            return {r["document"]: r["version"] for r in csv.DictReader(fh)}
+    except (OSError, ValueError, KeyError, csv.Error):
+        return {}
+
+
+def named(name, was, now):
+    """A changed file as the message names it. Its document is in docs/ for a
+    copy, else in the default skill, else beside it."""
+    for doc in ("docs/" + name, "skills/default/" + name, "skills/" + name):
+        if was.get(doc) and now.get(doc):
+            if was[doc] == now[doc]:
+                return f"{name} (changed, still version {now[doc]})"
+            return f"{name} (now version {now[doc]}; you read version {was[doc]})"
+    return name
+
+
 def main():
     try:
         payload = json.loads(sys.stdin.read() or "{}")
@@ -110,8 +137,10 @@ def main():
         names = changed(read, now)
         if not names:
             return
+        was, held = versions(read), versions(now)
+        names = [named(n, was, held) for n in names]
         msg = (f"You last read the default skill files at commit {commit[:7]}. The plugin now "
-               f"carries {current}, and {', '.join(names)} changed since. Invoke "
+               f"carries {current}. Changed since: {', '.join(names)}. Invoke "
                "/portable:default and review them before your next response.")
     else:
         msg = (f"You last read the default skill files at commit {commit[:7]}. The plugin now "
