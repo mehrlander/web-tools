@@ -2928,17 +2928,17 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 6570,
-   "bytes": 375648,
+   "lines": 6587,
+   "bytes": 376629,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 383887,
-     "gz": 117181
+     "raw": 384889,
+     "gz": 117489
     },
     "lib": {
-     "raw": 383887,
-     "gz": 117181
+     "raw": 384889,
+     "gz": 117489
     }
    },
    "emits": [
@@ -4305,17 +4305,17 @@
    "path": "lib/kits/fab-probe.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 247,
-   "bytes": 13673,
+   "lines": 257,
+   "bytes": 14289,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 14026,
-     "gz": 4834
+     "raw": 14653,
+     "gz": 5012
     },
     "lib": {
-     "raw": 14026,
-     "gz": 4834
+     "raw": 14653,
+     "gz": 5012
     }
    }
   },

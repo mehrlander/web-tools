@@ -483,3 +483,36 @@ test('a workbook whose range notes could not be loaded does not look like one th
   assert.match(failed.pane, /Alpha/, 'the workbook itself still opens');
   assert.notDeepEqual(failed, none, 'the sheet reads the same as a file that cannot carry notes');
 });
+
+test('the strip under the sheet says the range notes kits did not load', async () => {
+  await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) throw new Error('403: API rate limit exceeded'); });
+  assert.equal(wbRoot.querySelector('[data-sheet="range-notes-strip"]:not([hidden])').textContent, 'Could not load the range notes: 403: API rate limit exceeded');
+});
+
+// The store itself: the kits are there and the notes file does not read. The
+// panel said "No range notes yet", and its button counted 0.
+test('notes that could not be read are not "No range notes yet"', async () => {
+  const wasGH = window.GH, noted = [];
+  let get = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); };
+  window.GH = class { static decodeBytes = wasGH.decodeBytes; constructor(o) { this.repo = o.repo; this.ref = o.ref; } get(...a) { return get(...a); } };
+  window.__note = (e, at) => noted.push([e.message, at.where]);
+  const open = async () => {
+    const { controls } = await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) run(p); window.TOKEN = 'tkn'; });
+    const panel = wbRoot.querySelector('[data-sheet="range-notes"]'), strip = wbRoot.querySelector('[data-sheet="range-notes-strip"]');
+    return { controls, panel: panel.textContent, strip: strip.hidden ? '' : strip.textContent };
+  };
+  try {
+    const failed = await open(), said = 'Could not read the range notes: 403: API rate limit exceeded';
+    assert.equal(failed.strip, said);
+    assert.ok(failed.panel.endsWith(said), failed.panel);
+    assert.match(failed.controls, /\[Could not read the range notes: 403/);
+    assert.deepEqual(noted, [['403: API rate limit exceeded', 'alpineComponents/viewer.js']]);
+    // A note filed from another view reads the store again, and the failure goes.
+    window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: 'mehrlander/web-tools-private', notes: [] } }));
+    assert.equal(wbRoot.querySelector('[data-sheet="range-notes-strip"]').hidden, true);
+    get = async () => { throw Object.assign(new Error('404'), { status: 404 }); };
+    const none = await open();
+    assert.match(none.panel, /No range notes yet/, 'a store with no notes file has none');
+    assert.equal(none.strip, '');
+  } finally { window.GH = wasGH; delete window.__note; }
+});
