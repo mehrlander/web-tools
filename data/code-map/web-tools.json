@@ -1559,17 +1559,17 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 4095,
-   "bytes": 267626,
+   "lines": 4112,
+   "bytes": 268728,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 267270,
-     "gz": 68767
+     "raw": 268392,
+     "gz": 69143
     },
     "lib": {
-     "raw": 267270,
-     "gz": 68767
+     "raw": 268392,
+     "gz": 69143
     }
    },
    "reads": [
@@ -4913,17 +4913,17 @@
    "path": "lib/kits/lists.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 473,
-   "bytes": 26831,
+   "lines": 481,
+   "bytes": 27276,
    "tests": 26,
    "bundle": {
     "app": {
-     "raw": 27386,
-     "gz": 10021
+     "raw": 27839,
+     "gz": 10203
     },
     "lib": {
-     "raw": 27386,
-     "gz": 10021
+     "raw": 27839,
+     "gz": 10203
     }
    },
    "reads": [

@@ -459,3 +459,15 @@ for (const [why, change] of [
   assert.match(failed.sees, /Aphorisms/, 'one unreadable file leaves the other lists on screen');
   assert.notDeepEqual(failed, without, 'the view reads the same as when the list does not exist');
 });
+
+test('the view names what could not be read, with the reasons in its tip', async () => {
+  const line = () => [...window.document.querySelectorAll('.text-error')].find((el) => /could not be read/.test(el.textContent));
+  await listsAfter(() => { REFUSED['lists/useful-words.json'] = Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); });
+  assert.equal(line().textContent, '1 list could not be read: useful-words.json');
+  assert.equal(line().getAttribute('data-title-tip'), 'useful-words.json: 403: API rate limit exceeded');
+  const five = ['a', 'b', 'c', 'd', 'e'];
+  await listsAfter(() => { for (const n of five) FILES['lists/' + n + '.json'] = 'not JSON'; });
+  assert.equal(line().textContent, '5 lists could not be read: a.json, b.json, c.json and 2 more');
+  await listsAfter(() => {});
+  assert.equal(line(), undefined, 'a read that works takes the line away');
+});
