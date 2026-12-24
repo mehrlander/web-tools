@@ -37,10 +37,10 @@ Of each step or arrow:
 
 ## Rules
 
-- Quote the words, or name the region, behind each finding.
-- Report a question only where its answer would change what a reader does or counts. A label of few words leaves most things unsaid; pass over those.
+- Quote the words behind each finding. For a region with no words, name it in the quote's place.
+- Report a question only where its answer would change what a reader does or counts.
 - Where a source file is at hand, such as a diagram's data script, check what the subject says against it, and name the file.
-- Leave wording, layout and style to other critics.
+- Leave prose style and layout to other critics.
 - Where a thing lacks a word, say so and propose none.
 
 ## What you return
@@ -48,4 +48,4 @@ Of each step or arrow:
 1. **Reading:** at most five sentences on what the findings share, and the one change that would settle the most.
 2. **Checked against a source:** each place where the subject says one thing and a file you read says another: `Q<1 to 8> · "<quote>" · <what the file says>, <file>`.
 3. **Open questions,** most consequential first, at most twelve: `Q<1 to 8> · "<quote>" · <the question in one sentence>`.
-4. **Things:** a table of the things with a finding above: word, unit, identity, registry. Write "not stated" where the subject does not say, and add an answer beside it only from a declared file you read.
+4. **Things:** a table of the things with a finding above: word, unit, identity, registry. Write "not stated" where the subject does not say, and add an answer beside it only from one of the four declared tables above or a source file you read.
