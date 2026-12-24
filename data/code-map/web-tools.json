@@ -2263,17 +2263,17 @@
    "path": "lib/alpineComponents/map-zoning.js",
    "layer": "component",
    "family": "alpineComponents/map-zoning",
-   "lines": 424,
-   "bytes": 26067,
+   "lines": 538,
+   "bytes": 34848,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 26707,
-     "gz": 8698
+     "raw": 35658,
+     "gz": 11664
     },
     "lib": {
-     "raw": 26707,
-     "gz": 8698
+     "raw": 35658,
+     "gz": 11664
     }
    },
    "reads": [
@@ -12645,6 +12645,11 @@
   {
    "from": "lib/alpineComponents/map-zoning.js",
    "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-zoning.js",
+   "to": "lib/kits/treemap.js",
    "kind": "loads"
   },
   {
