@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "8535579c1afc6480de26c2fd7890a87f2e0970bf",
-    "head_sha": "8535579c1afc6480de26c2fd7890a87f2e0970bf",
+    "checkout_sha": "880bfcdffa0b429671290ed122bb479d792747ff",
+    "head_sha": "880bfcdffa0b429671290ed122bb479d792747ff",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T02:54:42.694Z",
+  "finished_at": "2026-12-24T02:55:47.114Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -22791,8 +22791,10 @@
         "lib/kits/chat-render.js",
         "lib/kits/csv.js",
         "lib/kits/guide-render.js",
+        "lib/kits/md-doc.js",
         "lib/kits/repo-address.js",
         "lib/kits/source-peek.js",
+        "lib/kits/src-doc.js",
         "lib/kits/swipe-deck.js",
         "lib/kits/traffic.js",
         "node/repo-root.mjs",
