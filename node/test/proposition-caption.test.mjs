@@ -190,7 +190,7 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
     const cite = (script, b, ...a) => spawnSync('python3', ['-B', script, 'proposition', ...a], { encoding: 'utf8', env: { ...ENV, PATH: b + delimiter + process.env.PATH } });
     const alone = place('far/from/any'), beside = join(s.box, 'web-tools', 'python/cite.py');
     cpSync(join(s.box, 'far/from/any/web-tools'), join(s.box, 'web-tools'), { recursive: true });
-    const docs = (n) => `https://mehrlander.github.io/web-tools/app/?view=docs&group=matter&matter=${n}`, page = (n) => `https://mehrlander.github.io/web-tools/pages/matter.html#id=${n}`;
+    const docs = (n) => `https://mehrlander.github.io/web-tools/app/?view=props&group=matter&matter=${n}`, page = (n) => `https://mehrlander.github.io/web-tools/pages/matter.html#id=${n}`;
 
     let r = cite(beside, up, '1');
     assert.deepEqual([r.stdout, r.stderr], [`[🦉 *Renamed today*](${page(1)}) [📄1](${docs(1)})\n`, ''], 'GitHub over the stale checkout');
@@ -198,7 +198,7 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
     assert.equal(r.stdout, `[🦉 *Title 1*](${page(1)}) [📄1](${docs(1)}) \`policy\` \`new\`\n`);
     assert.match(r.stderr, /cite: read from .*web-tools-private as of \d{4}-\d\d-\d\dT.*, since GitHub: gh: no token/);
     assert.equal(cite(beside, down, 'aaaa1111-guide').stdout, cite(beside, down, '1').stdout, 'an old id');
-    assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)})\n`, 'a closed one, which the Docs view does not list');
+    assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)})\n`, 'a closed one, which the Props view does not list');
     r = cite(beside, down, '3', '--json');
     assert.equal(JSON.parse(r.stdout).link, `[🎯 *Title 3*](${page(3)}) [📄1](${docs(3)})`);
     assert.match(r.stderr, /proposition 3 has no animal, so 🎯 stands in/);
