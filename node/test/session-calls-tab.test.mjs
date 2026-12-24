@@ -302,3 +302,11 @@ test('a session whose turns cannot be timed keeps the order the calls were read 
     assert.deepEqual(Array.from(s.callOrder, (c) => c.id), ['d0c5e001-readme', 'd0c5e001-old']);
   } finally { s.topics = null; s.topicsState = ''; }
 });
+
+test('an open consultation links to comments without waiting for an owner decision', () => {
+  const s = data('slide');
+  const c = { id: 'c0ffee01-review', session: 'c0ffee01', kind: 'decision', purpose: 'consultation', status: 'open' };
+  assert.equal(s.callWaits(c), false);
+  assert.equal(s.callKindLabel(c), 'RfC');
+  assert.match(s.callHref(c), /tab=comment&item=c0ffee01-review/);
+});
