@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11432250,
-   "gz": 3340032,
+   "raw": 11448582,
+   "gz": 3344765,
    "files": 276,
-   "cached": 11382749,
+   "cached": 11399081,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12670754,
-   "gz": 3732622,
+   "raw": 12687086,
+   "gz": 3737431,
    "files": 317,
-   "cached": 12620503,
+   "cached": 12636835,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1248,17 +1248,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 603,
-   "bytes": 42487,
+   "lines": 669,
+   "bytes": 48599,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 44015,
-     "gz": 12415
+     "raw": 50271,
+     "gz": 14340
     },
     "lib": {
-     "raw": 44015,
-     "gz": 12415
+     "raw": 50271,
+     "gz": 14340
     }
    },
    "reads": [
@@ -2025,17 +2025,17 @@
    "path": "lib/alpineComponents/map-context.js",
    "layer": "component",
    "family": "alpineComponents/map-context",
-   "lines": 778,
-   "bytes": 52395,
+   "lines": 800,
+   "bytes": 54619,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 53971,
-     "gz": 13819
+     "raw": 56233,
+     "gz": 14566
     },
     "lib": {
-     "raw": 53971,
-     "gz": 13819
+     "raw": 56233,
+     "gz": 14566
     }
    },
    "reads": [
@@ -2094,17 +2094,17 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 2877,
-   "bytes": 204636,
+   "lines": 2917,
+   "bytes": 207752,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 210255,
-     "gz": 55661
+     "raw": 213421,
+     "gz": 56651
     },
     "lib": {
-     "raw": 210255,
-     "gz": 55661
+     "raw": 213421,
+     "gz": 56651
     }
    },
    "reads": [
@@ -2401,17 +2401,17 @@
    "path": "lib/alpineComponents/map-themes.js",
    "layer": "component",
    "family": "alpineComponents/map-themes",
-   "lines": 623,
-   "bytes": 42124,
+   "lines": 651,
+   "bytes": 44551,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 43132,
-     "gz": 13960
+     "raw": 45593,
+     "gz": 14743
     },
     "lib": {
-     "raw": 43132,
-     "gz": 13960
+     "raw": 45593,
+     "gz": 14743
     }
    },
    "reads": [
@@ -5221,17 +5221,17 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 552,
-   "bytes": 37722,
+   "lines": 568,
+   "bytes": 39855,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 38716,
-     "gz": 14332
+     "raw": 40903,
+     "gz": 14916
     },
     "lib": {
-     "raw": 38716,
-     "gz": 14332
+     "raw": 40903,
+     "gz": 14916
     }
    },
    "reads": [
@@ -17875,8 +17875,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11272461,
-    "gz": 3451652,
+    "raw": 11286606,
+    "gz": 3456097,
     "files": 272
    }
   },
@@ -18080,8 +18080,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4951157,
-    "gz": 1533396,
+    "raw": 4967489,
+    "gz": 1538425,
     "files": 122
    }
   },
