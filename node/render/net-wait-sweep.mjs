@@ -33,7 +33,8 @@
 // installed before any page script keeps every resource entry (gh-boot.js
 // caps the buffer at 600), in every frame, on the page's own clock. A route
 // handler here that blocks (a git spawn) therefore does not shift when a call
-// was issued. Method and bytes come from the route's record of the same URL.
+// was issued. Method and bytes come from the route's record of the same URL;
+// the bytes are the body gzipped, as GitHub sends it.
 //
 // A page is done when no request has started for --settle ms (default 2500)
 // after load, or at --cap ms (default 25000).
@@ -43,6 +44,7 @@
 
 import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { launch } from './chromium.mjs';
 import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
 import { endRender, parseLine } from './api-tally.mjs';
@@ -144,10 +146,20 @@ async function load(rel, address, hold) {
   const records = api.map(e => {
     const r = byUrl.get(e.url)?.shift();
     return { url: e.url, method: r?.method || (/\/graphql$/.test(new URL(e.url).pathname) ? 'POST' : 'GET'),
-             start: e.start - zero, end: e.end > 0 ? e.end - zero : null, bytes: r?.bytes || 0, matched: !!r };
+             start: e.start - zero, end: e.end > 0 ? e.end - zero : null, bytes: wireBytes(r), matched: !!r };
   });
   return { records, missed, unanswered: Object.values(missed).reduce((a, b) => a + b, 0), routed: reqs.filter(r => isApi(r.url)).length, observed: api.length,
            unmatched: records.filter(r => !r.matched).length, capped, loadErr, errors: errors.slice(0, 5) };
+}
+
+// A body's size as GitHub sends it, gzipped, at zlib's default level. Pages
+// share their large files, so one size is kept per URL and body length.
+const wired = new Map();
+function wireBytes(r) {
+  if (!r?.body) return r?.bytes || 0;
+  const key = `${r.bytes} ${r.url}`;
+  if (!wired.has(key)) wired.set(key, gzipSync(r.body).length);
+  return wired.get(key);
 }
 
 async function measure(arg) {
@@ -206,7 +218,7 @@ const lines = [
   'busy measured, plus the transfer term. The page\'s own code decides what waits on what. The table is sorted by it.',
   `- **Inferred**: from the plain load, the heaviest chain of calls that each started after the one before it came back, at each ` +
   `endpoint's latency, plus the transfer term. Timing, not code, says what is a chain, so it over-links dense traffic.`,
-  `- **Transfer**: API bytes at ${kb(P.bandwidthBytesPerSec)}/s, the local answers uncompressed, so it overstates the wire.`,
+  `- **Transfer**: API bytes at ${kb(P.bandwidthBytesPerSec)}/s, each local answer counted at its gzipped size, as GitHub sends it.`,
   '- **Depth**: the longest chain, plain load / held load. Holding answers keeps independent calls overlapping, so the second is the truer one.',
   '- **Unanswered**: calls no local rule could answer (each got a local 404). A page with many may be cut short: its figures are a lower bound.',
   '- Every figure is a cold load: no browser cache, where a repeat visit would revalidate.', '',
