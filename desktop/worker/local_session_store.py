@@ -274,7 +274,10 @@ def stage(records, state, load_chunk=None):
 
 def summaries(state):
     with closing(connect(state)) as conn:
-        return [json.loads(row[0]) for row in conn.execute('select summary from captured where summary is not null')]
+        # In the order first captured. Sorted here, since an ORDER BY rowid
+        # sends SQLite back to the table and its bodies.
+        rows = conn.execute('select rowid,summary from captured where summary is not null').fetchall()
+        return [json.loads(row[1]) for row in sorted(rows, key=lambda row: row[0])]
 
 
 def staged(state, provider):

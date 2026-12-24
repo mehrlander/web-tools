@@ -118,7 +118,7 @@ class StoreChecks(unittest.TestCase):
             plans = []
             with closing(store.connect(directory)) as conn:
                 for query in ("select provider,session_id from captured where json_extract(cast(summary as text),'$.id')='x'",
-                              'select summary from captured where summary is not null',
+                              'select rowid,summary from captured where summary is not null',
                               'select rowid from captured where published_digest is null or body_digest!=published_digest'):
                     plans.append(' '.join(row[3] for row in conn.execute('explain query plan ' + query)))
             for plan in plans:
