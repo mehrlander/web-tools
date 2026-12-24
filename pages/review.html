@@ -334,6 +334,17 @@ function reviewApp() { return {
     // pre-build's import, so this page's own gh.load chain has not run yet.
     // See the gate above the module script.
     await window.__depsReady;
+    window.ViewDeclarations?.declare?.('page/review', { model: /* view-model */ {
+      row: "One changed file in a comparison of two refs, or the one file the page's address names.",
+      key: 'the file path',
+      sources: [
+        { source: 'GET /repos/{owner}/{repo}/compare/{base}...{head}', kind: 'endpoint', role: 'base', note: 'not read when the address names one file, which is then the only row' },
+        { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'the file path', note: 'each side of the diff: at the head, and at the merge base (the base itself for one file)' },
+        { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'the file path', note: "the opened file's last commit" },
+        { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'the pull request number in the address', note: 'gives the two refs when the address names a pull request' },
+        { source: 'GET /repos/{owner}/{repo}', kind: 'endpoint', role: 'joined', on: 'repository', note: 'the default branch, used as the base when the address names none' },
+      ],
+    } /* /view-model */ });
     window.addEventListener('hashchange', () => { if (this.address() !== this.booted) this.boot(); });
     await this.boot();
   },

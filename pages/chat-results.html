@@ -94,6 +94,15 @@
     async init() {
       while (!window.chatRender) await new Promise(r => setTimeout(r, 50));
       await chatRender.ready();
+      window.ViewDeclarations?.declare?.('page/chat-results', { model: /* view-model */ {
+        row: 'One chat that a search of the chat archive returned, with why it matched and the passages that did.',
+        key: 'the result id in the envelope',
+        sources: [
+          { source: '{owner}/{repo}:{envelope}.json', kind: 'file', role: 'base', note: "the results envelope the address's src names; with no src and no gz the page shows a built-in example" },
+          { source: "memory:the results envelope packed in the address's gz", kind: 'browser', role: 'base', note: 'in place of the file' },
+          { source: '{owner}/{repo}:{transcript}', kind: 'file', role: 'joined', on: "the result's source", note: 'read when a chat is opened, unless the envelope carries its transcript' },
+        ],
+      } /* /view-model */ });
       try {
         // Fragment first, query as fallback, per key (lib/kits/url-params.js): the
         // payload wants '#' for size and privacy, while ?src= is how a routed

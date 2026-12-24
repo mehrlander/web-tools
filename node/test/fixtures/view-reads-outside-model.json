@@ -90,5 +90,8 @@
  ],
  "lib/alpineComponents/waiting.js": [
   "mehrlander/home:projects/text/proposals.jsonl"
+ ],
+ "pages/inquiry.html": [
+  "mehrlander/web-tools-private:sessions/workthreads/current.json"
  ]
 }
