@@ -111,7 +111,7 @@ Six optional fields, each the filing session's judgment, let a list of calls be 
 
 ## `documentation` (retired)
 
-The `documentation` kind in `user-call/1` is retired in favor of branch-free [`doc-release/1`](doc-release.md) records under web-tools-private's `doc-releases/`. A `doc-release/1` record uses the fields this section defines for edits, needs, matters and review.
+The `documentation` kind in `user-call/1` is retired in favor of [doc holds](doc-release.md), kept in web-tools-private's `propositions/`. A doc hold uses the fields this section defines for edits, needs and review.
 
 The owner chooses which of a session's edits to one markdown or CSV document, or to entries of a list (`lists/*.json`), to keep. Review prose inside code, such as a docstring, on its PR instead.
 
@@ -136,7 +136,7 @@ A list call's `file` is `owner/repo@ref:lists/x.json`, with `#<id>` for one entr
 
 ### Needs and matters
 
-Two optional fields let the owner approve one matter of a call ahead of its other edits. The documentation skill's [selective landing](../../skills/documentation/SKILL.md#holding-and-landing) then puts that matter on `main`. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with [`doc-release.py`](../../skills/documentation/doc-release.py) `review --spans`.
+Two optional fields let the owner approve one matter of a call ahead of its other edits. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with [`doc-release.py`](../../skills/documentation/doc-release.py) `review --spans`.
 
 - An edit's `needs` lists what that edit cannot land without. An entry for another edit is `{edit}` in this call, or `{call, edit}` in another call. An entry for code that must be on `main` first is `{code, path}`. Its `code` is `owner/repo#n` or `owner/repo@branch`. An entry may add `part` (the part of the named edit it needs), `for` (the part of this edit that needs it) and `why` (one clause).
 - The call's `matters` lists its matters, each `{id, title, covers}`. `title` is one line in the owner's terms. `covers` names the edits the matter takes, each `{edit}` or `{call, edit}`, with `part` when the matter takes only part of that edit. A matter that spans documents appears in each document's call under the same `id`.
@@ -151,7 +151,7 @@ Two optional fields let the owner approve one matter of a call ahead of its othe
 
 ## Review
 
-A [document release](doc-release.md)'s `review` holds the [peeves critic](../../skills/agents/peeves-critic.md)'s runs on its document, in order, as {runs}. Each finding of the critic is a trip, one place where the document matches a peeve on its list. A run holds:
+A [doc hold](doc-release.md)'s `review` holds the [peeves critic](../../skills/agents/peeves-critic.md)'s runs on its document, in order, as {runs}. Each finding of the critic is a trip, one place where the document matches a peeve on its list. A run holds:
 
 | Field | Holds |
 | --- | --- |

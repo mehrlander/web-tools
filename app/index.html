@@ -3016,6 +3016,10 @@ function app(){ searchViewRedirect(); return {
   // out), so a sub-address with no tab belongs to MAP_HOME.
   mapCtx: (() => { const p = new URLSearchParams(location.search), tab = p.get('tab') || (p.get('view') === 'map' ? (p.has('node') ? MAP_HOME : mapLanding()) : '');
     return mapCtxOf(k => mapContextTab(tab) === MAP_CTX_TAB[k] && p.get(k)); })(),
+  // The keys the last address to open a Map tab named: a link, Back, Forward or
+  // a finder row, a new object each time. A tab already on the page goes there
+  // (map.js, addressed). Its own picks reach mapCtx through setMapCtx alone.
+  mapAsked: null,
   toolsSeen: false,       // mount the tools component lazily, on first visit
   publicSeen: false,      // mount the public-browse component lazily, on first visit
   publicSeed: '',         // repo the public browser should open; a card sets it, the component watches it
@@ -6953,8 +6957,9 @@ function app(){ searchViewRedirect(); return {
     // default and stays out of the URL) and `item` the finding a link was
     // minted for, the same two keys the project row uses for its own.
     // Code: the code map, a header stop. &form= and &family= are the
-    // component's own and survive on the address it writes.
-    { key: 'code', open(){ this.goCode(); } },
+    // component's own, written by it (code-map.js), so the shell keeps them on
+    // an address that is already Code's and clears them everywhere else.
+    { key: 'code', keeps: ['form', 'family'], open(){ this.goCode(); } },
     { key: 'tending',
       open(u){ this.goTending({ tab: u.tab, item: u.item }); },
       stamp(p){
@@ -6970,6 +6975,7 @@ function app(){ searchViewRedirect(); return {
         const tab = mapContextTab(u.tab || (u.node ? MAP_HOME : mapLanding()));
         if (Object.values(MAP_CTX_TAB).includes(tab)) this.mapCtx = mapCtxOf(k => tab === MAP_CTX_TAB[k] && u[k]);
         this.goMap(u.tab || tab);
+        this.mapAsked = { ...this.mapCtx };
       },
       stamp(p){
         // Same `tab` key the project view stamps, and the same rule: the
@@ -7032,7 +7038,9 @@ function app(){ searchViewRedirect(); return {
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
-          return this.goDocs(u.tab);
+          const went = this.goDocs(u.tab);
+          this.mapAsked = { ...this.mapCtx };
+          return went;
         }
         if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
@@ -7198,6 +7206,7 @@ function app(){ searchViewRedirect(); return {
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'step', 'agent', 'job', 'lane', 'doc', 'program', 'status', 'subject', 'area', 'board', 'pick',
+              'growthrepo', 'form', 'family', 'peeve', 'about', 'field', 'tool', 'node', 'term', 'component', 'floortab', 'diagram',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7360,7 +7369,9 @@ function app(){ searchViewRedirect(); return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
-    for (const k of this.VIEW_KEYS) p.delete(k);
+    const r = this.routeFor(this.view);
+    const kept = r?.keeps && [p.get('view'), p.get('tab')].includes(r.key) ? r.keeps : [];
+    for (const k of this.VIEW_KEYS) if (!kept.includes(k)) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
     // atlas, the config form, the gallery and mention all read it now, so it
@@ -7369,7 +7380,6 @@ function app(){ searchViewRedirect(); return {
     // One lookup where three parallel else-if chains used to be. A row that is
     // not `ready` stamps nothing rather than a half address naming a view the
     // shell cannot yet describe.
-    const r = this.routeFor(this.view);
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
       if (!self) p.set('view', r.addr || r.key);
@@ -7977,12 +7987,11 @@ function app(){ searchViewRedirect(); return {
   },
   // One house policy, by its h: name: the address a `h:name` citation links
   // (?view=map&tab=policy&h=name), reached from inside the app by the finder's
-  // Policies rows. The event is for a Map already mounted, which read the
-  // address once at its init; a first mount reads the stamped address.
+  // Policies rows.
   goPolicy(id){
     this.mapCtx = { ...this.mapCtx, h: id || '' };
     this.goDocs('policy');
-    document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
+    this.mapAsked = { ...this.mapCtx };
   },
   // One skill, agent, document or script on its Map tab
   // (?view=map&tab=skills&skill=<name>, &tab=agents&agent=<name>,
@@ -7996,6 +8005,7 @@ function app(){ searchViewRedirect(); return {
     if (!key) return this.goMap(tab);
     this.mapCtx = { ...this.mapCtx, [key]: id || '' };
     this.goMap(tab);
+    this.mapAsked = { ...this.mapCtx };
   },
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
@@ -9609,6 +9619,110 @@ function app(){ searchViewRedirect(); return {
         last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
       }] });
     }
+    // THE DATA MODELS of the views this file draws inline (kits/view-declarations.js):
+    // what one row is and what the rows are built from, for the About tab's Data
+    // section and docs/view-models.csv. node/test/view-models.test.mjs holds them
+    // to the code. A view with a file of its own declares its model there.
+    window.__shell?.declareView?.('landing', { model: /* view-model */ {
+      default: 'overview',
+      tabs: [
+        { tab: 'board',
+          row: 'One task on the tracker board.',
+          key: 'the task file (the file column of board.csv)',
+          sources: [
+            { source: '{board repo}:{board path}.csv', kind: 'file', role: 'base' },
+            { source: 'memory:userCallIndex, the user calls the shell read from mehrlander/web-tools-private:user-calls/', kind: 'browser', role: 'joined', on: 'the call id in the awaiting field (user-call <id>)', note: 'the call name shown in place of the id' },
+          ],
+        },
+        { tab: 'pages',
+          row: 'One page in a repository\'s page catalog.',
+          key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
+          sources: [
+            { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
+            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
+          ],
+        },
+        { tab: 'files',
+          row: 'One folder or file in the folder shown.',
+          key: 'the path inside the repository',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref, from its root' },
+          ],
+        },
+      ],
+    } /* /view-model */ });
+    window.__shell?.declareView?.('pages', { model: /* view-model */ {
+      row: 'One page in a repository\'s page catalog.',
+      key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
+      sources: [
+        { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
+        { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
+        { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
+        { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+        { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
+      ],
+    } /* /view-model */ });
+    window.__shell?.declareView?.('files', { model: /* view-model */ {
+      row: 'One folder or file in the folder shown.',
+      key: 'the path inside the repository',
+      sources: [
+        { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref' },
+      ],
+    } /* /view-model */ });
+    window.__shell?.declareView?.('project', { model: /* view-model */ {
+      default: 'overview',
+      tabs: [
+        { tab: 'outpost',
+          row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
+          key: 'the path inside the repository; for a local area, its name',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{commit}?recursive=1', kind: 'endpoint', role: 'base', note: 'files under the project folder that the outpost manifest places' },
+            { source: '{repo}:{powershellOutpost manifest}', kind: 'file', role: 'joined', on: 'the path inside the project', note: 'assigns each file its area and install destination and names pending adoptions; a file it does not place is not a row' },
+            { source: '{repo}:{project}/data/observations.csv', kind: 'file', role: 'joined', on: 'path', note: 'the state shown on the row; the manifest\'s observations field may name another path' },
+            { source: '{repo}:{unitObservations file}', kind: 'file', role: 'joined', on: 'path', note: 'recorded changes, used in the row\'s state; read only when the manifest names it' },
+            { source: '{repo}:{applications file}', kind: 'file', role: 'joined', on: 'path, inside the project', note: 'which applications each file serves; decides which rows an App chip keeps; read only when the manifest names it' },
+            { source: '{repo}:{path}', kind: 'file', role: 'joined', on: 'the path inside the repository', note: 'the file\'s current text and its last known adopted text, compared to count pending changes in the row\'s state' },
+            { source: 'GET /repos/{owner}/{repo}/commits?sha={ref}&path={path}&until={since}&per_page=1', kind: 'endpoint', role: 'joined', on: 'the path inside the repository', note: 'finds the version before a pending update, for the same count' },
+            { source: 'indexedDB:wpsWorkspace/drafts', kind: 'browser', role: 'joined', on: 'the path inside the repository', note: 'the browser draft mark' },
+          ],
+        },
+        { tab: 'board',
+          row: 'One task on the tracker board.',
+          key: 'the task file (the file column of board.csv)',
+          sources: [
+            { source: '{repo}:{board path}.csv', kind: 'file', role: 'base', note: '{project}/tracker/board unless the project declares another' },
+            { source: 'memory:userCallIndex, the user calls the shell read from mehrlander/web-tools-private:user-calls/', kind: 'browser', role: 'joined', on: 'the call id in the awaiting field (user-call <id>)', note: 'the call name shown in place of the id' },
+          ],
+        },
+        { tab: 'pages',
+          row: 'One page in the project repository\'s page catalog.',
+          key: 'the target repository, path and query',
+          sources: [
+            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries that lie under the project folder or name the project; the project\'s own landing with no query is left out' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path built from target repository, path and query', note: 'gives the blob sha of the cached screenshot of a card that opens a route into the project\'s landing; other cards draw the live page; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes, for a card that opens a route into the project\'s landing' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card, for every card that is not a route into the project\'s landing' },
+          ],
+        },
+        { tab: 'files',
+          row: 'One folder or file in the folder shown.',
+          key: 'the path inside the repository',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref; the list starts at, and stays within, the project folder' },
+          ],
+        },
+        { tab: 'docs',
+          row: 'One markdown file in the project folder.',
+          key: 'the path inside the project',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'markdown files under the project folder, without those in source packages' },
+          ],
+        },
+      ],
+    } /* /view-model */ });
     // The key itself is the kit's own listener (kits/view-declarations.js),
     // which leaves it alone under a deck or an open dialog, as here.
   },
