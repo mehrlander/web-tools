@@ -3,7 +3,7 @@
 // For each tab named in MAP_TABS (comma-separated; default every tab whose
 // `opener` cell in docs/map-tabs.csv is filled), opens the tab and prints one
 // line: whether the diagram the registry names as its opener drew, and its
-// top, height and bottom in px against the limit, the top of the launcher bar.
+// top, height and bottom in px against the limit, the top of the floor panel's header.
 //
 // The render it belongs to spends none of the GitHub allowance. Two switches
 // of node/render/screenshot.mjs do that, and this scenario refuses to run
@@ -22,11 +22,12 @@
 // reader arrives, so start the run on a tab that is not in the list (npm run
 // map-openers starts on Policy). An opener that did not draw, or that ends
 // below the limit, is also named on a `map-opener: NOT DRAWN` or
-// `map-opener: PAST THE LAUNCHER BAR` line at the end of the run, and with
+// `map-opener: PAST THE FLOOR HEADER` line at the end of the run, and with
 // MAP_STRICT=1 the run then fails. An opening diagram has to end above the
-// launcher bar on a phone's first screen, 390 by 844 px (inquiry
-// diagram-kit-o08dnw, Decisions, 2026-12-24). The bar is the floor panel's
-// header, fixed to the window's foot, and its top is read from the page; .github/workflows/map-openers.yml runs this in
+// floor panel's header (docs/fab.md) on a phone's first screen, 390 by 844 px
+// (inquiry diagram-kit-o08dnw, Decisions, 2026-12-24). The header is fixed to
+// the window's foot, and its top is read from the page;
+// .github/workflows/map-openers.yml runs this in
 // strict mode on a pull request that can change one.
 //
 // A tab is measured once its opener's box has held still for MAP_SETTLE ms
@@ -78,7 +79,7 @@ export default async function (page, { repoRoot }) {
   });
   let limit = 0;
   for (const start = Date.now(); !(limit = await bar()) && Date.now() - start < 15000;) await page.waitForTimeout(100);
-  if (!limit) throw new Error('map-openers-measure: the launcher bar ([data-fab-bottom-head]) did not draw, so there is no limit to measure against');
+  if (!limit) throw new Error('map-openers-measure: the floor panel's header ([data-fab-bottom-head]) did not draw, so there is no limit to measure against');
   const missing = [], past = [], skipped = [];
   for (const tab of tabs) {
     const id = reg.get(tab) || '';
@@ -105,7 +106,7 @@ export default async function (page, { repoRoot }) {
     const skip = !m && !registry && NEEDS_REGISTRY.has(tab);
     if (skip) skipped.push(tab);
     if (!m && !skip) missing.push(tab + (id ? ' (' + id + ')' : ' (no opener in the registry)'));
-    if (m && m.bottom > limit) past.push(`${tab} (${id}, ends at ${m.bottom}, the bar starts at ${limit} px)`);
+    if (m && m.bottom > limit) past.push(`${tab} (${id}, ends at ${m.bottom}, the floor header starts at ${limit} px)`);
     console.log(`map-opener: tab=${tab} opener=${id || '-'} drew=${m ? 'yes' : skip ? 'skipped' : 'no'}`
       + (m ? ` top=${m.top} height=${m.height} bottom=${m.bottom} limit=${limit} fits=${m.bottom <= limit ? 'yes' : 'no'}` : ''));
   }
@@ -115,7 +116,7 @@ export default async function (page, { repoRoot }) {
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
   }
   if (missing.length) console.log(`map-opener: NOT DRAWN ${missing.length} of ${tabs.length}: ${missing.join(', ')}`);
-  if (past.length) console.log(`map-opener: PAST THE LAUNCHER BAR ${past.length} of ${tabs.length}: ${past.join(', ')}`);
+  if (past.length) console.log(`map-opener: PAST THE FLOOR HEADER ${past.length} of ${tabs.length}: ${past.join(', ')}`);
   if (process.env.MAP_STRICT && missing.length + past.length)
-    throw new Error(`map-openers-measure: ${missing.length} opener(s) did not draw, ${past.length} end past the launcher bar: ${[...missing, ...past].join(', ')}`);
+    throw new Error(`map-openers-measure: ${missing.length} opener(s) did not draw, ${past.length} end past the floor panel's header: ${[...missing, ...past].join(', ')}`);
 }
