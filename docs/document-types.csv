@@ -22,7 +22,7 @@ probe,research,,Probe,A test that settles one uncertainty.,folder,date;title;que
 exploration,research,,Exploration,"An open question about a subject, with what was found gathered in one folder.",folder,,,,
 case-study,research,,Case study,One finished episode and the lesson it left.,file,lesson;situation;turn,body,docs/case-studies.md,
 evaluation,research,,Evaluation,"A labeled sample or a set of graded cases, with its scores.",folder,,,skills/gold-set/SKILL.md,
-session-record,records,,Session record,"What one session did, as recorded at the time.",file,,,,
+session-record,records,,Session record,"What one session did, as recorded at the time, in one of three formats: session-record for Claude Code, local-conversation/1 or local-conversation/2 for Codex and Antigravity.",file,,,,
 report,records,,Report,"What one run, survey, search or stretch of work produced.",file,,,,
 submission,records,,Submission,A document as it was sent to an outside reader.,file,,,,
 chron-entry,papers,,Chron entry,A dated piece kept in the running log.,file,,,,
