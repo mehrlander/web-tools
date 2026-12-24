@@ -4749,6 +4749,9 @@
   .z-\[2147482850\] {
     z-index: 2147482850;
   }
+  .z-\[2147482870\] {
+    z-index: 2147482870;
+  }
   .z-\[2147482900\] {
     z-index: 2147482900;
   }
@@ -9101,6 +9104,12 @@
   .border-l-primary {
     border-left-color: var(--color-primary);
   }
+  .border-l-primary\/50 {
+    border-left-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-left-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
+    }
+  }
   .border-l-transparent {
     border-left-color: transparent;
   }
@@ -11267,6 +11276,9 @@
   }
   .pl-\[1\.55em\] {
     padding-left: 1.55em;
+  }
+  .pl-\[1\.625rem\] {
+    padding-left: 1.625rem;
   }
   .pl-\[1\.875rem\] {
     padding-left: 1.875rem;
@@ -16176,6 +16188,12 @@
     .lg\:top-2 {
       top: calc(var(--spacing) * 2);
     }
+    .lg\:top-\[var\(--deck-top\,0px\)\] {
+      top: var(--deck-top,0px);
+    }
+    .lg\:left-\[var\(--deck-left\,0px\)\] {
+      left: var(--deck-left,0px);
+    }
     .lg\:mt-0 {
       margin-top: 0px;
     }
@@ -16298,9 +16316,16 @@
       border-right-style: var(--tw-border-style);
       border-right-width: 1px;
     }
+    .lg\:border-b {
+      border-bottom-style: var(--tw-border-style);
+      border-bottom-width: 1px;
+    }
     .lg\:border-b-0 {
       border-bottom-style: var(--tw-border-style);
       border-bottom-width: 0px;
+    }
+    .lg\:border-base-300 {
+      border-color: var(--color-base-300);
     }
     @layer daisyui.l1.l2 {
       .lg\:checkbox-xs {
