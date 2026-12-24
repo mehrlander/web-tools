@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WebTools.Desktop;
 
@@ -10,6 +11,7 @@ public record Errand(string Id, string Title, string Note, string State,
     public string Provider { get; init; } = "Gemini";
     public string Venue { get; init; } = "";
     public DateTimeOffset? ClaimedAt { get; init; }
+    [JsonIgnore] public string ReplySourceKind { get; init; } = "reply";
     public string Location => Venue switch {
         "lenovo" => "Lenovo", "anthropic-cloud" => "Cloud",
         "" when Provider == "Gemini" => "Lenovo", _ => ""
@@ -129,6 +131,7 @@ public static class Activity
             Text(result, "message"), Nonblank(Text(data, "reply"), Text(data, "report")), hasOutput,
             hasResult && updated > seenThrough) {
                 Provider = provider, Venue = Text(run, "venue"),
+                ReplySourceKind = string.IsNullOrWhiteSpace(Text(data, "reply")) && !string.IsNullOrWhiteSpace(Text(data, "report")) ? "report" : "reply",
                 ClaimedAt = hasClaim ? Date(claim, "claimedAt", created) : null
             };
     }

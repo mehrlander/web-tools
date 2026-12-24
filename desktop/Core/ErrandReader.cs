@@ -18,6 +18,7 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private CachedActivity publishedActivity = new(default, null, null, [], null);
     private readonly SemaphoreSlim syncGate = new(1, 1);
     private readonly SemaphoreSlim readGate = new(1, 1);
+    private readonly ErrandOutputReader outputs = new(repository);
     private readonly object healthGate = new();
     private FeedHealth errandsHealth = new(), sessionsHealth = new(), summariesHealth = new();
     private bool synchronizing, retryRequested;
@@ -56,12 +57,30 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private DateTimeOffset Now => clock?.Invoke() ?? DateTimeOffset.UtcNow;
 
     public SyncHealth Health { get { lock (healthGate) return new(errandsHealth, sessionsHealth, summariesHealth); } }
+
+    public Task<(int Status, ErrandOutputCatalog? Value)> ResultFiles(ActivitySnapshot snapshot, string id, CancellationToken stop = default)
+    {
+        if (!Activity.ValidId(id)) return Task.FromResult<(int, ErrandOutputCatalog?)>((400, null));
+        if (snapshot.Revision is not { } selectedRevision || !snapshot.Errands.Any(job => job.Id == id
+            && job.State is "reply" or "complete" or "failed" or "declined"))
+            return Task.FromResult<(int, ErrandOutputCatalog?)>((404, null));
+        return outputs.List(selectedRevision, id, stop);
+    }
+
+    public Task<(int Status, ErrandOutputContent? Value)> ResultFile(ErrandOutputCatalog catalog, string path,
+        bool download, CancellationToken stop = default) => outputs.Open(catalog, path, download, stop);
     private List<string> SyncNotices { get { lock (healthGate) return new[] { errandsNotice, sessionsNotice, summariesNotice }.OfType<string>().Distinct().ToList(); } }
     private static bool Due(FeedHealth feed, DateTimeOffset now) => feed.NextAttemptAt is null || feed.NextAttemptAt <= now;
     private static FeedHealth Begin(FeedHealth feed, DateTimeOffset now) => feed with { State = "refreshing", AttemptedAt = now, NextAttemptAt = null };
     private static FeedHealth Finish(FeedHealth feed, DateTimeOffset now, double elapsed, int interval, string? error = null) =>
         feed with { State = error is null ? "ok" : "error", SucceededAt = error is null ? now : feed.SucceededAt,
-            ErrorCode = error, NextAttemptAt = now.AddSeconds(error is null ? interval : 30), DurationMilliseconds = elapsed,
+            // A brief local writer conflict happens before any remote fetch. Retry
+            // on the collector cadence, backing off to the normal interval.
+            ErrorCode = error, NextAttemptAt = now.AddSeconds(error switch {
+                null => interval,
+                "local-busy" => Math.Min(30, 5 << Math.Min(3, feed.ConsecutiveFailures)),
+                _ => 30
+            }), DurationMilliseconds = elapsed,
             FirstFailedAt = error is null ? null : feed.FirstFailedAt ?? now,
             ConsecutiveFailures = error is null ? 0 : (int)Math.Min((long)feed.ConsecutiveFailures + 1, int.MaxValue) };
     private static string Failure(Exception error, bool fetch = false) => error switch {
