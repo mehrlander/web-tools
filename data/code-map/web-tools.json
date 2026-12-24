@@ -2688,17 +2688,17 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4152,
-   "bytes": 255125,
+   "lines": 4155,
+   "bytes": 255307,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 261282,
-     "gz": 74694
+     "raw": 261467,
+     "gz": 74774
     },
     "lib": {
-     "raw": 261282,
-     "gz": 74694
+     "raw": 261467,
+     "gz": 74774
     }
    },
    "reads": [
@@ -6690,7 +6690,7 @@
    "family": "shared:both",
    "lines": 467,
    "bytes": 28365,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 28886,
