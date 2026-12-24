@@ -14,6 +14,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
+import createDOMPurify from 'dompurify';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -24,6 +25,9 @@ const { window, problems } = makeWindow({
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
+// The sheet loads DOMPurify beside marked (kits/md-doc.js sanitizes through it);
+// installed here, since jsdom loads no script and the load would never settle.
+window.DOMPurify = createDOMPurify(window);
 
 const fixture = await mountMap(window, Alpine);
 const { el, data, asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv } = fixture;
@@ -1106,8 +1110,8 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   const d3 = Alpine.$data(el3);
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
-    'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
+  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'session-processing', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
+    'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Session processing, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   // The comparison-grain reading rides the same load, non-fatally, and joins
   // on the test file named first in each row's `check`.
@@ -1348,7 +1352,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', node: '', term: '', component: '', floortab: '', diagram: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', job: '', lane: '', node: '', term: '', component: '', floortab: '', diagram: '' });
 });
 
 // A figure's selection rides in the address (map.js, figPick): Structure's
@@ -1510,7 +1514,7 @@ test('the shell and the component agree on the tab set', () => {
   assert.deepEqual(componentTabs.sort(), [...tabs].sort(),
     'the shell and component top-level strips carry the same keys');
   for (const t of subviews)
-    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}:`), `${t} has no declared parent`);
+    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}'?:`), `${t} has no declared parent`);
   assert.match(page, /const MAP_ROUTES = \[\.\.\.MAP_TABS, \.\.\.MAP_SUBVIEWS\]/,
     'the shell validates both top-level tabs and retained subview routes');
 });

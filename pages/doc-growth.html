@@ -18,9 +18,11 @@
      table view and the always-on tooltip are it. -->
 
 <meta name="shot-query" content="src=self">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/alpinejs@3/dist/cdn.min.js,npm/@phosphor-icons/web,npm/fflate/umd/index.js" defer></script>
+<script src="https://cdn.jsdelivr.net/combine/npm/alpinejs@3/dist/cdn.min.js,npm/@phosphor-icons/web,npm/fflate/umd/index.js" defer></script>
 <script src="../lib/kits/doc-growth.js"></script>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="../lib/kits/app-css-probe.js"></script>
+<script>AppCssProbe.start()</script>
 </head>
 <body class="min-h-screen bg-base-200" x-data="growth()" x-init="boot()">
 
@@ -130,7 +132,7 @@
   </div>
 </div>
 
-<style type="text/tailwindcss">[x-cloak]{display:none}</style>
+<style>[x-cloak]{display:none}</style>
 
 <script>
 // The chart and its arithmetic are kits/doc-growth.js, which the Map's Docs →
