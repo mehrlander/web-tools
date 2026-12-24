@@ -1024,7 +1024,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                         :aria-current="sidebarProgramKey===p.key && programArea===plot.name ? 'location' : null"
                         class="flex items-center justify-center wt-row-btn min-w-0 h-6 rounded cursor-pointer text-base hover:bg-primary/10 hover:text-primary focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
                         @click="$dispatch('sidebar-plot'); sidebarProgramGo(p.name, plot.name)">
-                  <i class="ph-duotone text-base leading-none" aria-hidden="true" :class="window.Programs.areaIcon(p, plot.name, plot)"></i>
+                  <i class="ph-duotone text-xs leading-normal" aria-hidden="true" :class="window.Programs.areaIcon(p, plot.name, plot)"></i>
                 </button>
               </template>
             </div>
