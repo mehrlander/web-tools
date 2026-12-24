@@ -6957,8 +6957,9 @@ function app(){ searchViewRedirect(); return {
     // default and stays out of the URL) and `item` the finding a link was
     // minted for, the same two keys the project row uses for its own.
     // Code: the code map, a header stop. &form= and &family= are the
-    // component's own and survive on the address it writes.
-    { key: 'code', open(){ this.goCode(); } },
+    // component's own, written by it (code-map.js), so the shell keeps them on
+    // an address that is already Code's and clears them everywhere else.
+    { key: 'code', keeps: ['form', 'family'], open(){ this.goCode(); } },
     { key: 'tending',
       open(u){ this.goTending({ tab: u.tab, item: u.item }); },
       stamp(p){
@@ -7368,10 +7369,9 @@ function app(){ searchViewRedirect(); return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
-    // The Code view writes two keys itself (code-map.js), so an address that is
-    // already its own keeps them.
-    const own = this.view === 'code' && [p.get('view'), p.get('tab')].includes('code') ? ['form', 'family'] : [];
-    for (const k of this.VIEW_KEYS) if (!own.includes(k)) p.delete(k);
+    const r = this.routeFor(this.view);
+    const kept = r?.keeps && [p.get('view'), p.get('tab')].includes(r.key) ? r.keeps : [];
+    for (const k of this.VIEW_KEYS) if (!kept.includes(k)) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
     // atlas, the config form, the gallery and mention all read it now, so it
@@ -7380,7 +7380,6 @@ function app(){ searchViewRedirect(); return {
     // One lookup where three parallel else-if chains used to be. A row that is
     // not `ready` stamps nothing rather than a half address naming a view the
     // shell cannot yet describe.
-    const r = this.routeFor(this.view);
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
       if (!self) p.set('view', r.addr || r.key);

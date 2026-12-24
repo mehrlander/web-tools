@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11411998,
-   "gz": 3333250,
+   "raw": 11412233,
+   "gz": 3333331,
    "files": 275,
-   "cached": 11362497,
+   "cached": 11362732,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12650502,
-   "gz": 3726220,
+   "raw": 12650737,
+   "gz": 3726305,
    "files": 316,
-   "cached": 12600251,
+   "cached": 12600486,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,8 +71,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11967,
-   "bytes": 715916,
+   "lines": 11966,
+   "bytes": 715898,
    "tests": 116,
    "reads": [
     "docs/README.md",
@@ -2094,17 +2094,17 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 2874,
-   "bytes": 204404,
+   "lines": 2877,
+   "bytes": 204636,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 210020,
-     "gz": 55577
+     "raw": 210255,
+     "gz": 55661
     },
     "lib": {
-     "raw": 210020,
-     "gz": 55577
+     "raw": 210255,
+     "gz": 55661
     }
    },
    "reads": [
@@ -17831,8 +17831,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11252209,
-    "gz": 3444818,
+    "raw": 11252444,
+    "gz": 3444902,
     "files": 271
    }
   },
@@ -18036,8 +18036,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4935839,
-    "gz": 1528002,
+    "raw": 4936074,
+    "gz": 1528086,
     "files": 121
    }
   },

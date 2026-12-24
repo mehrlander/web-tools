@@ -166,3 +166,15 @@ test('a Map mounted again opens on the shell\'s tab, not on the one the page arr
   again.close();
   window.history.replaceState({}, '', held);
 });
+
+test('Scheduled fills when a token lands after it opened', async () => {
+  const held = [window.TOKEN, token]; window.TOKEN = ''; token = false;
+  const m = await mount('', { mapTab: 'scheduled' });
+  assert.match(m.part('harness').schedErr, /only a token reads/);
+  asked.length = 0;
+  token = true; window.TOKEN = 'ghp_test'; m.app._authState = 'auth';
+  await tick(6);
+  assert.ok(asked.some(a => /scheduled/.test(a.path)), 'the registry is asked for');
+  assert.doesNotMatch(m.part('harness').schedErr, /only a token reads/);
+  m.close(); [window.TOKEN, token] = held;
+});
