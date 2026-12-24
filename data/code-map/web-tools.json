@@ -2862,17 +2862,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1462,
-   "bytes": 101242,
-   "tests": 2,
+   "lines": 1477,
+   "bytes": 102494,
+   "tests": 3,
    "bundle": {
     "app": {
-     "raw": 104503,
-     "gz": 23231
+     "raw": 105804,
+     "gz": 23456
     },
     "lib": {
-     "raw": 104503,
-     "gz": 23231
+     "raw": 105804,
+     "gz": 23456
     }
    },
    "hears": [
@@ -3049,17 +3049,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1162,
-   "bytes": 62037,
-   "tests": 26,
+   "lines": 1208,
+   "bytes": 64868,
+   "tests": 28,
    "bundle": {
     "app": {
-     "raw": 63340,
-     "gz": 22093
+     "raw": 66239,
+     "gz": 23076
     },
     "lib": {
-     "raw": 63340,
-     "gz": 22093
+     "raw": 66239,
+     "gz": 23076
     }
    }
   },
@@ -4915,7 +4915,7 @@
    "family": "shared:both",
    "lines": 473,
    "bytes": 26831,
-   "tests": 24,
+   "tests": 26,
    "bundle": {
     "app": {
      "raw": 27386,
@@ -6564,7 +6564,7 @@
    "family": "kits/traffic-*",
    "lines": 846,
    "bytes": 43387,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 44382,
@@ -6690,7 +6690,7 @@
    "family": "shared:both",
    "lines": 436,
    "bytes": 26364,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 26854,
@@ -7929,7 +7929,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 301,
+   "tests": 302,
    "invocation": "imported"
   },
   {
