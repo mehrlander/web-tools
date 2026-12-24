@@ -236,29 +236,36 @@ class GH {
         text = file.text;
       }
 
-
-
-
-
-
-
-      const scopedGh = new Proxy(this, {
-        get: (target, prop) => {
-          if (prop === 'load') {
-            return (p, opts) => target.load.call(target, p, { ...opts, by: path });
-          }
-          return target[prop];
-        }
-      });
-
-
-
-
-      await new Function('gh', text + '\n//# sourceURL=' + sourceName(path.startsWith('http') ? path : this.loadBase + path))(scopedGh);
+      await this.run(path, text);
     } finally {
       C._loading -= 1;
       C._loadQuietAt = Date.now();
     }
+  }
+
+
+
+
+  run(path, text) {
+
+
+
+
+
+
+    const scopedGh = new Proxy(this, {
+      get: (target, prop) => {
+        if (prop === 'load') {
+          return (p, opts) => target.load.call(target, p, { ...opts, by: path });
+        }
+        return target[prop];
+      }
+    });
+
+
+
+
+    return new Function('gh', text + '\n//# sourceURL=' + sourceName(path.startsWith('http') ? path : this.loadBase + path))(scopedGh);
   }
 
 
@@ -1143,6 +1150,153 @@ GH.prototype.get = async function (p, opts) {
   return __get.call(this, p, opts);
 };
 
+// path -> [globals, components]: the files load() holds back. The rule is that
+// nothing can tell, so each name stands in for the file: a getter on window,
+// and a component that registers under the real one's name. The first use of
+// any of them runs the file, at once, since its text is already here.
+const __DEFER = {
+  "lib/kits/repo-address.js": [["RepoAddress"],[]],
+  "lib/kits/doc-kinds.js": [["DocKinds"],[]],
+  "lib/kits/link-route.js": [["LinkRoute"],[]],
+  "lib/kits/source-peek.js": [["SourcePeek"],[]],
+  "lib/kits/traffic.js": [["Traffic"],[]],
+  "lib/kits/claude-mark.js": [["claudeMark"],[]],
+  "lib/kits/assistant-mark.js": [["AssistantMark","assistantMark"],[]],
+  "lib/kits/repo-mark.js": [["RepoMark"],[]],
+  "lib/kits/url-params.js": [["UrlParams"],[]],
+  "lib/kits/csv.js": [["Csv"],[]],
+  "lib/kits/map-ui.js": [["MapUi"],[]],
+  "lib/kits/map-deck.js": [["MapDeck"],[]],
+  "lib/kits/map-patterns.js": [["MapPatterns"],[]],
+  "lib/alpineComponents/app-switch.js": [[],["appSwitch"]],
+  "lib/alpineComponents/branch-brief.js": [[],["branchBrief"]],
+  "lib/alpineComponents/chats-view.js": [[],["chatsView"]],
+  "lib/alpineComponents/code-map.js": [[],["codeMap"]],
+  "lib/alpineComponents/compactions.js": [["Compactions"],["compactions"]],
+  "lib/alpineComponents/connections-map.js": [[],["connectionsMap"]],
+  "lib/alpineComponents/console.js": [["__debugConsoleRegistered"],["debugConsole"]],
+  "lib/alpineComponents/context-lists.js": [[],["contextList"]],
+  "lib/alpineComponents/crumb-bar.js": [[],["crumbBar"]],
+  "lib/alpineComponents/default-bundle.js": [["DefaultBundle"],["defaultBundle"]],
+  "lib/alpineComponents/diagram-map.js": [[],["diagramMap"]],
+  "lib/alpineComponents/docs-held.js": [["DocsHeld"],["docsHeld"]],
+  "lib/alpineComponents/drag-splitter.js": [[],["dragSplitter"]],
+  "lib/alpineComponents/estate.js": [[],["estate"]],
+  "lib/alpineComponents/file-browser.js": [[],["fileBrowser"]],
+  "lib/alpineComponents/file-review.js": [[],["fileReview"]],
+  "lib/alpineComponents/floor-anatomy.js": [[],["floorAnatomy"]],
+  "lib/alpineComponents/held-doc.js": [["HeldDoc"],["heldDoc"]],
+  "lib/alpineComponents/here-view.js": [[],["hereView"]],
+  "lib/alpineComponents/idea-board.js": [["IdeaBoard"],["ideaBoard"]],
+  "lib/alpineComponents/inquiries.js": [[],["inquiries"]],
+  "lib/alpineComponents/inquiry-brief.js": [["__inquiryBriefClearCache"],["inquiryBrief"]],
+  "lib/alpineComponents/lenovo-map.js": [[],["lenovoMap"]],
+  "lib/alpineComponents/lists-view.js": [[],["listsView"]],
+  "lib/alpineComponents/local-work.js": [[],["localWork"]],
+  "lib/alpineComponents/looks.js": [["Looks"],["looks"]],
+  "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
+  "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
+  "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
+  "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
+  "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
+  "lib/alpineComponents/program.js": [["Programs"],["program"]],
+  "lib/alpineComponents/public-browse.js": [[],["publicBrowse"]],
+  "lib/alpineComponents/records-map.js": [[],["recordsMap"]],
+  "lib/alpineComponents/ref-switch.js": [["RefSwitch"],["refSwitch"]],
+  "lib/alpineComponents/repo-folders.js": [[],["repoFolders"]],
+  "lib/alpineComponents/repo-menu.js": [[],["repoMenu"]],
+  "lib/alpineComponents/repo.js": [[],["repo"]],
+  "lib/alpineComponents/repos-view.js": [[],["reposView"]],
+  "lib/alpineComponents/research.js": [[],["research"]],
+  "lib/alpineComponents/session-brief.js": [["SessionRecords"],["sessionBrief"]],
+  "lib/alpineComponents/session-repos.js": [["SessionRepos"],["sessionRepos"]],
+  "lib/alpineComponents/state-view.js": [[],["stateView"]],
+  "lib/alpineComponents/tending.js": [[],["tending"]],
+  "lib/alpineComponents/token-usage.js": [["TokenUsage"],["tokenUsage"]],
+  "lib/alpineComponents/tools.js": [[],["tools"]],
+  "lib/alpineComponents/user-call-form.js": [["UserCallForm"],["userCallForm"]],
+  "lib/alpineComponents/viewer.js": [["ViewRegistry"],["viewer"]],
+  "lib/alpineComponents/waiting.js": [[],["waiting"]],
+  "lib/kits/crawl-runs.js": [["CrawlRuns"],[]],
+  "lib/kits/traffic-store.js": [["TrafficStore"],[]],
+  "lib/kits/load-timing.js": [["LoadTiming"],[]],
+  "lib/kits/browser-kind.js": [["BrowserKind"],[]],
+  "lib/kits/last-write.js": [["LastWrite"],[]],
+  "lib/kits/repo-config-cache.js": [["RepoConfigCache"],[]],
+  "lib/kits/branch-status.js": [["BranchStatus"],[]],
+  "lib/kits/repo-activity-cache.js": [["RepoActivityCache"],[]],
+  "lib/kits/activity-crawl.js": [["ActivityCrawl"],[]],
+  "lib/kits/file-index.js": [["FileIndex"],[]],
+  "lib/kits/doc-index.js": [["DocIndex"],[]],
+  "lib/kits/write-kinds.js": [["WriteKinds"],[]],
+  "lib/kits/closing-state.js": [["ClosingState"],[]],
+  "lib/kits/call-marks.js": [["CallMarks"],[]],
+  "lib/kits/repo-sessions-cache.js": [["RepoSessionsCache"],[]],
+  "lib/kits/sessions-crawl.js": [["SessionsCrawl"],[]],
+  "lib/kits/route-activity.js": [["routeActivity"],[]],
+  "lib/kits/route-join.js": [["RouteJoin"],[]],
+  "lib/kits/errands.js": [["Errands"],[]],
+  "lib/kits/user-calls.js": [["UserCalls"],[]],
+  "lib/kits/link-referent.js": [["LinkReferent"],[]],
+  "lib/kits/findings.js": [["Findings"],[]],
+  "lib/kits/authored-tip.js": [["AuthoredTip"],[]],
+  "lib/kits/deck-find.js": [["DeckFind"],[]],
+  "lib/kits/list-filter.js": [["ListFilter"],[]],
+  "lib/kits/persistence.js": [["persistence"],[]],
+  "lib/kits/powershell-outpost.js": [["PowerShellOutpost"],[]],
+  "lib/kits/sync-status.js": [["SyncStatus"],[]],
+  "lib/kits/powershell-workspace.js": [["PowerShellWorkspace"],[]],
+  "lib/kits/powershell-language.js": [["PowerShellLanguage"],[]],
+  "lib/kits/powershell-units.js": [["PowerShellUnits"],[]],
+  "lib/kits/powershell-match.js": [["PowerShellMatch"],[]],
+  "lib/kits/powershell-editor.js": [["PowerShellEditor"],[]],
+  "lib/kits/search-groups.js": [["SearchGroups"],[]],
+  "lib/kits/portable-align.js": [["PortableAlign"],[]],
+  "lib/kits/repo-checks.js": [["RepoChecks"],[]],
+  "lib/kits/github-links.js": [["GithubLinks"],[]],
+  "lib/kits/text-diff.js": [["textDiff"],[]],
+  "lib/kits/drag-splitter.js": [["dragSplitter"],[]],
+  "lib/kits/guide-render.js": [["GuideRender"],[]],
+  "lib/kits/work-declarations.js": [["WorkDeclarations"],[]],
+};
+// Alpine has asked for registrations: what comes later registers at once.
+let __alpineUp = typeof window !== 'undefined' && !!window.Alpine?.data;
+if (typeof document !== 'undefined') document.addEventListener('alpine:init', () => { __alpineUp = true; }, { once: true });
+const __holdBack = (globals, components, run) => {
+  let ran = false;
+  const made = {};
+  const now = () => {
+    if (ran) return;
+    ran = true;
+    for (const g of globals) delete window[g];
+    if (!__alpineUp) return void run();
+    // The file registers in an alpine:init listener, and that moment is past:
+    // its listener is called here, and what it registers is kept for the
+    // component that stood in for it.
+    const Alpine = window.Alpine, data = Alpine.data, listen = document.addEventListener;
+    const mine = Object.getOwnPropertyDescriptor(document, 'addEventListener');
+    Alpine.data = (name, make) => { made[name] = make; return data.call(Alpine, name, make); };
+    document.addEventListener = function (type, fn, ...rest) { return type === 'alpine:init' ? void fn.call(document) : listen.call(this, type, fn, ...rest); };
+    try { run(); } finally {
+      Alpine.data = data;
+      if (mine) Object.defineProperty(document, 'addEventListener', mine); else delete document.addEventListener;
+    }
+  };
+  // A name already taken: the file has the last word on it, so it runs.
+  if (globals.some(g => g in window)) return now();
+  for (const g of globals) Object.defineProperty(window, g, { configurable: true, enumerable: true,
+    get() { now(); return window[g]; }, set(v) { now(); window[g] = v; } });
+  const standIn = () => { if (!ran) for (const c of components) window.Alpine.data(c, function (...args) { now(); return made[c].apply(this, args); }); };
+  if (__alpineUp) standIn(); else document.addEventListener('alpine:init', standIn, { once: true });
+};
+const __run = GH.prototype.run, __held = new Set();
+GH.prototype.run = function (path, text) {
+  const file = this.loadBase + path;
+  if (typeof window === 'undefined' || __held.has(file) || !Object.prototype.hasOwnProperty.call(__DEFER, file) || text !== __CACHE[file]) return __run.call(this, path, text);
+  __held.add(file);
+  __holdBack(...__DEFER[file], () => __run.call(this, path, text));
+};
+
 // Reproduce gh-api.js's bootstrap, offline: honor ?use=<ref> (so a built page can
 // still be re-pinned), expose window.gh, and run the gh-boot chain from cache.
 // __bundleRef is the gh-api.js/fab.js contract name, kept verbatim.
@@ -1191,12 +1345,6 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/file-browser.js");
   await window.gh.load("alpineComponents/file-review.js");
   await window.gh.load("alpineComponents/floor-anatomy.js");
-  await window.gh.load("alpineComponents/floor-finds.js");
-  await window.gh.load("alpineComponents/floor-matters.js");
-  await window.gh.load("alpineComponents/floor-prompts.js");
-  await window.gh.load("alpineComponents/floor-questions.js");
-  await window.gh.load("alpineComponents/floor-standing.js");
-  await window.gh.load("alpineComponents/floor-threads.js");
   await window.gh.load("alpineComponents/held-doc.js");
   await window.gh.load("alpineComponents/here-view.js");
   await window.gh.load("alpineComponents/idea-board.js");
@@ -1206,35 +1354,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/lists-view.js");
   await window.gh.load("alpineComponents/local-work.js");
   await window.gh.load("alpineComponents/looks.js");
-  await window.gh.load("alpineComponents/map-aims.js");
-  await window.gh.load("alpineComponents/map-attributes.js");
-  await window.gh.load("alpineComponents/map-comments.js");
-  await window.gh.load("alpineComponents/map-components.js");
-  await window.gh.load("alpineComponents/map-context.js");
-  await window.gh.load("alpineComponents/map-glossary.js");
-  await window.gh.load("alpineComponents/map-growth.js");
-  await window.gh.load("alpineComponents/map-harness.js");
-  await window.gh.load("alpineComponents/map-icons.js");
-  await window.gh.load("alpineComponents/map-kits.js");
-  await window.gh.load("alpineComponents/map-lifetimes.js");
-  await window.gh.load("alpineComponents/map-model.js");
-  await window.gh.load("alpineComponents/map-overview.js");
-  await window.gh.load("alpineComponents/map-peeves.js");
-  await window.gh.load("alpineComponents/map-policy.js");
-  await window.gh.load("alpineComponents/map-projects.js");
-  await window.gh.load("alpineComponents/map-reach.js");
-  await window.gh.load("alpineComponents/map-registries.js");
-  await window.gh.load("alpineComponents/map-relations.js");
-  await window.gh.load("alpineComponents/map-set.js");
-  await window.gh.load("alpineComponents/map-showing.js");
-  await window.gh.load("alpineComponents/map-skills.js");
   await window.gh.load("alpineComponents/map-tests.js");
-  await window.gh.load("alpineComponents/map-themes.js");
-  await window.gh.load("alpineComponents/map-tools.js");
-  await window.gh.load("alpineComponents/map-units.js");
-  await window.gh.load("alpineComponents/map-views.js");
-  await window.gh.load("alpineComponents/map-watch.js");
-  await window.gh.load("alpineComponents/map-zoning.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");

@@ -761,12 +761,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 5565,
-     "gz": 2157
+     "raw": 60,
+     "gz": 77
     },
     "lib": {
-     "raw": 5565,
-     "gz": 2157
+     "raw": 60,
+     "gz": 77
     }
    },
    "reads": [
@@ -782,12 +782,12 @@
    "tests": 14,
    "bundle": {
     "app": {
-     "raw": 70990,
-     "gz": 16432
+     "raw": 64,
+     "gz": 77
     },
     "lib": {
-     "raw": 70990,
-     "gz": 16432
+     "raw": 64,
+     "gz": 77
     }
    },
    "reads": [
@@ -806,12 +806,12 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 15622,
-     "gz": 4160
+     "raw": 60,
+     "gz": 77
     },
     "lib": {
-     "raw": 15622,
-     "gz": 4160
+     "raw": 60,
+     "gz": 77
     }
    }
   },
@@ -824,8 +824,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 1662,
-     "gz": 677
+     "raw": 58,
+     "gz": 75
     }
    }
   },
@@ -838,12 +838,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 56688,
-     "gz": 16046
+     "raw": 56,
+     "gz": 74
     },
     "lib": {
-     "raw": 56688,
-     "gz": 16046
+     "raw": 56,
+     "gz": 74
     }
    },
    "reads": [
@@ -859,12 +859,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 29981,
-     "gz": 9254
+     "raw": 76,
+     "gz": 77
     },
     "lib": {
-     "raw": 29981,
-     "gz": 9254
+     "raw": 76,
+     "gz": 77
     }
    },
    "emits": [
@@ -880,8 +880,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 8229,
-     "gz": 2578
+     "raw": 73,
+     "gz": 84
     }
    }
   },
@@ -894,8 +894,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 7750,
-     "gz": 2662
+     "raw": 70,
+     "gz": 80
     }
    }
   },
@@ -935,12 +935,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 48977,
-     "gz": 13690
+     "raw": 70,
+     "gz": 81
     },
     "lib": {
-     "raw": 48977,
-     "gz": 13690
+     "raw": 70,
+     "gz": 81
     }
    },
    "reads": [
@@ -956,12 +956,12 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 10496,
-     "gz": 3249
+     "raw": 86,
+     "gz": 92
     },
     "lib": {
-     "raw": 10496,
-     "gz": 3249
+     "raw": 86,
+     "gz": 92
     }
    }
   },
@@ -974,12 +974,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 8383,
-     "gz": 2781
+     "raw": 65,
+     "gz": 80
     },
     "lib": {
-     "raw": 8383,
-     "gz": 2781
+     "raw": 65,
+     "gz": 80
     }
    },
    "reads": [
@@ -996,8 +996,8 @@
    "tests": 1,
    "bundle": {
     "lib": {
-     "raw": 446,
-     "gz": 234
+     "raw": 55,
+     "gz": 70
     }
    }
   },
@@ -1010,12 +1010,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 3001,
-     "gz": 1186
+     "raw": 58,
+     "gz": 75
     },
     "lib": {
-     "raw": 3001,
-     "gz": 1186
+     "raw": 58,
+     "gz": 75
     }
    }
   },
@@ -1028,8 +1028,8 @@
    "tests": 2,
    "bundle": {
     "lib": {
-     "raw": 9698,
-     "gz": 3692
+     "raw": 72,
+     "gz": 87
     }
    }
   },
@@ -1042,12 +1042,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 9788,
-     "gz": 3024
+     "raw": 83,
+     "gz": 83
     },
     "lib": {
-     "raw": 9788,
-     "gz": 3024
+     "raw": 83,
+     "gz": 83
     }
    },
    "reads": [
@@ -1069,12 +1069,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 13368,
-     "gz": 4533
+     "raw": 62,
+     "gz": 77
     },
     "lib": {
-     "raw": 13368,
-     "gz": 4533
+     "raw": 62,
+     "gz": 77
     }
    }
   },
@@ -1087,12 +1087,12 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 87576,
-     "gz": 23811
+     "raw": 68,
+     "gz": 80
     },
     "lib": {
-     "raw": 87576,
-     "gz": 23811
+     "raw": 68,
+     "gz": 80
     }
    },
    "reads": [
@@ -1111,12 +1111,12 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 3696,
-     "gz": 1260
+     "raw": 66,
+     "gz": 78
     },
     "lib": {
-     "raw": 3696,
-     "gz": 1260
+     "raw": 66,
+     "gz": 78
     }
    }
   },
@@ -1129,8 +1129,8 @@
    "tests": 3,
    "bundle": {
     "lib": {
-     "raw": 5657,
-     "gz": 2092
+     "raw": 58,
+     "gz": 76
     }
    },
    "emits": [
@@ -1146,12 +1146,12 @@
    "tests": 52,
    "bundle": {
     "app": {
-     "raw": 440923,
-     "gz": 98450
+     "raw": 53,
+     "gz": 69
     },
     "lib": {
-     "raw": 440923,
-     "gz": 98450
+     "raw": 53,
+     "gz": 69
     }
    },
    "reads": [
@@ -1222,12 +1222,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 14070,
-     "gz": 4528
+     "raw": 64,
+     "gz": 77
     },
     "lib": {
-     "raw": 14070,
-     "gz": 4528
+     "raw": 64,
+     "gz": 77
     }
    },
    "hears": [
@@ -1243,12 +1243,12 @@
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 49155,
-     "gz": 11945
+     "raw": 62,
+     "gz": 76
     },
     "lib": {
-     "raw": 49155,
-     "gz": 11945
+     "raw": 62,
+     "gz": 76
     }
    },
    "emits": [
@@ -1267,12 +1267,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 14368,
-     "gz": 4720
+     "raw": 66,
+     "gz": 78
     },
     "lib": {
-     "raw": 14368,
-     "gz": 4720
+     "raw": 66,
+     "gz": 78
     }
    },
    "reads": [
@@ -1410,12 +1410,12 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 12015,
-     "gz": 3897
+     "raw": 65,
+     "gz": 78
     },
     "lib": {
-     "raw": 12015,
-     "gz": 3897
+     "raw": 65,
+     "gz": 78
     }
    }
   },
@@ -1428,12 +1428,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 44359,
-     "gz": 11344
+     "raw": 58,
+     "gz": 76
     },
     "lib": {
-     "raw": 44359,
-     "gz": 11344
+     "raw": 58,
+     "gz": 76
     }
    }
   },
@@ -1446,8 +1446,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 13123,
-     "gz": 3096
+     "raw": 64,
+     "gz": 79
     }
    },
    "emits": [
@@ -1466,8 +1466,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 4511,
-     "gz": 1494
+     "raw": 56,
+     "gz": 76
     }
    }
   },
@@ -1480,12 +1480,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 26466,
-     "gz": 8425
+     "raw": 71,
+     "gz": 80
     },
     "lib": {
-     "raw": 26466,
-     "gz": 8425
+     "raw": 71,
+     "gz": 80
     }
    }
   },
@@ -1498,12 +1498,12 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 51610,
-     "gz": 14535
+     "raw": 59,
+     "gz": 72
     },
     "lib": {
-     "raw": 51610,
-     "gz": 14535
+     "raw": 59,
+     "gz": 72
     }
    },
    "reads": [
@@ -1520,12 +1520,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 84580,
-     "gz": 21027
+     "raw": 92,
+     "gz": 94
     },
     "lib": {
-     "raw": 84580,
-     "gz": 21027
+     "raw": 92,
+     "gz": 94
     }
    },
    "reads": [
@@ -1543,12 +1543,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 3998,
-     "gz": 1683
+     "raw": 60,
+     "gz": 76
     },
     "lib": {
-     "raw": 3998,
-     "gz": 1683
+     "raw": 60,
+     "gz": 76
     }
    },
    "reads": [
@@ -1564,12 +1564,12 @@
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 175023,
-     "gz": 34936
+     "raw": 60,
+     "gz": 77
     },
     "lib": {
-     "raw": 175023,
-     "gz": 34936
+     "raw": 60,
+     "gz": 77
     }
    },
    "reads": [
@@ -1595,12 +1595,12 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 18723,
-     "gz": 4509
+     "raw": 60,
+     "gz": 77
     },
     "lib": {
-     "raw": 18723,
-     "gz": 4509
+     "raw": 60,
+     "gz": 77
     }
    },
    "reads": [
@@ -1616,12 +1616,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 21282,
-     "gz": 6125
+     "raw": 58,
+     "gz": 71
     },
     "lib": {
-     "raw": 21282,
-     "gz": 6125
+     "raw": 58,
+     "gz": 71
     }
    },
    "reads": [
@@ -2324,12 +2324,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 30561,
-     "gz": 8246
+     "raw": 89,
+     "gz": 93
     },
     "lib": {
-     "raw": 30561,
-     "gz": 8246
+     "raw": 89,
+     "gz": 93
     }
    }
   },
@@ -2342,8 +2342,8 @@
    "tests": 2,
    "bundle": {
     "lib": {
-     "raw": 18299,
-     "gz": 5040
+     "raw": 55,
+     "gz": 70
     }
    },
    "emits": [
@@ -2359,12 +2359,12 @@
    "tests": 43,
    "bundle": {
     "app": {
-     "raw": 17259,
-     "gz": 4809
+     "raw": 62,
+     "gz": 76
     },
     "lib": {
-     "raw": 17259,
-     "gz": 4809
+     "raw": 62,
+     "gz": 76
     }
    },
    "emits": [
@@ -2381,12 +2381,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18761,
-     "gz": 5584
+     "raw": 70,
+     "gz": 82
     },
     "lib": {
-     "raw": 18761,
-     "gz": 5584
+     "raw": 70,
+     "gz": 82
     }
    },
    "hears": [
@@ -2402,12 +2402,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 155157,
-     "gz": 35100
+     "raw": 85,
+     "gz": 93
     },
     "lib": {
-     "raw": 155157,
-     "gz": 35100
+     "raw": 85,
+     "gz": 93
     }
    }
   },
@@ -2420,12 +2420,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13517,
-     "gz": 4420
+     "raw": 77,
+     "gz": 81
     },
     "lib": {
-     "raw": 13517,
-     "gz": 4420
+     "raw": 77,
+     "gz": 81
     }
    }
   },
@@ -2438,12 +2438,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 221933,
-     "gz": 51109
+     "raw": 65,
+     "gz": 75
     },
     "lib": {
-     "raw": 221933,
-     "gz": 51109
+     "raw": 65,
+     "gz": 75
     }
    },
    "reads": [
@@ -2464,12 +2464,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 11729,
-     "gz": 3475
+     "raw": 66,
+     "gz": 78
     },
     "lib": {
-     "raw": 11729,
-     "gz": 3475
+     "raw": 66,
+     "gz": 78
     }
    }
   },
@@ -2511,12 +2511,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 15548,
-     "gz": 4275
+     "raw": 62,
+     "gz": 77
     },
     "lib": {
-     "raw": 15548,
-     "gz": 4275
+     "raw": 62,
+     "gz": 77
     }
    },
    "reads": [
@@ -2532,8 +2532,8 @@
    "tests": 1,
    "bundle": {
     "lib": {
-     "raw": 8487,
-     "gz": 2638
+     "raw": 60,
+     "gz": 77
     }
    }
   },
@@ -2546,12 +2546,12 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 20529,
-     "gz": 5377
+     "raw": 71,
+     "gz": 79
     },
     "lib": {
-     "raw": 20529,
-     "gz": 5377
+     "raw": 71,
+     "gz": 79
     }
    }
   },
@@ -2564,12 +2564,12 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 14541,
-     "gz": 4879
+     "raw": 64,
+     "gz": 77
     },
     "lib": {
-     "raw": 14541,
-     "gz": 4879
+     "raw": 64,
+     "gz": 77
     }
    },
    "reads": [
@@ -2585,12 +2585,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 3288,
-     "gz": 1230
+     "raw": 58,
+     "gz": 76
     },
     "lib": {
-     "raw": 3288,
-     "gz": 1230
+     "raw": 58,
+     "gz": 76
     }
    },
    "emits": [
@@ -2606,12 +2606,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 34687,
-     "gz": 7895
+     "raw": 49,
+     "gz": 66
     },
     "lib": {
-     "raw": 34687,
-     "gz": 7895
+     "raw": 49,
+     "gz": 66
     }
    },
    "emits": [
@@ -2627,12 +2627,12 @@
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 43342,
-     "gz": 9891
+     "raw": 60,
+     "gz": 77
     },
     "lib": {
-     "raw": 43342,
-     "gz": 9891
+     "raw": 60,
+     "gz": 77
     }
    },
    "emits": [
@@ -2648,12 +2648,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13194,
-     "gz": 4435
+     "raw": 57,
+     "gz": 71
     },
     "lib": {
-     "raw": 13194,
-     "gz": 4435
+     "raw": 57,
+     "gz": 71
     }
    },
    "hears": [
@@ -2669,12 +2669,12 @@
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 174382,
-     "gz": 42948
+     "raw": 82,
+     "gz": 91
     },
     "lib": {
-     "raw": 174382,
-     "gz": 42948
+     "raw": 82,
+     "gz": 91
     }
    },
    "reads": [
@@ -2690,12 +2690,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18453,
-     "gz": 6078
+     "raw": 80,
+     "gz": 82
     },
     "lib": {
-     "raw": 18453,
-     "gz": 6078
+     "raw": 80,
+     "gz": 82
     }
    }
   },
@@ -2750,12 +2750,12 @@
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 103144,
-     "gz": 23642
+     "raw": 60,
+     "gz": 77
     },
     "lib": {
-     "raw": 103144,
-     "gz": 23642
+     "raw": 60,
+     "gz": 77
     }
    },
    "reads": [
@@ -2780,12 +2780,12 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 15863,
-     "gz": 4310
+     "raw": 55,
+     "gz": 70
     },
     "lib": {
-     "raw": 15863,
-     "gz": 4310
+     "raw": 55,
+     "gz": 70
     }
    },
    "hears": [
@@ -2801,12 +2801,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 43912,
-     "gz": 11427
+     "raw": 74,
+     "gz": 80
     },
     "lib": {
-     "raw": 43912,
-     "gz": 11427
+     "raw": 74,
+     "gz": 80
     }
    },
    "emits": [
@@ -2822,12 +2822,12 @@
    "tests": 100,
    "bundle": {
     "app": {
-     "raw": 21219,
-     "gz": 6342
+     "raw": 51,
+     "gz": 68
     },
     "lib": {
-     "raw": 21219,
-     "gz": 6342
+     "raw": 51,
+     "gz": 68
     }
    },
    "reads": [
@@ -2884,12 +2884,12 @@
    "tests": 13,
    "bundle": {
     "app": {
-     "raw": 183786,
-     "gz": 45647
+     "raw": 81,
+     "gz": 90
     },
     "lib": {
-     "raw": 183786,
-     "gz": 45647
+     "raw": 81,
+     "gz": 90
     }
    },
    "reads": [
@@ -2909,12 +2909,12 @@
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 236028,
-     "gz": 59751
+     "raw": 67,
+     "gz": 83
     },
     "lib": {
-     "raw": 236028,
-     "gz": 59751
+     "raw": 67,
+     "gz": 83
     }
    },
    "emits": [
@@ -2935,12 +2935,12 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 123066,
-     "gz": 28293
+     "raw": 55,
+     "gz": 70
     },
     "lib": {
-     "raw": 123066,
-     "gz": 28293
+     "raw": 55,
+     "gz": 70
     }
    },
    "reads": [
@@ -2962,8 +2962,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 5660,
-     "gz": 1845
+     "raw": 62,
+     "gz": 76
     }
    }
   },
@@ -2971,13 +2971,13 @@
    "path": "lib/build.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 246,
-   "bytes": 13599,
-   "tests": 4,
+   "lines": 299,
+   "bytes": 16933,
+   "tests": 5,
    "bundle": {
     "lib": {
-     "raw": 7609,
-     "gz": 3128
+     "raw": 10460,
+     "gz": 4069
     }
    }
   },
@@ -2999,9 +2999,9 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 834,
-   "bytes": 41682,
-   "tests": 44
+   "lines": 841,
+   "bytes": 41874,
+   "tests": 45
   },
   {
    "path": "lib/gh-auth.js",
@@ -3009,7 +3009,7 @@
    "family": "loader",
    "lines": 261,
    "bytes": 11907,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 6727,
@@ -3027,7 +3027,7 @@
    "family": "loader",
    "lines": 1165,
    "bytes": 62311,
-   "tests": 27,
+   "tests": 28,
    "bundle": {
     "app": {
      "raw": 31584,
@@ -3102,8 +3102,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 9839,
-     "gz": 3033
+     "raw": 56,
+     "gz": 68
     },
     "lib": {
      "raw": 9839,
@@ -3173,12 +3173,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 7350,
-     "gz": 2658
+     "raw": 72,
+     "gz": 74
     },
     "lib": {
-     "raw": 7350,
-     "gz": 2658
+     "raw": 72,
+     "gz": 74
     }
    }
   },
@@ -3191,8 +3191,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 1658,
-     "gz": 795
+     "raw": 52,
+     "gz": 67
     },
     "lib": {
      "raw": 1658,
@@ -3248,8 +3248,8 @@
    "tests": 32,
    "bundle": {
     "app": {
-     "raw": 13755,
-     "gz": 4207
+     "raw": 54,
+     "gz": 67
     },
     "lib": {
      "raw": 13755,
@@ -3284,8 +3284,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 1447,
-     "gz": 627
+     "raw": 52,
+     "gz": 68
     },
     "lib": {
      "raw": 1447,
@@ -3338,8 +3338,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 1693,
-     "gz": 842
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
      "raw": 1693,
@@ -3392,12 +3392,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 878,
-     "gz": 493
+     "raw": 50,
+     "gz": 66
     },
     "lib": {
-     "raw": 878,
-     "gz": 493
+     "raw": 50,
+     "gz": 66
     }
    }
   },
@@ -3410,8 +3410,8 @@
    "tests": 28,
    "bundle": {
     "app": {
-     "raw": 3784,
-     "gz": 1584
+     "raw": 54,
+     "gz": 67
     },
     "lib": {
      "raw": 3784,
@@ -3592,8 +3592,8 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 1258,
-     "gz": 601
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
      "raw": 1258,
@@ -3628,12 +3628,12 @@
    "tests": 73,
    "bundle": {
     "app": {
-     "raw": 1575,
-     "gz": 598
+     "raw": 35,
+     "gz": 55
     },
     "lib": {
-     "raw": 1575,
-     "gz": 598
+     "raw": 35,
+     "gz": 55
     }
    }
   },
@@ -3674,8 +3674,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 6149,
-     "gz": 2329
+     "raw": 46,
+     "gz": 66
     },
     "lib": {
      "raw": 6149,
@@ -3827,8 +3827,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 4568,
-     "gz": 1684
+     "raw": 46,
+     "gz": 64
     },
     "lib": {
      "raw": 4568,
@@ -3848,12 +3848,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 3075,
-     "gz": 1028
+     "raw": 46,
+     "gz": 64
     },
     "lib": {
-     "raw": 3075,
-     "gz": 1028
+     "raw": 46,
+     "gz": 64
     }
    }
   },
@@ -3934,8 +3934,8 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 10266,
-     "gz": 3335
+     "raw": 54,
+     "gz": 66
     },
     "lib": {
      "raw": 10266,
@@ -3952,8 +3952,8 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 23779,
-     "gz": 6927
+     "raw": 43,
+     "gz": 58
     },
     "lib": {
      "raw": 23779,
@@ -4511,8 +4511,8 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 5916,
-     "gz": 2039
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
      "raw": 5916,
@@ -4532,8 +4532,8 @@
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 5978,
-     "gz": 2074
+     "raw": 45,
+     "gz": 60
     },
     "lib": {
      "raw": 5978,
@@ -4607,8 +4607,8 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 2242,
-     "gz": 805
+     "raw": 52,
+     "gz": 66
     },
     "lib": {
      "raw": 2242,
@@ -4625,8 +4625,8 @@
    "tests": 50,
    "bundle": {
     "app": {
-     "raw": 17796,
-     "gz": 6285
+     "raw": 52,
+     "gz": 66
     },
     "lib": {
      "raw": 17796,
@@ -4772,8 +4772,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 926,
-     "gz": 392
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
      "raw": 926,
@@ -4804,8 +4804,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 12476,
-     "gz": 3982
+     "raw": 54,
+     "gz": 69
     },
     "lib": {
      "raw": 12476,
@@ -4822,12 +4822,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 22717,
-     "gz": 6388
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
-     "raw": 22717,
-     "gz": 6388
+     "raw": 48,
+     "gz": 66
     }
    }
   },
@@ -4876,8 +4876,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 3202,
-     "gz": 1246
+     "raw": 50,
+     "gz": 67
     },
     "lib": {
      "raw": 3202,
@@ -4920,8 +4920,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 5374,
-     "gz": 1926
+     "raw": 50,
+     "gz": 67
     },
     "lib": {
      "raw": 5374,
@@ -4978,12 +4978,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 40955,
-     "gz": 11038
+     "raw": 44,
+     "gz": 64
     },
     "lib": {
-     "raw": 40955,
-     "gz": 11038
+     "raw": 44,
+     "gz": 64
     }
    }
   },
@@ -4996,12 +4996,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 8298,
-     "gz": 2722
+     "raw": 52,
+     "gz": 67
     },
     "lib": {
-     "raw": 8298,
-     "gz": 2722
+     "raw": 52,
+     "gz": 67
     }
    }
   },
@@ -5014,12 +5014,12 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 21807,
-     "gz": 6889
+     "raw": 40,
+     "gz": 60
     },
     "lib": {
-     "raw": 21807,
-     "gz": 6889
+     "raw": 40,
+     "gz": 60
     }
    },
    "reads": [
@@ -5446,7 +5446,7 @@
    "family": "shared:both",
    "lines": 823,
    "bytes": 41190,
-   "tests": 22,
+   "tests": 23,
    "bundle": {
     "app": {
      "raw": 24407,
@@ -5467,8 +5467,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 10223,
-     "gz": 2436
+     "raw": 51,
+     "gz": 62
     },
     "lib": {
      "raw": 10223,
@@ -5503,8 +5503,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 1926,
-     "gz": 756
+     "raw": 56,
+     "gz": 68
     },
     "lib": {
      "raw": 1926,
@@ -5521,8 +5521,8 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13228,
-     "gz": 4386
+     "raw": 62,
+     "gz": 74
     },
     "lib": {
      "raw": 13228,
@@ -5539,8 +5539,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 25368,
-     "gz": 7057
+     "raw": 66,
+     "gz": 76
     },
     "lib": {
      "raw": 25368,
@@ -5557,8 +5557,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 4097,
-     "gz": 1638
+     "raw": 60,
+     "gz": 73
     },
     "lib": {
      "raw": 4097,
@@ -5575,8 +5575,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 28564,
-     "gz": 8221
+     "raw": 64,
+     "gz": 75
     },
     "lib": {
      "raw": 28564,
@@ -5593,8 +5593,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 15867,
-     "gz": 5283
+     "raw": 60,
+     "gz": 73
     },
     "lib": {
      "raw": 15867,
@@ -5611,8 +5611,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 17172,
-     "gz": 5190
+     "raw": 68,
+     "gz": 77
     },
     "lib": {
      "raw": 17172,
@@ -5797,8 +5797,8 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 7214,
-     "gz": 2434
+     "raw": 65,
+     "gz": 77
     },
     "lib": {
      "raw": 7214,
@@ -5818,12 +5818,12 @@
    "tests": 98,
    "bundle": {
     "app": {
-     "raw": 5338,
-     "gz": 1764
+     "raw": 52,
+     "gz": 68
     },
     "lib": {
-     "raw": 5338,
-     "gz": 1764
+     "raw": 52,
+     "gz": 68
     }
    }
   },
@@ -5836,8 +5836,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8184,
-     "gz": 2488
+     "raw": 50,
+     "gz": 67
     },
     "lib": {
      "raw": 8184,
@@ -5854,8 +5854,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 2189,
-     "gz": 853
+     "raw": 61,
+     "gz": 75
     },
     "lib": {
      "raw": 2189,
@@ -5875,12 +5875,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 5138,
-     "gz": 1903
+     "raw": 46,
+     "gz": 66
     },
     "lib": {
-     "raw": 5138,
-     "gz": 1903
+     "raw": 46,
+     "gz": 66
     }
    }
   },
@@ -5893,8 +5893,8 @@
    "tests": 33,
    "bundle": {
     "app": {
-     "raw": 52390,
-     "gz": 15613
+     "raw": 65,
+     "gz": 77
     },
     "lib": {
      "raw": 52390,
@@ -5985,8 +5985,8 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 7337,
-     "gz": 2400
+     "raw": 56,
+     "gz": 67
     },
     "lib": {
      "raw": 7337,
@@ -6003,8 +6003,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 3171,
-     "gz": 1249
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
      "raw": 3171,
@@ -6043,8 +6043,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 5845,
-     "gz": 1957
+     "raw": 54,
+     "gz": 67
     },
     "lib": {
      "raw": 5845,
@@ -6191,8 +6191,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 15619,
-     "gz": 4445
+     "raw": 56,
+     "gz": 68
     },
     "lib": {
      "raw": 15619,
@@ -6256,15 +6256,15 @@
    "family": "shared:both",
    "lines": 755,
    "bytes": 40676,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
-     "raw": 19961,
-     "gz": 6392
+     "raw": 50,
+     "gz": 67
     },
     "lib": {
-     "raw": 19961,
-     "gz": 6392
+     "raw": 50,
+     "gz": 67
     }
    }
   },
@@ -6381,8 +6381,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 539,
-     "gz": 283
+     "raw": 50,
+     "gz": 67
     },
     "lib": {
      "raw": 539,
@@ -6471,8 +6471,8 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 8334,
-     "gz": 2686
+     "raw": 46,
+     "gz": 64
     },
     "lib": {
      "raw": 8334,
@@ -6525,8 +6525,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10533,
-     "gz": 3785
+     "raw": 54,
+     "gz": 67
     },
     "lib": {
      "raw": 10533,
@@ -6543,12 +6543,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 27563,
-     "gz": 8376
+     "raw": 43,
+     "gz": 58
     },
     "lib": {
-     "raw": 27563,
-     "gz": 8376
+     "raw": 43,
+     "gz": 58
     }
    }
   },
@@ -6615,12 +6615,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 2124,
-     "gz": 802
+     "raw": 48,
+     "gz": 65
     },
     "lib": {
-     "raw": 2124,
-     "gz": 802
+     "raw": 48,
+     "gz": 65
     }
    }
   },
@@ -6669,8 +6669,8 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 15415,
-     "gz": 5028
+     "raw": 48,
+     "gz": 66
     },
     "lib": {
      "raw": 15415,
@@ -6755,8 +6755,8 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 4462,
-     "gz": 1704
+     "raw": 62,
+     "gz": 73
     },
     "lib": {
      "raw": 4462,
@@ -6790,8 +6790,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 3922,
-     "gz": 1464
+     "raw": 50,
+     "gz": 65
     },
     "lib": {
      "raw": 3922,
@@ -7183,8 +7183,8 @@
    "path": "node/build/build-app.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 161,
-   "bytes": 7985,
+   "lines": 172,
+   "bytes": 9021,
    "tests": 4,
    "invocation": "npm:build:app"
   },
@@ -7192,8 +7192,8 @@
    "path": "node/build/build-lib.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 129,
-   "bytes": 6425,
+   "lines": 137,
+   "bytes": 6868,
    "tests": 4,
    "invocation": "npm:build:lib"
   },
@@ -7221,7 +7221,7 @@
    "family": "scripts:node/build",
    "lines": 99,
    "bytes": 5046,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -7356,7 +7356,7 @@
    "family": "scripts:node/build",
    "lines": 19,
    "bytes": 822,
-   "tests": 8,
+   "tests": 9,
    "invocation": "imported"
   },
   {
@@ -7421,6 +7421,15 @@
    "bytes": 4052,
    "tests": 1,
    "invocation": "npm:policy-skills"
+  },
+  {
+   "path": "node/build/registrations.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 235,
+   "bytes": 13997,
+   "tests": 1,
+   "invocation": "imported"
   },
   {
    "path": "node/build/registries-load.mjs",
@@ -7914,7 +7923,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 302,
+   "tests": 303,
    "invocation": "imported"
   },
   {
@@ -10753,6 +10762,7 @@
     "node/build/pages-shots.mjs",
     "node/build/peeves-csv.mjs",
     "node/build/policy-skills.mjs",
+    "node/build/registrations.mjs",
     "node/build/registries-load.mjs",
     "node/build/registries-reach.mjs",
     "node/build/repo-pages-shots.mjs",
@@ -16354,6 +16364,11 @@
   },
   {
    "from": "node/build/build-app.mjs",
+   "to": "node/build/registrations.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/build-app.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
@@ -16365,6 +16380,11 @@
   {
    "from": "node/build/build-lib.mjs",
    "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/build-lib.mjs",
+   "to": "node/build/registrations.mjs",
    "kind": "calls"
   },
   {
@@ -16725,6 +16745,11 @@
   {
    "from": "node/build/policy-skills.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/registrations.mjs",
+   "to": "node/build/bundle-text.mjs",
    "kind": "calls"
   },
   {

@@ -31,6 +31,7 @@
 // commit hook (.githooks/pre-commit) and by node/test/derived-artifacts.test.mjs.
 
 import { bundleText as sourceText, loaderText } from './bundle-text.mjs';
+import { registers, heldBack, manifest } from './registrations.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
@@ -118,9 +119,17 @@ const ghApiSrc = loaderText(buildKit, path.join(libDir, 'gh-api.js'));
 const cache = {};
 for (const rel of files) cache['lib/' + rel] = sourceText(path.join(libDir, rel));
 
-// Same boot order as the whole-library pre-build, over the reached set.
-const extraBoot = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js']
+// Same boot order as the whole-library pre-build, over the reached set, less
+// the Map's and the floor panel's parts, which their host loads on first show.
+const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js']
   .filter(p => reached.has(p));
+const reads = new Map(files.map(rel => [rel, registers(cache['lib/' + rel])]));
+const extraBoot = booted.filter(p => !reads.get(p).part);
+// What this page loads at start: gh-boot.js's manifest, the boot above, and the
+// page's own chain. Of those, the ones that only register are held back.
+const chain = [...pageSrc.matchAll(/^\s*await gh\.load\('([^']+)'\);/gm)].map(m => m[1]);
+const started = [...new Set([...manifest(cache['lib/gh-boot.js']), ...extraBoot, ...chain])].filter(p => reached.has(p));
+const defer = heldBack(started, reads);
 
 const header = `// dist/app.js — the Web Tools app's pre-build: the part of lib/ the app can
 // reach (${files.length} of ${allJs.length - 1} files), frozen into one self-booting artifact by
@@ -135,7 +144,7 @@ const header = `// dist/app.js — the Web Tools app's pre-build: the part of li
 
 `;
 
-const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true });
+const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true, defer });
 const outPath = path.join(repoRoot, OUT);
 
 if (process.argv.includes('--check')) {
@@ -156,5 +165,7 @@ const kb = (Buffer.byteLength(out) / 1024).toFixed(0);
 console.log('build:app — the app pre-build');
 console.log(`  reached ${files.length} of ${allJs.length - 1} lib files (${components.length} components); not reached (${skipped.length}):`);
 for (const rel of skipped) console.log(`    lib/${rel}${LAZY.has(rel) ? '   (lazy: loads on first use)' : ''}`);
+console.log(`  loaded at start: ${started.length} files, ${Object.keys(defer).length} of them held back until used; ${booted.length - extraBoot.length} parts left to their host; run at once:`);
+for (const rel of started) if (!defer['lib/' + rel]) console.log(`    lib/${rel}   (line ${reads.get(rel).line}: ${reads.get(rel).why})`);
 if (unknownNames.size) console.log(`  x-data names with no component file (inline or foreign): ${[...unknownNames].sort().join(', ')}`);
 console.log(`  -> ${OUT}  (${kb}k)`);

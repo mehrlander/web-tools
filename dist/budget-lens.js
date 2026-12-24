@@ -226,29 +226,36 @@ class GH {
         text = file.text;
       }
 
-
-
-
-
-
-
-      const scopedGh = new Proxy(this, {
-        get: (target, prop) => {
-          if (prop === 'load') {
-            return (p, opts) => target.load.call(target, p, { ...opts, by: path });
-          }
-          return target[prop];
-        }
-      });
-
-
-
-
-      await new Function('gh', text + '\n//# sourceURL=' + sourceName(path.startsWith('http') ? path : this.loadBase + path))(scopedGh);
+      await this.run(path, text);
     } finally {
       C._loading -= 1;
       C._loadQuietAt = Date.now();
     }
+  }
+
+
+
+
+  run(path, text) {
+
+
+
+
+
+
+    const scopedGh = new Proxy(this, {
+      get: (target, prop) => {
+        if (prop === 'load') {
+          return (p, opts) => target.load.call(target, p, { ...opts, by: path });
+        }
+        return target[prop];
+      }
+    });
+
+
+
+
+    return new Function('gh', text + '\n//# sourceURL=' + sourceName(path.startsWith('http') ? path : this.loadBase + path))(scopedGh);
   }
 
 

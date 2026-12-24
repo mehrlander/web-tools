@@ -21,6 +21,7 @@
 // pre-build rule in docs/commit-rules.csv keeps it in sync.
 
 import { bundleText as sourceText, loaderText } from './bundle-text.mjs';
+import { registers, heldBack, manifest } from './registrations.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
@@ -61,7 +62,16 @@ for (const rel of allJs) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 // the other, and a page's own gh.load chain runs AFTER this import, so a
 // component that read a stage link during init would find them undefined.
 const components = allJs.filter(p => p.startsWith('alpineComponents/'));
-const extraBoot = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
+//
+// Of these, a file that only registers is held back until something it
+// registers is asked for (registrations.mjs, lib/build.js `defer`), and the
+// Map's and the floor panel's parts are left to their host, which loads each on
+// first show.
+const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
+const bootKits = manifest(cache['lib/gh-boot.js']);
+const reads = new Map([...bootKits, ...booted].map(rel => [rel, registers(cache['lib/' + rel])]));
+const extraBoot = booted.filter(p => !reads.get(p).part);
+const defer = heldBack([...bootKits, ...extraBoot], reads);
 
 const header = `// dist/web-tools.js — the pre-build: the whole web-tools lib/ frozen into one
 // self-booting, offline artifact (the gh-api.js loader + an inlined source cache
@@ -76,15 +86,13 @@ const header = `// dist/web-tools.js — the pre-build: the whole web-tools lib/
 
 `;
 
-const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true });
+const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true, defer });
 
 const distDir = path.join(repoRoot, 'dist');
 // Budget Lens owns registration order and starts Alpine after its own
 // scripts are ready. Cache its startup modules without executing them here.
-const boot = cache['lib/gh-boot.js'].match(/const BOOT = \[([\s\S]*?)\n\];/);
-if (!boot) throw new Error('Cannot locate the shared BOOT manifest');
 const lens = [
-  'gh-boot.js', ...Array.from(boot[1].matchAll(/\{\s*path: '([^']+)'/g), m => m[1]),
+  'gh-boot.js', ...bootKits,
   'kits/dock-split.js', 'kits/drag-splitter.js', 'kits/swipe-deck.js',
   'kits/linked-swiper.js', 'kits/title-tip.js', 'kits/panel-tip.js',
   'kits/list-facets.js', 'kits/pill-drag.js', 'alpineComponents/app-switch.js',
@@ -124,5 +132,5 @@ const kb = (Buffer.byteLength(out) / 1024).toFixed(0);
 console.log('build:lib — the pre-build');
 console.log(`  cached lib/ files (${allJs.length}):`);
 for (const rel of allJs) console.log(`    lib/${rel}`);
-console.log(`  auto-boot: gh-boot.js + ${components.length} components + alpine-bundle.js`);
+console.log(`  auto-boot: gh-boot.js + ${components.length} components + alpine-bundle.js, ${Object.keys(defer).length} files held back until used`);
 console.log(`  -> dist/web-tools.js  (${kb}k)`);
