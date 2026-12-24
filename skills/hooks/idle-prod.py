@@ -245,7 +245,8 @@ RECAP_TEXT = "\n".join((
     "   - **What happened:** what was done and found since that prompt, for a reader who saw none of it. Leave "
     "out tool calls, and messages that changed nothing.",
     "   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the "
-    "glyph of the closing state that fits. Where the item waits on the owner, the bullet is the question. Link "
+    "glyph of the closing state that fits, then a bold lead of one to three words that names the item's topic and "
+    "ends in a colon. Where the item waits on the owner, the rest of the bullet is the question. Link "
     "each document the bullet names where it names it. Where pages bear on the question, close the bullet with a "
     "walkthrough \U0001f441\ufe0f\u200d\U0001f5e8\ufe0f of them. List first any item the owner called a hot "
     "ticket, meaning one to carry through without further questions, with the choices made on it.",
@@ -312,7 +313,8 @@ SECOND = "\n".join((
     "Idle prod, second of two, and the last. The owner has not written since the first. This "
     "turn is automatic.",
     "1. Write a recap for a reader coming back cold: how the session started and where to pick up. "
-    "Give each decision that waits on the owner one bullet: the question. Link each document the "
+    "Give each decision that waits on the owner one bullet: a bold lead of one to three words that names its "
+    "topic and ends in a colon, then the question. Link each document the "
     "bullet names where it names it. Close the bullet with a walkthrough \U0001f441\ufe0f\u200d\U0001f5e8\ufe0f of the pages that bear "
     "on the question, even when that is one page; its intro says what the pages are.",
     "2. Close the session out: write a pick-up point wherever one is missing, such as an open "
