@@ -13,9 +13,9 @@
 // the first time it opens on a view that holds no model.
 //
 // The source is each view's own declaration, written beside its code where the
-// view calls declareView (lib/kits/view-declarations.js):
+// view calls ViewDeclarations.declare (lib/kits/view-declarations.js):
 //
-//   window.__shell?.declareView?.('tasks', { model: /* view-model */ {
+//   window.ViewDeclarations?.declare?.('tasks', { model: /* view-model */ {
 //     row: 'One tracker task.', key: 'tracker and task id',
 //     sources: [{ source: 'owner/repo:path', kind: 'file', role: 'base' }],
 //   } /* /view-model */ });
@@ -66,7 +66,7 @@ export const stripModels = (src) => {
   }
   return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, '');
 };
-const CALL = /declareView\?\.\(\s*'([\w-]+)'\s*,\s*\{\s*model:\s*$/;
+const CALL = /ViewDeclarations\?\.declare\?\.\(\s*'([\w-]+)'\s*,\s*\{\s*model:\s*$/;
 
 const walk = (root, dir) => readdirSync(path.join(root, dir)).flatMap(n => {
   const rel = dir + '/' + n;
@@ -84,7 +84,7 @@ export function readDeclarations(src, file) {
     const b = src.indexOf(CLOSE, a);
     if (b < 0) throw new Error(`${file}: a ${OPEN} has no ${CLOSE}`);
     const head = src.slice(Math.max(0, a - 200), a).match(CALL);
-    if (!head) throw new Error(`${file}: a view-model literal does not follow declareView?.('<id>', { model:`);
+    if (!head) throw new Error(`${file}: a view-model literal does not follow ViewDeclarations?.declare?.('<id>', { model:`);
     let m;
     // eslint-disable-next-line no-new-func
     try { m = new Function('return (' + src.slice(a + OPEN.length, b) + ')')(); }
