@@ -2127,17 +2127,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1360,
-   "bytes": 96000,
+   "lines": 1449,
+   "bytes": 103143,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 98756,
-     "gz": 25484
+     "raw": 106074,
+     "gz": 27557
     },
     "lib": {
-     "raw": 98756,
-     "gz": 25484
+     "raw": 106074,
+     "gz": 27557
     }
    },
    "reads": [
@@ -2823,7 +2823,7 @@
    "family": "alpineComponents/tools",
    "lines": 411,
    "bytes": 26248,
-   "tests": 98,
+   "tests": 99,
    "bundle": {
     "app": {
      "raw": 25992,
@@ -3047,17 +3047,17 @@
    "path": "lib/gh-fetch.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 715,
-   "bytes": 35859,
+   "lines": 730,
+   "bytes": 36705,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 36660,
-     "gz": 12103
+     "raw": 37521,
+     "gz": 12338
     },
     "lib": {
-     "raw": 36660,
-     "gz": 12103
+     "raw": 37521,
+     "gz": 12338
     }
    }
   },
@@ -3629,7 +3629,7 @@
    "family": "shared:both",
    "lines": 68,
    "bytes": 2953,
-   "tests": 73,
+   "tests": 74,
    "bundle": {
     "app": {
      "raw": 3068,
@@ -5820,7 +5820,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 98,
+   "tests": 99,
    "bundle": {
     "app": {
      "raw": 15221,
@@ -6756,7 +6756,7 @@
    "family": "shared:app",
    "lines": 135,
    "bytes": 7631,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 7813,
@@ -6955,7 +6955,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 92,
+   "tests": 93,
    "bundle": {
     "app": {
      "raw": 10654,
