@@ -18,6 +18,10 @@ A record:
     n         its number, never reused and unchanged by a redraft
     title, why, created, updated, sessions, drafted, condition, spot,
               placements, links, note: as in `matter/1` (matters.py)
+    animal    one animal emoji, its mark in a reply and in the app, given when
+              it is filed and no other open proposition's. It keeps it once it
+              is closed, when another may take it. Absent where every animal
+              was taken, and on one closed before animals were given
     pairs     what it does, the main one first: prescriptive or descriptive,
               a hyphen, then new, correct or clarify
     status    open | released | dropped
@@ -37,7 +41,8 @@ its `decisions`. A line on an earlier draft decides nothing: lines() leaves it
 out, and a line naming neither.
 
 holds() and matter() give a proposition in the shapes doc-hold.py and the
-views were written for.
+views were written for. tags() and caption() give its mention in a reply,
+which python/cite.py prints; neither is stored.
 """
 import json
 import re
@@ -47,6 +52,24 @@ STATUSES = ("open", "released", "dropped")
 DOC_STATUSES = ("held", "released", "closed")
 PAIRS = tuple(f"{a}-{b}" for a in ("prescriptive", "descriptive") for b in ("new", "correct", "clarify"))
 IDS = "ids.json"
+# The animals a proposition is given, in the order they are given, neighbours
+# unlike each other. Each is told from the rest at the size of a line of text,
+# so of two that look alike, as 🐳 and 🐋 do, one is here. Left
+# out: 🐸, which is Bashō's, and 🪶, which is Petrarch's. No cast member,
+# standing session, program, agent or reply convention may use one of these;
+# node/test/proposition-caption.test.mjs checks that.
+ANIMALS = tuple(
+    "🦉🐢🦊🐙🦋🐘🦜🐝🐼🦀🦒🐍🐧🐌🦁🐳🦩🐞🐨🦕"
+    "🦆🦓🐡🐮🦎🐵🦚🐜🐷🐬🦥🐤🐊🐰🦑🐪🦢🐛🐯🦔"
+    "🦈🐴🦃🦏🐠🐻🦅🦂🦘🐶🐲🦭🐔🦛🦐🐱🦤🪲🦌🦄"
+    "🦇🦖🐹🐆🐦🦙🐗🦨🐑🦝🦍🦦🐀🦬")
+# What an `animal` may be: one emoji from Unicode's animals. Wider than ANIMALS,
+# so an animal taken off that list leaves its proposition valid.
+ANIMAL = re.compile("[\U0001F400-\U0001F43C\U0001F43F\U0001F980-\U0001F9A9\U0001F9AB-\U0001F9AD\U0001FAB0-\U0001FAB3\U0001FABC\U0001FABF]")
+# The net words, over a proposition's documents, from which it is tagged `cut`
+# and `bulk`. Not yet confirmed by the owner (2026-12-24).
+CUT_WORDS = 20
+BULK_WORDS = 250
 NOT_DOC = ("schema", "id", "matters", "proposition")
 MATTER_KEYS = ("title", "why", "status", "created", "updated", "sessions", "drafted", "links", "condition", "spot",
                "placements", "note", "pairs")
@@ -106,7 +129,7 @@ def matter(p):
     needs = [str(x["proposition"]) for x in p.get("needs") or [] if "proposition" in x]
     if needs:
         m["needs"] = needs
-    m["proposition"] = {"n": p["n"]}
+    m["proposition"] = {"n": p["n"], **({"animal": p["animal"]} if p.get("animal") else {})}
     return m
 
 
@@ -138,6 +161,85 @@ def next_number(props, ids):
     for v in ids.values():
         used += v if isinstance(v, list) else [v]
     return max(used) + 1
+
+
+def free_animal(props):
+    """The animal the next proposition gets: the first of ANIMALS none of
+    `props` has had, else the one whose proposition closed longest ago; None
+    when every animal is an open one's. A record is still filed then, and
+    `doc-hold.py matter animals` gives it one once some have closed."""
+    last = {}
+    for p in props:
+        if p.get("animal"):
+            until = "~" if p.get("status") == "open" else str((p.get("closed") or {}).get("at") or "")
+            last[p["animal"]] = max(last.get(p["animal"], ""), until)
+    free = [a for a in ANIMALS if last.get(a) != "~"]
+    return min(free, key=lambda a: last.get(a, "")) if free else None
+
+
+def start(n, props, now, title, why, **more):
+    """A new open proposition numbered `n`, with an animal none of the open
+    ones among `props` has."""
+    animal = free_animal(props)
+    return {"schema": SCHEMA, "n": n, **({"animal": animal} if animal else {}), "title": title.strip(), "why": why.strip(),
+            "pairs": [], "status": "open", "created": now, "updated": now, "sessions": [], "documents": [], **more}
+
+
+def shared_animals(props):
+    """The animals more than one open proposition has, as error strings."""
+    by = {}
+    for p in props:
+        if p.get("status") == "open" and p.get("animal"):
+            by.setdefault(p["animal"], []).append(p["n"])
+    return [f"{a} is the animal of open propositions {', '.join(map(str, sorted(ns)))}" for a, ns in by.items() if len(ns) > 1]
+
+
+# ── Its mention in a reply ───────────────────────────────────────────────
+
+def side_text(v):
+    """One side of an edit as text: an edit to a list entry holds
+    {text, note} where a document's edit holds a string."""
+    if isinstance(v, dict):
+        return "\n".join(str(v[k]) for k in ("text", "note") if v.get(k))
+    return str(v or "")
+
+
+def standing_documents(p):
+    """The documents that count toward a mention: those held or released; on
+    a proposition with neither, those it proposed when it was dropped. An
+    entry replaced by or moved to another is never one."""
+    docs = p.get("documents") or []
+    return [d for d in docs if d.get("status") != "closed"] or [
+        d for d in docs if (d.get("closed") or {}).get("decision") not in ("Replaced", "Moved")]
+
+
+def net_words(p):
+    """The words its documents add less the words they remove."""
+    n = 0
+    for d in standing_documents(p):
+        for e in [{"to": d.get("content")}] if d.get("new") else d.get("edits") or []:
+            n += len(side_text(e.get("to")).split()) - len(side_text(e.get("from")).split())
+    return n
+
+
+def tags(p):
+    """The words that say what kind of change it is, in order: `policy` where
+    a category is prescriptive, `new` and `fix` for the actions new and
+    correct, then `cut` or `bulk` by its net words."""
+    axes = {k.split("-")[0] for k in p.get("pairs") or []}
+    acts = {k.split("-")[1] for k in p.get("pairs") or []}
+    net = net_words(p)
+    return [t for t, on in (("policy", "prescriptive" in axes), ("new", "new" in acts), ("fix", "correct" in acts),
+                            ("cut", net <= -CUT_WORDS), ("bulk", net >= BULK_WORDS)) if on]
+
+
+def caption(p, url, documents_url, mark):
+    """The one Markdown caption for a proposition: its animal (`mark` where it
+    has none) as the link to it, its title in italics, its document count as
+    a link, and its tags."""
+    safe = "".join(x if x.startswith("`") else re.sub(r"([\\*_\[\]<])", r"\\\1", x) for x in re.split(r"(`[^`]*`)", p["title"]))
+    count = len({d.get("file") for d in standing_documents(p)})
+    return " ".join([f"[{p.get('animal') or mark}]({url})", f"*{safe}*", f"[📄{count}]({documents_url})", *(f"`{t}`" for t in tags(p))])
 
 
 def point(ids, old, ns):
@@ -214,6 +316,8 @@ def errors(p, matter_errors, hold_errors):
         errs.append(f"schema must be {SCHEMA}")
     if not number(p.get("n")):
         return errs + ["n is a whole number from 1"]
+    if "animal" in p and not (isinstance(p["animal"], str) and ANIMAL.fullmatch(p["animal"])):
+        errs.append("animal is one animal emoji")
     pairs = p.get("pairs")
     if not isinstance(pairs, list) or any(x not in PAIRS for x in pairs) or len(set(pairs)) != len(pairs):
         errs.append(f"pairs is a list from {', '.join(PAIRS)}, each once, the main one first")

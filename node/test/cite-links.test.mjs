@@ -100,7 +100,9 @@ test('every glyph the CONVERSATION.md Glyphs line names has a row with a templat
 });
 
 test('cite.py prints each kind\'s template filled from its example', () => {
-  for (const r of rows) {
+  // A proposition's caption is made from its record, not from its row alone:
+  // node/test/proposition-caption.test.mjs.
+  for (const r of rows.filter((x) => x.kind !== 'proposition')) {
     const fields = fieldsOf(r, r.example);
     const url = fill(r.template, fields);
     const text = r.text ? fill(r.text, fields) : r.glyph;
