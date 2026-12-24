@@ -341,6 +341,18 @@ test('a --filter=blob:none store clone lists and holds without fetching blobs ou
   } finally { s.done(); }
 });
 
+test('stats reads an edit to a list entry as its text and note', () => {
+  const box = mkdtempSync(join(tmpdir(), 'doc-hold-entry-'));
+  try {
+    const p = join(box, 'r.json');
+    writeFileSync(p, JSON.stringify({ schema: 'doc-release/1', id: 'aaaa0000-entry', status: 'held', file: 'acme/widget:lists/peeves.json',
+      edits: [{ item: 'P39', from: { text: 'Check-ins', note: 'Timed ones.' }, to: { text: 'Check-ins', note: 'None.' } }] }));
+    const r = spawnSync('python3', [SCRIPT, 'stats', p], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /\| E1 None\..*\| 2 \| 1 \| -1 \|/);
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
 test('stats counts words removed, added and net per edit, by matter, with the document length', () => {
   const box = mkdtempSync(join(tmpdir(), 'doc-hold-stats-'));
   try {

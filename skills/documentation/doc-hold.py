@@ -1234,11 +1234,19 @@ def cmd_patch(argv, store_dir):
     sys.stdout.write(last["patch"] if last["patch"].endswith("\n") else last["patch"] + "\n")
 
 
+def side_text(v):
+    """One side of an edit as text: an edit to a list entry holds
+    {text, note} where a document's edit holds a string."""
+    if isinstance(v, dict):
+        return "\n".join(str(v[k]) for k in ("text", "note") if v.get(k))
+    return str(v or "")
+
+
 def word_counts(old, new):
     """Words removed and added between two texts. A word is a run of
     non-space characters; a replaced word counts once on each side."""
     import difflib
-    a, b = str(old or "").split(), str(new or "").split()
+    a, b = side_text(old).split(), side_text(new).split()
     removed = added = 0
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if op in ("delete", "replace"):
@@ -1264,7 +1272,7 @@ def release_stats(r, doc_text=None):
     for k, e in enumerate(r.get("edits") or [], 1):
         rem, add = word_counts(e.get("from"), e.get("to"))
         rows.append({"edit": k, "matters": covers.get(k, []), "removed": rem, "added": add, "net": add - rem,
-                     "from": e.get("from") or "", "to": e.get("to") or ""})
+                     "from": side_text(e.get("from")), "to": side_text(e.get("to"))})
     out = {"id": r.get("id"), "file": r.get("file"), "edits": rows,
            "removed": sum(x["removed"] for x in rows), "added": sum(x["added"] for x in rows)}
     out["net"] = out["added"] - out["removed"]

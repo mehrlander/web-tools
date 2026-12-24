@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11389502,
-   "gz": 3312637,
+   "raw": 11389744,
+   "gz": 3312726,
    "files": 228,
-   "cached": 11341483,
+   "cached": 11341725,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12627709,
-   "gz": 3705339,
+   "raw": 12627951,
+   "gz": 3705429,
    "files": 269,
-   "cached": 12578940,
+   "cached": 12579182,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4713260,
-    "gz": 1515032,
+    "raw": 4713502,
+    "gz": 1515153,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4660956,
-    "gz": 1498040,
+    "raw": 4661198,
+    "gz": 1498161,
     "files": 109
    }
   },
@@ -520,8 +520,8 @@
    "tests": 3,
    "boot": "prebuild",
    "reach": {
-    "raw": 1876963,
-    "gz": 622400,
+    "raw": 1877205,
+    "gz": 622521,
     "files": 50
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5679793,
-    "gz": 1822115,
+    "raw": 5680035,
+    "gz": 1822236,
     "files": 130
    },
    "routes": [
@@ -6014,17 +6014,17 @@
    "path": "lib/kits/word-counts.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 79,
-   "bytes": 3589,
+   "lines": 82,
+   "bytes": 3827,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 3701,
-     "gz": 1474
+     "raw": 3943,
+     "gz": 1595
     },
     "lib": {
-     "raw": 3701,
-     "gz": 1474
+     "raw": 3943,
+     "gz": 1595
     }
    }
   },
@@ -15969,8 +15969,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11334087,
-    "gz": 3420246,
+    "raw": 11334329,
+    "gz": 3420367,
     "files": 227
    }
   },
