@@ -79,7 +79,7 @@ export default async function (page, { repoRoot }) {
   });
   let limit = 0;
   for (const start = Date.now(); !(limit = await bar()) && Date.now() - start < 15000;) await page.waitForTimeout(100);
-  if (!limit) throw new Error('map-openers-measure: the floor panel's header ([data-fab-bottom-head]) did not draw, so there is no limit to measure against');
+  if (!limit) throw new Error("map-openers-measure: the floor panel's header ([data-fab-bottom-head]) did not draw, so there is no limit to measure against");
   const missing = [], past = [], skipped = [];
   for (const tab of tabs) {
     const id = reg.get(tab) || '';
