@@ -450,3 +450,17 @@ test('close moves the call and its answers into closed/, and the store still rea
   assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
   assert.ok(run(dir, ['answers', id]).stdout.length > 0, 'answers still reads a closed call');
 });
+
+test('consultation alone and a request alongside an owner decision', () => {
+  const call = { session: '0123abcd', slug: 'review', kind: 'decision', question: 'Where should the work go?',
+    brief: 'Two inquiries overlap.', purpose: 'consultation', related_inquiries: ['one-abc123', 'two-def456'],
+    consultation: { request: 'Review the split', invitees: [{ to: 'Code', question: 'Which boundaries?' }] } };
+  verdicts([
+    ['consultation only', call, null],
+    ['decision with consultation', { ...call, purpose: 'decision', recommend: 'Separate' }, null],
+    ['missing request', { ...call, consultation: {} }, 'consultation needs a request'],
+    ['empty invitation', { ...call, consultation: { request: 'Check', invitees: [{}] } }, 'invitees'],
+    ['bad inquiry', { ...call, related_inquiries: ['bad'] }, 'related_inquiries'],
+    ['accidental answer', { ...call, options: ['Yes', 'No'] }, 'no answer options'],
+  ]);
+});
