@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11389502,
-   "gz": 3312637,
+   "raw": 11390279,
+   "gz": 3312869,
    "files": 228,
-   "cached": 11341483,
+   "cached": 11342260,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12627709,
-   "gz": 3705339,
+   "raw": 12628486,
+   "gz": 3705595,
    "files": 269,
-   "cached": 12578940,
+   "cached": 12579717,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4713260,
-    "gz": 1515032,
+    "raw": 4714037,
+    "gz": 1515268,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4660956,
-    "gz": 1498040,
+    "raw": 4661733,
+    "gz": 1498276,
     "files": 109
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5679793,
-    "gz": 1822115,
+    "raw": 5680570,
+    "gz": 1822351,
     "files": 130
    },
    "routes": [
@@ -1506,17 +1506,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 16137,
-   "bytes": 1018595,
+   "lines": 16139,
+   "bytes": 1018870,
    "tests": 63,
    "bundle": {
     "app": {
-     "raw": 1041343,
-     "gz": 288776
+     "raw": 1041628,
+     "gz": 288840
     },
     "lib": {
-     "raw": 1041343,
-     "gz": 288776
+     "raw": 1041628,
+     "gz": 288840
     }
    },
    "reads": [
@@ -1689,17 +1689,17 @@
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 136,
-   "bytes": 9823,
+   "lines": 141,
+   "bytes": 10308,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 10103,
-     "gz": 3614
+     "raw": 10595,
+     "gz": 3786
     },
     "lib": {
-     "raw": 10103,
-     "gz": 3614
+     "raw": 10595,
+     "gz": 3786
     }
    },
    "reads": [
@@ -15969,8 +15969,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11334087,
-    "gz": 3420246,
+    "raw": 11334864,
+    "gz": 3420482,
     "files": 227
    }
   },
