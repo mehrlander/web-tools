@@ -21,9 +21,9 @@ import { scan, findings, loadFamily } from '../build/action-icons.mjs';
 
 const KNOWN = [
   ["app/index.html", "ph-arrow-square-out", "other-action", "Open in the viewer"],
-  ["lib/alpineComponents/fab.js", "ph-x", "other-action", "'Go to ' + (defaultBranch || 'main')"],
-  ["lib/alpineComponents/fab.js", "ph-link-simple", "retired", "Copy a link that points at this component"],
-  ["lib/alpineComponents/fab.js", "ph-arrow-clockwise", "retired", "Hard refresh"],
+  ["lib/kits/fab-refs.js", "ph-x", "other-action", "'Go to ' + (defaultBranch || 'main')"],
+  ["lib/kits/fab-inspect.js", "ph-link-simple", "retired", "Copy a link that points at this component"],
+  ["lib/kits/fab-guide.js", "ph-arrow-clockwise", "retired", "Hard refresh"],
   ["lib/alpineComponents/here-view.js", "ph-arrows-out-simple", "retired", "Swipe through these, full screen"],
   ["lib/alpineComponents/idea-board.js", "ph-arrows-out", "other-action", "Expand"],
   ["lib/alpineComponents/map-aims.js", "ph-clipboard-text", "other-action", "Copy as Markdown"],

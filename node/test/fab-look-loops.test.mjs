@@ -1,6 +1,6 @@
 // While a walkthrough is open, the fab follows the look kit's dock and the
 // launcher's slot every frame (_liftDocks, _lookWatch's follow in
-// lib/alpineComponents/fab.js). Those loops keep the elements they read per
+// lib/kits/fab-dock.js). Those loops keep the elements they read per
 // document (_lookEl) and search the document again only once a kept element
 // has left it: a search of the whole document every frame was most of an
 // open walkthrough's idle cost (web-tools-private inquiry app-loading-gs1bxg,

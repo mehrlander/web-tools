@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { fabSource } from './fab-source.mjs';
 
 // An independent CSV reader, not the loader under node/build/: this file is a
 // gate on what those files hold, so borrowing the parser it checks against
@@ -192,11 +193,11 @@ test('a mechanism\'s scan cells fit in eight words each', () => {
 // five strings in routes.json until 2026-09-22, extended with the estate's own
 // objects once the FAB needed to caption them. Three things key into it and
 // are held here: routes-kinds.subject and showing-mechanisms.subject by key,
-// and fab.js's SUBJECT_ICON literal, which carries the glyph column into a
+// and kits/fab-drawer.js's SUBJECT_ICON literal, which carries the glyph column into a
 // component that mounts on any page and cannot fetch the registry each time.
 manifest.subjects = parseCsv(read('subjects.csv'));
 const subjectKeys = new Set(manifest.subjects.map(t => t.key));
-const fabSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
+const fabSrc = fabSource();
 
 test('subjects table: fields, and one row per type', () => {
   assert.ok(manifest.subjects.length >= 9, 'suspiciously few subject types');
@@ -225,10 +226,10 @@ test('the authored-label tip kinds are the subjects table, verbatim', () => {
 
 test('the FAB glyph literal and the repo-view list are the registries, verbatim', () => {
   const block = fabSrc.match(/const SUBJECT_ICON = \{([\s\S]*?)\};/);
-  assert.ok(block, 'SUBJECT_ICON literal not found in lib/alpineComponents/fab.js');
+  assert.ok(block, 'SUBJECT_ICON literal not found in lib/kits/fab-drawer.js');
   const icons = Object.fromEntries([...block[1].matchAll(/'?([\w-]+)'?:\s*'([^']+)'/g)].map(m => [m[1], m[2]]));
   const fromTable = Object.fromEntries(manifest.subjects.map(t => [t.key, t.icon]));
-  assert.deepEqual(icons, fromTable, 'fab.js SUBJECT_ICON and docs/subjects.csv icon have drifted; the CSV is the owner');
+  assert.deepEqual(icons, fromTable, 'fab-drawer.js SUBJECT_ICON and docs/subjects.csv icon have drifted; the CSV is the owner');
 
   const views = fabSrc.match(/const REPO_VIEWS = \[([^\]]*)\];/);
   assert.ok(views, 'REPO_VIEWS literal not found');

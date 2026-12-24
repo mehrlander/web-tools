@@ -2791,7 +2791,7 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
 const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new', files: 'search' };
-// `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
+// `&floor.at=` names the row a reload left from (kits/fab-links.js _floorCarry): read
 // once on arrival, then taken out of the address.
 // ?view=traffic, the retired Activity Traffic pane, names the Traffic page
 // when the address names no floor of its own (parseUrl opens State under it).
@@ -3238,7 +3238,7 @@ function app(){ searchViewRedirect(); return {
               'pages/pages.csv'],
   // ── The New badge (inquiry new-badge-k5o3y2, question 7) ───────────────
   // The header's sparkle counts the floor panel's New page rows, one per
-  // change, not yet marked reviewed (fab.js, pagesUnreviewed) and opens that
+  // change, not yet marked reviewed (kits/fab-new.js, pagesUnreviewed) and opens that
   // page. The rows
   // and the review store are the FAB's; this reads them once the FAB is up
   // (newFabReady, read first so the count tracks the FAB's state) and asks it
@@ -8611,7 +8611,7 @@ function app(){ searchViewRedirect(); return {
   // file above it by its kind, and sends to a declared inbox. The Stage view
   // (?view=stage) stays as the bench, for what the page does not do: compare,
   // notes, conversions, a git change and a typed destination; the page's
-  // "Stage view" button (fab.js, stageOpenView) opens it. A framed copy
+  // "Stage view" button (kits/fab-stage.js, stageOpenView) opens it. A framed copy
   // of the app, or one whose launcher has not mounted, opens the view.
   stageFloor(added = []){
     const fab = framedWindow() ? null : this._fabData();
@@ -9026,10 +9026,10 @@ function app(){ searchViewRedirect(); return {
   // 'go' would take) and what the estate holds for it (dropLookup), and the
   // card's buttons come back here
   // through takeDropped. 'page:<id>' hands the link to the page that
-  // declared that button (fab.js, deliverDrop). Both read the drop before
+  // declared that button (kits/fab-drop.js, deliverDrop). Both read the drop before
   // any await, since a DataTransfer empties once its event ends. `floor`,
   // set for a drop on the FAB, lands what stages on the floor panel's Stage
-  // page (fab.js, showStaged) and leaves the view where it is.
+  // page (kits/fab-stage.js, showStaged) and leaves the view where it is.
   async takeAppDrop(dt, how = 'go', { floor = false } = {}){
     if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }
     if (how === 'info' || how.startsWith('page:')) {
@@ -9299,7 +9299,7 @@ function app(){ searchViewRedirect(); return {
   },
   // A LINK HANDED IN FROM OFF THE APP: `#go=<link>`, the whole fragment,
   // percent-encoded. The FAB on a page outside the app mints it for a link
-  // dropped on its Go ear (fab.js, takeLinkDrop), so the link meets the same
+  // dropped on its Go ear (kits/fab-drop.js, takeLinkDrop), so the link meets the same
   // rules a drop here does (takeDropped): a Web Tools link opens, anything
   // else stages on the floor panel. `#info=<link>` opens the reception card
   // for the link instead, as a drop on the launcher's disc does, so a link or
@@ -9331,7 +9331,7 @@ function app(){ searchViewRedirect(); return {
     return { types: ['text/uri-list', 'text/plain'], files: [], items: [],
       getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
   },
-  // The reception card's actions (fab.js, dropCardDo): the drop
+  // The reception card's actions (kits/fab-drop.js, dropCardDo): the drop
   // it holds, read at release, taken as a drop on that ear would have been,
   // so what stages lands on the floor panel's Stage page.
   async takeDropped({ uri = '', text = '' } = {}, how = 'go'){
@@ -9346,7 +9346,7 @@ function app(){ searchViewRedirect(); return {
     return false;
   },
   // WHAT THE ESTATE HOLDS FOR A DROPPED LINK, for the reception card
-  // (fab.js, receiveDrop, which documents the answer's shape). The route is
+  // (kits/fab-drop.js, receiveDrop, which documents the answer's shape). The route is
   // resolve()'s and the reading describe()'s for the same text. A session
   // is looked up in the sessions cache; a branch among the names the
   // activity cache lists for its repo. Other kinds have no lookup that
@@ -10672,7 +10672,7 @@ function app(){ searchViewRedirect(); return {
   //   title, icon         the dock header's name and glyph
   //   mount(host)         builds the body into host; false while not ready
   //
-  // Recent is the row. Its body is fab.js's PAGES_BODY, bound to the
+  // Recent is the row. Its body is kits/fab-new.js's PAGES_BODY, bound to the
   // launcher's state, so the dock and the launcher's New page read the same
   // rows. It opens by its address, ?dock=recent. The Front row retired on
   // 2026-12-17 for the Sessions view's Gemini tab, and ?dock=front opens that
@@ -10701,7 +10701,7 @@ function app(){ searchViewRedirect(); return {
   _dockWide: false,
   _dockRoom: false,
   DOCKS: {
-    // The FAB's New page, one row per page (fab.js PAGES_BODY). Its key
+    // The FAB's New page, one row per page (kits/fab-new.js PAGES_BODY). Its key
     // stays `recent`, the Renders page's, so a ?dock=recent address made
     // before the two pages merged still opens it.
     recent: {
@@ -10989,7 +10989,7 @@ function app(){ searchViewRedirect(); return {
   //                      so a pad is never under the risen panel; shut
   //                      during a tab drag, the footer's top
   //   _fabKeep           [{ l, t, r, b }]: the boxes the FAB's disc and ears
-  //                      take, as when lit (fab.js, dropKeeps), about the
+  //                      take, as when lit (kits/fab-drop.js, dropKeeps), about the
   //                      viewport's centre when the launcher glides there for
   //                      this drag (its dropShift), else about the disc where
   //                      it stands. Empty where no FAB shows.

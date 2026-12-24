@@ -103,3 +103,11 @@ test('outputHref builds in-app links for HTML and JSON entries and empty string 
   });
   assert.equal(mdHref, '');
 });
+
+test('normalizeManifest leaves out artifacts that name no path', () => {
+  const raw = JSON.stringify({ schema: 'skill-output/1', entry: 'index.html', artifacts: [
+    { path: 'index.html', label: 'Page' }, { path: '/data/rows.json' }, { path: '' }, { path: 7 }, { label: 'no path' }, null,
+  ] });
+  const m = SO.normalizeManifest(raw, { skill: 'show-diff', folder: '2026-12-18-sample' });
+  assert.deepEqual(Array.from(m.artifacts, a => a.path), ['index.html', 'data/rows.json']);
+});

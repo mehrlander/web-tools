@@ -36,7 +36,7 @@ const R = loadKit(repoRoot, 'lib/kits/recent-renders.js').RecentRenders;
 const RA = loadKit(repoRoot, 'lib/kits/route-activity.js').routeActivity;
 
 // The route manifest, built by the kit's own builder from the two CSVs, as
-// fab.js _routeManifest builds it in the browser.
+// kits/fab-new.js _routeManifest builds it in the browser.
 export function routeManifest(root = repoRoot) {
   const rows = (f) => parseCsv(readFileSync(path.join(root, 'docs', f), 'utf8'));
   return RA.manifest(

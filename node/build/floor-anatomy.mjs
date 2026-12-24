@@ -6,13 +6,16 @@
 //   node node/build/floor-anatomy.mjs           -> docs/floor-anatomy.csv
 //   node node/build/floor-anatomy.mjs --check   -> exit 1 if the CSV is stale
 //
-// The source is FLOOR_ANATOMY in lib/alpineComponents/fab.js, the declaration
-// beside FLOOR_VIEWS, so the session editing a tab sees the declaration it
-// must keep. FLOOR_ANATOMY is a plain object literal (strings, arrays and
-// objects only), read here by slicing it from `const FLOOR_ANATOMY = ` to the
-// line `}; // FLOOR_ANATOMY end` and evaluating that slice alone. The CSV
-// keys each row by tab:part:field and keeps FLOOR_VIEWS' tab order and the declaration's part and field order. It
-// carries no line numbers, so an unrelated edit to fab.js leaves it alone.
+// The source is FLOOR_ANATOMY, declared in the file that draws the tab, so the
+// session editing a tab sees the declaration it must keep: a kit fab.js names
+// in FLOOR_KIT (lib/kits/fab-*.js), a component in FLOOR_PARTS
+// (lib/alpineComponents/floor-*.js), or fab.js itself, which also says what an
+// entry holds. Each is a plain object literal (strings, arrays and objects
+// only), read here by slicing it from `const FLOOR_ANATOMY = ` to the line
+// `}; // FLOOR_ANATOMY end` and evaluating that slice alone. The CSV keys each
+// row by tab:part:field and keeps FLOOR_VIEWS' tab order and the declaration's
+// part and field order. It carries no line numbers, so an unrelated edit to a
+// tab leaves it alone.
 // node/test/floor-anatomy.test.mjs holds the declaration to the code.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -26,18 +29,19 @@ export const OUT = 'docs/floor-anatomy.csv';
 export const COLS = ['id', 'tab', 'label', 'template', 'pattern', 'departs', 'loaders', 'part', 'field', 'kind', 'from', 'key', 'note'];
 export const KINDS = ['file', 'endpoint', 'browser', 'derived'];
 
-// The floor's code: fab.js, then each file its FLOOR_PARTS table names (a
-// tab moved into a file of its own), so a check that looks for a tab's
-// template or loader finds it wherever the tab lives.
+// The floor's code: fab.js, then each file its FLOOR_PARTS and FAB_KITS tables
+// name, so a check that looks for a tab's template or loader finds it wherever
+// the tab lives.
 export function floorPartFiles(src) {
   const a = src.indexOf('const FLOOR_PARTS = {');
   if (a < 0) return [];
   const b = src.indexOf('\n};', a);
   return [...src.slice(a, b).matchAll(/file:\s*'([^']+)'/g)].map(m => 'lib/' + m[1]);
 }
+export const fabKitFiles = (src) => [...src.matchAll(/path: '(kits\/fab-[\w-]+\.js)'/g)].map(m => 'lib/' + m[1]);
 export function floorSource(root = repoRoot) {
   const src = readFileSync(path.join(root, FAB), 'utf8');
-  return [src, ...floorPartFiles(src).map(f => readFileSync(path.join(root, f), 'utf8'))].join('\n');
+  return [src, ...[...floorPartFiles(src), ...fabKitFiles(src)].map(f => readFileSync(path.join(root, f), 'utf8'))].join('\n');
 }
 
 const START = 'const FLOOR_ANATOMY = ';
@@ -51,17 +55,23 @@ export function floorViews(src) {
   return [...src.slice(a, b).matchAll(/\{\s*key:\s*'([\w-]+)',\s*label:\s*'([^']+)'/g)].map(m => ({ key: m[1], label: m[2] }));
 }
 
+// Every file's FLOOR_ANATOMY in one object. Two files declaring one tab throw.
 export function readDeclaration(src) {
-  const a = src.indexOf(START);
-  if (a < 0) throw new Error('FLOOR_ANATOMY not found in ' + FAB);
-  const b = src.indexOf('\n' + END, a);
-  if (b < 0) throw new Error('FLOOR_ANATOMY has no `' + END + '` line in ' + FAB);
-  // eslint-disable-next-line no-new-func
-  return new Function('return (' + src.slice(a + START.length, b + 2) + ')')();
+  const out = {};
+  for (let a = src.indexOf(START); a >= 0; a = src.indexOf(START, a + 1)) {
+    const b = src.indexOf('\n' + END, a);
+    if (b < 0) throw new Error('a FLOOR_ANATOMY has no `' + END + '` line');
+    // eslint-disable-next-line no-new-func
+    const decl = new Function('return (' + src.slice(a + START.length, b + 2) + ')')();
+    for (const k of Object.keys(decl)) if (out[k]) throw new Error('two files declare the ' + k + ' tab in FLOOR_ANATOMY');
+    Object.assign(out, decl);
+  }
+  if (!Object.keys(out).length) throw new Error('FLOOR_ANATOMY not found in ' + FAB + ' or the files it names');
+  return out;
 }
 
 export function deriveRows(root = repoRoot) {
-  const src = readFileSync(path.join(root, FAB), 'utf8');
+  const src = floorSource(root);
   const views = floorViews(src), decl = readDeclaration(src), rows = [];
   for (const v of views) {
     const d = decl[v.key];

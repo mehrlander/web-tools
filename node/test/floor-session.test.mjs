@@ -218,7 +218,7 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   assert.equal(p.has('floor') || p.has('floor.session'), false, 'a panel put away clears its keys');
   assert.equal(new URLSearchParams(shell._dockKeys('view=pages&floor=new&floor.session=x')).toString(), '', 'a dropped address keeps no floor keys for the dock');
 
-  // A reload a New row caused (fab.js _floorCarry) names the row it left
+  // A reload a New row caused (kits/fab-links.js _floorCarry) names the row it left
   // from: handed to the launcher once, then taken out of the address.
   calls.length = 0;
   await shell.readFloorParams(new URLSearchParams('floor=new&floor.at=k1'));
