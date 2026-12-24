@@ -18,7 +18,7 @@ order,rule,kind,sources,command,outputs,repair,description
 17,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown
 18,themes-graph,generate,*.md;python/duplicated-claims.py,npm run themes-graph,docs/themes.csv,yes,the graph of claims repeated across documents
 19,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,the glossary's usage counts and importance scores
-20,doc-versions,generate,docs/portable.csv;docs/doc-versions.csv;node/build/doc-versions.mjs,npm run doc-versions,docs/doc-versions.csv,yes,a version 1 row for each newly indexed document
+20,doc-versions,generate,docs/*.md;skills/*.md;docs/portable.csv;docs/doc-versions.csv;node/build/doc-versions.mjs,npm run doc-versions,docs/doc-versions.csv,yes,"a version 1 row for each newly indexed document, and the next version of each indexed document whose words changed"
 21,docs-reach,generate,skills;lib;pages;docs;node/build/docs-reach.mjs,npm run docs-reach,docs/docs.csv,yes,the documentation registry's reach and words columns
 22,plugin-copies,package,docs/CONVERSATION.md;docs/QUALIFIED-WRITING.md;node/build/vendor-docs.mjs,npm run vendor-docs,skills/default/CONVERSATION.md;skills/default/QUALIFIED-WRITING.md,yes,the default skill's copies of the documents it delivers
 23,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,yes,"the h plugin's skills, one per house policy"

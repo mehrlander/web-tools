@@ -7214,7 +7214,7 @@
    "family": "scripts:.githooks",
    "lines": 34,
    "bytes": 1470,
-   "tests": 7,
+   "tests": 8,
    "invocation": "git:pre-commit"
   },
   {
@@ -7223,7 +7223,7 @@
    "family": "scripts:.githooks",
    "lines": 26,
    "bytes": 1354,
-   "tests": 2,
+   "tests": 3,
    "invocation": "git:pre-merge-commit"
   },
   {
@@ -7448,7 +7448,7 @@
    "family": "scripts:node/build",
    "lines": 180,
    "bytes": 8804,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:artifacts:refresh"
   },
   {
@@ -7500,8 +7500,8 @@
    "path": "node/build/doc-versions.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 47,
-   "bytes": 2292,
+   "lines": 106,
+   "bytes": 5533,
    "tests": 1,
    "invocation": "npm:doc-versions"
   },
