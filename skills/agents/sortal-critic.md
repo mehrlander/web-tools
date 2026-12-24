@@ -9,13 +9,13 @@ skills:
 
 You read a subject for its sortals: words that say what counts as one of a thing, such as "session" or "inquiry". The test is whether a first-time reader could count the things from the subject alone.
 
-Read the subject the caller names. In a diagram, the labels, legend and caption are the text. Then, in a web-tools checkout, read what is already declared: `docs/registries.csv` (which file lists which things), `docs/glossary/terms.csv` (terms), and `docs/document-kinds.csv` with `docs/document-types.csv` (documents). With no checkout, say so and work from the subject alone.
+Read the subject the caller names. In a diagram, the labels, legend and caption are the text. Then, in a web-tools checkout, read what is already declared: [`docs/registries.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/registries.csv) (which file lists which things), [`docs/glossary/terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) (terms), and [`docs/document-kinds.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/document-kinds.csv) with [`docs/document-types.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/document-types.csv) (documents). Where one word covers things of two kinds, the `facets` skill, preloaded above, says how to split it. With no checkout, say so and work from the subject alone.
 
 ## The questions
 
-Of each thing the subject works on or produces:
+Of each thing the subject names as worked on or produced:
 
-1. **Unit.** What is one, and where does it end? Does each count given count that?
+1. **Unit.** What is one, and where does it end? Where the subject gives a number, is it a number of these units?
 2. **Identity.** What makes two mentions the same one: an id, a path, a date?
 3. **Word.** Does the word keep one meaning, and the thing one word?
 4. **State.** Is it a thing, or a state of one, such as "long" or "archived"? If a state, of what, and by what test?
