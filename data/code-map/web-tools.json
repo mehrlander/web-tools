@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11448529,
-   "gz": 3344758,
+   "raw": 11456623,
+   "gz": 3347520,
    "files": 276,
-   "cached": 11399028,
+   "cached": 11407122,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12687033,
-   "gz": 3737426,
+   "raw": 12695127,
+   "gz": 3740359,
    "files": 317,
-   "cached": 12636782,
+   "cached": 12644876,
    "label": "The whole library's pre-build"
   }
  ],
@@ -2488,17 +2488,17 @@
    "path": "lib/alpineComponents/map-zoning.js",
    "layer": "component",
    "family": "alpineComponents/map-zoning",
-   "lines": 424,
-   "bytes": 26067,
+   "lines": 523,
+   "bytes": 33892,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 26707,
-     "gz": 8698
+     "raw": 34683,
+     "gz": 11356
     },
     "lib": {
-     "raw": 26707,
-     "gz": 8698
+     "raw": 34683,
+     "gz": 11356
     }
    },
    "reads": [
@@ -5221,17 +5221,17 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 568,
-   "bytes": 39855,
+   "lines": 569,
+   "bytes": 39972,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 40903,
-     "gz": 14916
+     "raw": 41021,
+     "gz": 14963
     },
     "lib": {
-     "raw": 40903,
-     "gz": 14916
+     "raw": 41021,
+     "gz": 14963
     }
    },
    "reads": [
@@ -12796,6 +12796,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/map-zoning.js",
+   "to": "lib/kits/treemap.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/code-map.js",
    "kind": "mounts"
@@ -17875,8 +17880,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11286553,
-    "gz": 3456084,
+    "raw": 11294529,
+    "gz": 3458742,
     "files": 272
    }
   },
@@ -18080,8 +18085,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4967436,
-    "gz": 1538412,
+    "raw": 4975530,
+    "gz": 1541117,
     "files": 122
    }
   },

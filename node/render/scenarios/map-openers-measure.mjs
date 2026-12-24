@@ -45,7 +45,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { siblingRoot } from '../cdn.mjs';
 
 const WAIT = +(process.env.MAP_WAIT || 8000), SETTLE = +(process.env.MAP_SETTLE || 700);
-const NEEDS_REGISTRY = new Set(['connections', 'coverage', 'lenovo', 'records', 'session-processing', 'scheduled']);
+const NEEDS_REGISTRY = new Set(['connections', 'coverage', 'lenovo', 'records', 'session-processing', 'scheduled', 'zoning']);
 
 // docs/map-tabs.csv, read just far enough for the tab and opener columns.
 function openers() {
