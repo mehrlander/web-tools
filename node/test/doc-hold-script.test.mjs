@@ -71,7 +71,7 @@ function sandbox() {
     const rec = run(repo, ['review', draftPath, filePath, reportPath]);
     assert.equal(rec.status, 0, rec.stderr || rec.stdout);
   };
-  // A decision line as the Docs view writes it, committed to the store's main.
+  // A decision line as the Props view writes it, committed to the store's main.
   const ownerDecides = (rid, row) => {
     git(store, 'pull', '--rebase', '-q', 'origin', 'main');
     writeFileSync(join(store, `doc-releases/${rid}.decisions.jsonl`), JSON.stringify(row) + '\n');
@@ -118,7 +118,7 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(h1.status, 0, h1.stderr);
     assert.match(h1.stdout, /doc-releases\/abcd1234-guide-wording\.json/);
-    assert.match(h1.stdout, /\?view=docs&item=abcd1234-guide-wording/);
+    assert.match(h1.stdout, /\?view=props&item=abcd1234-guide-wording/);
 
     const listed = JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout);
     assert.equal(listed.length, 1);
@@ -539,7 +539,7 @@ test('apply lands only what was decided: a grant binds its delegate, an open edi
     const part = apply();
     assert.equal(part.status, 0, part.stderr);
     assert.match(part.stderr, /edit\(s\) 2 undecided and not applied/);
-    assert.match(part.stdout, /approved aaaa1111-guide-grant in the Docs view 2026-12-12T10:00:00Z/);
+    assert.match(part.stdout, /approved aaaa1111-guide-grant in the Props view 2026-12-12T10:00:00Z/);
     assert.equal(readFileSync(guide, 'utf8'), base.replace(/^(# Guide\n\n)[^\n]+/, '$1Plain first.'));
 
     // A grant.

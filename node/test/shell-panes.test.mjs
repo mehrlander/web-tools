@@ -81,7 +81,7 @@ const pillKeys = () => new Set(
 const goSubArms = () => {
   const m = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/);
   assert.ok(m, "goSub's body was not found");
-  return new Map([...m[0].matchAll(/key === '([a-z][a-z-]*)'\) s\.(\w+)\(\)/g)]
+  return new Map([...m[0].matchAll(/key === '([a-z][a-z-]*)'\) s\.(\w+)\(/g)]
     .map(a => [a[1], a[2]]));
 };
 

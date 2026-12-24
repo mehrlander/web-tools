@@ -225,9 +225,14 @@ def connect(state):
         conn.execute('begin immediate')
         conn.execute('create table if not exists captured(provider text, session_id text, body blob, primary key(provider,session_id))')
         fields = {row[1] for row in conn.execute('pragma table_info(captured)')}
-        for field in ('body_digest', 'published_digest', 'summary'):
+        for field, kind in (('body_digest', 'text'), ('published_digest', 'text'), ('summary', 'blob'), ('reread', 'integer')):
             if field not in fields:
-                conn.execute('alter table captured add column ' + field + ' ' + ('blob' if field == 'summary' else 'text'))
+                conn.execute('alter table captured add column ' + field + ' ' + kind)
+        # SQLite reaches a column stored after `body` by reading the whole body.
+        # Without this index each staged record cost a read of the entire
+        # database, and a pass fell from 15 threads to 1 as the store grew.
+        conn.execute("create index if not exists captured_meta on captured("
+                     "json_extract(cast(summary as text),'$.id'),summary,body_digest,published_digest)")
     return conn
 
 
@@ -253,23 +258,38 @@ def stage(records, state, load_chunk=None):
                                          (current['short'],)).fetchone()
                 if collision and tuple(collision) != identity(current):
                     raise ValueError('Captured join key belongs to another staged session')
-                previous = conn.execute('select body,body_digest from captured where provider=? and session_id=?', identity(current)).fetchone()
-                record = merge(json.loads(previous[0]) if previous else None, current, load_chunk=load_chunk)
+                previous = conn.execute('select body,body_digest,published_digest,reread from captured where provider=? and session_id=?',
+                                        identity(current)).fetchone()
+                prior = json.loads(previous[0]) if previous else None
+                record = merge(prior, current, load_chunk=load_chunk)
                 recalculate(record)
                 body = encode(record)
                 if not previous or previous[0] != body or not previous[1]:
-                    conn.execute('insert into captured(provider,session_id,body,body_digest,summary) values(?,?,?,?,?) '
+                    # A reread: main has had this thread as of its last activity,
+                    # and only the evidence around it differs.
+                    published = previous and (previous[3] or (previous[2] and previous[2] == previous[1]))
+                    reread = int(bool(published and prior.get('ended') == record['ended']))
+                    conn.execute('insert into captured(provider,session_id,body,body_digest,summary,reread) values(?,?,?,?,?,?) '
                                  'on conflict(provider,session_id) do update set body=excluded.body, '
-                                 'body_digest=excluded.body_digest,summary=excluded.summary',
+                                 'body_digest=excluded.body_digest,summary=excluded.summary,reread=excluded.reread',
                                  (*identity(current), body, hashlib.sha256(body).hexdigest(),
-                                  encode(summary(local_sessions.record_path(record), record))))
+                                  encode(summary(local_sessions.record_path(record), record)), reread))
             found.append((local_sessions.record_path(record), record))
     return found
 
 
 def summaries(state):
     with closing(connect(state)) as conn:
-        return [json.loads(row[0]) for row in conn.execute('select summary from captured where summary is not null')]
+        # In the order first captured. Sorted here, since an ORDER BY rowid
+        # sends SQLite back to the table and its bodies.
+        rows = conn.execute('select rowid,summary from captured where summary is not null').fetchall()
+        return [json.loads(row[1]) for row in sorted(rows, key=lambda row: row[0])]
+
+
+def staged(state, provider):
+    """The session ids this store already holds for a provider."""
+    with closing(connect(state)) as conn:
+        return {row[0] for row in conn.execute('select session_id from captured where provider=?', (provider,))}
 
 
 def pending(state, max_records=16, max_bytes=32 * 1024 * 1024, load_chunk=None):
@@ -289,19 +309,34 @@ def pending(state, max_records=16, max_bytes=32 * 1024 * 1024, load_chunk=None):
         while True:
             batch, size = [], 0
             with closing(connect(state)) as conn:
-                for rowid, body, sha in conn.execute(
-                        f'select rowid,body,body_digest from captured where rowid>? and {filter_sql} '
-                        'and (published_digest is null or body_digest!=published_digest) order by rowid limit ?',
-                        (after, max_bytes, row_limit)):
+                # The unpublished rows come from the index, so bodies are read
+                # only for the rows a batch takes.
+                unpublished = [row[0] for row in conn.execute(
+                    'select rowid from captured where published_digest is null or body_digest!=published_digest')]
+                for rowid in sorted(row for row in unpublished if row > after):
+                    row = conn.execute(f'select body,body_digest from captured where rowid=? and {filter_sql}',
+                                       (rowid, max_bytes)).fetchone()
+                    if row is None:
+                        continue
+                    body, sha = row
                     if batch and size + len(body) > max_bytes:
                         break
                     record = codec.decode(body, load_chunk=load_chunk)
                     batch.append((local_sessions.record_path(record), record, sha or hashlib.sha256(body).hexdigest()))
                     size += len(body)
                     after = rowid
+                    if len(batch) == row_limit:
+                        break
             if not batch:
                 break
             yield batch
+
+
+def rereads(state, batch):
+    """The paths in a batch whose thread has done nothing since main had it."""
+    with closing(connect(state)) as conn:
+        return {path for path, record, _ in batch if (conn.execute(
+            'select reread from captured where provider=? and session_id=?', identity(record)).fetchone() or (0,))[0]}
 
 
 def acknowledge(state, batch):

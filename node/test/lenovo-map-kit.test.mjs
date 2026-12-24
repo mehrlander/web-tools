@@ -57,12 +57,12 @@ for (const [name, markup] of Object.entries(TABS)) {
 
 // ── With a token: the declaration read, drawn and linked ───────────────────
 const JOBS = 'id,label,starts,tick_order,call,trigger\npoller,Poller,tick,0,script,each minute\nstep1,Step 1,tick,1,text,\n';
-const FLOW = 'id,stage,kind,lane,label,order,jobs,call,short\ncloud,sources,lane,,Cloud,1,,,Cloud\nrecord,record,lane,,The record,1,,,Record\nrecord-1,record,field,record,prompts,1,,,\ntopics,processing,lane,,Topics,1,step1,,Topics\ntopics-step,processing,step,topics,Two calls,1,,text,\n';
+const FLOW = 'id,stage,kind,lane,label,order,jobs,call\nrecord,record,lane,,The record,1,,\nrecord-1,record,field,record,prompts,1,,\ntopics,processing,lane,,Topics,1,step1,\ntopics-step,processing,step,topics,Two calls,1,,text\n';
 const DIAGRAMS = [
   { key: 'gemini', label: 'Lenovo jobs', nodes: 'jobs.csv', edges: 'jobs-e.csv', layout: 'lanes', lanes: { by: 'starts', rows: [{ key: 'tick', label: 'Each tick' }] } },
-  { key: 'session-flow', label: 'Session processing', nodes: 'flow.csv', edges: 'flow-e.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'sources', label: 'Sources' }, { key: 'record', label: 'Record' }, { key: 'processing', label: 'Processing' }] } },
+  { key: 'session-flow', label: 'Session processing', nodes: 'flow.csv', edges: 'flow-e.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'record', label: 'Record' }, { key: 'processing', label: 'Processing' }] } },
 ];
-const FILES = { 'jobs.csv': JOBS, 'jobs-e.csv': 'from,to\npoller,step1\n', 'flow.csv': FLOW, 'flow-e.csv': 'from,to\ncloud,record\nrecord,topics\n' };
+const FILES = { 'jobs.csv': JOBS, 'jobs-e.csv': 'from,to\npoller,step1\n', 'flow.csv': FLOW, 'flow-e.csv': 'from,to\nrecord,topics\n' };
 let manifest;
 const went = [], stamped = [];
 const signIn = () => {
@@ -88,8 +88,8 @@ test('each tab draws its own diagram once the kits arrive, its compact form firs
   const flow = await mount(TABS['Session processing']);
   assert.equal(flow.data.error, '');
   const drawn = [...flow.host.querySelectorAll('[data-diagram]')].map(n => n.dataset.diagram);
-  assert.deepEqual(drawn, ['session-path', 'program-figure-stages']);
-  assert.equal(flow.data.pick, 'cloud', 'the first card is open');
+  assert.deepEqual(drawn, ['program-figure-stages-compact', 'program-figure-stages']);
+  assert.equal(flow.data.pick, 'record', 'the first card is open');
   assert.deepEqual(stamped, [], 'and the address does not name it until a reader picks');
   flow.host.querySelector('[data-part="compact"] [data-node="topics"]').click();
   await tick(3);
@@ -109,4 +109,63 @@ test('each tab draws its own diagram once the kits arrive, its compact form firs
   await tick(3);
   assert.equal(jobs.data.pick, 'step1', 'a restored address moves the pick');
   jobs.done();
+});
+
+// ── A diagram with a series: the overview, its decks and the lanes ─────────
+const mark = '<rect x="0" y="0" width="9" height="9"/><text x="0" y="20">1</text>';
+const SERIES = { read: '2026-12-24', overview: { title: 'From talk to thread', rows: [{ deck: 'record', title: 'A record', h: 100, svg: mark }, { deck: 'threads', title: 'Threads', h: 100, svg: mark }] },
+  decks: [{ key: 'record', title: 'A record', chips: ['one run'], cards: [{ id: 'record-1', n: 1, title: 'Writers', h: 50, svg: mark }, { id: 'record-see', title: 'You see it in', h: 50, svg: mark }] },
+    { key: 'threads', title: 'Threads', chips: [], cards: [{ id: 'threads-1', n: 1, title: 'Inputs', when: 'by hand', h: 50, svg: mark, fault: { label: 'Open: question 6', href: 'https://example.test/q' } }] }] };
+
+test('the series kit draws marks only, and the last card of a deck names the next diagram', () => {
+  run('lib/kits/diagram-series.js');
+  const D = window.DiagramSeries, bad = svg => D.usable({ ...SERIES, overview: { ...SERIES.overview, rows: [{ ...SERIES.overview.rows[0], svg }] } });
+  assert.equal(D.usable(SERIES), true);
+  for (const svg of ['<script>1</script>', '<g onload="x()"/>', '<image href="x"/>', '<foreignObject/>', undefined]) assert.equal(bad(svg), false, String(svg));
+  assert.equal(D.usable({}), false);
+  assert.deepEqual([D.find(SERIES, 'threads').i, D.find(SERIES, 'record-see').i, D.find(SERIES, 'topics')], [0, 1, null]);
+  assert.match(D.cardHtml(SERIES, SERIES.decks[0], 1), /data-series-next="threads"/);
+  assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 0), /data-series-next|data-series-fault/);
+  assert.match(D.cardHtml(SERIES, SERIES.decks[1], 0), /data-series-fault/);
+});
+
+test('a tab whose diagram names a series opens on its overview; a row opens its deck, and an address naming a lane opens the lanes', async () => {
+  // The set is read once per page, so this component starts from its own copy.
+  const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
+  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
+  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/csv.js');
+  const A = await startAlpine(w, ['lib/alpineComponents/diagram-map.js']);
+  const opened = [];
+  w.swipeDeck = { open: o => { const h = { o, close: () => o.onClose(), drop: () => o.onClose() }; opened.push(h); o.onSlide(o.start); return h; } };
+  w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
+  const files = { ...FILES, 'series.json': JSON.stringify(SERIES), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series: 'series.json' }] }) };
+  w.GH = class { async get(f) { return { text: files[f] }; } };
+  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js/.test(f)) runIn('lib/' + f); } };
+  const host = w.document.createElement('div');
+  host.innerHTML = TABS['Session processing'];
+  w.document.body.appendChild(host);
+  A.initTree(host);
+  for (let i = 0; i < 12; i++) await tick(3);
+  const ids = () => [...host.querySelectorAll('[data-diagram]')].map(n => n.dataset.diagram);
+  assert.deepEqual(ids(), ['session-series'], 'the overview alone');
+  host.querySelector('[data-series-deck="threads"]').click();
+  await tick(3);
+  assert.equal(opened.length, 1);
+  assert.equal(w.__app.mapCtx.lane, 'threads-1', 'the address holds the card');
+  const slide = w.document.createElement('div');
+  opened[0].close();
+  await tick(3);
+  assert.equal(w.__app.mapCtx.lane, '', 'and lets it go when the deck closes');
+  w.__app.mapCtx = { lane: 'record-1' };
+  await tick(3);
+  assert.equal(opened[1].o.count, 2, 'an address naming a card opens its deck');
+  opened[1].o.render(1, slide);
+  slide.querySelector('[data-series-next]').click();
+  await tick(3);
+  assert.equal(opened[2].o.replace, true, 'the next diagram takes the deck\'s place');
+  assert.equal(w.__app.mapCtx.lane, 'threads-1', 'and the replaced deck clears nothing');
+  opened[2].close();
+  w.__app.mapCtx = { lane: 'topics' };
+  for (let i = 0; i < 4; i++) await tick(3);
+  assert.deepEqual(ids().slice(-2), ['program-figure-stages-compact', 'program-figure-stages'], 'an address naming a lane opens the lanes');
 });

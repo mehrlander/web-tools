@@ -19,7 +19,7 @@ const HOOKS_JSON = JSON.parse(
 const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
 const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
 // The ✍️ link: the app's Calls view on Docs, holding the session's calls.
-const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79';
+const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=props&session=f701fa79';
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
 // The closing mark: the Sessions program's emoji, linking its page.
@@ -173,7 +173,7 @@ function docCall(root, slug, file) {
     created: '2026-11-14T10:00:00+00:00' }));
 }
 
-test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Docs view', () => {
+test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Props view', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
@@ -183,7 +183,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     assert.equal(waiting(0), undefined, 'no docs: changed files that are not documentation show nothing');
 
     doc(app, 'docs/guide.md');
-    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Docs view');
+    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Props view');
     docCall(s.root, 'guide-old', 'acme/app@claude/work:docs/guide.md');
     assert.equal(waiting('1b'), `[✍️1](${CALLS})`, 'a documentation call in the user-call store is not read');
 
@@ -662,7 +662,7 @@ test('✍️ counts branch-free doc-releases in archive/doc-releases and surface
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
     execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
     const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
-    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
+    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=props&session=f701fa79&item=f701fa79-guide-rel\)/);
 
     writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
       JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
@@ -692,7 +692,7 @@ test('✍️ counts a doc hold in archive/doc-holds, the new folder name, and su
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
     execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
     const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
-    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
+    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=props&session=f701fa79&item=f701fa79-guide-rel\)/);
 
     writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
       JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');

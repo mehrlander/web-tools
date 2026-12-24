@@ -322,6 +322,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     assert.equal(panel.getAttribute('aria-hidden'), 'false');
     assert.match(doc.body.style.paddingBottom, /safe-area-inset-bottom/, 'the page is padded by the footer and the safe area');
     assert.ok(d.footerLift > 0, 'and the launcher rests above it');
+    assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), d.footerLift + 'px', 'a deck ends above it');
     assert.equal(d.clockOn, true, 'the clock runs in the footer');
     assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
     assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
@@ -351,6 +352,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     d._footerPad(false);
     assert.equal(doc.body.style.paddingBottom, '', 'going, the footer gives the page its padding back');
     assert.equal(d.footerLift, 0);
+    assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), '');
   } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
 });
 

@@ -85,7 +85,7 @@
     if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
     const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
     const to = new URL('../app/', location.href);
-    to.search = new URLSearchParams({ view: 'docs', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
+    to.search = new URLSearchParams({ view: 'props', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
     location.replace(to.href);
   })();
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
@@ -241,7 +241,7 @@
         // pre-build's import, so this page's own chain has not run yet.
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/session', { model: /* view-model */ {
-          row: "One recorded session, the one the page's address names, with its exchanges, topics, calls, branches and files.",
+          shape: 'record', row: "One recorded session, the one the page's address names, with its exchanges, topics, calls, branches and files.",
           key: 'the short session id, which with the day names the record file',
           sources: [
             { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },

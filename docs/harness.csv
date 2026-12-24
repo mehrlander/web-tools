@@ -63,7 +63,7 @@ node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by
 node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,287,npm:ui-shots,,yes,yes,no
 node/build/vendor-docs.mjs,"copies each traveling doc from docs/ into the default skill, where the plugin ships it; --check compares bytes",node/build,68,npm:vendor-docs,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/verify-build.mjs,prove a page's dist build renders byte-identical to its live gh.load chain,node/build,87,npm:verify-build,,no,yes,no
-node/build/view-models.mjs,,node/build,185,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
+node/build/view-models.mjs,,node/build,187,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/check-branch-status.mjs,the stated agreement check for the branches view against home's unmerged-branches.sh,node,144,argv,,no,no,yes
 node/checkout-setup.mjs,"configures checkout hooks and the CSV merge driver, installs browser-free development dependencies, and diagnoses readiness without regenerating tracked artifacts",node,421,npm:setup,.claude/hooks/session-githooks.sh;.claude/hooks/session-start.sh;README.md;node/README.md;node/test/,yes,yes,yes
 node/content-index-seed.mjs,,node,112,argv,,yes,no,no
@@ -222,6 +222,7 @@ node/render/scenarios/docs-held-doc.mjs,,node/render/scenarios,61,driver,node/re
 node/render/scenarios/docs-held-marks.mjs,,node/render/scenarios,105,driver,node/render/scenarios/docs-authors.mjs,no,no,no
 node/render/scenarios/docs-held-matters.mjs,,node/render/scenarios,102,driver,,no,no,no
 node/render/scenarios/docs-held-net.mjs,,node/render/scenarios,64,driver,,no,no,no
+node/render/scenarios/docs-types.mjs,,node/render/scenarios,58,driver,,no,no,no
 node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/docs-zoning.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/drag-wheel.mjs,,node/render/scenarios,37,driver,,no,no,no
@@ -391,7 +392,7 @@ node/render/scenarios/stage-stitch.mjs,"the stage composer's stitch key: a caret
 node/render/scenarios/stage-transform-chip.mjs,"stages three transform-shaped items, opens one in the workbench, and asserts the table actually drew",node/render/scenarios,54,driver,,no,no,yes
 node/render/scenarios/stage-workbook-bench.mjs,,node/render/scenarios,95,driver,,no,no,no
 node/render/scenarios/stage-workbook-people.mjs,,node/render/scenarios,67,driver,,no,no,no
-node/render/scenarios/state-view.mjs,"Populate the State view for a screenshot: stub the registry reads with a current cache, a stale one, an unchecked one, and the buttonless entity index",node/render/scenarios,280,driver,,no,no,no
+node/render/scenarios/state-view.mjs,"Populate the State view for a screenshot: stub the registry reads with a current cache, a stale one, an unchecked one, and the buttonless entity index",node/render/scenarios,278,driver,,no,no,no
 node/render/scenarios/subject-action-probe.mjs,"probe: can the shell invoke a toss subject's action closure, or only reach it",node/render/scenarios,124,driver,,no,no,no
 node/render/scenarios/tending-findings.mjs,,node/render/scenarios,36,driver,,no,no,yes
 node/render/scenarios/tending-stand-in.mjs,,node/render/scenarios,48,driver,,no,no,no
@@ -421,7 +422,7 @@ node/testing/summary.mjs,,node/testing,115,imported,.github/workflows/test.yml;n
 node/ui-units-surfaces.mjs,,node,12,imported,node/test/;node/ui-units.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,484,npm:ui-units,node/test/,yes,yes,yes
 node/walkthrough-check.mjs,"the Walkthrough-line verdict for a pull request: the renderables its files reach, read through kits/recent-renders.js targets(), and whether its guide has a #look= Walkthrough line; prints a notice and a job summary and exits 0",node,135,imported,.github/workflows/walkthrough.yml;node/test/,no,no,yes
-node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/content-index-seed.mjs;node/doc-authors-seed.mjs;node/doc-index-seed.mjs;node/render/scenarios/docs-zoning.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/rendered.mjs;node/sibling-checkout.mjs;node/test/,no,no,yes
+node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/content-index-seed.mjs;node/doc-authors-seed.mjs;node/doc-index-seed.mjs;node/render/scenarios/docs-types.mjs;node/render/scenarios/docs-zoning.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/rendered.mjs;node/sibling-checkout.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
 python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
 python/annotate/audit-payload.py,"build a standoff annotation from a document plus its segmentation and labels, and the audit/1 delivery payload that carries it into a page",python/annotate,157,argv,docs/annotation.md;skills/doc-audit/SKILL.md,no,yes,yes
@@ -434,7 +435,7 @@ python/annotate/segment.py,,python/annotate,138,imported,docs/annotation.md;pyth
 python/blank-icons.py,"report a Phosphor class naming an icon the installed font does not carry. The class resolves to a :before rule keyed by name, so a name with no rule renders a zero-width blank: no console error, no fallback glyph, nothing to debug but the state around it. Names the two mistakes apart, weight-as-a-suffix (ph-play-fill, mechanical, the fix is proven) from a name borrowed off another icon family (ph-git-compare, a guess at best). Reads the valid set off the installed stylesheet rather than a committed list, so it cannot be wrong about the font. --check gates it",python,182,npm:icon-scan,,no,yes,yes
 python/bound-boolean-attrs.py,"report an Alpine boolean attribute (:disabled, :checked, :readonly) bound to an expression that can be undefined. x-bind coerces an undefined result to '' for any dotted expression, and bind() removes an attribute only for null/undefined/false, so '' SETS it: a bare property read on a missing key disables the control. Two shapes are flagged and nothing else: a bare accessor chain, and the last operand of a top-level ||/&& chain, since those operators hand back an operand rather than a boolean (dictate.html bound :disabled to !token or saving, which is the empty string with a token in hand, and both its writing destinations were dead). Negation, comparison and a ternary answer for their own type and are left alone, which is the half a looser scan gets wrong. --check gates it",python,245,npm:bool-attr-scan,,no,yes,yes
 python/build-tree.py,render a repository file tree as a linked markdown table for chat,python,252,argv,skills/tree/SKILL.md,no,yes,no
-python/cite.py,"print the Markdown citation link for a chat, session, turn, inquiry, task, branch, pull request, file, user call, house policy or render link, from the rows of skills/default/cite-kinds.csv",python,238,npm:cite,,no,yes,yes
+python/cite.py,"print the Markdown citation link for a chat, session, turn, inquiry, task, branch, pull request, file, user call, house policy or render link, from the rows of skills/default/cite-kinds.csv",python,278,npm:cite,,no,yes,yes
 python/code-shape.py,"per-file observable properties of lib/: what a file attaches to, boot, hub, DOM, Alpine; the instrument behind docs/code-layers.md and the code-layers gate",python,382,npm:code-shape,,yes,yes,yes
 python/comment-blocks.py,"write every comment block and docstring in the code, with the documents each names, as the payload the Map's Comments tab reads",python,319,npm:comment-blocks,node/build/commit-rules.mjs,yes,no,yes
 python/connected-web.py,derives the connected web: tiers 1 and 2 of the estate's links as an index in web-tools-private state/connected-web/,python,535,imported,.github/workflows/connected-web.yml,yes,no,yes
@@ -492,7 +493,7 @@ skills/hooks/doc-route.py,,skills/hooks,581,hook:PreToolUse,.github/workflows/do
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,169,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,no,yes
 skills/hooks/held-edits.py,,skills/hooks,330,hook:PreToolUse,,yes,no,yes
-skills/hooks/idle-prod.py,"has a cloud session schedule an idle prod for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,825,hook:UserPromptSubmit,,yes,yes,yes
+skills/hooks/idle-prod.py,"has a cloud session schedule an idle prod for ten minutes after each owner prompt, and says when it is read whether to re-arm it, write an action recap, keep the prompt cache warm with one line, or recap and close out",skills/hooks,883,hook:UserPromptSubmit,,yes,yes,yes
 skills/hooks/inquiry-pending.py,,skills/hooks,124,hook:SessionStart,,no,yes,yes
 skills/hooks/invocation.py,"adds, when the user submits a prompt that says an invocation from the Invocations list in a web-tools-private checkout, that entry's note and its skill's text to the session's context; silent otherwise",skills/hooks,163,hook:UserPromptSubmit,,yes,no,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes

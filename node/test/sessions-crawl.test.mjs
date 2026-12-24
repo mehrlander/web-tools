@@ -188,6 +188,24 @@ test('an Antigravity wrapper reaches neither the ask nor the index, nor stays on
   assert.equal((await s.pass()).committed, false, 'settled after one pass');
 });
 
+test('a title one session listed names another, with no export read', async () => {
+  const id = 'session_01Listed';
+  const child = record(1, { agent_session: 'https://claude.ai/code/' + id });
+  const s = store([record(0, { calls: [{ name: 'mcp__claude-code-remote__list_sessions', at: '2026-12-24T01:00:00Z', ok: true,
+    body: '{"ccr":{"data":[{"id":"' + id + '", "title":"Bakery ledger"}, {"id":"session_01Elsewhere", "title":"No record here"}]}}' }] }), child]);
+  const r = await s.pass();
+  assert.equal(r.doc.rows.find(x => x.agent.endsWith(id)).title, 'Bakery ledger');
+  assert.equal(r.titlesAt, '2026-12-24');
+  assert.equal(r.doc.titlesFrom, S.SEEN_PATH);
+  assert.deepEqual(Object.keys(s.files[S.SEEN_PATH].doc.titles), ['session_01Elsewhere', id]);
+  // A later pass that reads only the named session still knows its title.
+  s.put({ ...child, ended: '2026-12-24T02:00:00Z' });
+  const again = await s.pass();
+  assert.equal(again.reads, 1);
+  assert.equal(again.doc.rows.find(x => x.agent.endsWith(id)).title, 'Bakery ledger');
+  assert.ok(!again.writes.includes(S.SEEN_PATH), 'nothing new to keep');
+});
+
 test('a packed record reaches prose search without retaining or inflating its evidence payload', async () => {
   const original = record(1, { format: 'local-conversation/2', assistant: 'codex',
     prompts: [{ text: 'A vermilion packed conversation' }],

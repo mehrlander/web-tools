@@ -162,14 +162,13 @@ test('flowHtml: material and conditions on the arrows, links across lanes', () =
 
 // Two sources into the record, which three lanes read; a correction feeds the
 // first of them, that one feeds a fourth, and a fifth has no edge.
-const PACES = { topics: { pace: 'each minute', slow: 'A long session waits', wait: '7 about 7 min|153 a long session' }, threads: { pace: 'by hand', slow: 'No schedule', starts: 'hand' }, cache: { wait: '60 up to <1 h>' } };
 const WIDE = [
-  { id: 'a', stage: 'sources', kind: 'lane', order: '1', label: 'Cloud', starts: 'stop', when: 'each Stop hook', agents: 'Claude' },
+  { id: 'a', stage: 'sources', kind: 'lane', order: '1', label: 'Cloud', starts: 'stop', when: 'each Stop hook' },
   { id: 'a-step', stage: 'sources', kind: 'step', lane: 'a', call: 'script', label: 'record.py' },
   { id: 'b', stage: 'sources', kind: 'lane', order: '2', label: 'Local' },
-  { id: 'record', stage: 'record', kind: 'lane', order: '1', label: 'The <record>', short: 'The <record>', icon: 'ph-file-text' },
+  { id: 'record', stage: 'record', kind: 'lane', order: '1', label: 'The <record>', icon: 'ph-file-text' },
   { id: 'record-1', lane: 'record', kind: 'field', label: 'prompts' },
-  ...['topics', 'fix', 'cache', 'questions', 'threads', 'lone'].map((id, i) => ({ id, stage: 'processing', kind: 'lane', order: String(i + 1), label: id, short: id, confirmed: id === 'lone' ? 'no' : 'yes', ...PACES[id] })),
+  ...['topics', 'fix', 'cache', 'questions', 'threads', 'lone'].map((id, i) => ({ id, stage: 'processing', kind: 'lane', order: String(i + 1), label: id, confirmed: id === 'lone' ? 'no' : 'yes' })),
 ];
 const WIDE_EDGES = [
   { from: 'a-step', to: 'record', gate: 'the session idles' }, { from: 'b', to: 'record' },
@@ -177,48 +176,43 @@ const WIDE_EDGES = [
   { from: 'fix', to: 'topics' }, { from: 'topics', to: 'threads', confirmed: 'no' },
 ];
 
-test('path: the lane that feeds another is the hub, and the rest of the record\'s readers follow it', () => {
-  const c = L.path(L.flow(WIDE, WIDE_EDGES, STAGES));
-  assert.deepEqual([c.rec.id, c.hub.id, c.span], ['record', 'topics', 2]);
-  assert.deepEqual(JSON.parse(JSON.stringify(c.sources.map(s => [s.id, s.agents]))), [['a', ['Claude']], ['b', []]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(c.results.map(r => [r.id, r.fed]))), [['topics', true], ['threads', true], ['cache', false], ['questions', false]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(c.beside.map(l => l.id))), ['fix', 'lone'], 'every other lane stands beside the path');
-  assert.deepEqual([...c.way('threads')].sort(), ['a', 'b', 'record', 'threads', 'topics'], 'a lane\'s way runs back to the sources');
-  assert.deepEqual([...c.way('cache')].sort(), ['a', 'b', 'cache', 'record']);
-  assert.equal(L.path(L.flow([], [], STAGES)), null);
-  assert.equal(L.path(L.flow(WIDE, WIDE_EDGES.filter(e => e.to !== 'record'), STAGES)), null, 'no source, no path');
-  assert.equal(L.path(L.flow(WIDE.map(({ short, ...r }) => r), WIDE_EDGES, STAGES)), null, 'no short names, no path');
-  const more = ['x', 'y'].map(id => ({ id, stage: 'processing', kind: 'lane', label: id, short: id }));
-  assert.equal(L.path(L.flow([...WIDE, ...more], [...WIDE_EDGES, ...more.map(x => ({ from: 'record', to: x.id }))], STAGES)), null, 'six results are past a phone\'s width');
+test('flowCompact: a tile per lane in a band per stage, the lanes that cross a stage nearest it', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES), c = L.flowCompact(m);
+  const at = Object.fromEntries(c.tiles.map(t => [t.id, t]));
+  assert.deepEqual(c.lanes.map(l => [l.key, l.n, l.rows]), [['sources', 1, 1], ['record', 2, 1], ['processing', 3, 2]]);
+  assert.equal(c.tiles.length, m.order.length, 'every lane once');
+  assert.deepEqual(['topics', 'cache', 'questions'].map(id => at[id].row), [0, 0, 0], 'the lanes the record feeds stand nearest it');
+  assert.deepEqual(['fix', 'threads', 'lone'].map(id => at[id].row), [1, 1, 1]);
+  assert.equal(at.fix.x, at.topics.x, 'a lane that feeds another stands under it');
+  const boxes = c.tiles.map(t => [t.x, t.y, t.x + t.size, t.y + t.size]);
+  boxes.forEach((p, i) => boxes.slice(i + 1).forEach(q => assert.ok(p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1], 'no two tiles overlap')));
+  assert.ok(c.tiles.every(t => t.x + t.size <= c.w && t.y + t.size <= c.h) && c.w <= 340 && c.h <= 300, 'inside a phone\'s width: ' + c.w + 'x' + c.h);
+  assert.equal(c.arrows.length, 7, 'an arrow per pair of lanes');
+  assert.ok(at.a.gate === '' && at.record.gate === 'the session idles' && at.topics.gate === 'record changed');
+  assert.equal(c.arrows.find(a => a.to === 'threads').dashed, true);
+  assert.equal(at.a.call, 'script', 'a tile\'s engine is its step\'s');
+  // No arrow runs over a tile it does not touch.
+  for (const a of c.arrows) {
+    let x = 0, y = 0; const seg = [];
+    for (const [, k, v] of a.d.matchAll(/([MVH ])(-?[\d.]+)/g)) { const p = [x, y]; if (k === 'M' || k === 'H') x = +v; else y = +v; if (k === 'H' || k === 'V') seg.push([...p, x, y]); }
+    for (const t of c.tiles) if (t.id !== a.from && t.id !== a.to) for (const [x1, y1, x2, y2] of seg)
+      assert.ok(Math.max(x1, x2) < t.x || Math.min(x1, x2) > t.x + t.size || Math.max(y1, y2) < t.y || Math.min(y1, y2) > t.y + t.size, `${a.from} to ${a.to} crosses ${t.id}`);
+  }
+  assert.equal(L.flowCompact(L.flow([], [], STAGES)), null);
 });
 
-test('pathHtml: a mark per lane, its pace and its slow link in words, the way to a pick lit', () => {
-  const m = L.flow(WIDE, WIDE_EDGES, STAGES), html = L.pathHtml(m, {});
-  assert.match(html, /data-diagram="session-path"/);
-  assert.deepEqual([...new Set([...html.matchAll(/data-node="([^"]+)"/g)].map(x => x[1]))].sort(), m.order.map(o => o.id).sort(), 'every lane can be tapped');
-  assert.match(html, />each minute</);
-  assert.match(html, />by hand</);
-  assert.match(html, /data-part="slow"[^]*?A long session waits/, 'the hub\'s slow link');
-  assert.match(html, /border-dashed border-amber-400/, 'a result with a slow link');
-  assert.match(html, /The &lt;record&gt;/, 'a label is escaped');
-  const lit = h => (h.match(/stroke-width="2\.5"/g) || []).length;
-  assert.equal(lit(html), 0);
-  assert.ok(lit(L.pathHtml(m, { lit: 'threads' })) > 0);
-  assert.match(L.pathHtml(m, { sel: 'cache' }), /data-node="cache"[^>]*aria-selected="true"/);
-});
-
-test('waitHtml: a bar per wait on one axis, longer for a longer wait, open for a result made by hand', () => {
-  const m = L.flow(WIDE, WIDE_EDGES, STAGES), html = L.waitHtml(m, { sel: 'cache' });
-  assert.match(html, /data-diagram="session-wait"/);
-  assert.deepEqual([...html.matchAll(/data-node="([^"]+)"/g)].map(x => x[1]), ['topics', 'topics', 'threads', 'cache'], 'a lane without a wait has no bar');
-  const width = [...html.matchAll(/style="left:([\d.]+)px;width:([\d.]+)px"/g)].map(x => [+x[1], +x[2]]);
-  assert.ok(width[0][1] < width[3][1] && width[3][1] < width[1][1], '7 min, an hour, 153 min');
-  assert.ok(Math.abs(width[2][0] - width[0][0] - width[0][1]) < 0.2, 'the open bar starts where the topics end');
-  assert.match(html, /border-dashed[^>]*>until someone starts it</);
-  assert.match(html, /up to &lt;1 h&gt;/);
-  assert.match(html, /data-node="cache"[^>]*aria-selected="true"/);
-  const bare = WIDE.map(({ wait, starts, ...r }) => r);
-  assert.equal(L.waitHtml(L.flow(bare, WIDE_EDGES, STAGES)), '', 'no wait in the rows, no drawing');
+test('flowCompactHtml: tiles without words, a tip per tile, the caption names the pick', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES);
+  const none = L.flowCompactHtml(m, {}), picked = L.flowCompactHtml(m, { sel: 'a' });
+  assert.match(none, /data-diagram="program-figure-stages-compact"/);
+  assert.match(none, /Tap a tile/);
+  assert.match(none, /data-title-tip="The &lt;record&gt;"/);
+  assert.match(none, /border-dashed[^>]*>(?:(?!<button).)*<\/button>/, 'an unconfirmed lane is dashed');
+  assert.match(picked, /data-node="a"[^>]*aria-selected="true"/);
+  assert.match(picked, /data-part="compact-caption"[\s\S]*A\. Cloud[\s\S]* · each Stop hook/);
+  const stage = L.flowCompactHtml(m, { sel: 'a', lane: 'record' });
+  assert.match(stage, /data-lane-pick="record"[^>]*aria-pressed="true"/);
+  assert.match(stage, /data-node="a"[^>]*aria-selected="false"/, 'a picked stage takes the caption from the selected lane');
 });
 
 test('flowDetail: a lane card with scripts as links, its arrows and its evidence', () => {
