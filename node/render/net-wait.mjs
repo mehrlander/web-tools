@@ -26,9 +26,9 @@
 //   - heaviest chain: of all chains as above, the one whose endpoints' typical
 //     latencies sum highest. `depth` is the longest chain by count; the two
 //     usually coincide, and the heaviest is never lighter than the deepest.
-//   - bytes: the bodies as the render answered them. A contents-API read is
-//     base64 JSON served uncompressed, where GitHub would gzip it on the wire,
-//     so this term overstates the field's.
+//   - bytes: each body's gzipped size, which is what GitHub sends and what the
+//     field record holds (content-length, kits/traffic-store.js), so the
+//     calibrated bandwidth and these bytes are in one unit. The caller gzips.
 //   Calls in parallel cost their slowest member, which the chain already
 //   holds; calls off the chain are taken to overlap it.
 //

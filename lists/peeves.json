@@ -217,7 +217,7 @@
     {
       "id": "P39",
       "text": "PR babysitting",
-      "note": "Timed check-ins and redundant status messages about unchanged PR or CI state. A new failure, review or merge can warrant a message.",
+      "note": "Redundant status messages about unchanged PR or CI state. A new failure, review or merge can warrant a message.",
       "look_for": "a scheduled CI check-in; the same status repeated after each event; redundant PR or CI status messages when the state has not changed",
       "owner": "docs/CONVERSATION.md (PR events); the portable send-later guard refuses only send_later",
       "area": "git-pr",

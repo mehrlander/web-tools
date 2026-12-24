@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-31 by a skill, 46 by a page or component. The remaining 54 are
+32 by a skill, 46 by a page or component. The remaining 56 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -27,6 +27,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`column-primitives.md`](column-primitives.md) — the column primitives: which of four roles a column plays in its row (id, label, locator, value), the role axis and its crossing with position
 - [`components.csv`](components.csv) — the components registry: every Alpine component file, the names it registers, what it says it is, and what loads and mounts it
 - [`delivery.json`](delivery.json) *(measured)* — historical snapshots of the retired injection routes and an unshipped proposal; current content routes are in Map / Harness / Context
+- [`diagrams.md`](diagrams.md) *(orphan)* — the convention for a diagram the Web Tools app draws: where its data goes, what its code and its drawing must satisfy, and how a Map tab opens with one
 - [`doc-growth.md`](doc-growth.md) *(orphan)* — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column
@@ -93,6 +94,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
 - [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
+- [`action-icons.csv`](action-icons.csv) — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
 - [`fab-signals.csv`](fab-signals.csv) — what the FAB says: each tint, glyph and badge it shows, when it shows, what it means and what a tap does
 - [`tests-authored.csv`](tests-authored.csv) — whether each test checks behavior or is a gate, and what breaks if it is deleted
 - [`credentials.csv`](credentials.csv) — the credentials writers commit with, one row each: its kind, the venue that holds it and whose name its commits carry
@@ -174,6 +176,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
 - [`traffic-ideas.json`](prototypes/traffic-ideas.json) *(record, orphan)* — the idea board for the Traffic page: eight concepts for trimming the floor panel's Traffic page to the questions it answers, and the selection the pills came from
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds
+- [`lenovo-jobs-ideas.json`](prototypes/lenovo-jobs-ideas.json) *(record, orphan)* — the idea board for the Lenovo tab's compact diagram: eight ways to make fifteen jobs legible on a phone, and the numbered line selected with four grafts
 - [`forms-tab-ideas.json`](prototypes/forms-tab-ideas.json) *(record, orphan)* — the idea board for the Map's Forms tab: eight ways to show the estate's forms with the pages that carry each, and the selection the tab builds
 - [`finds-recognition-ideas.json`](prototypes/finds-recognition-ideas.json) *(record, orphan)* — the idea board for reading the Finds list for recognition: eight ways to make each find a memory cue, and cue headlines selected with three grafts
 - [`finds-row-ideas.json`](prototypes/finds-row-ideas.json) *(record, orphan)* — the idea board for a row of the Finds list: eight ways to show where an ask was made, where its answer stands and what answered it, and the trace line selected with two grafts

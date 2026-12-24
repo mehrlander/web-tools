@@ -5,10 +5,12 @@
     "setup": "node node/checkout-setup.mjs",
     "ready": "node node/checkout-setup.mjs --check",
     "artifacts:refresh": "node node/build/commit-rules.mjs --all",
+    "commit-times": "node node/build/commit-times.mjs",
     "preflight": "npm run setup && npm run artifacts:refresh && npm test",
     "test": "node node/testing/suite.mjs",
     "test:observe": "node node/testing/run.mjs --all --observe",
     "test:diff": "node node/testing/run.mjs",
+    "job-times": "node node/testing/job-times.mjs",
     "preview": "node node/render/preview.mjs",
     "shot": "node node/render/screenshot.mjs",
     "cite": "python3 python/cite.py",
@@ -54,6 +56,7 @@
     "reading-column": "python3 skills/hooks/reading-column.py",
     "stat-cards": "python3 skills/hooks/stat-cards.py",
     "icon-scan": "python3 python/blank-icons.py",
+    "action-icons": "node node/build/action-icons.mjs",
     "bool-attr-scan": "python3 python/bound-boolean-attrs.py",
     "css-scan": "python3 python/css-blocks.py",
     "stranded-titles": "python3 python/stranded-titles.py",
@@ -63,6 +66,7 @@
     "stage-link": "node node/stage-link.mjs",
     "reception-link": "node node/reception-link.mjs",
     "now-file": "node desktop/now-file.mjs",
+    "now-model": "node desktop/now-model.mjs",
     "pages": "npm run pages-shots && npm run pages-index",
     "wsl-fetch": "node pages/wsl-sync/fetch-data.mjs",
     "sunset": "python3 python/sunset-scan.py --all",
@@ -210,5 +214,8 @@
     "vanilla-jsoneditor": "^3.13.0",
     "web-tree-sitter": "0.25.10",
     "xlsx": "^0.18.5"
+  },
+  "dependencies": {
+    "three": "0.187.0"
   }
 }

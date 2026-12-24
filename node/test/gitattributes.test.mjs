@@ -9,10 +9,12 @@
 // edit-policy job in .github/workflows/test.yml.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot, loadKit } from './bootstrap.mjs';
+import { privateRoot, privateSkip } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 // Only the committed declarations: no user or system attribute file.
@@ -29,6 +31,21 @@ function attributes(name) {
   return found;
 }
 const attribute = (name) => Object.fromEntries(attributes(name).map(([p, , v]) => [p, v]));
+
+/** Tracked files a checkout's index stores with CRLF or mixed endings, less those
+ *  a -text line keeps byte for byte. The pathspec leaves those out, since
+ *  web-tools-private holds gigabytes of them and --eol reads each file. git add
+ *  converts CRLF where .gitattributes says text, so a file listed here was
+ *  written past it: by git plumbing, by the API, or before the rule. */
+function storedCrlf(root) {
+  const r = spawnSync('git', ['-C', root, 'ls-files', '--eol', '-z', '--', ':(exclude,attr:-text)*'],
+    { env: ENV, encoding: 'utf8', maxBuffer: 1 << 28 });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.split('\0').filter(Boolean).flatMap((row) => {
+    const tab = row.indexOf('\t');
+    return /^i\/(crlf|mixed)\s/.test(row) ? [row.slice(tab + 1)] : [];
+  });
+}
 
 const vocab = parseCsv(readFileSync(path.join(repoRoot, 'docs/vocabularies.csv'), 'utf8'))
   .filter(r => r.registry === 'gitattributes');
@@ -90,3 +107,26 @@ test('every file a commit rule rebuilds whole is regenerated, and every regenera
   const built = (f) => staged.some(s => f === s || f.startsWith(s.replace(/\/$/, '') + '/'));
   assert.deepEqual(files.filter(f => edit[f] === 'regenerated' && !built(f)).sort(), [], 'edit=regenerated with no rule that builds it');
 });
+
+test('storedCrlf lists a CRLF or mixed file and passes over LF, binary and -text files', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'stored-crlf-'));
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { env: ENV });
+  git('init', '-q');
+  git('config', 'core.autocrlf', 'false');
+  mkdirSync(path.join(dir, 'kept'));
+  const files = { 'lf.txt': 'a\nb\n', 'crlf é.txt': 'a\r\nb\r\n', 'mixed.txt': 'a\r\nb\n', 'bin.dat': '\0\r\n', 'kept/crlf.txt': 'a\r\n' };
+  for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, name), body);
+  git('add', '.');   // before the rule, so the index keeps the CRLF
+  writeFileSync(path.join(dir, '.gitattributes'), '* text=auto eol=lf\nkept/** -text\n');
+  git('add', '.gitattributes');
+  assert.deepEqual(storedCrlf(dir).sort(), ['crlf é.txt', 'mixed.txt']);
+});
+
+test('no tracked file is stored with CRLF unless a -text line exempts it', () => {
+  assert.deepEqual(storedCrlf(repoRoot), []);
+});
+
+test('no file in web-tools-private is stored with CRLF unless a -text line exempts it',
+  { skip: !privateRoot && privateSkip('stored line endings') }, () => {
+    assert.deepEqual(storedCrlf(privateRoot), []);
+  });

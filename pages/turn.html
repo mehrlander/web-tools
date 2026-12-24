@@ -97,8 +97,9 @@
 
   <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
 
-  <div x-show="busy" class="flex justify-center py-16">
+  <div x-show="busy" class="flex flex-col items-center gap-2 py-16">
     <span class="loading loading-spinner loading-lg text-primary"></span>
+    <span x-show="archiving" aria-live="polite" class="text-base text-base-content/60" x-text="archiving"></span>
   </div>
 
   <div x-show="pending" class="px-4 py-8 flex flex-col items-start gap-3" data-at="pending">
@@ -158,7 +159,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', want: null, busy: false, err: '', askOpen: false,
+      input: '', want: null, busy: false, archiving: '', err: '', askOpen: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -197,19 +198,29 @@
       // A caption link is often tapped in the seconds between the reply and
       // the Stop that publishes its turn: no record yet, or one whose last
       // Stop predates the ask. That reads as `pending`, with a reload.
+      //
+      // An older session's record may be in the archive instead, which no Stop
+      // will add to, so `pending` never describes one. A turn under a day old
+      // is asked of main alone: the archive holds settled sessions, and a
+      // reader who tapped too soon should not wait on its listing.
       async open() {
-        this.busy = true; this.err = ''; this.pending = false;
+        this.busy = true; this.err = ''; this.pending = false; this.archiving = '';
         try {
           const SR = window.SessionRecords;
           if (!SR) throw new Error('session-brief did not load, so no record reader is here');
-          this.path = await SR.pathOf(this.want.id, STORE);
+          const recent = Date.now() - Date.parse(this.want.at) < 86400000;
+          this.path = await SR.pathOf(this.want.id, STORE, '', { archive: !recent });
           if (!this.path) {
             if (this.want.at) { this.pending = true; return; }
-            throw new Error('No record for ' + this.want.id + ' in ' + STORE + '.');
+            throw new Error('No record for ' + this.want.id + ' in ' + STORE + ' or its archive.');
           }
+          this.archiving = SR.archiveLine(this.path, STORE);
           const rec = await SR.read(STORE, this.path);
           this.record = rec;
-          if (this.want.at && window.TurnViews.before(rec, this.want.at)) { this.pending = true; return; }
+          if (this.want.at && window.TurnViews.before(rec, this.want.at)) {
+            if (rec._archive) throw new Error('The record of ' + this.want.id + ' is archived, and it ends before this turn.');
+            this.pending = true; return;
+          }
           if (!this.want.n) this.want.n = window.TurnViews.at(rec, this.want.at);
           const t = window.TurnViews.of(rec, this.want.n);
           if (!t) throw new Error('Session ' + this.want.id + ' has ' + window.TurnViews.count(rec) + ' turns; there is no turn ' + this.want.n + '.');
@@ -220,10 +231,12 @@
           this.$nextTick(() => this.mountView());
         } catch (e) {
           this.err = e?.message || String(e);
-        } finally { this.busy = false; }
+        } finally { this.busy = false; this.archiving = ''; }
       },
 
-      get short() { return String(this.record?.short || this.want?.id || '').slice(0, 8); },
+      // Whole: a Codex or Antigravity short is sixteen characters, and a cut
+      // one names no record.
+      get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
       get owner() { return STORE.split('/')[0]; },
       get title() {
         const r = this.record || {};

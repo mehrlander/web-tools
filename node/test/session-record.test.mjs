@@ -115,8 +115,9 @@ test('doc-reads.py counts a sharded record and skips one whose shard is bad', ()
     const git = (...a) => execFileSync('git', ['-C', store, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
     git('init', '-q', '-b', 'main');
     cpSync(path.join(FIX, 'sessions'), path.join(store, 'sessions'), { recursive: true });
-    // A whole record beside it, so the run has a session either way.
-    writeFileSync(path.join(store, 'sessions/2026/11/2026-11-29-00000000.json'), files.get('whole.json'));
+    // Another session's whole record beside it, so the run has a session either way.
+    writeFileSync(path.join(store, 'sessions/2026/11/2026-11-29-00000000.json'),
+      JSON.stringify({ ...whole, session_id: '00000000-0000-0000-0000-000000000000' }));
     git('add', '-A'); git('commit', '-q', '-m', 'records');
     const run = () => {
       const out = path.join(store, 'out.json');
@@ -135,4 +136,14 @@ test('doc-reads.py counts a sharded record and skips one whose shard is bad', ()
     assert.equal(r.doc.sessions, 1);
     assert.match(r.stderr, /skipped unreadable record sessions\/2026\/11\/2026-11-29-abcdef12\.json: .*sha256/);
   } finally { rmSync(store, { recursive: true, force: true }); }
+});
+
+test('a shard whose bytes are not UTF-8 is refused even when its sha256 matches', async () => {
+  const good = files.get(head.shards[1].path), at = good.indexOf('second ask');
+  assert.ok(at > 0);
+  const bad = Buffer.from(good); bad[at] = 0xff;
+  const h = structuredClone(head);
+  h.shards[1].sha256 = createHash('sha256').update(bad).digest('hex');
+  if ('bytes' in h.shards[1]) h.shards[1].bytes = bad.length;
+  await assert.rejects(R.assemble(h, async (p) => p === h.shards[1].path ? bad : files.get(p)), TypeError);
 });

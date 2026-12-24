@@ -1,9 +1,8 @@
-// Verifies kits/figure-lanes.js, the HTML lanes a program figure is drawn in
-// when its declaration names a `layout` (programs[].figures in web-tools-
-// private's .web-tools.json): the Lenovo jobs in lanes by what starts each
+// Verifies kits/figure-lanes.js, the HTML lanes a declared diagram (`diagrams`
+// in web-tools-private's .web-tools.json) is drawn in: the Lenovo jobs in lanes by what starts each
 // one, the daemon tick's steps numbered in order with daemon rows nested
-// under their schedule, and the session processing figure's lanes in stages
-// with the material and condition on each arrow. Loaded via the bootstrap's
+// under their schedule, and the session processing diagram's lanes in stages
+// with the material and condition on each arrow, each with its compact form. Loaded via the bootstrap's
 // loadKit, so what is tested is what pages run.
 
 import test from 'node:test';
@@ -93,58 +92,49 @@ const FLOW_EDGES = [
 ];
 const STAGES = { by: 'stage', rows: [{ key: 'sources', label: 'Sources', cols: ['From', 'Step', 'Writes', 'Goes to'] }, { key: 'record', label: 'The record' }, { key: 'processing', label: 'Processing' }] };
 
-test('compact: every job a tile in px, the steps left to right, side lanes by their edges', () => {
+test('compact: a row per job in px, bands by what starts it, the steps numbered in order', () => {
   const m = L.jobs(JOBS, EDGES, LANES), c = L.compact(m);
-  const at = Object.fromEntries(c.tiles.map(t => [t.id, t]));
-  assert.deepEqual(c.tiles.map(t => t.id).sort(), JOBS.filter(r => r.id).map(r => r.id).sort(), 'one tile per job');
-  assert.deepEqual(c.lanes.map(l => l.key), ['desktop', 'tick', 'hand'], 'the lane that feeds the head is above the tick lane, the other below');
-  // The head, then a column per step; a step's rows stack, a scheduled row under its runner.
-  assert.ok(at.poller.x < at.step1.x && at.step1.x < at.cache.x && at.cache.x < at.rows.x, 'steps run left to right');
-  assert.equal(at.step2.x, at.step1.x); assert.ok(at.step2.y > at.step1.y);
-  assert.equal(at.news.x, at.rows.x); assert.ok(at.news.y > at.rows.y);
-  // A row inside another is a smaller tile beside its host.
-  assert.ok(at.flags.mini && at.flags.size < at.step1.size && at.flags.x >= at.step1.x + at.step1.size && at.flags.y > at.step1.y);
-  // A side tile takes its partner's column when the partner faces its lane.
-  assert.equal(at.capture.x, at.poller.x, 'the capture sits over the poller it feeds');
-  assert.equal(at.threads.x, at.step2.x, 'workthreads sits under the bottom tile of the column that feeds it');
-  // No two tiles overlap, and every tile is inside its lane and the frame.
-  for (const a of c.tiles) {
-    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.size <= c.w && a.y + a.size <= c.h, a.id + ' is inside the frame');
-    const lane = c.lanes.find(l => l.key === a.lane);
-    assert.ok(a.y >= lane.y && a.y + a.size <= lane.y + lane.h, a.id + ' is inside its lane');
-    for (const b of c.tiles) if (a !== b) assert.ok(a.x + a.size <= b.x || b.x + b.size <= a.x || a.y + a.size <= b.y || b.y + b.size <= a.y, a.id + ' overlaps ' + b.id);
-  }
-  assert.ok(c.w <= 340 && c.h <= 280, `fits a phone's first screen: ${c.w} by ${c.h}`);
-  assert.deepEqual(c.arrows.map(a => a.kind + ' ' + a.from + '>' + a.to), [
-    'step poller>step1', 'step step1>cache', 'step cache>rows',
-    'edge step1>step2', 'cross step2>threads', 'edge rows>news', 'cross capture>poller',
-  ], 'the step order once, then each edge that place does not already show');
-  assert.deepEqual(c.arrows.filter(a => a.flow === 'runs').map(a => a.from + '>' + a.to), ['poller>step1', 'step1>cache', 'cache>rows', 'rows>news'], 'solid arrows are what runs next; every other edge carries material');
+  const at = Object.fromEntries(c.rows.map(t => [t.id, t]));
+  assert.deepEqual(c.rows.map(t => t.id), ['capture', 'poller', 'step1', 'flags', 'step2', 'cache', 'rows', 'news', 'threads'], 'one row per job, top to bottom');
+  assert.deepEqual(c.bands.map(l => l.key), ['desktop', 'tick', 'hand'], 'the lane that feeds the head is above the tick lane, the other below');
+  assert.deepEqual(c.rows.filter(t => t.n).map(t => t.n + ' ' + t.id), ['1 step1', '2 cache', '3 rows'], 'a step has one number');
+  assert.equal(at.poller.name, 'Each daemon tick', 'the head is its band\'s heading');
+  // A row that belongs to a step is indented under it.
+  assert.deepEqual(c.rows.filter(t => t.host).map(t => t.id + '<' + t.host), ['flags<step1', 'step2<step1', 'news<rows']);
+  for (const id of ['flags', 'step2', 'news']) assert.ok(at[id].x > at[at[id].host].x, id + ' is indented');
+  // No two rows overlap, and each is inside its band and the frame.
+  c.rows.forEach((t, i) => {
+    const b = c.bands.find(l => l.key === t.lane);
+    assert.ok(t.y >= b.y && t.y + t.h <= b.y + b.h && t.y + t.h <= c.h, t.id + ' is inside its band');
+    if (i) assert.ok(t.y >= c.rows[i - 1].y + c.rows[i - 1].h, t.id + ' is below the row before it');
+  });
+  assert.ok(c.w <= 350, 'fits a phone\'s width: ' + c.w);
+  // What starts a row: its own words, else its schedule, else its condition.
+  assert.deepEqual([at.capture.when, at.step1.when, at.cache.when], ['every 15 min', 'if record changed', '']);
+  const own = L.compact(L.jobs(JOBS.map(r => r.id === 'step1' ? { ...r, short: 'Summaries', when: 'if changed' } : r), EDGES, LANES)).rows.find(t => t.id === 'step1');
+  assert.deepEqual([own.name, own.when, own.label], ['Summaries', 'if changed', 'Turn summaries']);
+  assert.deepEqual(at.threads.trade, { to: false, name: 'Title and topics' }, 'a row nothing starts names its partner');
+  // An arrow per edge between bands, each on its own rail where they overlap.
+  assert.deepEqual(c.arrows.map(a => a.from + '>' + a.to).sort(), ['capture>poller', 'step2>threads']);
   for (const a of c.arrows) assert.match(a.d, /^M[\d.]+ [\d.]+([HV][\d.]+)+$/, 'an arrow is straight segments: ' + a.d);
+  const more = L.compact(L.jobs(JOBS, [...EDGES, { from: 'threads', to: 'cache' }], LANES)).arrows.filter(a => a.from === 'threads' || a.to === 'threads');
+  assert.equal(new Set(more.map(a => a.rail)).size, 2, 'arrows that overlap take separate rails');
 });
 
-test('compactHtml: tiles without words, a tip per tile, the caption names the pick', () => {
-  const m = L.jobs(JOBS, EDGES, LANES);
-  const none = L.compactHtml(m);
-  assert.match(none, /data-diagram="program-figure-compact"/);
-  assert.equal((none.match(/data-part="tile"/g) || []).length, 9);
-  assert.match(none, /data-node="news"[^>]*data-title-tip="News &lt;connections&gt;"/, 'a tile carries its label as a title-tip, escaped');
-  assert.doesNotMatch(none.replace(/<div[^>]*data-part="compact-caption"[\s\S]*$/, '').replace(/<[^>]+>/g, ''), /\S/, 'no words inside the diagram');
-  assert.match(none, /Tap a tile/);
-  assert.match(none, /data-node="threads"[^>]*border-dashed/, 'a job not confirmed in code is dashed');
-  assert.match(none, /data-node="capture"[\s\S]*?data-part="gate"[\s\S]*?data-part="cron"/, 'a condition and a schedule are marks on the tile');
-  const picked = L.compactHtml(m, { sel: 'threads' });
-  assert.match(picked, /data-node="threads"[^>]*aria-selected="true"/);
-  assert.match(none, /stroke-dasharray="0.1 4"[^>]*data-from="step2" data-to="threads"[^>]*data-flow="material"/, 'material into a job started by hand is dotted');
-  assert.doesNotMatch(none, /stroke-dasharray[^>]*data-from="rows" data-to="news"/, 'a runner to the row it runs is solid');
-  assert.match(picked, /data-part="compact-caption"[\s\S]*Workthreads[\s\S]*Gemini agent · by hand/);
-  assert.doesNotMatch(picked.slice(picked.indexOf('data-part="compact-caption"')), /truncate/, 'the caption wraps and cuts no name');
-  // A lane's icon is a button with a tip; picked, the caption names the lane.
-  assert.match(none, /data-lane-pick="hand"[^>]*aria-pressed="false"[^>]*data-title-tip="By hand"/);
-  const lane = L.compactHtml(m, { sel: 'threads', lane: 'desktop' });
-  assert.match(lane, /data-lane-pick="desktop"[^>]*aria-pressed="true"/);
-  assert.match(lane, /data-part="compact-caption"[\s\S]*Desktop app/);
-  assert.match(lane, /data-node="threads"[^>]*aria-selected="false"/, 'a picked lane takes the caption from the selected job');
+test('compactHtml: names, what starts each job, a key, the pick and its arrow marked', () => {
+  const m = L.jobs(JOBS, EDGES, LANES), html = L.compactHtml(m, { sel: 'threads' });
+  const row = id => html.match(new RegExp('<button[^>]*data-node="' + id + '"[\\s\\S]*?</button>'))[0];
+  assert.match(html, /data-diagram="program-figure-compact"/);
+  assert.equal((html.match(/data-part="(job|head)"/g) || []).length, 9);
+  for (const name of ['Desktop app', 'Each daemon tick', 'By hand']) assert.ok(html.includes('>' + name + '<'), name + ' heads its band');
+  assert.match(row('news'), />News &lt;connections&gt;<[\s\S]*data-part="when">daily 04:10 UTC</, 'a name and a schedule, escaped');
+  assert.match(row('threads'), /aria-selected="true"/);
+  assert.match(row('threads'), /opacity-60/, 'a job not confirmed in code is fainter');
+  assert.match(row('threads'), /data-part="trade"><span>from<\/span>[\s\S]*Title and topics/);
+  assert.match(html, /<path class="text-primary"[^>]*data-from="step2" data-to="threads"/, 'the picked job\'s arrow is marked');
+  assert.doesNotMatch(html, /<path class="text-primary"[^>]*data-from="capture"/);
+  const key = html.slice(html.indexOf('data-part="compact-key"'));
+  for (const w of ['Gemini text', 'Gemini agent', 'Plain script', 'run order', 'data only, starts nothing']) assert.ok(key.includes(w), 'the key names ' + w);
 });
 
 test('flow: lanes in stages, lettered, the record a card of fields', () => {
@@ -170,6 +160,61 @@ test('flowHtml: material and conditions on the arrows, links across lanes', () =
   assert.match(html, /data-fig-link="gemini" data-fig-item="step1"/);
 });
 
+// Two sources into the record, which three lanes read; a correction feeds the
+// first of them, that one feeds a fourth, and a fifth has no edge.
+const WIDE = [
+  { id: 'a', stage: 'sources', kind: 'lane', order: '1', label: 'Cloud', starts: 'stop', when: 'each Stop hook' },
+  { id: 'a-step', stage: 'sources', kind: 'step', lane: 'a', call: 'script', label: 'record.py' },
+  { id: 'b', stage: 'sources', kind: 'lane', order: '2', label: 'Local' },
+  { id: 'record', stage: 'record', kind: 'lane', order: '1', label: 'The <record>', icon: 'ph-file-text' },
+  { id: 'record-1', lane: 'record', kind: 'field', label: 'prompts' },
+  ...['topics', 'fix', 'cache', 'questions', 'threads', 'lone'].map((id, i) => ({ id, stage: 'processing', kind: 'lane', order: String(i + 1), label: id, confirmed: id === 'lone' ? 'no' : 'yes' })),
+];
+const WIDE_EDGES = [
+  { from: 'a-step', to: 'record', gate: 'the session idles' }, { from: 'b', to: 'record' },
+  { from: 'record', to: 'topics', gate: 'record changed' }, { from: 'record', to: 'cache' }, { from: 'record', to: 'questions' },
+  { from: 'fix', to: 'topics' }, { from: 'topics', to: 'threads', confirmed: 'no' },
+];
+
+test('flowCompact: a tile per lane in a band per stage, the lanes that cross a stage nearest it', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES), c = L.flowCompact(m);
+  const at = Object.fromEntries(c.tiles.map(t => [t.id, t]));
+  assert.deepEqual(c.lanes.map(l => [l.key, l.n, l.rows]), [['sources', 1, 1], ['record', 2, 1], ['processing', 3, 2]]);
+  assert.equal(c.tiles.length, m.order.length, 'every lane once');
+  assert.deepEqual(['topics', 'cache', 'questions'].map(id => at[id].row), [0, 0, 0], 'the lanes the record feeds stand nearest it');
+  assert.deepEqual(['fix', 'threads', 'lone'].map(id => at[id].row), [1, 1, 1]);
+  assert.equal(at.fix.x, at.topics.x, 'a lane that feeds another stands under it');
+  const boxes = c.tiles.map(t => [t.x, t.y, t.x + t.size, t.y + t.size]);
+  boxes.forEach((p, i) => boxes.slice(i + 1).forEach(q => assert.ok(p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1], 'no two tiles overlap')));
+  assert.ok(c.tiles.every(t => t.x + t.size <= c.w && t.y + t.size <= c.h) && c.w <= 340 && c.h <= 300, 'inside a phone\'s width: ' + c.w + 'x' + c.h);
+  assert.equal(c.arrows.length, 7, 'an arrow per pair of lanes');
+  assert.ok(at.a.gate === '' && at.record.gate === 'the session idles' && at.topics.gate === 'record changed');
+  assert.equal(c.arrows.find(a => a.to === 'threads').dashed, true);
+  assert.equal(at.a.call, 'script', 'a tile\'s engine is its step\'s');
+  // No arrow runs over a tile it does not touch.
+  for (const a of c.arrows) {
+    let x = 0, y = 0; const seg = [];
+    for (const [, k, v] of a.d.matchAll(/([MVH ])(-?[\d.]+)/g)) { const p = [x, y]; if (k === 'M' || k === 'H') x = +v; else y = +v; if (k === 'H' || k === 'V') seg.push([...p, x, y]); }
+    for (const t of c.tiles) if (t.id !== a.from && t.id !== a.to) for (const [x1, y1, x2, y2] of seg)
+      assert.ok(Math.max(x1, x2) < t.x || Math.min(x1, x2) > t.x + t.size || Math.max(y1, y2) < t.y || Math.min(y1, y2) > t.y + t.size, `${a.from} to ${a.to} crosses ${t.id}`);
+  }
+  assert.equal(L.flowCompact(L.flow([], [], STAGES)), null);
+});
+
+test('flowCompactHtml: tiles without words, a tip per tile, the caption names the pick', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES);
+  const none = L.flowCompactHtml(m, {}), picked = L.flowCompactHtml(m, { sel: 'a' });
+  assert.match(none, /data-diagram="program-figure-stages-compact"/);
+  assert.match(none, /Tap a tile/);
+  assert.match(none, /data-title-tip="The &lt;record&gt;"/);
+  assert.match(none, /border-dashed[^>]*>(?:(?!<button).)*<\/button>/, 'an unconfirmed lane is dashed');
+  assert.match(picked, /data-node="a"[^>]*aria-selected="true"/);
+  assert.match(picked, /data-part="compact-caption"[\s\S]*A\. Cloud[\s\S]* · each Stop hook/);
+  const stage = L.flowCompactHtml(m, { sel: 'a', lane: 'record' });
+  assert.match(stage, /data-lane-pick="record"[^>]*aria-pressed="true"/);
+  assert.match(stage, /data-node="a"[^>]*aria-selected="false"/, 'a picked stage takes the caption from the selected lane');
+});
+
 test('flowDetail: a lane card with scripts as links, its arrows and its evidence', () => {
   const d = L.flowDetail('cloud', FLOW, FLOW_EDGES, STAGES);
   assert.equal(d.title, 'A. Cloud sessions');
@@ -191,6 +236,6 @@ test('crossLinks: a shared job links each way; usable needs the layout\'s column
   assert.deepEqual([...L.crossLinks(flow, jobs)].map(([k, v]) => [k, v.fig, v.id]), [['topics', 'gemini', 'step1']]);
   assert.equal(L.crossLinks(jobs, jobs).size, 0);
   assert.ok(L.usable('lanes', JOBS) && L.usable('stages', FLOW));
-  assert.ok(!L.usable('lanes', [{ id: 'a', label: 'A', level: 'turn' }]), 'rows without starts or tick_order fall back to the flow');
+  assert.ok(!L.usable('lanes', [{ id: 'a', label: 'A', level: 'turn' }]), 'rows without starts or tick_order have no lanes to draw');
   assert.ok(!L.usable('', JOBS));
 });

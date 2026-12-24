@@ -196,7 +196,7 @@ subjects,label,recorded,,value,column,yes,,,value,"the type's display name, whic
 subjects,needs,recorded,,value,column,yes,,,value,"what has to exist for this type to reach a screen, in the showing frame's words: renders itself, needs a renderer, needs a viewer, needs an envelope, needs a browser, needs a form"
 subjects,carrier,recorded,,value,column,yes,,,locator,"the page or mode that draws a subject of this type, which the FAB's layer strip names as the row above it"
 subjects,detect,recorded,,value,column,yes,,,value,"the rule that recognizes this type from an address, as the FAB's readLayers applies it; routes-kinds refines page, file, data and fileset one level down"
-subjects,icon,recorded,,value,column,yes,,,value,the phosphor glyph the FAB's layer row wears for this type; owner of fab.js's SUBJECT_ICON literal
+subjects,icon,recorded,,value,column,yes,,,value,the phosphor glyph the FAB's layer row wears for this type; owner of kits/fab-drawer.js's SUBJECT_ICON literal
 subjects,gloss,recorded,,value,column,yes,,,value,what an object of this type is
 cite-kinds,glyph,recorded,,none,column,yes,,,label,the emoji that is the link text in a sentence; blank where the kind keeps a name instead
 cite-kinds,text,recorded,,none,column,yes,,,value,"the link text template where the kind keeps a name ({name}#{n} for a pull request), or wraps a caption ({label}); blank means the glyph"
@@ -367,6 +367,12 @@ icon-families,source,recorded,,value,column,yes,,,locator,"the file or folder th
 icon-families,icon_column,recorded,,none,column,yes,,,value,"for a CSV source, the column holding each member's icon; blank otherwise"
 icon-families,name_column,recorded,,none,column,yes,,,value,"for a CSV source, the column naming each member; blank otherwise"
 icon-families,doc,recorded,,value,column,yes,,,locator,"the passage that discusses the family's icons: a Markdown file's section by its heading's anchor, a CSV's row by its key after #, or a whole file"
+action-icons,glyph,recorded,,value,column,yes,,,value,"the Phosphor class a control performing this action wears, as ph-<name>; one action per glyph"
+action-icons,label,recorded,,value,column,yes,,,value,the action's name as a reader sees it
+action-icons,leaves,recorded,,value,column,yes,yes;no,,value,"yes when the action takes the reader out of the app, so the glyph must not sit on a link that stays in it"
+action-icons,words,recorded,,value,column,yes,,,value,"a case-insensitive JavaScript regular expression matching a control label that names this action; the check flags a member glyph whose label matches another row's words and not its own"
+action-icons,retires,recorded,,none,column,yes,,,value,"glyphs in use for this action that the row replaces, separated by semicolons; the check flags one whose label matches this row's words"
+action-icons,gloss,recorded,,value,column,yes,,,value,what a control performing this action does
 fab-signals,facet,recorded,,value,column,yes,version;viewer;subject;action,,label,"which question the signal answers: which version is shown (version), who is viewing (viewer) or what is shown (subject); or action, for an offer to act on what is on screen"
 fab-signals,part,recorded,,value,column,yes,tint;glyph;top-right;bottom-right;top-left,,label,"where on the FAB the signal shows: its colour, the glyph at its centre, or a badge in one of three corners"
 fab-signals,label,recorded,,value,column,yes,,,value,the signal's name as a reader sees it
@@ -436,10 +442,10 @@ apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's 
 apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
 apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
 floor-anatomy,label,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the tab's name on the floor panel's strip, from FLOOR_VIEWS"
-floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the constant in lib/alpineComponents/fab.js that holds the tab's markup, or inline where the page holds it directly"
+floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the constant in the tab's own file that holds its markup, or inline where the page holds it directly"
 floor-anatomy,pattern,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook Body pattern the tab's template is closest to
 floor-anatomy,departs,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,how the tab departs from its Body pattern; blank where it does not
-floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the component methods in fab.js that read the tab's data, `;`-joined"
+floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the launcher's methods that read the tab's data, `;`-joined"
 floor-anatomy,kind,computed,node/build/floor-anatomy.mjs,value,column,yes,file;endpoint;browser;derived,,label,"what the field's binding is: a file in a repository, a GitHub endpoint, what the browser holds, or another field it is derived from"
 floor-anatomy,from,computed,node/build/floor-anatomy.mjs,value,column,yes,,,locator,"the binding's source: repo:path for a file, the method and path for an endpoint, what the browser holds, or the field a derived value is computed from"
 floor-anatomy,key,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,the JSON key path read within a file source; blank where the field reads the whole source or is derived

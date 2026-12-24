@@ -39,6 +39,14 @@ put(path.join(priv, 'notes/notes.jsonl'), [
   { id: 'n2', at: '2026-12-02T19:00:00Z', author: 'owner', about: 'mehrlander/home:README.md', text: 'Elsewhere.' },
   { id: 'n3', at: '2026-12-03T09:00:00Z', author: 'owner', about: 'mehrlander/web-tools:node/test/a.test.mjs', text: 'Past the window.' },
 ].map(n => JSON.stringify(n)).join('\n') + '\n');
+// Midnight in Los Angeles at the end of 12/2: the first instant of the next day.
+put(path.join(priv, 'user-calls/abcd1234-midnight.json'), JSON.stringify({ id: 'abcd1234-midnight', kind: 'decision', session: 'abcd1234',
+  question: 'Filed at midnight?', created: '2026-12-03T08:00:00+00:00' }));
+// A session nobody standing started, and a call it filed on 12/1.
+put(path.join(priv, 'sessions/2026/12/2026-12-01-ef015678.json'), JSON.stringify({
+  short: 'ef015678', agent_session: 'https://claude.ai/code/session_01DDDDDDDDDDDDDDDDDDDDDDDD', opening_ask: 'Look at the page.' }));
+put(path.join(priv, 'user-calls/ef015678-own.json'), JSON.stringify({ id: 'ef015678-own', kind: 'decision', session: 'ef015678',
+  question: 'Whose is this?', created: '2026-12-01T20:00:00+00:00' }));
 const prs = path.join(root, 'prs.json');
 put(prs, JSON.stringify([
   { repo: 'mehrlander/web-tools', number: 10, title: 'Hook change', url: 'https://github.com/mehrlander/web-tools/pull/10',
@@ -75,6 +83,13 @@ test('attribution: a watched path, a standing session\'s worker, a program key, 
   assert.deepEqual(by('charter-note:mehrlander/web-tools:programs/sessions/README.md').programs, ['sessions']);
   assert.deepEqual(by('note:mehrlander/home:README.md').programs, []);
   assert.equal(d.counts['(unattributed)']['pr-opened'], 1);
+});
+
+test('a session no standing session started belongs to no program', () => {
+  const d = JSON.parse(run('--day', '2026-12-01', '--json'));
+  const i = d.items.find(x => (x.ref || x.title) === 'Whose is this?');
+  assert.ok(i, 'the call is listed');
+  assert.deepEqual(i.programs, []);
 });
 
 test('--program narrows the items; Markdown marks each item with its programs', () => {

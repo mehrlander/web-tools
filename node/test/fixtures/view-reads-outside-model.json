@@ -88,10 +88,6 @@
   "mehrlander/web-tools-private:state/calls.json",
   "mehrlander/web-tools-private:state/{file}"
  ],
- "lib/alpineComponents/tasks.js": [
-  "mehrlander/web-tools-private:sessions/workthreads/current.json",
-  "{repo}:{tracker folder}/tasks/{task id}.md"
- ],
  "lib/alpineComponents/tending.js": [
   "mehrlander/web-tools-private:lists/snag.json"
  ],

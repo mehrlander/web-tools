@@ -1,0 +1,137 @@
+// What the Map keeps of a reader's place now that a tab's file mounts when the
+// tab is first shown (lib/alpineComponents/map.js, MAP_PARTS).
+//
+// By then the shell has rewritten the address, a token may have landed, and a
+// file or a library may have failed to load. Each case here failed when the tabs
+// first left the Map's own component (web-tools#2390).
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { mountMap } from './map-fixture.mjs';
+
+// The address as the shell leaves it: a Context section is ?view=context.
+const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=comments&about=fab' });
+const { document } = window;
+const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
+captureAlpineErrors(Alpine);
+window.Alpine = Alpine;
+const { asked } = await mountMap(window, Alpine);
+
+let token = false;
+const shell = over => {
+  window.__app = Alpine.reactive({ mapTab: 'aims', docsTab: '', mapCtx: {}, _authState: 'public',
+    hasToken: () => token, goMapTab() {}, goDocs() {},
+    setMapCtx(spec) { this.mapCtx = { ...this.mapCtx, ...spec }; }, ...over });
+  return window.__app;
+};
+// The Map mounted in a pane, with one tab open; `part` answers for a mounted part.
+const mount = async (args, over) => {
+  const app = shell(over), pane = document.createElement('div'), el = document.createElement('div');
+  pane.dataset.pane = 'map';
+  el.setAttribute('x-data', `map(${args})`);
+  pane.append(el); document.body.append(pane);
+  Alpine.initTree(el);
+  await tick(4);
+  const part = key => { const p = el.querySelector(`[data-map-part="${key}"]`); return p && Alpine.$data(p); };
+  return { app, pane, el, data: Alpine.$data(el), part, close: () => { Alpine.destroyTree(el); pane.remove(); } };
+};
+
+test('a link to Comments or to Growth keeps what it names, though the part mounts after the address is rewritten', async () => {
+  const c = await mount("{ host: 'docs' }", { docsTab: 'comments', mapCtx: { about: 'fab' } });
+  assert.equal(c.part('comments').cmtQ, 'fab');
+  assert.equal(c.app.mapCtx.about, 'fab', 'and the shell still holds it, so the address does');
+  c.close();
+  const g = await mount("{ host: 'docs' }", { docsTab: 'growth', mapCtx: { growthrepo: 'mehrlander/home' } });
+  assert.equal(g.part('growth').growthRepo, 'mehrlander/home');
+  g.close();
+});
+
+test('a pick in Tests takes a phone\'s list to its top, under the pinned tabs', async () => {
+  const m = await mount('', { mapTab: 'tests' });
+  m.el.querySelector('[data-map-sticky="nav"]').style.position = 'sticky';
+  m.pane.scrollTop = 900;
+  m.part('tests').toggleDim('kind', 'behavior');
+  await tick(3);
+  assert.equal(m.pane.scrollTop, 0);
+  m.close();
+});
+
+test('Context picks its usage up when a token lands after it opened', async () => {
+  const m = await mount('', { mapTab: 'context' });
+  assert.ok(m.data.skillsReg, 'the skills registry loaded with the tab');
+  assert.equal(m.part('harness'), null, 'and the Skills tab\'s part is not mounted');
+  assert.ok(!asked.some(a => a.path === 'state/sessions.json'), 'no token, no private read');
+  token = true; window.TOKEN = 'ghp_test';
+  m.app._authState = 'auth';
+  await tick(6);
+  assert.ok(m.data.docReads, 'the sessions cache is read');
+  assert.equal(m.data.docReadsSessions, 42);
+  m.close(); token = false;
+});
+
+test('a tab whose file fails to load says so, and tries again on Retry and on a second visit', async () => {
+  const m = await mount('', { mapTab: 'aims' });
+  delete window.__mapParts.peeves;
+  const loads = [], src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map-peeves.js'), 'utf8');
+  window.gh = { load: async (p, o) => { if (!/map-peeves/.test(p)) return; loads.push(o); if (loads.length < 3) throw new Error('offline'); new window.Function(src)(); } };
+  m.app.mapTab = 'peeves';
+  await tick(4);
+  assert.match(m.data.partWait, /^This tab could not be loaded: offline/);
+  m.el.querySelector('[data-map-part-wait] button').click(); await tick(4);
+  assert.equal(loads.length, 2, 'Retry asks again');
+  assert.match(m.data.partWait, /offline/);
+  m.app.mapTab = 'aims'; await tick(2);
+  m.app.mapTab = 'peeves'; await tick(4);
+  assert.equal(loads.length, 3);
+  assert.ok(loads.every(o => o?.retry), 'each ask is a new try, since the loader answers from its own record of the last one');
+  assert.equal(m.data.partWait, '');
+  assert.ok(m.part('peeves'));
+  m.close();
+});
+
+// lib/gh-boot.js wraps gh.load and is network-bound, so its wrapper is lifted
+// out and run over a stub, as gh-boot-look.test.mjs does.
+test('gh.load answers a failed path with the same failure, and tries it again only when asked to', async () => {
+  const src = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
+  const from = src.indexOf('  const STALL_MS = '), end = src.indexOf('\n  };\n', from) + 5;
+  const calls = [], w = { __loadedScripts: [], gh: new (class { async load(p) { calls.push(p); if (calls.length < 2) throw new Error('offline'); return 'ran'; } })() };
+  new Function('window', 'loadCache', 'fire', src.slice(from, end))(w, new Map(), () => {});
+  await assert.rejects(w.gh.load('x.js'), /offline/);
+  await assert.rejects(w.gh.load('x.js'), /offline/);
+  assert.equal(calls.length, 1, 'an ordinary ask costs no second request');
+  assert.equal(await w.gh.load('x.js', { retry: true }), 'ran');
+  assert.equal(await w.gh.load('x.js', { retry: true }), 'ran');
+  assert.equal(calls.length, 2, 'and a load that worked is not run twice');
+  assert.deepEqual(w.__loadedScripts.map(e => [e.path, e.status, e.error]), [['x.js', 'ok', null]], 'one row a file');
+});
+
+test('a Markdown library that failed to load is asked for again by the next document', async () => {
+  const had = window.DOMPurify; delete window.DOMPurify; delete window.marked;
+  const scripts = () => [...document.head.querySelectorAll('script[src*="marked"]')];
+  const first = window.MapUi.sheetMarked(), one = scripts().at(-1);
+  one.onerror();
+  await assert.rejects(first, /failed to load/);
+  const second = window.MapUi.sheetMarked(), two = scripts().at(-1);
+  assert.notEqual(two, one, 'a new request');
+  for (const s of document.head.querySelectorAll('script[src*="cdn.jsdelivr.net"]')) s.onload();
+  await second;
+  window.DOMPurify = had;
+});
+
+test('Scheduled\'s About says which machine starts a task and whose clock each time is on', async () => {
+  const m = await mount('', { mapTab: 'scheduled' });
+  assert.match(m.data.about.notes.join(' '), /the Lenovo starts its own\. The registry's times are UTC; this tab's are local\./);
+  m.close();
+});
+
+test('the app\'s page loads no Map kit by name, since its bundle boots them', () => {
+  // A preview (?use=) runs this page over another ref's bundle. A file that ref
+  // lacks stops the page's load chain, and with it every kit listed after it.
+  const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
+  assert.deepEqual([...page.matchAll(/gh\.load\('(kits\/map-[\w-]+\.js)'\)/g)].map(m => m[1]), []);
+  const boot = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  for (const k of ['map-ui', 'map-deck', 'map-patterns']) assert.ok(boot.includes(`await window.gh.load("kits/${k}.js");`), k);
+});

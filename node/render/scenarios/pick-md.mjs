@@ -12,6 +12,7 @@
 // PICK=owner/repo:path  what to pick (default mehrlander/web-tools:docs/APP.md).
 //                    Naming a repo the sandbox will not serve is how the
 //                    fetch-failure path gets exercised.
+import { fabParts } from '../fab-parts.mjs';
 
 const SHELL = process.env.SHELL_MODE || 'branch';
 const PICK = process.env.PICK || 'mehrlander/web-tools:docs/APP.md';
@@ -23,6 +24,7 @@ export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 20000 });
   await page.waitForTimeout(1500);
+  await fabParts(page);
 
   const before = await page.evaluate((shell) => {
     const el = document.querySelector('[x-data^="fab"]');

@@ -241,15 +241,15 @@ test('loadModels reads the built file once, and a declared model wins over a bui
   const D = boot();
   let reads = 0;
   const reader = async (p) => { reads++; assert.equal(p, JSON_OUT); return read(JSON_OUT); };
-  assert.equal(D.model('tasks').length, 0, 'a page booted from a bundle holds no model before the read');
+  assert.equal(D.model('inquiries').length, 0, 'a page booted from a bundle holds no model before the read');
   assert.equal(D.modelsLoaded(), false);
   assert.equal(await D.loadModels(reader), true);
   assert.equal(await D.loadModels(reader), false);
   assert.equal(reads, 1);
   assert.equal(D.modelsLoaded(), true);
-  assert.match(D.modelFor('tasks').row, /task/);
-  D.declare('tasks', { model: { row: 'One thing.', key: 'id', sources: [SRC('o/r:a/thing.json', 'file', 'base')] } });
-  assert.equal(D.modelFor('tasks').row, 'One thing.');
+  assert.match(D.modelFor('inquiries').row, /inquiry/);
+  D.declare('inquiries', { model: { row: 'One thing.', key: 'id', sources: [SRC('o/r:a/thing.json', 'file', 'base')] } });
+  assert.equal(D.modelFor('inquiries').row, 'One thing.');
 });
 
 test('a failed read of the built file is not made again until asked', async () => {
@@ -338,11 +338,11 @@ test('a source whose path is set at run time claims no fetch', () => {
 });
 
 test('the About tab builds the Data section only while open, with no timer and no listener', () => {
-  const fab = read('lib/alpineComponents/fab.js');
+  const fab = read('lib/kits/fab-guide.js');
   const a = fab.indexOf('<div data-fab-data ');
-  assert.ok(a > 0, 'fab.js has no Data section');
+  assert.ok(a > 0, 'fab-guide.js has no Data section');
   const gate = fab.lastIndexOf('<template x-if=', a);
-  assert.match(fab.slice(gate, a), /^<template x-if="open &amp;&amp; activeTab === 'render'">\s*$/, 'the Data section sits directly under an x-if on the open sidebar\'s About tab');
+  assert.match(fab.slice(gate, a), /^<template x-if="open && activeTab === 'render'">\s*$/, 'the Data section sits directly under an x-if on the open sidebar\'s About tab');
   const b = fab.indexOf('</template>\n                          <p x-show="!rs.length"', a);
   const refresh = fab.lastIndexOf('<section data-fab-refresh', a);
   assert.ok(refresh > 0 && fab.indexOf('</section>', refresh) > a, 'the Data section sits inside the Refresh scope, whose tick redraws it');

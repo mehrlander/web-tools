@@ -118,11 +118,11 @@ Leave out a slot the content would leave empty, such as a footer for a single it
 
 **19. Themes.** Pages may use daisyUI themes, most often `winter`. Do not provide dark mode.
 
-**20. Make icon behavior consistent and predictable.** An icon on a list row, alone or paired with a count or a word, should look like what clicking it does.
+**20. Make icon behavior consistent and predictable.** An icon on a list row, alone or paired with a count or a word, should look like what clicking it does. Give a control the icon that [`docs/action-icons.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/action-icons.csv) lists for its action.
 
 - If clicking opens, navigates, or toggles something, make the icon a button or link with `cursor-pointer`, since Tailwind 4 gives plain buttons the arrow. On hover, use `hover:text-primary`, or `hover:opacity-75` for an emoji or brand mark.
 - If the icon opens a panel-tip on hover, the panel-tip is its only popup. Name the icon with `aria-label`.
-- If the icon only labels, keep the default cursor and a steady color. A title-tip can name it.
+- If the icon only labels, choose one that `docs/action-icons.csv` does not list, and keep the default cursor and a steady color. A title-tip can name it.
 
 ## Handing a page over
 

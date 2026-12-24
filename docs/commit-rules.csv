@@ -1,8 +1,8 @@
 order,rule,kind,sources,command,outputs,repair,description
 1,toss-inline,generate,lib/gh-api.js;lib/kits/repo-address.js;lib/kits/assistant-mark.js;docs/routes-routes.csv;pages/toss-render.html;node/build/toss-inline.mjs,npm run toss-inline,pages/toss-render.html,yes,"the toss renderer's copies of library code, written from their sources"
-2,pre-build,build,lib/;node/build/build-lib.mjs,npm run build:lib,dist/web-tools.js;dist/budget-lens.js,yes,"the full library and Budget Lens startup modules"
+2,pre-build,build,lib/;node/build/build-lib.mjs,npm run build:lib,dist/web-tools.js;dist/budget-lens.js,yes,the full library and Budget Lens startup modules
 3,dictate-build,build,lib/;pages/dictate.html,npm run build:dictate,dist/dictate.js,yes,the dictation page's own build
-4,app-build,build,lib/;app/index.html,npm run build:app,dist/app.js,yes,"the app's pre-build: only what app/index.html reaches"
+4,app-build,build,lib/;app/index.html,npm run build:app,dist/app.js,yes,the app's pre-build: only what app/index.html reaches
 5,app-css,build,lib/;app/index.html;dist/app.js;pages/branch.html;package.json;node/build/build-app-css.mjs,npm run build:app-css,dist/app.css;dist/app-css.json,yes,"the app's Tailwind utilities, compiled ahead of time"
 6,console-suite,build,console/base.js;console/mods/,npm run build:console,console/suite.js,yes,"the console base and its mods, as one paste"
 7,pages-catalogs,generate,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,npm run pages-index,pages/README.md;pages/index.html;pages/pages.csv,yes,the three page catalogs
@@ -11,13 +11,13 @@ order,rule,kind,sources,command,outputs,repair,description
 10,harness-census,generate,node;python;.claude;skills/hooks;.githooks;.github/workflows;package.json;node/build/tools-index.mjs;docs/commit-rules.csv;docs/harness.csv;*.md,npm run tools-index,docs/harness.csv,yes,the harness registry's computed columns
 11,kits-registry,generate,lib;pages;app;node/test;node/build/kits-index.mjs;docs/kits.csv,npm run kits-index,docs/kits.csv,yes,the kits registry
 12,components-registry,generate,lib;pages;app;node/test;docs/app-routes.csv;data/ui-units/units.csv;node/build/components-index.mjs;docs/components.csv,npm run components-index,docs/components.csv,yes,the components registry
-13,floor-anatomy,generate,lib/alpineComponents/fab.js;node/build/floor-anatomy.mjs,npm run floor-anatomy,docs/floor-anatomy.csv,yes,"the floor panel tabs' fields and bindings, from FLOOR_ANATOMY"
+13,floor-anatomy,generate,lib/alpineComponents/fab.js;lib/alpineComponents/floor-*.js;lib/kits/fab-*.js;node/build/floor-anatomy.mjs,npm run floor-anatomy,docs/floor-anatomy.csv,yes,"the floor panel tabs' fields and bindings, from FLOOR_ANATOMY"
 14,view-models,generate,lib;app/index.html;docs/app-routes.csv;node/build/view-models.mjs,npm run view-models,docs/view-models.csv;dist/view-models.json,yes,"each app view's declared data model, from the view-model literals beside declareView"
-15,code-map,generate,lib;pages/*.html;app/index.html;dist/app.js;dist/web-tools.js;node/build/code-map.mjs;node/test;docs/harness.csv;docs/app-routes.csv,npm run code-map,data/code-map/web-tools.json,yes,"the code map: source files, scripts and hooks, their families and edges"
+15,code-map,generate,lib;pages/*.html;app/index.html;dist/app.js;dist/web-tools.js;node/build/code-map.mjs;node/test;docs/harness.csv;docs/app-routes.csv;docs/components.csv,npm run code-map,data/code-map/web-tools.json,yes,"the code map: source files, scripts and hooks, their families and edges"
 16,renders-in,generate,lib;pages;docs/registries.csv;node/build/registries-reach.mjs,npm run registries-reach,docs/registries.csv,yes,the registries' renders_in column
 17,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown
 18,themes-graph,generate,*.md;python/duplicated-claims.py,npm run themes-graph,docs/themes.csv,yes,the graph of claims repeated across documents
-19,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,"the glossary's usage counts and importance scores"
+19,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,the glossary's usage counts and importance scores
 20,docs-reach,generate,skills;lib;pages;docs;node/build/docs-reach.mjs,npm run docs-reach,docs/docs.csv,yes,the documentation registry's reach and words columns
 21,plugin-copies,package,docs/CONVERSATION.md;docs/QUALIFIED-WRITING.md;node/build/vendor-docs.mjs,npm run vendor-docs,skills/default/CONVERSATION.md;skills/default/QUALIFIED-WRITING.md,yes,the default skill's copies of the documents it delivers
 22,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,yes,"the h plugin's skills, one per house policy"

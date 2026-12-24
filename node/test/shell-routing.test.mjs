@@ -214,7 +214,7 @@ test('the program comparison and sidebar plot picks share the Program address', 
   assert.equal(s.view, 'program');
   assert.equal(s.programName, '');
   s.sidebarProgramGo('sessions', "Owner's queue");
-  assert.equal(s.sidebarPlotName, 'sessions');
+  assert.equal(s.deepLinkParams().get('program'), 'sessions');
   assert.equal(s.deepLinkParams().get('area'), "Owner's queue");
   s.goMap('programs');
   const params = s.deepLinkParams();

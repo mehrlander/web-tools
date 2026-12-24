@@ -18,8 +18,9 @@ const W = window.WordCounts;
 const py = (pairs) => JSON.parse(execFileSync('python3', ['-B', '-c', `
 import difflib, json, sys
 out = []
+text = lambda v: "\\n".join(v[k] for k in ("text", "note") if v.get(k)) if isinstance(v, dict) else str(v or "")
 for a, b in json.load(sys.stdin):
-    a, b = str(a or "").split(), str(b or "").split()
+    a, b = text(a).split(), text(b).split()
     r = d = 0
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if op in ("delete", "replace"): r += i2 - i1
@@ -35,6 +36,8 @@ const PAIRS = [
   ['the cat sat on the mat', 'the dog sat on a mat today'],
   ['a a a b a a', 'a b a a a a b'],
   ['x  y\n\tz', 'x y z w'],
+  [{ text: 'Check-ins', note: 'Timed ones and noise.' }, { text: 'Check-ins', note: 'Noise.' }],
+  [{ text: 'Only text' }, { text: 'Only text', note: 'and a note' }],
 ];
 
 test('the kit counts as difflib does on fixed pairs', () => {
@@ -58,6 +61,11 @@ test('a new document counts its content as added, one edit', () => {
   const rows = W.edits({ new: true, content: 'one two three' });
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].removed, rows[0].added], [0, 3]);
+});
+
+test('an edit to a list entry reads as its text and note', () => {
+  const [row] = W.edits({ edits: [{ item: 'P39', from: { text: 'Check-ins', note: 'Timed ones.' }, to: { text: 'Check-ins', note: 'None.' } }] });
+  assert.deepEqual([row.from, row.to, row.removed, row.added], ['Check-ins\nTimed ones.', 'Check-ins\nNone.', 2, 1]);
 });
 
 // doc-holds/, and doc-releases/ where a checkout still has the folder it moved from.

@@ -93,3 +93,18 @@ test('typing hides the rows that lack a word, and the groups left empty; reset s
   assert.equal(g1.hidden, false);
   root.remove();
 });
+
+test('rows drawn after the box arrives are in its count, with no query typed', async () => {
+  // The Map's Events tab draws nine rows and then the rest; the pill kept 9.
+  const { root, l } = list(LF.LONG);
+  const box = LF.boxFor(root);
+  assert.equal(box.dataset.findCount, String(LF.LONG));
+  for (let i = 0; i < 5; i++) {
+    const it = doc.createElement('div');
+    it.setAttribute('data-part', 'item');
+    l.append(it);
+  }
+  await new Promise(r => setTimeout(r));
+  assert.equal(box.dataset.findCount, String(LF.LONG + 5));
+  root.remove();
+});

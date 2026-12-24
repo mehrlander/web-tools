@@ -248,10 +248,11 @@ export function deriveComponents(root) {
     const names = namesBy.get(rel);
     // A mount is a line that carries x-data and one of the names as a whole
     // word: `x-data="viewer()"` in a page, and equally a string a script
-    // builds (`'x-data', 'sessionBrief(' + …`), which a quote-anchored match
+    // builds (`'x-data', 'sessionBrief(' + …`), or a row of a parts table (map.js
+    // MAP_PARTS, fab.js FLOOR_PARTS), which a quote-anchored match
     // would miss.
     const mount = names.length
-      ? new RegExp('x-data[^\\n]*\\b(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')\\b')
+      ? new RegExp('(?:x-data[^\\n]*\\b|file: \'alpineComponents/[\\w-]+\\.js\', data: \')(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')\\b')
       : null;
     const load = 'alpineComponents/' + base;
     const loads = holders.get(load).filter(i => paths[i] !== rel).length;

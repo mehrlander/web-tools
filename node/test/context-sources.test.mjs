@@ -87,7 +87,7 @@ test('every hook the plugin registers has a row', () => {
   const claimed = new Set(rows.map(r => r.path));
   // Registered .py hooks that have no row yet: a known gap, not a license.
   // Delete an entry when its row lands; a new hook gets a row, not an entry.
-  const unrowed = new Set(['session-activity.py', 'check-in.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
+  const unrowed = new Set(['session-activity.py', 'idle-prod.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
   for (const s of [...scripts].filter(s => !unrowed.has(s))) assert.ok(claimed.has(s), s + ' enters sessions but has no row in docs/context-sources.csv');
 });
 

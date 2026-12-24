@@ -15,6 +15,7 @@
 // Recent's two reads from the fab-recent fixtures. Times are shifted so the newest is five minutes old. The token is a
 // placeholder the routes never check. Prints `watch-state: {...}`.
 import { readFileSync } from 'node:fs';
+import { fabParts } from '../fab-parts.mjs';
 
 const fx = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url), 'utf8'));
 // Synthetic: invented calls and topic companions in the real shapes (web-tools-private user-calls/ and sessions/topics/ format 7). Times are shifted by the scenario so the newest is minutes old.
@@ -121,6 +122,7 @@ export default async (page) => {
   });
 
   await page.waitForFunction(() => document.querySelector('[x-data^="fab("]') && window.Alpine, null, { timeout: 15000 });
+  await fabParts(page);
   await page.evaluate(([t, pct]) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));

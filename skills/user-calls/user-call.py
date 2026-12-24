@@ -2,6 +2,13 @@
 """user-call.py: writes, closes and reads user calls. The format is web-tools
 docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
+    For manual review, add consultation with a request and invitees, each
+    with to and question. Set purpose to consultation on a decision form
+    without options or recommend when the owner need not decide. Keep
+    inquiry_record as the lead and list other ids in related_inquiries.
+    Copy invitations in Calls. Read signed comments with answers and record
+    the conclusion with close when the discussion ends.
+
     user-call.py add < call.json [--store D]              write (validates, stamps)
           [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
     user-call.py close <id> <answer> [note] [--by WHO] [--store D]
@@ -110,6 +117,7 @@ def task_refs(c):
     out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
     return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
+PROPOSITION_DOC = r"[1-9]\d*-[1-9]\d*"  # 41-2, the second document of proposition 41
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
@@ -151,6 +159,23 @@ def check(c):
         errs.append("slug must be a lowercase slug")
     if c.get("kind", "decision") not in KINDS:
         errs.append(f"kind must be one of {sorted(KINDS)}")
+    if c.get("purpose", "decision") not in ("decision", "consultation"):
+        errs.append("purpose must be decision or consultation")
+    if c.get("purpose") == "consultation" and c.get("kind", "decision") != "decision":
+        errs.append("a consultation alone uses the decision form")
+    if "consultation" in c or c.get("purpose") == "consultation":
+        discussion = c.get("consultation")
+        def filled(value):
+            return isinstance(value, str) and bool(value.strip())
+        if not isinstance(discussion, dict) or not filled(discussion.get("request")):
+            errs.append("consultation needs a request")
+        invitations = discussion.get("invitees") if isinstance(discussion, dict) else None
+        if not isinstance(invitations, list) or not invitations or not all(
+                isinstance(i, dict) and filled(i.get("to")) and filled(i.get("question")) for i in invitations):
+            errs.append("consultation.invitees needs a recipient (to) and question for each invitation")
+    related = c.get("related_inquiries", [])
+    if not isinstance(related, list) or not all(isinstance(i, str) and "#" not in i and re.fullmatch(INQUIRY_RECORD, i) for i in related):
+        errs.append("related_inquiries must list inquiry ids")
     if c.get("background"):
         errs.append("no background: put depth in materials")
     if c.get("kind", "decision") == "merge":
@@ -216,7 +241,10 @@ def check(c):
         if len(why) > 100:
             errs.append("why is one clause, 100 characters at most")
         opts = c.get("options")
-        if opts is None:
+        if c.get("purpose") == "consultation":
+            if opts is not None or c.get("recommend"):
+                errs.append("a consultation alone has no answer options or recommendation")
+        elif opts is None:
             if not 0 < len(str(c.get("recommend") or "").strip()) <= 20:
                 errs.append("a decision recommends its answer in recommend, 20 characters at most: the owner takes it or adjusts it")
         else:
@@ -490,7 +518,7 @@ def edit_ref_errors(x, at, n_edits, self_n=None):
     if not isinstance(k, int) or isinstance(k, bool) or k < 1:
         return [f"{at}.edit is an edit's number, counting from 1"]
     if "call" in x:
-        if not re.fullmatch(CALL_ID, str(x["call"])):
+        if not re.fullmatch(f"{CALL_ID}|{PROPOSITION_DOC}", str(x["call"])):
             return [f"{at}.call is another call's id, <session>-<slug>"]
         return []
     if k > n_edits:
@@ -1780,7 +1808,9 @@ def brief_lines(calls, titles, page, waiting=None):
         out.append(head)
         for c, qs in groups[rid]:
             tail = f" (question{'s' if qs and ',' in qs else ''} {qs})" if qs else ""
-            out.append(f"- [⚖️ {c.get('question', c['id'])}]({page(c['id'])}) `{c.get('kind', 'decision')}`{tail}")
+            review = c.get("purpose") == "consultation"
+            icon, label = ("💬", "RfC") if review else ("⚖️", c.get("kind", "decision"))
+            out.append(f"- [{icon} {c.get('question', c['id'])}]({page(c['id'])}) `{label}`{tail}")
         out.append("")
     if not groups:
         out.append("No open user calls.")
@@ -2381,6 +2411,8 @@ def main(argv):
         ref = c.get("inquiry_record")
         record = store.record(re.fullmatch(INQUIRY_RECORD, ref).group(1)) if ref else None
         errs = record_errors(ref, lambda _: record) if ref else []
+        for related in c.get("related_inquiries", []):
+            errs.extend(record_errors(related, store.record))
         if not errs:
             errs = grounding_errors(c, record, store.programs())
         if errs:

@@ -5,7 +5,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -17,6 +17,8 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const NEW = 'session_01NewSession0001';
 const WHEN = '2026-12-22T18:40:00Z';
+// The owner's date now, in the zone session-detail-caption.py reads.
+const ownerDay = () => new Date().toLocaleDateString('en-CA', { timeZone: process.env.OWNER_TZ || 'America/Los_Angeles' });
 const GIT_ENV = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
@@ -168,14 +170,14 @@ test('a take commits the change to main and prints the handover steps', () => {
   const r = registry('take');
   const out = r.run(['take', 'feneon', '--title', '✂️ Fénéon']);
   assert.equal(out.status, 0, out.stderr);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = ownerDay();
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
   assert.ok(out.stdout.includes('1. Read the previous holder\'s title: get_session, session_id session_01HolderFeneon01. If it is still "✂️ Fénéon", ' +
-    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If the owner has already changed it, leave it as it is.`), out.stdout);
+    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If it carries another title, as after its own hand-off or an owner's rename, leave it as it is.`), out.stdout);
   assert.match(out.stdout, /\nWhat the role is: the manifest gives this role no description and no charter\./);
   const kept = JSON.parse(readFileSync(path.join(r.store, '.git', 'standing-declarations.json'), 'utf8'));
   assert.equal(kept.standing[1].session, 'session_01NewSession0001', 'the hooks that read the checkout see the new holder at once');
-  assert.match(out.stdout, /\n2\. Ask it for a brief: send_message, session_id session_01HolderFeneon01, /);
+  assert.match(out.stdout, /\n2\. If this session's first message carried the previous holder's brief, read that and ask for none\. Otherwise ask for one: send_message, session_id session_01HolderFeneon01, /);
   assert.doesNotMatch(out.stdout, /Set this session's own title/, 'a session already under the exact title is not told to set it');
   const feneon = JSON.parse(r.manifest()).standing[1];
   assert.equal(feneon.session, 'session_01NewSession0001');
@@ -207,7 +209,7 @@ test('a take under the title typed without its accents sets the session\'s own t
   assert.ok(out.stdout.includes('1. Set this session\'s own title to the role\'s exact one, which a sender\'s session_name must equal: ' +
     'set_session_title, session_id session_01NewSession0001, title "✂️ Fénéon".'), out.stdout);
   assert.match(out.stdout, /\n2\. Read the previous holder's title: /);
-  assert.match(out.stdout, /\n3\. Ask it for a brief: /);
+  assert.match(out.stdout, /\n3\. If this session's first message carried the previous holder's brief, /);
   assert.equal(JSON.parse(r.manifest()).standing[1].session, 'session_01NewSession0001');
 });
 
@@ -274,6 +276,92 @@ print(json.dumps(["added meanwhile" in c for c in calls]))
   assert.equal(landed.note, 'added meanwhile');
   assert.equal(landed.standing[1].session, 'session_01NewSession0001');
   assert.equal(git(r.bare, 'rev-list', '--count', 'main').trim(), '3');
+});
+
+test('hand-off has the holder write a brief, composes the prompt from it, and marks the session until a take', () => {
+  const r = registry('hand-off');
+  const gh = path.join(r.dir, 'bin', 'gh');
+  const HOLDER = 'cse_01HolderCode0001';
+  const off = (args = [], session = HOLDER) => r.run(['hand-off', ...args], session);
+  const unread = off();
+  assert.deepEqual([unread.status, unread.stdout], [1, ''], 'without GitHub\'s main it names no role, whatever the checkout says');
+  writeFileSync(gh, `#!/bin/sh\nexec git -C '${r.bare}' show main:.web-tools.json\n`, { mode: 0o755 });
+
+  const none = off([], 'cse_01SomeWorker0001'), past = off([], 'cse_01EarlierBach001');
+  assert.deepEqual([none.status, none.stdout, past.status, past.stdout], [2, '', 2, '']);
+  assert.match(none.stderr, /session_01SomeWorker0001 holds no standing role$/m);
+  assert.match(past.stderr, /holds no standing role; it passed 🎼 Bach to session_01HolderBach0001/);
+
+  const first = off();
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^session_01HolderCode0001 holds ⚙️ Code\. To hand it off:\n1\. Write a brief /);
+  assert.ok(first.stdout.includes(`python3 ${SCRIPT} hand-off --brief <that file>`), first.stdout);
+
+  const brief = path.join(r.dir, 'brief.md'), day = ownerDay();
+  const prompt = path.join(r.dir, `hand-off-code-${day}.md`), mark = path.join(r.dir, 'standing-title', '01HolderCode0001.json');
+  writeFileSync(brief, ' \n');
+  assert.equal(off(['--brief', brief]).status, 2, 'an empty brief is refused');
+  const BRIEF = 'Draft #12 waits on {the owner}.\n```\ncode\n```';
+  writeFileSync(brief, BRIEF + '\n');
+  const dry = off(['--brief', brief, '--dry-run']);
+  assert.match(dry.stdout, /^Dry run: nothing was written\./);
+  assert.ok(!existsSync(prompt) && !existsSync(mark));
+
+  const out = off(['--brief', brief]);
+  assert.equal(out.status, 0, out.stderr);
+  const text = readFileSync(prompt, 'utf8');
+  assert.ok(dry.stdout.includes(text), 'the dry run prints the prompt the real run writes');
+  assert.ok(text.endsWith(`# Brief from the retired session, ${day}\n\n${BRIEF}\n`), text);
+  const order = ['Set this session\'s own title to exactly "⚙️ Code"', 'take code --title "⚙️ Code" --created <created_at>',
+    'Read what take prints', 'Read the brief below. Do not ask the retired session',
+    'recreate each one so that it fires into this session', 'send session_01HolderCode0001 one message naming the tasks recreated', '# Brief from'].map(s => text.indexOf(s));
+  assert.ok(order[0] > 0 && order.every((at, i) => !i || at > order[i - 1]), `${order}`);
+  assert.ok(out.stdout.includes(`1. Rename this session: set_session_title, session_id session_01HolderCode0001, title "⚙️ Code - retired ${day}".`), out.stdout);
+  assert.ok(out.stdout.includes(`npm run -s stage-link -- ${prompt}`));
+  assert.match(first.stdout, /scheduled tasks that fire into this session, other than its own idle prod, each with its trigger id, prompt and schedule/);
+  assert.match(out.stdout, /\n3\. Give the owner the prompt .*the repositories, the environment, the model and the effort\. get_session with no id gives them \(sources, environment_id, model and effort_level\)/);
+  assert.match(out.stdout, /\n4\. Leave the scheduled tasks the brief lists running, .*until the new session reports that it has recreated them\. Then disable each one here \(update_trigger, enabled false\)/);
+  assert.deepEqual([JSON.parse(readFileSync(mark, 'utf8')).title, JSON.parse(readFileSync(mark, 'utf8')).prompt], [`⚙️ Code - retired ${day}`, prompt]);
+  assert.equal(r.manifest(), FIXTURE, 'the manifest is the new holder\'s to write');
+
+  const kept = r.run(['take', 'code', '--title', '⚙️ Code'], HOLDER);
+  assert.match(kept.stdout, /already holds ⚙️ Code/);
+  const now = JSON.parse(readFileSync(mark, 'utf8'));
+  assert.deepEqual([now.title, now.prompt], ['⚙️ Code', undefined], 'the holder that keeps the role is no longer marked');
+});
+
+test('a day a person reads is the owner\'s, and a stored time stays in UTC', () => {
+  const r = registry('day');
+  writeFileSync(path.join(r.dir, 'bin', 'gh'), `#!/bin/sh\nexec git -C '${r.bare}' show main:.web-tools.json\n`, { mode: 0o755 });
+  const brief = path.join(r.dir, 'brief.md');
+  writeFileSync(brief, 'The brief.\n');
+  // 03:00 UTC on 2 January, which is 19:00 on 1 January in Los Angeles. The
+  // year is ahead of the run, since take stamps no earlier than the clock.
+  const at = (zone) => JSON.parse(execFileSync('python3', ['-c', `
+import argparse, importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("standing_pass", sys.argv[1])
+sp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sp)
+now, out = sp.instant("2099-01-02T03:00:00Z"), []
+env = {**os.environ, "CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01HolderCode0001"}
+sp.hand_off(argparse.Namespace(brief=sys.argv[2], dry_run=False), env, now, out.append)
+off = "\\n".join(out)
+out.clear()
+env["CLAUDE_CODE_REMOTE_SESSION_ID"] = "cse_01NewSession0001"
+sp.take(argparse.Namespace(name="code", title="⚙️ Code", created="", override=False, dry_run=True), env, now, out.append)
+print(json.dumps([off, "\\n".join(out)]))
+`, SCRIPT, brief], { encoding: 'utf8', env: { ...process.env, ...GIT_ENV, OWNER_TZ: zone, TMPDIR: r.dir, SESSIONS_STORE: '',
+    CLAUDE_PROJECT_DIR: path.dirname(r.store), PATH: `${path.join(r.dir, 'bin')}${path.delimiter}${process.env.PATH}` } }));
+  for (const [zone, day] of [['America/Los_Angeles', '2099-01-01'], ['', '2099-01-01'], ['Nowhere/Atlantis', '2099-01-02']]) {
+    const [off, took] = at(zone);
+    const file = path.join(r.dir, `hand-off-code-${day}.md`);
+    assert.ok(off.includes(`title "⚙️ Code - retired ${day}"`) && off.includes(file), off);
+    assert.match(readFileSync(file, 'utf8'), new RegExp(`^# Brief from the retired session, ${day}$`, 'm'));
+    assert.ok(took.includes(`title "⚙️ Code - retired ${day}"`), took);
+    assert.match(took, /"since": "2099-01-02T03:00:00Z"/);
+    assert.match(took, /"to": "2099-01-02T03:00:00Z"/);
+    assert.equal(JSON.parse(readFileSync(path.join(r.dir, 'standing-title', '01HolderCode0001.json'), 'utf8')).at, '2099-01-02T03:00:00Z');
+  }
 });
 
 test('status lists each role with its holder, since and earlier holders', () => {
