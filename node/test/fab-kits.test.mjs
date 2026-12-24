@@ -286,3 +286,121 @@ test('a kit that joins after the view moved under the open sidebar is told what 
     window.FabText.subjectChanged = was;
   } finally { await gone(); }
 });
+
+// ── A kit that is late, missing, or here before its launcher ────────────────
+const later = (path) => { let go; const at = new Promise(r => { go = r; }); const load = window.gh.load; window.gh.load = async (p, o) => { if (p === path) await at; return load(p, o); }; return () => { window.gh.load = load; go(); return tick(8); }; };
+
+test('what a door puts up gives way to what the reader opened while its file was on its way', async () => {
+  for (const [path, late, then, held] of [
+    ['kits/fab-notes.js', d => d.openNotes(), d => { d.openFloor('console'); }, d => d.bottom === 'console'],
+    ['kits/fab-probe.js', d => d.openProbe(), d => { d.openFloor('threads'); }, d => d.bottom === 'threads' && !d.probeArmed],
+    ['kits/fab-ring.js', d => d.openRadial(), d => { d.tap(null); }, d => d.open && !d.radial],
+    ['kits/fab-pad.js', d => d.raisePad('left'), d => { d.tap(null); }, d => d.open && !d.padOn],
+  ]) {
+    const { d, gone } = await mount();
+    const arrive = later(path);
+    try {
+      const p = late(d); await tick(1);
+      then(d); await tick(1);
+      await arrive(); await p; await tick(4);
+      assert.ok(held(d), `${path} arrived late and took the reader off what they had opened`);
+    } finally { await arrive(); d.closeFloor(); d.close(); await gone(); }
+  }
+});
+
+test('a tap that waited for its file is answered when nothing else was opened', async () => {
+  const { d, gone } = await mount();
+  const arrive = later('kits/fab-notes.js');
+  try {
+    d.openFloor('new'); await tick(2);
+    const p = d.openNotes(); await tick(1); await arrive(); await p;
+    assert.equal(d.bottom, 'notes');
+  } finally { await arrive(); d.closeFloor(); await gone(); }
+});
+
+test('the drop\'s ears stay shut when the drag ended before their file was in', async () => {
+  const { d, gone } = await mount();
+  const arrive = later('kits/fab-drop.js');
+  const drag = active => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
+  try {
+    drag(true); const p = d.openDropWheel(); await tick(1); drag(false);
+    await arrive(); await p;
+    assert.equal(d.linkOver, false);
+    drag(true); d.openDropWheel();
+    assert.equal(d.linkOver, true, 'a drag in flight opens them');
+  } finally { drag(false); await arrive(); await gone(); }
+});
+
+test('what was typed while the notes\' file was on its way is in the note', async () => {
+  const { host, d, gone } = await mount();
+  const arrive = later('kits/fab-notes.js');
+  try {
+    const p = d.openNotes();
+    const foot = host.querySelector('[x-ref="noteProxy"]');
+    foot.value = 'hello'; foot.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await arrive(); await p; await tick(3);
+    assert.equal(d.noteText, 'hello');
+    assert.equal(foot.value, '');
+  } finally { await arrive(); d.closeFloor(); await gone(); }
+});
+
+test('a passage taken before the notes\' file is in puts the focus in the foothold inside the tap', async () => {
+  const { host, d, gone } = await mount();
+  try {
+    doc.body.insertAdjacentHTML('beforeend', '<p id="passage">A passage worth a note</p>');
+    const range = doc.createRange(); range.selectNodeContents(doc.getElementById('passage'));
+    d.tap({ range, doc });
+    assert.equal(doc.activeElement, host.querySelector('[x-ref="noteProxy"]'), 'iOS raises the keyboard only for a focus made there');
+  } finally { doc.getElementById('passage').remove(); await until(() => d.bottom === 'notes'); d.closeFloor(); await gone(); }
+});
+
+test('a tap whose file could not be read says so', async () => {
+  const { host, d, gone } = await mount(), said = [], was = Alpine.store('toast');
+  try {
+    Alpine.store('toast', (...a) => { said.push(a[1]); });
+    refuse = p => /fab-(ring|notes|text)\.js$/.test(p);
+    await d.openRadial(); await d.openNotes();
+    assert.equal(said.length, 2);
+    assert.match(said[0], /could not be loaded/);
+    d.openDrawer(); await until(() => d.kitIn.drawer, 'the sidebar');
+    d.setTab('text'); await until(() => d.kitError.text, 'the Text tab\'s error');
+    const line = host.querySelector('[data-fab-pane-wait]');
+    await until(() => line.style.display !== 'none' && /could not be loaded/.test(line.textContent), 'the line in the Text tab');
+    assert.equal(said.length, 2, 'the tab says it in its own place');
+  } finally { refuse = () => false; Alpine.store('toast', was); d.close(); await gone(); }
+});
+
+test('a kit here before its launcher is told once that it joined', async () => {
+  const first = await mount(); await first.d._kitLoad('traffic'); await first.gone();
+  const T = window.FabTraffic, was = T.joined; let n = 0;
+  T.joined = function () { n++; was.call(this); };
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  doc.body.appendChild(host); Alpine.initTree(host); await tick(3);
+  const d = Alpine.$data(host.firstElementChild);
+  try {
+    assert.equal(n, 1);
+    await d._kitLoad('ring');
+    assert.equal(n, 1, 'and not again when another joins');
+  } finally { host.remove(); await tick(2); T.joined = was; }
+});
+
+test('a kit that arrives after its launcher was taken down does not join it', async () => {
+  const { host, d, gone } = await mount();
+  const arrive = later('kits/fab-traffic.js');
+  const p = d._kitLoad('traffic'); Alpine.destroyTree(host); await gone();
+  let n = 0; const add = window.addEventListener; window.addEventListener = function (t, ...a) { if (t === 'traffic') n++; return add.call(this, t, ...a); };
+  try { await arrive(); assert.equal(await p, false); assert.equal(n, 0); } finally { window.addEventListener = add; }
+});
+
+// The page's loader (lib/gh-boot.js) answers a path that failed with the same
+// failure, unless the call asks for another try.
+test('a kit whose first read is dropped is read again', async () => {
+  const { d, gone } = await mount(), load = window.gh.load, kept = new Map(); let reads = 0;
+  window.gh.load = (p, o) => {
+    if (p !== 'kits/fab-ring.js') return load(p, o);
+    if (!kept.has(p) || o?.retry) kept.set(p, reads++ ? load(p, o) : Promise.reject(new Error('dropped')));
+    return kept.get(p);
+  };
+  try { assert.equal(await d._kitLoad('ring'), true); assert.equal(reads, 2); } finally { window.gh.load = load; await gone(); }
+});
