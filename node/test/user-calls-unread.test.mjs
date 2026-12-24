@@ -88,3 +88,34 @@ test('the only call failing to read is not "None open"', async () => {
   const failed = await shown(ONE, { 'c1.json': new TypeError('Load failed') });
   assert.notDeepEqual(failed, none, 'the view reads the same as when no call is waiting');
 });
+
+test('the view names the call that did not read, and neither the badge nor a tab counts it as none', async () => {
+  const some = await shown(TWO, { 'c2.json': new TypeError('Load failed') });
+  assert.match(some.sees, /1 call could not be read: c2/);
+  assert.match(some.sees, /\[c2: Load failed\]/, 'the reason is in the tip');
+  assert.equal(some.count, '1+');
+  const only = await shown(ONE, { 'c1.json': new TypeError('Load failed') });
+  assert.match(only.sees, /1 call could not be read: c1/);
+  assert.match(only.sees, /Not every user call could be read\./);
+  assert.doesNotMatch(only.sees, /None open|No user call is open|^0$/m);
+  assert.equal(only.count, '?');
+});
+
+test('an answered call whose answers cannot be read is not put to the reader again', async () => {
+  const files = { ...TWO, 'c2.answers.jsonl': JSON.stringify({ answer: 'Yes', at: 't' }) };
+  const answered = await shown(files);
+  assert.equal(answered.count, 1);
+  const failed = await shown(files, { 'c2.answers.jsonl': Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }) });
+  assert.doesNotMatch(failed.sees, /Keep the second\?/);
+  assert.match(failed.sees, /1 call could not be read: c2/);
+});
+
+test('a list that does not read at all leaves no count of none', async () => {
+  const req = window.GH.prototype.req;
+  window.GH.prototype.req = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); };
+  try {
+    const failed = await shown(TWO);
+    assert.match(failed.sees, /User calls could not be read: 403: API rate limit exceeded/);
+    assert.equal(failed.count, '?');
+  } finally { window.GH.prototype.req = req; }
+});

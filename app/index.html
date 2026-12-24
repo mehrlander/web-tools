@@ -606,7 +606,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                   class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-base font-medium transition-colors"
                   :class="navActive(v) ? 'text-primary bg-primary/10' : 'text-base-content/70 hover:bg-base-200'">
             <span x-text="v.label"></span>
-            <span x-show="v.badge" class="badge badge-xs badge-warning tabular-nums" x-text="v.badge"></span>
+            <span x-show="v.badge" class="badge badge-xs badge-warning tabular-nums" x-text="v.badge" :data-title-tip="v.badgeTip || null"></span>
           </button>
         </template>
         <div x-show="appNav.length" class="shrink-0 mx-1.5 h-5 w-px bg-base-300"></div>
@@ -3108,7 +3108,7 @@ function app(){ searchViewRedirect(); return {
   // a failed write; the Unfiled rows carry the same idiom for the same reason.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  waitingCount: 0,  // open user calls but documentation ones; the Calls entry's badge
+  waitingCount: 0,  // open user calls but documentation ones; the Calls entry's badge. '3+' or '?' where some or all did not read
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
   // first visit and kept; the open record's id, once a reader picks one.
@@ -5197,9 +5197,12 @@ function app(){ searchViewRedirect(); return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = list.filter(c => c.open && c.purpose !== 'consultation').length;
+      this.waitingCount = window.UserCalls.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, !!list.unread);
     }
-    catch { this.waitingCount = 0; }
+    catch (e) {
+      this.waitingCount = '?';
+      window.__note?.(e, { where: 'app/index.html', why: 'The count of open user calls is not known' });
+    }
   },
 
   // web-tools -> its pages index ('gallery'); a repo whose manifest designates a
@@ -7874,7 +7877,8 @@ function app(){ searchViewRedirect(); return {
       // State left on 2026-12-24 for a tab of This browser (inquiry
       // activity-scope-51a6xp, question 1), which no header button lights.
       { view: 'inquiries', views: ['inquiries', 'props', 'calls', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'tending'],
-        icon: 'ph-pulse',    label: 'Activity', badge: this.waitingCount, go: () => this.goInquiries() },
+        icon: 'ph-pulse',    label: 'Activity', badge: this.waitingCount, go: () => this.goInquiries(),
+        badgeTip: typeof this.waitingCount === 'string' ? 'Not every user call could be read' : '' },
       // Docs: documentation as main holds it. Standing, since Documents reads
       // the hub without a token. Calls, a stop here until 2026-12-24, and the
       // held edits are tabs of Activity (owner), whose badge is the open calls.
