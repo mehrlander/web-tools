@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11395567,
-   "gz": 3314073,
+   "raw": 11399615,
+   "gz": 3315278,
    "files": 228,
-   "cached": 11347548,
+   "cached": 11351596,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12633774,
-   "gz": 3706716,
+   "raw": 12637822,
+   "gz": 3707894,
    "files": 269,
-   "cached": 12585005,
+   "cached": 12589053,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1977,17 +1977,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 20016,
-   "bytes": 1399912,
+   "lines": 20061,
+   "bytes": 1403903,
    "tests": 40,
    "bundle": {
     "app": {
-     "raw": 1436530,
-     "gz": 376415
+     "raw": 1440578,
+     "gz": 377566
     },
     "lib": {
-     "raw": 1436530,
-     "gz": 376415
+     "raw": 1440578,
+     "gz": 377566
     }
    },
    "reads": [
@@ -2105,6 +2105,7 @@
     "state/connected-web/explore.json",
     "state/doc-reads.json",
     "state/local-work.json",
+    "state/scheduled-daemon.json",
     "state/scheduled-tasks.json",
     "state/sessions.json",
     "state/watch.json"
@@ -15973,8 +15974,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11340152,
-    "gz": 3421731,
+    "raw": 11344200,
+    "gz": 3422882,
     "files": 227
    }
   },
@@ -16151,8 +16152,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4931518,
-    "gz": 1492434,
+    "raw": 4935566,
+    "gz": 1493585,
     "files": 94
    }
   },
