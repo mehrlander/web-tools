@@ -114,13 +114,17 @@ function refAt(root, ref) {
 // Where a sibling checkout named `name` sits: beside this one, or, in the
 // Lenovo's layout (each repository a folder holding `main` and `worktrees/`),
 // `<repo>/main` beside this checkout's repository folder, so web-tools/main
-// reads web-tools-private/main. Returns the beside path when neither holds a
-// checkout, so a caller's own existence check still answers the miss.
+// and web-tools/worktrees/<name> both read web-tools-private/main. Returns the
+// beside path when neither holds a checkout, so a caller's own existence check
+// still answers the miss.
 export function siblingRoot(repoRoot, name) {
   const beside = path.resolve(repoRoot, '..', name);
   if (existsSync(path.join(beside, '.git'))) return beside;
-  if (path.basename(path.resolve(repoRoot)) === 'main') {
-    const alt = path.resolve(repoRoot, '..', '..', name, 'main');
+  const here = path.resolve(repoRoot), parent = path.dirname(here);
+  const repoDir = path.basename(here) === 'main' ? parent
+    : path.basename(parent) === 'worktrees' ? path.dirname(parent) : null;
+  if (repoDir) {
+    const alt = path.resolve(repoDir, '..', name, 'main');
     if (existsSync(path.join(alt, '.git'))) return alt;
   }
   return beside;

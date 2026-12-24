@@ -1340,6 +1340,11 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
   assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
     [['2026-11-23', 400, 100], ['2026-11-24', null, 0], ['2026-11-25', 200, 50]], 'every day, a missing one empty');
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.mon, d.date])), [['Nov', '23'], ['', ''], ['', '']], 'only a Monday is dated');
+  const held = data.measureData[m];
+  data.measureData[m] = { ...held, data: { ...plain(held.data), days: [{ day: '2026-11-28', runs: { passed: 1 }, values: { wall_s: 1, files: 1 } }] } };
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.mon, d.date])), [['Nov', '28']], 'a span with no Monday dates its first day');
+  data.measureData[m] = held;
   data.measureValue[m] = 'files';
   assert.equal(data.measureDays(m)[2].label, '480');
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
