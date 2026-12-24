@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11340041,
-   "gz": 3298966,
+   "raw": 11354813,
+   "gz": 3303720,
    "files": 227,
-   "cached": 11292083,
+   "cached": 11306855,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12578248,
-   "gz": 3691778,
+   "raw": 12593020,
+   "gz": 3696414,
    "files": 268,
-   "cached": 12529540,
+   "cached": 12544312,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4670194,
-    "gz": 1501299,
+    "raw": 4682990,
+    "gz": 1505535,
     "files": 113
    }
   },
@@ -450,8 +450,8 @@
    "tests": 113,
    "boot": "loader",
    "reach": {
-    "raw": 4617890,
-    "gz": 1484307,
+    "raw": 4630686,
+    "gz": 1488543,
     "files": 108
    }
   },
@@ -464,8 +464,8 @@
    "tests": 4,
    "boot": "prebuild",
    "reach": {
-    "raw": 132801,
-    "gz": 41635,
+    "raw": 147573,
+    "gz": 46263,
     "files": 4
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5636586,
-    "gz": 1808301,
+    "raw": 5649382,
+    "gz": 1812537,
     "files": 129
    },
    "routes": [
@@ -1003,7 +1003,7 @@
    "family": "pages:prebuild",
    "lines": 95,
    "bytes": 3973,
-   "tests": 5,
+   "tests": 6,
    "boot": "prebuild",
    "reach": {
     "raw": 1816829,
@@ -1836,17 +1836,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1075,
-   "bytes": 68442,
+   "lines": 1098,
+   "bytes": 70351,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 70480,
-     "gz": 19779
+     "raw": 72456,
+     "gz": 20171
     },
     "lib": {
-     "raw": 70480,
-     "gz": 19779
+     "raw": 72456,
+     "gz": 20171
     }
    },
    "reads": [
@@ -4047,17 +4047,17 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 516,
-   "bytes": 30322,
+   "lines": 716,
+   "bytes": 42717,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 31162,
-     "gz": 10518
+     "raw": 43958,
+     "gz": 14754
     },
     "lib": {
-     "raw": 31162,
-     "gz": 10518
+     "raw": 43958,
+     "gz": 14754
     }
    },
    "reads": [
@@ -15908,8 +15908,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11284687,
-    "gz": 3404745,
+    "raw": 11299459,
+    "gz": 3409373,
     "files": 226
    }
   },
@@ -15987,8 +15987,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5852983,
-    "gz": 1819955,
+    "raw": 5867755,
+    "gz": 1824583,
     "files": 110
    }
   },
@@ -16012,8 +16012,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5852983,
-    "gz": 1819955,
+    "raw": 5867755,
+    "gz": 1824583,
     "files": 110
    }
   },
@@ -16086,8 +16086,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4914869,
-    "gz": 1486864,
+    "raw": 4927665,
+    "gz": 1491100,
     "files": 94
    }
   },
@@ -16110,8 +16110,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2934728,
-    "gz": 937111,
+    "raw": 2947524,
+    "gz": 941347,
     "files": 68
    }
   },
@@ -16146,8 +16146,8 @@
     "lib/kits/user-calls.js"
    ],
    "bundle": {
-    "raw": 2178916,
-    "gz": 708703,
+    "raw": 2191712,
+    "gz": 712939,
     "files": 59
    }
   },
@@ -16167,8 +16167,8 @@
     "docs/docs.csv"
    ],
    "bundle": {
-    "raw": 3039747,
-    "gz": 979146,
+    "raw": 3052543,
+    "gz": 983382,
     "files": 78
    }
   },
@@ -16182,8 +16182,8 @@
     "lib/alpineComponents/inquiry-brief.js"
    ],
    "bundle": {
-    "raw": 2827996,
-    "gz": 915451,
+    "raw": 2842768,
+    "gz": 920079,
     "files": 70
    }
   },
@@ -16196,8 +16196,8 @@
     "lib/kits/inquiry-records.js"
    ],
    "bundle": {
-    "raw": 774658,
-    "gz": 265446,
+    "raw": 787454,
+    "gz": 269682,
     "files": 24
    }
   },
