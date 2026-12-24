@@ -46,6 +46,6 @@ Of each step or arrow:
 ## What you return
 
 1. **Reading:** at most five sentences on what the findings share, and the one change that would settle the most.
-2. **Checked against a source:** each place where the subject says one thing and a file you read says another: `Q<1 to 8> · "<quote>" · <what the file says>, <file>`.
+2. **Disagrees with a source:** each place where the subject says one thing and a file you read says another: `Q<1 to 8> · "<quote>" · <what the file says>, <file>`.
 3. **Open questions,** most consequential first, at most twelve: `Q<1 to 8> · "<quote>" · <the question in one sentence>`.
 4. **Things:** a table of the things with a finding above: word, unit, identity, registry. Write "not stated" where the subject does not say, and add an answer beside it only from one of the four declared tables above or a source file you read.
