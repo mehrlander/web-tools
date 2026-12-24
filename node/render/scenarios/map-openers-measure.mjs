@@ -18,6 +18,11 @@
 // branch other than a sibling checkout's) draws its empty or error state, and
 // its line here reads drew=no.
 //
+// Each tab is reached by navigation (goMap) from the tab before it, as a
+// reader arrives, so start the run on a tab that is not in the list. An
+// opener that did not draw is also named on a `map-opener: NOT DRAWN` line at
+// the end of the run, and with MAP_STRICT=1 the run then fails.
+//
 // One tab, then a list, at a phone's size:
 //   MAP_TABS=anatomy SHOT_TOKEN=1 SHOT_NO_LIVE_API=1 npm run shot -- app/index.html \
 //     --query "view=map" --width 390 --height 844 --touch \
@@ -50,6 +55,7 @@ export default async function (page) {
   const reg = openers();
   const tabs = (process.env.MAP_TABS || [...reg.keys()].join(',')).split(',').map(s => s.trim()).filter(Boolean);
   await page.waitForFunction(() => window.__app?.goMap, null, { timeout: 30000 });
+  const missing = [];
   for (const tab of tabs) {
     const id = reg.get(tab) || '';
     await page.evaluate(t => {
@@ -66,7 +72,12 @@ export default async function (page) {
       const r = el?.getBoundingClientRect();
       return r ? { top: Math.round(r.top), height: Math.round(r.height), bottom: Math.round(r.bottom), window: innerHeight } : null;
     }, id);
+    if (!m) missing.push(tab + (id ? ' (' + id + ')' : ' (no opener in the registry)'));
     console.log(`map-opener: tab=${tab} opener=${id || '-'} drew=${m ? 'yes' : 'no'}`
       + (m ? ` top=${m.top} height=${m.height} bottom=${m.bottom} window=${m.window} fits=${m.bottom <= m.window ? 'yes' : 'no'}` : ''));
+  }
+  if (missing.length) {
+    console.log(`map-opener: NOT DRAWN ${missing.length} of ${tabs.length}: ${missing.join(', ')}`);
+    if (process.env.MAP_STRICT) throw new Error(`map-openers-measure: ${missing.length} opener(s) did not draw: ${missing.join(', ')}`);
   }
 }

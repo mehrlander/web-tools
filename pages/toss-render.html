@@ -1465,9 +1465,9 @@ document.addEventListener('click',function(e){
           const theme = asset.dataset.tossEquipment === 'theme';
           // A prebuilt stylesheet (data-app-css, dist/pages.css) is both
           // halves: daisyUI is compiled into it with Tailwind's utilities.
-          const present = /<link\b[^>]*\bdata-app-css\b/i.test(source) || theme
+          const present = /<link\b[^>]*\bdata-app-css\b/i.test(source) || (theme
             ? /<link\b[^>]*\bhref\s*=\s*["'][^"']*daisyui/i.test(source)
-            : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source);
+            : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source));
           if (present) continue;
           if (theme) {
             const link = asset.cloneNode(true);

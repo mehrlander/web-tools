@@ -133,8 +133,10 @@ test('a dock zone takes a header tab bare, and an app link with the keys it carr
   assert.deepEqual({ ...keyOf({ 'text/uri-list': 'https://localhost/app/?view=map&tab=reach&header=0' }) },
     { key: 'map', query: 'tab=reach' }, 'the view\'s keys ride along; the shell\'s reading keys do not');
   assert.equal(keyOf({ 'text/uri-list': 'https://localhost/app/?view=program&program=surfacing&tab=files' })?.query,
-    'program=surfacing&tab=files', 'a view whose `when` the keys meet docks');
-  for (const href of ['https://localhost/app/?view=program', 'https://localhost/app/?view=lists#x=1',
+    'program=surfacing&tab=files', 'a named program carries its tab');
+  assert.deepEqual({ ...keyOf({ 'text/uri-list': 'https://localhost/app/?view=program' }) },
+    { key: 'program', query: '' }, 'the program comparison docks without a name');
+  for (const href of ['https://localhost/app/?view=lists#x=1',
                       'https://elsewhere.example/app/?view=lists', 'https://localhost/pages/branch.html'])
     assert.equal(keyOf({ 'text/uri-list': href }), null, href + ' does not dock');
 });
@@ -161,7 +163,8 @@ test('?dock.<key>= carries the docked view\'s keys into the frame and back out o
   assert.equal(p.get('dock.tab'), 'reach');
   assert.equal(p.has('dock.list'), false, 'a stale dock key is cleared');
   shell.readDockParams(new URLSearchParams('dock=program'));
-  assert.equal(shell.dock, '', 'Program without its key does not dock');
+  assert.equal(shell.dock, 'program', 'the comparison opens without a program key');
+  assert.equal(shell.dockQuery, '');
   shell.readDockParams(new URLSearchParams('dock=program&dock.program=surfacing'));
   assert.equal(shell.dock, 'program');
   shell.readDockParams(new URLSearchParams('dock=recent&dock.tab=x'));

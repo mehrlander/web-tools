@@ -193,3 +193,93 @@ test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap m
   assert.match(brief, /addEventListener\('click'[\s\S]{0,200}closest\('\[data-who\]'\)/, 'a tap marks a session on touch screens');
   assert.doesNotMatch(brief, /relative h-2 rounded-full bg-base-200" :data-title-tip/, 'the span dates are text, not a tip');
 });
+
+// Owner, 2026-12-24: "scrolling is held inside the container. I think each
+// question needs a tighter height budget."
+test('a question card holds its text, answers and decisions in one scrolling body under its title', () => {
+  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/inquiry-brief.js'), 'utf8');
+  const card = src.slice(src.indexOf('data-part="question"'), src.indexOf('</article>'));
+  const at = card.indexOf('data-part="question-body"');
+  assert.ok(at > 0 && /overflow-y-auto[^>]*bodyMax[^>]*data-part="question-body"/.test(card), 'the body scrolls at the measured budget');
+  assert.ok(card.indexOf('<h2') < at, 'the title stays above it');
+  for (const part of ['block(qu.text)', "x-for=\"(a, i) in answersFor", 'rec.decisions.filter', 'prsFor(qu.n)"']) assert.ok(card.indexOf(part) > at, part + ' scrolls');
+});
+
+const withPositions = (qs, positions, decisions = '') => R.read(`---
+id: parts-abc123
+title: Parts
+status: open
+opened: 2026-12-01
+---
+# Parts
+
+## Questions
+
+${qs}
+
+## Positions
+
+${positions}
+
+## Decisions
+
+${decisions}
+`);
+const QS = '1. **First.** (A) this; (B) that. Route: *owner*, after a look.\n2. **Second.** How?\n   (A) One.\n   (B) (A) and more.\n   What holds it.\n3. **Third.** Why?';
+
+test('one position on several questions is split at its own headings, each answer once', () => {
+  const [p] = withPositions(QS, `- **2026-12-18, Gemini (session \`b0b51147\`), Questions 1 to 3:**
+
+  **Question 1: A table.** Kept whole.
+
+  | a | b |
+  | --- | --- |
+  | 1 | 2 |
+
+  **Question 2:** Recommend **(B)**.
+  - a nested point
+
+  - **Both (Questions 1 and 3):** one answer.`).positions;
+  assert.deepEqual([p.who, p.date, p.by], ['Gemini', '2026-12-18', ['b0b51147']]);
+  assert.deepEqual(p.parts.map((x) => x.qs), [[1], [2], [1, 3]]);
+  assert.match(p.parts[0].text, /^\*\*A table\.\*\* Kept whole\.\n\n\| a \| b \|/);
+  assert.doesNotMatch(p.answers[2], /A table/);
+});
+
+test('a lead with two times, a note and a colon in a time ends where its sentence does', () => {
+  const [p, q] = withPositions(QS, `- **Content standing session**, 2026-12-22 00:10Z and 00:31Z (the turns linked above), before this. Its reply bears on question 2.
+- **The lead, 2026-12-23, on question 3**: (A), as steps.
+  1. One.
+  2. Two.`).positions;
+  assert.equal(p.note, 'and 00:31Z (the turns linked above), before this');
+  assert.equal(p.body, 'Its reply bears on question 2.');
+  assert.deepEqual(q.parts.map((x) => x.qs), [[3]], 'steps under a one-question lead are not answers to questions 1 and 2');
+});
+
+test('an open user call under Decisions decides nothing yet', () => {
+  const call = '- 2026-12-03, [Pick?](https://x.io/pages/user-call.html#src=o/r:user-calls/ab-c.json), question 1: ';
+  assert.equal(R.questionState(withPositions(QS, '', call + 'open.'), 1), 'open');
+  assert.equal(R.questionState(withPositions(QS, '', call + 'closed `Take`.'), 1), 'decided');
+});
+
+test('markdown renders blocks and lets no markup or script address through', () => {
+  const h = R.markdown('Lead\n\n| a | `x|y` |\n| --- | --- |\n| <img src=x onerror=1> | 2 |\n\n1. one\n   - **in**\n2. two\n\n[bad](javascript:alert(1)) [ok](https://e.org)');
+  assert.match(h, /<table[\s\S]*<code[^>]*>x\|y<\/code>/);
+  assert.match(h, /<ol[^>]*start="1">[\s\S]*<ul[\s\S]*<strong>in<\/strong>[\s\S]*two/);
+  assert.doesNotMatch(h, /<img|href="javascript/);
+  assert.match(h, /href="https:\/\/e\.org"/);
+});
+
+test('questions answered in one paragraph are told apart, and a list of steps answers none', () => {
+  const [p, q] = withPositions(QS, `- 2026-12-22, Bach's standing session. Question 3: one page. It is short. Question 2: (A), as before.
+- **Bach**, 2026-12-22, on the plan. It has four steps:
+
+  1. One.
+  2. Two.
+  3. Three.
+  4. Four.`).positions;
+  assert.equal(p.answers[3], 'one page. It is short.');
+  assert.equal(p.answers[2], '(A), as before.');
+  assert.deepEqual(q.parts, []);
+  assert.match(q.body, /four steps:[\s\S]*4\. Four\./);
+});

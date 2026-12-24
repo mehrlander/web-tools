@@ -257,7 +257,11 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 10 to 11 on 2026-12-16: Activity gained Research (?view=research), the
   // estate's research declarations beside a probe's record, after Inquiries.
-  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 11 to 10 on 2026-12-24: State (?view=state) left Activity for a tab of This
+  // browser (inquiry activity-scope-51a6xp, question 1), keeping its key; This
+  // browser is no header button, so it no longer counts here.
+  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -368,6 +372,10 @@ test('the two sub-tab encodings, counted', () => {
   // Programs group; ?view=sessions&tab=programs opens the list.
   // 84 to 83 on 2026-12-22: Map › Overview › Repos folded into the Repos
   // grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.
+  // 83 to 82 on 2026-12-22: Map › Estate › Programs now redirects to the
+  // comparison in the Program view, which opens without a program name.
+  // 82 to 83 on 2026-12-23: Map › Harness › Session processing, the
+  // Background program's second diagram (the owner).
   assert.equal(params, 83, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
