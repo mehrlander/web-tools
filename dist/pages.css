@@ -16410,8 +16410,8 @@
     .lg\:max-h-\[28rem\] {
       max-height: 28rem;
     }
-    .lg\:max-h-\[calc\(100dvh-10rem\)\] {
-      max-height: calc(100dvh - 10rem);
+    .lg\:max-h-\[calc\(100dvh-12rem\)\] {
+      max-height: calc(100dvh - 12rem);
     }
     .lg\:max-h-none {
       max-height: none;
