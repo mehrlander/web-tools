@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11490639,
-   "gz": 3356942,
+   "raw": 11490677,
+   "gz": 3356953,
    "files": 281,
-   "cached": 11440843,
+   "cached": 11440881,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12729143,
-   "gz": 3749627,
+   "raw": 12729181,
+   "gz": 3749640,
    "files": 322,
-   "cached": 12678597,
+   "cached": 12678635,
    "label": "The whole library's pre-build"
   }
  ],
@@ -267,8 +267,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4796968,
-    "gz": 1560799,
+    "raw": 4797006,
+    "gz": 1560810,
     "files": 137
    }
   },
@@ -449,8 +449,8 @@
    "tests": 117,
    "boot": "loader",
    "reach": {
-    "raw": 4744664,
-    "gz": 1543807,
+    "raw": 4744702,
+    "gz": 1543818,
     "files": 132
    }
   },
@@ -952,8 +952,8 @@
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5764893,
-    "gz": 1868390,
+    "raw": 5764931,
+    "gz": 1868401,
     "files": 153
    },
    "routes": [
@@ -6048,16 +6048,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 500,
-   "bytes": 29055,
+   "bytes": 29091,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29695,
-     "gz": 10345
+     "raw": 29733,
+     "gz": 10356
     },
     "lib": {
-     "raw": 29695,
-     "gz": 10345
+     "raw": 29733,
+     "gz": 10356
     }
    }
   },
@@ -7309,7 +7309,7 @@
    "family": "scripts:.githooks",
    "lines": 34,
    "bytes": 1470,
-   "tests": 7,
+   "tests": 8,
    "invocation": "git:pre-commit"
   },
   {
@@ -7318,7 +7318,7 @@
    "family": "scripts:.githooks",
    "lines": 26,
    "bytes": 1354,
-   "tests": 2,
+   "tests": 3,
    "invocation": "git:pre-merge-commit"
   },
   {
@@ -7543,7 +7543,7 @@
    "family": "scripts:node/build",
    "lines": 180,
    "bytes": 8804,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:artifacts:refresh"
   },
   {
@@ -7595,8 +7595,8 @@
    "path": "node/build/doc-versions.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 47,
-   "bytes": 2292,
+   "lines": 106,
+   "bytes": 5533,
    "tests": 1,
    "invocation": "npm:doc-versions"
   },
@@ -7829,9 +7829,9 @@
    "path": "node/build/vendor-docs.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 52,
-   "bytes": 2237,
-   "tests": 3,
+   "lines": 68,
+   "bytes": 3195,
+   "tests": 4,
    "invocation": "npm:vendor-docs"
   },
   {
@@ -8945,8 +8945,8 @@
    "path": "skills/hooks/default-files-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 132,
-   "bytes": 5553,
+   "lines": 161,
+   "bytes": 6905,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -17132,6 +17132,11 @@
   },
   {
    "from": "node/build/vendor-docs.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/vendor-docs.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
@@ -18145,8 +18150,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11326320,
-    "gz": 3473344,
+    "raw": 11326358,
+    "gz": 3473355,
     "files": 277
    }
   },
