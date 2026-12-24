@@ -48,15 +48,16 @@ docs/house-policies.md,skills/look-markers/SKILL.md,7,,lib kits look js https gi
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,241
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,241
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,241
-docs/house-policies.md,skills/documentation/SKILL.md,6,,https github com mehrlander web tools blob main docs conversation md every reply the;https github com mehrlander web tools blob main skills documentation,10,241
 skills/scour/SKILL.md,skills/wayback/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,241
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,241
 skills/fan-out/SKILL.md,skills/wayback/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,241
 skills/fan-out/SKILL.md,skills/scour/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,241
 skills/fan-out/SKILL.md,skills/gold-set/SKILL.md,5,,capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,241
 skills/agents/house-style-critic.md,skills/screenshot-review/SKILL.md,5,,a style verdict on a broken render grades the failure as a design choice,10,241
+docs/house-policies.md,skills/documentation/SKILL.md,5,,https github com mehrlander web tools blob main docs conversation md every reply;https github com mehrlander web tools blob main skills documentation,10,241
 docs/environment/capabilities.md,docs/environment/extending.md,5,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab tools,10,241
 docs/envelopes/audit.md,docs/envelopes/shorter.md,5,,pages audit render html https mehrlander github io web tools pages audit render html,10,241
+docs/CONVERSATION.md,skills/documentation/SKILL.md,5,,proposition https github com mehrlander web tools blob main docs envelopes proposition md;https github com mehrlander web tools blob main skills hooks,10,241
 README.md,lib/kits/README.md,5,,the kits tab https mehrlander github io web tools app view map tab kits,10,241
 skills/tree/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,241
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,241
