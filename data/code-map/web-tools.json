@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11400778,
-   "gz": 3315691,
+   "raw": 11401091,
+   "gz": 3315817,
    "files": 228,
-   "cached": 11352759,
+   "cached": 11353072,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12638985,
-   "gz": 3708309,
+   "raw": 12639298,
+   "gz": 3708432,
    "files": 269,
-   "cached": 12590216,
+   "cached": 12590529,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4715733,
-    "gz": 1515846,
+    "raw": 4716046,
+    "gz": 1515957,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4663429,
-    "gz": 1498854,
+    "raw": 4663742,
+    "gz": 1498965,
     "files": 109
    }
   },
@@ -948,13 +948,13 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2156,
-   "bytes": 119479,
-   "tests": 57,
+   "lines": 2163,
+   "bytes": 119860,
+   "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5682266,
-    "gz": 1822929,
+    "raw": 5682579,
+    "gz": 1823040,
     "files": 130
    },
    "routes": [
@@ -1059,7 +1059,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 100,
+   "tests": 101,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1508,7 +1508,7 @@
    "family": "alpineComponents/fab",
    "lines": 16137,
    "bytes": 1018595,
-   "tests": 63,
+   "tests": 64,
    "bundle": {
     "app": {
      "raw": 1041343,
@@ -2159,7 +2159,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 506,
    "bytes": 27325,
-   "tests": 41,
+   "tests": 42,
    "bundle": {
     "app": {
      "raw": 28116,
@@ -2643,7 +2643,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -2811,7 +2811,7 @@
    "family": "loader",
    "lines": 67,
    "bytes": 3495,
-   "tests": 16,
+   "tests": 17,
    "bundle": {
     "lib": {
      "raw": 3589,
@@ -2849,17 +2849,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1127,
-   "bytes": 60147,
-   "tests": 22,
+   "lines": 1134,
+   "bytes": 60453,
+   "tests": 23,
    "bundle": {
     "app": {
-     "raw": 61402,
-     "gz": 21382
+     "raw": 61715,
+     "gz": 21493
     },
     "lib": {
-     "raw": 61402,
-     "gz": 21382
+     "raw": 61715,
+     "gz": 21493
     }
    }
   },
@@ -7124,7 +7124,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 291,
+   "tests": 292,
    "invocation": "imported"
   },
   {
@@ -15974,8 +15974,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11345363,
-    "gz": 3423302,
+    "raw": 11345676,
+    "gz": 3423413,
     "files": 227
    }
   },
