@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12090,
-   "bytes": 726880,
+   "lines": 12078,
+   "bytes": 726126,
    "tests": 116,
    "reads": [
     "docs/README.md",
@@ -3132,17 +3132,17 @@
    "path": "lib/kits/app-css-probe.js",
    "layer": "kit",
    "family": "kits/app-*",
-   "lines": 218,
-   "bytes": 10642,
+   "lines": 222,
+   "bytes": 10944,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 6881,
-     "gz": 2345
+     "raw": 7086,
+     "gz": 2420
     },
     "lib": {
-     "raw": 6881,
-     "gz": 2345
+     "raw": 7086,
+     "gz": 2420
     }
    }
   },
@@ -7174,8 +7174,8 @@
    "path": "node/build/build-app-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 230,
-   "bytes": 13681,
+   "lines": 242,
+   "bytes": 14455,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -11309,11 +11309,6 @@
   },
   {
    "from": "app/index.html",
-   "to": "lib/kits/root-has-prune.js",
-   "kind": "loads"
-  },
-  {
-   "from": "app/index.html",
    "to": "lib/kits/route-activity.js",
    "kind": "loads"
   },
@@ -14010,6 +14005,11 @@
   {
    "from": "lib/kits/annotate.js",
    "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/app-css-probe.js",
+   "to": "lib/kits/root-has-prune.js",
    "kind": "loads"
   },
   {

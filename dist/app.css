@@ -655,9 +655,6 @@
         scale: 1;
         opacity: 1;
       }
-      :root:has(&) {
-        --page-scroll-lock:  ;
-      }
     }
     @starting-style {
       .modal.modal-open, .modal[open], .modal:popover-open, .modal:target, .modal-toggle:checked + .modal {
@@ -15616,7 +15613,7 @@
   }
 }
 @layer base {
-  :where(:root),:root:has(input.theme-controller[value=winter]:checked),[data-theme=winter] {
+  :where(:root),[data-theme=winter] {
     color-scheme: light;
     --color-base-100: oklch(100% 0 0);
     --color-base-200: oklch(97.466% 0.011 259.822);
