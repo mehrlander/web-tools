@@ -47,7 +47,7 @@ A promoted page's `slug` is the one field that is an address rather than a
 description of one, and a slug no repo declares lands the reader on the estate
 rather than an empty frame. The registry row carries the rest of its contract.
 
-**Every promoted page declares one.** The shell's `stamp()` rewrites the address on
+**Every promoted page declares one.** The app's `stamp()` rewrites the address on
 every navigation, writing the slug where the open view has one and the five-key
 `appRepo`/`appPath`/`appLabel`/`appIcon` form where it does not. A page without
 a slug therefore cannot hold a short address: the middle form,
@@ -55,14 +55,15 @@ a slug therefore cannot hold a short address: the middle form,
 replaces it with the five-key form. A slug also accepts `@<ref>` or
 `@<branch>@<commit>` (such as `?app=budget-drs@main`), which `stamp()` keeps.
 
-A deep link INTO a promoted page rides the fragment, not the query. The shell
-owns the query and the subject owns the fragment, so
+A deep link into a promoted page puts the page's parameters in the fragment.
+The app owns the query and the promoted page owns the fragment:
 `?app=news#view=archive&q=budget` hands `view=archive&q=budget` to the page as
-its own params, and neither side needs to know the other's key names (the
-shell's route table and a framed page's params already collide on `view` and
-`tab`). The rule and its fallback for contexts that strip the '#' are in
+its own params. The app's route table and a promoted page's params both use
+`view` and `tab`. The split keeps the two sets of keys apart. The
+split and its fallback for contexts that strip the '#' are in
 [`lib/kits/url-params.js`](../lib/kits/url-params.js) (`subject()`), pinned by
-`node/test/url-params.test.mjs` and `node/test/app-view-address.test.mjs`.
+[`node/test/url-params.test.mjs`](../node/test/url-params.test.mjs) and
+[`node/test/app-view-address.test.mjs`](../node/test/app-view-address.test.mjs).
 
 Every path in the config is an address, and `dead-links.py`, which reads only
 Markdown, never sees one. [`python/declared-paths.py`](../python/declared-paths.py) checks `landing`,
@@ -92,17 +93,18 @@ setting only `pages` gets the gallery as the landing. Neither arrangement hides
 the other.
 
 **When an app view is the right call.** A view whose subject is *the estate* is
-built into the shell (the rows of [app-routes.csv](app-routes.csv) with group
+a native view of Web Tools (the rows of [app-routes.csv](app-routes.csv) with group
 `estate`, the Lists pane among them). A view whose subject is *content* is an
 app view over the repo that owns it: the renderer stays public here, the content
 stays wherever it belongs. News and Links are both that shape, home's data
 through a web-tools page. Two consequences before building one: the page gets
-the main area minus the sidebar, so it has to survive at two thirds width; and
-the shell already supplies a header and the sidebar label, so a promoted page
-should stand its own masthead down when `window.self !== window.top`
-(`pages/links.html` does, `pages/news/news.html` does not yet). An app view
-cannot reach the shell's chrome at all, being in an iframe, so anything wanting
-persistent presence has to be built into the shell instead.
+the main area minus the sidebar and has to fit at two thirds width. The app
+already supplies a header and the sidebar label. A promoted page should hide its
+own masthead when `window.self !== window.top`
+([`pages/links.html`](../pages/links.html) does,
+[`pages/news/news.html`](../pages/news/news.html) does not yet). An app view
+runs in an iframe and cannot reach the app's header or sidebar. A feature that
+must stay on screen across views belongs in a native view.
 
 **Checks.** A check asks a question about *data* and never runs code; anything
 needing execution stays in a test suite, so a repo declaring no checks pays
@@ -344,7 +346,7 @@ different jobs and neither replaces the other:
 
 **Destination pills.** The Stage view's Out pane renders every declared box
 across the picker's repos as a one-tap strip under the destination picker, read
-from the shell's config cache, so the strip costs no fetches. Only **declared**
+from the app's config cache. The strip costs no fetches. Only **declared**
 boxes appear; the picker beside it lists every folder that exists, and a repo
 with no pill is visibly missing a declaration. Tapping a pill sets the
 destination and the picker's own trigger label together.
@@ -359,7 +361,7 @@ handoff that needs no token at all:
 On the private side, pasted text (not repo files) can ride a `#gz=` stage link
 with no token ([stage.md](stage.md#content-the-gz-param)).
 
-## Editing the manifest from the shell
+## Editing the manifest in Web Tools
 
 Two surfaces edit the same file. The **Config view** (`lib/alpineComponents/config.js`,
 the sidebar's Config row) covers the **currently-open repo**: a Settings form
