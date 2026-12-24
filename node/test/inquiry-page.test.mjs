@@ -193,3 +193,14 @@ test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap m
   assert.match(brief, /addEventListener\('click'[\s\S]{0,200}closest\('\[data-who\]'\)/, 'a tap marks a session on touch screens');
   assert.doesNotMatch(brief, /relative h-2 rounded-full bg-base-200" :data-title-tip/, 'the span dates are text, not a tip');
 });
+
+// Owner, 2026-12-24: "scrolling is held inside the container. I think each
+// question needs a tighter height budget."
+test('a question card holds its text, answers and decisions in one scrolling body under its title', () => {
+  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/inquiry-brief.js'), 'utf8');
+  const card = src.slice(src.indexOf('data-part="question"'), src.indexOf('</article>'));
+  const at = card.indexOf('data-part="question-body"');
+  assert.ok(at > 0 && /overflow-y-auto[^>]*bodyMax[^>]*data-part="question-body"/.test(card), 'the body scrolls at the measured budget');
+  assert.ok(card.indexOf('<h2') < at, 'the title stays above it');
+  for (const part of ['block(qu.text)', "x-for=\"(a, i) in answersFor", 'rec.decisions.filter', 'prsFor(qu.n)"']) assert.ok(card.indexOf(part) > at, part + ' scrolls');
+});

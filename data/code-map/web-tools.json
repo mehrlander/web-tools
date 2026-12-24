@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11338050,
-   "gz": 3298389,
+   "raw": 11340041,
+   "gz": 3298966,
    "files": 227,
-   "cached": 11290092,
+   "cached": 11292083,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12576257,
-   "gz": 3691197,
+   "raw": 12578248,
+   "gz": 3691778,
    "files": 268,
-   "cached": 12527549,
+   "cached": 12529540,
    "label": "The whole library's pre-build"
   }
  ],
@@ -464,8 +464,8 @@
    "tests": 4,
    "boot": "prebuild",
    "reach": {
-    "raw": 130810,
-    "gz": 41058,
+    "raw": 132801,
+    "gz": 41635,
     "files": 4
    }
   },
@@ -1836,17 +1836,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1054,
-   "bytes": 66494,
+   "lines": 1075,
+   "bytes": 68442,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 68489,
-     "gz": 19202
+     "raw": 70480,
+     "gz": 19779
     },
     "lib": {
-     "raw": 68489,
-     "gz": 19202
+     "raw": 70480,
+     "gz": 19779
     }
    },
    "reads": [
@@ -15908,8 +15908,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11282696,
-    "gz": 3404168,
+    "raw": 11284687,
+    "gz": 3404745,
     "files": 226
    }
   },
@@ -15987,8 +15987,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5850992,
-    "gz": 1819378,
+    "raw": 5852983,
+    "gz": 1819955,
     "files": 110
    }
   },
@@ -16012,8 +16012,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5850992,
-    "gz": 1819378,
+    "raw": 5852983,
+    "gz": 1819955,
     "files": 110
    }
   },
@@ -16182,8 +16182,8 @@
     "lib/alpineComponents/inquiry-brief.js"
    ],
    "bundle": {
-    "raw": 2826005,
-    "gz": 914874,
+    "raw": 2827996,
+    "gz": 915451,
     "files": 70
    }
   },
