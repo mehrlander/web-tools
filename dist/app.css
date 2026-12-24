@@ -5618,6 +5618,9 @@
     width: 100%;
     height: 100%;
   }
+  .\!h-6 {
+    height: calc(var(--spacing) * 6) !important;
+  }
   .h-0 {
     height: 0px;
   }
@@ -14446,6 +14449,9 @@
     .\@3xl\:hidden {
       display: none;
     }
+    .\@3xl\:inline {
+      display: inline;
+    }
     .\@3xl\:table-cell {
       display: table-cell;
     }
@@ -14849,6 +14855,9 @@
     .\@7xl\:size-auto {
       width: auto;
       height: auto;
+    }
+    .\@7xl\:\!h-7 {
+      height: calc(var(--spacing) * 7) !important;
     }
     .\@7xl\:h-7 {
       height: calc(var(--spacing) * 7);

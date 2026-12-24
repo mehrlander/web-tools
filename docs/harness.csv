@@ -10,6 +10,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .github/workflows/desktop.yml,"builds the Windows desktop and companion and checks activity, Git isolation, phone interactions and read-only access",.github/workflows,161,ci:pull_request+push,,no,no,yes
 .github/workflows/doc-route.yml,,.github/workflows,40,ci:pull_request+push,,no,no,no
 .github/workflows/errand-browser.yml,"Runs workflow-run errands: browser checks against live GitHub in WebKit and Chromium on a hosted runner, dispatched by a session, results read from the job log.",.github/workflows,92,ci:workflow_dispatch+pull_request,,no,yes,yes
+.github/workflows/map-openers.yml,,.github/workflows,58,ci:pull_request+workflow_dispatch,,no,no,no
 .github/workflows/net-wait.yml,,.github/workflows,78,ci:workflow_dispatch,,no,no,no
 .github/workflows/page-measures.yml,measures the pages a pull request changes in headless Chromium and reports; a finding never fails it,.github/workflows,90,ci:pull_request+workflow_dispatch,,no,yes,no
 .github/workflows/progress-digest.yml,,.github/workflows,92,ci:workflow_dispatch,,yes,no,no
@@ -82,7 +83,7 @@ node/render/boot/capture.mjs,"filmstrip and request log of a page load, cold the
 node/render/boot/filmstrip.py,"one contact sheet of a capture run's visually distinct frames, labeled in seconds",node/render/boot,22,none found,,no,no,no
 node/render/boot/milestones.py,"first paint, visually complete and request totals of a capture run",node/render/boot,34,none found,,no,no,no
 node/render/boot/views.py,"per-view readings of a capture run: time to visually complete, requests, duplicate reads and the longest serial chain",node/render/boot,71,none found,,no,no,no
-node/render/cdn.mjs,the CDN URL to local-file resolver both renderers share,node/render,954,imported,node/build/repo-pages-shots.mjs;node/render/fab-surfaces.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-harness.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
+node/render/cdn.mjs,the CDN URL to local-file resolver both renderers share,node/render,954,imported,node/build/repo-pages-shots.mjs;node/render/fab-surfaces.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-harness.mjs;node/render/scenarios/map-openers-measure.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/chromium.mjs,,node/render,29,imported,node/build/component-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-shots.mjs;node/render/boot-timing.mjs;node/render/fab-surfaces.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/route-audit.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/fab-parts.mjs,,node/render,12,imported,node/render/scenarios/fab-branch-view.mjs;node/render/scenarios/fab-guide.mjs;node/render/scenarios/fab-no-clearance.mjs;node/render/scenarios/fab-page-changes.mjs;node/render/scenarios/fab-pages-list.mjs;node/render/scenarios/fab-pages-session.mjs;node/render/scenarios/fab-text-match.mjs;node/render/scenarios/fab-traffic.mjs;node/render/scenarios/fab-watch.mjs;node/render/scenarios/fab-width-bar.mjs;node/render/scenarios/nest-probe.mjs;node/render/scenarios/pick-md.mjs;node/render/scenarios/routed-subject.mjs;node/render/scenarios/sidebar-compare.mjs,no,no,no
 node/render/fab-surfaces.mjs,,node/render,310,argv,,yes,no,no
@@ -295,7 +296,7 @@ node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,n
 node/render/scenarios/map-estate-repos.mjs,,node/render/scenarios,88,driver,,no,no,no
 node/render/scenarios/map-growth.mjs,"the Map's Growth tab with its corpus strip: a fixture config cache declaring two repos' growth payloads, so the federated selector renders and GROWTH_REPO switches the framed chart",node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/map-harness.mjs,drive the app's Map view onto the Harness tab with the committed registry served through GH.get,node/render/scenarios,52,driver,,no,no,no
-node/render/scenarios/map-openers-measure.mjs,,node/render/scenarios,84,driver,,no,no,no
+node/render/scenarios/map-openers-measure.mjs,,node/render/scenarios,107,driver,.github/workflows/map-openers.yml,no,no,no
 node/render/scenarios/map-peeves.mjs,,node/render/scenarios,130,driver,,no,no,no
 node/render/scenarios/map-set-adoption.mjs,"the Map's first two tabs, both halves populated",node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/map-showing-peek.mjs,the Showing tab with a pointer held over an exact-file jump-over so the peek renders,node/render/scenarios,20,driver,,no,no,yes
