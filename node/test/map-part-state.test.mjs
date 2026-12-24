@@ -49,13 +49,21 @@ test('a link to Comments or to Growth keeps what it names, though the part mount
   g.close();
 });
 
-test('a pick in Tests takes a phone\'s list to its top, under the pinned tabs', async () => {
+test('a pick in Tests shows a phone the list\'s head, its filter rows, clear of the pinned tabs', async () => {
   const m = await mount('', { mapTab: 'tests' });
-  m.el.querySelector('[data-map-sticky="nav"]').style.position = 'sticky';
-  m.pane.scrollTop = 900;
-  m.part('tests').toggleDim('kind', 'behavior');
-  await tick(3);
-  assert.equal(m.pane.scrollTop, 0);
+  const nav = m.el.querySelector('[data-map-sticky="nav"]'), filters = m.el.querySelector('[data-test-filters]');
+  const at = (el, box) => { el.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...box }); };
+  nav.style.position = 'sticky';
+  at(nav, { bottom: 140 });
+  const pick = async top => {
+    at(filters, { top }); m.pane.scrollTop = 900;
+    m.part('tests').toggleDim('kind', 'behavior'); await tick(3);
+    return m.pane.scrollTop;
+  };
+  assert.equal(await pick(240), 900, 'rows in view stay under the finger');
+  assert.equal(await pick(100), 852, 'rows the tabs cover come out below them');
+  nav.style.position = '';
+  assert.equal(await pick(100), 900, 'nothing is pinned on a desktop');
   m.close();
 });
 

@@ -33,7 +33,6 @@ const KNOWN = [
   ["lib/alpineComponents/powershell-file.js", "ph-arrows-out-simple", "retired", "Open full screen"],
   ["lib/alpineComponents/powershell-file.js", "ph-clipboard-text", "other-action", "Copy draft text"],
   ["lib/alpineComponents/powershell-outpost-view.js", "ph-cards-three", "other-action", "Open full screen"],
-  ["lib/alpineComponents/program.js", "ph-arrow-clockwise", "retired", "Read again"],
   ["lib/alpineComponents/state-view.js", "ph-arrow-clockwise", "retired", "Reload"],
   ["lib/alpineComponents/transform-workbench.js", "ph-download", "retired", "Download the result"],
   ["lib/alpineComponents/transform-workbench.js", "ph-download", "retired", "Download the bundle"],

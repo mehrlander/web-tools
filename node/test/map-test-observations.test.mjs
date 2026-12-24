@@ -109,6 +109,7 @@ test('the diagram separates path-linked files from independently retained files 
     assert.match(diagram.textContent, /Whole test files · one-path lookup/);
     assert.match(diagram.textContent, /5 Node suite files/);
     assert.match(panel().textContent, /Test files in this lookup: 4/);
+    assert.match(panel().querySelector('[data-test-lookup-count]').className, /tabular-nums/);
     assert.match(diagram.querySelector('[data-test-link-readers]').textContent, /Linked test files · 2/);
     assert.match(diagram.querySelector('[data-test-link-retained]').textContent, /Retained without a path link · 2/);
     assert.match(diagram.textContent, /each file is counted once/);
@@ -128,6 +129,16 @@ test('the diagram separates path-linked files from independently retained files 
     publicPayload = reach;
     await data.loadTestObservations(true);
   }
+});
+
+test('a picked method says its meaning once, in its group heading', async () => {
+  const notes = el.querySelector('[data-test-pick-notes]');
+  data.toggleDim('method', 'pure'); await tick(2);
+  assert.equal(notes.textContent.trim(), '');
+  assert.deepEqual([...data.testGroups.map(g => g.method)], ['pure']);
+  data.toggleDim('kind', 'gate'); await tick(2);
+  assert.match(notes.textContent, /kind gate:/);
+  data.clearDims(); await tick(2);
 });
 
 test('large dependency groups keep a bounded sample and render file names and source paths as text', async () => {
