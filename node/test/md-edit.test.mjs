@@ -15,9 +15,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 const run = (file) => new Function('window', 'document', readFileSync(path.join(repoRoot, file), 'utf8'))(window, window.document);
 run('lib/kits/src-doc.js');
 run('lib/kits/md-doc.js');
