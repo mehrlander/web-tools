@@ -135,3 +135,34 @@ test('the app\'s page loads no Map kit by name, since its bundle boots them', ()
   const boot = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
   for (const k of ['map-ui', 'map-deck', 'map-patterns']) assert.ok(boot.includes(`await window.gh.load("kits/${k}.js");`), k);
 });
+
+test('an address that opens a tab already on the page moves it, and no other tab', async () => {
+  const c = await mount("{ host: 'docs' }", { docsTab: 'comments', mapAsked: null });
+  const ask = async (tab, ctx) => { Object.assign(c.app, { docsTab: tab, mapCtx: ctx, mapAsked: { ...ctx } }); await tick(4); };
+  await ask('comments', { about: 'fab' });
+  assert.equal(c.part('comments').cmtQ, 'fab');
+  await ask('comments', { about: 'map' });
+  assert.equal(c.part('comments').cmtQ, 'map', 'Back or a second link');
+  await ask('growth', { growthrepo: 'mehrlander/home' });
+  assert.equal(c.part('comments').cmtQ, 'map', 'an address for another tab leaves this one as it was');
+  await ask('policy', { h: 'show' });
+  assert.equal(c.part('policy').policySel, 'show');
+  c.part('policy').policyQ = 'nothing holds this';
+  await ask('policy', { h: 'merged' });
+  assert.deepEqual([c.part('policy').policySel, c.part('policy').policyQ], ['merged', ''], 'the filter clears, so the list holds the entry');
+  c.close();
+});
+
+test('a Map mounted again opens on the shell\'s tab, not on the one the page arrived with', async () => {
+  const held = window.location.href;
+  window.history.replaceState({}, '', '/app/?view=map&tab=tests');
+  document.dispatchEvent(new window.Event('alpine:init'));
+  const first = await mount('', { mapTab: 'aims' });
+  assert.equal(first.data.mapTab, 'tests', 'a tab the shell does not know is taken from the address');
+  first.app.mapTab = 'forms'; await tick(4);
+  first.close();
+  const again = await mount('', { mapTab: 'forms' });
+  assert.equal(again.data.mapTab, 'forms');
+  again.close();
+  window.history.replaceState({}, '', held);
+});

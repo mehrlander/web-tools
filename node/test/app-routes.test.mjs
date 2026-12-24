@@ -96,6 +96,17 @@ test('every key a VIEWS row stamps is cleared before the next stamp', () => {
   }
 });
 
+// The map and docs rows stamp their keys out of a table, which the read above
+// cannot see: eleven of them were never cleared, so a form or a peeve picked on
+// the Map stayed in every later address (found 2026-12-24).
+test('every key a Map tab owns is cleared before the next stamp', () => {
+  const table = shellSrc.match(/\nconst MAP_CTX_TAB = \{([\s\S]*?)\};\n/);
+  const keys = [...table[1].matchAll(/([a-z]+): '/g)].map(m => m[1]);
+  assert.ok(keys.length > 20, 'MAP_CTX_TAB parsed suspiciously short: ' + keys.length);
+  const cleared = new Set(clearedKeys(shellSrc));
+  assert.deepEqual(keys.filter(k => !cleared.has(k)), []);
+});
+
 // The inverse is NOT asserted. VIEW_KEYS deliberately holds keys nothing
 // stamps: `file` and `path` are the retired Files view's, kept so a stale one
 // is cleared rather than carried, and `on` is the ?on= fallback that exists to
