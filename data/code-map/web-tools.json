@@ -1037,25 +1037,27 @@
    "path": "lib/alpineComponents/default-bundle.js",
    "layer": "component",
    "family": "alpineComponents/default-bundle",
-   "lines": 155,
-   "bytes": 10368,
+   "lines": 157,
+   "bytes": 10571,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10758,
-     "gz": 3386
+     "raw": 10963,
+     "gz": 3439
     },
     "lib": {
-     "raw": 10758,
-     "gz": 3386
+     "raw": 10963,
+     "gz": 3439
     }
    },
    "reads": [
     "docs/CONVERSATION.md",
     "docs/QUALIFIED-WRITING.md",
+    "docs/WORKING-MANDATE.md",
     "skills/default/CONVERSATION.md",
     "skills/default/QUALIFIED-WRITING.md",
     "skills/default/SKILL.md",
+    "skills/default/WORKING-MANDATE.md",
     "skills/default/cite-kinds.csv",
     "skills/documentation/SKILL.md"
    ]
@@ -1142,16 +1144,16 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 13626,
-   "bytes": 882624,
+   "bytes": 882612,
    "tests": 52,
    "bundle": {
     "app": {
-     "raw": 885036,
-     "gz": 252223
+     "raw": 885024,
+     "gz": 252217
     },
     "lib": {
-     "raw": 885036,
-     "gz": 252223
+     "raw": 885024,
+     "gz": 252217
     }
    },
    "reads": [
@@ -1940,16 +1942,16 @@
    "layer": "component",
    "family": "alpineComponents/map-policy",
    "lines": 307,
-   "bytes": 18509,
+   "bytes": 18524,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 19185,
-     "gz": 6754
+     "raw": 19200,
+     "gz": 6771
     },
     "lib": {
-     "raw": 19185,
-     "gz": 6754
+     "raw": 19200,
+     "gz": 6771
     }
    },
    "reads": [
@@ -5106,22 +5108,23 @@
    "path": "lib/kits/matter-docket.js",
    "layer": "kit",
    "family": "alpineComponents/floor-matters",
-   "lines": 193,
-   "bytes": 11346,
+   "lines": 194,
+   "bytes": 11412,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 11581,
-     "gz": 4158
+     "raw": 11648,
+     "gz": 4182
     },
     "lib": {
-     "raw": 11581,
-     "gz": 4158
+     "raw": 11648,
+     "gz": 4182
     }
    },
    "reads": [
     "docs/CONVERSATION.md",
     "docs/QUALIFIED-WRITING.md",
+    "docs/WORKING-MANDATE.md",
     "docs/doc-versions.csv",
     "programs/words/research/2026-12-18-matter-docket.csv",
     "skills/default/SKILL.md",
@@ -7325,7 +7328,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 355,
-   "bytes": 18467,
+   "bytes": 18497,
    "tests": 1,
    "invocation": "npm:docs-reach"
   },
@@ -7550,7 +7553,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 68,
-   "bytes": 3195,
+   "bytes": 3217,
    "tests": 4,
    "invocation": "npm:vendor-docs"
   },
@@ -8297,7 +8300,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 200,
-   "bytes": 8727,
+   "bytes": 8743,
    "tests": 0,
    "invocation": "npm:doc-growth"
   },
@@ -8666,7 +8669,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 161,
-   "bytes": 6905,
+   "bytes": 6928,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -8737,8 +8740,8 @@
    "path": "skills/hooks/invoke-default.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 224,
-   "bytes": 10209,
+   "lines": 225,
+   "bytes": 10271,
    "tests": 3,
    "invocation": "hook:SessionStart"
   },
