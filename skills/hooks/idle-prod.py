@@ -197,7 +197,7 @@ import time
 
 FLOOR = 150_000  # context tokens below which no idle prod follows the action recap
 RECAP = 10       # minutes from a session's last response to its action recap
-RECAP_DUE = 8    # minutes of idleness from which an idle prod read counts as due for the recap
+RECAP_DUE = 5    # minutes of idleness from which an idle prod read counts as due for the recap
 DELAY = 55       # minutes from a session's last response, the recap included, to its next idle prod
 DUE = 50         # minutes of idleness from which an idle prod read counts as due
 GRACE = 10       # minutes past its time that an unread idle prod still counts as pending

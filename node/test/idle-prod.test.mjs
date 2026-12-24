@@ -158,8 +158,8 @@ test('the decision on an idle prod that was read: duplicate, early, recap, first
     [decide(A, A, 50, 0), first(50), 'due from the fiftieth minute'],
     [decide(A, A, 75, 0), first(75), 'delivered late'],
     [decide(A, A, 0, 0, false), ['early', EARLY(0, 10, 'NEW', '12:25pm')], 'the action recap is still to come: ten minutes'],
-    [decide(A, A, 7, 0, false), ['early', EARLY(7, 3, 'NEW', '12:18pm')], 'its last early minute'],
-    [decide(A, A, 8, 0, false), ['recap', RECAP(8, 'NEW')], 'due from the eighth minute'],
+    [decide(A, A, 4, 0, false), ['early', EARLY(4, 6, 'NEW', '12:21pm')], 'its last early minute'],
+    [decide(A, A, 5, 0, false), ['recap', RECAP(5, 'NEW')], 'due from the fifth minute'],
     [decide(A, A, 49, 0, false), ['recap', RECAP(49, 'NEW')], 'delivered late'],
     [decide(A, A, 50, 0, false), first(50), 'too late for the recap: the first idle prod runs instead'],
     [decide(A, A, 10, 0, false, 150_000), ['recap', RECAP(10, 'NEW')], 'at the floor'],
@@ -792,7 +792,7 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
 
     // A failing check and an early idle prod: one hook has work, the other ends the turn silent.
     const work = batch(github('check_run.completed'), scheduled(MSG(one)));
-    assert.match(s.read(idle(5 * MIN + 30_000), work, { session_id: 'case-1' }),
+    assert.match(s.read(idle(3 * MIN + 30_000), work, { session_id: 'case-1' }),
       /below any reply that other work in this turn calls for, .*moved to \d{1,2}:\d\d[ap]m\.»$/);
     assert.match(quietHint(work), /Work: a failing check\. Act on it/);
     assert.match(quietHint(work), /this work and its reply stand even where that instruction ends the turn with no text/);
@@ -920,8 +920,8 @@ test('a due idle prod read by an earlier holder of a role ends the practice with
     assert.equal(s.sent(quoted(asked)), '');
     const read = (ms) => s.run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
       tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
-    assert.match(read(5 * MIN), /^This idle prod is early/, 'an early read is moved as any other is');
-    assert.equal(s.sent(quoted(read(5 * MIN))), '');
+    assert.match(read(3 * MIN), /^This idle prod is early/, 'an early read is moved as any other is');
+    assert.equal(s.sent(quoted(read(3 * MIN))), '');
     const said = read(55 * MIN + 30_000);
     assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
       'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
@@ -997,7 +997,7 @@ test('the decision for a passed role and for a reminder: retired replaces a due 
   const now = Date.parse('2026-11-16T20:15:00Z') / 1000;
   const [recap, early, retired, first, second, standing, duplicate] = rules([
     ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 5, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
+    ['decide', ['A', 'A', 3, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
     ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND', null]],
     ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null, ' NAG']],
     ['decide', ['A', 'A', 60, 1, 'B', now, null, '', false, null, ' NAG']],
