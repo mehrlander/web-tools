@@ -23,10 +23,11 @@ node/activity-crawl.mjs,"refresh the estate activity cache (state/activity.json 
 node/build/action-icons.mjs,"pair each Phosphor glyph a control wears with its label and report the controls whose glyph and label disagree under docs/action-icons.csv, in this checkout or another",node/build,213,npm:action-icons,node/test/,no,no,yes
 node/build/bake.mjs,emit dist/<page>.html: the page's chain inlined into a standalone file,node/build,52,npm:bake,,yes,yes,no
 node/build/build-app-css.mjs,,node/build,230,npm:build:app-css,node/build/commit-rules.mjs;node/test/,yes,no,yes
-node/build/build-app.mjs,"emit dist/app.js, the app's own pre-build: the part of lib/ app/index.html can reach, by the shared emitter; --check for the gate",node/build,164,npm:build:app,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
-node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ as one self-booting offline artifact",node/build,135,npm:build:lib,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
+node/build/build-app.mjs,"emit dist/app.js, the app's own pre-build: the part of lib/ app/index.html can reach, by the shared emitter; --check for the gate",node/build,161,npm:build:app,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
+node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ as one self-booting offline artifact",node/build,129,npm:build:lib,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
 node/build/build-pages-css.mjs,,node/build,81,npm:build:pages-css,node/build/commit-rules.mjs,yes,no,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,102,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
+node/build/bundle-text.mjs,,node/build,66,imported,node/build/build-app.mjs;node/build/build-lib.mjs;node/test/,no,no,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,128,imported,node/test/,no,no,yes
 node/build/code-map.mjs,,node/build,298,npm:code-map,node/build/commit-rules.mjs,yes,no,no
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,180,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/build/commit-times.mjs;node/test/,no,yes,yes
@@ -63,7 +64,7 @@ node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by
 node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,287,npm:ui-shots,,yes,yes,no
 node/build/vendor-docs.mjs,"copies each traveling doc from docs/ into the default skill, where the plugin ships it; --check compares bytes",node/build,68,npm:vendor-docs,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/verify-build.mjs,prove a page's dist build renders byte-identical to its live gh.load chain,node/build,87,npm:verify-build,,no,yes,no
-node/build/view-models.mjs,,node/build,187,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
+node/build/view-models.mjs,,node/build,189,npm:view-models,node/build/bundle-text.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/check-branch-status.mjs,the stated agreement check for the branches view against home's unmerged-branches.sh,node,144,argv,,no,no,yes
 node/checkout-setup.mjs,"configures checkout hooks and the CSV merge driver, installs browser-free development dependencies, and diagnoses readiness without regenerating tracked artifacts",node,421,npm:setup,.claude/hooks/session-githooks.sh;.claude/hooks/session-start.sh;README.md;node/README.md;node/test/,yes,yes,yes
 node/content-index-seed.mjs,,node,112,argv,,yes,no,no
@@ -79,7 +80,7 @@ node/private-root.mjs,,node,25,imported,node/test/,no,no,yes
 node/reception-link.mjs,,node,63,npm:reception-link,,no,yes,yes
 node/render/api-tally.mjs,,node/render,182,imported,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/pages-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-recipes.mjs;node/build/verify-build.mjs;node/render/boot-timing.mjs;node/render/boot/capture.mjs;node/render/hops.mjs;node/render/live-budget.mjs;node/render/live-proxy.mjs;node/render/net-harness.mjs;node/render/net-wait-sweep.mjs;node/render/page-measures.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
 node/render/boot-stats.mjs,,node/render,101,imported,node/render/boot-timing.mjs;node/render/page-measures.mjs;node/render/route-audit.mjs;node/test/,no,no,yes
-node/render/boot-timing.mjs,,node/render,160,imported,node/render/page-measures.mjs,no,no,yes
+node/render/boot-timing.mjs,,node/render,177,imported,node/render/page-measures.mjs,no,no,yes
 node/render/boot/capture.mjs,"filmstrip and request log of a page load, cold then warm in one profile, with GitHub reads relayed and an emulated HTTP cache; with VIEWS, each app view after the shell has booted",node/render/boot,305,none found,,yes,no,no
 node/render/boot/filmstrip.py,"one contact sheet of a capture run's visually distinct frames, labeled in seconds",node/render/boot,22,none found,,no,no,no
 node/render/boot/milestones.py,"first paint, visually complete and request totals of a capture run",node/render/boot,34,none found,,no,no,no

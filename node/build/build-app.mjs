@@ -30,16 +30,11 @@
 // Deterministic (sorted cache, sorted boot, no stamp), held to lib/ by the
 // commit hook (.githooks/pre-commit) and by node/test/derived-artifacts.test.mjs.
 
-import { stripModels } from './view-models.mjs';
+import { bundleText as sourceText, loaderText } from './bundle-text.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
-
-// Keep both graph discovery and emitted source independent of checkout EOLs.
-// Without the view-model literals: dist/view-models.json carries those, so a
-// page that boots from this bundle parses none of them (view-models.mjs).
-const sourceText = file => stripModels(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
 
 const REPO = 'mehrlander/web-tools';
 const PAGE = 'app/index.html';
@@ -65,7 +60,8 @@ for (const rel of allJs.filter(p => p.startsWith('alpineComponents/'))) {
   for (const m of src.matchAll(/Alpine\.data\(\s*['"]([A-Za-z_$][\w$]*)['"]/g)) componentByName.set(m[1], rel);
 }
 
-// Code only: drop comment-only lines so a doc example is not an edge.
+// Code only: a doc example is not an edge. A lib file arrives without its
+// comments; the page's comment-only lines go here.
 const code = src => src.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
 
 // Every string literal that names a lib file, plus every x-data component name.
@@ -82,7 +78,7 @@ function edges(src) {
 // Seeds: the loader's own boot (gh-boot.js reads its BOOT manifest and the FAB
 // block), the six kits the whole-library boot puts ahead of the components
 // because a component reads them at init, and the page itself.
-const pageSrc = sourceText(path.join(repoRoot, PAGE));
+const pageSrc = readFileSync(path.join(repoRoot, PAGE), 'utf8').replace(/\r\n/g, '\n');
 const seeds = ['gh-boot.js', 'alpine-bundle.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js'];
 const reached = new Set();
 const unknownNames = new Set();
@@ -118,7 +114,7 @@ const components = files.filter(p => p.startsWith('alpineComponents/'));
 const skipped = allJs.filter(p => p !== 'gh-api.js' && !reached.has(p));
 
 const { buildKit } = loadKit(repoRoot, 'lib/build.js');
-const ghApiSrc = sourceText(path.join(libDir, 'gh-api.js'));
+const ghApiSrc = loaderText(buildKit, path.join(libDir, 'gh-api.js'));
 const cache = {};
 for (const rel of files) cache['lib/' + rel] = sourceText(path.join(libDir, rel));
 
@@ -130,6 +126,7 @@ const header = `// dist/app.js — the Web Tools app's pre-build: the part of li
 // reach (${files.length} of ${allJs.length - 1} files), frozen into one self-booting artifact by
 // the same emitter as dist/web-tools.js. Importing it boots the loader,
 // registers the ${components.length} Alpine components the app mounts, and starts Alpine.
+// The files carry no comments; lib/ has them, on the same line numbers.
 // A lib path the app names at runtime but this walk did not see falls through
 // to the contents API, which is the loader's ordinary behaviour.
 //
@@ -138,7 +135,7 @@ const header = `// dist/app.js — the Web Tools app's pre-build: the part of li
 
 `;
 
-const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot });
+const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true });
 const outPath = path.join(repoRoot, OUT);
 
 if (process.argv.includes('--check')) {
