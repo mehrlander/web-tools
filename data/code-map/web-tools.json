@@ -2954,17 +2954,17 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2272,
-   "bytes": 161381,
+   "lines": 2270,
+   "bytes": 161405,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 162944,
-     "gz": 42800
+     "raw": 162966,
+     "gz": 42783
     },
     "lib": {
-     "raw": 162944,
-     "gz": 42800
+     "raw": 162966,
+     "gz": 42783
     }
    },
    "reads": [

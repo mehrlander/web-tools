@@ -94,6 +94,7 @@ test('the view names the call that did not read, and neither the badge nor a tab
   assert.match(some.sees, /1 call could not be read: c2/);
   assert.match(some.sees, /\[c2: Load failed\]/, 'the reason is in the tip');
   assert.equal(some.count, '1+');
+  assert.match(some.sees, /Decisions\n1\+\nMerges\n\?/, 'what did not read could be of either kind');
   const only = await shown(ONE, { 'c1.json': new TypeError('Load failed') });
   assert.match(only.sees, /1 call could not be read: c1/);
   assert.match(only.sees, /Not every user call could be read\./);
