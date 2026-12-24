@@ -100,9 +100,7 @@ agent,,skills/agents/closer.md,Closer,,plugin
 agent,,skills/agents/naming.md,Naming,,plugin
 agent,,skills/agents/work-caster.md,Work caster,,plugin
 agent,,skills/agents/session-finder.md,Session finder,,plugin
-agent,,skills/agents/petrarch.md,Petrarch,,plugin
 agent,,skills/agents/bach.md,Bach,,plugin
-agent,,skills/agents/scheherazade.md,Scheherazade,,plugin
 agent,,skills/agents/feynman.md,Feynman,,plugin
 agent,,skills/agents/sortal-critic.md,Sortal critic,,plugin
 dir,,skills,Plugin source,"the portable plugin's source tree: every skill it carries and the hook bundle, also served as static files that load-skill fetches",plugin
