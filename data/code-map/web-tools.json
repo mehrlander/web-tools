@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11479098,
-   "gz": 3353900,
+   "raw": 11479111,
+   "gz": 3353904,
    "files": 276,
-   "cached": 11429597,
+   "cached": 11429610,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12717602,
-   "gz": 3746775,
+   "raw": 12717615,
+   "gz": 3746779,
    "files": 317,
-   "cached": 12667351,
+   "cached": 12667364,
    "label": "The whole library's pre-build"
   }
  ],
@@ -267,8 +267,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4792331,
-    "gz": 1559357,
+    "raw": 4792344,
+    "gz": 1559364,
     "files": 137
    }
   },
@@ -449,8 +449,8 @@
    "tests": 117,
    "boot": "loader",
    "reach": {
-    "raw": 4740027,
-    "gz": 1542365,
+    "raw": 4740040,
+    "gz": 1542372,
     "files": 132
    }
   },
@@ -952,8 +952,8 @@
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5760123,
-    "gz": 1866892,
+    "raw": 5760136,
+    "gz": 1866899,
     "files": 153
    },
    "routes": [
@@ -3049,7 +3049,7 @@
    "family": "alpineComponents/tools",
    "lines": 411,
    "bytes": 26245,
-   "tests": 96,
+   "tests": 97,
    "bundle": {
     "app": {
      "raw": 25989,
@@ -5953,16 +5953,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 500,
-   "bytes": 29042,
+   "bytes": 29055,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29682,
-     "gz": 10338
+     "raw": 29695,
+     "gz": 10345
     },
     "lib": {
-     "raw": 29682,
-     "gz": 10338
+     "raw": 29695,
+     "gz": 10345
     }
    }
   },
@@ -7329,9 +7329,9 @@
    "path": ".github/workflows/test.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 269,
-   "bytes": 13850,
-   "tests": 4,
+   "lines": 278,
+   "bytes": 14257,
+   "tests": 5,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -7497,6 +7497,15 @@
    "invocation": "npm:diagram-shots"
   },
   {
+   "path": "node/build/doc-versions.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 47,
+   "bytes": 2292,
+   "tests": 1,
+   "invocation": "npm:doc-versions"
+  },
+  {
    "path": "node/build/docs-reach.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -7619,7 +7628,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 47,
+   "tests": 48,
    "invocation": "imported"
   },
   {
@@ -7781,7 +7790,7 @@
    "family": "scripts:node",
    "lines": 167,
    "bytes": 8403,
-   "tests": 3,
+   "tests": 4,
    "invocation": "imported"
   },
   {
@@ -8105,7 +8114,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 298,
+   "tests": 299,
    "invocation": "imported"
   },
   {
@@ -10878,6 +10887,7 @@
     "node/build/components-index.mjs",
     "node/build/console-suite.mjs",
     "node/build/diagram-shots.mjs",
+    "node/build/doc-versions.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
     "node/build/floor-anatomy.mjs",
@@ -16517,6 +16527,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/doc-versions.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/docs-reach.mjs",
    "kind": "calls"
   },
@@ -16688,6 +16703,16 @@
   {
    "from": "node/build/diagram-shots.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/doc-versions.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/doc-versions.mjs",
+   "to": "node/repo-root.mjs",
    "kind": "calls"
   },
   {
@@ -17920,8 +17945,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11316412,
-    "gz": 3465389,
+    "raw": 11316425,
+    "gz": 3465396,
     "files": 272
    }
   },
