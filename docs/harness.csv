@@ -63,7 +63,7 @@ node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by
 node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,287,npm:ui-shots,,yes,yes,no
 node/build/vendor-docs.mjs,"copies each traveling doc from docs/ into the default skill, where the plugin ships it; --check compares bytes",node/build,68,npm:vendor-docs,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/verify-build.mjs,prove a page's dist build renders byte-identical to its live gh.load chain,node/build,87,npm:verify-build,,no,yes,no
-node/build/view-models.mjs,,node/build,179,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
+node/build/view-models.mjs,,node/build,185,npm:view-models,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/cache-readers.mjs;node/build/code-map.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/check-branch-status.mjs,the stated agreement check for the branches view against home's unmerged-branches.sh,node,144,argv,,no,no,yes
 node/checkout-setup.mjs,"configures checkout hooks and the CSV merge driver, installs browser-free development dependencies, and diagnoses readiness without regenerating tracked artifacts",node,421,npm:setup,.claude/hooks/session-githooks.sh;.claude/hooks/session-start.sh;README.md;node/README.md;node/test/,yes,yes,yes
 node/content-index-seed.mjs,,node,112,argv,,yes,no,no
