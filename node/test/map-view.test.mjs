@@ -72,7 +72,7 @@ test('Peeves declares stable page and selected-item note subjects, including mer
 
 test('source provenance follows the selected collection and preserves an external census ref', () => {
   const old = { mapTab: data.mapTab, skillSet: data.skillSet, agentSet: data.agentSet,
-    docRepo: data.docRepo, dataScope: data.dataScope, dataCensus: data.dataCensus };
+    dataScope: data.dataScope, dataCensus: data.dataCensus };
   try {
     const paths = () => Array.from(data.mapSources, s => s.path);
     data.mapTab = 'skills'; data.skillSet = 'estate';
