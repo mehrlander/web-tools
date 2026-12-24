@@ -107,7 +107,8 @@
         "./agents/session-finder.md",
         "./agents/petrarch.md",
         "./agents/bach.md",
-        "./agents/scheherazade.md"
+        "./agents/scheherazade.md",
+        "./agents/feynman.md"
       ],
       "keywords": [
         "conventions",
