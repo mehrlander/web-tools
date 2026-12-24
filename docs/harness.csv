@@ -88,9 +88,9 @@ node/render/hover-latency.mjs,"pointer-move latency on a page headless: move-to-
 node/render/live-budget.mjs,,node/render,84,imported,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
 node/render/live-proxy.mjs,,node/render,64,imported,node/render/route-audit.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
 node/render/measure.mjs,,node/render,190,imported,node/render/page-measures.mjs;node/render/screenshot.mjs,no,no,yes
-node/render/net-harness.mjs,,node/render,114,imported,node/render/boot-timing.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/route-audit.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs,no,no,no
+node/render/net-harness.mjs,,node/render,119,imported,node/render/boot-timing.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/route-audit.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs,no,no,no
 node/render/net-wait-calibrate.mjs,,node/render,58,npm:net-wait:calibrate,,yes,no,no
-node/render/net-wait-sweep.mjs,,node/render,262,npm:net-wait,.github/workflows/net-wait.yml,yes,no,yes
+node/render/net-wait-sweep.mjs,,node/render,274,npm:net-wait,.github/workflows/net-wait.yml,yes,no,yes
 node/render/net-wait.mjs,,node/render,297,imported,node/render/net-wait-calibrate.mjs;node/render/net-wait-sweep.mjs;node/test/,no,no,yes
 node/render/netlog.mjs,"the Chromium request log: what a load costs by host and endpoint, writes blocked; the boot-cost measure",node/render,113,argv,,no,yes,no
 node/render/page-measures.mjs,,node/render,128,npm:page-measures,.github/workflows/page-measures.yml,yes,no,yes
