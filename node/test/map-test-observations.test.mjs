@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, until, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
@@ -59,10 +60,10 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
-const el = window.document.getElementById('map'), data = Alpine.$data(el);
+const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
 const panel = () => el.querySelector('[data-test-observations]');
 async function settled(){
   await tick(2);
@@ -108,6 +109,7 @@ test('the diagram separates path-linked files from independently retained files 
     assert.match(diagram.textContent, /Whole test files · one-path lookup/);
     assert.match(diagram.textContent, /5 Node suite files/);
     assert.match(panel().textContent, /Test files in this lookup: 4/);
+    assert.match(panel().querySelector('[data-test-lookup-count]').className, /tabular-nums/);
     assert.match(diagram.querySelector('[data-test-link-readers]').textContent, /Linked test files · 2/);
     assert.match(diagram.querySelector('[data-test-link-retained]').textContent, /Retained without a path link · 2/);
     assert.match(diagram.textContent, /each file is counted once/);
@@ -127,6 +129,16 @@ test('the diagram separates path-linked files from independently retained files 
     publicPayload = reach;
     await data.loadTestObservations(true);
   }
+});
+
+test('a picked method says its meaning once, in its group heading', async () => {
+  const notes = el.querySelector('[data-test-pick-notes]');
+  data.toggleDim('method', 'pure'); await tick(2);
+  assert.equal(notes.textContent.trim(), '');
+  assert.deepEqual([...data.testGroups.map(g => g.method)], ['pure']);
+  data.toggleDim('kind', 'gate'); await tick(2);
+  assert.match(notes.textContent, /kind gate:/);
+  data.clearDims(); await tick(2);
 });
 
 test('large dependency groups keep a bounded sample and render file names and source paths as text', async () => {
@@ -167,6 +179,19 @@ test('per-file costs keep their venue, and the suite cost points to the testing 
   assert.equal(data.testObservationRows.find(row => row.path === b).cost_ms, null);
   assert.ok(asked.filter(row => row.file === 'data/tests/latest.json' || row.file === capturePath)
     .every(row => row.repo === registry && row.ref === 'background'));
+});
+
+test('a row names its cost and opens what it read in the panel-tip, and no accordion holds it', async () => {
+  const row = panel().querySelector('[data-test-observed-row]');
+  const shown = data.testObservationRows[0];
+  assert.match(row.textContent, /Last observed cost: /);
+  assert.equal(panel().querySelector('details'), null);
+  row.querySelector('[data-dep-open]').click(); await settled();
+  const tip = document.querySelector('[data-test-dependencies]');
+  for (const d of shown.dependencies) assert.ok(tip.textContent.includes(d.path), d.path);
+  assert.deepEqual([...tip.querySelectorAll('h4')].map(h => h.textContent.trim().split(/\s+/)[0]).filter(k => k !== 'Dependency'),
+    [...data.dependencyGroups(shown)].map(g => g.kind), 'one heading a way of reading');
+  data.closeTestTip(); await settled();
 });
 
 test('private absence and invalid pointers leave public reach available without requesting an unsafe path', async () => {

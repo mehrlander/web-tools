@@ -28,8 +28,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { mapSource } from './map-source.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
+const src = mapSource();
 const shell = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const ROWS = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'map-tabs.csv'), 'utf8'));
 
@@ -40,7 +41,7 @@ const tabsBlock = src.match(/TABS:\s*\[([\s\S]*?)\r?\n\s*\],\r?\n\s*SUBVIEWS:/)?
 const subviewsBlock = src.match(/SUBVIEWS:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*SUBVIEW_PARENT:/)?.[1] || '';
 // An icon is a Phosphor class in quotes, or the name of a glyph the app draws
 // itself (REGISTRY_GLYPH, since Phosphor has no registry), held as a constant.
-const optionPattern = /\{ k: '([a-z]+)', n: '([A-Za-z]+)', i: (?:'(ph-[a-z-]+)'|([A-Z_]+_GLYPH))/g;
+const optionPattern = /\{ k: '([a-z-]+)', n: '([A-Za-z ]+)', i: (?:'(ph-[a-z-]+)'|([A-Z_]+_GLYPH))/g;
 const TABS = [...tabsBlock.matchAll(optionPattern)].map(m => ({ k: m[1], n: m[2], i: m[3] || m[4] }));
 const SUBVIEWS = [...subviewsBlock.matchAll(optionPattern)]
   .map(m => ({ k: m[1], n: m[2], i: m[3] || m[4] }));
@@ -55,7 +56,7 @@ const WITHIN = [...withinBlock.matchAll(/\{ k: '([a-z]+)', n: '([^']+)', i: (?:'
   .map(m => ({ k: m[1], n: m[2], i: m[3] || m[4], host: m[5] }));
 const parentBlock = src.match(/SUBVIEW_PARENT:\s*\{([^}]+)\}/)?.[1] || '';
 const SUBVIEW_PARENT = Object.fromEntries(
-  [...parentBlock.matchAll(/(?:^|,)\s*([a-z]+): '([a-z]+)'(?=\s*(?:,|$))/g)]
+  [...parentBlock.matchAll(/(?:^|,)\s*'?([a-z-]+)'?: '([a-z]+)'(?=\s*(?:,|$))/g)]
     .map(m => [m[1], m[2]]));
 // One lede per address, named by its key: the same string the shell validates
 // ?tab= against, so a failure names the address a reader would type.
@@ -80,12 +81,17 @@ const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 // Outposts and Data). Icons joined Overview on 2026-10-23, Attributes joined
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
+// On 2026-12-16 Overview became the app itself (Structure, Contents, Purpose,
+// Icons) and Reach became Estate (key `reach`): Routes, Repos (the grid, key
+// `estate`, which took Overview › Repos), Projects and Outposts. The program
+// comparison moved to the Program view on 2026-12-22.
+// Checkouts and Distribution moved to Harness.
 const GROUPS = [
   ['Connections', [['connections', 'Graph'], ['links', 'Links'], ['coverage', 'Coverage']]],
-  ['Overview', [['structure', 'Structure'], ['repos', 'Repos'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
-  ['Reach', [['reach', 'Routes'], ['estate', 'Estate'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
+  ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
+  ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['session-processing', 'Session processing'], ['set', 'Set'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
@@ -199,7 +205,7 @@ test('a phone holds only the navigation and the current group heading', () => {
 // none is still a Map address.
 test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
   assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
-    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning']]);
+    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['types', 'Types']]);
   assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
   for (const d of DOCS) {
     assert.ok(!MAP_ROUTES.includes(d.k), `${d.k} is not a Map route`);
@@ -286,8 +292,8 @@ test('every tab key the view dispatches on has an entry', () => {
   // x-show="mapTab==='k'" is how each section decides to render, so the set of
   // keys in the markup is the set of tabs that exist, whatever the array claims.
   // A section drawing two addresses names both: mapTab==='a' || mapTab==='b'.
-  const shown = new Set([...src.matchAll(/<section x-show="((?:mapTab==='[a-z]+'(?: \|\| )?)+)"/g)]
-    .flatMap(m => [...m[1].matchAll(/mapTab==='([a-z]+)'/g)].map(k => k[1])));
+  const shown = new Set([...src.matchAll(/<section x-show="((?:mapTab==='[a-z-]+'(?: \|\| )?)+)"/g)]
+    .flatMap(m => [...m[1].matchAll(/mapTab==='([a-z-]+)'/g)].map(k => k[1])));
   // The Docs view's sections are drawn by the same markup (MAP_STRIP.DOCS).
   const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT), ...DOCS.map(d => d.k)]);
   for (const [child, parent] of Object.entries(SUBVIEW_PARENT))

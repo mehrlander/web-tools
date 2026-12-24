@@ -67,10 +67,38 @@ test('a session that read an older copy is told the commit, the files and what t
   try {
     const msg = context(run(c, [load(c.portable, OLD)]));
     assert.match(msg, /at commit aaaaaaa\b/, 'names the commit the session read');
-    assert.match(msg, /now carries bbbbbbb\b/, 'names the commit the plugin carries');
-    assert.match(msg, /CONVERSATION\.md changed/, 'names only the file that differs');
+    assert.match(msg, /now carries bbbbbbb\./, 'names the commit the plugin carries');
+    assert.match(msg, /\. Changed since: CONVERSATION\.md\. Invoke/, 'names only the file that differs');
     assert.doesNotMatch(msg, /QUALIFIED-WRITING|SKILL\.md/);
     assert.match(msg, /Invoke \/portable:default and review them before your next response/);
+  } finally { rmSync(c.dir, { recursive: true, force: true }); }
+});
+
+test('it names each changed file\'s version, now and as read', () => {
+  const c = cache({ craft: 'craft v2' });
+  const put = (sha, file, text) => { mkdirSync(path.join(c.portable, sha, path.dirname(file)), { recursive: true }); writeFileSync(path.join(c.portable, sha, file), text); };
+  const table = (sha, conv, craft) => put(sha, 'hooks/doc-versions.csv', 'document,version\n' + Array.from({ length: conv }, (_, i) => `docs/CONVERSATION.md,${i + 1}\n`).join('')
+    + `docs/QUALIFIED-WRITING.md,1\nskills/default/SKILL.md,1\nskills/documentation/SKILL.md,${craft}\n`);
+  const said = () => context(run(c, [load(c.portable, OLD)]));
+  try {
+    table(NEW, 3, 5);
+    assert.match(said(), /Changed since: CONVERSATION\.md, documentation\/SKILL\.md\. Invoke/, 'the copy it read is from before the versions');
+    table(OLD, 2, 5);
+    assert.equal(said(), 'You last read the default skill files at commit aaaaaaa. The plugin now carries bbbbbbb. Changed since: '
+      + 'CONVERSATION.md (now version 3; you read version 2), documentation/SKILL.md (changed, still version 5). Invoke /portable:default and review them before your next response.');
+    put(NEW, 'default/SKILL.md', 'changed\n'); put(NEW, 'default/cite_kinds.py', 'x = 1\n');
+    assert.match(said(), /, SKILL\.md \(changed, still version 1\), cite_kinds\.py, documentation/, 'a file with no version is its name alone');
+  } finally { rmSync(c.dir, { recursive: true, force: true }); }
+});
+
+test('a version moving in the plugin\'s copy is not itself a changed default file', () => {
+  const c = cache({ conversation: 'rules v1' });
+  try {
+    for (const [sha, v] of [[OLD, 1], [NEW, 2]]) {
+      mkdirSync(path.join(c.portable, sha, 'hooks'), { recursive: true });
+      writeFileSync(path.join(c.portable, sha, 'hooks/doc-versions.csv'), `document,version\ndocs/CONVERSATION.md,${v}\n`);
+    }
+    assert.equal(run(c, [load(c.portable, OLD)]), '');
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 
@@ -82,7 +110,7 @@ test('backslash paths in harness load markers are compared and clear after a cur
     return JSON.stringify(entry);
   };
   try {
-    assert.match(context(run(c, [backslashLoad(OLD)])), /CONVERSATION\.md changed/);
+    assert.match(context(run(c, [backslashLoad(OLD)])), /Changed since: CONVERSATION\.md\./);
     assert.equal(run(c, [backslashLoad(OLD), backslashLoad(NEW)]), '');
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
@@ -91,7 +119,7 @@ test('documentation, read from beside the folder, counts as a default file', () 
   const c = cache({ conversation: 'rules v1', craft: 'craft v2' });
   try {
     const msg = context(run(c, [load(c.portable, OLD)]));
-    assert.match(msg, /documentation\/SKILL\.md changed/, 'names documentation alone');
+    assert.match(msg, /Changed since: documentation\/SKILL\.md\./, 'names documentation alone');
     assert.doesNotMatch(msg, /CONVERSATION|QUALIFIED-WRITING/);
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
@@ -107,6 +135,23 @@ test('a plugin that moved without touching the default skill files says nothing'
   const c = cache({ conversation: 'rules v1' });
   try {
     assert.equal(run(c, [load(c.portable, OLD)]), '');
+  } finally { rmSync(c.dir, { recursive: true, force: true }); }
+});
+
+test('a bytecode cache beside the files is not a default file', () => {
+  const c = cache({ conversation: 'rules v1' });
+  try {
+    // Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its
+    // bytes differ between two copies of one source, and one copy may lack it.
+    const pyc = (sha, bytes) => {
+      const d = path.join(c.portable, sha, 'default', '__pycache__');
+      mkdirSync(d, { recursive: true });
+      writeFileSync(path.join(d, 'cite_kinds.cpython-313.pyc'), bytes);
+    };
+    pyc(NEW, 'compiled at one time');
+    assert.equal(run(c, [load(c.portable, OLD)]), '', 'a cache in the new copy alone');
+    pyc(OLD, 'compiled at another time');
+    assert.equal(run(c, [load(c.portable, OLD)]), '', 'caches whose bytes differ');
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 

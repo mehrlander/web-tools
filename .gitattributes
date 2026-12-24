@@ -4,6 +4,10 @@
 # files remain binary because text=auto classifies them before applying eol.
 * text=auto eol=lf
 
+# Supplied statute text (data/design/content.csv), kept byte for byte: rcw-full.json
+# arrived with CRLF.
+pages/wsl-sync/rcw/** -text
+
 # Registry CSVs carry columns a deriver writes, so two branches that each add a
 # test or a page collide on numbers neither of them wrote. The merge driver
 # named here reads docs/properties.csv to tell a computed cell from an authored
@@ -35,6 +39,7 @@ docs/glossary/stats.csv merge=derived-csv
 # what lets a registry whose row order is read, such as aims-reading, join.
 docs/map-tabs.csv merge=derived-csv
 docs/aims-reading.csv merge=derived-csv
+docs/doc-versions.csv merge=derived-csv
 
 # Edit policy: how each file may change. Each value's meaning is a row of
 # docs/vocabularies.csv (registry gitattributes, property edit), and
@@ -68,6 +73,7 @@ docs/prototypes/finds-recognition-ideas.json edit=write-once
 docs/prototypes/finds-row-ideas.json edit=write-once
 docs/prototypes/gemini-figure-ideas.json edit=write-once
 docs/prototypes/traffic-ideas.json edit=write-once
+docs/prototypes/lenovo-jobs-ideas.json edit=write-once
 
 # Rebuilt whole by a builder, never by hand: the outputs of the commit rules
 # (docs/commit-rules.csv) and the page thumbnails.
@@ -81,6 +87,7 @@ dist/app.css                          edit=regenerated linguist-generated
 dist/app-css.json                     edit=regenerated linguist-generated
 dist/pages.css                        edit=regenerated linguist-generated
 dist/dictate.js                       edit=regenerated linguist-generated
+dist/view-models.json                 edit=regenerated linguist-generated
 console/suite.js                      edit=regenerated linguist-generated
 pages/index.html                      edit=regenerated linguist-generated
 pages/README.md                       edit=regenerated
@@ -92,10 +99,13 @@ docs/glossary/stats.csv               edit=regenerated linguist-generated
 data/csv-census.csv                   edit=regenerated linguist-generated
 skills/default/CONVERSATION.md        edit=regenerated linguist-generated
 skills/default/QUALIFIED-WRITING.md   edit=regenerated linguist-generated
+skills/hooks/doc-versions.csv         edit=regenerated linguist-generated
 skills/peeves/peeves.csv             edit=regenerated linguist-generated
 docs/house-policies.md               edit=regenerated linguist-generated
 docs/components.csv                  edit=regenerated linguist-generated
 docs/floor-anatomy.csv               edit=regenerated linguist-generated
+docs/view-models.csv                 edit=regenerated linguist-generated
 data/comments/web-tools.json         edit=regenerated linguist-generated
 data/code-map/web-tools.json         edit=regenerated linguist-generated
 plugins/h/skills/**                   edit=regenerated linguist-generated
+data/skill-flows/**                  edit=regenerated linguist-generated

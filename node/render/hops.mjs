@@ -11,9 +11,10 @@
 //                   [--json] [--verbose]
 //
 // No token is seeded unless --token is given, which seeds $GITHUB_TOKEN the way
-// netlog.mjs does. In the sandbox that variable is a placeholder the API
-// answers 401, so the app's token gate (app/?view=here&next=<landing>) shows
-// either way; a landing behind the gate counts as the landing, marked `gate`.
+// netlog.mjs does. An API read no local rule answers gets a 404 (cdn.mjs,
+// SHOT_LIVE_API), so no token is tested against GitHub. A landing behind the
+// app's token gate (app/?view=here&next=<landing>) counts as the landing,
+// marked `gate`.
 // Reads of web-tools-private resolve from a checkout beside this one (cdn.mjs,
 // the sibling rule, plus net-harness.mjs's sibling tree), and branch, compare
 // and pull reads from git (SHOT_GIT_API=siblings, set unless already set).

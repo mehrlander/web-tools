@@ -39,7 +39,9 @@ test('chrome is assembled around the slot: scrim, panel, header, body', () => {
 });
 
 test('slot nodes are MOVED, not rebuilt — node identity survives init()', () => {
-  assert.equal(window.document.getElementById('slot-content'), slotBefore);
+  // Compared outside assert.equal: on a mismatch it formats both jsdom nodes
+  // for the diff and runs the process out of memory before a test is named.
+  assert.ok(window.document.getElementById('slot-content') === slotBefore, 'the node in the panel is the one the page wrote');
 });
 
 test('slot bindings resolve against component scope', () => {

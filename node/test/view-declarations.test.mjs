@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
+import { fabSource } from './fab-source.mjs';
 
 const root = new URL('../../', import.meta.url);
 const src = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -27,7 +29,7 @@ function boot(...files) {
 // panel's, reached by Enter on any plain query.
 const BEFORE = {
   sessions: ['session', 'sessions'], branches: ['branch', 'branches'],
-  writes: ['write', 'writes', 'commit', 'commits'], chats: ['chat', 'chats'], local: ['local'],
+  writes: ['write', 'writes', 'commit', 'commits'], props: ['prop', 'props'], chats: ['chat', 'chats'], local: ['local'],
   pages: ['page', 'pages'], contents: ['contents', 'map'], icons: ['icon', 'icons'],
   projects: ['project', 'projects'], distribution: ['distribution'], checkouts: ['checkout', 'checkouts'],
   research: ['research'], exploration: ['exploration'], 'map-tools': ['tool', 'tools'],
@@ -62,7 +64,7 @@ test('the app table declared before the registry loads is queued, not lost', () 
 test('a second declare merges search and refresh; a second load keeps both', () => {
   const { window, document, CustomEvent } = boot('lib/kits/view-declarations.js');
   const D = window.ViewDeclarations;
-  window.__shell.declareView('calls', { search: { kind: 'filter', prefix: ['Call'] } });
+  window.ViewDeclarations.declare('calls', { search: { kind: 'filter', prefix: ['Call'] } });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 1 }] });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 2 }] });
   document.dispatchEvent(new CustomEvent('web-tools:declare-view',
@@ -113,7 +115,7 @@ test('State marks its ages re-read as the default, after the shell has declared 
 });
 
 test('the FAB header keeps no hard-refresh button; the Refresh section holds it', () => {
-  const fab = src('lib/alpineComponents/fab.js');
+  const fab = fabSource();
   assert.ok(!fab.includes('data-title-tip="Hard refresh: reload bypassing the browser cache"'));
   assert.match(fab, /data-fab-refresh[\s\S]*?@click="hardRefresh\(\)" aria-label="Hard refresh"/);
 });
@@ -125,11 +127,11 @@ test('each view with a re-read button declares it, and a view that unmounts forg
   };
   for (const [file, id] of Object.entries(views)) {
     const s = src('lib/alpineComponents/' + file);
-    assert.match(s, new RegExp(`declareView\\?\\.\\('${id}'`), file + ' declares on ' + id);
+    assert.match(s, new RegExp(`ViewDeclarations\\?\\.declare\\?\\.\\('${id}'`), file + ' declares on ' + id);
     if (file !== 'stage.js') assert.match(s, new RegExp(`ViewDeclarations\\?\\.forget\\('${id}'`), file + ' forgets on destroy');
   }
   const lw = src('lib/alpineComponents/local-work.js');
-  assert.match(lw, /declareView\?\.\(this\._declaredOn/);
+  assert.match(lw, /ViewDeclarations\?\.declare\?\.\(this\._declaredOn/);
   assert.match(lw, /forget\(this\._declaredOn/);
 });
 
@@ -168,7 +170,17 @@ test('the kit takes Ctrl or Cmd+R on any page that declares a re-read, and leave
 
 test('the Map declares a re-read that remounts it with fresh reads', () => {
   const map = src('lib/alpineComponents/map.js');
-  assert.match(map, /declareView\?\.\('map', \{ refresh: \[\{\s*label: 'Re-read this tab', kind: 're-read', default: true,\s*run: \(\) => window\.__app\?\.remountMap\?\.\(\)/);
+  assert.match(map, /ViewDeclarations\?\.declare\?\.\('map', \{ refresh: \[\{\s*label: 'Re-read this tab', kind: 're-read', default: true,\s*run: \(\) => window\.__app\?\.remountMap\?\.\(\)/);
   const app = src('app/index.html');
   assert.match(app, /async remountMap\(\)\{[\s\S]*?window\.GH\?\.freshFor\?\.\(8000\);[\s\S]*?this\.mapSeen = false;[\s\S]*?this\.mapSeen = true;/);
+});
+
+test('no code file calls the app a shell on window', () => {
+  // `shell` named six things here; the app's own object is window.__app and a
+  // view declares through window.ViewDeclarations. The name is split so this
+  // file passes its own check.
+  const name = '__' + 'shell';
+  const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html', '*.py', ':!dist'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+  assert.ok(files.length > 100, 'the file list is empty or cut');
+  assert.deepEqual(files.filter(f => src(f).includes(name)), []);
 });

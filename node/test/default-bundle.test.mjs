@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
+import { mapSource } from './map-source.mjs';
 
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const ctx = { window: {}, document: { addEventListener() {} } };
@@ -54,6 +55,6 @@ test('the shell routes Default as a Docs tab of its own, and the Skills card poi
   const shell = read('app/index.html');
   assert.match(shell, /const DOCS_OWN = \['default', 'sources', 'invocations'\];/);
   assert.match(shell, /x-data="defaultBundle\(\)"/);
-  assert.match(read('lib/alpineComponents/map.js'), /s\.name === 'default' \? '\?view=docs&tab=default'/);
+  assert.match(mapSource(), /s\.name === 'default' \? '\?view=docs&tab=default'/);
   assert.match(read('lib/alpineComponents/docs-held.js'), /DefaultBundle\?\.isOriginal\(r\.repo, r\.path\)/);
 });

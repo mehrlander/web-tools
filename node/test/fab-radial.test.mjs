@@ -10,7 +10,7 @@
 // above the launcher, with an X in the pad's place that ends the walkthrough.
 // A drag against the bottom or right edge opens nothing: the doink retired
 // with the standing footer (inquiry floor-footer-xquzyv). The corners keep
-// their meanings. fab.js, openRadial, radialItems and tap.
+// their meanings. kits/fab-ring.js, openRadial, radialItems and tap.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -215,6 +215,39 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
     d.closeRadial(); await tick(2);
     assert.deepEqual([d.x, d.y], [left, top], 'and slides back where it was');
   } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
+});
+
+// The standing footer and the open floor panel stand along the window's foot
+// (launchLift); the ring at home keeps its circles above them, stepping the
+// launcher up as it opens and back as it closes (2026-12-20, web-tools#2283:
+// at home the lowest circle covered the footer's tab pills).
+test('at home over the footer or the open floor panel, the ring steps up clear of it and back', async () => {
+  const { d, host } = await mountFab();
+  // The disc where the lift really puts it (HOME in from the corner, raised
+  // by --fab-bottom), and a page that
+  // declares a header switch, whose circle is the ring's lowest.
+  host.querySelector('[data-fab-wrap]').getBoundingClientRect = () => {
+    const left = window.innerWidth - d.HOME - 56 + d.x, top = window.innerHeight - d.HOME - 56 - d.launchLift + d.yShown;
+    return { left, top, width: 56, height: 56, right: left + 56, bottom: top + 56 };
+  };
+  d._headerToggle = () => ({ key: 'header', on: true, set() {} });
+  const lowest = () => {
+    const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect();
+    return r.top + 28 + Math.max(...d.radialItems.map(c => c.dy)) + d.RADIAL_HALF;
+  };
+  try {
+    window.innerWidth = 390; window.innerHeight = 844;
+    for (const [label, set] of [['the standing footer', () => { d.footerLift = 30; }], ['the open floor panel', () => { d.bottom = 'matters'; d.bottomPct = 38; }]]) {
+      d.x = 0; d.y = 0; set();
+      const edge = window.innerHeight - d.launchLift;
+      d.openRadial(); await tick(2);
+      assert.ok(lowest() <= edge - 6, `${label}: the lowest circle ends ${Math.round(lowest())}px down, above its edge at ${edge}px`);
+      assert.ok(d.y < 0, `${label}: the launcher stepped up to make room`);
+      d.closeRadial(); await tick(2);
+      assert.deepEqual([d.x, d.y], [0, 0], `${label}: it steps back to its home on closing`);
+      d.footerLift = 0; d.bottom = '';
+    }
+  } finally { window.innerWidth = 1024; window.innerHeight = 768; d.footerLift = 0; d.bottom = ''; host.remove(); }
 });
 
 test('a drag that begins with the ring up puts it away and keeps its place', async () => {
@@ -436,7 +469,7 @@ test('a hosted view announced from a frame, or a frame that loads, is read at on
 // THE RING RECEDES FOR A LINK DRAG (the owner, 2026-12-08 20:50Z): the
 // circles fold in when a drag sends the launcher to the centre, so only the
 // drop ears show, and come back once the drag ends and the launcher is home,
-// unless the drop opened something. fab.js, _radialRecede and _radialReturn.
+// unless the drop opened something. kits/fab-ring.js, _radialRecede and _radialReturn.
 test('a link drag folds the open ring in, and the ring comes back when the drag ends', async () => {
   const { d, host } = await mountFab();
   const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
@@ -495,7 +528,7 @@ test('a drop that opens something keeps the ring away', async () => {
 // ── THE RING GROWS UNDER A HELD DRAG (the owner, 2026-12-20) ─────────────
 // After the long press fires, travel up from the press grows the circles and
 // travel down shrinks them; past 44px each circle carries its label in a
-// column beside the disc, the largest at the top of the travel. fab.js,
+// column beside the disc, the largest at the top of the travel. kits/fab-ring.js,
 // ringGrow, ringRate, ringArc, ringColumn, _ringDrag.
 
 const R = window.FabRing;

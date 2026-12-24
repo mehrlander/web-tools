@@ -83,7 +83,8 @@
   short, so either form works. All base64 params accept the standard or the
   URL-safe alphabet, with or without padding. One key per fragment, read by
   slice rather than URLSearchParams, which is what lets a page query keep its
-  bare '&'s: readFragment.
+  bare '&'s: readFragment. A walkthrough's keys (lib/kits/look.js) are the one
+  addition: joined to the address with '&', they are read as its #frag.
 
   Everything else is stated beside the code it governs. Page actions live in
   the FAB (alpineComponents/fab.js), which the tossRender x-data component
@@ -170,13 +171,23 @@
   // The query string keeps URLSearchParams: there a '&' really does delimit, so
   // a page query with more than one param has to ride the fragment (or encode
   // its '&' as %26) to survive the trip.
+  //
+  // A walkthrough's keys joined to the address with '&' (`…:notes.md&look=<id>`)
+  // are the address's #frag, not part of its path: look-link.py and look.js add
+  // their keys to any fragment that way. Behind a page query, where a '&' is
+  // the page's own, only a saved id or encoded steps marks them as a
+  // walkthrough's. They keep their escapes, which the fragment's reader undoes.
   function readFragment(hash) {
     const raw = String(hash || '').replace(/^#/, '');
     const m = raw.match(/^([A-Za-z][\w-]*)=([\s\S]*)$/);
     if (!m) return [null, null];
-    let value = m[2];
-    try { value = decodeURIComponent(value); } catch (e) {}
-    return [m[1], value];
+    const decode = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+    const cut = m[2].search(/#|%23/i);
+    const head = cut < 0 ? m[2] : m[2].slice(0, cut), tail = cut < 0 ? '' : m[2].slice(cut).replace(/^(#|%23)/i, '');
+    const look = head.match(/^([^&]*(?:&[^&]*)*?)((?:&(?:show|say|tap|walkthrough|steps|intro|look|stop)=[^&]*)+)$/);
+    if (look && (!/\?|%3F/i.test(look[1]) || /&(?:look=\d{6}-[a-z0-9]{6}|steps=[\w-]{8,})(?=&|$)/.test(look[2])))
+      return [m[1], decode(look[1]) + '#' + look[2].slice(1) + (tail ? '&' + decode(tail) : '')];
+    return [m[1], decode(m[2])];
   }
   const [hashKey, hashValue] = readFragment(location.hash);
   const queryParams = new URLSearchParams(location.search);
@@ -683,7 +694,7 @@
   //
   // One REST read per repo per load, cached, best-effort: an unanswered call
   // keeps the dimming. The fab asks the same question of the same endpoint for
-  // the escape button's destination (alpineComponents/fab.js, liveTwin).
+  // the escape button's destination (kits/fab-refs.js, liveTwin).
   const repoMeta = new Map();
   function repoInfo(repo) {
     if (!repoMeta.has(repo)) {
@@ -1465,9 +1476,9 @@ document.addEventListener('click',function(e){
           const theme = asset.dataset.tossEquipment === 'theme';
           // A prebuilt stylesheet (data-app-css, dist/pages.css) is both
           // halves: daisyUI is compiled into it with Tailwind's utilities.
-          const present = /<link\b[^>]*\bdata-app-css\b/i.test(source) || theme
+          const present = /<link\b[^>]*\bdata-app-css\b/i.test(source) || (theme
             ? /<link\b[^>]*\bhref\s*=\s*["'][^"']*daisyui/i.test(source)
-            : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source);
+            : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source));
           if (present) continue;
           if (theme) {
             const link = asset.cloneNode(true);
@@ -2142,10 +2153,17 @@ document.addEventListener('click',function(e){
   // than breaking the page. The import's ?ref=main outranks a ?use= or ?lib=
   // in the address, so this FAB always runs main (see SELECTED above).
   // Not in top mode: the page is the tab's document and boots its own.
+  // Framed (an app view), the window above has the FAB and this one would
+  // decline to mount, so its mount goes and the loader boots without it. The
+  // loader stays, since the app's FAB reads this document's gh for its layers.
+  const framed = window.self !== window.top;
+  if (framed) document.querySelector('body > [x-data^="fab"]')?.remove();
   if (!window.__tossTopMode) try {
     await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
-    await gh.load('alpineComponents/fab.js');
-    await gh.load('alpine-bundle.js');
+    if (!framed) {
+      await gh.load('alpineComponents/fab.js');
+      await gh.load('alpine-bundle.js');
+    }
   } catch (e) {
     console.warn('FAB toolbox failed to load; rendering still works.', e);
   }

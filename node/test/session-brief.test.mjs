@@ -94,6 +94,8 @@ const { window, problems } = makeWindow({
 });
 window.GH = FakeGH;
 window.TOKEN = 'tkn';
+// Where a record is, which gh.load would fetch and this file's stub does not.
+new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
 // The loader, as a log. `ready()` is the component's only use of it, and the
 // last test in this file is about WHEN that runs.
 const loads = [];

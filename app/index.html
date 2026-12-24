@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- ── Where the writing about this page lives ───────────────────────────────
-     THE CONTRACT IS docs/APP.md for the app (routing, chrome, shared
-     gestures, boundaries) and docs/app-routes.csv for its views, one row each.
+     THE CONTRACT IS docs/APP.md for the app (routing, chrome, drops
+     and pastes, boundaries) and docs/app-routes.csv for its views, one row each.
      Those are the reader-facing account and the ones to update when
      behaviour changes.
 
@@ -19,13 +19,12 @@
      GITHUB JUMP-OVERS: the app is a wrapper over GitHub, not a wall — every
      view keeps a one-tap route to the GitHub presentation of what it is showing.
      A jump-over for a FILE or a FOLDER is one link: the explorer's breadcrumb
-     links the current folder (ghFolderUrl), the viewer's actions link the open
-     file's blob, the sidebar's recent entries link theirs (fileGhUrl), each
-     staged item and finder row links its own repo@ref (stage.js itemGh), each
+     links the current folder (ghFolderUrl), the viewer links the open file,
+     each staged item and finder row links its own repo@ref (stage.js itemGh), each
      compare row links its blob at head, and every estate card and surface item
      carries its github-logo link. A jump-over for a REPO or a BRANCH is a small
      set, which is what earns a menu: the repo's is lib/kits/github-links.js, off
-     the sidebar row's github button and the Activity view's repo chip, and the
+     the Repos grid and the Activity view's repo chip, and the
      branch's is estate.js's branchMenuItems, off each Open row (tree, compare,
      commits, the PR's files and checks, new PR). When adding a view, add its
      jump-over, and prefer the shared list to a fresh one. ONE GLYPH, FOUR
@@ -53,10 +52,7 @@
      null. It is what makes the fourth meaning self-evident: an icon that can
      show you the file is pointing at a file, and one that cannot is pointing at
      something broader. So repo, branch and menu icons deliberately have none.
-     A project's folder icon peeks its README (2026-09-14): GitHub draws a
-     directory as its listing with the README beneath, so the card previews
-     where the tap goes. WHERE IT IS DELIBERATELY ABSENT, beyond the broad
-     destinations: the viewer's GitHub action and the config view's, since both
+     The viewer and config view also omit the peek from their GitHub actions since both
      sit above the file's full contents already on screen. A peek that repeats
      what the page is showing is noise. POINTER AND KEYBOARD, NOT TOUCH: the card
      opens on hover where the pointer can hover and on focus for a keyboard
@@ -315,8 +311,7 @@
   await gh.load('kits/portable-align.js');
   // Declared staleness checks, evaluated on sight from a repo's own config.
   await gh.load('kits/repo-checks.js');
-  // The GitHub destinations for one repo, shared by the sidebar's github menu
-  // and the Activity view's repo chip (window.GithubLinks).
+  // GitHub destinations shared by the Repos grid and Activity's repo chip.
   await gh.load('kits/github-links.js');
   // The line/word differ behind the stage's Diff lens, shared with
   // pages/diff-tool.html (window.textDiff).
@@ -429,15 +424,7 @@
    toggle, which is a jump, and wrong for a drag, where it makes the list
    trail the finger by a frame and a half and reads as lag in the page. */
 html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important}
-/* The Repos row's two menu buttons. Narrow and chrome-free on a fine pointer,
-   where they are a pair of glyphs at the row's edge and a hover background made
-   each one read as a separate tile; the row's own hover tint is the feedback,
-   and the glyph going primary is the state. 20 px is the glyph (16 px) plus 2
-   either side, so the pair reads as one cluster rather than two controls that
-   happen to be adjacent. A thumb gets 24 px, and the row's full 44 px of
-   height is what pays for a width that narrow: a thumb misses sideways far
-   less than it misses vertically, and these two are the only targets on their
-   half of the row, so a near miss lands on the row, not on the wrong control. */
+/* Sidebar plots, repo actions and boards share the same right edge and target width. */
 .wt-row-btn{width:1.25rem}
 @media (pointer:coarse){.wt-row-btn{width:1.5rem}}</style>
 </head>
@@ -619,7 +606,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                   class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-base font-medium transition-colors"
                   :class="navActive(v) ? 'text-primary bg-primary/10' : 'text-base-content/70 hover:bg-base-200'">
             <span x-text="v.label"></span>
-            <span x-show="v.badge" class="badge badge-xs badge-warning tabular-nums" x-text="v.badge"></span>
+            <span x-show="v.badge" class="badge badge-xs badge-warning tabular-nums" x-text="v.badge" :data-title-tip="v.badgeTip || null"></span>
           </button>
         </template>
         <div x-show="appNav.length" class="shrink-0 mx-1.5 h-5 w-px bg-base-300"></div>
@@ -876,7 +863,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        put away. -->
   <aside class="fixed inset-y-0 left-0 w-72 max-w-[85vw] z-50 bg-base-100 border-r border-base-300 shadow-xl flex flex-col transition-transform duration-200 ease-out lg:static lg:z-auto lg:shadow-none lg:w-80 xl:w-[22rem] lg:shrink-0"
          data-at-open="sidebar-open"
-         :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden', fullAppFramed && '!hidden']">
+         :class="[estateCtx && sidebarPrograms.length && 'max-lg:w-[21rem]', sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden', fullAppFramed && '!hidden']">
     <!-- Sidebar top bar: the app's mark, which opens the app switcher, then
          in a repo a CRUMB TRAIL (crumbBar, sidebarCrumbs). The repo crumb
          drops the owner prefix (always the same account); the full owner/name
@@ -924,7 +911,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- The repo crumb opens a REPO SWITCHER: which repository is showing,
            and nothing else. A breadcrumb names where you are, so the only menu
            it earns is the set of other places that slot could hold. Acting ON a
-           repo (config, GitHub, its outbox) belongs to the Repos rows' menus,
+           repo (config, its outbox) belongs to the Repos rows' menus,
            not to the trail. Anchored under the bar in path-picker's panel idiom
            (inset, top-full, rounded-box, shadow). -->
       <div x-show="crumbMenu" x-cloak x-transition.opacity.duration.120ms
@@ -947,9 +934,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
             </button>
             </div>
           </template>
-          <p x-show="!estateRepos.length" class="px-3 py-2 text-sm text-base-content/50">
+          <p x-show="!estateRepos.length && !estateReposErr" class="px-3 py-2 text-sm text-base-content/50">
             No other repositories loaded.
           </p>
+          <p x-show="estateReposErr" class="px-3 py-2 text-sm text-error break-words" x-text="estateReposErr"></p>
         </div>
       </div>
     </div>
@@ -1008,39 +996,39 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            hairline; the copy stays here because the header nav scrolls on a
            narrow phone and this list does not. -->
 
-      <!-- PROGRAMS, first, above the repos (owner, 2026-12-08: the owner opens programs often and browses repos rarely): every declared program
-           (lib/alpineComponents/program.js reads the declarations, for the
-           Map's Programs list and the Program view too), the hub's first. A row
-           is the project row's shape: the program's own icon drawn in its own
-           colour, its label and its folder on GitHub, whose peek is the
-           charter. The name opens the Program view; the header's icon opens
-           the Map's Programs tab, where every program compares with the
-           others. Programs are declared only in web-tools-private, which is
-           private, so signed out the list is empty and hidden. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
-        <div class="flex items-center gap-1.5 px-2 pb-0.5">
+      <!-- Use the same plot icons as the program tiles. The declarations
+           are already in the sidebar config, so no charter fetch is needed. -->
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs data-at="sidebar-programs">
+        <div class="flex items-center justify-between gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
-          <div class="grow"></div>
-          <button @click="goMap('programs')" data-title-tip="Compare them in the Map's Programs tab"
-                  class="text-base-content/30 hover:text-primary transition-colors">
-            <i class="ph ph-gauge text-base leading-none"></i></button>
+          <button type="button" @click="sidebarProgramGo('')" data-sidebar-compare
+                  :class="view==='program' && !programName ? 'text-primary' : 'text-base-content/60'"
+                  class="inline-flex cursor-pointer gap-1 items-center text-sm hover:text-primary py-1">
+            <i aria-hidden="true" class="ph ph-columns"></i>Compare</button>
         </div>
         <template x-for="p in sidebarPrograms" :key="p.key">
-          <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
-               :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-            <button @click="goProgram(p.name)" :data-title-tip="p.path || p.name"
-                    class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
+          <div :data-sidebar-program="p.name"
+               class="grid grid-cols-[minmax(7rem,1fr)_auto] items-center rounded-lg hover:bg-base-200"
+               :class="sidebarProgramKey===p.key && 'bg-primary/10'"
+               :style="{ '--plot-color': window.Programs.color(p) || 'var(--color-primary)' }">
+            <button type="button" @click="sidebarProgramGo(p.name)" :data-title-tip="p.path || p.name"
+                    class="flex items-center gap-1.5 min-w-0 h-7 pl-1 text-base text-left cursor-pointer hover:text-primary"
                     :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
               <span class="flex size-4 shrink-0 items-center justify-center">
                 <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
                 <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
               <span class="truncate" x-text="p.label"></span>
             </button>
-            <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
-               target="_blank" rel="noopener" @click.stop
-               :data-title-tip="p.path + ' on GitHub'"
-               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-              <i class="ph ph-github-logo text-base leading-none"></i></a>
+            <div class="flex items-center justify-end min-w-0" style="color:color-mix(in oklab,var(--plot-color) 62%,var(--color-base-content))" role="group" :aria-label="p.label + ' plots'">
+              <template x-for="plot in (p.charter ? p.areas : [])" :key="plot.name">
+                <button type="button" :data-sidebar-plot="plot.name" :data-title-tip="plot.name" :aria-label="plot.name"
+                        :aria-current="sidebarProgramKey===p.key && programArea===plot.name ? 'location' : null"
+                        class="flex items-center justify-center wt-row-btn min-w-0 h-6 rounded cursor-pointer text-base hover:bg-primary/10 hover:text-primary focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
+                        @click="$dispatch('sidebar-plot'); sidebarProgramGo(p.name, plot.name)">
+                  <i class="ph-duotone text-xs leading-normal" aria-hidden="true" :class="window.Programs.areaIcon(p, plot.name, plot)"></i>
+                </button>
+              </template>
+            </div>
           </div>
         </template>
       </div>
@@ -1050,10 +1038,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
       <!-- Repos: a compact index of the estate members (repos declaring
            estate:true in their OWN config), grouped and ordered like the Repos
-           grid. The Map's Reach › Estate holds the full grid; this is the one-tap
+           grid. The Map's Estate › Repos holds the full grid; this is the one-tap
            jump list beside it, so the sidebar carries the repos even when no app
            view does. The icon on the right opens that grid. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && estateRepos.length">
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && (estateRepos.length || estateReposErr)">
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Repos</span>
           <div class="grow"></div>
@@ -1061,6 +1049,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                   class="text-base-content/30 hover:text-primary transition-colors">
             <i class="ph ph-squares-four text-base leading-none"></i></button>
         </div>
+        <p x-show="estateReposErr" class="px-2 py-1 text-sm text-error break-words" x-text="estateReposErr"></p>
         <template x-for="grp in sidebarRepoGroups" :key="grp.group">
           <div class="flex flex-col gap-0.5">
             <div x-show="grp.group"
@@ -1068,27 +1057,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               <i class="ph ph-folder text-sm"></i><span x-text="grp.group"></span>
             </div>
             <template x-for="r in grp.repos" :key="r.repo">
-              <!-- Three targets, all single-tap. The name opens the repo. The
-                   two trailing buttons open the one anchored panel with two
-                   different lists: the github-logo gives GITHUB LINKS for that
-                   repo (repository, pull requests, issues, its task board,
-                   branches, commits, actions) and the visibility marker gives
-                   the REPO MENU (config, its outbox, copy link).
-
-                   Splitting them is what let the GitHub side grow past the
-                   single "Open on GitHub" row it used to be, which pointed at
-                   the one destination a reader could have guessed. Two lists,
-                   one panel: hovering from one button to the other swaps the
-                   rows in place rather than closing a panel under the pointer.
-
-                   On a pointer that can hover, either button opens on hover
-                   after a short delay; a tap works everywhere and a second tap
-                   on the same button puts it away. No gesture: a press-and-hold
-                   was tried here and dropped, because a visible control that
-                   answers a plain tap does the same job without having to be
-                   discovered. The marker button is the old inert <span>
-                   promoted to a real control, so the row still says
-                   public/private with its glyph while carrying its menu. -->
+              <!-- The name opens the repo. Its visibility marker opens repo actions. -->
               <div class="flex flex-col">
                 <div class="flex items-center rounded-lg transition-colors hover:bg-base-200"
                      :class="$store.browser.repo===r.repo && 'bg-primary/10'">
@@ -1097,104 +1066,16 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                           :class="$store.browser.repo===r.repo ? 'text-primary font-semibold' : 'text-base-content/80'">
                     <span class="inline-flex shrink-0" x-html="repoMarkHtml(r)"></span><span class="truncate" x-text="r.short"></span>
                   </button>
-                  <button @click.stop="rowMenu(r.repo, $event, 'github')"
-                          @mouseenter="rowMenuHover(r.repo, $event, 'github')" @mouseleave="hoverLeaveMenu()"
-                          :data-title-tip="'GitHub links for ' + r.short"
-                          class="wt-row-btn shrink-0 h-9 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors"
-                          :class="repoMenuAt && menuRepo===r.repo && menuKind==='github' && 'text-primary'">
-                    <i class="ph ph-github-logo text-base leading-none"></i></button>
                   <button @click.stop="rowMenu(r.repo, $event)"
                           @mouseenter="rowMenuHover(r.repo, $event)" @mouseleave="hoverLeaveMenu()"
                           :data-title-tip="(r.priv === null ? '' : (r.priv ? 'Private. ' : 'Public. ')) + 'Actions for ' + r.short"
-                          class="wt-row-btn shrink-0 h-9 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors"
+                          class="wt-row-btn cursor-pointer shrink-0 h-9 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors"
                           :class="repoMenuAt && menuRepo===r.repo && menuKind==='actions' && 'text-primary'">
                     <i class="ph text-base leading-none"
                        :class="r.priv === null ? 'ph-dots-three-vertical' : (r.priv ? 'ph-lock' : 'ph-globe')"></i></button>
                 </div>
-                <!-- PROJECTS, indented under their repo. A repo carrying several
-                     workspaces declares them in its manifest's `projects` field
-                     (the defining convention: a workspace running a tracker is a
-                     project; the repo root's tracker marks the repo itself and
-                     earns no row). The list rides the config cache the section
-                     already read, so these rows cost no extra fetch. A tap on the
-                     name opens the repo's Files view at the workspace folder, the
-                     same route a folder pin takes.
-
-                     NO LEADING GLYPH, AND A GUIDELINE INSTEAD OF AN INDENT.
-                     Every row here took the same icon, since the field defaults
-                     it, so a column of identical marks distinguished nothing
-                     and read as a second list rather than as rows under their
-                     repo. The indent then went through three positions before
-                     landing here: pl-10 (past the repo label, on the reasoning
-                     that a step says "inside"), flush at pl-2, and now a 1 px
-                     rule down the block with the rows just clear of it.
-
-                     The rule is the cheap version of what the indent was buying.
-                     ml-4 puts it at 16 px, which is the CENTRE OF THE REPO
-                     ICON above (pl-2 plus half of a 16 px glyph), so it reads
-                     as hanging from the parent rather than as a stray margin,
-                     and the -mt-1 above starts it inside the repo row's box
-                     rather than below it. What it costs is 17 px of label
-                     start, against the 32 an indent was spending, on a sidebar
-                     where width is the scarce thing.
-
-                     The rows are then the REPO SIDEBAR'S PROJECT ROWS, exactly:
-                     same px-2 py-1.5, same text-base at /80, same gap-0.5, same
-                     h-8 buttons. They were smaller and dimmer here for a while
-                     (text-sm, min-h-7, /60), on the reasoning that a nested list
-                     should read as subordinate, and the rule made that argument
-                     unnecessary: once something says "these belong to that",
-                     shrinking them says it a second time and costs legibility.
-                     What still separates a project from a repo is the rule and
-                     the project's own icon, drawn in its own colour at 14 px in
-                     a 16 px slot where the repo rows draw a muted glyph, which
-                     is enough. 14, because an SVG drawn edge to edge reads a
-                     size larger than a Phosphor glyph in the same box, which
-                     keeps a margin inside its own.
-
-                     The two trailing buttons are the repo row's pattern at
-                     project scale, and the pair is short because a workspace has
-                     exactly two destinations worth naming from out here: its
-                     FOLDER on GitHub, and its BOARD, opened here, which is the
-                     thing that makes it a project at all. Both act directly
-                     rather than opening a menu: the repo's buttons open panels
-                     because a repo has seven GitHub destinations and a set of
-                     actions to choose among, and a two-row menu would be a
-                     gesture in front of a single answer.
-
-                     GitHub FIRST, matching the repo row above it, so the
-                     github-logo column runs straight down the sidebar and the
-                     in-app action stays at the end of the row in both. It also
-                     means a project that declares no board (`tracker: false`)
-                     drops its last button rather than sliding the other one
-                     into a different column.
-
-                     NO NEGATIVE MARGIN ANY MORE, and the reason is worth
-                     keeping because it is the same measurement twice. The gap
-                     between a repo row and its first project was never a
-                     declared margin: it was the repo row's own slack, since a
-                     taller row centres its label with more air above and below
-                     than a short one and half of that lands between the two. A
-                     -mt-1 closed it while the rows were 36 px and 28 px. Now
-                     both are 36 px, the slack is zero, and the same pull would
-                     crowd the rows it used to align. The repo rows keep the
-                     min-h-9 they came down to for that earlier arithmetic; at
-                     equal heights it is simply the sidebar's row size.
-
-                     The trailing buttons carry the REPO ROW'S OWN /30, and that
-                     is now load-bearing rather than tidy. They were written at
-                     /25, meaning to sit a shade below the repo's, and rendered
-                     DARKER instead: this page's Tailwind browser build emits no
-                     rule for text-base-content/20, so the glyphs fell through to
-                     base-content at full strength while the repo's /30 above
-                     them was honoured. Same family as the caret in
-                     crumb-bar.js, where a utility that never appears in the
-                     compiled sheet simply does not exist. So match a value the
-                     page already uses rather than picking a fresh step, and if a
-                     new one is wanted, check the computed colour rather than the
-                     class list. -->
-
-
+                <!-- The rule under each repo icon groups the projects from its cached manifest.
+                     Match the project list inside the repo, including the optional board action. -->
                 <div class="flex flex-col gap-0.5 ml-4 pl-2 border-l border-base-300" x-show="repoProjects(r.repo).length">
                 <template x-for="p in repoProjects(r.repo)" :key="r.repo + ':' + p.path">
                   <div class="flex items-center rounded-lg transition-colors hover:bg-base-200">
@@ -1205,14 +1086,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                         <i x-show="!projectIconSrc(r.repo, p)" class="ph text-base text-base-content/40" :class="projectGlyph(p)"></i></span>
                       <span class="truncate" x-text="p.label"></span>
                     </button>
-                    <a :href="projectGithubUrl(r.repo, p)" :data-peek="projectReadmePeek(r.repo, p)"
-                       target="_blank" rel="noopener" @click.stop
-                       :data-title-tip="p.path + ' on GitHub'"
-                       class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-                      <i class="ph ph-github-logo text-base leading-none"></i></a>
                     <button x-show="p.board" @click.stop="openProjectBoard(r.repo, p)"
                             :data-title-tip="'Task board: ' + p.board"
-                            class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
+                            class="wt-row-btn cursor-pointer shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
                       <i class="ph ph-list-checks text-base leading-none"></i></button>
                   </div>
                 </template>
@@ -1384,10 +1260,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
            The list is read from the OPEN repo's live manifest (repoProjects
            prefers it over the estate cache), so it needs no token and follows
-           the browsed ref. The trailing buttons are the estate row's pair, and
-           the rows hang off the same 1 px rule at the same ml-4, which here
-           lands on the centre of the section head's own glyph rather than on a
-           repo row's. Three lists of projects, one treatment. -->
+           the browsed ref. Keep the board action at the same edge in both lists. -->
       <div class="flex flex-col gap-0.5" x-show="!estateCtx && repoProjects($store.browser.repo).length">
         <div class="text-base font-semibold text-base-content/50 px-2 pb-1 flex items-center gap-1.5">
           <i class="ph ph-kanban"></i><span>Projects</span>
@@ -1404,14 +1277,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 <i x-show="!projectIconSrc($store.browser.repo, p)" class="ph text-base" :class="[projectGlyph(p), view==='project' && projectPath===p.path ? '' : 'text-base-content/40']"></i></span>
               <span class="truncate" x-text="p.label"></span>
             </button>
-            <a :href="projectGithubUrl($store.browser.repo, p)" :data-peek="projectReadmePeek($store.browser.repo, p)"
-               target="_blank" rel="noopener" @click.stop
-               :data-title-tip="p.path + ' on GitHub'"
-               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-              <i class="ph ph-github-logo text-base leading-none"></i></a>
             <button x-show="p.board" @click.stop="openProjectBoard($store.browser.repo, p)"
                     :data-title-tip="'Task board: ' + p.board"
-                    class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
+                    class="wt-row-btn cursor-pointer shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
               <i class="ph ph-list-checks text-base leading-none"></i></button>
           </div>
         </template>
@@ -1424,8 +1292,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- Satellites of the member in view (repoSatellites): in a member,
            its own; in a satellite, the same list with itself marked, and the
            head names the parent as a button.
-           Rows take the project rows' shape and rule, with GitHub's stored
-           size before the GitHub button. -->
+           Rows share the project list's rule and show the stored size when space allows. -->
       <div class="flex flex-col gap-0.5" x-show="!estateCtx && satelliteHost" data-satellites-section>
         <div class="text-base font-semibold text-base-content/50 px-2 pb-1 flex items-center gap-1.5 min-w-0">
           <i class="ph ph-planet"></i><span>Satellites</span>
@@ -1450,10 +1317,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                  on a phone; the row's title-tip states both. -->
             <span x-show="repoSizeLabel(o.repo) && !o.projectLabel" class="hidden sm:inline shrink-0 font-mono text-xs text-base-content/40"
                   data-title-tip="GitHub's stored size" x-text="repoSizeLabel(o.repo)"></span>
-            <a :href="githubUrlFor(o.repo)" target="_blank" rel="noopener" @click.stop
-               :data-title-tip="o.repo + ' on GitHub'"
-               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-              <i class="ph ph-github-logo text-base leading-none"></i></a>
           </div>
         </template>
         </div>
@@ -1516,22 +1379,13 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <div x-show="recentLoading" class="flex justify-center py-2">
           <span class="loading loading-dots loading-md opacity-30"></span>
         </div>
-        <!-- A recent entry opens the file in the app; the trailing icon is its
-             jump-over to the same file on GitHub, at the browsed ref. The row is
-             a button, so the anchor sits beside it rather than within. -->
         <template x-for="f in recent" :key="f.path">
-          <div class="group flex items-center rounded-lg hover:bg-base-200 transition-colors"
-               :class="openFilePath===f.path ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
-            <button @click="openFile(f.path)"
-                    class="flex items-center justify-between gap-2 px-2 py-1 min-w-0 flex-1 text-base text-left">
-              <span class="truncate font-mono text-base" :data-title-tip="f.path" x-text="f.path.split('/').pop()"></span>
-              <span class="text-base text-base-content/40 shrink-0" x-text="f.age"></span>
-            </button>
-            <a :href="fileGhUrl(f.path)" :data-peek="filePeek(f.path)" target="_blank" rel="noopener"
-               :data-title-tip="f.path + ' on GitHub'"
-               class="px-1.5 py-1 opacity-0 group-hover:opacity-100 focus:opacity-100 text-base-content/30 hover:text-primary transition-opacity shrink-0">
-              <i class="ph ph-github-logo text-base leading-none"></i></a>
-          </div>
+          <button @click="openFile(f.path)"
+                  class="flex items-center justify-between gap-2 px-2 py-1 min-w-0 rounded-lg hover:bg-base-200 transition-colors text-base text-left"
+                  :class="openFilePath===f.path ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
+            <span class="truncate font-mono text-base" :data-title-tip="f.path" x-text="f.path.split('/').pop()"></span>
+            <span class="text-base text-base-content/40 shrink-0" x-text="f.age"></span>
+          </button>
         </template>
       </div>
 
@@ -1611,8 +1465,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          in this browser. Where a 401 or 403 lands instead of the gh-auth
          takeover (routeAuthFail). Estate-level, token-free, lazy-mounted. The
          pane does not scroll: each tab scrolls inside itself, and Stored here
-         is two containers that split its height, as the Waiting view's are. -->
-    <div x-show="view==='here'" class="h-full overflow-hidden">
+         is two containers that split its height, as the Waiting view's are.
+         State (?view=state) is its fourth tab since 2026-12-24 (inquiry
+         activity-scope-51a6xp, question 1): it keeps its own key, and the
+         pane shows for it too. -->
+    <div x-show="view==='here' || view==='state'" class="h-full overflow-hidden">
       <div class="h-full px-3 py-3 lg:p-6">
         <template x-if="hereSeen">
           <div x-data="hereView()" class="h-full"></div>
@@ -2366,7 +2223,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                           <i class="ph ph-arrow-left text-base"></i></button>
                         <span class="min-w-0 truncate font-mono text-sm text-base-content/50" x-text="projectDocSel"></span>
                         <button @click="openFile(projectPath + '/' + projectDocSel)" class="ml-auto shrink-0 btn btn-ghost btn-sm btn-square"
-                                data-title-tip="Open in the viewer" aria-label="Open in the viewer"><i class="ph ph-arrow-square-out text-base"></i></button>
+                                data-title-tip="Open in the viewer" aria-label="Open in the viewer"><i class="ph ph-arrow-right text-base"></i></button>
                       </div>
                       <div x-show="projectDocSel && projectDocLoading" class="flex justify-center py-16">
                         <span class="loading loading-dots loading-md opacity-30"></span>
@@ -2469,26 +2326,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
-    <!-- The Calls view (once Waiting): the open user calls but documentation
-         ones, one tab per kind (lib/alpineComponents/waiting.js,
-         lib/kits/user-calls.js). Lazy-mounted like Tending. The pane does not
-         scroll: the view is two containers that split its height, a list
-         beside or over a strip of detail cards, and each scrolls inside itself. -->
-    <div x-show="view==='calls'" data-pane="calls" class="h-full overflow-hidden">
-      <div class="h-full px-4 py-3 lg:p-6">
-        <template x-if="waitingSeen">
-          <div x-data="waiting()" class="h-full"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Docs view: every document in one list, the Calls view's
          component in its docs mode, waiting({ mode: 'docs' }): the documents
-         (docs-held.js), held ones with their change facts, beside the
-         selected one, a held Markdown document with its edits and Approve,
-         any other read only. Held is a filter in the list's toolbar, on by
-         default while anything is held, in place of the Held and Documents
-         tabs (owner, 2026-12-06). It does not scroll, as Calls does not.
+         as main holds them (docs-held.js), beside the selected one, read
+         only. The held edits are Activity's Props tab since 2026-12-24
+         (owner); a document with one carries a mark that opens it there.
+         It does not scroll, as Calls does not.
          Above it, one row of small pills: Documents, the list, and the
          sections that were the Map's Docs group until 2026-12-08 (inquiry
          doc-release-u24wev, phase 3), each drawn by the Map component pinned
@@ -2624,10 +2467,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   </div>
 </div>
 
-<!-- ── The repo menu: ONE panel, two lists (menuKind), opened by either of a
-     Repos row's trailing buttons and by the Activity view's repo chip. The
-     actions list is the marker button's; the github list is the github
-     button's.
+<!-- The shared repo menu shows actions from the sidebar visibility marker,
+     GitHub destinations from the Repos grid, or both from Activity's repo chip.
 
      Positioned FIXED from the trigger's rect rather than nested beside it,
      because the rows live in an overflow-y-auto column that would clip an
@@ -2808,7 +2649,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'session-processing', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2821,15 +2662,15 @@ const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections'
 // syncCtxAddress, syncSetAddress, syncGrowthAddress, syncPolicyAddress and
 // syncPeeveAddress), each key with the tab it belongs to: Context's grouping,
 // sort, question and source, Set's question, Growth's corpus, the Policies
-// and Peeves tabs' entries, and the skill, agent, field, document and script the
+// and Peeves tabs' entries, the step picked in a skill's process, and the skill, agent, field, document and script the
 // Skills, Agents, Records, Docs and Automation tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 // `doc` is the documents inventory's, which is the Docs view's Documents tab
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { groupby: 'connections', subjectkey: 'connections', matchwords: 'connections', nearby: 'connections', bucket: 'connections', focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents', field: 'records',
-                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy' };
+                      growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', step: 'skills', agent: 'agents', field: 'records',
+                      doc: 'docs', tool: 'harness', job: 'lenovo', lane: 'session-processing', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy', diagram: 'diagrams' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', records: 'field', harness: 'tool', components: 'component' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', records: 'field', harness: 'tool', lenovo: 'job', 'session-processing': 'lane', components: 'component' };
 // The Docs view's tabs until its one list (2026-12-06), each now read as a
 // Held pick: held keeps the default, documents shows every document.
 const DOCS_TABS = ['held', 'documents'];
@@ -2841,13 +2682,13 @@ const DOCS_TABS = ['held', 'documents'];
 // Skills joined them on 2026-12-16 from Map › Harness (inquiry
 // top-level-views-f4ii4j, question 3): ?view=map&tab=skills&skill=<name>
 // still opens it, here.
-const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'];
+const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'];
 // A section's retired key and the key it answers to now: Categories became
 // Zoning on 2026-12-17, and ?tab=categories still opens it.
 const DOCS_ALIAS = { categories: 'zoning' };
 const docsKey = t => DOCS_ALIAS[t] || t;
 // The sections the Docs view's row draws before Documents, its list.
-const DOCS_LEAD = ['zoning'];
+const DOCS_LEAD = ['zoning', 'types'];
 // The Docs view's tabs drawn by a component of their own rather than the Map:
 // Default, the portable default skill as one bundle
 // (lib/alpineComponents/default-bundle.js), its selected part as `item`.
@@ -2855,18 +2696,28 @@ const DOCS_LEAD = ['zoning'];
 // lists/invocations.json) since 2026-12-14, lists drawn by contextList()
 // (lib/alpineComponents/context-lists.js), the selected row as `item`.
 const DOCS_OWN = ['default', 'sources', 'invocations'];
+// The held edits left the Docs view for Activity's Props on 2026-12-24
+// (owner). An address of the Docs view that names one opens there: a hold's
+// id, a matter, a session, the Held tab, or a grouping only held rows have.
+const HELD_GROUPS = ['matter', 'held', 'branch', 'direction', 'size', 'verdict'];
+const propsRedirect = (p) => {
+  if (!['docs', 'context'].includes(p.get('view'))) return;
+  const tab = p.get('tab') || '', item = p.get('item') || p.get('call') || '';
+  if (tab && !['held', 'documents'].includes(tab)) return;
+  const held = tab === 'held' || (item && !item.startsWith('doc:')) || p.get('matter') || p.get('session')
+    || (p.get('group') || '').split(',').some((g) => HELD_GROUPS.includes(g));
+  p.delete('held');
+  if (held) { p.set('view', 'props'); if (tab) p.delete('tab'); }
+};
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
-const CALLS_TABS = ['decision', 'merge', 'other'];
+const CALLS_TABS = ['decision', 'merge', 'other', 'you', 'comment'];
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
 // The Talk tab was the Notes tab until 2026-11-30; an older address still
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
-// A figure a program declares (programs[].figures) is a tab of its own, keyed
-// by the figure's key; program.js knows the keys it has read (Programs.figureTab).
-const programTabOk = tab => PROGRAM_TABS.includes(tab) || !!window.Programs?.figureTab?.(tab);
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
@@ -2905,6 +2756,18 @@ const sessionTopicsRedirect = p => {
   p.delete('lens'); p.set('tab', 'gemini'); p.set('order', order);
   return p;
 };
+// The Background program's two diagram tabs are Map tabs since 2026-12-23
+// (the owner), so an address for either opens the Map tab that draws its
+// diagram, its picked box (`item`) as that tab's own key.
+const PROGRAM_DIAGRAM_TAB = { gemini: 'lenovo', 'session-flow': 'session-processing' };
+const programDiagramRedirect = p => {
+  const tab = p.get('view') === 'program' && p.get('program') === 'background' && PROGRAM_DIAGRAM_TAB[p.get('tab')];
+  if (!tab) return p;
+  p.set('view', 'map'); p.set('tab', tab);
+  if (p.get('item')) p.set(MAP_ITEM_KEY[tab], p.get('item'));
+  p.delete('program'); p.delete('item');
+  return p;
+};
 const branchGrainRedirect = p => {
   if (p.get('view') !== 'sessions' || p.get('grain') !== 'branch') return p;
   p.set('view', 'branches'); p.set('tab', 'table');
@@ -2929,7 +2792,7 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
 const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new', files: 'search' };
-// `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
+// `&floor.at=` names the row a reload left from (kits/fab-links.js _floorCarry): read
 // once on arrival, then taken out of the address.
 // ?view=traffic, the retired Activity Traffic pane, names the Traffic page
 // when the address names no floor of its own (parseUrl opens State under it).
@@ -2940,15 +2803,18 @@ const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new',
 // (`&floor.file=`), SearchGroups.FLOOR_KEYS; `&floor.find=` names the find
 // the Finds page opens on. The Files page's key is `search`, which most
 // addresses name, and ?floor=files is its alias since Files and Search
-// became one page (2026-12-16).
+// became one page (2026-12-16). `&floor.matter=` names the matter the
+// Matters page shows over the view, by its matter/1 id (floor-matters.js,
+// the overlay); Close and Back take it out and leave the docket.
 const floorSpecOf = (q) => {
   if (q.get('view') === 'search' && window.SearchGroups) { q = new URLSearchParams(q); window.SearchGroups.fromSearchView(q); }
   const raw = (q.get('floor') || (q.get('view') === 'traffic' ? 'traffic' : '')).trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
   const at = tab ? (q.get('floor.at') || '').trim() : '';
   const find = tab === 'finds' ? (q.get('floor.find') || '').trim() : '';
+  const matter = tab === 'matters' ? (q.get('floor.matter') || '').trim() : '';
   const search = tab === 'search' && window.SearchGroups ? window.SearchGroups.floorSpecOf(q) : null;
-  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}) };
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(matter ? { matter } : {}), ...(search ? { search } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -3151,6 +3017,10 @@ function app(){ searchViewRedirect(); return {
   // out), so a sub-address with no tab belongs to MAP_HOME.
   mapCtx: (() => { const p = new URLSearchParams(location.search), tab = p.get('tab') || (p.get('view') === 'map' ? (p.has('node') ? MAP_HOME : mapLanding()) : '');
     return mapCtxOf(k => mapContextTab(tab) === MAP_CTX_TAB[k] && p.get(k)); })(),
+  // The keys the last address to open a Map tab named: a link, Back, Forward or
+  // a finder row, a new object each time. A tab already on the page goes there
+  // (map.js, addressed). Its own picks reach mapCtx through setMapCtx alone.
+  mapAsked: null,
   toolsSeen: false,       // mount the tools component lazily, on first visit
   publicSeen: false,      // mount the public-browse component lazily, on first visit
   publicSeed: '',         // repo the public browser should open; a card sets it, the component watches it
@@ -3209,6 +3079,7 @@ function app(){ searchViewRedirect(); return {
   // from the same config cache as appViews (loadEstateSidebar), so it is
   // token-gated and empty without a token.
   estateRepos: [], // resolved [{repo, short, icon, group, order}]
+  estateReposErr: '', // what the sidebar and the repo menu say when the config cache did not read
   // Each estate repo's branch names, from the activity cache the Activity
   // views read (alpineComponents/estate.js, publishBranchNames), so a pasted
   // GitHub URL's ref splits where the branch name ends (kits/link-route.js).
@@ -3237,14 +3108,12 @@ function app(){ searchViewRedirect(); return {
   // a failed write; the Unfiled rows carry the same idiom for the same reason.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  waitingCount: 0,  // open user calls but documentation ones; the Calls entry's badge
+  waitingCount: 0,  // open user calls but documentation ones; the Calls entry's badge. '3+' or '?' where some or all did not read
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
   // first visit and kept; the open record's id, once a reader picks one.
   inquiriesSeen: false,
   inquiriesItem: '',
-  // The Tasks pane (lib/alpineComponents/tasks.js): mounted on the first visit and kept.
-  tasksSeen: false,
   // The Research pane (lib/alpineComponents/research.js): mounted on the first
   // visit and kept; the open entry as <owner/repo>:<path>, once a reader picks one.
   researchSeen: false,
@@ -3252,14 +3121,16 @@ function app(){ searchViewRedirect(); return {
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
-  // The Inquiries filter picks the address writes (`&program=`,
-  // `&subject=`): '' for all, '-' for the records without the field.
-  inquiriesPicks: { program: '', subject: '' },
+  // The Inquiries filter picks the address writes (`&status=`, `&program=`,
+  // `&subject=`): '' for the default (closed and dropped excluded on status),
+  // 'all' to override a non-empty default, '!v1,!v2' to exclude values,
+  // or 'v1'/'-' to keep values.
+  inquiriesPicks: { status: '', program: '', subject: '' },
   // A user call an address names (?view=waiting&call=<id>), handed to the
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
-  waitingTab: '', // the Calls view's tab: decision (the default), merge or other
+  waitingTab: '', // the Calls view filter: decision (the default), merge, other, you or comment
   waitingSession: '', // the Calls view's session filter: a short session id, or none
   waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry); '' is the kind tabs
   // The Docs view (?view=docs): its section (DOCS_SECTIONS, '' for the list),
@@ -3271,24 +3142,31 @@ function app(){ searchViewRedirect(); return {
   docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS, docsLead: DOCS_LEAD,
   docsSectionTab(k){ return window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' }; },
   docsDefaultSeen: false, docsDefaultItem: '',
-  docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
-  docsSession: '', docsGroup: '', docsMatter: '',
-  // The Docs list's filter picks in the address form (docs-held.js): held
-  // ('' the default, all, unheld), in (a repo), watch (a program) and author.
-  docsPicks: { held: '', in: '', watch: '', author: '' },
-  docsCount: 0,   // held documents; the Docs entry's badge
+  docsCall: recordOf(new URLSearchParams(location.search), 'docs', ''),
+  docsGroup: '',
+  // The Docs list's filter picks in the address form (docs-held.js): in (a
+  // repo), watch (a program) and author.
+  docsPicks: { in: '', watch: '', author: '' },
+  // Props, Activity's tab of the propositions (?view=props): the held edits
+  // by proposition, its selection, session filter, grouping, the proposition
+  // to bring into view and its filter picks, as the Docs list keeps its own.
+  propsSeen: false,
+  propsCall: recordOf(new URLSearchParams(location.search), 'props', ''),
+  propsSession: '', propsGroup: '', propsMatter: '',
+  propsPicks: { in: '', watch: '', author: '' },
+  propsCount: 0,   // held documents, once the tab has read them; its count
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map
   // of source files, scripts and hooks. Mounted on the first visit and kept.
   codeSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
-  // named by &program=, with its tab as &tab= and the area its Areas tab's
+  // named by &program=, with its tab as &tab= and the plot its Plots tab's
   // side panel is narrowed to as &area=. Held here because the URL is the
   // shell's to own, as the Project view's path and tab are.
   programSeen: false,
   programName: '',
-  programTab: '',   // '' is the program's first tab (Areas where it has a charter)
+  programTab: '',   // '' is the program's first tab (Plots where it has a charter)
   // The idea board open in the Program view's takeover (alpineComponents/idea-board.js),
   // an owner/repo@ref:path address: &board= names the board's file, &pick= a pick call
   // that names one. Seeded from the URL for the reason detailSpec is: deepLinkParams
@@ -3297,7 +3175,6 @@ function app(){ searchViewRedirect(); return {
   programBoard: new URLSearchParams(location.search).get('board') || '',
   programPick: new URLSearchParams(location.search).get('pick') || '',
   programArea: '',  // an area's name, picked on a wide pane; '' is every area
-  programItem: '',  // a figure's selected node id on a figure tab
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
   tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
@@ -3374,7 +3251,7 @@ function app(){ searchViewRedirect(); return {
               'pages/pages.csv'],
   // ── The New badge (inquiry new-badge-k5o3y2, question 7) ───────────────
   // The header's sparkle counts the floor panel's New page rows, one per
-  // change, not yet marked reviewed (fab.js, pagesUnreviewed) and opens that
+  // change, not yet marked reviewed (kits/fab-new.js, pagesUnreviewed) and opens that
   // page. The rows
   // and the review store are the FAB's; this reads them once the FAB is up
   // (newFabReady, read first so the count tracks the FAB's state) and asks it
@@ -3703,22 +3580,6 @@ function app(){ searchViewRedirect(); return {
     }
   },
 
-  // One file's GitHub blob in the open repo, at the browsed ref. The sidebar's
-  // recent entries use it; anything else in this shell showing a single path
-  // from the open repo should too, rather than building the URL again.
-  fileGhUrl(path){
-    const s = Alpine.store('browser');
-    if (!s.repo || !path) return '';
-    return window.RepoAddress.github.blob(s.repo, s.ref || s.defaultRef || 'HEAD', path);
-  },
-  // Its source peek (lib/kits/source-peek.js): an exact-file jump-over, so it gets
-  // one. The ref is passed as browsed, unresolved, since '' reads the default.
-  filePeek(path){
-    const s = Alpine.store('browser');
-    if (!s.repo || !path) return null;
-    return window.SourcePeek?.addr(s.repo, s.ref || '', path) || null;
-  },
-
   // ── The per-repo manifest: .web-tools.json at the repo root ───────────────
   // The repo's web-tools config. A repo designates what this shell should
   // consider — a landing page, pinned folders/files, a staged-files list with
@@ -3800,7 +3661,7 @@ function app(){ searchViewRedirect(); return {
   // Token-gated: without a token there is no cache read, so both stay empty and
   // no private repo or page is named, matching the Stage and the private estate.
   async loadEstateSidebar(){
-    if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; return; }
+    if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; this.estateReposErr = ''; return; }
     try {
       const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
       const views = [], repos = [], configs = {}, fullApps = [];
@@ -3838,7 +3699,9 @@ function app(){ searchViewRedirect(); return {
               // tone, a glyph weight. repoMarkHtml draws them; the session
               // brief reads them from this list rather than the manifest.
               mark: cfg.mark || '', tone: cfg.tone || '', weight: cfg.weight || '',
-              group: cfg.group || '',
+              // A string whatever the manifest holds: the sort below reads
+              // it, and one repo's slip would empty every repo's row.
+              group: String(cfg.group || ''),
               order: Number.isFinite(cfg.order) ? cfg.order : 0,
               // Filled by enrichSidebarPrivacy (the cache has no privacy); the
               // key is present so the later set is reactive. null === unknown.
@@ -3868,7 +3731,7 @@ function app(){ searchViewRedirect(); return {
                 // fact a reader needs is whose view this is. Only the
                 // disambiguation below reads it; the address uses t.repo.
                 declaredBy: repo,
-                label: pg.viewLabel || pg.title || t.path.split('/').pop(),
+                label: String(pg.viewLabel || pg.title || t.path.split('/').pop()),
                 icon: pg.icon || 'ph-app-window',
                 order: Number.isFinite(pg.order) ? pg.order : 0,
                 // The short address, when the promoting repo declares one. It
@@ -3893,7 +3756,10 @@ function app(){ searchViewRedirect(); return {
             }
           }
         }
-      } catch {}
+      // No cache yet (404) is an estate nothing has crawled. Any other failure
+      // goes to the outer catch, which says so and keeps the hints below from
+      // being stored empty.
+      } catch (e) { if (e?.status !== 404) throw e; }
       views.sort((a, b) => (a.order - b.order) || a.label.localeCompare(b.label));
       // A ROW MUST NAME ITSELF. The sidebar and the header nav render an app
       // view as its icon and its label and nothing else, so two views sharing a
@@ -3934,13 +3800,18 @@ function app(){ searchViewRedirect(); return {
       this.saveFullAppHint(views);
       this.saveAppViewHint(views);
       this.estateRepos = repos;
+      this.estateReposErr = '';
       this.estateConfigs = configs;
       this.accountRepoNames = names;
       // Each its own job: started and not awaited, its calls are off the
       // await chain of the sidebar's.
       this.asJob('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
       this.asJob('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
-    } catch { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; }
+    } catch (e) {
+      this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {};
+      this.estateReposErr = 'Could not read the repositories: ' + (e?.message || e);
+      window.__note?.(e, { where: 'app/index.html', why: 'The sidebar and the repo menu are without repositories and app views' });
+    }
   },
 
   // ── The hide list: read, write, and who reads it ─────────────────────────
@@ -5326,9 +5197,12 @@ function app(){ searchViewRedirect(); return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = list.filter(c => c.open).length;
+      this.waitingCount = window.UserCalls.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, !!list.unread);
     }
-    catch { this.waitingCount = 0; }
+    catch (e) {
+      this.waitingCount = '?';
+      window.__note?.(e, { where: 'app/index.html', why: 'The count of open user calls is not known' });
+    }
   },
 
   // web-tools -> its pages index ('gallery'); a repo whose manifest designates a
@@ -6198,13 +6072,6 @@ function app(){ searchViewRedirect(); return {
     // the current one.
     if (key !== this._projectKey) return;
     if (res){
-      // Hand the bytes to the hover card, so the GitHub icon's peek opens
-      // without a second read. Seeded under the address the icon advertises,
-      // which is always README.md: the loop above accepts other spellings for
-      // the pane, and a workspace using one would peek to a miss rather than a
-      // wrong file. No project in use spells it any other way.
-      const addr = this.projectReadmePeek(s.repo, this.project);
-      if (addr) window.SourcePeek?.seed?.(addr, res.text);
       try { await loadMarked(); this.projectHtml = this.dropRepeatedTitle(mdHtml(res.text), this.project?.label); }
       catch { this.projectHtml = '<pre>' + res.text.replace(/</g, '&lt;') + '</pre>'; }
     }
@@ -6217,18 +6084,6 @@ function app(){ searchViewRedirect(); return {
     const text = t => String(t || '').replace(/<[^>]+>/g, '').trim().toLowerCase();
     return m && label && text(m[1]) === text(label) ? html.slice(m[0].length) : html;
   },
-  // The peek behind a project's GitHub icon: the tap opens the workspace
-  // folder, the card shows its README, which is what GitHub draws beneath a
-  // directory listing anyway. The convention is in kits/source-peek.js.
-  projectReadmePeek(repo, p){
-    if (!repo || !p || !p.path || !window.SourcePeek) return null;
-    const s = Alpine.store('browser');
-    const ref = repo === s.repo ? (s.ref || '') : '';
-    return window.SourcePeek.addr(repo, ref, p.path + '/README.md') || null;
-  },
-  // The three routes out of the view, all one tap: the workspace as files, its
-  // board here, its folder on GitHub (the last two are the sidebar row's own
-  // buttons, spelled out).
   openProjectFiles(){ if (this.project) this.goProjectTab('files'); },
   // The board, in the app: a FILE board routes to the project view's Board
   // pill, so every board tap (estate row, repo sidebar row, header button)
@@ -6479,8 +6334,9 @@ function app(){ searchViewRedirect(); return {
     const out = [
       { key: 'repo', label: s.repo.split('/')[1] || s.repo, title: s.repo, mono: true,
         // No caret when the switcher would have nothing to offer (no token, so
-        // no estate list). The crumb is then just a label.
-        menu: this.estateRepos.length > 1,
+        // no estate list). The crumb is then just a label. A list that did not
+        // read is something to say, so the menu opens on that.
+        menu: this.estateRepos.length > 1 || !!this.estateReposErr,
         action: (open) => this.toggleCrumbMenu(s.repo, open) },
     ];
     if (s.ref && s.defaultRef && s.ref !== s.defaultRef)
@@ -6579,60 +6435,9 @@ function app(){ searchViewRedirect(); return {
   // than on the browser store. Open is offered only for a repo you are not
   // already in.
   menuRepo: '',
-  // Which list the one panel is showing. One panel and one geometry for all
-  // three, because they are lists rather than widgets: hovering from one
-  // trigger to another re-anchors and swaps the rows in place, which separate
-  // panels could not do without one closing under the pointer.
-  //
-  //   actions  things you do TO a repo, off the sidebar's visibility marker.
-  //   github   where that repo lives on GitHub, off the github button beside it.
-  //   repo     BOTH, in labelled groups, plus the in-app destinations. This is
-  //            the whole repo in one list, for a trigger that is the reader's
-  //            only route to it: the Activity view's repo chip, where the
-  //            sidebar is not on screen and the row is about a branch.
-  //
-  // The sidebar splits the same material across two buttons because the row
-  // itself already opens the repo and the list already shows every sibling;
-  // the chip has neither, so it carries the lot. GROUPS rather than a
-  // submenu: a submenu hides half the answer behind a second gesture, and the
-  // whole point of a jump-over list is seeing where you can go.
+  // The sidebar offers repo actions. The Repos grid also has a GitHub menu.
+  // Activity combines both groups on the repo chip.
   menuKind: 'actions',
-  // ---- The repo menu: one panel, three lists, and what each row had to earn ----
-  // THE REPO MENU (repo-menu.js, over the shell's menuRepo / menuKind /
-  // repoMenuItems / runRepoMenu) is ONE panel showing one of THREE lists for one
-  // repo. It hangs off a Repos row's trailing buttons as an anchored dropdown,
-  // positioned FIXED from the trigger's rect (openRepoMenu) because the rows sit
-  // in an overflow-y-auto column that would clip a nested panel; it flips above
-  // the trigger near the bottom of the list. That geometry is SHARED, not
-  // copied: anchorMenu/menuStyle also position the Open view's per-branch GitHub
-  // menu (estate.js), so every anchored menu here behaves identically. ACTIONS
-  // (the marker button): Config / its outbox / Copy browse link. Things you do
-  // TO a repo rather than inside one, and a SHORT list, because every row that
-  // left had somewhere better to be. Files and Branches expanded into the repo's
-  // folders and its branch list, and "what is inside" is a browsing question the
-  // sidebar and the Files view already answer once you are in the repo. Open
-  // went because tapping the row itself opens the repo. Switch to the -private
-  // companion went because THE SIDEBAR LISTS THAT COMPANION AS ITS OWN ROW: the
-  // jump was built for a list that shows one of a pair and hides the other,
-  // which is the estate CARDS (they nest the private repo inside its public
-  // parent), not this one. A menu offering a jump to a row three lines down is
-  // answering a question the list has already answered. Nothing expands, so
-  // nothing carries a chevron. GITHUB (the github-logo button beside it,
-  // lib/kits/github-links.js): Repository / Pull requests / Issues / the
-  // declared task board / Branches / Commits / Actions, each with the out-arrow.
-  // This was one row inside the actions list, "Open on GitHub", pointing at the
-  // repo root: the single destination a reader could have guessed, while the
-  // rest of a repo's GitHub surface had no route at all. Splitting it out is
-  // what let it grow, and the split is cheap because the lists share the panel:
-  // hovering from one trigger to another swaps the rows in place, where separate
-  // panels would close one under the pointer. REPO (the Activity view's chip,
-  // estate.js repoChipMenu): both of the above in two sections, each opened by a
-  // HEAD ROW. The sidebar can afford to split its material across two buttons
-  // because the row itself opens the repo and the list shows every sibling; an
-  // Activity row is about a BRANCH, in a view with no sidebar on screen, so its
-  // chip is the reader's only route to the repo and carries the lot. Sections
-  // rather than a submenu: a submenu hides half the answer behind a second
-  // gesture, and seeing where you can go is the whole point of a jump-over list.
   // A HEAD ROW is the section's label and its default destination at once: the
   // mark of WHERE (the app's own favicon, then the github-logo) beside the name
   // of WHAT (the repo, in mono), over the places inside it. It replaced an inert
@@ -6663,25 +6468,7 @@ function app(){ searchViewRedirect(); return {
   // (pointer:fine), hoverRepoMenu), after ~140 ms so crossing a row does not
   // open it, and closes ~220 ms after the pointer leaves both the trigger and
   // the panel, which is what lets it cross the 2 px gap between them. A tap
-  // works everywhere and a second tap on the same trigger dismisses. THE DELAY
-  // APPLIES TO A SWAP TOO, and that is not polish: the two triggers are
-  // neighbours and the panel opens past both, so the pointer's route from one
-  // button to the panel runs over the other. Swapping on contact made the github
-  // menu unreachable from the github button, the marker's menu replacing it
-  // every time. A crossing takes tens of milliseconds and a decision takes
-  // longer, so one threshold separates them. This replaced a three-icon cluster
-  // on every row (marker + gear + github logo). Those icons were ~16 px against
-  // a 44 px floor and each bought one tap; the two that came back each open a
-  // list rather than a single destination. They are 28 px wide and CHROME-FREE
-  // on a fine pointer (.wt-row-btn): a hover background on each made a pair of
-  // glyphs read as two separate tiles, where the row's own tint is already the
-  // feedback and the glyph going primary is already the state. A thumb still
-  // gets 40 px. The marker is the old inert span promoted, so the row keeps its
-  // public/private state while carrying its menu. Two presentations were tried
-  // here and taken back out, a press-and-hold and a bottom sheet: a visible
-  // control answering a single tap does the work without a gesture to discover,
-  // and nothing about a short list justifies the far edge of the screen. The
-  // estate CARDS still carry the old cluster, where there is room for it.
+  // works everywhere and a second tap on the same trigger dismisses.
   get repoMenuItems(){
     if (this.menuKind === 'github') return this.githubMenuItems;
     if (this.menuKind === 'projects') return this.projectMenuItems;
@@ -6921,15 +6708,12 @@ function app(){ searchViewRedirect(); return {
     if (this.repoMenuAt && this.menuRepo === repo && this.menuKind === kind) return this.closeRepoMenu();
     this.openRepoMenu(repo, ev, kind, opts);
   },
-  // The sidebar Repos row's pair of buttons. Both anchor to the ROW rather than
-  // to the button pressed, so the panel lands in the same place either way,
-  // beside the row and clear of the list, instead of shifting sideways with the
-  // trigger and, from the github button, opening across its neighbour.
-  rowMenu(repo, ev, kind = 'actions'){
-    this.toggleRepoMenu(repo, ev?.currentTarget?.parentElement, kind, { side: 'right' });
+  // Anchor the actions menu beside the whole sidebar row, clear of the list.
+  rowMenu(repo, ev){
+    this.toggleRepoMenu(repo, ev?.currentTarget?.parentElement, 'actions', { side: 'right' });
   },
-  rowMenuHover(repo, ev, kind = 'actions'){
-    this.hoverRepoMenu(repo, ev?.currentTarget?.parentElement, kind, { side: 'right' });
+  rowMenuHover(repo, ev){
+    this.hoverRepoMenu(repo, ev?.currentTarget?.parentElement, 'actions', { side: 'right' });
   },
 
   // ── Hover on desktop ────────────────────────────────────────────────────
@@ -6951,15 +6735,7 @@ function app(){ searchViewRedirect(); return {
   HOVER_CLOSE_MS: 220,  // long enough to cross the 2 px gap into the panel
   // The trigger's element is captured NOW, not read off the event later: by the
   // time the timer fires the event is spent and currentTarget is null.
-  //
-  // The delay applies to a SWAP as well as to a first open, which is not an
-  // aesthetic choice: the two triggers sit side by side and the panel opens
-  // past both, so the pointer's route from one button to that panel crosses its
-  // neighbour. Swapping on contact meant the github menu could not be reached
-  // from the github button without the marker's menu replacing it on the way.
-  // A crossing takes tens of milliseconds and a decision takes longer, so the
-  // same ~140 ms that keeps a menu from opening as the pointer crosses a row
-  // keeps it from swapping as the pointer crosses a button.
+  // The same delay protects adjacent menu triggers in the Repos grid.
   hoverRepoMenu(repo, ev, kind = 'actions', opts = {}){
     if (!this.finePointer) return;
     const el = ev?.nodeType === 1 ? ev : ev?.currentTarget;
@@ -7007,12 +6783,7 @@ function app(){ searchViewRedirect(); return {
     else if (key === 'open') this.goLanding();
   },
 
-  // Any repo@ref on GitHub. The app is a wrapper over GitHub, not a wall, so
-  // every view keeps a one-tap route to the GitHub presentation of what it is
-  // showing; the sidebar's is the github button beside each Repos row, whose
-  // first row this is. It takes a repo rather than reading the open one, since
-  // the menu speaks for whichever repo summoned it, and the ref rides along
-  // only for the OPEN repo (a ref is meaningless for one you are not browsing).
+  // Only the open repo has a browsed ref.
   githubUrlFor(repo){
     const s = Alpine.store('browser');
     return window.GithubLinks?.repoUrl(repo, repo === s.repo ? s.ref : '', s.defaultRef) || '';
@@ -7209,8 +6980,9 @@ function app(){ searchViewRedirect(); return {
     // default and stays out of the URL) and `item` the finding a link was
     // minted for, the same two keys the project row uses for its own.
     // Code: the code map, a header stop. &form= and &family= are the
-    // component's own and survive on the address it writes.
-    { key: 'code', open(){ this.goCode(); } },
+    // component's own, written by it (code-map.js), so the shell keeps them on
+    // an address that is already Code's and clears them everywhere else.
+    { key: 'code', keeps: ['form', 'family'], open(){ this.goCode(); } },
     { key: 'tending',
       open(u){ this.goTending({ tab: u.tab, item: u.item }); },
       stamp(p){
@@ -7219,15 +6991,14 @@ function app(){ searchViewRedirect(); return {
       } },
     { key: 'map',
       open(u){
-        // A program's page was the Programs tab's until 2026-11-18, at
-        // ?view=map&tab=programs&program=<name>; that address opens the
-        // Program view now, which stamps its own.
-        if (u.tab === 'programs' && u.program) return this.goProgram(u.program);
+        // Old comparison and individual program links share the new route.
+        if (u.tab === 'programs') return this.goProgram(u.program, '', u.area);
         // A restore onto Context re-reads its sub-address; onto any other tab
         // the held one stays, as the component's own state does.
         const tab = mapContextTab(u.tab || (u.node ? MAP_HOME : mapLanding()));
         if (Object.values(MAP_CTX_TAB).includes(tab)) this.mapCtx = mapCtxOf(k => tab === MAP_CTX_TAB[k] && u[k]);
         this.goMap(u.tab || tab);
+        this.mapAsked = { ...this.mapCtx };
       },
       stamp(p){
         // Same `tab` key the project view stamps, and the same rule: the
@@ -7242,16 +7013,14 @@ function app(){ searchViewRedirect(); return {
       } },
     // A program is estate-level, so its link stands alone, as Waiting's does:
     // the name, a tab other than its first, and on that first tab the area
-    // its side panel is narrowed to; a figure tab carries its selected node as
-    // &item=.
-    { key: 'program', when: u => !!u.program,
-      open(u){ this.goProgram(u.program, u.tab, u.area, u.item); },
-      ready(){ return !!this.programName; },
+    // its side panel is narrowed to.
+    { key: 'program',
+      open(u){ this.goProgram(u.program, u.tab, u.area); },
       stamp(p){
+        if (!this.programName) return;
         p.set('program', this.programName);
         if (this.programTab && this.programTab !== PROGRAM_TABS[0]) p.set('tab', this.programTab);
         else if (this.programArea) p.set('area', this.programArea);
-        if (this.programTab && this.programTab !== PROGRAM_TABS[0] && this.programItem) p.set('item', this.programItem);
         if (this.programPick) p.set('pick', this.programPick);
         else if (this.programBoard) p.set('board', this.programBoard);
       } },
@@ -7281,22 +7050,22 @@ function app(){ searchViewRedirect(); return {
         if (this.waitingTab && this.waitingTab !== CALLS_TABS[0]) p.set('tab', this.waitingTab);
         if (this.waitingSession) p.set('session', this.waitingSession);
       } },
-    // Docs: documentation in two tabs (`tab`, DOCS_TABS). Held, the default,
-    // is the documentation calls with the selected one's form, its call in
-    // view as `item`, `session` and the Docs list's `group`; Documents is the
-    // documents inventory, its marked document as `doc`. A section from the
-    // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
-    // keys (MAP_CTX_TAB), and stamps nothing of the list's. Default
-    // (DOCS_OWN) is `tab` with its selected part as `item`.
+    // Docs: the documents main holds, the marked one as `item`, with the
+    // list's `group` and filter picks. A section from the Map's old Docs
+    // group (DOCS_SECTIONS) is `tab` with its own sub-address keys
+    // (MAP_CTX_TAB), and stamps nothing of the list's. Default (DOCS_OWN) is
+    // `tab` with its selected part as `item`.
     { key: 'docs', addr: 'context',
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
-          return this.goDocs(u.tab);
+          const went = this.goDocs(u.tab);
+          this.mapAsked = { ...this.mapCtx };
+          return went;
         }
         if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
-        this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
-                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
+        this.goDocs(u.tab || '', { item: u.item || '', doc: u.doc || '', group: u.group || '',
+                                   picks: { in: u.in, watch: u.watch, author: u.author || '' } });
       },
       stamp(p){
         if (DOCS_SECTIONS.includes(this.docsTab)) {
@@ -7311,23 +7080,33 @@ function app(){ searchViewRedirect(); return {
           return;
         }
         if (this.docsGroup) p.set('group', this.docsGroup);
-        if (this.docsMatter) p.set('matter', this.docsMatter);
         if (this.docsCall) p.set('item', this.docsCall);
-        if (this.docsSession) p.set('session', this.docsSession);
-        for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+        for (const k of ['in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+      } },
+    // Props: the propositions' held edits, an Activity tab. `item` the
+    // selected hold or held document, `matter` the proposition brought into
+    // view, `session` the session whose holds alone it lists, and the list's
+    // `group` and filter picks. propsRedirect sends the held addresses the
+    // Docs view answered until 2026-12-24 here.
+    { key: 'props', open(u){ this.goProps({ item: u.item || u.call || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
+                                   picks: { in: u.in, watch: u.watch, author: u.author || '' } }); },
+      stamp(p){
+        if (this.propsGroup) p.set('group', this.propsGroup);
+        if (this.propsMatter) p.set('matter', this.propsMatter);
+        if (this.propsCall) p.set('item', this.propsCall);
+        if (this.propsSession) p.set('session', this.propsSession);
+        for (const k of ['in', 'watch', 'author']) if (this.propsPicks[k]) p.set(k, this.propsPicks[k]);
       } },
     // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
-    // `program` and `subject` the filter picks in force.
+    // `status`, `program` and `subject` the filter picks in force.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
-                                   picks: { program: u.program || '', subject: u.subject || '' } }); },
+                                   picks: { status: u.status || '', program: u.program || '', subject: u.subject || '' } }); },
       stamp(p){
         if (this.inquiriesGroup) p.set('group', this.inquiriesGroup);
         for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
         if (this.inquiriesItem) p.set('item', this.inquiriesItem);
       } },
-    // Tasks: every tracker task the estate declares, an Activity pill.
-    { key: 'tasks', open(){ this.goTasks(); } },
     // Research: the estate's research declarations, an Activity pill; `item`
     // the open entry as <owner/repo>:<path>.
     { key: 'research', open(u){ this.goResearch({ item: u.item }); },
@@ -7459,7 +7238,8 @@ function app(){ searchViewRedirect(); return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
+              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'step', 'agent', 'job', 'lane', 'doc', 'program', 'status', 'subject', 'area', 'board', 'pick',
+              'growthrepo', 'form', 'family', 'peeve', 'about', 'field', 'tool', 'node', 'term', 'component', 'floortab', 'diagram',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7525,24 +7305,28 @@ function app(){ searchViewRedirect(); return {
     if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
     branchGrainRedirect(p);
     sessionTopicsRedirect(p);
+    programDiagramRedirect(p);
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
-    // &group=folder, which only that tab read) opens Held, keeping the call,
+    // &group=folder, which only that tab read) opens Props, keeping the call,
     // session and grouping; a bare ?view=calls opens Decisions. The Map's
     // documents inventory (?view=map&tab=docs) opens Documents, keeping &doc=.
     if (p.get('view') === 'calls') {
       const t = p.get('tab'), g = p.get('group');
-      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
+      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'props'); p.delete('tab'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
     // inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it.
     if (p.get('view') === 'map' && p.get('tab') === 'figures') p.set('tab', 'diagrams');
-    // The Repos view is the Map's Reach › Estate subview since 2026-12-16
+    // The Repos view is the Map's Estate › Repos subview (key estate) since 2026-12-16
     // (inquiry estate-split-qo2am1): ?view=repos, and ?view=estate before it,
     // open it there.
     if (p.get('view') === 'repos' || p.get('view') === 'estate') { p.set('view', 'map'); p.set('tab', 'estate'); }
+    // Overview › Repos (?view=map&tab=repos) folded into that grid on
+    // 2026-12-16, its folder map beside the cards: its address opens the grid.
+    if (p.get('view') === 'map' && p.get('tab') === 'repos') p.set('tab', 'estate');
     // The Map's Code tab is the Code view's alias since 2026-12-14: its
     // address opens the view, keeping &form= and &family=.
     if (p.get('view') === 'map' && p.get('tab') === 'code') { p.set('view', 'code'); p.delete('tab'); }
@@ -7552,6 +7336,7 @@ function app(){ searchViewRedirect(); return {
     // about). The group's tab, Docs, was ?view=map&tab=growth.
     if (['map', 'docs', 'context'].includes(p.get('view')) && DOCS_ALIAS[p.get('tab')]) p.set('tab', DOCS_ALIAS[p.get('tab')]);
     if (p.get('view') === 'map' && DOCS_SECTIONS.includes(p.get('tab'))) p.set('view', 'docs');
+    propsRedirect(p);
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -7583,6 +7368,7 @@ function app(){ searchViewRedirect(); return {
              lens: p.get('lens') || '', grain: p.get('grain') || '', order: p.get('order') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
+             status: p.get('status') || '',
              subject: p.get('subject') || '',
              held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '', author: p.get('author') || '',
              ...mapCtxOf(k => p.get(k)),
@@ -7617,7 +7403,9 @@ function app(){ searchViewRedirect(); return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
-    for (const k of this.VIEW_KEYS) p.delete(k);
+    const r = this.routeFor(this.view);
+    const kept = r?.keeps && [p.get('view'), p.get('tab')].includes(r.key) ? r.keeps : [];
+    for (const k of this.VIEW_KEYS) if (!kept.includes(k)) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
     // atlas, the config form, the gallery and mention all read it now, so it
@@ -7626,7 +7414,6 @@ function app(){ searchViewRedirect(); return {
     // One lookup where three parallel else-if chains used to be. A row that is
     // not `ready` stamps nothing rather than a half address naming a view the
     // shell cannot yet describe.
-    const r = this.routeFor(this.view);
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
       if (!self) p.set('view', r.addr || r.key);
@@ -8006,7 +7793,7 @@ function app(){ searchViewRedirect(); return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'research', 'token-usage', 'state'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -8015,14 +7802,14 @@ function app(){ searchViewRedirect(); return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'inquiries' || this.view === 'research' || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
+  get listsFill(){ return ['lists', 'inquiries', 'props', 'calls', 'research'].includes(this.view) || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories". Every estate-group route in
   // docs/app-routes.csv must pass this test, or its sidebar falls back to the
   // loaded repo's navigation (Calls and Docs did until 2026-12-11);
   // node/test/app-routes.test.mjs holds the two together.
-  get estateCtx(){ return this.isEstate || this.view === 'calls' || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries' || this.view === 'code'; },
+  get estateCtx(){ return this.isEstate || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries' || this.view === 'code'; },
   // Whether the pinned desktop sidebar has anything to show: always in a repo
   // (its views / pins / recents), and in the estate whenever it has repo-sourced
   // content — the Repos index or the app views (News). Both are token-gated, so
@@ -8031,7 +7818,7 @@ function app(){ searchViewRedirect(); return {
   // and the aside is gone from a wide screen when either says so. The Program
   // view keeps it signed out too, where the Programs section is the way
   // between programs.
-  get showSidebar(){ return !this.estateCtx || this.estateRepos.length > 0 || this.sidebarAppViews.length > 0
+  get showSidebar(){ return !this.estateCtx || this.estateRepos.length > 0 || !!this.estateReposErr || this.sidebarAppViews.length > 0
     || (this.view === 'program' && this.sidebarPrograms.length > 0); },
   // The sidebar Repos index, folded into its groups (core / data / tools …) in
   // the sorted order estateRepos already carries, so each group's rows stay
@@ -8087,21 +7874,19 @@ function app(){ searchViewRedirect(); return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'state', 'tending'],
-        icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
-      // Calls: the owner's queue of user calls. Standing with a token; the
-      // badge is the open user calls.
-      ...(this.hasToken() || this.waitingCount || this.view === 'calls'
-        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting(undefined, undefined, '') }]
-        : []),
-      // Docs: documentation, the edits held for sign-off and the documents
-      // inventory. Standing, since Documents reads the hub without a token;
-      // the badge is the held documents.
+      // State left on 2026-12-24 for a tab of This browser (inquiry
+      // activity-scope-51a6xp, question 1), which no header button lights.
+      { view: 'inquiries', views: ['inquiries', 'props', 'calls', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'tending'],
+        icon: 'ph-pulse',    label: 'Activity', badge: this.waitingCount, go: () => this.goInquiries(),
+        badgeTip: typeof this.waitingCount === 'string' ? 'Not every user call could be read' : '' },
+      // Docs: documentation as main holds it. Standing, since Documents reads
+      // the hub without a token. Calls, a stop here until 2026-12-24, and the
+      // held edits are tabs of Activity (owner), whose badge is the open calls.
       // Context since 2026-12-14 (owner and the Code standing session): what
       // reaches the model, documents first, then the default skill, the
       // context sources, the invocations and the old Docs sections. The
       // address is ?view=context; ?view=docs still opens it (parseUrl).
-      { view: 'docs', icon: 'ph-books', label: 'Context', badge: this.docsCount, go: () => this.goDocs() },
+      { view: 'docs', icon: 'ph-books', label: 'Context', go: () => this.goDocs() },
       // Code beside Context and Content (owner, 2026-12-15): the three kinds of
       // material side by side, with Map last.
       { view: 'code', icon: 'ph-tree-structure', label: 'Code', go: () => this.goCode() },
@@ -8112,8 +7897,7 @@ function app(){ searchViewRedirect(); return {
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.stageFloor() },
-      // A program's page lights Map, where every program is listed beside
-      // the others, though the page is a view of its own.
+      // The Program view stays in the Map navigation group.
       { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
       // State: what the estate keeps derived, and how old each piece is. A
       // standing entry: the answer to "is what I am looking at current" has to be
@@ -8169,7 +7953,7 @@ function app(){ searchViewRedirect(); return {
   // Sessions do. It was once the one estate pane that did not, warmed only at
   // boot and by its own Refresh, so a session that opened elsewhere and walked
   // over to Repos an hour later read whatever the boot had left.
-  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16
+  // The Repos grid is the Map's Estate › Repos subview since 2026-12-16
   // (inquiry estate-split-qo2am1, question 3), so this opens it there;
   // mapArrive mounts the estate it reads and checks the configs cache.
   goRepos(){ this.goMap('estate'); },
@@ -8203,6 +7987,7 @@ function app(){ searchViewRedirect(); return {
   // falls back rather than leaving every section hidden.
   goCode(){ this.codeSeen = true; this.view = 'code'; this.syncUrl(); },
   goMap(tab){
+    if (tab === 'programs') return this.goProgram('');
     // A section that left for the Docs view (DOCS_SECTIONS) opens there.
     if (DOCS_SECTIONS.includes(docsKey(tab))) return this.goDocs(docsKey(tab));
     // The Map's Browser › Code tab is an alias of the Code view.
@@ -8211,7 +7996,7 @@ function app(){ searchViewRedirect(); return {
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
     this.mapArrive();
   },
-  // Arriving at a Map tab that reads the estate component. Reach › Estate
+  // Arriving at a Map tab that reads the estate component. Estate › Repos
   // (repos-view.js) reads the estate's membership list, activity cache and
   // findings through Alpine.store('estate'), so the estate is mounted, hidden
   // behind the Map, and the configs cache is checked as Repos checked it.
@@ -8232,12 +8017,11 @@ function app(){ searchViewRedirect(); return {
   },
   // One house policy, by its h: name: the address a `h:name` citation links
   // (?view=map&tab=policy&h=name), reached from inside the app by the finder's
-  // Policies rows. The event is for a Map already mounted, which read the
-  // address once at its init; a first mount reads the stamped address.
+  // Policies rows.
   goPolicy(id){
     this.mapCtx = { ...this.mapCtx, h: id || '' };
     this.goDocs('policy');
-    document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
+    this.mapAsked = { ...this.mapCtx };
   },
   // One skill, agent, document or script on its Map tab
   // (?view=map&tab=skills&skill=<name>, &tab=agents&agent=<name>,
@@ -8251,10 +8035,12 @@ function app(){ searchViewRedirect(); return {
     if (!key) return this.goMap(tab);
     this.mapCtx = { ...this.mapCtx, [key]: id || '' };
     this.goMap(tab);
+    this.mapAsked = { ...this.mapCtx };
   },
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
   goMapTab(tab){
+    if (tab === 'programs') return this.goProgram('');
     if (DOCS_SECTIONS.includes(docsKey(tab))) return this.goDocs(docsKey(tab));
     if (!MAP_ROUTES.includes(tab) || tab === this.mapTab) return;
     this.mapTab = tab; this.syncUrl();
@@ -8330,8 +8116,8 @@ function app(){ searchViewRedirect(); return {
   // this browser).
   goWaiting(call, tab, session, group){
     if (call) this.waitingCall = call;
-    // Calls' old Docs tab is the Docs view's Held tab.
-    if (tab === 'docs') return this.goDocs('held', { item: call || '', session, group });
+    // Calls' old Docs tab is Activity's Props.
+    if (tab === 'docs') return this.goProps({ item: call || '', session, group });
     if (tab !== undefined) this.waitingTab = CALLS_TABS.includes(tab) ? tab : CALLS_TABS[0];
     if (session !== undefined) {
       this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
@@ -8343,24 +8129,20 @@ function app(){ searchViewRedirect(); return {
       this.waitingGroup = /^[a-z]+(,[a-z]+)?$/.test(group) ? group : '';
       document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
     }
-    this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
+    this.estateSeen = true; this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
-  // The Docs view (?view=docs), one list. tab, from an address before
-  // 2026-12-06, is read as a Held pick: documents shows every document, held
-  // the default. opts.picks ({ held, in, watch }, the address form) sets the
-  // list's filters. opts.item is a documentation call, or a document as
-  // doc:owner/repo:path, to select (and no longer Calls' to open); opts.doc,
-  // the Documents tab's key, a hub path or owner/repo:path, selects that
-  // document. opts.session (a short session id, '' for none) and opts.group
-  // (the Docs list's grouping) as goWaiting takes them; opts.matter, a
-  // matter's id, brings that matter's group into view.
+  // The Docs view (?view=docs), one list of the documents main holds.
+  // opts.item is a document as doc:owner/repo:path; opts.doc, a hub path or
+  // owner/repo:path, selects that document. opts.picks ({ in, watch, author },
+  // the address form) sets the list's filters and opts.group its grouping.
   //
   // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
   // Docs group, moved 2026-12-08), a tab in DOCS_OWN opens its own pane
   // with opts.item as its selection, and any other tab given opens the list;
-  // no tab, as the nav's call, keeps the section or list in view.
+  // no tab, as the nav's call, keeps the section or list in view. What names
+  // a held edit (tab 'held', a hold's id, a matter) opens Props instead.
   goDocs(tab, opts = {}){
     tab = docsKey(tab);
     if (DOCS_SECTIONS.includes(tab)) {
@@ -8376,51 +8158,63 @@ function app(){ searchViewRedirect(); return {
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
       return;
     }
+    if (tab === 'held' || opts.matter || (opts.item && !String(opts.item).startsWith('doc:'))) return this.goProps(opts);
     if (tab !== undefined) this.docsTab = '';
-    const picks = { ...this.docsPicks };
-    if (tab === 'documents') picks.held = 'all';
-    else if (tab === 'held') picks.held = '';
-    if (opts.picks) {
-      const h = opts.picks.held;
-      if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
-      if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
-      if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
-      if (opts.picks.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(opts.picks.author) ? opts.picks.author : '';
-    }
+    this.setListPicks('docs', opts.picks);
     const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
-    if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
-    if (JSON.stringify(picks) !== JSON.stringify(this.docsPicks)) {
-      this.docsPicks = picks;
-      document.dispatchEvent(new CustomEvent('web-tools:docs-picks', { detail: picks }));
-    }
-    if (opts.item) { this.docsCall = opts.item; if (this.waitingCall === opts.item) this.waitingCall = ''; }
-    if (opts.session !== undefined) {
-      this.docsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
-      document.dispatchEvent(new CustomEvent('web-tools:docs-session', { detail: { session: this.docsSession } }));
-    }
-    if (opts.group !== undefined) {
-      this.docsGroup = /^[a-z]+(,[a-z]+)?$/.test(opts.group) && opts.group !== 'inquiry' ? opts.group : '';
-      document.dispatchEvent(new CustomEvent('web-tools:docs-group', { detail: { group: this.docsGroup } }));
-    }
-    // A matter (matters/<id>.json in the registry) whose group the list
-    // brings into view; '' for none.
-    if (opts.matter !== undefined) {
-      this.docsMatter = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.matter) ? opts.matter : '';
-      if (this.docsMatter) document.dispatchEvent(new CustomEvent('web-tools:docs-matter', { detail: { matter: this.docsMatter } }));
-    }
+    const item = opts.item || (doc ? 'doc:' + doc : '');
+    if (item) this.docsCall = item;
+    if (opts.group !== undefined) this.setListGroup('docs', opts.group);
     this.docsSeen = true; this.view = 'docs'; this.syncUrl();
-    if (opts.item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: opts.item } }));
+    if (item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: item } }));
+  },
+  // Props (?view=props), Activity's tab of the propositions: every held edit,
+  // by the proposition that made it. opts.item is a hold's id or a held
+  // document as doc:owner/repo:path, to select (and no longer Calls' to
+  // open); opts.session (a short session id, '' for none) keeps that
+  // session's holds alone; opts.matter, a proposition's id, brings its group
+  // into view; opts.picks and opts.group as goDocs takes them.
+  goProps(opts = {}){
+    this.setListPicks('props', opts.picks);
+    if (opts.item) { this.propsCall = opts.item; if (this.waitingCall === opts.item) this.waitingCall = ''; }
+    if (opts.session !== undefined) {
+      this.propsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
+      document.dispatchEvent(new CustomEvent('web-tools:props-session', { detail: { session: this.propsSession } }));
+    }
+    if (opts.group !== undefined) this.setListGroup('props', opts.group);
+    if (opts.matter !== undefined) {
+      this.propsMatter = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.matter) ? opts.matter : '';
+      if (this.propsMatter) document.dispatchEvent(new CustomEvent('web-tools:props-matter', { detail: { matter: this.propsMatter } }));
+    }
+    this.estateSeen = true; this.propsSeen = true; this.view = 'props'; this.syncUrl();
+    if (opts.item) document.dispatchEvent(new CustomEvent('web-tools:props-call', { detail: { id: opts.item } }));
+  },
+  // The filter picks and the grouping of the two document lists, `list` being
+  // docs or props, announced to the list where they change.
+  setListPicks(list, given){
+    if (!given) return;
+    const key = list + 'Picks', picks = { ...this[key] };
+    if (given.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(given.in) ? given.in : '';
+    if (given.watch !== undefined) picks.watch = String(given.watch || '');
+    if (given.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(given.author) ? given.author : '';
+    if (JSON.stringify(picks) === JSON.stringify(this[key])) return;
+    this[key] = picks;
+    document.dispatchEvent(new CustomEvent('web-tools:' + list + '-picks', { detail: picks }));
+  },
+  setListGroup(list, group){
+    this[list + 'Group'] = /^[a-z]+(,[a-z]+)?$/.test(group || '') && group !== 'inquiry' ? group : '';
+    document.dispatchEvent(new CustomEvent('web-tools:' + list + '-group', { detail: { group: this[list + 'Group'] } }));
   },
   goInquiries(opts = {}){
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     if ('group' in opts) this.inquiriesGroup = opts.group || '';
-    if ('picks' in opts) this.inquiriesPicks = { program: '', subject: '', ...opts.picks };
+    if ('picks' in opts) this.inquiriesPicks = { status: '', program: '', subject: '', ...opts.picks };
     this.syncUrl();
   },
   // A filter pick in the pane, stamped in place as a pick of a record is.
   setInquiriesPicks(picks){
-    const next = { program: '', subject: '', ...picks };
+    const next = { status: '', program: '', subject: '', ...picks };
     if (JSON.stringify(next) === JSON.stringify(this.inquiriesPicks)) return;
     this.inquiriesPicks = next;
     if (this.view !== 'inquiries') return;
@@ -8494,7 +8288,7 @@ function app(){ searchViewRedirect(); return {
   },
   goState(item){
     this.stateItem = item || '';
-    this.stateSeen = true; this.estateSeen = true; this.view = 'state';
+    this.stateSeen = true; this.estateSeen = true; this.hereSeen = true; this.view = 'state';
     // EACH KICK ANNOUNCES ITSELF, and leaving this out made the whole change
     // invisible. The crawls ran correctly and stamped their `checked` keys; the
     // view had read those stamps once at mount and had no reason to read them
@@ -8804,7 +8598,6 @@ function app(){ searchViewRedirect(); return {
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
-  goTasks(){ this.estateSeen = true; this.tasksSeen = true; this.view = 'tasks'; this.syncUrl(); },
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
@@ -8819,15 +8612,13 @@ function app(){ searchViewRedirect(); return {
   // the switcher keeps it, costs nothing. An area is one program's, so only
   // an address that names it keeps one.
   // The open board stays while the program does and goes with it.
-  goProgram(name, tab, area, item){
+  goProgram(name, tab, area){
     const n = String(name || '').trim();
-    if (!n) return this.goMap('programs');
-    if (this.programName && n !== this.programName) { this.programBoard = ''; this.programPick = ''; }
+    if (this.programName !== n || area) { this.programBoard = ''; this.programPick = ''; }
     this.programName = n;
     tab = programTabOf(tab);
-    this.programTab = programTabOk(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
-    this.programArea = !this.programTab && area ? String(area) : '';
-    this.programItem = this.programTab && item ? String(item) : '';
+    this.programTab = n && PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
+    this.programArea = n && !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },
   // The board takeover opened or closed (program.js, openBoard): stamped while
@@ -8838,25 +8629,14 @@ function app(){ searchViewRedirect(); return {
     this.syncUrl();
   },
   // A tab tap from inside program(): stamped, so back and forward walk the
-  // tabs. A tab leaves the picked area and figure selection behind, as the address does.
-  goProgramTab(tab, item = ''){
+  // tabs. A tab leaves the picked area behind, as the address does.
+  goProgramTab(tab){
     tab = programTabOf(tab);
-    if (!programTabOk(tab)) return;
+    if (!PROGRAM_TABS.includes(tab)) return;
     const next = tab === PROGRAM_TABS[0] ? '' : tab;
-    if (next !== this.programTab) { this.programArea = ''; this.programItem = next && item ? String(item) : ''; }
+    if (next !== this.programTab) this.programArea = '';
     this.programTab = next;
     this.syncUrl();
-  },
-  // A figure's selected node follows in place without adding a history entry,
-  // matching how other linked-swiper views stamp &item=.
-  setProgramItem(item = ''){
-    const next = String(item || '');
-    if (next === this.programItem) return;
-    this.programItem = next;
-    if (this.view !== 'program') return;
-    const restoring = this._restoring;
-    this._restoring = true;
-    try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
   // An area picked on the Areas tab, or '' for every area: stamped, so Back
   // clears it.
@@ -8879,7 +8659,7 @@ function app(){ searchViewRedirect(); return {
   // file above it by its kind, and sends to a declared inbox. The Stage view
   // (?view=stage) stays as the bench, for what the page does not do: compare,
   // notes, conversions, a git change and a typed destination; the page's
-  // "Stage view" button (fab.js, stageOpenView) opens it. A framed copy
+  // "Stage view" button (kits/fab-stage.js, stageOpenView) opens it. A framed copy
   // of the app, or one whose launcher has not mounted, opens the view.
   stageFloor(added = []){
     const fab = framedWindow() ? null : this._fabData();
@@ -9294,10 +9074,10 @@ function app(){ searchViewRedirect(); return {
   // 'go' would take) and what the estate holds for it (dropLookup), and the
   // card's buttons come back here
   // through takeDropped. 'page:<id>' hands the link to the page that
-  // declared that button (fab.js, deliverDrop). Both read the drop before
+  // declared that button (kits/fab-drop.js, deliverDrop). Both read the drop before
   // any await, since a DataTransfer empties once its event ends. `floor`,
   // set for a drop on the FAB, lands what stages on the floor panel's Stage
-  // page (fab.js, showStaged) and leaves the view where it is.
+  // page (kits/fab-stage.js, showStaged) and leaves the view where it is.
   async takeAppDrop(dt, how = 'go', { floor = false } = {}){
     if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }
     if (how === 'info' || how.startsWith('page:')) {
@@ -9567,7 +9347,7 @@ function app(){ searchViewRedirect(); return {
   },
   // A LINK HANDED IN FROM OFF THE APP: `#go=<link>`, the whole fragment,
   // percent-encoded. The FAB on a page outside the app mints it for a link
-  // dropped on its Go ear (fab.js, takeLinkDrop), so the link meets the same
+  // dropped on its Go ear (kits/fab-drop.js, takeLinkDrop), so the link meets the same
   // rules a drop here does (takeDropped): a Web Tools link opens, anything
   // else stages on the floor panel. `#info=<link>` opens the reception card
   // for the link instead, as a drop on the launcher's disc does, so a link or
@@ -9599,7 +9379,7 @@ function app(){ searchViewRedirect(); return {
     return { types: ['text/uri-list', 'text/plain'], files: [], items: [],
       getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
   },
-  // The reception card's actions (fab.js, dropCardDo): the drop
+  // The reception card's actions (kits/fab-drop.js, dropCardDo): the drop
   // it holds, read at release, taken as a drop on that ear would have been,
   // so what stages lands on the floor panel's Stage page.
   async takeDropped({ uri = '', text = '' } = {}, how = 'go'){
@@ -9614,7 +9394,7 @@ function app(){ searchViewRedirect(); return {
     return false;
   },
   // WHAT THE ESTATE HOLDS FOR A DROPPED LINK, for the reception card
-  // (fab.js, receiveDrop, which documents the answer's shape). The route is
+  // (kits/fab-drop.js, receiveDrop, which documents the answer's shape). The route is
   // resolve()'s and the reading describe()'s for the same text. A session
   // is looked up in the sessions cache; a branch among the names the
   // activity cache lists for its repo. Other kinds have no lookup that
@@ -9676,12 +9456,13 @@ function app(){ searchViewRedirect(); return {
     })().catch(() => (this._dropRoutes = null, []));
     return this._dropRoutes;
   },
-  // The icon the app draws for a ?view= key: the header's entry that holds
-  // it, else the finder's row for it (kits/app-views.js), else ''.
+  // The icon the app draws for a ?view= key: the finder's row for it, else
+  // its own mark (both in kits/app-views.js), else the header's entry that
+  // holds it, else ''.
   viewIconOf(key){
     const nav = this.estateNav || [];
     const own = nav.find(n => n.view === key), row = (window.AppViews?.ROWS || []).find(r => r.id === key);
-    return own?.icon || row?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
+    return row?.icon || window.AppViews?.ICONS?.[key] || own?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
   },
   // A session's claude.ai address, when the id is the full one.
   sessionElsewhere(id){
@@ -9876,6 +9657,110 @@ function app(){ searchViewRedirect(); return {
         last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
       }] });
     }
+    // THE DATA MODELS of the views this file draws inline (kits/view-declarations.js):
+    // what one row is and what the rows are built from, for the About tab's Data
+    // section and docs/view-models.csv. node/test/view-models.test.mjs holds them
+    // to the code. A view with a file of its own declares its model there.
+    window.ViewDeclarations?.declare?.('landing', { model: /* view-model */ {
+      default: 'overview',
+      tabs: [
+        { tab: 'board',
+          shape: 'collection', row: 'One task on the tracker board.',
+          key: 'the task file (the file column of board.csv)',
+          sources: [
+            { source: '{board repo}:{board path}.csv', kind: 'file', role: 'base' },
+            { source: 'memory:userCallIndex, the user calls the shell read from mehrlander/web-tools-private:user-calls/', kind: 'browser', role: 'joined', on: 'the call id in the awaiting field (user-call <id>)', note: 'the call name shown in place of the id' },
+          ],
+        },
+        { tab: 'pages',
+          shape: 'collection', row: 'One page in a repository\'s page catalog.',
+          key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
+          sources: [
+            { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
+            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
+          ],
+        },
+        { tab: 'files',
+          shape: 'collection', row: 'One folder or file in the folder shown.',
+          key: 'the path inside the repository',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref, from its root' },
+          ],
+        },
+      ],
+    } /* /view-model */ });
+    window.ViewDeclarations?.declare?.('pages', { model: /* view-model */ {
+      shape: 'collection', row: 'One page in a repository\'s page catalog.',
+      key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
+      sources: [
+        { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
+        { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
+        { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
+        { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+        { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
+      ],
+    } /* /view-model */ });
+    window.ViewDeclarations?.declare?.('files', { model: /* view-model */ {
+      shape: 'collection', row: 'One folder or file in the folder shown.',
+      key: 'the path inside the repository',
+      sources: [
+        { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref' },
+      ],
+    } /* /view-model */ });
+    window.ViewDeclarations?.declare?.('project', { model: /* view-model */ {
+      default: 'overview',
+      tabs: [
+        { tab: 'outpost',
+          shape: 'mixed', row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
+          key: 'the path inside the repository; for a local area, its name',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{commit}?recursive=1', kind: 'endpoint', role: 'base', note: 'files under the project folder that the outpost manifest places' },
+            { source: '{repo}:{powershellOutpost manifest}', kind: 'file', role: 'joined', on: 'the path inside the project', note: 'assigns each file its area and install destination and names pending adoptions; a file it does not place is not a row' },
+            { source: '{repo}:{project}/data/observations.csv', kind: 'file', role: 'joined', on: 'path', note: 'the state shown on the row; the manifest\'s observations field may name another path' },
+            { source: '{repo}:{unitObservations file}', kind: 'file', role: 'joined', on: 'path', note: 'recorded changes, used in the row\'s state; read only when the manifest names it' },
+            { source: '{repo}:{applications file}', kind: 'file', role: 'joined', on: 'path, inside the project', note: 'which applications each file serves; decides which rows an App chip keeps; read only when the manifest names it' },
+            { source: '{repo}:{path}', kind: 'file', role: 'joined', on: 'the path inside the repository', note: 'the file\'s current text and its last known adopted text, compared to count pending changes in the row\'s state' },
+            { source: 'GET /repos/{owner}/{repo}/commits?sha={ref}&path={path}&until={since}&per_page=1', kind: 'endpoint', role: 'joined', on: 'the path inside the repository', note: 'finds the version before a pending update, for the same count' },
+            { source: 'indexedDB:wpsWorkspace/drafts', kind: 'browser', role: 'joined', on: 'the path inside the repository', note: 'the browser draft mark' },
+          ],
+        },
+        { tab: 'board',
+          shape: 'collection', row: 'One task on the tracker board.',
+          key: 'the task file (the file column of board.csv)',
+          sources: [
+            { source: '{repo}:{board path}.csv', kind: 'file', role: 'base', note: '{project}/tracker/board unless the project declares another' },
+            { source: 'memory:userCallIndex, the user calls the shell read from mehrlander/web-tools-private:user-calls/', kind: 'browser', role: 'joined', on: 'the call id in the awaiting field (user-call <id>)', note: 'the call name shown in place of the id' },
+          ],
+        },
+        { tab: 'pages',
+          shape: 'collection', row: 'One page in the project repository\'s page catalog.',
+          key: 'the target repository, path and query',
+          sources: [
+            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries that lie under the project folder or name the project; the project\'s own landing with no query is left out' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path built from target repository, path and query', note: 'gives the blob sha of the cached screenshot of a card that opens a route into the project\'s landing; other cards draw the live page; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes, for a card that opens a route into the project\'s landing' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card, for every card that is not a route into the project\'s landing' },
+          ],
+        },
+        { tab: 'files',
+          shape: 'collection', row: 'One folder or file in the folder shown.',
+          key: 'the path inside the repository',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref; the list starts at, and stays within, the project folder' },
+          ],
+        },
+        { tab: 'docs',
+          shape: 'collection', row: 'One markdown file in the project folder.',
+          key: 'the path inside the project',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'markdown files under the project folder, without those in source packages' },
+          ],
+        },
+      ],
+    } /* /view-model */ });
     // The key itself is the kit's own listener (kits/view-declarations.js),
     // which leaves it alone under a deck or an open dialog, as here.
   },
@@ -10171,7 +10056,8 @@ function app(){ searchViewRedirect(); return {
   // `tab` and `item` come from an address; an arrival with neither opens the
   // token tab, which is where a failure is explained.
   goHere(next, fail = null, tab = '', item = ''){
-    const arriving = this.view !== 'here';
+    // State is This browser's tab, so a step from it is not an arrival.
+    const arriving = this.view !== 'here' && this.view !== 'state';
     const own = arriving ? location.search + location.hash : '';
     const pick = String(next !== undefined && next !== '' ? next : own).replace(/^\.\.\//, '');
     const sameApp = /^[?#]/.test(pick) && !/[?&]view=here(&|#|$)/.test(pick);
@@ -10785,11 +10671,12 @@ function app(){ searchViewRedirect(); return {
     if (v && v.key && !list.some(x => x.key === v.key)) list.unshift(v);
     return list;
   },
-  // The sidebar's Programs: web-tools-private's `programs` declarations
-  // (window.Programs.HOME), read through window.Programs
-  // (lib/alpineComponents/program.js) as the Map's Programs list and the
-  // Program view read them. Signed in they come from the config cache the
-  // Repos index already read, or from the open repo when it is that one.
+  // Keep desktop navigation in place, but clear the overlay on phones.
+  sidebarProgramGo(name, plot = ''){
+    this.goProgram(name, '', plot);
+    if (!this.wideViewport) this.sidebarOpen = false;
+  },
+  // The sidebar shares the program declarations with the Program view.
   get sidebarPrograms(){
     if (!window.Programs) return [];
     const s = Alpine.store('browser'), home = window.Programs.HOME;
@@ -10937,7 +10824,7 @@ function app(){ searchViewRedirect(); return {
   //   title, icon         the dock header's name and glyph
   //   mount(host)         builds the body into host; false while not ready
   //
-  // Recent is the row. Its body is fab.js's PAGES_BODY, bound to the
+  // Recent is the row. Its body is kits/fab-new.js's PAGES_BODY, bound to the
   // launcher's state, so the dock and the launcher's New page read the same
   // rows. It opens by its address, ?dock=recent. The Front row retired on
   // 2026-12-17 for the Sessions view's Gemini tab, and ?dock=front opens that
@@ -10966,7 +10853,7 @@ function app(){ searchViewRedirect(); return {
   _dockWide: false,
   _dockRoom: false,
   DOCKS: {
-    // The FAB's New page, one row per page (fab.js PAGES_BODY). Its key
+    // The FAB's New page, one row per page (kits/fab-new.js PAGES_BODY). Its key
     // stays `recent`, the Renders page's, so a ?dock=recent address made
     // before the two pages merged still opens it.
     recent: {
@@ -11003,7 +10890,7 @@ function app(){ searchViewRedirect(); return {
   // A DOCKS row, or an app view shown in a frame. A view qualifies when its
   // VIEWS row opens from ?view= and the docked view's own keys (`query`, the
   // dock's ?dock.<key>= keys): a row with `when` qualifies when those keys
-  // meet it (Program needs &program=), and a row with `self` never does (it
+  // meet it, and a row with `self` never does (it
   // names itself another way).
   dockDefOf(key, query = key === this.dock ? this.dockQuery : ''){
     if (!key) return null;
@@ -11154,6 +11041,11 @@ function app(){ searchViewRedirect(); return {
   //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
   //                         work, open or merged, by its cloud id (the id
   //                         after session_ in a commit's Claude-Session trailer)
+  //   floor.matter=<id>     with floor=matters, that matter shown over the
+  //                         view (floor-matters.js); the address a matter's
+  //                         link names is ?view=inquiries&floor=matters&floor.matter=<id>
+  //                         (kits/matters.js, page). Opening one pushes an
+  //                         entry, so Back closes it onto the docket.
   //
   // A filter key alone opens New. Opening, moving or putting the panel
   // away, or changing the filter, replaces the history entry, as the dock
@@ -11178,7 +11070,7 @@ function app(){ searchViewRedirect(); return {
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
     if (spec.at || spec.find) {
-      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}) };
+      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.matter ? { matter: spec.matter } : {}), ...(spec.search ? { search: spec.search } : {}) };
       try {
         const u = new URL(location.href);
         u.searchParams.delete('floor.at');
@@ -11193,10 +11085,11 @@ function app(){ searchViewRedirect(); return {
     if (this._floorPending || framedWindow()) return;
     const fab = this._fabData();
     if (!fab) return;
-    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
-    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
+    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.floorShown || fab.bottom : '';
+    const matter = tab === 'matters' ? fab.floorMatter || '' : '';
+    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(matter ? { matter } : {}), ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
     const was = this.floorSpec;
-    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
+    if (was.tab === next.tab && was.session === next.session && (was.matter || '') === matter && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
     this.floorSpec = next;
     try {
       const u = new URL(location.href);
@@ -11208,6 +11101,7 @@ function app(){ searchViewRedirect(); return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    if (f.tab === 'matters' && f.matter) p.set('floor.matter', f.matter); else p.delete('floor.matter');
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);
@@ -11247,7 +11141,7 @@ function app(){ searchViewRedirect(); return {
   //                      so a pad is never under the risen panel; shut
   //                      during a tab drag, the footer's top
   //   _fabKeep           [{ l, t, r, b }]: the boxes the FAB's disc and ears
-  //                      take, as when lit (fab.js, dropKeeps), about the
+  //                      take, as when lit (kits/fab-drop.js, dropKeeps), about the
   //                      viewport's centre when the launcher glides there for
   //                      this drag (its dropShift), else about the disc where
   //                      it stands. Empty where no FAB shows.

@@ -66,7 +66,7 @@ if (resultPath) {
   // A failed invocation must not leave an earlier completion signal behind.
   rmSync(resultPath, { force: true });
 }
-const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|reply-prints\.json|search-reach\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
+const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|session-titles\.json|reply-prints\.json|search-reach\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
 const maxFetchArg = getArg('--max-fetch');
 const hasMaxFetch = args.some(arg => arg === '--max-fetch' || arg.startsWith('--max-fetch='));
 if (hasMaxFetch && (!/^[1-9]\d*$/.test(maxFetchArg || '') || !Number.isSafeInteger(Number(maxFetchArg))))

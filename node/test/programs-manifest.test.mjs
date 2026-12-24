@@ -15,7 +15,7 @@
 // it (node/sibling-checkout.mjs).
 // A program with status "proposed" has a folder and a mark but no charter,
 // and watches nothing until it is adopted. Its `areas`, the Program view's
-// tiles, name rows of its charter's Areas table, icons the font carries, and
+// tiles, name rows of its charter's Plots table, icons the font carries, and
 // registries on disk whose header has every column a panel reads. A groups
 // panel draws a chip a group, so it names an icon for every group it draws,
 // and each row's `file` is a file on disk.
@@ -143,11 +143,9 @@ test('reviewers are listed agents, measures are paths or locators, views are app
 });
 
 // The Plots table's first column, as the Program view reads it (program.js,
-// mdSectionTable): the rows of the first table under `## Plots`, or under
-// `## Areas` in a charter not yet recut to plots.
+// mdSectionTable): the rows of the first table under `## Plots`.
 const charterAreas = md => {
-  const lines = md.split('\n'), find = h => lines.findIndex(l => l.trim().toLowerCase() === h);
-  const at = find('## plots') >= 0 ? find('## plots') : find('## areas');
+  const lines = md.split('\n'), at = lines.findIndex(l => l.trim().toLowerCase() === '## plots');
   if (at < 0) return [];
   let i = at + 1;
   while (i < lines.length && !/^#{1,2}\s/.test(lines[i]) && !lines[i].trim().startsWith('|')) i++;
@@ -263,19 +261,25 @@ test('each charter Processes table matches its ### steps, and relative links in 
   assert.deepEqual(gaps, []);
 });
 
-// A declared figure (programs[].figures) is a tab of the Program view drawn
-// from two CSVs of the declaring repository: its key does not shadow a
-// built-in tab, its icon is one the font carries, its nodes file has `id` and
-// `label` with every id once, and every edge joins two of those ids. With
-// `bands`, every node's `by` value is a declared band, and a `within` names
-// another node.
-test('every declared figure reads a nodes and an edges CSV whose edges join its nodes', () => {
-  const gaps = [], TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
-  for (const { repo, root, e } of declarations()) {
-    for (const f of Array.isArray(e?.figures) ? e.figures : []) {
-      const id = `${repo}: ${e.name} figure ${f?.key}`;
-      if (!/^[a-z][a-z0-9-]*$/.test(f?.key || '') || TABS.includes(f.key)) gaps.push(`${id}: the key is not a free tab key`);
+// A declared diagram (`diagrams`) is drawn on a Map tab from two CSVs of the
+// declaring repository: a Map tab reads its key, its icon is one the font
+// carries, its layout is one the kit draws and its groups are declared, its
+// nodes file has `id` and `label` with every id once, and every edge joins two
+// of those ids. With `bands`, every node's `by` value is a declared band, and
+// a `within` names another node.
+test('every declared diagram reads a nodes and an edges CSV whose edges join its nodes', () => {
+  const gaps = [];
+  const drawn = [...readFileSync(path.join(repoRoot, 'lib/alpineComponents/diagram-map.js'), 'utf8')
+    .match(/const TABS = \{(.*)\};/)[1].matchAll(/'?([a-z-]+)'?: \{ tab:/g)].map(m => m[1]);
+  assert.deepEqual(drawn, ['gemini', 'session-flow'], 'the diagrams the Map draws');
+  const roots = new Map(declarations().map(d => [d.repo, d.root]));
+  for (const [repo, root] of roots) {
+    const manifest = JSON.parse(readFileSync(path.join(root, '.web-tools.json'), 'utf8'));
+    for (const f of Array.isArray(manifest.diagrams) ? manifest.diagrams : []) {
+      const id = `${repo}: diagram ${f?.key}`;
+      if (!drawn.includes(f?.key)) gaps.push(`${id}: no Map tab draws this key`);
       if (f.icon !== undefined && (!String(f.icon).startsWith('ph-') || (glyphs && !glyphs.has(f.icon)))) gaps.push(`${id}: icon ${f.icon} is not in the font`);
+      if (!['lanes', 'stages'].includes(f.layout) || !f[f.layout]?.by || !f[f.layout].rows?.length) gaps.push(`${id}: layout ${f.layout} needs its own field with a column (by) and rows`);
       const read = (p, cols) => {
         const file = path.join(root, String(p || ''));
         if (!/\.csv$/.test(String(p)) || !existsSync(file)) { gaps.push(`${id}: ${p} is not a CSV on disk`); return []; }

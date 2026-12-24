@@ -160,3 +160,18 @@ test('explainAddressFailure distinguishes no token, rejected token, missing repo
   assert.equal(real404.tokenHint, false);
   assert.match(real404.why, /saved token …XV4W has repo access; check the repository, ref, or path/);
 });
+
+test("a walkthrough's keys joined with & are the address's fragment, not its path", () => {
+  assert.deepEqual(readFragment('#data=o/r@main:docs/a.md&look=261224-plefzc'), ['data', 'o/r@main:docs/a.md#look=261224-plefzc']);
+  assert.deepEqual(readFragment('#gh=o/r:docs/a.md&steps=W3siYXQi&stop=2'), ['gh', 'o/r:docs/a.md#steps=W3siYXQi&stop=2']);
+  assert.deepEqual(readFragment('#data=o/r:a.md&stop=2#look=261224-plefzc'), ['data', 'o/r:a.md#stop=2&look=261224-plefzc'], 'a stop written before the nested fragment joins it');
+  assert.deepEqual(readFragment('#gh=o/r:a.md&show=x&say=a%20%26%20b'), ['gh', 'o/r:a.md#show=x&say=a%20%26%20b'], "a message's own & stays escaped");
+  assert.deepEqual(readFragment('#gh=o/r:p.html?view=a&tab=b&look=261224-plefzc'), ['gh', 'o/r:p.html?view=a&tab=b#look=261224-plefzc']);
+});
+
+test("a page query's own keys stay in it, whatever they are called", () => {
+  for (const a of ['o/r:p.html?q=1&show=all', 'o/r:p.html?look=back&steps=3', 'o/r:p.html?a=1&look=back'])
+    assert.deepEqual(readFragment('#gh=' + a), ['gh', a]);
+  const nested = 'o/r:p.html#src=o/r:x.json&look=261224-plefzc';
+  assert.deepEqual(readFragment('#gh=' + nested), ['gh', nested], "a nested fragment's keys are already in place");
+});

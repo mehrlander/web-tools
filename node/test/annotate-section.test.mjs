@@ -21,10 +21,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow({ html: '<!doctype html><html><head><title>Host</title></head><body></body></html>' });
 const doc = window.document;
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 // vanilla-bundle first: the card's drawn readings escape through the window.esc
 // it puts there rather than defining a second one (node/test/one-escape-helper).
 window.eval(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'));

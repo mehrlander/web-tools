@@ -73,7 +73,7 @@ test('rows are well formed, and keys and addresses are unique', () => {
 // The Activity nav stop opens Inquiries (owner, 2026-12-02), so a link
 // copied from it carries ?view=inquiries.
 test('the Activity nav stop opens Inquiries', () => {
-  const nav = page.match(/label: 'Activity', go: \(\) => this\.(\w+)\(\)/);
+  const nav = page.match(/label: 'Activity', badge: this\.waitingCount, go: \(\) => this\.(\w+)\(\)/);
   assert.equal(nav?.[1], 'goInquiries');
 });
 
@@ -133,12 +133,15 @@ test('the second key rides along, for the views that carry one', () => {
     ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; s.sessionPlace = { tab: 'turns', at: '2026-12-02T18:59:00Z' }; }, 'itemtab', 'turns', (r) => r.sessionPlace.tab],
     ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; s.sessionPlace = { tab: 'turns', at: '2026-12-02T18:59:00Z' }; }, 'at', '2026-12-02T18:59:00Z', (r) => r.sessionPlace.at],
     ['calls', (s) => { s.waitingGroup = 'inquiry'; }, 'group', 'inquiry'],
-    ['docs', (s) => { s.docsCall = 'd0c5e001-readme'; }, 'item', 'd0c5e001-readme', (r) => r.docsCall],
-    ['docs', (s) => { s.docsGroup = 'branch'; }, 'group', 'branch'],
-    ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '' }; }, 'held', 'all'],
-    ['docs', (s) => { s.docsPicks = { held: '', in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
-    ['docs', (s) => { s.docsPicks = { held: 'unheld', in: '', watch: 'content' }; }, 'watch', 'content'],
-    ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '', author: 'codex' }; }, 'author', 'codex'],
+    ['props', (s) => { s.propsCall = 'd0c5e001-readme'; }, 'item', 'd0c5e001-readme', (r) => r.propsCall],
+    ['props', (s) => { s.propsGroup = 'branch'; }, 'group', 'branch'],
+    ['props', (s) => { s.propsMatter = '44'; }, 'matter', '44'],
+    ['props', (s) => { s.propsSession = 'd0c5e001'; }, 'session', 'd0c5e001'],
+    ['props', (s) => { s.propsPicks = { in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
+    ['docs', (s) => { s.docsGroup = 'folder'; }, 'group', 'folder'],
+    ['docs', (s) => { s.docsPicks = { in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
+    ['docs', (s) => { s.docsPicks = { in: '', watch: 'content' }; }, 'watch', 'content'],
+    ['docs', (s) => { s.docsPicks = { in: '', watch: '', author: 'codex' }; }, 'author', 'codex'],
     ['docs', (s) => { s.docsCall = 'doc:mehrlander/web-tools:docs/APP.md'; }, 'item', 'doc:mehrlander/web-tools:docs/APP.md', (r) => r.docsCall],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
@@ -160,11 +163,11 @@ test('the second key rides along, for the views that carry one', () => {
 });
 
 test('Docs author selection restores with the other picks and stays out of section addresses', () => {
-  const { shell: s, location: loc } = makeShell({ search: '?view=docs&held=all&author=gemini&in=mehrlander/web-tools&watch=content', browserStore: { repo: '' } });
+  const { shell: s, location: loc } = makeShell({ search: '?view=docs&author=gemini&in=mehrlander/web-tools&watch=content', browserStore: { repo: '' } });
   s.syncUrl = () => {};
   const u = s.parseUrl();
   s.VIEWS.find((v) => v.key === 'docs').open.call(s, u);
-  assert.deepEqual(s.docsPicks, { held: 'all', in: 'mehrlander/web-tools', watch: 'content', author: 'gemini' });
+  assert.deepEqual(s.docsPicks, { in: 'mehrlander/web-tools', watch: 'content', author: 'gemini' });
   s.goDocs('policy');
   assert.equal(s.deepLinkParams(new URLSearchParams()).has('author'), false);
   s.goDocs('list');
@@ -172,7 +175,7 @@ test('Docs author selection restores with the other picks and stays out of secti
   s.goDocs('list', { picks: { author: 'not-an-assistant' } });
   assert.equal(s.docsPicks.author, '');
   s.goDocs('list', { picks: { author: 'codex' } });
-  loc.search = '?view=docs&held=all';
+  loc.search = '?view=docs';
   s.VIEWS.find((v) => v.key === 'docs').open.call(s, s.parseUrl());
   assert.equal(s.docsPicks.author, '', 'a restored address without Author clears the previous choice');
 });
@@ -207,15 +210,19 @@ test('?view=program opens a program, and its first tab stays out of the address'
   assert.equal(s.estateCtx, true, 'a program is estate-level, so the sidebar is the estate one');
 });
 
-test('a program address with no name lands on the landing, and goProgram with none opens the list', () => {
+test('the program comparison and sidebar plot picks share the Program address', () => {
   const { shell: s } = makeShell({ search: '?view=program', browserStore: { repo: '' } });
   s.syncUrl = () => {};
-  const url = s.parseUrl();
-  const r = s.routeFor(url.view);
-  assert.equal(r.when(url), false, 'the row needs a name');
-  s.goProgram('');
-  assert.equal(s.view, 'map');
-  assert.equal(s.mapTab, 'programs');
+  s.routeFor('program').open.call(s, s.parseUrl());
+  assert.equal(s.view, 'program');
+  assert.equal(s.programName, '');
+  s.sidebarProgramGo('sessions', "Owner's queue");
+  assert.equal(s.deepLinkParams().get('program'), 'sessions');
+  assert.equal(s.deepLinkParams().get('area'), "Owner's queue");
+  s.goMap('programs');
+  const params = s.deepLinkParams();
+  assert.equal(params.get('view'), 'program');
+  for (const key of ['tab', 'program', 'area']) assert.equal(params.has(key), false);
 });
 
 test("the Map's old program address opens the Program view and stamps the new one", () => {
@@ -230,12 +237,13 @@ test("the Map's old program address opens the Program view and stamps the new on
   assert.equal(p.get('view'), 'program');
   assert.equal(p.get('program'), 'sessions');
   assert.equal(p.has('tab'), false, 'the Programs tab key does not ride onto the program');
-  // And the Programs list itself is still the Map's.
+  // The old list address opens the same comparison as the sidebar.
   const { shell: m } = makeShell({ search: '?view=map&tab=programs', browserStore: { repo: '' } });
   m.syncUrl = () => {};
   m.routeFor('map').open.call(m, m.parseUrl());
-  assert.equal(m.view, 'map');
-  assert.equal(m.mapTab, 'programs');
+  assert.equal(m.view, 'program');
+  assert.equal(m.programName, '');
+  assert.equal(m.deepLinkParams().has('tab'), false);
 });
 
 // Local work and Compactions left Activity's row on 2026-12-09 (owner). Each
@@ -777,37 +785,40 @@ test('an address with a view\'s older record key lands on the record and leaves 
   }
 });
 
-// Documentation left Calls and the Map for the Docs view on 2026-12-06
-// (inquiry doc-release-u24wev, phase 1a). An address that asked for it there
-// lands in the Docs view with its other keys; a bare Calls address opens
-// Decisions; and a documentation call named without a tab opens in Docs.
-// The Docs view's Held and Documents tabs became one list the same day: an
-// address naming Documents (or the Map's documents) opens every document,
-// &held=all, with its marked document selected as doc:owner/repo:path.
-test('the old documentation addresses land in the Docs view, keeping their keys', async () => {
+// Documentation left Calls and the Map for the Docs view on 2026-12-06, and
+// the held edits left that view for Activity's Props on 2026-12-24. An
+// address that named a held edit in either opens Props with its other keys;
+// one that named a document, or the list, opens Context; a bare Calls address
+// opens Decisions.
+test('the old documentation addresses land in Props or Context, keeping their keys', async () => {
   const cases = [
-    ['?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001', 'held', { docsCall: 'd0c5e001-readme', docsSession: 'd0c5e001' }],
-    ['?view=calls&tab=docs&group=branch,folder', 'held', { docsGroup: 'branch,folder' }],
-    ['?view=calls&group=folder', 'held', { docsGroup: 'folder' }],
-    ['?view=waiting&tab=docs', 'held', {}],
-    ['?view=map&tab=docs&doc=docs/APP.md', 'documents', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
-    ['?view=docs&tab=documents', 'documents', {}],
-    ['?view=context&tab=documents&item=d0c5e001-readme', 'documents', { docsCall: 'd0c5e001-readme' }],
+    ['?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001', 'props', { propsCall: 'd0c5e001-readme', propsSession: 'd0c5e001' }],
+    ['?view=calls&tab=docs&group=branch,folder', 'props', { propsGroup: 'branch,folder' }],
+    ['?view=calls&group=folder', 'props', { propsGroup: 'folder' }],
+    ['?view=waiting&tab=docs', 'props', {}],
+    ['?view=docs&item=55-1', 'props', { propsCall: '55-1' }],
+    ['?view=docs&group=matter&matter=44', 'props', { propsMatter: '44', propsGroup: 'matter' }],
+    ['?view=docs&session=d0c5e001&item=d0c5e001-readme', 'props', { propsCall: 'd0c5e001-readme', propsSession: 'd0c5e001' }],
+    ['?view=context&tab=held', 'props', {}],
+    ['?view=map&tab=docs&doc=docs/APP.md', 'docs', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
+    ['?view=docs&tab=documents', 'docs', {}],
+    ['?view=docs&held=all&in=mehrlander/home', 'docs', {}],
+    ['?view=context&item=doc:mehrlander/web-tools:docs/APP.md', 'docs', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
   ];
-  for (const [search, tab, fields] of cases) {
+  for (const [search, view, fields] of cases) {
     const { shell: s } = makeShell({ search });
     s.syncUrl = () => {};
     const url = s.parseUrl();
-    assert.deepEqual([url.view, url.tab], ['docs', tab], search);
+    assert.equal(url.view, view, search);
     await s.routeFromUrl(url);
-    assert.equal(s.view, 'docs', search + ' opens the Docs view');
-    assert.equal(s.docsPicks.held, tab === 'documents' ? 'all' : '', search + ' picks Held, or every document for Documents');
+    assert.equal(s.view, view, search + ' opens ' + view);
     for (const [k, v] of Object.entries(fields)) assert.equal(s[k], v, search + ' keeps ' + k);
     const p = s.deepLinkParams(new URLSearchParams());
-    assert.equal(p.get('view'), 'context', search + ' leaves as the Context view (?view=context since 2026-12-14)');
+    assert.equal(p.get('view'), view === 'docs' ? 'context' : view, search + ' leaves under its view\'s address');
     assert.equal(p.has('tab'), false, search + ' leaves without a tab');
-    if (tab === 'documents') assert.equal(p.get('held'), 'all', 'every document rides along as &held=all');
-    if (fields.docsCall) assert.equal(p.get('item'), fields.docsCall, 'the marked document rides along as the item');
+    assert.equal(p.has('held'), false, search + ' leaves without the retired Held pick');
+    const item = fields.docsCall || fields.propsCall;
+    if (item) assert.equal(p.get('item'), item, 'the marked document rides along as the item');
   }
   for (const search of ['?view=calls', '?view=calls&group=inquiry', '?view=calls&tab=merge']) {
     const { shell: s } = makeShell({ search });
@@ -820,9 +831,9 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
   await s.routeFromUrl(s.parseUrl());
   assert.equal(s.waitingTab, 'decision', 'a bare Calls address opens Decisions');
   s.goWaiting('d0c5e001-readme', 'docs');
-  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], "Calls' old Docs tab opens in Docs");
+  assert.deepEqual([s.view, s.propsCall], ['props', 'd0c5e001-readme'], "Calls' old Docs tab opens in Props");
   s.goMapItem('docs', 'docs/loader.md');
-  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', 'all', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
+  assert.deepEqual([s.view, s.docsCall], ['docs', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
 });
 
 // The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
@@ -936,8 +947,8 @@ test('on the Sessions Repos tab, &item= stays the repo and an open session keeps
 // open over the Sessions Repos tab, where `item` is the tab's repo.
 test('no view stamps its open record under a key of its own', () => {
   const RETIRED = ['detail', 'call', 'pane'];
-  // Calls and Docs filter their list to a session's calls by &session=.
-  const SESSION_OK = new Set(['calls', 'docs', 'sessions']);
+  // Calls and Props filter their list to a session's items by &session=.
+  const SESSION_OK = new Set(['calls', 'props', 'sessions']);
   for (const row of shell.VIEWS) {
     const src = String(row.stamp || '');
     const keys = [...src.matchAll(/p\.set\(\s*(?:'([^']+)'|[^,]*\?\s*'([^']+)'\s*:\s*'([^']+)')/g)]
@@ -957,4 +968,15 @@ test('?footer=0 rides every stamp, the ref switch\'s empty base included, and ab
   assert.equal(s.deepLinkParams(new URLSearchParams()).get('footer'), '0', 'kept from an empty base');
   loc.search = '?view=docs';
   assert.equal(s.deepLinkParams(new URLSearchParams('footer=1')).has('footer'), false, 'only 0 is stamped');
+});
+
+test('a key a view writes itself stays on its own address and leaves with the view', () => {
+  const { shell: s } = makeShell({ browserStore: { repo: '' } });
+  const from = q => s.deepLinkParams(new URLSearchParams(q));
+  s.view = 'code';
+  assert.equal(from('view=code&form=radial&family=kits').get('form'), 'radial');
+  assert.equal(from('view=map&tab=forms&form=answer:label').get('form'), null, 'the Map\'s form is not Code\'s');
+  s.view = 'map'; s.mapTab = 'tests';
+  const left = from('view=code&form=radial&family=kits');
+  assert.deepEqual([left.get('form'), left.get('family')], [null, null]);
 });

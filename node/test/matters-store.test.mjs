@@ -75,7 +75,7 @@ test('byRelease and edits read which edits of a release each matter covers', () 
   assert.deepEqual(M.edits(GOOD, 'abcd1234-guide'), [1, 3]);
   assert.equal(M.edits(GOOD, 'abcd1234-new-doc'), null);
   assert.deepEqual(M.edits(GOOD, 'nope0000-x'), []);
-  assert.match(M.href(GOOD), /\?view=docs&group=matter&matter=guide-intro-a1b2c3$/);
+  assert.match(M.href(GOOD), /\?view=props&matter=guide-intro-a1b2c3$/);
 });
 
 // The live store, where this workspace has the registry checked out beside
@@ -122,6 +122,7 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
       const report = join(box, slug + '.txt');
       writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
       assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      JSON.parse(readFileSync(out, 'utf8')).edits?.forEach((e, i) => assert.equal(run(['why', out, String(i + 1), 'Said plainly.']).status, 0));
       git(repo, 'checkout', '--', file);
       return out;
     };
@@ -199,6 +200,7 @@ test('hold --replaces inherits matters; matters, matter assign, matter close and
       const report = join(box, slug + '.txt');
       writeFileSync(report, 'VERDICT: PASS\n' + [...spans.stdout.matchAll(/^(\d+):/gm)].map((m) => `- ${m[1]}. pass: clear`).join('\n') + '\n');
       assert.equal(run(['review', out, join(repo, file), report]).status, 0);
+      JSON.parse(readFileSync(out, 'utf8')).edits?.forEach((e, i) => assert.equal(run(['why', out, String(i + 1), 'Said plainly.']).status, 0));
       git(repo, 'checkout', '--', file);
       return out;
     };
@@ -342,7 +344,7 @@ test('the Matters tab scrolls its list inside a bounded page, never the page its
   for (const c of ['h-full', 'flex', 'flex-col', 'overflow-hidden']) assert.ok(cls.includes(c), `the page carries ${c}`);
   assert.ok(!cls.some((c) => c.startsWith('overflow-y-')), 'the page itself does not scroll');
   const part = readFileSync(join(repoRoot, 'lib/alpineComponents/floor-matters.js'), 'utf8');
-  const list = part.match(/<ul [^>]*data-fab-matters-list[^>]*>/s)?.[0];
+  const list = part.match(/<(?:ul|div) [^>]*data-fab-matters-list[^>]*>/s)?.[0];
   const lc = list.match(/class="([^"]+)"/)[1].split(/\s+/);
   for (const c of ['flex-1', 'min-h-0', 'overflow-y-auto']) assert.ok(lc.includes(c), `the list carries ${c}`);
 });

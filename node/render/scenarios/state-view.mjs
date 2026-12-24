@@ -180,12 +180,10 @@ export default async (page) => {
       }).reverse();
       return { text: JSON.stringify({
         generatedAt: iso(2), repos, byPath, runs, rows,
-        // The export is a dated snapshot from another venue, so the row that
-        // reports it states the file's own date rather than the moment it was
-        // read. Two days back, which is a capture that has been missed once.
-        titlesAt: new Date(now - 2 * 86400e3).toISOString().slice(0, 10),
-        titlesFrom: 'claude-code-web/'
-          + new Date(now - 2 * 86400e3).toISOString().slice(0, 10) + '-sessions.csv',
+        // Titles last seen in session records today, the usual case since
+        // 2026-12-24; an export would name its dated CSV here.
+        titlesAt: new Date(now).toISOString().slice(0, 10),
+        titlesFrom: 'state/session-titles.json',
       }, null, 2) };
     };
 

@@ -20,6 +20,7 @@
 // the committed dist/web-tools.js only changes when lib/ actually changes. The
 // pre-build rule in docs/commit-rules.csv keeps it in sync.
 
+import { stripModels } from './view-models.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
@@ -28,7 +29,9 @@ import { repoRoot } from '../repo-root.mjs';
 // Git stores source text with LF, but a Windows checkout may present CRLF.
 // Normalize embedded source so the committed bundle is byte-identical on
 // every platform that runs the generator.
-const sourceText = file => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// Without the view-model literals: dist/view-models.json carries those, so a
+// page that boots from this bundle parses none of them (view-models.mjs).
+const sourceText = file => stripModels(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
 
 const REPO = 'mehrlander/web-tools';
 const libDir = path.join(repoRoot, 'lib');
@@ -65,7 +68,7 @@ for (const rel of allJs) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 // the other, and a page's own gh.load chain runs AFTER this import, so a
 // component that read a stage link during init would find them undefined.
 const components = allJs.filter(p => p.startsWith('alpineComponents/'));
-const extraBoot = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', ...components, 'alpine-bundle.js'];
+const extraBoot = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
 
 const header = `// dist/web-tools.js — the pre-build: the whole web-tools lib/ frozen into one
 // self-booting, offline artifact (the gh-api.js loader + an inlined source cache

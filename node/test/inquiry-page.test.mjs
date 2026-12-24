@@ -193,3 +193,236 @@ test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap m
   assert.match(brief, /addEventListener\('click'[\s\S]{0,200}closest\('\[data-who\]'\)/, 'a tap marks a session on touch screens');
   assert.doesNotMatch(brief, /relative h-2 rounded-full bg-base-200" :data-title-tip/, 'the span dates are text, not a tip');
 });
+
+// Owner, 2026-12-24: "scrolling is held inside the container. I think each
+// question needs a tighter height budget."
+test('the frame has a measured height, and the list and the open question each scroll inside it', () => {
+  const brief = src('lib/alpineComponents/inquiry-brief.js');
+  assert.match(brief, /:style="fit \? 'height:' \+ fit \+ 'px' : ''" data-part="frame"/);
+  assert.match(brief, /<div class="[^"]*@3xl:overflow-y-auto[^"]*" data-part="lines"/, 'the list scrolls by itself');
+  const row = brief.slice(brief.indexOf('data-part="lines"'), brief.indexOf('data-part="parts"'));
+  assert.match(row, /truncate[^>]*x-html="plainTitle\(qu\)"/, 'a question is one line in the list');
+  assert.ok(brief.indexOf('data-part="next"') > brief.indexOf('</aside>'), 'Next stands at the foot, outside what scrolls');
+  const open = brief.slice(brief.indexOf('data-part="detail"'), brief.indexOf('</article>'));
+  const at = open.indexOf('data-part="detail-body"');
+  assert.ok(at > 0 && open.indexOf('data-part="numbers"') < at && open.indexOf('<h2') < at, 'every question\'s number, and the title, stay above what scrolls');
+  for (const part of ['at().qu.stem', 'data-part="options"', 'rec.decisions.filter', 'prsFor(at().qu.n)', 'data-part="position"']) assert.ok(open.indexOf(part) > at, part + ' scrolls');
+});
+
+const withPositions = (qs, positions, decisions = '') => R.read(`---
+id: parts-abc123
+title: Parts
+status: open
+opened: 2026-12-01
+---
+# Parts
+
+## Questions
+
+${qs}
+
+## Positions
+
+${positions}
+
+## Decisions
+
+${decisions}
+`);
+const QS = '1. **First.** (A) this; (B) that. Route: *owner*, after a look.\n2. **Second.** How?\n   (A) One.\n   (B) (A) and more.\n   What holds it.\n3. **Third.** Why?';
+
+test('one position on several questions is split at its own headings, each answer once', () => {
+  const [p] = withPositions(QS, `- **2026-12-18, Gemini (session \`b0b51147\`), Questions 1 to 3:**
+
+  **Question 1: A table.** Kept whole.
+
+  | a | b |
+  | --- | --- |
+  | 1 | 2 |
+
+  **Question 2:** Recommend **(B)**.
+  - a nested point
+
+  - **Both (Questions 1 and 3):** one answer.`).positions;
+  assert.deepEqual([p.who, p.date, p.by], ['Gemini', '2026-12-18', ['b0b51147']]);
+  assert.deepEqual(p.parts.map((x) => x.qs), [[1], [2], [1, 3]]);
+  assert.match(p.parts[0].text, /^\*\*A table\.\*\* Kept whole\.\n\n\| a \| b \|/);
+  assert.doesNotMatch(p.answers[2], /A table/);
+});
+
+test('a lead with two times, a note and a colon in a time ends where its sentence does', () => {
+  const [p, q] = withPositions(QS, `- **Content standing session**, 2026-12-22 00:10Z and 00:31Z (the turns linked above), before this. Its reply bears on question 2.
+- **The lead, 2026-12-23, on question 3**: (A), as steps.
+  1. One.
+  2. Two.`).positions;
+  assert.equal(p.note, 'and 00:31Z (the turns linked above), before this');
+  assert.equal(p.body, 'Its reply bears on question 2.');
+  assert.deepEqual(q.parts.map((x) => x.qs), [[3]], 'steps under a one-question lead are not answers to questions 1 and 2');
+});
+
+test('an open user call under Decisions decides nothing yet', () => {
+  const call = '- 2026-12-03, [Pick?](https://x.io/pages/user-call.html#src=o/r:user-calls/ab-c.json), question 1: ';
+  assert.equal(R.questionState(withPositions(QS, '', call + 'open.'), 1), 'open');
+  assert.equal(R.questionState(withPositions(QS, '', call + 'closed `Take`.'), 1), 'decided');
+});
+
+test('markdown renders blocks and lets no markup or script address through', () => {
+  const h = R.markdown('Lead\n\n| a | `x|y` |\n| --- | --- |\n| <img src=x onerror=1> | 2 |\n\n1. one\n   - **in**\n2. two\n\n[bad](javascript:alert(1)) [ok](https://e.org)');
+  assert.match(h, /<table[\s\S]*<code[^>]*>x\|y<\/code>/);
+  assert.match(h, /<ol[^>]*start="1">[\s\S]*<ul[\s\S]*<strong>in<\/strong>[\s\S]*two/);
+  assert.doesNotMatch(h, /<img|href="javascript/);
+  assert.match(h, /href="https:\/\/e\.org"/);
+});
+
+test('questions answered in one paragraph are told apart, and a list of steps answers none', () => {
+  const [p, q] = withPositions(QS, `- 2026-12-22, Bach's standing session. Question 3: one page. It is short. Question 2: (A), as before.
+- **Bach**, 2026-12-22, on the plan. It has four steps:
+
+  1. One.
+  2. Two.
+  3. Three.
+  4. Four.`).positions;
+  assert.equal(p.answers[3], 'one page. It is short.');
+  assert.equal(p.answers[2], '(A), as before.');
+  assert.deepEqual(q.parts, []);
+  assert.match(q.body, /four steps:[\s\S]*4\. Four\./);
+});
+
+// The component itself, its methods run on a record with no page drawn.
+const briefOf = (rec, programs = []) => {
+  let made;
+  const Alpine = { data: (_, f) => { made = f; } };
+  new Function('window', 'document', 'Alpine', src('lib/alpineComponents/inquiry-brief.js'))(window, { addEventListener: (_, f) => f() }, Alpine);
+  return Object.assign(made({}), { rec, programs });
+};
+
+test('an answer to several questions is written out once, under the first, and the others link to it', () => {
+  const b = briefOf(withPositions(QS, `- **Content standing session**, 2026-12-02. All of it.
+  - **Question 1:** (A), as built.
+  - **Questions 2 and 3:** one answer to both.`));
+  assert.deepEqual([1, 2, 3].map((n) => b.drawn(n).map((a) => a.text)), [['(A), as built.'], ['one answer to both.'], []]);
+  assert.deepEqual(b.answersFor(3).map((a) => [a.under, a.qs]), [[2, [2, 3]]]);
+  assert.match(b.cellHtml(b.answersFor(3)), /under question 2/);
+});
+
+test('options, the route and the picks are read from a question and its answers', () => {
+  const r = withPositions(QS, '');
+  assert.deepEqual(r.questions[0].options, [{ key: 'A', text: 'this' }, { key: 'B', text: 'that.' }]);
+  assert.deepEqual(r.questions[0].route, { kind: 'owner', text: '*owner*, after a look' });
+  assert.deepEqual(r.questions[1].options.map((o) => o.text), ['One.', '(A) and more.'], 'an option that names another stays whole');
+  assert.equal(r.questions[1].after, 'What holds it.');
+  const keys = ['A', 'B', 'C'];
+  assert.deepEqual(R.picks('**The name:** (A), as before.', keys), ['A']);
+  assert.deepEqual(R.picks('I recommend **(B)**.', keys), ['B']);
+  assert.deepEqual(R.picks('(A) or (C), either works.', keys), []);
+  assert.deepEqual(R.picks('Between (A) and (B).', keys), []);
+});
+
+test('the list keeps the record\'s order, and a wide frame opens on what waits on the owner', () => {
+  const qs = QS.replace('**Third.** Why?', '**Third.** Why? Route: *owner*.');
+  const b = briefOf(withPositions(qs, '', '- 2026-12-03, question 1: "Take it."'));
+  assert.deepEqual(b.rec.questions.filter((x) => b.waits(x)).map((x) => x.n), [3], 'a decided question no longer waits');
+  assert.deepEqual(b.rows().slice(0, 3).map((x) => x.n), [1, 2, 3]);
+  assert.equal(b.at().key, '', 'a phone opens on the list');
+  b.wide = true;
+  assert.equal(b.at().key, 'q3');
+  b.q = 2;
+  assert.equal(b.at().key, 'q2');
+});
+
+test('a question numbered 0 opens, and the page opens on the list where none is named', () => {
+  const b = briefOf(withPositions(QS.replace('1. **First.**', '0. **First.**'), '- **Content standing session**, 2026-12-02. All.\n  - **Questions 0 and 2:** one answer.'));
+  assert.equal(b.at().key, '');
+  assert.deepEqual([b.drawn(0).length, b.drawn(2).length, b.answersFor(2)[0].under], [1, 0, 0]);
+  b.q = 0;
+  assert.equal(b.at().key, 'q0');
+});
+
+test('Compare has a column a session and says whether their picks agree', () => {
+  const b = briefOf(withPositions(QS, `- **Content standing session**, 2026-12-02. One to one.
+  1. (A), it is built.
+  2. (B), more.
+- **Code standing session**, 2026-12-03. One to one.
+  1. (B), cheaper.
+  2. (A), less.
+- **Content standing session**, 2026-12-04, on question 1: (B), after Code's.`));
+  const t = b.table();
+  assert.deepEqual(t.authors.map((a) => [a.chip.label, a.first, a.last]), [['Content standing', '2026-12-02', '2026-12-04'], ['Code standing', '2026-12-03', '2026-12-03']]);
+  assert.deepEqual(t.rows.map((r) => r.verdict), ['same', 'differ', ''], 'a session is read by its newest answer');
+  assert.equal(t.rows[0].cells['program:content'].length, 2);
+  b.events = () => []; b.people = () => [];
+  assert.ok(!b.flairs().some((x) => x.key === 'compare'), 'no table on a phone');
+  b.wide = true;
+  assert.ok(b.flairs().some((x) => x.key === 'compare'));
+  assert.equal(b.columns(), false);
+  b.roomy = true;
+  assert.equal(b.columns(), true, 'the answers stand beside the question where there is room');
+});
+
+test('every record on disk draws each answer once and loses none', { skip: !dir && privateSkip(R.DIR) }, () => {
+  window.RepoAddress ||= { github: { blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+    const rec = R.read(readFileSync(path.join(dir, f), 'utf8')), b = briefOf(rec);
+    const known = rec.questions.map((q) => q.n), drawn = known.flatMap((n) => b.drawn(n)).length;
+    assert.equal(drawn, rec.positions.flatMap((p) => p.parts.filter((a) => a.qs.some((n) => known.includes(n)))).length, f);
+    b.wide = true;
+    assert.ok(b.at().key, f + ' opens on nothing');
+    for (const r of b.table().rows) for (const as of Object.values(r.cells)) assert.match(b.cellHtml(as), /<span/, f);
+    for (const q of rec.questions) assert.doesNotMatch(b.md(q.stem) + b.answersFor(q.n).map((a) => b.md(a.text)).join(''), /<script|href="javascript/i, f);
+  }
+});
+
+// A list a position numbers for itself, as in matters-gz4meg on 2026-12-16 and
+// 2026-12-23, whose fifth item, "History", read as the answer to question 5.
+const OWNQS = '1. **Which edits carry a matter.** (A) Every edit; (B) some.\n2. **Kinds of matter.** (A) None. (B) A small set, such as correction.\n3. **Storage.** Fields or a file per matter?';
+const reads = (text) => { const [p] = withPositions(OWNQS, text).positions; return [p.parts.map((a) => [a.qs, a.text.split('\n')[0]]), p.general.length]; };
+
+test('a list a position numbers for itself answers no question, or the one its lead names', () => {
+  assert.deepEqual(reads(`- **Words standing session, 2026-12-23, on one held unit.** Counts below.
+  1. **One unit: yes.** One record should carry the title.
+  2. **Sizing.** Four documents change.
+  3. **History:** releases replaced.`), [[], 4], 'every item stays in the whole position');
+  const [p] = withPositions(OWNQS, `- **Words standing session, 2026-12-16, question 2** (its sections):
+  1. **The pairs:** its title.
+  2. **What landing needs:** the others.
+  3. **History:** releases replaced.`).positions;
+  assert.deepEqual(p.parts.map((a) => a.qs), [[2]]);
+  assert.match(p.parts[0].text, /History/, 'whole, under the question the lead names');
+});
+
+test('a numbered list answers the questions where it refers to them, skips, or says so', () => {
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.**
+  1. (B), as built.
+  2. **Kinds.** None yet.
+  3. Unchanged.`)[0].map((a) => a[0]), [[1], [2], [3]], 'an item that says nothing of its question goes with the rest');
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.** One to one.
+  1. **Sizing.** Yes.
+  2. **History.** No.`)[0].map((a) => a[0]), [[1], [2]]);
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.**
+  1. Yes.
+  3. No.`)[0].map((a) => a[0]), [[1], [3]], 'a list of one\'s own does not skip');
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.**
+  1. **Sizing.** Yes.
+  2. **Questions 2 and 3:** one file.`), [[[[2, 3], 'one file.']], 1], 'an item that names its questions answers those');
+});
+
+test('each written form of a pick marks its option, in the chips and in Compare', () => {
+  const keys = ['A', 'B', 'C', 'D'];
+  for (const [text, want] of [
+    ['answered (A).', ['A']],
+    ['(A)', ['A']],
+    ['**(A), with a smaller phase 1.** Keep it.', ['A']],
+    ['A: the owner states or cuts.', ['A']],
+    ['**B:** a list.', ['B']],
+    ['5: (A). The resolver is a kit.', ['A']],
+    ['Answered by main as (B): it says pinned.', ['B']],
+    ['**Whether to declare one.** Declared, as (A).', ['A']],
+    ['Record (A) and (B), and leave (C) for later.', ['A', 'B']],
+    ['A combination: (A) each session; (B) a sweep.', []],
+    ['Not (B). Testing asks something else.', []],
+    ['E: no such option.', []],
+  ]) assert.deepEqual(R.picks(text, keys), want, text);
+  const b = briefOf(withPositions(QS, '- **Words standing session**, 2026-12-15: 1, answered (A). 2, B: the second.'));
+  assert.deepEqual([1, 2].map((n) => b.answersFor(n)[0].picks), [['A'], ['B']]);
+  assert.match(b.cellHtml(b.answersFor(1)), /bg-sky-600[^>]*>A</);
+});

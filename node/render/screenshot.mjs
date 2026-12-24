@@ -5,11 +5,17 @@
 //   node node/render/screenshot.mjs <page-path> [--build] [--ref <ref>]
 //       [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]
 //       [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]
-//       [--eval <js>] [--measure]
+//       [--eval <js>] [--measure] [--clip <selector>]
 //
 // --eval runs a JS expression in the page after --script and before the shot,
 // and prints its result as `eval: <json>`, as home's tools/screenshot.mjs does,
 // so a caller can learn where something sits in the picture it gets back.
+//
+// --clip shoots one element instead of the window: the first visible match of
+// the selector, whole, even where it runs past the window. It prints
+// `clip: <box json>`, or `clip: none` and writes no PNG when nothing visible
+// matches, so a caller can tell a missing element from a picture of it
+// (node/build/diagram-shots.mjs shoots each [data-diagram] this way).
 //
 // The page is served from the on-disk working tree over loopback; every external
 // request is intercepted and resolved by node/render/cdn.mjs — own code (entry.js
@@ -28,11 +34,17 @@
 // committed thumbnail. Its findings print in the log; the full record lands in
 // <png>.measures.json, and the phone-width view in <png>.phone.png.
 //
-// SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
-// through the sandbox's agent proxy, which supplies credentials, so a private
-// read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
-// It reads that credential's limit first and stops below LIVE_FLOOR (default
-// 1,000 remaining; node/render/live-budget.mjs).
+// A GitHub API request cdn.mjs has no rule for is answered 404 here and never
+// leaves, and the last line of the run says how many were. SHOT_LIVE_API=1 lets
+// them out as the page sent them, with no budget guard (cdn.mjs's header says
+// what that spends).
+//
+// SHOT_LIVE_API=proxy answers those reads through the sandbox's agent proxy,
+// which supplies credentials, so a private read works headless
+// (node/render/live-proxy.mjs; reads only, TLS checked).
+// It reads that credential's limit first and stops below the guard's floor (by
+// default the limit less 3,500 calls; LIVE_FLOOR sets another count of calls
+// left; node/render/live-budget.mjs).
 // cdn.mjs answers a sibling repository's reads from its checkout beside this
 // one, so a run that needs live web-tools-private data (the Sessions view's
 // store) also sets SHOT_SIBLINGS=none.
@@ -46,7 +58,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
-import { resolveCdn, typeFor } from './cdn.mjs';
+import { relayLiveReads, resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
 import { budgetGuard } from './live-budget.mjs';
 import { armTally, watchPage } from './api-tally.mjs';
@@ -55,7 +67,7 @@ import { repoRoot } from '../repo-root.mjs';
 
 
 function parseArgs(argv) {
-  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null };
+  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null, clip: null };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -73,6 +85,7 @@ function parseArgs(argv) {
     else if (a === '--scale') o.scale = +argv[++i];
     else if (a === '--script') o.script = argv[++i];
     else if (a === '--eval') o.eval = argv[++i];
+    else if (a === '--clip') o.clip = argv[++i];
     else rest.push(a);
   }
   o.page = rest[0];
@@ -148,6 +161,7 @@ const errorLines = [];
 // A live run reads the agent proxy's credential first and refuses below the
 // floor; during the run the guard stops live reads below it (live-budget.mjs).
 const liveGuard = process.env.SHOT_LIVE_API === 'proxy' ? budgetGuard() : null;
+if (liveGuard) relayLiveReads();
 if (liveGuard) {
   try { await liveGuard.start(); } catch (e) { console.error(e.message); process.exit(2); }
 }
@@ -165,6 +179,14 @@ const ctx = await browser.newContext({
   // `--scale` sets pixel density alone, for an image meant to be shared, such
   // as a poster: --touch also doubles it, but brings phone emulation with it.
   ...(opts.scale ? { deviceScaleFactor: opts.scale } : {}),
+});
+// SHOT_TOKEN=1 opens the page as a signed-in reader: a stand-in token in
+// localStorage before any script runs, so a view that reads a private
+// repository draws it from the sibling checkout cdn.mjs answers with. The
+// stand-in is no credential, and nothing here sends it anywhere real unless
+// SHOT_LIVE_API=1 lets the page's own requests out.
+if (process.env.SHOT_TOKEN) await ctx.addInitScript(() => {
+  try { if (!localStorage.getItem('ghToken')) localStorage.setItem('ghToken', 'ghp_' + 'f'.repeat(36)); } catch {}
 });
 const page = await ctx.newPage();
 
@@ -230,7 +252,16 @@ try {
     log.push(`script ${opts.script}`);
   }
   if (opts.eval) console.log('eval:', JSON.stringify(await page.evaluate(opts.eval)));
-  await page.screenshot({ path: pngPath, fullPage: opts.full });
+  if (opts.clip) {
+    const all = page.locator(opts.clip);
+    let el = null;
+    for (let i = 0, n = await all.count(); i < n && !el; i++) {
+      const b = await all.nth(i).boundingBox().catch(() => null);
+      if (b && b.width >= 8 && b.height >= 8 && await all.nth(i).isVisible()) el = all.nth(i);
+    }
+    if (el) { await el.screenshot({ path: pngPath }); console.log('clip:', JSON.stringify(await el.boundingBox())); }
+    else console.log('clip: none');
+  } else await page.screenshot({ path: pngPath, fullPage: opts.full });
   if (opts.measure) measures = await measure(page, { repoRoot, pagePath: opts.page, pngPath,
     phonePng: pngPath.replace(/\.png$/, '.phone.png') });
 } catch (e) {
@@ -280,10 +311,10 @@ if (preBuildPage) {
     warnings.push(`  run: npm run ${builder.replace('-', ':')}`);
   }
 }
-// Thrown JS only. A failed request is NOT warned on: this sandbox blocks the
-// GitHub API, so nearly every shot carries two or three of them, and a warning
-// block that fires every time is a block nobody reads. They stay listed below,
-// where a count is what they are worth.
+// Thrown JS only. A failed or refused request is NOT warned on: nearly every
+// shot of the app has GitHub API requests this run refuses, and a warning
+// block that fires every time is a block nobody reads. They stay listed below
+// (`api off` for a refused one), and the render-api line counts them.
 const thrown = errorLines.filter(l => /^\[(pageerror|fatal)\]/.test(l));
 if (thrown.length) warnings.push(`${thrown.length} thrown error(s): ${thrown[0].slice(0, 120)}`);
 

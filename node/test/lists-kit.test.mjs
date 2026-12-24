@@ -87,6 +87,22 @@ test('discover finds titled files only, leaves out the built-ins and the lists r
   assert.equal(found[1].items.length, 1);
   assert.equal(found[1].icon, 'book-open-text');
   assert.ok(found[1].text.includes('appurtenance'), 'carries the bytes it read, for the peek');
+  assert.deepEqual([...found.unread].map(u => u.path), ['lists/broken.json'], 'and the file that did not parse is named beside the lists');
+  assert.match(found.unread[0].error, /JSON/);
+});
+
+test('a list file that cannot be read is named with its reason and noted, and a folder that reads whole names none', async () => {
+  const files = { 'lists/a.json': json({ title: 'A', items: [] }), 'lists/b.json': json({ title: 'B', items: [] }) };
+  const noted = [];
+  win.__note = (e, at) => noted.push([e.message, at.where, at.why]);
+  try {
+    const found = await L.discover(registry(files, { fail: new Set(['lists/b.json']) }));
+    assert.deepEqual(found.map(l => l.title), ['A']);
+    assert.deepEqual(found.unread, [{ path: 'lists/b.json', error: 'Load failed' }]);
+    assert.deepEqual(noted, [['Load failed', 'kits/lists.js', 'lists/b.json is left out of the lists']]);
+    assert.equal((await L.discover(registry(files))).unread, undefined);
+    assert.equal(noted.length, 1);
+  } finally { delete win.__note; }
 });
 
 test('a folder that does not exist yet is no lists, not an error', async () => {
@@ -214,6 +230,49 @@ test('two quick writes both land: they queue, and a read that lags behind this p
   assert.deepEqual(res.items.map(i => i.id), ['tX', 't4']);
 });
 
+// A registry that answers the way GitHub and gh-store do: a save under a sha
+// that is no longer current is a 409 when strict, and without a sha gh-store
+// fetches the newest one and puts over it. `between` runs once, after the
+// first read: a write from elsewhere landing between this read and this save.
+function contended(files, between) {
+  const reg = registry(files);
+  const shas = {};
+  let n = 0, armed = true;
+  const get = reg.get, save = reg.save;
+  reg.opts = [];
+  reg.get = async (p, o) => {
+    try { const r = await get(p, o); return { ...r, sha: shas[p] || 'base-' + p }; }
+    finally { if (armed) { armed = false; between(reg); } }
+  };
+  reg.save = async (p, value, message, o = {}) => {
+    reg.opts.push(o);
+    const now = p in reg.S.files ? (shas[p] || 'base-' + p) : undefined;
+    if (o.strict && o.sha !== now) throw Object.assign(new Error('conflict'), { status: now && !o.sha ? 422 : 409 });
+    await save(p, value, message);
+    shas[p] = 'sha' + (++n);
+    return { content: { sha: shas[p] } };
+  };
+  reg.elsewhere = (p, text) => { reg.S.files[p] = text; shas[p] = 'other' + (++n); };
+  return reg;
+}
+
+test('a write that lands between the read and the save is kept: the save is strict, and a conflict reads again', async () => {
+  const P = 'lists/jot.json';
+  const reg = contended({ [P]: json({ items: [{ id: 'j1', text: 'a' }] }) },
+    (r) => r.elsewhere(P, json({ items: [{ id: 'j1', text: 'a' }, { id: 'jX', text: 'from a phone' }] })));
+  const res = await L.append(reg, P, { id: 'j2', text: 'b' }, 'msg');
+  assert.deepEqual(JSON.parse(reg.S.files[P]).items.map(i => i.id), ['j1', 'jX', 'j2']);
+  assert.deepEqual(res.items.map(i => i.id), ['j1', 'jX', 'j2']);
+  assert.deepEqual(reg.opts[0], { sha: 'base-' + P, strict: true }, 'saved under the sha it read');
+});
+
+test('creating a list over a file that appeared after the check fails rather than replacing it', async () => {
+  const P = 'lists/sayings.json';
+  const reg = contended({}, (r) => r.elsewhere(P, json({ title: 'Sayings', items: [{ id: 's1', text: 'mine' }] })));
+  await assert.rejects(L.create(reg, { title: 'Sayings' }, 'msg'), (e) => e.status === 422);
+  assert.deepEqual(JSON.parse(reg.S.files[P]).items.map(i => i.id), ['s1']);
+});
+
 test("an item's flair is one icon for each facet value the table marks, and nothing for the rest", () => {
   assert.deepEqual(L.flair({ id: 'a', kind: 'technical', origin: 'owner' }).map(f => [f.facet, f.icon]),
     [['kind', 'ph-bug'], ['origin', 'ph-user']]);
@@ -264,6 +323,7 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(other.full, 'House Policies');
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+  assert.deepEqual(['5b1e176c', 'session_01Ug8CXADM9gNAysPyjTAzMs', ''].map(L.sessionEmoji), ['⛺', '⛺', ''], 'one mark for every session that is not standing');
 });
 
 // A find's hits (finds.py writes them): each drawn by kind, the way the
@@ -285,8 +345,10 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(inq.pane, 'file');
   const s = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content', glyph: '🖋️' });
   assert.equal(s.session, '39b6c9ca');
-  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for 💬");
+  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
   assert.equal(s.pane, 'session');
+  const local = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=efdf18ae4d2d6504', title: 'Codex' });
+  assert.deepEqual([local.session, local.pane], ['efdf18ae4d2d6504', s.pane], 'a Codex or Antigravity short is sixteen characters');
   assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
   assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
   assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');
@@ -326,9 +388,11 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
   assert.equal(py.status, 0, py.stderr);
   const all = L.hitRows({ hits }, true);
-  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
+  // The one row that may differ: a session with no glyph of its own is ⛺ in
+  // the app, and finds.py prints 💬 until web-tools#2310 merges.
+  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout).map(l => l.replace(/^💬 /, '⛺ ')));
   assert.equal(all.more, 0);
-  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '💬', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
+  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 
   const closed = L.hitRows({ hits });
   assert.equal(closed.rows.length, L.HIT_CAP);

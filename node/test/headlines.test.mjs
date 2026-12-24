@@ -2,7 +2,7 @@
 // questions 6 and 7): kits/headlines.js checks a week file, groups lines by
 // program and keeps acknowledged lines out of the open set. The FAB's floor
 // panel leads with a New page whose unit is a page (PAGES_BODY in
-// lib/alpineComponents/fab.js): its merged source is GitHub's search, never
+// lib/kits/fab-new.js): its merged source is GitHub's search, never
 // these lines; a line only rides under a page a pull request it cites
 // changed, the pill counts the shown lines not yet acknowledged, and a
 // right-click acknowledges through the New badge's review store. The week files live in
@@ -546,7 +546,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
     assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
-    assert.match(held.where, /held reader/);
+    assert.match(held.where, /Activity's Props/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
     assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
@@ -560,7 +560,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     // or the main document, above the retained panel.
     d.openFloor('new'); await tick(3);
     await d.openRecentRow({ key: 'held', repo: 'mehrlander/web-tools', branch: 'docs/docs', path: 'docs/fab.md' }, held);
-    assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
+    assert.match(pushed.at(-1), /\?view=props&item=8263d4f0-fab-new-page-search$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'new', 'the panel stays up on New');
     await d.openRecentRow({ key: 'listed', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/APP.md' }, listed);

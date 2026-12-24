@@ -1,0 +1,237 @@
+{
+ "schema": "inspection/1",
+ "title": "APP.md, opening: first and second chairs at 20 and 50 words",
+ "source": {
+  "blocks": [
+   {
+    "id": "prompt",
+    "label": "Prompt",
+    "text": "Read the samples in your voice sheet. Then channel {author} and rewrite this paragraph twice: once in 20 words or fewer, and once in 50 words or fewer.\n\nKeep the premise, seen from your perspective. The details and the approach need not match the original. Count your words."
+   },
+   {
+    "id": "para",
+    "label": "Paragraph (32 words)",
+    "text": "Web Tools is one place to find, understand, and continue work across the development estate: its repositories, branches, sessions, pages, and tools. GitHub holds the content and history. The page is `app/index.html`."
+   }
+  ]
+ },
+ "runs": [
+  {
+   "id": "costas",
+   "title": "Bob Costas",
+   "meta": "first chair · 20 and 50 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "Web Tools: one place to find, understand, and continue the estate's work. GitHub keeps the record; app/index.html is the venue."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "Repositories, branches, sessions, pages, tools: the whole development estate, and Web Tools is where you find it, make sense of it, and pick up where you left off. GitHub, as always, keeps the content and the history, every last commit. And the venue for all of it, one page: app/index.html."
+    }
+   ],
+   "group": "report",
+   "sheet": "mehrlander/web-tools-private:personas/costas.md"
+  },
+  {
+   "id": "grant",
+   "title": "Ulysses S. Grant",
+   "meta": "second chair · 19 and 49 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "Web Tools is one place to find, understand and continue work across the estate. GitHub holds content and history."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "I wished a single place from which the whole of the work could be found, understood, and carried forward: the repositories, branches, sessions, pages and tools. Web Tools is that place. GitHub holds the content and its history. The page itself is app/index.html; there can be no mistaking it."
+    }
+   ],
+   "group": "report",
+   "sheet": "mehrlander/home:projects/skill-lab/exemplars/pieces/grant-memoirs-appomattox.md"
+  },
+  {
+   "id": "wilde",
+   "title": "Oscar Wilde",
+   "meta": "first chair · 20 and 48 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "Web Tools: one place for every repository, branch and session. GitHub keeps the history; we understand it, which is rarer."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "Web Tools is one place to find, understand and continue one's work: repositories, branches, sessions, pages and tools. GitHub keeps the content and the history, as a diary keeps a life; the page, app/index.html, does the far harder thing. It reads the diary and pretends to understand it."
+    }
+   ],
+   "group": "color",
+   "sheet": "mehrlander/web-tools-private:personas/oscar-wilde.md"
+  },
+  {
+   "id": "barry",
+   "title": "Dave Barry",
+   "meta": "second chair · 20 and 48 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "Web Tools is one place to find all your coding work, which GitHub keeps, because GitHub never forgets anything. Ever."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "Web Tools is one place to find, understand and continue your work across the development estate, which is a computer thing consisting of repositories, branches, sessions, pages and tools. GitHub holds the content and history, like a basement. The operation lives in a single file, app/index.html. I swear."
+    }
+   ],
+   "group": "color",
+   "sheet": "mehrlander/web-tools-private:personas/dave-barry.md"
+  },
+  {
+   "id": "hemingway",
+   "title": "Ernest Hemingway",
+   "meta": "first chair · 19 and 49 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "The work was everywhere. Now it is in one place. GitHub keeps what was done. The page is `app/index.html`."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "There were repositories and branches and sessions and pages and tools, and the work was in all of them. Now there is one place to find it, to understand it, and to go on with it. GitHub keeps the work and what happened to it. The page is `app/index.html`."
+    }
+   ],
+   "group": "show",
+   "sheet": "mehrlander/web-tools-private:personas/ernest-hemingway.md"
+  },
+  {
+   "id": "twain",
+   "title": "Mark Twain",
+   "meta": "second chair · 19 and 44 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "Web Tools is the one place to find your repos, branches, sessions and pages. GitHub keeps the facts. Mainly."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "Web Tools is one page, app/index.html, where a body can find his repositories, branches, sessions and tools, and understand them, and take up the work again where he dropped it. GitHub holds the content and the history, and remembers it better than you do."
+    }
+   ],
+   "group": "show",
+   "sheet": "mehrlander/web-tools-private:personas/mark-twain.md"
+  },
+  {
+   "id": "feneon",
+   "title": "Félix Fénéon",
+   "meta": "first chair · 19 and 43 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "Work left mid-sentence in repositories, branches, sessions, pages, tools. At app/index.html, Web Tools finds it. GitHub remembers. It continues."
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "Repositories, branches, sessions, pages, tools: the estate had scattered its work across all of them. A single page, app/index.html, undertook to find it, explain it and carry it forward. GitHub, discreet, kept the content and the history. The page keeps nothing. Web Tools."
+    }
+   ],
+   "group": "compression",
+   "sheet": "mehrlander/web-tools-private:personas/felix-feneon.md"
+  },
+  {
+   "id": "dril",
+   "title": "dril",
+   "meta": "second chair · 20 and 49 words",
+   "outputs": [
+    {
+     "id": "w20",
+     "title": "20 words",
+     "text": "finally got every repo, branch, and session into one page so i can understand them. i do not understand them"
+    },
+    {
+     "id": "w50",
+     "title": "50 words",
+     "text": "built one page (app/index.html) where i can find, understand, and continue all my work: repositories, branches, sessions, pages, tools. github holds the content and the history. i continue to find things. i continue to not understand them. this is called the development estate and im the lord of it"
+    }
+   ],
+   "group": "compression",
+   "sheet": "mehrlander/web-tools-private:personas/dril.md"
+  }
+ ],
+ "groups": [
+  {
+   "id": "report",
+   "label": "Report",
+   "icon": "ph-microphone",
+   "color": "info"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "icon": "ph-palette",
+   "color": "secondary"
+  },
+  {
+   "id": "show",
+   "label": "Show",
+   "icon": "ph-film-strip",
+   "color": "success"
+  },
+  {
+   "id": "compression",
+   "label": "Compression",
+   "icon": "ph-arrows-in",
+   "color": "warning"
+  },
+  {
+   "id": "scrutinize",
+   "label": "Scrutinize",
+   "icon": "ph-magnifying-glass",
+   "color": "error"
+  }
+ ],
+ "model": "Opus 5.5",
+ "baseline": "para",
+ "method": {
+  "inputs": [
+   {
+    "icon": "ph-paragraph",
+    "label": "Paragraph",
+    "tip": "The opening paragraph of docs/APP.md, 32 words"
+   },
+   {
+    "icon": "ph-identification-card",
+    "label": "Voice sheet",
+    "tip": "The persona's sheet: samples, critics, references"
+   }
+  ],
+  "agent": {
+   "icon": "ph-robot",
+   "label": "Fresh agent",
+   "count": 8,
+   "model": "Opus 5.5",
+   "tip": "One subagent per voice, run in parallel, each starting with no conversation history and told to read only its prompt and its sheet"
+  },
+  "outputs": [
+   {
+    "icon": "ph-text-aa",
+    "label": "≤ 20 words"
+   },
+   {
+    "icon": "ph-text-aa",
+    "label": "≤ 50 words"
+   }
+  ]
+ }
+}

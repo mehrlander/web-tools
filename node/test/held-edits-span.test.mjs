@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const MAIN = [
   '# Conversation',
@@ -52,6 +53,8 @@ for (const e of EDITS) BRANCH = BRANCH.replace(e.from, () => e.to);
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 global.DOMParser = window.DOMParser;
 for (const kit of ['guide-render.js', 'md-doc.js', 'md-diff.js']) {
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
@@ -197,4 +200,30 @@ test('an edit inside the YAML front matter is drawn as YAML at the head of the r
   assert.equal(box.innerHTML, before, 'unmark leaves no placeholder');
   box.remove();
   window.DocReleases.list = saved;
+});
+
+// Two calls can hold edits to different lines of one list (doc-hold.py
+// touching), and each one's sides are the whole list. Drawn one after the
+// other, the second found no list left on the reading and nothing said so.
+test('edits two calls hold in one block are both drawn, the one inside the other after it', async () => {
+  const md = '## R\n\n* **State.** Use one:\n  - **Ready:** Go on.\n  - **Pending:** Wait.\n* **Anchor.** Name it.\n';
+  const item = md.slice(6, md.indexOf('\n* **Anchor'));
+  const call = (id, a, b, from = item) => ({ ...CALL, id, file: 'me/widget:docs/x.md', edits: [{ from, to: from.replace(a, b) }] });
+  const calls = [call('3-1', 'Wait.', 'Wait here.', '  - **Pending:** Wait.'), call('1-1', 'Use one:', 'Use just one:'), call('2-1', 'Go on.', 'Go on now.')];
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => calls;
+  drawn.length = 0;
+  try {
+    const box = render(md), before = box.innerHTML;
+    for (let k = 0; k < 2; k++) {   // drawn again, as the reader's switch does
+      const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'docs/x.md' }, always: true });
+      assert.equal(r.count, 3);
+      assert.deepEqual([...box.querySelectorAll('[data-held-edit]')].map((x) => x.dataset.heldEdit), ['1-1:0', '2-1:0', '3-1:0']);
+      assert.equal(box.querySelectorAll('[data-held-edits-head] [data-held-call]').length, 3, 'and the head line counts each call');
+    }
+    assert.equal(drawn[1].b, calls[2].edits[0].to);
+    H.unmark(box);
+    assert.equal(box.innerHTML.replace(/\s+/g, ''), before.replace(/\s+/g, ''));
+    box.remove();
+  } finally { window.DocReleases.list = saved; }
 });

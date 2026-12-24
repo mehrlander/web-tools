@@ -14,9 +14,9 @@ From [the documentation skill's General Principles](../SKILL.md#general-principl
 +or a blocked or review-ready status. It also has open work when its last reply
 +(its record's `last_message`) closed on ❇️ Ready to assess or 🟢 Ready to
 +continue, two closing states that `docs/CONVERSATION.md` defines. A session
-+idle for less than two hours tends its own work at its check-ins. A check-in
++idle for less than two hours tends its own work at its idle prods. An idle prod
 +is a message a cloud session schedules to itself while it sits idle.
-+`skills/hooks/check-in.py` sets when each one arrives.
++`skills/hooks/idle-prod.py` sets when each one arrives.
 ```
 
 **Or just this:**
@@ -27,4 +27,4 @@ From [the documentation skill's General Principles](../SKILL.md#general-principl
 +reply that closed on [❇️ or 🟢](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md#every-reply).
 ```
 
-The sentence already lists what qualifies a session; the point is one more item on it. The longer version adds "open work" and a check-in explanation that this sentence's reader does not need.
+The sentence already lists what qualifies a session; the point is one more item on it. The longer version adds "open work" and an idle-prod explanation that this sentence's reader does not need.

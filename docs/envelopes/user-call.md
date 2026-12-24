@@ -6,7 +6,7 @@ A **user call** is one question a session puts to the owner, answered on its pag
 
 Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/web-tools-private/tree/main/user-calls)'s `user-calls/` folder, named `<session>-<slug>.json`. `<session>` is the session id's first eight characters, and `<slug>` is a short lowercase name for the call.
 
-`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}. A document has one open `documentation` call at a time. `add` refuses another call naming the same repo and path, on any branch, unless `--replaces <id>` names the open call. That call then closes with answer `Replaced` and a note naming the new call.
+`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed`, adds `closed`, {at, answer, note}, and moves the call and its answers to `user-calls/closed/`. `add --replaces <id>` closes the named open call the same way, with answer `Replaced` and a note naming the new call. `add` refuses a `documentation` call.
 
 Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
@@ -111,7 +111,7 @@ Six optional fields, each the filing session's judgment, let a list of calls be 
 
 ## `documentation` (retired)
 
-The `documentation` kind in `user-call/1` is retired in favor of branch-free [`doc-release/1`](doc-release.md) records under web-tools-private's `doc-releases/`. Legacy closed and open `documentation` calls in `user-calls/` remain readable during transition. A `doc-release/1` record uses the fields this section defines for edits, needs, matters and review.
+The `documentation` kind in `user-call/1` is retired in favor of [doc holds](doc-release.md), kept in web-tools-private's `propositions/`. A doc hold uses the fields this section defines for edits, needs and review.
 
 The owner chooses which of a session's edits to one markdown or CSV document, or to entries of a list (`lists/*.json`), to keep. Review prose inside code, such as a docstring, on its PR instead.
 
@@ -136,7 +136,7 @@ A list call's `file` is `owner/repo@ref:lists/x.json`, with `#<id>` for one entr
 
 ### Needs and matters
 
-Two optional fields let the owner approve one matter of a call ahead of its other edits. The documentation skill's [selective landing](../../skills/documentation/SKILL.md#holding-and-landing) then puts that matter on `main`. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with `user-call.py review --spans`. It recomputes them after a commit to the document's [staging branch](../../skills/documentation/SKILL.md#holding-and-landing). It also recomputes them after `main` gains commits the staging branch lacks.
+Two optional fields let the owner approve one matter of a call ahead of its other edits. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with [`doc-release.py`](../../skills/documentation/doc-release.py) `review --spans`.
 
 - An edit's `needs` lists what that edit cannot land without. An entry for another edit is `{edit}` in this call, or `{call, edit}` in another call. An entry for code that must be on `main` first is `{code, path}`. Its `code` is `owner/repo#n` or `owner/repo@branch`. An entry may add `part` (the part of the named edit it needs), `for` (the part of this edit that needs it) and `why` (one clause).
 - The call's `matters` lists its matters, each `{id, title, covers}`. `title` is one line in the owner's terms. `covers` names the edits the matter takes, each `{edit}` or `{call, edit}`, with `part` when the matter takes only part of that edit. A matter that spans documents appears in each document's call under the same `id`.
@@ -151,7 +151,7 @@ Two optional fields let the owner approve one matter of a call ahead of its othe
 
 ## Review
 
-A documentation call's `review` holds the [peeves critic](../../skills/agents/peeves-critic.md)'s runs on its document, in order, as {runs}. Each finding of the critic is a trip, one place where the document matches a peeve on its list. A run holds:
+A [doc hold](doc-release.md)'s `review` holds the [peeves critic](../../skills/agents/peeves-critic.md)'s runs on its document, in order, as {runs}. Each finding of the critic is a trip, one place where the document matches a peeve on its list. A run holds:
 
 | Field | Holds |
 | --- | --- |

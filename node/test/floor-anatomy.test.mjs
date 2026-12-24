@@ -1,5 +1,5 @@
-// docs/floor-anatomy.csv and FLOOR_ANATOMY, its declaration in
-// lib/alpineComponents/fab.js (inquiry ui-anatomy-25hs9f, question 5). The Map's
+// docs/floor-anatomy.csv and FLOOR_ANATOMY, its declaration in the file that
+// draws each tab (inquiry ui-anatomy-25hs9f, question 5). The Map's
 // Anatomy tab draws each floor panel tab's parts, fields and bindings from the
 // CSV; these checks hold the declaration to the code it describes, so the
 // drawing changes when a tab does:
@@ -28,7 +28,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
 import { FAB, KINDS, floorViews, readDeclaration, floorSource } from '../build/floor-anatomy.mjs';
 
-// fab.js and the files its FLOOR_PARTS names.
+// fab.js and the files its FLOOR_PARTS and FAB_KITS name.
 const src = floorSource(repoRoot);
 const VIEWS = floorViews(src);
 const DECL = readDeclaration(src);
@@ -46,7 +46,7 @@ const methodBody = (name) => {
 const PATH_LITERAL = /['"`]((?:[\w.-]+\/)+[\w.*-]+\.(?:json|jsonl|csv|md))['"`]/g;
 
 test('every floor tab has a declaration, and every declaration a tab', () => {
-  assert.equal(VIEWS.length, 10, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
+  assert.equal(VIEWS.length, 9, 'FLOOR_VIEWS parsed short: ' + VIEWS.length);
   const keys = VIEWS.map(v => v.key);
   for (const k of keys) assert.ok(DECL[k], `FLOOR_VIEWS has ${k} and FLOOR_ANATOMY does not; declare its parts, fields and bindings`);
   for (const k of Object.keys(DECL)) assert.ok(keys.includes(k), `FLOOR_ANATOMY declares ${k}, which FLOOR_VIEWS does not list`);
@@ -94,7 +94,8 @@ test('every web-tools source path exists', () => {
     const [repo, p] = s.split(':');
     assert.ok(p, `${k}: file source ${s} is not repo:path`);
     if (repo !== HUB) continue;
-    assert.ok(existsSync(path.join(repoRoot, p)), `${k}: ${s} does not exist`);
+    // A {placeholder} names a family of files: its folder must exist.
+    assert.ok(existsSync(path.join(repoRoot, p.includes('{') ? p.split('{')[0].replace(/[^/]*$/, '') : p)), `${k}: ${s} does not exist`);
   }
 });
 

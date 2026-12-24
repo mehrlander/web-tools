@@ -37,7 +37,8 @@ const EMBEDDED = [
 
 // The owner's Go-ahead, 2026-12-13, on the Content session's criterion.
 const SETS = {
-  waiting: ['calls', 'docs'],        // waiting.js: items awaiting the owner, one queue design
+  waiting: ['calls', 'props', 'docs'], // waiting.js: one queue design; the docs route became two on 2026-12-24
+  documents: ['props', 'docs'],      // docs-held.js and held-doc.js: one row and one reader, held and as main holds it
   activity: ['branches', 'sessions'], // one activity source; Cards and Table over the same rows
 };
 

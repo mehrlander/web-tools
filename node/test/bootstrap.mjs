@@ -55,6 +55,7 @@ function loadJsdom() {
 // this file's other imports.
 import { repoRoot } from '../repo-root.mjs';
 export { repoRoot };
+import { FRAME, KIT_FILES } from './fab-source.mjs';
 
 // gh-api.js's base64 statics, the real ones. The kits read them off window.GH
 // (GH.toBase64, GH.toBase64url, GH.decode, GH.decodeBytes), which is on every
@@ -316,7 +317,7 @@ const STANDING = ['lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits
 // in the window realm (they hook 'alpine:init'), start Alpine, and let the
 // first effects flush. Component paths are repo-relative; the standing
 // equipment above is prepended, exactly as gh-boot orders it.
-export async function startAlpine(window, componentPaths = []) {
+export async function startAlpine(window, componentPaths = [], { kits = true } = {}) {
   // The ESM file, not the package root: the package has no `exports` map, so
   // bare 'alpinejs' resolves to the CJS build, whose default export arrives
   // double-wrapped under Node's interop (and it news a MutationObserver at
@@ -324,7 +325,10 @@ export async function startAlpine(window, componentPaths = []) {
   const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
   captureAlpineErrors(Alpine);
   window.Alpine = Alpine;
-  for (const p of [...STANDING, ...componentPaths]) {
+  // The launcher's parts run ahead of it, so one under test holds them all from
+  // the start; `kits: false` leaves them to be loaded on first use, as a page does.
+  const parts = kits && componentPaths.includes(FRAME) ? KIT_FILES.filter(f => !componentPaths.includes(f)) : [];
+  for (const p of [...STANDING, ...parts, ...componentPaths]) {
     const src = readFileSync(path.join(repoRoot, p), 'utf8');
     new window.Function(src)();
   }
@@ -359,4 +363,37 @@ export async function until(read, what, ms = 8000) {
     if (v) return v;
     await new Promise((r) => setTimeout(r, 10));
   }
+}
+
+// What a reader can see of a mounted element, for a test that asks whether two
+// states can be told apart: the text of everything not hidden by x-show,
+// `hidden` or the `hidden` class, with each tip and label. Two states that read
+// the same here look the same on the page, whatever the component knows.
+export function readerSees(el) {
+  const out = [];
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(n.tagName)) return;
+    if (n.style?.display === 'none' || n.hidden || n.classList.contains('hidden')) return;
+    for (const a of ['data-title-tip', 'aria-label', 'title', 'placeholder']) {
+      const v = n.getAttribute(a);
+      if (v) out.push('[' + v.replace(/\s+/g, ' ').trim() + ']');
+    }
+    n.childNodes.forEach(walk);
+  };
+  walk(el);
+  return out.join('\n');
+}
+
+// The same once the element has stopped changing: x-show and the lazy parts of
+// a view land some frames after the data does, so a fixed pause would compare
+// one state half drawn with another finished.
+export async function readerSettles(el, { quiet = 200, most = 4000 } = {}) {
+  let was = readerSees(el), since = Date.now();
+  for (const end = since + most; Date.now() < end && Date.now() - since < quiet;) {
+    await new Promise((r) => setTimeout(r, 20));
+    const now = readerSees(el);
+    if (now !== was) { was = now; since = Date.now(); }
+  }
+  return was;
 }
