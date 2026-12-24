@@ -1794,22 +1794,21 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 1295,
-   "bytes": 90901,
+   "lines": 1198,
+   "bytes": 84489,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 93480,
-     "gz": 25684
+     "raw": 86957,
+     "gz": 23775
     },
     "lib": {
-     "raw": 93480,
-     "gz": 25684
+     "raw": 86957,
+     "gz": 23775
     }
    },
    "reads": [
     "data/design/scheduled-task-stages.csv",
-    "data/design/scheduled-tasks.csv",
     "docs/commit-rules.csv",
     "docs/hook-events.csv",
     "state/scheduled-daemon.json",
@@ -5014,20 +5013,21 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 575,
-   "bytes": 40617,
+   "lines": 681,
+   "bytes": 47281,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 41678,
-     "gz": 15178
+     "raw": 48462,
+     "gz": 17648
     },
     "lib": {
-     "raw": 41678,
-     "gz": 15178
+     "raw": 48462,
+     "gz": 17648
     }
    },
    "reads": [
+    "data/design/scheduled-tasks.csv",
     "data/ui-units/codebook.md",
     "data/ui-units/coded.csv",
     "data/ui-units/codes.csv",
