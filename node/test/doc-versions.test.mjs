@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { indexed, started } from '../build/doc-versions.mjs';
 
 const FILE = 'docs/doc-versions.csv', LANDINGS = 50;
 const HOLD = join(repoRoot, 'skills/documentation/doc-hold.py');
@@ -33,7 +34,7 @@ const table = (p) => parseCsv(readFileSync(join(repoRoot, p), 'utf8'));
 function faults(rows, indexed) {
   const runs = new Map(), out = [];
   for (const r of rows) runs.set(r.document, [...(runs.get(r.document) || []), r.version]);
-  for (const d of indexed) if (!runs.has(d)) out.push(`${d} has no row. A new document starts at version 1; a renamed one keeps its rows, with the path in them changed`);
+  for (const d of indexed) if (!runs.has(d)) out.push(`${d} has no row. npm run doc-versions starts a new document at version 1; a renamed one keeps its rows, with the path in them changed`);
   for (const [d, vs] of runs) {
     if (!indexed.includes(d)) out.push(`${d} has rows, and docs/portable.csv does not index it. Remove them, or change the path in them if it was renamed`);
     if (vs.some((v, i) => v !== String(i + 1))) out.push(`${d} reads ${vs.join(', ')}, not 1 up by one. If two landings took one number, keep both rows and renumber the later`);
@@ -68,13 +69,21 @@ function landings(dir) {
 }
 
 test('every document docs/portable.csv indexes has its versions, 1 up by one, and no other path does', () => {
-  const indexed = table('docs/portable.csv').filter((r) => ['skill', 'agent', 'doc'].includes(r.kind) && r.path.endsWith('.md')).map((r) => r.path);
   const rows = table(FILE);
-  assert.deepEqual(faults(rows, indexed), []);
+  assert.deepEqual(faults(rows, indexed()), []);
   for (const r of rows) assert.match(r.date, /^\d{4}-\d\d-\d\d$/, `${r.document} ${r.version}`);
   const paths = new Set(table('docs/registries.csv').filter((r) => r.identity.startsWith('path')).map((r) => r.id));
   assert.deepEqual(table('docs/properties.csv').filter((p) => p.property === 'version' && paths.has(p.registry)), [],
     'a second registry of files states a version; read it from ' + FILE);
+});
+
+test('a newly indexed document starts at version 1, and no other row moves', () => {
+  const rows = [['a', '1'], ['a', '2'], ['c', '1']].map(([document, version]) => ({ document, version, date: '2026-12-24', propositions: '' }));
+  const out = started(rows, ['a', 'b', 'c', 'd'], '2026-12-25');
+  assert.deepEqual(out.map((r) => r.document + r.version), ['a1', 'a2', 'b1', 'c1', 'd1']);
+  assert.deepEqual(out.filter((r) => rows.includes(r)), rows);
+  assert.deepEqual(faults(out, ['a', 'b', 'c', 'd']), []);
+  assert.deepEqual(started(out, ['a', 'b', 'c', 'd'], '2026-12-26'), out);
 });
 
 test('the rows are refused where a number is taken twice or skipped, or a document is renamed, removed or new', () => {

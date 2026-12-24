@@ -7497,6 +7497,15 @@
    "invocation": "npm:diagram-shots"
   },
   {
+   "path": "node/build/doc-versions.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 47,
+   "bytes": 2292,
+   "tests": 1,
+   "invocation": "npm:doc-versions"
+  },
+  {
    "path": "node/build/docs-reach.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -10869,6 +10878,7 @@
     "node/build/components-index.mjs",
     "node/build/console-suite.mjs",
     "node/build/diagram-shots.mjs",
+    "node/build/doc-versions.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
     "node/build/floor-anatomy.mjs",
@@ -16487,6 +16497,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/doc-versions.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/docs-reach.mjs",
    "kind": "calls"
   },
@@ -16653,6 +16668,16 @@
   {
    "from": "node/build/diagram-shots.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/doc-versions.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/doc-versions.mjs",
+   "to": "node/repo-root.mjs",
    "kind": "calls"
   },
   {
