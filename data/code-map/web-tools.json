@@ -7878,8 +7878,8 @@
    "path": "node/render/boot/capture.mjs",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 303,
-   "bytes": 19561,
+   "lines": 305,
+   "bytes": 19654,
    "tests": 0,
    "invocation": "none found"
   },
@@ -7968,8 +7968,8 @@
    "path": "node/render/live-budget.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 84,
-   "bytes": 4517,
+   "lines": 104,
+   "bytes": 5960,
    "tests": 1,
    "invocation": "imported"
   },
@@ -8067,8 +8067,8 @@
    "path": "node/render/route-audit.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 523,
-   "bytes": 27287,
+   "lines": 524,
+   "bytes": 27358,
    "tests": 1,
    "invocation": "imported"
   },
@@ -8076,8 +8076,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 347,
-   "bytes": 18085,
+   "lines": 348,
+   "bytes": 18154,
    "tests": 3,
    "invocation": "npm:shot"
   },
