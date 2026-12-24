@@ -963,3 +963,14 @@ test('?footer=0 rides every stamp, the ref switch\'s empty base included, and ab
   loc.search = '?view=docs';
   assert.equal(s.deepLinkParams(new URLSearchParams('footer=1')).has('footer'), false, 'only 0 is stamped');
 });
+
+test('a key a view writes itself stays on its own address and leaves with the view', () => {
+  const { shell: s } = makeShell({ browserStore: { repo: '' } });
+  const from = q => s.deepLinkParams(new URLSearchParams(q));
+  s.view = 'code';
+  assert.equal(from('view=code&form=radial&family=kits').get('form'), 'radial');
+  assert.equal(from('view=map&tab=forms&form=answer:label').get('form'), null, 'the Map\'s form is not Code\'s');
+  s.view = 'map'; s.mapTab = 'tests';
+  const left = from('view=code&form=radial&family=kits');
+  assert.deepEqual([left.get('form'), left.get('family')], [null, null]);
+});

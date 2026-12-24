@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-32 by a skill, 46 by a page or component. The remaining 54 are
+32 by a skill, 46 by a page or component. The remaining 55 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -27,6 +27,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`column-primitives.md`](column-primitives.md) — the column primitives: which of four roles a column plays in its row (id, label, locator, value), the role axis and its crossing with position
 - [`components.csv`](components.csv) — the components registry: every Alpine component file, the names it registers, what it says it is, and what loads and mounts it
 - [`delivery.json`](delivery.json) *(measured)* — historical snapshots of the retired injection routes and an unshipped proposal; current content routes are in Map / Harness / Context
+- [`diagrams.md`](diagrams.md) *(orphan)* — the convention for a diagram the Web Tools app draws: where its data goes, what its code and its drawing must satisfy, and how a Map tab opens with one
 - [`doc-growth.md`](doc-growth.md) *(orphan)* — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column

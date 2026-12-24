@@ -3016,6 +3016,10 @@ function app(){ searchViewRedirect(); return {
   // out), so a sub-address with no tab belongs to MAP_HOME.
   mapCtx: (() => { const p = new URLSearchParams(location.search), tab = p.get('tab') || (p.get('view') === 'map' ? (p.has('node') ? MAP_HOME : mapLanding()) : '');
     return mapCtxOf(k => mapContextTab(tab) === MAP_CTX_TAB[k] && p.get(k)); })(),
+  // The keys the last address to open a Map tab named: a link, Back, Forward or
+  // a finder row, a new object each time. A tab already on the page goes there
+  // (map.js, addressed). Its own picks reach mapCtx through setMapCtx alone.
+  mapAsked: null,
   toolsSeen: false,       // mount the tools component lazily, on first visit
   publicSeen: false,      // mount the public-browse component lazily, on first visit
   publicSeed: '',         // repo the public browser should open; a card sets it, the component watches it
@@ -6953,8 +6957,9 @@ function app(){ searchViewRedirect(); return {
     // default and stays out of the URL) and `item` the finding a link was
     // minted for, the same two keys the project row uses for its own.
     // Code: the code map, a header stop. &form= and &family= are the
-    // component's own and survive on the address it writes.
-    { key: 'code', open(){ this.goCode(); } },
+    // component's own, written by it (code-map.js), so the shell keeps them on
+    // an address that is already Code's and clears them everywhere else.
+    { key: 'code', keeps: ['form', 'family'], open(){ this.goCode(); } },
     { key: 'tending',
       open(u){ this.goTending({ tab: u.tab, item: u.item }); },
       stamp(p){
@@ -6970,6 +6975,7 @@ function app(){ searchViewRedirect(); return {
         const tab = mapContextTab(u.tab || (u.node ? MAP_HOME : mapLanding()));
         if (Object.values(MAP_CTX_TAB).includes(tab)) this.mapCtx = mapCtxOf(k => tab === MAP_CTX_TAB[k] && u[k]);
         this.goMap(u.tab || tab);
+        this.mapAsked = { ...this.mapCtx };
       },
       stamp(p){
         // Same `tab` key the project view stamps, and the same rule: the
@@ -7032,7 +7038,9 @@ function app(){ searchViewRedirect(); return {
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
-          return this.goDocs(u.tab);
+          const went = this.goDocs(u.tab);
+          this.mapAsked = { ...this.mapCtx };
+          return went;
         }
         if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
@@ -7198,6 +7206,7 @@ function app(){ searchViewRedirect(); return {
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'step', 'agent', 'job', 'lane', 'doc', 'program', 'status', 'subject', 'area', 'board', 'pick',
+              'growthrepo', 'form', 'family', 'peeve', 'about', 'field', 'tool', 'node', 'term', 'component', 'floortab', 'diagram',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7360,7 +7369,9 @@ function app(){ searchViewRedirect(); return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
-    for (const k of this.VIEW_KEYS) p.delete(k);
+    const r = this.routeFor(this.view);
+    const kept = r?.keeps && [p.get('view'), p.get('tab')].includes(r.key) ? r.keeps : [];
+    for (const k of this.VIEW_KEYS) if (!kept.includes(k)) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
     // atlas, the config form, the gallery and mention all read it now, so it
@@ -7369,7 +7380,6 @@ function app(){ searchViewRedirect(); return {
     // One lookup where three parallel else-if chains used to be. A row that is
     // not `ready` stamps nothing rather than a half address naming a view the
     // shell cannot yet describe.
-    const r = this.routeFor(this.view);
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
       if (!self) p.set('view', r.addr || r.key);
@@ -7977,12 +7987,11 @@ function app(){ searchViewRedirect(); return {
   },
   // One house policy, by its h: name: the address a `h:name` citation links
   // (?view=map&tab=policy&h=name), reached from inside the app by the finder's
-  // Policies rows. The event is for a Map already mounted, which read the
-  // address once at its init; a first mount reads the stamped address.
+  // Policies rows.
   goPolicy(id){
     this.mapCtx = { ...this.mapCtx, h: id || '' };
     this.goDocs('policy');
-    document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
+    this.mapAsked = { ...this.mapCtx };
   },
   // One skill, agent, document or script on its Map tab
   // (?view=map&tab=skills&skill=<name>, &tab=agents&agent=<name>,
@@ -7996,6 +8005,7 @@ function app(){ searchViewRedirect(); return {
     if (!key) return this.goMap(tab);
     this.mapCtx = { ...this.mapCtx, [key]: id || '' };
     this.goMap(tab);
+    this.mapAsked = { ...this.mapCtx };
   },
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
