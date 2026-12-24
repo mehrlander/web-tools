@@ -514,3 +514,31 @@ test('a session filter keeps one session\'s calls in every tab, under a chip tha
     assert.equal(data.openCalls.length, all);
   } finally { data.calls = keep; data.session = ''; }
 });
+
+test('consultation shares notes with a call without requesting or recording an answer', async () => {
+  const keep = data.calls, original = data.tab, count = posted.length;
+  const consultation = { request: 'Review the plan', invitees: [{ to: 'Code', question: 'Which parts belong together?' }] };
+  const rfc = { ...CALLS[1], id: 'a-review', _path: 'user-calls/a-review.json', purpose: 'consultation',
+    consultation, related_inquiries: ['one-example-123abc'], open: true };
+  try {
+    data.calls = [rfc, { ...CALLS[1], open: true, consultation }];
+    data.syncCount();
+    assert.equal(window.__app.waitingCount, 1);
+    assert.equal(data.callsOf('you', data.openCalls).length, 1);
+    assert.equal(data.callsOf('decision', data.openCalls).length, 1);
+    assert.equal(data.callsOf('comment', data.openCalls).length, 2);
+    data.setTab('comment'); data.focusCall(rfc.id); data.markNear();
+    await until(() => q('[data-copy-invitation]'));
+    assert.equal(data.tab, 'comment');
+    assert.equal(data.answersOf(rfc).length, 0);
+    assert.ok(data.answersOf(data.calls[1]).length);
+    await data.answer(rfc, 'Take');
+    assert.equal(posted.length, count);
+    await data.saveNote(rfc, 'Keep the views separate.');
+    assert.equal(data.sendErr[rfc.id], '');
+    assert.ok(data.allNotes.some(n => n.about === 'me/store:user-calls/a-review.json' && n.author && n.text === 'Keep the views separate.'));
+    assert.ok(data.calls[0].open);
+    data.focusCall(CALLS[1].id);
+    assert.equal(data.tab, 'comment');
+  } finally { data.calls = keep; data.setTab(original); data.syncCount(); }
+});

@@ -211,3 +211,50 @@ test('readAt and closedPath: a call address falls back to closed/ on a 404 only'
   await assert.rejects(U.readAt(g, 'user-calls/a1-nowhere.json'), (e) => e.status === 404);
   await assert.rejects(U.readAt(g, 'doc-releases/none.json'), (e) => e.status === 404);
 });
+
+test('a manual invitation preserves the live record, guards concurrent changes and produces a signed note request', async () => {
+  const before = window.GH;
+  const c = { ...CALLS['a1-open.json'], _repo: STORE, _path: 'user-calls/a1-open.json', open: true };
+  const writes = [];
+  window.GH = class {
+    async get() { return { text: JSON.stringify({ ...CALLS['a1-open.json'], brief: 'Latest' }), sha: 'abc' }; }
+    async save(path, body, message, opts) { writes.push({ path, record: JSON.parse(body), opts }); }
+  };
+  try {
+    await assert.rejects(U.addInvite(c, ' ', 'Review?'));
+    c.consultation = await U.addInvite(c, 'Code', 'Review?');
+    assert.equal(writes.length, 1);
+    const [{ path, record, opts }] = writes;
+    assert.equal(path, c._path);
+    assert.equal(opts.sha, 'abc');
+    assert.equal(opts.strict, true);
+    assert.equal(record.brief, 'Latest');
+    assert.equal(record.status, 'open');
+    assert.equal(record.purpose, undefined);
+    const text = U.invitation(c, c.consultation.invitees[0]);
+    assert.ok(text.includes('Code') && text.includes('Review?') && text.includes('signed comment'));
+    assert.ok(text.includes(STORE + ':' + path) && text.includes('tab=comment&item=a1-open'));
+  } finally { window.GH = before; }
+});
+
+test('a consultation appears under its lead and related inquiries without an owner badge', async () => {
+  let factory;
+  const doc = { addEventListener: (event, fn) => { if (event === 'alpine:init') fn(); } };
+  const source = readFileSync(path.join(repoRoot, 'lib/alpineComponents/inquiries.js'), 'utf8');
+  const review = { id: 'a1-review', open: true, purpose: 'consultation', inquiry_record: 'lead-abc123#3',
+    related_inquiries: ['other-def456'], consultation: { request: 'Review?' } };
+  const owner = { id: 'a1-decision', open: true, inquiry_record: 'lead-abc123' };
+  const host = { esc: String, UserCalls: { ...U, list: async () => [review, owner] } };
+  new Function('window', 'document', 'Alpine', source)(host, doc, { data: (_, create) => { factory = create; } });
+  const view = factory();
+  const lead = { id: 'lead-abc123', status: 'open', calls: [review.id] };
+  const other = { id: 'other-def456', status: 'closed' };
+  view.rows = [lead, other];
+  await view.loadNaming();
+  view.markWaiting();
+  assert.deepEqual(lead.waiting, [owner.id]);
+  assert.deepEqual(other.waiting, []);
+  assert.deepEqual(view.callIdsOf(other), [review.id]);
+  assert.match(view.callsPanel(other), /Requests for comment/);
+  assert.match(view.callsPanel(lead), /tab=comment/);
+});
