@@ -1263,7 +1263,8 @@ function diffApp() {
         hunks++;
         const m = lines[li].match(/@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
         if (!m) throw new Error('Malformed hunk header on line ' + (li + 1));
-        const oldStart = parseInt(m[1], 10) - 1;
+        // With no old lines, the header names the line the insertion follows.
+        const oldStart = parseInt(m[1], 10) - (m[2] === '0' ? 0 : 1);
         if (oldStart < si) throw new Error('Hunks are out of order at line ' + (li + 1));
         while (si < oldStart && si < src.length) out.push(src[si++]);
         li++;

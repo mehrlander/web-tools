@@ -259,6 +259,26 @@ test('a generated patch applies back to the modified text', () => {
   }
 });
 
+test('with no context, a one-sided hunk is numbered as diff -U0 numbers it', () => {
+  // GNU patch and git apply place such a hunk by its number alone, so a number
+  // one too high puts an inserted line one row late without any error.
+  const side = (text) => ({ src: 'text', value: '', name: 'f', content: text, loading: false, error: '' });
+  const cases = [
+    ['a\nb\nc\n', 'a\nb\nnew\nc\n', '@@ -2,0 +3,1 @@'],
+    ['a\nb\nc\n', 'new\na\nb\nc\n', '@@ -0,0 +1,1 @@'],
+    ['a\nb\nc\n', 'a\nc\n', '@@ -2,1 +1,0 @@'],
+    ['a\nb\nc\n', 'b\nc\n', '@@ -1,1 +0,0 @@'],
+  ];
+  for (const [A, B, header] of cases) {
+    app.slots.A = side(A); app.slots.B = side(B);
+    app.rules = []; app.stripHtml = false; app._opsCache = null;
+    app.patchContext = 0;
+    app.genPatch();
+    assert.ok(app.patch.includes(header), `expected ${header} in:\n${app.patch}`);
+    assert.equal(app.applyPatch(A.trimEnd(), app.patch), B.trimEnd());
+  }
+});
+
 test('identical sides produce no patch', () => {
   const same = 'one\ntwo\n';
   app.slots.A.content = same;

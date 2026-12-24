@@ -55,7 +55,7 @@ IDS = "ids.json"
 # The animals a proposition is given, in the order they are given, neighbours
 # unlike each other. Each is told from the rest at the size of a line of text,
 # so of two that look alike, as 🐳 and 🐋 do, one is here. Left
-# out: 🐸, which is Bashō's, and 🪶, which is Petrarch's. No cast member,
+# out: 🐸, which is Bashō's. No cast member,
 # standing session, program, agent or reply convention may use one of these;
 # node/test/proposition-caption.test.mjs checks that.
 ANIMALS = tuple(

@@ -67,7 +67,7 @@ const RECAP = (n, id) => [
   '1. Reply with these parts, in this order, each as short as it can be:',
   '   - **You asked:** the owner\'s last prompt, quoted where it is short and restated in a sentence or two where it is long.',
   '   - **What happened:** what was done and found since that prompt, for a reader who saw none of it. Leave out tool calls, and messages that changed nothing.',
-  '   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the glyph of the closing state that fits. Where the item waits on the owner, the bullet is the question. Link each document the bullet names where it names it. Where pages bear on the question, close the bullet with a walkthrough 👁️‍🗨️ of them. List first any item the owner called a hot ticket, meaning one to carry through without further questions, with the choices made on it.',
+  '   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the glyph of the closing state that fits, then a bold lead of one to three words that names the item\'s topic and ends in a colon. Where the item waits on the owner, the rest of the bullet is the question. Link each document the bullet names where it names it. Where pages bear on the question, close the bullet with a walkthrough 👁️‍🗨️ of them. List first any item the owner called a hot ticket, meaning one to carry through without further questions, with the choices made on it.',
   '2. Before sending it, reread the session\'s last reply. Where that reply used a term, a name or a reference that a reader coming back cold may not place, define it where the recap first uses it. Do not add subjects the last reply did not raise.',
   id ? `3. Arm the next idle prod: call send_later with delay_minutes 55 and exactly this message: «${MSG(id)}».`
     : '3. Arm no further idle prod: the context is small enough that a lapsed prompt cache costs little.',
@@ -83,7 +83,7 @@ const FIRST = (n, id, at, then) => [
 ].join('\n');
 const SECOND = [
   'Idle prod, second of two, and the last. The owner has not written since the first. This turn is automatic.',
-  '1. Write a recap for a reader coming back cold: how the session started and where to pick up. Give each decision that waits on the owner one bullet: the question. Link each document the bullet names where it names it. Close the bullet with a walkthrough 👁️‍🗨️ of the pages that bear on the question, even when that is one page; its intro says what the pages are.',
+  '1. Write a recap for a reader coming back cold: how the session started and where to pick up. Give each decision that waits on the owner one bullet: a bold lead of one to three words that names its topic and ends in a colon, then the question. Link each document the bullet names where it names it. Close the bullet with a walkthrough 👁️‍🗨️ of the pages that bear on the question, even when that is one page; its intro says what the pages are.',
   '2. Close the session out: write a pick-up point wherever one is missing, such as an open pull request\'s guide; unsubscribe from every pull request this session is subscribed to; and arm no further idle prod.',
   '3. Close with the caption and one closing state, and say that this is the second and last idle prod.',
 ].join('\n');
