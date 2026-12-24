@@ -3951,6 +3951,9 @@
   .inset-x-1 {
     inset-inline: var(--spacing);
   }
+  .inset-x-1\.5 {
+    inset-inline: calc(var(--spacing) * 1.5);
+  }
   .inset-x-2 {
     inset-inline: calc(var(--spacing) * 2);
   }
@@ -4144,6 +4147,9 @@
   }
   .top-3\.5 {
     top: calc(var(--spacing) * 3.5);
+  }
+  .top-5 {
+    top: calc(var(--spacing) * 5);
   }
   .top-5\.5 {
     top: calc(var(--spacing) * 5.5);
@@ -6153,9 +6159,6 @@
   .h-\[55\%\] {
     height: 55%;
   }
-  .h-\[60px\] {
-    height: 60px;
-  }
   .h-\[60vh\] {
     height: 60vh;
   }
@@ -6164,6 +6167,9 @@
   }
   .h-\[70\%\] {
     height: 70%;
+  }
+  .h-\[78px\] {
+    height: 78px;
   }
   .h-\[80vh\] {
     height: 80vh;
@@ -9327,6 +9333,12 @@
     background-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab,var(--color-base-content) 30%,var(--color-base-100));
+    }
+  }
+  .bg-\[color-mix\(in_oklab\,var\(--color-base-content\)_65\%\,var\(--color-base-100\)\)\] {
+    background-color: var(--color-base-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab,var(--color-base-content) 65%,var(--color-base-100));
     }
   }
   .bg-\[color-mix\(in_oklab\,var\(--color-error\)_20\%\,transparent\)\] {

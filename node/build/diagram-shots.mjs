@@ -93,6 +93,7 @@ const RECIPES = {
   'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
   // A phone-width window: a compact form is as wide as its tiles, not its pane.
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
+  'session-wait': { query: 'view=map&tab=session-processing', width: 400, act: tap('[data-at="session-processing-face"] button:last-of-type') },
   'session-path': { query: 'view=map&tab=session-processing', width: 400 },
   // The estate's repositories come from the config cache, a live read.
   'map-reach-compact': { width: 400, live: true },

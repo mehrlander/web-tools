@@ -1064,17 +1064,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 249,
-   "bytes": 15605,
+   "lines": 264,
+   "bytes": 16946,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 16032,
-     "gz": 5654
+     "raw": 17422,
+     "gz": 6121
     },
     "lib": {
-     "raw": 16032,
-     "gz": 5654
+     "raw": 17422,
+     "gz": 6121
     }
    }
   },
@@ -4457,17 +4457,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 680,
-   "bytes": 59687,
+   "lines": 710,
+   "bytes": 63348,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 61019,
-     "gz": 17436
+     "raw": 64754,
+     "gz": 18444
     },
     "lib": {
-     "raw": 61019,
-     "gz": 17436
+     "raw": 64754,
+     "gz": 18444
     }
    }
   },
@@ -7286,8 +7286,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 187,
-   "bytes": 12265,
+   "lines": 188,
+   "bytes": 12410,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },

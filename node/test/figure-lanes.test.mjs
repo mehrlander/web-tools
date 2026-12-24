@@ -162,7 +162,7 @@ test('flowHtml: material and conditions on the arrows, links across lanes', () =
 
 // Two sources into the record, which three lanes read; a correction feeds the
 // first of them, that one feeds a fourth, and a fifth has no edge.
-const PACES = { topics: { pace: 'each minute', slow: 'A long session waits' }, threads: { pace: 'by hand', slow: 'No schedule' } };
+const PACES = { topics: { pace: 'each minute', slow: 'A long session waits', wait: '7 about 7 min|153 a long session' }, threads: { pace: 'by hand', slow: 'No schedule', starts: 'hand' }, cache: { wait: '60 up to <1 h>' } };
 const WIDE = [
   { id: 'a', stage: 'sources', kind: 'lane', order: '1', label: 'Cloud', starts: 'stop', when: 'each Stop hook', agents: 'Claude' },
   { id: 'a-step', stage: 'sources', kind: 'step', lane: 'a', call: 'script', label: 'record.py' },
@@ -204,6 +204,20 @@ test('pathHtml: a mark per lane, its pace and its slow link in words, the way to
   assert.equal(lit(html), 0);
   assert.ok(lit(L.pathHtml(m, { lit: 'threads' })) > 0);
   assert.match(L.pathHtml(m, { sel: 'cache' }), /data-node="cache"[^>]*aria-selected="true"/);
+});
+
+test('waitHtml: a bar per wait on one axis, longer for a longer wait, open for a result made by hand', () => {
+  const m = L.flow(WIDE, WIDE_EDGES, STAGES), html = L.waitHtml(m, { sel: 'cache' });
+  assert.match(html, /data-diagram="session-wait"/);
+  assert.deepEqual([...html.matchAll(/data-node="([^"]+)"/g)].map(x => x[1]), ['topics', 'topics', 'threads', 'cache'], 'a lane without a wait has no bar');
+  const width = [...html.matchAll(/style="left:([\d.]+)px;width:([\d.]+)px"/g)].map(x => [+x[1], +x[2]]);
+  assert.ok(width[0][1] < width[3][1] && width[3][1] < width[1][1], '7 min, an hour, 153 min');
+  assert.ok(Math.abs(width[2][0] - width[0][0] - width[0][1]) < 0.2, 'the open bar starts where the topics end');
+  assert.match(html, /border-dashed[^>]*>until someone starts it</);
+  assert.match(html, /up to &lt;1 h&gt;/);
+  assert.match(html, /data-node="cache"[^>]*aria-selected="true"/);
+  const bare = WIDE.map(({ wait, starts, ...r }) => r);
+  assert.equal(L.waitHtml(L.flow(bare, WIDE_EDGES, STAGES)), '', 'no wait in the rows, no drawing');
 });
 
 test('flowDetail: a lane card with scripts as links, its arrows and its evidence', () => {
