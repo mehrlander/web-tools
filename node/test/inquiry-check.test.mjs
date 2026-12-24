@@ -122,6 +122,18 @@ test('state lists each draft record with its program and the age of its last log
   assert.match(text, /mine-aaaaaa\n  program: lead; last log entry 2026-11-28, 4 days ago/);
 });
 
+test('state lists each seed apart, and neither queue nor pending reads one', () => {
+  const root = fixture();
+  writeFileSync(path.join(root, 'inquiries', 'idea-dddddd.md'), record('idea-dddddd', 'seed', 'lead', '2026-11-30'));
+  const out = JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-02'));
+  assert.deepEqual(out.seeds.map((r) => [r.id, r.age]), [['idea-dddddd', 2]]);
+  assert.deepEqual(out.drafts.map((r) => r.id), ['mine-aaaaaa', 'other-bbbbbb']);
+  assert.ok(!('idea-dddddd' in out.problems), 'a seed is not checked as an open record');
+  assert.match(at(root, 'state', '--offline', '--today', '2026-12-02'), /1 seed, ideas not yet inquiries\nidea-dddddd: Question idea-dddddd\n/);
+  assert.doesNotMatch(at(root, 'queue') + at(root, 'pending', 'session_01Lead'), /idea-dddddd/);
+  assert.match(at(root, 'related', 'idea'), /idea-dddddd  \[seed\]/, 'and a session opening a record finds it');
+});
+
 test('pending names the drafts its program keeps and the open records whose Next: names it, under either id prefix', () => {
   const root = fixture();
   for (const sid of ['session_01Lead', 'cse_01Lead', '01Lead']) {
