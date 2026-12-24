@@ -143,6 +143,33 @@ def same_target(rel, releases, rid):
     return out
 
 
+def touching(r, o):
+    """The edits of hold `r` that touch text hold `o` also edits, as pairs of
+    edit numbers (r's, o's); [(0, 0)] where either is a new document. Two
+    edits touch when they share a line, or one's line lies inside the
+    other's: each would then stop finding its text once the other lands. A
+    line with no letter or digit (a rule, a fence) is no evidence. A list
+    entry's edit is its entry."""
+    if r.get("new") or o.get("new"):
+        return [(0, 0)]
+    whole = lambda h: str(h.get("file") or "").partition("#")[2]
+
+    def lines(h, e):
+        f = e.get("from")
+        if not isinstance(f, str):
+            return {("item", e.get("item") or whole(h))}
+        return {" ".join(x.split()) for x in f.splitlines() if re.search(r"\w", x)}
+
+    def meet(a, b):
+        if a & b:
+            return True
+        return any(isinstance(x, str) and isinstance(y, str) and min(len(x), len(y)) >= 12 and (x in y or y in x)
+                   for x in a for y in b)
+    A = [lines(r, e) for e in r.get("edits") or []]
+    B = [lines(o, e) for e in o.get("edits") or []]
+    return [(i, j) for i, a in enumerate(A, 1) for j, b in enumerate(B, 1) if meet(a, b)]
+
+
 def repo_info(file_path):
     """Resolve `(repo_root, owner/repo, rel_path)` for a checkout file."""
     p = Path(file_path).resolve()
@@ -1027,9 +1054,17 @@ def cmd_hold(argv, store_dir):
         closing[store.at(old_id)] = json.dumps(old_obj, indent=2, ensure_ascii=False) + "\n"
 
     held = [i for i in same_target(r, existing, rid) if i not in replaces]
-    if held:
+    # Several holds may stand on one document while their edits touch
+    # different text (owner, 2026-12-23, inquiry matters-gz4meg).
+    clash = {i: p for i in held if (p := touching(r, json.loads(existing[i])))}
+    if clash:
         t = target_key(r)
-        sys.exit(f"doc-hold: {', '.join(held)} already holds {t[0]}:{t[2]}; pass --replaces {','.join(held)}")
+        what = lambda p: ("" if p == [(0, 0)] else " (edit " + "; edit ".join(f"{a} here, {b} there" for a, b in p) + ")")
+        sys.exit(f"doc-hold: {', '.join(i + what(p) for i, p in clash.items())} already holds {t[0]}:{t[2]} text this "
+                 f"one edits; pass --replaces {','.join(clash)}, carrying its other edits, or leave that text alone")
+    if held:
+        print(f"note: also held on {target_key(r)[2]}, on other text: {', '.join(held)}. Check that the wording agrees",
+              file=sys.stderr)
 
     links, adds = private_link_change(r)
     if links > 0:

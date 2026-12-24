@@ -66,9 +66,9 @@ kinds of traffic:
   API's response.
   Identity endpoints (`/user`, `/user/repos`) are not impersonated; "who am I"
   has no local answer. Other repos' API calls pass through to the network and
-  fail on the sandbox's spent anonymous quota. In the app shell a rate-limit
-  403 replaces the view with the "GitHub token needed" screen, so a check
-  that times out waiting for its view has usually met that screen.
+  fail on the sandbox's spent anonymous quota. In the Web Tools app a rate-limit
+  403 replaces the view with the "GitHub token needed" screen. A check that
+  times out waiting for its view has usually met that screen.
 - **Third-party libs** (Tailwind / daisyUI / Phosphor / Alpine, jsDelivr +
   unpkg) → npm-vendored copies under `node_modules`. The portable, repo-agnostic
   write-up of this vendor-and-intercept technique (with a standalone Playwright
@@ -127,8 +127,8 @@ npm run shot -- pages/repo-atlas.html --query "repo=mehrlander/web-tools"
   stylesheet.
 - If you're tempted to skip shot and open the live URL instead: GitHub
   **Pages serves `main`**. `?use=<ref>` swaps which ref a page's *loaded
-  code* comes from, not the HTML shell, so a brand-new page has no live Pages
-  URL until it merges. For branch HTML on a live origin, use toss-render's
+  code* comes from; the page file still comes from `main`. A brand-new page has
+  no live Pages URL until it merges. For branch HTML on a live origin, use toss-render's
   `#gh=` address mode or the FAB's Render tab.
 
 ### Measuring horizontal overflow, not looking for it
