@@ -79,7 +79,7 @@
     <div class="flex flex-col gap-3 pt-3">
 
       <div class="px-3 flex flex-wrap gap-2" data-actions>
-        <a :href="copyHref" :target="framed ? '_blank' : '_self'" rel="noopener" class="btn btn-primary btn-sm"><i class="ph ph-clipboard-text"></i>1 · Copy the cards</a>
+        <a :href="copyHref" :target="framed ? '_blank' : '_self'" rel="noopener" class="btn btn-primary btn-sm"><i class="ph ph-copy"></i>1 · Copy the cards</a>
         <a :href="openHref" :target="framed ? '_blank' : '_self'" rel="noopener" class="btn btn-sm"><i class="ph ph-pencil-simple"></i><span x-text="'2 · Open ' + body.name"></span></a>
         <a x-show="body.expect" :href="exportHref" :target="framed ? '_blank' : '_self'" rel="noopener" class="btn btn-sm"><i class="ph ph-check-circle"></i>3 · Export to check</a>
       </div>
