@@ -7320,8 +7320,8 @@
    "path": ".github/workflows/test.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 269,
-   "bytes": 13850,
+   "lines": 278,
+   "bytes": 14257,
    "tests": 5,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
