@@ -39,11 +39,14 @@ Each hold is a file `<session>-<slug>.json` on web-tools-private's `main`, where
 - **New documents:** Set `"new": true` with `"content"` holding the full text and omit `edits` and `base_blob_sha`.
 - **`edits`, `needs`, `matters`, and `review`:** Follow the structure [`user-call.md`](user-call.md#needs-and-matters) gives these fields. An edit's `needs` names what the edit cannot land without. A matter groups edits the owner can approve ahead of the rest.
 - **`about`:** Optional, one line of at most 200 characters naming what the hold is about. `--about` on `draft` or `hold` sets it. Each commit that writes the hold ends with an `About:` trailer that quotes it.
-- **`status` and `closed`:** An active hold has `"status": "held"`. One hold per `owner/repo:path` at a time unless `--replaces <id>` replaces an earlier hold atomically. Closing records `"status": "released"` or `"closed"` with `"closed": {"decision", "note", "at"}`.
+- **`status` and `closed`:** An active hold has `"status": "held"`. Closing records `"status": "released"` or `"closed"` with `"closed": {"decision", "note", "at"}`.
+- **Several holds on one document:** One `owner/repo:path` can have several holds when their edits touch different text. When a new hold edits the same text as an earlier hold, copy the earlier hold's other edits into the new hold. Then run `doc-hold.py hold --replaces <id>` with the earlier hold's id. The command writes the new hold and closes the earlier hold.
 
 ## Decisions
 
 Each owner action appends one JSON line to the hold's decisions log. A line has `answer` or `decision`, `decisions` per edit, `note`, `at`, `file`, and optional `patch` or `apply`. Its per-edit verdicts (`confirmed`, `amended`, `discarded`, `open`) are those of [`user-call.md`](user-call.md#answers). Sessions apply confirmed and amended edits onto `main` with [`doc-hold.py`](../../skills/documentation/doc-hold.py) `apply <id>` and commit with a `Doc-change-approved:` trailer.
+
+When the owner approved a hold in chat, run `doc-hold.py apply <hold id> --owner-words "<owner's words>" --said "<session or chat>, <UTC time>"`. That command writes every edit in the hold and prints a `Doc-change-approved:` trailer that quotes the owner's words. Commit with that trailer.
 
 ## Grants
 
@@ -72,7 +75,7 @@ A grant (`doc-hold-grant/1`) records the owner's authorization for one assistant
 
 `doc-hold.py decide` appends the delegate's decision to `<hold id>.decisions.jsonl` as a line with `answer`, `decision` (`released` or `discarded`), `by` (the delegate), `grant` (the grant id), `note`, `at`, and `file`.
 
-`doc-hold.py apply <hold id>` reads the decisions log from the last line back. It acts on the first line of either of two kinds. A Docs view line has an `answer` and no `by` or `decision` field. A grant line has a `grant` field. For a grant line, `apply` stops unless all of these are true:
+`doc-hold.py apply <hold id>` reads the decisions log from the last line back. It acts on the first line of either of two kinds. A Docs view line has an `answer` and no `decision` field. Its `by` is the owner's GitHub login. A grant line has a `grant` field. For a grant line, `apply` stops unless all of these are true:
 
 - the grant's `holds` lists the hold;
 - the grant's `to` equals the line's `by`;
