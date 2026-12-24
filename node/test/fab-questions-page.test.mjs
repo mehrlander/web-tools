@@ -68,8 +68,8 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     d.openFloor('questions');
     await tick(3); await new Promise(r => setTimeout(r, 30));
     assert.equal(reads, 1, 'read on opening: ' + tab(host).floorQuestionsError);
-    assert.ok(window.FabParts.floorViews.some(v => v.key === 'questions' && v.label === 'Questions'), 'a floor view');
-    const page = host.querySelector('[data-fab-floor-page="questions"]');
+    assert.equal(d.floorShown, 'questions', 'a list of the Prompts tab');
+    const page = host.querySelector('[data-fab-floor-list="questions"]');
     const rows = [...page.querySelectorAll('[data-fab-question]')];
     assert.deepEqual(rows.map(r => r.dataset.fabQuestion), ['q-new', 'r-sub', 'q-old'], 'newest first, a repeat as one row, a blank question dropped');
     const link = rows[0].querySelector('[data-fab-question-link]');
