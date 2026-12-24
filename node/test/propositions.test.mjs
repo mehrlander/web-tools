@@ -476,7 +476,7 @@ test('the kits give each proposition as a matter and holds, beside the closed ol
   assert.deepEqual(rs.map((r) => r.id).sort(), ['1-1', '1-2', '2-1', 'cccc3333-done']);
   const r = rs.find((x) => x.id === '2-1');
   assert.deepEqual([r.proposition, r._path, r.open, r.undecided], [{ n: 2, title: 'm-two-bbbbbb', document: 1, draft: 1 }, 'propositions/2.json', false, [2]]);
-  assert.equal(window.DocReleases.href(r), 'https://mehrlander.github.io/web-tools/app/?view=docs&item=2-1');
+  assert.equal(window.DocReleases.href(r), 'https://mehrlander.github.io/web-tools/app/?view=props&item=2-1');
   assert.deepEqual([window.DocReleases.canon('bbbb2222-new'), window.DocReleases.canon('aaaa1111-guide'), window.DocReleases.canon('2'), window.DocReleases.canon('cccc3333-done')],
     ['1-2', '1-1', '2-1', 'cccc3333-done']);
   assert.equal(window.Matters.canon('m-two-bbbbbb'), '2');

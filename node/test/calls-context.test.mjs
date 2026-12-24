@@ -1,4 +1,4 @@
-// Calls keep their selected kind when grouped, while Docs keeps its own
+// Calls keep their selected kind when grouped, while Props keeps its own
 // documentation items and global inquiry joins see both. Context derives from current
 // inquiry records and canonical programs, independently of read order.
 import test from 'node:test';
@@ -19,7 +19,7 @@ function fixture() {
     vm.runInNewContext(source(p), ctx);
   const data = factory();
   data.$nextTick = () => {};
-  return { window, data, docs: factory({ mode: 'docs' }), U: window.UserCalls };
+  return { window, data, docs: factory({ mode: 'props' }), U: window.UserCalls };
 }
 const programs = [{ name: 'content', label: 'Content', emoji: 'C' }, { name: 'sessions', label: 'Sessions' }];
 const RID = 'calls-shape-abc123';
@@ -48,7 +48,7 @@ test('grouping preserves kind, session, selection and global documentation joins
     ...Array.from({ length: 18 }, (_, i) => ({ id: 'decision-' + i, kind: 'decision', open: true, inquiry_record: RID, session: i ? 'other' : 'mine' })),
     ...Array.from({ length: 3 }, (_, i) => ({ id: 'pick-' + i, kind: 'pick', open: true, program: 'content' })),
   ];
-  // The Docs view's items are doc releases, which DocReleases labels kind
+  // Props' items are doc releases, which DocReleases labels kind
   // documentation; the Calls view reads user calls, which hold none.
   const releases = Array.from({ length: 38 }, (_, i) => ({ id: 'doc-' + i, kind: 'documentation', open: true, inquiry_record: RID, file: 'a/b@docs:x.md' }));
   const calls = [...userCalls, ...releases];
@@ -59,7 +59,7 @@ test('grouping preserves kind, session, selection and global documentation joins
   assert.equal(data.rows.length, 18);
   assert.equal(data.picked.inquiry, 'decision-0');
   assert.equal(window.__app.waitingCount, 21);
-  assert.equal(window.__app.docsCount, 38);
+  assert.equal(window.__app.propsCount, 38);
   data.tab = 'other'; data.ensurePick();
   assert.equal(data.inquiryCalls.length, 3);
   assert.equal(data.rows.length, 3);

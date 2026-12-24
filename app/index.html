@@ -2324,26 +2324,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
-    <!-- The Calls view (once Waiting): the open user calls but documentation
-         ones, one tab per kind (lib/alpineComponents/waiting.js,
-         lib/kits/user-calls.js). Lazy-mounted like Tending. The pane does not
-         scroll: the view is two containers that split its height, a list
-         beside or over a strip of detail cards, and each scrolls inside itself. -->
-    <div x-show="view==='calls'" data-pane="calls" class="h-full overflow-hidden">
-      <div class="h-full px-4 py-3 lg:p-6">
-        <template x-if="waitingSeen">
-          <div x-data="waiting()" class="h-full"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Docs view: every document in one list, the Calls view's
          component in its docs mode, waiting({ mode: 'docs' }): the documents
-         (docs-held.js), held ones with their change facts, beside the
-         selected one, a held Markdown document with its edits and Approve,
-         any other read only. Held is a filter in the list's toolbar, on by
-         default while anything is held, in place of the Held and Documents
-         tabs (owner, 2026-12-06). It does not scroll, as Calls does not.
+         as main holds them (docs-held.js), beside the selected one, read
+         only. The held edits are Activity's Props tab since 2026-12-24
+         (owner); a document with one carries a mark that opens it there.
+         It does not scroll, as Calls does not.
          Above it, one row of small pills: Documents, the list, and the
          sections that were the Map's Docs group until 2026-12-08 (inquiry
          doc-release-u24wev, phase 3), each drawn by the Map component pinned
@@ -2708,6 +2694,19 @@ const DOCS_LEAD = ['zoning'];
 // lists/invocations.json) since 2026-12-14, lists drawn by contextList()
 // (lib/alpineComponents/context-lists.js), the selected row as `item`.
 const DOCS_OWN = ['default', 'sources', 'invocations'];
+// The held edits left the Docs view for Activity's Props on 2026-12-24
+// (owner). An address of the Docs view that names one opens there: a hold's
+// id, a matter, a session, the Held tab, or a grouping only held rows have.
+const HELD_GROUPS = ['matter', 'held', 'branch', 'direction', 'size', 'verdict'];
+const propsRedirect = (p) => {
+  if (!['docs', 'context'].includes(p.get('view'))) return;
+  const tab = p.get('tab') || '', item = p.get('item') || p.get('call') || '';
+  if (tab && !['held', 'documents'].includes(tab)) return;
+  const held = tab === 'held' || (item && !item.startsWith('doc:')) || p.get('matter') || p.get('session')
+    || (p.get('group') || '').split(',').some((g) => HELD_GROUPS.includes(g));
+  p.delete('held');
+  if (held) { p.set('view', 'props'); if (tab) p.delete('tab'); }
+};
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other', 'you', 'comment'];
@@ -3140,12 +3139,19 @@ function app(){ searchViewRedirect(); return {
   docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS, docsLead: DOCS_LEAD,
   docsSectionTab(k){ return window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' }; },
   docsDefaultSeen: false, docsDefaultItem: '',
-  docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
-  docsSession: '', docsGroup: '', docsMatter: '',
-  // The Docs list's filter picks in the address form (docs-held.js): held
-  // ('' the default, all, unheld), in (a repo), watch (a program) and author.
-  docsPicks: { held: '', in: '', watch: '', author: '' },
-  docsCount: 0,   // held documents; the Docs entry's badge
+  docsCall: recordOf(new URLSearchParams(location.search), 'docs', ''),
+  docsGroup: '',
+  // The Docs list's filter picks in the address form (docs-held.js): in (a
+  // repo), watch (a program) and author.
+  docsPicks: { in: '', watch: '', author: '' },
+  // Props, Activity's tab of the propositions (?view=props): the held edits
+  // by proposition, its selection, session filter, grouping, the proposition
+  // to bring into view and its filter picks, as the Docs list keeps its own.
+  propsSeen: false,
+  propsCall: recordOf(new URLSearchParams(location.search), 'props', ''),
+  propsSession: '', propsGroup: '', propsMatter: '',
+  propsPicks: { in: '', watch: '', author: '' },
+  propsCount: 0,   // held documents, once the tab has read them; its count
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map
@@ -7027,13 +7033,11 @@ function app(){ searchViewRedirect(); return {
         if (this.waitingTab && this.waitingTab !== CALLS_TABS[0]) p.set('tab', this.waitingTab);
         if (this.waitingSession) p.set('session', this.waitingSession);
       } },
-    // Docs: documentation in two tabs (`tab`, DOCS_TABS). Held, the default,
-    // is the documentation calls with the selected one's form, its call in
-    // view as `item`, `session` and the Docs list's `group`; Documents is the
-    // documents inventory, its marked document as `doc`. A section from the
-    // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
-    // keys (MAP_CTX_TAB), and stamps nothing of the list's. Default
-    // (DOCS_OWN) is `tab` with its selected part as `item`.
+    // Docs: the documents main holds, the marked one as `item`, with the
+    // list's `group` and filter picks. A section from the Map's old Docs
+    // group (DOCS_SECTIONS) is `tab` with its own sub-address keys
+    // (MAP_CTX_TAB), and stamps nothing of the list's. Default (DOCS_OWN) is
+    // `tab` with its selected part as `item`.
     { key: 'docs', addr: 'context',
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
@@ -7043,8 +7047,8 @@ function app(){ searchViewRedirect(); return {
           return went;
         }
         if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
-        this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
-                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
+        this.goDocs(u.tab || '', { item: u.item || '', doc: u.doc || '', group: u.group || '',
+                                   picks: { in: u.in, watch: u.watch, author: u.author || '' } });
       },
       stamp(p){
         if (DOCS_SECTIONS.includes(this.docsTab)) {
@@ -7059,10 +7063,22 @@ function app(){ searchViewRedirect(); return {
           return;
         }
         if (this.docsGroup) p.set('group', this.docsGroup);
-        if (this.docsMatter) p.set('matter', this.docsMatter);
         if (this.docsCall) p.set('item', this.docsCall);
-        if (this.docsSession) p.set('session', this.docsSession);
-        for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+        for (const k of ['in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+      } },
+    // Props: the propositions' held edits, an Activity tab. `item` the
+    // selected hold or held document, `matter` the proposition brought into
+    // view, `session` the session whose holds alone it lists, and the list's
+    // `group` and filter picks. propsRedirect sends the held addresses the
+    // Docs view answered until 2026-12-24 here.
+    { key: 'props', open(u){ this.goProps({ item: u.item || u.call || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
+                                   picks: { in: u.in, watch: u.watch, author: u.author || '' } }); },
+      stamp(p){
+        if (this.propsGroup) p.set('group', this.propsGroup);
+        if (this.propsMatter) p.set('matter', this.propsMatter);
+        if (this.propsCall) p.set('item', this.propsCall);
+        if (this.propsSession) p.set('session', this.propsSession);
+        for (const k of ['in', 'watch', 'author']) if (this.propsPicks[k]) p.set(k, this.propsPicks[k]);
       } },
     // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -7276,12 +7292,12 @@ function app(){ searchViewRedirect(); return {
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
-    // &group=folder, which only that tab read) opens Held, keeping the call,
+    // &group=folder, which only that tab read) opens Props, keeping the call,
     // session and grouping; a bare ?view=calls opens Decisions. The Map's
     // documents inventory (?view=map&tab=docs) opens Documents, keeping &doc=.
     if (p.get('view') === 'calls') {
       const t = p.get('tab'), g = p.get('group');
-      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
+      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'props'); p.delete('tab'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
@@ -7303,6 +7319,7 @@ function app(){ searchViewRedirect(); return {
     // about). The group's tab, Docs, was ?view=map&tab=growth.
     if (['map', 'docs', 'context'].includes(p.get('view')) && DOCS_ALIAS[p.get('tab')]) p.set('tab', DOCS_ALIAS[p.get('tab')]);
     if (p.get('view') === 'map' && DOCS_SECTIONS.includes(p.get('tab'))) p.set('view', 'docs');
+    propsRedirect(p);
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -7759,7 +7776,7 @@ function app(){ searchViewRedirect(); return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'research', 'token-usage'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7768,14 +7785,14 @@ function app(){ searchViewRedirect(); return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'inquiries' || this.view === 'research' || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
+  get listsFill(){ return ['lists', 'inquiries', 'props', 'calls', 'research'].includes(this.view) || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories". Every estate-group route in
   // docs/app-routes.csv must pass this test, or its sidebar falls back to the
   // loaded repo's navigation (Calls and Docs did until 2026-12-11);
   // node/test/app-routes.test.mjs holds the two together.
-  get estateCtx(){ return this.isEstate || this.view === 'calls' || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries' || this.view === 'code'; },
+  get estateCtx(){ return this.isEstate || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries' || this.view === 'code'; },
   // Whether the pinned desktop sidebar has anything to show: always in a repo
   // (its views / pins / recents), and in the estate whenever it has repo-sourced
   // content — the Repos index or the app views (News). Both are token-gated, so
@@ -7842,21 +7859,16 @@ function app(){ searchViewRedirect(); return {
       // first chip is a target a reader has to learn twice.
       // State left on 2026-12-24 for a tab of This browser (inquiry
       // activity-scope-51a6xp, question 1), which no header button lights.
-      { view: 'inquiries', views: ['inquiries', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'tending'],
-        icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
-      // Calls: the owner's queue of user calls. Standing with a token; the
-      // badge is the open user calls.
-      ...(this.hasToken() || this.waitingCount || this.view === 'calls'
-        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting(undefined, undefined, '') }]
-        : []),
-      // Docs: documentation, the edits held for sign-off and the documents
-      // inventory. Standing, since Documents reads the hub without a token;
-      // the badge is the held documents.
+      { view: 'inquiries', views: ['inquiries', 'props', 'calls', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'tending'],
+        icon: 'ph-pulse',    label: 'Activity', badge: this.waitingCount, go: () => this.goInquiries() },
+      // Docs: documentation as main holds it. Standing, since Documents reads
+      // the hub without a token. Calls, a stop here until 2026-12-24, and the
+      // held edits are tabs of Activity (owner), whose badge is the open calls.
       // Context since 2026-12-14 (owner and the Code standing session): what
       // reaches the model, documents first, then the default skill, the
       // context sources, the invocations and the old Docs sections. The
       // address is ?view=context; ?view=docs still opens it (parseUrl).
-      { view: 'docs', icon: 'ph-books', label: 'Context', badge: this.docsCount, go: () => this.goDocs() },
+      { view: 'docs', icon: 'ph-books', label: 'Context', go: () => this.goDocs() },
       // Code beside Context and Content (owner, 2026-12-15): the three kinds of
       // material side by side, with Map last.
       { view: 'code', icon: 'ph-tree-structure', label: 'Code', go: () => this.goCode() },
@@ -8086,8 +8098,8 @@ function app(){ searchViewRedirect(); return {
   // this browser).
   goWaiting(call, tab, session, group){
     if (call) this.waitingCall = call;
-    // Calls' old Docs tab is the Docs view's Held tab.
-    if (tab === 'docs') return this.goDocs('held', { item: call || '', session, group });
+    // Calls' old Docs tab is Activity's Props.
+    if (tab === 'docs') return this.goProps({ item: call || '', session, group });
     if (tab !== undefined) this.waitingTab = CALLS_TABS.includes(tab) ? tab : CALLS_TABS[0];
     if (session !== undefined) {
       this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
@@ -8099,24 +8111,20 @@ function app(){ searchViewRedirect(); return {
       this.waitingGroup = /^[a-z]+(,[a-z]+)?$/.test(group) ? group : '';
       document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
     }
-    this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
+    this.estateSeen = true; this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
-  // The Docs view (?view=docs), one list. tab, from an address before
-  // 2026-12-06, is read as a Held pick: documents shows every document, held
-  // the default. opts.picks ({ held, in, watch }, the address form) sets the
-  // list's filters. opts.item is a documentation call, or a document as
-  // doc:owner/repo:path, to select (and no longer Calls' to open); opts.doc,
-  // the Documents tab's key, a hub path or owner/repo:path, selects that
-  // document. opts.session (a short session id, '' for none) and opts.group
-  // (the Docs list's grouping) as goWaiting takes them; opts.matter, a
-  // matter's id, brings that matter's group into view.
+  // The Docs view (?view=docs), one list of the documents main holds.
+  // opts.item is a document as doc:owner/repo:path; opts.doc, a hub path or
+  // owner/repo:path, selects that document. opts.picks ({ in, watch, author },
+  // the address form) sets the list's filters and opts.group its grouping.
   //
   // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
   // Docs group, moved 2026-12-08), a tab in DOCS_OWN opens its own pane
   // with opts.item as its selection, and any other tab given opens the list;
-  // no tab, as the nav's call, keeps the section or list in view.
+  // no tab, as the nav's call, keeps the section or list in view. What names
+  // a held edit (tab 'held', a hold's id, a matter) opens Props instead.
   goDocs(tab, opts = {}){
     tab = docsKey(tab);
     if (DOCS_SECTIONS.includes(tab)) {
@@ -8132,40 +8140,52 @@ function app(){ searchViewRedirect(); return {
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
       return;
     }
+    if (tab === 'held' || opts.matter || (opts.item && !String(opts.item).startsWith('doc:'))) return this.goProps(opts);
     if (tab !== undefined) this.docsTab = '';
-    const picks = { ...this.docsPicks };
-    if (tab === 'documents') picks.held = 'all';
-    else if (tab === 'held') picks.held = '';
-    if (opts.picks) {
-      const h = opts.picks.held;
-      if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
-      if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
-      if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
-      if (opts.picks.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(opts.picks.author) ? opts.picks.author : '';
-    }
+    this.setListPicks('docs', opts.picks);
     const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
-    if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
-    if (JSON.stringify(picks) !== JSON.stringify(this.docsPicks)) {
-      this.docsPicks = picks;
-      document.dispatchEvent(new CustomEvent('web-tools:docs-picks', { detail: picks }));
-    }
-    if (opts.item) { this.docsCall = opts.item; if (this.waitingCall === opts.item) this.waitingCall = ''; }
-    if (opts.session !== undefined) {
-      this.docsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
-      document.dispatchEvent(new CustomEvent('web-tools:docs-session', { detail: { session: this.docsSession } }));
-    }
-    if (opts.group !== undefined) {
-      this.docsGroup = /^[a-z]+(,[a-z]+)?$/.test(opts.group) && opts.group !== 'inquiry' ? opts.group : '';
-      document.dispatchEvent(new CustomEvent('web-tools:docs-group', { detail: { group: this.docsGroup } }));
-    }
-    // A matter (matters/<id>.json in the registry) whose group the list
-    // brings into view; '' for none.
-    if (opts.matter !== undefined) {
-      this.docsMatter = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.matter) ? opts.matter : '';
-      if (this.docsMatter) document.dispatchEvent(new CustomEvent('web-tools:docs-matter', { detail: { matter: this.docsMatter } }));
-    }
+    const item = opts.item || (doc ? 'doc:' + doc : '');
+    if (item) this.docsCall = item;
+    if (opts.group !== undefined) this.setListGroup('docs', opts.group);
     this.docsSeen = true; this.view = 'docs'; this.syncUrl();
-    if (opts.item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: opts.item } }));
+    if (item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: item } }));
+  },
+  // Props (?view=props), Activity's tab of the propositions: every held edit,
+  // by the proposition that made it. opts.item is a hold's id or a held
+  // document as doc:owner/repo:path, to select (and no longer Calls' to
+  // open); opts.session (a short session id, '' for none) keeps that
+  // session's holds alone; opts.matter, a proposition's id, brings its group
+  // into view; opts.picks and opts.group as goDocs takes them.
+  goProps(opts = {}){
+    this.setListPicks('props', opts.picks);
+    if (opts.item) { this.propsCall = opts.item; if (this.waitingCall === opts.item) this.waitingCall = ''; }
+    if (opts.session !== undefined) {
+      this.propsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
+      document.dispatchEvent(new CustomEvent('web-tools:props-session', { detail: { session: this.propsSession } }));
+    }
+    if (opts.group !== undefined) this.setListGroup('props', opts.group);
+    if (opts.matter !== undefined) {
+      this.propsMatter = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.matter) ? opts.matter : '';
+      if (this.propsMatter) document.dispatchEvent(new CustomEvent('web-tools:props-matter', { detail: { matter: this.propsMatter } }));
+    }
+    this.estateSeen = true; this.propsSeen = true; this.view = 'props'; this.syncUrl();
+    if (opts.item) document.dispatchEvent(new CustomEvent('web-tools:props-call', { detail: { id: opts.item } }));
+  },
+  // The filter picks and the grouping of the two document lists, `list` being
+  // docs or props, announced to the list where they change.
+  setListPicks(list, given){
+    if (!given) return;
+    const key = list + 'Picks', picks = { ...this[key] };
+    if (given.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(given.in) ? given.in : '';
+    if (given.watch !== undefined) picks.watch = String(given.watch || '');
+    if (given.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(given.author) ? given.author : '';
+    if (JSON.stringify(picks) === JSON.stringify(this[key])) return;
+    this[key] = picks;
+    document.dispatchEvent(new CustomEvent('web-tools:' + list + '-picks', { detail: picks }));
+  },
+  setListGroup(list, group){
+    this[list + 'Group'] = /^[a-z]+(,[a-z]+)?$/.test(group || '') && group !== 'inquiry' ? group : '';
+    document.dispatchEvent(new CustomEvent('web-tools:' + list + '-group', { detail: { group: this[list + 'Group'] } }));
   },
   goInquiries(opts = {}){
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';

@@ -85,7 +85,7 @@
     if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
     const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
     const to = new URL('../app/', location.href);
-    to.search = new URLSearchParams({ view: 'docs', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
+    to.search = new URLSearchParams({ view: 'props', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
     location.replace(to.href);
   })();
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
