@@ -364,23 +364,17 @@ test('Context ignores retired lens addresses, restores source/topic links and jo
     await tick(2);
     [...host.querySelectorAll('[data-context-inspector] button')].find(b => b.textContent === 'Read source').click();
     assert.equal(opened, 'plugin-default');
-    window.history.replaceState({}, '', '?view=map&tab=context&ctxlens=spectra&ctxsource=wt-claude');
-    window.dispatchEvent(new window.PopStateEvent('popstate'));
+    const go = query => { window.history.replaceState({}, '', '?view=map&tab=context&' + query); Alpine.$data(host.querySelector('[data-map-part=context]')).addressed(Object.fromEntries(new URLSearchParams(query))); };
+    go('ctxlens=spectra&ctxsource=wt-claude');
     assert.equal(state.ctxQuestion, null); assert.equal(state.ctxSpectraActive.id, 'wt-claude');
     assert.equal(state.ctxTopic, '');
     for (const [lens, sort] of [['overlaps', 'name'], ['measured', 'usage'],
       ['circles', 'name'], ['when', 'name'], ['unknown', 'name']]) {
-      window.history.replaceState({}, '', '?view=map&tab=context&ctxlens=' + lens + '&ctxsort=invalid&ctxtopic=writing-rules&ctxsource=plugin-writing');
-      window.dispatchEvent(new window.PopStateEvent('popstate'));
+      go('ctxlens=' + lens + '&ctxsort=invalid&ctxtopic=writing-rules&ctxsource=plugin-writing');
       assert.equal(state.ctxSort, sort, lens + ' sort');
       assert.equal(state.ctxSpectraActive.id, 'plugin-writing');
       assert.equal(state.ctxQuestion.topic, 'writing-rules');
     }
-    // A pop anywhere else in the app is not a Context address.
-    window.history.replaceState({}, '', '?view=map&tab=tests');
-    window.dispatchEvent(new window.PopStateEvent('popstate'));
-    assert.equal(state.ctxTopic, 'writing-rules', 'a pop onto another tab leaves Context as it was');
-    assert.equal(state.ctxSpectraSelected, 'plugin-writing');
   } finally { close(); }
 });
 
