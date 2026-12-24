@@ -1083,16 +1083,16 @@
    "layer": "component",
    "family": "alpineComponents/docs-held",
    "lines": 1900,
-   "bytes": 132585,
-   "tests": 5,
+   "bytes": 132609,
+   "tests": 6,
    "bundle": {
     "app": {
-     "raw": 121012,
-     "gz": 36580
+     "raw": 121036,
+     "gz": 36590
     },
     "lib": {
-     "raw": 121012,
-     "gz": 36580
+     "raw": 121036,
+     "gz": 36590
     }
    },
    "reads": [
@@ -8686,8 +8686,8 @@
    "path": "skills/hooks/idle-prod.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 825,
-   "bytes": 40801,
+   "lines": 883,
+   "bytes": 45129,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
