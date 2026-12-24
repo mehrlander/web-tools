@@ -8,7 +8,9 @@ first call after that hour writes the whole context to the cache again, at
 eighty times the read price (docs/environment/container.md, "The prompt
 cache"). A session that wakes itself at 55 minutes keeps the cache warm while a
 call still costs the read price, and tends its own open work; a second wake an
-hour on writes its recap and closes its work out. A call of its own to keep the
+hour on writes its recap and closes its work out. Before either, a wake at ten
+minutes writes an action recap, since by then the owner has likely gone to
+another session and will come back cold. A call of its own to keep the
 timer current would cost a model call on every turn, so the hook asks for the
 move only at a prompt the owner types, sent beside the turn's first other tool
 call, and re-arms a message that still arrives early.
@@ -28,14 +30,18 @@ is read where the session has none under `idle-prod`. What the hook writes, a
 message or a state file, carries the new name.
 
 ARMING. On a prompt the owner typed, in a cloud session, when no idle prod is
-pending and the context is at least FLOOR tokens, the hook asks for the message
-to be sent with a delay of DELAY minutes. A cloud session is one whose
+pending, the hook asks for the message to be sent with a delay of RECAP
+minutes, whatever the context's size: a recap is for the reader, not for the
+cache. A session's first prompt arms nothing, since the transcript shows no
+response yet: a worker or a scheduled session opens on a prompt that reads like
+the owner's, and nobody comes back to it for a recap. A cloud session is one whose
 environment has CLAUDE_CODE_REMOTE=true, the test .claude/hooks/session-start.sh
 makes; send_later is a tool of that session's remote server, so no other
-session is asked. FLOOR is the context size above which
-lib/kits/session-usage.js counts an idle re-load. The owner's prompt is told
-from a wake as session-detail-caption.py tells it, by how the prompt opens, and
-the context is read as context-size-hint.py reads it. The hook asks again at
+session is asked. The owner's prompt is told
+from a wake as session-detail-caption.py tells it, by how the prompt opens. The
+action recap arms the next message, at DELAY minutes, only where the context is
+at least FLOOR tokens, the size above which lib/kits/session-usage.js counts an
+idle re-load, read as context-size-hint.py reads it. The hook asks again at
 each such prompt until an idle prod is pending. The instruction still says to
 ignore it where there is no send_later tool: a cloud session whose remote
 server did not connect has none.
@@ -47,15 +53,17 @@ result gives. An idle prod stays pending until it is read. One that is still
 unread GRACE minutes after its time counts as lost, so that a message the
 scheduler never delivered does not end the practice for the session.
 
-MOVING IT LATER. An idle prod armed at one prompt fires DELAY minutes after it,
-however long the owner then keeps the session busy, so a busy session reads it
-early. At each later prompt the owner types in a cloud session, while an
+MOVING IT. An idle prod armed at one prompt fires at its set time, however long
+the owner then keeps the session busy, so a busy session reads it early. At each later prompt the owner types in a cloud session, while an
 idle prod is pending, its trigger_id is known and its time is still ahead, the
-hook asks for it to be moved to DELAY minutes from the prompt: an
+hook asks for it to be moved to RECAP minutes from the prompt: an
 update_trigger call with that trigger_id and a run_once_at the hook writes,
 sent in the same response as the turn's first other tool call, so that it
 costs no model call of its own. A turn that makes no tool call skips it, and
-its idle prod may then arrive early and be sent again, as below. After an
+its idle prod may then arrive early and be sent again, as below, or late, and
+its recap with it. A turn still answering more than RECAP - RECAP_DUE
+minutes after the prod was armed or moved also reads it early, which costs one
+short turn to send it again. After an
 update_trigger on the pending trigger the hook records the time it now fires: next_run_at or run_once_at in the tool's
 result, or else the run_once_at it was given. A time that names no zone is
 passed over, so a local time is never read as UTC.
@@ -65,10 +73,17 @@ the instructions below. The newest id in the batch is the one judged.
 
     duplicate   The state holds a later id. The turn ends with no text.
     early       The session's last main-conversation response before the wake
-                was under DUE minutes ago, because the owner or an event has
+                was under RECAP_DUE minutes ago where the action recap is
+                still to come, or under DUE minutes ago after it, because the owner or an event has
                 kept the session busy since the message was armed. The message
-                is sent again for the minutes that remain of DELAY, and the
+                is sent again for the minutes that remain, and the
                 reply is one line the hook supplies, saying when it now fires.
+    recap       No action recap has run since the owner last typed, and the last
+                response was at least RECAP_DUE and under DUE minutes ago: the
+                owner's last prompt, what happened since, the terms the last
+                reply left undefined, and a list of action items, then the idle
+                prod DELAY minutes on. Past DUE minutes the recap is skipped and
+                the idle prod is a first or a standing one.
     first       Due, and no idle prod has run since the owner last typed: a look
                 at the session's own open work, acting on what changed, a second
                 idle prod armed, and one line the hook supplies as the reply,
@@ -109,10 +124,11 @@ the last response before it, and a last response found inside those minutes is
 read as that earlier one. Work the same turn does past SLACK counts as a
 response, and a prompt the owner types drops the kept time.
 
-A prompt the owner types also sets the count of idle prods run back to zero. A
+A prompt the owner types also sets the count of idle prods run back to zero and
+makes an action recap due again. A
 message the owner sends mid-turn fires no UserPromptSubmit, so at an idle prod the
-hook reads the transcript from where it ended when the first idle prod ran, and
-a message of the owner's found there sets the count back too.
+hook reads the transcript from where it ended when the action recap or the first
+idle prod ran, and a message of the owner's found there does the same.
 
 HOW A SCHEDULED MESSAGE ARRIVES, read on 2026-11-13 from the session archive
 (web-tools-private, sessions/). The session is woken by a task notification
@@ -130,7 +146,8 @@ THE STATE is one small JSON file per session id under `idle-prod` in the temp
 directory, as session-detail-caption.py keeps its own: `latest`, the id the
 hook last asked for or last saw sent; `pending`, `due` and `trigger`, the
 pending idle prod's time and trigger_id; `ran`, the idle prods run since the owner last typed;
-`mark`, the transcript's length when the first one ran; and `quiet`, the kept
+`recapped`, whether the action recap has run since then;
+`mark`, the transcript's length when the recap or the first one ran; and `quiet`, the kept
 time and the minute it holds until. The state is saved before an instruction
 is printed. Where the state cannot be saved the hook says nothing, and a
 session that reads an idle prod with no instruction after it ends the turn, as
@@ -178,8 +195,10 @@ import re
 import sys
 import time
 
-FLOOR = 150_000  # context tokens below which no idle prod is armed
-DELAY = 55       # minutes from a session's last response to its idle prod
+FLOOR = 150_000  # context tokens below which no idle prod follows the action recap
+RECAP = 10       # minutes from a session's last response to its action recap
+RECAP_DUE = 5    # minutes of idleness from which an idle prod read counts as due for the recap
+DELAY = 55       # minutes from a session's last response, the recap included, to its next idle prod
 DUE = 50         # minutes of idleness from which an idle prod read counts as due
 GRACE = 10       # minutes past its time that an unread idle prod still counts as pending
 SLACK = 5        # minutes a turn told to end at once may take to do so
@@ -216,6 +235,29 @@ EARLY = ("This idle prod is early: the session's last response was {ago} ago. Ca
          "with delay_minutes {d} and exactly this message: \u00ab{msg}\u00bb. Then reply with exactly "
          "this line, below any reply that other work in this turn calls for, with no caption and "
          "no closing state: \u00abIdle prod fired while we were talking; moved to {at}.\u00bb")
+RECAP_TEXT = "\n".join((
+    "Action recap. The session has been idle for {n} minutes, so the owner has likely gone to another "
+    "session and will come back to this one cold. This turn is automatic: the owner has not written. Take no "
+    "other step of work in it.",
+    "1. Reply with these parts, in this order, each as short as it can be:",
+    "   - **You asked:** the owner's last prompt, quoted where it is short and restated in a sentence or two "
+    "where it is long.",
+    "   - **What happened:** what was done and found since that prompt, for a reader who saw none of it. Leave "
+    "out tool calls, and messages that changed nothing.",
+    "   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the "
+    "glyph of the closing state that fits. Where the item waits on the owner, the bullet is the question. Link "
+    "each document the bullet names where it names it. Where pages bear on the question, close the bullet with a "
+    "walkthrough \U0001f441\ufe0f\u200d\U0001f5e8\ufe0f of them. List first any item the owner called a hot "
+    "ticket, meaning one to carry through without further questions, with the choices made on it.",
+    "2. Before sending it, reread the session's last reply. Where that reply used a term, a name or a reference "
+    "that a reader coming back cold may not place, define it where the recap first uses it. Do not add subjects "
+    "the last reply did not raise.",
+    "3. {next}",
+    "4. Close with the caption and one closing state.",
+))
+RECAP_NEXT = ("Arm the next idle prod: call send_later with delay_minutes {delay} and exactly this message: "
+              "\u00ab{msg}\u00bb.")
+RECAP_LAST = "Arm no further idle prod: the context is small enough that a lapsed prompt cache costs little."
 CLOSE_STEP = ("1. If the session's work is closed (its last reply closed on \u26ab, \u26aa, \U0001f7e3 or "
               "\U0001f534), close the session out now: unsubscribe from every pull request this session is "
               "subscribed to, arm no further idle prod, and reply with one line saying so. Steps 2 to 4 "
@@ -332,21 +374,21 @@ def program_session(environ):
 
 def arming(prompt, remote, pending, context, fresh):
     """The instruction a submitted prompt calls for, or None. `remote` says the
-    session is a cloud session, and `fresh` is the id a message armed now would
-    carry."""
-    if not owner(prompt) or not remote or pending or not context or context < FLOOR:
+    session is a cloud session, `context` is its context in tokens, and `fresh`
+    is the id a message armed now would carry."""
+    if not owner(prompt) or not remote or pending or not context:
         return None
-    return ARM.format(delay=DELAY, msg=message(fresh))
+    return ARM.format(delay=RECAP, msg=message(fresh))
 
 
 def moving(trigger, due, now):
-    """The instruction that moves a pending idle prod to DELAY minutes from now,
+    """The instruction that moves a pending idle prod to RECAP minutes from now,
     or None when its trigger_id is unknown or its time is not still ahead."""
     if (not isinstance(trigger, str) or not re.fullmatch(r"[\w-]+", trigger)
             or not isinstance(due, (int, float)) or now >= due):
         return None
-    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + DELAY * 60))
-    return MOVE.format(trigger=trigger, delay=DELAY, at=at)
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + RECAP * 60))
+    return MOVE.format(trigger=trigger, delay=RECAP, at=at)
 
 
 def work_step(work=None, sid=""):
@@ -390,7 +432,7 @@ def baton(environ, now):
 
 
 def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=False,
-           retired=None, reminder=None):
+           retired=None, reminder=None, recapped=False, context=None):
     """What an idle prod that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
@@ -399,16 +441,22 @@ def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=F
     inquiry_work() finds them, and `sid` its id.
     `standing` says this is a program's standing session, which an idle prod
     never closes out. `retired` and `reminder` are baton()'s: the first
-    replaces a due idle prod's instruction, the second follows it."""
+    replaces a due idle prod's instruction, the second follows it. `recapped`
+    says the action recap has run since the owner last typed, and `context` is
+    the session's context in tokens."""
     if latest and read < latest:
         return "duplicate", DUPLICATE
     minutes = max(0, minutes)
-    if minutes < DUE:
+    awaited = not recapped and not ran  # the action recap is still to come
+    if minutes < (RECAP_DUE if awaited else DUE):
         ago = "1 minute" if minutes == 1 else f"{minutes} minutes"
-        d = max(1, DELAY - minutes)
+        d = max(1, (RECAP if awaited else DELAY) - minutes)
         return "early", EARLY.format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
     if retired:
         return "retired", retired
+    if awaited and minutes < DUE:
+        then = RECAP_NEXT.format(delay=DELAY, msg=message(fresh)) if (context or 0) >= FLOOR else RECAP_LAST
+        return "recap", RECAP_TEXT.format(n=minutes, next=then)
     kind, text = due(minutes, ran, fresh, now, work, sid, standing)
     return kind, text + (reminder or "")
 
@@ -675,9 +723,10 @@ def on_prompt(payload, path, now):
         return None
     state = load(path)
     was = dict(state)
-    if state.get("ran"):
+    if state.get("ran") or state.get("recapped"):
         state["ran"] = 0
         state.pop("mark", None)
+        state.pop("recapped", None)
     state.pop("quiet", None)
     text = None
     if cloud(os.environ) and waiting(state, now):
@@ -756,8 +805,9 @@ def on_read(payload, path, now):
         return None
     minutes = 0 if last is None else max(0, int(now - last)) // 60
     ran = state.get("ran") if isinstance(state.get("ran"), int) else 0
-    if ran and found and owner_since(transcript, state.get("mark")):
-        ran = 0
+    recapped = bool(state.get("recapped"))
+    if (ran or recapped) and found and owner_since(transcript, state.get("mark")):
+        ran, recapped = 0, False
     fresh = new_id(now, max(read, latest or ""))
     work = None
     if not duplicate and minutes >= DUE:
@@ -767,8 +817,10 @@ def on_read(payload, path, now):
             work = None
     sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     standing = not duplicate and minutes >= DUE and program_session(os.environ)
-    retired, reminder = baton(os.environ, now) if not duplicate and minutes >= DUE else (None, None)
-    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, reminder)
+    live = not duplicate and minutes >= (DUE if recapped or ran else RECAP_DUE)
+    retired, reminder = baton(os.environ, now) if live else (None, None)
+    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, reminder,
+                        recapped, context_size(transcript) if found else None)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}
@@ -776,8 +828,14 @@ def on_read(payload, path, now):
         state.pop("quiet", None)
     if kind != "duplicate":  # the later idle prod a duplicate gives way to is still to come
         settled(state)
+    if kind == "recap" or recapped:
+        state["recapped"] = True
+    elif kind != "duplicate":
+        state.pop("recapped", None)
     if kind == "early":
         state["latest"] = fresh
+    elif kind == "recap":
+        state.update(latest=fresh, ran=0, mark=os.path.getsize(transcript))
     elif kind == "first" or (kind == "standing" and not ran):
         state.update(latest=fresh, ran=1, mark=os.path.getsize(transcript))
     elif kind == "standing":
