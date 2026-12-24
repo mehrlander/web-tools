@@ -261,8 +261,8 @@
    "path": "pages/diff-tool.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1477,
-   "bytes": 73625,
+   "lines": 1478,
+   "bytes": 73725,
    "tests": 8,
    "boot": "loader",
    "hears": [
@@ -6490,17 +6490,17 @@
    "path": "lib/kits/text-diff.js",
    "layer": "kit",
    "family": "kits/text-*",
-   "lines": 318,
-   "bytes": 14866,
+   "lines": 320,
+   "bytes": 15013,
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 15229,
-     "gz": 5671
+     "raw": 15378,
+     "gz": 5731
     },
     "lib": {
-     "raw": 15229,
-     "gz": 5671
+     "raw": 15378,
+     "gz": 5731
     }
    }
   },
