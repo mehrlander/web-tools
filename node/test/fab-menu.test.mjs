@@ -804,6 +804,16 @@ test('a snapshot that fails to build is not reported as no probe on this view', 
   assert.equal(copied, 1, 'nothing was copied');
   assert.ok(failed.msg || failed.error || failed.trace.length, 'the press says something');
   assert.notDeepEqual(failed, absent, 'a running probe that failed says what an absent one says: ' + failed.msg);
+  assert.equal(failed.msg, "Could not build the snapshot: Cannot read properties of null (reading 'start')");
+  assert.deepEqual(failed.trace, ["probe:copy could not build the snapshot: Cannot read properties of null (reading 'start')"],
+    'in the trace too, which is what the reader has open');
+
+  // Snapshot, beside Copy, builds the same capture where there is no token to
+  // file it with, and said there was nothing to send.
+  d.probeCanFile = false;
+  window.Probe.snapshot = () => { throw new TypeError('no start'); };
+  try { await d.probeVerb('send'); } finally { window.Probe.snapshot = real; }
+  assert.equal(d.outMsg, 'Could not build the snapshot: no start');
 });
 
 test('a probe that cannot load opens the drawer, since that is where the reason is', async () => {
