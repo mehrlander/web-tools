@@ -28,8 +28,8 @@
                                       with no token
 
   Any of the three takes `q=<n>` (land on question n, marked) and
-  `pane=timeline|sessions|record` (the tab a phone opens on; at desktop width
-  the questions and the side column stand together). Picking a question or a
+  `pane=compare|timeline|sessions|record` (the tab it opens on; `compare` needs
+  the width for a table, and a phone shows the questions instead). Picking a question or a
   tab stamps them back into the address.
 
   The records are private, so #id= and #gh= read through the viewer's stored
@@ -125,7 +125,7 @@
         const q = new URLSearchParams(location.search);
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
         const pick = k => hash.get(k) || q.get(k);
-        const at = { q: parseInt(pick('q'), 10) || 0, pane: ['timeline', 'sessions', 'record'].includes(pick('pane')) ? pick('pane') : '' };
+        const at = { q: pick('q') || '', pane: ['compare', 'timeline', 'sessions', 'record'].includes(pick('pane')) ? pick('pane') : '' };
         const gz = pick('gz');
         if (gz) return { kind: 'gz', gz, at };
         const id = (pick('id') || '').trim().replace(/\.md$/, '');
@@ -181,8 +181,8 @@
       async go(){
         const v = (this.input || '').trim();
         if (!v) return;
-        const t = v.includes(':') ? { kind: 'path', spec: v, label: v, at: { q: 0, pane: '' } }
-          : { kind: 'id', id: v.replace(/\.md$/, ''), label: v, at: { q: 0, pane: '' } };
+        const t = v.includes(':') ? { kind: 'path', spec: v, label: v, at: { q: '', pane: '' } }
+          : { kind: 'id', id: v.replace(/\.md$/, ''), label: v, at: { q: '', pane: '' } };
         try { history.replaceState(null, '', '#' + (t.kind === 'id' ? 'id=' : 'gh=') + encodeURIComponent(v)); } catch {}
         await this.open(t);
       },

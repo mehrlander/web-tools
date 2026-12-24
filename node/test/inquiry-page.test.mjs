@@ -196,13 +196,14 @@ test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap m
 
 // Owner, 2026-12-24: "scrolling is held inside the container. I think each
 // question needs a tighter height budget."
-test('a question card holds its text, answers and decisions in one scrolling body under its title', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/inquiry-brief.js'), 'utf8');
-  const card = src.slice(src.indexOf('data-part="question"'), src.indexOf('</article>'));
-  const at = card.indexOf('data-part="question-body"');
-  assert.ok(at > 0 && /overflow-y-auto[^>]*bodyMax[^>]*data-part="question-body"/.test(card), 'the body scrolls at the measured budget');
-  assert.ok(card.indexOf('<h2') < at, 'the title stays above it');
-  for (const part of ['block(qu.text)', "x-for=\"(a, i) in answersFor", 'rec.decisions.filter', 'prsFor(qu.n)"']) assert.ok(card.indexOf(part) > at, part + ' scrolls');
+test('the frame has a measured height, and the list and the open question each scroll inside it', () => {
+  const brief = src('lib/alpineComponents/inquiry-brief.js');
+  assert.match(brief, /:style="fit \? 'height:' \+ fit \+ 'px' : ''" data-part="frame"/);
+  assert.match(brief, /<main class="[^"]*@3xl:overflow-y-auto[^"]*" data-part="questions"/, 'the list scrolls by itself');
+  const open = brief.slice(brief.indexOf('data-part="detail"'), brief.indexOf('</article>'));
+  const at = open.indexOf('data-part="detail-body"');
+  assert.ok(at > 0 && open.indexOf('data-part="numbers"') < at && open.indexOf('<h2') < at, 'every question\'s number, and the title, stay above what scrolls');
+  for (const part of ['at().qu.stem', 'data-part="options"', 'rec.decisions.filter', 'prsFor(at().qu.n)', 'data-part="position"']) assert.ok(open.indexOf(part) > at, part + ' scrolls');
 });
 
 const withPositions = (qs, positions, decisions = '') => R.read(`---
@@ -282,4 +283,87 @@ test('questions answered in one paragraph are told apart, and a list of steps an
   assert.equal(p.answers[2], '(A), as before.');
   assert.deepEqual(q.parts, []);
   assert.match(q.body, /four steps:[\s\S]*4\. Four\./);
+});
+
+// The component itself, its methods run on a record with no page drawn.
+const briefOf = (rec, programs = []) => {
+  let made;
+  const Alpine = { data: (_, f) => { made = f; } };
+  new Function('window', 'document', 'Alpine', src('lib/alpineComponents/inquiry-brief.js'))(window, { addEventListener: (_, f) => f() }, Alpine);
+  return Object.assign(made({}), { rec, programs });
+};
+
+test('an answer to several questions is written out once, under the first, and the others link to it', () => {
+  const b = briefOf(withPositions(QS, `- **Content standing session**, 2026-12-02. All of it.
+  - **Question 1:** (A), as built.
+  - **Questions 2 and 3:** one answer to both.`));
+  assert.deepEqual([1, 2, 3].map((n) => b.drawn(n).map((a) => a.text)), [['(A), as built.'], ['one answer to both.'], []]);
+  assert.deepEqual(b.answersFor(3).map((a) => [a.under, a.qs]), [[2, [2, 3]]]);
+  assert.match(b.cellHtml(b.answersFor(3)), /under question 2/);
+});
+
+test('options, the route and the picks are read from a question and its answers', () => {
+  const r = withPositions(QS, '');
+  assert.deepEqual(r.questions[0].options, [{ key: 'A', text: 'this' }, { key: 'B', text: 'that.' }]);
+  assert.deepEqual(r.questions[0].route, { kind: 'owner', text: '*owner*, after a look' });
+  assert.deepEqual(r.questions[1].options.map((o) => o.text), ['One.', '(A) and more.'], 'an option that names another stays whole');
+  assert.equal(r.questions[1].after, 'What holds it.');
+  const keys = ['A', 'B', 'C'];
+  assert.deepEqual(R.picks('**The name:** (A), as before.', keys), ['A']);
+  assert.deepEqual(R.picks('I recommend **(B)**.', keys), ['B']);
+  assert.deepEqual(R.picks('(A) or (C), either works.', keys), []);
+  assert.deepEqual(R.picks('Between (A) and (B).', keys), []);
+});
+
+test('what waits on the owner comes first, and a wide frame opens on it', () => {
+  const qs = QS.replace('**Third.** Why?', '**Third.** Why? Route: *owner*.');
+  const b = briefOf(withPositions(qs, '', '- 2026-12-03, question 1: "Take it."'));
+  assert.deepEqual(b.groups().map((g) => [g.key, g.items.map((x) => x.n)]), [['owner', [3]], ['rest', [1, 2]]], 'a decided question no longer waits');
+  assert.equal(b.at().key, '', 'a phone opens on the list');
+  b.wide = true;
+  assert.equal(b.at().key, 'q3');
+  b.q = 2;
+  assert.equal(b.at().key, 'q2');
+});
+
+test('a question numbered 0 opens, and the page opens on the list where none is named', () => {
+  const b = briefOf(withPositions(QS.replace('1. **First.**', '0. **First.**'), '- **Content standing session**, 2026-12-02. All.\n  - **Questions 0 and 2:** one answer.'));
+  assert.equal(b.at().key, '');
+  assert.deepEqual([b.drawn(0).length, b.drawn(2).length, b.answersFor(2)[0].under], [1, 0, 0]);
+  b.q = 0;
+  assert.equal(b.at().key, 'q0');
+});
+
+test('Compare has a column a session and says whether their picks agree', () => {
+  const b = briefOf(withPositions(QS, `- **Content standing session**, 2026-12-02. One to one.
+  1. (A), it is built.
+  2. (B), more.
+- **Code standing session**, 2026-12-03. One to one.
+  1. (B), cheaper.
+  2. (A), less.
+- **Content standing session**, 2026-12-04, on question 1: (B), after Code's.`));
+  const t = b.table();
+  assert.deepEqual(t.authors.map((a) => [a.chip.label, a.first, a.last]), [['Content standing', '2026-12-02', '2026-12-04'], ['Code standing', '2026-12-03', '2026-12-03']]);
+  assert.deepEqual(t.rows.map((r) => r.verdict), ['same', 'differ', ''], 'a session is read by its newest answer');
+  assert.equal(t.rows[0].cells['program:content'].length, 2);
+  b.events = () => []; b.people = () => [];
+  assert.ok(!b.tabs().some((x) => x.key === 'compare'), 'no table on a phone');
+  b.wide = true;
+  assert.ok(b.tabs().some((x) => x.key === 'compare'));
+  assert.equal(b.columns(), false);
+  b.roomy = true;
+  assert.equal(b.columns(), true, 'the answers stand beside the question where there is room');
+});
+
+test('every record on disk draws each answer once and loses none', { skip: !dir && privateSkip(R.DIR) }, () => {
+  window.RepoAddress ||= { github: { blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+    const rec = R.read(readFileSync(path.join(dir, f), 'utf8')), b = briefOf(rec);
+    const known = rec.questions.map((q) => q.n), drawn = known.flatMap((n) => b.drawn(n)).length;
+    assert.equal(drawn, rec.positions.flatMap((p) => p.parts.filter((a) => a.qs.some((n) => known.includes(n)))).length, f);
+    b.wide = true;
+    assert.ok(b.at().key, f + ' opens on nothing');
+    for (const r of b.table().rows) for (const as of Object.values(r.cells)) assert.match(b.cellHtml(as), /<span/, f);
+    for (const q of rec.questions) assert.doesNotMatch(b.md(q.stem) + b.answersFor(q.n).map((a) => b.md(a.text)).join(''), /<script|href="javascript/i, f);
+  }
 });
