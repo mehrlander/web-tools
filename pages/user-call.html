@@ -71,10 +71,6 @@
       src: '',
       async init() {
         await window.__depsReady;
-        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
-        this.src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
-        if (!this.src) return;
-        window.__callTarget = { src: this.src };
         window.ViewDeclarations?.declare?.('page/user-call', { model: /* view-model */ {
           row: 'One user call: a question a session filed for the owner, with its recommendation, materials and answers. The page shows the one its address names.',
           key: 'the call id, which is the file name',
@@ -92,6 +88,10 @@
             { source: 'GET /repos/{owner}/{repo}/commits/{sha}/check-runs', kind: 'endpoint', role: 'joined', on: "the pull request's newest commit" },
           ],
         } /* /view-model */ });
+        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        this.src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
+        if (!this.src) return;
+        window.__callTarget = { src: this.src };
         this.$nextTick(() => {
           // A fresh element: Alpine will not re-initialise a node it has
           // already walked, which is session.html's note too.

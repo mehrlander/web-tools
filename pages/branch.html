@@ -218,6 +218,25 @@
         // inside the pre-build's import, so nothing this page loaded for
         // itself exists yet. See the gate above the module script.
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/branch', { model: /* view-model */ {
+          row: "One branch of a repository compared with its base, the one the page's address names, with its commits, changed files and pull requests.",
+          key: 'repository and branch name',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/compare/{base}...{branch}', kind: 'endpoint', role: 'base', note: "the commits and changed files; for a merged or deleted branch, the pull request's own base and head" },
+            { source: 'GET /repos/{owner}/{repo}/pulls', kind: 'endpoint', role: 'joined', on: 'the head branch name', note: 'every state, newest first; the body of each is a guide' },
+            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'the pull request number in the address', note: 'gives the branch and base when the address names a pull request' },
+            { source: 'GET /repos/{owner}/{repo}', kind: 'endpoint', role: 'joined', on: 'repository', note: 'the default branch, used as the base when the address names none' },
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}', kind: 'endpoint', role: 'joined', on: 'changed file path', note: 'read at the base and at the branch, to tell which changes have landed' },
+            { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'branch name, or branch and file path', note: 'the last commit and versions of an opened file; the recent commits of a branch with no merge base' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'changed file path', note: 'an opened file, read at the branch and at the base' },
+            { source: 'mehrlander/web-tools-private:notes/notes.jsonl', kind: 'file', role: 'joined', on: 'repository and branch name, a file on the branch, or pull request number' },
+            { source: '{owner}/{repo}:data/design/content.csv', kind: 'file', role: 'joined', on: 'changed file path', note: 'read at the branch: how each file is made, where the repository keeps this registry' },
+            { source: 'mehrlander/web-tools:docs/app-routes.csv', kind: 'file', role: 'joined', on: 'changed file path', note: 'read at the branch, on web-tools branches only: the app views a change reaches' },
+            { source: 'mehrlander/web-tools:docs/map-tabs.csv', kind: 'file', role: 'joined', on: 'changed file path', note: 'on web-tools branches only: the Map tab a change reaches' },
+            { source: 'mehrlander/web-tools:docs/vocabularies.csv', kind: 'file', role: 'joined', on: 'the route key', note: 'on web-tools branches only: what each route is' },
+            { source: '{owner}/{repo}:{envelope}.json', kind: 'file', role: 'joined', on: "the address's src", note: 'written context for the branch, where the link carries one' },
+          ],
+        } /* /view-model */ });
         const t = this.resolve();
         if (!t) return;
         this.input = t.repo + (t.ref ? '@' + t.ref : '');

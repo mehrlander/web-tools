@@ -387,7 +387,7 @@ test('the Data tab is built only while open, with no timer and one listener', ()
   for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
     assert.ok(!body.includes(word), `the Data tab uses ${word}`);
   assert.equal(fab.split('addEventListener').length - 1, 1, 'the pane listens for the registry\'s event, once, outside the x-if that is rebuilt');
-  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on its tick and the shell\'s view and tab fields');
+  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), viaToss, \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on its tick and the shell\'s view and tab fields');
   assert.match(body, /no fetch recorded/);
   assert.ok(!/__traffic|__ghFiles/.test(body), 'the tab reads the fetch records through the kit, in load(), and binds neither');
 });
@@ -400,4 +400,19 @@ test('outside the app the model shown is the page file\'s, and in it the view\'s
   assert.equal(D.modelFor().row, 'One call.');
   assert.equal(D.currentId(), null, 'the page\'s refreshes and Ctrl+R are not changed by its model');
   assert.equal(at('/web-tools/app/index.html', 'inquiries').modelId(), 'inquiries');
+});
+
+test('in a toss the Data tab shows the page inside the renderer', () => {
+  const D = { modelId: () => 'page/toss-render' }, sub = { modelId: () => 'inquiries' };
+  const window = { ViewDeclarations: D };
+  new Function('window', read('lib/kits/fab-data.js'))(window);
+  const { dataSubject } = window.FabData.members();
+  const at = (o) => dataSubject.call({ repo: 'mehrlander/web-tools', path: 'pages/user-call.html', viaToss: true, ...o });
+  assert.equal(at({ viaToss: false }).id, 'page/toss-render');
+  assert.equal(at({}).id, 'page/user-call');
+  assert.equal(at({}).live, false, 'an unreadable frame gives no fetch record');
+  assert.equal(at({ repo: 'mehrlander/home' }).id, null, 'another repository\'s page is not this one\'s');
+  window.__tossFrame = { contentWindow: { ViewDeclarations: sub } };
+  assert.equal(at({}).D, sub);
+  assert.equal(at({ path: 'app/index.html' }).id, 'inquiries');
 });

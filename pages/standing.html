@@ -210,6 +210,17 @@
 
       async init() {
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/standing', { model: /* view-model */ {
+          row: 'One standing session: a long-lived session that keeps one program, with the workers it started.',
+          key: 'the Claude session id; the address names one by its program',
+          sources: [
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'base', note: "rows are the `spawned` entries tagged program-session; the same file gives each one's own row and its workers" },
+            { source: 'mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: 'read at the background branch: what the session is on now, and what waits on the owner' },
+            { source: 'mehrlander/web-tools-private:user-calls/*.json', kind: 'file', role: 'joined', on: 'the short session id that begins the call id', note: 'open calls; the folder is listed and each match read' },
+            { source: 'GET /repos/{owner}/{repo}/pulls', kind: 'endpoint', role: 'joined', on: 'the head branch, against the branches of the session and its workers', note: 'open pull requests in each repository those sessions touched' },
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: "read when a row is opened; the opened session's further sources are those of pages/session.html" },
+          ],
+        } /* /view-model */ });
         setInterval(() => { this.now = Date.now(); }, 60000);
         await this.load();
         const open = new URLSearchParams(location.hash.replace(/^#/, '')).get('open');
