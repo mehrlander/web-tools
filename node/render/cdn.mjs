@@ -46,9 +46,9 @@
 //           proxy, which may add its own credential and spend the allowance
 //           live-budget.mjs guards.
 //   proxy   passed on to a caller that relays reads through the agent proxy,
-//           with its credential, behind live-budget.mjs's guard: screenshot.mjs
-//           and route-audit.mjs do. Another caller has no relay, so there it
-//           acts as 1.
+//           with its credential, behind live-budget.mjs's guard. Such a caller
+//           says so (relayLiveReads): screenshot.mjs and route-audit.mjs do.
+//           Anywhere else it is refused, since nothing would guard the read.
 // A script that needs live reads sets the variable itself. The run's
 // `render-api:` line (api-tally.mjs) says how many requests were refused.
 //
@@ -558,6 +558,10 @@ function gitEvidence(u, repoRoot) {
 const notFound = (tag) => ({ kind: 'fulfill', status: 404, contentType: 'application/json; charset=utf-8',
                              body: '{"message":"Not Found"}', tag });
 
+// Whether this run's caller relays live reads behind the budget guard.
+let relayed = false;
+export function relayLiveReads() { relayed = true; }
+
 // Every resolution is also counted for the render's GitHub API tally
 // (api-tally.mjs): a pass-through as live-anon, which live-proxy.mjs moves to
 // live-proxy when it relays the request, a refused request as blocked, and any
@@ -963,7 +967,8 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // a token, and past that limit a 403 makes it swap the view for its token
   // prompt. A 404 reads as missing data instead, so a shot does not depend on
   // which run crossed the limit.
-  if (host === 'api.github.com' && !['1', 'proxy'].includes(process.env.SHOT_LIVE_API)) {
+  const live = process.env.SHOT_LIVE_API;
+  if (host === 'api.github.com' && live !== '1' && !(live === 'proxy' && relayed)) {
     return { kind: 'fulfill', status: 404, refused: true, contentType: 'application/json; charset=utf-8',
              body: '{"message":"Not Found (local render: live API off)"}', tag: `api off ${u.pathname}` };
   }

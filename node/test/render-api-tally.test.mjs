@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { formatLine, parseLine, peekTally, noteRate, noteApi, watchPage, forwardTally, PREFIX } from '../render/api-tally.mjs';
-import { resolveCdn, REPO } from '../render/cdn.mjs';
+import { relayLiveReads, resolveCdn, REPO } from '../render/cdn.mjs';
 import { liveFetch } from '../render/live-proxy.mjs';
 import { guardAndRecord } from '../render/net-harness.mjs';
 
@@ -42,14 +42,15 @@ test('the line has a fixed prefix, every field in a fixed order, and parses back
   assert.equal(parseLine('requests: fulfill=1 empty=0 continue=0'), null);
 });
 
-test('an unanswered API request is refused with a 404 unless SHOT_LIVE_API is 1 or proxy', async () => {
-  for (const value of [undefined, '', '0', 'yes']) await withLive(value, () => {
+test('an unanswered API request is refused with a 404 unless SHOT_LIVE_API is 1, or proxy where a guarded relay is in place', async () => {
+  for (const value of [undefined, '', '0', 'yes', 'proxy']) await withLive(value, () => {
     const b = peekTally(), r = resolveCdn(USER, repoRoot, null);
     assert.deepEqual([r.kind, r.status, r.refused], ['fulfill', 404, true], `SHOT_LIVE_API=${value}`);
     assert.match(r.tag, /^api off \/user$/);
     assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 0, blocked: 1 });
     assert.equal(peekTally().refused, b.refused + 1);
   });
+  relayLiveReads();   // as screenshot.mjs and route-audit.mjs do
   for (const value of ['1', 'proxy']) await withLive(value, () => {
     const b = peekTally();
     assert.deepEqual(resolveCdn(USER, repoRoot, null), { kind: 'continue' }, `SHOT_LIVE_API=${value}`);

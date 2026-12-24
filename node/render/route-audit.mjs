@@ -406,6 +406,7 @@ async function main() {
   // goes to the `live` hook below and nowhere else.
   if (mode === 'off') delete process.env.SHOT_LIVE_API;
   else process.env.SHOT_LIVE_API = mode === 'proxy' ? 'proxy' : '1';
+  if (mode === 'proxy') (await import('./cdn.mjs')).relayLiveReads();
   let budgetStart = null;
   if (guard) budgetStart = await guard.start();   // throws below the floor: nothing runs
   log(`route-audit: ${targets.length} route(s) × ${o.widths.length} width(s), live reads: ${mode}${tok ? ' (' + tok.from + ')' : ''}`);

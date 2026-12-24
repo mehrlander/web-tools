@@ -58,7 +58,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
-import { resolveCdn, typeFor } from './cdn.mjs';
+import { relayLiveReads, resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
 import { budgetGuard } from './live-budget.mjs';
 import { armTally, watchPage } from './api-tally.mjs';
@@ -161,6 +161,7 @@ const errorLines = [];
 // A live run reads the agent proxy's credential first and refuses below the
 // floor; during the run the guard stops live reads below it (live-budget.mjs).
 const liveGuard = process.env.SHOT_LIVE_API === 'proxy' ? budgetGuard() : null;
+if (liveGuard) relayLiveReads();
 if (liveGuard) {
   try { await liveGuard.start(); } catch (e) { console.error(e.message); process.exit(2); }
 }

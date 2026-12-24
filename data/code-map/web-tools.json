@@ -7718,8 +7718,8 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 974,
-   "bytes": 54914,
+   "lines": 979,
+   "bytes": 55151,
    "tests": 10,
    "invocation": "imported"
   },
@@ -7871,18 +7871,18 @@
    "path": "node/render/route-audit.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 531,
-   "bytes": 27800,
-   "tests": 1,
+   "lines": 532,
+   "bytes": 27870,
+   "tests": 2,
    "invocation": "imported"
   },
   {
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 353,
-   "bytes": 18396,
-   "tests": 3,
+   "lines": 354,
+   "bytes": 18445,
+   "tests": 4,
    "invocation": "npm:shot"
   },
   {
@@ -17175,6 +17175,11 @@
   {
    "from": "node/render/route-audit.mjs",
    "to": "node/render/boot-stats.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/route-audit.mjs",
+   "to": "node/render/cdn.mjs",
    "kind": "calls"
   },
   {
