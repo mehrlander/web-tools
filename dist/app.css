@@ -6531,6 +6531,9 @@
   .min-w-\[3\.5rem\] {
     min-width: 3.5rem;
   }
+  .min-w-\[3ch\] {
+    min-width: 3ch;
+  }
   .min-w-\[3px\] {
     min-width: 3px;
   }
@@ -15410,6 +15413,9 @@
   }
   .\[\&_a\]\:text-primary a {
     color: var(--color-primary);
+  }
+  .\[\&_button\:enabled\]\:cursor-pointer button:enabled {
+    cursor: pointer;
   }
   .\[\&_code\]\:font-mono code {
     font-family: var(--font-mono);

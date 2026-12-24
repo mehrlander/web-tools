@@ -2128,17 +2128,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1348,
-   "bytes": 94850,
+   "lines": 1350,
+   "bytes": 95290,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 97578,
-     "gz": 25083
+     "raw": 98032,
+     "gz": 25222
     },
     "lib": {
-     "raw": 97578,
-     "gz": 25083
+     "raw": 98032,
+     "gz": 25222
     }
    },
    "reads": [
@@ -2439,16 +2439,16 @@
    "layer": "component",
    "family": "alpineComponents/program",
    "lines": 3856,
-   "bytes": 282148,
-   "tests": 9,
+   "bytes": 282183,
+   "tests": 8,
    "bundle": {
     "app": {
-     "raw": 282833,
-     "gz": 71756
+     "raw": 282868,
+     "gz": 71771
     },
     "lib": {
-     "raw": 282833,
-     "gz": 71756
+     "raw": 282868,
+     "gz": 71771
     }
    },
    "reads": [

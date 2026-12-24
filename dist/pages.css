@@ -7040,6 +7040,9 @@
   .min-w-\[3\.5rem\] {
     min-width: 3.5rem;
   }
+  .min-w-\[3ch\] {
+    min-width: 3ch;
+  }
   .min-w-\[3px\] {
     min-width: 3px;
   }
@@ -18061,6 +18064,9 @@
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
+  }
+  .\[\&_button\:enabled\]\:cursor-pointer button:enabled {
+    cursor: pointer;
   }
   .\[\&_code\]\:rounded code {
     border-radius: 0.25rem;
