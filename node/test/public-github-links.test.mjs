@@ -108,9 +108,9 @@ const BASELINE = new Map([
   ['skills/outlining/questions.md', 1],
   ['skills/outlining/tree.md', 1],
   ['skills/power-query/SKILL.md', 3],
-  ['skills/process-improvement/SKILL.md', 2],
+  ['skills/process-improvement/SKILL.md', 3],
   ['skills/tend/SKILL.md', 5],
-  ['skills/user-calls/SKILL.md', 1],
+  ['skills/user-calls/SKILL.md', 2],
   ['skills/work-caster/SKILL.md', 1],
   ['skills/writing-sprint/SKILL.md', 2],
 

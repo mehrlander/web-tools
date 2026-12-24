@@ -194,6 +194,13 @@ writeFileSync(path.join(reg, shard), JSON.stringify({ format: 'sharded/1', seq: 
   replies: [{ at: 0, del: 0, rows: [say('2026-12-02T10:00:09Z', 'Yes, it merged.'), say('2026-12-02T11:00:09Z', 'Not yet.')] }],
 } }));
 
+// Local records, as the Lenovo captures them: a Codex one, an Antigravity one
+// whose prompts are wrapped, and a Codex helper run, whose prompts are not the
+// owner's. They start before --since and end after it.
+const localRecord = (short, engine, kind, prompts, more = {}) => writeFileSync(
+  path.join(reg, 'sessions', '2026', '11', '2026-11-25-' + short + '.json'), JSON.stringify({
+    format: 'local-conversation/2', engine, kind, short, ended: '2026-12-01T05:00:00Z', title: '', prompts,
+    opening_ask: prompts[0]?.text || '', replies: [say('2026-12-01T04:30:00Z', 'Here it is.')], ...more }));
 const harvest = (...args) => {
   const r = run('harvest', '--since', '2026-12-01', '--json', ...args);
   assert.equal(r.status, 0, r.stderr);
@@ -227,6 +234,19 @@ test('add --session --at records the asking session and time, and harvest then s
   const text = run('harvest', '--since', '2026-12-01');
   assert.match(text.stdout, /^3 find-shaped asks since 2026-12-01, 1 already in Finds; showing the 2 not logged/);
   assert.match(text.stdout, /--session aaaaaaaa --at 2026-12-01T01:00:00\.000Z/);
+});
+
+test('harvest reads Codex and Antigravity asks, and no helper run\'s', () => {
+  const typed = (at, text, kind) => ({ at, text, provenance: { kind } });
+  localRecord('c0dec0dec0dec0de', 'codex', 'user', [typed('2026-12-01T03:00:00Z', 'Which session named the dock?', 'user')], { title: 'Dock names' });
+  localRecord('9e319e319e319e31', 'antigravity', 'user', [typed('2026-12-01T04:00:00Z',
+    '<USER_REQUEST>\nWhere did we file the <b>menu</b> page?\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nnoon\n</ADDITIONAL_METADATA>', 'human')]);
+  localRecord('6a6a6a6a6a6a6a6a', 'codex', 'subagent', [typed('2026-12-01T03:30:00Z', 'Which session is this?', 'user')]);
+  const c = harvest('--all').filter((x) => x.session.length === 16);
+  assert.deepEqual(c.map((x) => [x.session, x.name, x.ask]), [
+    ['c0dec0dec0dec0de', 'Dock names', 'Which session named the dock?'],
+    ['9e319e319e319e31', 'Where did we file the <b>menu</b> page?', 'Where did we file the <b>menu</b> page?']]);
+  assert.equal(c[1].reply, 'Here it is.');
 });
 
 test('harvest refuses a bad date without a traceback', () => {

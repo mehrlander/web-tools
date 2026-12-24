@@ -32,17 +32,20 @@ const rows = [
 
 // The component as Alpine would hold it, with the list a plain element and
 // $refs empty, as it is for a handler running on a detached pill.
-// Every group open unless `shut` says otherwise; the view's own default,
-// closed and dropped collapsed, is read when `shut` is 'default'.
-function mount(by, shut = {}) {
+// Every group open and every status included unless `shut` or `status` says otherwise;
+// the view's own default (`!closed,!dropped`) is used when `status` is 'default'.
+function mount(by, shut = {}, status = '') {
   const list = { innerHTML: '' };
-  const c = Object.assign(factory(), { rows, by, loading: false }, shut === 'default' ? {} : { shut });
+  const c = Object.assign(factory(), { rows, by, loading: false }, shut === 'default' ? {} : { shut }, status === 'default' ? {} : { status });
   Object.assign(c, { $refs: {}, $nextTick: (f) => f(), _swiper: { mount() {} },
     _host: { querySelector: (q) => (q === '[x-ref="list"]' ? list : null) } });
-  window.__app = { setInquiriesGroup: (v) => { window.__app.inquiriesGroup = v; } };
+  window.__app = {
+    setInquiriesGroup: (v) => { window.__app.inquiriesGroup = v; },
+    setInquiriesPicks: (p) => { window.__app.inquiriesPicks = p; },
+  };
   return { c, list };
 }
-const heads = (html) => [...html.matchAll(/<div data-group-head="([^"]*)" data-group-level="(\d)" data-part="group" class="([^"]*)"/g)]
+const heads = (html) => [...html.matchAll(/<div data-group-head="([^"]*)"(?: data-group-value="[^"]*")? data-group-level="(\d)" data-part="group" class="([^"]*)"/g)]
   .map(([, key, level, cls]) => ({ key, level: +level, cls }));
 
 test('a second level is indented under the first, its rows with it', () => {
@@ -76,11 +79,12 @@ test('taking every level away redraws the list flat, though $refs is empty', () 
   assert.deepEqual([...c.by], [], 'the address read back keeps it flat');
 });
 
-test("a facet's values panel lists each value with its count, no title-tips inside", () => {
-  const { c } = mount(['status']);
+test('a facet\'s values panel lists each value with its count, filter state, and no title-tips inside', () => {
+  const { c } = mount(['status'], {}, 'default');
   const v = c.facetValues('status');
   assert.equal(v.title, 'Status');
-  assert.deepEqual(v.items.map((x) => x.n), [2, 1]);
+  assert.equal(v.filterable, true);
+  assert.deepEqual(v.items.map((x) => [x.value, x.n, x.checked]), [['open', 2, true], ['closed', 1, false], ['dropped', 0, false]]);
   assert.match(v.items[0].html, /Open/);
   assert.ok(c.facetValues('program').items.every((x) => !/data-title-tip/.test(x.html)));
 });
@@ -114,6 +118,26 @@ test('a row leaves off the program mark grouping by program says, and marks its 
   assert.doesNotMatch(none, /data-row-card="session"/, 'no keeper declared and none found: no marks');
 });
 
+test('an ordinary session is the tent, and a standing session no program owns keeps its own emoji', async () => {
+  run('kits/lists.js');
+  const wasGH = window.GH;
+  const config = { programs: [{ name: 'content', label: 'Content', emoji: '🌱', session: 'session_x' }],
+    standing: [{ name: 'search', label: 'Search', emoji: '🔍', session: 'session_s' }] };
+  window.GH = class { async get() { return { text: JSON.stringify(config) }; } };
+  try {
+    const { c } = mount(['status']);
+    Object.assign(c, { registry: () => 'o/r', redraw() {}, known: { session_x: 'aaaa1111', session_s: 'cccc3333' }, titles: { bbbb2222: 'A worker session' },
+      addressed: window.InquiryRecords.addressed(Object.fromEntries(['bbbb2222', 'cccc3333'].map((k) => [k, { inquiries: { a: { last: '2026-12-04T09:00:00Z' } } }]))) });
+    await c.loadStanding(new window.GH(), true, 'main');
+    const got = c.sessionsOf(rows[0]);
+    assert.deepEqual(Object.fromEntries(got.map((x) => [x.key, x.emoji])), { aaaa1111: '🌱', bbbb2222: '⛺', cccc3333: '🔍' });
+    assert.equal(got.find((x) => x.key === 'cccc3333').title, 'Search standing session');
+    const card = c.rowCardHtml(rows[0], 'session', false, 'bbbb2222');
+    assert.match(card, /⛺/);
+    assert.match(card, /<a [^>]*href="[^"]*session\.html#id=bbbb2222"[^>]*>A worker session<\/a>/, "the card gives the tent's session by title, linked");
+  } finally { window.GH = wasGH; delete window.Lists; }
+});
+
 test('a row\'s counts are flair buttons that open cards, and its title runs to two lines', () => {
   const { c } = mount(['status']);
   const html = c.listHtml();
@@ -136,36 +160,28 @@ test('the question card lists each question: number, bold title, state', () => {
   assert.match(html, /data-card-q="2"[\s\S]*?Plain question with no title[\s\S]*?>open</, 'an untitled question by its text, open');
 });
 
-test('by default the closed group draws its heading and count alone, and its records are not in the strip', () => {
-  const { c } = mount(['status'], 'default');
-  const html = c.listHtml(), hs = heads(html);
-  assert.deepEqual(hs.map((h) => h.key), ['status', 'status'], 'both headings draw');
-  assert.match(html, /data-group-toggle="closed" role="button" tabindex="0" aria-expanded="false"/, 'the closed heading is a shut toggle');
-  assert.match(html, /data-group-toggle="open" role="button" tabindex="0" aria-expanded="true"/, 'the open one is open');
-  assert.match(html, /Closed<span class="font-mono tabular-nums opacity-60" data-part="meta">1<\/span>/, 'with its count');
-  assert.doesNotMatch(html, /data-inq="c"/, 'no closed row drawn');
-  assert.deepEqual(c.ids, ['a', 'b'], 'and no card for it in the strip');
+test('by default closed and dropped are excluded by the Status filter across every grouping, with a filter badge', () => {
+  for (const by of [['status'], ['program'], []]) {
+    const { c } = mount(by, 'default', 'default');
+    assert.equal(c.status, '!closed,!dropped');
+    assert.deepEqual(c.ids.sort(), ['a', 'b'], 'closed is excluded under grouping ' + JSON.stringify(by));
+    assert.equal(c.facetBadge('status'), '1/3');
+  }
 });
 
-test('a tap on the closed heading opens it, and the choice is kept for the next visit', () => {
-  const store = new Map();
-  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
-  try {
-    const { c, list } = mount(['status'], 'default');
-    c.redraw();
-    // The heading tapped, as the delegated handler sees it.
-    globalThis.Element ??= class {};
-    const target = Object.assign(new globalThis.Element(), { closest: (q) => (q === '[data-group-toggle]' ? { dataset: { groupToggle: 'closed' } } : null) });
-    c.onGroupHead({ target, preventDefault() {} });
-    assert.match(list.innerHTML, /data-inq="c"/, 'the closed row draws');
-    assert.deepEqual(c.ids, ['a', 'b', 'c']);
-    assert.equal(JSON.parse(store.get('inquiries:shut')).closed, false, 'kept under inquiries:shut');
-    assert.equal(mount(['status'], 'default').c.shut.closed, false, 'and read back by the next view');
-  } finally { delete globalThis.localStorage; }
+test('toggling closed back on via the Status facet card shows it and stamps status=all when unfiltered', () => {
+  const { c, list } = mount(['status'], 'default', 'default');
+  c.facetValues('status').onToggle('closed');
+  assert.equal(c.status, '!dropped');
+  assert.deepEqual(c.ids, ['a', 'b', 'c']);
+  c.facetValues('status').onAll();
+  assert.equal(c.status, '');
+  assert.equal(window.__app.inquiriesPicks.status, 'all');
+  assert.match(list.innerHTML, /data-inq="c"/);
 });
 
-test('an address naming a closed record opens its group, without changing the kept choice', () => {
-  const { c, list } = mount(['status'], 'default');
+test('an address naming a closed record un-excludes its status and reveals it', () => {
+  const { c, list } = mount(['status'], 'default', 'default');
   window.__app.inquiriesItem = 'c';
   c.redraw();
   assert.equal(c.sel, 'c');
@@ -173,8 +189,38 @@ test('an address naming a closed record opens its group, without changing the ke
   delete window.__app.inquiriesItem;
 });
 
-test('grouped by program then status, a closed group inside a program collapses too', () => {
-  const { c } = mount(['program', 'status'], 'default');
+test('right-clicking a group heading excludes that group value via its facet filter', () => {
+  const { c, list } = mount(['program'], {}, '');
+  c.redraw();
+  globalThis.Element ??= class {};
+  const target = Object.assign(new globalThis.Element(), {
+    closest: (q) => (q === '[data-group-head]' ? { dataset: { groupHead: 'program', groupValue: 'domain' } } : null),
+  });
+  c.onGroupHeadContext({ target, preventDefault() {} });
+  assert.equal(c.program, '!domain');
+  assert.deepEqual(c.ids.sort(), ['a', 'c']);
+  assert.doesNotMatch(list.innerHTML, /data-inq="b"/);
+});
+
+test('a tap on a manually shut closed heading opens it, and the choice is kept for the next visit', () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  try {
+    const { c, list } = mount(['status'], { closed: true }, '');
+    c.redraw();
+    assert.doesNotMatch(list.innerHTML, /data-inq="c"/);
+    globalThis.Element ??= class {};
+    const target = Object.assign(new globalThis.Element(), { closest: (q) => (q === '[data-group-toggle]' ? { dataset: { groupToggle: 'closed' } } : null) });
+    c.onGroupHead({ target, preventDefault() {} });
+    assert.match(list.innerHTML, /data-inq="c"/, 'the closed row draws');
+    assert.deepEqual(c.ids, ['a', 'b', 'c']);
+    assert.equal(JSON.parse(store.get('inquiries:shut')).closed, false, 'kept under inquiries:shut');
+    assert.equal(mount(['status'], 'default', '').c.shut.closed, false, 'and read back by the next view');
+  } finally { delete globalThis.localStorage; }
+});
+
+test('grouped by program then status, a manually shut closed group inside a program collapses too', () => {
+  const { c } = mount(['program', 'status'], { closed: true }, '');
   const html = c.listHtml();
   assert.match(html, /data-group-level="1"[^>]*data-group-toggle="closed"[^>]*aria-expanded="false"/);
   assert.doesNotMatch(html, /data-inq="c"/);

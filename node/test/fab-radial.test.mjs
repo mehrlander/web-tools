@@ -217,6 +217,39 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
   } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
 });
 
+// The standing footer and the open floor panel stand along the window's foot
+// (launchLift); the ring at home keeps its circles above them, stepping the
+// launcher up as it opens and back as it closes (2026-12-20, web-tools#2283:
+// at home the lowest circle covered the footer's tab pills).
+test('at home over the footer or the open floor panel, the ring steps up clear of it and back', async () => {
+  const { d, host } = await mountFab();
+  // The disc where the lift really puts it (HOME in from the corner, raised
+  // by --fab-bottom), and a page that
+  // declares a header switch, whose circle is the ring's lowest.
+  host.querySelector('[data-fab-wrap]').getBoundingClientRect = () => {
+    const left = window.innerWidth - d.HOME - 56 + d.x, top = window.innerHeight - d.HOME - 56 - d.launchLift + d.yShown;
+    return { left, top, width: 56, height: 56, right: left + 56, bottom: top + 56 };
+  };
+  d._headerToggle = () => ({ key: 'header', on: true, set() {} });
+  const lowest = () => {
+    const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect();
+    return r.top + 28 + Math.max(...d.radialItems.map(c => c.dy)) + d.RADIAL_HALF;
+  };
+  try {
+    window.innerWidth = 390; window.innerHeight = 844;
+    for (const [label, set] of [['the standing footer', () => { d.footerLift = 30; }], ['the open floor panel', () => { d.bottom = 'matters'; d.bottomPct = 38; }]]) {
+      d.x = 0; d.y = 0; set();
+      const edge = window.innerHeight - d.launchLift;
+      d.openRadial(); await tick(2);
+      assert.ok(lowest() <= edge - 6, `${label}: the lowest circle ends ${Math.round(lowest())}px down, above its edge at ${edge}px`);
+      assert.ok(d.y < 0, `${label}: the launcher stepped up to make room`);
+      d.closeRadial(); await tick(2);
+      assert.deepEqual([d.x, d.y], [0, 0], `${label}: it steps back to its home on closing`);
+      d.footerLift = 0; d.bottom = '';
+    }
+  } finally { window.innerWidth = 1024; window.innerHeight = 768; d.footerLift = 0; d.bottom = ''; host.remove(); }
+});
+
 test('a drag that begins with the ring up puts it away and keeps its place', async () => {
   const { d, host } = await mountFab();
   try {

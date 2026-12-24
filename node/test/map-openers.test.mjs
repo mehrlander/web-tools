@@ -51,7 +51,7 @@ const markupOf = tab => {
   const s = sectionOf(tab);
   if (!s) return null;
   if (marks(s.text).length) return { where: 'map.js', text: s.text };
-  const name = s.text.match(/x-data="(\w+)\(\)"/)?.[1];
+  const name = s.text.match(/x-data="(\w+)\([^"]*\)"/)?.[1];
   const file = name && componentFile(name);
   return file ? { where: file, text: read(COMPONENTS + '/' + file) } : { where: 'map.js', text: s.text };
 };

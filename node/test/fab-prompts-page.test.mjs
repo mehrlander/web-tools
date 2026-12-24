@@ -108,3 +108,19 @@ test('without a token the Prompts page says so and reads nothing', async () => {
     assert.match(host.querySelector('[data-fab-prompts]').textContent, /Save a GitHub token to read the prompts: they are in a private repository\./);
   } finally { host.remove(); }
 });
+
+test('Finds and Questions are lists of the Prompts tab, and their old addresses open them', async () => {
+  const { host, d } = await mount();
+  try {
+    d._savedToken = () => '';
+    assert.equal(window.FabParts.floorViews.map(v => v.key).filter(k => ['prompts', 'finds', 'questions'].includes(k)).join(), 'prompts', 'one pill');
+    d.floorAddress({ tab: 'finds', find: 'f-acronyms' }); await tick(3); await new Promise(r => setTimeout(r, 60));
+    assert.deepEqual([d.bottom, d.floorList, d.floorShown], ['prompts', 'finds', 'finds']);
+    const lists = () => [...host.querySelectorAll('[data-fab-floor-list]')].filter(e => e.style.display !== 'none').map(e => e.dataset.fabFloorList);
+    assert.deepEqual(lists(), ['finds'], 'one list shows');
+    host.querySelector('[data-fab-floor-list-pick="questions"]').click(); await tick(3); await new Promise(r => setTimeout(r, 60));
+    assert.deepEqual([d.bottom, d.floorShown, ...lists()], ['prompts', 'questions', 'questions']);
+    d.openFloor('new'); await tick(2);
+    assert.equal(d.floorShown, 'new');
+  } finally { host.remove(); }
+});
