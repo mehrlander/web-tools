@@ -7833,8 +7833,8 @@
    "path": "skills/hooks/commit-consent.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 310,
-   "bytes": 13760,
+   "lines": 315,
+   "bytes": 14037,
    "tests": 4,
    "invocation": "imported"
   },
@@ -7888,8 +7888,8 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 328,
-   "bytes": 14386,
-   "tests": 2,
+   "bytes": 14430,
+   "tests": 3,
    "invocation": "hook:PreToolUse"
   },
   {

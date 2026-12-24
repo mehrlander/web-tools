@@ -22,6 +22,9 @@ test('a file reaching one target is that target\'s own; one reaching several is 
   assert.equal(R.of(reach, 'lib/kits/look.js').targets.length, 3, 'a kit reaches every target of every component that loads it');
   assert.deepEqual(R.of(reach, 'lib/alpineComponents/map.js').targets, ['web-tools:view/map'], 'Map tabs roll up to the Map view');
   assert.equal(R.of(reach, 'lib/alpineComponents/map.js').units.length, 2, 'the tabs stay as finer units');
+  assert.equal(R.of(reach, 'lib/alpineComponents/map.js').kind, 'own', 'two tabs of one view are one target');
+  const sub = R.index([{ path: 'lib/x.js', pages: 'web-tools:view/project/app;web-tools:view/project/wa' }]);
+  assert.deepEqual(R.of(sub, 'lib/x.js').targets, ['web-tools:view/project'], 'a view\'s subpaths roll up to the view');
   assert.equal(R.of(reach, 'lib/kits/turn-only.js').kind, 'own', 'a kit a page loads directly is that page\'s own');
   assert.equal(R.of(reach, 'pages/walkthrough.html').kind, 'own', 'a page file reaches itself');
   assert.equal(R.of(reach, 'docs/APP.md').kind, 'none');
@@ -53,6 +56,11 @@ test('a walkthrough\'s page names its target, and a page-focused list groups cha
   assert.deepEqual(out.rows.map(r => [r.target, r.changes.length, r.looks.length]),
     [['web-tools:view/local', 1, 0], ['web-tools:view/map', 0, 1]], 'newest first; a shared-only change lists under no target');
   assert.equal(out.sharedOnly, 1);
+  const late = R.targets(R.index(rows), [
+    { number: 1, title: 'one', merged: '2026-12-01', files: ['lib/alpineComponents/local-work.js'] },
+  ], [{ page: 'app/?view=map', made: '2026-12-05' }, { page: 'app/?view=map', made: '2026-11-02' }]);
+  assert.deepEqual(late.rows.map(r => [r.target, r.latest]), [['web-tools:view/map', '2026-12-05'], ['web-tools:view/local', '2026-12-01']],
+    'a walkthrough made after the last change puts its target first, dated by the newest walkthrough');
 });
 
 test('a row keeps the changes that reached it through shared files apart from its own', () => {
