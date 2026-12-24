@@ -2536,7 +2536,7 @@ const DOCS_LEAD = ['zoning'];
 const DOCS_OWN = ['default', 'sources', 'invocations'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
-const CALLS_TABS = ['decision', 'merge', 'other'];
+const CALLS_TABS = ['decision', 'merge', 'other', 'you', 'comment'];
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
@@ -2950,7 +2950,7 @@ function app(){ searchViewRedirect(); return {
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
-  waitingTab: '', // the Calls view's tab: decision (the default), merge or other
+  waitingTab: '', // the Calls view filter: decision (the default), merge, other, you or comment
   waitingSession: '', // the Calls view's session filter: a short session id, or none
   waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry); '' is the kind tabs
   // The Docs view (?view=docs): its section (DOCS_SECTIONS, '' for the list),
@@ -4999,7 +4999,7 @@ function app(){ searchViewRedirect(); return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = list.filter(c => c.open).length;
+      this.waitingCount = list.filter(c => c.open && c.purpose !== 'consultation').length;
     }
     catch { this.waitingCount = 0; }
   },
