@@ -11,22 +11,23 @@
   <script src="vendor/title-tip.js" defer></script>
   <script src="now-shared.js" defer></script>
   <script src="usage-view.js" defer></script>
+  <script src="models.js" defer></script>
   <script src="lenovo.js" defer></script>
 </head>
 <body class="m-0 bg-stone-50 font-sans text-stone-800 [&_button]:cursor-pointer [&_button:disabled]:cursor-default [&_button:disabled]:opacity-40 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-emerald-700 [&_button:focus-visible]:outline-offset-2">
-  <main class="grid h-dvh grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 p-5">
+  <main id="now-dashboard" class="grid h-dvh grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-2 px-4 py-3 [&[hidden]]:hidden">
     <header class="flex items-center justify-between gap-4">
       <div class="flex items-baseline gap-4"><h1 class="text-xl font-semibold">Now</h1><span id="machine" class="text-xs text-stone-500">THIS COMPUTER</span><span id="session-count" class="text-sm text-stone-600"></span></div>
-      <div class="flex items-center gap-4"><button data-action="files" aria-label="Open Files in Bridge" class="text-sm text-emerald-800 hover:underline">Files ↗</button><button data-action="activity" class="text-sm text-emerald-800 hover:underline">Activity in Web Tools ↗</button></div>
+      <div class="flex items-center gap-4"><button data-native-models class="text-sm text-emerald-800 hover:underline">Models</button><button data-action="files" aria-label="Open Files in Bridge" class="text-sm text-emerald-800 hover:underline">Files ↗</button><button data-action="activity" class="text-sm text-emerald-800 hover:underline">Activity in Web Tools ↗</button></div>
     </header>
     <div id="notice" role="status"></div>
-    <section id="assistants" class="grid grid-cols-3 gap-3" aria-label="Assistant activity"></section>
+    <section id="assistants" class="grid grid-cols-3 gap-3 max-h-[36dvh] [@media(max-height:600px)]:[&_.session:nth-child(n+2)]:hidden [@media(max-height:600px)]:[&_.session>span:nth-child(n+3)]:hidden overflow-y-auto [&_[data-compact-usage]]:text-stone-600 [&_[data-compact-usage]]:text-[11px] [&_[data-compact-window]]:text-[11px] [&_[data-compact-window]]:leading-4 [&_[data-compact-window]>span:first-child]:w-8 [&_[data-compact-reset]]:text-[11px] [&_[data-compact-reset]]:leading-4" aria-label="Assistant activity"></section>
     <div class="grid min-h-0 grid-cols-[minmax(0,1fr)_19rem] gap-4 max-[1000px]:grid-cols-[minmax(0,1fr)_16rem]">
-      <section class="grid min-h-0 grid-rows-[auto_auto_minmax(0,2fr)_minmax(0,3fr)_auto] overflow-hidden rounded-lg border border-stone-200 bg-white" aria-labelledby="activity-title">
-        <div class="flex items-center justify-between gap-3 px-4 py-3"><h2 id="activity-title" class="text-base font-semibold">Activity</h2></div>
-        <div class="flex items-center justify-between gap-3 border-b border-stone-200 px-4 pb-3"><div class="filters flex min-w-0 gap-1 overflow-x-auto text-sm [&_button]:whitespace-nowrap [&_button]:rounded [&_button]:px-2 [&_button]:py-1 [&_button]:text-stone-600 [&_button:hover]:bg-stone-100 [&_button[aria-pressed=true]]:bg-emerald-50 [&_button[aria-pressed=true]]:text-emerald-900" role="group" aria-label="Filter activity"><button data-filter="all" aria-pressed="true">Recent</button><button data-filter="open" aria-pressed="false">In progress <span id="running">0</span></button><button data-filter="queued" aria-pressed="false">Queued <span id="queued">0</span></button><button data-filter="new" aria-pressed="false">Needs you <span id="new-count">0</span></button><button data-filter="done" aria-pressed="false">Finished</button></div><input id="search" type="search" aria-label="Find activity" placeholder="Find activity…" class="w-36 min-w-20 rounded border border-stone-200 bg-stone-50 px-2 py-1 text-sm focus:outline-emerald-700"></div>
+      <section id="activity-panel" class="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,3fr)_minmax(0,2fr)_auto] [&:has(#detail[hidden])]:grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-lg border border-stone-200 bg-white" aria-labelledby="activity-title">
+        <div class="flex items-center justify-between gap-3 px-4 py-1.5"><h2 id="activity-title" class="text-base font-semibold">Activity</h2><button id="toggle-detail" aria-controls="detail" aria-expanded="true" class="rounded px-2 py-1 text-sm text-emerald-800 hover:bg-emerald-50">Hide details</button></div>
+        <div class="flex items-center justify-between gap-3 border-b border-stone-200 px-4 pb-2"><div class="filters flex min-w-0 gap-1 overflow-x-auto text-sm [&_button]:whitespace-nowrap [&_button]:rounded [&_button]:px-2 [&_button]:py-1 [&_button]:text-stone-600 [&_button:hover]:bg-stone-100 [&_button[aria-pressed=true]]:bg-emerald-50 [&_button[aria-pressed=true]]:text-emerald-900" role="group" aria-label="Filter activity"><button data-filter="all" aria-pressed="true">Recent</button><button data-filter="open" data-title-tip="Working and quiet sessions, claimed errands and incoming replies" aria-pressed="false">Open <span id="running">0</span></button><button data-filter="queued" aria-pressed="false">Queued <span id="queued">0</span></button><button data-filter="new" aria-pressed="false">Needs you <span id="new-count">0</span></button><button data-filter="done" aria-pressed="false">Finished</button></div><input id="search" type="search" aria-label="Find activity" placeholder="Search…" class="w-36 max-[1000px]:w-24 min-w-20 rounded border border-stone-200 bg-stone-50 px-2 py-1 text-sm focus:outline-emerald-700"></div>
         <div id="errands" class="min-h-0 overflow-y-auto"><div class="p-5 text-base text-stone-500">Reading current activity…</div></div>
-        <section id="detail" class="min-h-0 overflow-y-auto border-t border-stone-200 bg-stone-50/60 p-4" aria-label="Selected activity"></section>
+        <section id="detail" class="min-h-0 overflow-y-auto border-t border-stone-200 bg-stone-50/60 px-4 py-2" aria-label="Selected activity"></section>
         <div id="record-note" class="border-t border-stone-200 px-4 py-2 text-xs text-stone-500"></div>
       </section>
       <aside class="min-h-0 space-y-3 overflow-y-auto pb-2">
@@ -44,5 +45,6 @@
       </aside>
     </div>
   </main>
+  <main id="native-models" class="now-native-models grid h-dvh min-h-0 grid-rows-[auto_minmax(0,1fr)] [&[hidden]]:hidden" hidden><header class="flex items-center gap-3 border-b border-stone-300 bg-stone-50 px-4 py-2.5"><button type="button" data-native-now class="cursor-pointer rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm text-emerald-800">‹ Now</button><h1 class="m-0 text-lg font-semibold">Models</h1></header><div id="native-model-browser" class="min-h-0 min-w-0"></div></main>
 </body>
 </html>
