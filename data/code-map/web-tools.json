@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11442132,
-   "gz": 3326103,
+   "raw": 11443608,
+   "gz": 3326615,
    "files": 228,
-   "cached": 11394113,
+   "cached": 11395589,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12680339,
-   "gz": 3719023,
+   "raw": 12681815,
+   "gz": 3719563,
    "files": 269,
-   "cached": 12631570,
+   "cached": 12633046,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4724554,
-    "gz": 1518946,
+    "raw": 4724867,
+    "gz": 1519057,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4672250,
-    "gz": 1501954,
+    "raw": 4672563,
+    "gz": 1502065,
     "files": 109
    }
   },
@@ -948,13 +948,13 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2156,
-   "bytes": 119479,
-   "tests": 57,
+   "lines": 2163,
+   "bytes": 119860,
+   "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5691087,
-    "gz": 1826029,
+    "raw": 5691400,
+    "gz": 1826140,
     "files": 130
    },
    "routes": [
@@ -1059,7 +1059,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 100,
+   "tests": 101,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1249,17 +1249,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 600,
-   "bytes": 42138,
+   "lines": 603,
+   "bytes": 42487,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 43661,
-     "gz": 12284
+     "raw": 44015,
+     "gz": 12415
     },
     "lib": {
-     "raw": 43661,
-     "gz": 12284
+     "raw": 44015,
+     "gz": 12415
     }
    },
    "reads": [
@@ -1508,7 +1508,7 @@
    "family": "alpineComponents/fab",
    "lines": 16137,
    "bytes": 1018595,
-   "tests": 63,
+   "tests": 64,
    "bundle": {
     "app": {
      "raw": 1041343,
@@ -2159,7 +2159,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 506,
    "bytes": 27325,
-   "tests": 41,
+   "tests": 42,
    "bundle": {
     "app": {
      "raw": 28116,
@@ -2643,7 +2643,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -2811,7 +2811,7 @@
    "family": "loader",
    "lines": 67,
    "bytes": 3495,
-   "tests": 16,
+   "tests": 17,
    "bundle": {
     "lib": {
      "raw": 3589,
@@ -2849,17 +2849,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1127,
-   "bytes": 60147,
-   "tests": 22,
+   "lines": 1134,
+   "bytes": 60453,
+   "tests": 23,
    "bundle": {
     "app": {
-     "raw": 61402,
-     "gz": 21382
+     "raw": 61715,
+     "gz": 21493
     },
     "lib": {
-     "raw": 61402,
-     "gz": 21382
+     "raw": 61715,
+     "gz": 21493
     }
    }
   },
@@ -3333,17 +3333,17 @@
    "path": "lib/kits/connection-index.js",
    "layer": "kit",
    "family": "alpineComponents/connections-map",
-   "lines": 204,
-   "bytes": 11039,
+   "lines": 213,
+   "bytes": 11834,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 11289,
-     "gz": 4208
+     "raw": 12098,
+     "gz": 4497
     },
     "lib": {
-     "raw": 11289,
-     "gz": 4208
+     "raw": 12098,
+     "gz": 4497
     }
    }
   },
@@ -7124,7 +7124,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 290,
+   "tests": 292,
    "invocation": "imported"
   },
   {
@@ -7401,9 +7401,9 @@
    "path": "python/connected-web.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 519,
-   "bytes": 29549,
-   "tests": 0,
+   "lines": 535,
+   "bytes": 30900,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -15974,8 +15974,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11386717,
-    "gz": 3433947,
+    "raw": 11388193,
+    "gz": 3434478,
     "files": 227
    }
   },
@@ -16152,8 +16152,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4944387,
-    "gz": 1496685,
+    "raw": 4945550,
+    "gz": 1497105,
     "files": 94
    }
   },
