@@ -64,11 +64,34 @@ test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
   assert.equal(DF.state().hits, 3);
   input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
   assert.equal(DF.state().at, 1);
+  const enter = (shiftKey) => input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', shiftKey }));
+  enter(false); enter(false);
+  assert.equal(DF.state().at, 0, 'past the last match comes the first');
+  enter(true);
+  assert.equal(DF.state().at, 2, 'and back from the first comes the last');
   // Pressed again with the field focused, the key is the browser's.
   assert.equal(press().took, false);
   DF.close();
   assert.equal(el.querySelector('[data-deck-find]'), null);
   assert.equal(DF.state().hits, 0);
+  el.remove();
+});
+
+test('a swipe to another slide runs the query again there', async () => {
+  const el = deck();
+  press();
+  const input = el.querySelector('[data-deck-find] input');
+  input.value = 'gamma';
+  input.dispatchEvent(new window.Event('input'));
+  await new Promise(r => setTimeout(r, 220));
+  assert.equal(DF.state().hits, 1);
+  const track = el.firstElementChild, [front, next] = track.children;
+  front.removeAttribute('data-front'); front.setAttribute('data-slide', '');
+  next.removeAttribute('data-slide'); next.setAttribute('data-front', '');
+  next.textContent = 'gamma gamma';
+  track.dispatchEvent(new window.Event('scrollend'));
+  assert.equal(DF.state().hits, 2, 'the matches are the new slide\'s');
+  DF.close();
   el.remove();
 });
 
