@@ -14,7 +14,7 @@
 // `pages/branch.html?gh=o/r@b`. A page named bare gets its shot-query meta,
 // as pages-shots and page-measures give it, so --all measures what they shoot.
 //
-// NOTHING REACHES GITHUB'S API. SHOT_NO_LIVE_API=1 is set before any page
+// NOTHING REACHES GITHUB'S API. SHOT_LIVE_API is cleared before any page
 // loads, so every api.github.com call that cdn.mjs cannot answer from this
 // checkout or a sibling checkout beside it is answered with a local 404, and
 // net-harness.mjs answers every write 403. No token is read from the
@@ -62,9 +62,8 @@ const OUT = path.join(repoRoot, 'node/.preview/net-wait');
 const REFERENCE = 'app/index.html';
 
 // Before any request is resolved: cdn.mjs reads these per call.
-process.env.SHOT_NO_LIVE_API = '1';
-if (gitApi === 'off') delete process.env.SHOT_GIT_API; else process.env.SHOT_GIT_API = gitApi;
 delete process.env.SHOT_LIVE_API;
+if (gitApi === 'off') delete process.env.SHOT_GIT_API; else process.env.SHOT_GIT_API = gitApi;
 
 const pages = all ? [REFERENCE, ...(await listPages()).map(p => p.src).filter(p => p !== REFERENCE)] : args;
 if (!pages.length) { console.error('net-wait: name pages, or pass --all'); process.exit(2); }
@@ -213,7 +212,7 @@ const quiet = ok.filter(r => !r.calls);
 const lines = [
   '## GitHub wait per page', '',
   `${pages.length} page(s) in ${wall} s, ${jobs} at a time, ${signedIn ? 'signed in (a placeholder token that never leaves the machine)' : 'as a visitor (no token)'}, ` +
-  `with every API call answered locally (SHOT_NO_LIVE_API=1, SHOT_GIT_API=${process.env.SHOT_GIT_API || 'unset'}).`, '',
+  `with every API call answered locally (SHOT_LIVE_API unset, SHOT_GIT_API=${process.env.SHOT_GIT_API || 'unset'}).`, '',
   '- **Simulated**: the page loaded again with each API answer held back by its endpoint\'s latency, and the time the API stayed ' +
   'busy measured, plus the transfer term. The page\'s own code decides what waits on what. The table is sorted by it.',
   `- **Inferred**: from the plain load, the heaviest chain of calls that each started after the one before it came back, at each ` +

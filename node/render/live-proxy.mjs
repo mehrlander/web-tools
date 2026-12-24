@@ -1,6 +1,7 @@
 // Live GitHub API reads for a headless render, through the sandbox's agent
 // proxy, which supplies the credentials. Used by screenshot.mjs when
-// SHOT_LIVE_API=proxy, for the api.github.com reads no rule in cdn.mjs answers.
+// SHOT_LIVE_API=proxy, for the api.github.com reads no rule in cdn.mjs answers,
+// and by route-audit.mjs, which sets that variable itself.
 //
 // Why: Chromium in a render reaches the network directly and carries no usable
 // token, so a private read fails, and a 401 or 403 sends the app to its token
@@ -51,7 +52,7 @@ export async function liveFetch(method, url, headers, body, guard = null) {
   // The proxy's credential covers only the session's repositories, so a read
   // of another repository or of /user/repos comes back 401 or 403. Passed on,
   // that sends the app to its token view, which a drift check would report as
-  // a move. Answer it 404, as SHOT_NO_LIVE_API does: missing data, not a
+  // a move. Answer it 404, as cdn.mjs answers a refused read: missing data, not a
   // failed sign-in. The caller logs the original status.
   if (res.status === 401 || res.status === 403) {
     return { status: 404, refused: res.status, headers: { 'content-type': 'application/json' },

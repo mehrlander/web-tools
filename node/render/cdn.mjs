@@ -14,8 +14,8 @@
 //      one, and otherwise miss rather than reaching the network (see the
 //      sibling branch), as are a sibling's one-directory git tree and its
 //      blobs by sha (the sibling git branch). Nothing else: another repo's
-//      metadata and recursive trees match no branch here, so they still pass
-//      through and fail in the sandbox. Identity endpoints (/user, /user/repos) are NOT
+//      metadata and recursive trees match no branch here, so they are refused
+//      (LIVE GITHUB API READS, below). Identity endpoints (/user, /user/repos) are NOT
 //      impersonated, since "who am I" has no local answer; pages must keep
 //      first paint off them (see testing.md).
 //   3. Third-party libs — Tailwind/daisyUI/Phosphor/Alpine/etc. from jsDelivr +
@@ -29,8 +29,28 @@
 //   { kind:'empty',   contentType }        a known-but-unvendored dep: serve
 //                                          nothing (don't break on it), and the
 //                                          `tag` says what was skipped
-//   { kind:'continue' }                    an allowed host (fonts, APIs): let it
-//                                          go to the network unchanged
+//   { kind:'continue' }                    an allowed host (fonts; the GitHub API
+//                                          under SHOT_LIVE_API): let it go to
+//                                          the network unchanged
+//
+// LIVE GITHUB API READS are refused unless the run asks for them. An
+// api.github.com request no rule here answers gets a local 404 (`refused: true`
+// on the result, `api off <path>` as its tag), because a live one spends an
+// hourly allowance other sessions and the owner's jobs also use. SHOT_LIVE_API
+// is the one switch, read here for every caller:
+//   unset   refused, as is any value not listed here.
+//   1       passed on as the page sent it, with no budget guard. It spends
+//           the page's own token, or GitHub's anonymous allowance of sixty
+//           calls an hour for an address. Chromium uses HTTPS_PROXY where it
+//           is set, so in a cloud session the request leaves through the agent
+//           proxy, which may add its own credential and spend the allowance
+//           live-budget.mjs guards.
+//   proxy   passed on to a caller that relays reads through the agent proxy,
+//           with its credential, behind live-budget.mjs's guard: screenshot.mjs
+//           and route-audit.mjs do. Another caller has no relay, so there it
+//           acts as 1.
+// A script that needs live reads sets the variable itself. The run's
+// `render-api:` line (api-tally.mjs) says how many requests were refused.
 //
 // Used by node/render/screenshot.mjs (pixels) and node/render/netlog.mjs
 // (request counts), both on the Playwright route, and reusable by any future
@@ -44,7 +64,7 @@ import { readFileSync, existsSync, statSync, lstatSync, readdirSync } from 'node
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { armTally, noteApi } from './api-tally.mjs';
+import { armTally, noteApi, noteRefused } from './api-tally.mjs';
 
 export const REPO = 'mehrlander/web-tools';
 
@@ -540,12 +560,13 @@ const notFound = (tag) => ({ kind: 'fulfill', status: 404, contentType: 'applica
 
 // Every resolution is also counted for the render's GitHub API tally
 // (api-tally.mjs): a pass-through as live-anon, which live-proxy.mjs moves to
-// live-proxy when it relays the request, an API-off 404 as blocked, and any
+// live-proxy when it relays the request, a refused request as blocked, and any
 // other answer as local.
 export function resolveCdn(rawUrl, repoRoot, ref, headers = {}) {
   armTally();
   const r = resolve(rawUrl, repoRoot, ref, headers);
-  noteApi(rawUrl, r.kind === 'continue' ? 'live-anon' : /^api off /.test(r.tag || '') ? 'blocked' : 'local');
+  if (r.refused) noteRefused(rawUrl);
+  else noteApi(rawUrl, r.kind === 'continue' ? 'live-anon' : 'local');
   return r;
 }
 
@@ -935,16 +956,15 @@ function resolve(rawUrl, repoRoot, ref, headers) {
     return { kind: 'empty', contentType: 'application/javascript; charset=utf-8', tag: `skip ${host}${u.pathname}` };
   }
 
-  // --- The live GitHub API, off on request ---------------------------------
-  // SHOT_NO_LIVE_API=1 answers every api.github.com call no rule above did with
-  // a local 404, instead of passing it on. The app shell spends about seventy
-  // unauthenticated calls per load (open pull requests, branch comparisons,
-  // GraphQL) whatever the view, against GitHub's sixty an hour, and past that
-  // limit a 403 makes it swap the view for its token prompt. A 404 reads as
-  // missing data instead, so a batch of shots no longer depends on which run
-  // crossed the limit. Off by default; node/build/ui-recipes.mjs sets it.
-  if (host === 'api.github.com' && process.env.SHOT_NO_LIVE_API) {
-    return { kind: 'fulfill', status: 404, contentType: 'application/json; charset=utf-8',
+  // --- The live GitHub API, off unless SHOT_LIVE_API asks for it -----------
+  // The header says what each value does. A 404 and not a 403: the app shell
+  // makes about seventy calls per load (open pull requests, branch comparisons,
+  // GraphQL) whatever the view, against the sixty an hour GitHub allows without
+  // a token, and past that limit a 403 makes it swap the view for its token
+  // prompt. A 404 reads as missing data instead, so a shot does not depend on
+  // which run crossed the limit.
+  if (host === 'api.github.com' && !['1', 'proxy'].includes(process.env.SHOT_LIVE_API)) {
+    return { kind: 'fulfill', status: 404, refused: true, contentType: 'application/json; charset=utf-8',
              body: '{"message":"Not Found (local render: live API off)"}', tag: `api off ${u.pathname}` };
   }
 

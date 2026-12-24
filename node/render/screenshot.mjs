@@ -34,9 +34,14 @@
 // committed thumbnail. Its findings print in the log; the full record lands in
 // <png>.measures.json, and the phone-width view in <png>.phone.png.
 //
-// SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
-// through the sandbox's agent proxy, which supplies credentials, so a private
-// read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
+// A GitHub API request cdn.mjs has no rule for is answered 404 here and never
+// leaves, and the last line of the run says how many were. SHOT_LIVE_API=1 lets
+// them out as the page sent them, with no budget guard (cdn.mjs's header says
+// what that spends).
+//
+// SHOT_LIVE_API=proxy answers those reads through the sandbox's agent proxy,
+// which supplies credentials, so a private read works headless
+// (node/render/live-proxy.mjs; reads only, TLS checked).
 // It reads that credential's limit first and stops below the guard's floor (by
 // default the limit less 3,500 calls; LIVE_FLOOR sets another count of calls
 // left; node/render/live-budget.mjs).
@@ -177,8 +182,8 @@ const ctx = await browser.newContext({
 // SHOT_TOKEN=1 opens the page as a signed-in reader: a stand-in token in
 // localStorage before any script runs, so a view that reads a private
 // repository draws it from the sibling checkout cdn.mjs answers with. The
-// stand-in is no credential, and nothing here sends it anywhere real: pair it
-// with SHOT_NO_LIVE_API=1, which answers the live API locally.
+// stand-in is no credential, and nothing here sends it anywhere real unless
+// SHOT_LIVE_API=1 lets the page's own requests out.
 if (process.env.SHOT_TOKEN) await ctx.addInitScript(() => {
   try { if (!localStorage.getItem('ghToken')) localStorage.setItem('ghToken', 'ghp_' + 'f'.repeat(36)); } catch {}
 });
@@ -305,10 +310,10 @@ if (preBuildPage) {
     warnings.push(`  run: npm run ${builder.replace('-', ':')}`);
   }
 }
-// Thrown JS only. A failed request is NOT warned on: this sandbox blocks the
-// GitHub API, so nearly every shot carries two or three of them, and a warning
-// block that fires every time is a block nobody reads. They stay listed below,
-// where a count is what they are worth.
+// Thrown JS only. A failed or refused request is NOT warned on: nearly every
+// shot of the app has GitHub API requests this run refuses, and a warning
+// block that fires every time is a block nobody reads. They stay listed below
+// (`api off` for a refused one), and the render-api line counts them.
 const thrown = errorLines.filter(l => /^\[(pageerror|fatal)\]/.test(l));
 if (thrown.length) warnings.push(`${thrown.length} thrown error(s): ${thrown[0].slice(0, 120)}`);
 

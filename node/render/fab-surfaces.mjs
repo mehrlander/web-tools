@@ -28,7 +28,6 @@
 // has is answered 404. Date stands still and Math.random is seeded. The page's timers
 // stay its own: Playwright's fixed clock replaces them with ones that can fire
 // out of order, and a show and a hide asked for in that order then end hidden.
-// Run it with SHOT_NO_LIVE_API=1, so the API tally counts no refused read as live.
 // --page app is the app, on its pre-build; loader is a page that loads fab.js
 // through lib/gh-boot.js, one read a file; toss is pages/toss-render.html over a
 // demo page, where the launcher describes the framed page.

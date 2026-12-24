@@ -5,7 +5,7 @@
 //
 // The images go to web-tools-private's thumbs/ (shot-store.mjs), since a
 // diagram can show private data. The app is opened as a signed-in reader
-// (SHOT_TOKEN) with the live API off (SHOT_NO_LIVE_API), so a diagram that
+// (SHOT_TOKEN) with the live API off (SHOT_LIVE_API empty), so a diagram that
 // reads web-tools-private draws from the checkout beside this one.
 //
 // Writes thumbs/mehrlander/web-tools/diagrams/<id>.png and, beside them,
@@ -152,7 +152,7 @@ const shootOne = async (r) => {
     if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
     a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
     const env = rec.live ? { ...process.env, SHOT_LIVE_API: 'proxy', SHOT_SIBLINGS: 'none', SHOT_TOKEN: '1' }
-      : { ...process.env, SHOT_LIVE_API: '', SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
+      : { ...process.env, SHOT_LIVE_API: '', SHOT_TOKEN: '1' };
     await run(a, env);
     if (!existsSync(png)) await run(a, env);
     if (!existsSync(png)) { rmSync(to, { force: true }); return null; }

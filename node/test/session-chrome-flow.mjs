@@ -129,7 +129,7 @@ try {
     }
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.abort();
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.kind === 'empty' ? '' : r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.kind === 'empty' ? '' : r.body });
   });
   await page.goto(`${origin}/pages/session.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
   // The top region opens on the Overview; the outline is a tab away.
