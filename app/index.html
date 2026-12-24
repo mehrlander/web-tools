@@ -9632,6 +9632,7 @@ function app(){ searchViewRedirect(); return {
             { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
             { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
             { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
           ],
         },
         { tab: 'files',
@@ -9651,6 +9652,7 @@ function app(){ searchViewRedirect(); return {
         { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
         { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
         { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+        { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
       ],
     } /* /view-model */ });
     window.__shell?.declareView?.('files', { model: /* view-model */ {
@@ -9664,13 +9666,14 @@ function app(){ searchViewRedirect(); return {
       default: 'overview',
       tabs: [
         { tab: 'outpost',
-          row: 'One PowerShell outpost file.',
-          key: 'the path inside the repository',
+          row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
+          key: 'the path inside the repository; for a local area, its name',
           sources: [
             { source: 'GET /repos/{owner}/{repo}/git/trees/{commit}?recursive=1', kind: 'endpoint', role: 'base', note: 'files under the project folder that the outpost manifest places' },
             { source: '{repo}:{powershellOutpost manifest}', kind: 'file', role: 'joined', on: 'the path inside the project', note: 'assigns each file its area and install destination and names pending adoptions; a file it does not place is not a row' },
             { source: '{repo}:{project}/data/observations.csv', kind: 'file', role: 'joined', on: 'path', note: 'the state shown on the row; the manifest\'s observations field may name another path' },
             { source: '{repo}:{unitObservations file}', kind: 'file', role: 'joined', on: 'path', note: 'recorded changes, used in the row\'s state; read only when the manifest names it' },
+            { source: '{repo}:{applications file}', kind: 'file', role: 'joined', on: 'path, inside the project', note: 'which applications each file serves; decides which rows an App chip keeps; read only when the manifest names it' },
             { source: '{repo}:{path}', kind: 'file', role: 'joined', on: 'the path inside the repository', note: 'the file\'s current text and its last known adopted text, compared to count pending changes in the row\'s state' },
             { source: 'GET /repos/{owner}/{repo}/commits?sha={ref}&path={path}&until={since}&per_page=1', kind: 'endpoint', role: 'joined', on: 'the path inside the repository', note: 'finds the version before a pending update, for the same count' },
             { source: 'indexedDB:wpsWorkspace/drafts', kind: 'browser', role: 'joined', on: 'the path inside the repository', note: 'the browser draft mark' },
@@ -9689,8 +9692,9 @@ function app(){ searchViewRedirect(); return {
           key: 'the target repository, path and query',
           sources: [
             { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries that lie under the project folder or name the project; the project\'s own landing with no query is left out' },
-            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
-            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path built from target repository, path and query', note: 'gives the blob sha of the cached screenshot of a card that opens a route into the project\'s landing; other cards draw the live page; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes, for a card that opens a route into the project\'s landing' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card, for every card that is not a route into the project\'s landing' },
           ],
         },
         { tab: 'files',

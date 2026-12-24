@@ -20,12 +20,9 @@
   "mehrlander/web-tools:docs/house-policies.md"
  ],
  "lib/alpineComponents/docs-held.js": [
-  "mehrlander/web-tools-private:lists/invocations.json",
   "mehrlander/web-tools-private:notes/notes.jsonl",
-  "mehrlander/web-tools-private:state/configs.json",
   "mehrlander/web-tools:docs/CONVERSATION.md",
   "mehrlander/web-tools:docs/QUALIFIED-WRITING.md",
-  "mehrlander/web-tools:docs/context-sources.csv",
   "mehrlander/web-tools:skills/default/CONVERSATION.md",
   "mehrlander/web-tools:skills/default/QUALIFIED-WRITING.md",
   "mehrlander/web-tools:skills/default/SKILL.md",
@@ -40,7 +37,6 @@
   "mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json",
   "mehrlander/web-tools-private:sessions/usage/{yyyy}/{mm}/",
   "mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json",
-  "mehrlander/web-tools-private:state/activity.json",
   "mehrlander/web-tools-private:state/configs.json",
   "mehrlander/web-tools-private:state/files.json",
   "mehrlander/web-tools-private:state/reply-prints.json",
@@ -62,7 +58,6 @@
  ],
  "lib/alpineComponents/lists-view.js": [
   "mehrlander/web-tools-private:lists/finds.json",
-  "mehrlander/web-tools-private:lists/snag.json",
   "mehrlander/web-tools-private:state/session-topics.json"
  ],
  "lib/alpineComponents/looks.js": [
@@ -70,7 +65,6 @@
   "mehrlander/web-tools-private:state/sessions.json"
  ],
  "lib/alpineComponents/program.js": [
-  "mehrlander/web-tools-private:.web-tools.json",
   "mehrlander/web-tools-private:lists/finds.json",
   "mehrlander/web-tools-private:progress/index.json",
   "mehrlander/web-tools-private:state/sessions.json",
@@ -95,7 +89,6 @@
   "mehrlander/web-tools-private:state/configs.json"
  ],
  "lib/alpineComponents/waiting.js": [
-  "mehrlander/home:projects/text/proposals.jsonl",
-  "mehrlander/web-tools-private:state/configs.json"
+  "mehrlander/home:projects/text/proposals.jsonl"
  ]
 }
