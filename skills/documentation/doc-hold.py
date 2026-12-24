@@ -37,7 +37,8 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py decisions <id> [--store D]
     doc-hold.py apply <id> [--repo-dir DIR] [--matter M] [--owner-words TEXT --said WHERE_WHEN] [--store D]
       (acts on the owner's decision in the Docs view, a decision under a
-      grant, or every edit on the owner's quoted words; refuses otherwise)
+      grant, or every edit on the owner's quoted words; refuses otherwise.
+      A document docs/doc-versions.csv lists gets its next version there)
     doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]
       (a released proposition's landing can change lines beside other held
       edits: those are moved onto main's new text in the same commit)
@@ -71,6 +72,7 @@ one alone. `hold --replaces` rewrites a document in place, so its number stays
 and the decisions on the earlier draft no longer count. `hold`, `matter file`
 and `matter frame` take --pairs PAIR[,PAIR], what the change does.
 """
+import csv
 import datetime
 import difflib
 import importlib.util
@@ -1613,7 +1615,43 @@ def cmd_decisions(argv, store_dir):
         print("\n".join(noted))
 
 
-def print_trailers(r, words, path):
+VERSIONS = "docs/doc-versions.csv"
+
+
+def raise_version(root, rel, rid):
+    """Write the version hold `rid` gives the document `rel` in the checkout's
+    docs/doc-versions.csv, and return its number. None, with nothing written,
+    where the checkout keeps no such file, the file has no row for `rel`, or
+    the wording is HEAD's, line breaks aside. Everything applied before one
+    commit is one version: a row HEAD lacks takes the id, not a second row."""
+    path = root / VERSIONS
+    if not path.is_file():
+        return None
+    head = lambda p: git(root, "show", f"HEAD:{p}", check=False).stdout.decode("utf-8", "replace")
+    table = lambda text: list(csv.DictReader(io.StringIO(text)))
+    rows = table(path.read_text(encoding="utf-8"))
+    at = [i for i, x in enumerate(rows) if x["document"] == rel]
+    if not at or head(rel).split() == (root / rel).read_text(encoding="utf-8").split():
+        return None
+    row = rows[at[-1]]
+    if any(x["document"] == rel and x["version"] == row["version"] for x in table(head(VERSIONS))):
+        row = {**row, "version": str(int(row["version"]) + 1), "propositions": ""}
+        rows.insert(at[-1] + 1, row)
+    ids = [x for x in row["propositions"].split(";") if x]
+    if rid not in ids:
+        row.update(date=f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d}", propositions=";".join([*ids, rid]))
+        out = io.StringIO()
+        w = csv.DictWriter(out, list(row), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+        path.write_text(out.getvalue(), encoding="utf-8", newline="\n")
+    return row["version"]
+
+
+def landed(r, rid, words, root, path):
+    version = raise_version(root, path, rid)
+    if version:
+        print(f"{path} is now version {version}. Commit {VERSIONS} with it.")
     print(f'Commit trailer: Doc-change-approved: "{words}" -> {path}')
     if about_trailer(r):
         print("Commit trailer: " + about_trailer(r).strip())
@@ -1651,7 +1689,7 @@ def cmd_apply(argv, store_dir):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(content, encoding="utf-8", newline="\n")
         print(f"Applied new document {t[2]} from {rid}.")
-        print_trailers(r, words, t[2])
+        landed(r, rid, words, root, t[2])
         return
     if not dest.is_file():
         sys.exit(f"doc-hold: target file does not exist: {dest}")
@@ -1697,7 +1735,7 @@ def cmd_apply(argv, store_dir):
                     hit[k] = vals[k]
         dest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         print(f"Applied {len(sets)} list entry edit(s) to {t[2]} from {rid}.")
-        print_trailers(r, words, t[2])
+        landed(r, rid, words, root, t[2])
         return
     # Another hold may have landed in this one's paragraph or list.
     nxt, applied, skipped, err = apply_edits_to_text(
@@ -1710,7 +1748,7 @@ def cmd_apply(argv, store_dir):
         links = len(private_links(nxt)) - len(private_links(cur))
         if links:
             print(f"warning: {t[2]} {link_note(links)}", file=sys.stderr)
-    print_trailers(r, words, t[2])
+    landed(r, rid, words, root, t[2])
 
 
 class Refit:
