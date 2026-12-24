@@ -404,3 +404,17 @@ test('a kit whose first read is dropped is read again', async () => {
   };
   try { assert.equal(await d._kitLoad('ring'), true); assert.equal(reads, 2); } finally { window.gh.load = load; await gone(); }
 });
+
+test('a floor tab whose own file cannot be read says so and is asked for again only when it is opened again', async () => {
+  const { host, d, gone } = await mount(), reads = () => asked.filter(p => p === 'alpineComponents/floor-threads.js').length;
+  if (window.__floorParts) delete window.__floorParts.threads;
+  try {
+    refuse = p => p === 'alpineComponents/floor-threads.js';
+    d.openFloor('threads'); await until(() => d.floorPartError.threads, 'the error');
+    const n = reads(); await tick(20);
+    assert.equal(reads(), n, 'the tab in view kept asking');
+    assert.match(host.querySelector('[data-fab-floor-page="threads"] [data-fab-floor-part-loading]').textContent, /could not be loaded/);
+    refuse = () => false; d.openFloor('new'); await tick(2); d.openFloor('threads');
+    await until(() => d.floorPartReady.threads, 'the tab, opened again');
+  } finally { refuse = () => false; d.closeFloor(); await gone(); }
+});
