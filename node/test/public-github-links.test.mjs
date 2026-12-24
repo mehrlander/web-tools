@@ -96,7 +96,6 @@ const BASELINE = new Map([
   ['docs/manifest.md', 2],
   ['docs/pdf-structure.md', 1],
   ['docs/probes.md', 1],
-  ['docs/registries.md', 1],
   ['docs/text-content.md', 11],
   ['docs/text-tools.md', 3],
 
@@ -109,9 +108,9 @@ const BASELINE = new Map([
   ['skills/outlining/questions.md', 1],
   ['skills/outlining/tree.md', 1],
   ['skills/power-query/SKILL.md', 3],
-  ['skills/process-improvement/SKILL.md', 2],
+  ['skills/process-improvement/SKILL.md', 3],
   ['skills/tend/SKILL.md', 5],
-  ['skills/user-calls/SKILL.md', 1],
+  ['skills/user-calls/SKILL.md', 2],
   ['skills/work-caster/SKILL.md', 1],
   ['skills/writing-sprint/SKILL.md', 2],
 

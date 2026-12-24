@@ -66,7 +66,9 @@ window.GH = function () {};
 window.TOKEN = 'tkn';
 window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 window.gh = { load: async () => {} };
-window.UserCalls = { list: async () => [CALL], fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+window.UserCalls = { fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+// Held edits come from the doc-release store alone; the user-call store holds none.
+window.DocReleases = { list: async () => [CALL], href: (c) => '#' + c.id };
 window.CallAnswer = { summary: (d) => d.join(',') };
 window.eval(readFileSync(new URL('../../lib/kits/held-edits.js', import.meta.url), 'utf8'));
 const H = window.HeldEdits;
@@ -127,8 +129,8 @@ test('an edit that is two items of a longer list is found as those items', async
   const e = { from: '* **Two.** Second.\n  - sub a\n\n* **Three.** Third.', to: '* **Three.** Third, moved up.\n\n* **Two.** Second.\n  - sub a\n  - sub b' };
   const branch = main.replace(e.from, () => e.to);
   const call = { ...CALL, id: '28cc5a0f-list', edits: [e] };
-  const list = window.UserCalls.list;
-  window.UserCalls.list = async () => [call];
+  const list = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
   try {
     for (const [md, ref, held] of [[branch, 'docs/docs', true], [main, 'main', false]]) {
       const box = render(md);
@@ -139,5 +141,60 @@ test('an edit that is two items of a longer list is found as those items', async
       H.unmark(box);
       box.remove();
     }
-  } finally { window.UserCalls.list = list; }
+  } finally { window.DocReleases.list = list; }
+});
+
+// The case of 2026-12-15 (doc release 5bb7471f-closing-state-holding-line):
+// an edit that is the head of one list item, its lead sentence and sub-list,
+// while the same item goes on with a paragraph the edit leaves alone. It is
+// no element's whole text and no one block's, so it went undrawn and the
+// reading said "1 of the 3 held edits could not be marked on main's text".
+test('an edit that is the head of a longer list item is drawn inside that item', async () => {
+  const md = [
+    '## Every reply', '',
+    '* **Closing state.** Use exactly one, last.', '  - 🟢 **Ready to continue:** A clear path.', '  - 🟡 **Pending:** Waiting.', '',
+    '  **Resource-supported states.** Make the lead its link.', '',
+    '* **Branch anchor.** The first reply names the branch.', '',
+  ].join('\n');
+  const edit = { from: '* **Closing state.** Use exactly one, last.\n  - 🟢 **Ready to continue:** A clear path.\n  - 🟡 **Pending:** Waiting.',
+                 to: '* **Closing state.** Use exactly one, last. Name what it does.\n  - 🟢 **Ready to continue:** A clear path.\n  - 🟡 **Pending:** Waiting.' };
+  const call = { ...CALL, id: '5bb7471f-x', file: 'me/widget:docs/CONVERSATION.md', edits: [edit] };
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
+  drawn.length = 0;
+  const box = render(md);
+  const before = box.innerHTML;
+  const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'docs/CONVERSATION.md' }, call: call.id, head: false, always: true });
+  assert.equal(r.count, 1);
+  const holder = box.querySelector('[data-held-edit-box]');
+  assert.equal(holder.parentElement.tagName, 'LI', 'drawn inside the item it heads');
+  assert.ok(holder.parentElement.textContent.includes('Resource-supported states'), 'the rest of the item stays as it was');
+  assert.deepEqual(drawn[0], { a: '**Closing state.** Use exactly one, last.\n- 🟢 **Ready to continue:** A clear path.\n- 🟡 **Pending:** Waiting.',
+                               b: '**Closing state.** Use exactly one, last. Name what it does.\n- 🟢 **Ready to continue:** A clear path.\n- 🟡 **Pending:** Waiting.' },
+                   'both sides lose the bullet marker, so the drawing nests no second bullet');
+  H.unmark(box);
+  assert.equal(box.innerHTML.replace(/\s+/g, ''), before.replace(/\s+/g, ''));
+  box.remove();
+  window.DocReleases.list = saved;
+});
+
+// A skill's front matter is not rendered on the reading, so an edit to its
+// `description:` had nowhere to land (537f7a2a-doc-hold-skill, 2026-12-16).
+test('an edit inside the YAML front matter is drawn as YAML at the head of the reading', async () => {
+  const md = '---\nname: tend\ndescription: Cultivate a workspace.\n---\n# Tend\n\nBody text.\n';
+  const edit = { from: 'description: Cultivate a workspace.', to: 'description: Cultivate a workspace and its inquiries.' };
+  const call = { ...CALL, id: '537f7a2a-x', file: 'me/widget:skills/tend/SKILL.md', edits: [edit] };
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
+  drawn.length = 0;
+  const box = render(md.replace(/^---[\s\S]*?---\n/, ''));
+  const before = box.innerHTML;
+  const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'skills/tend/SKILL.md' }, call: call.id, head: false, always: true });
+  assert.equal(r.count, 1);
+  assert.ok(box.firstElementChild.matches('[data-held-edit-box]'), 'drawn at the head of the reading');
+  assert.deepEqual(drawn[0], { a: '```yaml\n' + edit.from + '\n```', b: '```yaml\n' + edit.to + '\n```' });
+  H.unmark(box);
+  assert.equal(box.innerHTML, before, 'unmark leaves no placeholder');
+  box.remove();
+  window.DocReleases.list = saved;
 });

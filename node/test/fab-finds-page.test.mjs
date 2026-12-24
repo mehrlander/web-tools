@@ -1,8 +1,10 @@
 // The floor panel's Finds page: the newest finds of lists/finds.json, newest
-// first, each its cue and age, linking to the find open in the Search view's
-// Finds tab, over its hits as Lists.hitRows draws them (a glyph per kind,
-// five rows, then "+N more"). Read on opening the page, at most once a
-// minute, again on the bar's refresh, and not at all without a token.
+// first. A row's top line is its index (F<n>), its cue, which pins the
+// find's panel-tip, and its age; under it the hits as
+// Lists.hitRows draws them (a glyph per kind, five rows, then "+N more");
+// last, apart from the results, the session it was asked in (the owner,
+// 2026-12-15). Read on opening the page, at most once a minute, again on the
+// bar's refresh, and not at all without a token.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,15 +13,15 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-finds.js',
 ]);
 
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
 const hit = (kind, url, title, glyph) => ({ kind, url, title, ...(glyph ? { glyph } : {}) });
 const ITEMS = [
-  { id: 'f-old', text: 'Old find', created_at: ago(60 * 24 * 3), hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
-  { id: 'f-new', text: 'Naming study', cue: 'the **naming study** page', created_at: ago(5), hits: [
+  { id: 'f-old', n: 1, text: 'Old find', created_at: ago(60 * 24 * 3), hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
+  { id: 'f-new', n: 2, text: 'Naming study', cue: 'the **naming study** page', created_at: ago(5), hits: [
     hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=aaaaaaaa', 'Search', '🔎'),
     hit('pr', 'https://github.com/mehrlander/web-tools/pull/1900', 'A pull request'),
     hit('file', 'https://github.com/mehrlander/web-tools/blob/main/docs/fab.md'),
@@ -39,8 +41,11 @@ const mount = async () => {
   await tick(3);
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
+// The tab's own state lives in its component (floor-finds.js), mounted in
+// the page box once the tab is shown.
+const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="finds"]'); return el ? Alpine.$data(el) : {}; };
 
-test('the Finds page draws the newest finds with their hits, linking each to the Finds tab', async () => {
+test('the Finds page draws the newest finds with their hits', async () => {
   const { host, d } = await mount();
   try {
     let reads = 0;
@@ -50,15 +55,19 @@ test('the Finds page draws the newest finds with their hits, linking each to the
     window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/finds.json'); return { header: {}, items: ITEMS }; };
     d.openFloor('finds');
     await tick(3); await new Promise(r => setTimeout(r, 30));
-    assert.equal(reads, 1, 'read on opening: ' + d.floorFindsError);
+    assert.equal(reads, 1, 'read on opening: ' + tab(host).floorFindsError);
     assert.ok(window.FabParts.floorViews.some(v => v.key === 'finds' && v.label === 'Finds'), 'a floor view');
     const page = host.querySelector('[data-fab-floor-page="finds"]');
     const rows = [...page.querySelectorAll('[data-fab-find]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'newest first, a blank find dropped');
     const first = rows[0];
     assert.equal(first.querySelector('[data-fab-find-link] strong').textContent, 'naming study', 'the cue keeps its bold word');
-    assert.match(first.querySelector('[data-fab-find-link]').getAttribute('href'), /\/app\/\?view=search&tab=finds&find=f-new$/);
+    assert.equal(first.querySelector('[data-fab-find-link]').tagName, 'BUTTON', 'the cue opens the find here, with nowhere else to leave for');
     assert.equal(first.querySelector('[data-fab-find-age]').textContent, '5m');
+    assert.deepEqual(rows.map(r => r.querySelector('[data-fab-find-n]').textContent), ['F2', 'F1'], 'each find leads with its index');
+    const top = first.querySelector('[data-fab-find-link]').parentElement;
+    assert.deepEqual([...top.children].map(e => Object.keys(e.dataset)[0]), ['fabFindN', 'fabFindLink', 'fabFindAge'],
+      'the top line is the index, the cue and the age, and nothing else');
     const hits = [...first.querySelectorAll('[data-fab-find-hit]')];
     assert.equal(hits.length, 5, 'five hits');
     assert.deepEqual(hits.map(h => h.dataset.kind), ['session', 'pr', 'file', 'branch', 'inquiry']);
@@ -66,10 +75,10 @@ test('the Finds page draws the newest finds with their hits, linking each to the
     assert.match(hits[1].textContent, /web-tools#1900/);
     assert.ok(hits[2].querySelector('i.ph-file-text'), 'a file has no glyph, so its kind icon shows');
     assert.match(hits[3].textContent, /🌿/);
-    assert.equal(first.querySelector('[data-fab-find-more]').textContent, '+2 more');
+    assert.equal(first.querySelector('[data-fab-find-more]').textContent.trim(), '+2 more');
     assert.equal(rows[1].querySelector('[data-fab-find-more]').style.display, 'none', 'no "+N more" under five');
 
-    d.openFloor('calls'); await tick(2);
+    d.openFloor('branches'); await tick(2);
     d.openFloor('finds'); await tick(2);
     assert.equal(reads, 1, 'not again within the minute');
     d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
@@ -91,14 +100,14 @@ test('without a token the Finds page says so and reads nothing', async () => {
   } finally { host.remove(); }
 });
 
-// A row's provenance as marks a reader can count and open (the owner,
-// 2026-12-08): the asking seat's emoji, one mark per kind of hit with its
-// count, which opens a panel listing those hits with a pull request's or an
-// inquiry's state, a branch mark only where no pull request stands for the
-// work, and a status word only where no mark carries it. No quote mark, no
-// backfill mark, and no part of the page carries a native title.
+// What was found and where it was asked, kept apart (the owner,
+// 2026-12-15): the hits are the results, each pull request and inquiry with
+// its state; the session it was asked in is a muted line of its own under
+// them; no per-kind count marks and no found state. "+N more" opens a
+// panel-tip on every hit, and the cue's panel-tip holds only its header line
+// and the owner's words.
 const ASKED = [
-  { id: 'f-ask', text: 'Acronyms session', cue: 'The **acronyms** session', created_at: ago(30), session: '5b1e176c', backfill: true, found: 'open',
+  { id: 'f-ask', n: 7, text: 'Acronyms session', cue: 'The **acronyms** session', created_at: ago(30), session: '5b1e176c', backfill: true, found: 'open',
     ask: 'I recently had a session looking at acronyms. Can you find it?', asked: { title: 'Branch-Tracking Toss Render Links' },
     hits: [hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=71b7ac2a', 'Acronym session'),
            hit('pr', 'https://github.com/mehrlander/web-tools/pull/823', 'Blog'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/824', 'Blog 2'),
@@ -122,62 +131,63 @@ const read = async (d, items, seats = {}) => {
   await tick(3); await new Promise(r => setTimeout(r, 30));
 };
 
-test('a Finds row shows its provenance as countable marks, each opening a panel', async () => {
+test('a Finds row keeps its results apart from where it was asked', async () => {
   const { host, d } = await mount();
   try {
-    await read(d, ASKED, { search: '🔎' });
-    const rows = [...host.querySelectorAll('[data-fab-find]')];
-    const [live, back] = rows;
-    assert.equal(back.dataset.fabFind, 'f-ask');
-    const marks = [...back.querySelectorAll('[data-fab-find-kind]')];
-    assert.deepEqual(marks.map(k => k.dataset.fabFindKind + ':' + k.textContent.trim() + ':' + k.getAttribute('aria-label')),
-      ['session:1:1 session', 'inquiry:1:1 inquiry', 'pr:2:2 PRs'], 'a mark per kind with its count on the surface, and no branch mark beside a PR mark');
-    assert.match(marks[2].className, /text-amber-600/, 'an open answer tints the PR mark that carries it');
-    assert.equal(back.querySelector('[data-fab-find-status]').style.display, 'none', 'no status word where a mark carries it');
-    assert.equal(live.querySelector('[data-fab-find-status]').textContent, 'not found');
-    assert.equal(back.querySelector('[data-fab-find-ask]'), null, 'no quote mark');
-    assert.equal(back.querySelector('[data-fab-find-origin]'), null, 'no backfill mark');
-    const s = back.querySelector('[data-fab-find-session]');
-    const anon = s.querySelector('span').textContent.trim();
-    assert.ok(d.SESSION_EMOJI.includes(anon) && anon === d._sessionEmoji('5b1e176c'), 'a session that is not standing wears the emoji its short picks, not a person icon');
-    assert.equal(s.querySelector('i').style.display, 'none', 'no icon beside the emoji');
-    assert.match(s.querySelector('span').className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
+    const many = { ...ASKED[0], id: 'f-many', n: 9, created_at: ago(5), hits: [...ASKED[0].hits,
+      hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/825', 'Blog 3')] };
+    await read(d, [...ASKED, many, { id: 'f-bare', text: 'No n, no hits', created_at: ago(60), session: 'a5dce315' }], { search: '🔎' });
+    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const row = id => host.querySelector(`[data-fab-find="${id}"]`);
+    const back = row('f-ask'), live = row('f-live');
+    assert.equal(host.querySelectorAll('[data-fab-find-kind], [data-fab-find-flair], [data-fab-find-session], [data-fab-find-status]').length, 0,
+      'no kind marks, no flair, no asked-in mark beside the results, no found state');
+    assert.equal(back.querySelector('[data-fab-find-n]').textContent, 'F7');
+    assert.equal(row('f-bare').querySelector('[data-fab-find-n]').textContent, '', 'an entry without an index shows none');
+    assert.equal(row('f-bare').querySelector('[data-fab-find-nohits]').style.display, '', 'a find with no hits says so');
+    assert.equal(back.querySelector('[data-fab-find-nohits]').style.display, 'none');
+
+    const hits = back.querySelector('[data-fab-find-hits]');
+    const asked = back.querySelector('[data-fab-find-asked]');
+    assert.ok(!hits.contains(asked), 'the asked-in line is not among the results');
+    assert.equal(back.lastElementChild, asked, 'it closes the row, under the results');
+    assert.match(asked.textContent.replace(/\s+/g, ' ').trim(), /^asked in \S+ Branch-Tracking Toss Render Links$/);
+    const anon = asked.querySelector('[aria-hidden="true"]').textContent.trim();
+    assert.equal(anon, '⛺', 'a session that is not standing wears the tent, its title beside it');
+    assert.match(asked.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'linking to the session it was asked in');
+    assert.match(live.querySelector('[data-fab-find-asked]').textContent.replace(/\s+/g, ' ').trim(), /^asked in 🔎 Search$/, "a standing seat's emoji and name");
     const sessionHit = back.querySelector('[data-fab-find-hit][data-kind="session"]');
-    assert.ok(!/💬/.test(sessionHit.textContent), 'a found session takes its emoji, not the chat bubble');
-    assert.match(s.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'the session it was asked in');
-    assert.equal(s.dataset.titleTip, 'Asked in Branch-Tracking Toss Render Links');
-    const ls = live.querySelector('[data-fab-find-session]');
-    assert.equal(ls.textContent.trim(), '🔎', "a standing seat's emoji");
-    assert.equal(ls.dataset.titleTip, 'Asked in Search');
+    assert.equal(sessionHit.textContent.replace(/\s+/g, ' ').trim(), '⛺ Acronym session', 'and so does a session found, by its title');
     assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
 
-    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
-    marks[2].click();
+    const states = [...back.querySelectorAll('[data-fab-find-hit]')].map(h => h.dataset.kind + ':' + (h.querySelector('[data-fab-find-state]')?.textContent || ''));
+    assert.deepEqual(states, ['session:', 'pr:merged', 'pr:open', 'branch:', 'inquiry:closed'], 'a pull request and an inquiry show their state on the row');
+
+    const more = row('f-many').querySelector('[data-fab-find-more]');
+    assert.equal(more.textContent.trim(), '+2 more');
+    more.click();
     await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    assert.equal(d.findTip && d.findTip.kind, 'pr');
+    assert.equal(d.findTip && d.findTip.kind, 'all');
     assert.equal(d.findTip.pinned, true, 'a tap pins it');
     const tip = window.document.querySelector('[data-fab-find-tip]');
-    assert.equal(tip.querySelector('[data-part="kind-head"]').textContent, '2 PRs');
-    const prRows = [...tip.querySelectorAll('[data-part="kind-row"]')];
-    assert.deepEqual(prRows.map(r => r.dataset.kind), ['pr', 'pr', 'branch'], 'the PRs, and the branch the PR mark stands for');
-    assert.deepEqual(prRows.slice(0, 2).map(r => r.querySelector('[data-part="state"]').textContent), ['merged', 'open'], 'each PR with its state');
-    marks[2].click(); await tick(2);
+    assert.equal(tip.querySelector('[data-part="all-head"]').textContent, 'F9: 7 hits');
+    const all = [...tip.querySelectorAll('[data-part="hit-row"]')];
+    assert.deepEqual(all.map(r => r.dataset.kind), ['session', 'pr', 'pr', 'branch', 'inquiry', 'page', 'pr'], 'every hit');
+    assert.deepEqual(all.filter(r => r.dataset.kind === 'pr').map(r => r.querySelector('[data-part="state"]').textContent), ['merged', 'open', ''],
+      'each PR with its state, a state not read yet left blank');
+    assert.match(all[4].textContent, /Inquiry: Log a find/);
+    assert.equal(all[4].querySelector('[data-part="state"]').textContent, 'closed');
+    more.click(); await tick(2);
     assert.equal(d.findTip, null, 'a second tap closes it');
 
-    marks[1].click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    const inq = window.document.querySelector('[data-fab-find-tip] [data-part="kind-row"]');
-    assert.match(inq.textContent, /Inquiry: Log a find/, 'the inquiry by its title');
-    assert.match(inq.getAttribute('href'), /tracker\/inquiries\/finds-log-0td19o\.md$/, 'linking to its record');
-    assert.equal(inq.querySelector('[data-part="state"]').textContent, 'closed', 'with its status');
-    d.findTipShut(); await tick(2);
-
-    d.findTipToggle(d.floorFinds.find(f => f.id === 'f-ask'), back);
+    d.findTipToggle(tab(host).floorFinds.find(f => f.id === 'f-ask'), back);
     await tick(3); await new Promise(r => setTimeout(r, 10)); await tick(2);
-    assert.equal(tip.querySelector('[data-part="ask"]').textContent, '“I recently had a session looking at acronyms. Can you find it?”', 'from the cue, the owner\'s words, verbatim');
-    assert.match(tip.querySelector('[data-part="asked-in"]').textContent, /Asked in Branch-Tracking Toss Render Links/);
+    assert.equal(tip.querySelector('[data-part="ask"]').textContent, '“I recently had a session looking at acronyms. Can you find it?”', "from the cue, the owner's words, verbatim");
+    assert.equal(tip.querySelector('[data-part="n"]').textContent, 'F7');
     assert.match(tip.querySelector('[data-part="origin"]').textContent, /Backfilled/);
-    assert.equal(tip.querySelectorAll('[data-part="hits"] a').length, 5, 'every hit');
+    assert.equal(tip.querySelector('[data-part="asked-in"]'), null, 'the asked-in line is on the row, not repeated in the tip');
+    assert.equal(tip.querySelector('[data-part="hits"]'), null, 'nor the hits');
+    assert.equal(tip.querySelectorAll('a').length, 0);
     d.findTipShut();
   } finally { host.remove(); }
 });
@@ -204,7 +214,7 @@ test('a floor link opens in the app where the app has a place for it', async () 
     assert.equal(pr.dataset.fabStays, 'yes');
     pr.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
     assert.deepEqual(routed, ['/app/?app=x#pr'], 'a pull request opens its branch page in the app');
-    back.querySelector('[data-fab-find-session]').dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    back.querySelector('[data-fab-find-asked]').dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
     assert.equal(routed.length, 2, 'the session page opens in the app');
     d.floorLink(null, 'https://example.com/x');
     assert.deepEqual(opened, ['https://example.com/x'], 'a link the app does not place opens in a new tab');
@@ -229,5 +239,48 @@ test('the seat emoji map reads every standing seat start', async () => {
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
     assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
       "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
+    assert.deepEqual(seats.titles.bbbb2222, 'A worker', 'the title a session was started under, for one with no seat');
+    assert.deepEqual({ ...seats.nameOf }, { session_s1: 'Search', session_s2: 'Alignment', session_s4: 'Search', aaaa1111: 'Alignment' });
+  } finally { host.remove(); }
+});
+
+// A standing session the owner started has no `spawned` entry; the
+// registry's .web-tools.json declares it, and its emoji there wins.
+test('a declared standing session keeps its emoji and its name, whoever started it', async () => {
+  const { host, d } = await mount();
+  try {
+    d._estate = () => null;
+    const rows = [{ spawned: [['session_s1', '🧱 Code', ['program-session'], '2026-11-01']] },
+                  { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s1' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_b1' }];
+    const config = { programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_s1' }, { name: 'none', emoji: '🚫' }],
+                     standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_b1' }] };
+    const seats = await d._findSeats({ get: async (p) => ({ text: JSON.stringify(p === '.web-tools.json' ? config : { rows }) }) });
+    assert.deepEqual({ ...seats }, { code: '⚙️', bach: '🎼' });
+    const mark = (it) => { const a = d._askedMark(window.Lists.askedIn(it), seats); return [a.emoji, a.tip]; };
+    assert.deepEqual(mark({ session: 'bbbb2222' }), ['🎼', 'Asked in Bach'], 'an entry that names no seat still shows it');
+    assert.deepEqual(mark({ session: 'cccc3333', asked: { title: 'House Policies' } }), ['⛺', 'Asked in House Policies']);
+    assert.deepEqual(mark({ session: 'cccc3333' }), ['⛺', 'Asked in session cccc3333'], 'no title stored: its short');
+    const glyph = (url, title) => d._hitGlyph(window.Lists.hitRows({ hits: [{ kind: 'session', url, title }] }).rows[0], seats);
+    assert.equal(glyph('https://claude.ai/code/session_b1', 'Bach standing session'), '🎼');
+    assert.equal(glyph('https://mehrlander.github.io/web-tools/pages/session.html#id=aaaa1111', 'A title'), '⚙️');
+    assert.equal(glyph('https://claude.ai/code/session_c1', 'Some work'), '⛺');
+  } finally { host.remove(); }
+});
+
+test('a find an address names is listed, rung and its panel-tip pinned, though older than the newest', async () => {
+  const { host, d } = await mount();
+  try {
+    d._savedToken = () => 'token';
+    d._age = () => '5m';
+    window.Lists.read = async () => ({ header: {}, items: ITEMS });
+    d.FLOOR_FINDS = 1;
+    const pinned = [];
+    d.findTipToggle = (f) => { pinned.push(f.id); };
+    d.floorAddress({ tab: 'finds', find: 'f-old' });
+    await tick(3); await new Promise(r => setTimeout(r, 30)); await tick(2);
+    const rows = [...host.querySelectorAll('[data-fab-floor-page="finds"] [data-fab-find]')];
+    assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'the named find joins the newest one');
+    assert.equal(tab(host).floorFindAt, 'f-old');
+    assert.deepEqual(pinned, ['f-old']);
   } finally { host.remove(); }
 });

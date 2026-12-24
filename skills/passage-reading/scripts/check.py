@@ -46,10 +46,11 @@ def unique(q, text, where):
     if c != 1:
         err(f"{where}: quote {q!r} occurs {c} times")
 
-for f in ("format", "title", "made", "source", "gist", "entities", "sentences"):
+for f in ("title", "made", "source", "gist", "entities", "sentences"):
     if f not in r: err(f"missing field {f!r}")
-if r.get("format") != "passage-reading/1":
-    err("format is not passage-reading/1")
+# `format` is the key readings used before 2026-12-14.
+if r.get("schema", r.get("format")) != "passage-reading/1":
+    err("schema is not passage-reading/1")
 if errs:
     print("ERRORS:", *errs, sep="\n", file=sys.stderr)
     sys.exit(1)

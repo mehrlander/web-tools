@@ -1,4 +1,4 @@
-// alpineComponents/estate.js with kits/linked-swiper.js: the Lists view's Snag
+// alpineComponents/lists-view.js with kits/linked-swiper.js: the Lists view's Snag
 // and Note tabs as a list over a strip of cards, and the cards full screen
 // (kits/swipe-deck.js open()). What breaks without these: a
 // tab that opens on bare rows because its strip was asked for a frame before
@@ -53,7 +53,7 @@ class FakeGH {
 }
 
 const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 deckGeometry(window);
 // A frame as a browser runs it: one callback at a time, each finishing its
@@ -92,7 +92,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/lists.js',
   'lib/kits/swipe-deck.js',
   'lib/kits/linked-swiper.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));

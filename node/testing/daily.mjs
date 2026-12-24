@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RUN_SCHEMA } from './records.mjs';
+import { candidateReport, failingFiles } from './summary.mjs';
 
 // main's full test runs, one entry a day, in the shape the program view's
 // Measures tab draws: an outcome table, per-day counts under `runs`, and
@@ -26,6 +27,8 @@ const median = values => {
 const order = (a, b) => a.finished_at < b.finished_at ? -1 : a.finished_at > b.finished_at ? 1 : a.run < b.run ? -1 : a.run > b.run ? 1 : 0;
 
 // A record the series counts: a full run whose worker observations are complete.
+// It also keeps the failing files and the shadow selection's proposal; a
+// sample built before these were kept lacks the keys, read as not collected.
 export function dailySample(record) {
   if (record?.schema !== RUN_SCHEMA || record.mode !== 'full' || record.complete !== true ||
       !Array.isArray(record.tests) || !Number.isFinite(Date.parse(record.finished_at)) ||
@@ -38,6 +41,8 @@ export function dailySample(record) {
     process_ms: Number.isFinite(record.sum_process_wall_ms) ? record.sum_process_wall_ms : null,
     files: record.tests.length,
     concurrency: Number.isInteger(record.runtime?.concurrency) ? record.runtime.concurrency : null,
+    failing: failingFiles(record),
+    candidate: candidateReport(record),
   };
 }
 
@@ -66,6 +71,8 @@ export function dailySeries(samples) {
   });
   const last = all[all.length - 1];
   const seconds = ms => Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)} s` : 'unknown';
+  const proposal = c => !c ? 'not collected'
+    : c.mode === 'full' ? `full-suite fallback: ${c.reason ?? 'no reason recorded'}` : `${c.selected}/${c.total} test files`;
   return {
     schema: DAILY_SCHEMA,
     generated: last?.finished_at || null,
@@ -82,6 +89,9 @@ export function dailySeries(samples) {
         ['Test files', last.files],
         ['Concurrency', last.concurrency ?? 'unknown'],
         ['Exit code', last.exit_code ?? 'unknown'],
+        ['Failing files', !last.failing ? 'not collected' : last.failing.length ? last.failing.join(', ') : 'none'],
+        ['Proposed subset', proposal(last.candidate)],
+        ['Omitted failing files', !last.candidate ? 'not collected' : last.candidate.omitted_failures.join(', ') || 'none'],
       ],
     } : null,
     summary: {

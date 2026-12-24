@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Text Lab</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔬</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   text-lab.html — the front page of home's Text project (projects/text), the
@@ -948,29 +948,28 @@
       },
 
       // The details and the notes open as a pinned panel-tip beside the
-      // button, clamped to the screen and flipped above when there is no
-      // room below.
+      // button, its right edge on the button's, under it where it fits, else
+      // on the roomier side, inside the screen (PanelTip.place).
+      tipAt(el) {
+        const p = window.PanelTip?.place(this._tipRect, el, { width: 320, maxHeight: Math.round(innerHeight * 0.6), align: 'end', gutter: 8, gap: 6 });
+        return p ? { x: p.left, y: p.top, w: p.width, mh: p.maxHeight } : {};
+      },
       openTip(kind, v, btn) {
         if (this.tip && this.tip.kind === kind && this.tip.v.id === v.id) return this.closeTip();
-        const r = btn.getBoundingClientRect();
-        const w = Math.min(320, innerWidth - 16);
+        if (!window.PanelTip) return;
+        this._tipRect = btn.getBoundingClientRect();
         this.noteDraft = '';
-        this.tip = { kind, v, x: Math.max(8, Math.min(r.right - w, innerWidth - w - 8)), y: r.bottom + 6, w };
-        this._tipRect = r;
+        this.tip = { kind, v, ...this.tipAt(null) };
         if (kind === 'note') this.$nextTick(() => this.$refs.tip?.querySelector('textarea')?.focus({ preventScroll: true }));
       },
 
-      // Below the button when it fits, above when it does not, and inside the
-      // screen either way. Run by a ResizeObserver, since the panel's body
-      // arrives after the open and its height is not known until it has.
+      // Placed again by a ResizeObserver, since the panel's body arrives
+      // after the open and its height is not known until it has.
       placeTip() {
-        const el = this.$refs.tip, r = this._tipRect;
-        if (!el || !this.tip || !r) return;
-        const hgt = el.offsetHeight;
-        const below = r.bottom + 6;
-        const y = below + hgt <= innerHeight - 8 ? below
-          : r.top - 6 - hgt >= 8 ? r.top - 6 - hgt : Math.max(8, innerHeight - hgt - 8);
-        if (y !== this.tip.y) this.tip.y = y;
+        const el = this.$refs.tip;
+        if (!el || !this.tip || !this._tipRect) return;
+        const p = this.tipAt(el);
+        if (p.y !== this.tip.y || p.mh !== this.tip.mh) Object.assign(this.tip, p);
       },
       closeTip() { this.tip = null; this.noteDraft = ''; },
 
@@ -996,11 +995,18 @@
         if (!rows || !rows.length) return;
         await gh.load('kits/swipe-deck.js');
         const at = Math.min(Math.max(0, start), rows.length - 1);
-        window.swipeDeck.open({
+        // The header names the slide's variant, its author over its purpose,
+        // and follows the reader from slide to slide
+        // (owner, 2026-12-16: "Proper use of swipe deck would put the name in
+        // the header. Not static header.").
+        const sub = i => rows[i].purpose || label || this.variantScope();
+        // Declared first: the deck can report its first slide before open returns.
+        let deck = null;
+        deck = window.swipeDeck.open({
           count: rows.length,
           start: at,
-          title: 'Variants',
-          subtitle: label || this.variantScope(),
+          title: rows[at].author || 'Variants',
+          subtitle: sub(at),
           icon: 'ph-flask',
           innerClass: 'w-full min-w-0 mx-auto',
           index: i => ({ title: this.variantPreview(rows[i].from?.text, 70),
@@ -1011,7 +1017,11 @@
             slide.append(doc, this.variantFoot(rows[i]));
             this.renderPair(doc, rows[i]);
           },
-          onSlide: i => this.syncDeckAddress('variants', i),
+          onSlide: i => {
+            deck?.setTitle(rows[i].author || 'Variants');
+            deck?.setSubtitle(sub(i));
+            this.syncDeckAddress('variants', i);
+          },
           onClose: () => this.syncDeckAddress(''),
         });
         this.syncDeckAddress('variants', at);
@@ -1601,10 +1611,10 @@
        one. Pinned by the click that opens it; panel-tip.js owns the ways out. -->
   <div x-ref="tip" x-show="tip" x-cloak role="dialog" aria-label="Variant"
        class="fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-base leading-6 max-h-[60vh] overflow-y-auto"
-       :style="tip ? `left:${tip.x}px;top:${tip.y}px;width:${tip.w}px` : ''">
+       :style="tip ? `left:${tip.x}px;top:${tip.y}px;width:${tip.w}px;max-height:${tip.mh}px` : ''">
     <div x-html="tipClose"></div>
     <template x-if="tip && tip.kind === 'info'">
-      <div class="pr-6 grid gap-1.5">
+      <div class="grid gap-1.5">
         <div><span class="font-medium" x-text="tip.v.purpose"></span><span class="text-base-content/50" x-text="' · ' + tip.v.author"></span></div>
         <p class="text-base-content/70" x-show="purposeDef(tip.v.purpose)?.gloss" x-text="purposeDef(tip.v.purpose)?.gloss"></p>
         <p class="text-base-content/70 italic" x-show="purposeDef(tip.v.purpose)?.prompt" x-text="purposeDef(tip.v.purpose)?.prompt"></p>
@@ -1619,7 +1629,7 @@
       </div>
     </template>
     <template x-if="tip && tip.kind === 'note'">
-      <div class="grid gap-2 pr-7">
+      <div class="grid gap-2">
         <template x-for="(n, k) in reviewsOf(tip.v).notes" :key="k">
           <div>
             <span class="text-base-content/50" x-text="n.by + ':'"></span>

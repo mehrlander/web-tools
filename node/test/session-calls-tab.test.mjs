@@ -5,7 +5,7 @@
 // calls at all before this; the tab is how it shows them.
 //
 // Driven over a fake GH holding one session with two calls, one answered, and
-// a second with two documentation calls, one closed. The tab comes first, and
+// a second with two pick calls, one closed. The tab comes first, and
 // since 2026-12-02 it is a list of one line a call, each opening the call in
 // the app's Calls view, where every call is answered.
 
@@ -30,24 +30,23 @@ const CALLS = {
   'user-calls/c0ffee02-x.json': { id: 'c0ffee02-x', session: 'c0ffee02', kind: 'decision', question: 'Foreign?',
     recommend: 'No', created: '2026-10-15T12:00:00Z' },
 };
-// A second session's documentation calls: one waiting, one closed.
-CALLS['user-calls/d0c5e001-readme.json'] = { id: 'd0c5e001-readme', session: 'd0c5e001', kind: 'documentation', name: 'Readme Links',
-  question: 'Apply 2 edits to the widget README?', brief: 'Two links.', file: 'me/widget@claude/x:docs/guide/README.md',
-  pr: 'me/widget#7', created: '2026-10-15T11:00:00Z', edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }] };
-CALLS['user-calls/d0c5e001-old.json'] = { id: 'd0c5e001-old', session: 'd0c5e001', kind: 'documentation', status: 'closed',
-  question: 'Apply 1 edit to NOTES.md?', file: 'me/widget@claude/x:NOTES.md', created: '2026-10-15T10:00:00Z',
-  edits: [{ from: 'e', to: 'f' }], closed: { answer: 'Superseded' } };
+// A second session's pick calls: one waiting, one closed, which has moved
+// to user-calls/closed/ and is listed from there.
+CALLS['user-calls/d0c5e001-readme.json'] = { id: 'd0c5e001-readme', session: 'd0c5e001', kind: 'pick', name: 'Readme Links',
+  question: 'Which README links?', brief: 'Two links.', options: ['A', 'B'],
+  pr: 'me/widget#7', created: '2026-10-15T11:00:00Z' };
+CALLS['user-calls/closed/d0c5e001-old.json'] = { id: 'd0c5e001-old', session: 'd0c5e001', kind: 'pick', status: 'closed',
+  question: 'Old pick?', options: ['A', 'B'], created: '2026-10-15T10:00:00Z', closed: { answer: 'Superseded' } };
 // A third session that Gemini has read: two topics over three turns, and
 // five calls, one answered and the last filed after the record ends.
 const AT = (h) => '2026-10-20T' + h + ':00Z';
-for (const [slug, kind, created] of [['early', 'documentation', AT('10:05')], ['done', 'documentation', AT('10:30')], ['mid', 'decision', AT('11:10')],
-                                     ['beta', 'documentation', AT('12:02')], ['late', 'documentation', AT('13:00')]]) {
+for (const [slug, kind, created] of [['early', 'pick', AT('10:05')], ['done', 'pick', AT('10:30')], ['mid', 'decision', AT('11:10')],
+                                     ['beta', 'pick', AT('12:02')], ['late', 'pick', AT('13:00')]]) {
   CALLS['user-calls/a9e0da01-' + slug + '.json'] = { id: 'a9e0da01-' + slug, session: 'a9e0da01', kind, created,
-    question: slug + '?', brief: 'The brief.', recommend: 'Yes', name: slug,
-    ...(kind === 'documentation' ? { file: 'me/widget@claude/x:' + slug + '.md', edits: [{ from: 'a', to: 'b' }] } : {}) };
+    question: slug + '?', brief: 'The brief.', recommend: 'Yes', name: slug };
 }
 const ANSWERS = { 'user-calls/c0ffee01-two.answers.jsonl': '{"answer":"Take","at":"2026-10-16T00:00:00Z"}\n',
-                  'user-calls/a9e0da01-done.answers.jsonl': '{"answer":"1 confirmed","at":"2026-10-20T10:40:00Z"}\n' };
+                  'user-calls/a9e0da01-done.answers.jsonl': '{"answer":"A","at":"2026-10-20T10:40:00Z"}\n' };
 const listed = [];
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; }
@@ -60,8 +59,10 @@ class FakeGH {
     if (p.startsWith('contents/user-calls')) {
       listed.push(this.repo);
       if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
+      const dir = p.split('?')[0].slice('contents/'.length);
       return [...Object.keys(CALLS), ...Object.keys(ANSWERS), 'user-calls/deadbeef-other.json']
-        .map((f) => ({ name: f.split('/')[1], path: f, type: 'file' }));
+        .filter((f) => f.slice(0, f.lastIndexOf('/')) === dir)
+        .map((f) => ({ name: f.split('/').pop(), path: f, type: 'file' }));
     }
     return { tree: [] };
   }
@@ -105,7 +106,7 @@ captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 // repo-address.js is booted by every page; the component's GitHub links are
 // built by window.RepoAddress.github.
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js']) {
+for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
 }
 for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']) {
@@ -167,12 +168,12 @@ test('an address asking for Calls on a session with none lands on the overview',
   assert.equal(data('none').pane, 'overview');
 });
 
-// A ROW IS ONE LINE (2026-12-02): the kind's glyph, the call's name (else a
-// document's last two segments, else its question), its kind, and a check in
+// A ROW IS ONE LINE (2026-12-02): the kind's glyph, the call's name (else its
+// question), its kind, and a check in
 // a slot every row keeps for a call that no longer waits, its row drawn pale.
 // The row is a link to the call in the Calls view, on its tab, holding the
 // session's calls, in this tab.
-test('a row is one line linking to the call in the Calls or Docs view', () => {
+test('a row is one line linking to the call in the Calls view', () => {
   const rows = [...el('slide').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(rows.map((r) => r.tagName), ['A', 'A']);
   assert.deepEqual(rows.map((r) => r.getAttribute('href')),
@@ -186,8 +187,8 @@ test('a row is one line linking to the call in the Calls or Docs view', () => {
   assert.equal(two.querySelector('[data-call-state]').getAttribute('aria-label'), 'Answered: Take');
   const docs = [...el('docs').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(docs.map((r) => r.dataset.call), ['d0c5e001-readme', 'd0c5e001-old']);
-  assert.equal(docs[0].getAttribute('href'), '../app/?view=docs&item=d0c5e001-readme&session=d0c5e001');
-  assert.match(docs[1].textContent, /^\s*NOTES\.md\s*Edits\s*$/, 'a document is its path');
+  assert.equal(docs[0].getAttribute('href'), '../app/?view=calls&tab=other&item=d0c5e001-readme&session=d0c5e001');
+  assert.match(docs[1].textContent, /^\s*Old pick\?\s*Choice\s*$/, 'no name, so the question');
   assert.equal(docs[1].querySelector('[data-call-state]').getAttribute('aria-label'), 'Closed');
   assert.equal(docs[1].querySelectorAll('.opacity-50').length, 3, 'the glyph, the name and the kind are drawn pale');
 });
@@ -233,7 +234,7 @@ test('the list groups the calls under their topics, waiting calls before settled
     ['\u{1F7E2}Alpha', '\u{1F7E3}Beta', "After the record's end"]);
   assert.deepEqual([...list.querySelectorAll('[data-call]')].map((r) => r.dataset.call),
     ['a9e0da01-early', 'a9e0da01-mid', 'a9e0da01-done', 'a9e0da01-beta', 'a9e0da01-late'],
-    'within a topic, the waiting calls first, documentation first among them, then the answered one');
+    'within a topic, the waiting calls first, then the answered one');
   assert.deepEqual([...list.querySelectorAll('button[data-call-topic]')].map((h) => h.dataset.callTopic), ['alpha', 'beta'],
     'a topic heading is a control; the heading for calls past the reading is not');
 });
@@ -283,17 +284,17 @@ test('a topic past six turns shows its first three and last three, a return to i
   } finally { s.factTip = null; s.topics = keep; }
 });
 
-test("each topic on the Overview counts its calls, and the count opens the Docs view at the topic's first", async () => {
+test("each topic on the Overview counts its calls, and the count opens the Calls view at the topic's first", async () => {
   const pill = (k) => el('topics').querySelector('[data-topic="' + k + '"] [data-topic-calls]');
   assert.equal(pill('alpha').textContent.trim(), '2');
   assert.equal(pill('alpha').dataset.titleTip, '2 calls waiting on you, of 3 filed in this topic');
   assert.equal(pill('beta').dataset.titleTip, '1 call waiting on you, of 1 filed in this topic');
   assert.equal(pill('alpha').tagName, 'A');
-  assert.equal(pill('alpha').getAttribute('href'), '../app/?view=docs&item=a9e0da01-early&session=a9e0da01');
-  assert.equal(pill('beta').getAttribute('href'), '../app/?view=docs&item=a9e0da01-beta&session=a9e0da01');
+  assert.equal(pill('alpha').getAttribute('href'), '../app/?view=calls&tab=other&item=a9e0da01-early&session=a9e0da01');
+  assert.equal(pill('beta').getAttribute('href'), '../app/?view=calls&tab=other&item=a9e0da01-beta&session=a9e0da01');
 });
 
-test('a session whose turns cannot be timed keeps the two kinds apart', () => {
+test('a session whose turns cannot be timed keeps the order the calls were read in', () => {
   const s = data('docs');
   s.topics = { ...TOPICS }; s.topicsState = 'found';
   try {

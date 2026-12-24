@@ -9,8 +9,9 @@
      prose runs are markdown, and Tailwind's preflight strips list markers, so
      without it a bulleted reply renders as unmarked lines that read as
      separate paragraphs. -->
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   session.html — one recorded session as a readable conversation.
@@ -398,7 +399,7 @@
         const ref = window.gh?.ref || 'main';
         const run = ref === 'main' ? '' : 'running ' + (/^[0-9a-f]{7,40}$/i.test(ref) ? ref.slice(0, 7) : ref);
         const sub = (path) => {
-          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8})\.json$/);
+          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8,16})\.json$/);
           return [m ? m[1] : opts.day || '', m ? m[2] : opts.id || '', run].filter(Boolean).join(' · ');
         };
         let deck = null;

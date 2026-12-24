@@ -75,9 +75,12 @@ than a `<style>` element, which `style-src` would refuse.
 
   The drawer is a swipe deck over the page's own content. Its slides are
   `ALL_SLIDES` in [`lib/launcher.js`](lib/launcher.js) (Markdown, Selection,
-  Sandbox, Text, Links, HTML, JSON, Image, Details; Selection and Sandbox show
+  Sandbox, Shortcuts, Links, HTML, JSON, Image, Details; Selection and Sandbox show
   only when they hold something), and that file is the reference for each
-  slide's actions. The head menu's **Auto-collect on scroll** keeps blocks a
+  slide's actions. The **Shortcuts** slide fetches [`links.json`](links.json)
+  via `GM.xmlHttpRequest` (with a Refresh button and `GM` cache) and renders
+  same-tab `shortcuts://` anchors so Safari launches Shortcuts without leaving
+  a blank tab behind. The head menu's **Auto-collect on scroll** keeps blocks a
   virtual-scroll feed removes as you pass them, so scrolling accumulates rather
   than replaces.
 

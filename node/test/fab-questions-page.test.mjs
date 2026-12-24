@@ -14,8 +14,8 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-questions.js',
 ]);
 
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
@@ -28,7 +28,8 @@ const ITEMS = [
     hits: [{ kind: 'session', url: 'https://claude.ai/code/session_1', title: 'Search standing session' },
            { kind: 'page', url: TURN, title: 'Turn 2026-12-08 20:00Z' }] },
   { id: 'q-blank', text: ' ', created_at: ago(1) },
-  // One question asked four times: twice in Search, once each in two other sessions.
+  // One question asked five times: twice in Search, once in Content, once each
+  // in two sessions that are not standing.
   { id: 'q-sub1', text: 'How do sub sessions work compared to subagents?', cue: 'How do sub sessions work compared to subagents?', session: 'aaaaaaaa',
     created_at: ago(60 * 24 * 5), asked: { standing: 'Search' }, repeat: 'r-sub', hits: [turn('aaaaaaaa', 's1')] },
   { id: 'q-sub2', text: 'Where are we on sub sessions versus sub agents?', cue: 'Where are we on sub sessions versus sub agents?', session: 'aaaaaaaa',
@@ -37,6 +38,8 @@ const ITEMS = [
     created_at: ago(60 * 24 * 4), asked: { title: 'Cross-repo cleanup' }, repeat: 'r-sub', hits: [turn('cccccccc', 's3')] },
   { id: 'q-sub4', text: 'Remind me how subagents and sub sessions differ?', cue: 'Remind me how subagents and sub sessions differ?', session: 'dddddddd',
     created_at: ago(60), asked: { standing: 'Content' }, repeat: 'r-sub', hits: [turn('dddddddd', 's4')] },
+  { id: 'q-sub5', text: 'What is a sub session?', cue: 'What is a sub session?', session: 'eeeeeeee',
+    created_at: ago(60 * 24 * 6), asked: { title: 'House Policies' }, repeat: 'r-sub', hits: [turn('eeeeeeee', 's5')] },
 ];
 
 const mount = async () => {
@@ -47,6 +50,9 @@ const mount = async () => {
   await tick(3);
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
+// The tab's own state lives in its component (floor-questions.js), mounted
+// in the page box once the tab is shown.
+const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="questions"]'); return el ? Alpine.$data(el) : {}; };
 
 test('the Questions page draws one row per question, its sessions as emoji flair', async () => {
   const { host, d } = await mount();
@@ -57,9 +63,11 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     d._age = () => '5m';
     d._findSeats = async () => ({ search: '🔎', content: '📚' });
     window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/questions.json'); return { header: {}, items: ITEMS }; };
+    // The rollup's titles, for a session whose item stores none (q-old's).
+    window.RepoSessionsCache.readSlimTopics = async (gh) => { assert.equal(gh.ref, 'background'); return { doc: { sessions: { bbbbbbbb: { title: 'Slow boot' } } } }; };
     d.openFloor('questions');
     await tick(3); await new Promise(r => setTimeout(r, 30));
-    assert.equal(reads, 1, 'read on opening: ' + d.floorQuestionsError);
+    assert.equal(reads, 1, 'read on opening: ' + tab(host).floorQuestionsError);
     assert.ok(window.FabParts.floorViews.some(v => v.key === 'questions' && v.label === 'Questions'), 'a floor view');
     const page = host.querySelector('[data-fab-floor-page="questions"]');
     const rows = [...page.querySelectorAll('[data-fab-question]')];
@@ -77,14 +85,16 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     });
     assert.deepEqual(marks(rows[0]), ['🔎'], "a standing session's seat emoji, no count when asked once");
     const sub = rows[1];
-    assert.equal(sub.dataset.times, '4');
+    assert.equal(sub.dataset.times, '5');
     assert.match(sub.querySelector('[data-fab-question-link]').textContent, /Remind me how subagents/, "the newest asking's words lead");
-    assert.deepEqual(marks(sub), ['📚', '🔎2', d._sessionEmoji('cccccccc')], 'one emoji per session, newest first, with a count where asked more than once');
-    assert.deepEqual(marks(rows[2]), [d._sessionEmoji('bbbbbbbb')], 'a session that is not standing takes the emoji its short picks');
+    assert.deepEqual(marks(sub), ['📚', '🔎2', '⛺', '⛺'], 'one emoji per session, newest first, with a count where asked more than once');
+    assert.deepEqual(marks(rows[2]), ['⛺'], 'a session that is not standing takes the tent');
+    assert.equal(page.querySelector('[data-fab-question="q-old"] [data-fab-question-session]').getAttribute('aria-label'), 'Asked in Slow boot',
+      'with no title on the item, the one the rollup holds');
+    assert.deepEqual([...sub.querySelectorAll('[data-fab-question-session]')].slice(2).map(m => m.getAttribute('aria-label')),
+      ['Asked in Cross-repo cleanup', 'Asked in House Policies'], 'and each tent names its own session');
     const em = sub.querySelector('[data-fab-question-session] span');
     assert.match(em.className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
-
-    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
     sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click();
     await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     assert.equal(d.findTip && d.findTip.list, 'questions');
@@ -97,7 +107,22 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click(); await tick(2);
     assert.equal(d.findTip, null, 'a second tap closes it');
 
-    d.openFloor('calls'); await tick(2);
+    sub.querySelector('[data-fab-question-session="eeeeeeee"]').click();
+    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const head = tip.querySelector('[data-part="asks-head"]');
+    assert.equal(head.textContent.replace(/\s+/g, ' ').trim(), '⛺ Asked in House Policies', "a tent opens its session's title");
+    assert.match(head.getAttribute('href'), /pages\/session\.html#id=eeeeeeee$/, 'which links the session');
+    d.findTipShut(); await tick(2);
+
+    d.findTipToggle(tab(host).floorQuestions.find(q => q.id === 'r-sub'), sub);
+    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const who = [...tip.querySelectorAll('[data-part="ask-session"]')];
+    assert.deepEqual(who.map(a => a.textContent.replace(/\s+/g, ' ').trim()),
+      ['📚 Content', '🔎 Search', '⛺ Cross-repo cleanup', '🔎 Search', '⛺ House Policies'], 'from the words, each asking names its session');
+    assert.match(who[2].getAttribute('href'), /pages\/session\.html#id=cccccccc$/, 'and links it');
+    d.findTipShut(); await tick(2);
+
+    d.openFloor('branches'); await tick(2);
     d.openFloor('questions'); await tick(2);
     assert.equal(reads, 1, 'not again within the minute');
     d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));

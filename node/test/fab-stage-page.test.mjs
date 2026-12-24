@@ -11,6 +11,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+// Objects made in the jsdom window, compared as plain data.
+const plain = (o) => JSON.parse(JSON.stringify(o));
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -81,9 +83,17 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     assert.equal(preview().querySelector('[data-fab-staged-text]').textContent, '# Notes\nline two');
     assert.equal(rows[0].querySelector('[data-fab-staged-text]'), null, 'the row keeps its shape: no body opens inside it');
     assert.equal(rows[1].querySelector('[data-fab-staged-copy]').style.display, 'none', 'a binary has no text to copy');
-    // A repo file is read when its row opens, once.
+    // A repo file's row opens it in the page area above, by its kind
+    // (FLOOR_HOMES), and rings it here; the panel shows no preview of it.
+    const above = [];
+    d.openRecentRow = async (r) => { above.push(r); };
+    assert.equal(rows[2].querySelector('[data-fab-staged-home]').textContent, 'doc');
     rows[2].querySelector('[data-fab-staged-toggle]').click();
-    await until(() => preview()?.dataset.fabStagePreview === 'mehrlander/web-tools:docs/fab.md' && preview().querySelector('[data-fab-staged-text]').textContent === 'the FAB doc');
+    await until(() => above.length === 1);
+    assert.deepEqual(plain(above[0]), { key: 'stage:mehrlander/web-tools:docs/fab.md', repo: 'mehrlander/web-tools', branch: '', path: 'docs/fab.md' });
+    assert.equal(d.stageOpen, '', 'no preview of a file shown above');
+    assert.deepEqual(reads, [], 'nothing read for it here');
+    await d._stageRead(d.floorStaged.find(r => r.key === 'mehrlander/web-tools:docs/fab.md'));
     assert.deepEqual(reads, [['mehrlander/web-tools', '', 'docs/fab.md']]);
     assert.match(rows[2].querySelector('[data-fab-staged-gh]').getAttribute('href'), /^https:\/\/github\.com\/mehrlander\/web-tools\/blob\/[^/]+\/docs\/fab\.md$/);
     assert.equal(rows[0].querySelector('[data-fab-staged-gh]').style.display, 'none', 'a local item has no GitHub home');
@@ -95,15 +105,35 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     page.querySelector('[data-fab-stage-do="link"]').click();
     await until(() => clips.length === 2);
     assert.match(clips[1], /#stage=2$/, 'the binary is left out of the link');
-    page.querySelector('[data-fab-stage-do="view"]').click();
+    // The Stage view, the bench, on the same set: a card that leads the page
+    // as it does off the app, labeled, outside the bar of icons.
+    const toView = page.querySelector('[data-fab-stage-do="view"]');
+    assert.equal(toView.textContent.trim(), 'Stage view');
+    assert.equal(toView.closest('[data-fab-stage-bar]'), null, 'not one of the bar\'s icons');
+    assert.ok(toView.compareDocumentPosition(page.querySelector('[data-fab-stage-bar]')) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'above the bar');
+    toView.click();
     assert.equal(staged, 1, 'Stage view opens the app\'s Stage');
-    // A declared inbox aims the bench and opens it; the send stays the bench's.
+    // A declared inbox sends from here: the first tap arms it, the second
+    // sends the set in one commit, each file read in full first.
     const inbox = page.querySelector('[data-fab-stage-inbox="mehrlander/web-tools-private:inbox"]');
     assert.ok(inbox, 'the estate repo\'s declared inbox is offered');
+    const commits = [];
+    const FakeGH = { toBase64: (x) => 'b64:' + (typeof x === 'string' ? x : 'bytes') };
+    d._stageGh = (repo, ref) => ({ constructor: FakeGH,
+      getRaw: async (path) => ({ content: 'raw:' + repo + ':' + path }),
+      get: async () => ({ text: 'the FAB doc' }),
+      commitFiles: async (files, opts) => { commits.push({ repo, ref, files, opts }); return { sha: 'abcdef1234' }; } });
     inbox.click();
-    assert.equal(Alpine.store('browser').stageAim, 'mehrlander/web-tools-private:inbox', 'parked for a bench that mounts on the way in');
-    assert.equal(staged, 2);
-    Alpine.store('browser').stageAim = '';
+    await tick(2);
+    assert.equal(d.stageArmed, 'mehrlander/web-tools-private:inbox', 'armed by the first tap');
+    assert.equal(commits.length, 0, 'nothing sent on one tap');
+    inbox.click();
+    await until(() => commits.length === 1 && !d.stageSending);
+    assert.equal(commits[0].repo, 'mehrlander/web-tools-private');
+    assert.deepEqual(plain(commits[0].files.map(f => f.path)), ['inbox/notes.md', 'inbox/shot.png', 'inbox/docs/fab.md']);
+    assert.match(commits[0].opts.message, /^Add 3 files to mehrlander\/web-tools-private:inbox via Web Tools\n\n- inbox\/notes\.md/);
+    assert.match(d.stageSendNote, /^3 of 3 sent to mehrlander\/web-tools-private:inbox in abcdef1$/);
+    assert.equal(staged, 1, 'the bench was not opened');
     // Remove one, then clear.
     rows[1].querySelector('[data-fab-staged-remove]').click();
     await until(() => host.querySelectorAll('[data-fab-staged]').length === 2);

@@ -1,0 +1,88 @@
+name: Connected web
+
+# The shared scheduled-tasks dispatcher owns the cadence. Only the private
+# registry receives the index. No private paths or contents go to this log.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build without publishing
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: connected-web
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: mehrlander/web-tools-private
+          token: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
+          path: private
+          # Keep the full Git index for coverage. Session payloads are
+          # outside the reference fields that connected-web.py reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/sessions/
+            /sessions/**/*.md
+            !/logs/
+            /logs/**/*.md
+            !/shortcuts/log/
+      - uses: actions/checkout@v5
+        with:
+          repository: mehrlander/home
+          token: ${{ secrets.ESTATE_CRAWL_TOKEN }}
+          path: home
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            *.md
+            .gitattributes
+      - uses: actions/checkout@v5
+        with:
+          repository: mehrlander/budget-drs
+          token: ${{ secrets.ESTATE_CRAWL_TOKEN }}
+          path: drs
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            *.md
+            .gitattributes
+            /data/design/lineage/pipeline.csv
+      - name: Build and validate all four sources
+        run: |
+          set -euo pipefail
+          python3 python/connected-web.py --repo web-tools-private=private --repo home=home --repo budget-drs=drs --write > /dev/null
+          python3 - <<'PY'
+          import json
+          data = json.load(open('private/state/connected-web/explore.json'))
+          assert not data['skipped'] and len(data['refs']) == 4
+          assert data['links'] and all(any(n[0].startswith(r + ':') for n in data['nodes']) for r in data['refs'])
+          print(len(data['links']), 'references')
+          PY
+      - name: Publish the private snapshot
+        if: ${{ !inputs.dry_run }}
+        working-directory: private
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add state/connected-web/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -qm "Connected web: refresh the four-repository index"
+          for i in 1 2 3 4; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          exit 1

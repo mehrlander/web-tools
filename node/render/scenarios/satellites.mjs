@@ -110,13 +110,13 @@ export default async function (page) {
   if (at === 'grid') {
     await page.waitForFunction(() => {
       const host = [...document.querySelectorAll('[x-data]')]
-        .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+        .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
       const d = host && window.Alpine.$data(host);
       return d && !d.loading && d.unfiledSections.some(s => s.key === 'satellites');
     }, { timeout: 20000 });
     await page.evaluate(() => {
       const host = [...document.querySelectorAll('[x-data]')]
-        .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+        .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
       window.Alpine.$data(host).unfiledOpen.satellites = true;
     });
     await page.waitForTimeout(400);

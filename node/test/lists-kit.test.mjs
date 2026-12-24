@@ -168,7 +168,7 @@ test('remove deletes an empty list and refuses one with items', async () => {
 });
 
 test('the built-in paths are the ones the Lists pane writes, each named for its list', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/lists-view.js'), 'utf8');
   const pane = Object.fromEntries([...src.matchAll(/const (TODO|JOT|PIN|SNAG)_PATH = '([^']+)'/g)].map(m => [m[1], m[2]]));
   assert.deepEqual(L.BUILT_IN.map(b => b.path), [pane.TODO, pane.JOT, pane.PIN, pane.SNAG]);
   for (const b of L.BUILT_IN) assert.equal(b.path, L.pathFor(b.title), b.title);
@@ -244,17 +244,12 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
 });
 
-test("an ask's answer is marked by where it stands, and an ask with none on the record reads as not logged", () => {
-  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the Search view draws Finds');
-  assert.equal(L.ELSEWHERE['lists/finds.json'], 'search');
-  assert.deepEqual(Object.keys(L.FOUND), ['landed', 'open', 'chat', 'dropped', 'none']);
-  assert.equal(L.found({ found: 'open' }).icon, 'ph-git-pull-request');
-  assert.equal(L.found({ found: 'open' }).key, 'open');
-  assert.equal(L.found({ found: 'none' }).tone, 'text-error', 'nothing found is colored');
-  assert.equal(L.found({ found: 'landed' }).tone, 'text-base-content/50', 'the usual outcome is left neutral');
-  assert.equal(L.found({}).label, 'Not logged');
-  assert.equal(L.found({ found: 'toString' }).key, '', 'a value the table lacks reads as not logged');
-  assert.equal(L.found(null).key, '');
+test('an ask is drawn by the floor panel\'s Finds page, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
+  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the floor panel draws Finds');
+  assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
+  assert.equal('FOUND' in L, false);
+  assert.equal('found' in L, false);
+  assert.ok(!L.CAPABILITIES.asked.fields.includes('found'));
 });
 
 test('the asking session is named by its seat when it is a standing one, else by its topic title', () => {
@@ -269,10 +264,11 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(other.full, 'House Policies');
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+  assert.deepEqual(['5b1e176c', 'session_01Ug8CXADM9gNAysPyjTAzMs', ''].map(L.sessionEmoji), ['⛺', '⛺', ''], 'one mark for every session that is not standing');
 });
 
 // A find's hits (finds.py writes them): each drawn by kind, the way the
-// Search view's Finds tab and finds.py's chat block both draw them.
+// floor panel's Finds page and finds.py's chat block both draw them.
 test('a hit is drawn by its kind: an id where one names it, a glyph where a title does', () => {
   const pr = L.hitOf({ kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Open a dropped link' });
   assert.equal(pr.lead, 'web-tools#1705');
@@ -290,8 +286,10 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(inq.pane, 'file');
   const s = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content', glyph: '🖋️' });
   assert.equal(s.session, '39b6c9ca');
-  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for 💬");
+  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
   assert.equal(s.pane, 'session');
+  const local = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=efdf18ae4d2d6504', title: 'Codex' });
+  assert.deepEqual([local.session, local.pane], ['efdf18ae4d2d6504', s.pane], 'a Codex or Antigravity short is sixteen characters');
   assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
   assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
   assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');
@@ -331,9 +329,11 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
   assert.equal(py.status, 0, py.stderr);
   const all = L.hitRows({ hits }, true);
-  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
+  // The one row that may differ: a session with no glyph of its own is ⛺ in
+  // the app, and finds.py prints 💬 until web-tools#2310 merges.
+  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout).map(l => l.replace(/^💬 /, '⛺ ')));
   assert.equal(all.more, 0);
-  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '💬', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
+  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 
   const closed = L.hitRows({ hits });
   assert.equal(closed.rows.length, L.HIT_CAP);

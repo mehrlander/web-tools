@@ -43,7 +43,7 @@ const shellSrc = readFileSync(path.join(repoRoot, manifest.app), 'utf8');
 function viewKeys(src) {
   const block = src.match(/\n {2}VIEWS: \[([\s\S]*?)\n {2}\],/);
   assert.ok(block, 'VIEWS table not found in ' + manifest.app);
-  const keys = [...block[1].matchAll(/\{ key: '([a-z]+)'/g)].map(m => m[1]);
+  const keys = [...block[1].matchAll(/\{ key: '([a-z][a-z-]*)'/g)].map(m => m[1]);
   const declared = (block[1].match(/\{ key: '/g) || []).length;
   assert.equal(keys.length, declared, 'a VIEWS row did not parse; check the literal shape');
   assert.ok(keys.length > 15, 'VIEWS parsed suspiciously short: ' + keys.length);
@@ -139,7 +139,7 @@ function navStops(src) {
   const stops = [];
   const row = /\{ view: '([a-z]+)',(?:\s*views: \[([^\]]*)\],)?[^}]*?label: '([^']+)'/g;
   for (const [, key, views, label] of nav[1].matchAll(row)) {
-    stops.push({ label, keys: views ? [...views.matchAll(/'([a-z]+)'/g)].map(m => m[1]) : [key] });
+    stops.push({ label, keys: views ? [...views.matchAll(/'([a-z][a-z-]*)'/g)].map(m => m[1]) : [key] });
   }
   assert.ok(stops.length > 5, 'estateNav parsed suspiciously short: ' + stops.length);
   return stops;
@@ -161,6 +161,22 @@ test('every estate route declares the nav stop that actually owns it', () => {
     assert.ok(owner.has(r.key), `${r.key}: in the estate group but not in estateNav`);
     assert.equal(r.stop, owner.get(r.key),
       `${r.key}: declares stop "${r.stop}" but estateNav puts it under "${owner.get(r.key)}"`);
+  }
+});
+
+// The sidebar's estate test, read out of the shell: an estate-group route that
+// fails it shows the loaded repo's navigation instead of Programs and Repos,
+// as Calls and Docs did until 2026-12-11. Shell-group views may pass it too.
+test('every estate route gets the estate sidebar', () => {
+  const list = (name, re) => {
+    const m = shellSrc.match(new RegExp('get ' + name + '\\(\\)\\{([^\\n]*)'));
+    assert.ok(m, name + ' not found in ' + manifest.app);
+    return [...m[1].matchAll(re)].map(x => x[1]);
+  };
+  const sidebar = new Set([...list('isEstate', /'([a-z][a-z-]*)'/g), ...list('estateCtx', /this\.view === '([a-z][a-z-]*)'/g)]);
+  assert.ok(sidebar.size > 10, 'estate sidebar list parsed suspiciously short: ' + sidebar.size);
+  for (const r of manifest.routes) {
+    if (r.group === 'estate') assert.ok(sidebar.has(r.key), `${r.key}: in the estate group but the sidebar treats it as a repo view (isEstate/estateCtx)`);
   }
 });
 
@@ -202,7 +218,8 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 7 to 8 on 2026-11-11: Activity gained Local work (?view=local).
   //
-  // 8 to 9 on 2026-11-13: Activity gained Usage (?view=usage), where token
+  // 8 to 9 on 2026-11-13: Activity gained Usage (?view=usage, Token usage at
+  // ?view=token-usage since 2026-12-14), where token
   // spending goes across the sessions. Its five readings are pills inside the
   // pane with no address, so they add nothing to `params` below.
   //
@@ -230,8 +247,20 @@ test('the two sub-tab encodings, counted', () => {
   // 12 to 13 on 2026-12-04: Activity gained Tasks (?view=tasks), every
   // tracker task the estate declares, beside Inquiries.
   //
-  // 13 to 12 on 2026-12-09: Tasks left with the tracker tasks it listed.
-  assert.equal(flattened, 12, 'sub-tabs addressed as their own ?view= key');
+  // 13 to 11 on 2026-12-09 (owner): Compactions (?view=compactions) became a
+  // tab of Sessions and Local work (?view=local) split into a Sessions tab and
+  // the Map's Checkouts tab; both old addresses redirect (parseUrl).
+  //
+  // 11 to 10 on 2026-12-15 (owner): Traffic (?view=traffic) left Activity for
+  // the floor panel's Traffic page; the old address opens State with the
+  // floor up on Traffic (parseUrl, floorSpecOf).
+  //
+  // 10 to 11 on 2026-12-16: Activity gained Research (?view=research), the
+  // estate's research declarations beside a probe's record, after Inquiries.
+  //
+  // 11 to 10 with the retirement of tracker tasks: Tasks (?view=tasks) left
+  // Activity with the tasks it listed.
+  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -307,7 +336,46 @@ test('the two sub-tab encodings, counted', () => {
   // list, Held a filter in its toolbar.
   // 61 to 62 on 2026-12-08: the Map's Browser took Figures (docs/figures.csv).
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
-  assert.equal(params, 63, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts
+  // half of Activity's Local work pane (?view=local now lands there).
+  // 64 to 73 on 2026-12-13, with one address added: the Branches view took
+  // its Table (&tab=table), and the Sessions row now names the eight tabs it
+  // had addressed all along.
+  // 73 to 74 on 2026-12-13: the Docs view took Default, the portable
+  // default skill as one bundle.
+  // 74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as
+  // families (inquiry code-map in web-tools-private).
+  // 75 to 77 on 2026-12-14: the Docs view, renamed Context, took Sources
+  // (docs/context-sources.csv) and Invocations (the registry's
+  // lists/invocations.json).
+  // 77 to 78 on 2026-12-14: the Map's Overview took Repos, every estate
+  // repository beside a radial map of one's folders.
+  // 78 to 79 on 2026-12-15: Map › Harness › Records, the session-record
+  // crosswalk from web-tools-private.
+  // 79 to 80 on 2026-12-15: Map › Browser › Anatomy, each floor panel tab's
+  // parts, fields and bindings (inquiry ui-anatomy-25hs9f).
+  // 80 to 81 on 2026-12-16: Map › Reach › Estate, the Repos grid, which left
+  // the header (?view=repos opens it; inquiry estate-split-qo2am1).
+  // 81 to 84: Graph, Links and Coverage in Map.
+  // 84 to 85 on 2026-12-16: Map › Harness › Lenovo, the Background
+  // program's Gemini jobs figure and where the laptop's material is kept.
+  // 85 to 86 on 2026-12-16: Sessions › Topics, every session's topics by area
+  // and month with their threads (inquiry topics-view-b7jhda).
+  // 86 to 87 on 2026-12-17: Sessions › Gemini, Gemini's session-topic
+  // summaries in one place, ordered by &order= (the owner, 2026-12-17: "I
+  // think we can call it Gemini for now").
+  // 87 to 85 on 2026-12-17: Sessions › Areas and Sessions › Topics became
+  // the Gemini tab's By area and By topic orderings (the owner: "Ok yes can
+  // remove them now"); their old addresses redirect there.
+  // 85 to 84 on 2026-12-18: Sessions › Programs became the Sessions list's
+  // Programs group; ?view=sessions&tab=programs opens the list.
+  // 84 to 83 on 2026-12-22: Map › Overview › Repos folded into the Repos
+  // grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.
+  // 83 to 82 on 2026-12-22: Map › Estate › Programs now redirects to the
+  // comparison in the Program view, which opens without a program name.
+  // 82 to 83 on 2026-12-23: Map › Harness › Session processing, the
+  // Background program's second diagram (the owner).
+  assert.equal(params, 83, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
@@ -575,7 +643,7 @@ test('a route whose address carries a placeholder yields no link at all', () => 
     assert.equal(R.openable(r), false, r.key + ' carries a placeholder and is not openable');
     assert.equal(R.viewUrl(r, 'abc123'), '');
   }
-  const bare = manifest.routes.filter(r => /^\?view=[a-z]+$/.test(r.address || ''));
+  const bare = manifest.routes.filter(r => /^\?view=[a-z][a-z-]*$/.test(r.address || ''));
   assert.ok(bare.length > 10, 'most routes are plain ?view= addresses');
   for (const r of bare) assert.ok(R.viewUrl(r, 'x').includes('?view=' + r.key));
 });

@@ -41,6 +41,12 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-
 window.TOKEN = 'tkn';
 window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', sessions: () => SESSIONS };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// The Docs view's held items are doc-release records (kits/doc-releases.js).
+window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+window.DocAuthors = { resolve: (_index, _repo, path, ref) => ({
+  authors: path === 'docs/code-layers.md' ? ['claude', 'codex', 'gemini'] : ['gemini', 'unknown'],
+  complete: path === 'docs/code-layers.md', tip: 'File contributions indexed at ' + ref,
+}) };
 window.GH = class {
   static FRESH = {};
   constructor(o) { this.repo = o.repo; this.ref = o.ref; }
@@ -53,7 +59,7 @@ window.GH = class {
   async req() { throw new Error('no'); }
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'blob' } };
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
@@ -113,12 +119,13 @@ test('the sessions mark: each session holding the document, its assistant read, 
   assert.ok(s[0].calls[0].own && s[0].calls[0].id === 'c1', 'the row\'s own call leads');
   const btn = rowEl('c1').querySelector('[data-docs-sessions]');
   assert.equal(btn.dataset.n, '3');
-  assert.equal(btn.querySelectorAll('svg').length, 3, 'one mark per session, side by side');
+  assert.equal(btn.querySelectorAll('svg').length, 0, 'holder counts do not impersonate file contributor marks');
+  assert.ok(btn.querySelector('.ph-users'), 'holding sessions use a quieter people icon');
   assert.match(btn.textContent, /3/);
   assert.match(btn.getAttribute('data-title-tip'), /^Held by 3 sessions: Claude Code 11111111, ChatGPT 22222222, Unknown assistant 33333333$/);
   assert.equal(row('c4').sessions.length, 1);
   const count = rowEl('c4').querySelector('[data-docs-sessions] > span:last-child');
-  assert.equal(count.style.display, 'none', 'one session: the mark alone');
+  assert.equal(count.textContent, '1', 'one holding session still has a count');
 });
 
 test('a tap on the mark opens the sessions under the row, covering nothing; a call in it selects that call', async () => {
@@ -152,7 +159,7 @@ test('editSpots places each edit main still holds the old text of, by the share 
   assert.ok(data.spots.c1[0][0] > 0.5, 'and it sits past the middle of main\'s text');
 });
 
-test('the size bar: main\'s words on the list\'s scale, a call\'s words out and in at its end', () => {
+test('the size: main\'s words on the list\'s scale, a call\'s words out and in at its end', () => {
   const big = data.barOf(row('c1')), small = data.barOf(row('c4'));
   // c1: 2000 words on main; the widest row is 2000 plus a call's additions.
   assert.ok(big.w > 95 && big.w <= 100, 'the widest row fills the bar');
@@ -161,19 +168,19 @@ test('the size bar: main\'s words on the list\'s scale, a call\'s words out and 
   assert.equal(small.text, '500');
   assert.ok(big.del > 0 && big.add > 0 && Math.abs(big.kept + big.del + big.add - 100) < 0.2, 'kept, out and in fill the document');
   assert.match(big.tip, /^2,000 words on main; this call takes \d+ out and puts \d+ in$/);
-  const seg = rowEl('c1').querySelectorAll('[data-docs-size] .bg-error\\/70, [data-docs-size] .bg-success\\/70');
-  assert.equal(seg.length, 2, 'out and in, at the one edit that has a place');
   assert.deepEqual(Array.from(big.segs, (x) => x.add), [false, true]);
   assert.ok(big.segs[0].l < big.w - big.segs[0].w - big.segs[1].w, 'where the edit sits, not at the bar\'s end');
   assert.equal(window.DocsHeld.compact(15400), '15k');
-  assert.equal(rowEl('c1').querySelector('[data-docs-size] > span:last-child').style.display, 'none', 'a held row\'s count is in the tip');
+  const fig = rowEl('c1').querySelector('[data-docs-size]');
+  assert.equal(fig.textContent.trim(), '2.0k', 'the row shows the size as a figure');
+  assert.equal(fig.getAttribute('data-title-tip'), big.tip, 'the full count and the call\'s words are in its tip');
 });
 
-test('every row draws the same marks once: one size bar, one sessions mark, the name alone, the landed count', async () => {
+test('every row draws the same marks once: one size figure, one sessions mark, the name alone, the landed count', async () => {
   const rows = el.querySelectorAll('[data-docs-row]');
   assert.equal(rows.length, data.shown.length, 'every row');
   for (const r of rows) {
-    assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, 'one size bar a row');
+    assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, 'one size figure a row');
     assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, 'one sessions mark a row');
     const t = r.querySelector('[data-part="title"]');
     assert.equal(t.textContent.trim(), t.querySelector('[data-docs-name]').textContent.trim(), 'no branch beside the name');
@@ -181,5 +188,9 @@ test('every row draws the same marks once: one size bar, one sessions mark, the 
   }
   const c1 = el.querySelector('[data-docs-row="c1"]');
   assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', 'the landed count');
-  assert.equal(c1.querySelectorAll('[data-docs-sessions] svg').length, 3, 'one mark per assistant');
+  assert.equal(c1.querySelectorAll('[data-docs-authors] svg').length, 3, 'one actual file contribution mark per assistant');
+  assert.equal(c1.querySelectorAll('[data-docs-authors-stack] > span').length, 3, 'two or more marks overlap as one cascade');
+  assert.equal(c1.querySelector('[data-docs-authors]').getAttribute('data-title-tip-lead'), 'File contributors', 'a tap on the cascade names them');
+  assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
+  assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
 });

@@ -13,17 +13,8 @@
 // mutation. Anything else is answered 409 locally and never leaves the sandbox:
 // not 403, which the app reads as a bad token and answers with its token view.
 
-import { readFileSync, existsSync } from 'node:fs';
-import { EnvHttpProxyAgent } from 'undici';
-
-const CA = '/root/.ccr/ca-bundle.crt';
-let agent = null;
-function dispatcher() {
-  if (agent) return agent;
-  const ca = existsSync(CA) ? readFileSync(CA, 'utf8') : undefined;
-  agent = new EnvHttpProxyAgent(ca ? { connect: { ca }, requestTls: { ca }, proxyTls: { ca } } : {});
-  return agent;
-}
+import { proxyDispatcher } from './live-budget.mjs';
+import { reclassify, noteRate } from './api-tally.mjs';
 
 const DROP = new Set(['authorization', 'host', 'cookie', 'origin', 'referer', 'content-length']);
 
@@ -35,15 +26,28 @@ export function isLiveRead(method, url, body) {
   try { return !/^\s*mutation\b/.test(String(JSON.parse(body || '{}').query || '')); } catch { return false; }
 }
 
-// Returns { status, headers, body } for route.fulfill.
-export async function liveFetch(method, url, headers, body) {
+// Returns { status, headers, body } for route.fulfill. `guard` is a
+// live-budget.mjs budgetGuard: once it trips, reads are answered 404 here and
+// never leave, as a refused read is, so the run finishes on what it has.
+// Each call moves its request in the API tally from live-anon, where
+// resolveCdn counted it, to live-proxy or blocked (api-tally.mjs).
+export async function liveFetch(method, url, headers, body, guard = null) {
   if (!isLiveRead(method, url, body)) {
+    reclassify(url, 'blocked');
     return { status: 409, headers: { 'content-type': 'application/json' },
              body: JSON.stringify({ message: 'Refused by live-proxy.mjs: reads only' }) };
   }
+  if (guard?.tripped) {
+    reclassify(url, 'blocked');
+    return { status: 404, budget: true, headers: { 'content-type': 'application/json' },
+             body: JSON.stringify({ message: 'Not Found (live-proxy: below the live-read floor)' }) };
+  }
   const h = {};
   for (const [k, v] of Object.entries(headers || {})) if (!DROP.has(k.toLowerCase())) h[k] = v;
-  const res = await fetch(url, { method, headers: h, body: method === 'POST' ? body : undefined, dispatcher: dispatcher() });
+  const res = await fetch(url, { method, headers: h, body: method === 'POST' ? body : undefined, dispatcher: proxyDispatcher() });
+  reclassify(url, 'live-proxy');
+  noteRate(res.headers);
+  guard?.note(res.headers);
   // The proxy's credential covers only the session's repositories, so a read
   // of another repository or of /user/repos comes back 401 or 403. Passed on,
   // that sends the app to its token view, which a drift check would report as

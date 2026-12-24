@@ -133,7 +133,7 @@ test('refind: when GitHub\'s copy moved, a note is found again by its quote, the
 test('build: the record carries the file, changes and notes, each list possibly empty', () => {
   const target = { repository: 'mehrlander/web-tools', ref: 'main', path: 'docs/x.md', blob: 'abc1234def' };
   const empty = R.build({ target, at: '2026-10-01T00:00:00Z', base: BASE, text: BASE, units: units(BASE, BASE), notes: [] });
-  assert.deepEqual(empty, { kind: 'dictate/1', target, at: '2026-10-01T00:00:00Z', changes: [], notes: [] });
+  assert.deepEqual(empty, { schema: 'dictate/1', target, at: '2026-10-01T00:00:00Z', changes: [], notes: [] });
   const text = BASE.replace('Bravo para two.', 'Bravo para 2.').replace('Delta para four.\n', 'Delta para four.\n\nEcho added.\n');
   const us = units(BASE, text);
   const n1 = R.make(unitWith(us, BASE, text, 'Bravo'), BASE, text, 'Numerals read better.');
@@ -141,7 +141,7 @@ test('build: the record carries the file, changes and notes, each list possibly 
   const gone = { ...R.make(unitWith(us, BASE, text, 'Charlie'), BASE, text, 'Lost one.'), o: null, e: null };
   const rec = R.build({ target, author: 'mehrlander', at: '2026-10-01T00:00:00Z', base: BASE, text, units: us,
     notes: [gone, n1, n2], accepted: new Set([0]) });
-  assert.deepEqual(Object.keys(rec), ['kind', 'target', 'at', 'author', 'changes', 'notes']);
+  assert.deepEqual(Object.keys(rec), ['schema', 'target', 'at', 'author', 'changes', 'notes']);
   assert.deepEqual(rec.changes, [
     { id: 'c1', lines: { start: 5, end: 5 }, old: 'Bravo para two.', new: 'Bravo para 2.', accepted: true },
     { id: 'c2', after: 9, new: 'Echo added.' },

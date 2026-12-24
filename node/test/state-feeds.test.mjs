@@ -154,11 +154,25 @@ test('a reading file that backs one route forces that route to declare it', () =
 // ── The relation, both ways ────────────────────────────────────────────────
 
 const viewsReading = (key) => routes.filter(r => r.reads.includes(key)).map(r => r.key);
+// Search is the shell's: the sidebar finder and the floor panel's Search page
+// ride every view (inquiry floor-consolidation-i43015, question 2), so a cache
+// only search reads is declared on the shell's row, and its support is held
+// here: a file of the shell's search reads it.
+const shellRow = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8')).find(r => r.key === 'shell');
+const shellReads = splitList(shellRow?.reads || '').filter(Boolean);
+const SHELL_SEARCH = ['lib/kits/estate-search.js', 'lib/alpineComponents/quick-find.js', 'lib/alpineComponents/fab.js'];
+
+test('a cache the shell\'s search reads is read by a file of that search', () => {
+  for (const k of shellReads) {
+    assert.ok((readers.get(k) || []).some(f => SHELL_SEARCH.includes(f)) || byKey.get(k)?.declarer,
+      `shell reads ${k}, which no file of the finder or the floor panel reads`);
+  }
+});
 
 test('every crawled cache is consumed by a view, and says which', () => {
   for (const s of sources) {
     if (!s.declarer) continue;       // pages consume the entity index; titles ride sessions
-    assert.ok(viewsReading(s.key).length,
+    assert.ok(viewsReading(s.key).length || shellReads.includes(s.key),
       `${s.key}: no view declares a read of it, so its row would draw no chips at all. ` +
       `A cache the app crawls and nothing consumes is a finding, not a blank.`);
   }

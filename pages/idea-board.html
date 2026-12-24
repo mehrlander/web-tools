@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Idea board</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   idea-board.html — one idea board in its own window. The board is
   lib/alpineComponents/idea-board.js, the same component the app's content
   program opens in a takeover; its header says what it reads and how a card is
   drawn, and docs/idea-board.md states the address grammar and the fields.
-  This page brings the window and the address (#gh=, #gz=, #user-call=); with
+  This page brings the window and the address (#src= or #gh=, #gz=, #user-call=); with
   none it draws demos/idea-board.json. The component loads the kits it draws
   with, so the module below imports the pre-build and nothing else.
 -->

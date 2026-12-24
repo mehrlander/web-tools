@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -24,11 +24,9 @@ owner did not start names what started it next (WHAT STARTED THE TURN, below),
 as the second line does. 816k is the
 context in thousands of tokens, read the way context-size-hint.py reads it:
 input_tokens + cache_read_input_tokens + cache_creation_input_tokens of the
-last main-conversation response in the transcript's tail. The context and the
-age are each a code span of their own, with plain unit letters. A zone that
-cannot be loaded gives UTC in 24-hour time and a plain Z, as 11/14 18:14Z.
-1d 2h is the time since the first of the owner's messages: 45m under an hour,
-7h under a day, 1d 2h after. ✍️1 counts the documents whose wording waits on
+last main-conversation response in the transcript's tail, a code span of its
+own with a plain k. A zone that cannot be loaded gives UTC in 24-hour time and
+a plain Z, as 11/14 18:14Z. ✍️1 counts the documents whose wording waits on
 the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view
 holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
@@ -53,7 +51,8 @@ minutes, so a merge made on GitHub reaches a later count. A
 zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes,
 after those, with the Sessions program's emoji (🎙️, its `emoji` in the
-declarations below) linking PROGRAM below, so that every line ends on the
+declarations below) linking that program's view (the `program` row of
+cite-kinds.csv), so that every line ends on the
 same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
@@ -65,21 +64,20 @@ CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 link carries, which a /clear does not change. The declarations are read from
 the plugin marketplace's clone of web-tools, which tracks main, so a declaration
 reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
-the tests. standing() below is the lookup, and check-in.py loads it to arm no
-check-in in such a session.
+the tests. standing() below is the lookup, and idle-prod.py loads it to arm no
+idle prod in such a session.
 
-THE SIGN-OFF is read from the session's user calls in the archive checkout,
-`user-calls/<short>-<slug>.json` (the user-calls skill, skills/user-calls/SKILL.md,
-holds the schema). A documentation call names its document as
-`owner/repo@ref:path`, and the latest such call for a repo and path, by
-`created`, decides it: waiting while that call is `open`, signed off once it
-is not. ✍️ counts the paths whose latest call is open, whether or not the test
-above takes the path for documentation, and the changed documents no call
-names; documents with the same text in one checkout count once, so a copy the
-commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call in the Docs view's Held tab,
-`app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
-open that view without `call`. Without the archive there is no ✍️.
+THE SIGN-OFF is read from the session's held doc releases in the archive
+checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
+holds the schema). A release names its document as `owner/repo[@ref]:path`,
+and the latest release for a repo and path, by `created`, decides it: waiting
+while that release is `held`, signed off once it is not. ✍️ counts the paths
+whose latest release is held, whether or not the test above takes the path for
+documentation, and the changed documents no release names; documents with the
+same text in one checkout count once, so a copy the commit hook writes from its
+source goes with it. The ✍️ links the first held release in the Docs view's
+Held tab, `app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
+held that view without `item`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
 part of the caption, names each of the session's calls that gained an answer
@@ -165,11 +163,10 @@ import time
 
 # The owner's time zone, the one setting the printed time reads.
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
-PAGES = "https://mehrlander.github.io/web-tools/pages/"
-PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
-CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
-# The 📄 link: the floor panel's Pages list, narrowed to this session's work.
-FLOOR = "https://mehrlander.github.io/web-tools/app/?floor=new&floor.session={id}"
+# Every URL the line carries is a row of skills/default/cite-kinds.csv, filled
+# through cite_kinds.py beside it in the plugin: session, turn, branch,
+# session-calls (✍️), session-pages (📄, the floor panel's Pages list narrowed
+# to this session's work) and program (the closing link).
 # How far back a session's landed commits are looked for, and how often the
 # checkouts' origin/main is fetched for them in the background.
 LANDED_SINCE = "30.days.ago"
@@ -180,6 +177,21 @@ TAIL = 400_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 NOT_OWNER = ("<task-notification", "<agent-message", "<cross-session-message", "<channel",
              "[SYSTEM", "<system", "Another Claude")
+
+
+_CITE = []
+
+
+def cite(kind, **fields):
+    """The URL of a cite-kinds.csv row, the module loaded once."""
+    if not _CITE:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "default", "cite_kinds.py")
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CITE.append(module)
+    return _CITE[0].url(kind, **fields)
 
 
 def temp_dir():
@@ -232,7 +244,10 @@ def declarations(environ):
     seen = {p.get("name") for p in merged if p.get("name")}
     arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     if arch:
-        for p in _read_programs_file(os.path.join(arch, ".web-tools.json")):
+        # standing-sessions.py saves what it last read from GitHub's main; the
+        # checkout's own manifest is as old as its last pull.
+        saved = os.path.join(arch, ".git", "standing-declarations.json")
+        for p in _read_programs_file(saved if os.path.isfile(saved) else os.path.join(arch, ".web-tools.json")):
             name = p.get("name")
             if not name or name not in seen:
                 if name:
@@ -261,7 +276,7 @@ def closing(environ):
     if not program:
         program = next((p for p in declarations(environ) if p.get("name") == name), {})
     emoji = str(program.get("emoji") or "").strip()
-    return f"[{emoji or '`‹⋯›`'}]({PROGRAM.rsplit('=', 1)[0]}={name})"
+    return f"[{emoji or '`‹⋯›`'}]({cite('program', name=name)})"
 
 
 # ── The checkouts, and what moved in them ───────────────────────────────────
@@ -590,33 +605,40 @@ def engine():
     return module
 
 
-def awaiting(repos, names, store, short):
-    """The count of documents still waiting on the owner's sign-off, and the
-    slug of the session's first open documentation call, or ""."""
-    folder = os.path.join(store, "user-calls")
+def _read_folder_json(folder, short):
     try:
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
-        files = []
-    calls = []
+        return []
+    out = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                call = json.load(fh)
+                obj = json.load(fh)
         except (OSError, ValueError):
             continue
-        if isinstance(call, dict):
-            calls.append({"slug": name[len(short) + 1:-5], **call})
-    return waiting(calls, repos, names, short)
+        if isinstance(obj, dict):
+            out.append({"slug": name[len(short) + 1:-5], **obj})
+    return out
 
 
-def waiting(calls, repos, names, short):
-    """awaiting's count and slug from the session's calls as parsed JSON, so
-    user-call.py's `brief` counts ✍️ the way this line does."""
+def awaiting(repos, names, store, short):
+    """The count of documents still waiting on the owner's sign-off, and the
+    slug of the session's first held release, or ""."""
+    held = {}
+    for folder in ("doc-releases", "doc-holds"):  # doc-holds/ wins on a shared slug
+        held.update({r["slug"]: r for r in _read_folder_json(os.path.join(store, folder), short)})
+    return waiting(list(held.values()), repos, names, short)
+
+
+def waiting(releases, repos, names, short):
+    """awaiting's count and slug from the session's doc-releases as parsed
+    JSON, so user-call.py's `brief` counts ✍️ the way this line does."""
     latest = {}
-    for call in calls:
-        if not isinstance(call, dict) or call.get("kind") != "documentation":
+    for call in releases or []:
+        if not isinstance(call, dict):
             continue
+        is_open = call.get("status") == "held"
         if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
@@ -624,11 +646,11 @@ def waiting(calls, repos, names, short):
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
-    open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
-    # A changed document that no call names waits too. Documents with the same
-    # text in one checkout are one document: a copy the commit hook writes from
-    # its source (skills/default/ from docs/) is signed off with it.
+            latest[key] = (when, is_open, str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
+    open_calls = sorted((when, slug) for when, is_open, slug in latest.values() if is_open)
+    # A changed document that no release names waits too. Documents with
+    # the same text in one checkout are one document: a copy the commit hook
+    # writes from its source (skills/default/ from docs/) is signed off with it.
     uncalled = set()
     test = None
     for repo, found in zip(repos, names):
@@ -654,38 +676,37 @@ HEARD_EVERY = 120  # seconds between background fetches of the archive
 
 
 def heard(store, short, state, now):
-    """One line naming this session's calls that gained an answer or a comment
-    since the last prompt, or "".
-
-    The owner answers and comments in the app, which commits to the archive's
-    GitHub main, and nothing pulls this checkout during a session. So each run
-    reads `origin/main` as last fetched and starts a detached fetch for the
-    next run, at most once in HEARD_EVERY seconds: news lags one prompt at
-    most. A call's count is its answer lines, in
-    `user-calls/<name>.answers.jsonl`, plus the notes about its file whose
-    author is not this session. The first sight of a call sets its count and
-    says nothing, so a new session or a cleared state reports no backlog."""
+    """One line naming this session's calls or doc-releases that gained an answer,
+    decision, or comment since the last prompt, or ""."""
     def git(*args, data=None):
         try:
-            return subprocess.run(["git", "-C", store, *args], input=data, capture_output=True,
+            return subprocess.run(["git", "-c", "gc.auto=0", "-C", store, *args], input=data, capture_output=True,
                                   timeout=5, check=False).stdout
         except (OSError, subprocess.SubprocessError):
             return b""
     if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
         state["heard_fetch"] = now
         try:
-            subprocess.Popen(["timeout", "90", "git", "-C", store, "fetch", "-q", "origin", "main"],
+            subprocess.Popen(["timeout", "90", "git", "-c", "gc.auto=0", "-C", store, "fetch", "-q", "origin", "main"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
         except OSError:
             pass
-    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/").decode("utf-8", "replace").split()
-    mine = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
-            and not p.endswith(".answers.json")]
-    if not mine:
+    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/").decode("utf-8", "replace").split()
+    mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
+                  and not p.endswith(".answers.json")]
+    # A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.
+    home = {}
+    for folder in ("doc-releases", "doc-holds"):
+        home.update({p[len(folder) + 1:-5]: folder for p in listed if p.startswith(f"{folder}/{short}-") and p.endswith(".json")})
+    mine_rels = sorted(home)
+    if not mine_calls and not mine_rels:
         return ""
-    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.endswith(".answers.jsonl")}
-    want = [f"origin/main:user-calls/{n}.answers.jsonl" for n in mine if n in answers] + ["origin/main:notes/notes.jsonl"]
+    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.startswith("user-calls/") and p.endswith(".answers.jsonl")}
+    decisions = {n for n in mine_rels if f"{home[n]}/{n}.decisions.jsonl" in listed}
+    want = ([f"origin/main:user-calls/{n}.answers.jsonl" for n in mine_calls if n in answers]
+            + [f"origin/main:{home[n]}/{n}.decisions.jsonl" for n in mine_rels if n in decisions]
+            + ["origin/main:notes/notes.jsonl"])
     out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
     for spec in want:
         nl = out.find(b"\n", at)
@@ -699,25 +720,41 @@ def heard(store, short, state, now):
         else:
             at = nl + 1
     counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
-              for n in mine}
+              for n in mine_calls}
+    rel_counts = {n: [sum(1 for l in blobs.get(f"origin/main:{home[n]}/{n}.decisions.jsonl", "").splitlines() if l.strip()), 0]
+                  for n in mine_rels}
     for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
-        about = re.search(r'"about":\s*"[^"]*:user-calls/(' + re.escape(short) + r'-[^"]+)\.json"', line)
-        if about and about.group(1) in counts and short not in (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]:
-            counts[about.group(1)][1] += 1
-    seen, news = state.get("heard") if isinstance(state.get("heard"), dict) else {}, []
-    for n, (a, c) in sorted(counts.items()):
-        was = seen.get(n)
-        if isinstance(was, list) and len(was) == 2:
-            more = [f"{a - was[0]} new answer" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
-            more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
-            if more:
-                news.append(f"{n} ({', '.join(more)})")
-        seen[n] = [a, c]
+        about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases|doc-holds)/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        if not about:
+            continue
+        author = (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]
+        if short in author:
+            continue
+        target = counts if about.group(1) == "user-calls" else rel_counts
+        if about.group(2) in target:
+            target[about.group(2)][1] += 1
+    seen = state.get("heard") if isinstance(state.get("heard"), dict) else {}
+    news, rel_news = [], []
+    for bucket, dst, key_pre in ((counts, news, ""), (rel_counts, rel_news, "release:")):
+        for n, (a, c) in sorted(bucket.items()):
+            sk = key_pre + n
+            was = seen.get(sk)
+            if isinstance(was, list) and len(was) == 2:
+                kind = "decision" if key_pre else "answer"
+                more = [f"{a - was[0]} new {kind}" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
+                more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
+                if more:
+                    dst.append(f"{n} ({', '.join(more)})")
+            seen[sk] = [a, c]
     state["heard"] = seen
-    if not news:
-        return ""
-    return ("Your user calls changed since the last prompt: " + "; ".join(news)
-            + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+    msgs = []
+    if news:
+        msgs.append("Your user calls changed since the last prompt: " + "; ".join(news)
+                    + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+    if rel_news:
+        msgs.append("Your doc releases changed since the last prompt: " + "; ".join(rel_news)
+                    + ". Read them with doc-release.py decisions <id>.")
+    return " ".join(msgs)
 
 
 def branch_page(repos, counts, cwd):
@@ -736,7 +773,7 @@ def branch_page(repos, counts, cwd):
     if not slug:
         return ""
     branch = git("symbolic-ref", "--short", "-q", "HEAD")
-    return f"{PAGES}branch.html#gh={slug.group(1)}/{slug.group(2)}" + (f"@{branch}" if branch else "")
+    return cite("branch", repo=f"{slug.group(1)}/{slug.group(2)}", branch=branch)
 
 
 def cloud_id(environ):
@@ -817,7 +854,7 @@ def pages_mark(repos, environ):
     panel's Pages list narrowed to the session's work; or ""."""
     cloud = cloud_id(environ)
     count = len(landed(repos, cloud))
-    return f"[📄{count}]({FLOOR.format(id=cloud)})" if count else ""
+    return f"[📄{count}]({cite('session-pages', cloud=cloud)})" if count else ""
 
 
 def render_links_script(root):
@@ -853,6 +890,8 @@ KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
 
 
 def elapsed(seconds):
+    """A span as 45m under an hour, 7h under a day, 1d 2h after; the caption
+    no longer shows one, but topic-context.py beside this file reads it."""
     minutes = max(0, int(seconds)) // 60
     if minutes < 60:
         return f"{minutes}{MINUTE}"
@@ -862,15 +901,28 @@ def elapsed(seconds):
     return f"{hours // 24}{DAY} {hours % 24}{HOUR}"
 
 
-def clock(now, zone=OWNER_TZ):
-    """The time `now` as month/day hour:minute in the owner's zone, or in UTC
-    with a Z when the zone cannot be loaded."""
+def local(now, zone=OWNER_TZ):
+    """The time `now` in the owner's zone and True, or in UTC and False when
+    the zone cannot be loaded."""
     from datetime import datetime, timezone
     try:
         from zoneinfo import ZoneInfo
-        at = datetime.fromtimestamp(now, ZoneInfo(zone))
+        return datetime.fromtimestamp(now, ZoneInfo(zone)), True
     except Exception:
-        at = datetime.fromtimestamp(now, timezone.utc)
+        return datetime.fromtimestamp(now, timezone.utc), False
+
+
+def day(now, zone=OWNER_TZ):
+    """The owner's date at the time `now`, as YYYY-MM-DD; standing-pass.py
+    writes it where the owner reads a date."""
+    return local(now, zone)[0].strftime("%Y-%m-%d")
+
+
+def clock(now, zone=OWNER_TZ):
+    """The time `now` as month/day hour:minute in the owner's zone, or in UTC
+    with a Z when the zone cannot be loaded."""
+    at, zoned = local(now, zone)
+    if not zoned:
         return f"{at.month}/{at.day} {at.hour}:{at.minute:02d}Z"
     marker = "am" if at.hour < 12 else "pm"
     return f"{at.month}/{at.day} {(at.hour + 11) % 12 + 1}:{at.minute:02d}{marker}"
@@ -880,15 +932,6 @@ def iso(now):
     """An epoch time as the transcript writes one: UTC, to the millisecond."""
     from datetime import datetime, timezone
     return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{int(now * 1000) % 1000:03d}Z"
-
-
-def since(first, now):
-    """Seconds from an entry's ISO timestamp to now, or None."""
-    from datetime import datetime
-    try:
-        return now - datetime.fromisoformat(first.replace("Z", "+00:00")).timestamp()
-    except (AttributeError, TypeError, ValueError):
-        return None
 
 
 def joined(parts):
@@ -934,17 +977,14 @@ def main():
         context, unanswered = tail_facts(transcript)
     count = state.get("owner") if isinstance(state.get("owner"), int) else 0
     now = float(os.environ.get("SESSION_CAPTION_NOW") or time.time())  # a fixed clock, for the tests
-    age = since(state.get("first"), now)
     if submitting(event, payload, unanswered):
         count += 1
-        if age is None:
-            age = 0
 
     glyph, url = "💬", ""
     if store:
         ask = iso(now) if submitting(event, payload, unanswered) else state.get("last")
-        url = (f"{PAGES}turn.html#id={session[:8]}&at={ask}" if isinstance(ask, str) and ask
-               else f"{PAGES}session.html#id={session[:8]}")
+        url = (cite("turn", short=session[:8], at=ask) if isinstance(ask, str) and ask
+               else cite("session", short=session[:8]))
     else:
         url = branch_page(repos, counts, str(payload.get("cwd") or root))
         if url:
@@ -953,11 +993,9 @@ def main():
     parts = [f"{glyph}[{shown}]({url})" if url else f"{glyph}{shown}"]
     if context:
         parts.append(f"`{(context + 500) // 1000}{KILO}`")
-    if age is not None:
-        parts.append(f"`{elapsed(age)}`")
     if waiting:
         short = session[:8]
-        calls = f"{CALLS}&session={short}" + (f"&item={short}-{call}" if call else "")
+        calls = cite("session-calls", short=short, call=call)
         parts.append(f"[✍️{waiting}]({calls})")
     deck = branch_mark(root)
     if deck:

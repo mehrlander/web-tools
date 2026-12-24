@@ -16,6 +16,20 @@ for (const f of ['lib/kits/file-index.js', 'lib/kits/doc-index.js'])
   new Function('window', readFileSync(path.join(root, f), 'utf8'))(win);
 const D = win.DocIndex;
 
+test('authorship survives a content refresh and author-only updates are material at an unchanged tip', async () => {
+  const authorship = { version: 1, main: { sha: 'old', complete: true, files: { 'README.md': ['codex'] } }, refs: {} };
+  const r = fakeRepo({ 'README.md': 'one two' });
+  const changed = await D.crawlRepo('me/tools', 'new', { ...r, prev: { sha: 'old', dirs: {}, authorship } });
+  assert.deepEqual(changed.authorship, authorship);
+  const next = { ...authorship, refs: { 'docs/root': { sha: 'held', complete: true, files: {} } } };
+  win.DocAuthors = { refresh: async () => ({ authorship: next, calls: 2 }) };
+  try {
+    const same = await D.crawlRepo('me/tools', 'new', { ...r, prev: changed });
+    assert.equal(same.carried, false);
+    assert.deepEqual(D.changedRepos({ repos: { 'me/tools': changed } }, { repos: { 'me/tools': same } }), ['me/tools']);
+  } finally { delete win.DocAuthors; }
+});
+
 // A flat repo: path -> text. Blob shas are derived from the text, so a changed
 // file gets a new blob and an unchanged one keeps its own.
 function fakeRepo(files) {

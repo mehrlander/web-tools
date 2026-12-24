@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const ROOT = { id: 'nf', at: '2026-10-01T00:00:00Z', author: 'claude/tend', about: 'acme/widget@claude/env-check',
   text: 'An environment report never reached main',
@@ -31,7 +31,7 @@ class StubGH {
 }
 
 const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div id="t" x-data="tending()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div><div id="t" x-data="tending()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
@@ -40,9 +40,11 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js',
   'lib/kits/notes.js', 'lib/kits/findings.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/tending.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js', 'lib/alpineComponents/tending.js',
 ]);
 const activity = Alpine.$data(window.document.getElementById('es'));
+// The Repos grid is its own component, mounted inside the estate.
+const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const tending = Alpine.$data(window.document.getElementById('t'));
 for (let i = 0; i < 40 && (tending.loading || !tending.notes.length); i++) await new Promise(r => setTimeout(r, 5));
 activity.activity = { 'acme/widget': { defaultBranch: 'main', openPRs: [], branchPRs: [], prReach: '',
@@ -52,14 +54,14 @@ const row = () => activity.allBranchRows.find(r => r.name === 'claude/env-check'
 
 test('a resolution written in Tending leaves Activity\'s row and card at once', async () => {
   assert.equal(activity.rowFindings(row()).length, 1);
-  assert.equal(activity.cardFindings('acme/widget'), 1);
+  assert.equal(repos.cardFindings('acme/widget'), 1);
   await tending.resolve(tending.findings.find(f => f.id === 'nf'));
   assert.equal(activity.rowFindings(row()).length, 0);
-  assert.equal(activity.cardFindings('acme/widget'), 0);
+  assert.equal(repos.cardFindings('acme/widget'), 0);
 });
 
 test('a reopening written in Tending puts it back', async () => {
   await tending.reopen(tending.findings.find(f => f.id === 'nf'));
   assert.equal(activity.rowFindings(row()).length, 1);
-  assert.equal(activity.cardFindings('acme/widget'), 1);
+  assert.equal(repos.cardFindings('acme/widget'), 1);
 });

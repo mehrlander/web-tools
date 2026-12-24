@@ -46,6 +46,23 @@ test('both hooks are registered once, through the plugin root', () => {
   for (const e of [...g, ...r]) assert.match(e.hooks[0].command, /\$\{CLAUDE_PLUGIN_ROOT\}/);
 });
 
+const WRAPUP = path.join(repoRoot, 'skills/hooks/wrapup-guard.sh');
+const wrapup = (payload) => execFileSync('bash', [WRAPUP], { input: payload, encoding: 'utf8' }).trim();
+
+test('the WrapUp guard denies WrapUp, points to the closing state, and is silent otherwise', () => {
+  const d = JSON.parse(wrapup(JSON.stringify({ tool_name: 'WrapUp', tool_input: { recap: 'x' } }))).hookSpecificOutput;
+  assert.equal(d.permissionDecision, 'deny');
+  assert.match(d.permissionDecisionReason, /closing state/);
+  for (const payload of ['not json', '{}', JSON.stringify({ tool_name: 'AskUserQuestion' }),
+                         JSON.stringify({ tool_name: 'mcp__x__WrapUp' })]) {
+    assert.equal(wrapup(payload), '', `silent on ${payload.slice(0, 30)}`);
+  }
+  const g = (HOOKS.PreToolUse || []).filter(e => e.hooks.some(h => h.command.includes('wrapup-guard.sh')));
+  assert.equal(g.length, 1);
+  assert.equal(g[0].matcher, 'WrapUp');
+  assert.match(g[0].hooks[0].command, /\$\{CLAUDE_PLUGIN_ROOT\}/);
+});
+
 // The refresher drives the claude CLI. A stub on PATH records the calls and
 // moves the pin the way a real update would, so the one printed line is tested
 // against the file it reads.

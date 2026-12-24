@@ -1,7 +1,7 @@
 // node/test/user-call-matters.test.mjs
 // Selective landing in the user-calls skill's script (skills/user-calls/user-call.py):
-// a documentation call's per-edit `needs` and its `matters`, as `add` checks
-// them; `closure`, what a matter needs to land; and how a regeneration
+// a doc release's per-edit `needs` and its `matters`, as doc-release.py
+// checks them through this script's functions; `closure`, what a matter needs to land; and how a regeneration
 // (refresh_edits) carries both onto the edits worked out again.
 
 import test from 'node:test';
@@ -13,6 +13,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
+const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
 const HARNESS = `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
@@ -24,11 +25,12 @@ for fn, a in json.loads(sys.argv[2]):
     except ValueError as e:
         out.append({"error": str(e)})
 print(json.dumps(out))`;
-const pyMany = (calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' });
+const pyAt = (script, calls) => {
+  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
+const pyMany = (calls) => pyAt(SCRIPT, calls);
 const py = (fn, ...args) => pyMany([[fn, args]])[0];
 
 // Five edits shaped like the first case, d0e921ea-conversation-links: edits 2
@@ -54,7 +56,7 @@ const CALL = () => ({
 });
 const brief = (r) => r.edits.map((x) => `${x.edit}:${x.parts.join('+') || 'whole'}`);
 
-test('add holds needs and matters to their shape', () => {
+test('a release holds needs and matters to their shape', () => {
   const rows = [
     ['the first case', (c) => c, null],
     ['an edit needing itself', (c) => { c.edits[0].needs = [{ edit: 1 }]; }, 'names the edit it sits on'],
@@ -71,7 +73,7 @@ test('add holds needs and matters to their shape', () => {
     ['a matter covering a missing edit', (c) => { c.matters[0].covers = [{ edit: 6 }]; }, 'past the call'],
   ];
   const calls = rows.map(([, f]) => { const c = CALL(); f(c); return ['check', [c]]; });
-  pyMany(calls).forEach((errs, i) => {
+  pyAt(RELEASE_SCRIPT, calls).forEach((errs, i) => {
     const [what, , words] = rows[i];
     if (words === null) assert.deepEqual(errs, [], what);
     else assert.ok(errs.some((e) => e.includes(words)), `${what}: ${JSON.stringify(errs)}`);
@@ -120,14 +122,17 @@ test('a regeneration carries needs and matters onto the edits worked out again',
 spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+spec = importlib.util.spec_from_file_location("doc_release", sys.argv[3])
+rel = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rel)
 c, found = json.loads(sys.argv[2])
 dropped = m.refresh_edits(c, found)
-print(json.dumps([dropped, c, m.check(c)]))`;
-  const r = spawnSync('python3', ['-B', '-c', code, SCRIPT, JSON.stringify([c, found])], { encoding: 'utf8' });
+print(json.dumps([dropped, c, rel.check(c)]))`;
+  const r = spawnSync('python3', ['-B', '-c', code, SCRIPT, JSON.stringify([c, found]), RELEASE_SCRIPT], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const [dropped, d, errs] = JSON.parse(r.stdout);
   assert.deepEqual(dropped, []);
-  assert.deepEqual(errs, [], 'the regenerated call still passes add');
+  assert.deepEqual(errs, [], 'the regenerated release still passes its check');
   assert.equal(d.edits[0].from, 'b2');
   assert.equal(d.edits[0].why, 'kept', "edit 2's writing follows its unchanged to");
   assert.deepEqual(d.edits.map((e) => (e.needs || []).map((n) => n.edit ?? n.code)), [[2], [1], ['o/r#1773', 4], [3]]);

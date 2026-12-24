@@ -355,8 +355,6 @@ test('the sidebar markup wires the project rows to the shell methods', () => {
     'project rows need a repo-scoped key (two repos may declare the same path)');
   assert.match(page, /@click\.stop="openProjectBoard\(r\.repo, p\)"/,
     'the board button no longer opens through openProjectBoard');
-  assert.match(page, /:href="projectGithubUrl\(r\.repo, p\)"/,
-    'the github button no longer links through projectGithubUrl');
   // The leading glyph came back as each project's OWN icon: it had gone because
   // every row took the same defaulted glyph, which distinguished nothing.
   assert.match(page, /:src="projectIconSrc\(r\.repo, p\)"/, 'an estate project row no longer draws its icon');
@@ -393,7 +391,9 @@ test('both project lists hang off the same rule, and the card carries neither li
   // me?", which a list that reads the same every day cannot help answer. Both
   // are one sidebar tap away. Asserted as an absence so a later change has to
   // be deliberate about putting them back.
-  const estate = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+  // repos-view.js draws the card; estate.js builds its entry (entryFor).
+  const estate = ['lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js']
+    .map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
   assert.doesNotMatch(estate, /face\(e\)\.projects/,
     'the estate card renders projects again');
   assert.doesNotMatch(estate, /face\(e\)\.pins/,
@@ -857,11 +857,10 @@ test('the two sidebar project lists are sized the same', () => {
   // for a while; the guideline made that argument unnecessary. Both now carry
   // the same row metrics, and this is what catches one drifting from the other.
   // The repo sidebar's Originals section (repoOriginals) takes the same row
-  // and rule on purpose, and the estate's Programs (2026-11-18) the same row
-  // without the rule, so the count is four: two project lists, it and them.
+  // and rule on purpose. Programs has a compact row for its inline plot buttons.
   const rows = [...page.matchAll(
     /class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1\.5 text-base text-left transition-colors/g)];
-  assert.equal(rows.length, 4, 'the project lists, the Originals list and the Programs list no longer share their row size');
+  assert.equal(rows.length, 3, 'the project lists and the Originals list no longer share their row size');
   const blocks = [...page.matchAll(/flex flex-col gap-0\.5 ml-4 pl-2 border-l border-base-300/g)];
   assert.equal(blocks.length, 3, 'the project blocks and the Originals block no longer share their guideline and gap');
   // The negative margin is gone with the size difference that needed it: at
@@ -1044,32 +1043,14 @@ test('the outpost view is the Outpost tab in the pane, keyed per workspace and r
 });
 
 
-// ── The README peek on a project's GitHub icon ───────────────────────────────
-// Each project row in the two sidebar lists carries a GitHub icon: the tap
-// opens the folder, the hover shows the README. See kits/source-peek.js for why
-// a folder icon carries a card at all.
-
-test('projectReadmePeek addresses the workspace README, at the browsed ref only for the open repo', () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: 'feat/x', defaultRef: 'main' } });
-  win.SourcePeek = { addr: (repo, ref, path) => repo + (ref ? '@' + ref : '') + ':' + path };
-  assert.equal(shell.projectReadmePeek('mehrlander/home', { path: 'projects/wps' }),
-    'mehrlander/home@feat/x:projects/wps/README.md');
-  // Another repo's row is not being browsed, so its peek takes that repo's
-  // default branch rather than this one's branch name, which need not exist.
-  assert.equal(shell.projectReadmePeek('mehrlander/other', { path: 'projects/a' }),
-    'mehrlander/other:projects/a/README.md');
-  assert.equal(shell.projectReadmePeek('', { path: 'projects/wps' }), null);
-  assert.equal(shell.projectReadmePeek('mehrlander/home', null), null);
-  // No kit, no attribute: the call site binds null rather than a broken card.
-  win.SourcePeek = undefined;
-  assert.equal(shell.projectReadmePeek('mehrlander/home', { path: 'projects/wps' }), null);
-});
-
-test('every project GitHub icon carries the README peek', () => {
-  const icons = page.match(/:href="projectGithubUrl\([^"]*\)"/g) || [];
-  assert.equal(icons.length, 3, 'the two project rows and the program row; the masthead\'s GitHub door is a row of the project switcher');
-  assert.equal((page.match(/:data-peek="projectReadmePeek\([^"]*\)"/g) || []).length, icons.length,
-    'each one peeks, or the README is reachable from some project lists and not others');
+test('sidebar items keep their in-app actions without GitHub shortcuts', () => {
+  const sidebar = page.slice(page.indexOf('<aside '), page.indexOf('</aside>'));
+  assert.match(sidebar, /@click="openPinned\(r\.repo\)"/);
+  assert.match(sidebar, /@click\.stop="rowMenu\(r\.repo, \$event\)"/);
+  assert.match(sidebar, /@click\.stop="openProjectBoard\(\$store\.browser\.repo, p\)"/);
+  assert.match(sidebar, /@click="openPinned\(o\.repo\)"/);
+  assert.match(sidebar, /@click="openFile\(f\.path\)"/);
+  assert.doesNotMatch(sidebar, /ph-github-logo|projectGithubUrl|fileGhUrl|githubUrlFor|rowMenu(?:Hover)?\([^)]*'github'/);
 });
 
 
@@ -1109,50 +1090,55 @@ test('the markup wires the project mark to the switcher', () => {
 });
 
 // ── The sidebar's Programs, and the program mark's switcher ─────────────────
-// Programs sit after the repos and their projects (2026-11-18), read through
-// window.Programs (lib/alpineComponents/program.js) as the Map's list and the
-// Program view read them. Signed out the config cache is not read, so the
-// hub's own manifest stands in and web-tools' programs still show.
+test('programs keep their plot buttons in the row without a disclosure or a charter fetch', () => {
+  const row = page.slice(page.indexOf(':data-sidebar-program="p.name"'), page.indexOf('class="border-t border-base-200"', page.indexOf(':data-sidebar-program="p.name"')));
+  assert.match(row, /h-7 pl-1 text-base/, 'compact row with full-size text');
+  assert.match(row, /grid-cols-\[minmax\(7rem,1fr\)_auto\]/, 'the label fills the space before the plots');
+  assert.match(row, /wt-row-btn min-w-0 h-6/, 'compact plots share the other sidebar actions’ target width');
+  assert.match(row, /ph-duotone text-base/, 'plot icons use the row’s type size');
+  assert.match(row, /x-for="plot in \(p.charter \? p.areas : \[\]\)"/);
+  assert.match(row, /Programs\.areaIcon\(p, plot.name, plot\)/, 'same icon as the plot tile');
+  assert.match(row, /:data-title-tip="plot.name" :aria-label="plot.name"/);
+  assert.match(row, /sidebarProgramGo\(p.name, plot.name\)/);
+  assert.doesNotMatch(row, /aria-expanded|readPlots|sidebarPlotName/);
+});
+// The sidebar and Program view both read window.Programs
+// (lib/alpineComponents/program.js). Every program is declared in web-tools-private
+// (Programs.HOME), which is private, so signed out the list is empty.
 const withPrograms = (win) => new Function('window', 'document',
   readFileSync(path.join(repoRoot, 'lib/alpineComponents/program.js'), 'utf8'))(win, { addEventListener(){} });
+const PRIV = 'mehrlander/web-tools-private';
 const hubManifest = { programs: [
   { name: 'sessions', label: 'Sessions', icon: 'ph-chats', path: 'programs/sessions' },
   { name: 'testing', label: 'Testing', path: 'programs/testing' }, { label: 'unnamed' }] };
 
-test('the sidebar lists the hub\'s programs signed out, and every estate repository\'s signed in', () => {
+test('the sidebar lists web-tools-private\'s programs alone, from the config cache or the open repo', () => {
   const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: hubManifest } });
   assert.deepEqual(shell.sidebarPrograms, [], 'without window.Programs there is nothing to read them with');
   withPrograms(win);
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing'], 'the open hub\'s manifest, signed out');
-  shell.estateConfigs = { 'mehrlander/web-tools': hubManifest, 'mehrlander/home': { estate: true, programs: [{ name: 'budget', path: 'b' }] } };
-  shell.estateRepos = [{ repo: 'mehrlander/home' }, { repo: 'mehrlander/web-tools' }];
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.key),
-    ['mehrlander/web-tools:sessions', 'mehrlander/web-tools:testing', 'mehrlander/home:budget'], 'the hub first');
+  assert.deepEqual(shell.sidebarPrograms, [], 'a manifest outside web-tools-private declares no program');
+  shell.estateConfigs = { 'mehrlander/web-tools': hubManifest, [PRIV]: hubManifest,
+    'mehrlander/home': { estate: true, programs: [{ name: 'budget', path: 'b' }] } };
+  shell.estateRepos = [{ repo: 'mehrlander/home' }, { repo: 'mehrlander/web-tools' }, { repo: PRIV }];
+  assert.deepEqual(shell.sidebarPrograms.map(p => p.key), [PRIV + ':sessions', PRIV + ':testing'],
+    'the keys keep their repo:name form');
   assert.equal(shell.sidebarProgramKey, '', 'no program is open');
   shell.syncUrl = () => {};
   shell.goProgram('testing');
-  assert.equal(shell.sidebarProgramKey, 'mehrlander/web-tools:testing', 'the open program\'s row is marked');
+  assert.equal(shell.sidebarProgramKey, PRIV + ':testing', 'the open program\'s row is marked');
   assert.equal(shell.showSidebar, true);
-});
-
-test('signed out with another repo open, the sidebar reads the hub\'s manifest once', async () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', config: {} } });
-  withPrograms(win);
-  const reads = [];
-  win.GH = class { constructor(o){ this.o = o; } async get(f){ reads.push([this.o.repo, f]); return { text: JSON.stringify(hubManifest) }; } };
-  assert.deepEqual(shell.sidebarPrograms, []);
-  assert.deepEqual(shell.sidebarPrograms, []);
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(reads, [['mehrlander/web-tools', '.web-tools.json']], 'asked once, outside the render');
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing']);
+  shell.estateConfigs = {};
+  const open = makeShell({ browserStore: { repo: PRIV, ref: '', defaultRef: 'main', config: hubManifest } });
+  withPrograms(open.win);
+  assert.deepEqual(open.shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing'], 'the open web-tools-private\'s manifest');
 });
 
 test('the program mark opens every program in the shared menu, the open one marked', () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: hubManifest } });
+  const { shell, win } = makeShell({ browserStore: { repo: PRIV, ref: '', defaultRef: 'main', config: hubManifest } });
   withPrograms(win);
   shell.syncUrl = () => {};
   shell.goProgram('sessions', 'changes');
-  shell.menuRepo = 'mehrlander/web-tools'; shell.menuKind = 'programs';
+  shell.menuRepo = PRIV; shell.menuKind = 'programs';
   const items = shell.repoMenuItems;
   assert.deepEqual(items.map(i => i.label), ['Sessions', 'Testing'],
     'only the programs: no row for the Map\'s list, none for GitHub');

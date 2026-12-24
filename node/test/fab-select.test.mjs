@@ -57,7 +57,13 @@ const select = (node, a, b) => {
   sel.removeAllRanges(); sel.addRange(r);
   doc.dispatchEvent(new window.Event('selectionchange'));
 };
-const settle = async () => { await new Promise(r => setTimeout(r, 30)); await tick(2); };
+// jsdom sends a selectionchange of its own after the one select() dispatches, and
+// each restarts the fab's debounce. On a slow machine that restart can outlast a
+// fixed wait, so this also waits for the debounce to end.
+const settle = async () => {
+  do await new Promise(r => setTimeout(r, 30)); while (d._selTimer);
+  await tick(2);
+};
 // The launcher's disc: the element the offer lights.
 const disc = () => host.querySelector('[role="button"][tabindex="0"]');
 // A press and a release on the launcher, as onDown/onUp receive them.
@@ -312,7 +318,7 @@ test('leaving the Notes tab before saving selects the passage again, and keeps w
 
 test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Enter saves', async () => {
   d.toggle();
-  d.setTab('about');
+  d.setTab('render');
   await tick(3);
   host.querySelector('[data-fab-about-write]').click();
   await tick(3);
@@ -343,12 +349,8 @@ test('an aim from the launcher menu docks the card in the Notes tab and shows it
   await tick(2);
 });
 
-test('with nothing selected, a tap on the launcher opens the ring and a second tap the drawer', async () => {
+test('with nothing selected, a tap on the launcher opens the drawer at once', async () => {
   d.dropSelOffer();
-  d.onDown(press());
-  d.onUp(press());
-  await tick(2);
-  assert.equal(d.radial, true);
   d.onDown(press());
   d.onUp(press());
   await tick(2);

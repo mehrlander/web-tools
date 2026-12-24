@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What a declared program's standing session reports from, gathered the same way each run.
 
-A program is declared under `programs` in a checkout's .web-tools.json
+A program is declared under `programs` in web-tools-private's .web-tools.json
 (docs/CONSTELLATION.md, "Projects and research"). This reads the declaration
 and collects what needs no judgment: commits to the watched files since the
 program's last note (a generator-written registry left out, and a warning
@@ -20,13 +20,15 @@ unread when there is none.
   python3 program.py list
   python3 program.py report <name> [--since YYYY-MM-DD]
 
-Declarations are read from the working directory's repository and the
-checkouts beside it (else the first child that declares programs), so a program
-declared in another repository is found by name. The notes store, and the
+Declarations are read from the web-tools-private checkout only: the working
+directory's repository or a checkout beside it, else a child of the working
+directory. PROGRAMS_HOME (owner/repo) names another declaring repository, for
+tests. The notes store, and the
 snag list in the same checkout, are found as note.py finds the store.
 
-A measure is a repo-root-relative path or an 'owner/repo[@ref]:path' locator
-into a checkout beside this one, read at origin's ref (main by default). A JSON measure may hold "summary" ({"columns": [...],
+A measure is a repo-root-relative path or an 'owner/repo[@ref]:path' locator,
+read at origin's ref (main by default): another repository or ref through a
+bare side repository that fetches only that ref's tip (read_measure). A JSON measure may hold "summary" ({"columns": [...],
 "rows": [[...]]} or a flat {metric: value} object) and "caveats" ([...]); those are printed first.
 """
 import argparse
@@ -47,9 +49,23 @@ import note  # noqa: E402  (skills/notes/note.py, the notes store's one reader a
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
 
+# The one repository that declares programs (docs/manifest.md, `programs`).
+HOME = "mehrlander/web-tools-private"
+
 
 def git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def fetch(repo, ref="main", since=None):
+    """Fetch origin's ref into a checkout. A shallow checkout fetches no blobs
+    and only the commits after `since` (only the tip without it), because a
+    plain fetch pulls every commit since its old tip, blobs included; blobs the
+    report reads later arrive on demand."""
+    args = ["fetch", "-q"]
+    if git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+        args += ["--filter=blob:none", f"--shallow-since={since[:10]}" if since else "--depth=1"]
+    git(repo, *args, "origin", ref)
 
 
 def git_blobs(repo, specs):
@@ -83,19 +99,24 @@ def declared(repo):
 
 
 def find_declarations():
-    """[(slug, checkout, program)] declared here and beside here, else in the
-    first child of the working directory that declares programs."""
+    """[(slug, checkout, program)] declared in the web-tools-private checkout
+    (HOME): the working directory's repository or one beside it, else the
+    first child of the working directory that is that checkout."""
+    home = os.environ.get("PROGRAMS_HOME") or HOME
     here = git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip() or os.getcwd()
-    found = watches.declarations(here)
+    every = watches.declarations(here)
+    for stray in sorted({d[0] for d in every if d[0] != home}):
+        print(f"program.py: {stray} declares programs, which are read only from {home}; ignored", file=sys.stderr)
+    found = [d for d in every if d[0] == home]
     if not found:
         try:
             kids = [os.path.join(here, d) for d in sorted(os.listdir(here))]
         except OSError:
             kids = []
-        kid = next((k for k in kids if os.path.isdir(k) and declared(k)), None)
-        found = watches.declarations(kid) if kid else []
+        kid = next((k for k in kids if os.path.isdir(k) and declared(k) and watches.slug(k) == home), None)
+        found = [d for d in watches.declarations(kid) if d[0] == home] if kid else []
     if not found:
-        raise SystemExit("program.py: no checkout here or beside it declares programs in .web-tools.json")
+        raise SystemExit(f"program.py: no {home} checkout here or beside it declares programs in .web-tools.json")
     return found
 
 
@@ -105,9 +126,58 @@ def slug(repo):
     return "/".join(parts[-2:]) if len(parts) >= 2 else os.path.basename(repo)
 
 
-def sibling(repo, name):
-    path = os.path.join(os.path.dirname(repo), name.split("/")[-1])
-    return path if os.path.isdir(path) else None
+MEASURE_FETCH_TIMEOUT = 120
+
+
+def read_measure(repo, owner, ref, path):
+    """A measure's text and None, or None and the reason it could not be read.
+
+    A path on the declaring repository's main is read from its origin/main,
+    which the report has just fetched. Any other repository or ref is read
+    through a bare side repository in the declaring checkout's git directory,
+    one per source repository: it fetches only the ref's tip, without blobs,
+    into its own origin/<ref>, and `git show` then pulls the one blob. A
+    checkout's own fetch would not do: a single-branch clone maps only main,
+    so a fetch of another ref lands in FETCH_HEAD and origin/<ref> never
+    appears or stays stale, and a full clone would pull the ref's whole history
+    (the background branch runs to tens of thousands of commits)."""
+    me = slug(repo)
+    if (not owner or owner == me) and ref == "main":
+        res = git(repo, "show", f"origin/main:{path}")
+        return (res.stdout, None) if res.returncode == 0 else (None, f"`{path}` is not on {me}'s origin/main")
+    owner = owner or me
+    checkout = watches.sibling(repo, owner)
+    url = git(checkout, "remote", "get-url", "origin").stdout.strip() if checkout else ""
+    url = url or f"https://github.com/{owner}.git"
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
+    side = os.path.join(common, "program-measures", owner.replace("/", "__") + ".git")
+    if not os.path.isdir(side):
+        res = subprocess.run(["git", "init", "-q", "--bare", side], capture_output=True, text=True)
+        if res.returncode:
+            return None, f"no side repository at {side}: {res.stderr.strip()}"
+    if git(side, "remote", "get-url", "origin").returncode:
+        git(side, "remote", "add", "origin", url)
+    else:
+        git(side, "remote", "set-url", "origin", url)
+    tracking = f"refs/remotes/origin/{ref}"
+    try:
+        res = subprocess.run(["git", "-C", side, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin",
+                              f"+refs/heads/{ref}:{tracking}"], capture_output=True, text=True, timeout=MEASURE_FETCH_TIMEOUT,
+                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return None, f"fetching {ref} from {url} took over {MEASURE_FETCH_TIMEOUT} s"
+    if res.returncode:
+        err = (res.stderr.strip().splitlines() or ["no message"])[-1]
+        return None, f"fetching {ref} from {url} failed: {err}"
+    try:
+        res = subprocess.run(["git", "-C", side, "show", f"{tracking}:{path}"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=MEASURE_FETCH_TIMEOUT,
+                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return None, f"fetching `{path}` from {url} took over {MEASURE_FETCH_TIMEOUT} s"
+    if res.returncode:
+        return None, f"`{path}` is not on {owner}'s {ref}"
+    return res.stdout, None
 
 
 def parse_time(text):
@@ -221,6 +291,7 @@ def report(repo, prog, since):
         # current clock time, which drops the commits made earlier that day.
         since = last[-1] if last else (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")
 
+    fetch(repo, "main", since)
     print(f"## Changes to watched files since {since}\n")
     # Each commit with the files it touched, so the count can be read per
     # watched entry: a month of a broad program runs to hundreds of commits.
@@ -234,7 +305,7 @@ def report(repo, prog, since):
             unread.append(r)
             continue
         if base != repo:
-            git(base, "fetch", "-q", "origin", "main")
+            fetch(base, "main", since)
         cut = complete_from(base)
         if cut and start and start < cut:
             print(f"The {r} checkout's history is shallow and complete only from {cut.date()}, so earlier "
@@ -271,12 +342,9 @@ def report(repo, prog, since):
         owner, _, path = m.partition(":") if ":" in m else ("", "", m)
         owner, _, ref = owner.partition("@")
         ref = ref or "main"
-        base = sibling(repo, owner) if owner else repo
-        if base and ref != "main":
-            git(base, "fetch", "-q", "origin", ref)
-        raw = git(base, "show", f"origin/{ref}:{path}").stdout if base else ""
-        if not raw:
-            print(f"- `{m}`: not readable from this checkout\n")
+        raw, why = read_measure(repo, owner, ref, path)
+        if why:
+            print(f"- `{m}`: not readable, {why}\n")
             continue
         try:
             data = json.loads(raw)
@@ -335,7 +403,6 @@ def main(argv):
     repo, prog = next(((d, p) for _, d, p in found if p.get("name") == a.name), (None, None))
     if not prog:
         raise SystemExit(f"program.py: no checkout here or beside it declares a program named {a.name!r}")
-    git(repo, "fetch", "-q", "origin", "main")
     if prog.get("status") == "proposed":
         raise SystemExit(f"program.py: {a.name} is proposed; it has no charter or watched files to report on")
     report(repo, prog, a.since)

@@ -43,7 +43,7 @@ window.TOKEN = 'tkn';
 const loads = [];
 window.gh = { load: async (k) => {
   loads.push(k);
-  if (k === 'kits/session-usage.js' || k === 'kits/usage-chart.js') new window.Function('window', readFileSync(path.join(repoRoot, 'lib', k), 'utf8'))(window);
+  if (k === 'kits/session-usage.js' || k === 'kits/usage-chart.js' || k === 'kits/panel-tip.js') new window.Function('window', readFileSync(path.join(repoRoot, 'lib', k), 'utf8'))(window);
 } };
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.sessionRender = { describe: (r) => ({ title: r.short, subtitle: '' }), turns: (r) => r.replies || [], groups: (t) => t.map((x) => [x]),

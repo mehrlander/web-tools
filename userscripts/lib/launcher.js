@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '153b5f7';
-const BUILT = '2026-12-07T21:24:35Z';
+const BUILD = 'bf8c9cc';
+const BUILT = '2026-12-20T16:06:10Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -61,15 +61,92 @@ const REF = 'main';
 // unlooked-up answer reading as a good one is worse than no verdict, which is
 // the rule the shortcut library already runs on its own build manifest.
 const MANIFEST = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/builds.json`;
+const SHORTCUT_LINKS_URL = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/links.json`;
+const SHORTCUT_LINKS_CACHE_KEY = 'wt_shortcut_links';
 const STAGE = 'https://mehrlander.github.io/web-tools/app/';
 const GZ_MAX = 24 * 1024;
 
-window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {}) => {
+window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm = null } = {}) => {
   if (typeof window === 'undefined' || window.top !== window.self) return;
 
   const ID = 'wt-launcher';
   if (document.getElementById(ID) || window.__wtLauncherMounting || window.__wtLauncherMounted) return;
   window.__wtLauncherMounting = true;
+
+  const BRIDGE_KEY = 'wt_bridge_url';
+  const gmGetFn = (gm && typeof gm.getValue === 'function') ? gm.getValue
+    : ((typeof GM !== 'undefined' && typeof GM.getValue === 'function') ? GM.getValue.bind(GM)
+      : (typeof GM_getValue === 'function' ? k => Promise.resolve(GM_getValue(k)) : null));
+  const gmSetFn = (gm && typeof gm.setValue === 'function') ? gm.setValue
+    : ((typeof GM !== 'undefined' && typeof GM.setValue === 'function') ? GM.setValue.bind(GM)
+      : (typeof GM_setValue === 'function' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null));
+  const gmXhrFn = (gm && typeof gm.xmlHttpRequest === 'function') ? gm.xmlHttpRequest
+    : ((typeof GM !== 'undefined' && typeof GM.xmlHttpRequest === 'function') ? GM.xmlHttpRequest.bind(GM)
+      : (typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null));
+  const hasRealGm = !!(gmGetFn && gmSetFn);
+
+  const readGm = key => {
+    if (gmGetFn) return Promise.resolve(gmGetFn(key));
+    try { return Promise.resolve(localStorage.getItem(key)); } catch { return Promise.resolve(null); }
+  };
+  const writeGm = (key, val) => {
+    if (gmSetFn) return Promise.resolve(gmSetFn(key, val));
+    try {
+      if (val) localStorage.setItem(key, String(val));
+      else localStorage.removeItem(key);
+    } catch {}
+    return Promise.resolve();
+  };
+  const normalizeBridgeUrl = raw => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    const withScheme = (!trimmed.includes('://') && /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(trimmed))
+      ? 'https://' + trimmed
+      : trimmed;
+    let parsed;
+    try { parsed = new URL(withScheme); } catch { return ''; }
+    const isLocal = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) return '';
+    if (parsed.username || parsed.password) return '';
+    return parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+  };
+  // A pending read must not restore the address a later edit or clear replaced.
+  // Serializing this window's writes also keeps a Bridge visit's registration
+  // ahead of the first drawer read, even when GM.setValue is asynchronous.
+  let bridgeEpoch = 0;
+  let bridgeWrite = Promise.resolve();
+  const rememberBridgeUrl = url => {
+    bridgeEpoch++;
+    bridgeWrite = bridgeWrite.catch(() => {}).then(() => writeGm(BRIDGE_KEY, url));
+    return bridgeWrite;
+  };
+  const normalizeShortcutLink = item => {
+    if (!item || typeof item !== 'object') return null;
+    const label = clean(item.label || item.name || '');
+    const url = String(item.url || item.href || '').trim();
+    if (!label || !/^(shortcuts:\/\/|https:\/\/)/i.test(url)) return null;
+    const note = clean(item.note || item.description || '');
+    return note ? { label, note, url } : { label, url };
+  };
+  const parseShortcutLinks = raw => {
+    let parsed = raw;
+    if (typeof raw === 'string') {
+      try { parsed = JSON.parse(raw); } catch { return []; }
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (parsed && Array.isArray(parsed.links) ? parsed.links : []);
+    return list.map(normalizeShortcutLink).filter(Boolean);
+  };
+  const detectBridgeOrigin = () => {
+    const host = (location.hostname || '').toLowerCase();
+    if (location.protocol !== 'https:' || !host.endsWith('.ts.net') || host.length <= 7) return '';
+    const isBridgeDom = !!document.querySelector('meta[name="wt-bridge"]') ||
+      !!(document.getElementById('web-tools-link') && document.getElementById('view-menu') && document.getElementById('panel-now'));
+    return isBridgeDom ? (location.origin + '/') : '';
+  };
+  const detectedBridge = detectBridgeOrigin();
+  if (detectedBridge) rememberBridgeUrl(detectedBridge).catch(() => {});
 
   // Detect Web Tools app origin or pages
   const isWebToolsOrigin = () => {
@@ -82,7 +159,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
 
   // Detect real Web Tools FAB or scripts in DOM (which cross the Isolated World barrier)
-  const realFab = () => document.querySelector('[aria-label="Web-tools panel"], [x-data*="fab"][data-fab-root], [x-data*="fab"].fab-root');
+  const realFab = () => document.querySelector('[aria-label="Web-tools panel"], [data-web-tools-fab], [x-data*="fab"][data-fab-root], [x-data*="fab"].fab-root');
   const hasWebToolsScript = () => !!document.querySelector(
     'script[src*="alpineComponents/fab.js"], ' +
     // Not this file's own tag: the bookmarklet route injects it from Pages, and
@@ -92,13 +169,59 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     'script[src*="lib/gh-api.js"], ' +
     'link[href*="mehrlander.github.io/web-tools"]'
   );
+  const noFab = () => document.documentElement.hasAttribute('data-no-fab') ||
+    document.body?.hasAttribute('data-no-fab');
+  const normalFabHost = () => isWebToolsOrigin() || realFab() || hasWebToolsScript() ||
+    window.gh || window.__fabHosted;
+
+  // Registration comes from real GM storage. A bookmarklet's origin-local
+  // fallback, and the app's cached or private-board address, cannot supply it.
+  // Bind before yielding the UI so the normal FAB can request the address later.
+  const bindBridgeRegistration = () => {
+    if (!hasRealGm || noFab() || !normalFabHost()) return;
+    if (window.__wtBridgeRegistrationBound) return;
+    window.__wtBridgeRegistrationBound = true;
+    const root = document.documentElement;
+    const publish = url => {
+      if (noFab()) url = '';
+      if (url) root.setAttribute('data-wt-bridge-registered-url', url);
+      else root.removeAttribute('data-wt-bridge-registered-url');
+      window.dispatchEvent(new Event('wt:bridge-registration'));
+
+      // Older app rails can still report a matching registration. Reading an
+      // app address never creates or changes the GM registration.
+      const candidate = normalizeBridgeUrl(root.getAttribute('data-wt-bridge-url'));
+      if (url && candidate === url) root.setAttribute('data-wt-bridge-synced', url);
+      else root.removeAttribute('data-wt-bridge-synced');
+      window.dispatchEvent(new Event('wt:bridge-synced'));
+    };
+    const refresh = async () => {
+      const epoch = ++bridgeEpoch;
+      try {
+        await bridgeWrite;
+        const url = normalizeBridgeUrl(await gmGetFn(BRIDGE_KEY));
+        if (epoch === bridgeEpoch) publish(url);
+      } catch {
+        if (epoch === bridgeEpoch) publish('');
+      }
+    };
+    window.addEventListener('wt:bridge-registration-request', refresh);
+    window.addEventListener('wt:bridge-url', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refresh();
+    });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(refresh).observe(root, { attributes: true, attributeFilter: ['data-wt-bridge-url'] });
+    }
+    refresh();
+  };
+  bindBridgeRegistration();
 
   // A page that carries the loader will mount its own fab, and one that has
   // refused a fab has refused this too: data-no-fab is an answer to the
   // question this file is asking, not a web-tools-only setting.
-  if (isWebToolsOrigin() || realFab() || hasWebToolsScript() || window.gh || window.__fabHosted ||
-      document.documentElement.hasAttribute('data-no-fab') ||
-      document.body?.hasAttribute('data-no-fab')) {
+  if (normalFabHost() || noFab()) {
     window.__wtLauncherMounting = false;
     return;
   }
@@ -328,17 +451,35 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       .trim();
   };
 
+  const isHiddenEl = el => {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
+    if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return true;
+    return false;
+  };
+
+  const scoreContainer = (el, textLen) => {
+    const links = el.querySelectorAll ? Array.from(el.querySelectorAll('a')) : [];
+    const linkTextLen = links.reduce((sum, a) => sum + clean(a.innerText || a.textContent || '').length, 0);
+    const linkDensity = linkTextLen / Math.max(textLen, 1);
+    return (textLen * (1 - 0.65 * Math.min(linkDensity, 1))) / (1 + links.length * 0.08);
+  };
+
   // Picks the highest-signal readable container on the active document.
   // Evaluates ALL <article>, <main>, [role="main"], [role="article"] candidates
-  // (including inside open shadow roots) rather than locking onto the first match
-  // when that first match is empty or tiny; then falls back to density scoring
-  // across light DOM and open shadow roots, then same-origin iframes, then body.
-  const pickContentRoot = targetDoc => {
+  // (including inside open shadow roots) rather than locking onto a single card on
+  // multi-article feeds or shrinking docs with many inline links; then falls back
+  // to density scoring across light DOM and open shadow roots, then same-origin
+  // iframes, then body. When scope === 'full', returns body directly.
+  const pickContentRoot = (targetDoc, scope = state.mdScope) => {
+    if (scope === 'full') {
+      return targetDoc.body || targetDoc.documentElement;
+    }
+
     const candidates = [];
     const collectCandidates = rootEl => {
       if (!rootEl || !rootEl.querySelectorAll) return;
       for (const el of rootEl.querySelectorAll('article, main, [role="main"], [role="article"]')) {
-        if (el.id === ID || el.closest?.('#' + ID)) continue;
+        if (el.id === ID || el.closest?.('#' + ID) || isHiddenEl(el)) continue;
         candidates.push(el);
       }
     };
@@ -347,16 +488,43 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       for (const s of findShadowRoots()) collectCandidates(s.root);
     }
 
-    let bestNamed = null;
-    let bestNamedScore = 0;
+    const scoredNamed = [];
     for (const el of candidates) {
       const t = extractTextFromTree(el);
-      if (t.length < 200) continue;
-      const links = el.querySelectorAll ? el.querySelectorAll('a').length : 0;
-      const s = t.length / (1 + links * 30);
-      if (s > bestNamedScore) {
-        bestNamedScore = s;
-        bestNamed = el;
+      if (t.length < 120) continue;
+      const tag = (el.tagName || '').toUpperCase();
+      const role = (el.getAttribute?.('role') || '').toLowerCase();
+      scoredNamed.push({
+        el,
+        len: t.length,
+        score: scoreContainer(el, t.length),
+        isArticle: tag === 'ARTICLE' || role === 'article',
+        isMain: tag === 'MAIN' || role === 'main',
+      });
+    }
+
+    const articleCards = scoredNamed.filter(c =>
+      c.isArticle && !scoredNamed.some(other => other !== c && other.isArticle && other.el.contains?.(c.el))
+    );
+    if (articleCards.length >= 2) {
+      const totalArticleLen = articleCards.reduce((sum, c) => sum + c.len, 0);
+      const bestArticleLen = Math.max(...articleCards.map(c => c.len));
+      if (totalArticleLen > bestArticleLen * 2) {
+        const mains = scoredNamed
+          .filter(c => c.isMain && c.len >= totalArticleLen * 0.6)
+          .sort((a, b) => b.score - a.score);
+        if (mains.length) return mains[0].el;
+        if (targetDoc.body) return targetDoc.body;
+      }
+    }
+
+    let bestNamed = null;
+    let bestNamedScore = 0;
+    for (const c of scoredNamed) {
+      if (c.len < 200) continue;
+      if (c.score > bestNamedScore) {
+        bestNamedScore = c.score;
+        bestNamed = c.el;
       }
     }
     if (bestNamed) return bestNamed;
@@ -364,14 +532,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const pool = [];
     if (targetDoc.body) {
       for (const el of targetDoc.querySelectorAll('body *')) {
-        if (el.id === ID || el.closest?.('#' + ID)) continue;
+        if (el.id === ID || el.closest?.('#' + ID) || isHiddenEl(el)) continue;
         pool.push(el);
       }
     }
     if (targetDoc === document) {
       for (const s of findShadowRoots()) {
         for (const el of s.root.querySelectorAll('*')) {
-          if (el.id === ID || el.closest?.('#' + ID)) continue;
+          if (el.id === ID || el.closest?.('#' + ID) || isHiddenEl(el)) continue;
           pool.push(el);
         }
       }
@@ -384,8 +552,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         if (SKIP_TEXT_TAGS.test((el.tagName || '').toUpperCase())) continue;
         const t = clean(el.innerText || '') || extractTextFromTree(el, 15);
         if (t.length < minChars) continue;
-        const links = el.querySelectorAll ? el.querySelectorAll('a').length : 0;
-        const s = t.length / (1 + links * 40);
+        const s = scoreContainer(el, t.length);
         if (s > bestScore) {
           bestScore = s;
           best = el;
@@ -414,9 +581,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   // page that marks up an <article> has already answered the question better
   // than any heuristic could; the fallback picks the densest block rather than
   // the biggest, so a nav column of eighty short links does not beat the prose.
-  const readText = () => {
+  const readText = (scope = state.mdScope) => {
     const targetDoc = getActiveDoc();
-    const best = pickContentRoot(targetDoc);
+    const best = pickContentRoot(targetDoc, scope);
     let txt = extractTextFromTree(best);
     if (txt.length < 80 && targetDoc.body && best !== targetDoc.body) {
       const bodyTxt = extractTextFromTree(targetDoc.body);
@@ -478,7 +645,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     { id: 'md', label: 'Markdown', ext: 'md', icon: 'note' },
     { id: 'sel', label: 'Selection', ext: 'txt', icon: 'cursor' },
     { id: 'sandbox', label: 'Sandbox', ext: 'json', icon: 'clipboardText' },
-    { id: 'text', label: 'Text', ext: 'txt', icon: 'textT' },
+    { id: 'shortcuts', label: 'Shortcuts', ext: 'json', icon: 'play' },
     { id: 'links', label: 'Links', ext: 'md', icon: 'link' },
     { id: 'html', label: 'HTML', ext: 'html', icon: 'code' },
     { id: 'json', label: 'JSON', ext: 'json', icon: 'tree' },
@@ -512,9 +679,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
   const setPref = (key, val) => {
     try { localStorage.setItem('wt_' + key, String(val)); } catch {}
-    const setGm = (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue.bind(GM)
-      : (typeof GM_setValue !== 'undefined' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null);
-    if (setGm) setGm('wt_' + key, val).catch(() => {});
+    if (gmSetFn) Promise.resolve(gmSetFn('wt_' + key, val)).catch(() => {});
   };
 
   let nextSandboxUid = 1;
@@ -522,10 +687,13 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     slide: 0, links: [], text: '', picked: new Set(),
     sel: '', selHtml: '', appendMode: false, seen: new Set(),
     blocks: [], blockChars: 0, seenLinks: new Map(),
-    localMd: null, jinaMd: null, mdEngine: 'local', mdView: 'preview',
+    localMd: null, jinaMd: null, mdEngine: 'local', mdView: 'preview', mdScope: 'auto',
     formattedHtml: null, htmlLines: 0,
     shadowRoots: [], frames: [], activeFrameIndex: -1,
     fullscreen: false, headMenuOpen: false, autoCheck: getPref('autocheck_updates'),
+    bridgeUrl: detectedBridge || '',
+    shortcutLinks: [], shortcutLinksLoaded: false, shortcutLinksBusy: false,
+    shortcutLinksStatus: '', shortcutLinksError: '',
     pastedItems: [], sandboxOpen: false, sandboxView: 'cards', pasteComposerOpen: false,
     snapEngine: 'canvas', snapDataUrl: '', snapBlob: null, snapMeta: '', snapZoom: false, snapBusy: false,
     lastPageCopy: '', lastPageCopyAt: 0,
@@ -596,12 +764,28 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     return [...map].map(([href, label]) => ({ href, text: label.slice(0, 120) }));
   };
 
+  const escapeMdLabel = s => clean(s)
+    .replace(/^(?:#{1,6}|>|[-*+]|\d+\.)\s+/, '')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]');
+  const encodeMdUrl = u => String(u || '')
+    .trim()
+    .replace(/\s+/g, '%20')
+    .replace(/\(/g, '%28')
+    .replace(/\)/g, '%29');
+  const cleanInlineMd = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const normalizeBlockMd = s => String(s || '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
   // DOM-to-Markdown extractor: converts article/main or content dense tree into
   // clean, structured Markdown, preserving headings, quotes, code blocks, lists,
   // tables, bold/italics, links, and images across light DOM and open Shadow DOM.
-  const domToMarkdown = () => {
+  const domToMarkdown = (scope = state.mdScope) => {
     const targetDoc = getActiveDoc();
-    let target = pickContentRoot(targetDoc);
+    let target = pickContentRoot(targetDoc, scope);
 
     const walk = (node, depth = 0) => {
       if (depth > 40 || !node) return '';
@@ -623,12 +807,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         const text = () => clean(node.innerText || '') || clean(extractTextFromTree(node, 10));
 
         switch (tag) {
-          case 'H1': return `\n\n# ${text()}\n\n`;
-          case 'H2': return `\n\n## ${text()}\n\n`;
-          case 'H3': return `\n\n### ${text()}\n\n`;
-          case 'H4': return `\n\n#### ${text()}\n\n`;
-          case 'H5': return `\n\n##### ${text()}\n\n`;
-          case 'H6': return `\n\n###### ${text()}\n\n`;
+          case 'H1': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n# ${t}\n\n` : ''; }
+          case 'H2': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n## ${t}\n\n` : ''; }
+          case 'H3': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n### ${t}\n\n` : ''; }
+          case 'H4': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n#### ${t}\n\n` : ''; }
+          case 'H5': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n##### ${t}\n\n` : ''; }
+          case 'H6': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n###### ${t}\n\n` : ''; }
           case 'P': {
             const inner = kids().trim();
             return inner ? `\n\n${inner}\n\n` : '';
@@ -643,7 +827,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             return hasBlockChild ? `\n\n${inner}\n\n` : `\n${inner}\n`;
           }
           case 'BLOCKQUOTE': {
-            const inner = extractTextFromTree(node, 15);
+            const inner = normalizeBlockMd(kids()) || extractTextFromTree(node, 15);
             return inner ? `\n\n> ${inner.replace(/\n+/g, '\n> ')}\n\n` : '';
           }
           case 'PRE': {
@@ -657,9 +841,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           }
           case 'TABLE': {
             const rows = Array.from(node.querySelectorAll('tr')).map(tr =>
-              Array.from(tr.querySelectorAll('th, td')).map(cell =>
-                clean(cell.innerText || extractTextFromTree(cell, 6)).replace(/\|/g, '\\|')
-              )
+              Array.from(tr.querySelectorAll('th, td')).map(cell => {
+                const cellMd = cleanInlineMd(walk(cell, depth + 1)) || clean(cell.innerText || extractTextFromTree(cell, 6));
+                return cellMd.replace(/\|/g, '\\|');
+              })
             ).filter(r => r.length > 0 && r.some(Boolean));
             if (!rows.length) return '';
             const colCount = Math.max(...rows.map(r => r.length));
@@ -689,10 +874,33 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             return inner ? `- ${inner}\n` : '';
           }
           case 'A': {
-            const href = node.href;
-            const inner = kids().trim() || text() || href;
-            if (!href || /^javascript:/i.test(href)) return inner;
-            return `[${inner}](${href})`;
+            const rawAttr = node.getAttribute?.('href');
+            const href = rawAttr ? node.href : '';
+            const rawKids = kids().replace(/(?:^|\n)\s*(?:#{1,6}|>|[-*+]|\d+\.)\s+/g, ' ');
+            const innerMd = cleanInlineMd(rawKids);
+            if (!href || /^(?:javascript|vbscript|data):/i.test(href) || !/^(?:https?:|mailto:)/i.test(href)) {
+              return innerMd || text();
+            }
+            const safeUrl = encodeMdUrl(href);
+            const img = node.querySelector?.('img');
+            const plainText = clean(node.innerText || node.textContent || '');
+            if (img && !plainText) {
+              const imgSrc = img.src;
+              const alt = clean(img.alt || img.title || node.getAttribute?.('aria-label') || 'image');
+              if (imgSrc && /^https?:/i.test(imgSrc)) {
+                return `[![${escapeMdLabel(alt)}](${encodeMdUrl(imgSrc)})](${safeUrl})`;
+              }
+              return `[${escapeMdLabel(alt)}](${safeUrl})`;
+            }
+            const imgs = [];
+            const protectedMd = innerMd.replace(/!\[(?:\\.|[^\]])*\]\([^)]+\)/g, m => {
+              imgs.push(m);
+              return `\u0001IMG${imgs.length - 1}\u0001`;
+            });
+            const labelBase = protectedMd
+              ? escapeMdLabel(protectedMd).replace(/\u0001IMG(\d+)\u0001/g, (_, idx) => imgs[idx])
+              : escapeMdLabel(text() || node.getAttribute?.('aria-label') || img?.alt || href);
+            return `[${labelBase}](${safeUrl})`;
           }
           case 'STRONG':
           case 'B': {
@@ -710,8 +918,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             return '\n';
           case 'IMG': {
             const src = node.src;
+            if (!src || !/^https?:/i.test(src)) return '';
             const alt = clean(node.alt || node.title || '');
-            return src ? `![${alt}](${src})` : '';
+            return `![${escapeMdLabel(alt)}](${encodeMdUrl(src)})`;
           }
           default:
             return kids();
@@ -729,10 +938,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
     let bodyContent = state.blocks.length
       ? state.blocks.join('\n\n')
-      : walk(target).replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      : normalizeBlockMd(walk(target));
 
     if (bodyContent.length < 80 && !state.blocks.length && targetDoc.body && target !== targetDoc.body) {
-      const fallbackBody = walk(targetDoc.body).replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      const fallbackBody = normalizeBlockMd(walk(targetDoc.body));
       if (fallbackBody.length > bodyContent.length) bodyContent = fallbackBody;
     }
 
@@ -741,7 +950,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     if (state.picked.size) {
       out.push('', '## Links', '');
       for (const { href, text } of state.links) {
-        if (state.picked.has(href)) out.push(`- [${text}](${href})`);
+        if (state.picked.has(href)) out.push(`- [${escapeMdLabel(text || href)}](${encodeMdUrl(href)})`);
       }
     }
     return out.join('\n');
@@ -854,11 +1063,129 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       codeBlocks.push(code.trim());
       return `\n%%BLOCK_${codeBlocks.length - 1}%%\n`;
     });
-    const inlineFmt = s => s
-      .replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/g, '<a class="md-link" href="$2" target="_blank" rel="noopener">$1</a>')
+    const formatInlineText = s => String(s || '')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+    const unescapeMd = s => String(s || '').replace(/\\([\[\]\\|])/g, '$1');
+
+    const readBracketed = (str, start) => {
+      if (str[start] !== '[') return null;
+      let depth = 1;
+      for (let i = start + 1; i < str.length; i++) {
+        if (str[i] === '\\' && i + 1 < str.length) {
+          i++;
+          continue;
+        }
+        if (str[i] === '[') depth++;
+        else if (str[i] === ']') {
+          depth--;
+          if (depth === 0) return { text: str.slice(start + 1, i), end: i + 1 };
+        }
+      }
+      return null;
+    };
+
+    const readParenUrl = (str, start) => {
+      if (str[start] !== '(') return null;
+      if (str.startsWith('&lt;', start + 1)) {
+        const closeGt = str.indexOf('&gt;)', start + 5);
+        if (closeGt > start + 5) {
+          const url = str.slice(start + 5, closeGt).trim();
+          if (!/\s/.test(url)) return { url, end: closeGt + 5 };
+        }
+        return null;
+      }
+      let depth = 1;
+      for (let i = start + 1; i < str.length; i++) {
+        const ch = str[i];
+        if (/\s/.test(ch)) return null;
+        if (ch === '(') depth++;
+        else if (ch === ')') {
+          depth--;
+          if (depth === 0) return { url: str.slice(start + 1, i), end: i + 1 };
+        }
+      }
+      return null;
+    };
+
+    const inlineFmt = s => {
+      const tokens = [];
+      const stash = html => {
+        const id = tokens.length;
+        tokens.push(html);
+        return `\u0000T${id}\u0000`;
+      };
+
+      let work = String(s || '').replace(/`([^`]+)`/g, (_, c) =>
+        stash(`<code class="md-inline-code">${c}</code>`)
+      );
+
+      let scanned = '';
+      let i = 0;
+      while (i < work.length) {
+        if (work[i] === '[' && work[i + 1] === '!' && work[i + 2] === '[') {
+          const altPart = readBracketed(work, i + 2);
+          const imgUrlPart = altPart ? readParenUrl(work, altPart.end) : null;
+          if (imgUrlPart && work[imgUrlPart.end] === ']') {
+            const linkUrlPart = readParenUrl(work, imgUrlPart.end + 1);
+            if (linkUrlPart && /^https?:\/\//i.test(imgUrlPart.url) && /^(?:https?:\/\/|mailto:)/i.test(linkUrlPart.url)) {
+              scanned += stash(
+                `<a class="md-link" href="${linkUrlPart.url}" target="_blank" rel="noopener"><img class="md-img" src="${imgUrlPart.url}" alt="${unescapeMd(altPart.text)}"></a>`
+              );
+              i = linkUrlPart.end;
+              continue;
+            }
+          }
+        }
+        if (work[i] === '!' && work[i + 1] === '[') {
+          const altPart = readBracketed(work, i + 1);
+          const imgUrlPart = altPart ? readParenUrl(work, altPart.end) : null;
+          if (imgUrlPart && /^https?:\/\//i.test(imgUrlPart.url)) {
+            scanned += stash(`<img class="md-img" src="${imgUrlPart.url}" alt="${unescapeMd(altPart.text)}">`);
+            i = imgUrlPart.end;
+            continue;
+          }
+        }
+        if (work[i] === '[') {
+          const labelPart = readBracketed(work, i);
+          const urlPart = labelPart ? readParenUrl(work, labelPart.end) : null;
+          if (urlPart && /^(?:https?:\/\/|mailto:)/i.test(urlPart.url)) {
+            const innerFormatted = formatInlineText(
+              unescapeMd(labelPart.text).replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, alt, src) =>
+                `<img class="md-img" src="${src}" alt="${alt}">`
+              )
+            );
+            scanned += stash(`<a class="md-link" href="${urlPart.url}" target="_blank" rel="noopener">${innerFormatted}</a>`);
+            i = urlPart.end;
+            continue;
+          }
+        }
+        scanned += work[i++];
+      }
+
+      scanned = scanned.replace(/https?:\/\/[^\s<]+/g, match => {
+        let url = match;
+        let trail = '';
+        while (/[.,;:!?]$/.test(url)) {
+          trail = url.slice(-1) + trail;
+          url = url.slice(0, -1);
+        }
+        while (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
+          trail = ')' + trail;
+          url = url.slice(0, -1);
+        }
+        while (url.endsWith(']') && (url.match(/\[/g) || []).length < (url.match(/\]/g) || []).length) {
+          trail = ']' + trail;
+          url = url.slice(0, -1);
+        }
+        if (!/^https?:\/\/\S+/.test(url)) return match;
+        return stash(`<a class="md-link" href="${url}" target="_blank" rel="noopener">${url}</a>`) + trail;
+      });
+
+      scanned = formatInlineText(scanned);
+      return scanned.replace(/\u0000T(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] ?? '');
+    };
 
     const lines = raw.split('\n');
     const out = [];
@@ -889,7 +1216,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         const bodyRows = tableRows.filter(r => !/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(r));
         if (bodyRows.length) {
           const trs = bodyRows.map((row, rIdx) => {
-            const cells = row.replace(/^\s*\||\|\s*$/g, '').split('|').map(c => inlineFmt(c.trim()));
+            const cells = row.replace(/^\s*\||\|\s*$/g, '').split(/(?<!\\)\|/).map(c => inlineFmt(c.trim().replace(/\\\|/g, '|')));
             const cellTag = rIdx === 0 ? 'th' : 'td';
             return `<tr>${cells.map(c => `<${cellTag}>${c}</${cellTag}>`).join('')}</tr>`;
           }).join('');
@@ -1465,6 +1792,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     .meta-pref-btn.off {
       background: var(--wt-b100); color: ${mix('var(--wt-bc)', 50)};
     }
+    .meta-bridge-row { gap: .5rem; }
+    .meta-bridge-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: .1rem; }
+    .meta-bridge-val {
+      font: 11px ui-monospace, monospace; color: ${mix('var(--wt-bc)', 80)};
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .quote { border-left: 2px solid ${mix(P, 40)}; padding-left: .625rem;
              color: ${mix('var(--wt-bc)', 80)}; }
     .none { color: ${mix('var(--wt-bc)', 50)}; font-style: italic; }
@@ -1598,6 +1931,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
     .md-prose .md-link {
       color: var(--wt-p); text-decoration: underline; text-underline-offset: 2px;
+    }
+    .md-prose .md-img {
+      max-width: 100%; height: auto; border-radius: .25rem; display: block; margin: .375rem 0;
     }
     .md-prose .md-ul { margin: .375rem 0 .625rem 1.125rem; padding: 0; }
     .md-prose .md-li { margin-bottom: .2rem; }
@@ -1927,6 +2263,35 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
               color: ${mix('var(--wt-bc)', 50)};
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    .shortcuts-list { display: flex; flex-direction: column; gap: .375rem; }
+    .shortcut-row {
+      display: flex; align-items: center; gap: .5rem; padding: .5rem .625rem; min-height: 44px;
+      border: 1px solid var(--wt-b300); border-radius: .5rem;
+      background: var(--wt-b100); color: var(--wt-bc); text-decoration: none;
+      transition: background .15s, border-color .15s;
+    }
+    .shortcut-row:hover { background: var(--wt-b200); border-color: ${mix(P, 40)}; }
+    .shortcut-row-icon {
+      flex: none; width: 1.5rem; height: 1.5rem; border-radius: .375rem;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: ${mix(P, 12)}; color: var(--wt-p);
+    }
+    .shortcut-row-icon svg { width: 13px; height: 13px; }
+    .shortcut-row-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: .125rem; }
+    .shortcut-row-label {
+      font: 600 12.5px/1.3 ui-sans-serif, system-ui, sans-serif;
+      color: var(--wt-bc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .shortcut-row-note {
+      font: 400 11px/1.35 ui-sans-serif, system-ui, sans-serif;
+      color: ${mix('var(--wt-bc)', 60)}; word-break: break-word;
+    }
+    .shortcuts-error {
+      margin: 0 0 .5rem; padding: .375rem .5rem; border-radius: .375rem;
+      font: 11px/1.4 ui-sans-serif, system-ui, sans-serif;
+      color: oklch(52% .18 30); background: oklch(55% .18 30 / 10%);
+    }
+
     .text { font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap;
             overflow-wrap: break-word; color: ${mix('var(--wt-bc)', 85)}; }
     .html-code-wrap {
@@ -2000,12 +2365,15 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       flex: none;
       display: flex;
       align-items: center;
-      gap: .375rem;
+      gap: .25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
       border-top: 1px solid var(--wt-b300);
       background: var(--wt-b100);
-      padding: .28rem 5.25rem max(.32rem, env(safe-area-inset-bottom, 0px)) .5rem;
+      padding: .3rem 5rem max(.34rem, env(safe-area-inset-bottom, 0px)) .45rem;
       box-sizing: border-box;
     }
+    .dock::-webkit-scrollbar { display: none; }
     .panel.fullscreen .dock { display: none !important; }
     .dock-pair {
       display: inline-flex;
@@ -2013,20 +2381,20 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       gap: 2px;
       flex: none;
     }
-    .dock-sep { width: 1px; height: 1.15rem; background: var(--wt-b300); flex: none; }
+    .dock-sep { width: 1px; height: 1.45rem; background: var(--wt-b300); flex: none; }
     .dock-trio {
       display: inline-flex;
       align-items: center;
       gap: 2px;
-      min-width: 0;
+      flex: none;
     }
     .dock-link {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      padding: .2rem .4rem;
+      gap: 3px;
+      padding: .24rem .32rem;
       border-radius: .45rem;
       border: 1px solid transparent;
       background: transparent;
@@ -2039,13 +2407,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
     .dock-link:hover, .dock-link:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-link:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-link svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-link svg { width: 20px; height: 20px; flex: none; display: block; }
     .dock-link span {
       font: 600 9.5px/1 ui-sans-serif, -apple-system, system-ui, sans-serif;
       letter-spacing: .01em;
       color: ${mix('var(--wt-bc)', 78)};
       white-space: nowrap;
     }
+    .dock-link.is-unset { opacity: .68; }
     .dock-icon {
       display: inline-flex;
       align-items: center;
@@ -2063,22 +2432,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
     .dock-icon:hover, .dock-icon:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-icon:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-icon svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-icon svg { width: 20px; height: 20px; flex: none; display: block; }
     @media (pointer: coarse) {
-      .dock-link { min-height: 38px; }
+      .dock-link { min-height: 42px; }
       .dock-icon { width: 2.35rem; height: 2.35rem; }
     }
     @media (max-width: 350px) {
-      .dock { padding-left: .375rem; padding-right: 4.9rem; gap: .25rem; }
-      .dock-link { padding: .2rem .28rem; }
-      .dock-icon { width: 1.85rem; height: 1.85rem; }
+      .dock { padding-left: .35rem; padding-right: 4.85rem; gap: .2rem; }
+      .dock-link { padding: .22rem .24rem; }
+      .dock-icon { width: 1.75rem; height: 1.75rem; }
     }
   `);
   root.adoptedStyleSheets = [sheet];
 
   const DOCK_MARK = {
     webTools: '<svg viewBox="4.5 4.5 23 23" fill="#2563eb" aria-hidden="true"><path d="M10.5 6.474 H14.6 V11.723 A4.5 4.5 0 0 0 14.6 20.277 V25.526 H10.5 L5 16 Z M17.4 6.474 H21.5 L27 16 L21.5 25.526 H17.4 V20.277 A4.5 4.5 0 0 0 17.4 11.723 Z"/></svg>',
-    antigravity: '<svg viewBox="0 0 24 24" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5"/></svg>',
+    bridge: '<svg viewBox="0 0 24 24" fill="#0f766e" aria-hidden="true"><path d="M5 3.5 H19 A2.5 2.5 0 0 1 21.5 6 V19.5 A1 1 0 0 1 20.5 20.5 H17 V13.5 A5 5 0 0 0 7 13.5 V20.5 H3.5 A1 1 0 0 1 2.5 19.5 V6 A2.5 2.5 0 0 1 5 3.5 Z"/></svg>',
+    antigravity: '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="wt-ag-clip"><path d="M12 2.2C14.5 2.2 15.9 5.3 17.1 10.6C18.1 15.1 19.6 18.2 21.2 20.0C21.9 20.8 21.3 21.8 20.2 21.8C18.6 21.8 17.1 20.3 15.7 17.7C14.6 15.6 13.5 13.8 12 13.8C10.5 13.8 9.4 15.6 8.3 17.7C6.9 20.3 5.4 21.8 3.8 21.8C2.7 21.8 2.1 20.8 2.8 20.0C4.4 18.2 5.9 15.1 6.9 10.6C8.1 5.3 9.5 2.2 12 2.2Z"/></clipPath><linearGradient id="wt-ag-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1d75ff"/></linearGradient><radialGradient id="wt-ag-green" cx="28%" cy="34%" r="45%"><stop offset="0%" stop-color="#57c84d"/><stop offset="55%" stop-color="#34a853" stop-opacity=".85"/><stop offset="100%" stop-color="#34a853" stop-opacity="0"/></radialGradient><radialGradient id="wt-ag-red" cx="70%" cy="30%" r="44%"><stop offset="0%" stop-color="#ee4b3f"/><stop offset="55%" stop-color="#ea4335" stop-opacity=".85"/><stop offset="100%" stop-color="#ea4335" stop-opacity="0"/></radialGradient><radialGradient id="wt-ag-gold" cx="47%" cy="13%" r="32%"><stop offset="0%" stop-color="#ffbe0b"/><stop offset="55%" stop-color="#f59e0b" stop-opacity=".85"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs><g clip-path="url(#wt-ag-clip)"><rect width="24" height="24" fill="url(#wt-ag-blue)"/><rect width="24" height="24" fill="url(#wt-ag-green)"/><rect width="24" height="24" fill="url(#wt-ag-red)"/><rect width="24" height="24" fill="url(#wt-ag-gold)"/></g></svg>',
     claude: '<svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 M12,12 L2.54,7.68 M12,12 L6.38,3.25"/></svg>',
     codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M14.58,4.09 A4.59,4.59 0 0,0 6.32,6.84 L6.32,11.88 L12.00,15.16 M20.14,10.28 A4.59,4.59 0 0,0 13.63,4.51 L9.26,7.03 L9.26,13.58 M17.56,18.19 A4.59,4.59 0 0,0 19.31,9.66 L14.94,7.14 L9.26,10.42 M9.42,19.91 A4.59,4.59 0 0,0 17.68,17.16 L17.68,12.12 L12.00,8.84 M3.86,13.72 A4.59,4.59 0 0,0 10.37,19.49 L14.74,16.97 L14.74,10.42 M6.44,5.81 A4.59,4.59 0 0,0 4.69,14.34 L9.06,16.86 L14.74,13.58"/></svg>',
     gemini: '<svg viewBox="0 0 24 24" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z"/></svg>',
@@ -2140,10 +2510,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           </div>
           <div class="head-actions">
             <div class="head-tools" hidden>
-              <div class="seg" role="group" aria-label="Markdown engine">
+              <div class="seg" role="group" aria-label="Markdown mode">
                 <button type="button" class="seg-btn on" data-md-engine="local">Local</button>
+                <button type="button" class="seg-btn" data-md-engine="text">Text</button>
                 <button type="button" class="seg-btn" data-md-engine="jina">Jina</button>
               </div>
+              <button type="button" class="tool-btn md-scope-btn" data-md-scope aria-pressed="false" title="Scope: Auto article (tap for full page)">Full</button>
               <button type="button" class="icon-btn md-view-toggle on" aria-label="Toggle preview" title="Preview mode (click for raw Markdown)">${svg(ICON.eye)}</button>
               <a class="icon-btn jina-ext" href="https://r.jina.ai/${page.href}" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
             </div>
@@ -2265,7 +2637,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           <button class="deck-tab on" data-slide="0" data-slide-id="md">Markdown</button>
           <button class="deck-tab" data-slide="1" data-slide-id="sel">Selection</button>
           <button class="deck-tab" data-slide="2" data-slide-id="sandbox" hidden>Sandbox</button>
-          <button class="deck-tab" data-slide="3" data-slide-id="text">Text</button>
+          <button class="deck-tab" data-slide="3" data-slide-id="shortcuts">Shortcuts</button>
           <button class="deck-tab" data-slide="4" data-slide-id="links">Links</button>
           <button class="deck-tab" data-slide="5" data-slide-id="html" data-take-html>HTML</button>
           <button class="deck-tab" data-slide="6" data-slide-id="json">JSON</button>
@@ -2274,14 +2646,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         </div>
       </div>
       <div class="deck-track" tabindex="0">
-        <!-- Slide 0: Markdown -->
+        <!-- Slide 0: Markdown (Local / Text / Jina) -->
         <div class="deck-slide active" data-slide-i="0" data-slide-id="md">
           <div class="slide-tools">
             <div class="slide-tools-inner">
-              <div class="seg" role="group" aria-label="Markdown engine">
+              <div class="seg" role="group" aria-label="Markdown mode">
                 <button type="button" class="seg-btn on" data-md-engine="local">Local</button>
+                <button type="button" class="seg-btn" data-md-engine="text">Text</button>
                 <button type="button" class="seg-btn" data-md-engine="jina">Jina</button>
               </div>
+              <button type="button" class="tool-btn md-scope-btn" data-md-scope aria-pressed="false" title="Scope: Auto article (tap for full page)">Full</button>
               <button type="button" class="icon-btn md-view-toggle on" aria-label="Toggle preview" title="Preview mode (click for raw Markdown)">${svg(ICON.eye)}</button>
               <a class="icon-btn jina-ext" href="https://r.jina.ai/${page.href}" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
               <span class="tool-meta md-status"></span>
@@ -2291,6 +2665,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             <div class="slide-body-inner">
               <div class="md-preview-wrap md-prose"></div>
               <pre class="md-raw-wrap text" hidden></pre>
+              <div class="md-text-wrap text" hidden></div>
             </div>
           </div>
         </div>
@@ -2348,16 +2723,17 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 3: Text -->
-        <div class="deck-slide" data-slide-i="3" data-slide-id="text">
+        <!-- Slide 3: Shortcuts -->
+        <div class="deck-slide" data-slide-i="3" data-slide-id="shortcuts">
           <div class="slide-tools">
             <div class="slide-tools-inner">
-              <span class="tool-meta text-count"></span>
+              <button type="button" class="tool-btn shortcuts-refresh-btn" data-shortcuts-refresh title="Refresh shortcut links from GitHub">${svg(ICON.refresh)}<span>Refresh</span></button>
+              <span class="tool-meta shortcuts-status"></span>
             </div>
           </div>
           <div class="slide-body">
             <div class="slide-body-inner">
-              <div class="text slide-content text-content"></div>
+              <div class="shortcuts-list" data-shortcuts-list></div>
             </div>
           </div>
         </div>
@@ -2436,6 +2812,17 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
                   <span class="k">AUTO-CHECK UPDATES</span>
                   <button type="button" class="meta-pref-btn on" data-toggle-autocheck>ON</button>
                 </div>
+                <div class="meta-pref-row meta-bridge-row">
+                  <div class="meta-bridge-info">
+                    <span class="k">BRIDGE URL</span>
+                    <span class="meta-bridge-val none" data-bridge-display>Not set (visit Bridge to register)</span>
+                  </div>
+                  <button type="button" class="meta-pref-btn off" data-edit-bridge>Set</button>
+                </div>
+                <div class="meta-pref-row">
+                  <span class="k">GM STORAGE</span>
+                  <span class="meta-pref-btn ${hasRealGm ? 'on' : 'off'}" data-gm-status>${hasRealGm ? `Active · ${BUILD}` : `Unavailable · ${BUILD}`}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -2444,13 +2831,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       <nav class="dock" data-wt-dock aria-label="Favorite links">
         <div class="dock-pair">
           <a class="dock-link" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
+          <a class="dock-link is-unset" data-bridge-link target="_blank" rel="noopener noreferrer" aria-label="Bridge" title="Set up Bridge">${DOCK_MARK.bridge}<span>Bridge</span></a>
           <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Antigravity" title="Open Antigravity">${DOCK_MARK.antigravity}<span>Antigravity</span></a>
         </div>
         <span class="dock-sep" aria-hidden="true"></span>
         <div class="dock-trio" role="group" aria-label="AI tools">
-          <a class="dock-icon" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}</a>
-          <a class="dock-icon" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}</a>
-          <a class="dock-icon" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}</a>
+          <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude Code</span></a>
+          <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
+          <a class="dock-link" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}<span>Gemini</span></a>
         </div>
       </nav>
       <div class="foot">
@@ -2462,7 +2850,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             <button class="dot on" data-go="0" data-slide-id="md" aria-label="Slide 1: Markdown"></button>
             <button class="dot" data-go="1" data-slide-id="sel" aria-label="Slide 2: Selection"></button>
             <button class="dot" data-go="2" data-slide-id="sandbox" aria-label="Slide 3: Sandbox" hidden></button>
-            <button class="dot" data-go="3" data-slide-id="text" aria-label="Slide 4: Text"></button>
+            <button class="dot" data-go="3" data-slide-id="shortcuts" aria-label="Slide 4: Shortcuts"></button>
             <button class="dot" data-go="4" data-slide-id="links" aria-label="Slide 5: Links"></button>
             <button class="dot" data-go="5" data-slide-id="html" aria-label="Slide 6: HTML"></button>
             <button class="dot" data-go="6" data-slide-id="json" aria-label="Slide 7: JSON"></button>
@@ -2552,8 +2940,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       encodeURIComponent(JSON.stringify(payload));
   };
 
-  const buildCapturePayload = (i = state.slide) => {
+  const getSlideMeta = (i = state.slide) => {
     const slide = getSlides()[i] || getSlides()[0];
+    if (slide.id === 'md' && state.mdEngine === 'text') {
+      return { id: 'text', label: 'Text', ext: 'txt', icon: 'textT' };
+    }
+    return slide;
+  };
+
+  const buildCapturePayload = (i = state.slide) => {
+    const slide = getSlideMeta(i);
     const text = getSlideText(i);
     const slug = pageSlug();
     const activeFrame = (state.activeFrameIndex >= 0 && state.frames && state.frames[state.activeFrameIndex])
@@ -2707,8 +3103,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
 
   const fetchText = async (url, headers = { Accept: 'application/vnd.github.raw' }) => {
-    const xhr = (typeof GM !== 'undefined' && GM.xmlHttpRequest) ? GM.xmlHttpRequest.bind(GM)
-      : (typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : null);
+    const xhr = gmXhrFn;
     if (xhr) {
       return new Promise((resolve, reject) => {
         xhr({
@@ -2725,11 +3120,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
   const getActiveLinks = () => state.links;
 
+  const getPlainPageText = () => state.blocks.length ? state.blocks.join('\n\n') : (state.text || '');
+
   const getSlideText = (i = state.slide) => {
     const slide = getSlides()[i] || getSlides()[0];
 
     switch (slide.id) {
       case 'md':
+        if (state.mdEngine === 'text') return getPlainPageText();
         return state.mdEngine === 'jina' ? (state.jinaMd || '') : (state.localMd || domToMarkdown());
       case 'sel': {
         if (!state.sel) return '> (No text selected)';
@@ -2749,8 +3147,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       }
       case 'sandbox':
         return state.sandboxView === 'json' ? getSandboxJson() : (getHeldPasteText() || getSandboxJson());
-      case 'text':
-        return state.blocks.length ? state.blocks.join('\n\n') : (state.text || '');
+      case 'shortcuts':
+        return JSON.stringify({ links: state.shortcutLinks }, null, 2);
       case 'links': {
         const activeLinks = getActiveLinks();
         const target = state.picked.size
@@ -3756,39 +4154,73 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       case 'md': {
         const rawEl = q('.md-raw-wrap');
         const prevEl = q('.md-preview-wrap');
+        const textEl = q('.md-text-wrap');
         const statusEl = q('.md-status');
 
         root.querySelectorAll('.jina-ext').forEach(el => {
           el.hidden = state.mdEngine !== 'jina';
         });
+        root.querySelectorAll('[data-md-scope]').forEach(el => {
+          const isFull = state.mdScope === 'full';
+          el.hidden = state.mdEngine === 'jina';
+          el.classList.toggle('on', isFull);
+          el.setAttribute('aria-pressed', String(isFull));
+          el.title = isFull ? 'Scope: Full page (tap for auto article)' : 'Scope: Auto article (tap for full page)';
+        });
 
-        if (state.mdEngine === 'jina') {
-          if (state.jinaMd) {
-            if (rawEl) rawEl.textContent = state.jinaMd;
-            if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(state.jinaMd);
-            if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars`;
-          } else {
-            loadJina();
+        if (state.mdEngine === 'text') {
+          if (rawEl) rawEl.hidden = true;
+          if (prevEl) prevEl.hidden = true;
+          if (textEl) {
+            textEl.hidden = false;
+            const full = state.blocks.length
+              ? state.blocks.join('\n\n')
+              : (state.appendMode ? 'Nothing collected yet. Scroll the page.' : (state.text || ''));
+            if (!full) {
+              textEl.innerHTML = `<p class="none">No readable text found on this page.</p><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button>`;
+            } else if (state.sel && full.includes(state.sel)) {
+              const parts = full.split(state.sel);
+              textEl.innerHTML = parts.map(esc).join(`<mark class="sel-highlight">${esc(state.sel)}</mark>`);
+            } else {
+              textEl.textContent = full;
+            }
+          }
+          if (statusEl) {
+            statusEl.textContent = state.blocks.length
+              ? `${state.blocks.length} blocks · ${state.blockChars.toLocaleString()} chars`
+              : `${(state.text || '').length.toLocaleString()} chars`;
           }
         } else {
-          state.localMd = domToMarkdown();
-          if (rawEl) rawEl.textContent = state.localMd;
-          if (prevEl) {
-            let html = renderMarkdownToHtml(state.localMd);
-            if ((state.text || '').trim().length < 40 && !state.blocks.length) {
-              html += `<div style="margin-top:.75rem"><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button></div>`;
+          if (textEl) textEl.hidden = true;
+          if (state.mdEngine === 'jina') {
+            if (state.jinaMd) {
+              if (rawEl) rawEl.textContent = state.jinaMd;
+              if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(state.jinaMd);
+              if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars`;
+            } else {
+              loadJina();
             }
-            prevEl.innerHTML = html;
+          } else {
+            state.localMd = domToMarkdown();
+            if (rawEl) rawEl.textContent = state.localMd;
+            if (prevEl) {
+              let html = renderMarkdownToHtml(state.localMd);
+              if ((state.text || '').trim().length < 40 && !state.blocks.length) {
+                html += `<div style="margin-top:.75rem"><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button></div>`;
+              }
+              prevEl.innerHTML = html;
+            }
+            if (statusEl) statusEl.textContent = `${state.localMd.length.toLocaleString()} chars`;
           }
-          if (statusEl) statusEl.textContent = `${state.localMd.length.toLocaleString()} chars`;
-        }
-        if (rawEl) rawEl.hidden = state.mdView !== 'raw';
-        if (prevEl) {
-          prevEl.hidden = state.mdView !== 'preview';
-          prevEl.classList.toggle('tts-seekable', !!state.ttsOpen);
+          if (rawEl) rawEl.hidden = state.mdView !== 'raw';
+          if (prevEl) {
+            prevEl.hidden = state.mdView !== 'preview';
+            prevEl.classList.toggle('tts-seekable', !!state.ttsOpen);
+          }
         }
         root.querySelectorAll('.md-view-toggle').forEach(btn => {
           const isPreview = state.mdView === 'preview';
+          btn.hidden = state.mdEngine === 'text';
           btn.classList.toggle('on', isPreview);
           btn.setAttribute('aria-pressed', String(isPreview));
           btn.title = isPreview ? 'Preview mode (click for raw Markdown)' : 'Raw mode (click for preview)';
@@ -3845,23 +4277,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       case 'sandbox':
         renderSandbox();
         break;
-      case 'text': {
-        const textContent = q('.text-content');
-        if (textContent) {
-          const full = state.blocks.length
-            ? state.blocks.join('\n\n')
-            : (state.appendMode ? 'Nothing collected yet. Scroll the page.' : (state.text || ''));
-          if (!full) {
-            textContent.innerHTML = `<p class="none">No readable text found on this page.</p><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button>`;
-          } else if (state.sel && full.includes(state.sel)) {
-            const parts = full.split(state.sel);
-            textContent.innerHTML = parts.map(esc).join(`<mark class="sel-highlight">${esc(state.sel)}</mark>`);
-          } else {
-            textContent.textContent = full;
-          }
-        }
+      case 'shortcuts':
+        renderShortcutLinks();
+        if (!state.shortcutLinksLoaded && !state.shortcutLinksBusy) loadShortcutLinks(false);
         break;
-      }
       case 'links':
         renderLinks();
         break;
@@ -3954,7 +4373,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   // of measuring at all, since the alternative is a URL that arrives truncated
   // and reads as complete.
   const refresh = () => {
-    const slide = getSlides()[state.slide] || getSlides()[0];
+    const slide = getSlideMeta(state.slide);
     const text = getSlideText(state.slide);
     const slug = pageSlug();
     const filename = `${slug}-${slide.id}.${slide.ext}`;
@@ -4022,12 +4441,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const activeLinks = getActiveLinks();
     const linksCount = q('.links-count');
     if (linksCount) linksCount.textContent = `${state.picked.size}/${activeLinks.length} picked`;
-    const textCount = q('.text-count');
-    if (textCount) {
-      textCount.textContent = state.blocks.length
-        ? `${state.blocks.length} blocks · ${state.blockChars} chars`
-        : `${state.text.length} chars`;
-    }
   };
 
   const renderLinks = () => {
@@ -4038,6 +4451,81 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         <span><i>${esc(text)}</i><u>${esc(href.replace(/^https?:\/\//, ''))}</u></span>
       </button>`).join('') ||
       '<p class="none">No links found.</p>';
+  };
+
+  const renderShortcutLinks = () => {
+    const container = q('[data-shortcuts-list]');
+    const statusEl = q('.shortcuts-status');
+    const refreshBtn = q('[data-shortcuts-refresh]');
+    if (statusEl) {
+      statusEl.textContent = state.shortcutLinksStatus ||
+        (state.shortcutLinksBusy && !state.shortcutLinks.length
+          ? 'Loading…'
+          : `${state.shortcutLinks.length} link${state.shortcutLinks.length === 1 ? '' : 's'}`);
+    }
+    if (refreshBtn) refreshBtn.disabled = !!state.shortcutLinksBusy;
+    if (!container) return;
+
+    const errHtml = state.shortcutLinksError
+      ? `<p class="shortcuts-error">${esc(state.shortcutLinksError)}</p>`
+      : '';
+    if (!state.shortcutLinks.length) {
+      container.innerHTML = errHtml + `<p class="none">${state.shortcutLinksBusy ? 'Loading shortcuts…' : 'No shortcut links available.'}</p>`;
+      return;
+    }
+    container.innerHTML = errHtml + state.shortcutLinks.map(item => {
+      const isShortcut = /^shortcuts:\/\//i.test(item.url);
+      // Same-tab anchors for shortcuts:// prevent Safari from opening a blank tab behind the handoff.
+      const attrs = isShortcut ? '' : ' target="_blank" rel="noopener noreferrer"';
+      const iconSvg = svg(isShortcut ? ICON.play : ICON.out);
+      const noteText = item.note || item.url;
+      return `<a class="shortcut-row" data-shortcut-item href="${esc(item.url)}"${attrs}>` +
+        `<span class="shortcut-row-icon" aria-hidden="true">${iconSvg}</span>` +
+        `<span class="shortcut-row-body"><span class="shortcut-row-label">${esc(item.label)}</span>` +
+        `<span class="shortcut-row-note">${esc(noteText)}</span></span></a>`;
+    }).join('');
+  };
+
+  const loadShortcutLinks = async (force = false) => {
+    if (state.shortcutLinksBusy) return;
+    if (!force && !state.shortcutLinksLoaded) {
+      try {
+        const cachedRaw = await readGm(SHORTCUT_LINKS_CACHE_KEY);
+        const cached = parseShortcutLinks(cachedRaw);
+        if (cached.length) {
+          state.shortcutLinks = cached;
+          state.shortcutLinksStatus = `${cached.length} cached`;
+          renderShortcutLinks();
+        }
+      } catch {}
+    }
+
+    state.shortcutLinksBusy = true;
+    state.shortcutLinksError = '';
+    state.shortcutLinksStatus = state.shortcutLinks.length ? 'Refreshing…' : 'Loading…';
+    renderShortcutLinks();
+
+    try {
+      const raw = await fetchText(SHORTCUT_LINKS_URL + '?_=' + Date.now(), { Accept: 'application/json, */*' });
+      const items = parseShortcutLinks(raw);
+      state.shortcutLinks = items;
+      state.shortcutLinksLoaded = true;
+      state.shortcutLinksError = '';
+      state.shortcutLinksStatus = `${items.length} link${items.length === 1 ? '' : 's'}`;
+      writeGm(SHORTCUT_LINKS_CACHE_KEY, JSON.stringify(items)).catch(() => {});
+    } catch (err) {
+      state.shortcutLinksError = state.shortcutLinks.length
+        ? `Refresh failed (showing cached): ${err.message || 'offline'}`
+        : `Could not load links: ${err.message || 'offline'}`;
+      state.shortcutLinksStatus = state.shortcutLinks.length
+        ? `${state.shortcutLinks.length} cached`
+        : 'Offline';
+    } finally {
+      state.shortcutLinksBusy = false;
+      renderShortcutLinks();
+      const cur = getSlides()[state.slide];
+      if (cur && cur.id === 'shortcuts') refresh();
+    }
   };
 
   // ---- Read Aloud Player & Customizer -------------------------------------
@@ -4081,7 +4569,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       return getHeldPasteText();
     }
     if (slide.id === 'sel' && state.sel) return state.sel;
-    if (slide.id === 'text') return state.blocks.length ? state.blocks.join('\n\n') : (state.text || '');
+    if (state.mdEngine === 'text') return getPlainPageText();
     if (state.mdEngine === 'jina' && state.jinaMd) return state.jinaMd;
     return state.localMd || domToMarkdown();
   };
@@ -4089,7 +4577,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   const getActiveTtsContainer = () => {
     const slide = getSlides()[state.slide] || getSlides()[0];
     if (slide.id === 'sandbox' && state.sandboxView === 'cards') return q('.sb-list');
-    if (slide.id === 'md' && state.mdView === 'preview') return q('.md-preview-wrap');
+    if (slide.id === 'md' && state.mdEngine !== 'text' && state.mdView === 'preview') return q('.md-preview-wrap');
     return null;
   };
 
@@ -4424,6 +4912,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     highlightOnPage(true);
     if (!read) { readPage(); read = true; }
     if (state.autoCheck) checkBuild();
+    refreshBridgeUrl().catch(() => {});
 
     const hasSel = !!(state.sel && state.sel.trim());
     syncDynamicSlides();
@@ -4637,14 +5126,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       root.querySelectorAll('[data-md-engine]').forEach(el => {
         el.classList.toggle('on', el.dataset.mdEngine === state.mdEngine);
       });
-      renderActiveSlide(0);
+      renderActiveSlide(state.slide);
+    };
+  });
+
+  root.querySelectorAll('[data-md-scope]').forEach(b => {
+    b.onclick = () => {
+      state.mdScope = state.mdScope === 'full' ? 'auto' : 'full';
+      state.localMd = null;
+      if (!state.blocks.length) state.text = readText();
+      renderActiveSlide(state.slide);
     };
   });
 
   root.querySelectorAll('.md-view-toggle').forEach(b => {
     b.onclick = () => {
       state.mdView = state.mdView === 'preview' ? 'raw' : 'preview';
-      renderActiveSlide(0);
+      renderActiveSlide(state.slide);
     };
   });
 
@@ -5329,6 +5827,83 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   updateAutoCheckUI();
   updateTtsUI();
 
+  const updateBridgeUI = () => {
+    const u = state.bridgeUrl || '';
+    const link = q('[data-bridge-link]');
+    if (link) {
+      if (u) {
+        link.setAttribute('href', u);
+        link.classList.remove('is-unset');
+        link.title = 'Open Bridge';
+      } else {
+        link.removeAttribute('href');
+        link.classList.add('is-unset');
+        link.title = 'Set up Bridge';
+      }
+    }
+    const disp = q('[data-bridge-display]');
+    if (disp) {
+      disp.textContent = u || 'Not set (visit Bridge to register)';
+      disp.classList.toggle('none', !u);
+    }
+    const btnEdit = q('[data-edit-bridge]');
+    if (btnEdit) {
+      btnEdit.textContent = u ? 'Edit' : 'Set';
+      btnEdit.classList.toggle('on', !!u);
+      btnEdit.classList.toggle('off', !u);
+    }
+  };
+  const refreshBridgeUrl = async () => {
+    if (window.__wtBridgeRegistrationBound) return;
+    const epoch = ++bridgeEpoch;
+    try {
+      await bridgeWrite;
+      const saved = await readGm(BRIDGE_KEY);
+      if (epoch !== bridgeEpoch) return;
+      const norm = normalizeBridgeUrl(saved);
+      if (norm !== state.bridgeUrl) {
+        state.bridgeUrl = norm;
+        updateBridgeUI();
+      }
+    } catch {}
+  };
+  const promptBridgeUrl = async () => {
+    const val = window.prompt('Bridge URL (leave blank to clear, or open your Bridge Tailscale page once to register):', state.bridgeUrl || '');
+    if (val === null) return;
+    if (!val.trim()) {
+      state.bridgeUrl = '';
+      updateBridgeUI();
+      await rememberBridgeUrl('');
+      return;
+    }
+    const norm = normalizeBridgeUrl(val);
+    if (!norm) {
+      window.alert('Enter a valid https:// Bridge URL (or http://127.0.0.1 / http://localhost).');
+      return;
+    }
+    state.bridgeUrl = norm;
+    updateBridgeUI();
+    await rememberBridgeUrl(norm);
+  };
+  updateBridgeUI();
+  if (!detectedBridge) refreshBridgeUrl().catch(() => {});
+
+  q('[data-bridge-link]')?.addEventListener('click', e => {
+    if (!state.bridgeUrl) {
+      e.preventDefault();
+      e.stopPropagation();
+      promptBridgeUrl();
+    }
+  });
+  q('[data-edit-bridge]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    promptBridgeUrl();
+  });
+  q('[data-shortcuts-refresh]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    loadShortcutLinks(true);
+  });
+
   qa('[data-toggle-autocheck]').forEach(btnEl => {
     btnEl.onclick = e => {
       e.stopPropagation();
@@ -5447,8 +6022,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const el = q('.stale');
     try {
       const raw = await fetchText(MANIFEST + '?_=' + Date.now(), { Accept: 'application/json, */*' });
-      const current = JSON.parse(raw)?.launcher?.build;
-      if (!current || current === BUILD) {
+      const info = JSON.parse(raw)?.launcher;
+      const current = info?.build;
+      const currentBuilt = info?.built || '';
+      if (!current || (current === BUILD && hasRealGm)) {
         if (el) {
           if (force) {
             const sCount = (state.shadowRoots && state.shadowRoots.length) || 0;
@@ -5469,10 +6046,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         return { type: 'current', build: BUILD };
       }
 
-      const setVal = (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue.bind(GM)
-        : (typeof GM_setValue !== 'undefined' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null);
+      const setVal = gmSetFn;
 
-      if (setVal) {
+      if (setVal && current !== BUILD) {
         if (el) {
           el.textContent = `Downloading build ${current}…`;
           el.style.color = 'var(--wt-p)';
@@ -5484,6 +6060,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           if (freshCode && freshCode.includes('window.wtLauncher')) {
             await setVal('wt_launcher_code', freshCode);
             await setVal('wt_launcher_build', current);
+            if (currentBuilt) await setVal('wt_launcher_built', currentBuilt);
             if (el) {
               el.innerHTML = `Build ${current} downloaded · <a href="#" style="color:inherit;text-decoration:underline">Reload page to apply</a>`;
               el.style.color = 'oklch(60% .18 140)';
@@ -5496,13 +6073,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       }
 
       const updateUrl = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/launcher.user.js?_=${Date.now()}`;
+      const label = (current && current !== BUILD)
+        ? `Build ${current} available · Tap to update`
+        : 'Wrapper update available · Tap to update';
       if (el) {
-        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Build ${current} available · Tap to update</a>`;
+        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>`;
         el.style.color = '';
         el.hidden = false;
       }
-      if (headSubSpan) headSubSpan.textContent = `Build ${current} available`;
-      return { type: 'available', build: current, url: updateUrl };
+      if (headSubSpan) headSubSpan.textContent = (current && current !== BUILD) ? `Build ${current} available` : 'Wrapper update available';
+      return { type: 'available', build: current || BUILD, url: updateUrl };
     } catch (err) {
       if (force) {
         if (el) {
@@ -5525,14 +6105,25 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   // The second half of the yield rule. A web-tools page boots its loader and
   // mounts the real fab after document-end, so the synchronous check above can
   // miss it; watching until it appears is what keeps the two from standing side
-  // by side. Ten seconds is a boot that has plainly not happened.
-  const watch = new MutationObserver(() => {
-    if (!realFab() && !hasWebToolsScript()) return;
+  // by side. After the bounded observation window, the normal FAB's own
+  // registration request still hands over a page whose loader arrived late.
+  const yieldToNormalFab = () => {
+    if (!normalFabHost()) return false;
+    bindBridgeRegistration();
     stopCollecting();
     host.remove();
-    watch.disconnect();
     window.__wtLauncherMounted = false;
+    window.removeEventListener('wt:bridge-registration-request', requestHandoff);
+    return true;
+  };
+  const requestHandoff = () => {
+    if (yieldToNormalFab()) watch.disconnect();
+  };
+  const watch = new MutationObserver(() => {
+    if (typeof document === 'undefined' || !document) { watch.disconnect(); return; }
+    if (yieldToNormalFab()) watch.disconnect();
   });
+  window.addEventListener('wt:bridge-registration-request', requestHandoff);
   watch.observe(document.documentElement, { childList: true, subtree: true });
   setTimeout(() => watch.disconnect(), 10000);
 };

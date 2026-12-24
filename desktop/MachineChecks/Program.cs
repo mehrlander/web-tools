@@ -22,7 +22,7 @@ Check(writerFetch.ArgumentList.Contains("--checkout") && writerFetch.ArgumentLis
 
 string BlockedCode(string reason)
 {
-    using var document = JsonDocument.Parse(JsonSerializer.Serialize(new { state = "blocked", reason }));
+    using var document = JsonDocument.Parse(JsonSerializer.Serialize(new { protocol = 1, state = "blocked", reason }));
     try { WorkspaceWriter.RequireActivityFetchReady(document.RootElement); }
     catch (SyncFetchException failure) { return failure.Code; }
     throw new InvalidOperationException("A blocked activity fetch was accepted.");
@@ -35,14 +35,15 @@ Check(BlockedCode("identity-changed") == "local-access-blocked"
     && BlockedCode("workspace-layout-unavailable") == "local-access-blocked"
     && BlockedCode("unrecognized private guard detail") == "local-access-blocked",
     "Other guard holds and unrecognized reasons use a fixed access code without leaking raw details.");
-using (var ready = JsonDocument.Parse("""{"state":"ready"}"""))
+using (var ready = JsonDocument.Parse("""{"protocol":1,"state":"ready"}"""))
     WorkspaceWriter.RequireActivityFetchReady(ready.RootElement);
-using (var malformed = JsonDocument.Parse("""{"state":"blocked","reason":{"private":"detail"}}""")) {
+using (var malformed = JsonDocument.Parse("""{"protocol":1,"state":"blocked","reason":{"private":"detail"}}""")) {
     var safe = false;
     try { WorkspaceWriter.RequireActivityFetchReady(malformed.RootElement); }
     catch (SyncFetchException failure) { safe = failure.Code == "local-access-blocked" && !failure.Message.Contains("private"); }
     Check(safe, "An unexpected guard reason shape stays a local access failure with a fixed safe message.");
 }
+await ActivityFetchRetryChecks.Run(Check);
 
 var redirected = Path.Combine(Path.GetTempPath(), "redirected downloads", "résult with spaces");
 Check(FileRoots.TryGet("downloads", () => redirected, out var root)

@@ -86,9 +86,10 @@ test('a pinned address reads at its commit and names its branch', () => {
 });
 
 test('the renderer splits a pinned ref as this module does', () => {
-  // toss-render.html keeps a copy, since its render path loads no lib.
+  // toss-render.html keeps a copy, since its render path loads no lib;
+  // node/build/toss-inline.mjs writes it from this module at commit.
   const src = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
-  const copy = src.match(/function splitPin\(ref\) \{\n\s*const m = (\/.+\/)\.exec/);
+  const copy = src.match(/const PIN_RE = (\/.+\/);/);
   assert.ok(copy, 'toss-render.html defines splitPin');
   const lib = readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8').match(/const PIN_RE = (\/.+\/);/);
   assert.equal(copy[1], lib[1]);

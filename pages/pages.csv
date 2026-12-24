@@ -24,7 +24,9 @@ main,,inquiry,Inquiry,inquiry.html,thumbs/mehrlander/web-tools/pages/inquiry.png
 main,,inspection,Inspection,inspection.html,thumbs/mehrlander/web-tools/pages/inspection.png,https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html,
 main,,launcher,Popup Launcher · setup,launcher.html,thumbs/mehrlander/web-tools/pages/launcher.png,https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html,"Popup launcher setup — paste a token, copy out the bookmarklet."
 main,,links,Links,links.html,thumbs/mehrlander/web-tools/pages/links.png,https://github.com/mehrlander/web-tools/blob/main/pages/links.html,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place."
+main,,matter,Matter,matter.html,thumbs/mehrlander/web-tools/pages/matter.png,https://github.com/mehrlander/web-tools/blob/main/pages/matter.html,
 main,,naming-study,Naming study,naming-study.html,thumbs/mehrlander/web-tools/pages/naming-study.png,https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html,
+main,,open,Open,open.html,thumbs/mehrlander/web-tools/pages/open.png,https://github.com/mehrlander/web-tools/blob/main/pages/open.html,
 main,,passage-reader,Passage reader,passage-reader.html,thumbs/mehrlander/web-tools/pages/passage-reader.png,https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html,
 main,,pdf-inspect,PDF Inspect,pdf-inspect.html,thumbs/mehrlander/web-tools/pages/pdf-inspect.png,https://github.com/mehrlander/web-tools/blob/main/pages/pdf-inspect.html,
 main,,peek,Peek — DOM under a selection,peek.html,thumbs/mehrlander/web-tools/pages/peek.png,https://github.com/mehrlander/web-tools/blob/main/pages/peek.html,
@@ -99,6 +101,7 @@ kit-demos,lib/kits/demos/,drag-splitter,drag-splitter — the line a reader drag
 kit-demos,lib/kits/demos/,export,export — living demo,../lib/kits/demos/export.html,thumbs/mehrlander/web-tools/lib/kits/demos/export.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/export.html,Export kit — file download from a user gesture.
 kit-demos,lib/kits/demos/,io,io — living demo,../lib/kits/demos/io.html,thumbs/mehrlander/web-tools/lib/kits/demos/io.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/io.html,"IO kit — read/write helpers, shown live."
 kit-demos,lib/kits/demos/,land,land — where the reader was just sent,../lib/kits/demos/land.html,thumbs/mehrlander/web-tools/lib/kits/demos/land.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/land.html,
+kit-demos,lib/kits/demos/,lineup,lineup — one page drawn several ways,../lib/kits/demos/lineup.html,thumbs/mehrlander/web-tools/lib/kits/demos/lineup.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/lineup.html,
 kit-demos,lib/kits/demos/,linked-swiper,linked-swiper — a list over a strip of cards,../lib/kits/demos/linked-swiper.html,thumbs/mehrlander/web-tools/lib/kits/demos/linked-swiper.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/linked-swiper.html,
 kit-demos,lib/kits/demos/,look,Look Markers,../lib/kits/demos/look.html,thumbs/mehrlander/web-tools/lib/kits/demos/look.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/look.html,
 kit-demos,lib/kits/demos/,md-diff,"md-diff — a documentation change, read as the document",../lib/kits/demos/md-diff.html,thumbs/mehrlander/web-tools/lib/kits/demos/md-diff.png,https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/md-diff.html,

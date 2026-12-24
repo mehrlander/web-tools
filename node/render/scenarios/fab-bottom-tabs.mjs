@@ -59,9 +59,8 @@ export default async (page) => {
     await checkGutter(page);
     return;
   }
-  await disc.click({ button: 'right' });
-  await page.waitForSelector('[x-show="fabMenu"] [aria-label="Note the page"]', { state: 'visible', timeout: 5000 });
-  await tap('[x-show="fabMenu"] [aria-label="Note the page"]');
+  await ring();
+  await tap('[data-fab-radial-item="note"]');
   await page.waitForSelector('[data-fab-bottom] [data-fab-note-ta]', { state: 'visible', timeout: 5000 });
   await page.fill('[data-fab-bottom] [data-fab-note-ta]', 'The header wraps at phone width; the second button drops below the first.');
   await page.waitForTimeout(300);

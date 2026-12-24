@@ -20,15 +20,17 @@ const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'fab-signals.csv'
 const fab = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'fab.js'), 'utf8');
 const phosphor = readFileSync(path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css'), 'utf8');
 
-// The FAB's markup: from its button's label to the menu that follows it.
+// The FAB's markup: from its button's label to the header-switch note after
+// the ring (the long-press note until 2026-12-18, when the long press took
+// the ring and the header switch became a circle on it).
 const start = fab.indexOf(`'Note the selected text' : 'Web-tools panel'`);
-const end = fab.indexOf(`<!-- The launcher's second gesture`);
+const end = fab.indexOf(`<!-- THE HEADER SWITCH, which the long press was`);
 const markup = fab.slice(start, end);
 const live = rows.filter(r => r.status === 'live');
 const CORNER = { 'top-right': /-top-[\d.]+ -right-[\d.]+/, 'bottom-right': /-bottom-[\d.]+ -right-[\d.]+/, 'top-left': /-top-[\d.]+ -left-[\d.]+/ };
 
 test('the FAB markup is where the gate looks for it', () => {
-  assert.ok(start > 0 && end > start, 'the FAB button and the menu after it are both found in fab.js');
+  assert.ok(start > 0 && end > start, 'the FAB button and the header-switch note after it are both found in fab.js');
 });
 
 test('every glyph the FAB draws has a live row', () => {

@@ -12,7 +12,7 @@
 // by one entry, that Back returns, and that a repo page opens as its app view.
 //
 // A link is taken where a target is lit: the FAB's disc and its drop ears.
-// Each drop here lands on an ear (Open here unless named), after a dragenter
+// Each drop here lands on an ear (Go unless named), after a dragenter
 // over the page announces the drag and one on the launcher raises the ears;
 // a drop on the disc opens the reception card, and one on the page itself is
 // a miss.
@@ -67,7 +67,7 @@ const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';
 // A drop on the FAB is preceded by a dragover on the page and a dragenter on
 // the launcher, with a pause for the FAB to light and raise its ears, as a
 // pointer's travel gives it.
-const drag = async (type, url, on = 'open') => {
+const drag = async (type, url, on = 'go') => {
   if (type === 'drop' && on !== 'page') { await lead(url); await page.waitForTimeout(150); }
   return fireAt(type, url, on);
 };
@@ -120,7 +120,7 @@ try {
   ok('the drop is prevented, so the tab stays', missPrevented === true);
   ok('nothing opens or stages', miss.view === 'map' && miss.len === missedBefore.len && miss.staged === 0, JSON.stringify(miss));
 
-  console.log('an app address, on the Open here ear:');
+  console.log('an app address, on the Go ear:');
   const before = await now();
   await drag('drop', `${origin}/web-tools/app/?view=sessions`);
   await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
@@ -141,10 +141,10 @@ try {
   s = await now();
   ok('the reception card opens on the floor panel\'s Stage page, naming the kind', disc.bottom === 'stage' && disc.kind === 'app address', JSON.stringify(disc));
   ok('nothing opens or stages until the card says so', s.view === 'map' && s.len === discBefore.len && s.staged === 0, JSON.stringify(s));
-  await page.evaluate(() => document.querySelector('[data-fab-drop-do="open"]').click());
+  await page.evaluate(() => document.querySelector('[data-fab-drop-do="go"]').click());
   await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
   s = await now();
-  ok('its Open here opens the address', s.view === 'sessions', JSON.stringify(s));
+  ok('its Go opens the address', s.view === 'sessions', JSON.stringify(s));
   await page.goBack();
   await page.waitForFunction(() => window.__app.view === 'map', { timeout: 10000 }).catch(() => {});
 

@@ -120,7 +120,7 @@ test('enable + add + serialize: markdown and JSON carry the set', () => {
   assert.ok(md.includes('promote to heading'));
 
   const j = A.toJSON();
-  assert.equal(j.format, 'annotate/1');
+  assert.equal(j.schema, 'annotate/1');
   assert.equal(j.notes.length, 2);
   assert.equal(j.notes[0].type, 'text');
   assert.equal(j.notes[0].quote.exact, 'quick brown fox');
@@ -2499,7 +2499,7 @@ test('a serialization is of the whole set, whatever row is selected', () => {
 
   A.setReading('json');
   const all = JSON.parse(S.serialPre.textContent);
-  assert.equal(all.format, 'annotate/1');
+  assert.equal(all.schema, 'annotate/1');
   assert.equal(all.notes.length, 3, 'the JSON is the set too, selection or none');
 
   // Nothing on the row offers to narrow it, and nothing in the API does.

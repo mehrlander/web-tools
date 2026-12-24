@@ -7,7 +7,7 @@
 // web-tools-private checkout beside this one. The join itself runs through the
 // pane's own joinSessionTopics, so what is shot is the code path a reader gets.
 //
-//   npm run shot -- app/index.html --query "view=sessions&tab=topics" \
+//   npm run shot -- app/index.html --query "view=sessions&tab=gemini&order=area" \
 //     --script node/render/scenarios/session-topics.mjs --width 430 --height 932
 //   npm run shot -- app/index.html --query "view=sessions&topic=drs-submittal" \
 //     --script node/render/scenarios/session-topics.mjs --width 430 --height 932

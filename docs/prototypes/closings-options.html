@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closings options</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<script type="module">
+  // A lineup (docs/forms/README.md): three drawings of the closings measure,
+  // how each turn's last reply ended, as `state/closings.json` on
+  // web-tools-private's background branch holds it. The page reads that file
+  // with the token this browser holds, since web-tools is public and the
+  // counts are not. The strip, its mark and menu, #v= and the folded look
+  // panel come from the lineup kit (lib/kits/lineup.js).
+  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  for (const k of ['gh-auth.js', 'kits/title-tip.js', 'kits/land.js', 'kits/look.js', 'kits/lineup.js']) await gh.load(k);
+  await gh.load('alpine-bundle.js');
+</script>
+<script>
+  const REG = 'mehrlander/web-tools-private';
+  const FILE = 'state/closings.json';
+  const OPTIONS = [
+    { key: 'weeks', name: 'Weeks', say: 'the file\'s own weekly summary, one row per week' },
+    { key: 'grid', name: 'Grid', say: 'one row per closing, its share of each week\'s turns shaded' },
+    { key: 'shift', name: 'Shift', say: 'each closing\'s share in the last four weeks against the four before' },
+  ];
+  // The Monday a day's week starts on, as the summary's "Week of" names it.
+  const weekOf = day => {
+    const d = new Date(day + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+    return d.toISOString().slice(0, 10);
+  };
+  const pct = (n, of) => of ? Math.round(100 * n / of) : 0;
+
+  window.closingsLineup = () => ({
+    REG, FILE,
+    v: 'weeks', loading: true, failed: '',
+    states: {}, columns: [], rows: [], caveats: [], generated: '',
+    weeks: [], glyphs: [], shift: [],
+
+    async init() {
+      addEventListener('lineup:change', e => { this.v = e.detail.key; });
+      this.v = window.Lineup.mount({ options: OPTIONS }).key;
+      try {
+        const bg = new window.GH({ repo: REG, ref: 'background' });
+        this.take(JSON.parse((await bg.get(FILE)).text));
+      } catch (e) { this.failed = String(e?.message || e); }
+      this.loading = false;
+    },
+
+    take(d) {
+      const retired = d.retired || {};
+      this.states = d.states || {};
+      this.columns = d.summary?.columns || [];
+      this.rows = d.summary?.rows || [];
+      this.caveats = d.caveats || [];
+      this.generated = d.generated || '';
+      // Each week's count per closing, retired glyphs counted as their successors.
+      const byWeek = new Map();
+      for (const { day, closings } of d.days || []) {
+        const w = weekOf(day);
+        const m = byWeek.get(w) || {};
+        for (const [g, n] of Object.entries(closings || {})) { const k = retired[g] || g; m[k] = (m[k] || 0) + n; }
+        byWeek.set(w, m);
+      }
+      this.weeks = [...byWeek.keys()].sort().map(w => {
+        const counts = byWeek.get(w);
+        return { week: w, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+      });
+      const sum = ws => ws.reduce((m, w) => { for (const [g, n] of Object.entries(w.counts)) m[g] = (m[g] || 0) + n; return m; }, {});
+      const all = sum(this.weeks);
+      this.glyphs = Object.keys(this.states).filter(g => all[g]).sort((a, b) => all[b] - all[a]);
+      // The last four whole weeks against the four before them; the current
+      // week is partial, so it is left out of both.
+      const whole = this.weeks.slice(0, -1);
+      const recent = whole.slice(-4), before = whole.slice(-8, -4);
+      const [r, b] = [sum(recent), sum(before)];
+      const [rt, bt] = [recent, before].map(ws => ws.reduce((a, w) => a + w.total, 0));
+      this.shiftSpan = { recent: recent.map(w => w.week), before: before.map(w => w.week) };
+      this.shift = this.glyphs.map(g => ({ g, now: pct(r[g] || 0, rt), was: pct(b[g] || 0, bt), n: r[g] || 0 }));
+      this.shiftMax = Math.max(1, ...this.shift.flatMap(s => [s.now, s.was]));
+    },
+    shiftSpan: { recent: [], before: [] }, shiftMax: 1,
+
+    // The grid leads with the newest week, so the weeks that matter most are
+    // in view on a phone before the scroll.
+    get newestFirst() { return [...this.weeks].reverse(); },
+    name(g) { return this.states[g] || g; },
+    share(w, g) { return pct(w.counts[g] || 0, w.total); },
+    short(week) { return new Date(week + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); },
+    span(ws) { return ws.length ? this.short(ws[0]) + ' → ' + this.short(ws[ws.length - 1]) : ''; },
+    ago(iso) { return window.GH?.ago?.(iso) || iso.slice(0, 10); },
+  });
+</script>
+</head>
+<body class="flex h-dvh flex-col bg-base-100 text-base-content" x-data="closingsLineup()">
+
+  <!-- The lineup's strip, its mark and its menu: Lineup.mount in init(). -->
+
+  <main class="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6">
+    <div x-show="loading" class="flex justify-center py-10"><span class="loading loading-dots loading-md opacity-30"></span></div>
+    <p x-show="!loading && failed" class="text-base text-base-content/60">
+      <span x-text="FILE"></span> did not load from <span x-text="REG"></span>. Set a token (Repos, top right) to read it.
+    </p>
+
+    <div x-show="!loading && !failed" class="flex flex-col gap-3">
+      <a :href="'https://github.com/' + REG + '/blob/background/' + FILE" target="_blank" rel="noopener"
+         class="flex items-center gap-1.5 self-start font-mono text-xs text-base-content/50 hover:text-primary">
+        <i class="ph ph-file-text"></i><span x-text="FILE"></span>
+        <span x-show="generated" x-text="'· ' + ago(generated)"></span>
+      </a>
+
+      <!-- ── A · Weeks: the summary as the file writes it ── -->
+      <div x-show="v === 'weeks'" class="flex flex-col gap-3">
+        <div class="overflow-x-auto rounded-lg border border-base-300">
+          <table class="table table-sm">
+            <thead><tr>
+              <template x-for="c in columns" :key="c"><th class="whitespace-nowrap text-sm" x-text="c"></th></template>
+            </tr></thead>
+            <tbody>
+              <template x-for="r in rows" :key="r[0]">
+                <tr><template x-for="(cell, j) in r" :key="j">
+                  <td class="whitespace-nowrap text-base tabular-nums" :class="j && 'text-right'" x-text="cell"></td>
+                </template></tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <ul class="flex list-disc flex-col gap-1 pl-5 text-sm text-base-content/60">
+          <template x-for="c in caveats" :key="c"><li x-text="c"></li></template>
+        </ul>
+      </div>
+
+      <!-- ── B · Grid: a row per closing, a shaded cell per week ── -->
+      <div x-show="v === 'grid'" class="overflow-x-auto rounded-lg border border-base-300">
+        <table class="table table-sm">
+          <thead><tr>
+            <th class="sticky left-0 z-10 bg-base-100"></th>
+            <template x-for="w in newestFirst" :key="w.week">
+              <th class="whitespace-nowrap text-right font-mono text-xs" x-text="short(w.week)"></th>
+            </template>
+          </tr></thead>
+          <tbody>
+            <template x-for="g in glyphs" :key="g">
+              <tr>
+                <th class="sticky left-0 z-10 whitespace-nowrap bg-base-100 text-base font-normal">
+                  <span x-text="g"></span> <span x-text="name(g)"></span>
+                </th>
+                <template x-for="w in newestFirst" :key="w.week">
+                  <td class="relative p-0 text-right">
+                    <span class="absolute inset-0.5 rounded-sm bg-primary" :style="'opacity:' + (share(w, g) / 60).toFixed(2)"></span>
+                    <span class="relative block px-2 py-1 font-mono text-sm tabular-nums"
+                          :class="share(w, g) >= 30 ? 'text-primary-content' : 'text-base-content/70'"
+                          x-text="w.counts[g] ? share(w, g) + '%' : ''"></span>
+                  </td>
+                </template>
+              </tr>
+            </template>
+            <tr class="text-base-content/50">
+              <th class="sticky left-0 z-10 bg-base-100 text-sm font-normal">Turns</th>
+              <template x-for="w in newestFirst" :key="w.week">
+                <td class="text-right font-mono text-xs tabular-nums" x-text="w.total"></td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── C · Shift: the last four weeks over the four before ── -->
+      <div x-show="v === 'shift'" class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-base-content/60">
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm bg-primary"></span><span x-text="span(shiftSpan.recent)"></span></span>
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm bg-base-300"></span><span x-text="span(shiftSpan.before)"></span></span>
+        </div>
+        <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+          <template x-for="s in shift" :key="s.g">
+            <div class="contents">
+              <span class="whitespace-nowrap text-base"><span x-text="s.g"></span> <span x-text="name(s.g)"></span></span>
+              <span class="flex flex-col gap-0.5">
+                <span class="h-2.5 rounded-sm bg-primary" :style="'width:' + (100 * s.now / shiftMax).toFixed(1) + '%'"></span>
+                <span class="h-2.5 rounded-sm bg-base-300" :style="'width:' + (100 * s.was / shiftMax).toFixed(1) + '%'"></span>
+              </span>
+              <span class="text-right font-mono text-sm tabular-nums">
+                <span x-text="s.now + '%'"></span>
+                <span class="text-base-content/50" x-text="(s.now > s.was ? '↑' : s.now < s.was ? '↓' : '=') + ' ' + s.was + '%'"></span>
+              </span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

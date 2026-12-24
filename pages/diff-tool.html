@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Diff</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔀</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <!-- The gallery thumbnail (node/build/pages-shots.mjs) needs a page with
      something in it, and this page opens empty on purpose. So the shot is
      driven by a share payload: the same #d= state a "Copy share link" writes,
      handed over in the query, which UrlParams reads as the fragment fallback.
      It affects the screenshot only; a real visit still opens to empty slots. -->
 <meta name="shot-query" content="d=H4sIAAAAAAACA7VSwWrcMBD9lYko2CHGG3L0stA2FHrqoRB66Bai2ONdJbLkjuR1g6N_r2R5vSY0JIX2Jr1580aa9wZ2YMVVxjgrBqZ4g6xgNdpyf2OQ8nvzvuFCsYyVWllU1ldF02qyMABvBTioSTeQ5KtSCl9P1lu1VfhrpHDzqEqoO1VaoRXMsqmozmHYKgCvaiwQGtgA77mwQTTfoU2TVeeZZpXABXj6OrBFDann5sZy2xk422zg6vJykgKwe9I9KOzhE5GmNPmKPzv0-jUXEqskirjT3Ipb7gcHyTtdPa5PlZZ07Xt8MXDy4_XpCQY30ghtR-o4WVRFJIoqi0jY5ISF44SiX6ac4PE84kHRLdY2L6yUyOmal3tMj_sKl3zE0_Adx1zG7l6yjrDmpdX0d_bNBKl3O6QFJwJvtTgD3dpg7OBedft2cvvdICp3GztPnp8Fh_TDbHR8R95zUmkyjzzanPmnh-kxJQUsEuOi5jIqH1rx57Rki8aXkhM_EXj3Rqv0_D8lqO6k_PJaigD4wSM0FeLlhv5NxLwfnm1C0A4Cex8j00phfbB64i0rLHWYMWNJtJ9tI1lRc2k8Qp1E3_X9R8bETmnCb2auReCaG3wGfZRcPUyYc78BYLlrqaEEAAA">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.

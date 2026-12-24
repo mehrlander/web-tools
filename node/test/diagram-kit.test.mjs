@@ -57,6 +57,17 @@ test('the org layout draws every node once, wide and phone', () => {
   }
 });
 
+// The phone variant is one stack, but a caller that passes splitMin keeps a
+// cols: 2 node's children side by side inside it (the Map's Model tree).
+test('the stacked org splits a cols: 2 node only when splitMin is passed', () => {
+  const tree = { title: 'Root', children: [{ title: 'Pair', cols: 2, children: [{ title: 'Left' }, { title: 'Right' }] }] };
+  const xOf = (svg, t) => +svg.match(new RegExp(`<rect x="([\\d.]+)"[^>]*/><text[^>]*>${t}<`))[1];
+  const one = Diagram.org(tree, { width: 360, columns: false }).svg;
+  assert.equal(xOf(one, 'Left'), xOf(one, 'Right'));
+  const two = Diagram.org(tree, { width: 360, columns: false, splitMin: 240 }).svg;
+  assert.ok(xOf(two, 'Right') > xOf(two, 'Left') + 100, 'the second child sits in its own column');
+});
+
 test('elbow and rail draw orthogonal paths', () => {
   assert.equal(Diagram.elbow(0, 0, 10, 20), 'M0 0V10H10V20');
   assert.equal(Diagram.rail(5, 0, 20, 30), 'M5 0V30H20');
@@ -111,4 +122,92 @@ test('a flow draws every node once, wide and phone, and keeps dashes', () => {
   const phone = Diagram.flow(FLOW_NODES, FLOW_EDGES, { width: 360, columns: false });
   assert.equal(phone.svg.split('Also from').length - 1, 1, 'the second source of step2 is named once');
   assert.ok(!('_from' in FLOW_NODES[1]), 'the caller\'s nodes are not written to');
+});
+
+// A banded flow: each band's label once, every node once (an inner node
+// inside its host's box), an edge to an inner node drawn to its host, and on
+// a phone every source named in its target's box.
+test('a banded flow draws each band once and nests a within node', () => {
+  const nodes = [
+    { key: 'poller', title: 'Poller', band: 'plumbing' }, { key: 'step1', title: 'Step 1', band: 'turn' },
+    { key: 'flags', title: 'Flags', band: 'turn', within: 'step1' }, { key: 'step2', title: 'Step 2', band: 'session' },
+    { key: 'stray', title: 'Stray', band: 'nowhere' }];
+  const edges = [{ from: 'poller', to: 'step1' }, { from: 'poller', to: 'flags' }, { from: 'step1', to: 'flags' }, { from: 'step1', to: 'step2', dashed: true }];
+  const bands = [{ key: 'plumbing', label: 'Plumbing', note: 'calls no model' }, { key: 'turn', label: 'One turn' }, { key: 'session', label: 'One session' }, { key: 'empty', label: 'Empty band' }];
+  for (const columns of [true, false]) {
+    const f = Diagram.flow(nodes, edges, { width: columns ? 1200 : 360, columns, bands });
+    for (const n of nodes) assert.equal(f.svg.split(`data-node="${n.key}"`).length - 1, 1, `${n.key} once (columns ${columns})`);
+    for (const l of ['Plumbing', 'One turn', 'One session', 'Other']) assert.equal(f.svg.split(`>${l}</text>`).length - 1, 1, `${l} once`);
+    assert.ok(!f.svg.includes('Empty band'), 'a band with no node is left out');
+    assert.ok(f.h > 0 && Number.isInteger(f.h));
+    if (columns) assert.equal(f.svg.split('<path d="M').length - 1, 2 * 2, 'two edges, each a line and a head: poller to flags folds into poller to step1');
+  }
+  const phone = Diagram.flow(nodes, edges, { width: 360, columns: false, bands });
+  assert.ok(phone.svg.includes('From Step 1 (unconfirmed)'), 'a phone names each source in its target');
+  const wide = Diagram.flow(nodes, edges, { width: 1200, bands });
+  const rect = k => wide.svg.split(`data-node="${k}"`)[1].match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
+  const [hx, hy, hw, hh] = rect('step1'), [ix, iy, iw, ih] = rect('flags');
+  assert.ok(ix > hx && iy > hy && ix + iw < hx + hw && iy + ih <= hy + hh, 'the within node sits inside its host');
+});
+
+test('a flow edge that skips a layer runs below a box in its way', () => {
+  const nodes = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B', lines: ['one', 'two', 'three'] }, { key: 'c', title: 'C' }];
+  const edges = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'a', to: 'c', tip: 'skip' }];
+  const fig = Diagram.flow(nodes, edges, { width: 600 });
+  const d = fig.svg.match(/data-title-tip="skip"[^>]*><path d="([^"]+)"/)[1];
+  const bBottom = Diagram.boxHeight(nodes[1], (600 - 8 - 44 * 2) / 3) + 4;
+  const ys = [...d.matchAll(/V([\d.]+)/g)].map(m => +m[1]);
+  assert.ok(ys.some(y => y > bBottom), 'the skip edge drops below B: ' + d);
+  assert.ok(fig.h >= Math.max(...ys), 'the figure grows to hold the lane');
+});
+
+test('a chain draws every node once, in balanced rows that fit the width', () => {
+  const nodes = Array.from({ length: 9 }, (_, i) => ({ key: 's' + i, title: `${i + 1} Step number ${i}` }));
+  const phone = Diagram.chain(nodes, { width: 340, sel: 's2' });
+  assert.equal(phone.per, 3);
+  assert.equal((phone.svg.match(/data-node=/g) || []).length, 9);
+  assert.equal((phone.svg.match(/aria-pressed="true"/g) || []).length, 1);
+  // Every box sits inside the width: no sideways scroll.
+  for (const m of phone.svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)) assert.ok(Number(m[1]) + Number(m[2]) <= 340, m[0]);
+  const desk = Diagram.chain(nodes, { width: 1200 });
+  assert.equal(desk.per, 9);
+  assert.ok(desk.h < phone.h);
+  // Four boxes where three fit are two rows of two, not three and one.
+  assert.equal(Diagram.chain(nodes.slice(0, 4), { width: 340 }).per, 2);
+  assert.equal(Diagram.chain([], { width: 340 }).h, 0);
+  // A node's mark is a count pill on its lower right border: the box keeps
+  // its height, and the chain leaves the pill's overhang under its last row.
+  const plain = Diagram.chain(nodes.slice(0, 4), { width: 340 });
+  const marked = Diagram.chain(nodes.slice(0, 4).map((n, i) => i === 3 ? { ...n, mark: { n: 2, tip: '2 files linked from this step' } } : n), { width: 340 });
+  assert.equal((marked.svg.match(/data-mark data-title-tip="2 files linked from this step"/g) || []).length, 1);
+  assert.deepEqual(marked.svg.match(/<rect[^>]*rx="6"/g), plain.svg.match(/<rect[^>]*rx="6"/g), 'a mark changes no box');
+  assert.equal(marked.h - plain.h, 9);
+  assert.doesNotMatch(Diagram.box({ title: 'A', mark: { n: 0 } }, 0, 0, 120).svg, /data-mark/);
+  // opts.then tips every arrow through the one edge writer: a title-tip on
+  // the arrow's group over the same 18-unit tap target a flow's edge has.
+  const tipped = Diagram.chain(nodes.slice(0, 4), { width: 340, then: 'leads to' }).svg;
+  assert.equal((tipped.match(/data-title-tip="leads to"/g) || []).length, 3);
+  assert.equal((tipped.match(/stroke="transparent" stroke-width="18"/g) || []).length, 3);
+});
+
+test('a tip is a title-tip a phone can open, never an SVG <title>', () => {
+  const plain = Diagram.box({ title: 'x', tip: 'what x is' }, 0, 0, 200).svg;
+  assert.match(plain, /<g data-title-tip="what x is">/);
+  // A box that routes keeps its tap; the address alone is no tip.
+  const routed = Diagram.box({ title: 'x', addr: '?view=x', tip: 'what x is' }, 0, 0, 200).svg;
+  assert.match(routed, /data-title-tip="what x is" data-title-tip-tap="none"/);
+  assert.doesNotMatch(Diagram.box({ title: 'x', addr: '?view=x' }, 0, 0, 200).svg, /data-title-tip/);
+  // A keyed box is a button, whose tap the title-tip kit leaves to it.
+  assert.match(Diagram.box({ key: 'k', title: 'x', tip: 't' }, 0, 0, 200).svg, /role="button"[^>]*data-title-tip="t"/);
+  const nodes = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }];
+  const edges = [{ from: 'a', to: 'b', tip: 'a feeds b' }];
+  for (const fig of [Diagram.flow(nodes, edges, { width: 600 }), Diagram.flow(nodes, edges, { width: 340, columns: false }),
+    Diagram.flow(nodes.map(n => ({ ...n, band: 'r' })), edges, { width: 600, bands: [{ key: 'r', label: 'Row' }] })]) {
+    assert.doesNotMatch(fig.svg, /<title>/);
+    // The tipped edge carries an unseen stroke wide enough for a finger, along the line's own path.
+    const m = fig.svg.match(/<g data-title-tip="a feeds b"[^>]*><path d="([^"]+)" fill="none" stroke="transparent" stroke-width="18" pointer-events="stroke"\/><path d="([^"]+)"/);
+    assert.ok(m, fig.svg);
+    assert.equal(m[1], m[2]);
+  }
+  assert.doesNotMatch(Diagram.flow(nodes, [{ from: 'a', to: 'b' }], { width: 600 }).svg, /data-title-tip|stroke="transparent"/);
 });

@@ -189,9 +189,9 @@ test('the list becomes the scope BEFORE a &session= opens, or the deck swipes th
   assert.equal(data.sessionScope, 'week');
 });
 
-test('the branch grain shows everything under a list, since a branch cannot be in one', () => {
+test('the branch table does not read the session list, since a branch cannot be in one', () => {
   seed('aaa11111');
-  // The full list under a scope this grain cannot answer reads as what it is,
-  // where an empty pane under a lit chip reads as a bug.
-  assert.equal(data.inBranchTableScope({ name: 'feature', date: '2025-01-01' }), true);
+  // The branch grain moved to the Branches view on 2026-12-13, where its rows
+  // are that view's own; a session list scopes the Sessions grains only.
+  assert.equal(data.inBranchTableScope, undefined);
 });

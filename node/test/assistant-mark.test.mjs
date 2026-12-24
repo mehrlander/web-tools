@@ -328,6 +328,9 @@ test('only assistant-mark.js lists the assistant branch prefixes', async () => {
     'lib/ops/session-menu.js': 'a standalone op',
     // whoOf names the AUTHOR of a vote ("Claude", "Gemini"), not a branch.
     'lib/alpineComponents/waiting.js': 'an author name, not a branch',
+    // The renderer's render path loads no lib; node/build/toss-inline.mjs
+    // writes PREFIX_RE in from this module at commit.
+    'pages/toss-render.html': 'a generated copy of PREFIX_RE',
   };
   const { execFileSync } = await import('node:child_process');
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })
