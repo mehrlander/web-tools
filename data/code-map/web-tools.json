@@ -7041,8 +7041,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 114,
-   "bytes": 6297,
+   "lines": 119,
+   "bytes": 6666,
    "tests": 0,
    "invocation": "imported"
   },
@@ -7059,8 +7059,8 @@
    "path": "node/render/net-wait-sweep.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 262,
-   "bytes": 16264,
+   "lines": 274,
+   "bytes": 16730,
    "tests": 1,
    "invocation": "npm:net-wait"
   },
@@ -7069,7 +7069,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 297,
-   "bytes": 14990,
+   "bytes": 15022,
    "tests": 1,
    "invocation": "imported"
   },
