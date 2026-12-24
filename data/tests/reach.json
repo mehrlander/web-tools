@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d60cbc3cce8ffd7c9192358466fa78c3d272b0c5",
-    "head_sha": "d60cbc3cce8ffd7c9192358466fa78c3d272b0c5",
+    "checkout_sha": "2fda62233380479a885f12185b4f717d7ab52646",
+    "head_sha": "2fda62233380479a885f12185b4f717d7ab52646",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T22:05:07.256Z",
+  "finished_at": "2026-12-24T22:07:47.802Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -2008,6 +2008,7 @@
         "lib/kits/chat-render.js",
         "lib/kits/crawl-runs.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-releases.js",
         "lib/kits/estate-search.js",
         "lib/kits/findings.js",
         "lib/kits/held-edits.js",
@@ -2020,6 +2021,7 @@
         "lib/kits/map-deck.js",
         "lib/kits/map-patterns.js",
         "lib/kits/map-ui.js",
+        "lib/kits/matters.js",
         "lib/kits/page-reach.js",
         "lib/kits/page-storage.js",
         "lib/kits/pill-drag.js",
