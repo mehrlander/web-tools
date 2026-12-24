@@ -4457,17 +4457,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 710,
-   "bytes": 63397,
+   "lines": 712,
+   "bytes": 63411,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 64803,
-     "gz": 18467
+     "raw": 64815,
+     "gz": 18475
     },
     "lib": {
-     "raw": 64803,
-     "gz": 18467
+     "raw": 64815,
+     "gz": 18475
     }
    }
   },

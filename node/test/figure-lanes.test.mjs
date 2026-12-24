@@ -167,9 +167,9 @@ const WIDE = [
   { id: 'a', stage: 'sources', kind: 'lane', order: '1', label: 'Cloud', starts: 'stop', when: 'each Stop hook', agents: 'Claude' },
   { id: 'a-step', stage: 'sources', kind: 'step', lane: 'a', call: 'script', label: 'record.py' },
   { id: 'b', stage: 'sources', kind: 'lane', order: '2', label: 'Local' },
-  { id: 'record', stage: 'record', kind: 'lane', order: '1', label: 'The <record>', icon: 'ph-file-text' },
+  { id: 'record', stage: 'record', kind: 'lane', order: '1', label: 'The <record>', short: 'The <record>', icon: 'ph-file-text' },
   { id: 'record-1', lane: 'record', kind: 'field', label: 'prompts' },
-  ...['topics', 'fix', 'cache', 'questions', 'threads', 'lone'].map((id, i) => ({ id, stage: 'processing', kind: 'lane', order: String(i + 1), label: id, confirmed: id === 'lone' ? 'no' : 'yes', ...PACES[id] })),
+  ...['topics', 'fix', 'cache', 'questions', 'threads', 'lone'].map((id, i) => ({ id, stage: 'processing', kind: 'lane', order: String(i + 1), label: id, short: id, confirmed: id === 'lone' ? 'no' : 'yes', ...PACES[id] })),
 ];
 const WIDE_EDGES = [
   { from: 'a-step', to: 'record', gate: 'the session idles' }, { from: 'b', to: 'record' },
@@ -187,7 +187,8 @@ test('path: the lane that feeds another is the hub, and the rest of the record\'
   assert.deepEqual([...c.way('cache')].sort(), ['a', 'b', 'cache', 'record']);
   assert.equal(L.path(L.flow([], [], STAGES)), null);
   assert.equal(L.path(L.flow(WIDE, WIDE_EDGES.filter(e => e.to !== 'record'), STAGES)), null, 'no source, no path');
-  const more = ['x', 'y'].map(id => ({ id, stage: 'processing', kind: 'lane', label: id }));
+  assert.equal(L.path(L.flow(WIDE.map(({ short, ...r }) => r), WIDE_EDGES, STAGES)), null, 'no short names, no path');
+  const more = ['x', 'y'].map(id => ({ id, stage: 'processing', kind: 'lane', label: id, short: id }));
   assert.equal(L.path(L.flow([...WIDE, ...more], [...WIDE_EDGES, ...more.map(x => ({ from: 'record', to: x.id }))], STAGES)), null, 'six results are past a phone\'s width');
 });
 
