@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11364257,
-   "gz": 3307208,
+   "raw": 11345482,
+   "gz": 3303991,
    "files": 231,
-   "cached": 11316082,
+   "cached": 11297307,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12602464,
-   "gz": 3699932,
+   "raw": 12583689,
+   "gz": 3696635,
    "files": 272,
-   "cached": 12553539,
+   "cached": 12534764,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1978,17 +1978,17 @@
    "path": "lib/alpineComponents/map-registries.js",
    "layer": "component",
    "family": "alpineComponents/map-registries",
-   "lines": 1316,
-   "bytes": 97610,
+   "lines": 1358,
+   "bytes": 98988,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 100396,
-     "gz": 26275
+     "raw": 101816,
+     "gz": 26595
     },
     "lib": {
-     "raw": 100396,
-     "gz": 26275
+     "raw": 101816,
+     "gz": 26595
     }
    },
    "reads": [
@@ -2030,17 +2030,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 17451,
-   "bytes": 1210922,
+   "lines": 17149,
+   "bytes": 1191180,
    "tests": 33,
    "bundle": {
     "app": {
-     "raw": 1242094,
-     "gz": 327926
+     "raw": 1221899,
+     "gz": 324444
     },
     "lib": {
-     "raw": 1242094,
-     "gz": 327926
+     "raw": 1221899,
+     "gz": 324444
     }
    },
    "reads": [
@@ -3975,7 +3975,7 @@
   {
    "path": "lib/kits/git-attributes.js",
    "layer": "kit",
-   "family": "shared:app",
+   "family": "alpineComponents/map-registries",
    "lines": 167,
    "bytes": 7963,
    "tests": 1,
@@ -8705,7 +8705,8 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/map-registries.js"
+    "lib/alpineComponents/map-registries.js",
+    "lib/kits/git-attributes.js"
    ],
    "head": "lib/alpineComponents/map-registries.js"
   },
@@ -9493,7 +9494,6 @@
     "lib/kits/crawl-runs.js",
     "lib/kits/diagram.js",
     "lib/kits/findings.js",
-    "lib/kits/git-attributes.js",
     "lib/kits/github-links.js",
     "lib/kits/held-edits.js",
     "lib/kits/json-explorer.js",
@@ -11503,11 +11503,6 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/kits/git-attributes.js",
    "kind": "loads"
   },
   {
@@ -16090,8 +16085,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11308686,
-    "gz": 3415734,
+    "raw": 11289911,
+    "gz": 3412572,
     "files": 230
    }
   },
@@ -16272,8 +16267,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4940859,
-    "gz": 1498430,
+    "raw": 4922084,
+    "gz": 1495268,
     "files": 98
    }
   },
