@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "e2401bb9b9cd2c85490fdc85ccb634604d5823c9",
-    "head_sha": "e2401bb9b9cd2c85490fdc85ccb634604d5823c9",
+    "checkout_sha": "ccbb8420a6e4e66a5d97261956ea6198ff69a123",
+    "head_sha": "ccbb8420a6e4e66a5d97261956ea6198ff69a123",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T04:20:20.129Z",
+  "finished_at": "2026-12-24T04:21:54.558Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -7750,6 +7750,7 @@
         "node/test/notes-kit.test.mjs",
         "node/test/notes.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -10164,6 +10165,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -18511,6 +18513,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -25065,6 +25068,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -28772,6 +28776,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -31558,6 +31563,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -32772,6 +32778,27 @@
       ],
       "missing": [],
       "opaque": []
+    },
+    {
+      "path": "node/test/one-fab-per-window.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/gh-boot.js",
+        "node/repo-root.mjs",
+        "node/test/one-fab-per-window.test.mjs",
+        "pages/toss-render.html"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/one-view-per-file.test.mjs",
@@ -35521,6 +35548,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
@@ -38363,6 +38391,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -40550,6 +40579,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -44941,6 +44971,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
@@ -48177,6 +48208,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
@@ -50090,6 +50122,7 @@
         "node/test/notes.test.mjs",
         "node/test/now-file.test.mjs",
         "node/test/one-escape-helper.test.mjs",
+        "node/test/one-fab-per-window.test.mjs",
         "node/test/one-home.mjs",
         "node/test/one-view-per-file.test.mjs",
         "node/test/ops.test.mjs",
