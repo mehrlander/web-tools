@@ -213,7 +213,7 @@ test('hold refuses edits the last run did not read, and drops the texts the draf
   assert.equal('text' in filed.review.runs[0], false, 'the kept text is not filed');
 });
 
-test('hold keeps one active release per document: refused, folded with --replaces, or another path', () => {
+test('hold refuses text another hold edits: refused, folded with --replaces, or another path', () => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
@@ -231,7 +231,7 @@ test('hold keeps one active release per document: refused, folded with --replace
 
   let r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
   assert.equal(r.status, 1, 'a second held release on docs/x.md');
-  assert.match(r.stderr, /b0b0b0b0-first already holds o\/r:docs\/x\.md/);
+  assert.match(r.stderr, /b0b0b0b0-first \(edit [^)]*\) already holds o\/r:docs\/x\.md/);
   assert.match(r.stderr, /--replaces b0b0b0b0-first/);
   assert.equal(r.stderr.includes('c0c0c0c0-done'), false, 'a closed release holds nothing');
 
