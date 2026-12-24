@@ -307,6 +307,132 @@ test('sessions writing at once get different numbers, and neither loses a change
   } finally { s.done(); }
 });
 
+// Two held edits in one block, on different lines of it. The two cases are
+// the ones that were refused on 2026-12-24: step 3 of the numbered list in
+// skills/documentation/SKILL.md against step 4, and the head of a bullet in
+// docs/CONVERSATION.md against its first nested bullet.
+const STEPS = '# Steps\n\n1. **Check routing:** Run the route script.\n2. **Pass the critic:** Run it until it passes.\n'
+  + '3. **Draft and hold:** Record each run. Submit the draft.\n4. **Share one link:** Restore the copy. The slug follows the short id.\n\nAfter the list.\n';
+const STATES = '# States\n\n* **Closing state.** Use exactly one, last. Write the glyph first:\n  - **Ready:** Name the next step. When it is a merge, lead with that.\n'
+  + '  - **Pending:** Waiting on a check.\n* **Branch anchor.** Name the branch.\n';
+const CASES = {
+  'steps 3 and 4 of a numbered list': ['docs/steps.md', STEPS, ['Record each run.', 'Record each run. A run commits the draft.'], ['The slug follows the short id.', 'The slug is what follows the short id.']],
+  'a bullet and the first one nested in it': ['docs/states.md', STATES, ['Use exactly one, last.', 'Use exactly one, last. Say what it is about.'], ['When it is a merge, lead with that.', 'When it is a merge the owner keeps, lead with that.']],
+};
+function pair(file, text, ...changes) {
+  const s = sandbox({ '.web-tools.json': { 'doc-holds': 'doc-holds' }, 'propositions/ids.json': {} });
+  const land = (msg) => { git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', msg); git(s.repo, 'push', '-q', 'origin', 'main'); };
+  put(s.repo, { [file]: text }); land('the document');
+  changes.forEach(([a, b], i) => s.ok('hold', s.draft('aaaa000' + i, 'edit-' + i, file, text.replace(a, b)), '--new-matter', 'P' + (i + 1), '--matter-why', 'w'));
+  const approve = (n, decisions = [{ edit: 1, decision: 'confirmed' }]) => s.decide(n, { answer: 'x', at: T0, by: 'owner', document: 1, draft: s.prop(n).documents[0].draft, decisions });
+  const doc = () => readFileSync(join(s.repo, file), 'utf8'), edit = (n) => s.prop(n).documents[0].edits[0];
+  const stands = (n) => J(window.CallAnswer.stage(doc(), [edit(n)]).status)[0];
+  return { ...s, land, approve, doc, edit, stands };
+}
+
+for (const [name, [file, text, ...changes]] of Object.entries(CASES)) for (const [first, second] of [[1, 2], [2, 1]])
+  test(`${name}: both are held and approved, and proposition ${second} lands after ${first}`, () => {
+    const s = pair(file, text, ...changes);
+    try {
+      s.approve(1); s.approve(2);
+      const was = s.edit(second), both = changes.reduce((t, [a, b]) => t.replace(a, b), text);
+      s.ok('apply', `${first}-1`, ...HERE(s)); s.land('land the first');
+      // Before the first is closed the app finds the second nowhere, and apply already places it.
+      assert.equal(s.stands(second), 'stale');
+      s.ok('apply', `${second}-1`, ...HERE(s)); assert.equal(s.doc(), both);
+      git(s.repo, 'checkout', '-q', '--', '.');
+
+      assert.match(s.ok('close', `${first}-1`, 'released'), new RegExp(`${second}-1: edit 1 moved onto the text now on main`));
+      assert.deepEqual(git(s.store, 'show', '--name-only', '--format=', 'origin/main').trim().split('\n').sort(),
+        [`propositions/${first}.decisions.jsonl`, 'propositions/1.json', 'propositions/2.json'].sort(), 'in the commit that closes it');
+      assert.equal(s.stands(second), 'staged');
+      assert.equal(s.prop(second).documents[0].draft, 1, 'the approval stands');
+      assert.equal(s.edit(second).why, was.why);
+      assert.deepEqual(pyErrors([s.prop(second)]), [[]]);
+      s.ok('apply', `${second}-1`, ...HERE(s));
+      assert.equal(s.doc(), both);
+    } finally { s.done(); }
+  });
+
+test('an approval never reaches changed wording: a landing on the edit\'s own line leaves it as held, and a redraft is undecided', () => {
+  const [file, text, ...changes] = CASES['steps 3 and 4 of a numbered list'];
+  const s = pair(file, text, ...changes);
+  try {
+    s.no(/2-1 \(edit 1 here, 1 there\) already holds/, 'hold', s.draft('cccc0003', 'clash', file, text.replace('Restore the copy.', 'Put the copy back.')), '--new-matter', 'P3', '--matter-why', 'w');
+    s.approve(2);
+    const was = s.edit(2);
+    s.ok('apply', '1-1', ...HERE(s), '--owner-words', 'Yes.', '--said', 'chat');
+    put(s.repo, { [file]: s.doc().replace('Restore the copy.', 'Put the copy back.') }); s.land('step 3, and step 4 by hand');
+    assert.match(s.ok('close', '1-1', 'released'), /2-1: edit 1 left as held: main no longer has the text.*--replaces 2-1/);
+    assert.deepEqual(s.edit(2), was);
+    s.no(/edit 1 could not be placed/, 'apply', '2-1', ...HERE(s));
+    s.ok('hold', s.draft('aaaa0001', 'edit-1', file, s.doc().replace(...changes[1])));
+    assert.equal(s.prop(2).documents[0].draft, 2);
+    s.no(/has no decision to apply/, 'apply', '2-1', ...HERE(s));
+  } finally { s.done(); }
+});
+
+test('an edit the owner reworded stays on the text it was reworded on, and apply lands it beside the other', () => {
+  const [file, text, ...changes] = CASES['steps 3 and 4 of a numbered list'];
+  const s = pair(file, text, ...changes);
+  try {
+    const was = s.edit(2), own = was.from.replace('The slug follows the short id.', 'The slug is the rest.');
+    s.approve(2, [{ edit: 1, decision: 'amended', to: own }]);
+    s.ok('apply', '1-1', ...HERE(s), '--owner-words', 'Yes.', '--said', 'chat'); s.land('step 3');
+    assert.doesNotMatch(s.ok('close', '1-1', 'released'), /2-1/);
+    assert.deepEqual(s.edit(2), was);
+    s.ok('apply', '2-1', ...HERE(s));
+    assert.equal(s.doc(), text.replace(...changes[0]).replace('The slug follows the short id.', 'The slug is the rest.'));
+  } finally { s.done(); }
+});
+
+test('a hold closed before its landing reaches main says so, and refit then moves the others', () => {
+  const [file, text, ...changes] = CASES['steps 3 and 4 of a numbered list'];
+  // The second removes step 4: its new text stands in the old document, which is not the edit having landed.
+  const s = pair(file, text, changes[0], [/\n4\. .*/, '']);
+  try {
+    s.ok('apply', '1-1', ...HERE(s), '--owner-words', 'Yes.', '--said', 'chat');
+    assert.match(s.ok('close', '1-1', 'released'), /main does not read as 1-1 proposed.*refit 2-1/);
+    s.land('step 3');
+    assert.match(s.ok('refit', '1-1'), /2-1: edit 1 moved/);
+    assert.match(s.ok('refit', '1-1'), /every held edit on acme\/widget:docs\/steps\.md stands on main/);
+    s.ok('apply', '2-1', ...HERE(s), '--owner-words', 'Yes.', '--said', 'chat');
+    assert.equal(s.doc(), text.replace(...changes[0]).replace(/\n4\. .*/, ''));
+  } finally { s.done(); }
+});
+
+test('refit over made-up lists: what does not touch lands in either order, and the lines an edit removes and adds never change', () => {
+  const out = JSON.parse(execFileSync('python3', ['-B', '-c', `
+import collections, importlib.util, json, random, sys
+s = importlib.util.spec_from_file_location("dh", sys.argv[1]); d = importlib.util.module_from_spec(s); s.loader.exec_module(d)
+random.seed(7); C = collections.Counter; n = C()
+def change(lines, tag):
+    out = []
+    for x in lines:
+        op = random.choice(["keep"] * 5 + ["say", "add", "cut"])
+        out += [x] if op == "keep" else [x + " " + tag] if op == "say" else [x, x.replace("Item", "New " + tag)] if op == "add" else []
+    return out
+net = lambda e: (C(e["to"].split("\\n")) - C(e["from"].split("\\n")), C(e["from"].split("\\n")) - C(e["to"].split("\\n")))
+for _ in range(1500):
+    lines = [("  " if random.random() < .4 and i else "") + f"- Item {i} of the list." for i in range(6)]
+    old = "\\n".join(["# T", "", *lines, "", "End."])
+    texts = [old.replace("\\n".join(lines), "\\n".join(change(lines, t))) for t in ("aa", "bb")]
+    if old in texts or any("- Item" not in t for t in texts): continue
+    a, b = ({"edits": d.UC.edits(old, t)} for t in texts)
+    touch, got = bool(d.touching(a, b)), []
+    for text, r in ((texts[0], b), (texts[1], a)):
+        for e in r["edits"]:
+            f = d.refit(e, old, text)
+            got.append(f and text.replace(f["from"], f["to"]))
+            n["changed"] += bool(f) and net(f) != net(e)
+    n["touch" if touch else "apart"] += 1
+    n["apart, not the same both ways"] += not touch and (None in got or got[0] != got[1])
+    n["touch, moved"] += touch and None not in got and got[0] == got[1]
+print(json.dumps(n))`, HOLD], { encoding: 'utf8' }));
+  assert.ok(out.apart > 100 && out.touch > 100, JSON.stringify(out));
+  assert.deepEqual([out.changed, out['apart, not the same both ways']], [0, 0], JSON.stringify(out));
+});
+
 // The kits over the converted store, held in memory as GitHub serves it.
 const files = new Map();
 let conflict = null;
