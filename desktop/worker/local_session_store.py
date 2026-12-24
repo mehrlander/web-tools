@@ -228,6 +228,11 @@ def connect(state):
         for field in ('body_digest', 'published_digest', 'summary'):
             if field not in fields:
                 conn.execute('alter table captured add column ' + field + ' ' + ('blob' if field == 'summary' else 'text'))
+        # SQLite reaches a column stored after `body` by reading the whole body.
+        # Without this index each staged record cost a read of the entire
+        # database, and a pass fell from 15 threads to 1 as the store grew.
+        conn.execute("create index if not exists captured_meta on captured("
+                     "json_extract(cast(summary as text),'$.id'),summary,body_digest,published_digest)")
     return conn
 
 
@@ -272,6 +277,12 @@ def summaries(state):
         return [json.loads(row[0]) for row in conn.execute('select summary from captured where summary is not null')]
 
 
+def staged(state, provider):
+    """The session ids this store already holds for a provider."""
+    with closing(connect(state)) as conn:
+        return {row[0] for row in conn.execute('select session_id from captured where provider=?', (provider,))}
+
+
 def pending(state, max_records=16, max_bytes=32 * 1024 * 1024, load_chunk=None):
     """Yield bounded publication batches, closing the read before networking.
 
@@ -289,16 +300,24 @@ def pending(state, max_records=16, max_bytes=32 * 1024 * 1024, load_chunk=None):
         while True:
             batch, size = [], 0
             with closing(connect(state)) as conn:
-                for rowid, body, sha in conn.execute(
-                        f'select rowid,body,body_digest from captured where rowid>? and {filter_sql} '
-                        'and (published_digest is null or body_digest!=published_digest) order by rowid limit ?',
-                        (after, max_bytes, row_limit)):
+                # The unpublished rows come from the index, so bodies are read
+                # only for the rows a batch takes.
+                unpublished = [row[0] for row in conn.execute(
+                    'select rowid from captured where published_digest is null or body_digest!=published_digest')]
+                for rowid in sorted(row for row in unpublished if row > after):
+                    row = conn.execute(f'select body,body_digest from captured where rowid=? and {filter_sql}',
+                                       (rowid, max_bytes)).fetchone()
+                    if row is None:
+                        continue
+                    body, sha = row
                     if batch and size + len(body) > max_bytes:
                         break
                     record = codec.decode(body, load_chunk=load_chunk)
                     batch.append((local_sessions.record_path(record), record, sha or hashlib.sha256(body).hexdigest()))
                     size += len(body)
                     after = rowid
+                    if len(batch) == row_limit:
+                        break
             if not batch:
                 break
             yield batch

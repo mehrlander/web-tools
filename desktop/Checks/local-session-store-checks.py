@@ -108,6 +108,35 @@ class BackfillStreamingChecks(unittest.TestCase):
 
 
 class StoreChecks(unittest.TestCase):
+    def test_metadata_reads_do_not_walk_the_stored_bodies(self):
+        # `summary` and the digests are stored after `body`, so a read of them
+        # from the table costs every body. Each must be answered by the index.
+        with tempfile.TemporaryDirectory() as directory:
+            store.stage([record([{'id': 'one', 'data': {}}])], directory)
+            self.assertEqual(store.staged(directory, 'codex'), {'thread-00001'})
+            self.assertEqual(store.staged(directory, 'gemini'), set())
+            plans = []
+            with closing(store.connect(directory)) as conn:
+                for query in ("select provider,session_id from captured where json_extract(cast(summary as text),'$.id')='x'",
+                              'select summary from captured where summary is not null',
+                              'select rowid from captured where published_digest is null or body_digest!=published_digest'):
+                    plans.append(' '.join(row[3] for row in conn.execute('explain query plan ' + query)))
+            for plan in plans:
+                self.assertIn('INDEX captured_meta', plan)
+
+    def test_pending_reads_only_unpublished_records_in_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = [sessions.record('codex', 'thread-0000' + str(n), 'Fixture', '2026-11-01T00:00:00Z',
+                                    '2026-11-02T00:00:00Z', [], [], {}, '', [], [], 'fixture', kind='user',
+                                    source_items=[]) for n in range(5)]
+            store.stage(rows, directory)
+            batches = list(store.pending(directory, max_records=2))
+            self.assertEqual([len(batch) for batch in batches], [2, 2, 1])
+            self.assertEqual([path for batch in batches for path, _, _ in batch], [path for path, _ in rows])
+            store.acknowledge(directory, batches[0])
+            self.assertEqual([path for batch in store.pending(directory) for path, _, _ in batch],
+                             [path for path, _ in rows[2:]])
+
     def test_shorter_source_retains_evidence_and_truthful_counters(self):
         _, prior = record([{'id': 'one', 'data': {'value': 'original'}}, {'id': 'two', 'data': {}}],
                           calls=[{'id': 'call', 'name': 'command', 'body': 'Result'}],
