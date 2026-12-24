@@ -82,10 +82,10 @@ test('the tags: policy, new and fix from the categories, cut and bulk from the n
   assert.deepEqual(tags([], net(1), { ...net(-CUT, 'b.md'), status: 'closed', closed: shut('Moved') }), [], 'a document moved away does not count');
 });
 
-test('the caption: the animal links, the title is italic with its marks escaped, documents are counted once', () => {
+test('the caption: the animal and the italic title link, its marks escaped, documents are counted once', () => {
   const cap = (p) => py('P.caption(x, "U", "D", "M")', p);
-  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉](U) *Name `a_b` and a\\*b \\[x\\]* [📄1](D) `policy` `new`');
-  assert.equal(cap(prop(3, { documents: [] })), '[M](U) *Title 3* [📄0](D)');
+  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉 *Name `a_b` and a\\*b \\[x\\]*](U) [📄1](D) `policy` `new`');
+  assert.equal(cap(prop(3, { documents: [] })), '[M *Title 3*](U) [📄0](D)');
   const gone = (f, how) => ({ ...doc(f, ED), status: 'closed', closed: shut(how) });
   assert.match(cap(prop(3, { documents: [doc('a.md', ED), doc('b.md', ED), gone('c.md', 'Replaced')] })), /📄2/);
   assert.match(cap(prop(3, { status: 'dropped', closed: shut('dropped'), documents: [gone('a.md', 'discarded'), gone('b.md', 'Moved')] })), /📄1/, 'a dropped one counts what it proposed');
@@ -193,14 +193,14 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
     const docs = (n) => `https://mehrlander.github.io/web-tools/app/?view=docs&group=matter&matter=${n}`, page = (n) => `https://mehrlander.github.io/web-tools/pages/matter.html#id=${n}`;
 
     let r = cite(beside, up, '1');
-    assert.deepEqual([r.stdout, r.stderr], [`[🦉](${page(1)}) *Renamed today* [📄1](${docs(1)})\n`, ''], 'GitHub over the stale checkout');
+    assert.deepEqual([r.stdout, r.stderr], [`[🦉 *Renamed today*](${page(1)}) [📄1](${docs(1)})\n`, ''], 'GitHub over the stale checkout');
     r = cite(beside, down, '1');
-    assert.equal(r.stdout, `[🦉](${page(1)}) *Title 1* [📄1](${docs(1)}) \`policy\` \`new\`\n`);
+    assert.equal(r.stdout, `[🦉 *Title 1*](${page(1)}) [📄1](${docs(1)}) \`policy\` \`new\`\n`);
     assert.match(r.stderr, /cite: read from .*web-tools-private as of \d{4}-\d\d-\d\dT.*, since GitHub: gh: no token/);
     assert.equal(cite(beside, down, 'aaaa1111-guide').stdout, cite(beside, down, '1').stdout, 'an old id');
-    assert.equal(cite(beside, down, '2').stdout, `[🐢](${page(2)}) *Title 2* [📄1](${page(2)})\n`, 'a closed one, which the Docs view does not list');
+    assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)})\n`, 'a closed one, which the Docs view does not list');
     r = cite(beside, down, '3', '--json');
-    assert.equal(JSON.parse(r.stdout).link, `[🎯](${page(3)}) *Title 3* [📄1](${docs(3)})`);
+    assert.equal(JSON.parse(r.stdout).link, `[🎯 *Title 3*](${page(3)}) [📄1](${docs(3)})`);
     assert.match(r.stderr, /proposition 3 has no animal, so 🎯 stands in/);
 
     const fails = (rx, script, b, ...a) => { const x = cite(script, b, ...a); assert.deepEqual([x.status, x.stdout], [2, '']); assert.match(x.stderr, rx); };
