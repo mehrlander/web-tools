@@ -92,7 +92,6 @@
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
     --color-red-100: oklch(93.6% 0.032 17.717);
-    --color-red-500: oklch(63.7% 0.237 25.331);
     --color-red-600: oklch(57.7% 0.245 27.325);
     --color-red-700: oklch(50.5% 0.213 27.518);
     --color-orange-100: oklch(95.4% 0.038 75.164);
@@ -2556,21 +2555,6 @@
     border-end-end-radius: var(--join-es, var(--radius-field));
   }
   @layer daisyui.l1.l2.l3 {
-    .indicator {
-      position: relative;
-      display: inline-flex;
-      width: max-content;
-    }
-    .indicator :where(.indicator-item) {
-      z-index: 1;
-      position: absolute;
-      white-space: nowrap;
-      top: var(--indicator-t, 0);
-      bottom: var(--indicator-b, auto);
-      left: var(--indicator-s, auto);
-      right: var(--indicator-e, 0);
-      translate: var(--indicator-x, 50%) var(--indicator-y, -50%);
-    }
     .\!table {
       font-size: 0.875rem !important;
       position: relative !important;
@@ -3300,28 +3284,6 @@
     }
     .select:has( > select[disabled]) > select[disabled] {
       cursor: not-allowed;
-    }
-  }
-  @layer daisyui.l1.l2.l3 {
-    .avatar {
-      position: relative;
-      display: inline-flex;
-      vertical-align: middle;
-    }
-    .avatar > div {
-      display: block;
-      aspect-ratio: 1 / 1;
-      overflow: hidden;
-    }
-    .avatar img {
-      height: 100%;
-      width: 100%;
-      object-fit: cover;
-    }
-  }
-  @layer daisyui.l1.l2.l3.l4 {
-    .avatar {
-      align-self: center;
     }
   }
   @layer daisyui.l1.l2.l3 {
@@ -4404,9 +4366,6 @@
   }
   .z-50 {
     z-index: 50;
-  }
-  .z-82 {
-    z-index: 82;
   }
   .z-\[1\] {
     z-index: 1;
@@ -5732,9 +5691,6 @@
   .h-\[clamp\(360px\,52vh\,590px\)\] {
     height: clamp(360px, 52vh, 590px);
   }
-  .h-\[max\(26rem\,calc\(100dvh-18rem\)\)\] {
-    height: max(26rem, calc(100dvh - 18rem));
-  }
   .h-\[min\(20rem\,44vh\)\] {
     height: min(20rem, 44vh);
   }
@@ -5773,9 +5729,6 @@
   }
   .max-h-32 {
     max-height: calc(var(--spacing) * 32);
-  }
-  .max-h-40 {
-    max-height: calc(var(--spacing) * 40);
   }
   .max-h-48 {
     max-height: calc(var(--spacing) * 48);
@@ -12694,14 +12647,6 @@
         background-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
       }
     }
-    .hover\:bg-black\/5:hover {
-      background-color: color-mix(in srgb, #000 5%, transparent);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-black\/5:hover {
-        background-color: color-mix(in oklab, var(--color-black) 5%, transparent);
-      }
-    }
     .hover\:bg-blue-50\/15:hover {
       background-color: color-mix(in srgb, oklch(97% 0.014 254.604) 15%, transparent);
     }
@@ -12732,14 +12677,6 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-error\/10:hover {
         background-color: color-mix(in oklab, var(--color-error) 10%, transparent);
-      }
-    }
-    .hover\:bg-error\/20:hover {
-      background-color: var(--color-error);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-error\/20:hover {
-        background-color: color-mix(in oklab, var(--color-error) 20%, transparent);
       }
     }
     .hover\:bg-primary:hover {
@@ -12795,14 +12732,6 @@
     }
     .hover\:bg-red-100:hover {
       background-color: var(--color-red-100);
-    }
-    .hover\:bg-red-500\/10:hover {
-      background-color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 10%, transparent);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-red-500\/10:hover {
-        background-color: color-mix(in oklab, var(--color-red-500) 10%, transparent);
-      }
     }
     .hover\:bg-sky-100:hover {
       background-color: var(--color-sky-100);

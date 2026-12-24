@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bundleText, stripJsComments, parseLib } from '../build/bundle-text.mjs';
+import { JSDOM } from 'jsdom';
+import { bundleText, stripComments, parseLib, markupComments } from '../build/bundle-text.mjs';
 import { stripModels } from '../build/view-models.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
@@ -16,6 +17,11 @@ const files = readdirSync(lib, { recursive: true }).map(f => String(f).split(pat
 const WT = 'mehrlander/web-tools';
 const { buildKit } = loadKit(repoRoot, 'lib/build.js');
 
+const source = (f) => stripModels(readFileSync(path.join(lib, f), 'utf8').replace(/\r\n/g, '\n'));
+const MARKUP = /<!--[\s\S]*?-->/g;
+// Markup with its comments blanked to their line breaks, as the build leaves it.
+const blanked = (s) => s.replace(MARKUP, m => '\n'.repeat(m.split('\n').length - 1)).replace(/[ \t]+(?=\n)/g, '');
+
 // Every token as its kind, its text and its line.
 function tokens(src) {
   const toks = [];
@@ -23,14 +29,15 @@ function tokens(src) {
   let at = 0, line = 1;
   return toks.map(t => {
     for (; at < t.start; at++) if (src.charCodeAt(at) === 10) line++;
-    return line + ' ' + t.type.label + ' ' + src.slice(t.start, t.end);
+    const text = src.slice(t.start, t.end);
+    return line + ' ' + t.type.label + ' ' + (t.type.label === 'template' ? blanked(text) : text);
   });
 }
 
 test('every lib file keeps each token on its line, and no comment', () => {
   assert.ok(files.length > 200, 'lib/ was read');
   for (const f of files) {
-    const src = stripModels(readFileSync(path.join(lib, f), 'utf8').replace(/\r\n/g, '\n')), out = bundleText(path.join(lib, f));
+    const src = source(f), out = bundleText(path.join(lib, f));
     const a = tokens(src), b = tokens(out);
     const at = a.findIndex((t, i) => t !== b[i]);
     assert.ok(at < 0 && a.length === b.length, `${f}: the token on line ${a[at < 0 ? b.length : at]} changed to ${b[at]}`);
@@ -40,6 +47,63 @@ test('every lib file keeps each token on its line, and no comment', () => {
   }
 });
 
+// What a page would show of some markup: elements with their attributes, and
+// text with its blanks collapsed as a browser does, a comment left out.
+function shown(doc, html) {
+  const box = doc.createElement('template');
+  box.innerHTML = html;
+  let text = '';
+  const out = [], flush = () => { const t = text.replace(/\s+/g, ' '); if (t.trim()) out.push(JSON.stringify(t)); else if (t) out.push('_'); text = ''; };
+  (function walk(parent) {
+    for (const n of parent.childNodes) {
+      if (n.nodeType === 3) text += n.data;
+      if (n.nodeType !== 1) continue;
+      flush();
+      out.push('<' + n.localName + [...n.attributes].map(a => ` ${a.name}=${JSON.stringify(a.value)}`).join('') + '>');
+      walk(n.localName === 'template' ? n.content : n);
+      flush();
+      out.push('</>');
+    }
+  })(box.content);
+  flush();
+  return out;
+}
+
+test('a template that lost its markup comments shows the same page', () => {
+  const doc = new JSDOM('').window.document;
+  const literals = (src) => {
+    const ast = parseLib(src), out = [];
+    (function walk(n) {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (n.type === 'TemplateLiteral') out.push(n.quasis.map(q => src.slice(q.start, q.end)).join('x-hole'));
+      for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end') walk(n[k]);
+    })(ast);
+    return out;
+  };
+  let gone = 0;
+  for (const f of files) {
+    const src = source(f);
+    if (!src.includes('<!--')) continue;
+    gone += markupComments(src, parseLib(src)).length;
+    const a = literals(src), b = literals(bundleText(path.join(lib, f)));
+    assert.equal(a.length, b.length, f);
+    for (const [i, html] of a.entries()) if (html !== b[i]) {
+      const was = shown(doc, html), is = shown(doc, b[i]), at = was.findIndex((x, k) => x !== is[k]);
+      assert.ok(at < 0 && was.length === is.length, `${f}: ${was.slice(Math.max(0, at - 2), at + 2).join(' ')} became ${is.slice(Math.max(0, at - 2), at + 2).join(' ')}`);
+    }
+  }
+  assert.ok(gone > 1000, gone + ' markup comments were cut');
+});
+
+test('a marker the file replaces, and a template that is no markup, keep their comments', () => {
+  const marker = "const t = `<div><!--BAR--><p>x</p><!-- why --></div>`.replace('<!--BAR-->', bar);";
+  assert.equal(stripComments(marker), "const t = `<div><!--BAR--><p>x</p></div>`.replace('<!--BAR-->', bar);");
+  const kept = 'const md = `# Title\n<!-- generated -->\n${body}`;';
+  assert.equal(stripComments(kept), kept);
+  assert.equal(stripComments('const t = `<b>a</b> <!-- c --> <b>b</b>`;'), 'const t = `<b>a</b>  <b>b</b>`;');
+});
+
 test('what looks like a comment and is not one stays', () => {
   const kept = [
     'const a = `<!-- in a template --> // and this`;',
@@ -47,18 +111,18 @@ test('what looks like a comment and is not one stays', () => {
     'const s = `${1 + 1} /* text */ ${`// ${2}`}`;',
     '"use strict";',
   ].join('\n');
-  assert.equal(stripJsComments(kept), kept);
+  assert.equal(stripComments(kept), kept);
 });
 
 test('a comment leaves its line breaks, and a space where it stood between tokens', () => {
-  assert.equal(stripJsComments('let a = 1; // one\n  // two\nlet b;'), 'let a = 1;\n\nlet b;');
-  assert.equal(stripJsComments('return/* x */a'), 'return a');
-  assert.equal(stripJsComments('let a /* x\n y */ = 1'), 'let a\n = 1');
-  assert.equal(stripJsComments('f(`${ /* x */ 1}`)'), 'f(`${   1}`)');
+  assert.equal(stripComments('let a = 1; // one\n  // two\nlet b;'), 'let a = 1;\n\nlet b;');
+  assert.equal(stripComments('return/* x */a'), 'return a');
+  assert.equal(stripComments('let a /* x\n y */ = 1'), 'let a\n = 1');
+  assert.equal(stripComments('f(`${ /* x */ 1}`)'), 'f(`${   1}`)');
 });
 
 test('a file that does not parse stops the build', () => {
-  assert.throws(() => stripJsComments('let = = 1', 'lib/x.js'), /cannot parse lib\/x\.js/);
+  assert.throws(() => stripComments('let = = 1', 'lib/x.js'), /cannot parse lib\/x\.js/);
 });
 
 // A bare build holding `src` as lib/x.js, imported as a page imports it.

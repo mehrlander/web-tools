@@ -27,7 +27,7 @@ node/build/build-app.mjs,"emit dist/app.js, the app's own pre-build: the part of
 node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ as one self-booting offline artifact",node/build,129,npm:build:lib,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
 node/build/build-pages-css.mjs,,node/build,81,npm:build:pages-css,node/build/commit-rules.mjs,yes,no,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,102,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
-node/build/bundle-text.mjs,,node/build,66,imported,node/build/build-app.mjs;node/build/build-lib.mjs;node/test/,no,no,yes
+node/build/bundle-text.mjs,"a lib file's text as the bundles carry it: comments and view-model literals out, every line kept; shared by build-app.mjs and build-lib.mjs",node/build,99,imported,node/build/build-app.mjs;node/build/build-lib.mjs;node/test/,no,no,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,128,imported,node/test/,no,no,yes
 node/build/code-map.mjs,,node/build,298,npm:code-map,node/build/commit-rules.mjs,yes,no,no
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,180,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/build/commit-times.mjs;node/test/,no,yes,yes
