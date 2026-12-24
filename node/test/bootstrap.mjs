@@ -364,3 +364,36 @@ export async function until(read, what, ms = 8000) {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+
+// What a reader can see of a mounted element, for a test that asks whether two
+// states can be told apart: the text of everything not hidden by x-show,
+// `hidden` or the `hidden` class, with each tip and label. Two states that read
+// the same here look the same on the page, whatever the component knows.
+export function readerSees(el) {
+  const out = [];
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(n.tagName)) return;
+    if (n.style?.display === 'none' || n.hidden || n.classList.contains('hidden')) return;
+    for (const a of ['data-title-tip', 'aria-label', 'title', 'placeholder']) {
+      const v = n.getAttribute(a);
+      if (v) out.push('[' + v.replace(/\s+/g, ' ').trim() + ']');
+    }
+    n.childNodes.forEach(walk);
+  };
+  walk(el);
+  return out.join('\n');
+}
+
+// The same once the element has stopped changing: x-show and the lazy parts of
+// a view land some frames after the data does, so a fixed pause would compare
+// one state half drawn with another finished.
+export async function readerSettles(el, { quiet = 200, most = 4000 } = {}) {
+  let was = readerSees(el), since = Date.now();
+  for (const end = since + most; Date.now() < end && Date.now() - since < quiet;) {
+    await new Promise((r) => setTimeout(r, 20));
+    const now = readerSees(el);
+    if (now !== was) { was = now; since = Date.now(); }
+  }
+  return was;
+}
