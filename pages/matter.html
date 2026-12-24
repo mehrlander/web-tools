@@ -87,7 +87,7 @@
       async init() {
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/matter', { model: /* view-model */ {
-          row: "One matter or proposition, the one the page's address names: one question of documentation wording and the edits held for it.",
+          shape: 'record', row: "One matter or proposition, the one the page's address names: one question of documentation wording and the edits held for it.",
           key: 'the proposition number, or the matter id',
           sources: [
             { source: 'mehrlander/web-tools-private:matters/{id}.json', kind: 'file', role: 'base', cache: 'indexedDB:web-tools-matters/blobs' },

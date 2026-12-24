@@ -108,7 +108,7 @@
       async init(){
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/inquiry', { model: /* view-model */ {
-          row: "One inquiry record, the one the page's address names, with its questions, positions, sessions and calls.",
+          shape: 'record', row: "One inquiry record, the one the page's address names, with its questions, positions, sessions and calls.",
           key: 'the record id',
           sources: [
             { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base', note: 'tracker/inquiries/ where the first address is not found' },
@@ -169,6 +169,9 @@
                    onState: (patch) => this.stamp(patch) };
           this.target = opts;
           window.__inquiryTarget = opts;
+          const rec = STORE + ':inquiries/{id}.md', named = '{owner}/{repo}:{path}';
+          if (t.kind !== 'gz') window.ViewDeclarations?.fill?.('page/inquiry', t.kind === 'id'
+            ? { [rec]: STORE + ':inquiries/' + t.id + '.md', [named]: null } : { [rec]: null, [named]: opts.repo + ':' + opts.path });
           this.$nextTick(() => {
             // A fresh element each time: Alpine cannot re-initialise a tree
             // it already owns (session.html's note).
