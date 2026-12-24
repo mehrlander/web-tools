@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11431622,
-   "gz": 3339832,
+   "raw": 11432250,
+   "gz": 3340032,
    "files": 276,
-   "cached": 11382121,
+   "cached": 11382749,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12670126,
-   "gz": 3732439,
+   "raw": 12670754,
+   "gz": 3732622,
    "files": 317,
-   "cached": 12619875,
+   "cached": 12620503,
    "label": "The whole library's pre-build"
   }
  ],
@@ -2167,17 +2167,17 @@
    "path": "lib/alpineComponents/map-lifetimes.js",
    "layer": "component",
    "family": "alpineComponents/map-lifetimes",
-   "lines": 406,
-   "bytes": 28407,
+   "lines": 407,
+   "bytes": 28546,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 29429,
-     "gz": 7873
+     "raw": 29571,
+     "gz": 7918
     },
     "lib": {
-     "raw": 29429,
-     "gz": 7873
+     "raw": 29571,
+     "gz": 7918
     }
    },
    "reads": [
@@ -2302,17 +2302,17 @@
    "path": "lib/alpineComponents/map-registries.js",
    "layer": "component",
    "family": "alpineComponents/map-registries",
-   "lines": 1468,
-   "bytes": 105413,
+   "lines": 1471,
+   "bytes": 105681,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 108355,
-     "gz": 28649
+     "raw": 108626,
+     "gz": 28733
     },
     "lib": {
-     "raw": 108355,
-     "gz": 28649
+     "raw": 108626,
+     "gz": 28733
     }
    },
    "reads": [
@@ -3931,17 +3931,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 583,
-   "bytes": 37326,
+   "lines": 586,
+   "bytes": 37538,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 38149,
-     "gz": 12177
+     "raw": 38364,
+     "gz": 12261
     },
     "lib": {
-     "raw": 38149,
-     "gz": 12177
+     "raw": 38364,
+     "gz": 12261
     }
    }
   },
@@ -7270,6 +7270,15 @@
    "bytes": 3313,
    "tests": 0,
    "invocation": "ci:workflow_dispatch+pull_request"
+  },
+  {
+   "path": ".github/workflows/map-openers.yml",
+   "layer": "script",
+   "family": "scripts:.github/workflows",
+   "lines": 58,
+   "bytes": 1630,
+   "tests": 0,
+   "invocation": "ci:pull_request+workflow_dispatch"
   },
   {
    "path": ".github/workflows/net-wait.yml",
@@ -10795,6 +10804,7 @@
     ".github/workflows/desktop.yml",
     ".github/workflows/doc-route.yml",
     ".github/workflows/errand-browser.yml",
+    ".github/workflows/map-openers.yml",
     ".github/workflows/net-wait.yml",
     ".github/workflows/page-measures.yml",
     ".github/workflows/progress-digest.yml",
@@ -17865,8 +17875,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11271833,
-    "gz": 3451439,
+    "raw": 11272461,
+    "gz": 3451652,
     "files": 272
    }
   },
@@ -18070,8 +18080,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4950529,
-    "gz": 1533183,
+    "raw": 4951157,
+    "gz": 1533396,
     "files": 122
    }
   },
@@ -18082,8 +18092,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 229462,
-    "gz": 74656,
+    "raw": 229677,
+    "gz": 74740,
     "files": 6
    }
   },
