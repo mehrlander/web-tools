@@ -355,19 +355,22 @@ test('a passage taken before the notes\' file is in puts the focus in the footho
 });
 
 test('a tap whose file could not be read says so', async () => {
-  const { host, d, gone } = await mount(), said = [], was = Alpine.store('toast');
+  const { host, d, gone } = await mount(), note = host.querySelector('[data-fab-door-note]');
   try {
-    Alpine.store('toast', (...a) => { said.push(a[1]); });
     refuse = p => /fab-(ring|notes|text)\.js$/.test(p);
-    await d.openRadial(); await d.openNotes();
-    assert.equal(said.length, 2);
-    assert.match(said[0], /could not be loaded/);
+    assert.equal(note.style.display, 'none');
+    await d.openRadial(); await tick(2);
+    assert.match(note.textContent, /could not be loaded/);
+    await until(() => note.style.display !== 'none', 'the line over the launcher');
+    d.doorNote = ''; await d.openNotes();
+    assert.match(d.doorNote, /could not be loaded/);
+    d.doorNote = '';
     d.openDrawer(); await until(() => d.kitIn.drawer, 'the sidebar');
     d.setTab('text'); await until(() => d.kitError.text, 'the Text tab\'s error');
     const line = host.querySelector('[data-fab-pane-wait]');
     await until(() => line.style.display !== 'none' && /could not be loaded/.test(line.textContent), 'the line in the Text tab');
-    assert.equal(said.length, 2, 'the tab says it in its own place');
-  } finally { refuse = () => false; Alpine.store('toast', was); d.close(); await gone(); }
+    assert.equal(d.doorNote, '', 'the tab says it in its own place');
+  } finally { refuse = () => false; d.close(); await gone(); }
 });
 
 test('a kit here before its launcher is told once that it joined', async () => {
