@@ -143,3 +143,50 @@ test('without a token the Questions page says so and reads nothing', async () =>
     assert.match(host.querySelector('[data-fab-questions]').textContent, /Save a GitHub token to read the questions: they are in a private repository\./);
   } finally { host.remove(); }
 });
+
+test('a restated question leads its row, over the owner\'s words in the panel-tip', async () => {
+  const { host, d } = await mount();
+  try {
+    const RESTATED = 'Do you see the naming work Gemini says it added to main?';
+    const items = [
+      { id: 'q-see', text: 'Do you see?', cue: 'Do you see?', restated: RESTATED, session: 'aaaaaaaa', created_at: ago(5), hits: [turn('aaaaaaaa', 'r1')] },
+      { id: 'q-bare', text: 'Can you see? Is it on?', cue: 'Can you see?', session: 'bbbbbbbb', created_at: ago(6), hits: [turn('bbbbbbbb', 'r2')] },
+      // questions.py writes "" where the conversation does not settle what is meant.
+      { id: 'q-unsettled', text: 'Is that right?', cue: 'Is that right?', restated: '', session: 'cccccccc', created_at: ago(7), hits: [turn('cccccccc', 'r3')] },
+    ];
+    d._savedToken = () => 'token';
+    window.GH = window.GH || function GH(o) { Object.assign(this, o); };
+    d._age = () => '5m';
+    d._findSeats = async () => ({});
+    window.Lists.read = async () => ({ header: {}, items });
+    window.RepoSessionsCache.readSlimTopics = async () => ({ doc: { sessions: {} } });
+    d.openFloor('questions');
+    await tick(3); await new Promise(r => setTimeout(r, 30));
+    const page = host.querySelector('[data-fab-floor-list="questions"]');
+    const link = (id) => page.querySelector(`[data-fab-question="${id}"] [data-fab-question-link]`);
+    assert.equal(link('q-see').textContent, RESTATED);
+    assert.equal(link('q-see').getAttribute('aria-label'), RESTATED);
+    assert.equal(link('q-see').getAttribute('href'), turn('aaaaaaaa', 'r1').url, 'still linking to its turn');
+    assert.match(link('q-see').className, /line-clamp-3/);
+    for (const [id, cue, text] of [['q-bare', 'Can you see?', 'Can you see? Is it on?'], ['q-unsettled', 'Is that right?', 'Is that right?']]) {
+      assert.equal(link(id).textContent, cue, id + ' shows its cue');
+      assert.equal(link(id).getAttribute('aria-label'), text);
+      assert.match(link(id).className, /truncate/, id + ' keeps its one line');
+    }
+
+    const open = async (id) => {
+      page.querySelector(`[data-fab-question="${id}"] [data-fab-question-session]`).click();
+      await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+      const tip = window.document.querySelector('[data-fab-find-tip]');
+      const restated = tip.querySelector('[data-part="restated"]');
+      return { restated: restated.style.display === 'none' ? null : restated.textContent, ask: tip.querySelector('[data-part="ask"]').textContent };
+    };
+    const see = await open('q-see');
+    assert.equal(see.restated, RESTATED);
+    assert.match(see.ask, /“Do you see\?”/, "the owner's words, one tap from the row");
+    d.findTipShut(); await tick(2);
+    const bare = await open('q-bare');
+    assert.equal(bare.restated, null, 'no restated line where the item has none');
+    assert.match(bare.ask, /“Can you see\? Is it on\?”/);
+  } finally { host.remove(); }
+});
