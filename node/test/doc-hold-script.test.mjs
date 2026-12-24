@@ -71,7 +71,13 @@ function sandbox() {
     const rec = run(repo, ['review', draftPath, filePath, reportPath]);
     assert.equal(rec.status, 0, rec.stderr || rec.stdout);
   };
-  return { box, owner, store, storeDir, repo, run, passReport, done: () => rmSync(box, { recursive: true, force: true }) };
+  // A decision line as the Docs view writes it, committed to the store's main.
+  const ownerDecides = (rid, row) => {
+    git(store, 'pull', '--rebase', '-q', 'origin', 'main');
+    writeFileSync(join(store, `doc-releases/${rid}.decisions.jsonl`), JSON.stringify(row) + '\n');
+    git(store, 'add', '-A'); git(store, 'commit', '-qm', 'owner decision'); git(store, 'push', '-q', 'origin', 'main');
+  };
+  return { box, owner, store, storeDir, repo, run, passReport, ownerDecides, done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
 // Every hold names a matter; these tests start one each time.
@@ -206,6 +212,10 @@ test('draft --new holds full file content without base edits and apply recreates
     assert.equal(s.run(s.repo, ['hold', draftPath, '--store', s.storeDir, ...M]).status, 0);
 
     rmSync(fresh);
+    const early = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
+    assert.equal(early.status, 1);
+    assert.match(early.stderr, /has no decision to apply/);
+    s.ownerDecides('11223344-brand-new', { at: '2026-12-12T11:00:00Z', answer: 'approved', decisions: [] });
     const ap = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
     assert.equal(ap.status, 0, ap.stderr);
     assert.match(ap.stdout, /Applied new document docs\/brand-new\.md/);
@@ -482,6 +492,73 @@ q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_lin
   assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
 });
 
+test('apply lands only what was decided: a grant binds its delegate, an open edit waits, and the owner can be quoted', () => {
+  const s = sandbox();
+  try {
+    const guide = join(s.repo, 'docs/guide.md'), base = readFileSync(guide, 'utf8');
+    const at = (args) => s.run(s.repo, [...args, '--store', s.storeDir]);
+    const reset = () => git(s.repo, 'checkout', '--', 'docs/guide.md');
+    const hold = (session, slug, text) => {
+      writeFileSync(guide, text);
+      const d = join(s.box, slug + '.json');
+      assert.equal(s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug, '--summary', slug, '-o', d]).status, 0);
+      s.passReport(d, guide);
+      const n = JSON.parse(readFileSync(d, 'utf8')).edits.length;
+      for (let i = 1; i <= n; i++) assert.equal(s.run(s.repo, ['why', d, String(i), 'Said plainly.']).status, 0);
+      reset();
+      const h = at(['hold', d, ...M]);
+      assert.equal(h.status, 0, h.stderr);
+      return `${session}-${slug}`;
+    };
+    const both = '# Guide\n\nPlain first.\n\nPlain second.\n';
+    const rid = hold('aaaa1111', 'guide-grant', both);
+    const apply = (...more) => { reset(); return at(['apply', rid, '--repo-dir', s.repo, ...more]); };
+
+    assert.match(apply().stderr, /has no decision to apply/);
+    assert.match(apply('--all-edits').stderr, /has no decision to apply/, 'the old flag approves nothing');
+    assert.match(apply('--owner-words', 'Fine.').stderr, /--said names where and when/);
+    const quoted = apply('--owner-words', 'Ship "both"', '--said', 'chat, 01:00Z');
+    assert.equal(quoted.status, 0, quoted.stderr);
+    assert.match(quoted.stdout, /Doc-change-approved: "Ship 'both' \(chat, 01:00Z\)" -> docs\/guide\.md/);
+    assert.equal(readFileSync(guide, 'utf8'), both);
+
+    // The owner confirms one edit and leaves the other: only the first lands.
+    s.ownerDecides(rid, { at: '2026-12-12T10:00:00Z', answer: '1 confirmed, 1 open', by: 'owner', decisions: [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'open' }] });
+    const part = apply();
+    assert.equal(part.status, 0, part.stderr);
+    assert.match(part.stderr, /edit\(s\) 2 undecided and not applied/);
+    assert.match(part.stdout, /approved aaaa1111-guide-grant in the Docs view 2026-12-12T10:00:00Z/);
+    assert.equal(readFileSync(guide, 'utf8'), base.replace(/^(# Guide\n\n)[^\n]+/, '$1Plain first.'));
+
+    // A grant.
+    const mk = (...more) => at(['grant', '--to', 'gemini:g1', '--ids', rid, '--words', 'Release the "guide" edit', '--said', 'chat', ...more]).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    const decide = (gid, act, by, ...more) => at(['decide', rid, act, '--grant', gid, '--by', by, ...more]);
+    assert.match(at(['grant', '--to', 'gemini:g1', '--ids', 'nope-missing', '--words', 'w', '--said', 's']).stderr, /no hold nope-missing/);
+    const g1 = mk('--allow', 'released');
+    assert.deepEqual(JSON.parse(at(['grant', 'show', g1]).stdout).holds, [rid]);
+    assert.match(decide(g1, 'released', 'codex:c1').stderr, /is to gemini:g1, not codex:c1/);
+    assert.match(decide(g1, 'discarded', 'gemini:g1', '--note', 'x').stderr, /allows released, not discarded/);
+    assert.match(decide('g-000000-000000', 'released', 'gemini:g1').stderr, /no such grant/);
+    assert.match(decide(mk('--hours', '-1'), 'released', 'gemini:g1').stderr, /expired/);
+    assert.equal(decide(g1, 'released', 'gemini:g1').status, 0);
+    const ap = apply();
+    assert.equal(ap.status, 0, ap.stderr);
+    assert.match(ap.stdout, new RegExp(`Doc-change-approved: "'Release the 'guide' edit' \\(chat\\); grant ${g1}, released by gemini:g1 `));
+    assert.equal(readFileSync(guide, 'utf8'), both);
+
+    // Revoking ends decisions already made under it; a discard needs a reason and does not apply.
+    assert.match(at(['grant', 'revoke', g1]).stderr, /--by AGENT/);
+    assert.equal(at(['grant', 'revoke', g1, '--by', 'claude:w']).status, 0);
+    assert.match(apply().stderr, /was revoked/);
+    const g2 = mk();
+    assert.match(decide(g2, 'discarded', 'gemini:g1').stderr, /needs --note/);
+    assert.equal(decide(g2, 'discarded', 'gemini:g1', '--note', 'duplicate').status, 0);
+    assert.match(apply().stderr, /was discarded under grant/);
+    assert.equal(at(['close', rid, 'discarded', 'duplicate', '--by', 'gemini:g1']).status, 0);
+    assert.match(decide(g2, 'released', 'gemini:g1').stderr, /is closed, not held/);
+  } finally { s.done(); }
+});
+
 test('two holds stand on one document when their edits touch different text, and each applies after the other', () => {
   const s = sandbox();
   try {
@@ -506,7 +583,7 @@ test('two holds stand on one document when their edits touch different text, and
     assert.match(three.stderr, /aaaa0001-first-para \(edit 1 here, 1 there\) already holds .*--replaces aaaa0001-first-para,/);
     assert.doesNotMatch(three.stderr, /bbbb0002/);
     for (const id of ['bbbb0002-second-para', 'aaaa0001-first-para']) {
-      const ap = s.run(s.repo, ['apply', id, '--all-edits', '--repo-dir', s.repo, '--store', s.storeDir]);
+      const ap = s.run(s.repo, ['apply', id, '--owner-words', 'Fine.', '--said', 'chat', '--repo-dir', s.repo, '--store', s.storeDir]);
       assert.equal(ap.status, 0, ap.stderr);
     }
     const now = readFileSync(guide, 'utf8');
