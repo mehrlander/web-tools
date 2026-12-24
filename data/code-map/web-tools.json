@@ -2283,7 +2283,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 1418,
-   "bytes": 86534,
+   "bytes": 86520,
    "tests": 32,
    "bundle": {
     "app": {
