@@ -1647,3 +1647,15 @@ test('a toss address names one page by #gh= and by the #data= the renderer rewri
   w.Look.start([{at:at('gh','o/r@main:docs/b.md'),say:'There'}],{link:false});await wait(30);
   assert.ok(card(w).querySelector('[data-go-page]'));
 });
+
+test('a tap step follows a click an ancestor received inside the control, and no other click there',async()=>{
+  const w=realm('<div id="wrap"><button data-at="go">Go</button></div><p data-at="after">After</p>');await loaded(w);
+  const go=w.document.querySelector('[data-at="go"]'),wrap=w.document.getElementById('wrap');
+  go.getBoundingClientRect=()=>({left:10,right:50,top:10,bottom:50,width:40,height:40,x:10,y:10});
+  w.Look.start([{at:'go',tap:true,say:'tap it'},{at:'after',say:'and here'}]);await wait(30);
+  const click=(x,y,detail=1)=>wrap.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:x,clientY:y,detail}));
+  const next=()=>card(w).querySelector('[aria-label="Next"]');
+  click(90,20);await wait(30);assert.equal(next(),null,'beside the control');
+  click(20,20,0);await wait(30);assert.equal(next(),null,'a click by script or key on the ancestor');
+  click(20,20);await wait(250);assert.ok(next(),'inside the control');
+});
