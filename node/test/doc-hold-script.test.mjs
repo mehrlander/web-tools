@@ -128,7 +128,7 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     s.passReport(draft2, guide);
     const dup = s.run(s.repo, ['hold', draft2, '--store', s.storeDir, ...M]);
     assert.equal(dup.status, 1);
-    assert.match(dup.stderr, /abcd1234-guide-wording already holds acme\/widget:docs\/guide\.md/);
+    assert.match(dup.stderr, /abcd1234-guide-wording \(edit 1 here, 1 there; edit 2 here, 2 there\) already holds acme\/widget:docs\/guide\.md/);
 
     const h2 = s.run(s.repo, ['hold', draft2, '--replaces', 'abcd1234-guide-wording', '--store', s.storeDir, ...M]);
     assert.equal(h2.status, 0, h2.stderr);
@@ -480,4 +480,56 @@ q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_lin
   const [py, got] = JSON.parse(out.stdout);
   assert.deepEqual(py, names, 'doc-hold.py and public-github-links.test.mjs name the same public repositories');
   assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
+});
+
+test('two holds stand on one document when their edits touch different text, and each applies after the other', () => {
+  const s = sandbox();
+  try {
+    const guide = join(s.repo, 'docs/guide.md'), base = readFileSync(guide, 'utf8');
+    const hold = (session, slug, text, ...more) => {
+      writeFileSync(guide, text);
+      const draft = join(s.box, slug + '.json');
+      assert.equal(s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug, '--summary', slug, '-o', draft]).status, 0);
+      s.passReport(draft, guide);
+      git(s.repo, 'checkout', '--', 'docs/guide.md');
+      return s.run(s.repo, ['hold', draft, '--store', s.storeDir, ...M, ...more]);
+    };
+    const paras = base.split('\n\n').map((x) => x.trim());
+    const swap = (k, t) => paras.map((x, i) => (i === k ? t : x)).join('\n\n') + '\n';
+    const one = hold('aaaa0001', 'first-para', swap(1, 'A plain first sentence.'));
+    assert.equal(one.status, 0, one.stderr);
+    const two = hold('bbbb0002', 'second-para', swap(2, 'A plain second sentence.'));
+    assert.equal(two.status, 0, two.stderr);
+    assert.match(two.stderr, /also held on docs\/guide\.md, on other text: aaaa0001-first-para/);
+    const three = hold('cccc0003', 'first-again', swap(1, 'Another first sentence.'));
+    assert.equal(three.status, 1);
+    assert.match(three.stderr, /aaaa0001-first-para \(edit 1 here, 1 there\) already holds .*--replaces aaaa0001-first-para,/);
+    assert.doesNotMatch(three.stderr, /bbbb0002/);
+    for (const id of ['bbbb0002-second-para', 'aaaa0001-first-para']) {
+      const ap = s.run(s.repo, ['apply', id, '--all-edits', '--repo-dir', s.repo, '--store', s.storeDir]);
+      assert.equal(ap.status, 0, ap.stderr);
+    }
+    const now = readFileSync(guide, 'utf8');
+    assert.match(now, /A plain first sentence\./);
+    assert.match(now, /A plain second sentence\./);
+  } finally { s.done(); }
+});
+
+test('touching: shared lines and contained lines touch; rules, short scraps and other entries do not', () => {
+  const E = (...from) => ({ edits: from.map((x) => ({ from: x, to: 'z' })) });
+  const L = (...item) => ({ file: 'o/r:lists/x.json', edits: item.map((x) => ({ item: x, from: { text: 'a' }, to: { text: 'b' } })) });
+  const asks = {
+    apart: [E('One line of text.'), E('Another line of text.')],
+    line: [E('Intro.', 'Shared line here.\nMore.'), E('Shared line here.')],
+    inside: [E('- **Lead:** the rule is stated here.'), E('the rule is stated here')],
+    scraps: [E('One.\n\n---\n\n```'), E('Two.\n\n---\n\n```')],
+    fresh: [{ new: true, content: 'x' }, E('One line of text.')],
+    entries: [L('a', 'b'), L('c')],
+    entry: [L('a', 'b'), L('b')],
+  };
+  const out = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
+s=importlib.util.spec_from_file_location('dh',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+print(json.dumps({k:m.touching(*v) for k,v in json.load(sys.stdin).items()}))`, SCRIPT], { encoding: 'utf8', input: JSON.stringify(asks) });
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(JSON.parse(out.stdout), { apart: [], line: [[2, 1]], inside: [[1, 1]], scraps: [], fresh: [[0, 0]], entries: [], entry: [[2, 1]] });
 });
