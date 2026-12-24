@@ -7493,8 +7493,8 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 923,
-   "bytes": 52243,
+   "lines": 954,
+   "bytes": 53657,
    "tests": 10,
    "invocation": "imported"
   },

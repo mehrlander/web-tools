@@ -4,7 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import childProcess, { execFileSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn, REPO } from '../render/cdn.mjs';
 
@@ -47,4 +48,34 @@ test('a branch tip, a compare, and a miss', () => {
     const miss = ask('branches/no-such-branch-' + Date.now());
     assert.equal(miss.status, 404);
   } finally { delete process.env.SHOT_GIT_API; }
+});
+
+test('a file read starts one git process, a repeat starts none, and both carry git\'s bytes', () => {
+  process.env.SHOT_GIT_API = '1';
+  const real = childProcess.spawnSync, started = [];
+  childProcess.spawnSync = (file, args, ...rest) => { started.push(args[2]); return real(file, args, ...rest); };
+  syncBuiltinESMExports();
+  try {
+    const paths = ['lib/kits/findings.js', 'docs/loader.md', 'package.json'].filter(p => git('ls-tree', 'HEAD', p));
+    const image = git('ls-files', '*.png', '*.ico', '*.woff2').split('\n')[0];
+    if (image) paths.push(image);
+    assert.ok(paths.length >= 2);
+    ask(`contents/README.md?ref=${head}`);                  // looks the ref up
+    for (const p of paths) {
+      started.length = 0;
+      const first = body(ask(`contents/${p}?ref=${head}`));
+      assert.deepEqual(started, ['cat-file'], p);
+      const again = body(ask(`contents/${p}?ref=${head}`));
+      assert.equal(started.length, 1, 'the second read is served from memory');
+      assert.deepEqual(again, first);
+      assert.equal(first.sha, git('rev-parse', `HEAD:${p}`));
+      const bytes = execFileSync('git', ['-C', repoRoot, 'show', `HEAD:${p}`], { maxBuffer: 64 << 20 });
+      assert.ok(Buffer.from(first.content, 'base64').equals(bytes), p);
+      assert.equal(first.size, bytes.length);
+    }
+    assert.equal(ask(`contents/no-such-file-${Date.now()}?ref=${head}`).status, 404);
+  } finally {
+    childProcess.spawnSync = real; syncBuiltinESMExports();
+    delete process.env.SHOT_GIT_API;
+  }
 });
