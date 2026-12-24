@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11461072,
-   "gz": 3348527,
+   "raw": 11462317,
+   "gz": 3348843,
    "files": 276,
-   "cached": 11411571,
+   "cached": 11412816,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12699576,
-   "gz": 3741347,
+   "raw": 12700821,
+   "gz": 3741653,
    "files": 317,
-   "cached": 12649325,
+   "cached": 12650570,
    "label": "The whole library's pre-build"
   }
  ],
@@ -267,8 +267,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4792441,
-    "gz": 1559409,
+    "raw": 4793686,
+    "gz": 1559712,
     "files": 137
    }
   },
@@ -449,8 +449,8 @@
    "tests": 117,
    "boot": "loader",
    "reach": {
-    "raw": 4740137,
-    "gz": 1542417,
+    "raw": 4741382,
+    "gz": 1542720,
     "files": 132
    }
   },
@@ -952,8 +952,8 @@
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5760233,
-    "gz": 1866944,
+    "raw": 5761478,
+    "gz": 1867247,
     "files": 153
    },
    "routes": [
@@ -1627,17 +1627,17 @@
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 474,
-   "bytes": 37278,
+   "lines": 475,
+   "bytes": 37706,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 38293,
-     "gz": 10590
+     "raw": 38729,
+     "gz": 10680
     },
     "lib": {
-     "raw": 38293,
-     "gz": 10590
+     "raw": 38729,
+     "gz": 10680
     }
    }
   },
@@ -3049,7 +3049,7 @@
    "family": "alpineComponents/tools",
    "lines": 411,
    "bytes": 26245,
-   "tests": 96,
+   "tests": 97,
    "bundle": {
     "app": {
      "raw": 25989,
@@ -5293,22 +5293,23 @@
    "path": "lib/kits/matter-docket.js",
    "layer": "kit",
    "family": "alpineComponents/floor-matters",
-   "lines": 184,
-   "bytes": 10522,
+   "lines": 193,
+   "bytes": 11309,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 10748,
-     "gz": 3941
+     "raw": 11544,
+     "gz": 4147
     },
     "lib": {
-     "raw": 10748,
-     "gz": 3941
+     "raw": 11544,
+     "gz": 4147
     }
    },
    "reads": [
     "docs/CONVERSATION.md",
     "docs/QUALIFIED-WRITING.md",
+    "docs/doc-versions.csv",
     "programs/words/research/2026-12-18-matter-docket.csv",
     "skills/default/SKILL.md",
     "skills/documentation/SKILL.md"
@@ -5953,16 +5954,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 500,
-   "bytes": 29042,
+   "bytes": 29055,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29682,
-     "gz": 10338
+     "raw": 29695,
+     "gz": 10345
     },
     "lib": {
-     "raw": 29682,
-     "gz": 10338
+     "raw": 29695,
+     "gz": 10345
     }
    }
   },
@@ -7329,9 +7330,9 @@
    "path": ".github/workflows/test.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 269,
-   "bytes": 13850,
-   "tests": 4,
+   "lines": 278,
+   "bytes": 14257,
+   "tests": 5,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -7497,6 +7498,15 @@
    "invocation": "npm:diagram-shots"
   },
   {
+   "path": "node/build/doc-versions.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 47,
+   "bytes": 2292,
+   "tests": 1,
+   "invocation": "npm:doc-versions"
+  },
+  {
    "path": "node/build/docs-reach.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -7619,7 +7629,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 47,
+   "tests": 48,
    "invocation": "imported"
   },
   {
@@ -7781,7 +7791,7 @@
    "family": "scripts:node",
    "lines": 167,
    "bytes": 8403,
-   "tests": 3,
+   "tests": 4,
    "invocation": "imported"
   },
   {
@@ -8105,7 +8115,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 298,
+   "tests": 299,
    "invocation": "imported"
   },
   {
@@ -10878,6 +10888,7 @@
     "node/build/components-index.mjs",
     "node/build/console-suite.mjs",
     "node/build/diagram-shots.mjs",
+    "node/build/doc-versions.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
     "node/build/floor-anatomy.mjs",
@@ -16517,6 +16528,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/doc-versions.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/docs-reach.mjs",
    "kind": "calls"
   },
@@ -16688,6 +16704,16 @@
   {
    "from": "node/build/diagram-shots.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/doc-versions.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/doc-versions.mjs",
+   "to": "node/repo-root.mjs",
    "kind": "calls"
   },
   {
@@ -17920,8 +17946,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11301283,
-    "gz": 3460672,
+    "raw": 11302528,
+    "gz": 3460975,
     "files": 272
    }
   },
