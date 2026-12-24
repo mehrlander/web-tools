@@ -12,6 +12,7 @@ dist/*
 !dist/app.css
 !dist/app-css.json
 !dist/pages.css
+!dist/view-models.json
 package-lock.json
 
 # bake-page scratch (skills/bake-page/scripts/bake.js cleans these up; belt and braces)
