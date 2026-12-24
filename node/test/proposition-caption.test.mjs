@@ -82,10 +82,10 @@ test('the tags: policy, new and fix from the categories, cut and bulk from the n
   assert.deepEqual(tags([], net(1), { ...net(-CUT, 'b.md'), status: 'closed', closed: shut('Moved') }), [], 'a document moved away does not count');
 });
 
-test('the caption: the animal links, the title is italic with its marks escaped, documents are counted once', () => {
+test('the caption: the animal and the italic title link, its marks escaped, documents are counted once', () => {
   const cap = (p) => py('P.caption(x, "U", "D", "M")', p);
-  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉](U) *Name `a_b` and a\\*b \\[x\\]* [📄1](D) `policy` `new`');
-  assert.equal(cap(prop(3, { documents: [] })), '[M](U) *Title 3* [📄0](D)');
+  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉 *Name `a_b` and a\\*b \\[x\\]*](U) [📄1](D) `policy` `new`');
+  assert.equal(cap(prop(3, { documents: [] })), '[M *Title 3*](U) [📄0](D)');
   const gone = (f, how) => ({ ...doc(f, ED), status: 'closed', closed: shut(how) });
   assert.match(cap(prop(3, { documents: [doc('a.md', ED), doc('b.md', ED), gone('c.md', 'Replaced')] })), /📄2/);
   assert.match(cap(prop(3, { status: 'dropped', closed: shut('dropped'), documents: [gone('a.md', 'discarded'), gone('b.md', 'Moved')] })), /📄1/, 'a dropped one counts what it proposed');
