@@ -223,13 +223,13 @@ def net_words(p):
 
 
 def tags(p):
-    """The words that say what kind of change it is, in order: `policy` where
+    """The words that say what kind of change it is, in order: `rule` where
     a category is prescriptive, `new` and `fix` for the actions new and
     correct, then `cut` or `bulk` by its net words."""
     axes = {k.split("-")[0] for k in p.get("pairs") or []}
     acts = {k.split("-")[1] for k in p.get("pairs") or []}
     net = net_words(p)
-    return [t for t, on in (("policy", "prescriptive" in axes), ("new", "new" in acts), ("fix", "correct" in acts),
+    return [t for t, on in (("rule", "prescriptive" in axes), ("new", "new" in acts), ("fix", "correct" in acts),
                             ("cut", net <= -CUT_WORDS), ("bulk", net >= BULK_WORDS)) if on]
 
 

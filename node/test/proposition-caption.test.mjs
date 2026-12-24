@@ -71,8 +71,8 @@ test('the tags: policy, new and fix from the categories, cut and bulk from the n
   const tags = (pairs, ...docs) => py('P.tags(x)', prop(1, { pairs, documents: docs }));
   assert.deepEqual(tags([], doc('a.md', ED)), []);
   assert.deepEqual(tags(['descriptive-clarify'], doc('a.md', ED)), []);
-  assert.deepEqual(tags(['prescriptive-clarify'], doc('a.md', ED)), ['policy']);
-  assert.deepEqual(tags(['descriptive-correct', 'prescriptive-new'], doc('a.md', ED)), ['policy', 'new', 'fix'], 'in one order whatever the record\'s');
+  assert.deepEqual(tags(['prescriptive-clarify'], doc('a.md', ED)), ['rule']);
+  assert.deepEqual(tags(['descriptive-correct', 'prescriptive-new'], doc('a.md', ED)), ['rule', 'new', 'fix'], 'in one order whatever the record\'s');
   const net = (n, f = 'a.md') => doc(f, [n < 0 ? { from: words(-n + 1), to: 'word' } : { from: 'word', to: words(n + 1) }]);
   assert.deepEqual([tags([], net(1 - CUT)), tags([], net(-CUT)), tags([], net(BULK - 1)), tags([], net(BULK))], [[], ['cut'], [], ['bulk']]);
   assert.deepEqual(tags([], net(-CUT + 5), net(-5, 'b.md')), ['cut'], 'summed over the documents');
@@ -84,7 +84,7 @@ test('the tags: policy, new and fix from the categories, cut and bulk from the n
 
 test('the caption: the animal and the italic title link, its marks escaped, documents are counted once', () => {
   const cap = (p) => py('P.caption(x, "U", "D", "M")', p);
-  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉 *Name `a_b` and a\\*b \\[x\\]*](U) [📄1](D) `policy` `new`');
+  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉 *Name `a_b` and a\\*b \\[x\\]*](U) [📄1](D) `rule` `new`');
   assert.equal(cap(prop(3, { documents: [] })), '[M *Title 3*](U) [📄0](D)');
   const gone = (f, how) => ({ ...doc(f, ED), status: 'closed', closed: shut(how) });
   assert.match(cap(prop(3, { documents: [doc('a.md', ED), doc('b.md', ED), gone('c.md', 'Replaced')] })), /📄2/);
@@ -195,7 +195,7 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
     let r = cite(beside, up, '1');
     assert.deepEqual([r.stdout, r.stderr], [`[🦉 *Renamed today*](${page(1)}) [📄1](${docs(1)})\n`, ''], 'GitHub over the stale checkout');
     r = cite(beside, down, '1');
-    assert.equal(r.stdout, `[🦉 *Title 1*](${page(1)}) [📄1](${docs(1)}) \`policy\` \`new\`\n`);
+    assert.equal(r.stdout, `[🦉 *Title 1*](${page(1)}) [📄1](${docs(1)}) \`rule\` \`new\`\n`);
     assert.match(r.stderr, /cite: read from .*web-tools-private as of \d{4}-\d\d-\d\dT.*, since GitHub: gh: no token/);
     assert.equal(cite(beside, down, 'aaaa1111-guide').stdout, cite(beside, down, '1').stdout, 'an old id');
     assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)})\n`, 'a closed one, which the Props view does not list');
