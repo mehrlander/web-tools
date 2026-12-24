@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11467119,
-   "gz": 3351636,
+   "raw": 11467305,
+   "gz": 3351719,
    "files": 281,
-   "cached": 11417323,
+   "cached": 11417509,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12705623,
-   "gz": 3744360,
+   "raw": 12705809,
+   "gz": 3744441,
    "files": 322,
-   "cached": 12655077,
+   "cached": 12655263,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1586,16 +1586,16 @@
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
    "lines": 262,
-   "bytes": 16285,
+   "bytes": 16304,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 16821,
-     "gz": 5765
+     "raw": 16840,
+     "gz": 5778
     },
     "lib": {
-     "raw": 16821,
-     "gz": 5765
+     "raw": 16840,
+     "gz": 5778
     }
    },
    "reads": [
@@ -4024,17 +4024,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 586,
-   "bytes": 37538,
+   "lines": 588,
+   "bytes": 37703,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 38364,
-     "gz": 12261
+     "raw": 38531,
+     "gz": 12331
     },
     "lib": {
-     "raw": 38364,
-     "gz": 12261
+     "raw": 38531,
+     "gz": 12331
     }
    }
   },
@@ -18155,8 +18155,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11302800,
-    "gz": 3468350,
+    "raw": 11302986,
+    "gz": 3468433,
     "files": 277
    }
   },
@@ -18360,8 +18360,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4977230,
-    "gz": 1546427,
+    "raw": 4977416,
+    "gz": 1546510,
     "files": 127
    }
   },
@@ -18372,8 +18372,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 229677,
-    "gz": 74740,
+    "raw": 229844,
+    "gz": 74810,
     "files": 6
    }
   },
