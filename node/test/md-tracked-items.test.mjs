@@ -133,6 +133,7 @@ test('what no card shows goes back to GitHub\'s text: a re-wrap, a doubled space
   const moved = BASE.replace('- **Register.** Terse and dry.\n', '- **Register.** Terse and dry.\n\nA new paragraph.\n');
   assert.equal(R(BASE, moved, { items: true }), moved, 'an added paragraph keeps its blank line');
   assert.equal(R(BASE, BASE, { items: true }), BASE);
+  assert.equal(R(BASE, BASE + '\n\n', { items: true }), BASE, 'blank lines added at the end go back too');
 });
 
 test('blank lines added above the first block go back too, when that block is unchanged', () => {

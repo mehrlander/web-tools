@@ -635,7 +635,7 @@ test('the shut floor panel rises for a link drag, goes down when left, and stage
   } finally { host.remove(); await tick(2); }
 });
 
-// THE WHEEL'S KEEP (fab.js, dropKeeps and dropKeep): a box for the disc and
+// THE WHEEL'S KEEP (kits/fab-drop.js, dropKeeps and dropKeep): a box for the disc and
 // one for each ear as when lit, and the invisible hit area between the ears
 // clipped to their bounding box, so with the ears above the disc it takes
 // nothing below the disc (the open floor panel's top, the dock pads).

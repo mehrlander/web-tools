@@ -17,6 +17,7 @@ const OWN = 'c0ffee03-own';
 const TREE = { goal: { text: 'Ship the widget' }, decisions: [
   { id: 'own', call: OWN, state: 'closed', text: 'Ship it this week?', decisions: [
     { id: 'other', call: 'c0ffee03-other', state: 'open', text: 'Paint it blue?' },
+    { id: 'moved', call: 'c0ffee03-moved', state: 'open', text: 'Paint it grey?' },
     { id: 'plain', state: 'closed', text: 'Paint it red', not: 'red' },
     { id: 'lost', call: 'c0ffee03-lost', state: 'open', text: 'Paint it green?' },
     { id: 'lostclosed', call: 'c0ffee03-lostclosed', state: 'closed', text: 'Paint it gold?' },
@@ -25,6 +26,7 @@ const TREE = { goal: { text: 'Ship the widget' }, decisions: [
 const CALL = { id: OWN, session: 'c0ffee03', kind: 'decision', status: 'open', question: 'Ship it this week?',
   brief: 'The widget is ready.', recommend: 'Ship it', tree: STORE + '@main:trees/widget.json', materials: [] };
 const OTHER = { id: 'c0ffee03-other', session: 'c0ffee03', kind: 'decision', status: 'closed', question: 'Paint it blue?' };
+const MOVED = { id: 'c0ffee03-moved', session: 'c0ffee03', kind: 'decision', status: 'closed', question: 'Paint it grey?' };
 const reads = [];
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
@@ -33,6 +35,7 @@ class FakeGH {
     if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
     if (p === 'user-calls/' + OWN + '.json') return { text: JSON.stringify(CALL) };
     if (p === 'user-calls/c0ffee03-other.json') return { text: JSON.stringify(OTHER) };
+    if (p === 'user-calls/closed/c0ffee03-moved.json') return { text: JSON.stringify(MOVED) };
     if (p === 'trees/widget.json') return { text: JSON.stringify(TREE) };
     throw Object.assign(new Error('404'), { status: 404 });
   }
@@ -85,6 +88,10 @@ test("this call's own decision is drawn by this call's state, not the tree's", (
 test("another call's decision is drawn by that call's state, read beside this call", () => {
   assert.equal(closed('other'), true);
   assert.ok(reads.includes(STORE + '@main:user-calls/c0ffee03-other.json'));
+});
+
+test("a call whose file has moved to user-calls/closed/ is read there", () => {
+  assert.equal(closed('moved'), true);
 });
 
 test("a decision with no call, or whose call cannot be read, keeps the tree's state", () => {

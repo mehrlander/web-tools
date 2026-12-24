@@ -1,5 +1,5 @@
 // The app header's New count (app/index.html, newCount) is the floor panel's
-// New page rows not yet marked reviewed (fab.js, pagesUnreviewed), and a tap
+// New page rows not yet marked reviewed (kits/fab-new.js, pagesUnreviewed), and a tap
 // opens that page (inquiry new-badge-k5o3y2, question 7). It once also
 // counted the FAB's headlines not yet acknowledged (newsWaiting), and the app
 // opened the New page on its own while one waited (newsNotice), until

@@ -7,7 +7,7 @@ docs/examples/themes-compact-passages.html,82
 docs/examples/which-link.html,1
 docs/prototypes/sidebar-row-actions.html,24
 lib/alpineComponents/crumb-bar.js,1
-lib/alpineComponents/fab.js,4
+lib/alpineComponents/fab.js,2
 lib/alpineComponents/map-policy.js,1
 lib/alpineComponents/map-showing.js,1
 lib/alpineComponents/map-tests.js,2
@@ -23,6 +23,7 @@ lib/kits/demos/drag-splitter.html,2
 lib/kits/demos/io.html,2
 lib/kits/demos/panel-tip.html,6
 lib/kits/dictate.js,1
+lib/kits/fab-drawer.js,2
 lib/kits/md-surface.js,15
 lib/kits/peek.js,24
 lib/kits/proof.js,7

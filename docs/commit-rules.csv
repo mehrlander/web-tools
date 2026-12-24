@@ -11,7 +11,7 @@ order,rule,kind,sources,command,outputs,repair,description
 10,harness-census,generate,node;python;.claude;skills/hooks;.githooks;.github/workflows;package.json;node/build/tools-index.mjs;docs/commit-rules.csv;docs/harness.csv;*.md,npm run tools-index,docs/harness.csv,yes,the harness registry's computed columns
 11,kits-registry,generate,lib;pages;app;node/test;node/build/kits-index.mjs;docs/kits.csv,npm run kits-index,docs/kits.csv,yes,the kits registry
 12,components-registry,generate,lib;pages;app;node/test;docs/app-routes.csv;data/ui-units/units.csv;node/build/components-index.mjs;docs/components.csv,npm run components-index,docs/components.csv,yes,the components registry
-13,floor-anatomy,generate,lib/alpineComponents/fab.js;node/build/floor-anatomy.mjs,npm run floor-anatomy,docs/floor-anatomy.csv,yes,"the floor panel tabs' fields and bindings, from FLOOR_ANATOMY"
+13,floor-anatomy,generate,lib/alpineComponents/fab.js;lib/alpineComponents/floor-*.js;lib/kits/fab-*.js;node/build/floor-anatomy.mjs,npm run floor-anatomy,docs/floor-anatomy.csv,yes,"the floor panel tabs' fields and bindings, from FLOOR_ANATOMY"
 14,code-map,generate,lib;pages/*.html;app/index.html;dist/app.js;dist/web-tools.js;node/build/code-map.mjs;node/test;docs/harness.csv;docs/app-routes.csv;docs/components.csv,npm run code-map,data/code-map/web-tools.json,yes,"the code map: source files, scripts and hooks, their families and edges"
 15,renders-in,generate,lib;pages;docs/registries.csv;node/build/registries-reach.mjs,npm run registries-reach,docs/registries.csv,yes,the registries' renders_in column
 16,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown

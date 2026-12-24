@@ -19,11 +19,13 @@
 //   - turning it off leaves the file alone on the strip;
 //   - and picking a ref in the bar above re-renders the slide where it stands
 //     rather than leaving the deck for the single-file renderer.
+import { fabParts } from '../fab-parts.mjs';
 import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);
   await page.waitForTimeout(600);
+  await fabParts(page);
 
   const out = await page.evaluate(async () => {
     const wait = (ms) => new Promise(r => setTimeout(r, ms));

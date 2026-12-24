@@ -126,9 +126,7 @@ test('no tracked file is stored with CRLF unless a -text line exempts it', () =>
   assert.deepEqual(storedCrlf(repoRoot), []);
 });
 
-// To do, so it lists the files without failing: the CRLF files already in the
-// store have yet to be normalized. Drop `todo` in the change that does it.
 test('no file in web-tools-private is stored with CRLF unless a -text line exempts it',
-  { skip: !privateRoot && privateSkip('stored line endings'), todo: 'the CRLF files already stored await normalizing' }, () => {
+  { skip: !privateRoot && privateSkip('stored line endings') }, () => {
     assert.deepEqual(storedCrlf(privateRoot), []);
   });

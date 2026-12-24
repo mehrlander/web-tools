@@ -34,7 +34,7 @@ const fixture = await mountMap(window, Alpine);
 const { el, data, asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv } = fixture;
 
 // What a tab is and reads went to the app drawer's About tab on 2026-10-22
-// (fab.js, pageAbout): every address supplies it through `about`, and a tab's
+// (kits/fab-inspect.js, pageAbout): every address supplies it through `about`, and a tab's
 // own screen leads with its controls where it has any.
 test('every Map address says what it is through about, and leads with its controls', () => {
   assert.equal(el.querySelector('[data-map-sources-panel]'), null, 'the panel retired into the drawer');
