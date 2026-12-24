@@ -1,0 +1,89 @@
+{
+ "title": "Names for the Opus and Fable agents",
+ "subject": "Persona names for two generalist agents in the portable plugin: one pinned to Opus, one to Claude Fable 5.2",
+ "made": "2026-12-03",
+ "brief": {
+  "background": "On 12/2 the owner asked for a generalized Opus agent named like Bach, Mahler, Grieg or Klimt, and a Fable agent named Campbell, Jung or something cleverer. The agents are on web-tools#1741 as bach.md and scheherazade.md.",
+  "methodology": "A term-explorer subagent checked each candidate against the agent registry, the portable index, the skills, programs and tracker of both repositories, and the program chiefs page; weighed how each reads in chat; and weighed the temperament each implies. Only Calvino collided, as a candidate Content chief, and was dropped."
+ },
+ "ideas": [
+  {
+   "n": 1,
+   "title": "Bach",
+   "kind": "name",
+   "commentary": "Opus generalist, recommended. His catalogue runs past 1,000 numbered works, so the name carries the opus pun, and he finished each commission within strict form. One letter from batch, though the two read differently.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🎼</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Bach</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Opus · recommended</text></svg>"
+  },
+  {
+   "n": 2,
+   "title": "Haydn",
+   "kind": "name",
+   "commentary": "Opus generalist, runner-up. Over 100 symphonies from a steady professional who delivered on schedule. Less famous, and its spelling and sound are less obvious.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🎻</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Haydn</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Opus · runner-up</text></svg>"
+  },
+  {
+   "n": 3,
+   "title": "Mahler",
+   "kind": "name",
+   "commentary": "Opus generalist. Long-form ambition, but nine symphonies and constant revision suggest an agent that does not finish.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🏔️</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Mahler</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Opus</text></svg>"
+  },
+  {
+   "n": 4,
+   "title": "Grieg",
+   "kind": "name",
+   "commentary": "Opus generalist. Known for lyric miniatures, which is the wrong scale for a job carried end to end.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🎹</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Grieg</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Opus</text></svg>"
+  },
+  {
+   "n": 5,
+   "title": "Klimt",
+   "kind": "name",
+   "commentary": "Opus generalist. A painter with a decorative style: no opus pun, and a temperament of ornament over rigour.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🖼️</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Klimt</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Opus</text></svg>"
+  },
+  {
+   "n": 6,
+   "title": "Scheherazade",
+   "kind": "name",
+   "commentary": "Fable agent, recommended. She held one long story open across 1,001 nights, tales nested in tales, and the king came back each night for the next part: long asynchronous work with a returning reader. Twelve letters, with variant spellings.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🌙</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Scheherazade</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Fable · recommended</text></svg>"
+  },
+  {
+   "n": 7,
+   "title": "Ovid",
+   "kind": "name",
+   "commentary": "Fable agent, runner-up. The Metamorphoses stitches hundreds of myths into one poem, which suits a planner. Four letters and no spelling risk, but a poet more than a teller of fables.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🌀</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Ovid</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Fable · runner-up</text></svg>"
+  },
+  {
+   "n": 8,
+   "title": "Campbell",
+   "kind": "name",
+   "commentary": "Fable agent. The hero's journey fits a long arc, but he studied myths rather than made them, and the surname brings soup to mind.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🗺️</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Campbell</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Fable</text></svg>"
+  },
+  {
+   "n": 9,
+   "title": "Jung",
+   "kind": "name",
+   "commentary": "Fable agent. Archetypes and myth, but a psychologist, not a storyteller; it sounds like young and implies analysing the reader.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">🧩</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Jung</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Fable</text></svg>"
+  },
+  {
+   "n": 10,
+   "title": "Borges",
+   "kind": "name",
+   "commentary": "Fable agent. Labyrinths and libraries, an architect of structures, but his forms are short and lean to puzzles rather than finishing.",
+   "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" fill=\"none\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"200\" rx=\"12\" stroke=\"#1f2937\" stroke-width=\"2\"/><text x=\"160\" y=\"105\" font-size=\"56\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">📚</text><text x=\"160\" y=\"160\" font-size=\"28\" font-weight=\"600\" text-anchor=\"middle\" stroke=\"none\" fill=\"#1f2937\">Borges</text><text x=\"160\" y=\"195\" font-size=\"15\" text-anchor=\"middle\" stroke=\"none\" fill=\"#6b7280\">Fable</text></svg>"
+  }
+ ],
+ "selection": {
+  "pick": [
+   1,
+   6
+  ],
+  "grafts": [],
+  "rationale": "Bach for Opus: the opus pun and a finisher's temperament. Scheherazade for Fable: a long job held open for a reader who comes back for the result, which is the work Fable 5.2 is documented for. Pick one Opus name and one Fable name; a different pick renames the file, its mark and its rows."
+ }
+}

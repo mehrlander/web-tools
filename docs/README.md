@@ -2,17 +2,11 @@
 
 <!-- GENERATED from docs/docs.csv by node/build/docs-readme.mjs; do not hand-edit. -->
 
-Reference docs that don't belong at the repo root. This index is generated
-from [`docs.csv`](docs.csv), the documentation registry, which also renders
-live in [the Web Tools app's Docs → Documents](https://mehrlander.github.io/web-tools/app/?view=docs&tab=documents).
-A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is
-not edited once on main: a note corrects it; a **measured** doc carries dated
-observations and is corrected by re-probing; everything else is living and
-must stay correct.
+Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-27 by a skill, 45 by a page or component. The remaining 51 are
+31 by a skill, 46 by a page or component. The remaining 54 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -22,7 +16,6 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`MARKETPLACE.md`](MARKETPLACE.md) — the plugin marketplace: how the set is published and subscribed to
 - [`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) — the prose rules: qualify noun phrases, introduce before you refer, no em dashes
 - [`README.md`](README.md) — the docs folder's front door: the generated index of this registry
-- [`TRACKER.md`](TRACKER.md) — the opt-in cross-session project tracker: schema, ids, board
 - [`aims-initiatives.csv`](aims-initiatives.csv) — the eight strategic initiatives the estate is pursuing
 - [`aims-goals.csv`](aims-goals.csv) — the five goals the estate's material is held to
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
@@ -37,10 +30,12 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`doc-growth.md`](doc-growth.md) *(orphan)* — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column
+- [`figures.csv`](figures.csv) — the app's figures: each diagram and chart the Web Tools app draws, the code that builds it and what it reads
 - [`harness.csv`](harness.csv) — the harness registry: every script under node/, python/ and the platform folders (.githooks/, .github/workflows/, .claude/, skills/hooks/), its role, and how it is invoked
 - [`harness-limits.csv`](harness-limits.csv) — every limit observed in an assistant harness environment, with when it was recorded, last checked and retired
 - [`harness-tools.csv`](harness-tools.csv) — every tool each assistant harness offers the model, with the date it arrived and how that date was found
 - [`headless-vendoring.md`](headless-vendoring.md) *(orphan)* — building with CDN libraries and rendering headless where the CDNs are blocked
+- [`hop-addresses.csv`](hop-addresses.csv) *(orphan)* — the address shapes sessions hand the owner, where each should land and how many page loads it should cost
 - [`inbound.md`](inbound.md) *(measured, orphan)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
 - [`ios-haptics.md`](ios-haptics.md) *(orphan)* — whether a web page can fire iPhone haptics on its own gesture: measured, and no
 - [`ios-sheet-drags.md`](ios-sheet-drags.md) — why a drag inside a sheet-presented in-app browser dismisses the sheet, and the two fixes, measured on device
@@ -98,12 +93,15 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
 - [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
+- [`action-icons.csv`](action-icons.csv) *(orphan)* — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
 - [`fab-signals.csv`](fab-signals.csv) — what the FAB says: each tint, glyph and badge it shows, when it shows, what it means and what a tap does
 - [`tests-authored.csv`](tests-authored.csv) — whether each test checks behavior or is a gate, and what breaks if it is deleted
 - [`credentials.csv`](credentials.csv) — the credentials writers commit with, one row each: its kind, the venue that holds it and whose name its commits carry
 - [`machines.csv`](machines.csv) — the machines work runs on, one row per machine: what each is and what work there reaches
 - [`machines.md`](machines.md) *(measured)* — dated observations about the machines docs/machines.csv lists: what each product needs to keep running, and where unattended work fits
-- [`formats.csv`](formats.csv) *(orphan)* — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
+- [`formats.csv`](formats.csv) — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
+- [`apps.csv`](apps.csv) — the owner's apps the app switcher lists, one row per app: its name, its mark and the address of its home
+- [`floor-anatomy.csv`](floor-anatomy.csv) — the floor anatomy registry: each FAB floor panel tab's parts, the fields they show and each field's binding
 
 ## docs/envelopes/
 
@@ -118,6 +116,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`audit.md`](envelopes/audit.md) — the audit envelope contract: a document's units, each with a label from a declared vocabulary and a verdict
 - [`inspection.md`](envelopes/inspection.md) *(orphan)* — the inspection envelope contract: what an AI process made from an input, each item anchored in it, for a note or a verdict apiece
 - [`user-call.md`](envelopes/user-call.md) — the user-call envelope contract: a question for the owner, its kinds, answers and a documentation call's critic review
+- [`doc-release.md`](envelopes/doc-release.md) — the doc-release/1 contract: branch-free held documentation edits and new documents on web-tools-private main
 
 ## docs/envelopes/schemas/
 
@@ -139,7 +138,6 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`extending.md`](environment/extending.md) — the Claude Code component model, the hooks this repo and its plugin run, the settings they depend on, and the plugin's context cost
 - [`testing.md`](environment/testing.md) *(measured)* — how to test HTML and JS in the sandbox
 - [`antigravity-local.md`](environment/antigravity-local.md) *(measured, orphan)* — the Antigravity local host environment: daemon runtime, SQLite storage, and brain workspace
-- [`harness-comparison.md`](environment/harness-comparison.md) *(measured, orphan)* — structural comparison of the Claude Code cloud harness and Antigravity local harness
 - [`lifetimes.json`](environment/lifetimes.json) *(measured)* — the Map view's Lifetimes data: what each event does to each layer a web session runs on, every effect citing container.md
 
 ## docs/favicons/
@@ -161,6 +159,7 @@ marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/glossary/
 
+- [`README.md`](glossary/README.md) — the estate's one glossary: entry bar, files, importance caveat, and candidate scan
 - [`senses.csv`](glossary/senses.csv) — one row per sense of a glossary term: its domain, its gloss, the document that states it, and whether it is retired
 - [`stats.csv`](glossary/stats.csv) *(measured)* — how the hub's Markdown uses each glossary term: uses, files, spread, markedness and the importance score
 - [`terms.csv`](glossary/terms.csv) — one row per glossary term: whether its plain sense is safe to use, its variant spellings, and the terms to read beside it
@@ -170,8 +169,10 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`content-maturity-ideas.json`](prototypes/content-maturity-ideas.json) *(record, orphan)* — the idea board for a diagram of content maturity: eight ways to draw four levels from Markdown notes to a view in the app, and the staircase selected with three grafts
 - [`fab-front-ideas.json`](prototypes/fab-front-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Front tab: eight ways to give one overview of open calls, Gemini summaries, material to render and the standing sessions that docks well, and a column per source selected with three grafts
 - [`fab-recent-ideas.json`](prototypes/fab-recent-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Recent tab: eight ways to lay out recent work on open pull requests for a wide screen, and an up-next card over a grid selected with three grafts
+- [`gemini-figure-ideas.json`](prototypes/gemini-figure-ideas.json) *(record, orphan)* — the idea board for the Sessions Gemini figure on narrow screens: eight ways to preserve chunking, level bands, and flow above a swipeable detail strip, and Focus + Context selected with two grafts
 - [`md-edit-ideas.json`](prototypes/md-edit-ideas.json) *(record, orphan)* — the idea board for the Markdown section editor: eight concepts drawn over the Intake section of docs/stage.md, and the selection the two built editors came from
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
+- [`traffic-ideas.json`](prototypes/traffic-ideas.json) *(record, orphan)* — the idea board for the Traffic page: eight concepts for trimming the floor panel's Traffic page to the questions it answers, and the selection the pills came from
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds
 - [`forms-tab-ideas.json`](prototypes/forms-tab-ideas.json) *(record, orphan)* — the idea board for the Map's Forms tab: eight ways to show the estate's forms with the pages that carry each, and the selection the tab builds
 - [`finds-recognition-ideas.json`](prototypes/finds-recognition-ideas.json) *(record, orphan)* — the idea board for reading the Finds list for recognition: eight ways to make each find a memory cue, and cue headlines selected with three grafts
@@ -185,4 +186,5 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`program-areas-ideas.json`](prototypes/program-areas-ideas.json) *(record, orphan)* — the idea board for the Program view's Areas tab: eight ways to show every area of a program at once, drawn on the Sessions program's five areas, and the bento of tiles each area declares its panels for
 - [`talk-page-ideas.json`](prototypes/talk-page-ideas.json) *(record, orphan)* — the idea board for a Talk tab on the program view: eight ways to keep a standing conversation beside a program, and threads with a Log tab selected with two grafts
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
+- [`agent-name-ideas.json`](prototypes/agent-name-ideas.json) *(record, orphan)* — the idea board for the names of the Opus and Fable generalist agents: ten candidates, with Bach and Scheherazade selected
 - [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts

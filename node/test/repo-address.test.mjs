@@ -86,9 +86,10 @@ test('a pinned address reads at its commit and names its branch', () => {
 });
 
 test('the renderer splits a pinned ref as this module does', () => {
-  // toss-render.html keeps a copy, since its render path loads no lib.
+  // toss-render.html keeps a copy, since its render path loads no lib;
+  // node/build/toss-inline.mjs writes it from this module at commit.
   const src = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
-  const copy = src.match(/function splitPin\(ref\) \{\n\s*const m = (\/.+\/)\.exec/);
+  const copy = src.match(/const PIN_RE = (\/.+\/);/);
   assert.ok(copy, 'toss-render.html defines splitPin');
   const lib = readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8').match(/const PIN_RE = (\/.+\/);/);
   assert.equal(copy[1], lib[1]);
@@ -247,7 +248,7 @@ test('fromPaste declines everything a caller should treat as content', () => {
     'just some prose',
     'a/b:c.md\nd/e:f.md',                       // multi-line is a block of refs
     'mehrlander/home',                          // a repo names no file
-    'https://github.com/mehrlander/home/blob/main/a.md',   // not a toss
+    'https://github.com/example/notes/blob/main/a.md',   // not a toss
     'https://mehrlander.github.io/web-tools/app/?app=budget-drs#data=sub_packages',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gz=H4sIA',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html',

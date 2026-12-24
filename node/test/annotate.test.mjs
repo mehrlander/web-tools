@@ -120,7 +120,7 @@ test('enable + add + serialize: markdown and JSON carry the set', () => {
   assert.ok(md.includes('promote to heading'));
 
   const j = A.toJSON();
-  assert.equal(j.format, 'annotate/1');
+  assert.equal(j.schema, 'annotate/1');
   assert.equal(j.notes.length, 2);
   assert.equal(j.notes[0].type, 'text');
   assert.equal(j.notes[0].quote.exact, 'quick brown fox');
@@ -773,8 +773,8 @@ test('with no host to dock it, the kit frames the reader and gives the width bac
     'the reader starts where the column does');
   assert.equal(doc.body.style.paddingRight, 'var(--wt-dock-col)',
     'and the page gives back exactly that column, one number for both');
-  // Nothing floats at the bottom of this page, so nothing is reserved there.
-  assert.equal(root.style.getPropertyValue('--deck-bottom'), '0px');
+  // The reader keeps no room at the bottom, launcher or not.
+  assert.equal(root.style.getPropertyValue('--deck-bottom'), '');
 
   A._closeDock();
   assert.equal(await gone(reader), null);
@@ -817,10 +817,9 @@ test('a reader that covers the page puts the card away, and gives it back', asyn
   A.disable();
 });
 
-test('where a launcher floats at the bottom, the reader stops short of it', async () => {
-  // The fab paints above everything on purpose, so a reader reaching the
-  // bottom edge wears it over its own controls: at 1280x800 it covered the far
-  // end's rightmost destination outright.
+test('where a launcher floats at the bottom, the reader still reaches the foot', async () => {
+  // The launcher may cover the reader's controls; the reader drags it away
+  // (the owner's rule, 2026-12-07: the launcher may cover a page, which keeps no room for it).
   handoffKits();
   widthAt(1280);
   const mount = doc.createElement('div');
@@ -832,8 +831,8 @@ test('where a launcher floats at the bottom, the reader stops short of it', asyn
   A._state.dict.text = 'under a launcher';
   await A.goDictate(A._state.outBtn);
   await settle();
-  assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), '88px',
-    'the reader leaves the launcher its corner');
+  assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), '',
+    'the reader keeps no room for the launcher');
   A.disable();
   await settle();
   mount.remove();
@@ -2500,7 +2499,7 @@ test('a serialization is of the whole set, whatever row is selected', () => {
 
   A.setReading('json');
   const all = JSON.parse(S.serialPre.textContent);
-  assert.equal(all.format, 'annotate/1');
+  assert.equal(all.schema, 'annotate/1');
   assert.equal(all.notes.length, 3, 'the JSON is the set too, selection or none');
 
   // Nothing on the row offers to narrow it, and nothing in the API does.

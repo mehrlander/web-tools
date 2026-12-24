@@ -30,7 +30,7 @@ def key(value):
     return hashlib.sha256(value.encode('utf-8')).hexdigest()[:24]
 
 
-def git(path, *args, timeout=20, strip=True):
+def git(path, *args, timeout=20, strip=True, input=None, max_output=4194304):
     redirects = {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY',
                  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CEILING_DIRECTORIES', 'GIT_NAMESPACE',
                  'GIT_PREFIX', 'GIT_SUPER_PREFIX', 'GIT_REPLACE_REF_BASE', 'GIT_EXEC_PATH'}
@@ -69,10 +69,13 @@ def git(path, *args, timeout=20, strip=True):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None
-        result = run_bounded([GIT_EXECUTABLE, '--no-optional-locks', '-c', 'core.fsmonitor=false',
+        # Native Git for Windows does not reliably apply the inherited lazy-fetch
+        # variable. The global option keeps every observational command offline;
+        # an explicitly requested, authenticated fetch still works normally.
+        result = run_bounded([GIT_EXECUTABLE, '--no-lazy-fetch', '--no-optional-locks', '-c', 'core.fsmonitor=false',
                                   '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
                                  '-c', 'credential.interactive=never', *authentication, '-C', str(path), *args],
-                                env=env, timeout=remaining)
+                                env=env, timeout=remaining, input=input, max_output=max_output)
         return (result.stdout.strip() if strip else result.stdout) if result is not None and result.returncode == 0 else None
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
         return None

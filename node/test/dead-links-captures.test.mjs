@@ -9,9 +9,9 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const script = path.join(repoRoot, 'python', 'dead-links.py');
-const raw = '[old helper](https://github.com/mehrlander/capture-test-store/blob/main/gone.py)\n';
+const raw = '[old helper](https://github.com/example/capture-test-store/blob/main/gone.py)\n';
 const blob = text => createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest('hex');
-const source = `https://github.com/mehrlander/recorded-source/blob/${'a'.repeat(40)}/frozen.md`;
+const source = `https://github.com/example/recorded-source/blob/${'a'.repeat(40)}/frozen.md`;
 
 function withFixture(fn) {
   const dir = mkdtempSync(path.join(tmpdir(), 'dead-links-captures-'));
@@ -34,7 +34,7 @@ function withFixture(fn) {
   const data = { version: 1, captures: [{ path: 'source/frozen.md', git_blob: blob(raw), source }] };
   const save = (value = data) => writeFileSync(manifest, JSON.stringify(value));
   const run = (capture = true) => {
-    const result = spawnSync('python3', [script, root, '--check', ...(capture ? [`--captures=${manifest}`] : [])], {
+    const result = spawnSync('python3', [script, root, '--owner=example', '--check', ...(capture ? [`--captures=${manifest}`] : [])], {
       env, encoding: 'utf8', windowsHide: true,
     });
     assert.ifError(result.error);

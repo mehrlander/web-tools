@@ -280,6 +280,54 @@ class GeminiProfileChecks(unittest.TestCase):
         self.store('antigravity', [self.row(modified=recent, scopes=[self.target.as_uri()])])
         self.assertEqual(self.inspect(), 'activity-uncertain')
 
+    def test_unscoped_active_main_ui_has_a_specific_hold_without_aging_out(self):
+        recent = (datetime.now(timezone.utc) - timedelta(seconds=2)).isoformat()
+        scopes = ('', None, 'not valid scope JSON', '[]', '["relative/folder"]', '{"folder":"unknown"}')
+        for index, scope in enumerate(scopes):
+            for status, busy in (('CASCADE_RUN_STATUS_RUNNING', 0), ('CASCADE_RUN_STATUS_IDLE', 1)):
+                for modified in (recent, self.old):
+                    with self.subTest(scope=scope, status=status, modified=modified):
+                        profile = self.root / ('active-' + str(index) + '-' + str(busy) + '-' + str(modified == self.old))
+                        self.store('antigravity', [(scope, status, busy, 0, modified)], profile=profile)
+                        self.assertEqual(self.inspect(profile=profile), 'gemini-scope-unknown')
+
+    def test_unscoped_recent_idle_main_ui_is_uncertain_and_durable_quiet_is_idle(self):
+        recent = (datetime.now(timezone.utc) - timedelta(seconds=2)).isoformat()
+        for index, modified in enumerate((recent, self.old)):
+            with self.subTest(modified=modified):
+                profile = self.root / ('idle-' + str(index))
+                self.store('antigravity', [('', 'CASCADE_RUN_STATUS_IDLE', 0, 0, modified)], profile=profile)
+                self.assertEqual(self.inspect(profile=profile), 'activity-uncertain' if modified == recent else None)
+
+    def test_main_ui_malformed_lifecycle_is_not_reported_as_known_unscoped_work(self):
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        cases = [('UNKNOWN', 1, 0, self.old), ('CASCADE_RUN_STATUS_RUNNING', None, 0, self.old),
+                 ('CASCADE_RUN_STATUS_RUNNING', 1, 2, self.old), ('CASCADE_RUN_STATUS_RUNNING', 1, 0, None),
+                 ('CASCADE_RUN_STATUS_RUNNING', 1, 0, 'unknown'), ('CASCADE_RUN_STATUS_RUNNING', 1, 0, future)]
+        for index, fields in enumerate(cases):
+            for scoped in (False, True):
+                with self.subTest(case=index, scoped=scoped):
+                    profile = self.root / ('malformed-' + str(index) + '-' + str(scoped))
+                    scope = json.dumps([self.target.as_uri()]) if scoped else ''
+                    self.store('antigravity', [(scope, *fields)], profile=profile)
+                    self.assertEqual(self.inspect(profile=profile), 'activity-uncertain')
+
+    def test_unrelated_scoped_main_work_does_not_become_a_global_scope_hold(self):
+        self.store('antigravity', [self.row(status='CASCADE_RUN_STATUS_RUNNING', busy=1)])
+        self.assertIsNone(self.inspect())
+        self.assertEqual(self.inspect(target=self.outside), 'active-session')
+
+    def test_unknown_gemini_scope_reason_reaches_sync_without_claiming_idle(self):
+        recent = (datetime.now(timezone.utc) - timedelta(seconds=2)).isoformat()
+        self.store('antigravity', [('', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, recent)])
+        with patch.object(activity, '_cli_processes', side_effect=AssertionError('Known hold must precede process inspection')):
+            result = activity.probe(self.target, self.profile)
+        self.assertEqual(result, {'allow': False, 'reason': 'gemini-scope-unknown'})
+        with self.assertRaises(sync.Blocked) as blocked:
+            sync._activity(self.target, self.profile, lambda *_: result)
+        self.assertEqual(blocked.exception.reason, 'gemini-scope-unknown')
+        self.assertIn(blocked.exception.reason, sync.REASONS)
+
     def test_unknown_lifecycle_flags_and_times_require_review(self):
         future = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
         cases = [self.row(status='UNKNOWN', busy=1), self.row(busy=None), self.row(killed=2),

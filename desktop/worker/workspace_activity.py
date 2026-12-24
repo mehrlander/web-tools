@@ -40,7 +40,7 @@ MAX_PROCESS_ROWS = 1024
 MAX_PROCESS_CHARS = 32_768
 MAX_PROCESS_BYTES = 1_048_576
 REASONS = frozenset(('active-session', 'worker-active', 'worker-settling', 'activity-unavailable', 'activity-uncertain',
-                     'activity-process-unavailable', 'activity-provider-unavailable'))
+                     'activity-process-unavailable', 'activity-provider-unavailable', 'gemini-scope-unknown'))
 
 
 class EvidenceError(Exception):
@@ -1028,12 +1028,20 @@ def _gemini(profile, target, _budget):
             relevant = _scope(target, scopes) if isinstance(scopes, list) else None
             if relevant is False:
                 continue
-            if relevant is None or busy not in (0, 1, False, True) or killed not in (0, False):
+            at = _time(modified)
+            if (busy not in (0, 1, False, True) or killed not in (0, False)
+                    or at is None or at > now
+                    or status not in ('CASCADE_RUN_STATUS_IDLE', 'CASCADE_RUN_STATUS_RUNNING')):
                 return 'activity-uncertain'
+            # Missing scope cannot exclude an active conversation from any
+            # folder. Explain that protection separately from malformed or
+            # incomplete lifecycle evidence, without inferring an idle state.
+            if relevant is None:
+                return 'gemini-scope-unknown' if status == 'CASCADE_RUN_STATUS_RUNNING' or busy else 'activity-uncertain'
             if status == 'CASCADE_RUN_STATUS_RUNNING' or busy:
                 return 'active-session'
-            # Remaining idle rows are recent or have an unusable timestamp;
-            # only the SQL predicate can establish their durable quiet state.
+            # Remaining valid idle rows are recent; only the SQL predicate
+            # can establish their durable quiet state.
             return 'activity-uncertain'
     return worker_reason
 

@@ -61,14 +61,18 @@ def last_load(transcript):
             parts = content if isinstance(content, list) else [{"type": "text", "text": content}]
             for part in parts:
                 text = part.get("text") if isinstance(part, dict) else None
-                m = LOAD.match(text) if isinstance(text, str) else None
+                m = LOAD.match(text.replace("\\", "/")) if isinstance(text, str) else None
                 if m:
                     found = (Path(m.group(1)), m.group(2))
     return found
 
 
 def files(folder):
-    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file()}
+    """The folder's files by relative name, without Python's bytecode caches: a
+    hook that imports cite_kinds.py leaves __pycache__/ beside it, and that file's
+    bytes differ between two copies of the same source."""
+    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts}
 
 
 def changed(read, now):

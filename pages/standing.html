@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Standing sessions</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎙️</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   standing.html — the owner's standing program sessions, one row each.
@@ -88,7 +89,7 @@
       <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="Sessions program"
          href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><i class="ph ph-squares-four text-lg"></i></a>
       <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="The sessions index on GitHub"
-         href="https://github.com/mehrlander/web-tools-private/blob/main/state/sessions.json"><i class="ph ph-github-logo text-lg"></i></a>
+         :href="sessionsIndexUrl"><i class="ph ph-github-logo text-lg"></i></a>
     </div>
   </header>
 
@@ -205,6 +206,7 @@
   document.addEventListener('alpine:init', () => {
     Alpine.data('standingPage', () => ({
       KIND, PR_SHOWN, programs: [], busy: false, err: '', noToken: false, stale: '', indexAt: '', now: Date.now(),
+      get sessionsIndexUrl() { return window.RepoAddress?.github.blob(STORE, 'main', 'state/sessions.json') || ''; },
 
       async init() {
         await window.__depsReady;

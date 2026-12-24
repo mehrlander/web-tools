@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -14,7 +14,7 @@ class StubGH {
 }
 
 const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
@@ -29,9 +29,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/notes.js',
   'lib/kits/findings.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+// The Repos grid is its own component, mounted inside the estate.
+const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
 const DATE = '2026-09-08T15:33:21Z';
@@ -102,9 +104,9 @@ test('the Findings scope, the card count and the card tap agree', () => {
   });
   assert.equal(data.branchScopes.find(s => s.key === 'found').count, 2);
   // The card counts every open finding touching the repo, a task's as well as a branch's.
-  assert.equal(data.cardFindings('acme/widget'), 3);
-  assert.equal(data.cardFindings('acme/other'), 0);
-  data.openRepoFindings('acme/widget');
+  assert.equal(repos.cardFindings('acme/widget'), 3);
+  assert.equal(repos.cardFindings('acme/other'), 0);
+  repos.openRepoFindings('acme/widget');
   assert.deepEqual(plain(went.at(-1)), { repo: 'acme/widget' });
   data.openFinding({ id: 'n5' });
   assert.deepEqual(plain(went.at(-1)), { item: 'n5' });
@@ -130,6 +132,8 @@ test('a session finding matches the full record location, not just the id', () =
 });
 
 test('the notes store loads for every pane that shows findings', () => {
-  for (const tab of ['repos', 'branches', 'sessions', 'lists']) assert.equal(data.paneNeeds(tab).notes, true, tab);
+  for (const tab of ['repos', 'branches', 'sessions']) assert.equal(data.paneNeeds(tab).notes, true, tab);
   assert.equal(data.paneNeeds('stage').notes, false);
+  // The Lists view reads its own copy (lists-view.js), so the estate does not.
+  assert.equal(data.paneNeeds('lists').notes, false);
 });

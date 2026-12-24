@@ -1,5 +1,5 @@
 // A drop handler takes only the drags it uses. The cue grammar
-// (tracker/inquiries/app-link-drop-jur75f.md, question 8): a zone prevents
+// (inquiries/app-link-drop-jur75f.md, question 8): a zone prevents
 // the default, and so lights and keeps the drop, only for the kinds of drag
 // it reads, tested on dataTransfer.types, or while its own internal drag is
 // in flight. Every other drag passes through to the page or to the app,

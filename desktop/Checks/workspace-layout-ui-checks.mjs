@@ -66,6 +66,17 @@ check(row(alpha.key)?.querySelector('[data-folder="alpha"]')&&row(beta.key)?.que
   'Physical repository containers open themselves and remain visible outside Other files.');
 check(behind(alpha.key)?.textContent==='3'&&behind(beta.key)?.textContent==='9'&&doc.querySelector('[data-folder="legacy-main"]')?.textContent.trim()==='legacy',
   'Unique main observations retain independent comparison counts while flat legacy grouping stays available.');
+const helper=checkout(15,'_alpha-helper','main',2);
+alphaRepo.checkouts.push(helper);folders.get('').push(entry(helper.path));folders.set(helper.path,[]);await poll();
+check(row(alpha.key)?.querySelector('[data-folder="alpha"]')?.textContent.trim()==='alpha'
+  &&row(helper.key)?.querySelector('[data-folder="_alpha-helper"]')?.textContent.trim()==='_alpha-helper'
+  &&behind(alpha.key)?.textContent==='3'&&behind(helper.key)?.textContent==='2',
+  'An independent copy uses its physical folder name beside a repository container, with separate comparison counts.');
+click('[data-folder="_alpha-helper"]');await flush();
+check(doc.querySelector('#local-breadcrumb').textContent==='gh/_alpha-helper'&&doc.querySelector('#folder-actions [data-menu]')?.dataset.menu===helper.key,
+  'The independently labelled copy opens its own physical folder and checkout actions.');
+await route('#view=files&root=gh');
+alphaRepo.checkouts.pop();folders.get('').pop();folders.delete(helper.path);await poll();
 click(`[data-checkout="${alpha.key}"] [data-metric="ignored"]`);click(`[data-inventory="${alpha.key}:ignored"]`);await flush();
 check(new URLSearchParams(w.location.hash.slice(1)).get('folder')==='alpha/main'&&doc.querySelector('[data-folder="alpha/main/cache"]'),
   'A container-row status shortcut opens its main checkout path while the container folder button retains its physical parent path.');

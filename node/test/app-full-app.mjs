@@ -4,7 +4,7 @@
 //   node node/test/app-full-app.mjs [--shot <png>]
 //
 // The rule under test is the prototype for question 1 (B) and question 2 of
-// tracker/inquiries/full-app-address-q2zvuy.md: an app view that is a full app
+// inquiries/full-app-address-q2zvuy.md: an app view that is a full app
 // stays at ?app= instead of leaving for its toss-render address, with the Web
 // Tools header and sidebar hidden and its fab kept, and its own route rides the app
 // address's fragment both ways. budget-drs is private and this browser has no

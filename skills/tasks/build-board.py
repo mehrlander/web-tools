@@ -37,7 +37,7 @@ out_tags = out.with_name(out.stem + "-tags.csv")
 task_href_base = os.path.relpath(tasks_dir, out.parent).replace(os.sep, "/")
 
 # Recognized keys act on the board; everything else is an open tag, preserved
-# and never rendered (TRACKER.md, the two-layer rule). The split survives into
+# and never rendered (skills/tasks/SKILL.md, Task file contract). The split survives into
 # the projection as two files rather than as a nested key.
 # A tuple, not a set, and that is load-bearing rather than stylistic: it fixes
 # which frontmatter keys are recognized AND, through BOARD_COLS below, the
@@ -116,7 +116,7 @@ def blocker(m):
     # itself unsettled. A satisfied dependency is history, and a settled task's
     # dependency is history twice over, so both stay quiet. Resolve each id to
     # its title, because the id means nothing to a reader who did not write the
-    # task (TRACKER.md, Conventions).
+    # task (skills/tasks/SKILL.md).
     #
     # The value is a comma-separated scalar rather than a YAML list, because the
     # parser contract is flat `key: value` pairs and a real list is the one
@@ -154,7 +154,7 @@ def row(m):
     who = f" (`{m['session']}`)" if m.get("session") else ""
     dep = blocker(m)
     # 🎫 marks a tracker task wherever one is surfaced (see CONVENTIONS.md /
-    # TRACKER.md): the ticket says "this is a filed task." The title is the
+    # skills/tasks/SKILL.md): the ticket says "this is a filed task." The title is the
     # link, per CONVERSATION.md's 🎫 form, so the board is a table of contents
     # rather than a list of strings: one tap reaches the task that holds the
     # why, the definition of done, and the progress log. Brackets in a title

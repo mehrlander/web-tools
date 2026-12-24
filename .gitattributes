@@ -4,6 +4,10 @@
 # files remain binary because text=auto classifies them before applying eol.
 * text=auto eol=lf
 
+# Supplied statute text (data/design/content.csv), kept byte for byte: rcw-full.json
+# arrived with CRLF.
+pages/wsl-sync/rcw/** -text
+
 # Registry CSVs carry columns a deriver writes, so two branches that each add a
 # test or a page collide on numbers neither of them wrote. The merge driver
 # named here reads docs/properties.csv to tell a computed cell from an authored
@@ -46,6 +50,7 @@ docs/aims-reading.csv merge=derived-csv
 # record; docs/docs.csv leaves its status blank rather than say so again.
 docs/github/mcp-server-routing.md     edit=write-once
 docs/showing-consolidation.md         edit=write-once
+docs/prototypes/agent-name-ideas.json edit=write-once
 docs/prototypes/content-maturity-ideas.json edit=write-once
 docs/prototypes/docs-held-ideas.json edit=write-once
 docs/prototypes/fab-recent-ideas.json edit=write-once
@@ -65,6 +70,8 @@ docs/prototypes/program-areas-ideas.json edit=write-once
 docs/prototypes/talk-page-ideas.json edit=write-once
 docs/prototypes/finds-recognition-ideas.json edit=write-once
 docs/prototypes/finds-row-ideas.json edit=write-once
+docs/prototypes/gemini-figure-ideas.json edit=write-once
+docs/prototypes/traffic-ideas.json edit=write-once
 
 # Rebuilt whole by a builder, never by hand: the outputs of the commit rules
 # (docs/commit-rules.csv) and the page thumbnails.
@@ -72,7 +79,11 @@ docs/prototypes/finds-row-ideas.json edit=write-once
 # in the diff, such as docs/README.md, stays unfolded. A file with authored
 # cells beside computed ones, such as docs/docs.csv, is in place.
 dist/web-tools.js                     edit=regenerated linguist-generated
+dist/budget-lens.js                   edit=regenerated linguist-generated
 dist/app.js                           edit=regenerated linguist-generated
+dist/app.css                          edit=regenerated linguist-generated
+dist/app-css.json                     edit=regenerated linguist-generated
+dist/pages.css                        edit=regenerated linguist-generated
 dist/dictate.js                       edit=regenerated linguist-generated
 console/suite.js                      edit=regenerated linguist-generated
 pages/index.html                      edit=regenerated linguist-generated
@@ -86,8 +97,10 @@ data/csv-census.csv                   edit=regenerated linguist-generated
 skills/default/CONVERSATION.md        edit=regenerated linguist-generated
 skills/default/QUALIFIED-WRITING.md   edit=regenerated linguist-generated
 skills/peeves/peeves.csv             edit=regenerated linguist-generated
-skills/peeves/peeves.md              edit=regenerated linguist-generated
 docs/house-policies.md               edit=regenerated linguist-generated
 docs/components.csv                  edit=regenerated linguist-generated
+docs/floor-anatomy.csv               edit=regenerated linguist-generated
 data/comments/web-tools.json         edit=regenerated linguist-generated
+data/code-map/web-tools.json         edit=regenerated linguist-generated
 plugins/h/skills/**                   edit=regenerated linguist-generated
+data/skill-flows/**                  edit=regenerated linguist-generated

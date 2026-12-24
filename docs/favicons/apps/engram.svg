@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Engram">
+  <title>Engram</title>
+  <desc>A tablet with three written lines, the middle one ending in a held point: Greek en + gramma, "something written in", the writing and the trace it leaves. A copy for the app switcher; the canonical file is mehrlander/art-of-memory app/favicon.svg, private and served by no Pages.</desc>
+  <rect x="3" y="4" width="26" height="24" rx="5" fill="#6d28d9"/>
+  <path d="M9 11h14M9 16h8M9 21h11" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <circle cx="22" cy="16" r="2.6" fill="#fde68a"/>
+</svg>

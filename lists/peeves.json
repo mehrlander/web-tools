@@ -488,6 +488,18 @@
       "group": "Entries"
     },
     {
+      "id": "P75",
+      "text": "Parrot patching",
+      "note": "Edits that answer the owner's requests with blunt additions that disrupt the overall premise and flow. Weave adjustments in with great care for the broader message.",
+      "look_for": "a statement that over-emphasizes a distinction added in editing, obscuring the premise and purpose of the document or section",
+      "owner": "skills/documentation/SKILL.md (Disturb little; Open with the premise); docs/QUALIFIED-WRITING.md (rule 3: Flow)",
+      "area": "writing",
+      "detector": "reader",
+      "sessions": 1,
+      "status": "active",
+      "group": "Entries"
+    },
+    {
       "id": "P02",
       "text": "Fix the sentence, add no note",
       "note": "Correct a living document by fixing the sentence: the smallest edit that removes the error, with no new paragraph and no 'formerly', 'corrected' or 'superseded' note.",
@@ -755,8 +767,8 @@
     {
       "id": "P62",
       "text": "Links land on the item",
-      "note": "A link lands on the specific item it names, and its text says what that item is.",
-      "look_for": "a link that opens a tab or a document top instead of the item; the same generic link text repeated; a link whose text does not name its target",
+      "note": "A link lands on the specific item it names, and its text says what that item is (except bare citation glyphs under CONVERSATION.md).",
+      "look_for": "a link that opens a tab or a document top instead of the item; the same generic link text repeated; a link whose text does not name its target (excluding CONVERSATION.md bare citation glyphs)",
       "area": "page-design",
       "detector": "reader",
       "sessions": 5,

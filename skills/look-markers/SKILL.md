@@ -16,11 +16,15 @@ alone mean other things here.
 
 ## When
 
-Whenever a reply would locate something on a page in words, send the link and
-let the reply say what to notice. One place is `show`, or `tap` when the reader
-should press it; three or more ordered steps are a walkthrough. A link that hands over
-a change carries `intro=<one line>` naming what to look at. Where no route below
-reaches the page, say it in words.
+Whenever a reply would locate something on a page in words, send a walkthrough
+link (even of one step), opened with `intro=<one line>` naming what is under
+review. A step is `show`, or `tap` when the reader should press it. Where no
+route below reaches the page, say it in words.
+
+For a multi-document walkthrough, address each step on
+[`pages/data-view.html`](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html)
+as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>!text:<heading>`,
+starting the link on the first step's page.
 
 ## Making the link
 
@@ -39,7 +43,9 @@ the one named; do not send a rejected link. Pass the fragment to `showing` as
 paste what it prints.
 
 `say` is one sentence the reader can act on: "Recalculate after changing an
-amount", not "Click here". `tap` is `true`, or the hand's label (`"Tap to open"`).
+amount", not "Click here". Write `say` and `intro` with the
+[docent](https://github.com/mehrlander/web-tools/blob/main/skills/docent/SKILL.md)
+skill. `tap` is `true`, or the hand's label (`"Tap to open"`).
 
 ## Anchors
 

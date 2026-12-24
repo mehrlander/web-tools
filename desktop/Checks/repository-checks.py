@@ -20,6 +20,14 @@ spec.loader.exec_module(repos)
 
 class RepositoryChecks(unittest.TestCase):
     def setUp(self):
+        # Isolate local fixture creation from the caller's repository redirects.
+        # The dedicated inherited-environment case supplies its own hostile
+        # values. Restoring empty Windows GIT_CONFIG_VALUE entries otherwise
+        # turns them into absent variables and poisons later fixture commands.
+        environment = patch.dict(os.environ, {name: value for name, value in os.environ.items()
+                                             if not name.upper().startswith('GIT_')}, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         self.temp = tempfile.TemporaryDirectory(prefix='web-tools-repository-check-')
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)

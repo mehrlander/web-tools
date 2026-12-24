@@ -6,7 +6,7 @@ them or shrinks the owner's part.
     call_buster.py [--store D] [--json] [--only ID[,ID]] [--calls-only | --errands-only]
 
 The patterns and their order come from web-tools-private
-tracker/inquiries/call-buster-zy5egy.md. Each check returns findings; an item
+inquiries/call-buster-zy5egy.md. Each check returns findings; an item
 gets the first finding with the strongest verdict, and every other finding is
 printed under it. A verdict is one of:
 
@@ -20,9 +20,10 @@ is proposed. A finding without it rests on a mechanical comparison. The sweep
 closes nothing.
 
 Calls come from the store user-call.py finds (the .web-tools.json "user-calls"
-folder), on origin/main. Errands are requests on the store repo's `background`
+folder), on origin/main: the open calls in the folder itself, and a closed
+parent call from its closed/ subfolder when a call depends on one. Errands are requests on the store repo's `background`
 branch, errands/requests/<id>.json, with no errands/results/<id>.json. Remote
-reads (pull requests, branches, files at a ref) go through `gh api`.
+reads (pull requests) go through `gh api`.
 """
 import datetime
 import importlib.util
@@ -37,7 +38,6 @@ ORDER = {"dissolvable": 0, "reducible": 1, "not checked": 2, "owner's": 3}
 STALE_DAYS = 14
 CALL_ID = re.compile(r"^[0-9a-f]{8}-[a-z0-9-]+$")
 PR_REF = re.compile(r"^([^/\s]+)/([^#\s]+)#(\d+)$")
-FILE_REF = re.compile(r"^([^/\s]+)/([^@:\s]+)(?:@([^:\s]+))?:([^#\s]+)")
 RESOURCE = re.compile(r"\b(token|secret|credential|api key|ssh key|new machine|service account)s?\b", re.I)
 MOOT = re.compile(r"^(withdrawn|superseded|replaced|declined?|drop(ped)?|reject(ed)?|no)\b", re.I)
 NEWS_ENTRY = re.compile(r"^- \*\*.*\*\* \(`([^`]*)`\)\s*$")
@@ -120,92 +120,11 @@ def check_depends_on(c, world, now):
     return out
 
 
-def check_file_ref(c, world, now):
-    """A documentation call's edits against its branch and against main."""
-    if c.get("kind") != "documentation" or not c.get("file"):
-        return []
-    m = FILE_REF.match(c["file"])
-    if not m:
-        return []
-    owner, repo, branch, path = m.groups()
-    if "/lists/" in "/" + path or path.startswith("lists/"):
-        return []   # list calls edit entries; their text check is user-call.py's
-    try:
-        main = world.file(owner, repo, "main", path)
-        gone = branch and not world.branch_exists(owner, repo, branch)
-    except ReadFailed as e:
-        return [finding("not checked", "done, not recorded", str(e))]
-    edits = [e for e in c.get("edits") or [] if isinstance(e, dict)
-             and isinstance(e.get("from"), str) and isinstance(e.get("to"), str)]
-    link = world.blob_link(owner, repo, "main", path)
-    if main is not None and edits:
-        landed = [e for e in edits if e["to"].strip() and e["to"].strip() in main
-                  and not (e["from"].strip() and e["from"].strip() not in e["to"] and e["from"].strip() in main)]
-        if len(landed) == len(edits):
-            return [finding("dissolvable", "done, not recorded",
-                            f"all {len(edits)} edit(s) already read on main in {path}", [link])]
-        if landed:
-            return [finding("reducible", "done, not recorded",
-                            f"{len(landed)} of {len(edits)} edit(s) already read on main", [link])]
-        stale = [e for e in edits if e["from"].strip() and e["from"].strip() not in main]
-        if stale and len(stale) == len(edits) and not c.get("new"):
-            return [finding("reducible", "overtaken",
-                            f"none of the {len(edits)} edit(s)' old text is on main any more; main moved under the call",
-                            [link], read=True)]
-    if main is None and not c.get("new") and not gone:
-        return [finding("reducible", "overtaken", f"{path} is not on main and the call is not marked new",
-                        [world.tree_link(owner, repo, "main")], read=True)]
-    if gone:
-        return [finding("reducible", "overtaken", f"branch {branch} no longer exists; the edits cannot be applied as filed",
-                        [world.tree_link(owner, repo, "main")], read=True)]
-    return []
-
-
-ANCHOR = re.compile(r"\]\(([^)#\s]*)#([a-z0-9-]+)\)")
-HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.M)
-
-
-def slug(heading):
-    return re.sub(r"[^a-z0-9 -]", "", heading.lower()).strip().replace(" ", "-")
-
-
-def check_anchor_parent(c, world, now):
-    """An edit that points a link at an anchor only another open call's edit creates."""
-    if c.get("kind") != "documentation":
-        return []
-    own = os.path.basename((FILE_REF.match(c.get("file") or "") or [None] * 5)[4] or "")
-    wanted = set()   # (file name the link points into, anchor)
-    for e in c.get("edits") or []:
-        if isinstance(e, dict) and isinstance(e.get("to"), str) and isinstance(e.get("from"), str):
-            for target, anchor in set(ANCHOR.findall(e["to"])) - set(ANCHOR.findall(e["from"])):
-                wanted.add((os.path.basename(target) or own, anchor))
-    if not wanted:
-        return []
-    out = []
-    for other in world.calls().values():
-        if other.get("id") == c["id"] or other.get("status") != "open" or other.get("kind") != "documentation":
-            continue
-        for e in other.get("edits") or []:
-            if not (isinstance(e, dict) and isinstance(e.get("to"), str) and isinstance(e.get("from"), str)):
-                continue
-            m = FILE_REF.match(other.get("file") or "")
-            name = os.path.basename(m.group(4)) if m else ""
-            made = {slug(h) for h in HEADING.findall(e["to"])} - {slug(h) for h in HEADING.findall(e["from"])}
-            hit = sorted(a for f, a in wanted if f == name and a in made)
-            if hit:
-                out.append(finding("reducible", "consequence of another call",
-                                   f"links to #{hit[0]}, a heading that open call {other['id']} creates; "
-                                   "take this call if that one is taken, drop it if that one is declined",
-                                   [world.call_link(other["id"])]))
-                break
-    return out[:1]
-
-
 def check_pr(c, world, now):
     ref = c.get("pr")
     m = PR_REF.match(ref or "")
-    if not m or c.get("kind") == "documentation":
-        return []   # a documentation call waits on its own branch, not its PR
+    if not m:
+        return []
     pr = world.pr(*m.groups())
     if pr is None:
         return [finding("not checked", "shipped without the answer", f"could not read {ref}")]
@@ -219,50 +138,6 @@ def check_pr(c, world, now):
                         f"{ref} merged {pr['merged_at'][:10]}; the call is {old} days old", [pr["url"]], read=True)]
     if pr["state"] == "closed" and not pr["merged"]:
         return [finding("reducible", "overtaken", f"{ref} closed without merging", [pr["url"]], read=True)]
-    return []
-
-
-LINK = re.compile(r"\]\(([^)#\s:]+)(?:#[^)]*)?\)")
-
-
-def dropped_paths(c):
-    """Repo paths an edit's old text links to and its new text does not, resolved
-    against the document's folder."""
-    m = FILE_REF.match(c.get("file") or "")
-    if not m:
-        return None, []
-    owner, repo, _, path = m.groups()
-    folder = os.path.dirname(path)
-    out = []
-    for e in c.get("edits") or []:
-        if isinstance(e, dict) and isinstance(e.get("from"), str) and isinstance(e.get("to"), str):
-            for rel in sorted(set(LINK.findall(e["from"])) - set(LINK.findall(e["to"]))):
-                if "\u2026" in rel or "<" in rel or rel.startswith("/"):
-                    continue   # a placeholder such as …/pages/x.html, not a path in the repo
-                out.append(os.path.normpath(os.path.join(folder, rel)))
-    return (owner, repo), [p for p in dict.fromkeys(out) if not p.startswith("..")]
-
-
-def check_follows_code(c, world, now):
-    edits = [e for e in c.get("edits") or [] if isinstance(e, dict)]
-    if c.get("kind") != "documentation" or not edits:
-        return []
-    where, dropped = dropped_paths(c)
-    if dropped:
-        try:
-            gone = [p for p in dropped if not world.path_exists(*where, "main", p)]
-        except ReadFailed as x:
-            return [finding("not checked", "document follows code", str(x))]
-        if gone:
-            return [finding("reducible", "document follows code",
-                            f"the edits drop links to {', '.join(gone)}, which main no longer has. Default: take the edits",
-                            [world.tree_link(*where, "main")])]
-    kinds = [{n.get("kind") for n in e.get("notes") or [] if isinstance(n, dict)} | ({e["note"]} if e.get("note") else set())
-             for e in edits]
-    if all("correct" in k for k in kinds):
-        return [finding("reducible", "document follows code",
-                        "every edit is noted as a correction; if the new text matches the code, take the edits",
-                        [world.call_link(c["id"])], read=True)]
     return []
 
 
@@ -284,7 +159,7 @@ def check_resource(text, link):
     return []
 
 
-CALL_CHECKS = [check_depends_on, check_pr, check_file_ref, check_anchor_parent, check_follows_code, check_list_call,
+CALL_CHECKS = [check_depends_on, check_pr, check_list_call,
                lambda c, w, n: check_resource(" ".join(str(c.get(k, "")) for k in ("question", "brief")), w.call_link(c["id"]))]
 
 
@@ -509,18 +384,17 @@ class World:
             raise ReadFailed(f"git {' '.join(a[:2])}: {r.stderr.decode()[:120]}")
         return r.stdout.decode("utf-8", "replace")
 
-    def sha(self, owner, repo, ref):
-        d = self._gh(f"repos/{owner}/{repo}/commits/{ref}")
-        return d["sha"] if d else ref
-
-    # -- calls
     def calls(self):
         if self._calls is None:
             self._calls = {k: json.loads(t) for k, t in self.store.calls().items()}
         return self._calls
 
     def call(self, cid):
-        return self.calls().get(cid)
+        # A parent call may be closed: the store reads closed/ on demand.
+        if cid in self.calls():
+            return self.calls()[cid]
+        text = self.store.read(f"{cid}.json")
+        return json.loads(text) if text else None
 
     def call_link(self, cid):
         return self.PAGE.format(repo=self.repo, path=self.store.path, id=cid)
@@ -531,21 +405,6 @@ class World:
             return None
         return {"state": d["state"], "merged": bool(d.get("merged_at")), "merged_at": d.get("merged_at") or "",
                 "url": d["html_url"]}
-
-    def branch_exists(self, owner, repo, branch):
-        return self._gh(f"repos/{owner}/{repo}/branches/{branch}") is not None
-
-    def file(self, owner, repo, ref, path):
-        return self._gh(f"repos/{owner}/{repo}/contents/{path}?ref={ref}", raw=True)
-
-    def path_exists(self, owner, repo, ref, path):
-        return self._gh(f"repos/{owner}/{repo}/contents/{path}?ref={ref}") is not None
-
-    def blob_link(self, owner, repo, ref, path):
-        return f"https://github.com/{owner}/{repo}/blob/{self.sha(owner, repo, ref)}/{path}"
-
-    def tree_link(self, owner, repo, ref):
-        return f"https://github.com/{owner}/{repo}/tree/{self.sha(owner, repo, ref)}"
 
     # -- errands
     def errands(self):
@@ -579,7 +438,7 @@ class World:
     def cited_on_main(self, eid):
         r = subprocess.run(["git", "-C", self.store.repo, "grep", "-l", "-F", eid, "origin/main", "--",
                             ":!errands/", ":!sessions/", ":!state/", ":!user-calls/", ":!notes/",
-                            ":!tracker/inquiries/"],
+                            ":!inquiries/", ":!tracker/inquiries/"],
                            capture_output=True)
         if r.returncode not in (0, 1):
             raise ReadFailed(f"git grep {eid}: {r.stderr.decode()[:120]}")

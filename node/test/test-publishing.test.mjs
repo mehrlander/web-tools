@@ -30,7 +30,7 @@ function store(branch = 'background') {
 
 test('capture retries are idempotent and never change historical run bytes', async () => {
   const held = store(), run = record();
-  assert.deepEqual(await publishRun(run, held), { capturePath: runLocation(run), captured: true, latest: true, baseline: true });
+  assert.deepEqual(await publishRun(run, held), { capturePath: runLocation(run), captured: true, latest: true, baseline: true, daily: true });
   const count = held.writes.length;
   assert.equal((await publishRun(run, held)).captured, false);
   assert.equal(held.writes.length, count);
@@ -191,4 +191,87 @@ test('GitHub adapter separates private contents from allowlisted source comparis
   await assert.rejects(publishReach({ ...record(), source: { ...record().source, repo: 'other/repository' } }, held), /Unsupported publication/);
   assert.equal(held.writes.length, 0);
   assert.equal(urls.length, 2);
+});
+
+test('the daily series folds runs in any order into the bytes a rebuild gives', async () => {
+  const { dailyFromRecords, DAILY_PATH } = await import('../testing/daily.mjs');
+  const runs = [record('1', '2026-11-23T10:00:00Z'), { ...record('2', '2026-11-23T12:00:00Z'), wall_ms: 400, sum_process_wall_ms: 900 },
+    { ...record('3', '2026-11-23T13:00:00Z'), exit_code: 1, wall_ms: 50 }, record('4', '2026-11-24T09:00:00Z'),
+    { ...record('5', '2026-11-24T10:00:00Z'), complete: false }, { ...record('6', '2026-11-24T11:00:00Z'), mode: 'selected' }];
+  const rebuilt = dailyFromRecords(runs);
+  for (const sequence of [runs, [...runs].reverse()]) {
+    const held = store();
+    for (const run of sequence) await publishRun(run, held);
+    await publishRun(runs[0], held);
+    const file = held.files.get(DAILY_PATH);
+    assert.deepEqual(JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')), rebuilt);
+  }
+  assert.deepEqual(rebuilt.days.map(d => [d.day, d.runs, d.values]), [
+    ['2026-11-23', { passed: 2, failed: 1 }, { wall_s: 0.3, process_s: 0.6, files: 1 }],
+    ['2026-11-24', { passed: 1 }, { wall_s: 0.2, process_s: 0.4, files: 1 }],
+  ]);
+  assert.equal(rebuilt.latest.path, 'data/tests/runs/2026-11/4-1.json');
+});
+
+test('the daily series refuses to replace a file of another shape', async () => {
+  const { foldDaily } = await import('../testing/daily.mjs');
+  assert.throws(() => foldDaily({ schema: 'other' }, record()), /another shape/);
+  assert.equal(foldDaily(null, { ...record(), complete: false }), null);
+});
+
+// A full run with two failing files, beside the shadow selection's proposal.
+const failingRun = (candidate, id = '7') => {
+  const row = (file, exit_code) => ({ path: file, elapsed_ms: 100, complete: true, exit_code, files: [], directories: [], missing: [], opaque: [] });
+  return { ...record(id, '2026-12-08T10:00:00Z'), exit_code: 1,
+    tests: [row('node/test/a.test.mjs', 1), row('node/test/b.test.mjs', 0), row('node/test/c.test.mjs', 1), row('node/test/d.test.mjs', 0)],
+    ...(candidate ? { candidate_selection: candidate, candidate_sum_process_wall_ms: 100 } : {}) };
+};
+const subset = { mode: 'selected', reason: 'Selected from observed reach; full preflight remains required.', selected: 1, total: 4,
+  tests: [{ path: 'node/test/a.test.mjs', reasons: ['Reads: lib/a.js'] }] };
+const fallback = { mode: 'full', reason: 'Snapshot dependency fingerprint does not match this checkout.', selected: 4, total: 4,
+  tests: ['a', 'b', 'c', 'd'].map(x => ({ path: `node/test/${x}.test.mjs`, reasons: ['fallback'] })) };
+
+test('the summary lists each failing file and whether the proposed subset ran it', async () => {
+  const { failingFiles, candidateReport } = await import('../testing/summary.mjs');
+  const run = failingRun(subset);
+  assert.deepEqual(failingFiles(run), ['node/test/a.test.mjs', 'node/test/c.test.mjs']);
+  assert.deepEqual(candidateReport(run), { mode: 'selected', reason: subset.reason, selected: 1, total: 4, omitted_failures: ['node/test/c.test.mjs'] });
+  const summary = markdownSummary(run);
+  assert.match(summary, /Failing test files \(2\):/);
+  assert.match(summary, /\| `node\/test\/a\.test\.mjs` \| 1 \| included \|/);
+  assert.match(summary, /\| `node\/test\/c\.test\.mjs` \| 1 \| \*\*omitted\*\* \|/);
+  assert.doesNotMatch(summary, /`node\/test\/b\.test\.mjs` \| 0 \|/);
+  assert.match(summary, /Candidate selected share \| 1\/4 \(25%\)/);
+  assert.match(summary, /Omitted failing files \| 1 \|/);
+  assert.ok(summary.indexOf('Failing test files') < summary.indexOf('| Measure | Value |'), 'failures come before the measures');
+});
+
+test('the summary names a full-suite fallback and its reason, and a passing run says none failed', async () => {
+  const summary = markdownSummary(failingRun(fallback));
+  assert.match(summary, /Candidate selection \| full-suite fallback: Snapshot dependency fingerprint does not match this checkout\. \|/);
+  assert.match(summary, /Omitted failing files \| 0 \|/);
+  assert.match(summary, /\| `node\/test\/c\.test\.mjs` \| 1 \| included \|/);
+  const unproposed = markdownSummary(failingRun(null));
+  assert.match(unproposed, /\| 1 \| no proposal collected \|/);
+  assert.match(unproposed, /Candidate selection \| not collected/);
+  assert.match(markdownSummary(record()), /No test file failed\./);
+});
+
+test('the daily series keeps failing files and the proposal, and an older sample reads as not collected', async () => {
+  const { dailyFromRecords, dailySample, foldDaily } = await import('../testing/daily.mjs');
+  const sample = dailySample(failingRun(subset));
+  assert.deepEqual(sample.failing, ['node/test/a.test.mjs', 'node/test/c.test.mjs']);
+  assert.deepEqual(sample.candidate, { mode: 'selected', reason: subset.reason, selected: 1, total: 4, omitted_failures: ['node/test/c.test.mjs'] });
+  assert.equal(dailySample(record()).candidate, null);
+  const latest = Object.fromEntries(dailyFromRecords([failingRun(fallback)]).latest.rows);
+  assert.equal(latest['Failing files'], 'node/test/a.test.mjs, node/test/c.test.mjs');
+  assert.equal(latest['Proposed subset'], 'full-suite fallback: Snapshot dependency fingerprint does not match this checkout.');
+  assert.equal(latest['Omitted failing files'], 'none');
+  const { failing, candidate, ...older } = dailySample(record('8', '2026-12-08T09:00:00Z'));
+  const held = { ...dailyFromRecords([]), days: [{ day: '2026-12-08', samples: [older] }] };
+  const folded = foldDaily(held, failingRun(subset));
+  assert.deepEqual(folded.days[0].samples.map(s => 'failing' in s), [false, true]);
+  const lastRows = Object.fromEntries(foldDaily(held, { ...record('9', '2026-12-08T08:00:00Z') }).latest.rows);
+  assert.equal(lastRows['Failing files'], 'not collected', 'the latest sample is the older one, built before failures were kept');
+  assert.equal(lastRows['Proposed subset'], 'not collected');
 });

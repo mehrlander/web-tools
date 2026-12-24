@@ -9,8 +9,9 @@
      prose runs are markdown, and Tailwind's preflight strips list markers, so
      without it a bulleted reply renders as unmarked lines that read as
      separate paragraphs. -->
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   session.html — one recorded session as a readable conversation.
@@ -67,6 +68,26 @@
   Full account in pages/branch.html, where the failure was first measured.
 -->
 <script>
+  // #id=<short id>&user-call=<slug> (or `call`) names a user call, which the
+  // app answers: a documentation call in the Docs view, any other in Calls.
+  // It is sent there before anything loads. Waiting for this page to read the
+  // session and list its calls, to learn the call's kind, was the long way
+  // round (2026-12-07); the Docs view hands a call of another kind on to
+  // Calls itself (waiting.js, focusCall). An address naming the session by
+  // gh= or branch= still goes the long way (session-brief.js, loadCalls),
+  // since only the record knows its short id. A blob frame's address is its
+  // host's, so a toss keeps this page.
+  (() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const h = new URLSearchParams(location.hash.replace(/^#/, '')), q = new URLSearchParams(location.search);
+    const sid = String(h.get('id') || q.get('id') || '').toLowerCase();
+    const want = h.get('user-call') || h.get('call') || q.get('user-call') || q.get('call');
+    if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
+    const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
+    const to = new URL('../app/', location.href);
+    to.search = new URLSearchParams({ view: 'docs', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
+    location.replace(to.href);
+  })();
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
 </script>
 <script type="module">
@@ -378,7 +399,7 @@
         const ref = window.gh?.ref || 'main';
         const run = ref === 'main' ? '' : 'running ' + (/^[0-9a-f]{7,40}$/i.test(ref) ? ref.slice(0, 7) : ref);
         const sub = (path) => {
-          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8})\.json$/);
+          const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8,16})\.json$/);
           return [m ? m[1] : opts.day || '', m ? m[2] : opts.id || '', run].filter(Boolean).join(' · ');
         };
         let deck = null;

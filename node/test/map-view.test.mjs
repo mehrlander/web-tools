@@ -80,9 +80,6 @@ test('source provenance follows the selected collection and preserves an externa
     assert.ok(!paths().includes('state/configs.json'), 'Yours reads no crawl');
     data.mapTab = 'agents'; data.agentSet = 'estate';
     assert.deepEqual(paths(), ['state/configs.json']);
-    data.mapTab = 'docs'; data.docRepo = 'mehrlander/home';
-    assert.ok(paths().includes('state/docs.json'));
-    assert.ok(!paths().includes('docs/docs.csv'));
     data.mapTab = 'themes';
     for (const p of ['docs/themes.csv', 'data/doc-overlap/matches.csv']) assert.ok(paths().includes(p), p);
     data.mapTab = 'data'; data.dataScope = 'mehrlander/home';
@@ -243,7 +240,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     { path: 'CLAUDE.md', gloss: 'Agent contract.' },
     { path: 'docs/README.md', gloss: 'Documentation index.' },
     { path: 'docs/X.md', gloss: 'Hub doc.' },
-    { repo: 'mehrlander/home', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
+    { repo: 'example/notes', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
   ] };
   assert.equal(data.aimsMd(),
     '# Purpose\n\n## Mission\n\nM.\n\n## Goals\n\n1. **One.** First.\n2. **Two.** Second.\n'
@@ -252,7 +249,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     + '- [CLAUDE.md](' + data.hubUrl('CLAUDE.md') + ') Agent contract.\n'
     + '- [docs/README.md](' + data.hubUrl('docs/README.md') + ') Documentation index.\n'
     + '- [docs/X.md](' + data.hubUrl('docs/X.md') + ') Hub doc.\n'
-    + '- [mehrlander/home created/Y.md](https://github.com/mehrlander/home/blob/main/created/Y.md)'
+    + '- [example/notes created/Y.md](https://github.com/example/notes/blob/main/created/Y.md)'
     + ' (private) Elsewhere.\n');
   data.aims = null;
   assert.equal(data.aimsMd(), '', 'nothing loaded copies nothing rather than a heading');
@@ -319,8 +316,11 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
     assert.equal(data.skillPickKey, 'yours:tasks');
     assert.deepEqual([data.skillQ, data.skillSet], ['', 'all'], 'the filters that hid the card are cleared');
     await tick();
+    // The strip's list row is the mark: the kit's aria-selected, and the
+    // card beside it follows the same selection (skillSel).
+    assert.equal(data.skillSel, 'yours:tasks');
     const card = el.querySelector('[data-map-item="yours:tasks"]');
-    assert.equal(card?.getAttribute('aria-current'), 'true');
+    assert.equal(card?.getAttribute('aria-selected'), 'true');
     assert.ok(el.querySelectorAll('[data-map-item^="yours:"]').length > 1, 'the other skills stay in view');
     // A second pass on the same name leaves the reader's own filter alone.
     data.skillQ = 'doc';
@@ -348,7 +348,8 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
     data.revealMapItem('agents');
     assert.deepEqual([data.agentSet, data.agentQ], ['panel', '']);
     await tick();
-    assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-current'), 'true');
+    assert.equal(data.agentSel, 'portable:closer');
+    assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-selected'), 'true');
   } finally {
     window.__app = keep.shell;
     Object.assign(data, { mapTab: keep.mapTab, agentsReg: keep.agentsReg, estateAgents: keep.estateAgents, skillsReg: keep.skillsReg,
@@ -1028,67 +1029,68 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   const d2 = Alpine.$data(el2);
   assert.equal(d2.mapTab, 'distribution', 'the shell says distribution, so Distribution renders');
 
-  d2.setTab('growth');
+  d2.setTab('model');
   await tick(2);
-  assert.equal(d2.mapTab, 'growth');
-  assert.equal(d2.displayTab, 'growth');
-  assert.equal(JSON.stringify(d2.subviews.map(s => s.k)), JSON.stringify(['growth', 'policy', 'themes', 'glossary', 'comments', 'categories']),
-    'Docs exposes Growth first, then Policy, Themes, Glossary, Comments and Categories; Registries moved to Data on 2026-10-23, and Inventory to the Docs view on 2026-12-06');
-  assert.deepEqual([...taps], ['growth'], 'the shell is told, so the URL gets stamped');
-  assert.ok(d2.growthSeen, 'the tab started its own reads');
+  assert.equal(d2.mapTab, 'model');
+  assert.equal(d2.displayTab, 'model');
+  assert.equal(d2.subviews[0]?.k, 'model', 'Browser lands on Model, its first subview');
+  assert.deepEqual([...taps], ['model'], 'the shell is told, so the URL gets stamped');
 
-  d2.setTab('growth');
-  assert.deepEqual([...taps], ['growth'], 're-tapping the open tab is not a navigation');
+  d2.setTab('model');
+  assert.deepEqual([...taps], ['model'], 're-tapping the open tab is not a navigation');
 
   d2.setTab('docs');
-  assert.equal(d2.mapTab, 'growth', 'the documents inventory is not a Map tab');
+  assert.equal(d2.mapTab, 'model', 'the documents inventory is not a Map tab');
   assert.deepEqual([...docs], ['documents'], 'it opens the Docs view on Documents');
+
+  // The Map's Docs group left for the Docs view on 2026-12-08.
+  d2.setTab('growth');
+  assert.equal(d2.mapTab, 'model', 'Growth is not a Map tab');
+  assert.deepEqual([...docs], ['documents', 'growth'], 'it opens the Docs view on Growth');
+  assert.deepEqual([...taps], ['model'], 'the Map\'s address is not touched');
   window.__app = undefined;
 });
 
-test('the Docs top-level tap opens Growth; the Inventory is the Docs view\'s', async () => {
-  const taps = [];
-  window.__app = { mapTab: 'distribution', goMapTab: t => taps.push(t) };
+// The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
+// Categories) left for the Docs view on 2026-12-08 (inquiry
+// doc-release-u24wev, phase 3): the Map's strip no longer offers it, and the
+// Docs view mounts the same component as map({ host: 'docs' }), pinned to
+// those sections and following the shell's docsTab.
+test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections in the Docs view', async () => {
+  window.__app = { mapTab: 'distribution', goMapTab: () => {} };
   const el2b = window.document.createElement('div');
   el2b.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el2b);
   Alpine.initTree(el2b);
   await tick(2);
-  const topStrip = el2b.querySelector('[role="tablist"]');
-  const docsButton = [...topStrip.querySelectorAll('button[role="tab"]')]
-    .find(b => b.textContent.trim() === 'Docs');
-  assert.ok(docsButton, 'Docs is still a top-level stop');
-  docsButton.click();
-  await tick(3);
-  const d2b = Alpine.$data(el2b);
-  assert.equal(d2b.mapTab, 'growth');
-  assert.equal(d2b.displayTab, 'growth');
-  assert.equal(d2b.docsReg, null, 'the Inventory\'s registry is not read');
-  assert.equal(d2b.aims, null, 'Purpose is not fetched until the reader chooses it');
-  assert.deepEqual(taps, ['growth']);
-  window.__app = undefined;
-});
+  const labels = [...el2b.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
+  assert.ok(!labels.includes('Docs'), 'Docs is not a top-level stop: ' + labels);
+  el2b.remove();
 
-test('pinned by the Docs view, the component draws the documents inventory alone and leaves the address to the shell', async () => {
-  const taps = [], maps = [];
-  window.__app = { mapTab: 'policy', goMapTab: t => taps.push(t), goMap: t => maps.push(t) };
-  const pin = window.document.createElement('div');
-  pin.setAttribute('x-data', "map({ only: 'docs' })");
-  window.document.body.appendChild(pin);
-  Alpine.initTree(pin);
-  await tick(3);
-  const d = Alpine.$data(pin);
-  assert.equal(d.mapTab, 'docs', 'the shell\'s Map tab is not read');
-  assert.ok(d.embedded);
-  assert.ok(d.docsReg?.documents.length, 'Inventory loads its registry');
-  assert.equal(pin.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'no tab strip');
-  window.__app.mapTab = 'skills';
+  const docs = [], maps = [];
+  // Reactive, as the shell is, so the component's watch on docsTab fires.
+  window.__app = Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) });
+  const el2c = window.document.createElement('div');
+  el2c.setAttribute('x-data', "map({ host: 'docs' })");
+  window.document.body.appendChild(el2c);
+  Alpine.initTree(el2c);
   await tick(2);
-  assert.equal(d.mapTab, 'docs', 'a Map tab change does not move it');
-  d.setTab('growth');
-  assert.equal(d.mapTab, 'docs');
-  assert.deepEqual([maps, taps], [['growth'], []], 'another section opens in the Map, and the Map\'s address is not written');
-  pin.remove();
+  const d2c = Alpine.$data(el2c);
+  assert.equal(d2c.host, 'docs');
+  assert.equal(d2c.mapTab, 'glossary', 'the section is the shell\'s docsTab, not its mapTab');
+  assert.equal(el2c.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'the Map\'s strip is hidden');
+  d2c.setTab('policy');
+  assert.deepEqual(docs, ['policy'], 'a section tap goes through the Docs view\'s address');
+  d2c.setTab('kits');
+  assert.deepEqual(maps, ['kits'], 'any other tab opens in the Map');
+  assert.equal(d2c.mapTab, 'policy', 'the section tapped renders here; a Map tab does not');
+  window.__app.docsTab = 'comments';
+  await tick(2);
+  assert.equal(d2c.mapTab, 'comments', 'Back and Forward move the section with the shell');
+  window.__app.docsTab = '';
+  await tick(2);
+  assert.equal(d2c.mapTab, 'comments', 'the list, docsTab \'\', leaves the section as it was');
+  el2c.remove();
   window.__app = undefined;
 });
 
@@ -1104,8 +1106,8 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   const d3 = Alpine.$data(el3);
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes']),
-    'Harness exposes Automation, Tools, Scheduled, Set, Tests, Skills, Agents, Peeves, Context and Lifetimes');
+  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'session-processing', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
+    'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Session processing, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   // The comparison-grain reading rides the same load, non-fatally, and joins
   // on the test file named first in each row's `check`.
@@ -1227,7 +1229,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   await tick(3);
   const d4 = Alpine.$data(el4);
   assert.equal(d4.mapTab, 'aims', 'the route key remains valid');
-  assert.equal(d4.displayTab, 'overview', 'Overview stays selected while Purpose is open');
+  assert.equal(d4.displayTab, 'structure', 'Overview (keyed by Structure, its first subview) stays selected while Purpose is open');
   assert.equal(d4.subviews.find(s => s.k === 'aims')?.n, 'Purpose');
   assert.equal(d4.aims?.mission, JSON.parse(aimsJson).mission);
   assert.equal(d4.aims?.goals.length, window.Csv.rows(aimsGoalsCsv).length);
@@ -1245,55 +1247,63 @@ test('the shell stamps ?tab= for every tab but the default', () => {
   history.replaceState = (a, b, url) => stamped.push(url);
 
   shell.goMap();
-  assert.equal(shell.mapTab, 'overview', 'a bare Map lands on its front door');
+  assert.equal(shell.mapTab, 'structure', 'a bare Map lands on its front door');
   assert.doesNotMatch(stamped.at(-1), /tab=/, 'the default stays out of the URL');
   assert.match(stamped.at(-1), /view=map/);
 
-  shell.goMapTab('glossary');
-  assert.match(stamped.at(-1), /view=map&tab=glossary|tab=glossary/);
+  shell.goMapTab('kits');
+  assert.match(stamped.at(-1), /view=map&tab=kits|tab=kits/);
 
   shell.goMapTab('docs');
-  assert.equal(shell.mapTab, 'glossary', 'the documents inventory is the Docs view\'s, not a Map tab');
+  assert.equal(shell.mapTab, 'kits', 'the documents inventory is the Docs view\'s, not a Map tab');
 
   shell.goMapTab('bogus');
-  assert.equal(shell.mapTab, 'glossary', 'a tab tap naming an unknown tab is refused');
+  assert.equal(shell.mapTab, 'kits', 'a tab tap naming an unknown tab is refused');
   assert.doesNotMatch(stamped.at(-1), /tab=bogus/);
 
   // The nav button calls goMap() with nothing and must KEEP the open tab;
   // only a route call (which always passes url.tab) is authoritative.
   shell.goMap();
-  assert.equal(shell.mapTab, 'glossary', 'returning to Map does not reset the tab');
+  assert.equal(shell.mapTab, 'kits', 'returning to Map does not reset the tab');
   shell.goMap('');
-  assert.equal(shell.mapTab, 'overview', 'an absent param means the default');
+  assert.equal(shell.mapTab, 'structure', 'an absent param means the default');
 
   shell.goMap('bogus');
-  assert.equal(shell.mapTab, 'overview', 'an unknown tab falls back rather than hiding every section');
+  assert.equal(shell.mapTab, 'structure', 'an unknown tab falls back rather than hiding every section');
+
+  // A tab of the Map's old Docs group is the Docs view's since 2026-12-08.
+  shell.goMapTab('glossary');
+  assert.equal(shell.mapTab, 'structure', 'Glossary is not a Map tab');
+  assert.equal(shell.view, 'docs');
+  assert.match(stamped.at(-1), /view=context&tab=glossary/);
+  shell.goMap();
 
   // Leaving the view drops the key rather than stranding it on the next URL.
-  shell.mapTab = 'glossary';
+  shell.mapTab = 'kits';
   shell.view = 'landing';
   shell.syncUrl();
   assert.doesNotMatch(stamped.at(-1), /tab=/);
 });
 
 test('the shell reads the tab back off a deep link, on both boot paths', () => {
-  const { shell } = makeShell({ search: '?view=map&tab=glossary' });
+  const { shell } = makeShell({ search: '?view=map&tab=kits' });
   const url = shell.parseUrl();
   assert.equal(url.view, 'map');
-  assert.equal(url.tab, 'glossary');
+  assert.equal(url.tab, 'kits');
   // Boot and popstate share one dispatch through the VIEWS table, so routing
   // the tab is the map row's job rather than a line copied into two chains.
   // That the two paths cannot disagree is shell-routing.test.mjs's beat.
   shell.routeFor('map').open.call(shell, url);
-  assert.equal(shell.mapTab, 'glossary', 'the map row does not route the tab off the URL');
+  assert.equal(shell.mapTab, 'kits', 'the map row does not route the tab off the URL');
 
   // The documents inventory, ?tab=docs until 2026-12-06, is the Docs view's
   // Documents tab, and the old address lands there with its document.
   const old = makeShell({ search: '?view=map&tab=docs&doc=docs/APP.md' }).shell.parseUrl();
   assert.deepEqual([old.view, old.tab, old.doc], ['docs', 'documents', 'docs/APP.md']);
 
+  // The former Growth tab is the Docs view's since 2026-12-08.
   shell.goMap('growth');
-  assert.equal(shell.mapTab, 'growth', 'the former Growth tab remains a valid deep link');
+  assert.deepEqual([shell.view, shell.docsTab], ['docs', 'growth'], 'the former Growth tab opens in the Docs view');
   shell.goMap('aims');
   assert.equal(shell.mapTab, 'aims', 'the former Aims tab remains a valid deep link');
   shell.goMap('tests');
@@ -1338,7 +1348,27 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '', skill: '', agent: '', doc: '', tool: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', job: '', lane: '', node: '', term: '', component: '', floortab: '', diagram: '' });
+});
+
+// A figure's selection rides in the address (map.js, figPick): Structure's
+// &node= and Model's &term=, each armed only on its own tab. The first pick
+// pushes an entry, so the browser's Back closes the detail; a later pick
+// replaces it.
+test("a figure's node rides with its tab, and its first pick pushes an entry", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=structure&node=sessions' });
+  assert.equal(shell.mapCtx.node, 'sessions', 'an address that opens Structure arms its node');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('node'), 'sessions', 'the node survives the stamp');
+  assert.equal(makeShell({ search: '?view=map&tab=model&node=sessions' }).shell.mapCtx.node, '', 'node is Structure\'s alone');
+  assert.equal(makeShell({ search: '?view=map&node=sessions' }).shell.mapCtx.node, 'sessions', 'a Map address with no tab opens the home tab, Structure');
+  const pushed = [], replaced = [];
+  history.pushState = (a, b, url) => pushed.push(url);
+  history.replaceState = (a, b, url) => replaced.push(url);
+  shell.setMapCtx({ node: 'calls' }, { push: true });
+  assert.match(pushed.at(-1), /node=calls/, 'a first pick pushes');
+  shell.setMapCtx({ node: 'docs' });
+  assert.match(replaced.at(-1), /node=docs/, 'a later pick replaces');
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {
@@ -1370,14 +1400,29 @@ test("a policy link's entry rides with the Policies tab alone", async () => {
   assert.equal(other.mapCtx.h, '', 'an address that does not open Policies arms none of its keys');
 });
 
-// A program's page left the Programs tab for a view of its own on
-// 2026-11-18 (?view=program, alpineComponents/program.js). Opening one from
-// the list is a new entry, so Back returns to the list, and its key rides with
-// that view alone.
-test("a program opened from the Programs tab is a view of its own, and Back returns to the list", async () => {
+test("a component link's file rides with the Components tab alone, and goMapItem stamps it", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=components&component=lib%2FalpineComponents%2Fmap.js' });
+  assert.equal(shell.mapCtx.component, 'lib/alpineComponents/map.js', 'an address that opens Components arms its component');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('component'), 'lib/alpineComponents/map.js', 'the component survives the stamp');
+  const stamped = [];
+  history.pushState = (a, b, url) => stamped.push(url);
+  history.replaceState = (a, b, url) => stamped.push(url);
+  shell.goMapItem('components', 'app/index.html#app');
+  assert.equal(shell.mapTab, 'components');
+  const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
+  assert.deepEqual([q.get('tab'), q.get('component')], ['components', 'app/index.html#app']);
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('component'), false, 'component rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&component=lib%2FalpineComponents%2Fmap.js' }).shell;
+  assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
+});
+
+test("the old Map list opens the comparison, and choosing a program pushes its own address", async () => {
   const { shell, history } = makeShell({ search: '?view=map&tab=programs' });
   await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.view, 'map');
+  assert.equal(shell.view, 'program');
+  assert.equal(shell.programName, '');
   const calls = [];
   history.pushState = (a, b, url) => calls.push(['push', url]);
   history.replaceState = (a, b, url) => calls.push(['replace', url]);
@@ -1405,6 +1450,17 @@ test("a form link's row rides with the Forms tab alone", async () => {
   assert.equal(shell.deepLinkParams().has('form'), false, 'form rode onto another tab');
   const other = makeShell({ search: '?view=map&tab=glossary&form=answer:choice' }).shell;
   assert.equal(other.mapCtx.form, '', 'an address that does not open Forms arms none of its keys');
+});
+
+test("a peeve link's entry rides with the Peeves tab alone", async () => {
+  const { shell } = makeShell({ search: '?view=map&tab=peeves&peeve=P05' });
+  assert.equal(shell.mapCtx.peeve, 'P05', 'an address that opens Peeves arms its entry');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('peeve'), 'P05', 'the entry survives the stamp');
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('peeve'), false, 'peeve rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&peeve=P05' }).shell;
+  assert.equal(other.mapCtx.peeve, '', 'an address that does not open Peeves arms none of its keys');
 });
 
 test("Growth's corpus rides with Growth alone", () => {
@@ -1454,7 +1510,7 @@ test('the shell and the component agree on the tab set', () => {
   assert.deepEqual(componentTabs.sort(), [...tabs].sort(),
     'the shell and component top-level strips carry the same keys');
   for (const t of subviews)
-    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}:`), `${t} has no declared parent`);
+    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}'?:`), `${t} has no declared parent`);
   assert.match(page, /const MAP_ROUTES = \[\.\.\.MAP_TABS, \.\.\.MAP_SUBVIEWS\]/,
     'the shell validates both top-level tabs and retained subview routes');
 });
@@ -1704,15 +1760,13 @@ test('what is not a table declines rather than rendering as one', () => {
 });
 
 // Proposals on the page: the reading deck labels the paragraph each pending
-// edit would change. A Text proposal names a whole block; a documentation
-// call's edit names a phrase, widened here to the block it sits in. Matched on
-// rendered text, so the real marked renders both the document and the block.
+// edit would change. A Text proposal names a whole block. Matched on rendered
+// text, so the real marked renders both the document and the block.
 test('the reading deck labels the paragraph a pending edit would change', async () => {
   const { marked } = await import('marked');
   const prior = window.marked;
   window.marked = marked;
-  // A call's edit opens as a change container, so md-diff's renderer and its
-  // two kits are here as they are in md-diff.test.mjs.
+  // md-diff's renderer and its two kits are here as they are in md-diff.test.mjs.
   window.Diff ||= await import('diff');
   for (const f of ['lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/md-diff.js'])
     new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
@@ -1721,21 +1775,17 @@ test('the reading deck labels the paragraph a pending edit would change', async 
   box.innerHTML = marked.parse(md);
   window.document.body.append(box);   // a container opens only on a connected paragraph
   data.docPending = new Map([['docs/x.md', {
-    staged: 1, calls: [{ id: 'c1', kind: 'documentation', question: 'Fix the phrase?', why: 'general',
-      edits: [{ from: 'a phrase here', to: 'a better phrase', why: 'the old phrase misleads' }] }],
+    staged: 1,
     items: [{ from: 'An **old** paragraph to tighten.', to: 'A paragraph, tightened.', kind: 'tighten',
       purpose: 'tighten', gloss: 'Remove words.', author: 'Claude', basis: 'https://example.com/run' }],
   }]]);
   try {
     const n = await data.markDeckProposals(box, 'docs/x.md', md);
-    assert.equal(n, 2, 'both edits find their paragraph');
+    assert.equal(n, 1, 'the edit finds its paragraph');
     const chips = [...box.querySelectorAll('[data-deck-proposal]')];
-    assert.deepEqual(chips.map(c => c.dataset.deckProposal), ['tighten', 'call']);
+    assert.deepEqual(chips.map(c => c.dataset.deckProposal), ['tighten']);
     assert.match(chips[0].parentElement.textContent, /paragraph to tighten/);
-    assert.match(chips[1].parentElement.textContent, /phrase here inside/);
     const edits = data.deckEdits('docs/x.md');
-    const call = edits.find(e => e.kind === 'call');
-    assert.equal(call.why, 'the old phrase misleads', "a call edit's own reason wins over the call's");
     const note = data.deckProposalNote({ ...edits[0], notes: [{ by: 'owner', at: 't', note: 'check the tone' }] }).textContent;
     assert.doesNotMatch(note, /Remove words/, "a purpose's general definition is not a note");
     assert.match(note, /check the tone/, 'a comment left on the proposal is');
@@ -1750,151 +1800,9 @@ test('the reading deck labels the paragraph a pending edit would change', async 
   }
 });
 
-// Answering a documentation call where it is read: each edit confirmed or
-// discarded from its paragraph or the call's sheet, and one answer line
-// recorded beside the call with the confirmed edits as a patch, through
-// kits/call-answer.js. Nothing commits the document.
-test('a call is answered from the Docs deck: decisions, notes, a patch of the confirmed edits, and no commit', async () => {
-  const { marked } = await import('marked');
-  const Diff = await import('diff');
-  const prior = { marked: window.marked, gh: window.gh, GH: window.GH };
-  window.marked = marked;
-  window.Diff = Diff;
-  for (const f of ['lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/md-diff.js', 'lib/kits/call-answer.js', 'lib/kits/md-surface.js'])
-    new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  const md = '# Title\n\nKeep this paragraph.\n\nA paragraph with a phrase here inside.\n\nAn ending to drop.\n';
-  const call = { id: 'c-test', kind: 'documentation', question: 'Apply 3 edits to docs/x.md?', pr: 'mehrlander/web-tools#9',
-    file: 'mehrlander/web-tools@main:docs/x.md', _repo: 'mehrlander/web-tools-private', _ref: 'main', _path: 'user-calls/c-test.json',
-    edits: [{ from: 'a phrase here', to: 'a better phrase', why: 'the phrase misleads' },
-            { from: 'An ending to drop.', to: 'A kept ending.' },
-            { from: 'not in the file', to: 'anything' }] };
-  const posted = [], wrote = [];
-  window.UserCallForm = { prOf: () => ({ slug: 'mehrlander/web-tools', n: 9 }),
-                          postAnswer: async (o) => { posted.push(o); return o.entry; } };
-  window.UserCalls = { where: (c) => c._repo + ':' + c._path, href: () => '#dictate', clear() {} };
-  window.GH = class extends prior.GH {
-    async get(p) { return p === 'docs/x.md' ? { text: md } : super.get(p); }
-    async req(p, o) { wrote.push(p); return {}; }
-  };
-  window.gh = { load: async () => {} };
-  const box = window.document.createElement('div');
-  box.dataset.deckContent = '';
-  box.innerHTML = marked.parse(md);
-  const host = window.document.createElement('div');
-  const slide = window.document.createElement('div');
-  slide.append(box);
-  window.document.body.append(slide);
-  const actionsSet = [];
-  data._deck = { el: host, deck: { active: () => 0, track: { children: [slide] } }, setActions: (a) => actionsSet.push(a) };
-  data._deckFiles = [{ path: 'docs/x.md' }];
-  data.docPending = new Map([['docs/x.md', { staged: 0, items: [], calls: [call] }]]);
-  data._callAns = null;
-  try { window.localStorage.removeItem('map:call-answer:c-test'); } catch {}
-  try {
-    assert.equal(await data.markDeckProposals(box, 'docs/x.md', md), 2, 'the two edits the file holds are labelled');
-    assert.ok(data.deckActions('docs/x.md').some(a => a.title === 'User call'), 'the header can open the sheet');
-    // From the container's chip, which stands in md-diff's index: Confirm.
-    const chip = box.querySelector('[data-call-edit="c-test:0"]');
-    assert.ok(chip.closest('.md-diff-change')?.querySelector('.md-diff-idx.hidden'), "the chip takes the index's place");
-    chip.querySelector('[data-act="confirmed"]').click();
-    assert.equal(chip.dataset.callDecision, 'confirmed');
-    await data.openCallSheet(call, 'docs/x.md');
-    const sheet = host.querySelector('[data-call-sheet]');
-    assert.ok(sheet, 'the sheet opens on the deck');
-    assert.deepEqual([...data.callDecisions(call)], ['confirmed', 'open', 'stale'], 'an edit the file lacks keeps its standing');
-    assert.equal(sheet.querySelectorAll('[data-call-set]').length, 0, 'a drawn edit is decided on its chip, a stale one not at all');
-    assert.ok(sheet.querySelector('[data-decision="stale"]'), 'the edit the file lacks shows its standing');
-    assert.equal(sheet.querySelector('[data-call-answer-note]').value, 'Apply the verdicts as given.', 'Send speaks for itself');
-    // A walk: stepping keeps the sheet and marks the edit's row.
-    data.stepCallEdit(call, 1);
-    data.stepCallEdit(call, 1);
-    assert.ok(host.querySelector('[data-call-sheet]'), 'the sheet stays open while the reader moves');
-    assert.equal(host.querySelector('[data-call-here]')?.dataset.callRow, '1');
-    assert.match(host.querySelector('[data-call-at]').textContent, /2\/3/);
-    assert.equal(data.docCallCount, 0, 'counted against the registry, which has no docs/x.md');
-    // From edit 2's chip: discard, with a note; then a note on the answer.
-    const chip2 = box.querySelector('[data-call-edit="c-test:1"]');
-    chip2.querySelector('[data-act="discarded"]').click();
-    chip2.querySelector('[data-act="note"]').click();
-    const ta = box.querySelector('[data-call-edit-box="c-test:1"] [data-call-note-box] textarea');
-    ta.value = 'keep the ending';
-    ta.dispatchEvent(new window.Event('input'));
-    ta.dispatchEvent(new window.Event('blur'));
-    assert.match(box.querySelector('[data-call-edit-box="c-test:1"] [data-call-note-box]').textContent, /keep the ending/);
-    assert.ok(host.querySelector('[data-call-row="1"] [data-call-note-mark]'), 'the sheet marks the row with a note');
-    const say = host.querySelector('[data-call-answer-note]');
-    say.value = 'Good call.';
-    say.dispatchEvent(new window.Event('input'));
-    assert.equal(box.querySelector('[data-call-edit="c-test:1"]').dataset.callDecision, 'discarded', 'the sheet repaints the paragraph');
-    assert.match(host.querySelector('[data-call-tally]').textContent, /1 confirmed, 1 discarded, 1 stale/);
-    // The draft outlives a reload of the view.
-    data._callAns = null;
-    assert.deepEqual([...data.callState(call).decisions], ['confirmed', 'discarded', 'open'], 'the draft outlives a reload');
-    data._callAns = null;
-    await data.openCallSheet(call, 'docs/x.md');
-    window.TOKEN = 'a-token';
-    await data.recordCallAnswer(call);
-    assert.equal(posted.length, 1, 'one line is recorded');
-    const line = posted[0].entry;
-    assert.equal(posted[0].path, 'user-calls/c-test.answers.jsonl');
-    assert.equal(line.answer, '1 confirmed, 1 discarded, 1 stale');
-    assert.equal(line.note, 'Good call.');
-    assert.deepEqual(JSON.parse(JSON.stringify(line.decisions)), [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'keep the ending' },
-                                      { edit: 3, decision: 'stale' }]);
-    assert.equal(line.apply, 'session');
-    assert.match(line.patch, /^diff --git a\/docs\/x\.md b\/docs\/x\.md/);
-    assert.match(line.patch, /\+A paragraph with a better phrase inside\./, 'the confirmed edit is in the patch');
-    assert.doesNotMatch(line.patch, /A kept ending/, 'the discarded one is not');
-    assert.ok(posted[0].pr, 'posted on the PR, the default for a call that names one');
-    assert.match(posted[0].comment, /answered in the Docs tab/);
-    assert.deepEqual(wrote, [], 'nothing was committed');
-    // Answered, the call is off the deck.
-    assert.equal(host.querySelector('[data-call-sheet]'), null);
-    assert.equal(box.querySelector('[data-call-edit]'), null);
-    assert.equal(data.docPending.has('docs/x.md'), false);
-    assert.equal(window.localStorage.getItem('map:call-answer:c-test'), null);
-  } finally {
-    data.closeCallSheet();
-    data._deck = null; data._deckFiles = null; data.docPending = null; data._callAns = null;
-    window.TOKEN = 'ignored-in-test';
-    for (const k of ['marked', 'gh', 'GH']) { if (prior[k] === undefined) delete window[k]; else window[k] = prior[k]; }
-    delete window.UserCallForm; delete window.UserCalls;
-  }
-});
-
-// Each note on a call's edit is for a kind, correct or clarify, and every
-// note shows on the edit's mark, corrections first; a `why` alone is one note
-// of no kind, and past four notes the rest fold into a "+n" that lists them.
-test("a call edit's mark shows a glyph per note, corrections first, and folds only past four", () => {
-  const note = (kind, text) => ({ kind, text });
-  const call = { id: 'k-test', question: 'Q?', edits: [
-    { from: 'a', to: 'b', notes: [note('clarify', 'reworded'), note('correct', 'was false')] },
-    { from: 'c', to: 'd', why: 'an old call' },
-    { from: 'e', to: 'f', notes: [1, 2, 3, 4, 5].map(n => note('clarify', 'n' + n)) },
-  ] };
-  data._callAns = null;
-  const kinds = (i) => {
-    const chip = window.document.createElement('div');
-    data.paintCallChip(chip, call, i);
-    return { glyphs: [...chip.querySelectorAll('[data-call-kind]')].map(g => g.dataset.callKind),
-             tips: [...chip.querySelectorAll('[data-call-kind]')].map(g => g.dataset.titleTip),
-             leads: [...chip.querySelectorAll('[data-call-kind]')].map(g => g.dataset.titleTipLead || ''),
-             more: chip.querySelector('[data-call-kinds] span')?.dataset.titleTip || '' };
-  };
-  const mixed = kinds(0);
-  assert.deepEqual(mixed.glyphs, ['correct', 'clarify'], 'both shown, the correction first');
-  assert.deepEqual(mixed.tips, ['was false', 'reworded']);
-  assert.deepEqual(mixed.leads, ['Correct', 'Clarify'], 'each tip leads with its kind, drawn as a pill');
-  assert.deepEqual(kinds(1).glyphs, ['none'], 'a why is one note of no kind');
-  const many = kinds(2);
-  assert.equal(many.glyphs.length, 3);
-  assert.equal(many.more, 'Clarify: n4; Clarify: n5', 'nothing is dropped: the fold lists the rest');
-  data._callAns = null;
-});
-
 test('a proposal basis is read into fields, and its tip counts from the collection', () => {
   if (!window.TextCollection) new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/text-collection.js'), 'utf8'))();
-  const RUN = 'https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
+  const RUN = 'https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
   assert.deepEqual({ ...data.basisOf(RUN) }, { kind: 'run', run: '2026-09-27-doc-simplification', date: '2026-09-27',
     name: 'Doc simplification run', short: 'Sep 27' });
   assert.deepEqual({ ...data.basisOf('https://github.com/mehrlander/web-tools/pull/807') },
@@ -1953,7 +1861,7 @@ test('Peeves searches the real list and preserves repository identity in its ref
     const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
     assert.equal(source.repo, 'mehrlander/home');
     assert.equal(source.path, 'CLAUDE.md');
-    assert.equal(source.href, 'https://github.com/mehrlander/home/blob/main/CLAUDE.md');
+    assert.equal(source.href, 'https://github.com/' + source.repo + '/blob/main/CLAUDE.md');
     const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'P42'));
     assert.equal(hub.repo, 'mehrlander/web-tools');
     assert.equal(hub.path, 'skills/html-style/SKILL.md');
@@ -1974,7 +1882,7 @@ test('Peeves presents the reviewed list and resolves merged IDs through their re
   const before = data.peeveQ;
   try {
     data.peeveQ = '';
-    assert.equal(data.peeveRows.length, 35);
+    assert.equal(data.peeveRows.length, 36);
     const names = Array.from(data.peeveRows, p => p.name);
     assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'all active entries share one alphabetical list');
     assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
@@ -2040,8 +1948,7 @@ test('a rejected or applied proposal leaves the row count and the paragraph', ()
 
 // The Scheduled tab's editor opens a schedule in the pickers it fits, writes
 // the cron the pickers name, and saves by rewriting one row's two cells in the
-// registry file as read, guarded by its sha; a row that moved is refused. The
-// suite runs in UTC, so a local hour is a UTC hour here.
+// registry file as read, guarded by its sha; a row that moved is refused.
 test('a schedule edit rewrites one registry row, guarded by the sha it read', async () => {
   const realGH = window.GH, realToken = window.TOKEN;
   const file = 'id,keeps,watches,runner,entry,schedule,with,authority,budget,findings_to,status\n'
@@ -2058,11 +1965,18 @@ test('a schedule edit rewrites one registry row, guarded by the sha it read', as
   window.TOKEN = 'gh_test';
   try {
     const t = window.Csv.rows(file)[0];
+    const expectedOpen = data.schedNext(data.schedCron('0 14 * * 1'));
+    const localPickerForUtc = (dow, hour) => {
+      const now = new Date(), u = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1, hour, 0));
+      u.setUTCDate(1 + ((dow - u.getUTCDay() + 7) % 7));
+      return { dow: u.getDay(), hour: u.getHours() };
+    };
     data.schedEditOpen(t);
-    assert.deepEqual([data.schedEdit.freq, data.schedEdit.dow, data.schedEdit.hour, data.schedEdit.status], ['weekly', 1, 14, 'dry'],
+    assert.deepEqual([data.schedEdit.freq, data.schedEdit.dow, data.schedEdit.hour, data.schedEdit.status],
+      ['weekly', expectedOpen.getDay(), expectedOpen.getHours(), 'dry'],
       'a weekly cron opens in the weekly pickers, at its own day and hour');
     assert.equal(data.schedEditCron(), '0 14 * * 1', 'opening rewrites nothing');
-    Object.assign(data.schedEdit, { dow: 2, hour: 9, status: 'on' });
+    Object.assign(data.schedEdit, { ...localPickerForUtc(2, 9), status: 'on' });
     assert.equal(data.schedEditCron(), '0 9 * * 2');
     assert.match(data.schedEditPreview().text, /^Weekly, Tuesdays at 09:00 UTC \(0 9 \* \* 2\); next .*, on\.$/);
     await data.schedSave(t);

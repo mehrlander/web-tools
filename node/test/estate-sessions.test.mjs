@@ -9,7 +9,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
 // object but never reference-equal. Compare the plain shape.
@@ -1319,6 +1321,9 @@ test('a handed document lands without a read', async () => {
   };
   await data.loadSessions(reg());
   assert.equal(data.sessionsGeneratedAt, '2026-08-05T10:00:00Z');
+  // The topics read loadSessions starts beside it asks for the rollup's sha
+  // before its body, so its body read can land a tick later; let it settle.
+  await new Promise(r => setTimeout(r, 0));
 
   GETS = [];
   await data.reloadSessions({
@@ -1383,11 +1388,11 @@ test('a captured path resolves to the owner and the branch the session was on', 
 test('a checkout the session did not name falls back to the default branch', () => {
   // The merged case: the row lists one checkout and the path names another the
   // estate still knows. Reading it at the default beats not linking it.
-  data.entries = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
-  data.activity = { 'mehrlander/home': { defaultBranch: 'main' } };
+  data.entries = [{ repo: 'mehrlander/web-tools' }, { repo: 'example/home' }];
+  data.activity = { 'example/home': { defaultBranch: 'main' } };
   const row = window.RepoSessionsCache.summarize(rec(), 'x');
   assert.equal(data.sessionFileUrl(row, 'home/b.md'),
-    'https://github.com/mehrlander/home/blob/main/b.md');
+    'https://github.com/example/home/blob/main/b.md');
 });
 
 test('an unresolvable checkout yields no link rather than a guessed one', () => {
@@ -1434,6 +1439,31 @@ test('a lean row opens on the ask, reads the record once, and fills the card', a
   data.openSessionCard(row, 'state', null);
   await new Promise(r => setTimeout(r, 20));
   assert.equal(GETS.filter(g => g === S.pathOf(row)).length, 1, 'still one read');
+});
+
+test('a row whose record left main opens the archived one', async () => {
+  const S = window.RepoSessionsCache;
+  const old = rec({ short: '0a0b0c0d', session_id: '0a0b0c0d-0000-0000-0000-000000000000' });
+  const row = S.leanRow(S.summarize(old, 'gone1'));
+  const source = 'claude-code/' + S.pathOf(row).replace(/^sessions\//, '');
+  const { req } = FakeGH.prototype;
+  const asked = [];
+  new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
+  FakeGH.prototype.req = async function (p) {
+    if (!/^git\/trees\/main/.test(p)) return req.call(this, p);
+    asked.push(this.repo);
+    return { tree: this.repo === 'mehrlander/session-histories' ? [{ type: 'blob', path: source, sha: 'a'.repeat(40), size: 9 }] : [] };
+  };
+  FakeGH.prototype._blobBytes = async function () { asked.push(this.repo + ' blob'); return Buffer.from(JSON.stringify(old)); };
+  // The archive is this one store's, which the file's stand-in registry is not.
+  const store = 'mehrlander/web-tools-private';
+  window.__app.REGISTRY_REPO = store;
+  try {
+    const got = await data.readRecord(row);
+    assert.equal(got.short, '0a0b0c0d');
+    assert.equal(got._archive.source, source);
+    assert.deepEqual(asked, [store, 'mehrlander/session-histories', 'mehrlander/session-histories blob']);
+  } finally { FakeGH.prototype.req = req; delete FakeGH.prototype._blobBytes; window.__app.REGISTRY_REPO = REGISTRY; }
 });
 
 // ── Where the reader is, and one turn opened ───────────────────────────────
@@ -1902,7 +1932,7 @@ function seedLaunched() {
 const shownMarks = () => [...window.document.querySelectorAll('[data-session-launched-mark]')]
   .filter(el => el.style.display !== 'none');
 
-test('a launched session is labelled in the List, and every session shows by default', async () => {
+test('a launched session is labelled in the Cards layout, and every session shows by default', async () => {
   seedLaunched();
   await Alpine.nextTick();
   assert.equal(data.sessionNodes.length, 5, 'none is left out by default');
@@ -1946,12 +1976,14 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
     assert.deepEqual(reposRows(), ['own00001', 'own00002'], 'home no longer counts the batches');
     assert.equal(data.countsClosingStates.total, 2);
 
-    // The Table at the session grain is built off the same rows.
+    // The Table at the session grain is built off the same nodes, the stub
+    // as a marked row of its own.
     data.sessionTab = 'table';
-    assert.deepEqual(plain(data.grainRows.map(r => r.id).sort()), ['own00001', 'own00002']);
-    // At the branch grain the rows are branches, so the chips stand down.
-    data.sessionGrain = 'branch';
-    assert.equal(data.showLaunchedChips, false);
+    assert.deepEqual(plain(data.grainRows.map(r => r.id)), plain(data.sessionNodes.map(n => n.id)));
+    assert.equal(data.grainRows.filter(r => r.stub).length, 1, 'the stub rides along, marked');
+    // And at the pair grain, whose rows are sessions too, the chips stay.
+    data.sessionGrain = 'edge';
+    assert.equal(data.showLaunchedChips, true);
     data.sessionGrain = 'session';
 
     data.sessionLaunched = '';

@@ -257,6 +257,31 @@ test('a malformed task file degrades to fewer keys, never to a crash', () => {
   assert.equal(ragged.verdict, 'unverifiable');
 });
 
+test('an open inquiry naming a branch is a claim; a missing branch is unverifiable, not stale', () => {
+  withTracker(dir, {});
+  const idir = path.join(dir, 'inquiries');
+  rmSync(idir, { recursive: true, force: true });
+  mkdirSync(idir, { recursive: true });
+  const rec = (id, status, branch) => ['---', `id: ${id}`, `title: ${id}`, `status: ${status}`,
+    ...(branch ? [`branch: ${branch}`] : []), '---', `# ${id}`, ''].join('\n');
+  writeFileSync(path.join(idir, 'live-aaaaaa.md'), rec('live-aaaaaa', 'open', 'live-b'));
+  writeFileSync(path.join(idir, 'landed-aaaaaa.md'), rec('landed-aaaaaa', 'open', 'merged-b'));
+  writeFileSync(path.join(idir, 'elsewhere-aaaaaa.md'), rec('elsewhere-aaaaaa', 'open', 'other-repo-branch'));
+  writeFileSync(path.join(idir, 'closed-aaaaaa.md'), rec('closed-aaaaaa', 'closed', 'live-b'));
+  writeFileSync(path.join(idir, 'nobranch-aaaaaa.md'), rec('nobranch-aaaaaa', 'open', ''));
+  try {
+    const r = run(dir);
+    assert.equal(r.total_tasks, 5, 'every record is counted');
+    const by = Object.fromEntries(r.claims.map((c) => [c.title, c]));
+    assert.deepEqual(Object.keys(by).sort(), ['elsewhere-aaaaaa', 'landed-aaaaaa', 'live-aaaaaa']);
+    assert.equal(by['live-aaaaaa'].verdict, 'live');
+    assert.equal(by['live-aaaaaa'].kind, 'inquiry');
+    assert.equal(by['landed-aaaaaa'].verdict, 'stale');
+    assert.match(by['landed-aaaaaa'].why, /close the inquiry/);
+    assert.equal(by['elsewhere-aaaaaa'].verdict, 'unverifiable');
+  } finally { rmSync(idir, { recursive: true, force: true }); }
+});
+
 test('a status carrying a trailing comment still parses', () => {
   withTracker(dir, { t: '---\ntitle: Commented\nstatus: in-progress  # mid-flight\nsession: live-b\n---\n' });
   assert.equal(run(dir).claims[0].verdict, 'live');

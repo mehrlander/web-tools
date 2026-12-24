@@ -1,10 +1,14 @@
-// alpineComponents/estate.js — the Sessions pane's Programs tab.
+// alpineComponents/estate.js — the standing sessions at the head of the
+// Sessions list, and the groups under them.
 //
 // A standing session is the one whose claude.ai id a program declaration names
 // as its `session`, the test skills/hooks/session-detail-caption.py's
-// standing() applies. The pane reads the declarations off the shell's
-// sidebarPrograms, leaves those sessions out of the List, and draws them on the
-// Programs tab one row per program. Driven over a stub GH; no network, no pixels.
+// standing() applies, or one web-tools-private declares under `standing`. The
+// pane reads the declarations off the shell's sidebarPrograms and
+// sidebarStanding, leaves those sessions out of the cards in both the Cards
+// and Table layouts, draws them one row each above the cards, and groups the
+// other cards under the standing session that started them. Driven over a
+// stub GH; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,13 +44,14 @@ const PROGRAMS = [
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    sessionListSpec: '', setSessionList(spec){ this.sessionListSpec = spec || ''; },
-                   sidebarPrograms: PROGRAMS };
+                   sidebarPrograms: PROGRAMS, sidebarStanding: [] };
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
   'lib/kits/repo-sessions-cache.js',
+  'lib/kits/watch-feed.js',
   'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -80,9 +85,11 @@ test('the standing test is the declared session id, as the hook reads it', () =>
   assert.equal([...data.standingKeys].sort().join(), '01StandingAAA,01StandingBBB');
 });
 
-test('the List leaves the standing sessions out', () => {
+test('the Sessions tab leaves the standing sessions out, in Cards and in Table', () => {
   seed();
   assert.equal(data.sessionNodes.map(n => n.id).join(), 'ordinary');
+  data.sessionGrain = 'session';
+  assert.equal(data.grainRows.map(r => r.id).join(), 'ordinary');
 });
 
 test('an address list still draws a standing session it names', () => {
@@ -90,9 +97,11 @@ test('an address list still draws a standing session it names', () => {
   window.__app.sessionListSpec = '01Standi';
   data.sessionScope = 'list';
   assert.equal(data.sessionNodes.map(n => n.id).join(), '01Standi');
+  data.sessionGrain = 'session';
+  assert.equal(data.grainRows.map(r => r.id).join(), '01Standi');
 });
 
-test('the Programs tab draws one row per program, with its open topics by who they wait on', () => {
+test('the standing rows draw one row per program, with its open topics by who they wait on', () => {
   seed();
   const rows = data.standingRows;
   assert.equal(rows.map(r => r.p.name).join(), 'sessions,content');
@@ -128,4 +137,80 @@ test('a standing row carries the context now and the last compaction, from the u
   delete FILES['me/registry:sessions/usage/2026/11/2026-11-29-01Standi.json'];
   await data.loadStandingUsage();
   assert.equal(data.standingUse(s).count, 2);
+});
+
+const STANDING = [{ key: 'me/registry:standing:search', repo: 'me/registry', name: 'search', label: 'Search', emoji: '🔍',
+                    session: 'session_01StandingSSS', scope: '' }];
+
+const GROUP_ROWS = [
+  record('01Standi', '2026-11-29', 'https://claude.ai/code/session_01StandingAAA', {
+    state: 'choice',
+    spawned: [['session_01WorkerDDD', 'Worker one', [], '2026-11-29T02:00:00Z']] }),
+  record('01Search', '2026-11-29', 'https://claude.ai/code/session_01StandingSSS', { state: 'merged', title: 'Search, live' }),
+  record('worker01', '2026-11-29', 'https://claude.ai/code/session_01WorkerDDD', {
+    spawned: [['session_01GrandEEE', 'Its own worker', [], '2026-11-29T03:00:00Z']] }),
+  record('grand001', '2026-11-29', 'https://claude.ai/code/session_01GrandEEE'),
+  record('ordinary', '2026-11-28', 'https://claude.ai/code/session_01OrdinaryCCC'),
+];
+
+const seedGroups = () => {
+  seed();
+  data.standingKits = true;
+  window.__app.sidebarStanding = STANDING;
+  data.sessionRows_ = GROUP_ROWS;
+  data.sessionGroupsOpen = {};
+  data.activityQuery = '';
+};
+
+test('a standing session declared outside the programs leaves the cards and gets a row', () => {
+  seedGroups();
+  assert.equal(data.standingRows.map(r => r.p.name).join(), 'sessions,content,search');
+  assert.equal(data.standingGroups.map(g => g.key + ':' + g.rows.length).join(), 'programs:2,standing:1');
+  assert.equal(data.sessionNodes.some(n => n.id === '01Search'), false);
+});
+
+test('a standing row is named by the index title, else the declared label, and carries its status', () => {
+  seedGroups();
+  const by = Object.fromEntries(data.standingRows.map(r => [r.p.name, r]));
+  assert.equal(by.search.name, 'Search, live');
+  assert.equal(by.sessions.name, 'Sessions');
+  assert.equal(by.content.name, 'Content');
+  assert.equal(by.sessions.status.owner, true);
+  assert.equal(by.search.status.label, 'Idle');
+  // The owner's ask, from the open topic that waits on the owner.
+  data.sessionRows_ = GROUP_ROWS.map(r => r.id === '01Standi'
+    ? { ...r, topicStatus: [{ topic: 'Wording', status: 'open', waits_on: 'owner', waiting: 'the wording' }] } : r);
+  assert.equal(data.standingRows[0].asked, 'the wording');
+});
+
+test('the other cards group under the standing session that started them, a worker\'s worker too, shut by default', () => {
+  seedGroups();
+  const groups = data.sessionGroups;
+  assert.equal(groups.map(g => g.key + '=' + g.nodes.map(n => n.id).join('+')).join(' '),
+    'g:01StandingAAA=grand001+worker01 g:other=ordinary');
+  assert.equal(data.standingRows[0].workers, 2);
+  // Shut: the loop draws only the heads.
+  assert.equal(data.sessionListItems.map(i => i.key).join(), 'g:01StandingAAA,g:other');
+  data.toggleSessionGroup(groups[1]);
+  assert.equal(data.sessionListItems.filter(i => !i.head).map(i => i.id).join(), 'ordinary');
+  // A narrowing the reader sets opens every group.
+  data.sessionGroupsOpen = {};
+  data.sessionStateFilter = 'ready';
+  assert.equal(data.sessionListItems.filter(i => !i.head).length, 3);
+});
+
+test('a jump to a card opens its group first', () => {
+  seedGroups();
+  const key = data.sessionNodes.find(n => n.id === 'grand001').key;
+  assert.equal(data.revealSessionNode(key), true);
+  assert.equal(data.sessionGroupIsOpen(data.sessionGroups[0]), true);
+  assert.equal(data.revealSessionNode(key), false);
+});
+
+test('with no standing session declared, and under an address list, the cards stay flat', () => {
+  seedGroups();
+  window.__app.sessionListSpec = 'ordinary,worker01';
+  data.sessionScope = 'list';
+  assert.equal(data.sessionGroups, null);
+  assert.equal(data.sessionListItems.map(n => n.id).join(), 'ordinary,worker01');
 });

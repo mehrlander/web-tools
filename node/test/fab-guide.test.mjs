@@ -18,6 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import createDOMPurify from 'dompurify';
 
 // Replace a method and record its calls. The assertion is the point: stubbing
 // by plain assignment CREATES a missing method, so a test can pass against code
@@ -34,6 +35,8 @@ function spy(obj, name) {
 const { window } = makeWindow({
   html: '<!doctype html><html><body></body></html>',
 });
+// guide-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 // kits/guide-render.js carries the link routing and the body render; the FAB
 // binds to it and supplies what only it knows (its branch list, its viewing
 // ref). It loads first here the way the page's gh.load chain arranges it.
@@ -587,7 +590,7 @@ test('the dropdown navigates in one tap, and the default branch is the way out',
 // button was there, warning-tinted, and did not move.
 
 test('with no deployed twin, the way out is a re-address, not a github.io URL', async () => {
-  const d = await mountFab('data-repo="mehrlander/home" data-path="projects/budget-drs/app/view/app.html"');
+  const d = await mountFab('data-repo="example/notes" data-path="projects/budget-drs/app/view/app.html"');
   d.viaToss = true;
   d.ref = 'claude/thing';
   await tick(1);
@@ -598,7 +601,7 @@ test('with no deployed twin, the way out is a re-address, not a github.io URL', 
   assert.equal(d.subjectPages, null);
   assert.equal(d.liveTwin, true);
   assert.equal(d.canonicalUrl(),
-    'https://mehrlander.github.io/home/projects/budget-drs/app/view/app.html');
+    'https://example.github.io/notes/projects/budget-drs/app/view/app.html');
 
   d.subjectPages = false;
   assert.equal(d.liveTwin, false);

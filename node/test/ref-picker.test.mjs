@@ -33,7 +33,8 @@ class FakeGH {
   }
 }
 
-// The host stands in for the Search view: it owns the scope and takes the pick.
+// The host stands in for a view that scopes to a repo: it owns the scope and
+// takes the pick.
 window.__host = { repo: 'me/tools', ref: '', defaultRef: 'main', picked: [] };
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matter</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎯</text></svg>">
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
+
+<!--
+  matter.html: one documentation matter as a page, beside inquiry.html and
+  session.html (inquiry matters-gz4meg, question 4). A matter is why a set of
+  held documentation edits was made; web-tools-private matters/<id>.json
+  (kits/matters.js) holds it, doc-releases/ the edits.
+
+  Address, fragment preferred and query accepted:
+
+    #id=<matter id>
+
+  The page owns the address; the view, the approve control with it, is
+  alpineComponents/matter-brief.js, mounted below as inquiry.html mounts
+  inquiryBrief; the floor panel's Matters tab opens this page in the app's
+  page area.
+
+  ?use=<branch|tag|sha> pins the lib chain to a ref, as on inquiry.html.
+-->
+<script>
+  window.__depsReady = new Promise(r => { window.__depsDone = r; });
+</script>
+<script type="module">
+  const bootFailed = (e) => {
+    document.body?.removeAttribute('x-cloak');
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
+      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
+    box.textContent = 'This page could not start. ' + (e?.message || String(e));
+    document.body?.replaceChildren(box);
+  };
+  try {
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    if (ref) {
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    try {
+      await gh.load('kits/user-calls.js');
+      await gh.load('kits/matters.js');
+      await gh.load('kits/doc-releases.js');
+      await gh.load('kits/word-counts.js');
+      await gh.load('kits/title-tip.js');
+      await gh.load('alpineComponents/matter-brief.js');
+    } finally { window.__depsDone(); }
+  } catch (e) {
+    bootFailed(e);
+    throw e;
+  }
+</script>
+<style>
+  /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
+  [x-cloak]{display:none!important}
+</style>
+</head>
+<body class="min-h-[100dvh] bg-base-100 text-base-content" x-data="matterPage()" x-cloak>
+
+  <div x-show="!id" class="border-b border-base-300 px-4 py-2 flex items-center gap-2">
+    <i class="ph ph-target text-lg"></i>
+    <input x-model="input" @keydown.enter="go()" placeholder="matter id" class="input input-sm input-bordered font-mono flex-1 min-w-0" aria-label="Matter id">
+    <button @click="go()" class="btn btn-sm btn-primary">Open</button>
+  </div>
+  <div x-show="err" class="m-4 alert alert-warning" x-text="err"></div>
+
+  <!-- THE VIEW IS NOT HERE: alpineComponents/matter-brief.js, mounted below. -->
+  <div id="mount"></div>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('matterPage', () => ({
+      input: '', id: '', err: '',
+
+      async init() {
+        await window.__depsReady;
+        this.id = this.resolve(); this.input = this.id;
+        if (this.id) this.mount();
+        addEventListener('hashchange', () => { const n = this.resolve(); if (n && n !== this.id) { this.id = n; this.input = n; this.mount(); } });
+      },
+      resolve() {
+        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        return (hash.get('id') || new URLSearchParams(location.search).get('id') || '').trim().replace(/\.json$/, '');
+      },
+      go() {
+        const v = (this.input || '').trim();
+        if (!v) return;
+        try { history.replaceState(null, '', '#id=' + encodeURIComponent(v)); } catch {}
+        this.id = v; this.mount();
+      },
+      // A fresh element each time: Alpine cannot re-initialise a tree it
+      // already owns (inquiry.html's note).
+      mount() {
+        // On its own, the head links to the same matter in the app (Matters.page);
+        // framed in the app's page area it is already there.
+        let framed = true; try { framed = window.self !== window.top; } catch (e) {}
+        window.__matterTarget = { id: this.id, appLink: !framed, onMeta: (m) => { document.title = m.title + ' · Matter'; } };
+        this.$nextTick(() => {
+          const old = document.getElementById('mount');
+          const el = document.createElement('div');
+          el.id = 'mount';
+          el.setAttribute('x-data', 'matterBrief(window.__matterTarget)');
+          old.replaceWith(el);
+          Alpine.initTree(el);
+        });
+      },
+    }));
+  });
+</script>
+</body>
+</html>

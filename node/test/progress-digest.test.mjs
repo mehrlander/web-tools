@@ -46,7 +46,7 @@ put(prs, JSON.stringify([
   { repo: 'mehrlander/web-tools', number: 11, title: 'Test only', url: 'https://github.com/mehrlander/web-tools/pull/11',
     created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['node/test/x.test.mjs'], sessions: [WORKER] },
   // 07:30Z on 12/3 is 11:30pm on 12/2 in Los Angeles.
-  { repo: 'mehrlander/web-tools-private', number: 5, title: 'Late', url: 'https://github.com/mehrlander/web-tools-private/pull/5',
+  { repo: 'mehrlander/web-tools-private', number: 5, title: 'Late', url: 'https://github.com/example/private-repo/pull/5',
     created_at: '2026-12-03T07:30:00Z', merged_at: null, files: ['node/test/y.mjs'], sessions: [] },
 ]));
 const run = (...args) => execFileSync('python3', [script, '--hub', hub, '--private', priv, '--prs', prs, ...args], { encoding: 'utf8' });
@@ -114,9 +114,9 @@ test('a program declared in web-tools-private attributes the web-tools files it 
     put(prs2, JSON.stringify([
       { repo: 'mehrlander/web-tools', number: 1, title: 'App doc', url: 'https://github.com/mehrlander/web-tools/pull/1',
         created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
-      { repo: 'mehrlander/web-tools-private', number: 2, title: 'A list', url: 'https://github.com/mehrlander/web-tools-private/pull/2',
+      { repo: 'mehrlander/web-tools-private', number: 2, title: 'A list', url: 'https://github.com/example/private-repo/pull/2',
         created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['lists/snag.json'], sessions: [] },
-      { repo: 'mehrlander/web-tools-private', number: 3, title: 'Not watched', url: 'https://github.com/mehrlander/web-tools-private/pull/3',
+      { repo: 'mehrlander/web-tools-private', number: 3, title: 'Not watched', url: 'https://github.com/example/private-repo/pull/3',
         created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
     ]));
     const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--prs', prs2, '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));
@@ -125,5 +125,30 @@ test('a program declared in web-tools-private attributes the web-tools files it 
     assert.deepEqual(by('pr-opened:web-tools-private#2').why, { domain: ['watches mehrlander/web-tools-private:lists/snag.json'] });
     assert.deepEqual(by('pr-opened:web-tools-private#3').programs, []);
     assert.deepEqual(by('charter-note:mehrlander/web-tools-private:programs/domain/README.md').programs, ['domain']);
+  } finally { rmSync(r2, { recursive: true, force: true }); }
+});
+
+test('a program declared in web-tools-private keeps the notes at its charter\'s old web-tools address and its former folder', () => {
+  const r2 = mkdtempSync(path.join(tmpdir(), 'progress-digest-moved-'));
+  const h2 = path.join(r2, 'hub'), p2 = path.join(r2, 'private');
+  try {
+    put(path.join(h2, '.web-tools.json'), '{}');
+    put(path.join(p2, '.web-tools.json'), JSON.stringify({ programs: [
+      { name: 'domain', path: 'programs/domain', formerly: ['programs/old'], repo: 'mehrlander/web-tools', watches: ['docs/APP.md'] }] }));
+    const note = (id, about) => JSON.stringify({ id, at: '2026-12-02T18:00:00Z', author: 'owner', about, text: 'A note.' });
+    put(path.join(p2, 'notes/notes.jsonl'), [
+      note('old', 'mehrlander/web-tools:programs/domain/README.md'),
+      note('former', 'mehrlander/web-tools:programs/old/README.md#scope'),
+      note('new', 'mehrlander/web-tools-private:programs/domain/README.md'),
+      note('other', 'mehrlander/web-tools:programs/other/README.md'),
+    ].join('\n') + '\n');
+    const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--offline', '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));
+    const by = id => d.items.find(i => i.note === id);
+    assert.equal(by('old').kind, 'charter-note', 'the old public address is still the charter');
+    assert.deepEqual(by('old').why, { domain: ['charter mehrlander/web-tools:programs/domain/README.md'] });
+    assert.deepEqual(by('former').why, { domain: ['charter mehrlander/web-tools:programs/old/README.md'] }, 'a former folder, at a section');
+    assert.equal(by('new').kind, 'charter-note');
+    assert.deepEqual(by('new').why, { domain: ['watches mehrlander/web-tools-private:programs/domain/README.md'] }, 'the current address as before');
+    assert.deepEqual(by('other').programs, [], 'another folder is not this charter');
   } finally { rmSync(r2, { recursive: true, force: true }); }
 });

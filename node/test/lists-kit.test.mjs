@@ -168,7 +168,7 @@ test('remove deletes an empty list and refuses one with items', async () => {
 });
 
 test('the built-in paths are the ones the Lists pane writes, each named for its list', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/lists-view.js'), 'utf8');
   const pane = Object.fromEntries([...src.matchAll(/const (TODO|JOT|PIN|SNAG)_PATH = '([^']+)'/g)].map(m => [m[1], m[2]]));
   assert.deepEqual(L.BUILT_IN.map(b => b.path), [pane.TODO, pane.JOT, pane.PIN, pane.SNAG]);
   for (const b of L.BUILT_IN) assert.equal(b.path, L.pathFor(b.title), b.title);
@@ -244,17 +244,12 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
 });
 
-test("an ask's answer is marked by where it stands, and an ask with none on the record reads as not logged", () => {
-  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the Search view draws Finds');
-  assert.equal(L.ELSEWHERE['lists/finds.json'], 'search');
-  assert.deepEqual(Object.keys(L.FOUND), ['landed', 'open', 'chat', 'dropped', 'none']);
-  assert.equal(L.found({ found: 'open' }).icon, 'ph-git-pull-request');
-  assert.equal(L.found({ found: 'open' }).key, 'open');
-  assert.equal(L.found({ found: 'none' }).tone, 'text-error', 'nothing found is colored');
-  assert.equal(L.found({ found: 'landed' }).tone, 'text-base-content/50', 'the usual outcome is left neutral');
-  assert.equal(L.found({}).label, 'Not logged');
-  assert.equal(L.found({ found: 'toString' }).key, '', 'a value the table lacks reads as not logged');
-  assert.equal(L.found(null).key, '');
+test('an ask is drawn by the floor panel\'s Finds page, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
+  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the floor panel draws Finds');
+  assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
+  assert.equal('FOUND' in L, false);
+  assert.equal('found' in L, false);
+  assert.ok(!L.CAPABILITIES.asked.fields.includes('found'));
 });
 
 test('the asking session is named by its seat when it is a standing one, else by its topic title', () => {
@@ -269,20 +264,21 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(other.full, 'House Policies');
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+  assert.deepEqual(['5b1e176c', 'session_01Ug8CXADM9gNAysPyjTAzMs', ''].map(L.sessionEmoji), ['⛺', '⛺', ''], 'one mark for every session that is not standing');
 });
 
 // A find's hits (finds.py writes them): each drawn by kind, the way the
-// Search view's Finds tab and finds.py's chat block both draw them.
+// floor panel's Finds page and finds.py's chat block both draw them.
 test('a hit is drawn by its kind: an id where one names it, a glyph where a title does', () => {
   const pr = L.hitOf({ kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Open a dropped link' });
   assert.equal(pr.lead, 'web-tools#1705');
   assert.equal(pr.glyph, '', 'a PR wears no glyph');
   assert.equal(pr.pane, 'link');
-  const c = L.hitOf({ kind: 'commit', url: 'https://github.com/mehrlander/home/commit/729ffa2347b91869b731ee2e87068c492dd4238c', title: 'Apply repairs' });
+  const c = L.hitOf({ kind: 'commit', url: 'https://github.com/example/notes/commit/729ffa2347b91869b731ee2e87068c492dd4238c', title: 'Apply repairs' });
   assert.equal(c.lead, '729ffa234');
   assert.equal(c.code, true);
-  const f = L.hitOf({ kind: 'file', url: 'https://github.com/mehrlander/budget-drs/blob/main/data/design/FINDINGS.md' });
-  assert.deepEqual({ ...f.file }, { repo: 'mehrlander/budget-drs', ref: 'main', path: 'data/design/FINDINGS.md' });
+  const f = L.hitOf({ kind: 'file', url: 'https://github.com/example/budget/blob/main/data/design/FINDINGS.md' });
+  assert.deepEqual({ ...f.file }, { repo: 'example/budget', ref: 'main', path: 'data/design/FINDINGS.md' });
   assert.equal(f.lead, 'data/design/FINDINGS.md');
   assert.equal(f.pane, 'file');
   const inq = L.hitOf({ kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/held-edits.md', title: 'Held edits' });
@@ -290,8 +286,10 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(inq.pane, 'file');
   const s = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content', glyph: '🖋️' });
   assert.equal(s.session, '39b6c9ca');
-  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for 💬");
+  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
   assert.equal(s.pane, 'session');
+  const local = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=efdf18ae4d2d6504', title: 'Codex' });
+  assert.deepEqual([local.session, local.pane], ['efdf18ae4d2d6504', s.pane], 'a Codex or Antigravity short is sixteen characters');
   assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
   assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
   assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');
@@ -316,8 +314,8 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content standing session', glyph: '🖋️' },
     { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=5b1e176c' },
     { kind: 'chat', url: 'https://claude.ai/chat/0f3c', title: 'Notes on finds' },
-    { kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/finds-log-0td19o.md', title: 'Log a find' },
-    { kind: 'task', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/t-1.md' },
+    { kind: 'inquiry', url: 'https://github.com/example/private-repo/blob/main/tracker/inquiries/finds-log-0td19o.md', title: 'Log a find' },
+    { kind: 'task', url: 'https://github.com/example/private-repo/blob/main/tracker/tasks/t-1.md' },
     { kind: 'branch', url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x' },
     { kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Link drop' },
     { kind: 'commit', url: 'https://github.com/mehrlander/web-tools/commit/208b1364652fb0b81b9cc3338f88b73ef1b6480f' },
@@ -325,15 +323,17 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' },
   ];
   const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
-  const py = spawnSync('python3', ['-I', '-c',
+  const py = spawnSync('python3', ['-I', '-X', 'utf8', '-c',
     'import json,sys,importlib.util as u;s=u.spec_from_file_location("f",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);' +
     'print(json.dumps([m.row(h) for h in json.loads(sys.stdin.read())], ensure_ascii=False))',
     path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
   assert.equal(py.status, 0, py.stderr);
   const all = L.hitRows({ hits }, true);
-  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
+  // The one row that may differ: a session with no glyph of its own is ⛺ in
+  // the app, and finds.py prints 💬 until web-tools#2310 merges.
+  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout).map(l => l.replace(/^💬 /, '⛺ ')));
   assert.equal(all.more, 0);
-  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '💬', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
+  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 
   const closed = L.hitRows({ hits });
   assert.equal(closed.rows.length, L.HIT_CAP);

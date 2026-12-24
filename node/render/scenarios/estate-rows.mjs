@@ -33,6 +33,10 @@ export default async function (page) {
     const origGet = window.GH.prototype.get;
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
+    // No account list: a live /user/repos here is anonymous and answers 401,
+    // which sends the shell to the token page instead of the grid. Each card's
+    // metadata comes from req below instead.
+    window.GH.prototype.repos = async function () { return []; };
     window.GH.prototype.get = async function (name) {
       if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
@@ -55,7 +59,7 @@ export default async function (page) {
 
     // A bare open already mounted the estate (it is the front door), with the
     // pre-patch token state; re-run its load now that the fixture is in place.
-    window.__app.goEstate();
+    window.__app.goRepos();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';
@@ -66,7 +70,7 @@ export default async function (page) {
 
   await page.waitForFunction(() => {
     const host = [...document.querySelectorAll('[x-data]')]
-      .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+      .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
     if (!host) return false;
     const d = window.Alpine.$data(host);
     return !d.loading && d.groupSections.length >= 2 && d.entries.some(e => e.child);
@@ -77,7 +81,7 @@ export default async function (page) {
   if (process.env.ESTATE_FLIP) {
     await page.evaluate(() => {
       const host = [...document.querySelectorAll('[x-data]')]
-        .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+        .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
       const d = window.Alpine.$data(host);
       const parent = d.entries.find(e => e.child);
       if (parent) parent.showChild = true;

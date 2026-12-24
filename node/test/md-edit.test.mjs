@@ -240,7 +240,7 @@ test('only links that are new and inside the repository are checked', () => {
 const rules = mdEdit.parseCsv(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
 
 test('generated files are refused by their own marker line', () => {
-  for (const f of ['docs/README.md', 'skills/peeves/peeves.md', 'pages/README.md']) {
+  for (const f of ['docs/README.md', 'docs/house-policies.md', 'pages/README.md']) {
     const text = readFileSync(path.join(repoRoot, f), 'utf8');
     assert.ok(mdEdit.generated(text, f, []), f + ' reads as generated');
   }

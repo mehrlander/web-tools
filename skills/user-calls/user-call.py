@@ -4,16 +4,20 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
     user-call.py add < call.json [--store D]              write (validates, stamps)
           [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
-    user-call.py close <id> <answer> [note] [--store D]   mark it decided
+    user-call.py close <id> <answer> [note] [--by WHO] [--store D]
+                                                          mark it decided; closed.by is WHO, else this session
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
-    user-call.py held [--store D]                         open documentation calls on docs-held branches, by branch
     user-call.py brief [session] [--store D]              open user calls in chat blocks: one per inquiry record,
                                                           then one for calls naming none
-    user-call.py edits --old A --new B                    a documentation call's edits, from two copies
-    user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
-                                                          (of a list, FILE.json: one edit per entry whose
-                                                          text or note changed)
+    user-call.py answered --since T [--json] [--include-unattributed] [--store D]
+                                                          what happened to calls since T (ISO time), one row per call
+                                                          and kind: its latest answer, its close by another than its
+                                                          filer, or the latest note on it by another than its filer;
+                                                          with the filing session, the inquiry record and its lead,
+                                                          and the call's page. A close with no closed.by is left out
+                                                          unless --include-unattributed; what was left out, by
+                                                          reason, goes to stderr (under --json, in "skipped")
     user-call.py link <id> [--store D] [--at REPO@REF]    the address of the call's page, where it is answered
     user-call.py patch <id> [--store D]                   the latest answer's recorded patch, for git apply
     user-call.py review DRAFT FILE --spans [OUT]          the call's edits as line ranges of FILE, E1, E2, ..., the
@@ -28,19 +32,23 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
                                                           every edit and code item their needs reach; CALL is a
                                                           call id or a draft's path
 
-A documentation call's `review` is the peeves critic's runs on its document, in
-order; the contract's Review section states what a run and a trip hold. `review`
-refreshes the draft's edits from FILE against its `base` (or --base REF), parses
-the report, keeps the document's text in the draft, and on the next run works
-out the changes from it and marks the trips inside an edit still unanswered as
-changed. `add` refuses a call whose edits
-the critic's last run did not read, or with a trip left unanswered, maps each
-run's spans onto the call's edits, and drops the kept texts.
+`add` refuses a documentation call: a documentation change is held as a
+doc release (skills/documentation/doc-release.py), which imports this script
+for the edits, review, needs and matters functions below. `review` is the
+peeves critic's runs on a draft's document, in order; the contract's Review
+section states what a run and a trip hold. `review` refreshes the draft's edits
+from FILE against its `base` (or --base REF), parses the report, keeps the
+document's text in the draft, and on the next run works out the changes from it
+and marks the trips inside an edit still unanswered as changed.
 
 A call's `inquiry_record` names the inquiry record it answers, as
 `<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
-store repo's tracker/inquiries/ on main, or whose question numbers are not
-numbered items of that record's `## Questions`.
+store repo's inquiries/ on main (or the older tracker/inquiries/), or whose question numbers are not
+numbered items of that record's `## Questions`. A new non-documentation call
+derives its program from that record, or names a direct `program` when it has
+no inquiry. The program must be declared in the store's .web-tools.json on
+main; an explicit program beside an inquiry must agree with its program.
+Existing calls remain readable without either field.
 
 `brief` prints the open calls (of one session, given its short id) as one
 block per inquiry record, then a block for the calls naming none. With a
@@ -48,18 +56,10 @@ session it first prints the session detail caption's ✍️ figure, counted by t
 caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
 the changed documents no call names count only for the session running it.
 
-One open documentation call per document: `add` refuses a documentation call
-when another open documentation call names the same repo and path, on any
-branch, unless --replaces names that call. The new call then carries every
-pending edit to the file, and the old one closes as Replaced, with a note
-naming the new one, in the same commit.
-
-A documentation call may edit entries of a list instead of a document: its
+A draft may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
 entry in `item`, with `from` and `to` the entry's {text, note} before and after.
-`add` reads the list at the call's base (else its file's ref) in a checkout of
-its repo in or beside the project root, and refuses an edit whose entry is not
-there as `from` reads. `review` on a list call gives the critic the call's
+`review` on a list draft gives the critic the call's
 entries as text, the term in bold then the note, and each edit's span is its
 entry by id ({item, edit}) rather than a line range.
 
@@ -82,7 +82,7 @@ import tempfile
 import time
 from pathlib import Path
 
-KINDS = {"decision", "merge", "documentation", "pick"}
+KINDS = {"decision", "merge", "pick"}
 PICK_SOURCES = {"icons", "commons"}
 PICK_GROUPS = {"off", "tight", "medium", "loose"}
 MERGE = ["Merge", "Message"]
@@ -97,11 +97,30 @@ NOTE_KINDS = {"correct", "clarify"}
 # can name as a task link or wait on.
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
+# Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls
+# filed before then keep their task links and waits; a call filed now names
+# the inquiry record it answers in inquiry_record instead.
+TASKS_RETIRED = ("tracker tasks are retired: name the inquiry record the call answers in "
+                 "inquiry_record, and wait on a PR or another call")
+
+
+def task_refs(c):
+    """The task paths a call names, as a material or in depends_on."""
+    out = [l.get("ref") for l in c.get("materials") or [] if isinstance(l, dict) and l.get("kind") == "task"]
+    out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
+    return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
-INQUIRIES = "tracker/inquiries"
+INQUIRIES = "inquiries"
+# Where records lived until the move out of tracker/ (2026-12-09); read only
+# when a store's main has no record at INQUIRIES.
+INQUIRIES_OLD = "tracker/inquiries"
+PRIVATE_REPO = "mehrlander/web-tools-private"
+# The store's subfolder for closed calls: closing moves a call and its answers
+# there, so a reader of the open calls lists the live folder alone.
+CLOSED = "closed"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -165,58 +184,6 @@ def check(c):
             errs.append("effect is one line, 140 characters at most")
         if c.get("options") and c["options"] != MERGE:
             errs.append("a merge call's answers are fixed: Merge / Message")
-    elif c.get("kind") == "documentation":
-        q, brief, rec, why = (str(c.get(k) or "").strip() for k in ("question", "brief", "recommend", "why"))
-        if not q or len(q) > 80:
-            errs.append("question is required, 80 characters at most")
-        if not brief or len(brief) > 200:
-            errs.append("brief is required, 200 characters at most: one line of what the edits do")
-        if len(rec) > 80 or len(why) > 100:
-            errs.append("recommend is 80 characters at most and why 100")
-        listed = is_list(c)
-        if not re.fullmatch(r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:\S+", str(c.get("file") or "")):
-            errs.append("file must read owner/repo[@ref]:path")
-        elif not listed and not re.search(r"\.(md|csv)$", c["file"], re.I):
-            errs.append("a documentation call edits a markdown or CSV file, or entries of a list (lists/x.json); "
-                        "prose inside code is reviewed on its PR")
-        if "base" in c and not re.fullmatch(r"[^\s:@]+", str(c.get("base") or "")):
-            errs.append("base is the ref the edits were made against, such as main")
-        edits = c.get("edits") or []
-        if listed:
-            errs += entry_errors(c)
-            edits = []
-        if c.get("new") is not None and c.get("new") is not True:
-            errs.append("new is true or absent")
-        if c.get("new"):
-            if edits:
-                errs.append("a new document carries no edits: the page shows it whole")
-        elif not listed and not 1 <= len(edits) <= 40:
-            errs.append("edits is 1 to 40 entries")
-        for i, e in enumerate(edits):
-            if not isinstance(e, dict) or not str(e.get("from") or "").strip() or not isinstance(e.get("to"), str):
-                errs.append(f"edits[{i}] needs a non-empty from and a to")
-            elif e["from"] == e["to"]:
-                errs.append(f"edits[{i}] changes nothing")
-            elif len(str(e.get("why") or "")) > 100:
-                errs.append(f"edits[{i}].why is one clause, 100 characters at most")
-            elif bool(str(e.get("background") or "").strip()) != bool(str(e.get("proposal") or "").strip()):
-                errs.append(f"edits[{i}] gives a background and a proposal together, or neither")
-            elif any(len(str(e.get(k) or "")) > 160 for k in ("background", "proposal")):
-                errs.append(f"edits[{i}].background and .proposal are 160 characters at most")
-            elif any("](" in str(e.get(k) or "") or "http" in str(e.get(k) or "") for k in ("background", "proposal")):
-                errs.append(f"edits[{i}].background and .proposal carry no links")
-            else:
-                errs += notes(e.get("notes"), f"edits[{i}]")
-        n_edits = len(c.get("edits") or [])
-        for i, e in enumerate(c.get("edits") or []):
-            if isinstance(e, dict) and "needs" in e:
-                errs += needs_errors(e["needs"], f"edits[{i}]", i + 1, n_edits)
-        if "matters" in c:
-            errs += matters_errors(c["matters"], n_edits)
-        if c.get("options"):
-            errs.append("a documentation call has no options: each edit is answered on its card")
-        if "review" in c:
-            errs += review_errors(c["review"])
     elif c.get("kind") == "pick":
         q, brief = (str(c.get(k) or "").strip() for k in ("question", "brief"))
         if not q or len(q) > 80:
@@ -257,8 +224,8 @@ def check(c):
                 errs.append("options are 2 to 4 plain answers, 20 characters each, with no explanation attached")
             if c.get("recommend") and c["recommend"] not in opts:
                 errs.append("recommend must be one of the options")
-    if "review" in c and c.get("kind") != "documentation":
-        errs.append("review is the peeves critic's runs on a documentation call's document")
+    if "review" in c:
+        errs.append("review is the peeves critic's runs on a doc release's document, not on a user call")
     if c.get("pr") and not re.fullmatch(r"[^/\s]+/[^#\s]+#\d+", c["pr"]):
         errs.append("pr must read owner/repo#n")
     for l in c.get("materials") or []:
@@ -1714,28 +1681,6 @@ def git(repo, *a, env=None, check=True, data=None):
     return r
 
 
-def doc_target(c):
-    """(repo, path) a documentation call's `file` names, any branch, without an
-    entry's #id; None for another kind or an unreadable file."""
-    m = re.match(r"([\w.-]+/[\w.-]+)(?:@[^:]*)?:([^#]+)", str(c.get("file", "")))
-    return (m.group(1), m.group(2)) if c.get("kind") == "documentation" and m else None
-
-
-def same_doc(c, calls, cid):
-    """Ids of the other open documentation calls among `calls` ({id: text})
-    whose file names the same repo and path as this call's, on any branch."""
-    target = doc_target(c)
-    out = []
-    for other, text in sorted(calls.items()):
-        try:
-            o = json.loads(text)
-        except ValueError:
-            continue
-        if (o.get("id") or other) != cid and o.get("status") == "open" and target and doc_target(o) == target:
-            out.append(o.get("id") or other)
-    return out
-
-
 def record_questions(text):
     """The numbers of an inquiry record's questions, sorted: the numbered items at the
     left margin of its `## Questions` section."""
@@ -1759,6 +1704,38 @@ def record_errors(ref, read):
     return []
 
 
+def grounding_errors(c, record, programs):
+    """Filing errors for a new call's program, from its inquiry or a direct
+    reference. `programs` comes only from the private store's main manifest.
+    Documentation reviews and reads of existing calls do not need grounding."""
+    if c.get("kind") == "documentation":
+        return []
+    if not programs:
+        return ["no program declarations in the user-call store's .web-tools.json on main"]
+    names = set(programs)
+    explicit = c.get("program")
+    if "program" in c and (not isinstance(explicit, str) or explicit not in names):
+        return [f"program {explicit!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
+    ref = c.get("inquiry_record")
+    if ref:
+        # Match InquiryRecords.front: literal trimmed values, the last duplicate
+        # key wins. Do not accept a quoted or commented name the reader rejects.
+        front = re.match(r"^---\n(.*?)\n---\n", (record or "").replace("\r\n", "\n"), re.S)
+        fields = dict(tuple(part.strip() for part in line.split(":", 1))
+                      for line in front.group(1).splitlines() if ":" in line) if front else {}
+        inherited = fields.get("program", "")
+        if not inherited:
+            return [f"inquiry_record {ref!r}: the record has no program on main"]
+        if inherited not in names:
+            return [f"inquiry_record {ref!r}: program {inherited!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
+        if "program" in c and explicit != inherited:
+            return [f"program {explicit!r} conflicts with inquiry_record {ref!r}, whose program is {inherited!r}"]
+        return []
+    if "program" not in c:
+        return ["a new non-documentation call needs an inquiry_record or an explicit program"]
+    return []
+
+
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
     hyphenated, so brief counts ✍️ with the hook's own functions."""
@@ -1768,6 +1745,22 @@ def caption_hook():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+_CITE = []
+
+
+def cite(kind, **fields):
+    """The URL of a row of skills/default/cite-kinds.csv, the plugin's
+    citation registry, through cite_kinds.py beside it, loaded once."""
+    if not _CITE:
+        import importlib.util
+        path = Path(__file__).resolve().parent.parent / "default" / "cite_kinds.py"
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CITE.append(module)
+    return _CITE[0].url(kind, **fields)
 
 
 def brief_lines(calls, titles, page, waiting=None):
@@ -1782,7 +1775,7 @@ def brief_lines(calls, titles, page, waiting=None):
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
     out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
-        head = (f"**[{rid}](https://github.com/mehrlander/web-tools-private/blob/main/{INQUIRIES}/{rid}.md)**"
+        head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
         out.append(head)
         for c, qs in groups[rid]:
@@ -1809,7 +1802,10 @@ class Store:
             while not os.path.isdir(probe):   # the folder may not exist before the first call
                 probe = os.path.dirname(probe)
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
-            return top, os.path.relpath(path, top)
+            rel = os.path.relpath(path, top)
+            if rel in (".", ""):   # the whole checkout is not a store, and reading it all can exhaust memory
+                sys.exit(f"user-call: --store {explicit} is the checkout's root; pass its user-calls folder")
+            return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         def kids(base):
             try:
@@ -1841,14 +1837,55 @@ class Store:
                  "attach the store repo or pass --store")
 
     def read(self, name):
-        """A file in the store on main, or None."""
-        r = git(self.repo, "show", f"origin/main:{self.path}/{name}", check=False)
-        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+        """A file in the store on main, or None. A call's file, or its answers,
+        is looked for in the live folder, then in closed/ (CLOSED), where
+        closing moves it."""
+        at = self.locate(name)
+        if at is None:
+            return None
+        return git(self.repo, "show", f"origin/main:{self.path}/{at}").stdout.decode("utf-8")
+
+    def locate(self, name):
+        """Where `name` sits in the store on main: `name` in the live folder,
+        else CLOSED/`name`; None when in neither."""
+        for at in (name, f"{CLOSED}/{name}"):
+            if git(self.repo, "cat-file", "-e", f"origin/main:{self.path}/{at}", check=False).returncode == 0:
+                return at
+        return None
+
+    def closing(self, cid, text):
+        """The files and removals that close call `cid` with `text`: the call
+        and its answers move to CLOSED/, one commit with whatever else is
+        written (write_many's `files` and `remove`)."""
+        files, remove = {f"{CLOSED}/{cid}.json": text}, []
+        if self.locate(f"{cid}.json") == f"{cid}.json":
+            remove.append(f"{cid}.json")
+        answers = f"{cid}.answers.jsonl"
+        if self.locate(answers) == answers:
+            files[f"{CLOSED}/{answers}"] = self.read(answers)
+            remove.append(answers)
+        return files, remove
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
-        r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
-        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+        for folder in (INQUIRIES, INQUIRIES_OLD):
+            r = git(self.repo, "show", f"origin/main:{folder}/{rid}.md", check=False)
+            if r.returncode == 0:
+                return r.stdout.decode("utf-8")
+        return None
+
+    def programs(self):
+        """Canonical program names from this private store's main manifest.
+        Do not fall back to a public checkout or the working branch."""
+        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        try:
+            rows = json.loads(r.stdout).get("programs") if r.returncode == 0 else None
+        except (ValueError, AttributeError):
+            return None
+        if not isinstance(rows, list):
+            return None
+        return {p["name"] for p in rows if isinstance(p, dict)
+                and isinstance(p.get("name"), str) and p["name"]}
 
     def call(self, cid):
         text = self.read(f"{cid}.json")
@@ -1857,7 +1894,9 @@ class Store:
         return json.loads(text)
 
     def answers(self, cid):
-        text = self.read(f"{cid}.answers.jsonl") or ""
+        # Beside the call: a closed call's answers moved with it.
+        at = self.locate(f"{cid}.json") or f"{cid}.json"
+        text = self.read(at[:-len(".json")] + ".answers.jsonl") or ""
         return [json.loads(l) for l in text.splitlines() if l.strip()]
 
     def notes(self):
@@ -1878,27 +1917,34 @@ class Store:
                 pass
         return out
 
-    def calls(self, prefix=""):
-        """Every call on main whose id starts with prefix, as {id: text}, from one archive."""
-        r = git(self.repo, "archive", "--format=tar", "origin/main", f"{self.path}/", check=False)
-        if r.returncode:
-            return {}
+    def calls(self, prefix="", suffix=".json", closed=False):
+        """Every live call on main whose id starts with prefix, as {id: text},
+        from one archive; with suffix ".answers.jsonl", every answers file
+        instead. With closed, the closed calls in CLOSED/ too, which the
+        archive reads only then."""
+        dirs = [f"{self.path}/"] + ([f"{self.path}/{CLOSED}/"] if closed else [])
         out = {}
-        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-            for m in tf.getmembers():
-                name = m.name[len(self.path) + 1:]
-                if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(".json"):
-                    out[name[:-5]] = tf.extractfile(m).read().decode("utf-8")
+        for d in dirs:
+            r = git(self.repo, "archive", "--format=tar", "origin/main", d, check=False)
+            if r.returncode:
+                continue
+            with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+                for m in tf.getmembers():
+                    name = m.name[len(d):]
+                    if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(suffix):
+                        out.setdefault(name[:-len(suffix)], tf.extractfile(m).read().decode("utf-8"))
         return out
 
     def write(self, name, text, msg, attempts=5):
         """Commit one file onto origin/main without touching the working tree."""
         return self.write_many({name: text}, msg, attempts)[0]
 
-    def write_many(self, files, msg, attempts=5):
+    def write_many(self, files, msg, attempts=5, remove=()):
         """Commit {name: text} onto origin/main as one commit, without touching
-        the working tree; the paths written, in order."""
+        the working tree, taking the names in `remove` out in the same commit;
+        the paths written, in order."""
         paths = [f"{self.path}/{name}" for name in files]
+        gone = [f"{self.path}/{name}" for name in remove]
         blobs = [git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
                  for text in files.values()]
         for _ in range(attempts):
@@ -1908,7 +1954,9 @@ class Store:
                 git(self.repo, "read-tree", tip, env=env)
                 for path, blob in zip(paths, blobs):
                     git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-                tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
+                for path in gone:
+                    git(self.repo, "update-index", "--force-remove", "--", path, env=env)
+                tree = git(self.repo, "write-tree", "--missing-ok", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
                 git(self.repo, "fetch", "-q", "origin", "main", check=False)
@@ -1948,6 +1996,175 @@ def answer_lines(r, call=None):
     return out
 
 
+def page_link(c, cid, folder="user-calls", at=None):
+    """The address of call `cid`'s page, where it is answered: an idea board in
+    the app, a pick on the image board, any other call on its own page."""
+    where = at or PRIVATE_REPO
+    rel = f"{folder}/{cid}.json"
+    board = c.get("board") if isinstance(c.get("board"), dict) else {}
+    # An idea board opens in the app, in a takeover over the content program.
+    if c.get("kind") == "pick" and "ideas" in board:
+        return "https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel
+    if c.get("kind") != "pick":
+        return cite("user-call", repo=where, path=rel)
+    return "https://mehrlander.github.io/web-tools/pages/image-board.html#user-call=" + where + ":" + rel
+
+
+def when(s):
+    """An ISO time as an aware datetime, UTC when it names no zone."""
+    t = datetime.datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
+
+
+def record_lead(text):
+    """The `lead:` in an inquiry record's front matter, or None."""
+    front = re.match(r"^---\n(.*?)\n---\n", text or "", re.S)
+    lead = re.search(r"^lead:\s*(.+)$", front.group(1), re.M) if front else None
+    return lead.group(1).strip().strip("'\"") if lead else None
+
+
+ASSISTANT_PREFIXES = ("claude/", "codex/", "gemini/", "grok/")
+
+
+def closer():
+    """Who is closing a call, for closed.by: claude:<short id> from this
+    session's id (the form a call's `session` takes), else the current branch
+    when it carries an assistant prefix, as note.py's author does; else None,
+    and the close is unattributed."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    if sid:
+        return "claude:" + sid[:8]
+    r = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True, encoding="utf-8")
+    branch = r.stdout.strip() if r.returncode == 0 else ""
+    return branch if branch.startswith(ASSISTANT_PREFIXES) else None
+
+
+def by_session(author, session):
+    """Whether a note's author names the filing session: its short id as a
+    word of the author, as in claude:b2664d00 or a branch ending -b2664d00.
+    A plain branch name cannot be told apart, so it counts as another's."""
+    return bool(session) and session in re.split(r"[^0-9a-z]+", str(author or "").lower())
+
+
+def answered_rows(calls, answer_files, notes, cutoff, record, page, folder="user-calls",
+                  unattributed=False, skipped=None):
+    """What happened to calls since `cutoff`, newest first, at most one row per
+    call and kind, each that kind's latest event:
+      answer  the last line of <id>.answers.jsonl, as the page writes it, after the cutoff
+      close   a call no longer open whose close stamp (closed.at, else updated) is
+              after it, closed by someone other than its filer (closed.by); a close
+              with no closed.by only when `unattributed`
+      note    a note in the notes store about the call's file, at or after it, by
+              someone other than the filing session
+    `calls` and `answer_files` map an id to its text; `notes` is the notes
+    store's rows; `record(rid)` is an inquiry record's text or None;
+    `page(call, id)` is the call's page. `skipped`, a dict, counts the events
+    left out by reason."""
+    skipped = {} if skipped is None else skipped
+
+    def skip(reason):
+        skipped[reason] = skipped.get(reason, 0) + 1
+    def stamp_of(x):
+        try:
+            return when(x) if x else None
+        except ValueError:
+            return None
+
+    parsed = {}
+
+    def call_of(cid):
+        if cid not in parsed:
+            try:
+                parsed[cid] = json.loads(calls[cid]) if cid in calls else {}
+            except ValueError:
+                parsed[cid] = {}
+        return parsed[cid] if isinstance(parsed[cid], dict) else {}
+
+    events = []   # (kind, cid, at, fields)
+    for cid, text in answer_files.items():
+        lines = []
+        for l in text.splitlines():
+            try:
+                lines.append(json.loads(l))
+            except ValueError:
+                pass
+        last = lines[-1] if lines and isinstance(lines[-1], dict) else None
+        at = stamp_of(last.get("at")) if last else None
+        if at is None or at <= cutoff:
+            continue
+        # A documentation answer that leaves an edit open is notes sent back,
+        # not the answer (the call page's `done` reads it so): listed, since
+        # the filer has notes to act on, but marked not final.
+        final = not any(isinstance(d, dict) and d.get("decision") == "open" for d in last.get("decisions") or [])
+        events.append(("answer", cid, at, {"answer": last.get("answer", ""), "final": final, "note": last.get("note", ""),
+                                           "then": last.get("then"), "at": last.get("at"), "by": last.get("by", "")}))
+    for cid in calls:
+        c = call_of(cid)
+        if not c or c.get("status") in (None, "open"):
+            continue
+        closed = c.get("closed") if isinstance(c.get("closed"), dict) else {}
+        raw = closed.get("at") or c.get("updated")
+        at = stamp_of(raw)
+        if at is None or at <= cutoff:
+            continue
+        by = closed.get("by") or ""
+        if not by and not unattributed:
+            skip("close-unattributed")
+            continue
+        if by_session(by, c.get("session") or cid.split("-", 1)[0]):
+            skip("close-by-filer")
+            continue
+        events.append(("close", cid, at, {"answer": closed.get("answer", c.get("status", "")),
+                                          "note": closed.get("note", ""), "at": raw, "by": by}))
+    tail = re.compile(r":" + re.escape(folder) + r"/([^/]+)\.json$")
+    for n in notes or []:
+        m = tail.search(str(n.get("about", ""))) if isinstance(n, dict) else None
+        at = stamp_of(n.get("at")) if m else None
+        if at is None or at < cutoff or m.group(1) not in calls:
+            continue
+        cid = m.group(1)
+        if by_session(n.get("author"), call_of(cid).get("session") or cid.split("-", 1)[0]):
+            skip("note-by-filer")
+            continue
+        events.append(("note", cid, at, {"answer": f"votes {n['vote']}" if n.get("vote") in ("up", "down") else "",
+                                         "note": n.get("text", ""), "at": n.get("at"), "by": n.get("author", "")}))
+    latest = {}
+    for kind, cid, at, fields in events:
+        if (kind, cid) not in latest or at > latest[(kind, cid)][0]:
+            latest[(kind, cid)] = (at, fields)
+    rows = []
+    for (kind, cid), (at, fields) in latest.items():
+        c = call_of(cid)
+        ref = str(c.get("inquiry_record") or "")
+        m = re.fullmatch(INQUIRY_RECORD, ref)
+        rows.append({"kind": kind, "id": cid, "question": c.get("question", ""), "status": c.get("status", ""),
+                     **fields, "session": c.get("session") or cid.split("-", 1)[0],
+                     "inquiry_record": ref or None, "lead": record_lead(record(m.group(1))) if m else None,
+                     "page": page(c, cid), "_at": at})
+    rows.sort(key=lambda r: r["_at"], reverse=True)
+    for r in rows:
+        del r["_at"]
+    return rows
+
+
+def answered_lines(rows):
+    """`answered` as text: per event, its kind, the call's id and question,
+    what happened, who to tell, and the call's page."""
+    out = []
+    for r in rows:
+        then = f", then {r['then']}" if r.get("then") else ""
+        note = f'  "{" ".join(str(r["note"]).split())}"' if r.get("note") else ""
+        what = {"answer": "answered" if r.get("final", True) else "notes sent back, an edit left open:",
+                "close": "closed", "note": "note"}[r["kind"]]
+        tell = f"session {r['session']}"
+        if r.get("inquiry_record"):
+            tell += f", record {r['inquiry_record']}" + (f" (lead {r['lead']})" if r.get("lead") else "")
+        head = f"{what} {r['answer']}{then}".rstrip()
+        out += [f"[{r['kind']}] {r['id']}: {r['question']}",
+                f"  {head}  ({' '.join(x for x in (r.get('by'), r['at']) if x)}){note}",
+                f"  tell {tell}", f"  {r['page']}"]
+    return out
+
 VOTED = {"up": "votes up", "down": "votes down", "": "withdraws a vote"}
 
 
@@ -1967,8 +2184,13 @@ def note_lines(notes, cid, folder="user-calls"):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="\n")
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "brief", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -2115,111 +2337,99 @@ def main(argv):
             sys.exit(f"user-call: {e}")
         print(json.dumps(r, indent=2, ensure_ascii=False) if as_json else "\n".join(closure_lines(r)))
         return
-    if cmd == "edits":
-        argv, base = flag(argv, "--base")
-        if base:
-            if len(argv) < 3:
-                sys.exit("user-call: edits --base needs the file, as in edits --base main docs/x.md")
-            f = Path(argv[2]).resolve()
-            sh = lambda *a: subprocess.run(["git", *a], cwd=f.parent, capture_output=True, text=True)
-            top = sh("rev-parse", "--show-toplevel")
-            shown = sh("show", f"{base}:{f.relative_to(top.stdout.strip()).as_posix()}") if top.returncode == 0 else top
-            if shown.returncode != 0:
-                if top.returncode == 0 and sh("cat-file", "-e", f"{base}:{f.relative_to(top.stdout.strip()).as_posix()}").returncode != 0 and f.exists():
-                    sys.exit(f"user-call: {argv[2]} is new at {base}: file the call with \"new\": true and no edits")
-                sys.exit(f"user-call: could not read {argv[2]} at {base}: {shown.stderr.strip()}")
-            old_text, new_text = shown.stdout, f.read_text(encoding="utf-8")
-            name = argv[2]
-        else:
-            argv, old = flag(argv, "--old")
-            argv, new = flag(argv, "--new")
-            if not old or not new:
-                sys.exit("user-call: edits needs --old and --new, or --base and a file")
-            old_text, new_text = Path(old).read_text(encoding="utf-8"), Path(new).read_text(encoding="utf-8")
-            name = new
-        try:
-            found = list_edits(old_text, new_text) if name.endswith(".json") else edits(old_text, new_text)
-        except ValueError as e:
-            sys.exit(f"user-call: {e}")
-        if not found:
-            sys.exit("user-call: no change between the two copies")
-        print(json.dumps(found, indent=2, ensure_ascii=False))
-        return
     if cmd == "link":
         argv, at = flag(argv, "--at")
         store = Store(at_store)
-        c = store.call(argv[2])
-        where = at or "mehrlander/web-tools-private"
-        rel = f"{store.path}/{argv[2]}.json"
-        board = c.get("board") if isinstance(c.get("board"), dict) else {}
-        # An idea board opens in the app, in a takeover over the content program.
-        if c.get("kind") == "pick" and "ideas" in board:
-            print("https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel)
-            return
-        page = "user-call.html#src=" if c.get("kind") != "pick" else "image-board.html#user-call="
-        print("https://mehrlander.github.io/web-tools/pages/" + page + where + ":" + rel)
+        print(page_link(store.call(argv[2]), argv[2], store.path, at))
+        return
+    if cmd == "answered":
+        argv, since = flag(argv, "--since")
+        as_json = "--json" in argv
+        unattributed = "--include-unattributed" in argv
+        try:
+            cutoff = when(since or "")
+        except ValueError:
+            sys.exit("user-call: answered needs --since and an ISO time, as 2026-12-07T00:00:00Z")
+        store = Store(at_store)
+        skipped = {}
+        rows = answered_rows(store.calls(closed=True), store.calls(suffix=".answers.jsonl", closed=True), store.notes(), cutoff,
+                             store.record, lambda c, cid: page_link(c, cid, store.path), store.path,
+                             unattributed, skipped)
+        if skipped:
+            print("user-call: left out " + ", ".join(f"{n} {k}" for k, n in sorted(skipped.items()))
+                  + ("" if unattributed or "close-unattributed" not in skipped
+                     else " (--include-unattributed lists closes with no closed.by)"), file=sys.stderr)
+        if as_json:
+            print(json.dumps({"rows": rows, "skipped": skipped}, indent=2, ensure_ascii=False))
+        else:
+            print("\n".join(answered_lines(rows)) if rows else f"user-call: no call answered, closed or noted since {since}")
         return
     if cmd == "add":
         argv, replaces = flag(argv, "--replaces")
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
+        if c.get("kind") == "documentation":
+            sys.exit("user-call: a documentation change is not a user call; hold it in doc-holds/ with skills/documentation/doc-hold.py")
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
                      "reply, each linked to its branch view")
-        if c.get("kind") == "documentation" and not (c.get("review") or {}).get("runs"):
-            sys.exit("user-call: a documentation call is filed with the peeves critic's runs on its document: "
-                     "run review DRAFT FILE --spans, the critic, then review DRAFT FILE REPORT, and add the draft")
-        unread = unread_edits(c)
-        if unread:
-            sys.exit(f"user-call: the critic's last run did not read edit{'s' if len(unread) > 1 else ''} "
-                     f"{', '.join(map(str, unread))} as filed: run it again on the document as it stands")
-        file_edits(c)
         errs = check(c)
-        if not errs and c.get("kind") == "documentation" and is_list(c):
-            repo, ref, path, _ = list_target(c)
-            items = list_at(repo, c.get("base") or ref, path)
-            errs = [items] if isinstance(items, str) else entry_base_errors(c, items)
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
         store = Store(at_store)
-        errs = record_errors(c.get("inquiry_record"), store.record) if c.get("inquiry_record") else []
+        ref = c.get("inquiry_record")
+        record = store.record(re.fullmatch(INQUIRY_RECORD, ref).group(1)) if ref else None
+        errs = record_errors(ref, lambda _: record) if ref else []
+        if not errs:
+            errs = grounding_errors(c, record, store.programs())
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         calls = store.calls()
         other = name_taken(c, calls, cid)
         if other:
             sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
-        closing = {}
+        closing, removing = {}, []
         for rid in replaces:
             r = json.loads(calls[rid]) if rid in calls else None
             if rid == cid or not r or r.get("status") != "open":
                 sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
                                                               else "no open call has that id"))
             r.update(status="closed", updated=stamp(),
-                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}"})
-            closing[f"{rid}.json"] = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
-        held = [i for i in same_doc(c, calls, cid) if i not in replaces]
-        if held:
-            repo, path = doc_target(c)
-            sys.exit(f"user-call: {', '.join(held)} already asks about {repo}:{path}, and a document has one open "
-                     "documentation call at a time. Fold these edits into it: file one call that carries every "
-                     "pending edit to the file, against main, with --replaces " + ",".join(held)
-                     + ", which closes the old call as Replaced with a note naming the new one.")
+                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}",
+                             "by": closer() or f"claude:{c['session']}"})
+            files, gone = store.closing(rid, json.dumps(r, indent=2, ensure_ascii=False) + "\n")
+            closing.update(files)
+            removing += gone
         old = json.loads(store.read(f"{cid}.json") or "{}")
+        # A closed call filed again comes back to the live folder, its
+        # answers with it.
+        if store.locate(f"{cid}.json") == f"{CLOSED}/{cid}.json":
+            removing.append(f"{CLOSED}/{cid}.json")
+            if store.locate(f"{cid}.answers.jsonl") == f"{CLOSED}/{cid}.answers.jsonl":
+                closing[f"{cid}.answers.jsonl"] = store.read(f"{CLOSED}/{cid}.answers.jsonl")
+                removing.append(f"{CLOSED}/{cid}.answers.jsonl")
+        if not old and task_refs(c):
+            sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
         msg = f"user call {cid}: " + ("refiled" if old else "filed")
-        if closing:
-            msg += ", replacing " + ", ".join(n[:-5] for n in closing)
-        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0])
+        if replaces:
+            msg += ", replacing " + ", ".join(rid for rid in replaces)
+        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg,
+                               remove=removing)[0])
     elif cmd == "close":
+        argv, by = flag(argv, "--by")
         store = Store(at_store)
         c = store.call(argv[2])
-        c.update(status="closed", updated=stamp(),
-                 closed={"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""})
-        print(store.write(f"{argv[2]}.json", json.dumps(c, indent=2, ensure_ascii=False) + "\n",
-                          f"user call {argv[2]}: closed, {argv[3]}"))
+        closed = {"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""}
+        who = by or closer()
+        if who:
+            closed["by"] = who
+        c.update(status="closed", updated=stamp(), closed=closed)
+        # Closing moves the call, and its answers, to closed/ (Store.closing).
+        files, gone = store.closing(argv[2], json.dumps(c, indent=2, ensure_ascii=False) + "\n")
+        print(store.write_many(files, f"user call {argv[2]}: closed, {argv[3]}", remove=gone)[0])
     elif cmd == "answers":
         store = Store(at_store)
         rows = store.answers(argv[2])
@@ -2261,29 +2471,14 @@ def main(argv):
             hook = caption_hook()
             root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
             repos = hook.checkouts(root)
-            # The caption also counts this session's changed documents no call
-            # names; another session's checkouts are not here to read.
+            # The caption counts this session's held doc releases, read from
+            # this store's checkout, and its changed documents that no held
+            # release names; another session's checkouts are not here to read.
             mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
             names = hook.changed(repos) if mine else [[] for _ in repos]
-            waiting = hook.waiting(calls, repos, names, short)[0]
-        page = lambda cid: (f"https://mehrlander.github.io/web-tools/pages/user-call.html"
-                            f"#src=mehrlander/web-tools-private:{store.path}/{cid}.json")
+            waiting = hook.awaiting(repos, names, store.repo, short)[0]
+        page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
-    elif cmd == "held":
-        store = Store(at_store)
-        held = {}
-        for c in (json.loads(t) for t in store.calls().values()):
-            # A held branch is named for its folder (docs/<folder>) or its
-            # topic (claude/docs-<topic>).
-            m = re.match(r"([\w.-]+/[\w.-]+)@((?:docs/|claude/docs-)[^:]+):", str(c.get("file", "")))
-            if c.get("status") == "open" and c.get("kind") == "documentation" and m:
-                held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
-        for where in sorted(held):
-            print(f"{where}  https://mehrlander.github.io/web-tools/pages/branch.html#gh={where}&base=main")
-            for c in sorted(held[where], key=lambda c: c["id"]):
-                print(f"  {c['id']}: {c['question']}  https://mehrlander.github.io/web-tools/pages/user-call.html"
-                      f"#src=mehrlander/web-tools-private:{store.path}/{c['id']}.json")
-
 
 if __name__ == "__main__":
     main(sys.argv)

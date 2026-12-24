@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Workflows</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧩</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   shortcuts.html — home base for the shortcut estate.
@@ -107,9 +107,7 @@
     </div>
   </header>
 
-  <!-- pb-14 keeps the last row clear of gh-boot's floating button,
-       which is fixed and therefore sits over the end of a scrolling table. -->
-  <main class="overflow-auto pb-14 min-w-0">
+  <main class="overflow-auto min-w-0">
     <div id="list">
       <!-- data-pattern and data-part declare this a List and name its parts
            (data/ui-units/codebook.md, "Declaring a pattern in markup"); nothing

@@ -7,8 +7,9 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧭</text></svg>">
 <!-- Typography rides along for the Record tab, which renders the record's
      Markdown whole; without it Tailwind's preflight strips list markers. -->
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   inquiry.html: one inquiry record as a page, the third follow form beside
@@ -20,7 +21,7 @@
 
   Address grammar, fragment preferred and query accepted:
 
-    #id=<inquiry id>                  tracker/inquiries/<id>.md in
+    #id=<inquiry id>                  inquiries/<id>.md in
                                       web-tools-private at main
     #gh=owner/repo[@ref]:path         a record elsewhere, such as on a branch
     #gz=<base64url>                   the record's text gzipped, for a reader

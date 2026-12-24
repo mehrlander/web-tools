@@ -91,6 +91,7 @@ window.GH = class {
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
+new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
 Alpine.start();
 await tick(3);
@@ -169,19 +170,6 @@ test('a selection naming a repo the cache no longer carries falls back to the hu
 });
 
 // ── Skills ───────────────────────────────────────────────────────────────────
-
-test('Docs About points at Context in the app', () => {
-  const old = data.mapTab, opened = [];
-  const setTab = data.setTab;
-  data.setTab = (k) => opened.push(k);
-  try {
-    data.mapTab = 'docs';
-    const link = data.about.links.find(l => l.label === 'Session context');
-    link.run();
-    assert.deepEqual(opened, ['context']);
-  } finally { data.setTab = setTab; data.mapTab = old; }
-  assert.equal(el.querySelector('a[href*="session-context.html"]'), null, 'the retired page is no longer linked');
-});
 
 test('the estate skills half reads each repo\'s own declaration, and skips the hub', async () => {
   await data.loadEstateSkills();

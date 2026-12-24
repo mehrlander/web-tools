@@ -3,7 +3,7 @@
 // merge to main updates the Activity view instead of the cache waiting for
 // whoever opens the app next.
 //
-//   npm run activity-refresh -- --repo mehrlander/home [--repo …] [--dry-run]
+//   npm run activity-refresh -- --repo mehrlander/home [--repo …] [--git-repo owner/repo=path] [--dry-run]
 //   npm run activity-refresh -- --all [--dry-run]
 //
 // The crawl itself is lib/kits/activity-crawl.js and the fold is
@@ -33,6 +33,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createGitBatch, createGitClient, parseGitRepoArgs } from './git-gh.mjs';
+import { installTrafficMeter } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
@@ -44,8 +46,11 @@ const values = (name) => argv.reduce((out, a, i) => (a === name && argv[i + 1] ?
 const dryRun = flag('--dry-run');
 const wantAll = flag('--all');
 const named = values('--repo').map(r => (r.includes('/') ? r : `mehrlander/${r}`));
+let gitRepos;
+try { gitRepos = parseGitRepoArgs(values('--git-repo')); }
+catch (e) { console.error(e.message); process.exit(2); }
 if (!wantAll && !named.length) {
-  console.error('usage: activity-crawl.mjs (--repo <owner/name> … | --all) [--dry-run]');
+  console.error('usage: activity-crawl.mjs (--repo <owner/name> … | --all) [--git-repo <owner/name>=<path>] [--dry-run]');
   process.exit(2);
 }
 // A repository_dispatch payload reaches this argument, so it is shaped here
@@ -73,15 +78,37 @@ if (!token) {
 const { default: GH } = await import(pathToFileURL(path.join(root, 'lib/gh-api.js')).href);
 const win = { GH };
 globalThis.window = win;
-for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
+for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/gh-transfer.js', 'lib/kits/csv.js',
                     'lib/kits/crawl-runs.js', 'lib/kits/branch-status.js',
                     'lib/kits/repo-checks.js', 'lib/kits/repo-config-cache.js',
                     'lib/kits/repo-activity-cache.js', 'lib/kits/activity-crawl.js',
-                    'lib/kits/file-index.js', 'lib/kits/doc-index.js',
+                    'lib/kits/file-index.js', 'lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js', 'lib/kits/doc-index.js',
                     'lib/kits/session-index.js', 'lib/kits/content-index.js']) {
   new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
 }
 const { ActivityCrawl: C, BranchStatus: B, RepoActivityCache: A, RepoConfigCache: CC, RepoChecks, CrawlRuns, FileIndex: FI, DocIndex: DI, ContentIndex: CI } = win;
+
+const meter = installTrafficMeter({
+  caller: 'activity-crawl',
+  GH,
+  etagCachePath: process.env.GH_ETAG_CACHE || '',
+  tallyOutPath: process.env.GH_TALLY_OUT || '',
+});
+process.once('exit', () => meter.finish());
+
+const gitBatches = new Map();
+const batchFor = (repo) => {
+  const dir = gitRepos.get(repo);
+  if (!dir) return null;
+  if (!gitBatches.has(repo)) gitBatches.set(repo, createGitBatch(dir));
+  return gitBatches.get(repo);
+};
+const makeRepoGH = (repo, ref) => {
+  const real = new GH({ token, repo, ref });
+  const dir = gitRepos.get(repo);
+  return dir ? createGitClient(real, dir, { batch: batchFor(repo) }) : real;
+};
+const closeBatches = () => Promise.all([...gitBatches.values()].map(b => b.close().catch(() => {})));
 
 // ── The preflight the header explains ───────────────────────────────────────
 {
@@ -151,6 +178,13 @@ if (!targets.length) {
 let base = await readCache();
 let prev = base?.doc || null;
 
+const prevMaxPrUpdated = entry => {
+  let max = '';
+  for (const pr of entry?.openPRs || []) if (pr?.updatedAt && pr.updatedAt > max) max = pr.updatedAt;
+  for (const pr of entry?.branchPRs || []) if (pr?.updatedAt && pr.updatedAt > max) max = pr.updatedAt;
+  return max;
+};
+
 const now = Date.now();
 const fetched = {};
 const failed = [];
@@ -160,10 +194,21 @@ for (const repo of targets) {
   // `pushed_at` and `default_branch` are all the crawl wants from it.
   try { meta = await new GH({ token }).req('/repos/' + repo); }
   catch (e) { failed.push(repo); console.warn(`${repo}: cannot read the repo (${e?.message || e})`); continue; }
-  const deep = C.needsScan(prev?.repos?.[repo], meta?.pushed_at || '');
+  const prevRepo = prev?.repos?.[repo];
+  const pushedAt = meta?.pushed_at || '';
+  const deep = C.needsScan(prevRepo, pushedAt);
+  // In an hourly --all sweep, a repo whose pushed_at, branch-scan gate, and
+  // latest PR timestamp all match the stored entry has nothing new to summarize.
+  if (wantAll && prevRepo && pushedAt && prevRepo.pushedAt === pushedAt && !deep) {
+    const mark = await new GH({ token, repo }).prWatermark().catch(() => null);
+    if (mark && mark.updatedAt === prevMaxPrUpdated(prevRepo)) {
+      console.log(`${repo}: unchanged (pushedAt and PR watermark match), carried`);
+      continue;
+    }
+  }
   try {
     fetched[repo] = await C.crawlRepo(repo, meta, now, {
-      makeGH: (r, ref) => new GH({ token, repo: r, ref }),
+      makeGH: makeRepoGH,
       B, checks: RepoChecks, cfg: cfgByName.get(repo), deep, prev,
     });
     const scan = fetched[repo].scan;
@@ -202,19 +247,26 @@ for (const ix of INDEXES) {
     console.warn(`${ix.label}: ${e?.message || e}`);
   });
 }
-// The Markdown word index (lib/kits/content-index.js), after the documents
-// index because it reads the file list that pass just wrote.
-await crawlContent(targets).catch(e => {
+// The word index over the estate's text files (lib/kits/content-index.js),
+// gated on the same default-branch tips; it lists each moved repo's files
+// itself, since it covers more kinds than the documents index lists.
+await crawlContent(targets, next).catch(e => {
   failed.push(CI.MANIFEST);
   console.warn(`Content index: ${e?.message || e}`);
 });
 
+await closeBatches();
+
 if (!changed.length) {
   console.log(`No material change across ${targets.length} repo(s); nothing to commit.`);
+  // The shards can still be behind the whole file (a first pass, a repo that
+  // left the estate), and that is checked on every pass, not only a changed one.
+  await syncShards(prev, next);
   process.exit(failed.length ? 1 : 0);
 }
 console.log('Changed: ' + changed.join(', '));
 if (dryRun) {
+  await syncShards(prev, next);
   console.log('Dry run: not committing.');
   process.exit(0);
 }
@@ -232,7 +284,35 @@ next.runs = CrawlRuns.push(prev?.runs, {
 // a commit by its subject line, and this IS the crawl, whatever ran it.
 await reg.save(A.CACHE_PATH, next, 'Update activity cache (state/activity.json)' + VIA, { sha: base?.sha });
 console.log(`Committed ${A.CACHE_PATH} (${changed.length} repo(s) changed, ${Date.now() - t0}ms).`);
+await syncShards(prev, next);
 process.exit(failed.length ? 1 : 0);
+
+// The per-repo files beside the whole (RepoActivityCache.saveShards), in one
+// commit after it. A failure here costs the shards a pass, not the whole file,
+// so it counts as a failed leg rather than stopping the run.
+async function syncShards(before, after) {
+  try {
+    const plan = await A.saveShards(reg, before, after, { via: VIA, dryRun });
+    if (!plan) { console.log('Activity shards: level with the whole file.'); return; }
+    console.log(`Activity shards ${dryRun ? 'would write' : 'wrote'} ${plan.write.length}`
+      + (plan.remove.length ? `, ${dryRun ? 'would delete' : 'deleted'} ${plan.remove.length}` : '')
+      + ` under ${A.SHARD_DIR}/.`);
+  } catch (e) {
+    failed.push(A.SHARD_DIR);
+    console.warn(`Activity shards: ${e?.message || e}`);
+  }
+}
+
+function authorRefs(activity) {
+  const refs = Object.fromEntries((activity?.scan?.branches || [])
+    .filter(b => b.name?.startsWith('docs/')).map(b => [b.name, b.sha || '']));
+  // Quick passes retain the older scan while updating open PRs. Match the
+  // Docs view's priority, and leave unresolved heads for the live ref read.
+  for (const pr of activity?.openPRs || []) {
+    if (pr.head) refs[pr.head] = pr.headSha || refs[pr.head] || '';
+  }
+  return refs;
+}
 
 async function crawlIndex({ kit, label, about }, repos, act) {
   const t1 = Date.now();
@@ -244,7 +324,9 @@ async function crawlIndex({ kit, label, about }, repos, act) {
   let calls = 0;
   for (const repo of repos) {
     const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
-    const e = await kit.crawlRepo(repo, head, { makeGH: (r) => new GH({ token, repo: r }), prev: prevIdx?.repos?.[repo] || null })
+    const activity = act?.repos?.[repo];
+    const refs = authorRefs(activity);
+    const e = await kit.crawlRepo(repo, head, { makeGH: makeRepoGH, prev: prevIdx?.repos?.[repo] || null, refs })
       .catch(err => { console.warn(`${repo}: ${label.toLowerCase()} failed (${err?.message || err})`); return null; });
     if (!e) continue;
     got[repo] = e;
@@ -269,7 +351,7 @@ async function crawlIndex({ kit, label, about }, repos, act) {
 // Several files rather than one: a manifest, and each repo's shards. A shard
 // is written only when its bytes moved, each as its own commit, then the
 // manifest that names them, then the deletion of each shard it does not name.
-async function crawlContent(repos) {
+async function crawlContent(repos, act) {
   const t1 = Date.now();
   const reads = new Map();
   const readFile = (p) => {
@@ -277,15 +359,15 @@ async function crawlContent(repos) {
       .catch(e => { if (e?.status === 404) return null; throw e; }));
     return reads.get(p);
   };
-  const docs = (await readFile(DI.CACHE_PATH))?.doc;
   const read = await readFile(CI.MANIFEST);
   const prevIdx = read?.doc || null;
   const got = {};
   const writes = [];
   let calls = 0;
   for (const repo of repos) {
-    const e = await CI.crawlRepo(repo, docs?.repos?.[repo], {
-      makeGH: (r) => new GH({ token, repo: r }),
+    const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
+    const e = await CI.crawlRepo(repo, head, {
+      makeGH: makeRepoGH,
       prev: prevIdx?.repos?.[repo] || null,
       read: async (p) => (await readFile(p))?.doc || null,
     }).catch(err => { console.warn(`${repo}: content index failed (${err?.message || err})`); return null; });
@@ -293,7 +375,8 @@ async function crawlContent(repos) {
     got[repo] = e;
     if (e.carried) continue;
     calls += e.calls || 0;
-    console.log(`${repo}: ${e.docs} documents in ${e.shards.length} content shard(s)${e.pending ? `, ${e.pending} pending` : ''}`);
+    const kinds = Object.entries(e.kinds || {}).map(([k, n]) => `${n} ${k}`).join(', ');
+    console.log(`${repo}: ${e.docs} files (${kinds}) in ${e.shards.length} content shard(s)${e.pending ? `, ${e.pending} pending` : ''}${e.truncated ? ', tree truncated' : ''}`);
     for (const s of e.shards) {
       const text = JSON.stringify(s.doc);
       const before = await readFile(s.path);

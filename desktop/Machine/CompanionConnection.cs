@@ -57,7 +57,7 @@ public sealed class CompanionAccess
         var executable = Path.Combine(AppContext.BaseDirectory, "companion", "WebTools.Companion.exe");
         if (!File.Exists(executable)) executable = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
             "..", "..", "..", "..", "Companion", "bin", "Release", "net8.0-windows", "WebTools.Companion.exe"));
-        if (!File.Exists(executable)) throw new FileNotFoundException("Build or install the Web Tools companion first.", executable);
+        if (!File.Exists(executable)) throw new FileNotFoundException("Build or install Web Tools Bridge first.", executable);
         Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
     }
 }

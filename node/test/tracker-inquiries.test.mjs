@@ -1,19 +1,26 @@
-// The inquiry record's contract in docs/TRACKER.md ("Inquiries"), made
-// checkable. No generator reads tracker/inquiries/, so nothing else would
-// notice a file whose id drifts from its name, a status outside the set, or a
-// lead that is not a session id.
+// The inquiry record's contract in skills/inquiries/SKILL.md, made
+// checkable. No generator reads inquiries/, so nothing else would
+// notice a file whose id drifts from its name, a status outside the set, a
+// missing program, or the retired lead: key. A record's program names a
+// programs[] entry in web-tools-private's .web-tools.json, whose standing
+// session keeps the record.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { privateDir, privateSkip } from '../private-root.mjs';
+import { privateDir, privateRoot, privateSkip } from '../private-root.mjs';
 
-const dir = privateDir('tracker/inquiries');
-const skip = !dir && privateSkip('tracker/inquiries');
+// inquiries/ at the store's root; tracker/inquiries/ until that move lands.
+const dir = privateDir('inquiries') || privateDir('tracker/inquiries');
+const skip = !dir && privateSkip('inquiries');
 const files = dir ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
 const STATUS = new Set(['draft', 'open', 'closed', 'dropped']);
+const PROGRAMS = (() => {
+  try { return new Set(JSON.parse(readFileSync(path.join(privateRoot, '.web-tools.json'), 'utf8')).programs.map((p) => p.name)); }
+  catch { return null; }
+})();
 
 const front = (text) => {
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
@@ -32,8 +39,9 @@ test('every inquiry file meets the record contract', { skip }, () => {
     if (!/^[a-z0-9-]+-[0-9a-z]{6}$/.test(k.id || '')) bad.push(`${f}: id is not <slug>-<rrrrrr>`);
     if (!k.title) bad.push(`${f}: no title`);
     if (!STATUS.has(k.status)) bad.push(`${f}: status ${k.status} is not one of ${[...STATUS].join(', ')}`);
-    if (k.lead && !/^session_[A-Za-z0-9]+$/.test(k.lead)) bad.push(`${f}: lead ${k.lead} is not a session id`);
-    if (k.status === 'draft' && !k.lead) bad.push(`${f}: draft without lead:`);
+    if ('lead' in k) bad.push(`${f}: lead: is retired; the program's standing session keeps the record`);
+    if (!k.program) bad.push(`${f}: no program:`);
+    else if (PROGRAMS && !PROGRAMS.has(k.program)) bad.push(`${f}: program ${k.program} is not a programs[] name in .web-tools.json`);
     if (['closed', 'dropped'].includes(k.status) && !k.closed) bad.push(`${f}: ${k.status} without closed:`);
     if (text.includes('—')) bad.push(`${f}: em dash`);
     const heads = text.split('\n').filter((l) => l.startsWith('## '));

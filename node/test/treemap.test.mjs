@@ -1,6 +1,7 @@
 // Verifies kits/treemap.js: the category taxonomy, tree build (rollups,
 // sorting, parents), catTotals aggregation, the squarified layout's tiling
-// invariants (area conservation, containment, no overlap), and fmtBytes.
+// invariants (area conservation, containment, no overlap), fmtBytes, and the
+// shared renderer's pure parts: nested layout, hit-testing and the breadcrumb.
 // Loaded via the bootstrap's loadKit (the gh.load shape), so what's tested is
 // the artifact pages run. Fixtures are inlined.
 
@@ -23,7 +24,7 @@ const ENTRIES = [
 ];
 
 test('kit surface', () => {
-  for (const k of ['CATS', 'categorize', 'buildTree', 'buildConstellationTree', 'catTotals', 'squarify', 'fmtBytes']) {
+  for (const k of ['CATS', 'categorize', 'buildTree', 'buildConstellationTree', 'catTotals', 'squarify', 'fmtBytes', 'layout', 'hitTest', 'trail', 'isInside', 'view']) {
     assert.ok(treemap[k], `treemap.${k} present`);
   }
   assert.deepEqual(Object.keys(treemap.CATS),
@@ -212,4 +213,82 @@ test('buildConstellationTree: builds estate dirs, remainder slice, fallbacks, an
   const emptyRoot = treemap.buildConstellationTree(null);
   assert.equal(emptyRoot.name, 'constellation');
   assert.equal(emptyRoot.children.length, 0);
+});
+
+// ── The shared renderer's pure parts: nested layout, hit-testing, breadcrumb ──
+const DIR_ADAPTER = { weight: n => n.size, isGroup: n => n.isDir, children: n => n.children };
+
+test('layout: groups before their children, a header on each roomy group, leaves tile inside', () => {
+  const root = treemap.buildTree(ENTRIES, 'repo');
+  const sc = treemap.layout(root, 0, 0, 600, 400, DIR_ADAPTER);
+  // Drawing order: every node's op comes after its parent's group op.
+  const at = new Map(sc.ops.map((op, i) => [op.node, i]));
+  for (const op of sc.ops) if (op.node.parent) assert.ok(at.get(op.node.parent) < at.get(op.node), op.node.path + ' after its parent');
+  assert.equal(sc.ops[0].node, root);
+  assert.equal(sc.ops[0].header, false, 'the root draws no header');
+  const lib = root.children.find(c => c.name === 'lib');
+  const libOp = sc.ops.find(o => o.node === lib);
+  assert.equal(libOp.kind, 'group');
+  assert.equal(libOp.header, true);
+  // Its zoom target is the 17px header strip, not the whole box.
+  const z = sc.groups.find(g => g.node === lib);
+  assert.deepEqual([z.x, z.y, z.w, z.h], [libOp.x, libOp.y, libOp.w, 17]);
+  // Every leaf sits inside its group's box.
+  for (const f of sc.leaves) {
+    const r = sc.rects.get(f.node.parent);
+    assert.ok(f.x >= r.x - 1e-6 && f.y >= r.y - 1e-6 && f.x + f.w <= r.x + r.w + 1e-6 && f.y + f.h <= r.y + r.h + 1e-6, f.node.path + ' inside its group');
+  }
+  // Zero-weight files are left out.
+  assert.ok(!sc.leaves.some(f => f.node.name === 'data.json'));
+});
+
+test('layout: asLeaf caps the depth, drawing a group as one tile', () => {
+  const root = treemap.buildTree(ENTRIES, 'repo');
+  const sc = treemap.layout(root, 0, 0, 600, 400, { ...DIR_ADAPTER, asLeaf: (n, depth) => depth > 1 });
+  const kits = root.children.find(c => c.name === 'lib').children.find(c => c.name === 'kits');
+  assert.ok(sc.leaves.some(f => f.node === kits), 'lib/kits is a tile');
+  assert.ok(!sc.leaves.some(f => f.node.path === 'lib/kits/deep.js'), 'its file is not drawn');
+});
+
+test('layout: a group too small for a header is one zoom target', () => {
+  const root = treemap.buildTree(ENTRIES, 'repo');
+  const sc = treemap.layout(root, 0, 0, 60, 40, DIR_ADAPTER);
+  for (const g of sc.groups) {
+    const op = sc.ops.find(o => o.node === g.node);
+    if (!op.header) assert.deepEqual([g.x, g.y, g.w, g.h], [op.x, op.y, op.w, op.h]);
+  }
+});
+
+test('hitTest: a leaf wins over the group under it; the deepest group header wins', () => {
+  const root = treemap.buildTree(ENTRIES, 'repo');
+  const sc = treemap.layout(root, 0, 0, 600, 400, DIR_ADAPTER);
+  const f = sc.leaves[0];
+  const hit = treemap.hitTest(sc, f.x + f.w / 2, f.y + f.h / 2);
+  assert.equal(hit.kind, 'leaf');
+  assert.equal(hit.node, f.node);
+  const lib = root.children.find(c => c.name === 'lib');
+  const kits = lib.children.find(c => c.name === 'kits');
+  const kz = sc.groups.find(g => g.node === kits);
+  const kHit = treemap.hitTest(sc, kz.x + 2, kz.y + 2);
+  assert.equal(kHit.kind, 'group');
+  assert.equal(kHit.node, kits, 'the nested header, not lib');
+  const lz = sc.groups.find(g => g.node === lib);
+  assert.equal(treemap.hitTest(sc, lz.x + 2, lz.y + 2).node, lib);
+  // Edges are half-open: x + w is outside.
+  const edge = treemap.hitTest(sc, f.x + f.w, f.y + 1);
+  assert.notEqual(edge?.node, f.node);
+  assert.equal(treemap.hitTest(sc, -5, -5), null);
+});
+
+test('trail and isInside: the breadcrumb from the root down', () => {
+  const root = treemap.buildTree(ENTRIES, 'repo');
+  const kits = root.children.find(c => c.name === 'lib').children.find(c => c.name === 'kits');
+  assert.deepEqual(treemap.trail(kits).map(n => n.name), ['repo', 'lib', 'kits']);
+  assert.deepEqual(treemap.trail(root).map(n => n.name), ['repo']);
+  assert.ok(treemap.isInside(kits, root));
+  assert.ok(treemap.isInside(kits, kits));
+  assert.ok(!treemap.isInside(root, kits));
+  // A caller's own parent link.
+  const P = new Map([['c', 'b'], ['b', 'a']]);
+  assert.deepEqual(treemap.trail('c', n => P.get(n)), ['a', 'b', 'c']);
 });

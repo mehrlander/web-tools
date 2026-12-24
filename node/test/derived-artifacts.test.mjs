@@ -35,9 +35,24 @@ test('dist/app.js matches lib/ and the app page', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:app --check failed');
 });
 
+test('dist/app.css matches the app\'s sources', () => {
+  const r = check(['node/build/build-app-css.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:app-css --check failed');
+});
+
+test('dist/pages.css matches the pages\' sources', () => {
+  const r = check(['node/build/build-pages-css.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:pages-css --check failed');
+});
+
 test('dist/dictate.js matches lib/ and the dictation page', () => {
   const r = check(['node/build/build.mjs', 'pages/dictate.html', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:dictate --check failed');
+});
+
+test('pages/toss-render.html\'s generated copies match their sources', () => {
+  const r = check(['node/build/toss-inline.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'toss-inline --check failed');
 });
 
 test('the page catalogs match pages/', () => {
@@ -50,7 +65,7 @@ test('the default skill\'s vendored docs match docs/', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'vendor-docs --check failed');
 });
 
-test('docs/house-policies.md and skills/peeves/peeves.md match their lists', () => {
+test('docs/house-policies.md matches its list', () => {
   const r = check(['node/build/lists-md.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'lists-md --check failed');
 });
@@ -60,9 +75,14 @@ test('the h plugin\'s skills match docs/house-policies.md', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'policy-skills --check failed');
 });
 
-test('skills/peeves/peeves.csv matches skills/peeves/peeves.md', () => {
+test('skills/peeves/peeves.csv matches lists/peeves.json', () => {
   const r = check(['node/build/peeves-csv.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'peeves-csv --check failed');
+});
+
+test("data/skill-flows/ matches the skills' Process sections", () => {
+  const r = check(['node/build/skill-flows.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'skill-flows --check failed');
 });
 
 test('docs/README.md matches the documentation registry', () => {

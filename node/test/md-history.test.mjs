@@ -12,8 +12,11 @@ import { createHash } from 'node:crypto';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
+// guide-render runs every marked result through DOMPurify, as the page does.
+window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
 // GH.decode, as gh-api.js answers it: the contents API's base64 as UTF-8.
 window.GH = { decode: (s) => Buffer.from(String(s), 'base64').toString('utf8') };
@@ -35,9 +38,9 @@ const DOC = `# Reading fund 600\n\n${NOW}\n\n${UNTOUCHED}\n\n${LATER}\n`;
 
 // Three commits touched docs/fund.md, newest first. C1 turned BEFORE into NOW
 // and added LATER; C2 turned FIRST into BEFORE; C3 wrote the file.
-const C1 = { sha: 'a'.repeat(40), date: '2026-09-20', message: 'fund: measured against, not spent from', url: 'https://github.com/mehrlander/home/commit/' + 'a'.repeat(40) };
-const C2 = { sha: 'b'.repeat(40), date: '2026-09-10', message: 'fund: say carry-forward level', url: 'https://github.com/mehrlander/home/commit/' + 'b'.repeat(40) };
-const C3 = { sha: 'c'.repeat(40), date: '2026-09-01', message: 'fund: first cut', url: 'https://github.com/mehrlander/home/commit/' + 'c'.repeat(40) };
+const C1 = { sha: 'a'.repeat(40), date: '2026-09-20', message: 'fund: measured against, not spent from', url: 'https://github.com/example/notes/commit/' + 'a'.repeat(40) };
+const C2 = { sha: 'b'.repeat(40), date: '2026-09-10', message: 'fund: say carry-forward level', url: 'https://github.com/example/notes/commit/' + 'b'.repeat(40) };
+const C3 = { sha: 'c'.repeat(40), date: '2026-09-01', message: 'fund: first cut', url: 'https://github.com/example/notes/commit/' + 'c'.repeat(40) };
 const VERSIONS = {
   [C1.sha]: DOC,
   [C2.sha]: `# Reading fund 600\n\n${BEFORE}\n\n${UNTOUCHED}\n`,

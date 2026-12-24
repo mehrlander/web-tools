@@ -115,8 +115,9 @@ test('doc-reads.py counts a sharded record and skips one whose shard is bad', ()
     const git = (...a) => execFileSync('git', ['-C', store, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
     git('init', '-q', '-b', 'main');
     cpSync(path.join(FIX, 'sessions'), path.join(store, 'sessions'), { recursive: true });
-    // A whole record beside it, so the run has a session either way.
-    writeFileSync(path.join(store, 'sessions/2026/11/2026-11-29-00000000.json'), files.get('whole.json'));
+    // Another session's whole record beside it, so the run has a session either way.
+    writeFileSync(path.join(store, 'sessions/2026/11/2026-11-29-00000000.json'),
+      JSON.stringify({ ...whole, session_id: '00000000-0000-0000-0000-000000000000' }));
     git('add', '-A'); git('commit', '-q', '-m', 'records');
     const run = () => {
       const out = path.join(store, 'out.json');

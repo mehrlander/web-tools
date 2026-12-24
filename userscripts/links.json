@@ -1,0 +1,24 @@
+{
+  "links": [
+    {
+      "label": "Privacy: Microphone",
+      "note": "iOS Settings > Privacy & Security > Microphone (via Open-URL)",
+      "url": "shortcuts://run-shortcut?name=Open-URL&input=text&text=prefs%3Aroot%3DPrivacy%26path%3DMICROPHONE"
+    },
+    {
+      "label": "Safari: Microphone",
+      "note": "iOS Settings > Safari > Microphone (via Open-URL)",
+      "url": "shortcuts://run-shortcut?name=Open-URL&input=text&text=prefs%3Aroot%3DSAFARI%26path%3DMicrophone"
+    },
+    {
+      "label": "Back Tap Settings",
+      "note": "iOS Settings > Accessibility > Touch > Back Tap (via Open-URL)",
+      "url": "shortcuts://run-shortcut?name=Open-URL&input=text&text=prefs%3Aroot%3DACCESSIBILITY%26path%3DTOUCH_REACHABILITY_TITLE%2FBackTap"
+    },
+    {
+      "label": "AssistiveTouch Settings",
+      "note": "iOS Settings > Accessibility > Touch > AssistiveTouch (via Open-URL)",
+      "url": "shortcuts://run-shortcut?name=Open-URL&input=text&text=prefs%3Aroot%3DACCESSIBILITY%26path%3DTOUCH_REACHABILITY_TITLE%2FAIR_TOUCH_TITLE"
+    }
+  ]
+}

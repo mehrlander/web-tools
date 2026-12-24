@@ -16,7 +16,7 @@
   const imageTypes=new Set(['image/png','image/jpeg','image/gif','image/webp']);
   const textLimit=1024*1024,imageLimit=32*1024*1024;
   let current=null,rootId='downloads',openedFile='',filter='all',query='',listing,snapshot,live=false,active=false,timer,controller,failed=false,denied=false,signature='';
-  let contentController,previewUrl='',contentState;
+  let contentController,previewUrl='',contentState,previewFocus;
   const cache=new Map();
   const folderStates=new Map();
   const cacheKey=(root,path)=>root+'\0'+path;
@@ -34,6 +34,8 @@
     el('file-preview')?.replaceChildren();
   }
   function clearContent(){
+    if(window.NowFilePreview?.active())previewFocus={root:rootId,path:openedFile};
+    window.NowFilePreview?.stop();
     contentController?.abort();contentController=null;disposePreview();contentState=undefined;
   }
   function clearPrivate(){
@@ -52,6 +54,8 @@
     const markdown=state.text!==undefined&&/\.md$/i.test(openedFile)&&window.NowReading?.document;
     el('file-open').textContent=markdown?'Open source ↗':'Open ↗';
     el('file-download').download=openedFile.split('/').at(-1);
+    const scriptButton=el('file-review-script');
+    if(scriptButton)scriptButton.hidden=!(window.NowScripts&&/\.ps1$/i.test(openedFile)&&state.text!==undefined&&state.bytes<=65536);
     disposePreview();
     if(state.image){
       previewUrl=URL.createObjectURL(new Blob([state.image],{type:state.mime}));
@@ -86,6 +90,10 @@
     }finally{if(!done)await reader.cancel().catch(()=>{});reader.releaseLock();}
   }
   async function readContent(){
+    if(window.NowFilePreview&&window.swipeDeck?.core){
+      if(window.NowFilePreview.active())window.NowFilePreview.refresh();else if(!contentController)openFilePreview();
+      return;
+    }
     if(!active||!openedFile||contentController)return;
     window.NowRepositories?.fileLayout?.();
     const request=new AbortController(),path=openedFile,root=rootId;
@@ -108,7 +116,14 @@
         if(actualLimit){
           const body=await previewBytes(response,actualLimit,request.signal);if(!currentRequest())return;
           state={state:'ready',mime:actual,bytes:body?.byteLength??null};
-          if(body){if(imageTypes.has(actual))state.image=body;else state.text=new TextDecoder().decode(body);}
+          if(body){
+            if(imageTypes.has(actual))state.image=body;
+            else{
+              const script=/\.ps1$/i.test(path);
+              const encoding=script&&body[0]===255&&body[1]===254?'utf-16le':script&&body[0]===254&&body[1]===255?'utf-16be':'utf-8';
+              state.text=new TextDecoder(encoding).decode(body);
+            }
+          }
         }else await response.body?.cancel();
       }
       if(!currentRequest())return;
@@ -123,8 +138,31 @@
   }
   function contentShell(){
     const parts=openedFile.split('/'),name=parts.pop();
-    el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
-    document.title=name+' | Files | Web Tools';renderContent();readContent();
+    el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button><button id="file-review-script" data-file-review-script hidden class="min-h-9 font-medium">Review and run</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
+    document.title=name+' | Files | Bridge';renderContent();
+    if(window.NowFilePreview&&window.swipeDeck?.core)openFilePreview();else readContent();
+  }
+  async function openFilePreview(){
+    const path=openedFile,root=rootId,parent=path.split('/').slice(0,-1).join('/'),request=new AbortController();
+    contentController=request;const timeout=setTimeout(()=>request.abort(),5000);
+    let source=cache.get(cacheKey(root,parent));
+    try{
+      if(!source){
+        const response=await fetch('/api/v1/files?'+new URLSearchParams({root,path:parent}),{cache:'no-store',signal:request.signal});
+        if(!active||openedFile!==path||rootId!==root||contentController!==request)return;
+        if(response.status===403){contentController=null;denied=true;clearPrivate();contentState={state:'error',message:'Access unavailable'};renderContent();return;}
+        if(response.ok){const value=await response.json();if(validListing(value,parent))source=value;}
+      }
+    }catch{}finally{clearTimeout(timeout);}
+    if(!active||openedFile!==path||rootId!==root||contentController!==request)return;
+    contentController=null;
+    const saved=folderStates.get(cacheKey(root,parent)),filter=saved?.filter||'all',query=saved?.query||'';
+    const files=(source?.entries||[]).filter(entry=>(filter==='all'||entry.gitState===filter)&&entry.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    window.NowFilePreview.open({root,path,files,
+      onSelect:value=>window.NowRepositories.selectFile(value),
+      onClose:()=>{previewFocus={root,path:openedFile};window.NowRepositories.back();},
+      onDenied:()=>{denied=true;clearPrivate();},
+    });
   }
   const expanded=new Set(),searchCollapsed=new Set();
   function valid(value,key){
@@ -143,7 +181,7 @@
   function header(show,enabled=true){
     if(el('repository-back')){el('repository-back').hidden=!show;el('repository-back').setAttribute('aria-label','Back');}
     if(el('app-mark'))el('app-mark').hidden=show;
-    if(enabled){el('view-title').textContent='Files';document.title='Files | Web Tools';}
+    if(enabled){el('view-title').textContent='Files';document.title='Files | Bridge';}
   }
   const checkouts=()=>rootId==='gh'?snapshot?.repositories.flatMap(r=>r.checkouts)||[]:[];
   const checkoutAt=(path,exact=false)=>checkouts().filter(c=>path===checkoutPath(c)||!exact&&path.startsWith(checkoutPath(c)+'/')).sort((a,b)=>checkoutPath(b).length-checkoutPath(a).length)[0];
@@ -173,7 +211,7 @@
       const onMain=m=>isMain(m.checkout);
       const primary=members.find(m=>m.entry.name===name&&onMain(m))||members.find(onMain)||members.find(m=>m.checkout.branchStatus?.state==='snapshot')||members.find(m=>m.entry.name===name)||members[0];
       for(const m of members)used.add(m.entry.name);
-      groups.push({key:repo.key,name,primary,others:members.filter(m=>m!==primary).sort((a,b)=>a.entry.name.localeCompare(b.entry.name))});
+      groups.push({key:repo.key,name:groups.some(g=>g.name===name)?primary.entry.name:name,primary,others:members.filter(m=>m!==primary).sort((a,b)=>a.entry.name.localeCompare(b.entry.name))});
     }
     return {groups:groups.sort((a,b)=>a.name.localeCompare(b.name)),other:items.filter(e=>!used.has(e.name))};
   }
@@ -247,6 +285,10 @@
     if(el('repository-sync-panel'))el('repository-sync-panel').scrollTop=syncScroll;
     requestAnimationFrame(()=>window.NowRepositories.positionPanels());
     window.NowViews?.refreshContext?.();
+    if(previewFocus?.root===rootId&&!openedFile){
+      const target=[...document.querySelectorAll('[data-file]')].find(node=>node.dataset.file===previewFocus.path);
+      if(target){target.focus({preventScroll:true});previewFocus=undefined;}
+    }
   }
   async function poll(){
     clearTimeout(timer);if(!active||document.hidden||controller)return;
@@ -268,6 +310,9 @@
   function render(value,path,isLive,options={}){
     const nextRoot=options.root||'downloads',nextFile=options.file||'';
     snapshot=value;live=isLive;header(Boolean(path)||Boolean(nextFile));
+    if(active&&openedFile&&nextFile&&rootId===nextRoot&&window.NowFilePreview?.select(nextRoot,nextFile)){
+      current=path;openedFile=nextFile;return;
+    }
     if(current!==path||rootId!==nextRoot||openedFile!==nextFile||!active){
       stop();active=true;current=path;rootId=nextRoot;openedFile=nextFile;signature='';failed=false;denied=false;
       if(openedFile){contentShell();return;}
@@ -276,7 +321,7 @@
       el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><div class="flex min-w-0 items-start"><nav id="local-breadcrumb" aria-label="Folder path" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs [&>button]:inline-flex [&>button]:items-center [&>button]:gap-1.5"></nav><div id="folder-actions" class="-mr-3 shrink-0"></div></div><div id="local-context"></div><div class="flex items-center gap-2"><input data-local-search aria-label="Find in this folder" type="search" placeholder="Find in this folder" class="h-8 min-w-0 flex-1 rounded-md border border-stone-200 bg-stone-50 px-2 text-base"><span id="local-observed" class="shrink-0 text-[10px] text-stone-500"></span></div><div id="file-filters" hidden class="mt-1.5 flex rounded-lg bg-stone-200 p-0.5" role="group" aria-label="Git file status">${['all','tracked','untracked','ignored'].map(k=>`<button data-file-filter="${k}" aria-pressed="${k===filter}" class="min-h-7 flex-1 rounded-md px-1.5 text-xs">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div><p id="local-notice" class="empty:hidden pt-1 text-[11px] text-amber-800"></p><div id="repository-sync"></div></div><div id="local-results"></div></section>`;
       el('repositories').querySelector('[data-local-search]').value=query;
       results();poll();
-    }else if(openedFile){document.title=openedFile.split('/').at(-1)+' | Files | Web Tools';}
+    }else if(openedFile){document.title=openedFile.split('/').at(-1)+' | Files | Bridge';}
     else {results();if(!timer&&!controller)poll();}
   }
   function stop(clear=false){
@@ -285,6 +330,12 @@
     if(clear){clearPrivate();expanded.clear();searchCollapsed.clear();}
   }
   function setFilter(value){if(active&&!openedFile&&['all','tracked','untracked','ignored'].includes(value)&&filter!==value){filter=value;results();}}
+  document.addEventListener('click',event=>{
+    if(!active||!openedFile||!event.target.closest('[data-file-review-script]'))return;
+    event.preventDefault();
+    if(contentState?.state==='ready'&&contentState.text!==undefined&&contentState.bytes<=65536&&/\.ps1$/i.test(openedFile))
+      window.NowScripts?.openFromFile(rootId,openedFile,openedFile.split('/').at(-1));
+  });
   document.addEventListener('click',async event=>{
     if(!active||!openedFile||!event.target.closest('[data-file-copy]'))return;
     const root=rootId,path=openedFile,url=new URL(location.pathname,location.origin),params=new URLSearchParams({view:'files',root});

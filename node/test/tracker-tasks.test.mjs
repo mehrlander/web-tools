@@ -1,13 +1,13 @@
-// Two rules TRACKER.md already states about task files, made checkable.
+// Two rules skills/tasks/SKILL.md already states about task files, made checkable.
 //
-// The first is its own prose-style line ("no em dashes"). The second is the
-// Related block's "prefer paths that exist on `main`". Both were stated and
+// The first is its "no em dashes" rule. The second is the
+// Related block's check that listed repository paths exist on `main`. Both were stated and
 // neither was enforced, so the 2026-09-17 grooming pass introduced two em
 // dashes and rewrote a live cross-repo path into one that does not exist,
 // inside the same pass that added the pointer convention. A pointer section
 // whose pointers are not checked is worth less than the prose it replaced.
 //
-// The path rule keys on the shape TRACKER.md's own example shows: a Related
+// The path rule keys on the shape skills/tasks/SKILL.md's own example shows: a Related
 // bullet opening with backticked tokens before its first colon. Those are
 // repository paths. A bullet opening with `task ` or `PR ` is a reference of
 // another kind, and backticks after the colon are prose (a command, a field
@@ -32,7 +32,7 @@ test('no task file uses an em dash', () => {
       if (line.includes('—')) hits.push(`${f}:${i + 1}: ${line.trim()}`);
     });
   }
-  assert.deepEqual(hits, [], `TRACKER.md: "no em dashes. Use colons, commas, semicolons, or new sentences."\n${hits.join('\n')}`);
+  assert.deepEqual(hits, [], `skills/tasks/SKILL.md: "Task files contain no em dashes."\n${hits.join('\n')}`);
 });
 
 // Bullets of a `## Related` section, as [file, lineNumber, bulletText].
@@ -62,5 +62,5 @@ test('every path a Related block points at resolves in the tree', () => {
       if (!existsSync(path.join(repoRoot, p))) missing.push(`${f}:${line}: ${p}`);
     }
   }
-  assert.deepEqual(missing, [], `TRACKER.md asks a Related pointer to be a path that exists. These do not:\n${missing.join('\n')}`);
+  assert.deepEqual(missing, [], `skills/tasks/SKILL.md asks a Related pointer to be a path that exists. These do not:\n${missing.join('\n')}`);
 });

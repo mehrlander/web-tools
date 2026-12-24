@@ -10,6 +10,7 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     Func<string[], byte[]?, int, Task<byte[]>>? executeGit = null,
     Func<string, Task>? guardedFetch = null)
 {
+    public const int RefreshIntervalSeconds = 30;
     private sealed record RemoteState(DateTimeOffset Attempt, DateTimeOffset? SyncedAt, bool Connected, string? Notice, double Milliseconds);
     private sealed record CachedActivity(DateTimeOffset ReadAt, DateTimeOffset? SyncedAt,
         string? Revision, List<Errand> Errands, string? RecordNotice);
@@ -26,6 +27,11 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private string? errandsNotice, sessionsNotice, summariesNotice;
     private string? revision;
     private string? recordNotice;
+    private string? errandRecordNotice;
+    private bool invalidErrandRecords;
+    private int unavailableTurnRecords;
+    private DateTimeOffset turnRetryAfter;
+    private Dictionary<string, string> turnFiles = [];
     private List<Errand> cached = [];
     private string? cloudContentNotice;
     private CloudSnapshot sessionRecords = new([], null, null);
@@ -55,11 +61,20 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private static FeedHealth Begin(FeedHealth feed, DateTimeOffset now) => feed with { State = "refreshing", AttemptedAt = now, NextAttemptAt = null };
     private static FeedHealth Finish(FeedHealth feed, DateTimeOffset now, double elapsed, int interval, string? error = null) =>
         feed with { State = error is null ? "ok" : "error", SucceededAt = error is null ? now : feed.SucceededAt,
-            ErrorCode = error, NextAttemptAt = now.AddSeconds(error is null ? interval : 30), DurationMilliseconds = elapsed };
+            ErrorCode = error, NextAttemptAt = now.AddSeconds(error is null ? interval : 30), DurationMilliseconds = elapsed,
+            FirstFailedAt = error is null ? null : feed.FirstFailedAt ?? now,
+            ConsecutiveFailures = error is null ? 0 : (int)Math.Min((long)feed.ConsecutiveFailures + 1, int.MaxValue) };
     private static string Failure(Exception error, bool fetch = false) => error switch {
+        SyncFetchException blocked => blocked.Code,
         CommandFailureException { Kind: CommandFailureKind.TimedOut } => "timeout",
         JsonException => "invalid-data",
         _ => fetch ? "fetch-failed" : "read-failed"
+    };
+    private static string? LocalNotice(string code, string records) => code switch {
+        "local-busy" => $"The local activity repository is busy. Showing saved {records} until the next refresh.",
+        "local-maintenance" => $"Local repository maintenance is in progress. Showing saved {records} until the next refresh.",
+        "local-access-blocked" => $"The local activity repository could not be accessed. Showing saved {records}.",
+        _ => null
     };
 
     private static List<Errand> Project(List<Errand> items, DateTimeOffset seenThrough) => items.Select(item => item with {
@@ -131,7 +146,7 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
             var now = Now;
             force |= retryRequested;
             summariesDue = force || Due(summariesHealth, now);
-            backgroundDue = force || Due(errandsHealth, now) || summariesDue && errandsHealth.ErrorCode is null;
+            backgroundDue = force || Due(errandsHealth, now);
             if (summariesDue && !backgroundDue) {
                 summariesHealth = summariesHealth with { NextAttemptAt = errandsHealth.NextAttemptAt };
                 summariesDue = false;
@@ -156,20 +171,20 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     await Fetch("background");
                     backgroundFresh = true;
                     remote = new(attempted, Now, true, null, watch.Elapsed.TotalMilliseconds);
-                    var read = await Read(new DateTimeOffset(Interlocked.Read(ref seenTicks), TimeSpan.Zero), synchronize: false, trackHealth: false);
+                    var read = await Read(new DateTimeOffset(Interlocked.Read(ref seenTicks), TimeSpan.Zero), force: force, synchronize: false, trackHealth: false);
                     if (!read.Connected) throw new IOException();
                     lock (healthGate) {
-                        var error = recordNotice is null ? null : "invalid-data";
-                        errandsHealth = Finish(errandsHealth, Now, watch.Elapsed.TotalMilliseconds, 5, error);
+                        var error = invalidErrandRecords ? "invalid-data" : null;
+                        errandsHealth = Finish(errandsHealth, Now, watch.Elapsed.TotalMilliseconds, RefreshIntervalSeconds, error);
                         errandsNotice = error is null ? null : "Some activity records could not be read. Showing available records.";
                     }
                 } catch (Exception e) {
                     backgroundError = !Directory.Exists(repository) ? "repository-unavailable" : Failure(e, !backgroundFresh);
-                    var notice = backgroundError == "repository-unavailable" ? "The private activity repository was not found. Check the repositories folder in Settings."
+                    var notice = LocalNotice(backgroundError, "errands") ?? (backgroundError == "repository-unavailable" ? "The private activity repository was not found. Check the repositories folder in Settings."
                         : backgroundFresh ? "Activity could not be read. Keeping the previous snapshot until the next refresh."
-                        : "GitHub could not be reached. Showing the last available activity records.";
+                        : "GitHub could not be reached. Showing the last available activity records.");
                     remote = new(attempted, previous.SyncedAt, false, notice, watch.Elapsed.TotalMilliseconds);
-                    lock (healthGate) { errandsHealth = Finish(errandsHealth, Now, watch.Elapsed.TotalMilliseconds, 5, backgroundError); errandsNotice = notice; }
+                    lock (healthGate) { errandsHealth = Finish(errandsHealth, Now, watch.Elapsed.TotalMilliseconds, RefreshIntervalSeconds, backgroundError); errandsNotice = notice; }
                 }
             }
             if (sessionsDue) {
@@ -189,12 +204,13 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     // Publish the validated history before reporting success;
                     // the independent summary feed may still be slow or fail.
                     PublishRecords();
-                    lock (healthGate) { sessionsHealth = Finish(sessionsHealth, Now, watch.Elapsed.TotalMilliseconds, 30); sessionsNotice = null; }
+                    lock (healthGate) { sessionsHealth = Finish(sessionsHealth, Now, watch.Elapsed.TotalMilliseconds, RefreshIntervalSeconds); sessionsNotice = null; }
                 } catch (Exception e) {
                     var code = !Directory.Exists(repository) ? "repository-unavailable" : Failure(e, !fetched);
                     lock (healthGate) {
-                        sessionsHealth = Finish(sessionsHealth, Now, watch.Elapsed.TotalMilliseconds, 30, code);
-                        sessionsNotice = sessionRecords.CapturedAt is null ? "Cloud session records unavailable." : "Cloud sync unavailable; showing saved session records.";
+                        sessionsHealth = Finish(sessionsHealth, Now, watch.Elapsed.TotalMilliseconds, RefreshIntervalSeconds, code);
+                        sessionsNotice = LocalNotice(code, "cloud session records")
+                            ?? (sessionRecords.CapturedAt is null ? "Cloud session records unavailable." : "Cloud sync unavailable; showing saved session records.");
                     }
                 }
             }
@@ -245,12 +261,13 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     cloud = enriched;
                     renderedSignature = sessionSha + ":" + summarySignature;
                     }
-                    lock (healthGate) { summariesHealth = Finish(summariesHealth, Now, watch.Elapsed.TotalMilliseconds, 30); summariesNotice = null; }
+                    lock (healthGate) { summariesHealth = Finish(summariesHealth, Now, watch.Elapsed.TotalMilliseconds, RefreshIntervalSeconds); summariesNotice = null; }
                 } catch (Exception e) {
                     var code = !Directory.Exists(repository) ? "repository-unavailable" : backgroundError ?? Failure(e);
                     lock (healthGate) {
-                        summariesHealth = Finish(summariesHealth, Now, watch.Elapsed.TotalMilliseconds, 30, code);
-                        summariesNotice = "Session summaries unavailable; showing recorded session activity.";
+                        summariesHealth = Finish(summariesHealth, Now, watch.Elapsed.TotalMilliseconds, RefreshIntervalSeconds, code);
+                        summariesNotice = LocalNotice(code, "session summaries")
+                            ?? "Session summaries unavailable; showing recorded session activity.";
                     }
                 }
             }
@@ -269,22 +286,23 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
         if (!Directory.Exists(repository)) {
             const string missing = "The private activity repository was not found. Check the repositories folder in Settings.";
             lock (healthGate) {
-                if (errandsHealth.ErrorCode != "repository-unavailable") errandsHealth = Finish(errandsHealth, now, 0, 5, "repository-unavailable");
-                if (sessionsHealth.ErrorCode != "repository-unavailable") sessionsHealth = Finish(sessionsHealth, now, 0, 30, "repository-unavailable");
-                if (summariesHealth.ErrorCode != "repository-unavailable") summariesHealth = Finish(summariesHealth, now, 0, 30, "repository-unavailable");
+                if (errandsHealth.ErrorCode != "repository-unavailable") errandsHealth = Finish(errandsHealth, now, 0, RefreshIntervalSeconds, "repository-unavailable");
+                if (sessionsHealth.ErrorCode != "repository-unavailable") sessionsHealth = Finish(sessionsHealth, now, 0, RefreshIntervalSeconds, "repository-unavailable");
+                if (summariesHealth.ErrorCode != "repository-unavailable") summariesHealth = Finish(summariesHealth, now, 0, RefreshIntervalSeconds, "repository-unavailable");
                 errandsNotice = missing;
             }
             return new(now, remote.SyncedAt, revision, false, missing, cached) {
                 Sync = Health, SyncNotices = SyncNotices, RecordNotice = recordNotice };
         }
-        if (synchronize) await Synchronize(force);
+        if (synchronize) { await Synchronize(force); force = false; }
         await readGate.WaitAsync();
         var state = remote;
         var connected = state.Connected;
         var notice = state.Notice;
         try {
             var current = await Git("rev-parse", "--verify", "refs/remotes/origin/background^{commit}");
-            if (current != revision) {
+            var changed = current != revision;
+            if (changed) {
                 var tree = await Git("ls-tree", "-r", current, "--", "errands/requests", "errands/claims", "errands/results", "errands/output", "sessions/activity");
                 var files = new Dictionary<string, string>(StringComparer.Ordinal);
                 var outputs = new HashSet<string>(StringComparer.Ordinal);
@@ -303,13 +321,14 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                 var selected = files.Keys.Where(p => p.StartsWith("errands/requests/", StringComparison.Ordinal) && p.Count(c => c == '/') == 2).ToList();
                 var wanted = selected.SelectMany(p => new[] { p, p.Replace("/requests/", "/claims/", StringComparison.Ordinal), p.Replace("/requests/", "/results/", StringComparison.Ordinal) })
                     .Where(files.ContainsKey).ToDictionary(p => p, p => files[p]);
-                foreach (var path in files.Keys.Where(p => p.StartsWith("sessions/activity/", StringComparison.Ordinal)
+                var selectedTurns = files.Keys.Where(p => p.StartsWith("sessions/activity/", StringComparison.Ordinal)
                     && p.Split('/') is { Length: 4 } parts && DateOnly.TryParseExact(parts[2], "yyyy-MM-dd", out var day)
                     && day >= DateOnly.FromDateTime(now.UtcDateTime.AddDays(-1)) && day <= DateOnly.FromDateTime(now.UtcDateTime))
-                    .OrderDescending(StringComparer.Ordinal).Take(256)) wanted[path] = files[path];
+                    .OrderDescending(StringComparer.Ordinal).Take(256).ToDictionary(p => p, p => files[p]);
+                // Queue records are required. Optional hook activity must not
+                // make an otherwise usable queue fail when a partial clone is
+                // missing an unrelated object.
                 var blobs = await ReadBlobs(wanted.Values.Distinct().ToList());
-                turns = wanted.Where(p => p.Key.StartsWith("sessions/activity/", StringComparison.Ordinal) && blobs.ContainsKey(p.Value))
-                    .ToDictionary(p => p.Key, p => Encoding.UTF8.GetString(blobs[p.Value]));
                 var invalid = new HashSet<string>();
                 JsonElement Parse(string path) {
                     if (!wanted.TryGetValue(path, out var sha) || !blobs.TryGetValue(sha, out var bytes)) return default;
@@ -330,9 +349,38 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                 cached = jobs.Where(j => j.IsOpen).Concat(jobs.Where(j => !j.IsOpen)
                     .OrderByDescending(j => j.UpdatedAt).ThenBy(j => j.Id, StringComparer.Ordinal).Take(80))
                     .OrderByDescending(j => j.IsOpen).ThenByDescending(j => j.UpdatedAt).ToList();
-                recordNotice = invalid.Count == 0 ? null : $"{invalid.Count} unreadable activity record(s) were omitted. Open Web Tools to inspect the source records.";
+                invalidErrandRecords = invalid.Count > 0;
+                errandRecordNotice = invalidErrandRecords ? $"{invalid.Count} unreadable activity record(s) were omitted. Open Web Tools to inspect the source records." : null;
+                turnFiles = selectedTurns;
                 revision = current;
             }
+            if (changed || unavailableTurnRecords > 0 && (force || now >= turnRetryAfter)) {
+                Dictionary<string, byte[]> turnBlobs;
+                try { turnBlobs = await ReadBlobs(turnFiles.Values.Distinct().ToList(), optional: true); }
+                catch (Exception e) when (e is IOException or CommandFailureException) { turnBlobs = []; }
+                var nextTurns = new Dictionary<string, string>();
+                var unavailableTurns = 0;
+                foreach (var (path, sha) in turnFiles) {
+                    if (turnBlobs.TryGetValue(sha, out var bytes)) {
+                        try {
+                            using var doc = JsonDocument.Parse(bytes);
+                            nextTurns[path] = Encoding.UTF8.GetString(bytes);
+                            continue;
+                        } catch (JsonException) { }
+                    }
+                    unavailableTurns++;
+                    // Keep only the previous report for this same selected
+                    // path. Its original timestamp still governs freshness.
+                    if (turns.TryGetValue(path, out var previous)) nextTurns[path] = previous;
+                }
+                turns = nextTurns;
+                unavailableTurnRecords = unavailableTurns;
+                turnRetryAfter = Now.AddSeconds(30);
+            }
+            var warnings = new[] { errandRecordNotice,
+                unavailableTurnRecords > 0 ? $"{unavailableTurnRecords} cloud activity record(s) could not be read. Earlier reports are retained when available." : null
+            }.OfType<string>();
+            recordNotice = string.Join(" ", warnings) is { Length: > 0 } warning ? warning : null;
             Volatile.Write(ref publishedActivity, new(Now, state.SyncedAt, revision, cached.ToList(), recordNotice));
         } catch (Exception e) {
             connected = false;
@@ -341,7 +389,7 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
             if (trackHealth) lock (healthGate) {
                 var code = Failure(e);
                 if (errandsHealth.State != "error" || errandsHealth.ErrorCode != code)
-                    errandsHealth = Finish(errandsHealth, Now, 0, 5, code);
+                    errandsHealth = Finish(errandsHealth, Now, 0, RefreshIntervalSeconds, code);
                 errandsNotice = notice;
             }
         } finally {
@@ -352,22 +400,29 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
             { Sync = Health, SyncNotices = SyncNotices, RecordNotice = recordNotice };
     }
 
-    private async Task<Dictionary<string, byte[]>> ReadBlobs(List<string> shas)
+    private async Task<Dictionary<string, byte[]>> ReadBlobs(List<string> shas, bool optional = false)
     {
         if (shas.Count == 0) return [];
-        var bytes = await RunGit(["cat-file", "--batch"],
+        // Do not let an optional read trigger an implicit promisor fetch.
+        var bytes = await RunGit(optional ? ["--no-lazy-fetch", "cat-file", "--batch"] : ["cat-file", "--batch"],
             Encoding.ASCII.GetBytes(string.Join('\n', shas) + "\n"));
         var output = new Dictionary<string, byte[]>();
         var offset = 0;
-        while (offset < bytes.Length) {
+        foreach (var sha in shas) {
             var end = Array.IndexOf(bytes, (byte)'\n', offset);
             if (end < 0) throw new IOException("Incomplete Git object header.");
             var header = Encoding.ASCII.GetString(bytes, offset, end - offset).Split(' ');
-            if (header.Length != 3 || header[1] != "blob" || !int.TryParse(header[2], out var size)
-                || size < 0 || end + 1L + size >= bytes.Length) throw new IOException("Invalid Git object response.");
+            if (optional && header is [var missing, "missing"] && missing == sha) {
+                offset = end + 1;
+                continue;
+            }
+            if (header.Length != 3 || header[0] != sha || header[1] != "blob" || !int.TryParse(header[2], out var size)
+                || size < 0 || end + 1L + size >= bytes.Length || bytes[end + 1 + size] != (byte)'\n')
+                throw new IOException("Invalid Git object response.");
             output[header[0]] = bytes.AsSpan(end + 1, size).ToArray();
             offset = end + 1 + size + 1;
         }
+        if (offset != bytes.Length) throw new IOException("Unexpected Git object response.");
         return output;
     }
 }

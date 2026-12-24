@@ -57,6 +57,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/swipe-deck.js',
   'lib/kits/repo-config-cache.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
   'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 // A slide mounts the real branch view, which is a network-reading component
 // covered in its own suites. Here the deck's bookkeeping is the subject, so a

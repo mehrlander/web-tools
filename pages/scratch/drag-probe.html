@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html data-theme="winter">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drag probe</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧲</text></svg>">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer></script>
+
+  <!--
+    HOW CAN A PDF MOVE BETWEEN A PAGE, A FRAME FROM ANOTHER ORIGIN, AND ANOTHER WINDOW?
+
+    A checklist. Each step watches for its own event and reports what arrived.
+      1 out   drag the frame's PDF card onto this page's drop zone
+      2 in    drag this page's PDF card into the frame's drop zone
+      3 clip  copy the PDF as "web application/pdf" here, read it with clipboard.read() in the frame
+      4 dl    download the PDF, drag it from Chrome's download bubble onto the drop zone
+      5 win   (optional) drag the card from a second window onto the drop zone
+
+    The PDF card is a link to a CORS-readable PDF that also carries a File
+    (dataTransfer.items.add) and a tag (application/x-probe) naming its window.
+    A drop reports which of the three arrived and, given only the link, fetches it.
+
+    Modes, by address: no query is the checklist; ?frame is the compact copy loaded in
+    the sandboxed iframe (an opaque origin); ?source is the card alone, for step 5.
+    The frame posts its results to the checklist with postMessage.
+
+    Earlier runs found: a link drags as text/uri-list; an items.add File arrives with
+    no files; DownloadURL delivers nothing to a page; "application/pdf" cannot be
+    written to the clipboard but "web application/pdf" can; a file dragged from the
+    download bubble lands as a real file.
+  -->
+</head>
+<body data-own-drop class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
+      @dragover.window.prevent @drop.window.prevent>
+
+  <!-- ?frame and ?source: the compact bench another origin or window shows -->
+  <template x-if="mode !== 'main'">
+    <div class="flex flex-col gap-2 p-2">
+      <div class="flex items-center gap-2 text-xs">
+        <span class="badge badge-secondary badge-sm" x-text="mode === 'frame' ? 'frame · other origin' : 'second window'"></span>
+        <span class="font-mono opacity-60" x-text="win"></span>
+      </div>
+      <div class="flex gap-2">
+        <a :href="RAW" @click.prevent @dragstart="start($event)"
+           class="flex w-24 shrink-0 cursor-grab flex-col items-center justify-center gap-1 rounded-box border border-base-300 bg-base-100 p-3 text-2xl hover:border-primary">📄<span class="text-sm font-semibold">PDF</span></a>
+        <div data-own-drop x-show="mode === 'frame'" @dragenter.prevent="hover = true" @dragleave="hover = false"
+             @dragover.prevent.stop="$event.dataTransfer.dropEffect = 'copy'" @drop.prevent.stop="frameDrop($event)"
+             :class="hover ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100'"
+             class="flex flex-1 items-center justify-center rounded-box border-2 border-dashed p-3 text-sm">Frame's drop zone</div>
+        <p x-show="mode === 'source'" class="self-center text-sm">Drag the card onto the other window's drop zone.</p>
+      </div>
+      <button x-show="mode === 'frame'" class="btn btn-sm" @click="frameRead()">Read clipboard</button>
+    </div>
+  </template>
+
+  <!-- the checklist -->
+  <template x-if="mode === 'main'">
+    <div class="flex min-h-dvh flex-col">
+      <header class="sticky top-0 z-10 flex items-center gap-3 border-b border-base-300 bg-base-100 px-4 py-2">
+        <span class="font-semibold">🧲 Drag probe</span>
+        <span class="badge badge-ghost tabular-nums" x-text="doneCount + ' / ' + steps.length"></span>
+        <span class="flex-1"></span>
+        <button class="btn btn-sm" :class="doneCount >= 4 ? 'btn-primary' : 'btn-ghost'" @click="copyResults()"
+                x-text="copied ? 'Copied' : 'Copy results'"></button>
+      </header>
+
+      <main class="grid flex-1 content-start gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <ol class="flex min-w-0 flex-col gap-2">
+          <template x-for="(s, i) in steps" :key="s.id">
+            <li class="flex gap-3 rounded-box border-2 bg-base-100 p-3"
+                :class="i === current ? 'border-primary' : 'border-transparent'">
+              <span class="grid size-8 shrink-0 place-items-center rounded-full font-semibold"
+                    :class="s.result ? 'bg-success text-success-content' : i === current ? 'bg-primary text-primary-content' : 'bg-base-200'"
+                    x-text="s.result ? '✓' : i + 1"></span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold" x-text="s.title"></span>
+                  <span x-show="s.optional" class="badge badge-ghost badge-sm">optional</span>
+                </div>
+                <span x-show="!s.result" class="text-sm opacity-70" x-text="s.how"></span>
+                <div x-show="!s.result && s.action" class="flex flex-wrap items-center gap-2 pt-1">
+                  <button class="btn btn-sm" @click="act(s)" x-text="s.action"></button>
+                  <span class="text-sm text-primary" x-text="s.note"></span>
+                </div>
+                <template x-if="s.result">
+                  <div class="flex items-start gap-2 text-sm">
+                    <span class="badge badge-sm shrink-0" :class="'badge-' + s.result.tone" x-text="s.result.mark"></span>
+                    <span x-text="s.result.text"></span>
+                  </div>
+                </template>
+              </div>
+            </li>
+          </template>
+        </ol>
+
+        <section class="order-first flex min-w-0 flex-col gap-3 lg:order-none lg:sticky lg:top-16 lg:self-start">
+          <div class="flex gap-3">
+            <a :href="RAW" @click.prevent @dragstart="start($event)"
+               class="flex w-24 shrink-0 cursor-grab flex-col items-center justify-center gap-1 rounded-box border border-base-300 bg-base-100 p-3 text-2xl hover:border-primary">📄<span class="text-sm font-semibold">PDF</span></a>
+            <div data-own-drop @dragenter.prevent="hover = true" @dragleave="hover = false"
+                 @dragover.prevent.stop="$event.dataTransfer.dropEffect = 'copy'" @drop.prevent.stop="mainDrop($event)"
+                 :class="hover ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100'"
+                 class="flex min-h-28 flex-1 items-center justify-center rounded-box border-2 border-dashed p-3">Drop zone</div>
+          </div>
+          <iframe src="?frame" sandbox="allow-scripts allow-downloads" allow="clipboard-read; clipboard-write"
+                  class="h-44 w-full rounded-box border-2 border-secondary bg-base-100"></iframe>
+        </section>
+      </main>
+    </div>
+  </template>
+
+  <script>
+    const RAW = 'https://raw.githubusercontent.com/mozilla/pdf.js/master/examples/learning/helloworld.pdf';
+
+    // A one-page PDF built in script: the File the card carries, and what step 3 copies and step 4 downloads.
+    function makePdf() {
+      const c = 'BT /F1 24 Tf 40 70 Td (Drag probe PDF) Tj ET';
+      const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+        `<< /Length ${c.length} >>\nstream\n${c}\nendstream`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+      ];
+      let s = '%PDF-1.4\n';
+      const offs = objs.map((o, i) => { const at = s.length; s += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+      const x = s.length;
+      s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+      s += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+      return new File([s], 'probe.pdf', { type: 'application/pdf' });
+    }
+
+    const isPdf = async blob => (await blob.slice(0, 5).text()) === '%PDF-';
+
+    // Read a drop. getData answers only during the event, so take the strings before any await.
+    async function readDrop(dt) {
+      let tag = null;
+      try { tag = JSON.parse(dt.getData('application/x-probe') || 'null'); } catch {}
+      const text = dt.getData('text/plain').trim();
+      const uri = dt.getData('text/uri-list').split(/\r?\n/).find(l => l && !l.startsWith('#')) || (/^https?:\/\//.test(text) ? text : '');
+      const f = dt.files[0];
+      const r = { types: [...dt.types], tag, uri, file: f ? { name: f.name, size: f.size } : null };
+      if (f) r.file.pdf = await isPdf(f);
+      if (!r.file?.pdf && uri) {
+        try { const b = await (await fetch(uri)).blob(); r.fetched = { size: b.size, pdf: await isPdf(b) }; }
+        catch (x) { r.fetched = { error: x.message }; }
+      }
+      return r;
+    }
+
+    // What a drag result means, in one line.
+    function judgeDrag(r, where) {
+      const tag = r.tag ? ' The window tag came along too.' : '';
+      if (r.file?.pdf) return { tone: 'success', mark: 'file', text: `The file itself crossed into ${where} (${r.file.size} bytes).${tag}` };
+      if (r.fetched?.pdf) return { tone: 'success', mark: 'link', text: `The link crossed, the file did not, and ${where} fetched the PDF from the link (${r.fetched.size} bytes). A link is enough to hand over a fetchable PDF.${tag}` };
+      if (r.uri) return { tone: 'warning', mark: 'link only', text: `The link crossed, but fetching it failed (${r.fetched?.error}).` };
+      if (r.types.length) return { tone: 'warning', mark: 'partial', text: `Something arrived (${r.types.join(', ')}) but no PDF or link.` };
+      return { tone: 'error', mark: 'nothing', text: `Nothing crossed into ${where}.` };
+    }
+
+    function probe() {
+      const q = new URLSearchParams(location.search);
+      const mode = q.has('frame') ? 'frame' : q.has('source') ? 'source' : 'main';
+      return {
+        RAW, mode, file: makePdf(), win: Math.random().toString(36).slice(2, 6),
+        hover: false, copied: false, log: [],
+        steps: [
+          { id: 'out', title: 'Drag out of the frame', how: 'Drag the PDF card inside the purple frame onto the drop zone.' },
+          { id: 'in', title: 'Drag into the frame', how: "Drag this page's PDF card into the frame's drop zone." },
+          { id: 'clip', title: 'Copy here, read in the frame', how: 'Copy the PDF, then press Read clipboard in the frame. Allow access if Chrome asks.', action: 'Copy PDF', note: '' },
+          { id: 'dl', title: "Drag from Chrome's downloads", how: 'Download the PDF, then drag it from the download bubble at the top right onto the drop zone.', action: 'Download PDF', note: '' },
+          { id: 'win', title: 'Drag between windows', optional: true, how: 'Open a second window, then drag its PDF card onto this drop zone.', action: 'Open second window', note: '' }
+        ],
+        get current() { return this.steps.findIndex(s => !s.result); },
+        get doneCount() { return this.steps.filter(s => s.result).length; },
+        step(id) { return this.steps.find(s => s.id === id); },
+
+        init() {
+          if (mode !== 'main') return;
+          // The frame reports its drops and clipboard reads here.
+          addEventListener('message', e => {
+            const m = e.data?.probe;
+            if (!m) return;
+            this.record({ where: 'frame', ...m });
+            if (m.kind === 'drop') this.step('in').result = judgeDrag(m.r, 'the frame');
+            if (m.kind === 'read') this.step('clip').result = m.pdf
+              ? { tone: 'success', mark: 'read', text: `The frame read the PDF this page copied (${m.pdf} bytes). The clipboard carries a PDF across origins.` }
+              : { tone: 'error', mark: 'refused', text: m.error ? `The frame could not read the clipboard: ${m.error}` : `The frame read the clipboard but found no PDF (${m.types.join(', ') || 'empty'}).` };
+          });
+        },
+
+        record(e) { this.log.push({ at: new Date().toISOString().slice(11, 23), ...JSON.parse(JSON.stringify(e)) }); },
+
+        start(e) {
+          const dt = e.dataTransfer;
+          dt.setData('application/x-probe', JSON.stringify({ win: this.win, mode }));
+          dt.setData('text/uri-list', RAW);
+          dt.setData('text/plain', RAW);
+          try { dt.items.add(this.file); } catch {}
+          dt.effectAllowed = 'copy';
+        },
+
+        async mainDrop(e) {
+          this.hover = false;
+          const r = await readDrop(e.dataTransfer);
+          this.record({ where: 'main', kind: 'drop', r });
+          const from = r.tag?.mode;
+          if (from === 'frame') this.step('out').result = judgeDrag(r, 'this page');
+          else if (from === 'source') this.step('win').result = judgeDrag(r, 'this window');
+          else if (!r.tag && r.file) this.step('dl').result = r.file.pdf
+            ? { tone: 'success', mark: 'file', text: `A real file arrived from the download bubble (${r.file.name}, ${r.file.size} bytes). This route works, at the cost of a download.` }
+            : { tone: 'warning', mark: 'not a PDF', text: `A file arrived (${r.file.name}) but it is not a PDF.` };
+        },
+
+        async act(s) {
+          if (s.id === 'clip') {
+            try { await navigator.clipboard.write([new ClipboardItem({ 'web application/pdf': this.file })]); s.note = 'Copied. Now press Read clipboard in the frame.'; }
+            catch (x) { s.result = { tone: 'error', mark: 'refused', text: `Chrome would not copy the PDF: ${x.message}` }; }
+          }
+          if (s.id === 'dl') {
+            Object.assign(document.createElement('a'), { href: URL.createObjectURL(this.file), download: 'probe.pdf' }).click();
+            s.note = 'Now drag it from the download bubble.';
+          }
+          if (s.id === 'win') {
+            window.open('?source', 'probe-source', 'popup,width=380,height=200');
+            s.note = 'Drag its card here.';
+          }
+          this.record({ where: 'main', kind: s.id, note: s.note });
+        },
+
+        // ?frame side: report drops and clipboard reads to the checklist.
+        post(m) { parent.postMessage({ probe: JSON.parse(JSON.stringify(m)) }, '*'); },
+        async frameDrop(e) { this.hover = false; this.post({ kind: 'drop', r: await readDrop(e.dataTransfer) }); },
+        async frameRead() {
+          const m = { kind: 'read', types: [], pdf: 0 };
+          try {
+            for (const item of await navigator.clipboard.read())
+              for (const type of item.types) {
+                const b = await item.getType(type);
+                m.types.push(type);
+                if (await isPdf(b)) m.pdf = b.size;
+              }
+          } catch (x) { m.error = `${x.name}: ${x.message}`; }
+          this.post(m);
+        },
+
+        async copyResults() {
+          const ua = navigator.userAgentData?.brands?.map(b => `${b.brand} ${b.version}`).join(', ') || navigator.userAgent;
+          const results = Object.fromEntries(this.steps.map(s => [s.id, s.result ? `${s.result.mark}: ${s.result.text}` : 'not run']));
+          await navigator.clipboard.writeText(JSON.stringify({ page: location.href, ua, results, log: this.log }, null, 1));
+          this.copied = true; setTimeout(() => { this.copied = false; }, 1500);
+        }
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 {
- "kind": "audit/1",
+ "schema": "audit/1",
  "title": "shorter.md",
  "standoff": {
   "kind": "standoff/1",

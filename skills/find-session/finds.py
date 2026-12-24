@@ -27,14 +27,24 @@ An entry may also carry `cue`, the short phrase the Finds tab shows for it,
 written for recognition with its key word or words in markdown bold ("A
 meaning for **show**"). The printed block leads with the cue, bold kept, in place of the text.
 
+An entry may carry `kind`, which request the owner made: `find` when the ask
+seeks one particular item, `dish` when it seeks what exists on one topic, with
+no single target. `add --kind` writes it; an entry without one predates the
+field. The registry's sessions/tools/questions.py, which sorts each owner
+prompt as a question, a find or a dish, writes the same field on the finds it
+logs for asks no session logged.
+
 Usage:
-  finds.py add <text> --ask <owner's words> [--cue CUE]
+  finds.py add <text> --ask <owner's words> [--cue CUE] [--kind find|dish]
                [--hit KIND URL [TITLE]]...
-               [--glyph KIND-INDEX=EMOJI] [--found STATE] [--standing SEAT]
+               [--glyph KIND-INDEX=EMOJI] [--standing SEAT]
                [--asked-title T] [--session SHORT] [--at TIME] [--dry-run]
-  finds.py again <id> [--hit KIND URL [TITLE]]... [--found STATE] [--dry-run]
+  finds.py again <id> [--hit KIND URL [TITLE]]... [--dry-run]
   finds.py show <id>
   finds.py harvest --since YYYY-MM-DD [--all] [--json]
+
+`add` gives the entry `n`, one past the highest index on main, which the
+floor panel shows as F<n>; it is written once and never renumbered.
 
 `harvest` reads the session archive in the registry checkout and lists the
 owner's find-shaped asks (FIND_PATTERNS) since a date, each with the session's
@@ -59,9 +69,9 @@ for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
 
 LIST = "lists/finds.json"
-LIST_URL = "https://mehrlander.github.io/web-tools/app/?view=search&tab=finds"
-FOUND = ("landed", "open", "chat", "dropped", "none")   # lib/kits/lists.js FOUND
+LIST_URL = "https://mehrlander.github.io/web-tools/app/?floor=finds"
 KINDS = ("session", "chat", "inquiry", "task", "branch", "pr", "commit", "file", "page")
+KIND_OF_ASK = ("find", "dish")
 CAP = 5
 
 
@@ -107,13 +117,15 @@ def write(repo, change, message, attempts=5):
         doc = json.loads(git(repo, "show", f"{tip}:{LIST}").stdout)
         result = change(doc)
         body = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
-        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body,
-                              capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+        # Bytes, not text: a text pipe on Windows turns each LF into CRLF, and
+        # hash-object --stdin applies no .gitattributes conversion.
+        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
+                              capture_output=True, check=True).stdout.decode().strip()
         with tempfile.TemporaryDirectory() as tmp:
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
             git(repo, "read-tree", tip, env=env)
             git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{LIST}", env=env)
-            tree = git(repo, "write-tree", env=env).stdout.strip()
+            tree = git(repo, "write-tree", "--missing-ok", env=env).stdout.strip()
         commit = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
         if git(repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
             return result
@@ -220,7 +232,7 @@ FIND_PATTERNS = [
 ]
 FIND_RE = re.compile("|".join(f"(?:{p})" for p in FIND_PATTERNS), re.I | re.S)
 TRIM = 300
-NOISE = re.compile(r"`?Stop hook|Quiet check-in|\*\*Recap\b", re.I)
+NOISE = re.compile(r"`?Stop hook|Quiet (?:idle prod|check-in)|\*\*Recap\b", re.I)
 ENDED = re.compile(r'"ended":\s*"([^"]+)"')
 
 
@@ -272,17 +284,37 @@ def is_owner(prompt):
     return not str(prompt.get("text") or "").lstrip().startswith("<")
 
 
-def seats(root):
+# Antigravity stores what the owner typed inside this tag, with IDE metadata
+# after it, so its prompts would read as system turns.
+USER_REQUEST = re.compile(r"\s*<USER_REQUEST>(.*?)</USER_REQUEST>", re.S)
+
+
+def owner_prompts(rec):
+    """The prompts the owner typed, as typed, that carry a time. A Codex or
+    Antigravity run whose `kind` is not `user` is a helper's and has none."""
+    if str(rec.get("format") or "").startswith("local-conversation/") and (rec.get("kind") or "user") != "user":
+        return []
+    prompts = rec.get("prompts") or []
+    if rec.get("engine") == "antigravity":
+        prompts = [{**p, "text": m.group(1).strip()} if (m := USER_REQUEST.match(str(p.get("text") or ""))) else p
+                   for p in prompts]
+    return [p for p in prompts if is_owner(p) and p.get("at")]
+
+
+def seats(*roots):
     """Standing sessions' seats, by claude.ai session key, from .web-tools.json."""
-    try:
-        programs = json.loads((Path(root) / ".web-tools.json").read_text(encoding="utf-8")).get("programs") or []
-    except (OSError, ValueError):
-        return {}
     out = {}
-    for p in programs:
-        key = str(p.get("session") or "").partition("_")[2]
-        if key and (p.get("label") or p.get("name")):
-            out[key] = p.get("label") or p.get("name")
+    for root in roots:
+        if not root:
+            continue
+        try:
+            programs = json.loads((Path(root) / ".web-tools.json").read_text(encoding="utf-8")).get("programs") or []
+        except (OSError, ValueError):
+            continue
+        for p in programs:
+            key = str(p.get("session") or "").partition("_")[2]
+            if key and (p.get("label") or p.get("name")) and key not in out:
+                out[key] = p.get("label") or p.get("name")
     return out
 
 
@@ -308,7 +340,7 @@ def records(repo, since):
 def answer(prompt, prompts, replies):
     """The session's reply to a prompt: of its replies before the owner's next
     prompt, the longest, since a turn's answer outweighs its progress lines and
-    the Stop-hook and check-in notes that can follow it."""
+    the Stop-hook and idle-prod notes that can follow it."""
     at = prompt["at"]
     nxt = min((p["at"] for p in prompts if p["at"] > at), default="\uffff")
     turn = [str(r.get("text") or "").strip() for r in replies if at < str(r.get("at") or "") < nxt]
@@ -330,16 +362,17 @@ def logged_by(items):
 
 
 def harvest(repo, since, items):
-    seat_of = seats(Path(__file__).resolve().parents[2])
+    seat_of = seats(repo, Path(__file__).resolve().parents[2])
     logged = logged_by(items)
     out = []
     for rec in records(repo, since):
         short = str(rec.get("short") or rec.get("session_id") or "")[:16]
         key = (re.search(r"session_([A-Za-z0-9]+)", str(rec.get("agent_session") or "")) or [None, ""])[1]
         standing = seat_of.get(key, "")
+        prompts = owner_prompts(rec)
+        opening = prompts[0]["text"] if prompts and rec.get("engine") == "antigravity" else rec.get("opening_ask")
         name = (f"{standing} standing session" if standing
-                else trim(rec.get("title") or rec.get("opening_ask") or "Session " + short, 70))
-        prompts = [p for p in rec.get("prompts") or [] if is_owner(p) and p.get("at")]
+                else trim(rec.get("title") or opening or "Session " + short, 70))
         replies = rec.get("replies") or []
         for p in prompts:
             text = str(p.get("text") or "")
@@ -363,11 +396,16 @@ def main(argv):
         p.add_argument("text" if name == "add" else "id")
         p.add_argument("--hit", nargs="+", action="append", metavar="KIND URL [TITLE]")
         p.add_argument("--glyph", action="append", metavar="N=EMOJI")
-        p.add_argument("--found", choices=FOUND)
+        # Where the thing found stands is no longer recorded (the owner,
+        # 2026-12-15). The flag is still accepted so an older call logs its
+        # find, and is ignored with a note.
+        p.add_argument("--found", help=argparse.SUPPRESS)
         p.add_argument("--dry-run", action="store_true")
     a = sub.choices["add"]
     a.add_argument("--ask", required=True, help="the owner's words")
     a.add_argument("--cue", help="the phrase the Finds tab shows, key word(s) in **bold**")
+    a.add_argument("--kind", choices=KIND_OF_ASK,
+                   help="which request it was: find (one particular item) or dish (what exists on one topic)")
     a.add_argument("--standing", help="the asking session's seat, for a standing session")
     a.add_argument("--asked-title", help="the asking session's title")
     a.add_argument("--session", help="the asking session's short id (default: this session)")
@@ -405,6 +443,8 @@ def main(argv):
         print(block(entry))
         return
 
+    if args.found:
+        print("finds.py: --found is no longer recorded; ignored", file=sys.stderr)
     hits = parse_hits(args.hit, args.glyph)
     if args.cmd == "add":
         if not args.text.strip() or not args.ask.strip():
@@ -412,13 +452,11 @@ def main(argv):
         session = args.session.strip() if args.session else os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8]
         entry = {"id": "", "text": args.text.strip(), "note": note_of(hits), "hits": hits,
                  "session": session, "created_at": now(), "ask": args.ask.strip()}
-        # Where the thing found stands is a judgment, so it is written only when
-        # given, except that a find with no hits is "none" by definition.
         cue = (args.cue or "").strip()
         lead = {"cue": cue} if cue else {}
+        if args.kind:
+            entry["kind"] = args.kind
         entry = {"id": entry["id"], "text": entry["text"], **lead, **{k: v for k, v in entry.items() if k not in ("id", "text")}}
-        if args.found or not hits:
-            entry["found"] = args.found or "none"
         asked = {k: v for k, v in (("title", args.asked_title), ("standing", args.standing),
                                    ("at", iso(args.at) if args.at else None)) if v}
         if asked:
@@ -431,8 +469,11 @@ def main(argv):
 
         def change(doc):
             entry["id"] = new_id(doc["items"], entry["text"])
-            doc["items"].insert(0, entry)
-            return entry
+            # The find's index (F<n> on the floor panel): one past the highest
+            # on main, written once and never renumbered.
+            n = max((it["n"] for it in doc["items"] if isinstance(it.get("n"), int)), default=0) + 1
+            doc["items"].insert(0, {"id": entry["id"], "n": n, **{k: v for k, v in entry.items() if k != "id"}})
+            return doc["items"][0]
         done = write(repo, change, f"finds: {entry['text']}")
         print(block(done))
         return
@@ -448,8 +489,6 @@ def main(argv):
             known = {h["url"] for h in entry.get("hits", [])}
             entry["hits"] = entry.get("hits", []) + [h for h in hits if h["url"] not in known]
             entry["note"] = note_of(entry["hits"])
-        if args.found:
-            entry["found"] = args.found
         return entry
     if args.dry_run:
         entry = change(read(repo))

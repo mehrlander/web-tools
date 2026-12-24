@@ -6,8 +6,9 @@
 // critic as line ranges, the changes between runs worked out from the texts
 // the critic read with a rewrap counted apart as reflow, a quote held to the
 // text it quotes, each change linked to the trips it answers, and `add`
-// refusing a call whose wording the last run never read or a finding no one
-// answered, and mapping each run's edits onto the call's.
+// refusing a call whose wording the last run never read, a finding no one
+// answered, or an existing web-tools document held off its folder branch, and
+// mapping each run's edits onto the call's.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,17 +19,22 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
+const ENV = { ...process.env, DOC_DRAFTS_LOCAL: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const HARNESS = `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyMany = (calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' });
+const pyAt = (script, calls) => {
+  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
+const pyMany = (calls) => pyAt(SCRIPT, calls);
+// A review is a doc release's now, held to its record by doc-release.py's
+// check through this script's review_errors.
+const checked = (rows) => pyAt(RELEASE_SCRIPT, rows.map(([, c]) => ['check', [c]]));
 const py = (fn, ...args) => pyMany([[fn, args]])[0];
 
 // Reports in the shapes the critic has returned them (a tend pass, 2026-11-19).
@@ -143,16 +149,18 @@ test('a review is held to its report and every trip is answered', () => {
     ['a last run with changes after it', CALL({ runs: [PASS, RUN()] }), 'run the critic again'],
     ['no report', CALL({ runs: [{ ...PASS, report: '' }] }), 'report is the critic'],
     ['no runs', CALL({ runs: [] }), '1 to 30 critic runs'],
-    ['a review on a decision', { session: 'a710e806', slug: 'x', kind: 'decision', question: 'Q?', brief: 'B.', recommend: 'Do it', review: { runs: [PASS] } }, 'documentation call'],
   ];
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+  const got = checked(rows);
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
+  const [onDecision] = pyMany([['check', [{ session: 'a710e806', slug: 'x', kind: 'decision', question: 'Q?', brief: 'B.', recommend: 'Do it', review: { runs: [PASS] } }]]]);
+  assert.ok(onDecision.some((e) => e.includes('not on a user call')), `a review on a decision: ${JSON.stringify(onDecision)}`);
 });
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
 const run = (args, input, extra = []) => spawnSync('python3', ['-B', SCRIPT, ...args, ...extra], { env: ENV, encoding: 'utf8', input });
+const runRelease = (args, input, extra = []) => spawnSync('python3', ['-B', RELEASE_SCRIPT, ...args, ...extra], { env: ENV, encoding: 'utf8', input });
 
 test('review adds a run per report, works out the changes before the next, and records a kept trip and a note', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'review-'));
@@ -180,70 +188,70 @@ test('review adds a run per report, works out the changes before the next, and r
   assert.equal(run(['review', draft, '--kept', '9', 'why']).status, 1, 'a trip the run does not have');
 });
 
-test('add refuses edits the last run did not read, and drops the texts the draft kept', () => {
+test('hold refuses edits the last run did not read, and drops the texts the draft kept', () => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
   const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
-  mkdirSync(path.join(dir, 'user-calls'));
-  writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
+  mkdirSync(path.join(dir, 'doc-releases'));
+  writeFileSync(path.join(dir, 'doc-releases', '.keep'), '');
   git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
-  const store = ['--store', path.join(dir, 'user-calls')];
-  const call = { ...CALL({ runs: [{ ...PASS, text: 'Intro.\n\nThe edit as the critic read it.\n' }] }), edits: [{ from: 'a', to: 'The edit as filed later.' }] };
-  let r = run(['add'], JSON.stringify({ ...call, review: undefined }), store);
-  assert.equal(r.status, 1, 'a documentation call with no critic run');
-  assert.match(r.stderr, /filed with the peeves critic's runs/);
-  r = run(['add'], JSON.stringify(call), store);
+  const store = ['--store', path.join(dir, 'doc-releases')];
+  const call = { ...CALL({ runs: [{ ...PASS, text: 'Intro.\n\nThe edit as the critic read it.\n' }] }), summary: 'Tighten.', edits: [{ from: 'a', to: 'The edit as filed later.' }] };
+  let r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify({ ...call, review: undefined }), store);
+  assert.equal(r.status, 1, 'a release with no critic run');
+  assert.match(r.stderr, /run peeves-critic/);
+  r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /last run did not read edit 1 as filed/);
+  assert.match(r.stderr, /last run did not read edit\(s\) 1/);
   call.edits = [{ from: 'a', to: 'The edit as the critic read it.' }];
-  r = run(['add'], JSON.stringify(call), store);
+  r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
   assert.equal(r.status, 0, r.stderr);
-  const filed = JSON.parse(git(dir, 'show', 'origin/main:user-calls/a710e806-tighten.json'));
+  const filed = JSON.parse(git(dir, 'show', 'origin/main:doc-releases/a710e806-tighten.json'));
   assert.equal(filed.review.runs[0].verdict, 'pass');
   assert.equal('text' in filed.review.runs[0], false, 'the kept text is not filed');
 });
 
-test('add keeps one open documentation call per document: refused, folded with --replaces, or another path', () => {
+test('hold keeps one active release per document: refused, folded with --replaces, or another path', () => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
   const dir = path.join(tmp, 'store');
-  const seed = (id, o) => JSON.stringify({ ...CALL({ runs: [PASS] }), id, status: 'open', ...o });
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
-  mkdirSync(path.join(dir, 'user-calls'));
-  // An open call on the same document from another branch, and a closed one, which holds nothing.
-  writeFileSync(path.join(dir, 'user-calls', 'b0b0b0b0-first.json'), seed('b0b0b0b0-first', { file: 'o/r@docs/docs:docs/x.md' }));
-  writeFileSync(path.join(dir, 'user-calls', 'c0c0c0c0-done.json'), seed('c0c0c0c0-done', { status: 'closed' }));
+  const seed = (id, o) => JSON.stringify({ schema: 'doc-release/1', ...CALL({ runs: [PASS] }), summary: 'Tighten.', id, status: 'held', ...o });
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
+  mkdirSync(path.join(dir, 'doc-releases'));
+  // An active held release on the same document, and a closed one, which holds nothing.
+  writeFileSync(path.join(dir, 'doc-releases', 'b0b0b0b0-first.json'), seed('b0b0b0b0-first', { file: 'o/r@docs/docs:docs/x.md' }));
+  writeFileSync(path.join(dir, 'doc-releases', 'c0c0c0c0-done.json'), seed('c0c0c0c0-done', { status: 'closed' }));
   git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
-  const store = ['--store', path.join(dir, 'user-calls')];
-  const shown = (id) => JSON.parse(git(dir, 'show', `origin/main:user-calls/${id}.json`));
-  const call = CALL({ runs: [PASS] });
+  const store = ['--store', path.join(dir, 'doc-releases')];
+  const shown = (id) => JSON.parse(git(dir, 'show', `origin/main:doc-releases/${id}.json`));
+  const call = { ...CALL({ runs: [PASS] }), summary: 'Tighten.' };
 
-  let r = run(['add'], JSON.stringify(call), store);
-  assert.equal(r.status, 1, 'a second open call on docs/x.md');
-  assert.match(r.stderr, /b0b0b0b0-first already asks about o\/r:docs\/x\.md/);
+  let r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
+  assert.equal(r.status, 1, 'a second held release on docs/x.md');
+  assert.match(r.stderr, /b0b0b0b0-first already holds o\/r:docs\/x\.md/);
   assert.match(r.stderr, /--replaces b0b0b0b0-first/);
-  assert.equal(r.stderr.includes('c0c0c0c0-done'), false, 'a closed call holds nothing');
+  assert.equal(r.stderr.includes('c0c0c0c0-done'), false, 'a closed release holds nothing');
 
-  r = run(['add'], JSON.stringify({ ...call, slug: 'other', file: 'o/r@b:docs/y.md' }), store);
+  r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify({ ...call, slug: 'other', file: 'o/r@b:docs/y.md' }), store);
   assert.equal(r.status, 0, `another path is free: ${r.stderr}`);
 
-  r = run(['add', '--replaces', 'c0c0c0c0-done'], JSON.stringify(call), store);
-  assert.equal(r.status, 1, 'only an open call can be replaced');
+  r = runRelease(['hold', '--replaces', 'c0c0c0c0-done', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
+  assert.equal(r.status, 1, 'only a held release can be replaced');
 
   const before = git(dir, 'rev-parse', 'origin/main').trim();
-  r = run(['add', '--replaces', 'b0b0b0b0-first'], JSON.stringify(call), store);
+  r = runRelease(['hold', '--replaces', 'b0b0b0b0-first', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(git(dir, 'rev-list', '--count', `${before}..origin/main`).trim(), '1', 'filed and closed in one commit');
-  assert.equal(shown('a710e806-tighten').status, 'open');
+  assert.equal(git(dir, 'rev-list', '--count', `${before}..origin/main`).trim(), '1', 'held and closed in one commit');
+  assert.equal(shown('a710e806-tighten').status, 'held');
   const old = shown('b0b0b0b0-first');
   assert.equal(old.status, 'closed');
-  assert.equal(old.closed.answer, 'Replaced');
+  assert.equal(old.closed.decision, 'Replaced');
   assert.equal(old.closed.note, 'replaced by a710e806-tighten');
-  r = run(['add'], JSON.stringify(call), store);
-  assert.equal(r.status, 0, `refiling the call that now holds the document: ${r.stderr}`);
+  r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
+  assert.equal(r.status, 0, `re-holding the release that now owns the document: ${r.stderr}`);
 });
 
 // ── The upgrade: edits given to the critic, trips tagged with them ─────────
@@ -315,7 +323,7 @@ test('a rewrap is reflow, counted apart from the changes, and a quote is held to
     ['quote_in', ['have home and [mehrlander/budget-drs](…) checked out', 'from a checkout that has home and budget-drs beside it']],
     ['quote_in', ['The `unit` of … starts `budget-drs:`', 'The unit of each row starts budget-drs: always.']],
     ['quote_in', ['so that the lines / stay short', 'so that the lines\nstay short']],
-    ['quote_in', ['[mehrlander/home](…) holds', 'This folder of [mehrlander/home](https://github.com/mehrlander/home) holds']],
+    ['quote_in', ['[example/notes](…) holds', 'This folder of [example/notes](https://github.com/example/notes) holds']],
   ]);
   assert.deepEqual(quotes, [false, true, true, true], 'the pilot\'s misquote is caught; an ellipsis, a line break and a link are read');
 });
@@ -376,7 +384,7 @@ test('the record holds each tag to its report and its spans, each change\'s answ
     ['spans with no lines', CALL({ runs: [R({ edits: [{ lines: [4, 2], edit: 1 }] }), PASS] }), 'edits are up to 40 spans'],
     ['a misquote mark that is not true or false', CALL({ runs: [R({ trips: [T({ misquoted: 'yes' })] }), PASS] }), 'misquoted is true or false'],
   ];
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+  const got = checked(rows);
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
@@ -428,13 +436,16 @@ test('review gives the critic the spans, takes its tagged trips, links a change 
   const store = path.join(tmp, 'store');
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
-  writeFileSync(path.join(store, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
-  mkdirSync(path.join(store, 'user-calls'));
-  writeFileSync(path.join(store, 'user-calls', '.keep'), '');
+  writeFileSync(path.join(store, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
+  mkdirSync(path.join(store, 'doc-releases'));
+  writeFileSync(path.join(store, 'doc-releases', '.keep'), '');
   git(store, 'add', '.'); git(store, 'commit', '-qm', 'init'); git(store, 'push', '-q', 'origin', 'main');
-  r = run(['add', '--store', path.join(store, 'user-calls')], readFileSync(draft, 'utf8'));
+  const draftObj = JSON.parse(readFileSync(draft, 'utf8'));
+  draftObj.summary = draftObj.brief;
+  writeFileSync(draft, JSON.stringify(draftObj, null, 2));
+  r = runRelease(['hold', '--store', path.join(store, 'doc-releases'), '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], readFileSync(draft, 'utf8'));
   assert.equal(r.status, 0, r.stderr);
-  d = JSON.parse(git(store, 'show', 'origin/main:user-calls/a710e806-spans.json'));
+  d = JSON.parse(git(store, 'show', 'origin/main:doc-releases/a710e806-spans.json'));
   assert.deepEqual(d.review.runs.map((x) => x.edits), [[{ lines: [6, 6], edit: 1 }, { lines: [11, 11], edit: 1 }], [{ lines: [6, 12], edit: 1 }]],
     'each run\'s spans name the call\'s edit, by the base text they replace');
   assert.equal(d.review.runs.some((x) => 'text' in x || x.edits.some((s) => 'from' in s || 'base' in s)), false, 'the draft\'s working texts are not filed');
@@ -456,4 +467,25 @@ test('add follows an edit whose wording moved to another paragraph to the edit i
   assert.deepEqual(out.review.runs.map((r) => r.edits), [[{ lines: [1, 1], edit: 1 }], [{ lines: [1, 1], edit: 1 }], [{ lines: [5, 5], edit: 1 }]],
     'the base blocks the early spans replace are not the edit\'s, but their text became it');
   assert.equal(out.review.runs.some((r) => 'text' in r), false);
+});
+
+test('hold accepts branch-free web-tools documents (edited or new with content) without requiring docs/* branches', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  git(tmp, 'clone', '-q', 'origin.git', 'store');
+  const dir = path.join(tmp, 'store');
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
+  mkdirSync(path.join(dir, 'doc-releases'));
+  writeFileSync(path.join(dir, 'doc-releases', '.keep'), '');
+  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
+  const hold = (slug, file, extra = {}) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(dir, 'doc-releases'), '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'],
+    { env: { ...ENV, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8', input: JSON.stringify({ ...CALL({ runs: [PASS] }), summary: 'Tighten.', slug, file, ...extra }) });
+  const filed = (slug) => git(dir, 'ls-tree', '--name-only', 'origin/main', 'doc-releases/').includes(`a710e806-${slug}.json`);
+
+  let r = hold('edited', 'mehrlander/web-tools:docs/forms/x.md');
+  assert.equal(r.status, 0, r.stderr);
+  r = hold('added', 'mehrlander/web-tools:docs/forms/new.md', { new: true, edits: [], content: '# New form\n' });
+  assert.equal(r.status, 0, r.stderr);
+  git(dir, 'fetch', '-q');
+  assert.ok(['edited', 'added'].every(filed));
 });

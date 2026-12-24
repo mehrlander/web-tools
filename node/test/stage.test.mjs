@@ -3035,7 +3035,7 @@ test('the reader copies the file it was given, not the text it shows', async () 
 
 test('stage-link mints a #gz= read link the stage decodes, and refuses what will not ride', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'stage-link-'));
-  const cli = new URL('../stage-link.mjs', import.meta.url).pathname;
+  const cli = path.join(repoRoot, 'node', 'stage-link.mjs');
   const run = (...args) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   try {
     const a = path.join(dir, 'Do-Thing.ps1');
@@ -3674,10 +3674,10 @@ test('askAge is coarse, and says nothing when the record carries no date', () =>
 });
 
 test('errandTaskUrl links the citation, and stays quiet without one', () => {
-  assert.equal(data.errandTaskUrl({ for: 'mehrlander/home:projects/wps/tracker/tasks/x.md' }),
-    'https://github.com/mehrlander/home/blob/HEAD/projects/wps/tracker/tasks/x.md');
-  assert.equal(data.errandTaskUrl({ for: 'mehrlander/home@main:t.md' }),
-    'https://github.com/mehrlander/home/blob/main/t.md');
+  assert.equal(data.errandTaskUrl({ for: 'example/notes:projects/wps/tracker/tasks/x.md' }),
+    'https://github.com/example/notes/blob/HEAD/projects/wps/tracker/tasks/x.md');
+  assert.equal(data.errandTaskUrl({ for: 'example/notes@main:t.md' }),
+    'https://github.com/example/notes/blob/main/t.md');
   assert.equal(data.errandTaskUrl({}), '');
   assert.equal(data.errandTaskUrl({ for: 'nonsense' }), '');
 });

@@ -29,6 +29,7 @@ function Get-WebToolsPackageMarkup {
 (?is)(?:^|\s)(?<name>[^\s"'<>/=]+)(?:\s*=\s*(?:"(?<double>[^"]*)"|'(?<single>[^']*)'|(?<bare>[^\s"'=<>`]+)))?
 '@
     $usage = $false
+    $models = $false
     $scripts = @()
     $styles = @()
     foreach ($tag in [regex]::Matches($clean, $tagPattern)) {
@@ -43,10 +44,11 @@ function Get-WebToolsPackageMarkup {
             $attributes[$name] = $value
         }
         if ($attributes['data-view'] -ceq 'usage') { $usage = $true }
+        if ($attributes['data-view'] -ceq 'models' -or $attributes.ContainsKey('data-native-models')) { $models = $true }
         if ($tag.Groups['tag'].Value -ieq 'script' -and $attributes['src']) { $scripts += $attributes['src'] }
         if ($tag.Groups['tag'].Value -ieq 'link' -and $attributes['rel'] -ieq 'stylesheet' -and $attributes['href']) { $styles += $attributes['href'] }
     }
-    return [pscustomobject]@{ UsagePresent = $usage; Scripts = $scripts; Styles = $styles }
+    return [pscustomobject]@{ UsagePresent = $usage; ModelsPresent = $models; Scripts = $scripts; Styles = $styles }
 }
 
 function Get-WebToolsPackageState {
@@ -58,9 +60,39 @@ function Get-WebToolsPackageState {
         $path = Join-Path $PackageRoot $file
         if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) { $coreErrors.Add("Missing package file: $file") }
     }
-    $markup = [pscustomobject]@{ UsagePresent = $false; Scripts = @(); Styles = @() }
+    $markup = [pscustomobject]@{ UsagePresent = $false; ModelsPresent = $false; Scripts = @(); Styles = @() }
     try { $markup = Get-WebToolsPackageMarkup (Get-Content -LiteralPath (Join-Path $PackageRoot 'companion/phone/index.html') -Raw -ErrorAction Stop) }
     catch { $coreErrors.Add('Cannot read the packaged phone index.') }
+    $desktopMarkup = [pscustomobject]@{ ModelsPresent = $false; Scripts = @() }
+    $desktopIndex = Join-Path $PackageRoot 'ui/index.html'
+    if (Test-Path -LiteralPath $desktopIndex -PathType Leaf) {
+        try { $desktopMarkup = Get-WebToolsPackageMarkup (Get-Content -LiteralPath $desktopIndex -Raw -ErrorAction Stop) }
+        catch { $coreErrors.Add('Cannot read the packaged desktop index.') }
+    }
+    $modelsPresent = $markup.ModelsPresent -or $desktopMarkup.ModelsPresent
+    $modelsAssetsValid = $true
+    if ($modelsPresent) {
+        if (!$markup.ModelsPresent -or !$desktopMarkup.ModelsPresent) {
+            $modelsAssetsValid = $false
+            $coreErrors.Add('The Models interface must be present in both phone and desktop clients.')
+        }
+        foreach ($client in @(
+            @{ Directory = 'companion/phone'; Markup = $markup },
+            @{ Directory = 'ui'; Markup = $desktopMarkup }
+        )) {
+            foreach ($asset in @('models.js', 'model-browser.js', 'model-viewer.js', 'vendor/three.module.js', 'vendor/three.core.js')) {
+                $path = Join-Path $PackageRoot ($client.Directory + '/' + $asset)
+                if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+                    $modelsAssetsValid = $false
+                    $coreErrors.Add("The active Models interface is missing its packaged asset: $($client.Directory)/$asset")
+                }
+            }
+            if (!($client.Markup.Scripts -ccontains 'models.js' -or $client.Markup.Scripts -ccontains '/models.js')) {
+                $modelsAssetsValid = $false
+                $coreErrors.Add("The active Models interface is missing its index reference: $($client.Directory)/models.js")
+            }
+        }
+    }
     $actualVersion = $null
     try {
         $views = Get-Content -LiteralPath (Join-Path $PackageRoot 'companion/phone/views.js') -Raw -ErrorAction Stop
@@ -119,11 +151,13 @@ function Get-WebToolsPackageState {
     $version = Get-WebToolsPackageProperty $stamp 'interfaceVersion'
     $dirty = Get-WebToolsPackageProperty $stamp 'sourceDirty'
     $usage = Get-WebToolsPackageProperty $stamp 'usageInterface'
+    $models = Get-WebToolsPackageProperty $stamp 'modelsInterface'
+    $hasModels = $null -ne $stamp -and $null -ne $stamp.PSObject.Properties['modelsInterface']
     $expectedHash = Get-WebToolsPackageProperty $stamp 'companionSha256'
     $stampValid = $stamp -is [pscustomobject] -and ($schema -is [int] -or $schema -is [long]) -and $schema -eq 1 `
         -and $commit -is [string] -and $commit -cmatch '^[a-f0-9]{40}$' `
         -and $version -is [string] -and $version -cmatch '^[A-Za-z0-9_.-]{1,64}$' `
-        -and $dirty -is [bool] -and $usage -is [bool] `
+        -and $dirty -is [bool] -and $usage -is [bool] -and (!$hasModels -or $models -is [bool]) `
         -and $expectedHash -is [string] -and $expectedHash -cmatch '^[a-f0-9]{64}$'
     if (!$stampValid -and $null -ne $stamp) { $errors.Add('The package build stamp has invalid fields.') }
     $hashMatches = $stampValid -and $null -ne $hash -and $hash -ceq $expectedHash
@@ -131,6 +165,7 @@ function Get-WebToolsPackageState {
         if (!$hashMatches) { $errors.Add('The companion DLL does not match the package build stamp.') }
         if ($version -cne $actualVersion) { $errors.Add('The packaged interface version does not match the build stamp.') }
         if ($usage -ne $markup.UsagePresent) { $errors.Add('The active Usage interface does not match the build stamp.') }
+        if ($hasModels -and $models -ne $modelsPresent) { $errors.Add('The active Models interface does not match the build stamp.') }
     }
     foreach ($errorText in $coreErrors) { $errors.Add($errorText) }
     return [pscustomobject]@{
@@ -138,6 +173,8 @@ function Get-WebToolsPackageState {
         CoreValid = $coreErrors.Count -eq 0
         UsagePresent = [bool]$markup.UsagePresent
         UsageAssetsValid = $usageAssetsValid
+        ModelsPresent = [bool]$modelsPresent
+        ModelsAssetsValid = $modelsAssetsValid
         StampValid = [bool]$stampValid
         CompanionHashMatches = [bool]$hashMatches
         WorkspaceProtocolRequired = [bool]$workspaceProtocolRequired
@@ -146,6 +183,7 @@ function Get-WebToolsPackageState {
         InterfaceVersion = $actualVersion
         SourceDirty = $(if ($stampValid) { $dirty } else { $null })
         UsageInterface = $(if ($stampValid) { $usage } else { $null })
+        ModelsInterface = $(if ($stampValid) { $models } else { $null })
         CompanionSha256 = $hash
         Errors = [string[]]$errors.ToArray()
         CoreErrors = [string[]]$coreErrors.ToArray()
@@ -168,6 +206,7 @@ function Write-WebToolsBuildInfo {
         interfaceVersion = $state.InterfaceVersion
         sourceDirty = $SourceDirty
         usageInterface = $state.UsagePresent
+        modelsInterface = $state.ModelsPresent
         companionSha256 = $state.CompanionSha256
     }
     $target = Join-Path $PackageRoot 'build-info.json'
@@ -186,7 +225,8 @@ function Assert-WebToolsInstall {
     param(
         [Parameter(Mandatory)][string]$CandidateRoot,
         [Parameter(Mandatory)][string]$InstalledRoot,
-        [switch]$AllowUsageDowngrade
+        [switch]$AllowUsageDowngrade,
+        [switch]$AllowModelsDowngrade
     )
     $candidate = Get-WebToolsPackageState -PackageRoot $CandidateRoot
     if (!$candidate.Valid) { throw ('The candidate package failed preflight. ' + ($candidate.Errors -join ' ')) }
@@ -194,6 +234,10 @@ function Assert-WebToolsInstall {
     $installedUsage = $installed.UsagePresent -or ($installed.StampValid -and $installed.UsageInterface)
     if ($installedUsage -and !$candidate.UsagePresent -and !$AllowUsageDowngrade) {
         throw 'The installed package has a Usage interface that this package removes. Use -AllowUsageDowngrade only for an intentional downgrade.'
+    }
+    $installedModels = $installed.ModelsPresent -or ($installed.StampValid -and $installed.ModelsInterface)
+    if ($installedModels -and !$candidate.ModelsPresent -and !$AllowModelsDowngrade) {
+        throw 'The installed package has a Models interface that this package removes. Use -AllowModelsDowngrade only for an intentional downgrade.'
     }
     return $candidate
 }

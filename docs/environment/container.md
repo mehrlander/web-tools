@@ -156,7 +156,7 @@ mode, where the permission classifier can refuse that call when a
 message from another session prompted it. The script then saves its own text,
 the commit it came from and when it ran to `~/.claude/environment-setup.ran`,
 which the plugin's environment report prints from at every session start
-([extending.md](extending.md#sessionstart-the-environment-report)). The script
+([`environment-report.sh`](../../skills/hooks/environment-report.sh)). The script
 writes no `~/.claude/CLAUDE.md` and no `AskUserQuestion` deny.
 
 Changing the script does not rebuild the environment. A rebuild runs whatever
@@ -218,29 +218,6 @@ A model call writes its context to the **prompt cache**, and a later call reads 
 
 **A merge woke a subscribed session after the cache cliff, and the session's first call was an idle re-load.** On 2026-11-13 the merge of [web-tools#1283](https://github.com/mehrlander/web-tools/pull/1283) reached the session subscribed to that pull request more than nine hours after the session's last call. The session's first call after the merge wrote 809,737 tokens to cache, on a context of 873,638 tokens.
 
-## Repository observations
-
-*Observed 2026-05-30.*
-
-- `origin` used a loopback URL of the form `http://local_proxy@127.0.0.1:PORT/git/<owner>/<repo>`.
-- The repository was shallow, indicated by `.git/shallow`.
-- The `.git` modification time predated the VM boot time.
-- Local `main` differed from `origin/main` after a remote history rewrite.
-- Git objects removed from the remote remained present in that running environment.
-- Concurrent sessions could not see each other's uncommitted files.
-
-A shallow clone truncates `git log` silently; the [`sandbox-traps`](../../skills/sandbox-traps/SKILL.md) skill says how to tell it from a rewritten history. What the GitHub proxy allows is in [capabilities.md](capabilities.md#network-access-two-gates-and-a-browser-with-unreliable-egress).
-
-The current documentation specifies a fresh clone for each session. What these observations do and do not establish about persistence is set out under [Evidence limits](#evidence-limits) rather than restated here.
-
-```bash
-stat -c '%y %n' .git
-uptime -s
-git remote -v
-git rev-parse --is-shallow-repository
-git rev-parse main origin/main
-```
-
 ## Concurrent sessions
 
 Each web session runs in an [isolated VM](https://code.claude.com/docs/en/claude-code-on-the-web#security-and-isolation).
@@ -248,22 +225,6 @@ Each web session runs in an [isolated VM](https://code.claude.com/docs/en/claude
 A file created but not committed in one session was not visible in a concurrent session. Changes transfer between sessions only after commit, push, and fetch or clone.
 
 Session isolation does not establish whether a particular session retains its writable filesystem when its environment is reprovisioned. Expired environments are documented as being replaced.
-
-## Added repositories
-
-*Reported 2026-07-10 during cross-repository work. Not independently reproduced here.*
-
-A session begins with one primary repository and branch. The web interface tracks that branch and displays its diff and pull-request controls.
-
-The connected GitHub account can provide cloud sessions with access to [other repositories it can read](https://code.claude.com/docs/en/claude-code-on-the-web#github-authentication-options). A repository added during the session with `add_repo` receives a clone and Git access through the [GitHub proxy](https://code.claude.com/docs/en/claude-code-on-the-web#github-proxy).
-
-In the reported session:
-
-- The added repository could fetch and push its current branch.
-- Its uncommitted files remained inside that session.
-- The web interface did not display branch or pull-request controls for it.
-
-The observed difference concerned web-interface integration, not Git access or filesystem persistence. The internal metadata mechanism responsible for that difference is not documented. For how to surface an added repository's work without those controls, see [github-surfacing.md](../github/github-surfacing.md#surfacing-an-added-repositorys-work).
 
 ## Evidence limits
 
@@ -274,6 +235,6 @@ Documented behavior and observed behavior are separate evidence.
 - Concurrent-session tests establish isolation between those sessions.
 - None of these observations establishes undocumented persistence across reprovisioning.
 
-The stale local `main` established that the observed checkout contained older repository state. It did not establish that state from one session had persisted into another.
+A local `main` that lagged `origin/main`, observed 2026-05-30 after a remote history rewrite, established that the observed checkout contained older repository state. It did not establish that state from one session had persisted into another.
 
-A result that matches the documented design is weak evidence about the mechanism, since it cannot separate understanding from recitation. Prefer an anomaly over a tidy match: the stale local `main` was useful precisely because it should not have been present.
+A result that matches the documented design is weak evidence about the mechanism, since it cannot separate understanding from recitation. Prefer an anomaly over a tidy match: the lagging `main` was useful precisely because it should not have been present.

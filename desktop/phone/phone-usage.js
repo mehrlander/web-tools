@@ -552,6 +552,7 @@ function showDailyDay(key,day){
  function cacheRows(){return window.NowRecentUsage?.select(adaptedItems(),HISTORY.sessionUsage,{now})||[];}
  function setHTML(node,text){if(node&&node._usageHTML!==text){node.innerHTML=text;node._usageHTML=text;}}
  function render(){
+  if(window.NowSessionStorage?.active())return;
   host=$('usage');if(!host||rendering||!window.NowUsage)return;rendering=true;
   const scroll=window.NowViews?.scrollPosition?.('usage')??host.scrollTop,focus=document.activeElement;
   const focusKey=focus?.dataset.recentSession||focus?.dataset.allowanceProvider||focus?.dataset.availablePace;
@@ -559,7 +560,7 @@ function showDailyDay(key,day){
   now=Date.now();
   try{
    if(!host.querySelector('.pu-shell')){
-    host.innerHTML=`<div class="pu-shell"><section class="pu-current" aria-label="Current weekly allowances"><h2>Weekly allowances</h2><div class="pu-accounts"></div></section>${NowUsage.workspace({timeline:rowChart()})}<div id="usage-recent-sessions"></div></div>`;
+    host.innerHTML=`<div class="pu-shell"><section class="pu-current" aria-label="Current weekly allowances"><div class="flex items-center justify-between gap-3"><h2>Weekly allowances</h2><a href="#view=usage&report=session-storage" data-session-storage-entry class="inline-flex min-h-11 items-center gap-1 text-sm text-emerald-800">Session storage<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-4" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></div><div class="pu-accounts"></div></section>${NowUsage.workspace({timeline:rowChart()})}<div id="usage-recent-sessions"></div></div>`;
    }
    const shell=host.querySelector('.pu-shell');if(!shell.dataset.utilities){shell.classList.add(...usageUtilities);shell.dataset.utilities='true';}
    setHTML(host.querySelector('.pu-accounts'),currentAccounts());
@@ -628,7 +629,7 @@ function showDailyDay(key,day){
  window.addEventListener('nowviewchange',()=>{closeTip();if(window.NowViews?.current()==='usage')requestAnimationFrame(render);});
  window.addEventListener('pageshow',refresh);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();refresh();}});
- window.NowPhoneUsage={update,refresh,sessionUsage:()=>archiveSaved?{...HISTORY.sessionUsage,available:false}:HISTORY.sessionUsage||{},recentRows:cacheRows,
+ window.NowPhoneUsage={update,refresh,render,sessionUsage:()=>archiveSaved?{...HISTORY.sessionUsage,available:false}:HISTORY.sessionUsage||{},recentRows:cacheRows,
   state:()=>({archiveLoaded,archiveSaved,archiveAttempted,updatedAt:HISTORY.updatedAt,followingToday:timelineFollowToday,anchor:timelineAnchor}),showProvider:showProviderDetails};
  restoreHistory();render();refresh();
  setInterval(refresh,60000);

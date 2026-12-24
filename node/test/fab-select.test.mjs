@@ -57,7 +57,13 @@ const select = (node, a, b) => {
   sel.removeAllRanges(); sel.addRange(r);
   doc.dispatchEvent(new window.Event('selectionchange'));
 };
-const settle = async () => { await new Promise(r => setTimeout(r, 30)); await tick(2); };
+// jsdom sends a selectionchange of its own after the one select() dispatches, and
+// each restarts the fab's debounce. On a slow machine that restart can outlast a
+// fixed wait, so this also waits for the debounce to end.
+const settle = async () => {
+  do await new Promise(r => setTimeout(r, 30)); while (d._selTimer);
+  await tick(2);
+};
 // The launcher's disc: the element the offer lights.
 const disc = () => host.querySelector('[role="button"][tabindex="0"]');
 // A press and a release on the launcher, as onDown/onUp receive them.
@@ -135,7 +141,7 @@ test('the launcher lights with the annotator on as well', async () => {
   window.Annotate.disable();
 });
 
-test('taking the offer opens the floor panel\'s Comment tab with the passage quoted over an empty field', async () => {
+test('taking the offer opens the floor panel\'s Notes tab with the passage quoted over an empty field', async () => {
   const p1 = doc.getElementById('p1').firstChild;
   select(p1, 4, 19);
   await settle();
@@ -146,7 +152,7 @@ test('taking the offer opens the floor panel\'s Comment tab with the passage quo
   await d.noteSelection();
   await tick(2);
   assert.equal(d.selOffer, null, 'the offer is spent');
-  assert.equal(d.bottom, 'comment', 'the Comment tab opened');
+  assert.equal(d.bottom, 'notes', 'the Notes tab opened');
   assert.equal(d.open, false, 'with the sidebar out of the way, so the page stays in view');
   assert.ok(host.querySelector('[data-fab-bottom] [data-fab-note-form]'), 'the composer is in the floor panel');
   assert.equal(host.querySelector('[data-fab-about] [data-fab-note-form]'), null, 'and no longer in About');
@@ -200,7 +206,7 @@ test('a tap on the lit launcher takes the passage, even when the press collapsed
   d.onUp(press());
   // The quote and the tab are set inside the tap; the anchoring follows the
   // kit, so this polls on time rather than on ticks.
-  assert.equal(d.bottom, 'comment');
+  assert.equal(d.bottom, 'notes');
   assert.equal(d.noteQuote, 'quick brown fox');
   for (const t0 = Date.now(); Date.now() - t0 < 3000 && !d.noteTarget; ) await tick(1);
   assert.equal(d.noteTarget.quote.exact, 'quick brown fox');
@@ -238,7 +244,7 @@ test('the page selection is cleared inside the tap, before any field takes the f
 });
 
 test('typing that lands on the keyboard foothold is carried into the Note field', async () => {
-  d.openComment();
+  d.openNotes();
   await tick(3);
   const proxy = host.querySelector('input[aria-hidden="true"]');
   const ta = host.querySelector('[data-fab-note-ta]');
@@ -255,7 +261,7 @@ test('typing that lands on the keyboard foothold is carried into the Note field'
   await tick(2);
 });
 
-test('leaving the Comment tab before saving selects the passage again, and keeps what was written', async () => {
+test('leaving the Notes tab before saving selects the passage again, and keeps what was written', async () => {
   // jsdom has no Highlight API; a stub records what the kit paints, so the
   // mark can be seen to go when the selection comes back.
   // A Set-backed Highlight and a Map registry, which is the shape the real
@@ -312,11 +318,11 @@ test('leaving the Comment tab before saving selects the passage again, and keeps
 
 test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Enter saves', async () => {
   d.toggle();
-  d.setTab('about');
+  d.setTab('render');
   await tick(3);
   host.querySelector('[data-fab-about-write]').click();
   await tick(3);
-  assert.equal(d.bottom, 'comment', 'the composer is in the floor panel');
+  assert.equal(d.bottom, 'notes', 'the composer is in the floor panel');
   assert.equal(d.noteQuote, '');
   const ta = host.querySelector('[data-fab-note-ta]');
   ta.value = 'a thought about the whole page';
@@ -331,11 +337,11 @@ test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Ente
   await tick(2);
 });
 
-test('an aim from the launcher menu docks the card in the Comment tab and shows it', async () => {
+test('an aim from the launcher menu docks the card in the Notes tab and shows it', async () => {
   await d.openAnnotate();
   await tick(2);
-  assert.equal(d.bottom, 'comment');
-  assert.equal(d.commentView, 'card');
+  assert.equal(d.bottom, 'notes');
+  assert.equal(d.notesView, 'card');
   const dock = host.querySelector('[data-fab-bottom] [data-fab-note-dock]');
   assert.ok(dock && dock.contains(window.Annotate._state.ui), 'the card is in the panel\'s dock');
   window.Annotate.disable();
@@ -343,11 +349,12 @@ test('an aim from the launcher menu docks the card in the Comment tab and shows 
   await tick(2);
 });
 
-test('with nothing selected, a tap on the launcher opens the drawer as it always has', async () => {
+test('with nothing selected, a tap on the launcher opens the drawer at once', async () => {
   d.dropSelOffer();
   d.onDown(press());
   d.onUp(press());
   await tick(2);
+  assert.equal(d.radial, false);
   assert.equal(d.open, true);
   d.close();
   await tick(2);

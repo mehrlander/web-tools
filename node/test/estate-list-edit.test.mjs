@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — editing a Lists item in place. Every row in that
+// alpineComponents/lists-view.js — editing a Lists item in place. Every row in that
 // view could be added and deleted and nothing else until 2026-09-15, so these
 // cover the commits that close the gap and, more importantly, the three shared
 // rules a reader is entitled to rely on across all three lists: an empty draft
@@ -39,7 +39,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -58,7 +58,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -328,7 +328,7 @@ test('a pin edit that changes nothing writes nothing', async () => {
 });
 
 // ── The markup, not just the logic ───────────────────────────────────────────
-// estate() writes its own template into its host element (this.$el.innerHTML =
+// listsView() writes its own template into its host element (this.$el.innerHTML =
 // this.template), so the rows are real DOM here and Alpine drives them. These
 // cover what a screenshot of a hand-built harness cannot prove: that the field
 // actually swaps in, that the row's other controls stand down while it is open,

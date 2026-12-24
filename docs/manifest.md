@@ -2,7 +2,7 @@
 
 The manifest is how a repository tells the Web Tools app, and any other
 web-tools page, how to present it. This is its reference: the file's contract, the
-membership rule, the config cache, errands, inbox and outbox, proposals, and
+membership rule, the config cache, errands, inbox and outbox, and
 editing the manifest from the app. The field list itself
 stays data, one row per key in [manifest-fields.csv](manifest-fields.csv), held
 to the estate's real manifests by `node/test/manifest-registry.test.mjs`; this
@@ -52,7 +52,8 @@ every navigation, writing the slug where the open view has one and the five-key
 `appRepo`/`appPath`/`appLabel`/`appIcon` form where it does not. A page without
 a slug therefore cannot hold a short address: the middle form,
 `?app=owner/repo[@ref]:path`, parses and opens, but the first tap inside the app
-replaces it with the long one.
+replaces it with the five-key form. A slug also accepts `@<ref>` or
+`@<branch>@<commit>` (such as `?app=budget-drs@main`), which `stamp()` keeps.
 
 A deep link INTO a promoted page rides the fragment, not the query. The shell
 owns the query and the subject owns the fragment, so
@@ -115,12 +116,6 @@ holds facts rather than verdicts is the header of
 [`lib/kits/repo-checks.js`](../lib/kits/repo-checks.js); the kinds and their
 parameters are the `checks[]` rows of the registry.
 
-**`tracker` is the one content-typed check kind.** It reads a tracker's typed
-projection ([TRACKER.md](TRACKER.md)) and counts, which is what puts *"6
-awaiting someone"* on a repo card. Quiet is measured from the *oldest open task*
-and only when `staleAfterDays` is declared; done tasks are excluded from every
-count.
-
 **Links: two declarative layers.** *Which board* is the `links` field. *What is
 on the rail* is the board itself: the `rail` flag, array order, and each item's
 `icon`, `title`, and `doors`. The rail sits at the far end of the header,
@@ -128,21 +123,11 @@ icon-only and desktop-only; the sidebar's Links block is the phone's route to
 the rail and the wide reading of it on desktop. A `snippet` item is skipped in
 both: a `javascript:` URL is something to copy, not somewhere to go.
 
-**Projects.** A project gathers related work that needs an ongoing home.
-Its declaration in `projects` makes it visible in the sidebar and Map. A tracker
-is optional: `tracker: false` declares a project with no board. When present,
-the conventional board is `<workspace>/tracker/board.md`; a custom `tracker`
-path names another board. A repo-root tracker belongs to the repo itself.
-The shared placement rule is in [CONSTELLATION.md](CONSTELLATION.md#projects-and-research).
+**Projects.** A project gathers related work that needs an ongoing home. Its declaration in `projects` makes it visible in the sidebar and Map. The shared placement rule is in [CONSTELLATION.md](CONSTELLATION.md#projects-and-research).
 
-The field is declarative rather than discovered live (walking a tree for
-`tracker/` dirs is API-costly). A generator may discover projects from
-trackers, but must retain explicitly declared projects without trackers. The
-estate sidebar reads the field from the config cache; the open repo reads its
-own live manifest at the browsed ref. So a `projects` field existing only on a
-branch is invisible from the estate (the cache is a main-derived artifact) until
-it merges, while the repo's own sidebar shows it as soon as you browse the
-branch.
+The field is declarative rather than discovered live, since walking a tree is API-costly. The estate sidebar reads the field from the config cache; the open repo reads its own live manifest at the browsed ref. So a `projects` field existing only on a branch is invisible from the estate (the cache is a main-derived artifact) until it merges, while the repo's own sidebar shows it as soon as you browse the branch.
+
+**Programs.** A program organizes recurring work around one concern; [CONSTELLATION.md](CONSTELLATION.md#projects-and-research) defines it. Only web-tools-private declares `programs`. The app and the [programs skill](../skills/programs/SKILL.md) read the field there and ignore it in any other repository. A program's `watches` list may name files in any repository.
 
 **Not every field is the app's.** `conventions`, for one, is read by the
 portable conventions, and `sessions` by a plugin hook outside any page. The
@@ -150,10 +135,7 @@ registry's `consumer` column says which tool reads each field.
 
 ## Research declarations
 
-`research` is an optional array of retained research accounts. Each entry has a
-repository-relative Markdown `path`, a short `label`, and `kind` set to `probe`
-or `exploration`. An optional `status`, `living`, `measured` or `record`, says how the account is kept ([probes.md](probes.md#status)). The label names the inquiry; the account holds the findings
-and links to its materials. A package's `README.md` represents its folder.
+`research` is an optional array of retained research accounts; [`manifest-fields.csv`](manifest-fields.csv) lists its fields and kinds, and [probes.md](probes.md#lifecycle) defines `lifecycle`. A package's `README.md` represents its folder.
 An individual Markdown report represents itself. Do not declare research under
 `docs/`. Existing research elsewhere can be declared without renaming it.
 
@@ -303,7 +285,11 @@ token:
   taken when the owner tells a session on that machine to look for errands
   left for Claude. Codex files it with `sessions/tools/agent_errand.py --agent
   claude` in web-tools-private, and the session follows the
-  [`claude-errands`](../skills/claude-errands/SKILL.md) skill.
+  [`errands`](../skills/errands/SKILL.md) skill.
+- **`agent-ticket`** (no venue) is the owner's request for a change, taken by
+  Gemini, Claude, or Codex as `run.args.open_to` allows; the viewer's Submit
+  ticket files one, and `web-tools-private` `errands/README.md` ("Tickets")
+  states the taker rules.
 
 A session can also send an errand as a reception link, with no file in
 `errands/requests`: `npm run -s reception-link -- <fn.js> --note "<what is wanted>"`
@@ -354,10 +340,7 @@ different jobs and neither replaces the other:
 | Answers | a deposit addressed to `owner/repo` with no directory | a destination you choose |
 | Reached by | automatic resolution at send | tapping its pill |
 
-**Declared, not derived**, unlike the sibling `tracker` field: a wrong guess at
-a write target files a deposit into a plausible folder that nothing drains. The
-`inbox`, `projects` and `projects[].inbox` rows of the registry give the
-reasoning.
+**Declared, not derived**: a wrong guess at a write target files a deposit into a plausible folder that nothing drains. The `inbox`, `projects` and `projects[].inbox` rows of the registry give the reasoning.
 
 **Destination pills.** The Stage view's Out pane renders every declared box
 across the picker's repos as a one-tap strip under the destination picker, read
@@ -375,10 +358,6 @@ handoff that needs no token at all:
 `raw.githubusercontent.com/owner/repo/<ref>/<path>` serves it to any reader.
 On the private side, pasted text (not repo files) can ride a `#gz=` stage link
 with no token ([stage.md](stage.md#content-the-gz-param)).
-
-## Proposals
-
-A proposal is the write-side counterpart to an errand: a session that cannot reach a repo writes `proposals/pending/<id>.json` in the registry, and the Proposals view commits it to the target on the reader's two-tap confirm. The record's fields, kinds and deliveries are stated in the header of [`lib/kits/repo-proposals.js`](../lib/kits/repo-proposals.js), whose `validate` refuses a record that breaks them.
 
 ## Editing the manifest from the shell
 
@@ -398,19 +377,7 @@ token (`gh-store.js`'s `save`, a Contents API PUT to the repo's default
 branch). Save is disabled without a token. A save writes `.web-tools.json`, the
 only name read.
 
-- **Projects** (Config view only) edits `projects` and lists declared and
-  detected workspaces together. A folder carrying `tracker/tasks/` is detected
-  by **Scan**, a button because it is a whole-tree request. A workspace running
-  a tracker that nothing declares gets a **Declare** button; a declaration the
-  scan cannot corroborate gets a quiet `no tracker` badge, since a project
-  without a tracker is allowed. The repo-root tracker marks the repo itself and
-  is never offered, matching home's `tools/generate-tracker-registry.py`. Per
-  entry the form edits `label`, `landing`, and `tracker` (with a **No board**
-  checkbox for `tracker: false`). An entry keeps the shape it was authored in,
-  so a bare path string stays a string until a field is set on it and drops
-  back to one when the last field is cleared, and an empty field clears its key
-  rather than storing `""`. Adding a project writes `projects` only; creating
-  the workspace, its tracker, and its README is repo work.
+- **Projects** (Config view only) edits the declared `projects`. Per entry the form edits `label` and `landing`. An entry keeps the shape it was authored in, so a bare path string stays a string until a field is set on it and drops back to one when the last field is cleared, and an empty field clears its key rather than storing `""`. Adding a project writes `projects` only; creating the workspace and its README is repo work.
 - **Pages and Stage** (Config view only): **Pages** edits each catalog entry's
   path, title, note, and app-view toggle, with an add-by-path box; **Stage** is
   the two path lists, one entry per line.

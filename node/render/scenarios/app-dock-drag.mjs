@@ -1,5 +1,6 @@
-// The dock's drag and its menu row (app/index.html, viewDragStart and
-// dockMenuRow), staged with real drag events on the header's tabs.
+// The dock's drag (app/index.html, viewDragStart), staged with real drag
+// events on the header's tabs, and the launcher's long-press menu, which has
+// carried no Dock row since 2026-12-08.
 //
 //   npm run shot -- app/index.html --query view=lists --width 1440 --height 900 \
 //     --script node/render/scenarios/app-dock-drag.mjs
@@ -7,7 +8,7 @@
 // STATE=drag   the Map tab mid-drag, both zones lit, Beside under the pointer  (the default)
 // STATE=side   the Map tab dropped on Beside
 // STATE=below  the Map tab dropped on Below
-// STATE=menu   the launcher's long-press menu, showing the Dock row
+// STATE=menu   the launcher's long-press menu, which must show no Dock row
 //
 // Each drop state also prints the address the drop wrote, so a run shows the
 // ?dock= and ?dockat= it left.
@@ -20,8 +21,10 @@ export default async (page) => {
   await page.waitForTimeout(600);
 
   if (STATE === 'menu') {
-    await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openFabMenu());
+    await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openRadial());
     await page.waitForTimeout(500);
+    if (await page.locator('[data-fab-radial-item^="page:Dock"], [data-fab-radial-item="page:Undock"]').count())
+      throw new Error('the ring carries a Dock circle');
     return;
   }
 

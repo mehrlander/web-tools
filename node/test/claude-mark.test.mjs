@@ -21,6 +21,10 @@ import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
 const KIT = 'lib/kits/claude-mark.js';
+// userscripts/lib/launcher.js executes standalone on external origins where
+// lib/kits/claude-mark.js cannot load; it is exempt from single-file ownership
+// and held verbatim to claudeMark.PATH below.
+const OFFSITE = new Set(['userscripts/lib/launcher.js']);
 const src = readFileSync(path.join(repoRoot, KIT), 'utf8');
 
 const load = () => {
@@ -85,7 +89,7 @@ test('the logomark path exists in exactly one file', () => {
   const offenders = sourceFiles()
     .filter(fp => readFileSync(fp, 'utf8').includes(needle))
     .map(fp => path.relative(repoRoot, fp).replaceAll('\\', '/'))
-    .filter(rel => rel !== KIT);
+    .filter(rel => rel !== KIT && !OFFSITE.has(rel));
   assert.deepEqual(offenders, [],
     `the logomark belongs to ${KIT} alone; these carry their own copy: ${offenders.join(', ')}`);
 });
@@ -95,8 +99,16 @@ test('no source file carries the logomark as a bare number sequence, however it 
   const offenders = sourceFiles()
     .filter(fp => ((readFileSync(fp, 'utf8').match(/\d+(?:\.\d+)?/g) || []).map(Number).join(' ') + ' ').includes(' ' + seq + ' '))
     .map(fp => path.relative(repoRoot, fp).replaceAll('\\', '/'))
-    .filter(rel => rel !== KIT);
+    .filter(rel => rel !== KIT && !OFFSITE.has(rel));
   assert.deepEqual(offenders, [], `the logomark belongs to ${KIT} alone: ${offenders.join(', ')}`);
+});
+
+test('standalone off-site scripts carry claudeMark.PATH verbatim so they cannot drift', () => {
+  const { claudeMark } = load();
+  for (const rel of OFFSITE) {
+    const body = readFileSync(path.join(repoRoot, rel), 'utf8');
+    assert.ok(body.includes(claudeMark.PATH), `${rel} drifted from ${KIT} claudeMark.PATH`);
+  }
 });
 
 // Every consumer reads the kit through an Alpine `x-html`, so its argument is

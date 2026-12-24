@@ -39,6 +39,18 @@ function Package([string]$Name, [bool]$Usage, [string]$Version = '26') {
     return $root
 }
 function Stamp([string]$Root, [bool]$Dirty = $false) { return Write-WebToolsBuildInfo -PackageRoot $Root -SourceCommit $commit -SourceDirty $Dirty }
+function ModelsPackage([string]$Name) {
+    $root = Package $Name $true
+    $index = Join-Path $root 'companion/phone/index.html'
+    Put $index ((Get-Content -LiteralPath $index -Raw) + '<button data-view="models">Models</button><script src="/models.js"></script>')
+    Put (Join-Path $root 'ui/index.html') '<button data-native-models>Models</button><script src="models.js"></script>'
+    foreach ($client in @('companion/phone', 'ui')) {
+        foreach ($asset in @('models.js', 'model-browser.js', 'model-viewer.js', 'vendor/three.module.js', 'vendor/three.core.js')) {
+            Put (Join-Path $root ($client + '/' + $asset)) 'fixture Models asset'
+        }
+    }
+    return $root
+}
 try {
     $runtimeSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../worker/workspace_migration_runtime.py') -Raw
     $requiredDefinition = [regex]::Match($runtimeSource, '(?s)\bREQUIRED_WORKERS\s*=\s*\((?<members>.*?)\)')
@@ -68,7 +80,7 @@ try {
     $state = Stamp $usage $true
     Check ($state.Valid -and $state.SourceCommit -ceq $commit -and $state.InterfaceVersion -ceq '26' -and $state.SourceDirty -eq $true -and $state.UsageInterface -eq $true) 'A complete Usage package records its source and interface identity.'
     $json = Get-Content -LiteralPath (Join-Path $usage 'build-info.json') -Raw | ConvertFrom-Json
-    Check (($json.PSObject.Properties.Name | Sort-Object) -join ',' -ceq 'companionSha256,interfaceVersion,schemaVersion,sourceCommit,sourceDirty,usageInterface') 'The stamp contains only the six explicit metadata fields.'
+    Check (($json.PSObject.Properties.Name | Sort-Object) -join ',' -ceq 'companionSha256,interfaceVersion,modelsInterface,schemaVersion,sourceCommit,sourceDirty,usageInterface') 'The stamp contains only the seven explicit metadata fields.'
     Check ($state.CompanionSha256 -ceq (Get-FileHash -LiteralPath (Join-Path $usage 'companion/WebTools.Companion.dll') -Algorithm SHA256).Hash.ToLowerInvariant()) 'The stamp binds the managed companion DLL rather than its reusable apphost.'
     $missingInstall = Join-Path $fixtureRoot 'not-installed'
     Check ((Assert-WebToolsInstall -CandidateRoot $usage -InstalledRoot $missingInstall).Valid) 'A valid package can install when no previous installation exists.'
@@ -127,6 +139,41 @@ try {
     Check (!(Get-WebToolsPackageMarkup $marker).UsagePresent) 'Comments, script examples, template content and quoted attribute text are not active Usage markup.'
     Check ((Get-WebToolsPackageMarkup "<button data-view='usage'>Usage</button>").UsagePresent -and (Get-WebToolsPackageMarkup '<button data-view=usage>Usage</button>').UsagePresent) 'Legacy single-quoted and unquoted active Usage attributes remain protected.'
     Check ((Get-WebToolsPackageMarkup '<button data-view="usage" data-view="now">Usage</button>').UsagePresent) 'Duplicate attributes follow the browser first-attribute rule.'
+    $models = ModelsPackage 'models'
+    $modelState = Stamp $models
+    Check ($modelState.Valid -and $modelState.ModelsPresent -and $modelState.ModelsAssetsValid -and $modelState.ModelsInterface -eq $true) 'Models packages validate both clients and record their capability.'
+    $legacyModels = ModelsPackage 'legacy-models'
+    $null = Stamp $legacyModels
+    $legacyModelStamp = Get-Content -LiteralPath (Join-Path $legacyModels 'build-info.json') -Raw | ConvertFrom-Json
+    $legacyModelStamp.PSObject.Properties.Remove('modelsInterface')
+    Put (Join-Path $legacyModels 'build-info.json') ($legacyModelStamp | ConvertTo-Json)
+    Check ((Get-WebToolsPackageState $legacyModels).Valid -and (Get-WebToolsPackageState $legacyModels).ModelsPresent) 'Existing Models installations remain valid when their older build stamp lacks the new capability field.'
+    $noModels = Package 'no-models' $true
+    $null = Stamp $noModels
+    Throws { Assert-WebToolsInstall -CandidateRoot $noModels -InstalledRoot $legacyModels } 'AllowModelsDowngrade' 'A normal package cannot silently remove installed Models.'
+    Throws { Assert-WebToolsInstall -CandidateRoot $noModels -InstalledRoot $legacyModels -AllowUsageDowngrade } 'AllowModelsDowngrade' 'The Usage override does not authorize removal of Models.'
+    Check ((Assert-WebToolsInstall -CandidateRoot $noModels -InstalledRoot $legacyModels -AllowModelsDowngrade).Valid) 'Only the separate Models override permits an intentional valid downgrade.'
+    $invalidModelStamp = Get-Content -LiteralPath (Join-Path $models 'build-info.json') -Raw | ConvertFrom-Json
+    $invalidModelStamp.modelsInterface = $null
+    Put (Join-Path $models 'build-info.json') ($invalidModelStamp | ConvertTo-Json)
+    Throws { Assert-WebToolsInstall -CandidateRoot $models -InstalledRoot $legacyModels } 'invalid fields' 'An explicit null Models capability is invalid rather than a legacy missing field.'
+    $null = Stamp $models
+    Remove-Item -LiteralPath (Join-Path $models 'companion/phone/model-viewer.js')
+    Throws { Assert-WebToolsInstall -CandidateRoot $models -InstalledRoot $legacyModels -AllowModelsDowngrade } 'Models.*model-viewer.js' 'A downgrade override cannot make an advertised Models package with missing viewer assets valid.'
+    Put (Join-Path $models 'companion/phone/model-viewer.js') 'fixture Models asset'
+    Put (Join-Path $models 'ui/index.html') '<button data-view="now">Now</button>'
+    Throws { Assert-WebToolsInstall -CandidateRoot $models -InstalledRoot $legacyModels } 'Models interface must be present in both' 'Keeping only the phone Models view cannot silently remove the desktop view.'
+    $partialModels = ModelsPackage 'partial-models'
+    $null = Stamp $partialModels
+    Put (Join-Path $partialModels 'companion/phone/index.html') (Get-Content -LiteralPath (Join-Path $noModels 'companion/phone/index.html') -Raw)
+    Put (Join-Path $partialModels 'ui/index.html') '<button data-view="now">Now</button>'
+    $partialModelState = Get-WebToolsPackageState $partialModels
+    Check (!$partialModelState.ModelsPresent -and $partialModelState.ModelsInterface -eq $true -and !$partialModelState.Valid) 'A mixed installation retains stamped Models evidence after active markup disappears; leftover files alone do not advertise the feature.'
+    Throws { Assert-WebToolsInstall -CandidateRoot $noModels -InstalledRoot $partialModels } 'AllowModelsDowngrade' 'A valid installed Models stamp protects the feature even after a partial overwrite.'
+    Throws { Assert-WebToolsInstall -CandidateRoot $partialModels -InstalledRoot $legacyModels -AllowModelsDowngrade } 'Models interface does not match' 'A candidate capability claim that contradicts active markup remains corrupt despite the override.'
+    $modelMarker = '<!-- <button data-view="models">comment</button> --><script>const example = ''<button data-native-models>'';</script><template><button data-view="models"></button></template><button title="data-view=models">Now</button>'
+    Check (!(Get-WebToolsPackageMarkup $modelMarker).ModelsPresent) 'Examples, templates, comments and quoted text do not advertise Models.'
+    Check ((Get-WebToolsPackageMarkup '<button data-native-models>Models</button>').ModelsPresent) 'The desktop Models control is recognized from its active boolean attribute.'
     $fixtureDesktop = Join-Path $fixtureRoot 'desktop'
     $candidateRoot = Join-Path $fixtureDesktop 'output/app'
     $fixtureLocal = Join-Path $fixtureRoot 'local'
@@ -150,6 +197,11 @@ try {
         function Get-Process { [CmdletBinding()]param([string[]]$Name) $processProbe.Calls++; throw 'Fixture installer reached process checks before rejecting the downgrade.' }
         Throws { & (Join-Path $fixtureDesktop 'install.ps1') } 'AllowUsageDowngrade' 'The actual installer invokes downgrade preflight before process inspection or copying.'
         Check ($processProbe.Calls -eq 0 -and (Get-FileHash -LiteralPath $installedMarker -Algorithm SHA256).Hash -ceq $markerBefore -and (Get-FileHash -LiteralPath $installedIndex -Algorithm SHA256).Hash -ceq $indexBefore) 'Rejected installer wiring leaves legacy Usage and runtime state byte-for-byte unchanged.'
+        Get-ChildItem -LiteralPath $noModels | Copy-Item -Destination $candidateRoot -Recurse -Force
+        Get-ChildItem -LiteralPath $legacyModels | Copy-Item -Destination $fixtureInstalled -Recurse -Force
+        $modelsIndexBefore = (Get-FileHash -LiteralPath $installedIndex -Algorithm SHA256).Hash
+        Throws { & (Join-Path $fixtureDesktop 'install.ps1') } 'AllowModelsDowngrade' 'The actual installer rejects removal of Models before process inspection or copying.'
+        Check ($processProbe.Calls -eq 0 -and (Get-FileHash -LiteralPath $installedMarker -Algorithm SHA256).Hash -ceq $markerBefore -and (Get-FileHash -LiteralPath $installedIndex -Algorithm SHA256).Hash -ceq $modelsIndexBefore) 'Rejected Models installation leaves the running-state marker and installed interface unchanged.'
     } finally {
         if ($null -ne $priorProcess) { Set-Item -LiteralPath 'Function:\Get-Process' -Value $priorProcess.ScriptBlock }
         else { Remove-Item -LiteralPath 'Function:\Get-Process' -ErrorAction SilentlyContinue }

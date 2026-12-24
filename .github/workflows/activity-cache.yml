@@ -31,10 +31,10 @@ on:
   # the three things the cache stores per repo.
   push:
     branches: [main]
-    # The monthly WSL snapshot is a data commit on a cron. It moves pushed_at
-    # like any other push, so the hourly pass below picks it up; it does not
-    # need its own run.
-    paths-ignore: ['pages/wsl-sync/data/**']
+    # The monthly WSL snapshot is a data commit on a cron, and data/tests/reach.json
+    # is updated by the page-measures workflow; pushed_at moves either way so the
+    # hourly pass picks up any real branch work without extra push triggers.
+    paths-ignore: ['pages/wsl-sync/data/**', 'data/tests/reach.json']
 
   # Any other estate repo can fire this the moment it merges, which is the point
   # of the whole workflow. The sender needs a token with contents:write on
@@ -91,10 +91,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Quote '0' because bare 0 is falsy in GitHub Actions expressions (&& 0 || 1 evaluates to 1).
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
 
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+
+      # Persist ETag validators across workflow runs so unchanged GETs return
+      # 304 Not Modified without spending the hourly REST allowance.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gh-etags.json
+          key: activity-cache-etags-${{ github.run_id }}
+          restore-keys: |
+            activity-cache-etags-
 
       # No install step, deliberately: the runner uses node's own fetch and the
       # repo's own lib/, so there is nothing to resolve and nothing that can
@@ -111,6 +123,7 @@ jobs:
           # first cut and two is the shape to land on.
           GH_TOKEN: ${{ secrets.ESTATE_CRAWL_TOKEN }}
           GH_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          GH_ETAG_CACHE: ${{ runner.temp }}/gh-etags.json
           # Untrusted input reaches the script through the environment and is
           # validated there, never interpolated into this shell.
           DISPATCH_REPO: ${{ github.event.client_payload.repo }}
@@ -125,7 +138,10 @@ jobs:
           fi
           ARGS=()
           case "$EVENT" in
-            push)                ARGS+=(--repo "$THIS_REPO") ;;
+            push)
+              git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*"
+              ARGS+=(--repo "$THIS_REPO" --git-repo "$THIS_REPO=.")
+              ;;
             repository_dispatch) if [ -n "$DISPATCH_REPO" ]; then ARGS+=(--repo "$DISPATCH_REPO"); else ARGS+=(--all); fi ;;
             workflow_dispatch)   if [ -n "$INPUT_REPO" ]; then ARGS+=(--repo "$INPUT_REPO"); else ARGS+=(--all); fi
                                  if [ "$INPUT_DRY_RUN" = "true" ]; then ARGS+=(--dry-run); fi ;;
@@ -145,6 +161,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.ESTATE_CRAWL_TOKEN }}
           GH_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          GH_ETAG_CACHE: ${{ runner.temp }}/gh-etags.json
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ -z "$GH_WRITE_TOKEN$GH_TOKEN" ]; then

@@ -75,10 +75,12 @@ class RepositorySyncChecks(unittest.TestCase):
     def entry(self, path):
         return {'path': path, 'repo': 'fixture/project', 'common': command('-C', path, 'rev-parse', '--path-format=absolute', '--git-common-dir')}
 
-    def git(self, path, *args, timeout=30, strip=True):
+    def git(self, path, *args, timeout=30, strip=True, input=None, max_output=None):
         self.calls.append(args)
-        result = subprocess.run(['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(path), *args],
-                                capture_output=True, encoding='utf-8', errors='replace', timeout=timeout)
+        result = subprocess.run(['git', '--no-lazy-fetch', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(path), *args],
+                                input=input, capture_output=True, encoding='utf-8', errors='replace', timeout=timeout)
+        if max_output is not None and len(result.stdout.encode('utf-8')) > max_output:
+            return None
         return (result.stdout.strip() if strip else result.stdout) if result.returncode == 0 else None
 
     def run_sync(self, **kwargs):
@@ -105,6 +107,54 @@ class RepositorySyncChecks(unittest.TestCase):
         self.source['mainSync'] = row
         self.assertEqual(self.run_sync()['updatedAt'], row['updatedAt'])
         self.assertEqual(self.run_sync()['state'], 'current')
+
+    def ordinary_clone(self):
+        # Advertise the future target so a complete clone receives its objects,
+        # while keeping the checked-out main at the old commit.
+        command('-C', self.local, 'branch', 'fixture/server-target', self.target)
+        checkout = self.root / 'ordinary-clone'
+        command('clone', '--no-local', str(self.local), checkout)
+        self.local = checkout
+        command('-C', checkout, 'config', 'remote.origin.url', 'https://github.com/fixture/project.git')
+        command('-C', checkout, 'config', 'core.hooksPath', str(self.root / 'no-hooks'))
+        command('-C', checkout, 'update-ref', 'refs/remotes/origin/main', self.target)
+        self.entries = [self.entry(checkout)]
+
+    def assert_complete_clone_needs_no_download(self, *, simulate_large_tree=False):
+        real_git = self.git
+        def only_missing_output(path, *args, **kwargs):
+            if 'rev-list' in args and '--objects' in args:
+                self.assertIn('--quiet', args)
+                if simulate_large_tree:
+                    self.calls.append(args)
+                    # Quiet missing-object enumeration has the same empty
+                    # result for a huge fully present tree and a small one.
+                    return ''
+            if 'fetch' in args:
+                raise AssertionError('A complete clone must not fetch hydration content')
+            return real_git(path, *args, **kwargs)
+        self.git = only_missing_output
+        with patch.object(sync, 'MAX_MISSING_CHECKOUT_OBJECTS', 0):
+            row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(self.head(), self.target)
+        self.assertEqual((self.local / 'remote.txt').read_text(encoding='utf-8'), 'remote')
+        self.assertFalse(any('fetch' in call for call in self.calls))
+        self.assertTrue(any('rev-list' in call and '--objects' in call and '--quiet' in call for call in self.calls))
+
+    def test_complete_clone_updates_without_hydration_or_target_tree_limit(self):
+        self.ordinary_clone()
+        self.assert_complete_clone_needs_no_download()
+
+    def test_large_complete_target_needs_no_existing_object_output_budget(self):
+        self.ordinary_clone()
+        self.assert_complete_clone_needs_no_download(simulate_large_tree=True)
+
+    def test_false_promisor_flag_keeps_the_complete_clone_update_path(self):
+        self.ordinary_clone()
+        command('-C', self.local, 'config', 'remote.origin.promisor', 'false')
+        self.assert_complete_clone_needs_no_download()
+        self.assertEqual(command('-C', self.local, 'config', '--bool', 'remote.origin.promisor'), 'false')
 
     def test_nested_default_folder_retains_relative_sync_observation(self):
         container = self.root / 'project'
@@ -157,7 +207,7 @@ class RepositorySyncChecks(unittest.TestCase):
 
     def test_unknown_and_active_activity_never_expire_into_idle(self):
         for reason in ('active-session', 'activity-uncertain', 'activity-unavailable',
-                       'activity-process-unavailable', 'activity-provider-unavailable'):
+                       'activity-process-unavailable', 'activity-provider-unavailable', 'gemini-scope-unknown'):
             self.assert_blocked(reason, activity_probe=lambda _p, _profile, reason=reason: {'allow': False, 'reason': reason})
         self.assert_blocked('activity-uncertain', activity_probe=lambda _p, _profile: {'allow': False, 'reason': 'a private path'})
 
@@ -335,6 +385,242 @@ class RepositorySyncChecks(unittest.TestCase):
         self.assertEqual(row['updatedAt'], '2026-01-01T00:00:00+00:00')
         self.assertNotIn(str(self.root), json.dumps(row))
         self.assertNotIn('private diagnostic', json.dumps(row))
+
+
+class PartialCloneSyncChecks(unittest.TestCase):
+    """A real promisor store must hydrate checkout blobs without filling history."""
+
+    def setUp(self):
+        clean_environment = {name: value for name, value in os.environ.items() if not name.upper().startswith('GIT_')}
+        environment = patch.dict(os.environ, clean_environment, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.temp = tempfile.TemporaryDirectory(prefix='web-tools-partial-main-sync-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.remote = self.root / 'origin.git'
+        self.seed = self.root / 'seed'
+        self.local = self.root / 'laptop'
+        self.state = self.root / 'state'
+        self.profile = self.root / 'profile'
+        self.profile.mkdir()
+        command('init', '--bare', '--initial-branch=main', self.remote)
+        command('-C', self.remote, 'config', 'uploadpack.allowFilter', 'true')
+        command('-C', self.remote, 'config', 'uploadpack.allowAnySHA1InWant', 'true')
+        command('init', '--initial-branch=main', self.seed)
+        command('-C', self.seed, 'config', 'user.name', 'Fixture')
+        command('-C', self.seed, 'config', 'user.email', 'fixture@example.test')
+        (self.seed / 'history-only.txt').write_text('Historical content is not needed for this checkout.', encoding='utf-8')
+        command('-C', self.seed, 'add', '.')
+        command('-C', self.seed, 'commit', '-m', 'historical content')
+        self.history_blob = command('-C', self.seed, 'rev-parse', 'HEAD:history-only.txt')
+        command('-C', self.seed, 'rm', 'history-only.txt')
+        (self.seed / 'base.txt').write_text('base content', encoding='utf-8')
+        command('-C', self.seed, 'add', '.')
+        command('-C', self.seed, 'commit', '-m', 'current base')
+        self.base_head = command('-C', self.seed, 'rev-parse', 'HEAD')
+        self.base_blob = command('-C', self.seed, 'rev-parse', 'HEAD:base.txt')
+        command('-C', self.seed, 'push', str(self.remote), 'main')
+        command('clone', '--no-local', '--filter=blob:none', '--no-checkout', self.remote.as_uri(), self.local)
+        # Initial checkout content is fetched explicitly; historical blobs stay
+        # absent. The update under test introduces another genuinely absent blob.
+        command('-C', self.local, 'fetch', '--no-write-fetch-head', 'origin', self.base_blob)
+        command('-C', self.local, 'reset', '--hard', 'HEAD')
+        self.new_content = b'Updated workbook fixture\x00with binary content\n'
+        (self.seed / 'report.xlsx').write_bytes(self.new_content)
+        command('-C', self.seed, 'add', 'report.xlsx')
+        command('-C', self.seed, 'commit', '-m', 'new workbook')
+        self.target = command('-C', self.seed, 'rev-parse', 'HEAD')
+        self.new_blob = command('-C', self.seed, 'rev-parse', 'HEAD:report.xlsx')
+        command('-C', self.seed, 'push', str(self.remote), 'main')
+        command('-C', self.local, 'fetch', '--filter=blob:none', '--no-write-fetch-head', 'origin',
+                '+refs/heads/main:refs/remotes/origin/main')
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual(command('-C', self.local, 'config', '--bool', 'remote.origin.promisor'), 'true')
+        self.assertEqual(command('-C', self.local, 'config', 'remote.origin.partialclonefilter'), 'blob:none')
+        command('-C', self.local, 'config', 'remote.origin.url', 'https://github.com/fixture/project.git')
+        self.entries = [{'path': self.local, 'repo': 'fixture/project',
+                         'common': command('-C', self.local, 'rev-parse', '--path-format=absolute', '--git-common-dir')}]
+        self.source = {'defaultBranch': 'main', 'checkedAt': datetime.now(timezone.utc).isoformat(),
+                       'tips': {'main': self.target}}
+        self.calls = []
+
+    def has_object(self, oid):
+        result = subprocess.run(['git', '--no-lazy-fetch', '-C', str(self.local), 'cat-file', '-e', oid],
+                                capture_output=True, timeout=15)
+        return result.returncode == 0
+
+    def git(self, path, *args, timeout=30, strip=True, input=None, max_output=None):
+        self.calls.append(args)
+        # Only transport routing is substituted. Enumeration, object negotiation,
+        # partial-store behavior and fast-forwarding all run through actual Git.
+        routed = [self.remote.as_uri() if value == 'https://github.com/fixture/project.git' else value for value in args]
+        env = {name: value for name, value in os.environ.items() if not name.upper().startswith('GIT_')}
+        env.update(GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='Never')
+        result = subprocess.run(['git', '--no-lazy-fetch', '--no-optional-locks', '-c', 'core.fsmonitor=false',
+                                 '-c', 'core.hooksPath=' + str(self.root / 'no-hooks'), '-C', str(path), *routed],
+                                input=input.encode('utf-8') if isinstance(input, str) else input,
+                                capture_output=True, env=env, timeout=timeout)
+        if max_output is not None and len(result.stdout) > max_output:
+            return None
+        output = result.stdout.decode('utf-8', errors='replace')
+        return (output.strip() if strip else output) if result.returncode == 0 else None
+
+    def run_sync(self):
+        return sync.sync_default(self.entries, self.source, self.state, self.git, root=self.root,
+                                 profile=self.profile, activity_probe=lambda _path, _profile: {'allow': True})
+
+    def working_files(self):
+        return {path.relative_to(self.local).as_posix(): path.read_bytes()
+                for path in self.local.rglob('*') if path.is_file() and '.git' not in path.relative_to(self.local).parts}
+
+    def tree_filtered_checkout(self, filter_spec='tree:0'):
+        # tree:0 omits the root and child trees; tree:1 keeps the root but
+        # omits child trees. Materialize only the old working state first.
+        reports = self.seed / 'reports'
+        reports.mkdir()
+        (reports / 'nested.xlsx').write_bytes(b'Nested workbook fixture\x00\n')
+        command('-C', self.seed, 'add', 'reports/nested.xlsx')
+        command('-C', self.seed, 'commit', '-m', 'nested target subtree')
+        self.target = command('-C', self.seed, 'rev-parse', 'HEAD')
+        self.target_tree = command('-C', self.seed, 'rev-parse', 'HEAD^{tree}')
+        self.target_subtree = command('-C', self.seed, 'rev-parse', 'HEAD:reports')
+        base_tree = command('-C', self.seed, 'rev-parse', self.base_head + '^{tree}')
+        command('-C', self.seed, 'push', str(self.remote), 'main')
+        checkout = self.root / 'tree-filtered'
+        command('clone', '--no-local', '--filter=' + filter_spec, '--no-checkout', self.remote.as_uri(), checkout)
+        self.local = checkout
+        self.assertEqual(self.has_object(self.target_tree), filter_spec == 'tree:1')
+        self.assertFalse(self.has_object(self.target_subtree))
+        command('--no-lazy-fetch', '-C', checkout, '-c', 'fetch.negotiationAlgorithm=noop',
+                'fetch', '--no-write-fetch-head', '--refmap=', self.remote.as_uri(), base_tree, self.base_blob)
+        command('-C', checkout, 'update-ref', 'refs/heads/main', self.base_head, self.target)
+        command('-C', checkout, 'reset', '--hard', 'HEAD')
+        self.assertEqual(self.has_object(self.target_tree), filter_spec == 'tree:1')
+        self.assertFalse(self.has_object(self.target_subtree))
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual(command('-C', checkout, 'config', 'remote.origin.partialclonefilter'), filter_spec)
+        command('-C', checkout, 'config', 'remote.origin.url', 'https://github.com/fixture/project.git')
+        self.entries = [{'path': checkout, 'repo': 'fixture/project',
+                         'common': command('-C', checkout, 'rev-parse', '--path-format=absolute', '--git-common-dir')}]
+        self.source.update(checkedAt=datetime.now(timezone.utc).isoformat(), tips={'main': self.target})
+        self.calls = []
+
+    def test_tree_filtered_target_hydrates_missing_root_and_subtree(self):
+        self.tree_filtered_checkout()
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.target)
+        self.assertEqual((self.local / 'report.xlsx').read_bytes(), self.new_content)
+        self.assertEqual((self.local / 'reports' / 'nested.xlsx').read_bytes(), b'Nested workbook fixture\x00\n')
+        self.assertTrue(self.has_object(self.target_tree))
+        self.assertTrue(self.has_object(self.target_subtree))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        self.assertFalse((self.local / '.git' / 'FETCH_HEAD').exists())
+
+    def test_tree_filtered_target_hydrates_missing_subtree_below_present_root(self):
+        self.tree_filtered_checkout('tree:1')
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.target)
+        self.assertEqual((self.local / 'reports' / 'nested.xlsx').read_bytes(), b'Nested workbook fixture\x00\n')
+        self.assertTrue(self.has_object(self.target_tree))
+        self.assertTrue(self.has_object(self.target_subtree))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        self.assertFalse((self.local / '.git' / 'FETCH_HEAD').exists())
+
+    def test_ignored_file_arriving_during_tree_download_is_preserved(self):
+        self.tree_filtered_checkout()
+        (self.local / '.git' / 'info' / 'exclude').write_text('report.xlsx\n', encoding='utf-8')
+        before_index = (self.local / '.git' / 'index').read_bytes()
+        original_git = self.git
+        inserted = []
+        def insert_after_download(path, *args, **kwargs):
+            result = original_git(path, *args, **kwargs)
+            if 'fetch' in args and result is not None and not inserted:
+                (self.local / 'report.xlsx').write_bytes(b'Owner workbook retained during download\x00\n')
+                inserted.append(True)
+            return result
+        self.git = insert_after_download
+        row = self.run_sync()
+        self.assertTrue(inserted)
+        self.assertTrue(self.has_object(self.target_tree))
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'ignored-collision'), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertEqual((self.local / 'report.xlsx').read_bytes(), b'Owner workbook retained during download\x00\n')
+        self.assertEqual((self.local / '.git' / 'index').read_bytes(), before_index)
+        self.assertFalse((self.local / 'reports').exists())
+        self.assertFalse(any('merge' in call for call in self.calls))
+
+    def test_partial_clone_hydrates_target_blobs_without_historical_content(self):
+        before_refs = command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)')
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('updated', None), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.target)
+        self.assertEqual((self.local / 'report.xlsx').read_bytes(), self.new_content)
+        self.assertTrue(self.has_object(self.new_blob))
+        self.assertFalse(self.has_object(self.history_blob))
+        self.assertEqual(command('-C', self.local, 'config', 'remote.origin.partialclonefilter'), 'blob:none')
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        fetches = [call for call in self.calls if 'fetch' in call]
+        self.assertTrue(fetches, self.calls)
+        self.assertTrue(all('--no-write-fetch-head' in call and '--refmap=' in call for call in fetches), fetches)
+        self.assertFalse((self.local / '.git' / 'FETCH_HEAD').exists())
+        # The only ref changed by the whole operation is the intended local main.
+        self.assertEqual(command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)'),
+                         before_refs.replace('refs/heads/main ' + self.base_head, 'refs/heads/main ' + self.target))
+
+    def test_unavailable_checkout_blob_preserves_head_index_and_working_bytes(self):
+        before_head = command('-C', self.local, 'rev-parse', 'HEAD')
+        before_index = (self.local / '.git' / 'index').read_bytes()
+        before_config = (self.local / '.git' / 'config').read_bytes()
+        before_work = self.working_files()
+        before_refs = command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)')
+        self.remote.rename(self.root / 'unavailable-origin.git')
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'checkout-content-unavailable'), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), before_head)
+        self.assertEqual((self.local / '.git' / 'index').read_bytes(), before_index)
+        self.assertEqual((self.local / '.git' / 'config').read_bytes(), before_config)
+        self.assertEqual(self.working_files(), before_work)
+        self.assertEqual(command('-C', self.local, 'for-each-ref', '--format=%(refname) %(objectname)'), before_refs)
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(any('merge' in call for call in self.calls))
+
+    def test_dirty_partial_checkout_is_preserved_without_hydration(self):
+        (self.local / 'base.txt').write_text('owner edit', encoding='utf-8')
+        row = self.run_sync()
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'local-changes'), row)
+        self.assertEqual((self.local / 'base.txt').read_text(encoding='utf-8'), 'owner edit')
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertFalse(self.has_object(self.new_blob))
+        self.assertFalse(any('fetch' in call for call in self.calls))
+
+    def test_owner_edit_during_hydration_blocks_the_fast_forward(self):
+        original_git = self.git
+        edited = []
+        def edit_after_download(path, *args, **kwargs):
+            result = original_git(path, *args, **kwargs)
+            if 'fetch' in args and result is not None:
+                (self.local / 'base.txt').write_text('owner edit during download', encoding='utf-8')
+                edited.append(True)
+            return result
+        self.git = edit_after_download
+        row = self.run_sync()
+        self.assertTrue(edited)
+        self.assertTrue(self.has_object(self.new_blob))
+        self.assertEqual((row['state'], row['reason']), ('blocked', 'local-changes'), row)
+        self.assertEqual(command('-C', self.local, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertEqual((self.local / 'base.txt').read_text(encoding='utf-8'), 'owner edit during download')
+        self.assertFalse((self.local / 'report.xlsx').exists())
+        self.assertFalse(any('merge' in call for call in self.calls))
 
 
 class ActivityChecks(unittest.TestCase):
@@ -559,7 +845,7 @@ class ActivityChecks(unittest.TestCase):
         self.assertTrue(self.probe()['allow'])
         with database(path) as conn:
             conn.execute("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_RUNNING',not_fully_idle=1")
-        self.assertEqual(self.probe()['reason'], 'activity-uncertain')
+        self.assertEqual(self.probe(), {'allow': False, 'reason': 'gemini-scope-unknown'})
 
     def test_claude_unarchived_metadata_is_not_idle_proof(self):
         root = self.profile / 'AppData' / 'Roaming' / 'Claude' / 'claude-code-sessions'
