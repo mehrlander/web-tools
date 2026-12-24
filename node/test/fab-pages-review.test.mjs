@@ -1,6 +1,6 @@
 // The New badge folded into the floor New page (inquiry new-badge-k5o3y2,
 // question 7): each row of the page (PAGES_BODY in
-// lib/alpineComponents/fab.js) carries a Reviewed mark kept in the review
+// lib/kits/fab-new.js) carries a Reviewed mark kept in the review
 // store (kits/new-material.js), keyed on the row's last change; the page
 // counts the rows not yet reviewed (pagesUnreviewed, which the app header's
 // sparkle reads) and offers Mark all reviewed.

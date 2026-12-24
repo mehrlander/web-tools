@@ -177,7 +177,7 @@ test('a drop anywhere else stages, routes, and opens the one file', async () => 
 });
 
 // A file let go over the launcher (anything inside [data-fab-wrap]) stages
-// onto the floor panel's Stage page (fab.js, showStaged) and the view stays.
+// onto the floor panel's Stage page (kits/fab-stage.js, showStaged) and the view stays.
 test('a drop on the FAB stages onto the floor panel\'s Stage page and stays on the view', async () => {
   const { shell, calls, fire } = wired({ view: 'map' });
   const shown = [];

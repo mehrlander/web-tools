@@ -1,4 +1,4 @@
-// fab-bindings.test.mjs — every expression binding in the FAB drawer parses.
+// fab-bindings.test.mjs: every expression binding in the launcher parses.
 //
 // The drawer's markup is a JavaScript template literal, so an escape inside it
 // is spent before Alpine sees the markup: `'page\'s'` in the source reaches
@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
+import { FAB_KITS } from './fab-source.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
 
@@ -37,10 +38,26 @@ function badBindings(tpl) {
   return { n, bad };
 }
 
-test('every value binding in the drawer parses as JavaScript', () => {
+test('every value binding in the launcher parses as JavaScript', () => {
   const { n, bad } = badBindings(drawerTemplate(SRC));
-  assert.ok(n > 300, `found only ${n} bindings; the template read is broken`);
+  assert.ok(n > 60, `found only ${n} bindings; the template read is broken`);
   assert.deepEqual(bad, [], 'bindings Alpine cannot parse');
+});
+
+// The launcher's kits (fab.js, FAB_KITS) hand their markup over already
+// evaluated, by seat.
+test('every value binding in each kit\'s markup parses as JavaScript', () => {
+  let all = 0;
+  for (const kit of Object.values(FAB_KITS)) {
+    const w = { FabParts: { footBtn: () => '', seat: () => '' } };
+    new Function('window', readFileSync(path.join(repoRoot, 'lib', kit.path), 'utf8'))(w);
+    for (const [seat, html] of Object.entries(w[kit.ns].seats?.() || {})) {
+      const { n, bad } = badBindings(html);
+      all += n;
+      assert.deepEqual(bad, [], `${kit.path}, ${seat}: bindings Alpine cannot parse`);
+    }
+  }
+  assert.ok(all > 400, `found only ${all} bindings in the kits; the read is broken`);
 });
 
 // The floor tabs moved into files of their own (fab.js, FLOOR_PARTS) carry
