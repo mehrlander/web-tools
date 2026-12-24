@@ -20,7 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { fabSource } from './fab-source.mjs';
 
@@ -805,8 +805,11 @@ test('a snapshot that fails to build is not reported as no probe on this view', 
   assert.ok(failed.msg || failed.error || failed.trace.length, 'the press says something');
   assert.notDeepEqual(failed, absent, 'a running probe that failed says what an absent one says: ' + failed.msg);
   assert.equal(failed.msg, "Could not build the snapshot: Cannot read properties of null (reading 'start')");
-  assert.deepEqual(failed.trace, ["probe:copy could not build the snapshot: Cannot read properties of null (reading 'start')"],
-    'in the trace too, which is what the reader has open');
+  assert.deepEqual(failed.trace, ["probe:copy snapshot failed: Cannot read properties of null (reading 'start')"], 'in the trace too');
+  const line = () => window.document.querySelector('[data-fab-probe-err]');
+  await until(() => line()?.textContent === failed.msg && line().style.display !== 'none', 'the reason under the buttons');
+  await press();
+  assert.equal(d.probeErr, '', 'a copy that works takes it away');
 
   // Snapshot, beside Copy, builds the same capture where there is no token to
   // file it with, and said there was nothing to send.
