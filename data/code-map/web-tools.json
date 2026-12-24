@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12090,
-   "bytes": 726880,
+   "bytes": 726898,
    "tests": 116,
    "reads": [
     "docs/README.md",
@@ -1082,8 +1082,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1900,
-   "bytes": 132624,
+   "lines": 1911,
+   "bytes": 133456,
    "tests": 7,
    "bundle": {
     "app": {
@@ -2191,6 +2191,30 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/map-types.js",
+   "layer": "component",
+   "family": "alpineComponents/map-types",
+   "lines": 221,
+   "bytes": 15600,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 16172,
+     "gz": 5174
+    },
+    "lib": {
+     "raw": 16172,
+     "gz": 5174
+    }
+   },
+   "reads": [
+    "data/documents/tree.json",
+    "docs/document-kinds.csv",
+    "docs/document-types.csv",
+    "docs/vocabularies.csv"
+   ]
+  },
+  {
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
@@ -2282,17 +2306,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1418,
-   "bytes": 86534,
+   "lines": 1420,
+   "bytes": 86676,
    "tests": 32,
    "bundle": {
     "app": {
-     "raw": 88266,
-     "gz": 27629
+     "raw": 88410,
+     "gz": 27658
     },
     "lib": {
-     "raw": 88266,
-     "gz": 27629
+     "raw": 88410,
+     "gz": 27658
     }
    },
    "reads": [
@@ -9705,6 +9729,16 @@
    "head": "lib/alpineComponents/map-tools.js"
   },
   {
+   "key": "alpineComponents/map-types",
+   "title": "map-types",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/map-types.js"
+   ],
+   "head": "lib/alpineComponents/map-types.js"
+  },
+  {
    "key": "alpineComponents/map-units",
    "title": "map-units",
    "kind": "household",
@@ -12950,6 +12984,16 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/map-tools.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/map-types.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/map-types.js",
    "kind": "mounts"
   },
   {
