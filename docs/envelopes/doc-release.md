@@ -1,18 +1,21 @@
 # Doc holds: the record format
 
-A **doc hold** is a record of proposed edits to an existing document, or of the full text of a new document, kept on web-tools-private's `main` branch rather than on a `docs/` holding branch. Its schema is `doc-release/1`. [`doc-hold.py`](../../skills/documentation/doc-hold.py) writes, validates, applies, and closes holds. The Web Tools app's Docs view displays held documents and records owner decisions beside them.
+A **doc hold** is a record of proposed edits to an existing document, or of the full text of a new document. Each doc hold is an entry in the `documents` list of a [proposition](proposition.md) on web-tools-private's `main` branch. [`doc-hold.py`](../../skills/documentation/doc-hold.py) writes, validates, applies, and closes holds. The Web Tools app's Docs view displays held documents and records owner decisions beside them.
 
 ## Storage
 
-Each hold is a file `<session>-<slug>.json` on web-tools-private's `main`, where `<session>` is the eight-hex short session id and `<slug>` is a short lowercase name. New holds go to the folder that web-tools-private's `.web-tools.json` names under `doc-holds`, else under `doc-releases`. Readers look in both folders until the records in `doc-releases/` move to `doc-holds/` and `.web-tools.json` names `doc-holds`. After that move, readers drop `doc-releases/`. A record in `doc-holds/` wins over one with the same id in `doc-releases/`. Decisions append to `<session>-<slug>.decisions.jsonl` beside the record.
+Entry 2 of proposition 44 is the doc hold `44-2`. [`proposition.md`](proposition.md#storage) lists the files of a proposition.
+
+Before 2026-12-24 each doc hold was a separate file. Those closed by then stay as files `<session>-<slug>.json` in `doc-holds/`. The decisions on each are in `<session>-<slug>.decisions.jsonl` beside it.
 
 ## Schema (`doc-release/1`)
 
+An entry in a proposition omits the schema's `schema` and `id` fields. `doc-hold.py` adds both when it reads the entry.
+
 ```json
 {
-  "schema": "doc-release/1",
-  "id": "a4e46375-tighten-guide",
   "status": "held",
+  "draft": 1,
   "created": "2026-12-12T17:00:00+00:00",
   "updated": "2026-12-12T17:00:00+00:00",
   "session": "a4e46375",
@@ -36,28 +39,32 @@ Each hold is a file `<session>-<slug>.json` on web-tools-private's `main`, where
 ```
 
 - **`file` and `base_blob_sha`:** `file` names `owner/repo:path` (or `owner/repo@branch:path` only when coupled to an open code pull request). For an existing file, `base_blob_sha` records the 40-hex git blob SHA of `path` on `base` (default `main`) at drafting time. Readers compare it with `main` to detect drift. For a hold on a list entry (`lists/<name>.json`), `file` may end in `#<id>`.
+- **`draft`:** The number of the wording the doc hold now has. It starts at 1 and rises by 1 each time a session replaces the wording.
 - **New documents:** Set `"new": true` with `"content"` holding the full text and omit `edits` and `base_blob_sha`.
-- **`edits`, `needs`, `matters`, and `review`:** Follow the structure [`user-call.md`](user-call.md#needs-and-matters) gives these fields. An edit's `needs` names what the edit cannot land without. A matter groups edits the owner can approve ahead of the rest.
-- **`about`:** Optional, one line of at most 200 characters naming what the hold is about. `--about` on `draft` or `hold` sets it. Each commit that writes the hold ends with an `About:` trailer that quotes it.
+- **`edits`, `needs`, and `review`:** Follow the structure [`user-call.md`](user-call.md#needs-and-matters) gives these fields. An edit's `needs` names what the edit cannot land without.
+- **`about`:** Optional, one line of at most 200 characters naming what the hold is about. `--about` on `draft` or `hold` sets it. Each commit that `doc-hold.py hold` makes ends with an `About:` trailer that quotes it.
 - **`status` and `closed`:** An active hold has `"status": "held"`. Closing records `"status": "released"` or `"closed"` with `"closed": {"decision", "note", "at"}`.
-- **Several holds on one document:** One `owner/repo:path` can have several holds when their edits touch different text. When a new hold edits the same text as an earlier hold, copy the earlier hold's other edits into the new hold. Then run `doc-hold.py hold --replaces <id>` with the earlier hold's id. The command writes the new hold and closes the earlier hold.
+- **Several holds on one document:** Doc holds of different propositions can edit one `owner/repo:path` when their edits touch different text. A proposition has at most one doc hold per document with `"status": "held"`. To change a doc hold's wording, draft the document again with all of its edits, and run `doc-hold.py hold --replaces <id>`. The doc hold keeps its id.
 
 ## Decisions
 
-Each owner action appends one JSON line to the hold's decisions log. A line has `answer` or `decision`, `decisions` per edit, `note`, `at`, `file`, and optional `patch` or `apply`. Its per-edit verdicts (`confirmed`, `amended`, `discarded`, `open`) are those of [`user-call.md`](user-call.md#answers). Sessions apply confirmed and amended edits onto `main` with [`doc-hold.py`](../../skills/documentation/doc-hold.py) `apply <id>` and commit with a `Doc-change-approved:` trailer.
+Each owner action appends one JSON line to the proposition's decisions log. A line has `answer` or `decision`, `decisions` per edit, `note`, `at`, `file`, the `document` and `draft` it decides on, and optional `patch` or `apply`. The line's per-edit verdicts (`confirmed`, `amended`, `discarded`, `open`) are those of [`user-call.md`](user-call.md#answers). Sessions apply confirmed and amended edits onto `main` with [`doc-hold.py`](../../skills/documentation/doc-hold.py) `apply <id>` and commit with a `Doc-change-approved:` trailer.
+
+A decision line counts only while the doc hold's `draft` is the one the line names.
 
 When the owner approved a hold in chat, run `doc-hold.py apply <hold id> --owner-words "<owner's words>" --said "<session or chat>, <UTC time>"`. That command writes every edit in the hold and prints a `Doc-change-approved:` trailer that quotes the owner's words. Commit with that trailer.
 
 ## Grants
 
-A grant (`doc-hold-grant/1`) records the owner's authorization for one assistant session, the delegate, to release or discard listed holds. Each grant is one file, `grants/<grant id>.json` in the folder new holds go to, written by `doc-hold.py grant`:
+A grant (`doc-hold-grant/1`) records the owner's authorization for one assistant session, the delegate, to release or discard listed holds. Each grant is one file, `propositions/grants/<grant id>.json`, written by `doc-hold.py grant`:
 
 ```json
 {
   "schema": "doc-hold-grant/1",
   "id": "g-261213-a1b2c3",
   "to": "gemini:5f2e9c1a",
-  "holds": ["537f7a2a-wt-tend-no-trackers"],
+  "holds": ["44-2"],
+  "drafts": {"44-2": 1},
   "allow": ["released", "discarded"],
   "words": "Release the tend edit.",
   "said": "chat 5f2e9c1a, 2026-12-13T01:00Z",
@@ -68,16 +75,18 @@ A grant (`doc-hold-grant/1`) records the owner's authorization for one assistant
 
 - `to`: the delegate, as `<assistant>:<session>`.
 - `holds`: the hold ids the grant covers; each was held when the grant was written.
+- `drafts`: the draft each hold had when the grant was written.
 - `allow`: `released`, `discarded`, or both.
 - `words`: the owner's words, quoted.
 - `said`: where and when the owner gave those words.
 - `granted`, `expires`: UTC timestamps; `expires` is 48 hours after `granted` unless `--hours` sets another span.
 
-`doc-hold.py decide` appends the delegate's decision to `<hold id>.decisions.jsonl` as a line with `answer`, `decision` (`released` or `discarded`), `by` (the delegate), `grant` (the grant id), `note`, `at`, and `file`.
+`doc-hold.py decide` appends the delegate's decision to the proposition's decisions log as a line with `answer`, `decision` (`released` or `discarded`), `by` (the delegate), `grant` (the grant id), `note`, `at`, `file`, `document` and `draft`.
 
 `doc-hold.py apply <hold id>` reads the decisions log from the last line back. It acts on the first line of either of two kinds. A Docs view line has an `answer` and no `decision` field. Its `by` is the owner's GitHub login. A grant line has a `grant` field. For a grant line, `apply` stops unless all of these are true:
 
 - the grant's `holds` lists the hold;
+- the grant's `drafts` gives the draft the hold has now;
 - the grant's `to` equals the line's `by`;
 - the grant's `allow` includes the line's `decision`;
 - the grant has no `revoked` field set;

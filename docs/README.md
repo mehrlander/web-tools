@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-32 by a skill, 46 by a page or component. The remaining 55 are
+33 by a skill, 46 by a page or component. The remaining 55 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -109,6 +109,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`README.md`](envelopes/README.md) *(orphan)* — the content-envelope family: members, shared grammar, and the sibling decision
 - [`chat-results.md`](envelopes/chat-results.md) — the chat-results envelope contract
 - [`data-view.md`](envelopes/data-view.md) *(orphan)* — the data-view envelope contract
+- [`proposition.md`](envelopes/proposition.md) — the proposition/1 contract: one numbered record of a proposed documentation change, its storage, its fields and its categories
 - [`shorter.md`](envelopes/shorter.md) — the shorter envelope contract: a document and a shortening to adjudicate
 - [`surface.md`](envelopes/surface.md) *(orphan)* — the surface format contract
 - [`workbook-extract.md`](envelopes/workbook-extract.md) *(orphan)* — the workbook-extract envelope contract: sheet readings and individual modeled objects
