@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer loadingTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly HttpClient companion = CompanionAccess.Client();
+    private readonly ModelReader models = new();
     private LenovoSnapshot? snapshot;
     private bool refreshing, lenovoReady, closing, webNavigating, companionNavigating, companionConfigured, companionReady;
     private DesktopTab selectedTab;
@@ -32,6 +33,8 @@ public partial class MainWindow : Window
     private double syncMilliseconds;
     private string? webError, lenovoError, companionError;
     private readonly string? diagnosticsPath;
+    private readonly string? startupModel;
+    private JsonElement? localModelDiagnostics;
 
     public MainWindow()
     {
@@ -42,6 +45,8 @@ public partial class MainWindow : Window
         }
         var diagnosticAt = Array.IndexOf(args, "--diagnostics");
         if (diagnosticAt >= 0 && diagnosticAt + 1 < args.Length) diagnosticsPath = Path.GetFullPath(args[diagnosticAt + 1]);
+        var modelAt = Array.IndexOf(args, "--model");
+        if (modelAt >= 0 && modelAt + 1 < args.Length && ModelReader.ValidId(args[modelAt + 1])) startupModel = args[modelAt + 1];
         InitializeComponent();
         var availableWidth = Math.Max(320, SystemParameters.WorkArea.Width);
         var availableHeight = Math.Max(240, SystemParameters.WorkArea.Height);
@@ -71,7 +76,7 @@ public partial class MainWindow : Window
         loadingTimer.Start();
         var cliArgs = Environment.GetCommandLineArgs();
         if (cliArgs.Contains("--bridge") || cliArgs.Contains("--companion")) SelectTab(DesktopTab.Companion);
-        else if (cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
+        else if (startupModel is not null || cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
         await Task.WhenAll(EnsureLenovoAsync(), EnsureWebAsync());
     }
 
@@ -110,7 +115,7 @@ public partial class MainWindow : Window
                 else lenovoError = "The desktop Now view could not open. Try again or choose Bridge.";
                 UpdateSelectedView();
             };
-            LenovoView.Source = new Uri(NavigationPolicy.LocalUrl);
+            LenovoView.Source = new Uri(NavigationPolicy.LocalUrl + (startupModel is null ? "" : "#view=models&model=" + startupModel));
         } catch {
             lenovoError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed.";
             UpdateSelectedView();
@@ -273,13 +278,16 @@ public partial class MainWindow : Window
             var stale = DateTimeOffset.UtcNow - collected.ObservedAt > TimeSpan.FromSeconds(15);
             var jobs = snapshot.Activity.Errands;
             var claimed = jobs.Count(j => j.State == "claimed");
-            var queued = jobs.Count(j => j.State == "queued");
+            var queued = jobs.Count(j => j.State == "queued" && (string.IsNullOrEmpty(j.Provider) || j.Provider == "Gemini"));
             var arriving = jobs.Count(j => j.State == "reply");
             var newResults = jobs.Count(j => j.IsNew);
             var attention = jobs.Count(j => j.State == "failed" && j.IsNew);
             var parts = new List<string> { "Now" };
-            var working = snapshot.Sessions.Items.Count(s => s.State == "working");
-            if (working > 0) parts.Add($"{working} working session{(working == 1 ? "" : "s")}");
+            var cutoff = DateTimeOffset.UtcNow.AddDays(-1);
+            var localWorking = snapshot.Sessions.Items.Count(s => s.State == "working" && s.UpdatedAt > cutoff);
+            var cloud = snapshot.Cloud.Items.Count(s => s.State == "working" && s.UpdatedAt > cutoff);
+            var working = localWorking + cloud;
+            if (working > 0) parts.Add($"{working} working ({localWorking} local, {cloud} cloud)");
             if (claimed > 0) parts.Add($"{claimed} claimed");
             if (queued > 0) parts.Add($"{queued} waiting for Gemini");
             if (arriving > 0) parts.Add($"{arriving} replies arriving");
@@ -287,17 +295,30 @@ public partial class MainWindow : Window
             if (attention > 0) parts.Add($"{attention} to review");
             if (parts.Count == 1) parts.Add(snapshot.Daemon.State == "detected" ? "Gemini queue clear" : "No current local work");
             ActivityText.Text = string.Join("   ·   ", parts);
-            ActivityText.ToolTip = null;
+            ActivityText.ToolTip = ActivityText.Text;
+            var health = snapshot.Activity.Sync;
+            var feeds = health is null ? Array.Empty<FeedHealth>() : new[] { health.Errands, health.Sessions, health.Summaries };
+            var saved = !snapshot.Activity.Connected || feeds.Any(f => f.ErrorCode is not null || f.SucceededAt is null || DateTimeOffset.UtcNow - f.SucceededAt.Value > TimeSpan.FromMinutes(2));
             ActivityDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(
-                !snapshot.Activity.Connected || attention > 0 ? "#BD8540" : working > 0 || claimed > 0 || arriving > 0 ? "#4C8069" : "#809489"));
-            SyncText.Text = stale ? "Last observation" : snapshot.Activity.Connected ? "Live" : "Records offline";
+                saved || stale || attention > 0 ? "#BD8540" : working > 0 || claimed > 0 || arriving > 0 ? "#4C8069" : "#809489"));
+            var lastScan = collected.ObservedAt.ToLocalTime().ToString("h:mm:ss tt");
+            SyncText.Text = (stale ? $"Local scan paused · {lastScan}" : "Local scan live")
+                + (saved ? " · Saved records" : " · Records synced");
+            static string Last(FeedHealth? feed) => feed?.SucceededAt?.ToLocalTime().ToString("MMM d, h:mm:ss tt") ?? "No successful refresh";
             SyncText.ToolTip = $"Local activity every 2 seconds; errands every {ErrandReader.RefreshIntervalSeconds} seconds.\n"
                 + $"Cloud records every {ErrandReader.RefreshIntervalSeconds} seconds. Local scan: {snapshot.ScanMilliseconds:F0} ms · Last record sync: {syncMilliseconds:F0} ms\n"
-                + (snapshot.Activity.SyncedAt is { } at ? "Last record sync: " + at.ToLocalTime().ToString("h:mm:ss tt") : "No completed record sync yet.");
+                + $"Local scan at {lastScan}\nErrands: {Last(health?.Errands)}\nSession history: {Last(health?.Sessions)}\nSummaries: {Last(health?.Summaries)}";
             await SendSnapshot();
+            if (diagnosticsPath is not null && lenovoReady && LenovoView.CoreWebView2 is { } local) {
+                try {
+                    using var modelState = JsonDocument.Parse(await local.ExecuteScriptAsync("window.NowNativeModels?.getDiagnostics() ?? null"));
+                    localModelDiagnostics = modelState.RootElement.Clone();
+                } catch { localModelDiagnostics = null; }
+            }
             WriteDiagnostics();
         } catch (Exception ex) {
-            SyncText.Text = "Activity unavailable";
+            SyncText.Text = "Local scan unavailable";
+            SyncText.ToolTip = "Studio will retry automatically.";
             ActivityText.Text = "Now · Activity could not be checked";
             ActivityText.ToolTip = ex.Message;
             if (DateTimeOffset.UtcNow - restartAttempt > TimeSpan.FromSeconds(10)) {
@@ -313,7 +334,20 @@ public partial class MainWindow : Window
     {
         if (lenovoReady && snapshot is not null && !closing)
             LenovoView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "snapshot", data = snapshot }, Json));
+        SendLocalVisibility();
         return Task.CompletedTask;
+    }
+
+    private void SendLocalVisibility()
+    {
+        if (lenovoReady && !closing) LenovoView.CoreWebView2.PostWebMessageAsJson(
+            JsonSerializer.Serialize(new { type = "host-visibility", active = selectedTab == DesktopTab.Now }, Json));
+    }
+
+    private void ModelReply(string requestId, int status, object? data)
+    {
+        if (lenovoReady && !closing) LenovoView.CoreWebView2.PostWebMessageAsJson(
+            JsonSerializer.Serialize(new { type = "model-result", requestId, status, data }, Json));
     }
 
     private async void LenovoMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -324,6 +358,7 @@ public partial class MainWindow : Window
             var message = document.RootElement;
             var action = Activity.Text(message, "action");
             var id = Activity.Text(message, "id");
+            var requestId = Activity.Text(message, "requestId");
             switch (action) {
                 case "ready": await SendSnapshot(); break;
                 case "refresh": await Refresh(force: true); break;
@@ -342,6 +377,18 @@ public partial class MainWindow : Window
                     }
                     break;
                 case "web": SelectLenovo(false); break;
+                case "models-list":
+                    if (requestId.Length is > 0 and <= 64 && requestId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) {
+                        var result = await models.List(CancellationToken.None);
+                        ModelReply(requestId, result.Status, result.Value);
+                    }
+                    break;
+                case "models-read":
+                    if (requestId.Length is > 0 and <= 64 && requestId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) {
+                        var result = await models.Read(id, CancellationToken.None);
+                        ModelReply(requestId, result.Status, result.Value);
+                    }
+                    break;
                 case "files":
                     var filesUrl = NavigationPolicy.FilesUrl(CompanionAccess.Load().PhoneUrl);
                     if (filesUrl is null) throw new InvalidOperationException("Private Files is unavailable. Configure the private phone address first.");
@@ -382,6 +429,7 @@ public partial class MainWindow : Window
     private void SelectTab(DesktopTab tab)
     {
         selectedTab = tab;
+        SendLocalVisibility();
         UpdateSelectedView();
         if (tab == DesktopTab.Companion) _ = EnsureCompanionAsync();
         WriteDiagnostics();
@@ -511,7 +559,7 @@ public partial class MainWindow : Window
                 tab = selectedTab == DesktopTab.Companion ? "companion" : selectedTab == DesktopTab.Now ? "lenovo" : "web",
                 webUrl = WebView.Source?.AbsoluteUri, companionUrl = CompanionView.Source?.AbsoluteUri,
                 webError, lenovoError, companionError, lenovoReady, companionReady,
-                activity = snapshot, observedAt = DateTimeOffset.UtcNow
+                localModel = localModelDiagnostics, activity = snapshot, observedAt = DateTimeOffset.UtcNow
             }, Json));
         } catch { }
     }

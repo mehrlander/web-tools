@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace WebTools.Desktop;
 
 public static class GitIsolation
@@ -14,7 +16,21 @@ public static class GitIsolation
     public static void ClearInheritedEnvironment()
     {
         foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>())
-            if (Redirects.Contains(name) || name.StartsWith("GIT_CONFIG", StringComparison.OrdinalIgnoreCase))
+            if (IsOverride(name))
                 Environment.SetEnvironmentVariable(name, null, EnvironmentVariableTarget.Process);
     }
+
+    // Sanitize a particular child too, even if a caller adds overrides after
+    // startup. Read-only Git children also discard tracing destinations so an
+    // inherited diagnostic path cannot cause an otherwise observational write.
+    public static void ClearInheritedEnvironment(ProcessStartInfo start, bool discardTracing = false)
+    {
+        foreach (var name in start.Environment.Keys.ToArray())
+            if (IsOverride(name) || discardTracing && (name.StartsWith("GIT_TRACE", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("GIT_CURL_VERBOSE", StringComparison.OrdinalIgnoreCase)))
+                start.Environment.Remove(name);
+    }
+
+    private static bool IsOverride(string name) => Redirects.Contains(name)
+        || name.StartsWith("GIT_CONFIG", StringComparison.OrdinalIgnoreCase);
 }
