@@ -19,9 +19,9 @@ propositions.py composes; --text does not apply to it. Its id is its number, or
 an old doc hold's or matter's id. The record is read from web-tools-private's
 main on GitHub (`gh api`), since a checkout can be days old, and where that
 fails from a checkout beside this one, with a line on stderr that gives the
-date of its copy. An open proposition's animal links to its group in the Docs
-view, and its count to its page, which shows the edits; a closed one, which the
-Docs view does not list, links to its page twice.
+date of its copy. The animal links to the proposition's page, which shows its
+reason, its edits and Approve, and the count to its documents in the Docs view;
+a closed one, which the Docs view does not list, links to its page twice.
 
 By default the link text is the glyph, the in-sentence form of
 docs/CONVERSATION.md "Reference is a link"; --text gives the caption form.
@@ -110,7 +110,7 @@ def resolve(kind, ident):
 
 
 REGISTRY = "mehrlander/web-tools-private"
-PROPOSITION_PAGE = "https://mehrlander.github.io/web-tools/pages/matter.html#id={n}"
+PROPOSITION_DOCS = "https://mehrlander.github.io/web-tools/app/?view=docs&group=matter&matter={n}"
 
 
 def run(args, wait, **env):
@@ -177,10 +177,10 @@ def proposition_module():
 
 def cite_proposition(ck, ident, as_json):
     p, note = proposition(ident)
-    page = PROPOSITION_PAGE.format(n=p["n"])
-    url = ck.url("proposition", str(p["n"])) if p.get("status") == "open" else page
+    url = ck.url("proposition", str(p["n"]))
+    documents = PROPOSITION_DOCS.format(n=p["n"]) if p.get("status") == "open" else url
     mark = p.get("animal") or ck.row("proposition")["glyph"]
-    md = proposition_module().caption(p, url, page, mark)
+    md = proposition_module().caption(p, url, documents, mark)
     if note:
         print(f"cite: {note}", file=sys.stderr)
     if not p.get("animal"):
