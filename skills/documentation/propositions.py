@@ -233,13 +233,18 @@ def tags(p):
                             ("cut", net <= -CUT_WORDS), ("bulk", net >= BULK_WORDS)) if on]
 
 
+def plain(name):
+    """A record's name with the characters Markdown reads escaped, outside a
+    code span."""
+    return "".join(x if x.startswith("`") else re.sub(r"([\\*_\[\]<])", r"\\\1", x) for x in re.split(r"(`[^`]*`)", name))
+
+
 def caption(p, url, documents_url, mark):
     """The one Markdown caption for a proposition: its animal (`mark` where it
-    has none) as the link to it, its title in italics, its document count as
+    has none) and its title in italics as the link to it, its document count as
     a link, and its tags."""
-    safe = "".join(x if x.startswith("`") else re.sub(r"([\\*_\[\]<])", r"\\\1", x) for x in re.split(r"(`[^`]*`)", p["title"]))
     count = len({d.get("file") for d in standing_documents(p)})
-    return " ".join([f"[{p.get('animal') or mark}]({url})", f"*{safe}*", f"[📄{count}]({documents_url})", *(f"`{t}`" for t in tags(p))])
+    return " ".join([f"[{p.get('animal') or mark} *{plain(p['title'])}*]({url})", f"[📄{count}]({documents_url})", *(f"`{t}`" for t in tags(p))])
 
 
 def point(ids, old, ns):
