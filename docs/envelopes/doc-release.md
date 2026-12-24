@@ -44,7 +44,8 @@ An entry in a proposition omits the schema's `schema` and `id` fields. `doc-hold
 - **`edits`, `needs`, and `review`:** Follow the structure [`user-call.md`](user-call.md#needs-and-matters) gives these fields. An edit's `needs` names what the edit cannot land without.
 - **`about`:** Optional, one line of at most 200 characters naming what the hold is about. `--about` on `draft` or `hold` sets it. Each commit that `doc-hold.py hold` makes ends with an `About:` trailer that quotes it.
 - **`status` and `closed`:** An active hold has `"status": "held"`. Closing records `"status": "released"` or `"closed"` with `"closed": {"decision", "note", "at"}`.
-- **Several holds on one document:** Doc holds of different propositions can edit one `owner/repo:path` when their edits touch different text. A proposition has at most one doc hold per document with `"status": "held"`. To change a doc hold's wording, draft the document again with all of its edits, and run `doc-hold.py hold --replaces <id>`. The doc hold keeps its id.
+- **Several holds on one document:** Doc holds of different propositions can edit one `owner/repo:path` when their edits change different lines, even in one list or paragraph block. Added lines count as a change to the line they follow. A proposition has at most one doc hold per document with `"status": "held"`. To change a doc hold's wording, draft the document again with all of its edits, and run `doc-hold.py hold --replaces <id>`. The doc hold keeps its id.
+- **After a landing:** `doc-hold.py close <id> released` moves other held edits on the document onto its new text, except edits the owner amended. It moves an edit only when the lines the edit removes and adds stay the same. A move does not raise `draft`. `close` lists the edits it could not move; redraft those with `hold --replaces`. If `close` ran before the landing reached `main`, run `doc-hold.py refit <id>` afterwards.
 
 ## Decisions
 
