@@ -80,8 +80,9 @@ test('firings that ran a check are told from firings with nothing to check', () 
 
 test('the day counts overlapping work once, folds idle passes, and sets a timed-out pass apart', () => {
   const { lines } = parseJournal([
-    line('row', 'a', 1, 2), line('stage', 'scheduled', 0.5, 2.5), line('stage', 'topics', 2.5, 3, 'idle'), line('pass', 'poller', 0.5, 3, 'ok', { count: 1 }),
-    line('pass', 'poller', 3, 5, 'idle', { count: 3 }),
+    line('row', 'a', 1, 2), line('stage', 'scheduled', 0.5, 2.5), line('stage', 'topics', 2.5, 3, 'idle'),
+    ...[[0.5, 1.5], [1.5, 2.5], [2.5, 3]].map(([a, b]) => line('pass', 'poller', a, b, 'ok', { count: 1 })),
+    line('pass', 'poller', 3, 4, 'idle', { count: 3 }),
     line('row', 'b', 20, 21), line('stage', 'scheduled', 20, 30), line('pass', 'poller', 20, 30, 'timeout', { count: 1 }),
   ].join('\n'));
   const [one, two] = days(lines, T, T + 48 * H);
@@ -89,13 +90,19 @@ test('the day counts overlapping work once, folds idle passes, and sets a timed-
   assert.equal(one.working, 3);
   assert.equal(one.inPass, 3.5);
   assert.equal(one.unclear, 3);
-  assert.equal(one.passes, 4);
+  assert.equal(one.passes, 6);
   assert.equal(one.idle, 3);
   assert.equal(two.unclear, 6);
   assert.equal(two.working, 0);
   const text = report({ from: T, to: T + 48 * H, jobs: jobs(lines), days: [one, two], bad: 1 });
-  assert.match(text, /\| \*\*all\*\* \| 2\.0 h, 4% \| 3\.0 h, 6% \| 3\.5 h, 7% \| 9\.0 \| 5 \| 3 \|/);
+  assert.match(text, /\| \*\*all\*\* \| 2\.0 h, 4% \| 3\.0 h, 6% \| 3\.5 h, 7% \| 9\.0 \| 7 \| 3 \|/);
   assert.match(text, /1 journal lines could not be read/);
+});
+
+test('a pass far past its 60-minute limit is the laptop asleep, however it ended', () => {
+  const { lines } = parseJournal([line('stage', 'scheduled', 1, 6), line('pass', 'poller', 1, 6, 'ok', { count: 1 })].join('\n'));
+  const [day] = days(lines, T, T + 24 * H);
+  assert.deepEqual([day.unclear, day.working, day.inPass], [5, 0, 0]);
 });
 
 test('the window reads one file past its end, where work under way at midnight is', () => {

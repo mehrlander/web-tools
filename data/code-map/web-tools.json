@@ -7176,8 +7176,8 @@
    "path": "node/testing/job-times.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 163,
-   "bytes": 9362,
+   "lines": 166,
+   "bytes": 9562,
    "tests": 1,
    "invocation": "npm:job-times"
   },

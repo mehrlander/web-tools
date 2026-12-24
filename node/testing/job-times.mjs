@@ -24,9 +24,11 @@
 //   in jobs     rows and errands
 //   working     those, and the daemon's own stages that did something
 //   in a pass   passes that did something or failed, idle stages included
-// A pass that timed out says when it was given up, not that work was going on:
-// a sleeping laptop reads the same. Its rows and errands count and the rest of
-// it is `unclear`, outside every share. Idle passes in a row are one line with
+// A pass that timed out says when it was given up, not that work was going on.
+// The daemon kills a pass at 60 minutes, so one that lasted past ASLEEP means
+// the laptop was not running its timers, probably because it slept. Either
+// pass's rows and errands count and the rest of it is `unclear`, outside every
+// share. Idle passes in a row are one line with
 // a `count`, so passes are counted by that and not by line.
 
 import { spawnSync } from 'node:child_process';
@@ -40,6 +42,7 @@ const DAY = 86400e3;
 export const CHECK_JOB = /-pr-(checks|verify)$/;
 export const CHECK_CALLS = 3;
 const FAILED = new Set(['failed', 'timeout']);
+const ASLEEP = 65 * 60e3;
 
 export function parseJournal(text) {
   const lines = [], bad = [];
@@ -90,7 +93,7 @@ export function days(lines, from, to) {
   const span = (rs) => union(rs.map(r => [r.a, r.b]));
   const of = (kind) => lines.filter(r => r.kind === kind);
   const inJobs = span([...of('row'), ...of('errand')]);
-  const lost = minus(span(of('pass').filter(r => r.outcome === 'timeout')), inJobs);
+  const lost = minus(span(of('pass').filter(r => r.outcome === 'timeout' || r.b - r.a > ASLEEP)), inJobs);
   const working = union([...inJobs, ...minus(span(of('stage').filter(r => r.outcome !== 'idle')), lost)]);
   const inPass = minus(span(of('pass').filter(r => r.outcome !== 'idle')), lost);
   const out = [];
@@ -118,7 +121,7 @@ export function report({ from, to, jobs, days, bad }) {
     ...(checks.length ? ['## Pull request checks: firings that ran a check, and firings with nothing to check',
       table(['job', 'ran a check', 'median, s', 'longest, s', 'nothing to check', 'median, s', 'failed firings'],
         checks.map(j => [j.job, j.checks.runs, sec(j.checks.ok?.median), sec(j.checks.ok?.max), j.quiet.runs, sec(j.quiet.ok?.median), j.failed]))] : []),
-    '## The day', table(['UTC day', 'in jobs', 'working', 'in a pass', 'unclear, h', 'passes', 'idle passes'],
+    '## The day', table(['UTC day', 'in jobs', 'working', 'in a pass', 'timed out or laptop probably asleep, h', 'passes', 'idle passes'],
       [...days, { day: '**all**', ...total }].map(d => [d.day + (d.hours < 24 ? ' (part)' : ''), ...share(d), d.unclear.toFixed(1), d.passes, d.idle])),
     ...(bad ? [`${bad} journal lines could not be read.`] : [])].join('\n\n') + '\n';
 }
