@@ -15,6 +15,7 @@ import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 import { mapScope, mapSource } from './map-source.mjs';
+import createDOMPurify from 'dompurify';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -25,6 +26,9 @@ const { window, problems } = makeWindow({
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
+// The sheet loads DOMPurify beside marked (kits/md-doc.js sanitizes through it);
+// installed here, since jsdom loads no script and the load would never settle.
+window.DOMPurify = createDOMPurify(window);
 
 const fixture = await mountMap(window, Alpine);
 const { el, data, asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv } = fixture;
