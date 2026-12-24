@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11488034,
-   "gz": 3357052,
+   "raw": 11488049,
+   "gz": 3357056,
    "files": 276,
-   "cached": 11438533,
+   "cached": 11438548,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12726538,
-   "gz": 3749831,
+   "raw": 12726553,
+   "gz": 3749834,
    "files": 317,
-   "cached": 12676287,
+   "cached": 12676302,
    "label": "The whole library's pre-build"
   }
  ],
@@ -5222,16 +5222,16 @@
    "layer": "kit",
    "family": "kits/map-*",
    "lines": 574,
-   "bytes": 40538,
+   "bytes": 40553,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 41598,
-     "gz": 15158
+     "raw": 41613,
+     "gz": 15161
     },
     "lib": {
-     "raw": 41598,
-     "gz": 15158
+     "raw": 41613,
+     "gz": 15161
     }
    },
    "reads": [
@@ -18130,8 +18130,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4979557,
-    "gz": 1542428,
+    "raw": 4979572,
+    "gz": 1542431,
     "files": 122
    }
   },

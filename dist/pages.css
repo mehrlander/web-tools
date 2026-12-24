@@ -15264,7 +15264,7 @@
   .data-lit\:outline-offset-1[data-lit] {
     outline-offset: 1px;
   }
-  .data-lit\:outline-base-content[data-lit] {
+  .data-lit\:outline-\[var\(--color-base-content\)\][data-lit] {
     outline-color: var(--color-base-content);
   }
   .data-ls-stacked\:grid-rows-\[auto_12px_minmax\(0\,1fr\)\][data-ls-stacked] {
