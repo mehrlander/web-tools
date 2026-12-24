@@ -146,9 +146,10 @@ TOP_LEVEL = [
     (r"\btop\.location", "top.location"),
 ]
 
-# The FAB's own code. A frame shows the renderer's FAB, so a change here puts
-# the toss in ?top as a TOP_LEVEL hit does.
-FAB_CODE = ("lib/alpineComponents/fab.js",)
+# The FAB's own code: fab.js and the kits it loads (its FAB_KITS). A frame shows
+# the renderer's FAB, so a change here puts the toss in ?top as a TOP_LEVEL hit
+# does.
+FAB_CODE = re.compile(r"^lib/(?:alpineComponents/fab|kits/fab-[\w-]+)\.js$")
 
 
 class GitFailed(RuntimeError):
@@ -621,7 +622,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
         # design, so a change to the FAB's code shows in neither renderer.
         # The inner page as the tab boots its own FAB at the branch: a second
         # link, since the first still shows the renderer's change.
-        fab = [p for p in b["lib"] if p in FAB_CODE]
+        fab = [p for p in b["lib"] if FAB_CODE.match(p)]
         if fab:
             head, sep, frag = address("page", inner, sha, slug, None, at, query, None, "", "").partition("#")
             d["links"].append({"page": inner, "view": None, "via": "FAB",
@@ -737,7 +738,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
         # to the FAB's own code is invisible in a frame; with ?top the page is
         # the tab and boots its own FAB at the branch (docs/showing-consolidation.md,
         # "Closing the gap to a direct ?use= link").
-        fab = [p for p in b["lib"] if p in FAB_CODE]
+        fab = [p for p in b["lib"] if FAB_CODE.match(p)]
         if fab:
             d["why"].append("The change is the FAB's own code (" + ", ".join(fab) + "), and a framed page "
                             "shows the renderer's FAB, so the toss carries ?top and the page boots its own.")

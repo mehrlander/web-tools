@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { fabSource } from './fab-source.mjs';
 
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -655,7 +656,7 @@ test('the probe is standing equipment: the footer arms it into the panel, and th
 test('the long-press menu is gone: its rows live on the ring, the badge and the Probe view', () => {
   // The rows and the methods are two files apart in review and one tap apart in
   // use: a renamed method leaves a button that looks right and does nothing.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
+  const src = fabSource();
   const app = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
   assert.doesNotMatch(src, /fabMenu|openFabMenu|menuRows|annAim/, 'no menu state, no menu rows, no aims');
   assert.doesNotMatch(app, /get menu\(\)/, 'the app contributes no menu row');

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { fabSource } from './fab-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -648,8 +649,8 @@ test('the address grammar splits three ways, and refuses what is not one', async
 // be deferred until that lands. Read from the file rather than the built
 // bundle, since the bundle is a projection of it.
 test('every component the fab mounts, the fab loads, and the mount waits for it', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  const tpl = src.slice(src.indexOf('template: `'), src.indexOf('\n      `,'));
+  const src = fabSource();
+  const tpl = src;
 
   const mounted = [...new Set([...tpl.matchAll(/x-data="([a-zA-Z][a-zA-Z0-9]*)\(/g)].map(m => m[1]))];
   assert.ok(mounted.length, 'the template mounts at least one component');
@@ -673,7 +674,7 @@ test('every component the fab mounts, the fab loads, and the mount waits for it'
     'pickerReady is set by the load, not declared ready');
   // Keyed to `open`, not to toggle(): the drawer body is built off the flag,
   // so anything that opens the drawer another way must get the picker too.
-  assert.match(src, /\$watch\('open',[\s\S]{0,80}?ensurePicker\(\)/,
+  assert.match(src, /\$watch\('open',[\s\S]{0,120}?ensurePicker\(\)/,
     'and the flag going true is what asks for it');
 });
 

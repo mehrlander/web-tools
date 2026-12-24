@@ -21,11 +21,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { fabSource } from './fab-source.mjs';
 
 // The template is a string in the component file, so the pane-coverage and
 // x-if claims are read from the source rather than from the rendered tree:
 // a pane only renders once its tab is opened, and the claim is about all five.
-const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
+const SRC = fabSource();
 const REPO_SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/repo.js'), 'utf8');
 const AUTH_SRC = readFileSync(path.join(repoRoot, 'lib/gh-auth.js'), 'utf8');
 

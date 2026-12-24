@@ -10,6 +10,7 @@
 // STATE=pinned   the view pinned at a commit, ↓2 behind the line's latest
 // STATE=nopr     a branch with no PR: the standing report under BRANCH VIEW
 // STATE=floor    the floor panel's Branches subject
+import { fabParts } from '../fab-parts.mjs';
 
 const BRANCHES = [
   { name: 'claude/fab-branch-view', date: '2026-12-08T03:40:00Z', ago: '20m',
@@ -46,6 +47,7 @@ const STATE = process.env.STATE || 'card';
 export default async (page) => {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]'),
     null, { timeout: 15000 });
+  await fabParts(page);
 
   if (STATE === 'floor') {
     await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openFloor('branches'));

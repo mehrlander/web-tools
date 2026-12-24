@@ -1,6 +1,6 @@
 // kits/recent-renders.js and the open half of the FAB floor panel's New page
 // (inquiry fab-sidebar-state-y2oe6d, question 10, and PAGES_BODY in
-// lib/alpineComponents/fab.js since 2026-12-08): rows from the activity
+// lib/kits/fab-new.js since 2026-12-08): rows from the activity
 // cache's open PRs, newest push first, pages before documents before data,
 // generated files left out; pages() merging them with merged PRs' pages, one
 // row per page; and a tap that hands the file to the showing rules.

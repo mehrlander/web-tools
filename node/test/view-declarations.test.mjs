@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { fabSource } from './fab-source.mjs';
 
 const root = new URL('../../', import.meta.url);
 const src = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -113,7 +114,7 @@ test('State marks its ages re-read as the default, after the shell has declared 
 });
 
 test('the FAB header keeps no hard-refresh button; the Refresh section holds it', () => {
-  const fab = src('lib/alpineComponents/fab.js');
+  const fab = fabSource();
   assert.ok(!fab.includes('data-title-tip="Hard refresh: reload bypassing the browser cache"'));
   assert.match(fab, /data-fab-refresh[\s\S]*?@click="hardRefresh\(\)" aria-label="Hard refresh"/);
 });

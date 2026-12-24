@@ -160,7 +160,7 @@ const viewsReading = (key) => routes.filter(r => r.reads.includes(key)).map(r =>
 // here: a file of the shell's search reads it.
 const shellRow = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8')).find(r => r.key === 'shell');
 const shellReads = splitList(shellRow?.reads || '').filter(Boolean);
-const SHELL_SEARCH = ['lib/kits/estate-search.js', 'lib/alpineComponents/quick-find.js', 'lib/alpineComponents/fab.js'];
+const SHELL_SEARCH = ['lib/kits/estate-search.js', 'lib/alpineComponents/quick-find.js', 'lib/kits/fab-search.js'];
 
 test('a cache the shell\'s search reads is read by a file of that search', () => {
   for (const k of shellReads) {

@@ -119,7 +119,7 @@ const DERIVED = [
     return hues.flatMap((v) => [`text-[${MIX(v, 85)}]`, `bg-[${MIX(v, 20)}]`,
       `border-[${MIX(v, 30)}]`, `border-[${MIX(v, 70)}]`]);
   }],
-  // lib/alpineComponents/fab.js pageDestClass: another repository's tone, from
+  // lib/kits/fab-links.js pageDestClass: another repository's tone, from
   // its .web-tools.json, as 'text-' + tone + '-700', for any Tailwind palette.
   ['node_modules/tailwindcss/theme.css', (src) =>
     [...src.matchAll(/--color-([a-z]+)-700:/g)].map((x) => `text-${x[1]}-700`)],

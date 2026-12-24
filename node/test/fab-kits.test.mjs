@@ -1,0 +1,288 @@
+// The launcher keeps its parts in files of their own, joined on first use
+// (lib/alpineComponents/fab.js, FAB_KITS; inquiry large-files-split-pdi6ly).
+//
+// fab.js is the launcher at rest, the floor panel's frame and the switching
+// between its tabs. These checks keep it one, and keep the parts reachable:
+//   - every tab and tool of the floor panel is drawn by a file of its own, or
+//     by fab.js while INLINE still names it. INLINE only shrinks: a new tab
+//     gets a file, and a tab that moves out leaves the list.
+//   - every kit registers what the table says, and no name is defined twice.
+//   - a name one file reads or sets is there when it does: its own, fab.js's, that
+//     of a kit it needs, or a door or a rest, which stand in until the kit joins.
+//   - a launcher that starts with no kit loads each through its doors.
+// No line limit applies: the owner declined one on 2026-12-11.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { repoRoot } from '../repo-root.mjs';
+import { FAB_KITS, FLOOR_PARTS, FRAME, KIT_FILES, PART_FILES } from './fab-source.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+
+const acorn = createRequire(import.meta.url)('acorn');
+// Traffic is a component of its own already (traffic-view.js), which fab.js
+// mounts; Console and Peek are kits (console.js, peek.js) given a place here.
+const INLINE = ['traffic', 'console', 'peek'];
+
+const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
+const frame = read(FRAME);
+const keysOf = (name) => [...frame.slice(frame.indexOf('const ' + name + ' = ['), frame.indexOf('\n];', frame.indexOf('const ' + name + ' = ['))).matchAll(/^  \{ key: '([\w-]+)'/gm)].map(m => m[1]);
+
+// ── What each file defines and reads ────────────────────────────────────────
+const walk = (n, f, p) => {
+  if (!n || typeof n !== 'object') return;
+  if (Array.isArray(n)) { for (const x of n) walk(x, f, p); return; }
+  if (n.type) { if (f(n, p) === false) return; p = n; }
+  for (const k in n) if (k !== 'loc' && k !== 'start' && k !== 'end' && k !== 'type') walk(n[k], f, p);
+};
+const nameOf = (p) => p.key?.name ?? p.key?.value;
+// The identifiers a piece of markup's Alpine attributes read, its own loop
+// variables apart.
+const JS = new Set('true false null undefined new typeof instanceof in of if else return let const var function async await try catch finally throw this void delete Math JSON Date Object Array String Number Boolean Map Set Promise Error Event CustomEvent URL URLSearchParams window document location navigator history localStorage sessionStorage console parseInt parseFloat encodeURIComponent decodeURIComponent isNaN Alpine clearTimeout setTimeout requestAnimationFrame matchMedia innerWidth innerHeight e err'.split(' '));
+const markupReads = (html) => {
+  const out = new Set(), bare = html.replace(/<!--[\s\S]*?-->/g, ' ');
+  const loops = new Set([...bare.matchAll(/x-for="\(?\s*([^"]*?)\s*\)?\s+in\s/g)].flatMap(m => m[1].match(/[\w$]+/g) || []));
+  for (const m of bare.matchAll(/(?:x-(?!for|ref|data|cloak|teleport|transition)[a-z:.-]+|x-for|@[a-z][\w.:-]*|:[a-z][\w-]*)="([^"]*)"/g)) {
+    let expr = m[1].replace(/&amp;/g, '&').replace(/&quot;/g, "'").replace(/\$\{[^}]*\}/g, ' ');
+    if (m[0].startsWith('x-for')) expr = expr.replace(/^.*?\sin\s/, '');
+    expr = expr.replace(/\\?'(?:[^'\\]|\\.)*'/g, "''");
+    const local = new Set([...expr.matchAll(/(?:const|let)\s+(\w+)|\(?([\w$]+(?:\s*,\s*[\w$]+)*)\)?\s*=>/g)].flatMap(x => (x[1] || x[2]).match(/[\w$]+/g)));
+    for (const x of expr.matchAll(/(\?\.|\.|\$)?([A-Za-z_][\w$]*)(\s*:(?!:))?/g)) {
+      if (x[1] || JS.has(x[2]) || loops.has(x[2]) || local.has(x[2])) continue;
+      if (x[3] && /[{,]\s*$/.test(expr.slice(0, x.index))) continue;     // an object literal's key
+      out.add(x[2]);
+    }
+  }
+  return out;
+};
+function facts(file, find) {
+  const src = read(file), ast = acorn.parse(src, { ecmaVersion: 'latest' });
+  const obj = find(ast), defs = new Map(), sets = new Set(), reads = new Map(), twice = [];
+  for (const p of obj.properties) {
+    const k = nameOf(p); if (!k) continue;
+    const kind = p.kind === 'init' ? (/Function/.test(p.value.type) ? 'method' : 'data') : p.kind;
+    if (defs.has(k) && !(kind === 'set' && defs.get(k) === 'get')) twice.push(k);
+    if (kind !== 'set') defs.set(k, kind);
+  }
+  const say = (name, at, soft) => { if (!reads.has(name)) reads.set(name, { at, soft }); else if (!soft) reads.get(name).soft = false; };
+  walk(ast, (n, p) => {
+    if (n.type === 'MemberExpression' && n.object.type === 'ThisExpression' && !n.computed) {
+      const name = n.property.name;
+      if (p?.type === 'AssignmentExpression' && p.left === n || p?.type === 'UpdateExpression') { sets.add(name); return; }
+      say(name, n.start, !!p?.optional || name.startsWith('_') && p?.type !== 'CallExpression');
+    }
+    if (n.type === 'TemplateElement' && /<[a-z]/.test(n.value.raw)) { /* read whole, below */ }
+    if (n.type === 'TemplateLiteral') {
+      const text = src.slice(n.start + 1, n.end - 1);
+      if (/(?:x-|@|:)[a-z][\w.:-]*="/.test(text)) for (const name of markupReads(text)) say(name, n.start, false);
+    }
+  });
+  return { file, src, defs, sets, reads, twice };
+}
+const property = (o, k) => o.properties.find(p => nameOf(p) === k);
+const kitFacts = Object.fromEntries(Object.entries(FAB_KITS).map(([key, kit]) => [key, facts('lib/' + kit.path, (ast) => {
+  let out = null;
+  walk(ast, n => {
+    if (n.type !== 'AssignmentExpression' || n.left.type !== 'MemberExpression' || n.left.property.name !== kit.ns) return;
+    const members = property(n.right, 'members'); assert.ok(members, `${kit.path}: window.${kit.ns} has no members()`);
+    out = members.value.body.body.find(s => s.type === 'ReturnStatement').argument;
+  });
+  assert.ok(out, `${kit.path} does not set window.${kit.ns}`);
+  return out;
+})]));
+const core = facts(FRAME, (ast) => { let out = null; walk(ast, n => { if (n.type === 'VariableDeclarator' && n.id.name === 'own' && n.init?.type === 'ObjectExpression') out = n.init; }); return out; });
+const needsOf = (key, out = new Set([key])) => { for (const k of FAB_KITS[key].needs || []) if (!out.has(k)) { out.add(k); needsOf(k, out); } return out; };
+const stubs = new Map(Object.entries(FAB_KITS).flatMap(([key, k]) => [...(k.doors || []), ...(k.rests || [])].map(n => [n, key])));
+
+test('every floor panel tab and tool is drawn by a file of its own, or by fab.js while INLINE names it', () => {
+  const kitOf = new Function('return ' + /const FLOOR_KIT = (\{[^}]*\});/.exec(frame)[1])();
+  const keys = [...keysOf('FLOOR_VIEWS'), ...keysOf('FLOOR_TOOLS'), ...keysOf('FLOOR_LISTS').filter(k => k !== 'prompts')];
+  assert.ok(keys.length > 12, 'FLOOR_VIEWS, FLOOR_TOOLS or FLOOR_LISTS parsed short: ' + keys.join(' '));
+  const drawn = (k) => [FAB_KITS[kitOf[k]] && 'lib/' + FAB_KITS[kitOf[k]].path, FLOOR_PARTS[k] && 'lib/' + FLOOR_PARTS[k].file].filter(Boolean);
+  for (const k of keys) assert.ok(drawn(k).length < 2, k + ' is drawn by two files: ' + drawn(k).join(', '));
+  assert.deepEqual(keys.filter(k => !drawn(k).length && !INLINE.includes(k)), [],
+    'a new tab of the floor panel gets a file of its own: a kit in FAB_KITS and FLOOR_KIT, or a component in FLOOR_PARTS (fab.js)');
+  assert.deepEqual(INLINE.filter(k => !keys.includes(k) || drawn(k).length), [], 'these left fab.js; drop them from INLINE');
+});
+
+test('the table and the files name the same kits', () => {
+  assert.deepEqual(KIT_FILES.slice().sort(), readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^fab-.*\.js$/.test(f)).map(f => 'lib/kits/' + f).sort());
+  for (const [key, kit] of Object.entries(FAB_KITS)) {
+    assert.equal(kit.path, `kits/fab-${key}.js`);
+    for (const n of kit.needs || []) assert.ok(FAB_KITS[n], `${key} needs ${n}, which is no kit`);
+    for (const n of [...(kit.doors || []), ...(kit.rests || [])]) assert.equal(kitFacts[key].defs.get(n), 'method', `${key} offers ${n}, which is no method of ${kit.path}`);
+  }
+});
+
+test('a seat in the markup has a kit that draws it, and each kit\'s seats have a place', () => {
+  const all = [core, ...Object.values(kitFacts)].map(f => f.src).join('\n');
+  const placed = new Set([...all.matchAll(/FAB_SEAT\('(\w+)'/g), ...all.matchAll(/data-fab-seat="(\w+)"/g)].map(m => m[1]));
+  const drawn = Object.values(FAB_KITS).flatMap(kit => { const w = { FabParts: { footBtn: () => '', seat: () => '' } }; new Function('window', read('lib/' + kit.path))(w); return Object.keys(w[kit.ns].seats?.() || {}); });
+  assert.deepEqual(drawn.slice().sort(), [...new Set(drawn)].sort(), 'two kits draw one seat');
+  assert.deepEqual([...placed].sort(), drawn.sort());
+});
+
+// A seat's markup is parsed on its own. A closing tag too many in one shuts the
+// box it was put in, so what follows it in the sidebar is drawn outside.
+test('a seat closes what it opens and nothing else', () => {
+  const doc = makeWindow().window.document;
+  for (const [key, kit] of Object.entries(FAB_KITS)) {
+    const w = { FabParts: { footBtn: () => '', seat: () => '' } }; new Function('window', read('lib/' + kit.path))(w);
+    for (const [name, html] of Object.entries(w[kit.ns].seats?.() || {})) {
+      const t = doc.createElement('template'); t.innerHTML = `<div><div data-in>${html}</div><i></i></div>`;
+      const [box, after] = t.content.firstElementChild.children;
+      assert.ok(box?.matches('[data-in]') && after?.matches('i') && t.content.childElementCount === 1, `${name} in ${kit.path} leaves an element open, or closes one it did not open`);
+    }
+  }
+});
+
+test('no member of the launcher is defined twice', () => {
+  const where = new Map(), bad = [...core.twice.map(k => k + ' twice in fab.js')];
+  for (const [name, f] of [['fab.js', core], ...Object.entries(kitFacts)]) {
+    if (name !== 'fab.js') bad.push(...f.twice.map(k => `${k} twice in ${f.file}`));
+    for (const k of f.defs.keys()) { if (where.has(k) && k !== 'openNotes') bad.push(`${k} in ${where.get(k)} and ${f.file}`); where.set(k, f.file); }
+  }
+  assert.deepEqual(bad, []);
+});
+
+for (const [name, f, reach] of [['fab.js', core, []], ...Object.entries(kitFacts).map(([k, f]) => [k, f, [...needsOf(k)]]),
+]) test(`${name}: every launcher member it reads or sets is there when it does`, () => {
+  const owner = new Map(); for (const [k, kf] of Object.entries(kitFacts)) for (const n of kf.defs.keys()) owner.set(n, k);
+  const bad = [];
+  for (const [n, { soft }] of f.reads) {
+    if (!owner.has(n) || core.defs.has(n) || reach.includes(owner.get(n)) || stubs.has(n) || soft) continue;
+    bad.push(`${n}, of ${owner.get(n)}`);
+  }
+  // A kit brings its members' starting values, so one set before it joins is lost.
+  for (const n of f.sets) if (owner.has(n) && !core.defs.has(n) && !reach.includes(owner.get(n))) bad.push(`${n}, set, of ${owner.get(n)}`);
+  assert.deepEqual(bad, [], `${name} reads members of a kit that may not have joined: give the reader the kit in \`needs\`, or make the name a door or a rest (fab.js, FAB_KITS)`);
+});
+
+test('a name the launcher\'s code reads is one it defines or sets', () => {
+  const all = [core, ...Object.values(kitFacts)];
+  const known = new Set(all.flatMap(f => [...f.defs.keys(), ...f.sets, ...(f.src.match(/Object\.assign\(this, \{[^}]*\}/g) || []).join(' ').match(/\w+(?=:)/g) || []]));
+  const bad = [], ours = /^(?!\$)(_|.*[a-z][A-Z]|[A-Z][A-Z_]{3,}$)/;
+  for (const f of all) for (const n of f.reads.keys()) if (ours.test(n) && !known.has(n) && !stubs.has(n)) bad.push(`${n} in ${f.file}`);
+  assert.deepEqual(bad, []);
+});
+
+for (const f of PART_FILES) test(`${path.basename(f)}: the launcher members it reads come with the kit it needs`, () => {
+  const key = Object.keys(FLOOR_PARTS).find(k => 'lib/' + FLOOR_PARTS[k].file === f), reach = needsOf(FLOOR_PARTS[key].needs);
+  const owner = new Map(); for (const [k, kf] of Object.entries(kitFacts)) for (const n of kf.defs.keys()) owner.set(n, k);
+  const src = read(f), ids = new Set(src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').match(/[A-Za-z_$][\w$]*/g));
+  assert.deepEqual([...ids].filter(n => n.length > 4 && owner.has(n) && !reach.has(owner.get(n)) && !stubs.has(n) && new RegExp(`(this\\.|["'(!\\s])${n.replace(/\$/g, '\\$')}\\(`).test(src)).map(n => `${n}, of ${owner.get(n)}`), []);
+});
+
+// ── A launcher that starts with none of them ────────────────────────────────
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js',
+  'lib/alpineComponents/path-picker.js', FRAME], { kits: false });
+const doc = window.document, asked = [];
+let refuse = () => false;
+window.gh = { load: async (p) => { asked.push(p); await tick(1); if (refuse(p)) throw new Error('404'); if (/^(kits|alpineComponents)\//.test(p)) new window.Function(read('lib/' + p))(); } };
+const forget = () => { for (const k of Object.values(FAB_KITS)) delete window[k.ns]; asked.length = 0; };
+const mount = async () => {
+  forget();
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  doc.body.appendChild(host); Alpine.initTree(host); await tick(3);
+  return { host, d: Alpine.$data(host.firstElementChild), gone: () => { host.remove(); return tick(2); } };
+};
+const kitsAsked = () => asked.filter(p => p.startsWith('kits/fab-'));
+
+test('at rest it asks for no kit, and holds none of their markup', async () => {
+  const { host, d, gone } = await mount();
+  try {
+    assert.deepEqual(kitsAsked(), []);
+    assert.deepEqual(Object.keys(d.kitIn), []);
+    assert.equal(host.querySelector('[data-fab-radial], [data-fab-notes], [data-fab-dock], [data-fab-pad]'), null);
+    d.closeRadial(); d.noteViewportFit(); d.close();
+    assert.deepEqual(kitsAsked(), [], 'a rest asks for nothing');
+  } finally { await gone(); }
+});
+
+test('the sidebar opens on the tap, says it is loading, and is drawn when its files are in', async () => {
+  const { host, d, gone } = await mount();
+  try {
+    d.openDrawer(); await tick(1);
+    assert.equal(d.open, true, 'open before any file is in');
+    assert.match(host.querySelector('[data-fab-drawer-wait]').textContent, /Loading/);
+    await until(() => host.querySelector('[data-fab-dock]'), 'the sidebar\'s body');
+    await until(() => host.querySelector('[data-fab-drawer-wait]').style.display === 'none', 'the waiting line to go');
+    assert.ok(host.querySelector('[data-render-version]'), 'the Render tab\'s head has its seat');
+    assert.equal(d.kitIn.text, undefined, 'the Text tab\'s file waits for the tab');
+    d.setTab('text');
+    await until(() => d.kitIn.text && d.textScanned !== undefined, 'the Text tab');
+  } finally { d.close(); await gone(); }
+});
+
+test('a door makes the call it was given once its kit has joined, and at once from then on', async () => {
+  const { host, d, gone } = await mount();
+  try {
+    const p = d.openRadial();
+    assert.equal(typeof p?.then, 'function');
+    await p;
+    assert.equal(d.radial, true);
+    await until(() => host.querySelector('[data-fab-radial-item="floor"]'), 'the ring\'s circles');
+    d.closeRadial();
+    assert.equal(d.radial, false, 'the rest gave way to the kit\'s own method');
+    assert.equal(d.openRadial(), undefined);
+    assert.equal(d.radial, true);
+    assert.equal(asked.filter(x => x === 'kits/fab-ring.js').length, 1, 'read once');
+  } finally { d.closeRadial(); await gone(); }
+});
+
+test('a note asked for on a phone never opens the sidebar on the way to the form', async () => {
+  const { d, gone } = await mount();
+  try {
+    d._narrow = () => true;
+    window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { tab: 'about', note: true } }));
+    assert.equal(d.open, false, 'closed before the notes\' file is in');
+    await until(() => d.bottom === 'notes');
+    assert.equal(d.open, false); assert.equal(d.opened, false, 'and never built');
+  } finally { await gone(); }
+});
+
+test('each floor panel tab a kit draws is drawn when it is opened', async () => {
+  const { host, d, gone } = await mount();
+  try {
+    for (const [tab, mark] of [['branches', '[data-fab-floor-older]'], ['new', '[data-fab-pages-list]'], ['search', '[x-ref="floorSearchInput"]'], ['stage', '[data-fab-stage-bar], [data-fab-stage-away]']]) {
+      d.openFloor(tab);
+      await until(() => host.querySelector(`[data-fab-floor-page="${tab}"]`)?.querySelector(mark), tab + '\'s markup');
+    }
+    d.openNotes();
+    await until(() => host.querySelector('[data-fab-note-form]'), 'the note form');
+  } finally { d.closeFloor(); await gone(); }
+});
+
+test('a file that would not load leaves a line that says so, and the next opening asks again', async () => {
+  const { host, d, gone } = await mount();
+  try {
+    refuse = p => p === 'kits/fab-search.js';
+    d.openFloor('search');
+    await until(() => d.kitError.search, 'the error');
+    assert.match(host.querySelector('[data-fab-floor-page="search"] [data-fab-floor-part-loading]').textContent, /could not be loaded/);
+    refuse = () => false;
+    d.openFloor('new'); await tick(2); d.openFloor('search');
+    await until(() => d.kitIn.search, 'the second ask');
+  } finally { refuse = () => false; d.closeFloor(); await gone(); }
+});
+
+test('a kit that joins after the view moved under the open sidebar is told what moved', async () => {
+  const { d, gone } = await mount();
+  try {
+    d._kitsTell('subjectChanged', { repo: true, ref: false, path: false });   // closed: opening it reads the view it is on
+    d.open = true;
+    d._kitsTell('subjectChanged', { repo: false, ref: true, path: false });
+    d._kitsTell('subjectChanged', { repo: false, ref: false, path: true });
+    d.open = false;
+    await d._kitLoad('refs');
+    let heard = null; const was = window.FabText?.subjectChanged;
+    await window.gh.load('kits/fab-text.js'); window.FabText.subjectChanged = (m) => { heard = m; };
+    await d._kitLoad('text');
+    assert.deepEqual({ ...heard }, { repo: false, ref: true, path: true });
+    window.FabText.subjectChanged = was;
+  } finally { await gone(); }
+});
