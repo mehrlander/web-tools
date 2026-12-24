@@ -7508,6 +7508,15 @@
    "invocation": "imported"
   },
   {
+   "path": "node/render/fab-surfaces.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 310,
+   "bytes": 31410,
+   "tests": 0,
+   "invocation": "argv"
+  },
+  {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -10438,6 +10447,7 @@
     "node/render/boot-timing.mjs",
     "node/render/cdn.mjs",
     "node/render/chromium.mjs",
+    "node/render/fab-surfaces.mjs",
     "node/render/hops.mjs",
     "node/render/hover-latency.mjs",
     "node/render/live-budget.mjs",
@@ -16324,6 +16334,21 @@
   {
    "from": "node/render/boot/capture.mjs",
    "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/fab-surfaces.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/fab-surfaces.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/fab-surfaces.mjs",
+   "to": "node/repo-root.mjs",
    "kind": "calls"
   },
   {
