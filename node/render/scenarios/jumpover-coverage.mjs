@@ -44,12 +44,12 @@ export default async (page) => {
   }
 
   // The Recent list is a per-repo panel, so open a repo first; the sandbox's
-  // contents-API shim serves this repo from the working tree. goSearch leaves
-  // the estate context, which is what un-hides the sidebar's per-repo panels
+  // contents-API shim serves this repo from the working tree. The Files view
+  // leaves the estate context, which is what un-hides the sidebar's per-repo panels
   // (estateCtx gates them).
   await page.evaluate(async () => {
     await window.__app.ensureBrowser('mehrlander/web-tools', '');
-    window.__app.goSearch();
+    window.__app.goFiles();
   });
   await page.waitForTimeout(1500);
 

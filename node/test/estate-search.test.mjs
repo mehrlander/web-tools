@@ -449,8 +449,8 @@ test('sessions: joined Activity matches apply only to the requested call and kno
   assert.equal(included.hits[0].onDiscussion, false);
   assert.equal(included.hits[0].matchNote, 'Activity details match');
   assert.equal((await ES.sessions(args)).hits.length, 0, 'the included match never enters the ordinary cache');
-  assert.deepEqual(READ_CALLS, ['state/sessions.json', 'state/session-topics.json', 'state/sessions-index/2026-08.json'],
-    'all three calls share the row, rollup and shard reads, with no full-record fetch');
+  assert.deepEqual(READ_CALLS, ['state/sessions.json', 'state/session-topics.json', 'state/search-reach.json', 'state/sessions-index/2026-08.json'],
+    'all three calls share the row, rollup, reach and shard reads, with no full-record fetch');
 });
 
 test('sessions: the rollup joins summaries, reaches sessions the cache dropped, and says where each matched', async () => {
@@ -488,10 +488,46 @@ test('sessions: the rollup joins summaries, reaches sessions the cache dropped, 
   same(all.hits.find(h => h.id === 'dddd4444').where.map(w => w.in), ['said']);
   same([all.from, all.older], ['2026-06', true]);
 
+  // `recent: n` reads only the newest n of the cached rows' months.
+  ES.reset(); READ_CALLS = [];
+  FILES['state/sessions.json'].rows.push({ id: 'eeee5555', day: '2026-07-20', ask: 'July work' });
+  FILES['state/sessions-index/2026-07.json'] = X.buildShard({ eeee5555: X.tokens('viridian in july') });
+  const narrow = await ES.sessions({ ...args, recent: 1 });
+  assert.ok(!READ_CALLS.includes('state/sessions-index/2026-07.json'), 'the second-newest month is not read');
+  same([narrow.from, narrow.months], ['2026-08', 1]);
+  const wide = await ES.sessions(args);
+  same(wide.hits.map(h => h.id).includes('eeee5555'), true, 'without `recent`, every cached month is read');
+  FILES['state/sessions.json'].rows.pop(); delete FILES['state/sessions-index/2026-07.json'];
+
   ES.reset(); READ_CALLS = [];
   const plain = await ES.sessions({ ...args, summaries: false });
   same(plain.hits.map(h => h.id), ['aaaa1111'], 'without the rollup, only the cached rows answer');
   assert.ok(!READ_CALLS.includes('state/session-topics.json'), 'a consumer with joined rows of its own declines the read');
+});
+
+test('sessions: with a reach summary, "recent" means the newest month of talk, not of starts', async () => {
+  // A standing session began in July and talked in August; no row began in
+  // August. Filed by turn month, August holds that talk, and the summary
+  // names August, so the newest-month default reads it.
+  ES.reset(); READ_CALLS = [];
+  const X = window.SessionIndex;
+  const july = X.buildShard({ aaaa1111: X.tokens('opening words') }, { aaaa1111: [1, 0, 2] });
+  const aug = X.buildShard({ aaaa1111: X.tokens('a tangerine decision') }, { aaaa1111: [1, 1, 3] });
+  FILES = {
+    'state/sessions.json': { rows: [{ id: 'aaaa1111', day: '2026-07-30', title: 'Standing work' }] },
+    'state/sessions-index/2026-07.json': july,
+    'state/sessions-index/2026-08.json': aug,
+    'state/search-reach.json': X.buildReach(null, { sessions: { months: {
+      '2026-07': X.reachMonth(july, 1000), '2026-08': X.reachMonth(aug, 2000) } } }, '2026-08-05T00:00:00Z'),
+  };
+  const same = (got, want, note) => assert.deepEqual(JSON.parse(JSON.stringify(got)), want, note);
+  const res = await ES.sessions({ q: 'tangerine', registry: REGISTRY, token: 'tkn', recent: 1 });
+  same(res.hits.map(h => h.id), ['aaaa1111'], 'the August talk is found');
+  same([res.from, res.fromAll, res.read], ['2026-08', '2026-07', ['2026-08']]);
+  same(res.bytes, { '2026-08': 2000, '2026-07': 1000 }, 'the cost of every month is stated');
+  assert.ok(!READ_CALLS.includes('state/sessions-index/2026-07.json'), 'July is not read');
+  const all = await ES.sessions({ q: 'tangerine', registry: REGISTRY, token: 'tkn' });
+  same(all.read, ['2026-08', '2026-07'], 'the default spans the cached rows from their oldest start on');
 });
 
 test('clip: one line of context around the first case-insensitive hit', () => {
@@ -570,6 +606,39 @@ test('sessions: the capped source path supplies the date while topics only enric
   assert.equal(result.hits[0].day, '2026-10-01');
   assert.equal(result.hits[0].path, S.pathOf({ id, day: '2026-10-01' }));
   assert.equal(result.hits[0].title, 'Known topic name');
+});
+
+test('sessions: an archived hit is placed from the archive tree, read once and only when needed', async () => {
+  const S = window.RepoSessionsCache, X = window.SessionIndex;
+  const live = 'a'.repeat(8), gone = 'b'.repeat(16), twin = 'cccccccc';
+  const files = (registry) => { FILES = {
+    'state/sessions.json': { rows: [{ id: live, day: '2026-10-02' }], capped: {} },
+    'state/sessions-index/2026-10.json': X.buildShard({ [live]: X.tokens('livingword'), [gone]: X.tokens('archivedword'),
+      [twin]: X.tokens('archivedword') }),
+  }; ES.reset(); return { registry, token: 'tkn', summaries: false }; };
+  const place = (path, sha) => [path, { sha: sha.repeat(40) }];
+  let fail = true, reads = 0;
+  window.SessionRecord = { STORE: REGISTRY, archived: async () => {
+    reads++;
+    if (fail) throw new Error('404');
+    // Two records share the third id, so it names neither.
+    return new Map([place(S.pathOf({ id: gone, day: '2026-10-01' }), 'd'),
+                    place(S.pathOf({ id: twin, day: '2026-10-03' }), 'e'), place(S.pathOf({ id: twin, day: '2026-10-05' }), 'f')]);
+  } };
+  try {
+    let o = files(REGISTRY);
+    assert.equal((await ES.sessions({ ...o, q: 'livingword' })).total, 1);
+    assert.equal(reads, 0, 'a hit the cache places costs no archive read');
+    assert.equal((await ES.sessions({ ...o, q: 'archivedword' })).total, 0, 'an unreadable archive fails no search');
+    fail = false; o = files(REGISTRY);
+    const res = await ES.sessions({ ...o, q: 'archivedword' });
+    assert.deepEqual(JSON.parse(JSON.stringify(res.lightRows)),
+      [{ id: gone, day: '2026-10-01', path: S.pathOf({ id: gone, day: '2026-10-01' }), sha: 'd'.repeat(40), light: true }]);
+    assert.deepEqual([...res.hits.map(h => h.id)], [gone]);
+    assert.equal(res.searched, 3, 'every indexed session was searched');
+    await ES.sessions({ ...o, q: 'archivedword' });
+    assert.equal(reads, 2, 'the tree is read once');
+  } finally { delete window.SessionRecord; }
 });
 
 // ── The chats lane ──────────────────────────────────────────────────────────
@@ -734,9 +803,72 @@ test('contents: the manifest names each repo\'s shards, hits carry their repo, a
   assert.equal(ES.stats().contentShards, 2);
 });
 
+test('contents: each hit says its kind, a kind filter reads only its group\'s shards, and the coverage comes back', async () => {
+  const CI = window.ContentIndex, X = window.SessionIndex;
+  const shard = (docs) => CI.buildShard(Object.fromEntries(Object.entries(docs).map(([p, t]) => [p, { blob: 'b', terms: X.tokens(t) }])));
+  ES.reset();
+  FILES = {
+    [CI.MANIFEST]: { coverage: { statement: 'Searches the words in Markdown and CSV files.' }, repos: {
+      'me/tools': { sha: 's1', rules: CI.RULES, docs: 3, pending: 0, kinds: { md: 1, html: 1, csv: 1 }, shards: [
+        'state/content-index/me.tools.prose.0.json', 'state/content-index/me.tools.code.0.json', 'state/content-index/me.tools.data.0.json'] },
+    } },
+    'state/content-index/me.tools.prose.0.json': shard({ 'notes.md': 'allotment note' }),
+    'state/content-index/me.tools.code.0.json': shard({ 'pages/fund.html': 'allotment page' }),
+    'state/content-index/me.tools.data.0.json': shard({ 'data/a.csv': 'allotment,600' }),
+  };
+  READ_CALLS = [];
+  const md = await ES.contents({ q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn', kinds: ['md'] });
+  assert.deepEqual([...md.hits.map(h => h.path + ':' + h.kind)], ['notes.md:md']);
+  assert.deepEqual(READ_CALLS.filter(p => p.includes('content-index/')), ['state/content-index/me.tools.prose.0.json'],
+    'a Markdown question reads the prose shards alone');
+  assert.equal(md.coverage.statement, 'Searches the words in Markdown and CSV files.');
+  const all = await ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn' });
+  assert.deepEqual([...all.hits.map(h => h.path + ':' + h.kind)], ['data/a.csv:csv', 'notes.md:md', 'pages/fund.html:html']);
+  const data = await ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn', kinds: ['csv'] });
+  assert.deepEqual([...data.hits.map(h => h.path)], ['data/a.csv'], 'files() passes the filter through');
+  FILES = {};
+});
+
 test('contents: no manifest yet is "not indexed", not an empty answer', async () => {
   ES.reset();
   FILES = {};
   const res = await ES.contents({ q: 'x', repos: ['me/tools'], registry: REGISTRY, token: 'tkn' });
   assert.equal(res.indexed, false); assert.deepEqual([...res.missing], ['me/tools']); assert.equal(res.hits.length, 0);
+});
+
+// files(): the lane of the floor panel's Search, Files group.
+test('files: every repo at its default branch reads the index; a single repo reads its tree', async () => {
+  ES.reset();
+  FILES['state/files.json'] = { repos: {
+    'me/wt': { sha: '1', dirs: { 'docs': ['plan.md'] } },
+    'me/other': { sha: '2', dirs: { '': ['plan.txt'] } },
+  } };
+  TREES = { 'me/wt@HEAD': ['docs/plan.md', 'docs/live-plan.md'] };
+  TREE_CALLS = [];
+  const wide = await ES.files({ q: 'plan', repos: ['me/wt', 'me/other'], registry: REGISTRY, token: 'tkn' });
+  assert.equal(wide.hits.map(h => h.repo + ':' + h.path).join(' '), 'me/other:plan.txt me/wt:docs/plan.md');
+  assert.equal(TREE_CALLS.length, 0, 'the index answers the estate-wide question');
+  assert.equal(wide.note, '');
+  const all = await ES.files({ q: 'plan', repos: null, registry: REGISTRY, token: 'tkn' });
+  assert.equal(all.total, 2, 'repos: null asks over every repo the index holds');
+  const one = await ES.files({ q: 'plan', repo: 'me/wt', repos: ['me/wt', 'me/other'], registry: REGISTRY, token: 'tkn' });
+  assert.equal(one.hits.map(h => h.path).join(' '), 'docs/live-plan.md docs/plan.md');
+  assert.ok(TREE_CALLS.length > 0, 'a chosen repo is a live tree read');
+  delete FILES['state/files.json'];
+});
+
+test('files: contents says what the index could not cover, and repos: null reads the manifest\'s list', async () => {
+  const CI = window.ContentIndex, X = window.SessionIndex;
+  const shard = (docs) => CI.buildShard(Object.fromEntries(Object.entries(docs).map(([p, t]) => [p, { blob: 'b', terms: X.tokens(t) }])));
+  ES.reset();
+  FILES = {
+    [CI.MANIFEST]: { repos: { 'me/tools': { sha: 's1', docs: 1, pending: 0, shards: ['state/content-index/me.tools.0.json'] } } },
+    'state/content-index/me.tools.0.json': shard({ 'notes.md': 'allotment note' }),
+  };
+  const all = await ES.files({ mode: 'contents', q: 'allotment', repos: null, registry: REGISTRY, token: 'tkn' });
+  assert.equal(all.hits.map(h => h.repo + ':' + h.path).join(' '), 'me/tools:notes.md');
+  assert.equal(all.note, '');
+  const gap = await ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools', 'me/absent'], registry: REGISTRY, token: 'tkn' });
+  assert.equal(gap.note, 'Not indexed yet: absent.');
+  FILES = {};
 });

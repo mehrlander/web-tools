@@ -1,7 +1,8 @@
 {
   "permissions": {
     "deny": [
-      "AskUserQuestion"
+      "AskUserQuestion",
+      "WrapUp"
     ]
   }
 }

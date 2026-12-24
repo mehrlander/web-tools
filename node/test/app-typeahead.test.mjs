@@ -126,6 +126,23 @@ test('Ctrl or Cmd+F opens the view\'s filter, and a second press is the browser\
   assert.equal(other.type('f', { ctrlKey: true, shiftKey: true }), false);
 });
 
+test('Alt+H opens route history in Traffic unless a modal dialog is open', () => {
+  const h = wired({ box: fakeBox() });
+  let routed = 0;
+  h.shell.goRoutes = () => { routed++; };
+  assert.equal(h.type('h', { altKey: true }), true, 'Alt+H is handled');
+  assert.equal(routed, 1);
+  assert.equal(h.type('H', { altKey: true }), true, 'Alt+H case-insensitive');
+  assert.equal(routed, 2);
+  assert.equal(h.type('h', { altKey: true, ctrlKey: true }), false, 'Ctrl+Alt+H is ignored');
+  assert.equal(routed, 2);
+  const modal = wired({ box: fakeBox(), dialogOpen: true });
+  let modalRouted = 0;
+  modal.shell.goRoutes = () => { modalRouted++; };
+  assert.equal(modal.type('h', { altKey: true }), false, 'left alone over an open dialog');
+  assert.equal(modalRouted, 0);
+});
+
 test('Ctrl+F over a deck goes to the deck find, not to a view box behind it', () => {
   const own = fakeBox();
   const h = wired({ box: fakeBox(), viewBoxes: [own], deck: 1 });
@@ -236,7 +253,6 @@ test('the id the router names is the id the finder carries', () => {
 // down; it is NOT the overlay case, where both boxes are laid out at once.
 const DECLARED = [
   ['app/index.html', 'the Pages filter and the project Docs path filter', 2],
-  ['lib/alpineComponents/search-view.js', 'the Files view query', 1],
   ['lib/alpineComponents/estate.js', "the Activity query, one box above the pane pills", 1],
   // Overview, Distribution, Docs Inventory, Skills, Agents and Peeves are
   // sibling mapTab sections. x-show leaves only the selected section with client
@@ -251,10 +267,13 @@ const DECLARED = [
   // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
   // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 16],
+  // 16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.
+  ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
+  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names, Comments and Diagrams searches", 17],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
+  ['lib/alpineComponents/research.js', "the Research pane's entry filter", 1],
   // 2026-12-02: the Sessions program's session search. Only that program's
   // page draws it, and a program page is one view, so it is never laid out
   // beside another view's box.

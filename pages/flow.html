@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flow</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
   flow.html — a process as a map and a strip of steps: who does each step, the
@@ -16,11 +17,16 @@
   change container, swiped between before, the change, and after.
 
     flow/1  { schema, title, repo?,
+              source?:  { path, section? }               the file the flow was written from, linked beside the title
+              gloss?,                                    a note on the flow as a whole, such as how it was made and
+                                                         what it leaves out; behind the book mark beside the title
               actors:   [{ id, label, icon }]           the map's columns, in order
               variants: [{ id, label }]?                 at most two: the versions compared
               steps:    [{ id, actor, label,
                            gloss,     what the step does, in a sentence; where the versions
                                       differ, a list of { v, gloss }, one per variant
+                           more?,     the rest of the step's words, a line each, a bullet
+                                      as `- words`; drawn under the sentence
                            change?:   { gloss }, what the change to this step does, in a
                                       sentence for a reader new to it; on a step one version
                                       lacks or whose sentence differs, and on such an exit.
@@ -40,12 +46,13 @@
   swipe never cycles, while every loop stays on the map and one tap away. An
   exit taken is a history entry, so Back returns along the path.
 
-  Addresses, as pages/stepwise.html reads them: #gh=owner/repo[@ref]:path
-  (read with the stored GitHub token), #gz=<gzipped base64url JSON>
+  Addresses, as pages/stepwise.html reads them: #src=owner/repo[@ref]:path
+  (#gh= still read; with the stored GitHub token), #gz=<gzipped base64url JSON>
   (kits/gz-payload.js), and with neither, pages/demos/flow-critic-review.json.
   &step=<id> opens at a step and follows the reader; &v=<variant> shows one
   version, and without it a two-version flow shows both. &o=v lays the lanes
-  down as columns; without it they run across as rows, the steps left to right.
+  down as columns and &o=h across as rows, the steps left to right; without
+  either they run across, and down on a screen under 40rem.
 
   Each step is one slide of a swipeDeck.core track (kits/swipe-deck.js); the
   map, the arrows, the keys and the dots drive the same track. The map sits
@@ -121,10 +128,15 @@ document.addEventListener('alpine:init', () => {
 
   Alpine.data('flow', () => ({
     LANE_BG: 'color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100))',
-    o: 'h',   // lanes across (h, the default) or down (v)
+    o: 'h',   // lanes across (h) or down (v); the default is h, and v on a narrow screen (init)
+    oDefault: 'h', narrow: false,
     heading: null,   // the slide a smooth move is on its way to
     F: null, err: '', v: '', cur: 0, deck: null, passes: 0, repo: 'mehrlander/web-tools', ref: 'main', svg: '', mapH: 0,
 
+    // The file the flow was written from (source), opened from the header.
+    get sourceHref() { const p = this.F?.source?.path; return p ? window.RepoAddress.github.blob(this.repo, this.ref, p) : ''; },
+    get sourcePeek() { const p = this.F?.source?.path; return p ? this.addr({ path: p }) || '' : ''; },
+    get sourceTip() { const x = this.F?.source; return x?.path ? 'Written from ' + x.path + (x.section ? ', ' + x.section : '') : ''; },
     get variants() { return this.F?.variants || []; },
     get both() { return this.variants.length > 1 && !this.v; },
     // Compare: the two versions as two maps, one above the other, on shared
@@ -215,7 +227,13 @@ document.addEventListener('alpine:init', () => {
       document.title = this.F.title || 'Flow';
       const v = param('v');
       this.v = this.variants.some(x => x.id === v) || (v === 'compare' && this.variants.length > 1) ? v : (this.variants.length === 1 ? this.variants[0].id : '');
-      this.o = param('o') === 'v' ? 'v' : 'h';
+      // On a screen under 40rem the lanes run down unless the address says
+      // otherwise: steps stack in the screen's width, and the map takes the
+      // height its steps need, up to 60% of the space (main's rows), so a
+      // short process shows whole with no sideways scroll.
+      this.narrow = !!window.matchMedia?.('(max-width: 40rem)').matches;
+      this.oDefault = this.narrow ? 'v' : 'h';
+      this.o = ['v', 'h'].includes(param('o')) ? param('o') : this.oDefault;
       if (this.cmp) { this._o = this.o; this.o = 'h'; }
       this.cur = this.indexOf(param('step'));
       this.$nextTick(() => this.build());
@@ -261,19 +279,19 @@ document.addEventListener('alpine:init', () => {
     },
 
     async read() {
-      const gz = param('gz'), spec = param('gh');
+      const gz = param('gz'), spec = param('src') || param('gh');
       let F;
       if (gz) F = await window.GzPayload.decodeJson(gz);
       else if (spec) {
         const a = window.RepoAddress.parse(spec);
-        if (!a) throw new Error('#gh= reads owner/repo[@ref]:path, and this is not one: ' + spec);
+        if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);
         this.repo = a.repo;
         if (a.ref) this.ref = a.ref;
         try { F = JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
         catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
       } else {
         const r = await fetch('demos/flow-critic-review.json');
-        if (!r.ok) throw new Error('No payload. Address one with #gh=owner/repo@ref:path or #gz=…');
+        if (!r.ok) throw new Error('No payload. Address one with #src=owner/repo@ref:path or #gz=…');
         F = await r.json();
       }
       if (F?.schema !== 'flow/1') throw new Error('Not a flow payload (schema: ' + (F?.schema ?? 'none') + ')');
@@ -317,7 +335,7 @@ document.addEventListener('alpine:init', () => {
       const L = this.F.actors.length;
       return this.o === 'h'
         ? `grid-template-columns: 5.5rem repeat(${this.n}, max-content); grid-template-rows: repeat(${this.cmp ? 2 * (L + 1) : L}, auto); margin-bottom: ${this.gutter ? this.gutter * 12 + 8 : 0}px`
-        : `grid-template-columns: repeat(${L}, minmax(5rem, 1fr)); grid-template-rows: 1.25rem; max-width: ${L * 16}rem; margin-right: ${this.gutter ? this.gutter * 12 + 8 : 0}px`;
+        : `grid-template-columns: repeat(${L}, minmax(5rem, 1fr)); grid-template-rows: 1.25rem; max-width: ${L * 16}rem; margin-right: ${this.gutter ? this.gutter * 12 + 12 : 0}px`;
     },
     bandStyle(k, bi = 0) {
       return (this.o === 'h'
@@ -335,11 +353,12 @@ document.addEventListener('alpine:init', () => {
       if (this.cur < 0) this.cur = 0;
       this.$nextTick(() => this.build());
     },
-    // Rewrites only step and v, so a #gz= or #gh= value keeps its own spelling.
+    // Rewrites only step and v, so a #gz=, #src= or #gh= value keeps its own spelling.
     mark(push) {
       const p = location.hash.slice(1).split('&').filter(x => x && !/^(step|v|o)=/.test(x));
       if (this.v && this.variants.length > 1) p.push('v=' + encodeURIComponent(this.v));
-      if (this.o === 'v') p.push('o=v');
+      const o = this.cmp ? (this._o || this.o) : this.o;
+      if (o !== this.oDefault) p.push('o=' + o);
       if (this.step) p.push('step=' + encodeURIComponent(this.step.id));
       try { history[push ? 'pushState' : 'replaceState'](history.state, '', '#' + p.join('&')); } catch (e) {}
     },
@@ -519,13 +538,14 @@ document.addEventListener('alpine:init', () => {
           e.labels.forEach(l => pills.push({ d, first, label: l.label, hue: all.length > 1 ? this.hue(l.vid) : null, stroke: p.stroke }));
         });
       }
-      s += this.bubbles(pills, [...map.querySelectorAll('[data-step]')].map(el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })));
       // The loops' lanes widen the map's margin, and in Compare the space
       // between the maps, which moves the grid: draw again.
       const lane = layers[layers.length - 1].lane, gutters = layers.map(L => L.lane);
       if (lane !== this.gutter || gutters.join() !== this.gutters.join()) { this.gutter = lane; this.gutters = gutters; this.$nextTick(() => this.draw()); }
       const gyEnd = layers[layers.length - 1].gy0;
-      const W = H_ ? Math.max(map.clientWidth, grid.offsetLeft + grid.offsetWidth + 12) : Math.max(map.clientWidth, gx0 + lane * 12);
+      const W = H_ ? Math.max(map.clientWidth, grid.offsetLeft + grid.offsetWidth + 12) : Math.max(map.clientWidth, lane ? gx0 + lane * 12 : 0);
+      // Lanes down, the map is as wide as its pane, so a label keeps inside W.
+      s += this.bubbles(pills, [...map.querySelectorAll('[data-step]')].map(el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })), H_ ? Infinity : W);
       const H = H_ ? Math.max(map.clientHeight, gyEnd + lane * 12) : map.scrollHeight;
       const defs = [...heads].map(([c, id]) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join('');
       this.svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="absolute left-0 top-0 pointer-events-none" aria-hidden="true"><defs>${defs}</defs>${s}</svg>`;
@@ -538,7 +558,7 @@ document.addEventListener('alpine:init', () => {
     // slides along it in 12px steps; it takes the
     // first place that covers no step and no bubble already placed, else the
     // place that covers least, nearest its point.
-    bubbles(pills, nodes) {
+    bubbles(pills, nodes, maxX = Infinity) {
       if (!pills.length) return '';
       if (!this._ruler) {
         const NS = 'http://www.w3.org/2000/svg';
@@ -562,7 +582,7 @@ document.addEventListener('alpine:init', () => {
           const c = this._path.getPointAtLength(dist);
           const slide = Array.from({ length: 24 }, (_, k) => (k >> 1) * 12 + 12).map((v, k) => [k % 2 ? -v : v, 0]);
           for (const [dx, dy] of [[0, 0], [0, -(H + 2)], [0, H + 2], ...slide, [0, -(2 * H + 4)], [0, 2 * H + 4]]) {
-            const r = { x: c.x + dx - W / 2, y: c.y + dy - H / 2, w: W, h: H };
+            const r = { x: Math.max(2, Math.min(c.x + dx - W / 2, maxX - W - 2)), y: c.y + dy - H / 2, w: W, h: H };
             const k = cover(r);
             if (!best || k < best.k) best = { r, k };
             if (!k) break;
@@ -593,13 +613,18 @@ document.addEventListener('alpine:init', () => {
       const close = () => { clearTimeout(fade); wired?.detach?.(); if (panel) panel.parentNode?.removeChild(panel); panel = null; };
       const open = hover => {
         if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
-        panel = h('div', 'absolute left-0 top-full mt-1 z-30 w-80 max-w-[calc(100vw-2rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
+        // Fixed and placed by the kit (PanelTip.place) under the mark, or
+        // over it where there is more room, inside the window.
+        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
         panel._hover = hover;
         panel.append(inline(h('p'), text));
         panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
         panel.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(close, 220); });
         host.append(panel);
-        if (window.PanelTip) wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+        if (window.PanelTip) {
+          window.PanelTip.place(b, panel, { apply: true });
+          wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+        }
       };
       b.addEventListener('click', ev => { ev.stopPropagation(); open(false); });
       b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') open(true); });
@@ -652,6 +677,17 @@ document.addEventListener('alpine:init', () => {
           slot.replaceChildren(c, pill);
         }).catch(() => {});
       } else root.append(inline(h('p'), gloss(this.cmp ? this.cardV() : (this.v || this.variants[0]?.id))));
+
+      // The rest of the step's own words (`more`), a line each: a line that
+      // opens `- ` is a bullet, any other a paragraph.
+      const more = String(s.more || '').split('\n').filter(Boolean);
+      const prose = more.filter(l => !l.startsWith('- ')), bullets = more.filter(l => l.startsWith('- '));
+      prose.forEach(l => root.append(inline(h('p', 'text-base-content/70 break-words'), l)));
+      if (bullets.length) {
+        const ul = h('ul', 'list-disc pl-5 grid gap-1 text-base-content/70');
+        bullets.forEach(l => ul.append(inline(h('li', 'break-words'), l.slice(2))));
+        root.append(ul);
+      }
 
       // The branches the reader can take from here, one row each.
       const exits = (s.exits || []).filter(x => this.active().some(vid => this.inV(x, vid)) && this.vis.some(y => y.id === x.to));
@@ -714,6 +750,9 @@ document.addEventListener('alpine:init', () => {
       <i class="ph ph-flow-arrow text-xl"></i>
       <h1 class="font-semibold text-lg truncate" x-text="F ? F.title : 'Flow'"></h1>
       <span x-show="F" class="flex items-center gap-2 text-sm text-base-content/70 tabular-nums">
+        <span class="inline-flex" data-at="flow-gloss" x-effect="if (F?.gloss && !$el.firstChild) $el.append(bookEl(F.gloss, document.body))"></span>
+        <a x-show="F?.source?.path" :href="sourceHref" :data-peek="sourcePeek" target="_blank" rel="noopener" class="flex items-center text-lg hover:text-primary"
+           :aria-label="sourceTip" :data-title-tip="sourceTip"><i class="ph ph-file-text"></i></a>
 <nav x-show="F && !cmp" aria-label="Lanes" class="join shrink-0">
       <button type="button" class="btn btn-xs join-item" :class="o === 'h' ? 'btn-neutral' : 'btn-ghost'" @click="setO('h')" aria-label="Lanes across"><i class="ph ph-rows text-sm"></i></button>
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>
@@ -740,7 +779,7 @@ document.addEventListener('alpine:init', () => {
   </header>
 
   <main x-ref="main" class="min-h-0 min-w-0 grid grid-cols-[minmax(0,1fr)]"
-        :style="`grid-template-rows: ${mapH ? mapH + 'px' : cmp ? 'minmax(0,3fr)' : 'minmax(0,2fr)'} auto minmax(0,${cmp ? 2 : 3}fr)`">
+        :style="`grid-template-rows: ${mapH ? mapH + 'px' : cmp ? 'minmax(0,3fr)' : narrow && o === 'v' ? 'fit-content(60%)' : 'minmax(0,2fr)'} auto minmax(0,${cmp ? 2 : 3}fr)`">
     <div x-show="err" class="px-4 py-3 text-error" x-text="err"></div>
     <div x-show="!F && !err" class="grid place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
 
@@ -770,7 +809,8 @@ document.addEventListener('alpine:init', () => {
                :class="o === 'h' ? 'left-0 self-stretch -my-1.5 py-1.5 px-1' : 'top-0 self-start h-[2.75rem]'" :style="headStyle(k, bi) + (o === 'h' && k === F.actors.length - 1 && (gutters[bi] ?? gutter) ? `; margin-bottom: -${(gutters[bi] ?? gutter) * 12 + 14}px; padding-bottom: ${(gutters[bi] ?? gutter) * 12 + 20}px` : '')">
             <span class="grid place-items-center size-7 rounded-full bg-base-100 border shadow-sm"
                   :class="step?.actor === a.id ? 'border-primary text-primary ring-2 ring-primary/30' : 'border-base-300'"><i class="ph text-lg" :class="a.icon"></i></span>
-            <span class="text-xs font-semibold leading-tight text-center px-1" :class="step?.actor === a.id ? 'text-primary' : ''" x-text="a.label"></span>
+            <!-- Lanes down, a head is one line high: a longer label is cut with an ellipsis, and the whole label is its tip. -->
+            <span class="text-xs font-semibold leading-tight text-center px-1" :class="(step?.actor === a.id ? 'text-primary ' : '') + (o === 'v' ? 'block w-full min-w-0 truncate' : '')" :data-title-tip="o === 'v' ? a.label : null" x-text="a.label"></span>
           </div>
         </template>
           </div>
@@ -782,7 +822,7 @@ document.addEventListener('alpine:init', () => {
                   :class="nodeClass(i) + (o === 'h' ? ' self-center max-w-[10rem]' : ' max-w-full')" :style="nodeAt(s, i, bi) + nodeStyle(i)">
             <span class="tabular-nums text-xs opacity-60 pt-px" x-text="i + 1"></span>
             <span class="grid">
-              <span :class="status(s).k === 'only' ? status(s).hue.strike : ''" x-text="s.label"></span>
+              <span class="min-w-0 [overflow-wrap:anywhere]" :class="status(s).k === 'only' ? status(s).hue.strike : ''" x-text="s.label"></span>
               <span x-show="files(s).length || (cmp && changedNote(s))" class="flex gap-0.5 mt-0.5">
                 <template x-if="cmp && changedNote(s)">
                   <span class="inline-flex" x-init="$el.append(bookEl(changedNote(s), $el.closest('[data-step]')))"></span>

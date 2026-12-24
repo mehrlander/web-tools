@@ -30,17 +30,19 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - ⌨️ a link that opens the code or text given, with a Copy button;
   - ⚖️ the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
 
-  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply. ✍️ may prefix a link to a [documentation user call](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#documentation) in the app's calls view, `…/app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`.
+  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply.
 
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
 * **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
 
 * **Reference is a link.** Link anything the reader can open:
-  - **In prose sentences,** cite files, commits, branches, pull requests, sessions, chats, inquiries, tasks, and rendered pages with a bare glyph as the link text: after the period for a sentence, before any comma for a clause, separated by spaces with no brackets or semicolons. When a note helps (to distinguish targets or mark *new*, *main*, or *diff*), put it in italics directly after the glyph with no dash.
-  - **Glyphs:** 🏷️ chat, 💬 session, 🎫 inquiry or task, 🌿 branch, 📄 file or line, 🎞️ commit, 🔀 pull request; render links use 🥏 (`toss-render.html`), 🔷 (deployed page), or 📦 (Claude artifact).
-  - **Outside a sentence** (standalone lines, lists, tables), use `[caption](url)`, labeling touched source `[new]`, unchanged `[main]`, and changes `[diff]`. Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>` (omit the session link to the present session; repeat a PR as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip).
+  - **In prose sentences,** cite files, branches, sessions, chats, inquiries, tasks, and rendered pages with a bare glyph as the link text: after the period for a sentence, before any comma for a clause, separated by spaces with no brackets or semicolons. When a note helps (to distinguish targets or mark *new*, *main*, or *diff*), put it in italics directly after the glyph with no dash.
+  - **Glyphs:** 🏷️ chat, 💬 session, 🎫 inquiry or task, 🌿 branch, 📄 file or line; render links use 🥏 (`toss-render.html`), 🔷 (deployed page), or 📦 (Claude artifact).
+  - **Pull requests** keep their name. In a sentence, cite one as `[web-tools#997](…/pull/997)`. On a standalone line, follow that with `[🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`, omitting the session link to the present session. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
+  - **Outside a sentence** (standalone lines, lists, tables), use `[caption](url)`, labeling touched source `[new]`, unchanged `[main]`, and changes `[diff]`.
   - **Named forms** (inside or outside sentences): cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
+  - **Making a link:** Run [`python/cite.py`](https://github.com/mehrlander/web-tools/blob/main/python/cite.py) `<kind> <id>` from a web-tools checkout. [`cite-kinds.csv`](https://github.com/mehrlander/web-tools/blob/main/skills/default/cite-kinds.csv) lists each kind the script covers and holds its URL template.
   - Reserve `file:line` for grep and debugging.
 
 * **Walkthrough.** When a reply changes or shows a page or Markdown document, include one 👁️‍🗨️ look link stepping through each in discussion order (see [look-markers](https://github.com/mehrlander/web-tools/blob/main/skills/look-markers/SKILL.md#where-it-works)).
@@ -70,7 +72,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   🌿 [Open the branch](<branch URL>)
   ```
 
-  When the PR changes a page, save a walkthrough of the change with `python3 python/look-link.py save`, run from a web-tools checkout, and put the id it prints in the Walkthrough line; otherwise omit that line. Merge a PR that changes a page or an app view only when its guide has the Walkthrough line. The [FAB sidebar](https://github.com/mehrlander/web-tools/blob/main/docs/fab.md) lists a page's merged PRs and opens that walkthrough at the PR's merge commit.
+  When the PR changes a page or an app view, save a walkthrough of the change with `python3 python/look-link.py save`, run from a web-tools checkout, and put the id it prints in the Walkthrough line; otherwise omit that line. Merge a PR that changes a page or an app view only when its guide has the Walkthrough line. The [FAB sidebar](https://github.com/mehrlander/web-tools/blob/main/docs/fab.md) lists a page's merged PRs and opens that walkthrough at the PR's merge commit.
 
   List only threads still open on this branch, and omit an empty section. Record work left after the branch merges as a topic status (Topic status, below).
 
@@ -100,4 +102,4 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 * **Subscribe the workstream PR 📬.** Call the `subscribe_pr_activity` tool once, after opening a PR.
 
-  `go:` states intent, not write authority. Schedule no check-in but the one the `check-in` hook asks for. A PR event is news only when it is a failing check on this session's work, a comment or review, a merge (🟣) or close (🔴) not yet reported, or a passing check the user said to wait for (then do the work that was waiting on it). The "status checklist" in the platform prompt refers to the PR on GitHub, not to the closing state.
+  `go:` states intent, not write authority. Schedule no check-in but the one the `idle-prod` hook asks for. A PR event is news only when it is a failing check on this session's work, a comment or review, a merge (🟣) or close (🔴) not yet reported, or a passing check the user said to wait for (then do the work that was waiting on it). The "status checklist" in the platform prompt refers to the PR on GitHub, not to the closing state.

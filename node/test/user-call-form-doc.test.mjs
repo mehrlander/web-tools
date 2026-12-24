@@ -132,8 +132,8 @@ test('in the deck a documentation call shows neither its question nor a recommen
 // documentation call by its edits (2026-11-21), so the brief the session filed
 // waits behind an icon at the end of the document's head, with nothing of it
 // drawn above the edits. It opens as the house
-// panel-tip (html-style rule 10): a tap pins it, with the kit's ✕, and its ↗
-// is the call's file.
+// panel-tip (html-style rule 10): a tap pins it, a second tap, Escape or a
+// press outside closes it, and its ↗ is the call's file.
 test("a documentation call's brief is a panel-tip behind an icon in the document's head", async () => {
   const shown = (el) => { for (let e = el; e && e !== root(); e = e.parentElement) if (e.style.display === 'none') return false; return true; };
   const text = [...root().querySelectorAll('[data-call-card] p')].filter(shown).map((p) => p.textContent).join(' ');
@@ -147,16 +147,16 @@ test("a documentation call's brief is a panel-tip behind an icon in the document
   assert.match(panel.textContent, /brief\s*↗\s*Tidy the doc\./);
   assert.equal(panel.querySelector('[data-doc-brief-source]').getAttribute('href'),
     'https://github.com/me/private/blob/main/user-calls/c0ffee01-doc.json', "the ↗ is the call's file");
-  assert.ok(panel.querySelector('[data-wt-panel-tip-close]'), "pinned, it carries the kit's ✕");
+  assert.equal(panel.querySelector('[data-wt-panel-tip-close]'), null, 'pinned, it draws no ✕');
   assert.equal(icon.getAttribute('aria-expanded'), 'true');
   icon.click();
   await until(() => panel.style.display === 'none');
   assert.equal(panel.style.display, 'none', 'a second tap closes it');
   icon.click();
   await until(() => panel.style.display !== 'none');
-  panel.querySelector('[data-wt-panel-tip-close]').click();
+  panel.ownerDocument.dispatchEvent(new panel.ownerDocument.defaultView.KeyboardEvent('keydown', { key: 'Escape' }));
   await until(() => panel.style.display === 'none');
-  assert.equal(data().briefAt, null, 'the ✕ closes it');
+  assert.equal(data().briefAt, null, 'Escape closes it');
 });
 
 // In the deck and on the call's own page the brief is a line above the

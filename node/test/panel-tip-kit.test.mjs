@@ -2,11 +2,10 @@
 // "Title-tips and panel-tips"), held at the edges that decide whether a reader can get
 // out of one.
 //
-// What is checked here is the dismissal contract, which is the half that was
-// written five times across the estate and written differently each time: the
-// ✕ shows when the panel-tip is pinned AND on any screen with no hover, every way
-// out reaches the same callback, and a press outside is not swallowed. Plus
-// the check that catches a ✕ that is drawn and cannot be pressed.
+// What is checked here is the dismissal contract: there is no close control
+// and no room kept for one, every way out the kit owns (Escape, a press
+// outside, the staleness guards) reaches the same callback, a press outside is
+// not swallowed, and the anchor a caller toggles on is not "outside".
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,54 +43,43 @@ test('the kit registers window.PanelTip beside TitleTip, the other half of one r
   assert.equal(typeof PanelTip.wire, 'function');
 });
 
-test('the ✕ shows when pinned, and on any screen with no hover', () => {
-  // The second half is the one that keeps being missed: a touch synthesizes
-  // the hover that opens a panel-tip and never sends the leave that would close it,
-  // so a hover-opened panel-tip on a phone is pinned in all but name.
+test('there is no close control, pinned or not, with hover or without', () => {
+  // The owner's rule (2026-12-16): no ✕ on a panel-tip, and no empty right
+  // column kept for one. closeHTML stays, empty, so callers still run.
+  for (const has of [true, false]) {
+    setHover(has);
+    assert.equal(PanelTip.closeHTML(false), '');
+    assert.equal(PanelTip.closeHTML(true), '');
+  }
   setHover(true);
-  assert.equal(PanelTip.closeHTML(false), '', 'unpinned, hover available: the panel-tip closes on leaving');
-  assert.match(PanelTip.closeHTML(true), /wt-panel-tip-close/, 'pinned: nothing else closes it');
-  setHover(false);
-  assert.match(PanelTip.closeHTML(false), /wt-panel-tip-close/, 'no hover: there is no leave to wait for');
-  assert.match(PanelTip.closeHTML(true), /wt-panel-tip-close/);
-  setHover(true);
+  assert.equal(PanelTip.CSS, undefined, 'and no stylesheet for one');
+  assert.equal(window.document.getElementById('wt-panel-tip-css'), null);
 });
 
-test('the ✕ is a ghost: no border, no fill', () => {
-  // A bordered button reads as an action the panel-tip offers. This is the rule the
-  // first draft got wrong, so it is held rather than left to taste.
-  assert.match(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*border:0/s);
-  assert.match(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*background:none/s);
-  assert.doesNotMatch(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*border:1px/s);
-});
-
-test('every way out reaches the same callback: the ✕, Escape, and a press outside', () => {
+test('every way out the kit owns reaches the same callback: Escape and a press outside', () => {
   const pop = $('#pop');
   let closed = 0;
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
 
-  pop.innerHTML = PanelTip.closeHTML(true) + '<p>a panel-tip</p>';
-  pop.querySelector('[data-wt-panel-tip-close]').dispatchEvent(
-    new window.Event('click', { bubbles: true }));
-  assert.equal(closed, 1, 'the ✕');
-
   window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  assert.equal(closed, 2, 'Escape');
+  assert.equal(closed, 1, 'Escape');
 
   press($('#under'));
-  assert.equal(closed, 3, 'a press outside');
+  assert.equal(closed, 2, 'a press outside');
 
   press(pop.querySelector('p'));
-  assert.equal(closed, 3, 'a press inside the panel-tip is not a dismissal');
+  assert.equal(closed, 2, 'a press inside the panel-tip is not a dismissal');
+
+  pop.querySelector('p').dispatchEvent(new window.Event('click', { bubbles: true }));
+  assert.equal(closed, 2, 'nor is a click inside it');
 
   w.detach();
   press($('#under'));
-  assert.equal(closed, 3, 'detach removes the document listeners');
+  assert.equal(closed, 2, 'detach removes the document listeners');
 });
 
 test('a press outside is not swallowed, which is why it cannot be the only way out', () => {
-  // What was pressed still acts. That is correct, and it is exactly why a
-  // dense page needs the ✕: every point outside the panel-tip is a control.
+  // What was pressed still acts: dismissing never costs the press.
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => {} });
   const ev = press($('#under'));
@@ -100,8 +88,9 @@ test('a press outside is not swallowed, which is why it cannot be the only way o
 });
 
 test('the control that toggles a panel-tip is not "outside" it', () => {
-  // Without this the press closes the panel-tip and the toggle immediately reopens
-  // it, or the reverse, and which one you get depends on listener order.
+  // A second tap on the anchor is the caller's way out, so the kit must leave
+  // it alone. Without this the press closes the panel-tip and the toggle
+  // immediately reopens it, or the reverse, depending on listener order.
   const pop = $('#pop');
   let closed = 0;
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; }, except: ['#toggle'] });
@@ -112,10 +101,7 @@ test('the control that toggles a panel-tip is not "outside" it', () => {
   w.detach();
 });
 
-test('a ✕ that cannot be pressed is reported, since nothing else would notice', () => {
-  // A shell that is pointer-events:none unless pinned draws a ✕ and lets the
-  // tap through it. It looks right in a screenshot and fails only under a
-  // finger.
+test('wire warns about nothing on a screen with no hover, since it draws nothing to press', () => {
   setHover(false);
   const pop = $('#pop');
   pop.style.pointerEvents = 'none';
@@ -129,8 +115,7 @@ test('a ✕ that cannot be pressed is reported, since nothing else would notice'
     pop.style.pointerEvents = '';
     setHover(true);
   }
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /cannot be pressed/);
+  assert.equal(warnings.length, 0);
 });
 
 // ── The staleness guards ───────────────────────────────────────────────────
@@ -270,3 +255,85 @@ test("stale:'geometry' keeps Escape and the press outside", async () => {
   assert.equal(closed, 2, 'nor is the press outside');
   w.detach();
 });
+
+// ── place: the one placement for a panel-tip anchored to what opened it ──
+// jsdom lays nothing out, so the anchor is passed as a rect and the tip as an
+// object carrying the measurements a browser would report. The viewport is
+// jsdom's 1024 x 768.
+test('place: under the anchor, from its left edge, where the tip fits', () => {
+  const { innerWidth: vw, innerHeight: vh } = window;
+  assert.equal(vw, 1024); assert.equal(vh, 768);
+  const tip = { offsetHeight: 200, scrollHeight: 200, style: {} };
+  const p = PanelTip.place({ left: 600, right: 620, top: 100, bottom: 120 }, tip, { width: 420 });
+  assert.equal(p.above, false);
+  assert.equal(p.top, 124, 'gap 4 under the anchor');
+  assert.equal(p.left, 588, 'from the anchor\'s left edge, clamped to the 16px gutter at the right');
+  assert.equal(p.width, 420);
+  assert.equal(p.maxHeight, 768 - 8 - 124, 'capped to the room under it');
+  assert.match(p.style, /^left:588px;top:124px;width:420px;max-height:636px$/);
+  assert.equal(tip.style.left, undefined, 'nothing written unless apply is asked for');
+});
+
+test('place: a mark at a row\'s right end opens at the mark, not the row\'s left', () => {
+  // The floor panel's Questions tip, measured by the owner: anchored on the
+  // row it opened at the far left. Anchored on the mark, it opens at the mark.
+  const row = { left: 20, right: 1000, top: 600, bottom: 630 };
+  const mark = { left: 900, right: 920, top: 604, bottom: 626 };
+  const tip = { offsetHeight: 300, scrollHeight: 300 };
+  assert.equal(PanelTip.place(row, tip, { width: 300 }).left, 20);
+  const p = PanelTip.place(mark, tip, { width: 300 });
+  assert.equal(p.left, 1024 - 300 - 16, 'clamped as near the mark as the gutter allows');
+  assert.ok(p.left + p.width >= mark.left, 'the tip spans the mark\'s column');
+});
+
+test('place: over the anchor when it does not fit under and there is more room above', () => {
+  const a = { left: 100, top: 600, bottom: 620 };
+  const p = PanelTip.place(a, { offsetHeight: 300, scrollHeight: 300 }, { width: 300 });
+  assert.equal(p.above, true);
+  assert.equal(p.top, 600 - 4 - 300, 'its bottom sits gap 4 over the anchor');
+  assert.equal(p.maxHeight, 600 - 4 - 8);
+  // A tip taller than either side takes the roomier one, capped, so it scrolls
+  // inside rather than covering the anchor.
+  const q = PanelTip.place(a, { offsetHeight: 900, scrollHeight: 900 }, { width: 300 });
+  assert.equal(q.above, true);
+  assert.equal(q.top, 8, 'the top edge, since its height is capped to the room');
+  assert.equal(q.top + q.maxHeight + 4, 600, 'and it stops short of the anchor');
+  // More room under than over: it stays under, capped.
+  const r = PanelTip.place({ left: 100, top: 100, bottom: 120 }, { offsetHeight: 900, scrollHeight: 900 }, {});
+  assert.equal(r.above, false);
+  assert.equal(r.maxHeight, 768 - 8 - 124);
+});
+
+test('place: with no tip yet it answers "under", and a caller\'s cap and alignment apply', () => {
+  const a = { left: 400, right: 440, top: 600, bottom: 620 };
+  const p = PanelTip.place(a, null, { width: 200, maxHeight: 100 });
+  assert.equal(p.above, false);
+  assert.equal(p.maxHeight, 100);
+  assert.equal(PanelTip.place(a, null, { width: 200, align: 'center' }).left, 320);
+  assert.equal(PanelTip.place(a, null, { width: 200, align: 'end' }).left, 240);
+  assert.equal(PanelTip.place(a, null, { width: 200, shift: -12 }).left, 388);
+  assert.equal(PanelTip.place(a, null, { width: 2000 }).width, 1024 - 32, 'never wider than the viewport less both gutters');
+});
+
+test('place: with no width given, the tip keeps its own and is clamped by it', () => {
+  const tip = { offsetWidth: 300, offsetHeight: 50, scrollHeight: 50, style: {} };
+  const p = PanelTip.place({ left: 900, top: 10, bottom: 30 }, tip, { apply: true });
+  assert.equal(p.left, 1024 - 300 - 16);
+  assert.doesNotMatch(p.style, /width/);
+  assert.equal(tip.style.left, p.left + 'px', 'apply writes onto the tip');
+  assert.equal(tip.style.width, undefined);
+});
+
+test('place: an element anchor is measured', () => {
+  const el = $('#toggle');
+  el.getBoundingClientRect = () => ({ left: 50, right: 70, top: 10, bottom: 30, width: 20, height: 20 });
+  assert.equal(PanelTip.place(el, null, { width: 100 }).top, 34);
+});
+
+test('place: a point anchor, such as the pointer over a chart, is a zero-size rect', () => {
+  const p = PanelTip.place({ x: 500, y: 300 }, null, { width: 200, align: 'center' });
+  assert.equal(p.left, 400);
+  assert.equal(p.top, 304);
+  assert.equal(p.above, false);
+});
+

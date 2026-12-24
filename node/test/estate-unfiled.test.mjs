@@ -21,7 +21,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 let CONFIGS = { repos: {} };
 const asCache = (map) => ({
@@ -34,6 +34,10 @@ let ACCOUNT = [];
 // Every .web-tools.json write this suite provokes: [repo, config, message].
 let WRITES = [];
 let SAVE_ERROR = null;
+// A read of a repo's .web-tools.json that fails for a reason other than 404,
+// and the opts each save was given.
+let READ_ERROR = null;
+let SAVE_OPTS = [];
 
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -42,14 +46,16 @@ class FakeGH {
   async get(name) {
     if (name === 'state/configs.json') return { text: JSON.stringify(CONFIGS) };
     if (name === '.web-tools.json') {
+      if (READ_ERROR) throw READ_ERROR;
       const cfg = CONFIGS.repos[this.repo]?.config;
-      if (cfg) return { text: JSON.stringify(cfg) };
+      if (cfg) return { text: JSON.stringify(cfg), sha: 'sha-' + this.repo };
     }
-    throw new Error('404');
+    throw Object.assign(new Error('404'), { status: 404 });
   }
-  async save(name, obj, message) {
+  async save(name, obj, message, opts) {
     if (SAVE_ERROR) throw SAVE_ERROR;
     WRITES.push([this.repo, obj, message]);
+    SAVE_OPTS.push(opts);
   }
   async ls() { throw new Error('404'); }
   async req(path) {
@@ -60,7 +66,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="estate()"></div><div x-data="reposView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -78,11 +84,16 @@ const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// The Repos grid is its own component, mounted inside the estate.
+const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
+// Every toast the component raises, so a failure can be seen to be reported.
+const TOASTS = [];
+Alpine.store('toast', (icon, msg, cls) => { TOASTS.push({ icon, msg, cls }); });
 
 // One member, and five that are not. Push dates descend in file order so the
 // newest-first sort is visible rather than incidental.
@@ -108,10 +119,10 @@ const loadWith = async (map = CONFIG_MAP, account = ACCOUNT_FIXTURE) => {
   CONFIGS = asCache(map);
   ACCOUNT = account;
   await data.load();
-  await data.loadUnfiled(Object.fromEntries(Object.entries(map).map(([n, c]) => [n, c])));
+  await repos.loadUnfiled(Object.fromEntries(Object.entries(map).map(([n, c]) => [n, c])));
 };
 // [ [key, [repo, …]], … ] over the rendered groups.
-const groups = () => plain_(data.unfiledSections.map(s => [s.key, s.items.map(r => r.repo)]));
+const groups = () => plain_(repos.unfiledSections.map(s => [s.key, s.items.map(r => r.repo)]));
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
@@ -120,53 +131,53 @@ test('mounts with no startup warnings or errors', () => {
 test('adding directly with no optional note writes the repository config', async () => {
   await loadWith();
   WRITES = [];
-  data.openAdd('new group');
-  data.addName = 'me/new';
-  await data.addRepo();
+  repos.openAdd('new group');
+  repos.addName = 'me/new';
+  await repos.addRepo();
   assert.deepEqual(plain_(WRITES.map(([repo, config]) => [repo, config])),
     [['me/new', { estate: true, group: 'new group' }]]);
-  assert.equal(data.addOpen, false);
-  assert.equal(typeof data.addNote, 'function', 'adding a repository preserves the Lists note action');
+  assert.equal(repos.addOpen, false);
+  assert.ok(!('addNote' in repos), 'adding a repository preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
 });
 
 test('the optional note input writes a trimmed note without replacing the Lists action', async () => {
   WRITES = [];
-  data.openAdd();
-  data.addName = 'me/with-note';
+  repos.openAdd();
+  repos.addName = 'me/with-note';
   const input = window.document.querySelector('input[placeholder="note (optional)"]');
   input.value = '  Why this repository belongs.  ';
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
   await tick();
-  await data.addRepo();
+  await repos.addRepo();
   assert.deepEqual(plain_(WRITES.map(([repo, config]) => [repo, config])),
     [['me/with-note', { estate: true, note: 'Why this repository belongs.' }]]);
   await tick();
   assert.equal(input.value, '', 'a successful add clears the optional note');
-  assert.equal(typeof data.addNote, 'function', 'typing and clearing the repository note preserves the Lists action');
+  assert.ok(!('addNote' in repos), 'typing and clearing the repository note preserves the Lists action: the action lives in lists-view.js, and the form wrote no field over the name');
 });
 
 test('a failed repository add keeps the form and optional note available for retry', async () => {
   WRITES = [];
-  data.openAdd();
-  data.addName = 'me/retry';
+  repos.openAdd();
+  repos.addName = 'me/retry';
   const input = window.document.querySelector('input[placeholder="note (optional)"]');
   input.value = 'Keep this draft';
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
   await tick();
   SAVE_ERROR = new Error('write refused');
   try {
-    await data.addRepo();
+    await repos.addRepo();
     await tick();
     assert.deepEqual(WRITES, []);
-    assert.equal(data.addOpen, true);
-    assert.equal(data.addName, 'me/retry');
+    assert.equal(repos.addOpen, true);
+    assert.equal(repos.addName, 'me/retry');
     assert.equal(input.value, 'Keep this draft');
-    assert.equal(data.adding, false);
+    assert.equal(repos.adding, false);
   } finally {
     SAVE_ERROR = null;
     input.value = '';
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
-    data.addOpen = false;
+    repos.addOpen = false;
   }
 });
 
@@ -182,33 +193,30 @@ test('the three groups: undecided first, both settled groups after, empty ones d
 test('a member holds a card, never also a row', async () => {
   await loadWith();
   assert.ok(data.entries.some(e => e.repo === 'me/tools'), 'the member has a card');
-  assert.ok(!data.unfiledRepos.some(r => r.repo === 'me/tools'), 'and is not in the rows');
+  assert.ok(!repos.unfiledRepos.some(r => r.repo === 'me/tools'), 'and is not in the rows');
 });
 
-test('only the undecided group is open; the settled two fold away', async () => {
+test('Unfiled is one list in standing order, each row naming its standing', async () => {
   await loadWith();
-  const [open, aside, retired] = data.unfiledSections;
-  assert.equal(data.unfiledShown(open), true);
-  assert.equal(data.unfiledShown(aside), false);
-  assert.equal(data.unfiledShown(retired), false);
-  data.toggleUnfiled(retired);
-  assert.equal(data.unfiledShown(retired), true);
-  // The always-open group has no toggle to press.
-  data.toggleUnfiled(open);
-  assert.equal(data.unfiledShown(open), true);
+  assert.deepEqual(plain_(repos.unfiledList.map(r => [r.repo, repos.standingOf(r).label])), [
+    ['me/recent', 'Undecided'], ['me/older', 'Undecided'], ['me/oldest', 'Undecided'],
+    ['me/aside', 'Set aside'], ['me/retired', 'Retired'],
+  ]);
+  assert.deepEqual(plain_(repos.paneTabs.map(t => [t.k, t.count])),
+    [['members', repos.entries.length], ['unfiled', 5], ['hidden', repos.hiddenEntries.length]]);
 });
 
 test('archived outranks the config read: a repo can be both, and reads as Retired', async () => {
   await loadWith({ ...CONFIG_MAP, 'me/retired': { conventions: 'optout' } });
-  const row = data.unfiledRepos.find(r => r.repo === 'me/retired');
-  assert.equal(data.unfiledState(row), 'retired');
+  const row = repos.unfiledRepos.find(r => r.repo === 'me/retired');
+  assert.equal(repos.unfiledState(row), 'retired');
 });
 
 test('set aside writes conventions:optout to the REPO, and moves the row at once', async () => {
   await loadWith();
   WRITES = [];
-  const row = data.unfiledRepos.find(r => r.repo === 'me/older');
-  await data.setAside(row);
+  const row = repos.unfiledRepos.find(r => r.repo === 'me/older');
+  await repos.setAside(row);
 
   assert.equal(WRITES.length, 1, 'one write');
   const [repo, cfg, message] = WRITES[0];
@@ -216,17 +224,17 @@ test('set aside writes conventions:optout to the REPO, and moves the row at once
   assert.equal(cfg.conventions, 'optout');
   assert.match(message, /optout/);
 
-  // Optimism: the row moves before the config cache has heard about it, and the
-  // group it moved into opens so the row is not merely gone.
-  assert.equal(data.unfiledState(row), 'aside');
-  assert.equal(data.unfiledOpen.aside, true);
+  // Optimism: the row's standing changes before the config cache has heard
+  // about it, and the row stays in the one list.
+  assert.equal(repos.unfiledState(row), 'aside');
+  assert.equal(repos.standingOf(row).label, 'Set aside');
   assert.ok(groups().find(([k]) => k === 'aside')[1].includes('me/older'));
 });
 
 test('set aside merges into an existing config rather than replacing it', async () => {
   await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me', icon: 'ph-star' } });
   WRITES = [];
-  await data.setAside(data.unfiledRepos.find(r => r.repo === 'me/older'));
+  await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/older'));
   const [, cfg] = WRITES[0];
   // plain_ first: the component realm is jsdom's, so a JSON.parse there yields an
   // object whose prototype is not the Node realm's and deepEqual reports "same
@@ -234,67 +242,98 @@ test('set aside merges into an existing config rather than replacing it', async 
   assert.deepEqual(plain_(cfg), { note: 'keep me', icon: 'ph-star', conventions: 'optout' });
 });
 
+test('a failed config read stops set aside before any write, and says so', async () => {
+  // Saving after a read that failed for any reason but a 404 would replace the
+  // repo's whole manifest with the patch alone; the store's retry refetches the
+  // sha, so the stub would land.
+  await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me', icon: 'ph-star' } });
+  const row = repos.unfiledRepos.find(r => r.repo === 'me/older');
+  delete repos.unfiledMoved['me/older'];   // an earlier test's move is shared state
+  WRITES = []; TOASTS.length = 0;
+  READ_ERROR = Object.assign(new Error('GitHub Error 502'), { status: 502 });
+  try { await repos.setAside(row); } finally { READ_ERROR = null; }
+  assert.deepEqual(WRITES, [], 'nothing was written');
+  assert.notEqual(repos.unfiledState(row), 'aside', 'the row did not move');
+  assert.ok(TOASTS.some(t => /could not read \.web-tools\.json/.test(t.msg)), 'the failure is shown');
+});
+
+test('set aside saves strictly under the sha it read, and a missing config is created', async () => {
+  await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me' } });
+  WRITES = []; SAVE_OPTS = [];
+  await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/older'));
+  assert.equal(SAVE_OPTS[0]?.sha, 'sha-me/older');
+  assert.equal(SAVE_OPTS[0]?.strict, true, 'a newer commit fails the save instead of being replaced');
+  delete repos.unfiledMoved['me/older'];
+
+  await loadWith();
+  WRITES = []; SAVE_OPTS = [];
+  await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
+  assert.equal(WRITES.length, 1, 'a 404 is the one failed read that starts from an empty config');
+  assert.equal(SAVE_OPTS[0]?.sha, undefined);
+  delete repos.unfiledMoved['me/recent'];
+});
+
 test('the optimistic move survives the reload it triggers, then retires itself', async () => {
   await loadWith();
-  await data.setAside(data.unfiledRepos.find(r => r.repo === 'me/older'));
+  await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/older'));
 
   // Reload while the config cache is still behind: the row must NOT bounce back
   // to Unfiled, which would read as a failed write.
   await loadWith();
-  assert.equal(data.unfiledState(data.unfiledRepos.find(r => r.repo === 'me/older')), 'aside');
-  assert.equal(data.unfiledMoved['me/older'], 'aside', 'the override is still carrying it');
+  assert.equal(repos.unfiledState(repos.unfiledRepos.find(r => r.repo === 'me/older')), 'aside');
+  assert.equal(repos.unfiledMoved['me/older'], 'aside', 'the override is still carrying it');
 
   // Once the cache agrees, the override drops itself rather than lingering.
   await loadWith({ ...CONFIG_MAP, 'me/older': { conventions: 'optout' } });
-  assert.equal(data.unfiledState(data.unfiledRepos.find(r => r.repo === 'me/older')), 'aside');
-  assert.equal(data.unfiledMoved['me/older'], undefined, 'and has handed off to the config');
+  assert.equal(repos.unfiledState(repos.unfiledRepos.find(r => r.repo === 'me/older')), 'aside');
+  assert.equal(repos.unfiledMoved['me/older'], undefined, 'and has handed off to the config');
 });
 
 test('the optimistic move survives a reload for a repo that already has a config, until it says optout', async () => {
   const prior = { ...CONFIG_MAP, 'me/older': { note: 'keep me' } };
   await loadWith(prior);
-  const row = () => data.unfiledRepos.find(r => r.repo === 'me/older');
-  await data.setAside(row());
+  const row = () => repos.unfiledRepos.find(r => r.repo === 'me/older');
+  await repos.setAside(row());
 
   // The cache is still behind: the config exists but does not yet say optout.
   await loadWith(prior);
-  assert.equal(data.unfiledState(row()), 'aside');
-  assert.equal(data.unfiledMoved['me/older'], 'aside', 'a config without optout does not retire the override');
-  delete data.unfiledMoved['me/older'];   // the override is shared state; leave it as found
+  assert.equal(repos.unfiledState(row()), 'aside');
+  assert.equal(repos.unfiledMoved['me/older'], 'aside', 'a config without optout does not retire the override');
+  delete repos.unfiledMoved['me/older'];   // the override is shared state; leave it as found
 });
 
 test('adopt prefills the one add form rather than writing a second way', async () => {
   await loadWith();
   WRITES = [];
-  data.adoptUnfiled(data.unfiledRepos.find(r => r.repo === 'me/recent'));
-  assert.equal(data.addOpen, true);
-  assert.equal(data.addName, 'me/recent');
-  assert.equal(typeof data.addNote, 'function', 'adoption preserves the Lists note action');
+  repos.adoptUnfiled(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
+  assert.equal(repos.addOpen, true);
+  assert.equal(repos.addName, 'me/recent');
+  assert.ok(!('addNote' in repos), 'adoption preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
   assert.deepEqual(WRITES, [], 'adopt itself writes nothing; the form does');
 });
 
 test('adopting from a row clears it, and the clear retires itself too', async () => {
   await loadWith();
-  data.adoptUnfiled(data.unfiledRepos.find(r => r.repo === 'me/recent'));
-  await data.addRepo();
+  repos.adoptUnfiled(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
+  await repos.addRepo();
   assert.equal(WRITES.at(-1)[0], 'me/recent');
   assert.equal(WRITES.at(-1)[1].estate, true);
   await loadWith();                              // cache still behind
-  assert.ok(!groups().some(([, repos]) => repos.includes('me/recent')), 'the row is gone');
+  assert.ok(!groups().some(([, names]) => names.includes('me/recent')), 'the row is gone');
   await loadWith({ ...CONFIG_MAP, 'me/recent': { estate: true } });
-  assert.equal(data.unfiledMoved['me/recent'], undefined);
+  assert.equal(repos.unfiledMoved['me/recent'], undefined);
 });
 
 test('the GitHub route is a link out, not a call', async () => {
   await loadWith();
-  assert.equal(data.repoSettingsUrl('me/oldest'), 'https://github.com/me/oldest/settings');
-  assert.equal(data.newRepoUrl(), 'https://github.com/new');
+  assert.equal(repos.repoSettingsUrl('me/oldest'), 'https://github.com/me/oldest/settings');
+  assert.equal(repos.newRepoUrl(), 'https://github.com/new');
 });
 
 test('signed out there is no account to ask about', async () => {
   window.__app.hasToken = () => false;
   await data.load();
-  assert.deepEqual(plain_(data.unfiledRepos), []);
+  assert.deepEqual(plain_(repos.unfiledRepos), []);
   assert.deepEqual(groups(), []);
   window.__app.hasToken = () => true;
 });
@@ -326,20 +365,21 @@ test('a satellite folds into Satellites, out of Unfiled, with its parent named a
       ['aside',      ['me/aside']],
       ['retired',    ['me/retired']],
     ], 'a satellite outranks archived, since a store of fetched files may well be archived read-only');
-    const sec = data.unfiledSections.find(s => s.key === 'satellites');
-    assert.equal(data.unfiledShown(sec), false, 'the settled group folds');
-    const row = (n) => data.unfiledRepos.find(r => r.repo === n);
-    assert.equal(data.satelliteOf(row('me/older')), 'tools');
-    assert.equal(data.satelliteOf(row('me/re-pdfs')), 'tools › Re');
+    assert.deepEqual(plain_(repos.unfiledList.map(r => repos.standingOf(r).label)),
+      ['Undecided', 'Undecided', 'Satellite', 'Satellite', 'Satellite', 'Set aside', 'Retired'],
+      'one list, each row naming its standing');
+    const row = (n) => repos.unfiledRepos.find(r => r.repo === n);
+    assert.equal(repos.satelliteOf(row('me/older')), 'tools');
+    assert.equal(repos.satelliteOf(row('me/re-pdfs')), 'tools › Re');
 
     // The badge opens the parent, or the project when the parent is one.
     const calls = [];
-    const openRepo = data.openRepo;
-    data.openRepo = (r) => calls.push(['repo', r]);
+    const openRepo = repos.openRepo;
+    repos.openRepo = (r) => calls.push(['repo', r]);
     window.__app.openProject = (r, p) => calls.push(['project', r, p.path]);
-    data.openSatelliteParent(row('me/tools-scans'));
-    data.openSatelliteParent(row('me/re-pdfs'));
-    data.openRepo = openRepo;
+    repos.openSatelliteParent(row('me/tools-scans'));
+    repos.openSatelliteParent(row('me/re-pdfs'));
+    repos.openRepo = openRepo;
     assert.deepEqual(calls, [['repo', 'me/tools'], ['project', 'me/tools', 'projects/re']]);
   } finally {
     delete window.__app.satelliteClaims;

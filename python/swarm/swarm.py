@@ -87,7 +87,7 @@ def init(run, path, l0, l1, title=None):
         units.append({'id': f'S{i}', 'kind': u['kind'], 'start': u['start'] - base,
                       'end': u['end'] - base, 'words': u['words'], 'text': ' '.join(u['text'].split())})
     head = re.sub(r'^#+\s*', '', units[0]['text']) if units and units[0]['kind'].startswith('h') else None
-    led = {'kind': 'swarm/1', 'title': title or head or Path(path).name,
+    led = {'schema': 'swarm/1', 'title': title or head or Path(path).name,
            'source': {'path': path, 'lines': [l0, l1], **where(path, l0, l1), 'heading': head,
                       'words': words(chunk), 'sha256': hashlib.sha256(chunk.encode()).hexdigest(), 'text': chunk},
            'units': units, 'rounds': [], 'entries': []}

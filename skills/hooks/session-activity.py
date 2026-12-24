@@ -20,6 +20,7 @@ UTC = dt.timezone.utc
 LIMITS = {"prompt": 2000, "response": 4000, "title": 180}
 EVENTS = {"UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "SessionEnd"}
 BASE_REF = "refs/web-tools/turn-activity"
+TOOL_SIGNAL_SECONDS = 90
 
 
 def text(value, limit):
@@ -134,9 +135,13 @@ def capture(payload, env, now=None):
             elapsed = (now - last).total_seconds()
             if elapsed <= 0:
                 return None
-            # A prompt is not a tool report. First tools and meaningful changes
-            # stage immediately; the publisher coalesces bursts before writing.
-            if prior.get("state") == "working" and prior.get("lastTool") == tool and elapsed < 30:
+            # Once a turn has reported a tool, later tools stage nothing until
+            # TOOL_SIGNAL_SECONDS have passed, whatever the tool. The signal shares
+            # the background branch with the Lenovo daemon, whose pushes lose
+            # non-fast-forward races to each turn-activity commit. A prompt is not a
+            # tool report (it leaves lastTool empty), so a turn's first tool stages
+            # at once, as do prompts, stops, failures and session ends.
+            if prior.get("state") == "working" and prior.get("lastTool") and elapsed < TOOL_SIGNAL_SECONDS:
                 return None
     at = now.isoformat(timespec="microseconds")
     signal = dict(prior) if prior.get("agent") == "https://claude.ai/code/" + remote_id else {}
@@ -161,6 +166,20 @@ def capture(payload, env, now=None):
 
 
 COALESCE_SECONDS = 2.0
+
+
+def first_depth(repo):
+    """--depth=1 for a shallow clone's first fetch of background, else nothing.
+
+    A shallow clone starts with no commit of background, so a plain fetch receives the
+    branch's whole history (about 160 MB on 2026-12-22, against 77 MB for its tip). Each
+    fetch cut off at git()'s timeout leaves a tmp_pack_* file that nothing removes. Later
+    fetches start from BASE_REF. A full clone is left alone: --depth would make it shallow.
+    """
+    if git(repo, "rev-parse", "--is-shallow-repository").strip() != b"true":
+        return []
+    held = git(repo, "for-each-ref", "--format=%(refname)", BASE_REF, "refs/remotes/origin/background")
+    return [] if held.strip() else ["--depth=1"]
 
 
 def keep_base(repo, base):
@@ -197,7 +216,8 @@ def publish(repo, staged, expected_at=None, coalesce_sec=0.0):
                     return
             # FETCH_HEAD is not used by the worker. Pin the returned commit for every read.
             base = git(repo, "ls-remote", "origin", "refs/heads/background").decode().split()[0]
-            git(repo, "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head", "origin", base)
+            git(repo, "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head",
+                *first_depth(repo), "origin", base)
             keep_base(repo, base)
             try:
                 old = json.loads(git(repo, "show", base + ":" + target))
@@ -210,7 +230,7 @@ def publish(repo, staged, expected_at=None, coalesce_sec=0.0):
                 git(repo, "read-tree", base, env=index_env)
                 blob = git(repo, "hash-object", "-w", "--stdin", data=encoded).decode().strip()
                 git(repo, "update-index", "--add", "--cacheinfo", "100644," + blob + "," + target, env=index_env)
-                tree = git(repo, "write-tree", env=index_env).decode().strip()
+                tree = git(repo, "write-tree", "--missing-ok", env=index_env).decode().strip()
                 message = "Update Claude turn activity\n\nClaude-Session: " + row["agent"] + "\n"
                 commit = git(repo, "commit-tree", tree, "-p", base, data=message.encode()).decode().strip()
                 git(repo, "push", "--quiet", "origin", commit + ":refs/heads/background")

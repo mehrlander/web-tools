@@ -49,7 +49,7 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
     '--found', 'landed', '--standing', 'Search');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), [
-    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?view=search&tab=finds): **Dropping links onto the app**',
+    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?floor=finds): **Dropping links onto the app**',
     `- 🖋️ [Content standing session](${SESSION})`,
     `- [web-tools#1705](${PR}) Open a dropped link in place`,
     `- [\`208b13646\`](${COMMIT}) Open inquiry finds-log`,
@@ -58,8 +58,11 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
   ].join('\n'));
   const [e] = onMain();
   assert.equal(e.id, 'f-dropping-links-onto-the');
+  assert.equal(e.n, 1, 'the first find is F1');
+  assert.deepEqual(Object.keys(e).slice(0, 2), ['id', 'n'], 'the index sits beside the id');
   assert.equal(e.session, 'a5dce315');
-  assert.equal(e.found, 'landed');
+  assert.equal('found' in e, false, 'where the thing found stands is no longer recorded');
+  assert.match(r.stderr, /--found is no longer recorded; ignored/, 'an older call still logs, with a note');
   assert.deepEqual(e.asked, { standing: 'Search' });
   assert.equal(e.hits.length, 5);
   assert.match(e.note, /web-tools#1705/, 'the list row keeps a note until it draws hits itself');
@@ -67,14 +70,15 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
   assert.equal(existsSync(path.join(reg, 'lists', 'finds.json')), true);
 });
 
-test('a find with no hits says nothing found and is logged as none', () => {
+test('a find with no hits says nothing found and records no state', () => {
   const r = run('add', 'A session about sonnets', '--ask', 'Was there one?');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /\*\*A session about sonnets\*\* · nothing found\n$/);
-  assert.equal(onMain()[0].found, 'none');
+  assert.equal('found' in onMain()[0], false);
+  assert.equal(onMain()[0].n, 2, 'the next find takes one past the highest index');
 });
 
-test('a hit without a found state leaves found unset rather than guessing', () => {
+test('a find with hits records no found state either', () => {
   const r = run('add', 'Another find', '--ask', 'Where?', '--hit', 'chat', 'https://claude.ai/chat/x', 'A chat',
     '--hit', 'page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'The Map');
   assert.equal(r.status, 0, r.stderr);
@@ -110,10 +114,27 @@ test('a cue is stored after the text, and the block leads with the cue, bold kep
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^📌 \[Logged Finds\]\([^)]+\): A meaning for \*\*show\*\*\n/);
   const [e] = onMain();
-  assert.deepEqual(Object.keys(e).slice(0, 3), ['id', 'text', 'cue']);
+  assert.deepEqual(Object.keys(e).slice(0, 4), ['id', 'n', 'text', 'cue']);
   assert.equal(e.cue, 'A meaning for **show**');
   assert.equal('image' in e, false);
   assert.equal(e.text, "Defining show as the owner's request verb");
+});
+
+test('--kind records a dish or a find, and refuses any other kind of ask', () => {
+  const r = run('add', 'Everything on the glossary work', '--ask', 'Dish on the glossary work', '--kind', 'dish',
+    '--hit', 'pr', PR, 'Glossary rows');
+  assert.equal(r.status, 0, r.stderr);
+  const [e] = onMain();
+  assert.equal(e.kind, 'dish');
+  assert.equal(e.text, 'Everything on the glossary work');
+  const plain = run('add', 'No kind given', '--ask', 'x');
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal('kind' in onMain()[0], false, 'an entry without --kind carries no kind');
+  const before = onMain().length;
+  const bad = run('add', 'Bad kind', '--ask', 'x', '--kind', 'question');
+  assert.notEqual(bad.status, 0);
+  assert.doesNotMatch(bad.stderr, /Traceback/);
+  assert.equal(onMain().length, before);
 });
 
 test('a cue with no bold is bolded whole, and --image is no longer taken', () => {
@@ -173,6 +194,13 @@ writeFileSync(path.join(reg, shard), JSON.stringify({ format: 'sharded/1', seq: 
   replies: [{ at: 0, del: 0, rows: [say('2026-12-02T10:00:09Z', 'Yes, it merged.'), say('2026-12-02T11:00:09Z', 'Not yet.')] }],
 } }));
 
+// Local records, as the Lenovo captures them: a Codex one, an Antigravity one
+// whose prompts are wrapped, and a Codex helper run, whose prompts are not the
+// owner's. They start before --since and end after it.
+const localRecord = (short, engine, kind, prompts, more = {}) => writeFileSync(
+  path.join(reg, 'sessions', '2026', '11', '2026-11-25-' + short + '.json'), JSON.stringify({
+    format: 'local-conversation/2', engine, kind, short, ended: '2026-12-01T05:00:00Z', title: '', prompts,
+    opening_ask: prompts[0]?.text || '', replies: [say('2026-12-01T04:30:00Z', 'Here it is.')], ...more }));
 const harvest = (...args) => {
   const r = run('harvest', '--since', '2026-12-01', '--json', ...args);
   assert.equal(r.status, 0, r.stderr);
@@ -194,7 +222,7 @@ test('harvest lists find-shaped owner asks since the date, sharded records inclu
 
 test('add --session --at records the asking session and time, and harvest then skips it', () => {
   const r = run('add', 'The sharded loader', '--ask', 'Did the sharded loader land?', '--session', 'bbbbbbbb',
-    '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions', '--found', 'landed');
+    '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions');
   assert.equal(r.status, 0, r.stderr);
   const e = onMain()[0];
   assert.equal(e.session, 'bbbbbbbb');
@@ -206,6 +234,19 @@ test('add --session --at records the asking session and time, and harvest then s
   const text = run('harvest', '--since', '2026-12-01');
   assert.match(text.stdout, /^3 find-shaped asks since 2026-12-01, 1 already in Finds; showing the 2 not logged/);
   assert.match(text.stdout, /--session aaaaaaaa --at 2026-12-01T01:00:00\.000Z/);
+});
+
+test('harvest reads Codex and Antigravity asks, and no helper run\'s', () => {
+  const typed = (at, text, kind) => ({ at, text, provenance: { kind } });
+  localRecord('c0dec0dec0dec0de', 'codex', 'user', [typed('2026-12-01T03:00:00Z', 'Which session named the dock?', 'user')], { title: 'Dock names' });
+  localRecord('9e319e319e319e31', 'antigravity', 'user', [typed('2026-12-01T04:00:00Z',
+    '<USER_REQUEST>\nWhere did we file the <b>menu</b> page?\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nnoon\n</ADDITIONAL_METADATA>', 'human')]);
+  localRecord('6a6a6a6a6a6a6a6a', 'codex', 'subagent', [typed('2026-12-01T03:30:00Z', 'Which session is this?', 'user')]);
+  const c = harvest('--all').filter((x) => x.session.length === 16);
+  assert.deepEqual(c.map((x) => [x.session, x.name, x.ask]), [
+    ['c0dec0dec0dec0de', 'Dock names', 'Which session named the dock?'],
+    ['9e319e319e319e31', 'Where did we file the <b>menu</b> page?', 'Where did we file the <b>menu</b> page?']]);
+  assert.equal(c[1].reply, 'Here it is.');
 });
 
 test('harvest refuses a bad date without a traceback', () => {

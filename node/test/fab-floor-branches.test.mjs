@@ -91,6 +91,8 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
     d.floorAct = { scan: { branches: [{ name: 'landed', group: 'landed' }] },
                    branchPRs: [{ head: 'was-merged', number: 7, state: 'merged' }, { head: 'was-closed', number: 8, state: 'closed' }] };
     d.floorActFor = 'o/r';
+    // The scan's rows count once the older expander has asked for them.
+    d.floorScanFor = d.floorFirstFor = 'o/r|app/index.html';
     await d._floorTouchRead(true, 'o/r', 'app/index.html', 'tok');
     assert.deepEqual(asked.compare.sort(), ['fresh-other', 'fresh-touch'], 'no compare for an open PR, a merged or closed PR, a stale tip or a landed branch');
     assert.equal(asked.files.length, 3, 'one file list per open PR');
@@ -111,27 +113,284 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
   } finally { window.GH = prev; }
 });
 
-test('Recently landed narrows the merged search to PRs whose files include the page', async () => {
+test('Recently landed reads one file\'s history and maps each commit to its merged PR', async () => {
   const { d, host } = await mountFab();
-  d.mergedChanges = [
-    { pr: 'o/r#10', repo: 'o/r', number: 10, at: iso(2), title: 'Ten', summary: 'Moves the ring', walk: 'https://x/app/#look=abc', paths: ['app/index.html'] },
-    { pr: 'o/r#11', repo: 'o/r', number: 11, at: iso(1), title: 'Eleven', summary: '', walk: '', paths: ['docs/a.md'] },
-    { pr: 'o/q#12', repo: 'o/q', number: 12, at: iso(1), title: 'Other repo', walk: '', paths: ['app/index.html'] },
-    { pr: 'o/r#13', repo: 'o/r', number: 13, at: iso(1), title: 'Thirteen', walk: '', paths: ['app/index.html'] },
+  const asked = [];
+  const prev = window.GH;
+  const pr = (n, at, extra = {}) => ({ number: n, title: 'T' + n, merged_at: at, base: { ref: 'main' }, head: { ref: 'b' + n }, body: '', ...extra });
+  // Newest first, as GitHub lists them: a squash title, a PR branch's own
+  // commit, a merge of main into that same branch (no request), a "Merge
+  // pull request" commit, a direct push no PR brought in, and an old PR.
+  const commits = [
+    { sha: 'c1', commit: { message: 'Squash title (#40)\n\nbody' } },
+    { sha: 'c2', commit: { message: 'Work on the ring' } },
+    { sha: 'c3', commit: { message: "Merge remote-tracking branch 'origin/main' into b41" } },
+    { sha: 'c4', commit: { message: 'Merge pull request #42 from o/b42\n\nx' } },
+    { sha: 'c5', commit: { message: 'Direct push' } },
+    { sha: 'c6', commit: { message: 'Old work' } },
   ];
-  assert.deepEqual(plain(d.floorLanded.map(m => m.number)), [13, 10], 'this repo and page only, newest merge first');
-  d.openFloor('branches'); await tick(3);
-  const items = host.querySelectorAll('[data-fab-floor-landed]');
-  assert.equal(items.length, 2);
-  assert.match(items[1].textContent, /Moves the ring/, 'the guide line stands for the title');
-  assert.ok(items[1].querySelector('a[href*="look=abc"]'), 'a walkthrough link where the guide names one');
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async req(url) {
+      asked.push(url);
+      if (url.startsWith('commits?')) return commits;
+      if (url === 'pulls/40') return pr(40, iso(1), { body: 'Squashed' });
+      if (url === 'pulls/42') return pr(42, iso(3));
+      if (url === 'commits/c2/pulls') return [pr(41, iso(2), { body: '## What this PR does\nMoves the ring\n👁️‍🗨️ [Walkthrough](https://x/app/#look=abc)\n' })];
+      if (url === 'commits/c5/pulls') return [];
+      if (url === 'commits/c6/pulls') return [pr(9, iso(40))];
+      throw new Error('unexpected ' + url);
+    }
+  };
+  try {
+    window.localStorage.clear();
+    await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
+    assert.match(asked[0], /^commits\?sha=main&path=app%2Findex\.html&since=.*&per_page=100&page=1$/, 'one history read about the one file');
+    assert.ok(!asked.includes('commits/c3/pulls'), 'a merge of main into a found PR branch costs nothing');
+    assert.ok(!asked.some(u => /search|\/files/.test(u)), 'no search and no PR file lists');
+    assert.deepEqual(plain(d.floorLanded.map(m => m.number)), [40, 41, 42], 'merged in the window only, newest merge first');
+    assert.equal(d.floorLandedMore, false);
 
-  // A busy page: the newest FLOOR_LANDED show, the rest behind one line.
-  d.mergedChanges = Array.from({ length: 9 }, (_, i) => ({ pr: 'o/r#' + (20 + i), repo: 'o/r', number: 20 + i, at: iso(i), title: 'T' + i, walk: '', paths: ['app/index.html'] }));
-  await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, d.FLOOR_LANDED);
-  const all = host.querySelector('[data-fab-floor-landed-more]');
-  assert.match(all.textContent, /Show all 9/);
-  all.click(); await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, 9);
+    // Kept in this browser: a second cold read asks only for the history.
+    asked.length = 0;
+    await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
+    assert.deepEqual(asked.filter(u => !u.startsWith('commits?')), []);
+
+    d.openFloor('branches'); await tick(3);
+    const items = host.querySelectorAll('[data-fab-floor-landed]');
+    assert.equal(items.length, 3);
+    assert.match(items[1].textContent, /Moves the ring/, 'the guide line stands for the title');
+    assert.ok(items[1].querySelector('a[href*="look=abc"]'), 'a walkthrough link where the guide names one');
+  } finally { window.GH = prev; }
+});
+
+test('Recently landed stops at one more than it shows, and Show more reads the rest', async () => {
+  const { d, host } = await mountFab();
+  const asked = [];
+  const prev = window.GH;
+  const commits = Array.from({ length: 12 }, (_, i) => ({ sha: 'k' + i, commit: { message: 'Change ' + i + ' (#' + (100 + i) + ')' } }));
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async req(url) {
+      asked.push(url);
+      if (url.startsWith('commits?')) return commits;
+      const n = +/^pulls\/(\d+)$/.exec(url)[1];
+      return { number: n, title: 'T' + n, merged_at: iso(n - 100), base: { ref: 'main' }, head: { ref: 'h' + n }, body: '' };
+    }
+  };
+  try {
+    window.localStorage.clear();
+    await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
+    assert.ok(asked.length - 1 <= d.FLOOR_LANDED + d.MERGED_FETCH, 'not every commit is resolved up front');
+    assert.ok(d.floorLanded.length > d.FLOOR_LANDED && d.floorLandedMore);
+    d.openFloor('branches'); await tick(3);
+    assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, d.FLOOR_LANDED);
+    const more = host.querySelector('[data-fab-floor-landed-more]');
+    assert.match(more.textContent, /Show more/);
+    more.click();
+    for (let i = 0; i < 20 && d.floorLandedBusy; i++) await tick(1);
+    await tick(3);
+    assert.equal(d.floorLanded.length, 12);
+    assert.equal(d.floorLandedMore, false);
+    assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, 12);
+  } finally { window.GH = prev; }
+});
+
+test('the scan leaves sessions and ahead/behind to the ref menu, and one compare serves both readers', async () => {
+  const { d } = await mountFab();
+  const asked = { sessions: 0, compare: [] };
+  const prev = window.GH;
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async branches() { return []; }
+    async branchesForPath() {
+      return { defaultBranch: 'main', defaultOid: 'o0',
+               branches: [{ name: 'main', fileOid: 'o0', date: iso(0), sha: 'm0' }, { name: 'claude/x', fileOid: 'o1', date: iso(1), sha: 'x1' }] };
+    }
+    async pulls() { return [{ number: 5, head: 'claude/x', title: 'X', session: 'https://claude.ai/code/session_body' }]; }
+    async branchSessions() { asked.sessions++; return { 'claude/x': 'https://claude.ai/code/session_walk' }; }
+    async compare(base, head) { asked.compare.push(head); return { ahead_by: 2, behind_by: 1, files: [{ filename: 'app/index.html' }] }; }
+    async req() { return []; }
+  };
+  try {
+    window.sessionStorage.clear();
+    await d.loadPageBranches(true); await tick(3);
+    const row = () => d.pageBranches.find(b => b.name === 'claude/x');
+    assert.equal(asked.sessions, 0, 'no branch-history walk for a scan the ref menu does not show');
+    assert.deepEqual(asked.compare, [], 'no ahead/behind either');
+    assert.equal(row().session, 'https://claude.ai/code/session_body', 'the open PR still names its session');
+
+    // The floor's touch read compares the branch for its files ...
+    const files = await d._floorCompareFiles(d._branchGh, 'o/r', d.pageBranches[0], row());
+    assert.deepEqual(plain(files), ['app/index.html']);
+    // ... and the ref menu, opened, reads the walk and reuses that compare.
+    d.toggleRefMenu(); await tick(3);
+    for (let i = 0; i < 10 && row().divBusy; i++) await tick(1);
+    assert.equal(asked.sessions, 1);
+    assert.equal(row().session, 'https://claude.ai/code/session_walk');
+    assert.equal(row().div.ahead, 2);
+    assert.deepEqual(asked.compare, ['claude/x'], 'one compare for the pair');
+  } finally { window.GH = prev; d.refMenu = false; }
+});
+
+test('opened on the Page tab, the panel holds the other subjects\' read until the reader moves on', async () => {
+  const { d } = await mountFab();
+  const calls = [];
+  d.loadSubjects = async () => { calls.push('front'); };
+  d.loadFloorBranches = async () => { calls.push('page'); };
+  d.loadPages = async () => { calls.push('new'); };
+  d.openFloor('branches'); await tick(3);
+  assert.deepEqual(calls, ['page'], 'the Page tab reads only its own file');
+  d.openFloor('new'); await tick(3);
+  assert.deepEqual(calls, ['page', 'new', 'front'], 'moving on reads what was held');
+  d.openFloor('branches'); await tick(3);
+  assert.equal(calls.filter(c => c === 'front').length, 1, 'once per opening');
+});
+
+// ── The activity cache answers first ───────────────────────────────────────
+//
+// The crawl stores, per branch and per open PR, the paths it changes against
+// the default branch, with the tip it read them at. Where that tip is the one
+// the page sees now, the touch read takes the cache's answer and asks GitHub
+// nothing; a moved tip, a branch the crawl never read, or a capped list that
+// does not name the page falls back to the PR's file list or a compare.
+
+// A cold Page-tab open's touch read, sized like the #2259 brief: `prs` open
+// PRs and `fresh` PR-less differing tips inside the cutoff. `cache` decides
+// which of them the activity entry holds paths for. Returns the request counts.
+async function touchCounts({ prs, fresh, cache, tag }) {
+  // `tag` keeps each case's tips apart: compares are remembered per tip pair.
+  const { d } = await mountFab();
+  const asked = { compare: 0, files: 0 };
+  const prev = window.GH;
+  const page = 'app/index.html';
+  const open = Array.from({ length: prs }, (_, i) => ({ number: i + 1, head: 'pr' + i, headSha: 'p' + i, updatedAt: iso(1) }));
+  window.GH = class {
+    async pulls() { return open; }
+    async req(url) { asked.files++; return [{ filename: url.includes('/1/') ? page : 'x.js', status: 'modified' }]; }
+    async compare() { asked.compare++; return { ahead_by: 1, behind_by: 0, files: [{ filename: 'x.js' }] }; }
+  };
+  try {
+    d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
+      ...open.map((p, i) => ({ name: p.head, status: 'differs', date: iso(1), sha: 'p' + i })),
+      ...Array.from({ length: fresh }, (_, i) => ({ name: 'b' + i, status: 'differs', date: iso(2), sha: tag + i }))];
+    d.pageBranchesLoaded = true;
+    d.floorAct = cache ? {
+      scan: { branches: Array.from({ length: fresh }, (_, i) => ({ name: 'b' + i, sha: tag + i, group: 'active', paths: i === 0 ? [page] : ['x.js'] })) },
+      openPRs: open.map(p => ({ number: p.number, head: p.head, headSha: p.headSha, paths: p.number === 1 ? [page] : ['x.js'] })),
+    } : { scan: { branches: [] } };
+    d.floorActFor = 'o/r';
+    d.floorScanFor = 'o/r|' + page;
+    d._recentFiles = {};
+    await d._floorTouchRead(true, 'o/r', page, 'tok');
+    return { ...asked, pending: plain(d.floorBranches.map(b => b.name)) };
+  } finally { window.GH = prev; }
+}
+
+test('a warm activity cache answers the touch read with no compare and no PR file list', async () => {
+  for (const [label, prs, fresh] of [['Budget Lens', 7, 30], ['web-tools app/index.html', 23, 100]]) {
+    const cold = await touchCounts({ prs, fresh, cache: false, tag: label + ':cold:' });
+    const warm = await touchCounts({ prs, fresh, cache: true, tag: label + ':warm:' });
+    assert.deepEqual({ compare: cold.compare, files: cold.files }, { compare: 20, files: prs }, `${label}: without paths`);
+    assert.deepEqual({ compare: warm.compare, files: warm.files }, { compare: 0, files: 0 }, `${label}: with paths`);
+    assert.deepEqual(warm.pending, ['pr0', 'b0'], `${label}: the cache's answer decides Pending`);
+  }
+});
+
+test('a moved tip, an unread branch or a capped list that misses the page still asks GitHub', async () => {
+  const { d } = await mountFab();
+  const asked = [];
+  const prev = window.GH;
+  window.GH = class {
+    async pulls() { return []; }
+    async compare(base, head) { asked.push(head); return { files: [{ filename: head === 'capped-hit' ? 'app/index.html' : 'x.js' }] }; }
+  };
+  try {
+    d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
+      ...['moved', 'unread', 'capped-miss', 'capped-hit', 'cached'].map((name, i) => ({ name, status: 'differs', date: iso(1), sha: name + '-now' }))];
+    d.pageBranchesLoaded = true;
+    d.floorAct = { scan: { branches: [
+      { name: 'moved', sha: 'moved-then', paths: ['app/index.html'] },
+      { name: 'capped-miss', sha: 'capped-miss-now', paths: ['a.js'], pathsCapped: true },
+      { name: 'capped-hit', sha: 'capped-hit-now', paths: ['app/index.html'], pathsCapped: true },
+      { name: 'cached', sha: 'cached-now', paths: ['b.js'] },
+    ] } };
+    d.floorActFor = 'o/r';
+    await d._floorTouchRead(true, 'o/r', 'app/index.html', 'tok');
+    assert.deepEqual(asked.sort(), ['capped-miss', 'moved', 'unread']);
+    assert.deepEqual(plain(d.floorTouch), {
+      'capped-hit': { via: 'cache', touches: true }, cached: { via: 'cache', touches: false },
+      'capped-miss': { via: 'compare', touches: false }, moved: { via: 'compare', touches: false }, unread: { via: 'compare', touches: false },
+    });
+  } finally { window.GH = prev; }
+});
+
+// ── First draw, without the branch scan ────────────────────────────────────
+//
+// The tab's first draw reads the open PRs and the activity entry only. Its
+// Pending holds the open PRs whose files include the page, and the recent
+// branches (tip inside FLOOR_RECENT_DAYS) whose cached path list, or a
+// compare where the cache has none, includes it. The GraphQL scan runs only
+// when the older expander is tapped.
+
+test('first draw: open PRs and recent branches that change the page, no branch scan', async () => {
+  const { d, host } = await mountFab();
+  const page = 'app/index.html', key = 'o/r|' + page;
+  const asked = { scan: 0, compare: [], files: [] };
+  const prev = window.GH;
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    ago() { return 'now'; }
+    async pulls() {
+      return [{ number: 1, head: 'pr-touch', headSha: 'h1', updatedAt: iso(20), title: 'Old but open' },
+              { number: 2, head: 'pr-other', headSha: 'h2', updatedAt: iso(1), title: 'Elsewhere' }];
+    }
+    async req(url) {
+      asked.files.push(url);
+      return /^pulls\/1\//.test(url) ? [{ filename: page, status: 'modified' }] : [{ filename: 'README.md', status: 'modified' }];
+    }
+    async compare(base, head) { asked.compare.push(head); return { files: [{ filename: head === 'unread-touch' ? page : 'x.js' }] }; }
+    async branchesForPath() { asked.scan++; return { defaultBranch: 'main', defaultOid: 'm', branches: [] }; }
+  };
+  try {
+    window.localStorage.setItem('ghToken', 'tok');
+    d.repo = 'o/r'; d.path = page; d.open = true;
+    d.floorAct = { scan: { branches: [
+      { name: 'cached-touch', sha: 'c1', date: iso(2), group: 'active', paths: [page] },
+      { name: 'cached-other', sha: 'c2', date: iso(3), group: 'active', paths: ['x.js'] },
+      { name: 'unread-touch', sha: 'c3', date: iso(1), group: 'active' },
+      { name: 'unread-other', sha: 'c4', date: iso(4), group: 'active' },
+      { name: 'too-old', sha: 'c5', date: iso(20), group: 'active', paths: [page] },
+      { name: 'landed', sha: 'c6', date: iso(1), group: 'landed', paths: [page] },
+      { name: 'was-merged', sha: 'c7', date: iso(1), group: 'active', paths: [page] },
+    ] }, branchPRs: [{ head: 'was-merged', number: 9, state: 'merged' }] };
+    d.floorActFor = 'o/r';
+    d._recentFiles = {};
+    await d._floorFirstRead(false, 'o/r', page, 'tok');
+    assert.equal(asked.scan, 0, 'no branch scan on first draw');
+    assert.deepEqual(asked.compare.sort(), ['unread-other', 'unread-touch'], 'a compare only for a recent branch the cache has no list for');
+    assert.equal(asked.files.length, 2, 'one file list per open PR');
+    assert.deepEqual(plain(d.floorBranches.map(b => b.name)), ['pr-touch', 'unread-touch', 'cached-touch'],
+      'the open PR first whatever its age, then recent branches newest first');
+    assert.equal(d.floorOlder.length, 0, 'nothing older until the expander asks');
+    assert.equal(d.floorOlderLabel, 'Older branches that differ from main here');
+
+    // The expander's first tap runs the scan; Pending keeps the first draw's rows.
+    d.loadPageBranches = async () => {
+      asked.scan++;
+      d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
+        { name: 'cached-touch', status: 'differs', date: iso(2), sha: 'c1' },
+        { name: 'ancient', status: 'differs', date: iso(200), sha: 'a1' }];
+      d.pageBranchesLoaded = true;
+    };
+    await d.floorOlderToggle();
+    assert.equal(asked.scan, 1);
+    assert.ok(d.floorOlderShown);
+    assert.deepEqual(plain(d.floorBranches.map(b => b.name)), ['pr-touch', 'unread-touch', 'cached-touch']);
+    assert.deepEqual(plain(d.floorOlder.map(b => b.name)), ['ancient']);
+    assert.equal(d.floorOlderLabel, '1 older branch differs from main here');
+    await d.floorOlderToggle();
+    assert.equal(asked.scan, 1, 'folding does not scan again');
+    assert.ok(!d.floorOlderShown);
+  } finally { window.GH = prev; window.localStorage.removeItem('ghToken'); }
 });

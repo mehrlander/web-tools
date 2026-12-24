@@ -3,8 +3,7 @@
 // walk (repo choice, folder completion, dir filtering, whole-tree fuzzy),
 // pasted addresses resolving exactly with no suggestions, the h: policy lane
 // and the Policies, Agents, Skills, Inquiries, Tasks and User calls headings,
-// the ? guide and its "How search works" row, the held-documentation mark on
-// a file row, the session-id and commit lanes, the plain lane
+// the ? guide and its "How search works" row, the session-id and commit lanes, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
 // +prefix and floor jot lanes, the Lists group and list: lane, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
@@ -102,6 +101,9 @@ const Alpine = await startAlpine(window, [
   'lib/kits/file-index.js',
   'lib/kits/estate-search.js',
   'lib/kits/lists.js',
+  // The views' search prefixes the finder reads (its former VIEW_PREFIXES).
+  'lib/kits/view-declarations.js',
+  'lib/kits/app-views.js',
   'lib/alpineComponents/quick-find.js',
 ]);
 
@@ -314,12 +316,40 @@ test('a plain query that merely ends in digits stays in the plain lane, not the 
   assert.equal(data.rows.some(r => r.kind === 'branch' && r.label.startsWith('#120')), false);
 });
 
-test('the contents gate routes to the Search view with the query carried over', () => {
+test('the words gate opens the floor panel\'s Files group with the query carried over', () => {
   data.q = 'gzip';
   const gate = data.rows.find(r => r.kind === 'code-gate');
+  assert.equal(gate.label, 'Words in files');
   data.act(gate);
-  assert.deepEqual(j(shell._searched), [{ q: 'gzip', mode: 'contents' }]);
+  assert.deepEqual(j(shell._searched), [{ q: 'gzip', group: 'files' }]);
   assert.equal(data.q, '');
+});
+
+test('Enter on a plain query lists it in the floor panel: the row heading the answer', () => {
+  data.q = 'gzip';
+  assert.equal(data.rows[0].kind, 'floor');
+  assert.equal(data.rows[0].label, 'List results in the floor panel');
+  shell._searched.length = 0;
+  data.go();
+  assert.deepEqual(j(shell._searched), [{ q: 'gzip', group: '' }], 'no group keeps the one the panel shows');
+  assert.equal(data.q, '');
+  assert.equal(data.open, false);
+});
+
+test('the empty box drops down the search groups, and a pick opens the floor on it', async () => {
+  window.SearchGroups ??= { GROUPS: [{ key: 'files', label: 'Files', icon: 'ph-file', covers: 'c1' }, { key: 'chats', label: 'Chats', icon: 'ph-chats', covers: 'c2' }] };
+  data.q = '';
+  data.onFocus();
+  assert.equal(data.open, true);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['groups']);
+  assert.deepEqual(j(data.rows.map(r => r.group)), j(window.SearchGroups.GROUPS.map(g => g.key)));
+  await Alpine.nextTick();
+  assert.equal(Alpine.store('finder').open, true, 'the sidebar list steps aside for the dropdown');
+  shell._searched.length = 0;
+  data.act(data.rows.find(r => r.group === 'chats'));
+  assert.deepEqual(j(shell._searched), [{ group: 'chats' }]);
+  assert.equal(data.open, false);
+  assert.deepEqual(j(data.sections), []);
 });
 
 test('searchSessions answers from the index and hits open via web-tools:open-session', async () => {
@@ -388,15 +418,15 @@ test('with an index, file names come from every estate repo, under a Files headi
 
 test('the headings come in reading order, and only where a lane found something', async () => {
   data.q = 'design';
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'jot', 'about']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['floor', 'files', 'further', 'jot', 'about']);
   data.q = 'home';
-  assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 1), ['repos']);
-  assert.equal(data.sections[0].title, 'Repos');
+  assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 2), ['floor', 'repos']);
+  assert.equal(data.sections[1].title, 'Repos');
   data.q = 'map';
-  assert.equal(data.sections[0].title, 'Views');
+  assert.equal(data.sections[1].title, 'Views');
 });
 
-test('a long answer shows six, then "+N more" opens thirty, then the Search view takes the rest', async () => {
+test('a long answer shows six, then "+N more" opens thirty, then the floor panel takes the rest', async () => {
   const many = Array.from({ length: 40 }, (_, i) => 'note-' + String(i).padStart(2, '0') + '.md');
   await armIndex({ 'me/tools': { sha: '1', dirs: { notes: many } } });
   data.q = 'note';
@@ -409,20 +439,20 @@ test('a long answer shows six, then "+N more" opens thirty, then the Search view
   files = data.sections.find(s => s.id === 'files');
   assert.equal(files.rows.filter(r => r.kind === 'file').length, 30);
   const all = files.rows.find(r => r.kind === 'search-names');
-  assert.equal(all.label, 'All 40 in Search');
+  assert.equal(all.label, 'All 40 in the floor panel');
   shell._searched.length = 0;
   data.act(all);
-  assert.deepEqual(j(shell._searched), [{ q: 'note', mode: 'names' }]);
+  assert.deepEqual(j(shell._searched), [{ q: 'note', group: 'files' }]);
 });
 
-test('a folder the index holds as a count answers as the folder, and opens in Search', async () => {
+test('a folder the index holds as a count answers as the folder, and lists in the floor panel', async () => {
   await armIndex({ 'me/tools': { sha: '1', dirs: { 'bills/texts': 2997 } } });
   data.q = 'texts';
   const row = data.rows.find(r => r.kind === 'folder');
   assert.equal(row.sub, 'tools · 2,997 files');
   shell._searched.length = 0;
   data.act(row);
-  assert.deepEqual(j(shell._searched), [{ q: '', mode: 'names', repo: 'me/tools', path: 'bills/texts' }]);
+  assert.deepEqual(j(shell._searched), [{ q: '', group: 'files', repo: 'me/tools', path: 'bills/texts' }]);
 });
 
 test('the finder store says when results show, so the sidebar list can step aside', async () => {
@@ -482,7 +512,7 @@ test('h: lists every policy, h:frag narrows by name, and a row opens the policy'
 
 test('a bare h lists every policy, under the repos it matches', () => {
   data.q = 'h';
-  assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 2), ['repos', 'policies']);
+  assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 3), ['floor', 'repos', 'policies']);
   assert.deepEqual(j(data.rows.filter(r => r.kind === 'policy').map(r => r.label)), ['h:dash', 'h:salt', 'h:show']);
   // No other single letter does.
   data.q = 's';
@@ -501,7 +531,7 @@ test('a plain name answers under Policies, Skills and Files, each hit under one 
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
   assert.deepEqual(j(data.sections.map(s => s.id)),
-    ['policies', 'agents', 'skills', 'inquiries', 'calls', 'files', 'further', 'jot', 'about']);
+    ['floor', 'policies', 'agents', 'skills', 'inquiries', 'calls', 'files', 'further', 'jot', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
@@ -642,27 +672,6 @@ test('? lists the lanes and the search groups from the tables that drive the box
   assert.equal(data.q, 'h:');
 });
 
-test('a file whose documentation is held for sign-off says so and names the branch', async () => {
-  await armPolicies();
-  window.UserCalls = { list: async () => [
-    { open: true, kind: 'documentation', file: HUB + '@docs/docs:docs/salted.md' },
-    { open: true, kind: 'documentation', file: HUB + '@claude/docs-salt:docs/salted.md' },
-    { open: false, kind: 'documentation', file: HUB + '@docs/skills.salt-water:skills/salt-water/notes.md' },
-    { open: true, kind: 'decision', file: HUB + '@claude/x:skills/salt-water/notes.md' },
-  ] };
-  data._heldAsked = false;
-  await data.ensureHeld();
-  data.q = 'salt';
-  const files = data.sections.find(s => s.id === 'files').rows;
-  const salted = files.find(r => r.path === 'docs/salted.md');
-  assert.equal(salted.sub, 'web-tools · held on 2');
-  assert.equal(salted.note, 'Edits held on docs/docs, claude/docs-salt');
-  // A closed call and a call of another kind hold nothing.
-  const notes = files.find(r => r.path === 'skills/salt-water/notes.md');
-  assert.equal(notes.sub, 'web-tools');
-  assert.equal(notes.note, undefined);
-});
-
 test('an id-shaped query names its session: short id, Codex thread prefix, claude.ai link', async () => {
   window.EstateSearch.reset();
   FILES['state/sessions.json'] = {
@@ -763,7 +772,7 @@ async function armLists() {
   FILES['lists/to-do.json'] = { items: [{ id: 't1', text: 'renew the peeves page' }] };
   FILES['lists/jot.json'] = { items: [{ id: 'j1', text: 'a jot about nothing' }] };
   FILES['lists/aphorisms.json'] = { title: 'Aphorisms', icon: 'quotes', items: [{ id: 'a1', text: 'Peeves are cheap; fixes are dear' }] };
-  // Finds sits in the folder but the Search view draws it; autocorrect has no title.
+  // Finds sits in the folder but the floor panel's Finds page draws it; autocorrect has no title.
   FILES['lists/finds.json'] = { title: 'Finds', items: [{ id: 'f1', text: 'peeves finds' }] };
   FILES['lists/autocorrect.json'] = { items: [{ id: 'x', text: 'peeves' }] };
   LISTINGS[REGISTRY] = ['to-do.json', 'jot.json', 'aphorisms.json', 'finds.json', 'autocorrect.json'];
@@ -783,10 +792,11 @@ test('a list answers by title above the items that hold the query, and opens its
     ['Peeves', 'Peeves are cheap; fixes are dear', 'renew the peeves page']);
   assert.deepEqual(j(lists.rows.map(r => r.sub)), ['2 items', 'Aphorisms', 'To-do']);
   assert.equal(lists.rows[0].icon, 'ph-prohibit');
-  // Finds is the Search view's, and a file with no title is not a list.
+  // Finds is the floor panel's, and a file with no title is not a list.
   assert.ok(!lists.rows.some(r => /finds/.test(r.label) || r.label === 'peeves'));
-  // Lists come right after Repos and Views, before the file groups.
-  assert.equal(data.sections[0].id, 'lists');
+  // Lists come right after Repos and Views, before the file groups, under
+  // the floor row Enter takes.
+  assert.equal(data.sections[1].id, 'lists');
   const went = [];
   shell.goLists = (tab) => went.push(tab);
   data.act(lists.rows[0]);
@@ -851,15 +861,9 @@ test('a view prefix opens that view and types the rest into its filter', () => {
   } finally { spy.restore(); }
 });
 
-test('search: carries the query into the Search view itself, with no seeding', () => {
-  const spy = spySeed();
-  try {
-    data.q = 'search:wayback';
-    shell._searched = [];
-    data.act(data.rows[0]);
-    assert.deepEqual(j(shell._searched), [{ q: 'wayback' }]);
-    assert.deepEqual(j(spy.seeded), []);
-  } finally { spy.restore(); }
+test('search: is no view prefix: Search is the floor panel\'s, and the row heading a plain query opens it', () => {
+  data.q = 'search wayback';
+  assert.equal(data.rows[0].kind, 'floor');
 });
 
 test('a prefix that is also an estate repo short name stays an address', () => {

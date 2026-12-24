@@ -107,6 +107,24 @@ test("a facet's values come with their counts, in its groups' order", () => {
   assert.deepEqual(L.values(rows, facets[1]), [['content', 2], ['sessions', 1], [L.NONE, 1]], 'the record-less last');
 });
 
+test('set-valued facets match each member and count each document once per member', () => {
+  const f = { key: 'author', value: (r) => r.authors, filter: true, group: true };
+  const docs = [
+    { id: 'shared', authors: ['claude', 'codex', 'codex'], repo: 'a' },
+    { id: 'gemini', authors: ['gemini'], repo: 'b' },
+    { id: 'missing', authors: [], repo: 'a' },
+    { id: 'empty', authors: [null, ''], repo: 'a' },
+  ];
+  const fs = [f, { key: 'repo', value: (r) => r.repo, filter: true, group: true }];
+  assert.deepEqual(L.filter(docs, fs, { author: 'codex' }).map((r) => r.id), ['shared']);
+  assert.deepEqual(L.filter(docs, fs, { author: L.NONE }).map((r) => r.id), ['missing', 'empty']);
+  assert.deepEqual(Object.fromEntries(L.counts(docs, fs, { repo: 'a', author: 'gemini' }).author),
+    { claude: 1, codex: 1, '-': 2, gemini: 0 });
+  assert.deepEqual(L.values(docs, f), [['claude', 1], ['codex', 1], ['gemini', 1], ['-', 2]]);
+  assert.deepEqual(L.group(docs, fs, ['author']).map((g) => [g.value, g.rows.map((r) => r.id)]),
+    [['claude', ['shared']], ['codex', ['shared']], ['gemini', ['gemini']], ['-', ['missing', 'empty']]]);
+});
+
 test('a pill placed at a level moves or adds it there, within the depth', () => {
   assert.deepEqual(L.place(['status'], 'lead', 0), ['lead', 'status'], 'before the first level, it is the outer');
   assert.deepEqual(L.place(['status'], 'lead', 1), ['status', 'lead']);
@@ -138,4 +156,37 @@ test('both grouping markups mark their levels as slots and their pills for the v
     assert.match(html, /:data-facet-peek="k"/, 'each pill opens its values');
     assert.doesNotMatch(html.match(/<button[^>]*data-pill-from="group"[\s\S]*?>/)[0], /data-title-tip/, 'a pill raises its panel, not a title-tip too');
   }
+  assert.match(L.groupRow(), /:data-facet-filter="k"/, 'groupRow pills include a filter trigger');
+  assert.match(L.crumbs(), /data-facet-filter-pill/, 'crumbs keeps filtered ungrouped facets visible');
+});
+
+test('exclusion-set pick grammar round-trips, toggles values, and summarizes counts', () => {
+  const all = ['draft', 'open', 'closed', 'dropped'];
+  assert.equal(L.parsePick('').mode, 'all');
+  assert.equal(L.parsePick('!*').mode, 'none');
+  assert.deepEqual([...L.parsePick('!closed,!dropped').values], ['closed', 'dropped']);
+  assert.equal(L.parsePick('!closed,!dropped').mode, 'exclude');
+  assert.deepEqual([...L.parsePick('open').values], ['open']);
+  assert.equal(L.parsePick('open').mode, 'only');
+  assert.equal(L.toggleValue('', 'closed', all), '!closed');
+  assert.equal(L.toggleValue('!closed', 'dropped', all), '!closed,!dropped');
+  assert.equal(L.toggleValue('!closed,!dropped', 'closed', all), '!dropped');
+  assert.equal(L.toggleValue('!closed', 'closed', all), '');
+  assert.equal(L.toggleValue('!*', 'open', all), 'open');
+  assert.equal(L.toggleValue('open', 'open', all), '!*');
+  assert.equal(L.excludeValue('', 'closed', all), '!closed');
+  assert.equal(L.excludeValue('!closed', 'closed', all), '!closed');
+  assert.equal(L.onlyValue('a,b!c'), 'a%2Cb%21c');
+  assert.deepEqual([...L.parsePick(L.onlyValue('a,b!c')).values], ['a,b!c']);
+  assert.equal(L.stampPick('!closed,!dropped', '!closed,!dropped'), '');
+  assert.equal(L.stampPick('', '!closed,!dropped'), 'all');
+  assert.equal(L.readPick('', '!closed,!dropped'), '!closed,!dropped');
+  assert.equal(L.readPick('all', '!closed,!dropped'), '');
+  assert.deepEqual(L.filterSummary('!closed,!dropped', all),
+    { active: true, badge: '2/4', tip: '2 of 4 shown', excluded: 2, kept: 2, total: 4 });
+  assert.equal(L.filterSummary('', all).active, false);
+  const filt = L.filter(rows, facets, { status: '!closed' });
+  assert.deepEqual(filt.map((r) => r.id), ['a', 'c', 'd']);
+  const fc = L.facetCounts(rows, facets, 'status', { status: '!closed', program: 'content' });
+  assert.deepEqual(fc, [['open', 1], ['closed', 1]], 'excluded value stays visible in facetCounts');
 });

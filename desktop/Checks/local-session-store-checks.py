@@ -357,6 +357,24 @@ class StoreChecks(unittest.TestCase):
             self.assertNotIn('PRIVATE CONTENT', store.encode(report).decode())
             self.assertEqual(rows[0][1]['format'], 'local-conversation/2')
 
+    def test_pending_yields_normal_batches_before_oversized_solo_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            big_path, big = sessions.record(
+                'codex', 'oversized-1', 'Big', 1700000000, 1700000001,
+                [], [], {}, '', [], [], 'fixture', kind='user',
+                source_items=[{'id': 'b1', 'data': {'text': 'x' * 4096}}],
+            )
+            small1_path, small1 = sessions.record('codex', 'small-2', 'Small 2', 1700000002, 1700000003,
+                                                  [], [], {}, '', [], [], 'fixture', kind='user')
+            small2_path, small2 = sessions.record('codex', 'small-3', 'Small 3', 1700000004, 1700000005,
+                                                  [], [], {}, '', [], [], 'fixture', kind='user')
+            store.stage([(big_path, big)], directory)
+            store.stage([(small1_path, small1)], directory)
+            store.stage([(small2_path, small2)], directory)
+            batches = list(store.pending(directory, max_records=16, max_bytes=2048))
+            self.assertEqual([[path for path, _, _ in batch] for batch in batches],
+                             [[small1_path, small2_path], [big_path]])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -17,7 +17,7 @@ test('Activity query and filters survive cold links, including a retired discuss
   assert.equal(p.has('discussion'), false, 'the filter always reaches discussion, so the address no longer says so');
   const seed = events.find(e => e.type === 'web-tools:session-search-seed').detail;
   assert.deepEqual(seed, { q: 'needle', scope: 'week', repo: 'me/tools', state: 'open', launched: 'hide' });
-  shell.view = 'search';
+  shell.view = 'map';
   const other = shell.deepLinkParams(p);
   for (const key of ['aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched']) assert.equal(other.has(key), false);
 });
@@ -33,22 +33,24 @@ test('Activity filter edits replace one address rather than adding history per k
   assert.equal(shell.deepLinkParams().has('alaunched'), false, 'every session shown is the default, and silent');
 });
 
-test('Search selection and explicit scope snapshots round-trip, including an empty scope', async () => {
-  for (const set of [null, '', 'aaa11111,bbb22222']) {
+test('a retired Search view session address opens the session, its set as the Sessions list, and the floor on Sessions', async () => {
+  for (const [set, view, key, value] of [[null, 'sessions', 'item', 'bbb22222'], ['aaa11111,bbb22222', 'sessions', 'item', 'bbb22222']]) {
     const p = new URLSearchParams({ view: 'search', sq: 'needle', smode: 'sessions', sitem: 'bbb22222', sscope: 'week', sextra: 'bbb22222' });
     if (set !== null) p.set('sset', set);
     const { shell } = makeShell({ search: '?' + p });
-    await shell.routeFromUrl(shell.parseUrl());
-    const stamped = shell.deepLinkParams();
-    assert.equal(stamped.get('sset'), set);
-    assert.equal(stamped.get('sitem'), 'bbb22222');
-    assert.equal(stamped.get('sq'), 'needle');
-    assert.equal(stamped.get('sscope'), 'week');
-    assert.equal(stamped.get('sextra'), 'bbb22222');
-    shell.view = 'sessions';
-    const other = shell.deepLinkParams(stamped);
-    for (const key of ['sset', 'sitem', 'sq', 'sscope', 'sextra']) assert.equal(other.has(key), false);
+    const parsed = shell.parseUrl();
+    assert.equal(parsed.view, view);
+    assert.equal(parsed[key], value);
+    for (const k of ['sq', 'smode', 'sitem', 'sset', 'sscope', 'sextra']) assert.equal(parsed[k] || '', '', k + ' is gone');
+    const spec = shell.floorSpec;
+    assert.equal(spec.tab, 'search');
+    assert.equal(JSON.stringify(spec.search), JSON.stringify({ q: 'needle', group: 'sessions', repo: '', ref: '', path: '', file: '' }));
   }
+  // A set alone opens the Sessions view; the list it narrows to is the
+  // kit's rewrite (search-groups.test.mjs), seeded from the address the
+  // shell rewrites before it reads (searchViewRedirect).
+  const { shell } = makeShell({ search: '?view=search&sq=needle&smode=sessions&sset=aaa11111,bbb22222' });
+  assert.equal(shell.parseUrl().view, 'sessions');
 });
 
 test('a session query survives boot and only rides its session route', () => {
@@ -58,7 +60,7 @@ test('a session query survives boot and only rides its session route', () => {
   assert.equal(p.get('item'), 'abc12345', 'the open session rides &item=, read from the older &session=');
   assert.equal(p.has('session'), false);
   assert.equal(p.get('find'), 'cache invalidation');
-  shell.view = 'search';
+  shell.view = 'map';
   p = shell.deepLinkParams(p);
   assert.equal(p.has('find'), false);
   assert.equal(p.has('item'), false);

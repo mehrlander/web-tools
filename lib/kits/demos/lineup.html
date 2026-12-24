@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lineup — one page drawn several ways</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<script src="../land.js"></script>
+<script src="../look.js"></script>
+<script src="../lineup.js"></script>
+</head>
+<body class="flex h-dvh flex-col bg-base-100 text-base-content">
+
+<main class="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6">
+
+  <!-- ── A · Rows: one line per closing state, the count at the right ── -->
+  <ul data-lineup-option="rows" class="rounded-lg border border-base-300" id="rows"></ul>
+
+  <!-- ── B · Tiles: a packed grid, the count under the name ── -->
+  <div data-lineup-option="tiles" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" id="tiles"></div>
+
+  <!-- ── C · Bars: each state's count as a bar against the largest ── -->
+  <div data-lineup-option="bars" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2" id="bars"></div>
+
+</main>
+
+<script>
+  // Sample counts, fixed, so the three drawings compare one set of facts.
+  const STATES = [
+    { glyph: '🟢', name: 'Ready to continue', n: 412 },
+    { glyph: '👁️‍🗨️', name: 'Have a look', n: 268 },
+    { glyph: '🟡', name: 'Pending', n: 131 },
+    { glyph: '🟣', name: 'Merged', n: 97 },
+    { glyph: '🛵', name: 'Needs you', n: 54 },
+    { glyph: '⚖️', name: 'Choice needed', n: 21 },
+  ];
+  const max = Math.max(...STATES.map(s => s.n));
+
+  document.getElementById('rows').innerHTML = STATES.map(s => `
+    <li class="flex items-center gap-3 border-base-300 px-3 py-2 text-base not-last:border-b">
+      <span class="text-lg">${s.glyph}</span><span class="min-w-0 flex-1 truncate">${s.name}</span>
+      <span class="font-mono text-sm tabular-nums text-base-content/60">${s.n}</span></li>`).join('');
+
+  document.getElementById('tiles').innerHTML = STATES.map(s => `
+    <div class="rounded-lg border border-base-300 px-3 py-2">
+      <div class="flex items-center gap-2 text-base"><span class="text-lg">${s.glyph}</span><span class="truncate">${s.name}</span></div>
+      <div class="mt-1 font-mono text-sm tabular-nums text-base-content/60">${s.n} · ${Math.round(100 * s.n / max)}% of top</div></div>`).join('');
+
+  document.getElementById('bars').innerHTML = STATES.map(s => `
+    <span class="text-base">${s.glyph} ${s.name}</span>
+    <span class="h-3 rounded bg-primary/70 w-[${(100 * s.n / max).toFixed(1)}%]"></span>
+    <span class="font-mono text-sm tabular-nums text-base-content/60">${s.n}</span>`).join('');
+
+  Lineup.mount({
+    options: [
+      { key: 'rows', name: 'Rows', say: 'one line per state, the count at the right' },
+      { key: 'tiles', name: 'Tiles', say: 'a packed grid, each state a tile' },
+      { key: 'bars', name: 'Bars', say: 'each count as a bar against the largest' },
+    ],
+  });
+</script>
+</body>
+</html>

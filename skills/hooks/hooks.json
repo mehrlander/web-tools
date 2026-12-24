@@ -113,6 +113,46 @@
         ]
       },
       {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-sessions.py\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-context.py\" --part 1",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-context.py\" --part 2",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/standing-context.py\" --part 3",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "startup|resume",
         "hooks": [
           {
@@ -185,6 +225,15 @@
         ]
       },
       {
+        "matcher": "WrapUp",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/wrapup-guard.sh\""
+          }
+        ]
+      },
+      {
         "matcher": ".*",
         "hooks": [
           {
@@ -219,7 +268,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/check-in.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/idle-prod.py\"",
             "timeout": 5
           }
         ]
@@ -229,7 +278,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/check-in.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/idle-prod.py\"",
             "timeout": 5
           }
         ]
@@ -239,7 +288,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/check-in.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/idle-prod.py\"",
             "timeout": 5
           }
         ]
@@ -361,7 +410,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/check-in.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/idle-prod.py\"",
             "timeout": 5
           }
         ]
@@ -371,7 +420,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/acronym-hint.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/invocation.py\"",
             "timeout": 5
           }
         ]

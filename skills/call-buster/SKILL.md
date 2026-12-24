@@ -1,17 +1,17 @@
 ---
 name: call-buster
-description: "Reduce a set of open user calls and errands to the questions only the owner can answer: close what evidence already settles, reduce what is left, and restate each remaining question so a reader new to the work can answer it. Use when the owner asks to bust, reduce or boil down calls, before a session hands the owner a batch of calls, and on a sweep of the open queue."
+description: "Reduce a set of open user calls and errands to the questions only the owner can answer: close what evidence already settles, reduce what is left, and restate each remaining question so a reader new to the work can answer it. Use when the owner asks to bust, reduce or boil down calls, before a session hands the owner a batch of calls, and on a sweep of the open queue or of open inquiry questions."
 ---
 
 # call-buster
 
 ## Premise
 
-A [user call](../user-calls/SKILL.md) is a question filed for the owner; an errand is a request one agent leaves for another, in web-tools-private's `errands/`. Either can wait weeks for an answer that already exists in a record, a merged change or another call. This skill finds that evidence for each call. The owner then answers fewer questions, each smaller.
+A [user call](../user-calls/SKILL.md) is a question filed for the owner; an errand is a request one agent leaves for another, in web-tools-private's `errands/`. Either can wait weeks for an answer that already exists in a record, a merged change or another call. This skill finds that evidence for each call. The owner then answers fewer questions, each smaller. The skill also reads the open `## Questions` of [inquiry records](../inquiries/SKILL.md). For a question that evidence does not settle yet, name the step or the evidence that would produce the answer, by the act-or-ask tests of the [Working mandate](../default/SKILL.md#working-mandate). Name who takes that step.
 
 ## Scope and authority
 
-- **Input.** A set of open calls and errands: one session's ([`user-call.py`](../user-calls/user-call.py) `list <session>`), a named list, or the whole queue. Also read the other open calls: Consequence of another call, Twin wording and A question inside a document under review each compare two calls.
+- **Input.** A set of open calls, errands and inquiry questions: one session's ([`user-call.py`](../user-calls/user-call.py) `list <session>`), a named list, or the whole queue. Also read the other open calls: Consequence of another call, Twin wording and A question inside a document under review each compare two calls.
 - **Output.** A proposal for each call. Close, merge or refile a call only after the owner accepts the proposal, or after the owner rules that a given check may close calls unasked.
 - **Reserved.** Leave to the owner, whatever the evidence: new categories and dimensions of classification, names and terms, quality verdicts, documentation wording, and merging or closing a pull request. A reserved question may still be reduced.
 

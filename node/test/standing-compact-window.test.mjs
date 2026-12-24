@@ -111,3 +111,16 @@ test('it is registered on SessionStart for startup and resume, through the plugi
   assert.deepEqual(start[0].matcher.split('|').sort(), ['resume', 'startup']);
   assert.match(start[0].hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/standing-compact-window\.py"$/);
 });
+
+test('the declarations saved from GitHub\'s main are read in place of the checkout\'s manifest', () => {
+  // The checkout's manifest predates a pass: main, as saved, names another holder.
+  const s = scratch(PLATFORM);
+  const git = path.join(s.cwd, '..', 'web-tools', '.git');
+  mkdirSync(git);
+  writeFileSync(path.join(git, 'standing-declarations.json'),
+    JSON.stringify({ programs: [{ name: 'sessions', session: 'session_01NewHolder', past: [{ session: STANDING }] }] }));
+  run(s);
+  assert.equal(read(s.home).modelSettings['claude-a'].autoCompactWindow, 300000, 'the earlier holder is no longer standing');
+  run(s, { sid: 'cse_01NewHolder' });
+  assert.equal(read(s.home).modelSettings['claude-a'].autoCompactWindow, 400000, 'and the new holder is');
+});

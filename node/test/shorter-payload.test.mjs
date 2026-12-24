@@ -29,7 +29,7 @@ test('bare text is not trimmed or reflowed on the way through', () => {
 });
 
 test('a declared envelope fills both columns', () => {
-  const p = read(JSON.stringify({ kind: KIND, title: 'Doc', original: 'long text', proposal: 'short' }));
+  const p = read(JSON.stringify({ schema: KIND, title: 'Doc', original: 'long text', proposal: 'short' }));
   assert.equal(p.kind, 'envelope');
   assert.equal(p.title, 'Doc');
   assert.equal(p.original, 'long text');
@@ -43,7 +43,7 @@ test('an undeclared object with a string original is still an envelope', () => {
 });
 
 test('an envelope may omit the proposal, which is the draft-one-for-me path', () => {
-  const p = read(JSON.stringify({ kind: KIND, original: 'long text' }));
+  const p = read(JSON.stringify({ schema: KIND, original: 'long text' }));
   assert.equal(p.kind, 'envelope');
   assert.equal(p.proposal, '', 'absent reads as empty, not undefined');
   assert.equal(isReviewable(p), false);
@@ -72,7 +72,7 @@ test('malformed JSON that opens with a brace falls back to bare', () => {
 
 test('an addressed payload takes its title from the path when it carries none', () => {
   assert.equal(read('some prose', { name: 'created/essay.md' }).title, 'created/essay.md');
-  assert.equal(read(JSON.stringify({ kind: KIND, title: 'Real', original: 'x' }), { name: 'p.md' }).title,
+  assert.equal(read(JSON.stringify({ schema: KIND, title: 'Real', original: 'x' }), { name: 'p.md' }).title,
     'Real', 'a declared title wins over the filename');
 });
 
@@ -89,7 +89,8 @@ test('isReviewable requires both sides to hold something', () => {
 });
 
 test('isEnvelope is exported for callers that only want the question answered', () => {
-  assert.equal(isEnvelope({ kind: KIND }), true);
+  assert.equal(isEnvelope({ schema: KIND }), true);
+  assert.equal(isEnvelope({ kind: KIND }), true, 'links handed out before 2026-12-14 carry kind');
   assert.equal(isEnvelope({ original: 'x' }), true);
   assert.equal(isEnvelope({ items: [] }), false);
   assert.equal(isEnvelope('a string'), false);

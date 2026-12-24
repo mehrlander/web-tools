@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stepwise</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <script src="https://cdn.jsdelivr.net/combine/npm/marked/lib/marked.umd.js,npm/dompurify/dist/purify.min.js"></script>
 
 <!--
@@ -63,17 +64,17 @@
   next non-panel step of the lane diffs against the step before the panel.
 
   A comment's `peeve` is an id in web-tools skills/peeves/peeves.csv, read at the
-  #gh= ref when the payload is web-tools' own and from main otherwise; its pill
+  #src= ref when the payload is web-tools' own and from main otherwise; its pill
   carries the peeve's name and sentence as a title-tip (kits/title-tip.js) and
   links to the entry on the Web Tools Map's Peeves tab. The proxy, the owner-proxy
   agent, reviews beside the critic and usually cites no peeve.
 
-  Addresses, as pages/idea-board.html reads them: #gh=owner/repo[@ref]:path
-  (read with the stored GitHub token), #gz=<gzipped base64url JSON>
+  Addresses, as pages/idea-board.html reads them: #src=owner/repo[@ref]:path
+  (#gh= still read; with the stored GitHub token), #gz=<gzipped base64url JSON>
   (kits/gz-payload.js), and with neither, the sample at
   pages/demos/stepwise-writing-sprint.json. &step=N opens at step N and
   follows the reader. `file` links to GitHub through RepoAddress.github, in
-  `repo` when the payload names one, else in the #gh= address's repository at
+  `repo` when the payload names one, else in the #src= address's repository at
   its ref, else in mehrlander/web-tools on main; relative links in the text
   resolve against it the same way.
 
@@ -397,10 +398,10 @@ document.addEventListener('alpine:init', () => {
           ${btn(1, 'ph-caret-right', fwd, i >= n - 1)}</div>`;
     },
 
-    // skills/peeves/peeves.csv from web-tools: at the #gh= ref when the payload
+    // skills/peeves/peeves.csv from web-tools: at the #src= ref when the payload
     // came from web-tools, else from main (beside this page on Pages).
     async loadPeeves() {
-      const here = param('gh') && this.repo === 'mehrlander/web-tools';
+      const here = (param('src') || param('gh')) && this.repo === 'mehrlander/web-tools';
       const text = here
         ? (await new GH({ token: tokenNow(), repo: this.repo, ref: this.ref }).get('skills/peeves/peeves.csv')).text
         : await (await fetch('../skills/peeves/peeves.csv')).text();
@@ -409,19 +410,19 @@ document.addEventListener('alpine:init', () => {
     },
 
     async read() {
-      const gz = param('gz'), spec = param('gh');
+      const gz = param('gz'), spec = param('src') || param('gh');
       let B;
       if (gz) B = await window.GzPayload.decodeJson(gz);
       else if (spec) {
         const a = window.RepoAddress.parse(spec);
-        if (!a) throw new Error('#gh= reads owner/repo[@ref]:path, and this is not one: ' + spec);
+        if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);
         this.repo = a.repo;
         if (a.ref) this.ref = a.ref;
         try { B = JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
         catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
       } else {
         const r = await fetch('demos/stepwise-writing-sprint.json');
-        if (!r.ok) throw new Error('No payload. Address one with #gh=owner/repo@ref:path or #gz=…');
+        if (!r.ok) throw new Error('No payload. Address one with #src=owner/repo@ref:path or #gz=…');
         B = await r.json();
       }
       if (!B || !['stepwise/1', 'stepwise/2'].includes(B.schema)) throw new Error('Not a stepwise payload (schema: ' + (B?.schema ?? 'none') + ')');
@@ -446,7 +447,7 @@ document.addEventListener('alpine:init', () => {
       const st = this.B.steps[k];
       return this.first(k) + Math.max(0, Math.min(this.hi(st), Number.isFinite(b) ? b : this.lo(st)) - this.lo(st));
     },
-    // Rewrites only `step`, so a #gz= or #gh= value keeps its own spelling.
+    // Rewrites only `step`, so a #gz=, #src= or #gh= value keeps its own spelling.
     mark() {
       const parts = location.hash.slice(1).split('&').filter(p => p && !/^step=/.test(p));
       parts.push('step=' + (this.step + 1) + (this.b > this.lo(this.B.steps[this.step]) ? '.' + this.b : ''));

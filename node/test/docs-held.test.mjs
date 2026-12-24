@@ -1,5 +1,5 @@
-// alpineComponents/docs-held.js — the Calls view's Docs list: grouped by repo
-// then folder by default, the head speaking for the folder's staging branch, and
+// alpineComponents/docs-held.js — the Calls view's Docs list: grouped by
+// matter by default (kits/matters.js), and by repo then folder on request, the head speaking for the folder's staging branch, and
 // a call held anywhere else not flagged on its row (user-call.py refuses it at
 // filing). The grouping is drawn through kits/list-facets.js: folder a
 // removable label, up to two facets, flat as none, all in the address.
@@ -25,6 +25,8 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-
 window.TOKEN = 'tkn';
 window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', onAnswer: (id) => window.cfgAnswer(id) };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// The Docs view's held items are doc-release records (kits/doc-releases.js).
+window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
 window.UserCallForm = { releaseCall: async (c) => {
   released.push(c.id);
@@ -34,7 +36,18 @@ window.UserCallForm = { releaseCall: async (c) => {
 window.cfgAnswer = (id) => answered.push(id);
 window.GH = class { static FRESH = {}; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/alpineComponents/docs-held.js']);
+// Two matters: one covers c1 whole and c2's one edit, the other c4; the
+// rest name none.
+const MATTERS = [
+  { schema: 'matter/1', id: 'forms-wording-aaaaaa', title: 'Forms wording', why: 'The forms README and kinds page say the same thing two ways.',
+    status: 'open', created: '2026-12-15T00:00:00Z', updated: '2026-12-15T00:00:00Z', drafted: true,
+    releases: [{ id: 'c1', edits: [1] }, { id: 'c2', edits: [1] }], sessions: ['abcd1234'] },
+  { schema: 'matter/1', id: 'skill-x-bbbbbb', title: 'Skill x', why: 'Skill x gained a step its page does not name.',
+    status: 'open', created: '2026-12-15T00:00:00Z', updated: '2026-12-15T00:00:00Z',
+    releases: [{ id: 'c4' }], sessions: ['abcd1234'] },
+];
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/alpineComponents/docs-held.js']);
+window.Matters.list = async () => MATTERS;
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -49,7 +62,125 @@ test('a folder maps to its staging branch as doc-route.py names it', () => {
   assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 
-test('the list opens on repo then folder, the folder heads leaving the repo to the head above', async () => {
+test('the list opens grouped by matter: the title heads each group, its documents under it with their covered edits behind a flair, no matter last', async () => {
+  await data.readMatters();
+  await tick();
+  assert.equal(data.group, 'matter');
+  assert.deepEqual(Array.from(data.groups, (g) => g.label),
+    ['Forms wording', 'Skill x', 'No matter']);
+  const forms = data.groups[0];
+  assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2']);
+  assert.equal(forms.why, 'The forms README and kinds page say the same thing two ways.');
+  assert.equal(forms.drafted, true);
+  await tick();
+  const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+  assert.ok(head.querySelector('[data-docs-matter-drafted]'), 'a drafted matter is marked');
+  assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, '', 'no head when the matter takes every edit: the numbered lines say so');
+  assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, '', 'nor over the whole release');
+  assert.equal(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), null, 'the row is one line until its flair is tapped');
+  assert.equal(head.querySelector('[data-docs-matter-page]').dataset.titleTip, forms.why, 'the why is the title\'s tip');
+  el.querySelector('[data-docs-row="c1"] [data-docs-matter-flair]').click();
+  await tick();
+  assert.ok(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), 'the flair opens the edits its matter covers');
+  data.editsOpen = '';
+  assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
+});
+
+// A matter head's copy button: a plain-text reference to the matter's held
+// edits, to paste where they are discussed (owner, 2026-12-22).
+test('a matter\'s copy button copies its title, page and each held document, a new one marked, and stays on the line', async () => {
+  const c2 = CALLS.find((c) => c.id === 'c2');
+  c2.new = true;
+  const copied = [], copy = window.copy;
+  window.copy = (t) => { copied.push(t); return t; };
+  try {
+    await data.readMatters(); await tick();
+    const forms = data.groups.find((g) => g.matter === 'forms-wording-aaaaaa');
+    const text = data.matterReference(forms).split('\n');
+    assert.equal(text[0], 'Forms wording');
+    assert.equal(text[1], 'https://mehrlander.github.io/web-tools/app/?view=inquiries&floor=matters&floor.matter=forms-wording-aaaaaa');
+    assert.deepEqual(text.slice(2).sort(), [
+      '- mehrlander/web-tools:docs/forms/README.md · c1 · page#c1',
+      '- mehrlander/web-tools:docs/forms/kinds.md (new document) · c2 · page#c2',
+    ]);
+    const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+    const link = head.querySelector('[data-docs-matter-page]');
+    let followed = 0;
+    link.addEventListener('click', () => { followed++; });
+    const btn = head.querySelector('[data-docs-matter-copy]');
+    assert.ok(btn, 'the head has the button');
+    assert.equal(btn.dataset.titleTip, 'Copy reference to these edits');
+    btn.click(); await tick();
+    assert.deepEqual(copied, [data.matterReference(forms)], 'the reference is copied once');
+    assert.equal(followed, 0, 'the matter link is not followed');
+    assert.equal(data.copiedMatter, 'forms-wording-aaaaaa');
+    assert.ok(head.querySelector('[data-docs-matter-copy] .ph-check'), 'the button shows it copied');
+    assert.ok(el.querySelector('[data-docs-row="c1"]') && el.querySelector('[data-docs-row="c2"]'), 'the group stays open');
+  } finally { window.copy = copy; delete c2.new; data.copiedMatter = ''; }
+});
+
+// Owner, 2026-12-22: "whether it's a net add or a net removal of content.
+// As a pill?"
+test('a matter head shows its net words over the edits it covers, a new document counted as added', async () => {
+  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits];
+  c1.edits = [{ from: 'one two three four five', to: 'one two' }, { from: 'a', to: 'a b c d e f g h' }];
+  c2.edits = [{ from: 'x', to: 'x y' }];
+  try {
+    const m = MATTERS[0];
+    assert.equal(data.matterNet(m).n, -2, 'the edit the matter does not cover is left out');
+    assert.equal(data.matterNet(m).text, '−2');
+    assert.match(data.matterNet(m).tip, /3 out, 1 in, across 2 documents/);
+    assert.equal(data.matterNet({ releases: [{ id: 'c1' }] }).text, '+4', 'a matter naming no edits covers them all');
+    c2.new = true; c2.content = '# T\n\nfour more words here';
+    assert.equal(data.matterNet(m).text, '+3');
+    assert.equal(data.matterNet({ releases: [{ id: 'gone' }] }), null);
+    data.matters = [...MATTERS]; await tick();
+    const pill = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-net]');
+    assert.equal(pill.textContent, '+3');
+    // Owner, 2026-12-22: the rows below show how many there are.
+    const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+    assert.ok(![...head.querySelectorAll('span')].some((s) => /^\d+$/.test(s.textContent.trim())), 'no count on the head');
+  } finally { [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
+});
+
+test('a tap anywhere on a row selects it; its controls keep their own tap, and a modified click on the name is left to the link', async () => {
+  const picked = [];
+  data.cfg.select = (id) => picked.push(id);
+  try {
+    await tick();
+    const row = el.querySelector('[data-docs-row="c1"]');
+    row.querySelector('[data-docs-delta]').click();
+    assert.deepEqual(picked, ['c1']);
+    row.click();
+    assert.deepEqual(picked, ['c1', 'c1']);
+    row.querySelector('[data-docs-matter-flair]').click();
+    assert.equal(picked.length, 2, 'the edits flair opens its panel only');
+    await tick();
+    row.querySelector('[data-docs-matter-edits]').click();
+    assert.equal(picked.length, 2, 'the opened panel selects nothing');
+    row.querySelector('[data-part="title"]').click();
+    assert.equal(picked.length, 3, 'the name selects once, not twice');
+    const ev = new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    row.querySelector('[data-part="title"]').dispatchEvent(ev);
+    assert.equal(picked.length, 3);
+    assert.equal(ev.defaultPrevented, false, 'the browser opens the link');
+  } finally { delete data.cfg.select; data.editsOpen = ''; await tick(); }
+});
+
+test('an address naming a matter marks its group and keeps the list grouped by matter', async () => {
+  data.setGroup('repo');
+  await tick();
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-matter', { detail: { matter: 'skill-x-bbbbbb' } }));
+  await tick();
+  assert.equal(data.group, 'matter,repo', 'matter put first');
+  assert.equal(data.focusMatter, 'skill-x-bbbbbb');
+  assert.match(el.querySelector('[data-docs-matter="skill-x-bbbbbb"]').className, /bg-primary\/10/);
+  data.focusMatter = '';
+});
+
+test('by repo then folder, the folder heads leaving the repo to the head above', async () => {
+  data.setGroup('repo,folder');
+  await tick();
   assert.equal(data.group, 'repo,folder');
   const hub = data.groups.find((g) => g.label === 'web-tools');
   assert.ok(hub.groups.length && hub.groups.every((g) => !g.repoShort), 'an inner folder head names no repo');
@@ -64,8 +195,8 @@ test('by folder alone, until the reader picks branch', () => {
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
   assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['held', 'repo', 'program', 'branch', 'top'], 'the add menu offers the rest');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['held', 'repo', 'program', 'branch', 'top'], 'a level\'s menu swaps it for another facet');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['matter', 'held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'the add menu offers the rest');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['matter', 'held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'a level\'s menu swaps it for another facet');
   assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
@@ -166,7 +297,7 @@ test('two levels: branch then folder, inner heads indented, a third facet replac
 
 test('the filter rows are drawn from the facet declaration, narrow the list, and their labels group', async () => {
   const rows = data.filterRows;
-  assert.deepEqual(Array.from(rows, (f) => f.key), ['held', 'repo'], 'Held, picked by default, keeps its row; Program has one value, so none');
+  assert.deepEqual(Array.from(rows, (f) => f.key), ['held', 'repo', 'author'], 'Author always shows; Program has one value, so none');
   assert.equal(data.picks.held, 'held', 'Held is on while anything is held');
   assert.deepEqual(Array.from(rows[1].options, (o) => o.label + ' ' + o.n), ['web-tools 7', 'other 1']);
   data.setPick('repo', 'acme/other');
@@ -257,6 +388,7 @@ test('a row marks its document\'s kind and goes by its bare name, the file name 
   assert.equal(shown('c2'), 'forms/kinds');
   assert.equal(shown('c3'), 'CLAUDE.md', 'a root file keeps its name');
   assert.equal(row('c4').querySelector('[data-part="title"]').getAttribute('data-title-tip-lead'), 'skills/x/SKILL.md', 'the full path stays in the tip');
+  for (const part of ['[data-part="title"]', '[data-docs-kind]']) assert.equal(row('c4').querySelector(part).getAttribute('data-title-tip-repo'), CALLS.find((c) => c.id === 'c4').file.split(/[@:]/)[0], 'whose path it is');
   data.setGroup('repo,top');
   await tick();
   assert.equal(shown('c4'), 'x/SKILL.md', 'the innermost head that names a folder decides');
@@ -268,4 +400,137 @@ test('a row marks its document\'s kind and goes by its bare name, the file name 
   assert.equal(shown('c4'), 'x', 'a head that names no folder leaves the bare name');
   data.setGroup('folder');
   await tick();
+});
+
+test('branch-free doc-release/1 records load as kind "release" with ref "" and group under "Held (no branch)"', async () => {
+  CALLS.push({
+    schema: 'doc-release/1', id: 'rel-bf', status: 'held', open: true,
+    _source: 'doc-release', kind: 'documentation', question: 'Branch-free guide edit',
+    created: '2026-12-12T10:00:00Z',
+    file: 'mehrlander/web-tools:docs/bf.md',
+    edits: [{ from: 'old', to: 'new' }],
+  });
+  try {
+    await data.load(true);
+    const row = data.heldRows.find((r) => r.id === 'rel-bf');
+    assert.ok(row, 'branch-free doc-release is in heldRows');
+    assert.equal(row.kind, 'release');
+    assert.equal(row.ref, '');
+    assert.equal(row.off, false);
+    data.setGroup('branch');
+    await tick();
+    assert.ok(data.groups.some((g) => g.label === 'Held (no branch)' && g.rows.some((r) => r.id === 'rel-bf')));
+  } finally {
+    CALLS.pop();
+    data.setGroup('folder');
+    await data.load(true);
+  }
+});
+
+test('a hold in doc-holds/ names that folder, and its about line shows under its call in the sessions panel', async () => {
+  CALLS.push({
+    schema: 'doc-hold/1', id: 'ab12cd34-hold', status: 'held', open: true, session: 'ab12cd34',
+    _source: 'doc-release', _path: 'doc-holds/ab12cd34-hold.json', kind: 'documentation', question: 'Rename the hold store',
+    about: 'The doc-hold rename', created: '2026-12-14T10:00:00Z',
+    file: 'mehrlander/web-tools:docs/hold.md', edits: [{ from: 'old', to: 'new' }],
+  });
+  try {
+    await data.load(true);
+    const facts = data.callFacts(CALLS.at(-1));
+    assert.equal(facts.about, 'The doc-hold rename');
+    assert.equal(facts.branch, 'doc-holds');
+    assert.equal(facts.branchTip, 'held in web-tools-private doc-holds/');
+    const row = data.heldRows.find((r) => r.id === 'ab12cd34-hold');
+    data.sessOpen = row.id;
+    let line;
+    for (let i = 0; i < 20 && !(line = el.querySelector('[data-docs-session-about]')); i++) await tick();
+    assert.equal(line?.textContent, 'The doc-hold rename');
+    assert.equal(data.callFacts({ ...CALLS.at(-1), about: undefined }).about, '');
+  } finally {
+    data.sessOpen = '';
+    CALLS.pop();
+    await data.load(true);
+  }
+});
+
+test('direction, size and critic group the held rows from facts each row already carries (calls-docs-list-2cdqyz question 7)', async () => {
+  CALLS.push(call('d-shrink', 'mehrlander/web-tools@docs/docs.forms:docs/forms/b.md', {
+    edits: [{ from: 'a b c d', to: 'a' }], review: { runs: [{ verdict: 'pass' }] } }));
+  CALLS.push(call('d-trip', 'mehrlander/web-tools@docs/docs.forms:docs/forms/c.md', {
+    edits: [{ from: 'a b', to: 'c d' }], review: { runs: [{ verdict: 'pass' }, { verdict: 'fail' }] } }));
+  try {
+    await data.load(true);
+    const keyOf = (g) => g.label + ' ' + g.rows.map((r) => r.id).filter((id) => id.startsWith('d-')).join(',');
+    data.setGroup('direction');
+    await tick();
+    const dir = Array.from(data.groups, (g) => g.label);
+    assert.deepEqual(dir.slice(0, 3), ['Grows', 'Shrinks', 'Even'], 'groups run in the facet\'s order, not by count');
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Shrinks d-shrink'));
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Even d-trip'));
+    data.setGroup('verdict');
+    await tick();
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Critic passed d-shrink'));
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Critic tripped d-trip'));
+    assert.ok(data.groups.some((g) => g.label === 'No critic run' && g.rows.some((r) => r.id === 'c1')));
+    data.setGroup('size');
+    await tick();
+    assert.ok(data.groups.every((g) => g.label), 'every size group is named');
+    assert.ok(data.groups.some((g) => g.label === 'Size unknown'), 'a held row with no word count on main has no band');
+    assert.ok(data.groupable.includes('direction') && data.groupable.includes('size') && data.groupable.includes('verdict'));
+  } finally {
+    CALLS.splice(CALLS.findIndex((c) => c.id === 'd-shrink'), 2);
+    data.setGroup('folder');
+    await data.load(true);
+  }
+});
+
+test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
+  data.setGroup('folder');
+  await tick();
+  const row = el.querySelector('[data-docs-program]');
+  assert.ok(row, 'a held row draws the program slot');
+  assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
+  assert.equal(el.querySelectorAll('[data-docs-age]').length, 0, 'the filing age leaves the row');
+  for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
+  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
+  data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
+  assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
+  assert.match(data.programMark('content'), /data-title-tip="Content"/);
+});
+
+// Owner report, 2026-12-16: under a matter, each row's edit excerpts read as
+// raw Markdown ("### Where things go - **`chron/YYYY/MM/`**: the r…").
+test('a matter row\'s edit excerpts read as text, not Markdown', () => {
+  const L = window.DocsHeld.mdLine;
+  assert.equal(L("### Where things go\n\n- **`chron/YYYY/MM/`**: the record of each session.\n- **`lists/`**: the lists."),
+    'Where things go · chron/YYYY/MM/: the record of each session. lists/: the lists.', 'heading, list markers, bold and code; a heading ends at a dot');
+  assert.equal(L('Related records: [local LLM setup](../../chron/2026/05/local-llm.md).'), 'Related records: local LLM setup.', 'a link keeps its text');
+  assert.equal(L('## Structure\n```\nhome/\n├── README.md # this doc\n```'), 'Structure · home/ ├── README.md # this doc', 'a fence goes, its lines stay');
+  assert.equal(L('---\ndescription: Go through the calls.\n---'), 'Go through the calls.', 'front matter: fences and key');
+  assert.equal(L('`id` (`<session>-<slug>`) and snake_case and *one* word'), 'id (<session>-<slug>) and snake_case and one word',
+    'code is kept as written; an underscore inside a word is not emphasis');
+  assert.equal(L('description: >-\n  Cultivate a workspace.'), 'Cultivate a workspace.', 'a YAML block indicator goes with its key');
+  assert.equal(L('Run:\n```\n- not a list\n```'), 'Run: - not a list', 'a fenced line is kept whole');
+  assert.equal(L('## Repo review'), 'Repo review', 'a heading alone keeps no trailing dot');
+  const r = { id: 'c2', call: { edits: [{ to: '- **`mehrlander/wa-bills`** is the bills & docs repo.', why: 'w' }] } };
+  const line = data.matterEdits('forms-wording-aaaaaa', r).lines[0];
+  assert.equal(line.text, 'mehrlander/wa-bills is the bills & docs repo.');
+  assert.match(line.html, /^<code [^>]*>mehrlander\/wa-bills<\/code> is the bills &amp; docs repo\.$/, 'code is set as code, the rest escaped');
+});
+
+test('Docs facets support exclusion filtering, badges, and keeping filtered ungrouped facets visible', async () => {
+  data.setPick('repo', '');
+  data.setPick('held', 'held');
+  data.setBy(['folder']);
+  await tick();
+  data.excludeGroup('repo', 'acme/other');
+  await tick();
+  assert.equal(data.picks.repo, '!acme/other');
+  assert.equal(data.facetBadge('repo'), '1/2');
+  assert.ok(data.filteredUngrouped().includes('repo'));
+  assert.ok(!data.shown.some((r) => r.repo === 'acme/other'));
+  data.setPick('repo', '');
+  await tick();
+  assert.equal(data.facetBadge('repo'), '');
+  assert.ok(!data.filteredUngrouped().includes('repo'));
 });

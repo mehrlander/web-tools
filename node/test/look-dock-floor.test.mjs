@@ -39,7 +39,7 @@ test('the FAB lifts the dock in every same-origin document while the floor panel
   assert.match(body, /\[data-fab-bottom\]|panel\.getBoundingClientRect\(\)\.top/, 'the lift is read off the panel as drawn');
   assert.match(body, /setProperty\('--look-dock-floor'/);
   assert.match(body, /removeProperty\('--look-dock-floor'\)/, 'the lift is cleared when the panel closes');
-  assert.match(fab, /\$watch\('bottom', \(now, was\) => \{[^}]*this\._liftDocks\(!!now\)/, 'opening or closing the panel runs it');
+  assert.match(fab, /\$watch\('bottom', \(now, was\) => \{[^}]*this\._liftDocks\(!!now \|\| this\.footerOn\)/, 'opening or closing the panel runs it, and the standing footer keeps it running');
   assert.match(fab, /cancelAnimationFrame\(this\._floorLiftRaf\)/);
   // An open panel with no dock anywhere schedules no frames: an endless loop
   // kept the jsdom suite's fab-menu test from exiting (2026-12-08). A

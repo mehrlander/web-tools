@@ -303,6 +303,8 @@ const STATE_SUBJECTS = [
   'Update session search index (state/sessions-index/2026-10.json)',
   'Log activity crawl calls (state/calls.json)',
   'Log tab traffic (logs/traffic)',
+  'Store traffic (logs/traffic-store)',
+  'Update activity cache (state/activity/) via Actions',
 ];
 const ACTIVITY_SUBJECTS = ['sessions: 2026-10-29-7674990d', 'Merge pull request #12 from o/b',
   'notes: a finding', 'Update README.md', 'Snag: a daisyUI join drawn by x-for has a square left end'];
@@ -325,4 +327,64 @@ test("a repo's entry hashes the same when only state writes or pushedAt moved", 
   assert.equal(A.contentHead(recommitted.recentCommits), 'a');
   assert.equal(A.contentHead(worked.recentCommits), 'b');
   assert.equal(A.contentHead([own('o3', 9)]), '');
+});
+
+// ── One file per repo beside the whole ─────────────────────────────────────
+
+test('newly-learned paths are material, on scan rows and on PRs', () => {
+  const row = { name: 'b', sha: 's', group: 'active' };
+  const without = { scan: { branches: [row] }, openPRs: [{ number: 1 }] };
+  const scanWith = { scan: { branches: [{ ...row, paths: ['a.js'] }] }, openPRs: [{ number: 1 }] };
+  const prWith = { scan: { branches: [row] }, openPRs: [{ number: 1, paths: ['a.js'] }] };
+  assert.notEqual(A.hashEntry(without), A.hashEntry(scanWith));
+  assert.notEqual(A.hashEntry(without), A.hashEntry(prWith));
+  assert.notEqual(A.hashEntry(scanWith), A.hashEntry({ scan: { branches: [{ ...row, paths: ['a.js'], pathsCapped: true }] }, openPRs: [{ number: 1 }] }));
+});
+
+test('a shard path names the repo in one file under state/activity/', () => {
+  assert.equal(A.shardPath('mehrlander/budget-drs'), 'state/activity/mehrlander__budget-drs.json');
+});
+
+test('shardPlan writes movers and missing shards, and deletes the shards of departed repos', () => {
+  const e = h => ({ hash: h });
+  const prev = { repos: { 'o/a': e('1'), 'o/b': e('2') } };
+  const next = { repos: { 'o/a': e('1'), 'o/b': e('3'), 'o/c': e('4') } };
+  const listed = ['state/activity/o__a.json', 'state/activity/o__b.json', 'state/activity/o__gone.json'];
+  assert.deepEqual(A.shardPlan(prev, next, listed), { write: ['o/b', 'o/c'], remove: ['state/activity/o__gone.json'] });
+  // A first pass, with no folder, backfills every repo.
+  assert.deepEqual(A.shardPlan(prev, prev, []).write, ['o/a', 'o/b']);
+  assert.deepEqual(A.shardPlan(prev, prev, ['state/activity/o__a.json', 'state/activity/o__b.json']), { write: [], remove: [] });
+});
+
+const fakeReg = (files, calls = []) => ({
+  constructor: { FRESH: { cache: 'no-store' } },
+  async get(p){ calls.push(p); if (!(p in files)) throw Object.assign(new Error('404'), { status: 404 }); return { text: files[p] }; },
+  async ls(dir){ return Object.keys(files).filter(p => p.startsWith(dir + '/')).map(path => ({ path, type: 'file' })); },
+  async commitFiles(list, opts){ calls.push({ list, opts }); },
+});
+
+test('readRepo reads one repo’s shard, and the whole file only while the shard is missing', async () => {
+  const calls = [];
+  const reg = fakeReg({ 'state/activity/o__a.json': JSON.stringify({ repo: 'o/a', hash: 'h' }),
+                        'state/activity.json': JSON.stringify({ repos: { 'o/b': { hash: 'w' } } }) }, calls);
+  assert.deepEqual(await A.readRepo(reg, 'o/a'), { hash: 'h' });
+  assert.deepEqual(calls, ['state/activity/o__a.json'], 'the whole file is not read');
+  assert.deepEqual(await A.readRepo(reg, 'o/b'), { hash: 'w' });
+  assert.equal(await A.readRepo(reg, 'o/c'), null);
+});
+
+test('saveShards lands every write and deletion as one commit, and nothing when level', async () => {
+  const calls = [];
+  const reg = fakeReg({ 'state/activity/o__gone.json': '{}' }, calls);
+  const next = { repos: { 'o/a': { hash: '1' } } };
+  const plan = await A.saveShards(reg, next, next, { via: ' via Actions' });
+  assert.deepEqual(plan, { write: ['o/a'], remove: ['state/activity/o__gone.json'] });
+  const commit = calls.find(c => c.list);
+  assert.equal(commit.opts.message, 'Update activity cache (state/activity/) via Actions');
+  assert.deepEqual(commit.list.map(f => f.path), ['state/activity/o__a.json', 'state/activity/o__gone.json']);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(commit.list[0].bytes)), { repo: 'o/a', hash: '1' });
+  assert.equal(commit.list[1].sha, null);
+  const level = fakeReg({ 'state/activity/o__a.json': '{}' });
+  assert.equal(await A.saveShards(level, next, next), null);
+  assert.deepEqual(await A.saveShards(fakeReg({}), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
 });

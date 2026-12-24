@@ -20,6 +20,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
+import { endRender } from './api-tally.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -69,6 +70,7 @@ async function measure(browser, row, o, origin) {
   const docs = reqs.filter(r => r.type === 'document' && r.main);
   const { address: final, gate } = ungate(relative(page.url(), origin));
   await ctx.close();
+  endRender();
   const loads = docs.length;
   const want = +(row.expect_loads || 1);
   const why = [];

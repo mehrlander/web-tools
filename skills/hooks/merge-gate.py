@@ -30,18 +30,17 @@ vendored copy) is covered by evidence for either.
 WHAT COUNTS AS APPROVAL, for each such document, any one of:
   a. in the pull request's commits, Doc-change-approved: "<words>" -> <path>,
      Doc-branch-approved: "<words>" -> <path>, or Approved: <id>, which covers
-     the path its user call's file names when <id> is a call in the store, and
-     every document otherwise, as doc-route.py --ci treats it;
+     the path its doc release's file names when <id> is a release in the store,
+     and every document otherwise, as doc-route.py --ci treats it;
   b. the same trailer in the merge call's commit message (the MCP input's
      commit_title or commit_message, or gh's -f/-F commit_message=...);
-  c. a closed documentation user call whose answer approves (Approved, Apply,
-     Keep, Take, Accept and the like) and whose file names the path on the pull
-     request's head branch, read from the store checkout's origin/main as
-     doc-route.py reads it.
+  c. a doc-release record for the path that is released, or whose decision
+     approves (Approved, Apply, Keep, Take, Accept and the like), read from the
+     store checkout's origin/main as doc-route.py reads it.
 
-ON A REFUSAL it prints, per document, doc-route.py's route for it and every user
-call that names it, open or closed, with its answer, so the session sees
-whether approval is missing or only its citation.
+ON A REFUSAL it prints, per document, doc-route.py's route for it and every doc
+release that names it, with its state, so the session sees whether approval is
+missing or only its citation.
 
 It never blocks on its own failure: no gh, no network, an unreadable payload or
 a parse error lets the merge through, as doc-route.py's hook does.
@@ -168,24 +167,11 @@ def trailer_paths(text):
     return paths, re.findall(r"^Approved:\s*(\S+)", text, re.M)
 
 
-def answer_of(c):
-    return str((c.get("closed") or {}).get("answer") or "")
-
-
-def approving(c, repo, branch, path, dr):
-    f = dr.call_file(c)
-    return (c.get("status") == "closed" and f == (repo, branch, path)
-            and bool(APPROVING.match(answer_of(c))))
-
-
-def describe(c, dr):
-    f = dr.call_file(c) or ("?", "?", "?")
-    if c.get("status") == "closed":
-        state = f'closed, answer "{answer_of(c)}"'
-    else:
-        a = c.get("_answer") or {}
-        state = f'open, answered "{a.get("answer")}" {a.get("at", "")}'.rstrip() if a else "open, unanswered"
-    return f"  user call {c.get('id', '?')} on {f[1]}: {state}"
+def describe(rel_obj):
+    dec = rel_obj.get("closed") or rel_obj.get("_decision") or {}
+    ans = str(dec.get("decision") or dec.get("answer") or "")
+    state = rel_obj.get("status", "?") + (f', decision "{ans}"' if ans else "")
+    return f"  doc release {rel_obj.get('id', '?')}: {state}"
 
 
 # Where the repo is checked out.
@@ -230,8 +216,9 @@ def check(owner, repo, number, message):
     msgs = "\n".join(c["commit"]["message"] for c in pages(f"repos/{full}/pulls/{number}/commits", cap=3))
     paths, cited = trailer_paths(msgs + "\n" + message)
     dr = load("doc_route", "doc-route.py")
-    calls = dr.store_calls(root or project_root()) or []
-    ids = {c.get("id"): c for c in calls}
+    found = dr.store_releases(root or project_root())
+    releases = found or []
+    ids = {rel_obj.get("id"): rel_obj for rel_obj in releases}
     for i in cited:
         if i not in ids:
             return None
@@ -240,8 +227,18 @@ def check(owner, repo, number, message):
             paths.add(f[2])
     by_path = {f["filename"]: f for f in files}
 
+    def release_approves(rel_obj, path):
+        f = dr.call_file(rel_obj)
+        if not f or f[0] != full or f[2] != path:
+            return False
+        if f[1] and f[1] != branch:
+            return False
+        dec = (rel_obj.get("closed") or rel_obj.get("_decision") or {})
+        ans = str(dec.get("decision") or dec.get("answer") or "")
+        return rel_obj.get("status") == "released" or bool(APPROVING.match(ans))
+
     def covered(p):
-        return p in paths or any(approving(c, full, branch, p, dr) for c in calls)
+        return p in paths or any(release_approves(rel_obj, p) for rel_obj in releases)
 
     missing = []
     for p in docs:
@@ -257,7 +254,7 @@ def check(owner, repo, number, message):
            "Cite the approval for each, by any one of:",
            "  - a trailer in the merge's commit message, or in a commit on the branch: "
            "Doc-change-approved: \"<the owner's words>\" -> <path>",
-           f"  - a closed documentation user call that approves the file on {branch} (user-call.py close <id> <answer>)",
+           "  - a released doc-release record (doc-release.py close <id> released)",
            f"Ask plainly and quote whatever the owner answers ({REVIEW}).", ""]
     co = dr.Checkout(root) if root else None
     for p in missing:
@@ -268,11 +265,11 @@ def check(owner, repo, number, message):
                 out.append(f"{p}: doc-route.py could not route it.")
         else:
             out.append(f"{p}: no local checkout of {full}, so doc-route.py was not asked.")
-        named = [c for c in calls if (dr.call_file(c) or (None,))[0] == full and dr.call_file(c)[2] == p]
-        out += [describe(c, dr) for c in named] or ["  No user call names it."]
+        named = [r for r in releases if (dr.call_file(r) or (None,))[0] == full and dr.call_file(r)[2] == p]
+        out += [describe(r) for r in named] or ["  No doc release names it."]
         out.append("")
-    if not calls:
-        out.append("No user-call store checkout was found, so user calls were not read.")
+    if found is None:
+        out.append("No doc-release store checkout was found, so doc releases were not read.")
     return "\n".join(out).rstrip()
 
 

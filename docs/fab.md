@@ -1,16 +1,23 @@
 # The FAB
 
-The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`. A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
+The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). The FAB's gestures:
+
+- **Tap:** opens the FAB sidebar. While the sidebar or floor panel is open, a tap closes it.
+- **Long press or right-click:** opens a radial ring of surfaces: Floor panel, Paste, Note, and Arrow pad. A Header circle joins when the page declares a `header` toggle. A Walkthrough circle joins when the page declares walkthroughs. Pages add circles via a `menu` row with `place: 'radial'`.
+- **During a walkthrough:** the FAB stands in the walkthrough's bar ([`kits/look.js`](../lib/kits/look.js)). There the ring opens as a fan above the FAB, and an X that ends the walkthrough takes the Arrow pad's place.
+- **Drag into a corner:** the bottom-right corner hides the FAB. The bottom-left corner raises the arrow pad.
+
+The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
 
 ## What the FAB says
 
 The FAB doubles as an indicator. Its colour, the glyph at its centre and two corner badges say which version of the view is on screen and whether a newer one exists, whether this browser holds a GitHub token, and whether selected text can become a note. Each signal is a row of [`fab-signals.csv`](fab-signals.csv): when it shows, what it means and what a tap does. The Map view's FAB tab renders every row, and [`fab-signals.test.mjs`](../node/test/fab-signals.test.mjs) checks the live ones against the FAB's markup, so a glyph added to `fab.js` fails the suite until its row exists.
 
-The check for newer commits runs when the view changes and when the tab comes back into view, never on a timer, and only where a token is saved, since the anonymous rate limit is shared by the whole browser.
+The check for newer commits runs when the view changes, when the tab comes back into view, and every two minutes while a view whose address names a commit stays visible. It runs only where a token is saved. The anonymous rate limit is shared by the whole browser.
 
 ## The FAB sidebar
 
-A tap on the Ring's Sidebar item (or a second tap on the FAB, or a drag to the right edge zone) opens the FAB sidebar on the right, with five tabs (About, Render, Inspect, Traffic, and Text), under a one-line READOUT strip carried on all but Text (what this page load cost, how many calls browsing has added, what is left of the rate limit) which is also the way to reach the Traffic tab. The sidebar opens on About, which shows what the page says through its `about` declaration (what it is and what it reads), its notes, and a Write button that opens the composer in the [floor panel](#the-floor-panel)'s Notes tool.
+The FAB sidebar opens on the right, with four tabs: Render, Inspect, Traffic, and Text. A one-line READOUT strip heads all but Text. It gives what this page load cost, how many calls browsing has added, and what is left of the rate limit. A tap on the strip opens the Traffic tab. The sidebar opens on Render. Below the [branch guide](#render-the-branch-guide), the About this page section shows what the page says through its `about` declaration: what it is and what it reads. The section also lists the page's notes and has a Write button, which opens the composer in the [floor panel](#the-floor-panel)'s Notes tool.
 
 ## The layer strip
 
@@ -18,7 +25,7 @@ Above the tabs, not inside one, sits the LAYER strip naming the frame stack this
 
 ## Render: the ref bar
 
-Render's ref bar names the branch in its first row, with ↑/↓ commit counts against the default branch; off the default branch, the row adds 🌿 for the branch page and ✕ to return to the default branch. A link that names a commit pins the view to it, and the bar adds a row with ↓ for the branch's commits since, or "latest", and ✕ to unpin. The branch name opens a dropdown of the branches carrying a different version of this page, and one tap renders that version.
+Render's ref bar names the branch in its first row, with ↑/↓ commit counts against the default branch; off the default branch, the row adds 🌿 for the branch page and ✕ to return to the default branch. A link that names a commit pins the view: it shows that commit, not the branch's newest one. The bar then adds a row with ↓ for the branch's commits since (or "latest"), the time the view last checked, and ✕ to unpin. The branch name opens a dropdown of the branches that hold a different version of this page. One tap renders that version.
 
 ## Render: the width bar
 
@@ -46,26 +53,38 @@ Traffic answers the size question in three bands that do not share a unit: BOOT 
 
 ## Text
 
-Text reads what the page says, as against Render, Inspect and Traffic, which report how it was delivered. [`node/test/fab-text.test.mjs`](../node/test/fab-text.test.mjs) states what the tab reports and which of its figures are gated.
+Text reads what the page says, as against Render, Inspect and Traffic, which report how it was delivered. It reads the selection, or the whole page when nothing is selected, in three sections:
+
+- **Figures:** words, sentences, reading time, the longest sentence, and two counts drawn from the house writing rules ([`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md)): em dashes, and file paths written outside a link. The counts read the rendered page.
+- **Retained variants:** alternative wordings from the Text collection (`projects/text/` in `mehrlander/home`) whose passage equals the selection exactly, each with its author and kind of edit. The tab lists them for reading. Reading them needs read access to that repository.
+- **Registered files:** the files the text names, with what their registry says about each, and a second list of named paths that no registry holds. The tab matches paths against the five registries keyed by path: [`docs.csv`](docs.csv), [`tests.csv`](tests.csv), [`harness.csv`](harness.csv), [`portable.csv`](portable.csv) and [`pages.csv`](../pages/pages.csv).
+
+The tab treats a page as an app when its text runs, the pieces of text between tags, average fewer than 6 words. On an app it withholds those two counts. [`node/test/fab-text.test.mjs`](../node/test/fab-text.test.mjs) checks what each section reports and when the counts are withheld.
+
+A setting on the tab, stored in this browser, shows or hides the variant marks. [`kits/md-variants.js`](../lib/kits/md-variants.js) draws a mark beside each paragraph of a previewed markdown document that has a retained variant.
+
+A filled mark means a proposal is queued: a variant filed for one file, with the PR or commit that makes the old text wrong. [Dictate](../pages/dictate.html), opened with `&proposed`, applies the proposals the reader confirms. [`kits/text-collection.js`](../lib/kits/text-collection.js) reads variants and proposals.
+
+The file viewer's History mode ([`kits/md-history.js`](../lib/kits/md-history.js)) shows each paragraph's earlier wordings from git, paired between versions by shared words.
 
 ## Notes and the annotator
 
-Notes for the page or selected item (and replies) appear in About and in the [floor panel](#the-floor-panel)'s Notes tool, where both the composer and the [`kits/annotate.js`](../lib/kits/annotate.js) annotator dock (switched via Note / Set; without the FAB, the annotator floats). Item / Page chooses the subject, each keeping its own draft, and Save note appends to the private [notes store](../skills/notes/SKILL.md).
+Notes for the page or selected item (and replies) appear in Render's About this page and in the [floor panel](#the-floor-panel)'s Notes tool. The Notes tool holds the composer and docks the [`kits/annotate.js`](../lib/kits/annotate.js) annotator; the toolbar's Note / Set switch moves between the composer (Note) and the annotator (Set), and without the FAB the annotator floats. Item / Page chooses the subject. Each subject keeps its own draft. Save note appends to the private [notes store](../skills/notes/SKILL.md).
 
-Selecting text lights the FAB with a highlighter icon. A tap opens the Notes tool with the passage quoted from the page (including a page framed by [`pages/toss-render.html`](../pages/toss-render.html)); saving keeps the highlight for the session, while leaving before save restores the selection and keeps the draft.
+Selecting text lights the FAB with a highlighter icon. A tap opens the Notes tool with the passage quoted from the page (including a page framed by [`pages/toss-render.html`](../pages/toss-render.html)). Saving keeps the highlight for the session. Leaving before saving restores the selection and keeps the draft. [Peek](../lib/kits/peek.js)'s **Note** button does the same for the element Peek shows. The note quotes the element's text.
 
-## The FAB menu
+## The header circle and the token card
 
-A LONG PRESS or right-click on the FAB opens a short menu (a right-click's release does not toggle the sidebar).
+The ring's **Header** circle shows or hides the page's header, through the page's `toggles` entry keyed `header`. The circle appears only on a page that declares that entry.
 
-- **Credential rows**, only where the token is missing. "Get token" hands the browsing context to Shortcuts through the device's gesture router (`shortcuts://run-shortcut`, an anchor carrying the label `web-token`), and "Paste token" raises a small card with one field, a clipboard button that fills it, and a Save that checks the shape before it writes. The card raises itself on the way back from Shortcuts. It is a field rather than a silent clipboard read because iOS gates `navigator.clipboard.read()` behind a system Paste confirmation; the Shortcuts-bridge comments in `fab.js` give the rest.
-- **"Latest version"** heads the menu while the arrow badge is up and does what a tap on the badge does; the branch rides in its tooltip.
-- **"Test the bridge"** appears in every token state and fires the same kind of link at Log-Repo, which commits what it is handed, so a positive answer lands in the device log. A scheme nothing is registered for fails silently, so every Shortcuts row watches for this document being backgrounded and reports the exact URL it tried when the document stays put.
-- **"Note"** has four aim buttons (Page opens the Notes tool composer; Element, Section (only when the page declares sections), and Region start the annotator). **"Hide notes"** hides an open annotator card while keeping its notes.
-- **"Paste"** puts the clipboard on the Stage: a page showing the Stage takes it in place, and any other page parks it through [`kits/stage-handoff.js`](../lib/kits/stage-handoff.js) and leaves for the app's Stage, which picks it up at boot.
-- **"Home"** leaves for the deployed app at the default branch: a fixed address, so it reaches the app from a toss, from a ?use= pin, and from a page that was never part of it.
-- **"Walkthrough"** starts one of the page's [look walkthroughs](../skills/look-markers/SKILL.md).
-- **The page's own rows**, contributed through a `menu` list beside `actions` and `toggles` (read when the menu opens). The app contributes the HEADER row here.
+- **The token card** opens from the no-token badge. Its field takes a pasted token, and a clipboard button beside it fills the field. Save checks the token's shape before it writes.
+- **"Get token"** on the card is a link to `shortcuts://run-shortcut` that runs the `Route-Gesture` shortcut with the label `web-token`. `Route-Gesture` runs the shortcut that its table ([`workflows/route-gesture.json`](https://github.com/mehrlander/shortcut-tools/blob/main/workflows/route-gesture.json) in shortcut-tools) lists for that label. The FAB reopens the card when the reader returns from Shortcuts.
+- **Why a field:** iOS asks for a system Paste confirmation before `navigator.clipboard.read()` runs. The Shortcuts-bridge comments in [`fab.js`](../lib/alpineComponents/fab.js) give the details.
+- **"Test the bridge"** is a verb on the floor panel's Probe tool. It fires a Shortcuts link at the Log-Repo shortcut. Log-Repo commits what it is handed. A working bridge therefore leaves an entry in the device log. A link to a scheme with no registered app does not open and shows no error. Each Shortcuts link watches for the page going to the background. When the page stays in front, the link reports the exact URL it tried.
+
+## Paste
+
+The ring's **Paste** puts the clipboard on the app's Stage view. A page showing the Stage takes it in place. Any other page stores it through [`kits/stage-handoff.js`](../lib/kits/stage-handoff.js) and opens the Stage, which reads it at boot.
 
 ## The take menu
 
@@ -73,7 +92,26 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The floor panel
 
-A bottom panel leaves the page above it in view, with swipeable pages (**New** for open and 14-day merged PR pages, **Branches**, **Calls** for open and 14-day landed calls, **Topics**, **Standing** for [`pages/standing.html`](../pages/standing.html), **Finds**, **Questions**, and **Stage**) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
+A bottom panel leaves the page above it in view. Its swipeable pages:
+
+- **Page**, named for the page in view: its branches and what this page load cost. The panel opens here when no other page is named.
+- **New**, each page that an open pull request, or one merged in the last two weeks, changed.
+- **Search**, a search's results. A tapped result opens above the panel.
+- **Files**, one repository's folders, a level at a time.
+- **Threads**, each open inquiry record in web-tools-private's `inquiries/`.
+- **Matters**, the open matters in web-tools-private's `matters/`: why each documentation edit awaiting the owner's approval (a doc hold) was made.
+- **Standing**, [`pages/standing.html`](../pages/standing.html).
+- **Finds** and **Questions**, the newest 20 entries of web-tools-private's `lists/finds.json` and `lists/questions.json`.
+- **Stage**, the app's staged files.
+- **Traffic**, below.
+
+Its tools row holds **Console**, **Probe**, **Notes** and **Peek**.
+
+The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`).
+
+Dragging the panel's header resizes the panel and keeps its height. A fling down closes it.
+
+Traffic lists the network calls this page has made since it loaded. Each row is a job or a view. A job is work the page started on its own, such as a crawl; a view row holds the calls a view made for itself. A link at the top of the Traffic page opens the app's [Traffic view](https://mehrlander.github.io/web-tools/app/?view=traffic). That view shows the calls behind each row. The floor header shows a **Home on main** button when the page runs off the default branch; it opens the app on main.
 
 ## Other controls
 
@@ -82,3 +120,4 @@ A header hard-refresh button reloads bypassing the browser cache, for Safari on 
 ## One per viewport
 
 Singleton per viewport: toss-render stamps __fabHosted so a fab booting under it declines to mount (handing the rendered subject up via __tossSubject/__tossFrame for the shell fab to adopt), and a fab booting inside an iframe declines on its own (data-allow-framed opts back in). The host page offers the bust-out instead.
+

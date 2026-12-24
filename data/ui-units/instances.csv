@@ -16,7 +16,7 @@ web-tools:map/outposts,card-grid,card-grid,no kit draws this code,list 1; item 4
 web-tools:map/policy,card-grid,card-grid,no kit draws this code,list 1; item 284; meta 1181; title 284; summary 284; body 287; links 272,,,holds: 284 items shown,tabs;subtabs;lede;search;count-chips;rail-filter,,,9a538b571eff
 web-tools:map/registries,card-grid,card-grid,no kit draws this code,list 1; group 2; meta 259; summary 48; item 46; title 46; actions 46; body 184; links 82,,,holds: 46 items shown,tabs;lede,,,9a538b571eff
 web-tools:map/showing,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 37; detail 1,,,no promise checked for this code,tabs;subtabs,lede,,d39160c3725a
-web-tools:map/skills,card-grid,card-grid,no kit draws this code,list 1; group 8; meta 153; summary 140; item 133; title 133; links 22,,,holds: 133 items shown,tabs;lede;search;count-chips,,,9a538b571eff
+web-tools:view/docs/skills,card-grid,card-grid,no kit draws this code,list 1; group 8; meta 153; summary 140; item 133; title 133; links 22,,,holds: 133 items shown,tabs;lede;search;count-chips,,,9a538b571eff
 web-tools:map/tests,list,list,no kit draws this code,list 1; group 5; summary 391; item 386; meta 1245; title 386; actions 386,,,holds: 386 items shown,tabs;subtabs;lede;count-chips,,,9a538b571eff
 web-tools:map/themes,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 62; detail 1,,,no promise checked for this code,tabs;subtabs;toolbar;dial,lede,toolbar,d39160c3725a
 web-tools:map/units,card-grid,card-grid,no kit draws this code,list 1; group 12; meta 126; summary 12; actions 12; item 57; body 57; title 57,,,holds: 57 items shown,tabs;subtabs;lede;count-chips;contents-rail,,,9a538b571eff
@@ -50,8 +50,7 @@ web-tools:view/project/outpost,list-detail,list-detail,no kit draws this code,li
 web-tools:view/project/overview,document,document,,,,document is not a code with parts,no promise checked for this code,tabs;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/project/pages,card-grid,card-grid,no kit draws this code,list 1; item 3; body 3; title 3; links 3; summary 3,,,holds: 3 items shown,tabs;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/public,list-detail,list-detail,no kit draws this code,list 1; item 2770; title 2770; meta 2770; detail 1,,,holds: the pick changed the detail; the selection moved to it,selector;search,,,9a538b571eff
-web-tools:view/repos,card-grid,card-grid,no kit draws this code,list 1; group 1; meta 10; actions 3; item 2; title 2; links 5; summary 2,,,holds: 2 items shown,,,,9a538b571eff
-web-tools:view/search,list-detail,list-detail,no kit draws this code,list 1; item 52; meta 103; title 52; detail 1,,,holds: the pick changed the detail; the selection moved to it,search;tabs;rail-filter;selector,,,9a538b571eff
+web-tools:map/estate,card-grid,card-grid,no kit draws this code,list 1; group 1; meta 10; actions 3; item 2; title 2; links 5; summary 2,,,holds: 2 items shown,,,,9a538b571eff
 web-tools:view/sessions,list,list,no kit draws this code,list 1; item 6; meta 64; title 6; summary 6; actions 8; body 6,,,holds: 6 items shown,tabs;search;subtabs;count-chips;contents-rail,,,d70d400790a7
 web-tools:view/shell,host,host,,,,host is not a code with parts,no promise checked for this code,tabs,,,9a538b571eff
 web-tools:view/stage,tool,tool,,,,tool is not a code with parts,no promise checked for this code,panel-toggle;subtabs;rail-filter (hidden);search (hidden),,,9a538b571eff

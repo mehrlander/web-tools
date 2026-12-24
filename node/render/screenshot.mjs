@@ -5,11 +5,17 @@
 //   node node/render/screenshot.mjs <page-path> [--build] [--ref <ref>]
 //       [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]
 //       [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]
-//       [--eval <js>] [--measure]
+//       [--eval <js>] [--measure] [--clip <selector>]
 //
 // --eval runs a JS expression in the page after --script and before the shot,
 // and prints its result as `eval: <json>`, as home's tools/screenshot.mjs does,
 // so a caller can learn where something sits in the picture it gets back.
+//
+// --clip shoots one element instead of the window: the first visible match of
+// the selector, whole, even where it runs past the window. It prints
+// `clip: <box json>`, or `clip: none` and writes no PNG when nothing visible
+// matches, so a caller can tell a missing element from a picture of it
+// (node/build/diagram-shots.mjs shoots each [data-diagram] this way).
 //
 // The page is served from the on-disk working tree over loopback; every external
 // request is intercepted and resolved by node/render/cdn.mjs — own code (entry.js
@@ -31,6 +37,8 @@
 // SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
 // through the sandbox's agent proxy, which supplies credentials, so a private
 // read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
+// It reads that credential's limit first and stops below LIVE_FLOOR (default
+// 1,000 remaining; node/render/live-budget.mjs).
 // cdn.mjs answers a sibling repository's reads from its checkout beside this
 // one, so a run that needs live web-tools-private data (the Sessions view's
 // store) also sets SHOT_SIBLINGS=none.
@@ -46,12 +54,14 @@ import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
 import { resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
+import { budgetGuard } from './live-budget.mjs';
+import { armTally, watchPage } from './api-tally.mjs';
 import { measure, findings, signals } from './measure.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 
 function parseArgs(argv) {
-  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null };
+  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null, clip: null };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -69,6 +79,7 @@ function parseArgs(argv) {
     else if (a === '--scale') o.scale = +argv[++i];
     else if (a === '--script') o.script = argv[++i];
     else if (a === '--eval') o.eval = argv[++i];
+    else if (a === '--clip') o.clip = argv[++i];
     else rest.push(a);
   }
   o.page = rest[0];
@@ -141,6 +152,13 @@ const tally = { fulfill: 0, empty: 0, continue: 0 };
 const consoleLines = [];
 const errorLines = [];
 
+// A live run reads the agent proxy's credential first and refuses below the
+// floor; during the run the guard stops live reads below it (live-budget.mjs).
+const liveGuard = process.env.SHOT_LIVE_API === 'proxy' ? budgetGuard() : null;
+if (liveGuard) {
+  try { await liveGuard.start(); } catch (e) { console.error(e.message); process.exit(2); }
+}
+
 const browser = await launch({ args: ['--no-sandbox', '--ignore-certificate-errors'] });
 // `--touch` emulates a FINGER, not a narrow window: hasTouch flips the
 // `pointer: coarse` / `hover: none` media queries, which a width alone never
@@ -155,10 +173,21 @@ const ctx = await browser.newContext({
   // as a poster: --touch also doubles it, but brings phone emulation with it.
   ...(opts.scale ? { deviceScaleFactor: opts.scale } : {}),
 });
+// SHOT_TOKEN=1 opens the page as a signed-in reader: a stand-in token in
+// localStorage before any script runs, so a view that reads a private
+// repository draws it from the sibling checkout cdn.mjs answers with. The
+// stand-in is no credential, and nothing here sends it anywhere real: pair it
+// with SHOT_NO_LIVE_API=1, which answers the live API locally.
+if (process.env.SHOT_TOKEN) await ctx.addInitScript(() => {
+  try { if (!localStorage.getItem('ghToken')) localStorage.setItem('ghToken', 'ghp_' + 'f'.repeat(36)); } catch {}
+});
 const page = await ctx.newPage();
 
 // Intercept every request. Same-origin (loopback) goes to the static server;
-// everything else is classified by the shared resolver.
+// everything else is classified by the shared resolver, which also keeps the
+// GitHub API tally this process prints at exit (api-tally.mjs).
+armTally();
+watchPage(page);
 await page.route('**/*', route => {
   const url = route.request().url();
   if (url.startsWith(`http://127.0.0.1:${port}`)) return route.continue();
@@ -170,9 +199,9 @@ await page.route('**/*', route => {
   if (r.kind === 'continue' && process.env.SHOT_LIVE_API === 'proxy' && new URL(url).hostname === 'api.github.com') {
     const q = route.request();
     log.push(`live ${q.method()} ${new URL(url).pathname}`);
-    return liveFetch(q.method(), url, q.headers(), q.postData())
-      .then(({ refused, ...f }) => {
-        if (f.status >= 400) log.push(`live ${refused ? refused + ' as ' : ''}${f.status} ${new URL(url).pathname}`);
+    return liveFetch(q.method(), url, q.headers(), q.postData(), liveGuard)
+      .then(({ refused, budget, ...f }) => {
+        if (f.status >= 400) log.push(`live ${refused ? refused + ' as ' : budget ? 'budget ' : ''}${f.status} ${new URL(url).pathname}`);
         return route.fulfill(f);
       })
       .catch(e => { errorLines.push(`[live-proxy] ${url} ${e.message}`); return route.abort(); });
@@ -216,7 +245,16 @@ try {
     log.push(`script ${opts.script}`);
   }
   if (opts.eval) console.log('eval:', JSON.stringify(await page.evaluate(opts.eval)));
-  await page.screenshot({ path: pngPath, fullPage: opts.full });
+  if (opts.clip) {
+    const all = page.locator(opts.clip);
+    let el = null;
+    for (let i = 0, n = await all.count(); i < n && !el; i++) {
+      const b = await all.nth(i).boundingBox().catch(() => null);
+      if (b && b.width >= 8 && b.height >= 8 && await all.nth(i).isVisible()) el = all.nth(i);
+    }
+    if (el) { await el.screenshot({ path: pngPath }); console.log('clip:', JSON.stringify(await el.boundingBox())); }
+    else console.log('clip: none');
+  } else await page.screenshot({ path: pngPath, fullPage: opts.full });
   if (opts.measure) measures = await measure(page, { repoRoot, pagePath: opts.page, pngPath,
     phonePng: pngPath.replace(/\.png$/, '.phone.png') });
 } catch (e) {

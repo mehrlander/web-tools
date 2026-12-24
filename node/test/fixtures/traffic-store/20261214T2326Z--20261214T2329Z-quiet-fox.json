@@ -1,0 +1,26 @@
+{
+"v": 1,
+"browser": "quiet-fox",
+"browserKind": "iPhone Safari",
+"from": "2026-12-14T23:26:05.000Z",
+"to": "2026-12-14T23:29:40.000Z",
+"tabs": [{"id":"ab12cd","page":"/web-tools/app/?view=program","opened":"2026-12-14T23:25:58.000Z"},{"id":"ef34gh","page":"/web-tools/app/?view=lists","opened":"2026-12-14T23:27:10.000Z"}],
+"addrs": ["gh:mehrlander/web-tools-private:git/trees/main:user-calls","gh:rate_limit","gh:mehrlander/web-tools-private:contents/logs/traffic-store/x.json","jsdelivr:npm/alpinejs@3/dist/cdn.min.js","gh:graphql:BranchesDated#abc"],
+"callers": ["view:program","job:Count open calls (boot)","page load","view:lists","job:Traffic store (tap)"],
+"cols": ["t","tab","addr","job","view","method","status","ms","in","out","flags"],
+"errors": {"3": "Bad credentials"},
+"rows": [
+  [0, 0, 3, -1, 2, 0, 200, 120, 46000, -1, 2],
+  [1500, 0, 0, 1, 0, 0, 200, 340, 5200, -1, 0],
+  [62000, 1, 4, -1, 3, 2, 200, 410, 900, 180, 0],
+  [90000, 1, 1, -1, 3, 0, 401, 55, -1, -1, 1],
+  [215000, 0, 2, 4, 0, 1, 201, 800, 1400, 75000, 0]
+],
+"minutes": {"cols": ["t","tokenUsed","mine"], "rows": [
+  [-5000, 100, 2],
+  [55000, 104, 2],
+  [115000, -1, 0],
+  [175000, 3, 1],
+  [235000, 9, 1]
+]}
+}

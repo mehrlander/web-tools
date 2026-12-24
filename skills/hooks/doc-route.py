@@ -22,8 +22,8 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
   - the steps in force, each linking the rule that owns it (STEPS).
 
-WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
-call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
+WHERE "HOLDS" COMES FROM. A branch holds PATH when a held doc-release record
+names PATH on it (the record's `file`, owner/repo@branch:path), or when a
 staging ref, refs/remotes/origin/docs/*, changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
@@ -50,7 +50,6 @@ flattened rather than nested.
 """
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import re
@@ -58,7 +57,6 @@ import shutil
 import subprocess
 import urllib.parse
 import sys
-import tarfile
 import tempfile
 import time
 
@@ -81,7 +79,7 @@ STEPS = [
     ("Edit it only with the owner's specific permission for this file; adjacent work does not imply it. "
      "If nobody asked for this edit, say so and offer to revert.", "skills/peeves/peeves.csv (P30)"),
     ("Follow {craft} for the wording.", "skills/documentation/SKILL.md"),
-    ("Before offering it, run portable:peeves-critic to PASS and file one documentation user call per document.",
+    ("Before offering it, run portable:peeves-critic to PASS and hold it in doc-holds/ with doc-hold.py.",
      "skills/documentation/SKILL.md#review"),
     ("Merge only after the owner approves the wording; a commit on the default branch needs "
      "Approved: <id> or Doc-change-approved: \"<their words>\" -> <path>.", "skills/hooks/commit-consent.py"),
@@ -107,52 +105,52 @@ def folder_branch(rel):
 
 
 def call_file(c):
-    """(repo, branch, path) from a call's `file`, owner/repo@branch:path, or None."""
-    f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
-    return f.groups() if f else None
+    """(repo, branch, path) from a call's or release's `file`, owner/repo[@branch]:path, or None."""
+    f = re.match(r"([\w.-]+/[\w.-]+)(?:@([^:]+))?:([^#]+)", str(c.get("file", "")))
+    return (f.group(1), f.group(2) or "", f.group(3)) if f else None
 
 
-def store_calls(where):
-    """Every documentation call in the user-call store, read from its checkout's
-    origin/main, the store found as user-call.py finds it from the checkout at
-    `where`; each call carries "_answer", its latest answer line, when it has
-    one. None when no store checkout is found."""
+def store_releases(where):
+    """Every doc hold (doc-release/1) in web-tools-private doc-holds/ and
+    doc-releases/, read from origin/main without touching the working tree.
+    Each folder's own tree is archived, so a blobless clone fetches only the
+    store's blobs. None if no store checkout found."""
     try:
-        uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
+        dr = load("doc_hold", os.path.join(os.path.dirname(HERE), "documentation", "doc-hold.py"))
         old = os.getcwd()
         os.chdir(where)
         try:
-            repo, path = uc.Store.find(None)    # find, not Store(): its __init__ fetches
+            repo, path = dr.HoldStore.find(None)
         finally:
             os.chdir(old)
-        r = subprocess.run(["git", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
-                           capture_output=True)
-        if r.returncode:
+        if not git(repo, "rev-parse", "-q", "--verify", "origin/main^{commit}"):
             raise OSError("no origin/main in the store checkout")
+        files = {}
+        # A store checkout exists even before its first hold is committed.
+        # Later folders overwrite earlier ones, so doc-holds/ (read first) wins.
+        for folder in reversed(dr.read_folders(path)):
+            files.update({n: (body, folder.rsplit("/", 1)[-1]) for n, body in
+                          dr.folder_files(repo, folder, suffixes=(".json", ".decisions.jsonl")).items()})
     except (SystemExit, Exception):
         return None
-    calls, answers = {}, {}
-    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-        for m in tf.getmembers():
-            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
-                continue
-            name = os.path.basename(m.name)
-            try:
-                body = tf.extractfile(m).read().decode("utf-8", "replace")
-                if name.endswith(".answers.jsonl"):
-                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
-                    if lines:
-                        answers[name[:-len(".answers.jsonl")]] = lines[-1]
-                elif name.endswith(".json"):
-                    c = json.loads(body)
-                    if isinstance(c, dict) and c.get("kind") == "documentation":
-                        calls[c.get("id") or name[:-5]] = c
-            except ValueError:
-                continue
-    for cid, a in answers.items():
-        if cid in calls and isinstance(a, dict):
-            calls[cid]["_answer"] = a
-    return list(calls.values())
+    rels, decs = {}, {}
+    for name, (body, folder) in files.items():
+        try:
+            if name.endswith(".decisions.jsonl"):
+                lines = [json.loads(l) for l in body.splitlines() if l.strip()]
+                if lines:
+                    decs[name[:-len(".decisions.jsonl")]] = lines[-1]
+            elif name.endswith(".json"):
+                obj = json.loads(body)
+                if isinstance(obj, dict):
+                    obj["_dir"] = folder
+                    rels[obj.get("id") or name[:-5]] = obj
+        except ValueError:
+            continue
+    for rid, d in decs.items():
+        if rid in rels and isinstance(d, dict):
+            rels[rid]["_decision"] = d
+    return list(rels.values())
 
 
 class Checkout:
@@ -170,7 +168,7 @@ class Checkout:
                                                                      f"refs/remotes/origin/{b}")), None)
         self.base = f"origin/{self.default}" if self.default else next(
             (b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{b}")), None)
-        self._calls = self._refs = self._manifest = None
+        self._calls = self._releases = self._refs = self._manifest = None
         self._prs, self._unread_prs = {}, {}
         self.cache = {}
 
@@ -192,27 +190,37 @@ class Checkout:
         return self._manifest
 
     def calls(self):
-        """{path: {branch: [call ids]}} for this repo's open documentation calls."""
+        """{path: {branch: [holder names]}} for this repo's held releases that name
+        a branch. A branch-free release goes to held_releases instead."""
         if self._calls is not None:
             return self._calls
         self._calls = {}
         if not self.repo:
             return self._calls
-        found = store_calls(self.root)
-        if found is None:
+        found_rels = store_releases(self.root)
+        self._releases = {}
+        if found_rels is None:
             if self.in_ci:
-                self.blind.append("open user calls are not read in CI")
+                self.blind.append("held doc releases are not read in CI")
             else:
-                self.notes.append("No user-call store checkout was found, so open calls were not read.")
-                self.blind.append("open user calls were not read")
+                self.notes.append("No doc-release store checkout was found, so held releases were not read.")
+                self.blind.append("held doc releases were not read")
             return self._calls
-        for c in found:
-            if c.get("status") != "open":
+        for rel_obj in found_rels:
+            if rel_obj.get("status") != "held":
                 continue
-            f = call_file(c)
+            f = call_file(rel_obj)
             if f and f[0] == self.repo:
-                self._calls.setdefault(f[2], {}).setdefault(f[1], []).append(c.get("id", "?"))
+                if f[1]:
+                    self._calls.setdefault(f[2], {}).setdefault(f[1], []).append(f"doc release {rel_obj.get('id', '?')}")
+                else:
+                    self._releases.setdefault(f[2], []).append(rel_obj)
         return self._calls
+
+    def held_releases(self, rel):
+        """Branch-free doc-release/1 entries holding `rel`."""
+        self.calls()
+        return list((self._releases or {}).get(rel, []))
 
     def refs(self):
         """{path: [staging branch]} from each staging ref's diff against its merge base."""
@@ -239,7 +247,7 @@ class Checkout:
         if unread:
             self.blind.append(f"{len(unread)} staging ref(s) have no merge base here")
             self.notes.append(f"{len(unread)} staging ref(s) have no merge base here (a shallow clone), so only "
-                              "user calls show what they hold; doc-route.py --fetch deepens the clone.")
+                              "held doc releases show what they hold; doc-route.py --fetch deepens the clone.")
         return self._refs
 
     def open_pr(self, branch):
@@ -256,13 +264,14 @@ class Checkout:
         q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
              + urllib.parse.quote(f"{owner}:{branch}", safe=""))
         state, why = None, None
+        gh_bin = shutil.which("gh")
         if not self.repo:
             why = "no GitHub origin"
-        elif not shutil.which("gh"):
+        elif not gh_bin:
             why = "no gh"
         else:
             try:
-                r = subprocess.run(["gh", "api", q], capture_output=True, text=True, timeout=15)
+                r = subprocess.run([gh_bin, "api", q], capture_output=True, text=True, timeout=15)
                 found = json.loads(r.stdout) if r.returncode == 0 else None
                 if isinstance(found, list):
                     state = bool(found)
@@ -292,10 +301,10 @@ class Checkout:
         at = lambda r: (git(self.root, "rev-parse", "-q", "--verify", f"{r}:{rel}") or "").strip()
         return at(mb) == at(ref) != ""
 
-    def holders(self, rel, head=None):
-        out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
+    def holders(self, rel, head=None, branch=None):
+        out = {b: list(ids) for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
-            if self.inherited(rel, b, head):
+            if b != branch and self.inherited(rel, b, head):
                 continue
             state = self.open_pr(b)
             if state is not False:
@@ -334,24 +343,23 @@ def route(co, rel, branch=None, staged=False):
         return r
     branch = branch or co.branch()
     head = getattr(co, "head", None) or ("HEAD" if branch and branch == co.branch() else None)
-    holders = co.holders(rel, head)
+    holders = co.holders(rel, head, branch=branch)
+    held_rels = co.held_releases(rel)
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
-    r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
+    r.update(branch=branch, holders=holders, held_releases=held_rels, folder_branch=here, program=co.program(rel),
              notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
-        verdict, target = "main", (others[0] if len(others) == 1 else here)
+        verdict, target = "main", (others[0] if len(others) == 1 else "doc-holds")
     elif len(others) > 1 or (others and branch in holders):
         verdict, target = "double", None
     elif others:
         verdict, target = "elsewhere", others[0]
-    elif branch in holders or branch == here:
+    elif branch in holders:
         verdict, target = "ok", branch
-    elif not co.on_default(rel):
-        verdict, target = "new", here
     else:
-        verdict, target = "unstaged", here
-    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged", "new") else 0)
+        verdict, target = "hold-in-store", "doc-holds"
+    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "hold-in-store") else 0)
     return r
 
 
@@ -359,13 +367,12 @@ def where_line(r):
     v, t, b = r["verdict"], r.get("target"), r.get("branch") or "a detached HEAD"
     held = ", ".join(sorted(r["holders"]))
     return {
-        "ok": f"Edit it here, on {b}.",
-        "new": f"It is new. Add it on {t}, its folder's branch, rather than on {b}.",
-        "unstaged": f"No branch holds it yet. Stage the edit on {t}, its folder's branch, rather than on {b}.",
-        "main": f"Do not edit it on {b}. Edit it on {t}.",
+        "ok": f"Edit it here, on {b}." + (" (Note: docs/ holding branches are retired; prefer doc-holds/ for new edits.)" if str(b).startswith(FOLDER_PREFIX) else ""),
+        "hold-in-store": f"Hold documentation changes in doc-holds/ with skills/documentation/doc-hold.py instead of staging on {b}; revert the branch copy after holding (or cite Doc-branch-approved if coupled to code).",
+        "main": f"Do not edit it unapproved on {b}. Hold changes in doc-holds/ (doc-hold.py) or cite Doc-change-approved once approved.",
         "elsewhere": f"{t} already holds it. Edit it there, not on {b}; edits accumulate on that branch until it merges.",
         "double": f"More than one branch holds it ({held}). Add no edit until the owner names the one to keep.",
-    }[v] + (f" ({REVIEW})" if v in ("unstaged", "new", "main", "elsewhere", "double") else "") + (
+    }[v] + (f" ({REVIEW})" if v in ("hold-in-store", "main", "elsewhere", "double") else "") + (
         f" Holders may be unseen ({'; '.join(r['blind'])}), so this verdict was reached blind."
         if r.get("blind") else "")
 
@@ -384,6 +391,8 @@ def text(r, me=None):
     lines.append(where_line(r))
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
+    for hr in r.get("held_releases") or []:
+        lines.append(f"  held in {hr.get('_dir') or 'doc-releases'}/{hr.get('id', '?')}: {hr.get('summary') or hr.get('brief') or ''} (use --replaces {hr.get('id', '?')})")
     craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"
@@ -451,7 +460,7 @@ def trailers(msgs, key):
 def ci(base, head, branch):
     """Each documentation file the pull request changes: fail on a wrong branch
     without the escape trailer; report a modified document with no approval
-    trailer, which may still be approved by a user call CI cannot read."""
+    trailer, which may still be approved by a doc release CI cannot read."""
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
@@ -459,8 +468,10 @@ def ci(base, head, branch):
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
-    escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msgs, ESCAPE) if "->" in t}
-    approved = {t.rsplit("->", 1)[-1].strip() for t in trailers(msgs, "Doc-change-approved") if "->" in t}
+    escaped = {p.strip() for t in trailers(msgs, ESCAPE) if "->" in t
+               for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
+    approved = {p.strip() for t in trailers(msgs, "Doc-change-approved") if "->" in t
+                for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
     cited = bool(trailers(msgs, "Approved"))
     failed = 0
     for row in rows:
@@ -471,12 +482,13 @@ def ci(base, head, branch):
         if r["verdict"] == "not-doc":
             continue
         print(text(r) + "\n")
-        if r["exit"] and rel not in escaped:
+        ok_release = r["verdict"] == "hold-in-store" and (rel in approved or cited)
+        if r["exit"] and rel not in escaped and not ok_release:
             print(f"::error file={rel}::{where_line(r)}")
             failed = 1
         if row[0].startswith("M") and rel not in approved and not cited:
-            print(f"::notice file={rel}::No approval trailer in this pull request's commits. An answered user call "
-                  f"may approve it, which CI cannot read; the merge waits on the owner's sign-off ({REVIEW}).")
+            print(f"::notice file={rel}::No approval trailer in this pull request's commits. A "
+                  f"doc-release decision may approve it, which CI cannot read; the merge waits on the owner's sign-off ({REVIEW}).")
     for n in co.notes:
         print(f"::notice::{n}")
     return failed

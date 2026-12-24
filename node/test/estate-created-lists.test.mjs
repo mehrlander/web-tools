@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — the Lists pane's created lists (kits/lists.js):
+// alpineComponents/lists-view.js — the Lists pane's created lists (kits/lists.js):
 // load (titled files only, built-ins and the autocorrect table left out),
 // add, edit, delete with undo, check-off, creating a list and changing its
 // settings, and deleting only an empty one. Driven over a fake GH and a
@@ -44,7 +44,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -68,7 +68,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/notes.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -343,7 +343,7 @@ test('the jot writer keeps the file’s other top-level keys', async () => {
 });
 
 // ── A row reads before it edits ──────────────────────────────────────────────
-// The rows are real DOM here (estate() writes its own template). A tap on a
+// The rows are real DOM here (listsView() writes its own template). A tap on a
 // row opens it for reading: the note runs in full and the pencil shows. It
 // does not open the edit form, which only the pencil does.
 const doc = window.document;

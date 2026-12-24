@@ -1,4 +1,4 @@
-// alpineComponents/estate.js and app/index.html: the Lists view's tabs. Every
+// alpineComponents/lists-view.js and app/index.html: the Lists view's tabs. Every
 // list is a tab and one is open at a time; the open one is the shell's
 // listsTab, stamped as &tab=, and the estate draws listOpen. Driven over a
 // fake GH and a stubbed shell for the estate's side; the shell's route row is
@@ -38,7 +38,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -60,7 +60,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/lists.js',
   'lib/kits/notes.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -175,4 +175,13 @@ test('the key is a slug, and a bare goLists keeps the open list', () => {
   for (const ok of ['to-do', 'snag', 'useful-words', 'ping-list']) assert.ok(re.test(ok), ok);
   for (const bad of ['', 'Snag', '../x', 'a b', '-lead']) assert.ok(!re.test(bad), JSON.stringify(bad));
   assert.match(shell, /goLists\(tab\)\{\n\s+if \(tab !== undefined\) this\.listsTab = LISTS_TAB\.test\(tab\) \? tab : LISTS_HOME;/);
+});
+
+test('a link by a renamed list\'s old file name opens it, by its header\'s formerly', async () => {
+  await seed({ 'lists/invocations.json': json({ title: 'Invocations', formerly: ['lists/acronyms.json'], items: [] }) });
+  window.__app.listsTab = 'acronyms';
+  assert.equal(data.listOpen, 'invocations');
+  assert.equal(data.createdList.title, 'Invocations');
+  window.__app.listsTab = 'nope';
+  assert.equal(data.listOpen, 'to-do', 'a key no list ever had still opens To-do');
 });

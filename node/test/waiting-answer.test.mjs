@@ -278,8 +278,8 @@ test('a row says who recommends what and when, and a merge row carries its CI an
   merge.open = true; merge.answers = [];
   data.facts[merge.id] = { state: 'open', ci: 'passing', mergeable: 'clean', at: new Date().toISOString() };
   await until(() => el.querySelector('[data-waiting-row-status]')?.style.display !== 'none');
-  assert.match(data.callLine(decision), /^Session bbbb2222 recommends Close all · /, 'a session the index does not name is said as one');
-  assert.match(data.callLine(merge), /^Claude · /, 'no kind word: the icon says it');
+  assert.match(data.callLine(decision), /^Filed by session bbbb2222 recommends Close all · /, 'a session the index does not name is said as one');
+  assert.match(data.callLine(merge), /^Filed by session aaaa1111 · /, 'no kind word: the icon says it');
   const row = el.querySelector('[data-waiting-call][data-key="call:s1-merge-7"]').parentElement;
   assert.match(row.querySelector('[data-waiting-row-status]').innerHTML, /ph-check-circle[\s\S]*ph-git-merge/);
 });
@@ -319,7 +319,7 @@ test('a merge whose PR already merged is settled: out of the count, last in the 
   assert.deepEqual(data.waitingCalls.map((c) => c.id), ['s1-close-two'], 'only the decision waits');
   assert.equal(window.__app.waitingCount, 1, 'the badge counts what waits');
   assert.deepEqual(Array.from(data.listCalls, (c) => c.id), ['s1-close-two', 's1-merge-7'], 'the settled call sorts last');
-  assert.match(data.callLine(merge), /^Claude · merged on GitHub · /);
+  assert.match(data.callLine(merge), /^Filed by session aaaa1111 · merged on GitHub · /);
   assert.equal(data.whoTip(merge), 'Filed by session aaaa1111: "ask"', 'the line names the filing session by its first ask');
   assert.equal(data.whoTip(decision), 'Filed by session bbbb2222', 'a session the index does not hold is named by its id');
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'open' };

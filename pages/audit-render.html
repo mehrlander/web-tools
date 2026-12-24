@@ -34,8 +34,8 @@
   list over a strip of the whole document, one slide per unit.
   Built by python/annotate/audit-payload.py (--inject refreshes the block below).
 -->
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <style>
 /* The pins take taps so they can be armed and grabbed, and the layer under them
    does not, so the text keeps its own. WHILE A DRAG IS LIVE THEY GO
@@ -60,7 +60,7 @@
 <script>
 /* AUDIT:BEGIN */
 window.__audit = {
- "kind": "audit/1",
+ "schema": "audit/1",
  "title": "CONVENTIONS.md",
  "standoff": {
   "kind": "standoff/1",
@@ -778,7 +778,7 @@ window.__audit = {
         .map(b => b.toString(16).padStart(2, '0')).join('');
       if (got.target.sha256 && digest !== got.target.sha256)
         fault(`${got.target.path} has changed since this annotation was made; its spans may point at the wrong text`);
-      return { kind: 'audit/1', title: got.target.path.split('/').pop(), standoff: got, text };
+      return { schema: 'audit/1', title: got.target.path.split('/').pop(), standoff: got, text };
     },
     get vocab() { return this.so.vocabulary.filter(v => this.count(v.label)); },
     get sides() { return [...new Set(this.vocab.map(v => v.side))]; },
@@ -975,7 +975,7 @@ window.__audit = {
       e.preventDefault();
       const { out, report } = Standoff.materialize(this.so, this.a.text);
       if (out === this.a.text) return alert('Nothing to project: no DROP and no insertion.');
-      const env = { kind: 'shorter/1',
+      const env = { schema: 'shorter/1',
                     title: `${report.target} (projected from the audit)`,
                     original: this.a.text, proposal: out };
       const gz = await gzipB64url(JSON.stringify(env));

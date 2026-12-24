@@ -339,7 +339,9 @@ def gather(w, hub, private, prs):
                     add(f'{noun}-log', day, title, private_url(rel), line_hits, 'mehrlander/web-tools-private',
                         text=short_text(line))
 
-    for f in sorted(glob.glob(os.path.join(private, 'user-calls', '*.json'))):
+    # Open calls sit in user-calls/; closing a call moves it to user-calls/closed/.
+    for f in sorted(glob.glob(os.path.join(private, 'user-calls', '*.json'))
+                    + glob.glob(os.path.join(private, 'user-calls', 'closed', '*.json'))):
         try:
             c = json.load(open(f))
         except ValueError:

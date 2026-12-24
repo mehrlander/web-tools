@@ -6,11 +6,13 @@ A **user call** is one question a session puts to the owner, answered on its pag
 
 Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/web-tools-private/tree/main/user-calls)'s `user-calls/` folder, named `<session>-<slug>.json`. `<session>` is the session id's first eight characters, and `<slug>` is a short lowercase name for the call.
 
-`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}. A document has one open `documentation` call at a time. `add` refuses another call naming the same repo and path, on any branch, unless `--replaces <id>` names the open call. That call then closes with answer `Replaced` and a note naming the new call.
+`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed`, adds `closed`, {at, answer, note}, and moves the call and its answers to `user-calls/closed/`. `add --replaces <id>` closes the named open call the same way, with answer `Replaced` and a note naming the new call. `add` refuses a `documentation` call.
 
 Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
-Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers, by its id. A call that answers particular questions of the record adds `#` and their numbers, as in `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `tracker/inquiries/`. A decision tree's `inquiry` is a different field.
+Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers, by its id. A call that answers particular questions of the record adds `#` and their numbers, as in `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `inquiries/`. A decision tree's `inquiry` is a different field.
+
+A new non-documentation call names the responsible program through `inquiry_record` or a direct `program`. Prefer an existing inquiry that contains the question; its `program` supplies the assignment. Otherwise set `program` to a program name in web-tools-private's `.web-tools.json`. When both fields are present, their program assignments must agree.
 
 A `decision` call has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
@@ -47,7 +49,7 @@ A material is a link, {kind, ref, label?, note?, answer?, field?}. Its `kind` an
 - `card`: `<n>`, the number of an exchange (a prompt and its reply) in the session.
 - `url`: a web address.
 - `view`: a Web Tools app query, such as `view=map&tab=context`.
-- `task`: `owner/repo[@ref]:<path>/tracker/tasks/<id>.md`, a tracker task the call decides. Write `awaiting: user-call <call id>` into that task.
+- `task`: `owner/repo[@ref]:<path>/tracker/tasks/<id>.md`, a tracker task the call decides. Tracker tasks are retired: `user-call.py add` refuses a new call that names one.
 
 A material with `answer: "Take"` comes up when Take is picked. Point that material at what taking approves, such as the PR or the change. One with `field` is linked from that line of the call's tree: a decision's id (`two-steps`), its inquiry (`two-steps.inquiry`) or its instrument (`two-steps.instrument`).
 
@@ -107,7 +109,9 @@ Six optional fields, each the filing session's judgment, let a list of calls be 
 - `reversible`: false for an answer that cannot cheaply be undone, such as deleting, publishing or sending.
 - `depends_on`: what has to happen first, each a PR (met once merged), a call id (met once answered or closed) or a task path (met once done).
 
-## `documentation`
+## `documentation` (retired)
+
+The `documentation` kind in `user-call/1` is retired in favor of branch-free [`doc-release/1`](doc-release.md) records under web-tools-private's `doc-releases/`. A `doc-release/1` record uses the fields this section defines for edits, needs, matters and review.
 
 The owner chooses which of a session's edits to one markdown or CSV document, or to entries of a list (`lists/*.json`), to keep. Review prose inside code, such as a docstring, on its PR instead.
 
@@ -132,7 +136,7 @@ A list call's `file` is `owner/repo@ref:lists/x.json`, with `#<id>` for one entr
 
 ### Needs and matters
 
-Two optional fields let the owner approve one matter of a call ahead of its other edits. The documentation skill's [selective landing](../../skills/documentation/SKILL.md#holding-and-landing) then puts that matter on `main`. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with `user-call.py review --spans`. It recomputes them after a commit to the document's [staging branch](../../skills/documentation/SKILL.md#holding-and-landing). It also recomputes them after `main` gains commits the staging branch lacks.
+Two optional fields let the owner approve one matter of a call ahead of its other edits. The documentation skill's [selective landing](../../skills/documentation/SKILL.md#holding-and-landing) then puts that matter on `main`. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with [`doc-release.py`](../../skills/documentation/doc-release.py) `review --spans`.
 
 - An edit's `needs` lists what that edit cannot land without. An entry for another edit is `{edit}` in this call, or `{call, edit}` in another call. An entry for code that must be on `main` first is `{code, path}`. Its `code` is `owner/repo#n` or `owner/repo@branch`. An entry may add `part` (the part of the named edit it needs), `for` (the part of this edit that needs it) and `why` (one clause).
 - The call's `matters` lists its matters, each `{id, title, covers}`. `title` is one line in the owner's terms. `covers` names the edits the matter takes, each `{edit}` or `{call, edit}`, with `part` when the matter takes only part of that edit. A matter that spans documents appears in each document's call under the same `id`.
@@ -147,7 +151,7 @@ Two optional fields let the owner approve one matter of a call ahead of its othe
 
 ## Review
 
-A documentation call's `review` holds the [peeves critic](../../skills/agents/peeves-critic.md)'s runs on its document, in order, as {runs}. Each finding of the critic is a trip, one place where the document matches a peeve on its list. A run holds:
+A [document release](doc-release.md)'s `review` holds the [peeves critic](../../skills/agents/peeves-critic.md)'s runs on its document, in order, as {runs}. Each finding of the critic is a trip, one place where the document matches a peeve on its list. A run holds:
 
 | Field | Holds |
 | --- | --- |
@@ -180,3 +184,4 @@ A documentation answer adds:
 - `call`, `file` and `base`, as the page read them;
 - `target` and `commit`, when the edits were committed from the page;
 - otherwise `patch`, the confirmed edits as a diff (for a list, a diff of its JSON with each kept entry's text and note replaced), with `apply: "session"`. Apply it with the [`user-calls`](../../skills/user-calls/SKILL.md) skill's `user-call.py patch` command, in a checkout of the file's repo.
+

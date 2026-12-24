@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inspection</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <!--
   inspection.html: the inspection form (docs/envelopes/inspection.md). The
   owner sees what an AI process made from its input, output by output, and
@@ -56,6 +56,7 @@
   await gh.load('kits/gz-payload.js');
   await gh.load('kits/swipe-deck.js');
   await gh.load('kits/title-tip.js');
+  await gh.load('kits/panel-tip.js');
   await gh.load('kits/guide-render.js');
   await gh.load('kits/linked-swiper.js');
   await gh.load('alpineComponents/user-call-form.js');
@@ -75,7 +76,7 @@
       }),
     });
     return {
-      kind: 'inspection/1', title: 'Sample inspection', question: 'Is the flagged sentence a standing preference, with this stance?',
+      schema: 'inspection/1', title: 'Sample inspection', question: 'Is the flagged sentence a standing preference, with this stance?',
       verdicts: [
         { verdict: 'right', label: 'Right', gloss: 'a standing preference, with the stance the flag gives it', icon: 'ph-check', tone: 'success' },
         { verdict: 'wrong', label: 'Wrong', gloss: 'not a standing preference', icon: 'ph-x', tone: 'error' },
@@ -218,6 +219,10 @@
     p.tagCh = Math.max(0, ...p.runs.flatMap(r => r.outputs.map(o => (p.tagOf[o.tag]?.label || o.tag || '').length)));
     // Whether any output has flair, which then shares the note's row.
     p.flairy = p.runs.some(r => r.outputs.some(o => o.flair?.length));
+    // Groups: a run's badge in its group's colour and icon, and a filter over
+    // the list. A run without its own model takes the payload's.
+    p.groupOf = Object.fromEntries((p.groups || []).map(g => [g.id, g]));
+    for (const r of p.runs) r.model ||= p.model || '';
     return p;
   }
 
@@ -258,7 +263,8 @@
     if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
     else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
     else S.p = SAMPLE;
-    if (S.p?.kind !== 'inspection/1') throw new Error('not an inspection/1 payload');
+    // Its producer, in mehrlander/home, still writes `kind`.
+    if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
     adopt(S.p);
     S.target = targetOf(S.p);
     await readAnswers();
@@ -274,8 +280,18 @@
   // The shared input, as versions, is a row and a card of its own, first.
   const SHARED = '#source';
   const shared = !!(P?.versions && P.source?.blocks?.length);
-  const ids = () => [...(shared ? [SHARED] : []), ...runs().map(r => r.id)];
+  // The groups the filter holds open; none open shows every run.
+  const GROUPS = new Set();
+  const shown = () => runs().filter(r => !GROUPS.size || GROUPS.has(r.group));
+  const ids = () => [...(shared ? [SHARED] : []), ...shown().map(r => r.id)];
+  // A group's colour: the payload names a daisyUI one, drawn in a Tailwind
+  // shade that reads on white and stands apart from the others, which the
+  // theme's own pale info and success do not. The icon's tip is its label.
+  const HUES = { primary: 'text-blue-600', secondary: 'text-purple-600', accent: 'text-teal-600', info: 'text-sky-600', success: 'text-green-600', warning: 'text-amber-600', error: 'text-red-600' };
+  const groupIcon = (g, cls = '') => `<i class="ph-fill ${esc(g.icon || 'ph-circle')} ${HUES[g.color] || 'text-base-content/60'} ${cls}"
+    data-title-tip="${esc(g.label || g.id)}" aria-label="${esc(g.label || g.id)}"></i>`;
   const runOf = id => P.runs.find(r => r.id === id);
+  const sharedName = () => ORIG ? ORIG.label || 'Original' : 'Shared input';
   // The lineup's open assignment, from #asg= or the first.
   const LINEUP = P?.assignments || null;
   let A = LINEUP && (LINEUP.find(a => a.id === window.UrlParams.get('asg')) || LINEUP[0]);
@@ -308,11 +324,12 @@
   function rowHTML(r) {
     if (r === SHARED) return `<div role="option" tabindex="-1" data-run="${SHARED}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(P.source.blocks.map(b => b.label || b.id).join(' · '))}">Shared input</span></div>`;
-    const tip = [r.title, r.meta].filter(Boolean).join(' · ');
+      <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(ORIG ? 'The text every version starts from' : P.source.blocks.map(b => b.label || b.id).join(' · '))}">${esc(sharedName())}</span>${TEXTLINE && P.baseline ? pinHTML('') : ''}</div>`;
+    const g = P.groupOf[r.group];
+    const tip = [r.title, g?.label, r.meta, r.model].filter(Boolean).join(' · ');
     return `<div role="option" tabindex="-1" data-run="${esc(r.id)}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      <span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span></div>`;
+      ${g ? groupIcon(g, 'shrink-0') : ''}<span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span>${TEXTLINE ? pinHTML(r.id) : ''}</div>`;
   }
 
   // The tag starts the statement's first line, so a narrow panel's wrapped
@@ -559,6 +576,251 @@
   // with like; a card without the open one shows its first.
   const ATABS = [{ id: 'diagram', label: 'Diagram', icon: 'ph-image' }, { id: 'report', label: 'Report', icon: 'ph-article' }, { id: 'input', label: 'Input', icon: 'ph-file-text' }];
   let atab = 'diagram';
+
+  // A text lineup: every output is words, with no picture. Its versions
+  // (a 20- and a 50-word one, say) are tabs in each run's row, so one swipe
+  // walks every version of every run; by author, a run's card holds all of
+  // its versions in order instead.
+  const TEXTLINE = !!LINEUP && P.runs.every(r => r.outputs.every(o => !o.picture));
+  let MODE = 'versions';
+  // The block every version starts from: a row and a card like the others.
+  const ORIG = (TEXTLINE && P.source?.blocks?.find(b => b.id === P.baseline)) || null;
+  // Whether the background shows: open where there is room for it, or on #how=1.
+  const HASHOW = TEXTLINE && !!(P.method || P.source?.blocks?.some(b => b !== ORIG));
+  let HOW = HASHOW && (window.UrlParams.get('how') === '1' || matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
+  // One reading for every change container, set over the list: md-diff's
+  // three stops, old (the baseline), inline (marked) and new (the version).
+  const READINGS = [['old', 'Old'], ['inline', 'Inline'], ['new', 'New']];
+  let READ = 1;
+
+  // The baseline a card's output is compared with: the same version of the
+  // run pinned in the list (#baseline=<run>), else the shared input's block
+  // the payload names in `baseline`.
+  let BASE = window.UrlParams.get('baseline') || '';
+  const baseOf = oid => {
+    const r = runOf(BASE), o = r && outOf(r.id, oid);
+    if (o?.text) return { id: r.id, text: o.text };
+    const b = P.source?.blocks?.find(x => x.id === P.baseline);
+    return b ? { id: '', text: b.text } : null;
+  };
+  // A row's pin: filled on the baseline's row, quiet on the others.
+  const pinHTML = id => {
+    const on = BASE === id;
+    return `<button type="button" data-pin="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'The baseline' : 'Make this the baseline'}"
+      data-title-tip="${on ? 'The baseline: every card is compared with this' : 'Compare every card with this'}"
+      class="btn btn-ghost btn-xs pointer-coarse:btn-sm btn-square shrink-0 ${on ? 'text-primary' : 'text-base-content/30 hover:text-base-content/70'}"><i class="${on ? 'ph-fill' : 'ph'} ph-push-pin text-base"></i></button>`;
+  };
+  // A version: its words in md-diff's change container against the
+  // baseline, the container the documentation views use (old, both and new,
+  // a swipe apart); the baseline itself, and a run with none, plain.
+  const changeHTML = (r, o) => `<div data-change="${esc(r.id)}|${esc(o.id)}">${mdHTML(o.text)}</div>`;
+  // A text lineup's card: one version, or by author every version in order,
+  // each over its note.
+  function textCardHTML(r, out, big) {
+    if (MODE === 'authors') return `<div data-arun="${esc(r.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, r.outputs.map(o =>
+      `<section class="flex flex-col gap-1"><p class="text-xs font-medium text-base-content/60">${esc(o.title || o.id)}</p>${changeHTML(r, o)}${footHTML(r, o, true)}</section>`).join(''))}</div>`;
+    const o = outOf(r.id, out) || r.outputs[0];
+    return `<div data-arun="${esc(r.id)}" data-aout="${esc(o.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, changeHTML(r, o))}${footHTML(r, o)}</div>`;
+  }
+  // A run's voice sheet, read once through the viewer's token, opened as a
+  // deck of its own (over an open deck, a level down).
+  const sheets = new Map();
+  const sheetText = spec => {
+    if (!sheets.has(spec)) sheets.set(spec, (async () => { const a = window.RepoAddress.parse(spec); return (await client(a).get(a.path)).text; })());
+    return sheets.get(spec);
+  };
+  const sheetErr = (r, e) => `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`;
+  function openSheet(r) {
+    const opts = { count: 1, start: 0, title: r.title, subtitle: 'Voice sheet', icon: 'ph-identification-card', innerClass: 'w-full min-w-0',
+      render: (i, slide) => {
+        slide.innerHTML = '<span class="loading loading-dots loading-md text-base-content/40"></span>';
+        sheetText(r.sheet).then(t => { slide.innerHTML = `<div class="text-lg leading-8">${mdHTML(t)}</div>`; },
+          e => { slide.innerHTML = sheetErr(r, e); });
+      } };
+    const top = swipeDeck.top();
+    return top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
+  }
+  // A writer's pill carries one name, the last, unless two writers share it.
+  const lastName = r => r.title.trim().split(/\s+/).pop();
+  const pillName = r => P.runs.some(x => x !== r && lastName(x) === lastName(r)) ? r.title : lastName(r);
+  // The panel a writer's pill drops: who it is, then its voice sheet. One
+  // panel serves every pill; a second tap on the open one's pill closes it.
+  let voiceTip, voiceOf = '';
+  function closeVoice() {
+    if (!voiceTip) return;
+    voiceTip.classList.add('hidden');
+    document.querySelector('[data-pill][aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+    voiceOf = '';
+  }
+  // Puts one writer in the silo and marks the pill to match.
+  function pickRobot(id) {
+    const fig = $('method').querySelector('figure:has([data-pick])');
+    if (!fig) return;
+    PICK = id;
+    const held = fig.contains(document.activeElement);
+    fig.outerHTML = cascadeHTML(P.method);
+    markPill();
+    if (held) $('method').querySelector(`[data-pick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }
+  function markPill() {
+    const id = $('method').querySelector('[data-pick][aria-pressed="true"]')?.dataset.pick;
+    for (const b of $('method').querySelectorAll('[data-pill]')) b.setAttribute('aria-current', b.dataset.pill === id);
+  }
+  // A picked robot's pill can be off either end of the row: bring it to the middle.
+  function showPill() {
+    const b = $('method').querySelector('[data-pill][aria-current="true"]'), row = b?.parentElement;
+    if (b) row.scrollTo({ left: b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  }
+  function toggleVoice(btn) {
+    const r = runOf(btn.dataset.pill);
+    if (voiceOf === r.id) return closeVoice();
+    closeVoice();
+    pickRobot(r.id);
+    if (!voiceTip) {
+      voiceTip = document.createElement('div');
+      voiceTip.id = 'voice-panel';
+      voiceTip.className = 'hidden fixed z-50 overflow-y-auto overscroll-contain rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';
+      voiceTip.setAttribute('role', 'region');
+      document.body.append(voiceTip);
+      PanelTip.wire(voiceTip, { onClose: closeVoice, except: ['[data-pill]'], stale: 'geometry' });
+    }
+    const g = P.groupOf[r.group];
+    voiceOf = r.id;
+    btn.setAttribute('aria-expanded', 'true');
+    voiceTip.setAttribute('aria-label', r.title);
+    voiceTip.innerHTML = `<p class="flex items-center gap-1.5 font-medium">${g ? groupIcon(g) : ''}${esc(r.title)}</p>
+      <p class="text-sm text-base-content/60">${esc([g?.label, r.meta].filter(Boolean).join(' · '))}</p>
+      <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-sm"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
+    voiceTip.classList.remove('hidden');
+    voiceTip.scrollTop = 0;
+    // Under the whole roster, not the pill, so the other pills stay in reach;
+    // the edge clears the FAB's bar along the foot of the page.
+    const fit = () => PanelTip.place((({ left, right }, { top, bottom }) => ({ left, right, top, bottom }))(btn.getBoundingClientRect(), btn.parentElement.getBoundingClientRect()), voiceTip, { width: 360, maxHeight: innerHeight * 0.6, gutter: 8, edge: 36, apply: true });
+    const fill = html => { if (voiceOf !== r.id) return; voiceTip.querySelector('[data-sheet]').innerHTML = html; fit(); };
+    fit();
+    sheetText(r.sheet).then(t => fill(mdHTML(t.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^\s*# .*\n/, ''))), e => fill(sheetErr(r, e)));
+  }
+  // What a drawn card leaves to fill: each version's change container.
+  async function hydrate(el) {
+    for (const h of el.querySelectorAll('[data-change]')) {
+      const [rid, oid] = h.dataset.change.split('|'), b = baseOf(oid), o = outOf(rid, oid);
+      if (!b || !o || b.id === rid || b.text === o.text) continue;
+      try {
+        await gh.load('kits/md-diff.js');
+        const c = await window.mdDiff.one(b.text, o.text);
+        if (!h.isConnected) continue;
+        h.replaceChildren(c);
+        // A container opens on inline, its middle stop; the page's reading
+        // moves it from there once it is laid out.
+        if (READ !== 1) requestAnimationFrame(() => c.__mdDiff?.step(READ - 1));
+      }
+      catch (e) { h.insertAdjacentHTML('beforeend', `<p class="text-error">${esc(e?.message || e)}</p>`); }
+    }
+  }
+  // How the outputs were made, drawn with icons and counts in place of
+  // prose: the inputs each agent was handed, the agents, what each returned.
+  function methodHTML(m) {
+    if (!m) return '';
+    const item = x => `<span class="flex min-w-14 flex-col items-center gap-1 text-center" data-title-tip="${esc(x.tip || x.label || '')}">
+      <i class="ph ${esc(x.icon || 'ph-file')} text-3xl text-base-content/80"></i><span class="text-xs leading-tight text-base-content/70">${esc(x.label || '')}</span></span>`;
+    const op = icon => `<i class="ph ${icon} text-lg text-base-content/40"></i>`;
+    const a = m.agent || {};
+    const agent = `<span class="relative flex flex-col items-center gap-1 rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-center" data-title-tip="${esc(a.tip || a.label || '')}">
+      <i class="ph ${esc(a.icon || 'ph-robot')} text-3xl text-primary"></i>
+      ${a.count > 1 ? `<span class="badge badge-primary badge-sm absolute -top-2.5 -right-2.5 font-semibold tabular-nums">×${esc(a.count)}</span>` : ''}
+      <span class="text-xs leading-tight text-base-content/70">${esc(a.label || '')}</span>
+      ${a.model ? `<span class="badge badge-ghost badge-xs font-mono">${esc(a.model)}</span>` : ''}</span>`;
+    return `<figure aria-label="How the outputs were made" class="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 rounded-lg bg-base-100 px-3 py-4">
+      ${(m.inputs || []).map(item).join(op('ph-plus'))}${op('ph-arrow-right')}${agent}${op('ph-arrow-right')}${(m.outputs || []).map(item).join(op('ph-plus'))}</figure>`;
+  }
+  // A bake-off's process, drawn from the payload: the agents in their groups,
+  // the three papers that go in one folder, the folder into one agent's silo,
+  // and the versions that come out. Every piece says what it is on a tap.
+  // It draws up to four groups of two and two versions; else null, and the
+  // caller falls back to the row of icons.
+  // The writer whose robot stands in the silo; a tap on a robot or on a
+  // writer's pill moves it.
+  let PICK = '';
+  function cascadeHTML(m) {
+    const gs = (P.groups || []).map(g => ({ g, rs: P.runs.filter(r => r.group === g.id) })).filter(x => x.rs.length);
+    const vs = (m?.outputs || []).map(o => ({ ...o, n: +(o.label?.match(/\d+/)?.[0] || 0) }));
+    const n = gs.reduce((a, x) => a + x.rs.length, 0);
+    if (!ORIG || !P.runs.every(r => r.sheet) || n !== P.runs.length || gs.length > 4 || gs.some(x => x.rs.length > 2) || vs.length !== 2 || vs.some(v => !v.n)) return null;
+    const ink = 'var(--color-base-content)', paper = 'var(--color-base-100)', shade = k => `color-mix(in oklab,${ink} ${k}%,${paper})`;
+    const hue = g => HUES[g?.color] ? `var(--color-${HUES[g.color].slice(5)})` : ink;
+    const tint = (g, k) => `color-mix(in oklab,${hue(g)} ${k}%,${paper})`;
+    const path = (d, a) => `<path d="${d}" ${a}/>`;
+    const text = (x, y, t, a = 'middle', c = ink) => `<text x="${x}" y="${y}" font-size="11" text-anchor="${a}" fill="${c}" stroke="none">${esc(t)}</text>`;
+    // A piece: its drawing over a hit area, which tints under a pointer.
+    const piece = (lead, tip, [x, y, w, h], body) => `<g class="group/p outline-none" role="img" tabindex="0" aria-label="${esc(lead + ': ' + tip)}" data-title-tip-lead="${esc(lead)}" data-title-tip="${esc(tip)}">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" stroke="none" class="fill-transparent group-hover/p:fill-base-content/10 group-focus-visible/p:fill-base-content/15"/>${body}</g>`;
+    const arrow = (x, y, k, down) => path(down ? `M${x} ${y} v${k} m-3 -3 l3 3 l3 -3` : `M${x} ${y} h${k} m-3 -3 l3 3 l-3 3`, `stroke="${shade(45)}"`);
+    const lower = o => (o?.label || '').toLowerCase();
+    const open = P.runs.find(r => r.id === PICK) || P.runs[P.runs.length >> 1], og = P.groupOf[open.group], a = m.agent || {};
+    const wrote = vs.map((v, i) => (open.outputs[i]?.text || '').trim().split(/\s+/).filter(Boolean).length);
+    // One robot at every size, a sheet in its hand; y is the floor. One in the
+    // box is a button that puts it in the silo.
+    const robot = (r, left, y, siloed) => {
+      const g = P.groupOf[r.group], c = hue(g), k = .6;
+      const body = `<g transform="translate(${left + 7.3} ${y - 15.9}) scale(${k})" stroke="${c}" stroke-width="2.1">
+        <path d="M0 -9 v-5"/><circle cy="-15.5" r="2" fill="${c}" stroke="none"/><rect x="-11" y="-9" width="22" height="17" rx="4" fill="${paper}"/>
+        <circle cx="-4.5" cy="-1.5" r="2" fill="${c}" stroke="none"/><circle cx="4.5" cy="-1.5" r="2" fill="${c}" stroke="none"/>
+        <path d="M-4 4 h8 M0 8 v3 M-4.5 23 v3 M4.5 23 v3"/><rect x="-9" y="11" width="18" height="12.5" rx="4" fill="${paper}"/><path d="M9 17 L14 20.5 L19 16"/>
+        <g transform="translate(23.5 9) rotate(8)"><path d="M-5.5 -7 h7.5 l3.5 3.5 v10.5 h-11 z" fill="${tint(g, 18)}"/><path d="M-2.5 -1.5 h5 M-2.5 2 h5" stroke-width="1.5"/></g>
+        <circle cx="19.5" cy="15" r="2.9" fill="${c}" stroke="${paper}" stroke-width=".8"/></g>`;
+      return siloed ? body : `<g data-pick="${esc(r.id)}" class="group/p cursor-pointer outline-none" role="button" tabindex="0" aria-pressed="${r === open}" aria-label="${esc([r.title, g?.label].filter(Boolean).join(' · '))}">
+        <rect x="${left - 2}" y="${y - 27}" width="28.6" height="29" rx="4" stroke="none" class="fill-transparent group-hover/p:fill-base-content/10 group-focus-visible/p:fill-base-content/15"/>${body}</g>`;
+    };
+    // The agents, two groups to a line; the one in the silo is ringed.
+    let box = `<rect x="2" y="26" width="137" height="${gs.length > 2 ? 97 : 50}" rx="7" stroke="${shade(20)}" fill="${shade(3)}"/>`
+      + piece([a.label, a.model || P.model].filter(Boolean).join(' · ') || 'Agents', a.tip || `${n} agents`, [36, 9, 68, 15], text(70, 20, `${n} at once`, 'middle', shade(65)));
+    gs.forEach(({ g, rs }, i) => {
+      const x = [34, 100][i % 2], y = 39 + 47 * (i >> 1);
+      box += text(x, y, g.label || g.id, 'middle', hue(g)) + rs.map((r, j) => {
+        const left = (rs.length > 1 ? [7, 36][j] : 21.5) + 66 * (i % 2), floor = y + 31;
+        return robot(r, left, floor) + (r === open ? `<rect x="${left - 2.5}" y="${floor - 28}" width="29" height="31" rx="7" stroke="${hue(g)}" stroke-width="1.4" pointer-events="none"/>` : '');
+      }).join('');
+    });
+    // The papers, each lower and further right than the one behind it.
+    const ask = (P.source.blocks.find(b => b !== ORIG)?.text || '').trim().split(/\n\s*\n/)[0];
+    const b14 = `stroke="${ink}" stroke-width="1.4"`, shared = 'The same for every agent.';
+    const steps = piece('Instructions', `${ask || 'The prompt'} ${shared}`, [143, 0, 84, 37], `<rect x="145" y="2" width="80" height="33" rx="2" fill="${shade(14)}" ${b14}/>`
+      + [8, 11.5, 15].map(y => `<circle cx="151" cy="${y}" r="1" fill="${ink}" stroke="none"/><path d="M154 ${y} h4" stroke-width="1.2"/>`).join('') + text(161, 15.5, 'instructions', 'start'));
+    const para = piece(m.inputs?.[0]?.label || ORIG.label || 'Original', `${m.inputs?.[0]?.tip || ORIG.label || 'The text every version starts from'}. ${shared}`, [160, 18, 78, 37],
+      path('M162 20 H229 l7 7 V53 H162 z', `fill="${shade(6)}" ${b14}`) + path('M229 20 v7 h7', 'stroke-width="1"') + text(167, 33.5, lower(m.inputs?.[0]) || 'original', 'start'));
+    const slip = piece('Order', `Two versions: ${vs.map(v => v.label).join(' and ')}. ${shared}`, [177, 37, 98, 42],
+      path('M179 38 H273 V74' + ' l-3.917 4 l-3.917 -4'.repeat(12) + ' z', `fill="${paper}" ${b14}`) + vs.map((v, i) => text(185, 52 + 16 * i, `one ${v.label}`, 'start')).join(''));
+    // The folder, with the picked writer's sheet in it, into the silo; that
+    // writer's own versions out of it, each bar as long as its word count.
+    const manila = k => `fill="color-mix(in oklab,var(--color-warning) ${k}%,${paper})" ${b14}`;
+    const folder = piece('Prompt', `One file per agent: the instructions, the ${lower(m.inputs?.[0]) || 'original'} and the order. The sheet is the only part that differs: here, ${open.title}'s.`, [167, 91, 41, 32],
+      path('M170 119 V96 a2 2 0 0 1 2 -2 h8 l3 3.5 h13 a2 2 0 0 1 2 2 V119 z', manila(14))
+        + `<g stroke="${hue(og)}" stroke-width="1.4" transform="rotate(-4 188 104)"><path d="M179 116 V93 h11 l4 4 V116 z" fill="${tint(og, 18)}"/><path d="M182.5 98 h6 M182.5 101.5 h8" stroke-width="1.2"/></g>` + path('M170 119 L175.5 104 H204 L198 119 z', manila(26)));
+    const dome = 'M222.5 123 V101.5 A15.5 16.5 0 0 1 253.5 101.5 V123 z', c = hue(og);
+    const silo = piece(`${open.title}, siloed context`, a.tip || 'Each agent starts with no conversation history.', [187, 124, 102, 13],
+      path(dome, `fill="${tint(og, 8)}" stroke="none"`) + path('M222.5 101.5 A15.5 16.5 0 0 1 253.5 101.5 z', `fill="${tint(og, 30)}" stroke="none"`) + path(dome, `stroke="${c}"`) + robot(open, 226.5, 121, true) + text(238, 135, 'subagent'));
+    const most = Math.max(1, ...wrote);
+    const bars = vs.map((v, i) => { const w = 27.5 * wrote[i] / most, y = 98 + 16 * i;
+      return piece(v.label, `${open.title}'s version: ${wrote[i]} words.`, [270, y - 9, 49, 16], `<rect x="273" y="${y - 2.5}" width="${w}" height="5" rx="2.5" fill="${c}" stroke="none"/>` + text(277 + w, y + 4, wrote[i], 'start', shade(65))); }).join('');
+    return `<figure class="mx-auto w-full max-w-md text-base-content"><svg viewBox="0 0 320 139" width="100%" role="group" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+      aria-label="How the versions were made: ${n} agents in ${gs.length} groups; instructions, the ${esc(lower(m.inputs?.[0]) || 'original')} and an order go in a folder, the folder to one agent alone, and two versions come out">
+      ${box}${steps}${para}${slip}${arrow(186, 80, 7, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
+  }
+  // A text lineup's background, over the list behind its own button: the
+  // diagram, the roster (each name drops its writer's panel) and the prompt.
+  function paintMethod() {
+    const el = $('method');
+    if (!el || !TEXTLINE) return;
+    const rest = (P.source?.blocks || []).filter(b => b !== ORIG);
+    el.classList.toggle('hidden', !HOW);
+    el.classList.toggle('grid', HOW);
+    if (!HOW || el.childElementCount) return;
+    el.innerHTML = `${cascadeHTML(P.method) || methodHTML(P.method)}<div class="flex min-w-0 flex-col gap-2">
+      <div class="flex gap-1 overflow-x-auto pr-6 mask-r-from-[calc(100%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
+        return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs shrink-0 gap-1 border-base-300 bg-base-100 px-1.5 font-normal aria-[current=true]:border-base-content aria-expanded:border-primary! aria-expanded:text-primary">${inner}</button>` : `<span class="flex shrink-0 items-center gap-1 px-1.5 text-xs">${inner}</span>`; }).join('')}</div>
+      ${mdBlocksHTML(rest)}</div>`;
+    markPill();
+  }
   // A picture whole in the room it has, on white; a tap opens it full size.
   function fitHTML(r, o) {
     const p = o.picture, alt = esc(`${A.label}: ${r.title}`);
@@ -570,10 +832,12 @@
   }
   // The footer: the output's flair on one line, then its verdict, as icons
   // whose tips name them, and its note; one row once there is room.
-  function footHTML(r, o) {
+  function footHTML(r, o, inline) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
-    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none border-t border-base-200 px-3 pt-1.5 pb-6">
+    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none ${inline ? 'pt-1 pb-2' : 'border-t border-base-200 px-3 pt-1.5 pb-6'}">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      ${r.sheet && !inline ? `<button type="button" data-voice="${esc(r.id)}" aria-label="Voice sheet" data-title-tip="The voice sheet ${esc(r.title)}'s agent read"
+        class="btn btn-ghost btn-xs pointer-coarse:btn-sm btn-square shrink-0"><i class="ph ph-identification-card text-base"></i></button>` : ''}
       ${flair ? `<span class="flex min-w-0 max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @2xl:flex-none">${flair}</span>` : ''}
       <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
       ${judged ? `<div class="join shrink-0" role="radiogroup" aria-label="${esc(P.question || 'Verdict')}">${P.verdicts.map(v => {
@@ -604,7 +868,8 @@
   // A run's card for the open assignment: one pane over the footer; the
   // shared input is its blocks for the assignment.
   function lineupHTML(r, big) {
-    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
+    if (!r && ORIG) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdHTML(ORIG.text))}</div>`;
+    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, methodHTML(P.method) + mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
     const { o, bs, on } = tabsOf(r);
     const bar = big ? `<div class="flex flex-none px-3 pt-2.5">${tabJoin(r)}</div>` : '';
     const pane = on === 'diagram' ? `<div class="min-h-0 flex-1 p-2.5">${fitHTML(r, o)}</div>`
@@ -617,7 +882,8 @@
   const redrawLineup = () => {
     for (const c of document.querySelectorAll('[data-arun]')) {
       const id = c.dataset.arun, el = c.parentElement;
-      el.innerHTML = lineupHTML(runOf(id), c.hasAttribute('data-big'));
+      el.innerHTML = TEXTLINE && runOf(id) ? textCardHTML(runOf(id), c.dataset.aout, c.hasAttribute('data-big')) : lineupHTML(runOf(id), c.hasAttribute('data-big'));
+      hydrate(el);
     }
   };
   // The assignments as pills, one line that scrolls sideways (rule 4).
@@ -625,10 +891,26 @@
     const f = $('filter');
     if (!f || !LINEUP) return;
     f.classList.replace('hidden', 'flex');
+    const groups = P.groups?.length ? `<div class="flex min-w-0 shrink-0 gap-1" role="group" aria-label="Groups">${P.groups.map(g => {
+        const on = GROUPS.has(g.id);
+        return `<button type="button" data-grp="${esc(g.id)}" aria-pressed="${on}" aria-label="${esc(g.label || g.id)}" data-title-tip="${esc((on ? 'Showing ' : 'Show only ') + (g.label || g.id))}"
+          class="btn btn-xs btn-square pointer-coarse:btn-sm ${on ? 'border-base-content/40 bg-base-300' : 'btn-ghost'}">${groupIcon(g, 'text-base')}</button>`;
+      }).join('')}</div>` : '';
+    if (TEXTLINE) {
+      f.innerHTML = `<div class="join shrink-0" role="radiogroup" aria-label="Cards">${[['versions', 'By version', 'ph-cards'], ['authors', 'By author', 'ph-user-list']].map(([m, label, icon]) =>
+        `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>
+      <div class="join shrink-0" role="radiogroup" aria-label="Reading">${READINGS.map(([id, label], i) =>
+        `<button type="button" role="radio" data-read="${i}" aria-checked="${READ === i}" data-title-tip="${['Every card shows the baseline', 'Every card shows its changes marked', 'Every card shows its version alone'][i]}"
+          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}${HASHOW ? `<button type="button" data-how aria-pressed="${HOW}" aria-controls="method"
+        class="btn btn-xs pointer-coarse:btn-sm shrink-0 gap-1 ${HOW ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ph-robot"></i>How it was made</button>` : ''}`;
+      paintMethod();
+      return;
+    }
     f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
       <div class="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Subject">
       ${LINEUP.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
-        class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>`;
+        class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>
+      ${groups}`;
   }
 
   // Every run's pictures as one deck, run by run, at the one tapped, each
@@ -653,7 +935,7 @@
 
   // A card already showing the run keeps its input where it was and glides.
   function fill(el, r, o, big) {
-    if (LINEUP) { el.innerHTML = lineupHTML(r, big); return; }
+    if (LINEUP) { el.innerHTML = TEXTLINE && r ? textCardHTML(r, o?.id, big) : lineupHTML(r, big); hydrate(el); return; }
     if (P.versions) { el.innerHTML = r ? versionsHTML(r, big) : scrollHTML(SHARED, big, blocksHTML(P.source.blocks)); return; }
     const was = el.querySelector(':scope > [data-scope]');
     const y = was?.dataset.scope === r.id ? was.querySelector('[data-pane="in"]').scrollTop : null;
@@ -774,7 +1056,7 @@
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
           <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>` : ''}
       </div>
-      ${A ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
+      ${A && !TEXTLINE ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
         : P.question ? `<p class="w-full text-sm text-base-content/70 lg:text-base">${esc(P.question)}</p>` : ''}`;
     paintFilter();
   }
@@ -799,8 +1081,8 @@
     // The deck holds the strip's cards, in the strip's order.
     const named = c => {
       const r = runOf(c.id);
-      if (!r) return { title: 'Shared input', subtitle: '' };
-      return { title: r.title, subtitle: [c.n > 1 ? `output ${c.j + 1} of ${c.n}` : '', r.meta].filter(Boolean).join(' · ') };
+      if (!r) return { title: sharedName(), subtitle: '' };
+      return { title: r.title, subtitle: [c.n > 1 ? (TEXTLINE && outOf(c.id, c.sub)?.title) || `output ${c.j + 1} of ${c.n}` : '', P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ') };
     };
     const openDeck = () => {
       const cards = swiper.slides();
@@ -831,13 +1113,17 @@
       root: $('panes'), list, detail: $('card'), key: 'run', noun: 'output', subNoun: 'output',
       ids, sel: () => sel,
       // Versions show every output on the run's card: no tabs, no places.
-      ...(P.versions ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut, places: true }),
+      // A text lineup's versions are tabs too, by version; by author, none.
+      ...(TEXTLINE ? { subs: id => MODE === 'versions' && runOf(id) ? runOf(id).outputs.map(o => o.id) : [], selSub: () => selOut }
+        : P.versions ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut, places: true }),
       // A tab: filled in its verdict's tone where the payload has verdicts,
       // else in its output's stance (hueOf), as its passages are; the open
       // tab stays primary. A dot under the number marks a note.
       tab: (id, out, j, n) => {
         const o = outOf(id, out), v = stateOf(keyOf(id, out)).verdict, nt = noted(id, out);
         return {
+          // A version's tab names its length ("20" for "20 words").
+          ...(TEXTLINE ? { label: o.short || (o.title || '').match(/\d+/)?.[0] || j + 1 } : {}),
           cls: [judged ? v && tone(v).mark : TONE[hueOf(o)]?.mark, nt && NOTED].filter(Boolean).join(' '),
           aria: [`Output ${j + 1} of ${n}`, o.tag && (P.tagOf[o.tag]?.label || o.tag), v && (P.verdictOf[v]?.label || v), nt && 'noted'].filter(Boolean).join(', '),
         };
@@ -845,13 +1131,16 @@
       // Room for a run's meta beside six tabs (rule 15). Versions have no
       // tabs, so a row is its title, and the card keeps the room its
       // outputs share.
-      wide: P.versions ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
+      wide: P.versions && !TEXTLINE ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
       listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
-      name: id => ({ title: runOf(id)?.title || 'Shared input' }),
+      name: id => ({ title: runOf(id)?.title || sharedName() }),
       // A lineup's card tabs sit in the head row, before the counter.
-      ...(LINEUP ? { head: ({ i, n, tight, id }) => {
-        const h = linkedSwiper.head({ title: runOf(id)?.title || 'Shared input' }, i, n, 'output', { deck: true, tight });
-        return runOf(id) ? h.replace('</h2>', '</h2>' + tabJoin(runOf(id))) : h;
+      // A text lineup's head is its group's icon, the run and the version.
+      ...(LINEUP ? { head: ({ i, n, tight, id, sub }) => {
+        const r = runOf(id), g = r && P.groupOf[r.group];
+        const pill = TEXTLINE && r && sub != null ? outOf(id, sub)?.title || '' : '';
+        const h = linkedSwiper.head({ title: r?.title || sharedName(), ...(pill ? { pill } : {}) }, i, n, 'output', { deck: true, tight });
+        return r ? h.replace('<h2', (g ? groupIcon(g, 'shrink-0 text-lg') : '') + '<h2').replace('</h2>', '</h2>' + (TEXTLINE ? '' : tabJoin(r))) : h;
       } } : {}),
       body: (id, el, out) => fill(el, runOf(id), outOf(id, out), false),
       onPick: (id, via, out) => { sel = id; selOut = out ?? null; paintOut(sel, selOut); },
@@ -859,6 +1148,23 @@
     });
     paintOut(sel, selOut);
 
+    // A row's pin sets the baseline and leaves the row unpicked: it runs
+    // before the list's own click, which a handled event skips.
+    list.addEventListener('click', e => {
+      const pin = e.target.closest('[data-pin]');
+      if (!pin) return;
+      e.preventDefault();
+      BASE = pin.dataset.pin === BASE ? '' : pin.dataset.pin;
+      history.replaceState(null, '', location.pathname + location.search + window.UrlParams.withKey(location.hash, 'baseline', BASE));
+      for (const b of list.querySelectorAll('[data-pin]')) b.outerHTML = pinHTML(b.dataset.pin);
+      redrawLineup();
+    }, true);
+
+    // A robot is drawn in the diagram's SVG, so its keys are its own.
+    document.addEventListener('keydown', e => {
+      const pk = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-pick]');
+      if (pk) { e.preventDefault(); pickRobot(pk.dataset.pick); showPill(); }
+    });
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
       const pic = e.target.closest('[data-picture]');
@@ -869,6 +1175,27 @@
       if (at) { atab = at.dataset.atab; redrawLineup(); return swiper.paint(); }
       const ag = e.target.closest('[data-asg]');
       if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
+      const vo = e.target.closest('[data-voice]');
+      if (vo) return openSheet(runOf(vo.dataset.voice));
+      const pk = e.target.closest('[data-pick]');
+      if (pk) { pickRobot(pk.dataset.pick); return showPill(); }
+      const pill = e.target.closest('[data-pill]');
+      if (pill) return toggleVoice(pill);
+      if (e.target.closest('[data-how]')) { HOW = !HOW; paintFilter(); return; }
+      const rd = e.target.closest('[data-read]');
+      if (rd) { READ = +rd.dataset.read; paintFilter(); redrawLineup(); return; }
+      const md = e.target.closest('[data-mode]');
+      if (md) { MODE = md.dataset.mode; selOut = null; paintFilter(); swiper.mount(); swiper.pick(sel, 'api'); return; }
+      // A group's button shows only the groups held open; none open, all.
+      const gp = e.target.closest('[data-grp]');
+      if (gp) {
+        const g = gp.dataset.grp;
+        if (!GROUPS.delete(g)) GROUPS.add(g);
+        list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
+        if (!ids().includes(sel)) sel = ids()[0];
+        paintFilter(); swiper.mount(); swiper.pick(sel, 'api');
+        return;
+      }
       const f = e.target.closest('[data-fold]');
       if (f) return openFold(f);
       const v = e.target.closest('[data-verdict]'), item = e.target.closest('[data-item]');
@@ -904,7 +1231,8 @@
 </head>
 <body class="flex h-dvh flex-col gap-2.5 bg-base-200 p-3 max-sm:p-2">
   <header id="head" class="flex flex-none flex-wrap items-center gap-x-3 gap-y-0.5 px-1"></header>
-  <nav id="filter" aria-label="Filter" class="hidden flex-none items-center gap-2 px-1"></nav>
+  <nav id="filter" aria-label="Filter" class="hidden flex-none flex-wrap items-center gap-x-2 gap-y-1.5 px-1"></nav>
+  <section id="method" aria-label="How it was made" class="hidden max-h-[45dvh] flex-none items-start gap-3 overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]"></section>
   <main id="root" class="flex min-h-0 flex-auto flex-col gap-2.5"><span class="loading loading-dots loading-md m-auto text-base-content/40"></span></main>
 </body>
 </html>

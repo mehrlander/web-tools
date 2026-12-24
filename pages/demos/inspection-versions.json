@@ -1,5 +1,5 @@
 {
-  "kind": "inspection/1",
+  "schema": "inspection/1",
   "title": "Branch drift, drawn two ways",
   "question": "Does the diagram let a reader say whether the branch merges cleanly?",
   "verdicts": [

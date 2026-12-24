@@ -45,7 +45,7 @@ export default async function (page) {
     return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text());
   });
 
-  if (env.kind !== 'shorter/1') throw new Error(`envelope declares ${env.kind}`);
+  if (env.schema !== 'shorter/1') throw new Error(`envelope declares ${env.schema}`);
   if (env.original !== await page.evaluate(() => Alpine.$data(document.body).a.text))
     throw new Error('original is not the annotated document');
   if (env.proposal.includes(marked.text))

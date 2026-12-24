@@ -1,15 +1,13 @@
-// The FAB floor panel's Calls, Topics and Front tabs, and the closing-state line on
-// Recent's cards, populated from fixtures, with no token.
+// The closing-state line on the FAB floor panel's Recent cards, populated
+// from fixtures, with no token. The Topics tab and the Front dock it also
+// shot are gone; Gemini's summaries are the Sessions view's Gemini tab
+// (session-gemini.mjs).
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs
-//   WATCH_TAB=topics npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs --width 390 --touch
 //
-// WATCH_TAB is calls (the default), topics, recent or front; front also
-// answers the session index (state/sessions.json) from FIXTURE.sessions.
-// WATCH_DOCK=1 reads Front's sources without opening the floor panel, for
-// a shot of the app at ?dock=front. WATCH_PCT=<n> opens the panel at n% of
-// the window's height, as a drag of its header would. Every GitHub read the
-// three tabs make is answered by page.route, so the component's own GH chain
+// WATCH_TAB names the floor page to open (default recent). WATCH_PCT=<n>
+// opens the panel at n% of the window's height, as a drag of its header
+// would. Every GitHub read the page makes is answered by page.route, so the component's own GH chain
 // runs unmodified: the user-calls tree and its blobs, the background branch's
 // commit list under sessions/topics, one "+N more" commit's file list, and
 // each companion, all from FIXTURE below (invented calls and sessions in the
@@ -83,7 +81,7 @@ const raw = (route, body) => {
 };
 
 export default async (page) => {
-  const tab = process.env.WATCH_TAB || 'calls';
+  const tab = process.env.WATCH_TAB || 'recent';
   const w = shifted(FIXTURE, 5 * 60e3);
   const blobs = {};
   const tree = [];
@@ -123,26 +121,20 @@ export default async (page) => {
   });
 
   await page.waitForFunction(() => document.querySelector('[x-data^="fab("]') && window.Alpine, null, { timeout: 15000 });
-  await page.evaluate(([t, dock, pct]) => {
+  await page.evaluate(([t, pct]) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    if (dock) d.loadFront(); else d.openFloor(t);
+    d.openFloor(t);
     if (pct) d.bottomPct = pct;
-  }, [tab, !!process.env.WATCH_DOCK, +process.env.WATCH_PCT || 0]);
+  }, [tab, +process.env.WATCH_PCT || 0]);
   await page.waitForFunction((t) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    if (t === 'calls') return d.callsAt || d.callsError;
-    if (t === 'topics') return d.topicsAt || d.topicsError;
-    if (t === 'front') return (d.callsAt || d.callsError) && (d.topicsAt || d.topicsError) && (d.recentAt || d.recentError) && (d.standingAt || d.standingError);
     return (d.recentAt && Object.keys(d.topicStatus).length) || d.recentError;
   }, tab, { timeout: 15000 });
   const state = await page.evaluate(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    return { callsError: d.callsError, calls: d.callRows.map(r => r.id),
-             topicsError: d.topicsError, sessions: d.topicSessions.map(s => s.short), flags: d.topicFlags.length,
-             status: d.topicStatus, recentError: d.recentError,
-             recent: d.recentCards.map(c => c.number + ' ' + c.files.map(f => d.recentLabel(f)).join(',')),
-             standingError: d.standingError, standing: d.frontStanding.map(p => p.name + ' ' + p.ask + ' ' + p.prs.length) };
+    return { status: d.topicStatus, recentError: d.recentError,
+             recent: d.recentCards.map(c => c.number + ' ' + c.files.map(f => d.recentLabel(f)).join(',')) };
   });
   console.log('watch-state: ' + JSON.stringify(state));
   await page.waitForTimeout(400);

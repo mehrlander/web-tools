@@ -55,13 +55,13 @@ test('a changed entry, or any entry in a list that says "edit": "propose", is ro
     const got = r.edit([A, { ...B, note: 'The second.' }]);
     assert.equal(got.status, 2);
     assert.match(got.err, /\(b\)/);
-    assert.match(got.err, /This edit changes an existing entry, so file a user call for it instead of committing it directly\./);
+    assert.match(got.err, /This edit changes an existing entry, so hold it in doc-holds\/ with doc-hold\.py instead of committing it directly\./);
   } finally { r.done(); }
   const p = listRepo({ critic: true, edit: 'propose' }, [A]);
   try {
     const got = p.edit([A, B]);
     assert.equal(got.status, 2);
-    assert.match(got.err, /is to a list that says "edit": "propose", so file a user call/);
+    assert.match(got.err, /is to a list that says "edit": "propose", so hold it in doc-holds\/ with doc-hold\.py/);
   } finally { p.done(); }
 });
 

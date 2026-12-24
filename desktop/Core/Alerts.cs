@@ -86,7 +86,7 @@ public static class Alerts
     };
 
     public static string TestBody(string machine, DateTimeOffset at) =>
-        $"This is a test of the Web Tools Companion alert mail, sent from {(machine.Length > 0 ? machine : "this laptop")} at {Time(at)}.\n\nAlerts use these subjects:\n{DownSubject}\n{UpSubject}\n{ErrandSubject}\n";
+        $"This is a test of the Web Tools Bridge alert mail, sent from {(machine.Length > 0 ? machine : "this laptop")} at {Time(at)}.\n\nAlerts use these subjects:\n{DownSubject}\n{UpSubject}\n{ErrandSubject}\n";
 
     private static string Body(AlertObservation o, string condition, List<Errand> queued)
     {
@@ -100,7 +100,7 @@ public static class Alerts
             foreach (var errand in queued) text.Append($"- {errand.Id}, waiting {Age(o.At - errand.CreatedAt)}\n");
         }
         if (o.NowUrl is { } url) text.Append("\nNow view: ").Append(url).Append('\n');
-        text.Append("\nThe companion observes the worker and never starts, stops or restarts it.\n");
+        text.Append("\nWeb Tools Bridge observes the worker and never starts, stops or restarts it.\n");
         return text.ToString();
     }
 

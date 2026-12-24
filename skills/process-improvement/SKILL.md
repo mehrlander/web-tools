@@ -21,7 +21,7 @@ Run a trial or adopt a change only where the task's authorization covers it. Oth
 - **Keep the comparison readable.** Identify the process owner and outcome. Compare current and proposed operation using consistent actors, boundaries and step detail. Keep the versions distinguishable. A dated snapshot describes its recorded state; recheck its claims before treating the snapshot as the current baseline.
 - **Measure the proposed effect.** Define the measure, its start and end, and the comparison before the trial. Keep elapsed time distinct from work time or processor time. Include failures and owner rework where those affect the outcome. A single completed request can check a connection; a performance comparison needs repeated comparable work.
 - **Keep judgments attributable.** Check claims against their sources and independently established acceptance criteria. Attribute a model's comparison of its own outputs to that model, as one judgment among the evidence. Preserve the produced artifacts and limitations for assessment.
-- **Record adoption separately.** Keep a proposed change distinct from current operating instructions. After an accepted change, update the owning program's instructions and any maintained map. A map kept in [`programs/alignment/current/`](https://github.com/mehrlander/web-tools/blob/main/programs/alignment/current/README.md) is updated as that folder's README says.
+- **Record adoption separately.** Keep a proposed change distinct from current operating instructions. After an accepted change, update the owning program's instructions and any maintained map. A map kept in [`programs/alignment/current/`](https://github.com/mehrlander/web-tools-private/blob/main/programs/alignment/current/README.md) is updated as that folder's README says.
 
 ## Choose a representation
 
@@ -39,6 +39,6 @@ For a page's information structure and presentation, use [page design loop](../p
 
 ## Inquiries and further reading
 
-A process question that several sessions work on is recorded as an inquiry, with its evidence, decisions and resulting PRs. Look in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) for one on the process at hand.
+A process question that several sessions work on is recorded as an inquiry, with its evidence, decisions and resulting PRs. Look in [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries) for one on the process at hand.
 
 The [Library](https://github.com/mehrlander/home/blob/main/projects/library/README.md) keeps outside studies, including visual representation theory. Lean Enterprise Institute's [value-stream mapping](https://www.lean.org/lexicon-terms/value-stream-mapping/) and [Plan, Do, Check, Act](https://www.lean.org/lexicon-terms/pdca/) describe current and target flows and the cycle connecting a change to observed results.

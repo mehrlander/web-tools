@@ -41,7 +41,20 @@ Start with the reader's job and reuse a [standard presentation](https://github.c
 
 Kits supply shared behavior; Alpine components render and hold reactive state, often using kits. [Code layers](https://github.com/mehrlander/web-tools/blob/main/docs/code-layers.md) defines the boundary: [cm6.js](https://github.com/mehrlander/web-tools/blob/main/lib/kits/cm6.js) supplies an editor and [cm-editor.js](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/cm-editor.js) wraps the editor in Alpine. Browse [Kits](https://mehrlander.github.io/web-tools/app/?view=map&tab=kits) and [Alpine components](https://github.com/mehrlander/web-tools/tree/main/lib/alpineComponents) for other implementations; read each file's header for its interface.
 
-Simple pages can remain self-contained. Loading shared code is covered by the [loader contract](https://github.com/mehrlander/web-tools/blob/main/docs/loader.md). When the information structure needs development, use [page-design-loop](https://github.com/mehrlander/web-tools/blob/main/skills/page-design-loop/SKILL.md). The [content maturity prototype](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity.html) is background on the progression from a summary to a designed page.
+Simple pages can remain self-contained. Loading shared code is covered by the [loader contract](https://github.com/mehrlander/web-tools/blob/main/docs/loader.md). When the information structure needs development, use [page-design-loop](https://github.com/mehrlander/web-tools/blob/main/skills/page-design-loop/SKILL.md).
+
+## Content maturity
+
+The [content maturity figure](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity.html) draws four levels of presentation, from a Markdown summary to a page designed around its content. When you name the level of a document or page, apply that level's entry test:
+
+| Level | Entry test |
+| --- | --- |
+| 1 Summary | The content is a Markdown file. |
+| 2 Rich page | The content is an HTML page. |
+| 3 Modeled page | The page reads its facts from a model of its content, such as a data file, a registry or a Markdown file it parses, rather than holding them in its markup. |
+| 4 Designed page | No mechanical test yet: judge the page against the figure's markers of quality for level 4. |
+
+A tool whose content is the reader's input is level 2. A prototype over sample data is level 2. A page that renders records of one format, such as [session.html](https://github.com/mehrlander/web-tools/blob/main/pages/session.html) showing a recorded session, is level 3.
 
 ## The rules
 

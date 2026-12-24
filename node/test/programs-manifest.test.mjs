@@ -10,10 +10,12 @@
 // declaration's `repo` when it names one, else in the declaring repository,
 // or owner/repo:path in another. A path in a repository not checked out
 // beside this one is skipped, and the test says so. Declarations are read
-// from web-tools and the checkouts beside it, web-tools-private among them.
+// from web-tools and the checkouts beside it, web-tools-private among them;
+// a checkout behind its own origin/main is left out, and a skipped test names
+// it (node/sibling-checkout.mjs).
 // A program with status "proposed" has a folder and a mark but no charter,
 // and watches nothing until it is adopted. Its `areas`, the Program view's
-// tiles, name rows of its charter's Areas table, icons the font carries, and
+// tiles, name rows of its charter's Plots table, icons the font carries, and
 // registries on disk whose header has every column a panel reads. A groups
 // panel draws a chip a group, so it names an icon for every group it draws,
 // and each row's `file` is a file on disk.
@@ -23,7 +25,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
-import { findRepositoryCheckout } from '../workspace-paths.mjs';
+import { sibling, reportStale } from '../sibling-checkout.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
@@ -47,13 +49,24 @@ function declarations() {
 }
 
 // Where a repository is checked out: this one for web-tools, the private
-// checkout node/private-root.mjs finds, else a plain sibling; '' when absent.
+// checkout node/private-root.mjs finds, else a plain sibling; '' when absent
+// or behind its origin/main.
 function checkoutOf(repo) {
   if (repo === 'mehrlander/web-tools') return repoRoot;
   if (repo === 'mehrlander/web-tools-private') return privateRoot;
-  const name = repo.split('/').pop();
-  return findRepositoryCheckout(repoRoot, name) || '';
+  return sibling(repo.split('/').pop()).root;
 }
+reportStale(test, SIBLINGS, 'program declarations');
+
+// Every program is declared in web-tools-private (Programs.HOME in
+// lib/alpineComponents/program.js, HOME in skills/programs/program.py). The
+// app and program.py ignore a declaration anywhere else, so one here fails
+// rather than vanishing from the sidebar.
+test('only web-tools-private declares programs', () => {
+  const stray = declarations().filter(d => d.repo !== 'mehrlander/web-tools-private')
+    .map(d => `${d.repo}: ${d.e?.name || '(unnamed)'}`);
+  assert.deepEqual(stray, [], 'move these declarations to web-tools-private\'s .web-tools.json');
+});
 
 const agents = new Set(parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8')).map(r => r.id));
 
@@ -129,10 +142,10 @@ test('reviewers are listed agents, measures are paths or locators, views are app
   assert.deepEqual(gaps, []);
 });
 
-// The Areas table's first column, as the Program view reads it (program.js,
-// mdSectionTable): the rows of the first table under `## Areas`.
+// The Plots table's first column, as the Program view reads it (program.js,
+// mdSectionTable): the rows of the first table under `## Plots`.
 const charterAreas = md => {
-  const lines = md.split('\n'), at = lines.findIndex(l => l.trim().toLowerCase() === '## areas');
+  const lines = md.split('\n'), at = lines.findIndex(l => l.trim().toLowerCase() === '## plots');
   if (at < 0) return [];
   let i = at + 1;
   while (i < lines.length && !/^#{1,2}\s/.test(lines[i]) && !lines[i].trim().startsWith('|')) i++;
@@ -152,7 +165,7 @@ test('every declared area names a charter row, an icon the font carries, and pan
     const id = `${repo}: ${e.name}`, charter = path.join(root, e.path || '', 'README.md');
     const rows = existsSync(charter) ? charterAreas(readFileSync(charter, 'utf8')) : [];
     for (const a of e.areas) {
-      if (!rows.includes(a?.name)) gaps.push(`${id} declares area ${a?.name}, which its charter's Areas table does not name`);
+      if (!rows.includes(a?.name)) gaps.push(`${id} declares area ${a?.name}, which its charter's Plots table does not name`);
       const icons = [a?.icon, ...(a?.panels || []).flatMap(pn => Object.values(pn?.icons || {}))].filter(x => x !== undefined);
       for (const i of icons) if (typeof i !== 'string' || !i.startsWith('ph-') || (glyphs && !glyphs.has(i))) gaps.push(`${id}: ${a.name} names icon ${i}, which the font does not carry`);
       for (const pn of a?.panels || []) {
@@ -248,17 +261,25 @@ test('each charter Processes table matches its ### steps, and relative links in 
   assert.deepEqual(gaps, []);
 });
 
-// A declared figure (programs[].figures) is a tab of the Program view drawn
-// from two CSVs of the declaring repository: its key does not shadow a
-// built-in tab, its icon is one the font carries, its nodes file has `id` and
-// `label` with every id once, and every edge joins two of those ids.
-test('every declared figure reads a nodes and an edges CSV whose edges join its nodes', () => {
-  const gaps = [], TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
-  for (const { repo, root, e } of declarations()) {
-    for (const f of Array.isArray(e?.figures) ? e.figures : []) {
-      const id = `${repo}: ${e.name} figure ${f?.key}`;
-      if (!/^[a-z][a-z0-9-]*$/.test(f?.key || '') || TABS.includes(f.key)) gaps.push(`${id}: the key is not a free tab key`);
+// A declared diagram (`diagrams`) is drawn on a Map tab from two CSVs of the
+// declaring repository: a Map tab reads its key, its icon is one the font
+// carries, its layout is one the kit draws and its groups are declared, its
+// nodes file has `id` and `label` with every id once, and every edge joins two
+// of those ids. With `bands`, every node's `by` value is a declared band, and
+// a `within` names another node.
+test('every declared diagram reads a nodes and an edges CSV whose edges join its nodes', () => {
+  const gaps = [];
+  const drawn = [...readFileSync(path.join(repoRoot, 'lib/alpineComponents/diagram-map.js'), 'utf8')
+    .match(/const TABS = \{(.*)\};/)[1].matchAll(/'?([a-z-]+)'?: \{ tab:/g)].map(m => m[1]);
+  assert.deepEqual(drawn, ['gemini', 'session-flow'], 'the diagrams the Map draws');
+  const roots = new Map(declarations().map(d => [d.repo, d.root]));
+  for (const [repo, root] of roots) {
+    const manifest = JSON.parse(readFileSync(path.join(root, '.web-tools.json'), 'utf8'));
+    for (const f of Array.isArray(manifest.diagrams) ? manifest.diagrams : []) {
+      const id = `${repo}: diagram ${f?.key}`;
+      if (!drawn.includes(f?.key)) gaps.push(`${id}: no Map tab draws this key`);
       if (f.icon !== undefined && (!String(f.icon).startsWith('ph-') || (glyphs && !glyphs.has(f.icon)))) gaps.push(`${id}: icon ${f.icon} is not in the font`);
+      if (!['lanes', 'stages'].includes(f.layout) || !f[f.layout]?.by || !f[f.layout].rows?.length) gaps.push(`${id}: layout ${f.layout} needs its own field with a column (by) and rows`);
       const read = (p, cols) => {
         const file = path.join(root, String(p || ''));
         if (!/\.csv$/.test(String(p)) || !existsSync(file)) { gaps.push(`${id}: ${p} is not a CSV on disk`); return []; }
@@ -270,6 +291,24 @@ test('every declared figure reads a nodes and an edges CSV whose edges join its 
       const ids = nodes.map(r => r.id), known = new Set(ids);
       for (const k of ids.filter((k, i) => ids.indexOf(k) !== i)) gaps.push(`${id}: node ${k} is listed twice`);
       for (const r of edges) for (const end of [r.from, r.to]) if (!known.has(end)) gaps.push(`${id}: an edge names ${end}, which ${f.nodes} does not`);
+      if (f.bands) {
+        const keys = new Set((f.bands.rows || []).map(b => b.key));
+        if (!f.bands.by || !keys.size) gaps.push(`${id}: bands need a column (by) and rows`);
+        for (const r of nodes) if (!keys.has(r[f.bands.by])) gaps.push(`${id}: node ${r.id} has ${f.bands.by} "${r[f.bands.by] ?? ''}", not a declared band`);
+      }
+      for (const r of nodes) if (r.within && (!known.has(r.within) || r.within === r.id)) gaps.push(`${id}: node ${r.id} is within ${r.within}, which is not another node`);
+      for (const r of nodes) {
+        const refs = [
+          ...(r.prompt ? [{ col: 'prompt', raw: r.prompt }] : []),
+          ...String(r.resources || '').split(';').map(s => s.trim()).filter(Boolean).map(raw => ({ col: 'resources', raw })),
+        ];
+        for (const { col, raw } of refs) {
+          const m = String(raw).trim().match(/^([\w.-]+\/[\w.-]+):(.+)$/);
+          if (!m) { gaps.push(`${id}: node ${r.id} ${col} "${raw}" is not owner/repo:path`); continue; }
+          const where = checkoutOf(m[1]);
+          if (where && !existsSync(path.join(where, m[2]))) gaps.push(`${id}: node ${r.id} ${col} points to missing ${raw}`);
+        }
+      }
     }
   }
   assert.deepEqual(gaps, []);

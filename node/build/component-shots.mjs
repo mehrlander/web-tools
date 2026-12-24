@@ -38,6 +38,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { launch } from '../render/chromium.mjs';
 import { HUB, rowsOf, head, evalFrom, toJpeg } from './ui-recipes.mjs';
+import { forwardTally } from '../render/api-tally.mjs';
 import { STORE_ROOT, UNIT_SHOTS, requireStore } from './shot-store.mjs';
 
 const args = process.argv.slice(2);
@@ -82,7 +83,7 @@ const run = (argv, env) => new Promise((resolve) => {
   let out = '', err = '';
   p.stdout.on('data', (d) => { out += d; });
   p.stderr.on('data', (d) => { err += d; });
-  p.on('close', (code) => resolve({ code, out, err }));
+  p.on('close', (code) => resolve({ code, out: forwardTally(out), err }));
 });
 
 // The box as fractions of the kept image, cut to it; null where the kept

@@ -57,9 +57,6 @@ const DOORS = [
   // Tight, so its three buttons fit beside the tabs, as the branch detail's do.
   { what: 'Session brief', file: 'lib/alpineComponents/session-brief.js',
     anchor: 'openDeck()', noun: 'card', count: "plural(cards, 'card')", size: 'tight' },
-  { what: 'Files search', file: 'lib/alpineComponents/search-view.js',
-    anchor: 'openDeck()', noun: 'file', count: "plural(fileHits.length, 'file')",
-    pending: false },
   // The one door counted in something other than files. `noun` is the kit's
   // parameter for exactly this: the Tests tab's collection is checks, and
   // "Read 233 files one at a time" would name the wrong thing on the one tab

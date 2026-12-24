@@ -23,9 +23,11 @@ the variable is unset and the hook is silent.
 
 The records are read from inquiry stores at the project root, directly under
 it, or in the private sibling checkout, accepting container main and task
-layouts as well as legacy siblings, in the working tree as checked out. The
-parsing is inquiry_check.py's own, imported from beside this hook, so the
-hook and `inquiry_check.py pending` print the same records.
+layouts as well as legacy siblings. Each store is read at its origin/main,
+fetched first, and in the working tree only where that cannot be read: a
+long-lived session's checkout is often days behind. The reading and parsing are
+inquiry_check.py's own (main_records), imported from beside this hook, so the
+hook and `inquiry_check.py pending --main` print the same records.
 
 Never fails into the session: every path exits 0, and it prints nothing when
 there is nothing to name.
@@ -33,6 +35,7 @@ there is nothing to name.
 import importlib.util
 import os
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -53,8 +56,24 @@ def checker():
     return mod
 
 
-# The record's inquiry page, which shows where it stands and who holds its next step.
-PAGE = "https://mehrlander.github.io/web-tools/pages/inquiry.html#id="
+def page(rid):
+    """The record's inquiry page, which shows where it stands and who holds its
+    next step: the `inquiry` row of skills/default/cite-kinds.csv."""
+    return cite_kinds().url("inquiry", id=rid)
+
+
+_CITE = []
+
+
+def cite_kinds():
+    """The plugin's citation module, loaded once."""
+    if not _CITE:
+        path = Path(__file__).resolve().parent.parent / "default" / "cite_kinds.py"
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _CITE.append(mod)
+    return _CITE[0]
 
 
 def lines(environ, today=None):
@@ -67,23 +86,23 @@ def lines(environ, today=None):
     if not found:
         return []
     today = today or date.today()
-    out = []
+    out, deadline = [], time.monotonic() + ic.MAIN_WAIT
     for repo in found:
         where = ic.inquiry_dir(repo).relative_to(repo).as_posix()
-        rows = ic.pending(ic.records(repo), today, remote, ic.programs(environ, repo))
+        rows = ic.pending(ic.main_records(repo, deadline), today, remote, ic.programs(environ, repo))
         for row in rows["drafts"]:
             out.append(f"Draft inquiry your program keeps, not yet taken up: {where}/{row['id']}.md, "
                        f"\"{row['title']}\" ({ic.age_text(row)}). Take it up and set status: open, "
-                       f"per the inquiries skill. Page: {PAGE}{row['id']}")
+                       f"per the inquiries skill. Page: {page(row['id'])}")
         for row in rows["next"]:
             out.append(f"Inquiry step naming you: {where}/{row['id']}.md, \"{row['title']}\". "
                        f"Goal: {ic.shorten(row['goal'], GOAL_CHARS)} "
                        f"Next: {ic.shorten(row['next'], NEXT_CHARS)} "
-                       f"Take the step, or a better one toward the Goal. Page: {PAGE}{row['id']}")
+                       f"Take the step, or a better one toward the Goal. Page: {page(row['id'])}")
     out = list(dict.fromkeys(out))
     if len(out) > MAX:
         more = len(out) - (MAX - 1)
-        out = out[:MAX - 1] + [f"+{more} more; `inquiry_check.py pending {remote}` lists them all."]
+        out = out[:MAX - 1] + [f"+{more} more; `inquiry_check.py pending {remote} --main` lists them all."]
     return out
 
 

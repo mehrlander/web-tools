@@ -301,13 +301,10 @@ accept that its wrapper sits outside this one.
 ```js
 const text = (await this.get(this.loadBase + path)).text;   // fetch the file
 const scopedGh = new Proxy(this, { /* stamps `by:` on nested gh.load */ });
-await new Function('gh', text)(scopedGh);                    // run it as-is
+await new Function('gh', text + sourceURL)(scopedGh);        // run it, plus a sourceURL line
 ```
 
-The file is fetched and run **verbatim, with no source rewriting.** (`read()`,
-the data twin, runs a file the same way but returns its value, tries a local
-sibling file first (rule 4), and does not apply `loadBase`: data paths are
-repo-root paths.)
+The file is fetched and run **without source rewriting**: the loader only appends a last line, `//# sourceURL=<the file's address>`. That line names the file in a stack trace. (`read()`, the data twin, runs a file the same way but returns its value, tries a local sibling file first (rule 4), and does not apply `loadBase`: data paths are repo-root paths.)
 
 **We don't author modules.** A loaded file is a plain script body, not an ES
 module that the loader de-modularizes. It runs inside

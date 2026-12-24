@@ -117,3 +117,28 @@ test('byAction sorts by latest action as order() does inside a status', () => {
   assert.deepEqual(R.byAction([b, a]).map((r) => r.id), ['a', 'b']);
   assert.ok(R.statusRank('draft') < R.statusRank('dropped') && R.statusRank('x') === R.STATUS.length);
 });
+
+test('workthreads() reads sessions/workthreads/current.json as Threads rows, newest first', () => {
+  const doc = { format: 1, workthreads: [
+    { id: 'wt-a', title: 'Old', state: 'stale', last_activity: '2026-12-01T00:00:00Z', next: 'x', waits_on: 'none',
+      inquiries: [], prs: [{ ref: 'mehrlander/web-tools#9', url: 'https://github.com/mehrlander/web-tools/pull/9', merged: true },
+                           { ref: 'mehrlander/web-tools#12', url: 'https://github.com/mehrlander/web-tools/pull/12', merged: false }], milestones: [] },
+    { id: 'wt-b', title: 'New', state: 'waiting', last_activity: '2026-12-16T10:00:00Z', next: 'Owner merges.', waits_on: 'owner',
+      waiting: 'a merge', inquiries: ['workthreads-15tb14'], prs: [], milestones: [{ title: 'm', events: ['e'] }] },
+    { id: 'wt-c' },
+    { id: 'wt-d', title: 'Sessions only', last_activity: '2026-11-01T00:00:00Z', sessions: ['bbbb2222', 'aaaa1111'] },
+  ] };
+  const rows = R.workthreads(doc);
+  assert.deepEqual(rows.map((r) => r.id), ['wt-b', 'wt-a', 'wt-d'], 'a row without a title is left out');
+  assert.equal(rows[2].href, 'pages/session.html#id=bbbb2222', 'no record or pull request: the latest session');
+  assert.deepEqual(rows[2].sessions, ['bbbb2222', 'aaaa1111']);
+  assert.deepEqual(rows[0].sessions, [], 'no sessions field reads as none');
+  assert.equal(rows[0].href, 'pages/inquiry.html#id=workthreads-15tb14');
+  assert.equal(rows[0].milestones, 1);
+  assert.equal(rows[0].waitsOn, 'owner');
+  assert.equal(rows[1].waitsOn, '', 'none reads as no one');
+  assert.deepEqual(rows[1].prs.map((p) => p.n), ['12', '9'], 'newest pull request first');
+  assert.equal(rows[1].href, 'https://github.com/mehrlander/web-tools/pull/12');
+  assert.deepEqual(R.workthreads(null), []);
+  assert.equal(R.WORKTHREADS, 'sessions/workthreads/current.json');
+});

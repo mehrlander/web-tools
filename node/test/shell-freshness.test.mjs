@@ -23,10 +23,11 @@ const CHECK = 5 * MIN;
 // A shell whose crawls answer on cue. `stamp` stands in for this browser's
 // localStorage stamp, which the real crawls write when they look; a stamp
 // inside the window is what makes a check count as a confirmation.
-function stubbed({ view = 'sessions', answers = {}, stamp = () => Date.now() } = {}) {
+function stubbed({ view = 'sessions', mapTab, answers = {}, stamp = () => Date.now() } = {}) {
   const h = makeShell();
   const calls = [];
   h.shell.view = view;
+  if (mapTab) h.shell.mapTab = mapTab;
   h.shell.hasToken = () => true;
   h.shell.syncUrl = () => {};
   h.shell.checkStamp = stamp;
@@ -49,16 +50,19 @@ const age = (h, by = CHECK + 1000) => {
 // ── When a check runs ───────────────────────────────────────────────────────
 
 test('a cache this tab has never checked is due, on every view whose pills read it', async () => {
-  for (const [view, want] of [['sessions', ['activity', 'sessions']],
+  // The Repos grid is the Map's Estate › Repos subview since 2026-12-16, so
+  // its configs pill is read on that tab, and only there in the Map.
+  for (const [view, want, mapTab] of [['sessions', ['activity', 'sessions']],
                               ['branches', ['activity']],
                               ['activity', ['activity']],
-                              ['repos',    ['configs']],
+                              ['map',      ['configs'], 'estate'],
+                              ['map',      [], 'reach'],
                               ['state',    ['activity', 'configs', 'sessions']],
                               ['chats',    []]]) {
-    const h = stubbed({ view });
+    const h = stubbed({ view, mapTab });
     h.shell.ensureFresh();
     await drain();
-    assert.deepEqual(crawls(h), want, view);
+    assert.deepEqual(crawls(h), want, view + (mapTab ? ' ' + mapTab : ''));
   }
 });
 
@@ -168,11 +172,11 @@ test('a crawl that declines confirms by sha, and a gate that looked counts as ch
 });
 
 test('a config crawl that commits tells the cards to re-read; one that does not confirms', async () => {
-  const h = stubbed({ view: 'repos', answers: { configs: { committed: true, changed: 1 } } });
+  const h = stubbed({ view: 'map', mapTab: 'estate', answers: { configs: { committed: true, changed: 1 } } });
   h.shell.ensureFresh(); await drain();
   assert.equal(named(h, 'web-tools:configs-refreshed').length, 1);
   assert.ok(!h.calls.includes('confirm:configs'));
-  const q = stubbed({ view: 'repos' });
+  const q = stubbed({ view: 'map', mapTab: 'estate' });
   q.shell.ensureFresh(); await drain();
   assert.equal(named(q, 'web-tools:configs-refreshed').length, 0);
   assert.ok(q.calls.includes('confirm:configs'));

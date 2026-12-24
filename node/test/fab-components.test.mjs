@@ -95,7 +95,7 @@ test('loadCompIndex joins library aliases, shell components, and disambiguates p
 
 test('About fallback list renders descriptive header and sorts visible groups first', async () => {
   d.open = true;
-  d.activeTab = 'about';
+  d.activeTab = 'render';
   await tick(4);
   d.groups = [
     { key: 'shell:alpha', name: 'alpha', shell: true, description: 'Hidden shell piece', aboutSrcs: [], instances: [] },

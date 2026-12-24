@@ -12,6 +12,7 @@
 // STATE=repo     the API ledger cut by target repo instead of endpoint
 // STATE=quiet    no API calls yet, which is what a cold page shows
 // STATE=scripts  the Inspect tab, for the size chips on the script rows
+// STATE=floor    the floor panel's Traffic page: the same ledger by job and by view
 
 const CRAWL = [
   // Two code loads: same contents/ endpoint as a plain file read, separated
@@ -49,9 +50,19 @@ export default async (page) => {
       // totals included: the tab reads the totals rather than the rows, since
       // the rows trim and the totals do not.
       const now = Date.now();
+      // The floor page groups by job and view: the first four calls are the
+      // boot's, the next eight an activity crawl (job 1), the rest the
+      // Sessions view's own.
+      const owner = (i) => i < 4 ? { job: null, where: '' } : i < 12 ? { job: 1, where: 'sessions' } : { job: null, where: 'sessions' };
       window.__traffic = crawl.map(([url, wire, ms, method, via], i) => ({
         url, wire, ms, method: method || 'GET', via: via || null, status: 200, error: null, t: now - (crawl.length - i) * 400,
+        ...owner(i),
       }));
+      const crawled = window.__traffic.filter(e => e.job === 1);
+      window.__jobs = [{ id: 1, name: 'Activity crawl', cause: 'boot', t: crawled[0].t - 50, end: crawled.at(-1).t + 200, state: 'done',
+                         calls: crawled.length, wire: crawled.reduce((s, e) => s + (e.wire || 0), 0),
+                         unknown: crawled.filter(e => e.wire === null).length, result: { committed: false } },
+                       { id: 2, name: 'Sessions crawl', cause: 'boot', t: now - 300, state: 'running', calls: 0, wire: 0 }];
       window.__trafficTotals = {
         calls: crawl.length,
         wire: crawl.reduce((s, c) => s + (c[1] || 0), 0),
@@ -65,6 +76,7 @@ export default async (page) => {
       window.__trafficRateReset = now + 42 * 60000;
     }
 
+    if (state === 'floor') { d.openFloor('traffic'); return; }
     d.open = true;
     d.activeTab = state === 'scripts' ? 'inspect' : 'traffic';
     if (state === 'scripts') d.detect();

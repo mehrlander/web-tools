@@ -50,7 +50,7 @@
         "occasion": {
           "type": "string",
           "enum": ["new-capability", "snag", "correction", "cleanup"],
-          "description": "What prompted the change, from a closed set so the record is countable. new-capability: something can now be done that could not. snag: a logged friction gets its durable fix. correction: a claim here was measured false. cleanup: neither the capability nor the claims move."
+          "description": "What prompted the change, from a closed set so the record is countable. new-capability: something can now be done that could not. snag: a logged friction gets its durable fix. correction: the text was wrong or silent about something already in place. cleanup: neither the capability nor the claims move."
         },
         "session": {
           "type": "string",

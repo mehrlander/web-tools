@@ -19,7 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine } from './bootstrap.mjs';
+import { repoRoot, makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 // ── the fetch layer ─────────────────────────────────────────────────────────
 // Same bare-window load as estate-branch-sessions: gh-fetch.js wants only
@@ -157,7 +157,7 @@ class StubGH {
 }
 
 const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
@@ -168,9 +168,11 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+// The Repos grid is its own component, mounted inside the estate.
+const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 
 // One repo's cached activity. `branches` are scan rows, `openPRs` the open
 // list, `branchPRs` the any-state index the crawl now stores beside it.
@@ -340,10 +342,10 @@ test('the card badge counts what the chip counts, from one derivation', () => {
                 { head: 'claude/also-dropped', number: 301, state: 'closed', draft: false, count: 1 },
                 { head: 'claude/merged', number: 425, state: 'merged', draft: false, count: 1 }],
   });
-  assert.equal(data.cardAbandoned('acme/widget'), 2);
+  assert.equal(repos.cardAbandoned('acme/widget'), 2);
   assert.equal(data.branchScopes.find(s => s.key === 'abandoned').count, 2);
   // A repo with none gets no badge at all, rather than a zero.
-  assert.equal(data.cardAbandoned('acme/other'), 0);
+  assert.equal(repos.cardAbandoned('acme/other'), 0);
 });
 
 test('the badge opens the pane already narrowed to what it counted', () => {
@@ -358,7 +360,7 @@ test('the badge opens the pane already narrowed to what it counted', () => {
   const went = [];
   window.__app.goBranches = () => went.push('branches');
   window.__app.goActivity = window.__app.goBranches;
-  data.openAbandoned('acme/widget');
+  repos.openAbandoned('acme/widget');
   assert.equal(data.branchScope, 'abandoned');
   assert.equal(data.openRepoFilter, 'acme/widget');
   assert.deepEqual(went, ['branches']);
@@ -372,7 +374,7 @@ test('the branch-count badge opens the same pane, narrowed to the repo', () => {
   const went = [];
   window.__app.goBranches = () => went.push('branches');
   window.__app.goActivity = window.__app.goBranches;
-  data.openRepoBranches('acme/widget');
+  repos.openRepoBranches('acme/widget');
   assert.equal(data.openRepoFilter, 'acme/widget');
   assert.deepEqual(went, ['branches']);
 });

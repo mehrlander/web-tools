@@ -1,5 +1,5 @@
 {
- "kind": "swarm/1",
+ "schema": "swarm/1",
  "title": "Subagents share the container, not just the budget",
  "source": {
   "path": "docs/environment/capabilities.md",

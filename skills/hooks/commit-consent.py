@@ -16,14 +16,14 @@ THE TWO TRIGGERS, both narrow on purpose.
   a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
   a document off its holding branch  -> Doc-branch-approved
 
-On the branch doc-route.py names for it, a modified or new document passes with
-doc-route.py's guidance: its wording reaches the owner as a commit, and their
-approval comes before the merge rather than before the commit. That branch is
-the one that already holds the document (an open documentation call names it
-there, or a staging ref changes it and its branch has an open pull request),
-else its folder's docs/ branch. A commit of it on any other branch is refused
-unless it quotes the owner. A detached HEAD counts
-as main, since it can be pushed straight there.
+Unapproved documentation edits are held in doc-holds/ on web-tools-private
+main via doc-hold.py rather than committed on feature branches or main. If
+a commit touches a document on a branch not holding it (including main or an
+unapproved feature branch), it is refused unless the commit quotes owner
+approval (`Doc-change-approved:` on main, `Doc-branch-approved:` on a feature
+branch). Legacy `docs/` holding branches with an active open pull request or open
+documentation user call continue passing until closed or migrated. A detached
+HEAD counts as main, since it can be pushed straight there.
 
 A commit that returns a document to the default branch's copy (its staged
 content equals origin/main's, or it deletes a file origin/main does not have)
@@ -233,7 +233,7 @@ def routes(root, paths):
     except Exception:
         return "", []
     text = "\n\n".join(dr.text(r) for r in found if r["verdict"] != "not-doc")
-    return text, [(r["path"], r["verdict"]) for r in found if r["verdict"] in ("elsewhere", "double", "unstaged", "new")]
+    return text, [(r["path"], r["verdict"]) for r in found if r["verdict"] in ("elsewhere", "double", "hold-in-store", "unstaged", "new")]
 
 
 def main(argv):
@@ -275,14 +275,18 @@ def main(argv):
     approved = bool(cited) and not problems
 
     route, misplaced = routes(root, docs + new_docs)
-    escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t}
-    misplaced = [(p, v) for p, v in misplaced if p not in escaped]
+    escaped = {p.strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t
+               for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
+    doc_approved = {p.strip() for t in trailers(msg, "Doc-change-approved") if "->" in t
+                    for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
+    misplaced = [(p, v) for p, v in misplaced
+                 if p not in escaped and not (v == "hold-in-store" and (approved or p in doc_approved))]
     if misplaced:
-        held = [p for p, v in misplaced if v not in ("unstaged", "new")]
+        held = [p for p, v in misplaced if v not in ("hold-in-store", "unstaged", "new")]
         if held:
             what = "another branch holds " + ", ".join(held[:3])
         else:
-            what = "stage edits on the folder branch for " + ", ".join(p for p, _ in misplaced[:3])
+            what = "hold documentation changes in doc-holds/ (doc-hold.py) instead of committing on this branch for " + ", ".join(p for p, _ in misplaced[:3])
         print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
         return 1
 

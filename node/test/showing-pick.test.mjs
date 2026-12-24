@@ -107,7 +107,7 @@ test('a page that mounts the changed component by name is offered, not filed as 
   assert.ok(!(d.carried || []).includes('pages/session.html'));
 });
 
-test('a shared reader is offered to each page and requires an explicit app view', () => {
+test('a shared reader is offered to each page, and the one route that draws it is implied', () => {
   const d = run('lib/kits/session-render.js,dist/web-tools.js');
   const pages = d.links.map(l => l.page);
   assert.ok(pages.includes('pages/session.html'), 'the page that names it in a gh.load chain');
@@ -115,15 +115,14 @@ test('a shared reader is offered to each page and requires an explicit app view'
     assert.doesNotMatch(link.page, /\\/, 'repository paths use forward slashes on every host');
     assert.doesNotMatch(link.url, /\\|%5c/i, 'render URLs must not inherit filesystem separators');
   }
+  // Sessions alone draws it since the Search view left for the floor panel
+  // (2026-12-15), so its route is the one implied.
   const app = d.links.find(l => l.page === 'app/index.html');
-  assert.equal(app.view, null, 'Search and Sessions share the reader, so neither route is implied');
-  assert.equal(pageQuery(app.url).has('view'), false);
-  assert.match(d.warnings.join(' '), /2 routes \(search, sessions\)/);
-  for (const view of ['search', 'sessions']) {
-    const explicit = run('lib/kits/session-render.js,dist/web-tools.js', ['--query', 'view=' + view]);
-    const link = explicit.links.find(l => l.page === 'app/index.html');
-    assert.equal(pageQuery(link.url).get('view'), view, 'the requested view reaches the shared reader');
-  }
+  assert.equal(app.view, 'sessions');
+  assert.equal(pageQuery(app.url).get('view'), 'sessions');
+  const explicit = run('lib/kits/session-render.js,dist/web-tools.js', ['--query', 'view=sessions']);
+  const link = explicit.links.find(l => l.page === 'app/index.html');
+  assert.equal(pageQuery(link.url).get('view'), 'sessions', 'the requested view reaches the shared reader');
 });
 
 test('a page file resolves to the toss at the branch', () => {

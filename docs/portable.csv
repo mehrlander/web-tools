@@ -19,6 +19,7 @@ skill,/portable:docent,skills/docent/SKILL.md,docent,,plugin
 skill,/portable:file-retrieval,skills/file-retrieval/SKILL.md,file-retrieval,,plugin
 skill,/portable:scour,skills/scour/SKILL.md,scour,,plugin
 skill,/portable:wayback,skills/wayback/SKILL.md,wayback,,plugin
+skill,/portable:fan-out,skills/fan-out/SKILL.md,fan-out,,plugin
 skill,/portable:gold-set,skills/gold-set/SKILL.md,gold-set,,plugin
 skill,/portable:research-method,skills/research-method/SKILL.md,research-method,,plugin
 skill,/portable:naming,skills/naming/SKILL.md,naming,,plugin

@@ -30,6 +30,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv } from './registries-load.mjs';
+import { forwardTally } from '../render/api-tally.mjs';
 
 export const HUB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const ESTATE = path.resolve(HUB, '..');
@@ -295,7 +296,7 @@ function run(cmd, argv, cwd, env = process.env) {
     p.stderr.on('data', d => { err += d; });
     p.stdout.on('data', d => { out += d; });
     const t = setTimeout(() => p.kill('SIGKILL'), 150000);
-    p.on('close', code => { clearTimeout(t); resolve({ code, err, out }); });
+    p.on('close', code => { clearTimeout(t); resolve({ code, err, out: forwardTally(out) }); });
   });
 }
 
