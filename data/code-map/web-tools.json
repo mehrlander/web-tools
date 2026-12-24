@@ -7839,8 +7839,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 571,
-   "bytes": 27992,
+   "lines": 573,
+   "bytes": 28174,
    "tests": 6,
    "invocation": "hook:PreToolUse"
   },
