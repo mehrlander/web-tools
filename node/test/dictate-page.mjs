@@ -879,7 +879,12 @@ try {
   // A double tap on the words opens the keyboard, with the caret where it
   // landed. The pencil is retired, so this is the only way in.
   const line = await page.locator('[x-ref="body"] [data-d="text"]').first().boundingBox();
-  await page.mouse.dblclick(line.x + 60, line.y + 12);
+  // Two real taps, not dispatched pointer events: the browser's own mousedown
+  // after the second is what took the focus back and closed the field. On the
+  // last line, clear of the target's title-tip, which is still up.
+  await page.touchscreen.tap(line.x + 60, line.y + line.height - 12);
+  await page.waitForTimeout(80);
+  await page.touchscreen.tap(line.x + 60, line.y + line.height - 12);
   await page.waitForTimeout(300);
   // READ THE OPACITY, not `isVisible`. The textarea is never `display:none`
   // any more, because WebKit only raises the keyboard for a focus taken inside

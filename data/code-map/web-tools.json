@@ -245,8 +245,8 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5423,
-   "bytes": 330339,
+   "lines": 5424,
+   "bytes": 330481,
    "tests": 10,
    "boot": "standalone",
    "reads": [

@@ -1564,8 +1564,9 @@
         // WHILE TYPING, A TAP MOVES THE CARET AND KEEPS THE KEYBOARD. The
         // compatibility mousedown would move focus off the sink, so it is
         // cancelled, and the release puts focus back in case the platform took
-        // it anyway.
-        surface.addEventListener('mousedown', (e) => { if (this.typing) e.preventDefault(); });
+        // it anyway. The same for the double tap that opens the text field: its
+        // mousedown came after the focus and closed the field again.
+        surface.addEventListener('mousedown', (e) => { if (this.typing || this.edit) e.preventDefault(); });
         surface.addEventListener('pointercancel', () => {
           clear(); anchor = null; dragging = false; word = null; carry = null; this.pinDrag = null; unhold();
           this.cancelMove();
