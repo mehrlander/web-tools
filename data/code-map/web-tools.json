@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11385481,
-   "gz": 3311465,
+   "raw": 11385477,
+   "gz": 3311421,
    "files": 228,
-   "cached": 11337462,
+   "cached": 11337458,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12623688,
-   "gz": 3704133,
+   "raw": 12623684,
+   "gz": 3704084,
    "files": 269,
-   "cached": 12574919,
+   "cached": 12574915,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1384,16 +1384,16 @@
    "layer": "component",
    "family": "alpineComponents/diagram-map",
    "lines": 252,
-   "bytes": 15861,
+   "bytes": 15865,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 16291,
-     "gz": 5724
+     "raw": 16295,
+     "gz": 5725
     },
     "lib": {
-     "raw": 16291,
-     "gz": 5724
+     "raw": 16295,
+     "gz": 5725
     }
    }
   },
@@ -3830,17 +3830,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 704,
-   "bytes": 55992,
+   "lines": 676,
+   "bytes": 55926,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 57084,
-     "gz": 16151
+     "raw": 57076,
+     "gz": 16111
     },
     "lib": {
-     "raw": 57084,
-     "gz": 16151
+     "raw": 57076,
+     "gz": 16111
     }
    }
   },
@@ -15968,8 +15968,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11330066,
-    "gz": 3419148,
+    "raw": 11330062,
+    "gz": 3419109,
     "files": 227
    }
   },
@@ -16146,8 +16146,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4929049,
-    "gz": 1491659,
+    "raw": 4929045,
+    "gz": 1491620,
     "files": 94
    }
   },
