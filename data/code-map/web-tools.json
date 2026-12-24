@@ -3911,7 +3911,7 @@
    "family": "kits/data-*",
    "lines": 73,
    "bytes": 3100,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "lib": {
      "raw": 3208,
