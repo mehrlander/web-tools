@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="sortal-critic agent">
+  <title>sortal-critic agent</title>
+  <desc>Three squares and one disc in a two-by-two grid: four things, of which one is of another sort, for the agent that asks what counts as one of a thing. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#0369a1">
+    <path d="M3.5 3.75 H14.25 V14.5 H3.5 Z"/>
+    <path d="M17.75 3.75 H28.5 V14.5 H17.75 Z"/>
+    <path d="M3.5 18 H14.25 V28.75 H3.5 Z"/>
+    <circle cx="23.125" cy="23.375" r="5.375"/>
+  </g>
+</svg>
