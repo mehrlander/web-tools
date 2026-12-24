@@ -2128,17 +2128,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1350,
-   "bytes": 95290,
+   "lines": 1359,
+   "bytes": 95945,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 98032,
-     "gz": 25222
+     "raw": 98700,
+     "gz": 25468
     },
     "lib": {
-     "raw": 98032,
-     "gz": 25222
+     "raw": 98700,
+     "gz": 25468
     }
    },
    "reads": [
