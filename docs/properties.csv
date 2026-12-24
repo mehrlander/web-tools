@@ -453,3 +453,5 @@ floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,va
 floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
 floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
 floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
+doc-versions,date,recorded,,value,column,yes,,,value,the UTC day doc-hold.py apply wrote the version
+doc-versions,propositions,recorded,,counted,list,yes,,,value,"the ids of the doc holds whose wording the version landed, semicolon-separated, 44-2 being the second document of proposition 44; blank on a first version"

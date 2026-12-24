@@ -39,6 +39,7 @@ docs/glossary/stats.csv merge=derived-csv
 # what lets a registry whose row order is read, such as aims-reading, join.
 docs/map-tabs.csv merge=derived-csv
 docs/aims-reading.csv merge=derived-csv
+docs/doc-versions.csv merge=derived-csv
 
 # Edit policy: how each file may change. Each value's meaning is a row of
 # docs/vocabularies.csv (registry gitattributes, property edit), and

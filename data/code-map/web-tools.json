@@ -3049,7 +3049,7 @@
    "family": "alpineComponents/tools",
    "lines": 398,
    "bytes": 24915,
-   "tests": 95,
+   "tests": 96,
    "bundle": {
     "app": {
      "raw": 25675,
@@ -7322,7 +7322,7 @@
    "family": "scripts:.github/workflows",
    "lines": 269,
    "bytes": 13850,
-   "tests": 4,
+   "tests": 5,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -7610,7 +7610,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 46,
+   "tests": 47,
    "invocation": "imported"
   },
   {
@@ -7763,7 +7763,7 @@
    "family": "scripts:node",
    "lines": 167,
    "bytes": 8403,
-   "tests": 3,
+   "tests": 4,
    "invocation": "imported"
   },
   {
@@ -8087,7 +8087,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 297,
+   "tests": 298,
    "invocation": "imported"
   },
   {
