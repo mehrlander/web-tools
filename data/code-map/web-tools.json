@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11402264,
-   "gz": 3316308,
+   "raw": 11403574,
+   "gz": 3316770,
    "files": 228,
-   "cached": 11354245,
+   "cached": 11355555,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12640471,
-   "gz": 3709053,
+   "raw": 12641781,
+   "gz": 3709499,
    "files": 269,
-   "cached": 12591702,
+   "cached": 12593012,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4715941,
-    "gz": 1515970,
+    "raw": 4717251,
+    "gz": 1516471,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4663637,
-    "gz": 1498978,
+    "raw": 4664947,
+    "gz": 1499479,
     "files": 109
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5682474,
-    "gz": 1823053,
+    "raw": 5683784,
+    "gz": 1823554,
     "files": 130
    },
    "routes": [
@@ -1059,7 +1059,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 100,
+   "tests": 101,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -2811,7 +2811,7 @@
    "family": "loader",
    "lines": 67,
    "bytes": 3495,
-   "tests": 16,
+   "tests": 17,
    "bundle": {
     "lib": {
      "raw": 3589,
@@ -2833,7 +2833,7 @@
    "family": "loader",
    "lines": 261,
    "bytes": 11907,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 12243,
@@ -2849,17 +2849,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1127,
-   "bytes": 60147,
-   "tests": 22,
+   "lines": 1150,
+   "bytes": 61421,
+   "tests": 23,
    "bundle": {
     "app": {
-     "raw": 61402,
-     "gz": 21382
+     "raw": 62712,
+     "gz": 21883
     },
     "lib": {
-     "raw": 61402,
-     "gz": 21382
+     "raw": 62712,
+     "gz": 21883
     }
    }
   },
@@ -2887,7 +2887,7 @@
    "family": "loader",
    "lines": 155,
    "bytes": 8664,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 8843,
@@ -7133,7 +7133,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 291,
+   "tests": 292,
    "invocation": "imported"
   },
   {
@@ -16009,8 +16009,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11346849,
-    "gz": 3423988,
+    "raw": 11348159,
+    "gz": 3424489,
     "files": 227
    }
   },
