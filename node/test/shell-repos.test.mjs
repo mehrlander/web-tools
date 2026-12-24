@@ -3,7 +3,7 @@
 // Pages gallery, Files browser, Atlas link). Holds the methods and markup
 // wiring to ensure repo presentation matches project presentation.
 
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { page, makeShell } from './shell.mjs';
 
@@ -258,4 +258,60 @@ test('markup: repo masthead and tabs wired to shell methods', () => {
 
   // 5. Prose has !max-w-none (reading column house style)
   assert.match(page, /prose prose-sm !max-w-none prose-pre:bg-base-200/);
+});
+
+// ── The estate's repos when the config cache cannot be read ──────────────────
+// loadEstateSidebar builds the repo menu and the sidebar from one file,
+// state/configs.json. When it fails the menu says "No other repositories
+// loaded." and the sidebar has no repos or app views: an estate with nothing in
+// it, which is not what happened. What the shell says is taken as everything it
+// can say it with here: its state, its toasts and its dispatched events.
+const ESTATE = JSON.stringify({ repos: {
+  'me/registry': { config: { estate: true } },
+  'me/one': { config: { estate: true, group: 'a', pages: [{ path: 'x.html', appView: true, title: 'X' }] } },
+} });
+async function sidebarAfter(read) {
+  mock.timers.enable({ apis: ['Date'], now: 0 });   // so two shells hold the same clock
+  try { return await buildSidebar(read); } finally { mock.timers.reset(); }
+}
+async function buildSidebar(read) {
+  const { shell, win, toasts, events, winEvents } = makeShell({ win: { matchMedia: () => ({ matches: false }) } });
+  win.TOKEN = 'tkn';
+  win.GH = class { async get(p) { if (p !== 'state/configs.json') throw Object.assign(new Error('404'), { status: 404 }); return { text: read() }; } async req() { return {}; } };
+  shell.REGISTRY_REPO = 'me/registry';
+  shell.asJob = () => {};   // the follow-on jobs (privacy, the rail) are not under test
+  await shell.loadEstateSidebar();
+  const state = {};
+  for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(shell)))
+    if ('value' in d && typeof d.value !== 'function') { try { state[k] = JSON.stringify(d.value); } catch {} }
+  return { shell, said: { state, toasts, events: [...events, ...winEvents].map((e) => ({ type: e.type, detail: e.detail })) } };
+}
+const refuse = (status, message) => () => { throw Object.assign(new Error(message), { status }); };
+
+test('the config cache lists the repos, and one never written (404) is an estate with none, quietly', async () => {
+  const full = await sidebarAfter(() => ESTATE);
+  assert.deepEqual(full.shell.estateRepos.map((r) => r.repo), ['me/registry', 'me/one']);
+  const none = await sidebarAfter(refuse(404, '404: Not Found'));
+  assert.equal(none.shell.estateRepos.length, 0);
+  assert.deepEqual(none.said.toasts, [], 'nothing crawled yet is not a failure');
+});
+
+for (const [why, read] of [
+  ['a rate limit (403)', refuse(403, '403: API rate limit exceeded')],
+  ['a dropped connection', () => { throw new TypeError('Load failed'); }],
+  ['a file cut short', () => ESTATE.slice(0, 60)],
+]) test('a config cache that fails to read is not shown as an estate with no repos: ' + why, async () => {
+  const none = await sidebarAfter(refuse(404, '404: Not Found'));
+  const failed = await sidebarAfter(read);
+  assert.notDeepEqual(failed.said, none.said, 'after ' + why + ' the shell says exactly what it says when there are no repos');
+});
+
+// The catch around the whole build: one repo's malformed config empties every
+// repo's row, and the menu says none are loaded.
+test('one malformed config does not pass for an estate with no repos', async () => {
+  const bad = JSON.parse(ESTATE);
+  bad.repos['me/two'] = { config: { estate: true, group: 7 } };
+  const none = await sidebarAfter(() => JSON.stringify({ repos: {} }));
+  const failed = await sidebarAfter(() => JSON.stringify(bad));
+  assert.notDeepEqual(failed.said, none.said, 'the shell says exactly what it says when there are no repos');
 });

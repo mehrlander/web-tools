@@ -19,7 +19,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, readerSettles, repoRoot, startAlpine, tick } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -438,4 +440,46 @@ test('drawSheet draws an external link as an anchor and an internal one for loca
     assert.equal(a[1].getAttribute('data-goto'), "'Data'!A1");
     assert.equal(a[1].textContent, 'Data');
   } finally { kit.sheetLayout = was; }
+});
+
+// ── the range notes on a workbook ────────────────────────────────────────────
+// Notes other readers left on cells come from two kits fetched when the workbook
+// opens. When a fetch fails the sheet draws with no marks and no notes button,
+// which is how a workbook that cannot carry notes (a local file) draws. The
+// reader would take cells somebody annotated for cells nobody did.
+const NOTE_KITS = ['kits/range-notes.js', 'kits/notes.js'];
+window.xlsxKit.workbookNotes = () => [];   // the comments the file itself carries, read just before these
+async function workbook(file, load) {
+  const said = [], was = { gh: window.gh, toast: Alpine.store('toast'), token: window.TOKEN };
+  Alpine.store('toast', (...a) => said.push(a.slice(0, 2).join(' ')));
+  delete window.RangeNotes; delete window.Notes;
+  window.TOKEN = '';
+  window.gh = { load, req: async () => ({ content: window.btoa('PK') }) };   // the workbook itself reads
+  try {
+    await wbData.show('book.xlsx', XLSX_URI, file);
+    // The mode's header controls and its pane. The rest of the header names where
+    // the file lives, which a repo file and a local one differ in anyway.
+    return { controls: await readerSettles(wbData.controlSlot()),
+             pane: await readerSettles(wbRoot.querySelector('[data-sheet="root"]')), said };
+  } finally { window.gh = was.gh; window.TOKEN = was.token; Alpine.store('toast', was.toast); }
+}
+const run = (p) => { new window.Function(readFileSync(path.join(repoRoot, 'lib', p), 'utf8'))(); };
+
+test('a workbook from a repo offers its range notes, and a local one has none to offer', async () => {
+  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
+  assert.match((await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) run(p); })).controls, /range notes/i);
+  const local = await workbook({ local: true }, async () => {});
+  assert.doesNotMatch(local.controls + local.pane, /range notes/i);
+  assert.deepEqual(local.said, []);
+});
+
+test('a workbook whose range notes could not be loaded does not look like one that has none', async () => {
+  const none = await workbook({ local: true }, async () => {});
+  let refused = 0;
+  const failed = await workbook({ repo: 'me/one' }, async (p) => {
+    if (NOTE_KITS.includes(p) && ++refused) throw new Error('Failed to load script lib/' + p + ': 403: API rate limit exceeded');
+  });
+  assert.ok(refused, 'the workbook asked for the notes kits');
+  assert.match(failed.pane, /Alpha/, 'the workbook itself still opens');
+  assert.notDeepEqual(failed, none, 'the sheet reads the same as a file that cannot carry notes');
 });

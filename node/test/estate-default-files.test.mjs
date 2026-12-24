@@ -16,9 +16,16 @@ const LISTING = {
   eeeeeeeeeee5: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
   fffffffffff6: { 'SKILL.md': 's0', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q0' },
   ggggggggggg7: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q1' },
+  hhhhhhhhhhh8: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
+  iiiiiiiiiii9: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
 };
 // documentation's SKILL.md, the third file /portable:default loads, read beside the folder.
 const CRAFT = { main: 'd2', aaaaaaaaaaa1: 'd2', bbbbbbbbbbb2: 'd2', ddddddddddd4: 'd2', eeeeeeeeeee5: 'd1', fffffffffff6: 'd2', ggggggggggg7: 'd2' };
+// What reading documentation's SKILL.md at a commit is refused with, by commit.
+const CRAFT_FAILS = {
+  hhhhhhhhhhh8: Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }),
+  iiiiiiiiiii9: Object.assign(new Error('404: Not Found'), { status: 404 }),
+};
 const reads = [];
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -27,6 +34,7 @@ class StubGH {
   async ls() { throw new Error('404'); }
   async req(p) {
     const c = /^contents\/skills\/documentation\/SKILL\.md\?ref=(.+)$/.exec(p);
+    if (c && CRAFT_FAILS[decodeURIComponent(c[1])]) throw CRAFT_FAILS[decodeURIComponent(c[1])];
     if (c) return { type: 'file', name: 'SKILL.md', sha: CRAFT[decodeURIComponent(c[1])] };
     const m = /^contents\/skills\/default\?ref=(.+)$/.exec(p);
     if (!m) return { default_branch: 'main', description: '', private: true, pushed_at: '' };
@@ -117,4 +125,29 @@ test('no mark for an old session, a row without the field, an unknown commit, or
   window.TOKEN = '';
   try { assert.equal(data.sessionDefaultStale(row('aaaaaaaaaaa1')), false); }
   finally { window.TOKEN = token; }
+});
+
+// The reader would be told documentation/SKILL.md "has changed on main since this
+// session loaded" it, when it was only not read.
+test('a documentation read that fails does not mark the session as changed', async () => {
+  data.sessionDefaultStale(row('hhhhhhhhhhh8'));
+  await settle(); await settle();
+  assert.ok(![...data.sessionDefaultChanged(row('hhhhhhhhhhh8'))].includes('documentation/SKILL.md'),
+    'a file that could not be read (403) is reported as changed on main');
+});
+
+// A commit's stored listing is never read again, so storing one with the unread
+// file missing keeps the false claim after the rate limit that caused it ends.
+test('a listing missing a file that could not be read is not stored', async () => {
+  data.sessionDefaultStale(row('hhhhhhhhhhh8'));
+  await settle(); await settle();
+  const kept = JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:3') || '{}').hhhhhhhhhhh8;
+  assert.ok(!kept || kept['documentation/SKILL.md'] !== undefined,
+    'the listing was stored as if the unread file did not exist: ' + JSON.stringify(kept));
+});
+
+test('a commit with no documentation file yet (404) is a real difference from main', async () => {
+  data.sessionDefaultStale(row('iiiiiiiiiii9'));
+  await settle(); await settle();
+  assert.deepEqual([...data.sessionDefaultChanged(row('iiiiiiiiiii9'))], ['documentation/SKILL.md']);
 });

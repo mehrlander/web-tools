@@ -761,6 +761,51 @@ test('send files where there is a token and hands over the capture where there i
   window.PageReport = undefined;
 });
 
+// The probe is running and its snapshot fails to build, as it does when the page
+// chain in sessionStorage holds a damaged entry. The reader pressed Copy beside
+// the probe's own reading and would be told there is no probe on this view.
+test('a snapshot that fails to build is not reported as no probe on this view', async (t) => {
+  clearPages();
+  const d = await mountFab();
+  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
+  const was = { gh: window.gh, frame: window.requestAnimationFrame, copy: window.copy };
+  t.after(async () => {
+    try { d.probeOff(); await tick(2); }
+    finally { window.gh = was.gh; window.requestAnimationFrame = was.frame; window.copy = was.copy; }
+  });
+  let copied = 0;
+  window.copy = () => { copied++; };
+  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
+  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  // What pressing Copy says: the fab's own line, its error line, and any line
+  // the press added to the trace.
+  const press = async () => {
+    d.outMsg = ''; d.outError = '';
+    const before = window.Probe?.on ? window.Probe.trace().length : 0;
+    await d.probeSnapCopy();
+    await tick(1);
+    return { msg: d.outMsg, error: d.outError,
+             // Array.from, so both are this realm's arrays and compare by what they hold.
+             trace: window.Probe?.on ? Array.from(window.Probe.trace().slice(before), (r) => r.tag + ' ' + r.detail) : [] };
+  };
+
+  const absent = await press();
+  assert.ok(absent.msg || absent.error, 'with no probe on, the press says so');
+
+  await d.openProbe();
+  await tick(2);
+  assert.match((await press()).msg, /copied/i, 'a probe that is on copies its snapshot');
+  assert.equal(copied, 1);
+
+  const real = window.Probe.snapshot;
+  window.Probe.snapshot = () => { throw new TypeError("Cannot read properties of null (reading 'start')"); };
+  let failed;
+  try { failed = await press(); } finally { window.Probe.snapshot = real; }
+  assert.equal(copied, 1, 'nothing was copied');
+  assert.ok(failed.msg || failed.error || failed.trace.length, 'the press says something');
+  assert.notDeepEqual(failed, absent, 'a running probe that failed says what an absent one says: ' + failed.msg);
+});
+
 test('a probe that cannot load opens the drawer, since that is where the reason is', async () => {
   // The failure path is the one that must be readable: the reader taps Probe,
   // nothing appears, and without this the sentence saying why sits behind a
