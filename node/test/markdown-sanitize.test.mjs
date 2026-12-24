@@ -1,6 +1,7 @@
-// Markdown from repo files, PR bodies and chat turns reaches the page through
-// three kits that run marked: source-peek.js (a peeked file), guide-render.js
-// (a PR's guide) and chat-render.js (a session's turns). marked passes inline
+// Markdown from repo files, PR bodies, chat turns and #gz= payloads reaches the
+// page through four kits that run marked: source-peek.js (a peeked file),
+// guide-render.js (a PR's guide), chat-render.js (a session's turns) and
+// md-doc.js (the Map view's sheet, Dictate, audit-render). marked passes inline
 // HTML through by design, and the result lands via innerHTML on the origin
 // whose localStorage holds the owner's GitHub token. Each kit must therefore
 // run its output through DOMPurify, as lib/alpineComponents/viewer.js does.
@@ -31,6 +32,8 @@ run('lib/kits/guide-render.js');
 run('lib/kits/swipe-deck.js');
 globalThis.swipeDeck = window.swipeDeck;
 run('lib/kits/chat-render.js');
+run('lib/kits/src-doc.js');
+run('lib/kits/md-doc.js');
 
 // Each line is a way inline HTML in markdown can run script once assigned
 // through innerHTML. A raw <script> does not run that way, but it is stripped
@@ -93,4 +96,37 @@ test('chat-render keeps only text without DOMPurify', () => {
     assert.equal(el.querySelector('img'), null);
     assert.match(el.textContent, /Hello/);
   } finally { window.DOMPurify = keep; }
+});
+
+// md-doc sanitizes when the caller passes no sanitize option, which is how
+// md-surface.js, map.js's sheet, audit-render.html and dictate.html call it.
+test('md-doc html() sanitizes with no sanitize option', () => {
+  assertInert(window.mdDoc.html(HOSTILE), 'md-doc html');
+  assertInert(window.mdDoc.html(HOSTILE, { proseClass: '' }), 'md-doc html bare');
+});
+
+test('md-doc render() sanitizes with no sanitize option', () => {
+  const host = window.document.createElement('div');
+  window.mdDoc.render(host, HOSTILE, { copy: false });
+  assertInert(host.innerHTML, 'md-doc render');
+});
+
+test('md-doc fails closed without DOMPurify: the source as text, no markup', () => {
+  const keep = window.DOMPurify;
+  delete window.DOMPurify;
+  try {
+    const t = window.document.createElement('template');
+    t.innerHTML = window.mdDoc.html('# Hi <img src=x onerror="window.pwned=1">');
+    assert.equal(t.content.querySelector('img, h1'), null);
+    assert.match(t.content.textContent, /# Hi <img/);
+    const host = window.document.createElement('div');
+    window.mdDoc.render(host, '# Hi <img src=x onerror="window.pwned=1">');
+    assert.equal(host.querySelector('img, h1'), null);
+    assert.match(host.textContent, /# Hi <img/);
+  } finally { window.DOMPurify = keep; }
+});
+
+test('md-doc keeps a caller\'s own sanitizer, and an explicit opt-out', () => {
+  assert.match(window.mdDoc.html('x', { sanitize: () => '<p>mine</p>' }), /mine/);
+  assert.match(window.mdDoc.html('<b data-k="1">x</b>', { proseClass: '', sanitize: false }), /data-k/);
 });

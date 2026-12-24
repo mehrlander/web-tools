@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const MAIN = [
   '# Conversation',
@@ -52,6 +53,8 @@ for (const e of EDITS) BRANCH = BRANCH.replace(e.from, () => e.to);
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 global.DOMParser = window.DOMParser;
 for (const kit of ['guide-render.js', 'md-doc.js', 'md-diff.js']) {
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
