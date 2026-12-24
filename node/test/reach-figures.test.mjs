@@ -54,3 +54,9 @@ test('layers nests four bars per lane, each a share of what exists', () => {
   const widths = [...l.svg.matchAll(/data-layer="(\w+)"[^>]*width="([\d.]+)"/g)].map(m => [m[1], +m[2]]);
   assert.deepEqual(widths, [['exists', 100], ['loaded', 50], ['matched', 20], ['drawn', 10]]);
 });
+
+test('a violin with no width given draws at 640', () => {
+  const v = F.violin({ months: { '2026-01': { bytes: 100 } } }, { axis: ['2026-01', '2026-02'], measure: 'bytes', id: 't' });
+  assert.match(v.svg, /viewBox="0 0 640 /);
+  assert.doesNotMatch(v.svg, /NaN|undefined/);
+});

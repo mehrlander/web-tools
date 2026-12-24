@@ -102,6 +102,7 @@ node/test/css-blocks.test.mjs,behavior,"The counting behind css-blocks.py and th
 node/test/csv-census.test.mjs,behavior,"The declared inventory follows staged CSV bytes and membership, preserves unusual headers and records, rejects unsafe paths without overwriting output, and refreshes through the verification hook."
 node/test/csv-one-owner.test.mjs,behavior,"A second quote-aware CSV parser drifting back into lib, node, pages, app or popups, where two readers can split one file differently; and node/build/registries-load.mjs exporting its own functions in place of lib/kits/csv.js's."
 node/test/data-payload.test.mjs,behavior,A JSON object with item-shaped entries is recognized as an envelope rather than raw data.
+node/test/data-shelf.test.mjs,behavior,A loosely shaped shelf record keeps its own context and gets regular tags and notes on import.
 node/test/data-view-host.test.mjs,behavior,File payloads retain source identity and item navigation while late reads and unsafe Markdown remain contained.
 node/test/data-view-links.mjs,behavior,"Every link the data view renders resolves, driven in a real browser."
 node/test/dead-family.test.mjs,behavior,"The classifier behind dead-family.py, not the repo's cleanliness: that a daisyUI component, a shipped utility and a stock palette colour are never reported, since a scan that flags those sends someone to break working markup."
