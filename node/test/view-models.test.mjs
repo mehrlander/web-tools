@@ -42,7 +42,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
-import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
+import { OUT, JSON_OUT, COLS, SHAPES, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
 
@@ -103,6 +103,7 @@ function wellFormed(d) {
   assert.equal(new Set(tabs).size, tabs.length, `${d.id}: a tab is declared twice`);
   for (const t of d.tabs) {
     const at = d.id + (t.tab ? '/' + t.tab : '');
+    assert.ok(SHAPES.includes(t.shape), `${at}: shape ${t.shape} is not one of ${SHAPES.join(', ')}; it says what the view shows, before what a row is`);
     assert.ok(t.row && /\.$/.test(t.row), `${at}: row is one sentence saying what one row is`);
     assert.ok(t.key, `${at}: key says what identifies a row`);
     assert.ok((t.sources || []).length, `${at}: declares no source`);
@@ -352,6 +353,23 @@ test('fetched() marks each declared source fetched, none, untold or browser', ()
   assert.equal(got.sources[4].calls, 1, 'a PATCH is not the declared GET');
   const held = D.fetched(D.modelFor('v'), { traffic: [], files: { 'state/never.json': { path: 'state/never.json', t: 3 } } });
   assert.equal(held.sources[2].state, 'fetched', 'a path get() returned counts as fetched');
+});
+
+test('a page\'s fill names the files behind the blanks, and what this record lacks', () => {
+  const D = boot();
+  D.declare('page/x', { model: { shape: 'record', row: 'One call.', key: 'id', sources: [
+    SRC('{owner}/{repo}:calls/{id}.json', 'file', 'base'),
+    SRC('{owner}/{repo}:calls/closed/{id}.json', 'file', 'base'),
+    SRC('{owner}/{repo}:{material}', 'file', 'joined', { on: "the call's materials" }),
+    SRC('{owner}/{repo}:{tree}.json', 'file', 'joined', { on: "the call's tree" }),
+    SRC('{owner}/{repo}:{later}', 'file', 'joined', { on: 'x' }),
+  ] } });
+  D.fill('page/x', { owner: 'me', repo: 'store', id: 'one', material: ['me/store@abc:docs/a.md', 'me/other:docs/b.md'], tree: null, later: undefined, '{owner}/{repo}:calls/closed/{id}.json': null });
+  const files = { 'calls/one.json': { path: 'calls/one.json' }, 'docs/a.md': { path: 'docs/a.md' } };
+  const got = D.fetched(D.modelFor('page/x'), { traffic: [], files }, 'page/x');
+  assert.deepEqual(JSON.parse(JSON.stringify(got.sources.map(s => [s.state, s.names]))), [['fetched', ['calls/one.json']], ['absent', []], ['some', ['docs/a.md', 'docs/b.md']], ['absent', []], ['untold', null]].map(x => x[1] === null ? [x[0], undefined] : x).map(x => JSON.parse(JSON.stringify(x))));
+  assert.equal(D.modelFor('page/x').shape, 'record');
+  assert.equal(D.modelFile('page/x'), 'pages/x.html');
 });
 
 test('a source whose path is set at run time claims no fetch', () => {

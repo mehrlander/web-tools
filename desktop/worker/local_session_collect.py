@@ -80,7 +80,9 @@ def collect(profile, checkouts, state, limit=32, budget_seconds=60):
     while source parsing and the durable evidence store use other connections.
     An interrupted pass can repeat work, but cannot advance past an unattempted
     source. Recent and older lanes alternate so frequent new work does not
-    indefinitely exclude the older catalog.
+    indefinitely exclude the older catalog. The older turn itself alternates
+    between threads never captured and the full rotation, so a new thread that
+    leaves the recent lane first does not wait for the rotation to reach it.
     """
     started = time.monotonic()
     state = Path(state)
@@ -97,6 +99,7 @@ def collect(profile, checkouts, state, limit=32, budget_seconds=60):
                                     'unavailable': 0, 'partial': 0})
     provider_reports = {row['provider']: row for row in report['providers']}
     attempted = {provider: set() for provider in PROVIDERS}
+    held = {provider: store.staged(state, provider) for provider in PROVIDERS}
     # Keeping the cursor lock outside captured.sqlite avoids holding its writer
     # lock while stage() saves source evidence in that database.
     with closing(sqlite3.connect(state / 'local-session-cursors.sqlite', timeout=3)) as conn:
@@ -122,9 +125,11 @@ def collect(profile, checkouts, state, limit=32, budget_seconds=60):
                     values = inventories[provider]
                     cursor = cursors[provider]
                     recent, rest = values[:RECENT], values[RECENT:]
-                    lanes = [('recent', recent), ('rotation', rest)]
-                    if cursor['phase'] % 2:
-                        lanes.reverse()
+                    missing = ('missing', [value for value in rest if value not in held[provider]])
+                    older = [missing, ('rotation', rest)]
+                    if cursor['phase'] % 4 == 3:
+                        older.reverse()
+                    lanes = [*older, ('recent', recent)] if cursor['phase'] % 2 else [('recent', recent), *older]
                     for lane, candidates in lanes:
                         identity = _next(candidates, cursor.get(lane), attempted[provider])
                         if identity is not None:

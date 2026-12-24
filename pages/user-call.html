@@ -72,7 +72,7 @@
       async init() {
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/user-call', { model: /* view-model */ {
-          row: 'One user call: a question a session filed for the owner, with its recommendation, materials and answers. The page shows the one its address names.',
+          shape: 'record', row: 'One user call: a question a session filed for the owner, with its recommendation, materials and answers.',
           key: 'the call id, which is the file name',
           sources: [
             { source: '{owner}/{repo}:user-calls/{id}.json', kind: 'file', role: 'base' },
