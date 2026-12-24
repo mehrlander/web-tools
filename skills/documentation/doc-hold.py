@@ -62,6 +62,12 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
                     [--needs ID[,ID]] [--store D]
     doc-hold.py matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" ... [--store D]
     doc-hold.py matter frame --json FILE [--store D]
+    doc-hold.py matter needs N NEED[,NEED]|none [--store D]
+      (what must land before proposition N, in place of what it named: each a
+      pull request, owner/repo#n, or another proposition)
+    doc-hold.py matter title N TITLE [--store D]
+    doc-hold.py matter animals [--store D]
+      (an animal for each open proposition that has none, in one commit)
 
 Once the store holds propositions/ids.json (convert-propositions.py), a matter
 and its holds are one numbered record, a proposition (propositions.py), and
@@ -615,6 +621,9 @@ class HoldStore:
         bad = [f"proposition {p['n']}: {x}" for p in ps for x in PR.errors(p, MT.errors, check)]
         if bad:
             sys.exit("doc-hold: " + "; ".join(bad))
+        shared = PR.shared_animals({**self.state[0], **{p["n"]: p for p in ps}}.values())
+        if shared:
+            sys.exit("doc-hold: " + "; ".join(shared))
         out = {f"{self.props_path}/{p['n']}.json": PR.dump(p) for p in ps}
         if ids is not None:
             out[f"{self.props_path}/{PR.IDS}"] = PR.dump(ids)
@@ -1373,7 +1382,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
         check_wording(q, store.releases(), rid, [h["id"] for h in gone])
 
         # Write each part into its proposition.
-        changed, placed, outside = {}, {}, {}
+        changed, placed, outside, started = {}, {}, {}, []
         for mid, m in touched.items():
             ks = sorted(k for k, v in cover.items() if mid in v) if n_edits else None
             if mid in props:
@@ -1382,8 +1391,8 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
                 sys.exit(f"doc-hold: matter {mid} is still in the old store; run convert-propositions.py again first")
             else:
                 n = PR.next_number({int(k): 1 for k in props}, ids)
-                p = props[str(n)] = {"schema": PR.SCHEMA, "n": n, "title": m["title"], "why": m["why"], "pairs": [],
-                                     "status": "open", "created": now, "updated": now, "sessions": [], "documents": []}
+                p = props[str(n)] = PR.start(n, props.values(), now, m["title"], m["why"])
+                started.append(n)
             if pairs:
                 p["pairs"] = pairs
             doc, out = PR.part(q, ks)
@@ -1433,17 +1442,24 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
         if store.draft(rid) is not None:
             files[store.draft_at(rid)] = None
             msg += f"; draft {store.draft_at(rid)} removed"
-        return files, msg + about_trailer(r), (changed, list(placed.values()))
+        return files, msg + about_trailer(r), (changed, list(placed.values()), started)
 
-    changed, placed = store.transact(build)
+    changed, placed, started = store.transact(build)
     for n, i in placed:
         print(f"{store.props_path}/{n}.json")
     for n, p in changed.items():
         print(f"Proposition {n} ({p['status']}): {p['title']}")
     for n, i in placed:
         print(f"Docs view: {APP_DOCS}{n}-{i}")
+    say_animals(changed[n] for n in started)
     if target and not target[1]:
         print(f"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {target[2]}")
+
+
+def say_animals(ps):
+    for p in ps:
+        print(f"Animal: {p['animal']} for proposition {p['n']}" if p.get("animal") else
+              f"Animal: none for proposition {p['n']}, since every one is an open proposition's. Once some close: matter animals")
 
 
 def cmd_hold(argv, store_dir):
@@ -2039,12 +2055,7 @@ def cmd_patch(argv, store_dir):
     sys.stdout.write(last["patch"] if last["patch"].endswith("\n") else last["patch"] + "\n")
 
 
-def side_text(v):
-    """One side of an edit as text: an edit to a list entry holds
-    {text, note} where a document's edit holds a string."""
-    if isinstance(v, dict):
-        return "\n".join(str(v[k]) for k in ("text", "note") if v.get(k))
-    return str(v or "")
+side_text = PR.side_text
 
 
 def word_counts(old, new):
@@ -2371,10 +2382,12 @@ def cmd_matter(argv, store_dir):
     matter close ID released|dropped NOTE: set an open matter's status by
     hand, with the reason in its `note`."""
     sub = argv[2] if len(argv) > 2 else ""
-    if sub in ("assign", "close", "file", "frame"):
+    if sub in ("assign", "close", "file", "frame", "needs", "title", "animals"):
         store = HoldStore(store_dir)
         if store.converted:
             return cmd_proposition(argv, store, sub)
+        if sub in ("needs", "title", "animals"):
+            sys.exit(f"doc-hold: matter {sub} works on propositions, and this store has none")
     if sub == "assign":
         argv, picked = UC.flag(argv, "--matter")
         argv, new_title = UC.flag(argv, "--new-matter")
@@ -2431,12 +2444,22 @@ def cmd_matter(argv, store_dir):
         return
     if sub in ("file", "frame"):
         return cmd_matter_frame(argv, store_dir, sub)
-    sys.exit("doc-hold: matter assign|close|file|frame ...")
+    sys.exit("doc-hold: matter assign|close|file|frame|needs|title|animals ...")
 
 
 def cmd_proposition(argv, store, sub):
-    """matter assign|close|file|frame on a converted store."""
+    """matter assign|close|file|frame|needs|title|animals on a converted store."""
     split = lambda t: [x.strip() for x in (t or "").split(",") if x.strip()]
+
+    def opened(ref):
+        """A copy of the open proposition `ref` names; exits where there is none."""
+        k = store.matter_id(ref)
+        p = PR.copy(store.state[0].get(int(k) if k.isdigit() else 0))
+        if not p:
+            sys.exit(f"doc-hold: no proposition {ref} in the store")
+        if p["status"] != "open":
+            sys.exit(f"doc-hold: proposition {p['n']} is already {p['status']}")
+        return p
     if sub == "assign":
         argv, picked = UC.flag(argv, "--matter")
         argv, title = UC.flag(argv, "--new-matter")
@@ -2454,8 +2477,7 @@ def cmd_proposition(argv, store, sub):
             src = props[str(at["n"])]
             if title:
                 n = PR.next_number(store.state[0], ids)
-                dst = {"schema": PR.SCHEMA, "n": n, "title": title.strip(), "why": why.strip(), "pairs": [], "status": "open",
-                       "created": now, "updated": now, "sessions": [], "documents": []}
+                dst = PR.start(n, store.state[0].values(), now, title, why)
             else:
                 dst = props.get(store.matter_id(picked[0]))
                 if not dst or dst["status"] != "open" or dst is src:
@@ -2487,11 +2509,7 @@ def cmd_proposition(argv, store, sub):
             sys.exit("doc-hold: a matter closes as released or dropped")
 
         def build():
-            p = PR.copy(store.state[0].get(int(store.matter_id(mid)) if store.matter_id(mid).isdigit() else 0))
-            if not p:
-                sys.exit(f"doc-hold: no proposition {mid} in the store")
-            if p["status"] != "open":
-                sys.exit(f"doc-hold: proposition {p['n']} is already {p['status']}")
+            p = opened(mid)
             held = [r["id"] for r in PR.holds(p) if r["status"] == "held"]
             if held:
                 sys.exit(f"doc-hold: proposition {p['n']} still holds {', '.join(held)}; close those instead")
@@ -2499,6 +2517,50 @@ def cmd_proposition(argv, store, sub):
             p.update(status=status, updated=now, note=note, closed={"at": now, "decision": status, "note": note})
             return store.prop_files([p]), f"proposition {p['n']}: {status}\n\n{note}", [p]
         done = store.transact(build)
+    elif sub in ("needs", "title"):
+        if len(argv) != 5 or not argv[4].strip():
+            sys.exit("doc-hold: matter needs N NEED[,NEED]|none, each owner/repo#n or a proposition" if sub == "needs"
+                     else "doc-hold: matter title N TITLE")
+
+        def build():
+            p = opened(argv[3])
+            p["updated"] = UC.stamp()
+            if sub == "title":
+                was, p["title"] = p["title"], argv[4].strip()
+                return store.prop_files([p]), f"proposition {p['n']}: titled {p['title']}\n\nIt was: {was}", [p]
+            needs = []
+            for x in [] if argv[4].strip() == "none" else split(argv[4]):
+                k = store.matter_id(x)
+                if "#" not in x and (not k.isdigit() or int(k) not in store.state[0]):
+                    sys.exit(f"doc-hold: {x} is neither a pull request, owner/repo#n, nor a proposition in the store")
+                need = {"pull": x} if "#" in x else {"proposition": int(k)}
+                if need not in needs:
+                    needs.append(need)
+            p.pop("needs", None)
+            if needs:
+                p["needs"] = needs
+            what = ", ".join(str(v) for x in needs for v in x.values()) or "nothing"
+            return store.prop_files([p]), f"proposition {p['n']}: needs {what}", [p]
+        done = store.transact(build)
+    elif sub == "animals":
+        def build():
+            props, given = dict(store.state[0]), []
+            for n, p in sorted(props.items()):
+                if p["status"] == "open" and not p.get("animal"):
+                    animal = PR.free_animal(props.values())
+                    if not animal:
+                        break
+                    # After the number, where start() puts it.
+                    props[n] = {"schema": p["schema"], "n": n, "animal": animal, **{k: v for k, v in p.items() if k not in ("schema", "n")}}
+                    given.append(props[n])
+            if not given:
+                left = sum(p["status"] == "open" and not p.get("animal") for p in props.values())
+                sys.exit(f"doc-hold: every animal is taken, and {left} open proposition(s) wait for one" if left else
+                         "doc-hold: every open proposition has an animal")
+            return store.prop_files(given), f"propositions: an animal for {len(given)} open one(s)", given
+        done = store.transact(build)
+        say_animals(done)
+        return
     else:
         argv, jfile = UC.flag(argv, "--json")
         argv, title = UC.flag(argv, "--title")
@@ -2524,9 +2586,8 @@ def cmd_proposition(argv, store, sub):
                 if missing:
                     sys.exit(f"doc-hold: --needs names no proposition {', '.join(missing)}")
                 n = PR.next_number(*store.state[:2])
-                p = {"schema": PR.SCHEMA, "n": n, "title": title.strip(), "why": why.strip(), "pairs": pairs, "status": "open",
-                     "created": now, "updated": now, "drafted": True, "sessions": [], "documents": [], **fr,
-                     **({"links": links} if links else {}), **({"needs": [{"proposition": int(x)} for x in need]} if need else {})}
+                p = PR.start(n, store.state[0].values(), now, title, why, pairs=pairs, drafted=True, **fr,
+                             **({"links": links} if links else {}), **({"needs": [{"proposition": int(x)} for x in need]} if need else {}))
                 return store.prop_files([p]), f"proposition {n}: filed", [p]
         else:
             if jfile:
@@ -2551,6 +2612,8 @@ def cmd_proposition(argv, store, sub):
         done = store.transact(build)
     for p in done:
         print(f"Proposition {p['n']} ({p['status']}): {p['title']}")
+    if sub == "file" or sub == "assign" and title:
+        say_animals(done[-1:])
 
 
 def frame_flags(argv):

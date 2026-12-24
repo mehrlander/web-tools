@@ -13,15 +13,28 @@ web-tools-private checkout beside this one. That checkout's .web-tools.json
 also names the standing sessions (`standing`, and `programs` with a `session`):
 one of them is cited with its own emoji, and by its name as well as its id.
 
+A proposition is cited by one fixed caption, its animal as the link, then its
+title, its document count and its tags, which skills/documentation/
+propositions.py composes; --text does not apply to it. Its id is its number, or
+an old doc hold's or matter's id. The record is read from web-tools-private's
+main on GitHub (`gh api`), since a checkout can be days old, and where that
+fails from a checkout beside this one, with a line on stderr that gives the
+date of its copy. The animal links to the proposition's page, which shows its
+reason, its edits and Approve, and the count to its documents in the Docs view;
+a closed one, which the Docs view does not list, links to its page twice.
+
 By default the link text is the glyph, the in-sentence form of
 docs/CONVERSATION.md "Reference is a link"; --text gives the caption form.
---json prints {kind, text, url, link}. Exit 2 on an unknown kind or an id in no
-form the kind takes, with the reason on stderr.
+--json prints {kind, text, url, link}. Exit 2 on an unknown kind, an id in no
+form the kind takes, or a proposition that cannot be read, with the reason on
+stderr.
 """
 import argparse
 import importlib.util
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -96,6 +109,85 @@ def resolve(kind, ident):
     return ident
 
 
+REGISTRY = "mehrlander/web-tools-private"
+PROPOSITION_DOCS = "https://mehrlander.github.io/web-tools/app/?view=docs&group=matter&matter={n}"
+
+
+def run(args, wait, **env):
+    """(stdout, "") of a command, or (None, why it gave none)."""
+    try:
+        got = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=wait, env={**os.environ, **env})
+    except FileNotFoundError:
+        return None, f"{args[0]} is not installed"
+    except (OSError, subprocess.TimeoutExpired):
+        return None, f"no answer in {wait} seconds"
+    return (got.stdout, "") if got.returncode == 0 else (None, (got.stderr.strip().splitlines() or ["it failed"])[-1][:200])
+
+
+def proposition_sources():
+    """(name, read) for each place a proposition can be read, best first;
+    read(file) gives (text, "") or (None, why)."""
+    yield "GitHub", lambda f: run(["gh", "api", f"repos/{REGISTRY}/contents/propositions/{f}?ref=main",
+                                   "-H", "Accept: application/vnd.github.raw"], 15)
+    for repo in private_checkouts():
+        if (repo / ".git").exists():
+            # Without the lazy fetch a partial clone would try GitHub again.
+            yield str(repo), lambda f, repo=repo: run(["git", "-C", str(repo), "show", f"origin/main:propositions/{f}"], 15, GIT_NO_LAZY_FETCH="1")
+
+
+def proposition(ident):
+    """(record, note): the proposition an id names, the note saying which copy
+    was read where that is not GitHub's main. ValueError where none has it."""
+    ident = ident.strip().lstrip("#")
+    m = re.fullmatch(r"([1-9]\d*)(?:-[1-9]\d*)?", ident)
+    if not m and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", ident):
+        raise ValueError(f"proposition: {ident!r} is not a number, or an old doc hold's or matter's id")
+    why = []
+    for name, read in proposition_sources():
+        n = m and m.group(1)
+        if not n:
+            text, bad = read("ids.json")
+            if text is None:
+                why.append(f"{name}: {bad}")
+                continue
+            n = json.loads(text).get(ident)
+            if n is None:
+                why.append(f"{name}: ids.json has no {ident} (an old id closed before the conversion of 2026-12-24 has no number)")
+                continue
+            if isinstance(n, list):
+                raise ValueError(f"proposition: {ident} was split among {', '.join(map(str, n))}; give one of those numbers")
+        text, bad = read(f"{n}.json")
+        if text is None:
+            why.append(f"{name}: {bad}")
+            continue
+        if name == "GitHub":
+            return json.loads(text), ""
+        at = run(["git", "-C", name, "log", "-1", "--format=%cI", "origin/main"], 5)[0]
+        return json.loads(text), f"read from {name} as of {(at or 'an unknown date').strip()}, since {why[0]}"
+    raise ValueError(f"proposition: could not read {ident}. " + "; ".join(why)
+                     + (f"; no {REGISTRY} checkout beside this one" if len(why) < 2 else ""))
+
+
+def proposition_module():
+    spec = importlib.util.spec_from_file_location("propositions", ROOT / "skills" / "documentation" / "propositions.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def cite_proposition(ck, ident, as_json):
+    p, note = proposition(ident)
+    url = ck.url("proposition", str(p["n"]))
+    documents = PROPOSITION_DOCS.format(n=p["n"]) if p.get("status") == "open" else url
+    mark = p.get("animal") or ck.row("proposition")["glyph"]
+    md = proposition_module().caption(p, url, documents, mark)
+    if note:
+        print(f"cite: {note}", file=sys.stderr)
+    if not p.get("animal"):
+        print(f"cite: proposition {p['n']} has no animal, so {mark} stands in", file=sys.stderr)
+    print(json.dumps({"kind": "proposition", "text": mark, "url": url, "link": md}, ensure_ascii=False) if as_json else md)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Print the Markdown citation link for one cited thing.")
     ap.add_argument("kind", nargs="?")
@@ -119,6 +211,11 @@ def main(argv=None):
     if not (args.kind and args.id):
         ap.error("give a kind and an id, or --list")
     try:
+        if args.kind == "proposition":
+            if args.text:
+                raise ValueError("proposition: its caption is fixed, so --text does not apply")
+            cite_proposition(ck, args.id, args.json)
+            return 0
         ident = resolve(args.kind, args.id)
         url = ck.url(args.kind, ident)
         text = args.text
