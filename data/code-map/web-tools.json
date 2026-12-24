@@ -261,8 +261,8 @@
    "path": "pages/diff-tool.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1477,
-   "bytes": 73625,
+   "lines": 1478,
+   "bytes": 73725,
    "tests": 8,
    "boot": "loader",
    "hears": [
@@ -3727,16 +3727,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 96,
-   "bytes": 6454,
+   "bytes": 6446,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 6664,
-     "gz": 2830
+     "raw": 6656,
+     "gz": 2828
     },
     "lib": {
-     "raw": 6664,
-     "gz": 2830
+     "raw": 6656,
+     "gz": 2828
     }
    }
   },
@@ -6509,17 +6509,17 @@
    "path": "lib/kits/text-diff.js",
    "layer": "kit",
    "family": "kits/text-*",
-   "lines": 318,
-   "bytes": 14866,
+   "lines": 320,
+   "bytes": 15013,
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 15229,
-     "gz": 5671
+     "raw": 15378,
+     "gz": 5731
     },
     "lib": {
-     "raw": 15229,
-     "gz": 5671
+     "raw": 15378,
+     "gz": 5731
     }
    }
   },
@@ -8729,8 +8729,8 @@
    "path": "skills/hooks/idle-prod.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 883,
-   "bytes": 45129,
+   "lines": 885,
+   "bytes": 45324,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
