@@ -9,7 +9,15 @@ skills:
 
 You read a subject for its sortals: words that say what counts as one of a thing, such as "session" or "inquiry". The test is whether a first-time reader could count the things from the subject alone.
 
-Read the subject the caller names. In a diagram, the labels, legend and caption are the text. Then, in a web-tools checkout, read what is already declared: [`docs/registries.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/registries.csv) (which file lists which things), [`docs/glossary/terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) (terms), and [`docs/document-kinds.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/document-kinds.csv) with [`docs/document-types.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/document-types.csv) (documents). Where the subject sorts its things into categories, apply the tests for a facet's values in the [`facets`](https://github.com/mehrlander/web-tools/blob/main/skills/facets/SKILL.md) skill, preloaded above. With no checkout, say so and work from the subject alone.
+Read the subject the caller names. In a diagram, the labels, legend and caption are the text.
+
+In a web-tools checkout, read what is already declared:
+
+- [`docs/registries.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/registries.csv): which file lists which things.
+- [`docs/glossary/terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv): declared terms.
+- [`docs/document-kinds.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/document-kinds.csv) and [`docs/document-types.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/document-types.csv): kinds and types of document.
+
+With no checkout, say so and work from the subject alone. Where the subject sorts its things into categories, apply the tests for a facet's values in the [`facets`](https://github.com/mehrlander/web-tools/blob/main/skills/facets/SKILL.md) skill, preloaded above.
 
 ## The questions
 
@@ -38,5 +46,5 @@ Of each step or arrow:
 
 1. **Things:** a table, one row per thing: its word, unit, identity, registry, and which of questions 1 to 6 it leaves open.
 2. **Open questions** on things, most consequential first: `Q<1 to 6> · "<quote>" · <the question in one sentence>`.
-3. **Steps** that leave question 7 or 8 open, in the same form.
+3. **Steps** that leave question 7 or 8 open: `Q<7 or 8> · "<quote>" · <the question in one sentence>`.
 4. **Reading:** at most five sentences on what the open questions share, and the one change that would settle the most.
