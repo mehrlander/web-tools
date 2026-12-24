@@ -49,7 +49,7 @@ An entry in a proposition omits the schema's `schema` and `id` fields. `doc-hold
 
 ## Decisions
 
-Each owner action appends one JSON line to the proposition's decisions log. A line has `answer` or `decision`, `decisions` per edit, `note`, `at`, `file`, the `document` and `draft` it decides on, and optional `patch` or `apply`. The line's per-edit verdicts (`confirmed`, `amended`, `discarded`, `open`) are those of [`user-call.md`](user-call.md#answers). Sessions apply confirmed and amended edits onto `main` with [`doc-hold.py`](../../skills/documentation/doc-hold.py) `apply <id>` and commit with a `Doc-change-approved:` trailer.
+Each owner action appends one JSON line to the proposition's decisions log. A line has `answer` or `decision`, `decisions` per edit, `note`, `at`, `file`, the `document` and `draft` it decides on, and optional `patch` or `apply`. The line's per-edit verdicts (`confirmed`, `amended`, `discarded`, `open`) are those of [`user-call.md`](user-call.md#answers). Sessions apply confirmed and amended edits onto `main` with [`doc-hold.py`](../../skills/documentation/doc-hold.py) `apply <id>` and commit with a `Doc-change-approved:` trailer. When [`docs/doc-versions.csv`](../doc-versions.csv) lists the document, `apply` adds the document's next version there. Commit that file with the document.
 
 A decision line counts only while the doc hold's `draft` is the one the line names.
 
