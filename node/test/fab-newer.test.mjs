@@ -184,7 +184,7 @@ test('the ref bar draws the line with its standing against main, and the pin und
   assert.match(leaf.getAttribute('href'), /pages\/branch\.html#gh=me\/r@claude\/fab-naming-todqvq$/, 'at the line, not the commit');
   const leave = el.querySelector('[data-ref-leave]');
   assert.ok(shown(leave), 'the line\'s row has an x');
-  assert.equal(leave.getAttribute('aria-label'), 'Go to main', 'and it goes to main');
+  assert.equal(leave.getAttribute('aria-label'), 'Leave this branch for main', 'and it goes to main');
   const x = el.querySelector('[data-ref-pin] [data-ref-unpin]');
   assert.equal(x.getAttribute('aria-label'), 'Unpin: show claude/fab-naming-todqvq live');
   x.click();

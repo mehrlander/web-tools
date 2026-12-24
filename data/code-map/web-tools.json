@@ -4305,16 +4305,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 1431,
-   "bytes": 87215,
+   "bytes": 87237,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 89407,
-     "gz": 24212
+     "raw": 89429,
+     "gz": 24206
     },
     "lib": {
-     "raw": 89407,
-     "gz": 24212
+     "raw": 89429,
+     "gz": 24206
     }
    }
   },
