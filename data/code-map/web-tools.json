@@ -245,9 +245,9 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5424,
-   "bytes": 330481,
-   "tests": 10,
+   "lines": 5427,
+   "bytes": 330691,
+   "tests": 11,
    "boot": "standalone",
    "reads": [
     "lists/autocorrect.json",
@@ -3777,7 +3777,7 @@
    "family": "kits/dictate-*",
    "lines": 1938,
    "bytes": 109012,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "lib": {
      "raw": 111240,
