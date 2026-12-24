@@ -2,11 +2,11 @@
 """UserPromptSubmit: say when the default skill files changed since the session
 last read them, so it reviews them before it answers.
 
-THE FILES. skills/default/ holds SKILL.md and two of the documents it tells the
-session to read, CONVERSATION.md and QUALIFIED-WRITING.md (copies of docs/,
-rewritten by the commit hook); the third, documentation/SKILL.md, sits beside the
-folder. A session takes them in once, at start or after a compaction, and keeps
-that copy for the rest of its life.
+THE FILES. skills/default/ holds SKILL.md and three of the documents it tells the
+session to read, CONVERSATION.md, QUALIFIED-WRITING.md and WORKING-MANDATE.md
+(copies of docs/, rewritten by the commit hook); the fourth,
+documentation/SKILL.md, sits beside the folder. A session takes them in once, at
+start or after a compaction, and keeps that copy for the rest of its life.
 
 THE GAP. The plugin moves to main at every start and resume (refresh-plugin.sh),
 but invoke-default.sh's instruction reaches a session at startup and compaction

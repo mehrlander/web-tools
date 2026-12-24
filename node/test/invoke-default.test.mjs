@@ -166,11 +166,11 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
   for (const e of entries.filter(e => !mine.includes(e) && !again.includes(e))) assert.equal(e.matcher, 'startup|resume', 'the other session-start hooks fire on the same two events');
 });
 
-// After a compaction the parts reprint the three files the default skill
+// After a compaction the parts reprint the four files the default skill
 // loads. Each part must stay under the hooks reference's 10,000-character cap,
 // past which the harness passes a file path and a 2,000-character preview, and
-// the parts together must carry every line of the three files in order.
-const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/documentation/SKILL.md'];
+// the parts together must carry every line of the four files in order.
+const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/documentation/SKILL.md', 'skills/default/WORKING-MANDATE.md'];
 const PARTS = 3;
 
 test('after a compaction the parts carry the whole text, each under the cap', () => {
@@ -186,7 +186,7 @@ test('after a compaction the parts carry the whole text, each under the cap', ()
   }
   const body = printed.join('\n').split('\n').filter(l => !/^(The plugin's conventions, part|===== )/.test(l) && l.trim());
   const want = PLUGIN_FILES.flatMap(f => readFileSync(path.join(repoRoot, f), 'utf8').split('\n')).filter(l => l.trim());
-  assert.deepEqual(body, want, 'every non-blank line of the three files, in order, and nothing else');
+  assert.deepEqual(body, want, 'every non-blank line of the four files, in order, and nothing else');
   assert.doesNotMatch(printed.join('\n'), /Invoke \/portable:default/, 'the text replaces the directive');
 });
 

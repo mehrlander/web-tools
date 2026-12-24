@@ -17,7 +17,7 @@ const LISTING = {
   fffffffffff6: { 'SKILL.md': 's0', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q0' },
   ggggggggggg7: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c1', 'QUALIFIED-WRITING.md': 'q1' },
 };
-// documentation's SKILL.md, the third file /portable:default loads, read beside the folder.
+// documentation's SKILL.md, which /portable:default loads, read beside the folder.
 const CRAFT = { main: 'd2', aaaaaaaaaaa1: 'd2', bbbbbbbbbbb2: 'd2', ddddddddddd4: 'd2', eeeeeeeeeee5: 'd1', fffffffffff6: 'd2', ggggggggggg7: 'd2' };
 const reads = [];
 class StubGH {
