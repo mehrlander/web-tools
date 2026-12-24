@@ -1638,3 +1638,12 @@ test('legacy file identity does not equate different refs, paths or extra view o
     assert.ok(card(w).querySelector('[data-go-page]'),wanted+' remains a distinct address');
   }
 });
+
+test('a toss address names one page by #gh= and by the #data= the renderer rewrites it to',async()=>{
+  const at=(k,src)=>'pages/toss-render.html#'+k+'='+src+'!text:File heading';
+  const w=realm('<h2>File heading</h2>','','https://localhost/pages/toss-render.html#data=o/r@main:docs/a.md#look=261224-plefzc');await loaded(w);
+  w.Look.start([{at:at('gh','o/r@main:docs/a.md'),say:'Here'}],{link:false});await wait(30);
+  assert.equal(card(w).querySelector('[data-go-page]'),null);
+  w.Look.start([{at:at('gh','o/r@main:docs/b.md'),say:'There'}],{link:false});await wait(30);
+  assert.ok(card(w).querySelector('[data-go-page]'));
+});
