@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7de839a1de7bdae335465812cd5df5689c438a50",
-    "head_sha": "7de839a1de7bdae335465812cd5df5689c438a50",
+    "checkout_sha": "e2401bb9b9cd2c85490fdc85ccb634604d5823c9",
+    "head_sha": "e2401bb9b9cd2c85490fdc85ccb634604d5823c9",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T04:14:57.934Z",
+  "finished_at": "2026-12-24T04:20:20.129Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -7468,6 +7468,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -8674,6 +8675,21 @@
       ]
     },
     {
+      "path": "node/test/connected-web.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/connected-web.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
+      ]
+    },
+    {
       "path": "node/test/connection-index.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -9859,6 +9875,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -18186,6 +18203,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -24727,6 +24745,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -28433,6 +28452,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -31248,6 +31268,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -35215,6 +35236,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -38035,6 +38057,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -40240,6 +40263,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -44611,6 +44635,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -47867,6 +47892,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
@@ -49756,6 +49782,7 @@
         "node/test/concept-index.test.mjs",
         "node/test/config-form.test.mjs",
         "node/test/config-strict-save.test.mjs",
+        "node/test/connected-web.test.mjs",
         "node/test/connection-index.test.mjs",
         "node/test/console-scan.test.mjs",
         "node/test/console-suite.test.mjs",
