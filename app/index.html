@@ -9627,7 +9627,7 @@ function app(){ searchViewRedirect(); return {
       default: 'overview',
       tabs: [
         { tab: 'board',
-          row: 'One task on the tracker board.',
+          shape: 'collection', row: 'One task on the tracker board.',
           key: 'the task file (the file column of board.csv)',
           sources: [
             { source: '{board repo}:{board path}.csv', kind: 'file', role: 'base' },
@@ -9635,7 +9635,7 @@ function app(){ searchViewRedirect(); return {
           ],
         },
         { tab: 'pages',
-          row: 'One page in a repository\'s page catalog.',
+          shape: 'collection', row: 'One page in a repository\'s page catalog.',
           key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
           sources: [
             { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
@@ -9646,7 +9646,7 @@ function app(){ searchViewRedirect(); return {
           ],
         },
         { tab: 'files',
-          row: 'One folder or file in the folder shown.',
+          shape: 'collection', row: 'One folder or file in the folder shown.',
           key: 'the path inside the repository',
           sources: [
             { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref, from its root' },
@@ -9655,7 +9655,7 @@ function app(){ searchViewRedirect(); return {
       ],
     } /* /view-model */ });
     window.ViewDeclarations?.declare?.('pages', { model: /* view-model */ {
-      row: 'One page in a repository\'s page catalog.',
+      shape: 'collection', row: 'One page in a repository\'s page catalog.',
       key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
       sources: [
         { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
@@ -9666,7 +9666,7 @@ function app(){ searchViewRedirect(); return {
       ],
     } /* /view-model */ });
     window.ViewDeclarations?.declare?.('files', { model: /* view-model */ {
-      row: 'One folder or file in the folder shown.',
+      shape: 'collection', row: 'One folder or file in the folder shown.',
       key: 'the path inside the repository',
       sources: [
         { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref' },
@@ -9676,7 +9676,7 @@ function app(){ searchViewRedirect(); return {
       default: 'overview',
       tabs: [
         { tab: 'outpost',
-          row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
+          shape: 'mixed', row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
           key: 'the path inside the repository; for a local area, its name',
           sources: [
             { source: 'GET /repos/{owner}/{repo}/git/trees/{commit}?recursive=1', kind: 'endpoint', role: 'base', note: 'files under the project folder that the outpost manifest places' },
@@ -9690,7 +9690,7 @@ function app(){ searchViewRedirect(); return {
           ],
         },
         { tab: 'board',
-          row: 'One task on the tracker board.',
+          shape: 'collection', row: 'One task on the tracker board.',
           key: 'the task file (the file column of board.csv)',
           sources: [
             { source: '{repo}:{board path}.csv', kind: 'file', role: 'base', note: '{project}/tracker/board unless the project declares another' },
@@ -9698,7 +9698,7 @@ function app(){ searchViewRedirect(); return {
           ],
         },
         { tab: 'pages',
-          row: 'One page in the project repository\'s page catalog.',
+          shape: 'collection', row: 'One page in the project repository\'s page catalog.',
           key: 'the target repository, path and query',
           sources: [
             { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries that lie under the project folder or name the project; the project\'s own landing with no query is left out' },
@@ -9708,14 +9708,14 @@ function app(){ searchViewRedirect(); return {
           ],
         },
         { tab: 'files',
-          row: 'One folder or file in the folder shown.',
+          shape: 'collection', row: 'One folder or file in the folder shown.',
           key: 'the path inside the repository',
           sources: [
             { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref; the list starts at, and stays within, the project folder' },
           ],
         },
         { tab: 'docs',
-          row: 'One markdown file in the project folder.',
+          shape: 'collection', row: 'One markdown file in the project folder.',
           key: 'the path inside the project',
           sources: [
             { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'markdown files under the project folder, without those in source packages' },

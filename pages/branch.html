@@ -219,7 +219,7 @@
         // itself exists yet. See the gate above the module script.
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/branch', { model: /* view-model */ {
-          row: "One branch of a repository compared with its base, the one the page's address names, with its commits, changed files and pull requests.",
+          shape: 'record', row: "One branch of a repository compared with its base, the one the page's address names, with its commits, changed files and pull requests.",
           key: 'repository and branch name',
           sources: [
             { source: 'GET /repos/{owner}/{repo}/compare/{base}...{branch}', kind: 'endpoint', role: 'base', note: "the commits and changed files; for a merged or deleted branch, the pull request's own base and head" },

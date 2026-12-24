@@ -69,6 +69,7 @@ class CollectorChecks(unittest.TestCase):
         with patch.object(collector, 'catalog', side_effect=self.catalog), \
              patch.object(collector, '_reader', side_effect=self.reader), \
              patch.object(collector.store, 'stage', side_effect=lambda rows, state: captured.extend(rows)), \
+             patch.object(collector.store, 'staged', side_effect=lambda state, provider: set(self.ids)), \
              patch.object(collector.store, 'summaries', return_value=[{'id': 'metadata-only'}]):
             summaries, first = collector.collect(self.profile, [], self.state, limit=4)
             self.assertEqual(summaries, [{'id': 'metadata-only'}])
@@ -77,6 +78,20 @@ class CollectorChecks(unittest.TestCase):
             captured.clear()
             collector.collect(self.profile, [], self.state, limit=4)
             self.assertEqual([row[1]['session_id'] for row in captured], self.ids[2:3] + self.ids[10:11] + self.ids[3:4] + self.ids[11:12])
+
+    def test_a_thread_never_captured_goes_ahead_of_the_rotation(self):
+        captured = []
+        held = set(self.ids) - {'thread-0017', 'thread-0019'}
+        with patch.object(collector, 'catalog', side_effect=self.catalog), \
+             patch.object(collector, '_reader', side_effect=self.reader), \
+             patch.object(collector.store, 'stage', side_effect=lambda rows, state: captured.extend(rows)), \
+             patch.object(collector.store, 'staged', side_effect=lambda state, provider: held), \
+             patch.object(collector.store, 'summaries', return_value=[]):
+            collector.collect(self.profile, [], self.state, limit=8)
+        order = [record['session_id'] for _, record in captured]
+        self.assertEqual(order[1::2], ['thread-0017', 'thread-0008', 'thread-0019', 'thread-0009'],
+                         'Missing threads take alternate older turns and the rotation keeps the rest')
+        self.assertEqual(order[::2], self.ids[:4])
 
     def test_budget_stops_between_records_and_resumes_without_skipping(self):
         captured = []

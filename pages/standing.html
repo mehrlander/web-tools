@@ -211,7 +211,7 @@
       async init() {
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/standing', { model: /* view-model */ {
-          row: 'One standing session: a long-lived session that keeps one program, with the workers it started.',
+          shape: 'collection', row: 'One standing session: a long-lived session that keeps one program, with the workers it started.',
           key: 'the Claude session id; the address names one by its program',
           sources: [
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'base', note: "rows are the `spawned` entries tagged program-session; the same file gives each one's own row and its workers" },
