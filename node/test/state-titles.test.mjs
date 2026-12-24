@@ -166,6 +166,16 @@ test('the row links the export where it lives, not into the registry', () => {
     'https://github.com/' + data.titles.repo + '/blob/main/' + SESSIONS.titlesFrom);
 });
 
+test('titles seen in the records name their own file, in the registry', () => {
+  // From 2026-12-24 the crawl takes titles from session records, so the newest
+  // date usually belongs to a state/ file rather than to the export.
+  const t = data.titlesOf({ ...SESSIONS, titlesAt: day(0), titlesFrom: 'state/session-titles.json' });
+  assert.equal(t.repo, 'me/registry');
+  assert.equal(t.verb, 'last seen');
+  assert.doesNotMatch(t.why, /Dispatch/);
+  assert.equal(data.titles.verb, undefined, 'an export keeps the word exported');
+});
+
 test('the row sits with Sessions, which is where the hand-off lands', async () => {
   // THE ROUTE THIS ORDER EXISTS FOR. The Sessions pane no longer carries the
   // export's date; it carries an age pill that calls goState('sessions'), and

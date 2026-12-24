@@ -1985,3 +1985,45 @@ test('readSlimTopics downloads a rollup sha once and reads it from the store aft
   const blind = { req: async () => { throw new Error('403'); }, get: gh.get };
   assert.equal((await S.readSlimTopics(blind, { store })).how, 'whole', 'no sha: slimmed, not kept');
 });
+
+// ── Titles seen in the records ─────────────────────────────────────────────
+
+const LISTED = (...pairs) => '<other-session nonce="0" untrusted="true">\n{"ccr":{"data":['
+  + pairs.map(([id, t]) => `{"id":"${id}", "title":${JSON.stringify(t)}, "session_status":"SESSION_STATUS_IDLE"}`).join(', ') + ']}}';
+const listing = (at, pairs, more = {}) => ({ name: 'mcp__claude-code-remote__list_sessions', at, ok: true, body: LISTED(...pairs), ...more });
+
+test('a record names the sessions its session tools listed, at the latest sighting', () => {
+  const rec = { calls: [
+    listing('2026-12-20T10:00:00Z', [['session_a', 'First name'], ['session_b', 'A "quoted", caf\u00e9 title']]),
+    { name: 'mcp__claude-code-remote__set_session_title', at: '2026-12-21T10:00:00Z', ok: true, body: '{"ccr":{"id":"session_a", "title":"Renamed"}}' },
+    listing('2026-12-22T10:00:00Z', [['session_a', 'Refused']], { ok: false }),
+    { name: 'Bash', at: '2026-12-22T10:00:00Z', ok: true, body: LISTED(['session_a', 'Printed by a command']) },
+  ], agents: [{ calls: [{ name: 'mcp__Claude_Code_Remote__get_session', at: '2026-12-23T00:00:00Z', body: '{"ccr":{"id":"session_c","title":"From an agent"}}' }] }] };
+  assert.deepEqual(S.titlesIn(rec), {
+    session_a: ['Renamed', '2026-12-21T10:00:00Z'],
+    session_b: ['A "quoted", caf\u00e9 title', '2026-12-20T10:00:00Z'],
+    session_c: ['From an agent', '2026-12-23T00:00:00Z'],
+  });
+  assert.deepEqual(S.titlesIn({}), {});
+});
+
+test('an older sighting never replaces a newer title, and nothing new is no change', () => {
+  const kept = S.mergeSeen(null, [{ session_a: ['Now', '2026-12-22T10:00:00Z'] }]);
+  assert.deepEqual(kept, { at: '2026-12-22T10:00:00Z', titles: { session_a: ['Now', '2026-12-22T10:00:00Z'] } });
+  assert.equal(S.mergeSeen(kept, [{ session_a: ['Before', '2026-12-20T10:00:00Z'] }]), kept);
+  assert.equal(S.mergeSeen(kept, [{ session_a: ['Now', '2026-12-22T23:00:00Z'] }]), kept, 'the same day');
+  assert.equal(S.mergeSeen(kept, [{ session_a: ['Now', '2026-12-23T01:00:00Z'] }]).at, '2026-12-23T01:00:00Z');
+  assert.equal(S.mergeSeen(null, []), null);
+});
+
+test('a sighting beats an older export, loses to a newer one, and an unread export clears nothing', () => {
+  const exported = { at: '2026-08-23', path: 'claude-code-web/2026-08-23-sessions.csv', byId: { session_a: 'Exported a', session_b: 'Exported b' } };
+  const seen = { at: '2026-12-22T10:00:00Z', titles: { session_a: ['Seen a', '2026-12-22T10:00:00Z'], session_b: ['Seen b', '2026-08-01T00:00:00Z'] } };
+  const both = S.joinTitles(exported, seen);
+  assert.deepEqual(both, { at: '2026-12-22', path: S.SEEN_PATH, byId: { session_a: 'Seen a', session_b: 'Exported b' }, partial: false });
+  assert.equal(S.joinTitles(exported, null), exported);
+  assert.equal(S.joinTitles(null, null), null);
+  const rows = [{ agent: 'https://claude.ai/code/session_a' }, { agent: 'https://claude.ai/code/session_z', title: 'Kept' }];
+  assert.deepEqual(S.withTitles(rows, S.joinTitles(null, seen)).map(r => r.title), ['Seen a', 'Kept']);
+  assert.deepEqual(S.withTitles(rows, both).map(r => r.title), ['Seen a', undefined]);
+});
