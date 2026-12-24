@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "94708a703a87b5374458063eb409fc786f1c868d",
-    "head_sha": "94708a703a87b5374458063eb409fc786f1c868d",
+    "checkout_sha": "dea441b8cd3b2295c7a457ebcbb43be0d4c67b92",
+    "head_sha": "dea441b8cd3b2295c7a457ebcbb43be0d4c67b92",
     "base_sha": null,
     "dirty": false
   },
@@ -12,12 +12,12 @@
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
-    "dependency_fingerprint": "9506e0c13a4d5942ffd17f38f2ce3783526ed540f95922b2cd369c6e80ed0882"
+    "dependency_fingerprint": "bac6e195752bb6ab026f6661bd710282ee19495d5efd11737e9f60e987a9fa5f"
   },
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T11:01:31.755Z",
+  "finished_at": "2026-12-24T13:29:54.686Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -12280,7 +12280,9 @@
         "skills/scour/PRIOR-ART.md",
         "skills/sessions/SKILL.md"
       ],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/doc-reads-keep.test.mjs",
