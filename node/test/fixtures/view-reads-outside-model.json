@@ -42,6 +42,7 @@
   "mehrlander/web-tools-private:state/reply-prints.json",
   "mehrlander/web-tools-private:state/search-reach.json",
   "mehrlander/web-tools-private:state/session-menu.json",
+  "mehrlander/web-tools-private:state/session-titles.json",
   "mehrlander/web-tools-private:state/session-topics.json",
   "mehrlander/web-tools-private:state/sessions.json",
   "mehrlander/web-tools:docs/app-routes.csv",
