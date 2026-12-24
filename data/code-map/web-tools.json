@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11401091,
-   "gz": 3315817,
+   "raw": 11405050,
+   "gz": 3317319,
    "files": 228,
-   "cached": 11353072,
+   "cached": 11357031,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12639298,
-   "gz": 3708432,
+   "raw": 12643257,
+   "gz": 3710004,
    "files": 269,
-   "cached": 12590529,
+   "cached": 12594488,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4716046,
-    "gz": 1515957,
+    "raw": 4717564,
+    "gz": 1516577,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4663742,
-    "gz": 1498965,
+    "raw": 4665260,
+    "gz": 1499585,
     "files": 109
    }
   },
@@ -520,8 +520,8 @@
    "tests": 3,
    "boot": "prebuild",
    "reach": {
-    "raw": 1879436,
-    "gz": 623214,
+    "raw": 1879678,
+    "gz": 623335,
     "files": 50
    }
   },
@@ -953,8 +953,8 @@
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5682579,
-    "gz": 1823040,
+    "raw": 5684097,
+    "gz": 1823660,
     "files": 130
    },
    "routes": [
@@ -1059,7 +1059,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 101,
+   "tests": 102,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1153,16 +1153,16 @@
    "layer": "component",
    "family": "alpineComponents/code-map",
    "lines": 848,
-   "bytes": 62823,
+   "bytes": 62839,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 64388,
-     "gz": 19046
+     "raw": 64404,
+     "gz": 19049
     },
     "lib": {
-     "raw": 64388,
-     "gz": 19046
+     "raw": 64404,
+     "gz": 19049
     }
    },
    "reads": [
@@ -1507,16 +1507,16 @@
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 16137,
-   "bytes": 1018595,
+   "bytes": 1018561,
    "tests": 64,
    "bundle": {
     "app": {
-     "raw": 1041343,
-     "gz": 288776
+     "raw": 1041309,
+     "gz": 288779
     },
     "lib": {
-     "raw": 1041343,
-     "gz": 288776
+     "raw": 1041309,
+     "gz": 288779
     }
    },
    "reads": [
@@ -1977,17 +1977,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 20061,
-   "bytes": 1403903,
+   "lines": 20097,
+   "bytes": 1405772,
    "tests": 40,
    "bundle": {
     "app": {
-     "raw": 1440578,
-     "gz": 377566
+     "raw": 1442509,
+     "gz": 378382
     },
     "lib": {
-     "raw": 1440578,
-     "gz": 377566
+     "raw": 1442509,
+     "gz": 378382
     }
    },
    "reads": [
@@ -2236,17 +2236,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3778,
-   "bytes": 275114,
+   "lines": 3783,
+   "bytes": 275603,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 282000,
-     "gz": 71475
+     "raw": 282494,
+     "gz": 71638
     },
     "lib": {
-     "raw": 282000,
-     "gz": 71475
+     "raw": 282494,
+     "gz": 71638
     }
    },
    "reads": [
@@ -2811,7 +2811,7 @@
    "family": "loader",
    "lines": 67,
    "bytes": 3495,
-   "tests": 17,
+   "tests": 18,
    "bundle": {
     "lib": {
      "raw": 3589,
@@ -2833,7 +2833,7 @@
    "family": "loader",
    "lines": 261,
    "bytes": 11907,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 12243,
@@ -2849,17 +2849,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1134,
-   "bytes": 60453,
-   "tests": 23,
+   "lines": 1157,
+   "bytes": 61727,
+   "tests": 24,
    "bundle": {
     "app": {
-     "raw": 61715,
-     "gz": 21493
+     "raw": 63025,
+     "gz": 21989
     },
     "lib": {
-     "raw": 61715,
-     "gz": 21493
+     "raw": 63025,
+     "gz": 21989
     }
    }
   },
@@ -2887,7 +2887,7 @@
    "family": "loader",
    "lines": 155,
    "bytes": 8664,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 8843,
@@ -6014,17 +6014,17 @@
    "path": "lib/kits/word-counts.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 79,
-   "bytes": 3589,
+   "lines": 82,
+   "bytes": 3827,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 3701,
-     "gz": 1474
+     "raw": 3943,
+     "gz": 1595
     },
     "lib": {
-     "raw": 3701,
-     "gz": 1474
+     "raw": 3943,
+     "gz": 1595
     }
    }
   },
@@ -6501,8 +6501,8 @@
    "path": "node/build/code-map.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 300,
-   "bytes": 18410,
+   "lines": 311,
+   "bytes": 19087,
    "tests": 0,
    "invocation": "npm:code-map"
   },
@@ -6510,10 +6510,19 @@
    "path": "node/build/commit-rules.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 177,
-   "bytes": 8676,
+   "lines": 180,
+   "bytes": 8804,
    "tests": 4,
    "invocation": "npm:artifacts:refresh"
+  },
+  {
+   "path": "node/build/commit-times.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 232,
+   "bytes": 11524,
+   "tests": 1,
+   "invocation": "npm:commit-times"
   },
   {
    "path": "node/build/component-shots.mjs",
@@ -6978,8 +6987,8 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 919,
-   "bytes": 52052,
+   "lines": 923,
+   "bytes": 52243,
    "tests": 10,
    "invocation": "imported"
   },
@@ -7041,8 +7050,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 114,
-   "bytes": 6297,
+   "lines": 119,
+   "bytes": 6666,
    "tests": 0,
    "invocation": "imported"
   },
@@ -7059,8 +7068,8 @@
    "path": "node/render/net-wait-sweep.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 262,
-   "bytes": 16264,
+   "lines": 274,
+   "bytes": 16730,
    "tests": 1,
    "invocation": "npm:net-wait"
   },
@@ -7069,7 +7078,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 297,
-   "bytes": 14990,
+   "bytes": 15022,
    "tests": 1,
    "invocation": "imported"
   },
@@ -7124,7 +7133,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 292,
+   "tests": 294,
    "invocation": "imported"
   },
   {
@@ -7162,6 +7171,15 @@
    "bytes": 6647,
    "tests": 1,
    "invocation": "imported"
+  },
+  {
+   "path": "node/testing/job-times.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 166,
+   "bytes": 9562,
+   "tests": 1,
+   "invocation": "npm:job-times"
   },
   {
    "path": "node/testing/observe.cjs",
@@ -9618,6 +9636,7 @@
     "node/build/cache-readers.mjs",
     "node/build/code-map.mjs",
     "node/build/commit-rules.mjs",
+    "node/build/commit-times.mjs",
     "node/build/component-shots.mjs",
     "node/build/components-index.mjs",
     "node/build/console-suite.mjs",
@@ -9700,6 +9719,7 @@
    "head": "",
    "files": [
     "node/testing/daily.mjs",
+    "node/testing/job-times.mjs",
     "node/testing/observe.cjs",
     "node/testing/publish.mjs",
     "node/testing/records.mjs",
@@ -14725,6 +14745,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/commit-times.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-times.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/component-shots.mjs",
    "to": "node/build/shot-store.mjs",
    "kind": "calls"
@@ -15375,6 +15405,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/testing/job-times.mjs",
+   "to": "node/build/commit-times.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/testing/publish.mjs",
    "to": "node/testing/daily.mjs",
    "kind": "calls"
@@ -15974,8 +16009,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11345676,
-    "gz": 3423413,
+    "raw": 11349635,
+    "gz": 3425015,
     "files": 227
    }
   },
@@ -16152,8 +16187,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4936729,
-    "gz": 1494005,
+    "raw": 4939170,
+    "gz": 1494987,
     "files": 94
    }
   },
@@ -16164,8 +16199,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 229446,
-    "gz": 74653,
+    "raw": 229462,
+    "gz": 74656,
     "files": 6
    }
   },
@@ -16176,8 +16211,8 @@
     "lib/alpineComponents/idea-board.js"
    ],
    "bundle": {
-    "raw": 2951085,
-    "gz": 942622,
+    "raw": 2951579,
+    "gz": 942785,
     "files": 68
    }
   },
