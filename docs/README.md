@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-34 by a skill, 46 by a page or component. The remaining 55 are
+34 by a skill, 46 by a page or component. The remaining 56 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -104,6 +104,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`apps.csv`](apps.csv) — the owner's apps the app switcher lists, one row per app: its name, its mark and the address of its home
 - [`floor-anatomy.csv`](floor-anatomy.csv) — the floor anatomy registry: each FAB floor panel tab's parts, the fields they show and each field's binding
 - [`doc-versions.csv`](doc-versions.csv) — the version number of each document sessions work under: one row per version
+- [`view-models.csv`](view-models.csv) *(orphan)* — the view models registry: each app view's declared data model, what one row is, what identifies it and the sources the rows are built from
 
 ## docs/envelopes/
 

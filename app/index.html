@@ -9619,6 +9619,110 @@ function app(){ searchViewRedirect(); return {
         last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
       }] });
     }
+    // THE DATA MODELS of the views this file draws inline (kits/view-declarations.js):
+    // what one row is and what the rows are built from, for the About tab's Data
+    // section and docs/view-models.csv. node/test/view-models.test.mjs holds them
+    // to the code. A view with a file of its own declares its model there.
+    window.__shell?.declareView?.('landing', { model: /* view-model */ {
+      default: 'overview',
+      tabs: [
+        { tab: 'board',
+          row: 'One task on the tracker board.',
+          key: 'the task file (the file column of board.csv)',
+          sources: [
+            { source: '{board repo}:{board path}.csv', kind: 'file', role: 'base' },
+            { source: 'memory:userCallIndex, the user calls the shell read from mehrlander/web-tools-private:user-calls/', kind: 'browser', role: 'joined', on: 'the call id in the awaiting field (user-call <id>)', note: 'the call name shown in place of the id' },
+          ],
+        },
+        { tab: 'pages',
+          row: 'One page in a repository\'s page catalog.',
+          key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
+          sources: [
+            { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
+            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
+          ],
+        },
+        { tab: 'files',
+          row: 'One folder or file in the folder shown.',
+          key: 'the path inside the repository',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref, from its root' },
+          ],
+        },
+      ],
+    } /* /view-model */ });
+    window.__shell?.declareView?.('pages', { model: /* view-model */ {
+      row: 'One page in a repository\'s page catalog.',
+      key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
+      sources: [
+        { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
+        { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
+        { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
+        { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
+        { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
+      ],
+    } /* /view-model */ });
+    window.__shell?.declareView?.('files', { model: /* view-model */ {
+      row: 'One folder or file in the folder shown.',
+      key: 'the path inside the repository',
+      sources: [
+        { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref' },
+      ],
+    } /* /view-model */ });
+    window.__shell?.declareView?.('project', { model: /* view-model */ {
+      default: 'overview',
+      tabs: [
+        { tab: 'outpost',
+          row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
+          key: 'the path inside the repository; for a local area, its name',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{commit}?recursive=1', kind: 'endpoint', role: 'base', note: 'files under the project folder that the outpost manifest places' },
+            { source: '{repo}:{powershellOutpost manifest}', kind: 'file', role: 'joined', on: 'the path inside the project', note: 'assigns each file its area and install destination and names pending adoptions; a file it does not place is not a row' },
+            { source: '{repo}:{project}/data/observations.csv', kind: 'file', role: 'joined', on: 'path', note: 'the state shown on the row; the manifest\'s observations field may name another path' },
+            { source: '{repo}:{unitObservations file}', kind: 'file', role: 'joined', on: 'path', note: 'recorded changes, used in the row\'s state; read only when the manifest names it' },
+            { source: '{repo}:{applications file}', kind: 'file', role: 'joined', on: 'path, inside the project', note: 'which applications each file serves; decides which rows an App chip keeps; read only when the manifest names it' },
+            { source: '{repo}:{path}', kind: 'file', role: 'joined', on: 'the path inside the repository', note: 'the file\'s current text and its last known adopted text, compared to count pending changes in the row\'s state' },
+            { source: 'GET /repos/{owner}/{repo}/commits?sha={ref}&path={path}&until={since}&per_page=1', kind: 'endpoint', role: 'joined', on: 'the path inside the repository', note: 'finds the version before a pending update, for the same count' },
+            { source: 'indexedDB:wpsWorkspace/drafts', kind: 'browser', role: 'joined', on: 'the path inside the repository', note: 'the browser draft mark' },
+          ],
+        },
+        { tab: 'board',
+          row: 'One task on the tracker board.',
+          key: 'the task file (the file column of board.csv)',
+          sources: [
+            { source: '{repo}:{board path}.csv', kind: 'file', role: 'base', note: '{project}/tracker/board unless the project declares another' },
+            { source: 'memory:userCallIndex, the user calls the shell read from mehrlander/web-tools-private:user-calls/', kind: 'browser', role: 'joined', on: 'the call id in the awaiting field (user-call <id>)', note: 'the call name shown in place of the id' },
+          ],
+        },
+        { tab: 'pages',
+          row: 'One page in the project repository\'s page catalog.',
+          key: 'the target repository, path and query',
+          sources: [
+            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries that lie under the project folder or name the project; the project\'s own landing with no query is left out' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path built from target repository, path and query', note: 'gives the blob sha of the cached screenshot of a card that opens a route into the project\'s landing; other cards draw the live page; read only with a token' },
+            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes, for a card that opens a route into the project\'s landing' },
+            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card, for every card that is not a route into the project\'s landing' },
+          ],
+        },
+        { tab: 'files',
+          row: 'One folder or file in the folder shown.',
+          key: 'the path inside the repository',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref; the list starts at, and stays within, the project folder' },
+          ],
+        },
+        { tab: 'docs',
+          row: 'One markdown file in the project folder.',
+          key: 'the path inside the project',
+          sources: [
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'markdown files under the project folder, without those in source packages' },
+          ],
+        },
+      ],
+    } /* /view-model */ });
     // The key itself is the kit's own listener (kits/view-declarations.js),
     // which leaves it alone under a deck or an open dialog, as here.
   },

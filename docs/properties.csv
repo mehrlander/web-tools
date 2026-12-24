@@ -455,3 +455,13 @@ floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,labe
 floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
 doc-versions,date,recorded,,value,column,yes,,,value,the UTC day doc-hold.py apply wrote the version
 doc-versions,propositions,recorded,,counted,list,yes,,,value,"the ids of the doc holds whose wording the version landed, semicolon-separated, 44-2 being the second document of proposition 44; blank on a first version"
+view-models,view,computed,node/build/view-models.mjs,value,column,yes,,,label,"the route's key in docs/app-routes.csv, with /tab where the view's row differs by tab"
+view-models,row,computed,node/build/view-models.mjs,value,column,yes,,,value,"what one row of the view is, in one sentence"
+view-models,key,computed,node/build/view-models.mjs,value,column,yes,,,value,what identifies a row
+view-models,source,computed,node/build/view-models.mjs,value,column,yes,,,locator,"one source of the rows: owner/repo:path for a repository file, the method and path for an endpoint, or the store and name for what the browser holds; {placeholders} stand for parts computed at run time"
+view-models,kind,computed,node/build/view-models.mjs,value,column,yes,,,label,"what the source is: file, endpoint or browser"
+view-models,role,computed,node/build/view-models.mjs,value,column,yes,,,label,"base where the source supplies the rows, joined where it adds to them"
+view-models,on,computed,node/build/view-models.mjs,counted,column,yes,,,value,the value a joined source is matched to a row by; blank for a source that is not joined
+view-models,cache,computed,node/build/view-models.mjs,counted,column,yes,,,value,a browser store that can serve the source without a fetch; blank where the declaration names none
+view-models,note,computed,node/build/view-models.mjs,counted,column,yes,,,value,a remark the declaration makes on the source; blank where none
+view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,the file that holds the declaration
