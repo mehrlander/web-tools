@@ -306,6 +306,38 @@ for (const [why, read] of [
   assert.notDeepEqual(failed.said, none.said, 'after ' + why + ' the shell says exactly what it says when there are no repos');
 });
 
+test('the sidebar and the repo menu both say the read failed, and a good read takes it away', async () => {
+  const { shell } = await sidebarAfter(refuse(403, '403: API rate limit exceeded'));
+  assert.equal(shell.estateReposErr, 'Could not read the repositories: 403: API rate limit exceeded');
+  assert.equal(shell.showSidebar, true, 'the sidebar stays, since it has something to say');
+  assert.equal(page.match(/x-show="estateReposErr"[^>]*x-text="estateReposErr"/g)?.length, 2, 'the sidebar and the menu each draw it');
+  assert.match(page, /x-show="!estateRepos\.length && !estateReposErr"/, 'and "No other repositories loaded." gives way');
+  assert.match(page, /menu: this\.estateRepos\.length > 1 \|\| !!this\.estateReposErr/, 'the menu opens with no repos in it');
+  assert.equal((await sidebarAfter(() => ESTATE)).shell.estateReposErr, '');
+});
+
+// The app views the last good read stored are what a slug link opens before the
+// sidebar has read (seatAppView), so a failed read must not store none.
+test('a failed read leaves the stored app views alone, and is noted', async () => {
+  const stored = [], noted = [];
+  const fails = async (read) => {
+    const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => noted.push([e.message, at.where]) } });
+    win.TOKEN = 'tkn';
+    win.GH = class { async get() { return { text: read() }; } async req() { return {}; } };
+    shell.asJob = () => {};
+    shell.saveAppViewHint = (v) => stored.push(v.length);
+    shell.saveFullAppHint = (v) => stored.push(v.length);
+    await shell.loadEstateSidebar();
+  };
+  await fails(refuse(403, '403: API rate limit exceeded'));
+  assert.deepEqual(stored, []);
+  assert.deepEqual(noted, [['403: API rate limit exceeded', 'app/index.html']]);
+  await fails(() => ESTATE);
+  assert.deepEqual(stored, [1, 1]);
+  await fails(refuse(404, '404: Not Found'));
+  assert.equal(noted.length, 1, 'nothing crawled yet is not a failure');
+});
+
 // The catch around the whole build: one repo's malformed config empties every
 // repo's row, and the menu says none are loaded.
 test('one malformed config does not pass for an estate with no repos', async () => {
@@ -314,4 +346,5 @@ test('one malformed config does not pass for an estate with no repos', async () 
   const none = await sidebarAfter(() => JSON.stringify({ repos: {} }));
   const failed = await sidebarAfter(() => JSON.stringify(bad));
   assert.notDeepEqual(failed.said, none.said, 'the shell says exactly what it says when there are no repos');
+  assert.deepEqual(failed.shell.estateRepos.map((r) => r.repo).sort(), ['me/one', 'me/registry', 'me/two'], 'and every repo keeps its row');
 });

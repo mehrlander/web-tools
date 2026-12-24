@@ -934,9 +934,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
             </button>
             </div>
           </template>
-          <p x-show="!estateRepos.length" class="px-3 py-2 text-sm text-base-content/50">
+          <p x-show="!estateRepos.length && !estateReposErr" class="px-3 py-2 text-sm text-base-content/50">
             No other repositories loaded.
           </p>
+          <p x-show="estateReposErr" class="px-3 py-2 text-sm text-error break-words" x-text="estateReposErr"></p>
         </div>
       </div>
     </div>
@@ -1040,7 +1041,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            grid. The Map's Estate › Repos holds the full grid; this is the one-tap
            jump list beside it, so the sidebar carries the repos even when no app
            view does. The icon on the right opens that grid. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && estateRepos.length">
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && (estateRepos.length || estateReposErr)">
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Repos</span>
           <div class="grow"></div>
@@ -1048,6 +1049,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                   class="text-base-content/30 hover:text-primary transition-colors">
             <i class="ph ph-squares-four text-base leading-none"></i></button>
         </div>
+        <p x-show="estateReposErr" class="px-2 py-1 text-sm text-error break-words" x-text="estateReposErr"></p>
         <template x-for="grp in sidebarRepoGroups" :key="grp.group">
           <div class="flex flex-col gap-0.5">
             <div x-show="grp.group"
@@ -3077,6 +3079,7 @@ function app(){ searchViewRedirect(); return {
   // from the same config cache as appViews (loadEstateSidebar), so it is
   // token-gated and empty without a token.
   estateRepos: [], // resolved [{repo, short, icon, group, order}]
+  estateReposErr: '', // what the sidebar and the repo menu say when the config cache did not read
   // Each estate repo's branch names, from the activity cache the Activity
   // views read (alpineComponents/estate.js, publishBranchNames), so a pasted
   // GitHub URL's ref splits where the branch name ends (kits/link-route.js).
@@ -3658,7 +3661,7 @@ function app(){ searchViewRedirect(); return {
   // Token-gated: without a token there is no cache read, so both stay empty and
   // no private repo or page is named, matching the Stage and the private estate.
   async loadEstateSidebar(){
-    if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; return; }
+    if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; this.estateReposErr = ''; return; }
     try {
       const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
       const views = [], repos = [], configs = {}, fullApps = [];
@@ -3696,7 +3699,9 @@ function app(){ searchViewRedirect(); return {
               // tone, a glyph weight. repoMarkHtml draws them; the session
               // brief reads them from this list rather than the manifest.
               mark: cfg.mark || '', tone: cfg.tone || '', weight: cfg.weight || '',
-              group: cfg.group || '',
+              // A string whatever the manifest holds: the sort below reads
+              // it, and one repo's slip would empty every repo's row.
+              group: String(cfg.group || ''),
               order: Number.isFinite(cfg.order) ? cfg.order : 0,
               // Filled by enrichSidebarPrivacy (the cache has no privacy); the
               // key is present so the later set is reactive. null === unknown.
@@ -3726,7 +3731,7 @@ function app(){ searchViewRedirect(); return {
                 // fact a reader needs is whose view this is. Only the
                 // disambiguation below reads it; the address uses t.repo.
                 declaredBy: repo,
-                label: pg.viewLabel || pg.title || t.path.split('/').pop(),
+                label: String(pg.viewLabel || pg.title || t.path.split('/').pop()),
                 icon: pg.icon || 'ph-app-window',
                 order: Number.isFinite(pg.order) ? pg.order : 0,
                 // The short address, when the promoting repo declares one. It
@@ -3751,7 +3756,10 @@ function app(){ searchViewRedirect(); return {
             }
           }
         }
-      } catch {}
+      // No cache yet (404) is an estate nothing has crawled. Any other failure
+      // goes to the outer catch, which says so and keeps the hints below from
+      // being stored empty.
+      } catch (e) { if (e?.status !== 404) throw e; }
       views.sort((a, b) => (a.order - b.order) || a.label.localeCompare(b.label));
       // A ROW MUST NAME ITSELF. The sidebar and the header nav render an app
       // view as its icon and its label and nothing else, so two views sharing a
@@ -3792,13 +3800,18 @@ function app(){ searchViewRedirect(); return {
       this.saveFullAppHint(views);
       this.saveAppViewHint(views);
       this.estateRepos = repos;
+      this.estateReposErr = '';
       this.estateConfigs = configs;
       this.accountRepoNames = names;
       // Each its own job: started and not awaited, its calls are off the
       // await chain of the sidebar's.
       this.asJob('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
       this.asJob('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
-    } catch { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; }
+    } catch (e) {
+      this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {};
+      this.estateReposErr = 'Could not read the repositories: ' + (e?.message || e);
+      window.__note?.(e, { where: 'app/index.html', why: 'The sidebar and the repo menu are without repositories and app views' });
+    }
   },
 
   // ── The hide list: read, write, and who reads it ─────────────────────────
@@ -6318,8 +6331,9 @@ function app(){ searchViewRedirect(); return {
     const out = [
       { key: 'repo', label: s.repo.split('/')[1] || s.repo, title: s.repo, mono: true,
         // No caret when the switcher would have nothing to offer (no token, so
-        // no estate list). The crumb is then just a label.
-        menu: this.estateRepos.length > 1,
+        // no estate list). The crumb is then just a label. A list that did not
+        // read is something to say, so the menu opens on that.
+        menu: this.estateRepos.length > 1 || !!this.estateReposErr,
         action: (open) => this.toggleCrumbMenu(s.repo, open) },
     ];
     if (s.ref && s.defaultRef && s.ref !== s.defaultRef)
@@ -7801,7 +7815,7 @@ function app(){ searchViewRedirect(); return {
   // and the aside is gone from a wide screen when either says so. The Program
   // view keeps it signed out too, where the Programs section is the way
   // between programs.
-  get showSidebar(){ return !this.estateCtx || this.estateRepos.length > 0 || this.sidebarAppViews.length > 0
+  get showSidebar(){ return !this.estateCtx || this.estateRepos.length > 0 || !!this.estateReposErr || this.sidebarAppViews.length > 0
     || (this.view === 'program' && this.sidebarPrograms.length > 0); },
   // The sidebar Repos index, folded into its groups (core / data / tools …) in
   // the sorted order estateRepos already carries, so each group's rows stay
