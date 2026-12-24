@@ -25,7 +25,10 @@
 //   6. Checks 1 and 3 run on the floor panel's tabs too (FLOOR_ANATOMY's
 //      models), against the panel's own code. Every source a panel tab's
 //      fields name is in a model of the tab or in its `outside`.
-//   7. The kit and the About tab's Data section: see the last tests.
+//   7. A page outside the app declares under page/<name>, in its own file.
+//      Checks 1, 3 and 4 run on it, with the files it mounts and loads as its
+//      own. A page with no model is allowed.
+//   8. The kit and the FAB's Data tab: see the last tests.
 //
 // Not checked: an endpoint or browser source beyond its form, which role a
 // source has, the row sentence and the key, and a path the code assembles at
@@ -39,7 +42,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
-import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels } from '../build/view-models.mjs';
+import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
 
@@ -90,7 +93,9 @@ const reach = (starts) => {
 const code = (f) => stripModels(read(f)).split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
 const pathOf = (s) => s.source.slice(s.source.indexOf(':') + 1);
 const sources = (d) => d.tabs.flatMap(t => (t.sources || []).map(s => ({ tab: t.tab, ...s })));
-const ownFiles = (d) => (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
+const PAGES = new Set(pageFiles());
+const isPage = (d) => d.id.startsWith('page/');
+const ownFiles = (d) => isPage(d) ? [...(out.get(d.file) || [])] : (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
 
 // One declaration's tabs: a row sentence, a key and well-formed sources each.
 function wellFormed(d) {
@@ -120,6 +125,11 @@ test('every declaration names a route, sits in its code and is well formed', () 
   const ids = DECLS.map(d => d.id);
   assert.equal(new Set(ids).size, ids.length, 'a view is declared twice; a second declaration replaces the first: ' + ids.filter((x, i) => ids.indexOf(x) !== i));
   for (const d of DECLS) {
+    if (isPage(d)) {
+      assert.ok(PAGES.has(d.file) && pageId(d.file) === d.id, `${d.file} declares ${d.id}; a page declares its own model, as ${pageId(d.file)}`);
+      wellFormed(d);
+      continue;
+    }
     const route = ROUTES.find(r => r.id === d.id);
     assert.ok(route, `${d.file} declares a model for ${d.id}, which docs/app-routes.csv does not list`);
     assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file,
@@ -223,14 +233,14 @@ test('dist/view-models.json is the declarations, and the bundles carry no litera
 });
 
 // The kit in a bare vm, as node/test/view-declarations.test.mjs boots it.
-function boot(gh) {
+function boot(gh, location) {
   const listeners = {};
   const document = {
     addEventListener: (t, f) => (listeners[t] ||= []).push(f),
     dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
   };
   class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document, gh };
+  const window = { document, gh, location };
   vm.runInContext(read('lib/kits/view-declarations.js'), vm.createContext({ window, document, CustomEvent, Date, Promise, console, URL }));
   return window.ViewDeclarations;
 }
@@ -303,7 +313,7 @@ test('a failed read of the built file is not made again until asked', async () =
 });
 
 // lib/gh-auth.js opens the Token page on a 401 or 403 unless the read was made
-// with `quiet`. The About tab states a failed read of the built file itself,
+// with `quiet`. The Data tab states a failed read of the built file itself,
 // so that read is an optional one and has to say so.
 test('the loader\'s read of the built file is quiet, so a refusal leaves the reader on their view', async () => {
   const seen = [];
@@ -365,22 +375,29 @@ test('a source whose path is set at run time claims no fetch', () => {
   assert.equal(got.sources.reduce((n, s) => n + s.calls, 0), 0, 'no source claims an unrelated fetch');
 });
 
-test('the About tab builds the Data section only while open, with no timer and no listener', () => {
-  const fab = read('lib/kits/fab-guide.js');
+test('the Data tab is built only while open, with no timer and one listener', () => {
+  const fab = read('lib/kits/fab-data.js');
   const a = fab.indexOf('<div data-fab-data ');
-  assert.ok(a > 0, 'fab-guide.js has no Data section');
+  assert.ok(a > 0, 'fab-data.js has no Data tab');
   const gate = fab.lastIndexOf('<template x-if=', a);
-  assert.match(fab.slice(gate, a), /^<template x-if="open && activeTab === 'render'">\s*$/, 'the Data section sits directly under an x-if on the open sidebar\'s About tab');
-  const b = fab.indexOf('</template>\n                          <p x-show="!rs.length"', a);
-  const refresh = fab.lastIndexOf('<section data-fab-refresh', a);
-  assert.ok(refresh > 0 && fab.indexOf('</section>', refresh) > a, 'the Data section sits inside the Refresh scope, whose tick redraws it');
-  const end = fab.indexOf('</section>', a);
-  const body = fab.slice(a, b > 0 ? b : end);
+  assert.match(fab.slice(gate, a), /^<template x-if="open && activeTab === 'data'">\s*$/, 'the tab\'s content sits directly under an x-if on the open sidebar\'s Data tab');
+  const body = fab.slice(a, fab.indexOf('` }),', a));
   assert.match(body, /\(fresh \|\| !D\.modelsFailed\(\)\)/, 'a redraw does not read the models again after a failed read');
   assert.match(body, /data-fab-data-retry @click="read\(true\)"/, 'a failed read offers Try again');
   for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
-    assert.ok(!body.includes(word), `the Data section uses ${word}`);
-  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on the Refresh scope\'s tick and the shell\'s view and tab fields');
+    assert.ok(!body.includes(word), `the Data tab uses ${word}`);
+  assert.equal(fab.split('addEventListener').length - 1, 1, 'the pane listens for the registry\'s event, once, outside the x-if that is rebuilt');
+  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on its tick and the shell\'s view and tab fields');
   assert.match(body, /no fetch recorded/);
-  assert.ok(!/__traffic|__ghFiles/.test(body.replace(/<!--[^]*?-->/g, '')), 'the section reads the fetch records through the kit, in load(), and binds neither');
+  assert.ok(!/__traffic|__ghFiles/.test(body), 'the tab reads the fetch records through the kit, in load(), and binds neither');
+});
+
+test('outside the app the model shown is the page file\'s, and in it the view\'s', () => {
+  const at = (pathname, current) => { const D = boot(null, { pathname }); if (current) D.current = () => current; return D; };
+  const D = at('/web-tools/pages/user-call.html');
+  assert.equal(D.modelId(), 'page/user-call');
+  D.declare('page/user-call', { model: { row: 'One call.', key: 'id', sources: [SRC('o/r:user-calls/{id}.json', 'file', 'base')] } });
+  assert.equal(D.modelFor().row, 'One call.');
+  assert.equal(D.currentId(), null, 'the page\'s refreshes and Ctrl+R are not changed by its model');
+  assert.equal(at('/web-tools/app/index.html', 'inquiries').modelId(), 'inquiries');
 });

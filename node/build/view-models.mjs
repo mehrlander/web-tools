@@ -9,7 +9,7 @@
 // dist/view-models.json is the same declarations keyed by view id, without the
 // notes, for the page to read: build-app.mjs and build-lib.mjs leave the
 // literals out of the bundles (stripModels), so a page that boots from a
-// bundle parses none of them, and the FAB's About tab fetches this one file
+// bundle parses none of them, and the FAB's Data tab fetches this one file
 // the first time it opens on a view that holds no model.
 //
 // The source is each view's own declaration, written beside its code where the
@@ -29,7 +29,10 @@
 // an unrelated edit to a view's file leaves the CSV alone.
 // node/test/view-models.test.mjs holds the declarations to the code.
 //
-// The CSV also carries the tabs of the FAB's floor panel, after the routes, as
+// A page outside the app declares its model in its own file, under the id
+// page/<name> for pages/<name>.html. Pages follow the routes in the CSV.
+//
+// The CSV also carries the tabs of the FAB's floor panel, after the pages, as
 // floor/<tab> and floor/<tab>/<list>. Their model is the `models` of the tab's
 // FLOOR_ANATOMY entry (floor-anatomy.mjs): each list of rows a tab draws says
 // what a row is and what identifies it, and names its sources by the `from` of
@@ -66,14 +69,17 @@ export const stripModels = (src) => {
   }
   return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, '');
 };
-const CALL = /ViewDeclarations\?\.declare\?\.\(\s*'([\w-]+)'\s*,\s*\{\s*model:\s*$/;
+const CALL = /ViewDeclarations\?\.declare\?\.\(\s*'((?:page\/)?[\w-]+)'\s*,\s*\{\s*model:\s*$/;
 
 const walk = (root, dir) => readdirSync(path.join(root, dir)).flatMap(n => {
   const rel = dir + '/' + n;
   return statSync(path.join(root, rel)).isDirectory() ? (n === 'demos' ? [] : walk(root, rel)) : [rel];
 });
-// The files a view's code lives in: the shell and every lib file.
-export const viewFiles = (root = repoRoot) => ['app/index.html', ...walk(root, 'lib').filter(f => f.endsWith('.js')).sort()];
+// The files a view's code lives in: the shell, every lib file, and each page
+// under pages/ itself, which holds that page's own model.
+export const pageFiles = (root = repoRoot) => readdirSync(path.join(root, 'pages')).filter(n => n.endsWith('.html')).sort().map(n => 'pages/' + n);
+export const viewFiles = (root = repoRoot) => ['app/index.html', ...walk(root, 'lib').filter(f => f.endsWith('.js')).sort(), ...pageFiles(root)];
+export const pageId = (file) => file.replace(/^pages\/(.+)\.html$/, 'page/$1');
 
 // Every declaration in one file's text: { id, file, default, tabs: [{ tab, label, row, key, sources }] }.
 export function readDeclarations(src, file) {
