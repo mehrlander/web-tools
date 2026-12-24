@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
@@ -497,9 +497,9 @@ test('without a token the New page says why it is empty', async () => {
   try {
     d._savedToken = () => '';
     d.openFloor('new');
-    await d.loadPages(true); await tick(2);
+    await d.loadPages(true);
     assert.match(d.pagesError, /Save a GitHub token/);
-    assert.match(host.querySelector('[data-fab-floor-page="new"]').textContent, /Save a GitHub token/);
+    await until(() => /Save a GitHub token/.test(host.querySelector('[data-fab-floor-page="new"]').textContent), 'the reason on the page');
   } finally { host.remove(); }
 });
 
