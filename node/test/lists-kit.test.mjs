@@ -214,6 +214,49 @@ test('two quick writes both land: they queue, and a read that lags behind this p
   assert.deepEqual(res.items.map(i => i.id), ['tX', 't4']);
 });
 
+// A registry that answers the way GitHub and gh-store do: a save under a sha
+// that is no longer current is a 409 when strict, and without a sha gh-store
+// fetches the newest one and puts over it. `between` runs once, after the
+// first read: a write from elsewhere landing between this read and this save.
+function contended(files, between) {
+  const reg = registry(files);
+  const shas = {};
+  let n = 0, armed = true;
+  const get = reg.get, save = reg.save;
+  reg.opts = [];
+  reg.get = async (p, o) => {
+    try { const r = await get(p, o); return { ...r, sha: shas[p] || 'base-' + p }; }
+    finally { if (armed) { armed = false; between(reg); } }
+  };
+  reg.save = async (p, value, message, o = {}) => {
+    reg.opts.push(o);
+    const now = p in reg.S.files ? (shas[p] || 'base-' + p) : undefined;
+    if (o.strict && o.sha !== now) throw Object.assign(new Error('conflict'), { status: now && !o.sha ? 422 : 409 });
+    await save(p, value, message);
+    shas[p] = 'sha' + (++n);
+    return { content: { sha: shas[p] } };
+  };
+  reg.elsewhere = (p, text) => { reg.S.files[p] = text; shas[p] = 'other' + (++n); };
+  return reg;
+}
+
+test('a write that lands between the read and the save is kept: the save is strict, and a conflict reads again', async () => {
+  const P = 'lists/jot.json';
+  const reg = contended({ [P]: json({ items: [{ id: 'j1', text: 'a' }] }) },
+    (r) => r.elsewhere(P, json({ items: [{ id: 'j1', text: 'a' }, { id: 'jX', text: 'from a phone' }] })));
+  const res = await L.append(reg, P, { id: 'j2', text: 'b' }, 'msg');
+  assert.deepEqual(JSON.parse(reg.S.files[P]).items.map(i => i.id), ['j1', 'jX', 'j2']);
+  assert.deepEqual(res.items.map(i => i.id), ['j1', 'jX', 'j2']);
+  assert.deepEqual(reg.opts[0], { sha: 'base-' + P, strict: true }, 'saved under the sha it read');
+});
+
+test('creating a list over a file that appeared after the check fails rather than replacing it', async () => {
+  const P = 'lists/sayings.json';
+  const reg = contended({}, (r) => r.elsewhere(P, json({ title: 'Sayings', items: [{ id: 's1', text: 'mine' }] })));
+  await assert.rejects(L.create(reg, { title: 'Sayings' }, 'msg'), (e) => e.status === 422);
+  assert.deepEqual(JSON.parse(reg.S.files[P]).items.map(i => i.id), ['s1']);
+});
+
 test("an item's flair is one icon for each facet value the table marks, and nothing for the rest", () => {
   assert.deepEqual(L.flair({ id: 'a', kind: 'technical', origin: 'owner' }).map(f => [f.facet, f.icon]),
     [['kind', 'ph-bug'], ['origin', 'ph-user']]);

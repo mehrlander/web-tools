@@ -1,0 +1,85 @@
+// One FAB per window: a framed document boots the loader without the FAB.
+//
+// The fab declines to mount in a frame by itself (alpineComponents/fab.js,
+// init), so a second launcher never drew. What did happen is that the frame
+// still read and ran fab.js and path-picker.js, about a megabyte, to draw
+// nothing. Two places decide that load and both are pinned here: wantsFab in
+// lib/gh-boot.js, which lib/entry.js and dist/web-tools.js both boot through,
+// and the toolbox script at the end of pages/toss-render.html. The decision is
+// lifted out and run, as in gh-boot-look.test.mjs; which standalone pages show
+// the FAB is not this file's subject beyond their answer staying yes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { JSDOM } from 'jsdom';
+import { repoRoot } from '../repo-root.mjs';
+
+const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
+const BOOT = read('lib/gh-boot.js');
+const TOSS = read('pages/toss-render.html');
+
+const lifted = BOOT.match(/function wantsFab\(win\) \{[\s\S]*?\n\}/);
+assert.ok(lifted, 'wantsFab is declared in gh-boot.js');
+const wantsFab = new Function(lifted[0] + '\nreturn wantsFab;')();
+
+const page = (html, props = {}) => {
+  const win = { document: new JSDOM(html).window.document, ...props };
+  win.self = win;
+  if (!('top' in props)) win.top = win;
+  return win;
+};
+const PLAIN = '<!doctype html><html><body></body></html>';
+
+test('a page in a window of its own gets the FAB', () => {
+  assert.equal(wantsFab(page(PLAIN)), true);
+});
+
+test('data-no-fab on html or body, and a hosting shell, still decline it', () => {
+  assert.equal(wantsFab(page('<!doctype html><html data-no-fab><body></body></html>')), false);
+  assert.equal(wantsFab(page('<!doctype html><html><body data-no-fab></body></html>')), false);
+  assert.equal(wantsFab(page(PLAIN, { __fabHosted: true })), false);
+});
+
+test('a framed page does not, stamped by a renderer or not', () => {
+  assert.equal(wantsFab(page(PLAIN, { top: {} })), false);
+});
+
+test('gh-boot loads the FAB only behind that answer', () => {
+  const gate = BOOT.indexOf('wantsFab(window)');
+  assert.ok(gate > 0);
+  for (const m of BOOT.matchAll(/gh\.load\(FAB_BOOT\.\w+\)/g)) assert.ok(m.index > gate, m[0] + ' comes after the gate');
+});
+
+// The toolbox script, run against a stub window with its import and gh stubbed.
+async function toolbox({ framed, top = false }) {
+  const script = [...TOSS.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].pop()[1];
+  assert.match(script, /FAB toolbox/, 'the last module script is the toolbox');
+  const mount = TOSS.match(/<div x-data="fab\(\)"[^>]*><\/div>/)[0];
+  const document = new JSDOM('<!doctype html><html><body>' + mount + '</body></html>').window.document;
+  const window = { __tossTopMode: top };
+  window.self = window;
+  window.top = framed ? {} : window;
+  const loaded = [];
+  const body = script.replace(/import\((['"][^'"]+['"])\)/, 'load($1)');
+  assert.notEqual(body, script, 'the loader import moved');
+  const AsyncFunction = (async () => {}).constructor;
+  await new AsyncFunction('window', 'document', 'load', 'gh', body)(window, document,
+    async src => { loaded.push(src.replace(/^.*\/lib\//, '')); }, { load: async p => { loaded.push(p); } });
+  return { loaded, mounts: document.querySelectorAll('[x-data^="fab"]').length };
+}
+
+test('toss-render on its own boots the loader, the FAB and Alpine', async () => {
+  assert.deepEqual(await toolbox({ framed: false }),
+    { loaded: ['entry.js?ref=main', 'alpineComponents/fab.js', 'alpine-bundle.js'], mounts: 1 });
+});
+
+test('toss-render in a frame boots the loader and leaves no FAB mount behind', async () => {
+  // The mount goes because a data file starts Alpine here, which would
+  // evaluate fab() with nothing registered.
+  assert.deepEqual(await toolbox({ framed: true }), { loaded: ['entry.js?ref=main'], mounts: 0 });
+});
+
+test('top mode still loads none of it', async () => {
+  assert.deepEqual((await toolbox({ framed: false, top: true })).loaded, []);
+});

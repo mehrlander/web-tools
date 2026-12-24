@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { marked } from 'marked';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
 // A declaration outside web-tools-private is ignored with one console warning
@@ -101,10 +102,10 @@ window.GH = class {
 // program.js carries window.Programs, the reading of a program declaration the
 // Map's Programs list shares with the Program view.
 for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', 'lib/kits/work-declarations.js',
-  'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
+  'lib/alpineComponents/program.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
-const el = window.document.getElementById('map'), data = Alpine.$data(el);
+const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
 async function settled(){
   await tick(3);
   for (let i = 0; data.workLoading && i < 30; i++) await tick();

@@ -95,3 +95,23 @@ test('Shared subjects count distinct items per unordered pair, keeping thread pa
   assert.equal(m.scope('a','',true).members.has(m.nodes[6]),true);
   assert.equal(m.scope('','unrelated').direct,1);
 });
+
+test('A folder README reaches its unlinked file without counting as a written reference', () => {
+  const m = read({schema:'connected-web-map/1',nodes:[
+    ['home:lab/README.md','file:md','Lab'],['home:lab/a.csv','file:csv',''],['home:b.md','file:md','B']],
+    links:[[2,0,2,'Markdown link','direct','']],isolated:[1],folders:[[0,1]]});
+  const [lab,file,b] = m.nodes;
+  assert.deepEqual(m.neighbors(file).map(r => [r.node,r.first.field]),[[lab,'folder README']]);
+  assert.deepEqual(m.neighbors(lab).map(r => r.node),[b]);
+  assert.equal(file.count,0);
+  assert.equal(m.edges.length,1);
+  assert.deepEqual(m.ranked.includes(file),false);
+});
+
+test('A program opens on its own view, from its name or its charter', () => {
+  const open = 'https://mehrlander.github.io/web-tools/app/?view=program&program=domain';
+  assert.equal(url('program:domain','program'),open);
+  assert.equal(url('web-tools-private:programs/domain/README.md','file:md'),open);
+  assert.equal(url('program:?','program'),'');
+  assert.match(url('web-tools-private:programs/domain/bake-offs/README.md','file:md'),/view=files&file=/);
+});

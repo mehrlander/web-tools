@@ -106,6 +106,8 @@ test('siblingRoot finds a sibling beside the checkout, or in the Lenovo layout <
     assert.equal(siblingRoot(flat, 'web-tools-private'), flatSib);
     const lenovo = mk('lenovo', 'web-tools', 'main'), lenovoSib = mk('lenovo', 'web-tools-private', 'main');
     assert.equal(siblingRoot(lenovo, 'web-tools-private'), lenovoSib);
+    const tree = mk('lenovo', 'web-tools', 'worktrees', 'trial');
+    assert.equal(siblingRoot(tree, 'web-tools-private'), lenovoSib, 'a linked worktree reads the same sibling');
     assert.equal(siblingRoot(lenovo, 'absent'), path.join(box, 'lenovo', 'web-tools', 'absent'), 'a miss returns the beside path');
   } finally { rmSync(box, { recursive: true, force: true }); }
 });

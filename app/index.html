@@ -285,6 +285,12 @@
   // A filter for a declared list with no box of its own (window.ListFilter),
   // driven by the header's find pill.
   await gh.load('kits/list-filter.js');
+  // What the Map's tabs share, read as its components mount: what they are drawn
+  // with (window.MapUi), the document reader (window.MapDeck) and the coded page
+  // units (window.MapPatterns).
+  await gh.load('kits/map-ui.js');
+  await gh.load('kits/map-deck.js');
+  await gh.load('kits/map-patterns.js');
   await gh.load('kits/persistence.js');
   await gh.load('kits/file-correspondence.js');
   // The PowerShell outpost's state derivation and its one write, behind its view.
@@ -1024,7 +1030,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                         :aria-current="sidebarProgramKey===p.key && programArea===plot.name ? 'location' : null"
                         class="flex items-center justify-center wt-row-btn min-w-0 h-6 rounded cursor-pointer text-base hover:bg-primary/10 hover:text-primary focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
                         @click="$dispatch('sidebar-plot'); sidebarProgramGo(p.name, plot.name)">
-                  <i class="ph-duotone text-base leading-none" aria-hidden="true" :class="window.Programs.areaIcon(p, plot.name, plot)"></i>
+                  <i class="ph-duotone text-xs leading-normal" aria-hidden="true" :class="window.Programs.areaIcon(p, plot.name, plot)"></i>
                 </button>
               </template>
             </div>
@@ -1463,8 +1469,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          in this browser. Where a 401 or 403 lands instead of the gh-auth
          takeover (routeAuthFail). Estate-level, token-free, lazy-mounted. The
          pane does not scroll: each tab scrolls inside itself, and Stored here
-         is two containers that split its height, as the Waiting view's are. -->
-    <div x-show="view==='here'" class="h-full overflow-hidden">
+         is two containers that split its height, as the Waiting view's are.
+         State (?view=state) is its fourth tab since 2026-12-24 (inquiry
+         activity-scope-51a6xp, question 1): it keeps its own key, and the
+         pane shows for it too. -->
+    <div x-show="view==='here' || view==='state'" class="h-full overflow-hidden">
       <div class="h-full px-3 py-3 lg:p-6">
         <template x-if="hereSeen">
           <div x-data="hereView()" class="h-full"></div>
@@ -2707,7 +2716,7 @@ const DOCS_LEAD = ['zoning'];
 const DOCS_OWN = ['default', 'sources', 'invocations'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
-const CALLS_TABS = ['decision', 'merge', 'other'];
+const CALLS_TABS = ['decision', 'merge', 'other', 'you', 'comment'];
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
@@ -2799,15 +2808,18 @@ const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new',
 // (`&floor.file=`), SearchGroups.FLOOR_KEYS; `&floor.find=` names the find
 // the Finds page opens on. The Files page's key is `search`, which most
 // addresses name, and ?floor=files is its alias since Files and Search
-// became one page (2026-12-16).
+// became one page (2026-12-16). `&floor.matter=` names the matter the
+// Matters page shows over the view, by its matter/1 id (floor-matters.js,
+// the overlay); Close and Back take it out and leave the docket.
 const floorSpecOf = (q) => {
   if (q.get('view') === 'search' && window.SearchGroups) { q = new URLSearchParams(q); window.SearchGroups.fromSearchView(q); }
   const raw = (q.get('floor') || (q.get('view') === 'traffic' ? 'traffic' : '')).trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
   const at = tab ? (q.get('floor.at') || '').trim() : '';
   const find = tab === 'finds' ? (q.get('floor.find') || '').trim() : '';
+  const matter = tab === 'matters' ? (q.get('floor.matter') || '').trim() : '';
   const search = tab === 'search' && window.SearchGroups ? window.SearchGroups.floorSpecOf(q) : null;
-  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}) };
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(matter ? { matter } : {}), ...(search ? { search } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -3102,8 +3114,6 @@ function app(){ searchViewRedirect(); return {
   // first visit and kept; the open record's id, once a reader picks one.
   inquiriesSeen: false,
   inquiriesItem: '',
-  // The Tasks pane (lib/alpineComponents/tasks.js): mounted on the first visit and kept.
-  tasksSeen: false,
   // The Research pane (lib/alpineComponents/research.js): mounted on the first
   // visit and kept; the open entry as <owner/repo>:<path>, once a reader picks one.
   researchSeen: false,
@@ -3120,7 +3130,7 @@ function app(){ searchViewRedirect(); return {
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
-  waitingTab: '', // the Calls view's tab: decision (the default), merge or other
+  waitingTab: '', // the Calls view filter: decision (the default), merge, other, you or comment
   waitingSession: '', // the Calls view's session filter: a short session id, or none
   waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry); '' is the kind tabs
   // The Docs view (?view=docs): its section (DOCS_SECTIONS, '' for the list),
@@ -5170,7 +5180,7 @@ function app(){ searchViewRedirect(); return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = list.filter(c => c.open).length;
+      this.waitingCount = list.filter(c => c.open && c.purpose !== 'consultation').length;
     }
     catch { this.waitingCount = 0; }
   },
@@ -7062,8 +7072,6 @@ function app(){ searchViewRedirect(); return {
         for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
         if (this.inquiriesItem) p.set('item', this.inquiriesItem);
       } },
-    // Tasks: every tracker task the estate declares, an Activity pill.
-    { key: 'tasks', open(){ this.goTasks(); } },
     // Research: the estate's research declarations, an Activity pill; `item`
     // the open entry as <owner/repo>:<path>.
     { key: 'research', open(u){ this.goResearch({ item: u.item }); },
@@ -7747,7 +7755,7 @@ function app(){ searchViewRedirect(); return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'research', 'token-usage', 'state'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'research', 'token-usage'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7828,7 +7836,9 @@ function app(){ searchViewRedirect(); return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'state', 'tending'],
+      // State left on 2026-12-24 for a tab of This browser (inquiry
+      // activity-scope-51a6xp, question 1), which no header button lights.
+      { view: 'inquiries', views: ['inquiries', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8236,7 +8246,7 @@ function app(){ searchViewRedirect(); return {
   },
   goState(item){
     this.stateItem = item || '';
-    this.stateSeen = true; this.estateSeen = true; this.view = 'state';
+    this.stateSeen = true; this.estateSeen = true; this.hereSeen = true; this.view = 'state';
     // EACH KICK ANNOUNCES ITSELF, and leaving this out made the whole change
     // invisible. The crawls ran correctly and stamped their `checked` keys; the
     // view had read those stamps once at mount and had no reason to read them
@@ -8546,7 +8556,6 @@ function app(){ searchViewRedirect(); return {
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
-  goTasks(){ this.estateSeen = true; this.tasksSeen = true; this.view = 'tasks'; this.syncUrl(); },
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
@@ -9901,7 +9910,8 @@ function app(){ searchViewRedirect(); return {
   // `tab` and `item` come from an address; an arrival with neither opens the
   // token tab, which is where a failure is explained.
   goHere(next, fail = null, tab = '', item = ''){
-    const arriving = this.view !== 'here';
+    // State is This browser's tab, so a step from it is not an arrival.
+    const arriving = this.view !== 'here' && this.view !== 'state';
     const own = arriving ? location.search + location.hash : '';
     const pick = String(next !== undefined && next !== '' ? next : own).replace(/^\.\.\//, '');
     const sameApp = /^[?#]/.test(pick) && !/[?&]view=here(&|#|$)/.test(pick);
@@ -10885,6 +10895,11 @@ function app(){ searchViewRedirect(); return {
   //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
   //                         work, open or merged, by its cloud id (the id
   //                         after session_ in a commit's Claude-Session trailer)
+  //   floor.matter=<id>     with floor=matters, that matter shown over the
+  //                         view (floor-matters.js); the address a matter's
+  //                         link names is ?view=inquiries&floor=matters&floor.matter=<id>
+  //                         (kits/matters.js, page). Opening one pushes an
+  //                         entry, so Back closes it onto the docket.
   //
   // A filter key alone opens New. Opening, moving or putting the panel
   // away, or changing the filter, replaces the history entry, as the dock
@@ -10909,7 +10924,7 @@ function app(){ searchViewRedirect(); return {
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
     if (spec.at || spec.find) {
-      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}) };
+      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.matter ? { matter: spec.matter } : {}), ...(spec.search ? { search: spec.search } : {}) };
       try {
         const u = new URL(location.href);
         u.searchParams.delete('floor.at');
@@ -10924,10 +10939,11 @@ function app(){ searchViewRedirect(); return {
     if (this._floorPending || framedWindow()) return;
     const fab = this._fabData();
     if (!fab) return;
-    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
-    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
+    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.floorShown || fab.bottom : '';
+    const matter = tab === 'matters' ? fab.floorMatter || '' : '';
+    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(matter ? { matter } : {}), ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
     const was = this.floorSpec;
-    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
+    if (was.tab === next.tab && was.session === next.session && (was.matter || '') === matter && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
     this.floorSpec = next;
     try {
       const u = new URL(location.href);
@@ -10939,6 +10955,7 @@ function app(){ searchViewRedirect(); return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    if (f.tab === 'matters' && f.matter) p.set('floor.matter', f.matter); else p.delete('floor.matter');
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);

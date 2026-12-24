@@ -1095,7 +1095,7 @@ test('programs keep their plot buttons in the row without a disclosure or a char
   assert.match(row, /h-7 pl-1 text-base/, 'compact row with full-size text');
   assert.match(row, /grid-cols-\[minmax\(7rem,1fr\)_auto\]/, 'the label fills the space before the plots');
   assert.match(row, /wt-row-btn min-w-0 h-6/, 'compact plots share the other sidebar actions’ target width');
-  assert.match(row, /ph-duotone text-base/, 'plot icons use the row’s type size');
+  assert.match(row, /ph-duotone text-xs\b/, 'plot icons are 12px inside the larger buttons');
   assert.match(row, /x-for="plot in \(p.charter \? p.areas : \[\]\)"/);
   assert.match(row, /Programs\.areaIcon\(p, plot.name, plot\)/, 'same icon as the plot tile');
   assert.match(row, /:data-title-tip="plot.name" :aria-label="plot.name"/);

@@ -56,8 +56,8 @@ test('the Finds page draws the newest finds with their hits', async () => {
     d.openFloor('finds');
     await tick(3); await new Promise(r => setTimeout(r, 30));
     assert.equal(reads, 1, 'read on opening: ' + tab(host).floorFindsError);
-    assert.ok(window.FabParts.floorViews.some(v => v.key === 'finds' && v.label === 'Finds'), 'a floor view');
-    const page = host.querySelector('[data-fab-floor-page="finds"]');
+    assert.equal(d.floorShown, 'finds', 'a list of the Prompts tab');
+    const page = host.querySelector('[data-fab-floor-list="finds"]');
     const rows = [...page.querySelectorAll('[data-fab-find]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'newest first, a blank find dropped');
     const first = rows[0];
@@ -158,7 +158,7 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     assert.match(live.querySelector('[data-fab-find-asked]').textContent.replace(/\s+/g, ' ').trim(), /^asked in 🔎 Search$/, "a standing seat's emoji and name");
     const sessionHit = back.querySelector('[data-fab-find-hit][data-kind="session"]');
     assert.equal(sessionHit.textContent.replace(/\s+/g, ' ').trim(), '⛺ Acronym session', 'and so does a session found, by its title');
-    assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
+    assert.equal(host.querySelectorAll('[data-fab-floor-list="finds"] [title]').length, 0, 'no native title on the page');
 
     const states = [...back.querySelectorAll('[data-fab-find-hit]')].map(h => h.dataset.kind + ':' + (h.querySelector('[data-fab-find-state]')?.textContent || ''));
     assert.deepEqual(states, ['session:', 'pr:merged', 'pr:open', 'branch:', 'inquiry:closed'], 'a pull request and an inquiry show their state on the row');
@@ -278,7 +278,7 @@ test('a find an address names is listed, rung and its panel-tip pinned, though o
     d.findTipToggle = (f) => { pinned.push(f.id); };
     d.floorAddress({ tab: 'finds', find: 'f-old' });
     await tick(3); await new Promise(r => setTimeout(r, 30)); await tick(2);
-    const rows = [...host.querySelectorAll('[data-fab-floor-page="finds"] [data-fab-find]')];
+    const rows = [...host.querySelectorAll('[data-fab-floor-list="finds"] [data-fab-find]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'the named find joins the newest one');
     assert.equal(tab(host).floorFindAt, 'f-old');
     assert.deepEqual(pinned, ['f-old']);

@@ -44,6 +44,7 @@ const data = Alpine.$data(doc.getElementById('v'));
 let plan = 'hold';
 let release = null;
 let started = 0;
+const seen = [];
 
 R.modules.unshift({
   id: 'probe', label: 'Probe', icon: 'ph-bug',
@@ -52,6 +53,7 @@ R.modules.unshift({
   render: () => '<div data-probe="root"></div>',
   after: async (f, ctx) => {
     started++;
+    seen.push(ctx);
     if (plan === 'throw') throw new Error('the bytes did not open');
     if (plan === 'hold') await new Promise(r => { release = r; });
     ctx.root.__probe = { name: f.name };
@@ -117,6 +119,23 @@ test('a module that gives up does not reject show()', async () => {
   const said = problems.slice(before).map(p => p.join(' ')).join('\n');
   assert.match(said, /probe module failed to mount/,
     'the failure was swallowed without a word');
+});
+
+test('a mount a later show() overtook is told it no longer holds the viewer', async () => {
+  // `alive` is what a module asks before it draws, after each wait of its own.
+  plan = 'hold';
+  release = null;
+  seen.length = 0;
+  const slow = data.show('slow.probe', 'x', { local: true });
+  await tick(6);
+  const free = release;
+  assert.equal(seen[0].alive(), true, 'the mount under way holds it');
+  plan = 'quick';
+  await data.show('quick.probe', 'x', { local: true });
+  assert.equal(seen[1].alive(), true);
+  assert.equal(seen[0].alive(), false, 'the earlier mount would draw over the file now shown');
+  free();
+  await slow;
 });
 
 // ── the workbook's first sheet ───────────────────────────────────────────────

@@ -77,10 +77,10 @@ function edges(src) {
 }
 
 // Seeds: the loader's own boot (gh-boot.js reads its BOOT manifest and the FAB
-// block), the three kits the whole-library boot puts ahead of the components
+// block), the six kits the whole-library boot puts ahead of the components
 // because a component reads them at init, and the page itself.
 const pageSrc = sourceText(path.join(repoRoot, PAGE));
-const seeds = ['gh-boot.js', 'alpine-bundle.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js'];
+const seeds = ['gh-boot.js', 'alpine-bundle.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js'];
 const reached = new Set();
 const unknownNames = new Set();
 const queue = [...seeds];
@@ -120,7 +120,7 @@ const cache = {};
 for (const rel of files) cache['lib/' + rel] = sourceText(path.join(libDir, rel));
 
 // Same boot order as the whole-library pre-build, over the reached set.
-const extraBoot = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', ...components, 'alpine-bundle.js']
+const extraBoot = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js']
   .filter(p => reached.has(p));
 
 const header = `// dist/app.js — the Web Tools app's pre-build: the part of lib/ the app can

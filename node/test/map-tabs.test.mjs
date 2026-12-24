@@ -28,8 +28,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { mapSource } from './map-source.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
+const src = mapSource();
 const shell = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const ROWS = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'map-tabs.csv'), 'utf8'));
 

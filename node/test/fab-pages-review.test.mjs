@@ -73,9 +73,19 @@ test('a New page row, one per pull request, is marked reviewed in the store, cou
     await tick(4);
     assert.equal(d.pagesUnreviewed.length, 2, 'the later push counts again');
 
+    // A write that fails leaves both rows unreviewed and says why.
+    const kept = d._newsStore;
+    d._newsStore = { kind: 'shared', add: async () => { throw new Error('offline'); } };
     await d.pagesReview(d.pagesUnreviewed);
+    assert.equal(d.pagesUnreviewed.length, 2, 'a mark that was not saved does not show as saved');
+    assert.match(d.newsError, /offline/);
+    d._newsStore = kept;
     await tick(2);
-    assert.equal(d.pagesUnreviewed.length, 0);
+
+    // Mark all reviewed, by its button, marks every row it counts.
+    line.querySelector('[data-fab-pages-review-all]').click();
+    await until(() => !d.newsBusy && d.pagesUnreviewed.length === 0, 'every row reviewed by one press');
+    await tick(2);
     assert.match(host.querySelector('[data-fab-pages-review]').textContent, /All reviewed/);
 
     // One pull request that changes two pages is one row with two pills. A

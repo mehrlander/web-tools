@@ -35,8 +35,15 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py matters [--all] [--json] [--store D]
     doc-hold.py list [--repo R] [--path P] [--session S] [--all] [--json] [--store D]
     doc-hold.py decisions <id> [--store D]
-    doc-hold.py apply <id> [--repo-dir DIR] [--matter M] [--all-edits] [--store D]
-    doc-hold.py close <id> <decision> [note] [--store D]
+    doc-hold.py apply <id> [--repo-dir DIR] [--matter M] [--owner-words TEXT --said WHERE_WHEN] [--store D]
+      (acts on the owner's decision in the Docs view, a decision under a
+      grant, or every edit on the owner's quoted words; refuses otherwise)
+    doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]
+    doc-hold.py grant --to AGENT --ids ID[,ID] --words TEXT --said WHERE_WHEN
+                      [--allow released,discarded] [--hours N] [--store D]
+    doc-hold.py grant show <grant-id> [--store D]
+    doc-hold.py grant revoke <grant-id> --by AGENT [--store D]
+    doc-hold.py decide <id> released|discarded --grant G --by AGENT [--note TEXT] [--store D]
     doc-hold.py closure <id_or_draft> <matter> [--json] [--store D]
     doc-hold.py patch <id> [--store D]
     doc-hold.py stats <id_or_draft> [--doc FILE] [--json] [--store D]
@@ -50,12 +57,14 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" ... [--store D]
     doc-hold.py matter frame --json FILE [--store D]
 """
+import datetime
 import importlib.util
 import io
 import json
 import os
 import posixpath
 import re
+import secrets
 import subprocess
 import sys
 import tarfile
@@ -70,6 +79,9 @@ STATUSES = {"held", "released", "closed"}
 RELEASED_DECISIONS = {"released", "applied", "approved"}
 ALLOWED_STATUS = {"held"}
 APP_DOCS = "https://mehrlander.github.io/web-tools/app/?view=docs&item="
+GRANT_SCHEMA = "doc-hold-grant/1"
+GRANT_ACTIONS = ("released", "discarded")
+GRANT_HOURS = 48
 
 
 def _load_uc():
@@ -129,6 +141,33 @@ def same_target(rel, releases, rid):
         if (o.get("id") or oid) != rid and o.get("status") == "held" and ot and (ot[0], ot[2]) == want:
             out.append(o.get("id") or oid)
     return out
+
+
+def touching(r, o):
+    """The edits of hold `r` that touch text hold `o` also edits, as pairs of
+    edit numbers (r's, o's); [(0, 0)] where either is a new document. Two
+    edits touch when they share a line, or one's line lies inside the
+    other's: each would then stop finding its text once the other lands. A
+    line with no letter or digit (a rule, a fence) is no evidence. A list
+    entry's edit is its entry."""
+    if r.get("new") or o.get("new"):
+        return [(0, 0)]
+    whole = lambda h: str(h.get("file") or "").partition("#")[2]
+
+    def lines(h, e):
+        f = e.get("from")
+        if not isinstance(f, str):
+            return {("item", e.get("item") or whole(h))}
+        return {" ".join(x.split()) for x in f.splitlines() if re.search(r"\w", x)}
+
+    def meet(a, b):
+        if a & b:
+            return True
+        return any(isinstance(x, str) and isinstance(y, str) and min(len(x), len(y)) >= 12 and (x in y or y in x)
+                   for x in a for y in b)
+    A = [lines(r, e) for e in r.get("edits") or []]
+    B = [lines(o, e) for e in o.get("edits") or []]
+    return [(i, j) for i, a in enumerate(A, 1) for j, b in enumerate(B, 1) if meet(a, b)]
 
 
 def repo_info(file_path):
@@ -458,6 +497,16 @@ class HoldStore:
         """{repo path: text} for matters to write, beside a hold in write_many."""
         return {f"{self.matters_path}/{m['id']}.json": json.dumps(m, indent=2, ensure_ascii=False) + "\n" for m in ms}
 
+    def grant_at(self, gid):
+        return f"{self.path}/grants/{gid}.json"
+
+    def grant(self, gid):
+        """A grant by id, or None."""
+        if not re.fullmatch(r"g-\d{6}-[0-9a-f]{6}", str(gid or "")):
+            return None
+        r = git(self.repo, "show", f"origin/main:{self.grant_at(gid)}", check=False)
+        return json.loads(r.stdout) if r.returncode == 0 else None
+
     def write(self, path, text, msg, attempts=5):
         return self.write_many({path: text}, msg, attempts)[0]
 
@@ -483,6 +532,56 @@ class HoldStore:
 
 
 ReleaseStore = HoldStore  # the old name, for callers that load the script by it
+
+
+def quote_safe(text):
+    """Words for a trailer's quotation: one line, no double quotes."""
+    return " ".join(str(text or "").replace('"', "'").split())
+
+
+def grant_problem(g, rid, by, decision, at):
+    """Why grant `g` does not cover `by` deciding `decision` on `rid` at `at`,
+    or None when it does."""
+    if not isinstance(g, dict) or g.get("schema") != GRANT_SCHEMA:
+        return "no such grant"
+    if rid not in (g.get("holds") or []):
+        return f"grant {g.get('id')} does not list {rid}"
+    if by != g.get("to"):
+        return f"grant {g.get('id')} is to {g.get('to')}, not {by}"
+    if decision not in (g.get("allow") or []):
+        return f"grant {g.get('id')} allows {', '.join(g.get('allow') or [])}, not {decision}"
+    if g.get("revoked"):
+        return f"grant {g.get('id')} was revoked"
+    if str(at) > str(g.get("expires") or ""):
+        return f"grant {g.get('id')} expired at {g.get('expires')}"
+    return None
+
+
+def authorization(store, rid):
+    """What `apply` acts on, read from the last decision line back: a line the
+    owner wrote in the Docs view (an `answer` and no `decision`; its `by` is
+    the owner's GitHub login), or one a delegate wrote under a grant that covers it. Returns the per-edit
+    decisions (None: every edit) and the words for the commit trailer; exits
+    when neither exists."""
+    for row in reversed(store.decisions(rid)):
+        if not isinstance(row, dict):
+            continue
+        if row.get("grant"):
+            g = store.grant(row["grant"])
+            bad = grant_problem(g, rid, row.get("by"), row.get("decision"), row.get("at"))
+            if bad:
+                sys.exit(f"doc-hold: the latest grant decision on {rid} does not stand: {bad}")
+            if row["decision"] != "released":
+                sys.exit(f"doc-hold: {rid} was {row['decision']} under grant {g['id']}; "
+                         f"close it with: doc-hold.py close {rid} {row['decision']}")
+            return None, (f"'{quote_safe(g.get('words'))}' ({quote_safe(g.get('said'))}); "
+                          f"grant {g['id']}, released by {row.get('by')} {row.get('at')}")
+        if row.get("answer") and "decision" not in row:
+            return row.get("decisions") or None, (f"approved {rid} in the Docs view {row.get('at')}"
+                                                  + (f": {quote_safe(row['note'])}" if row.get("note") else ""))
+    sys.exit(f"doc-hold: {rid} has no decision to apply. The owner decides it in the Docs view ({APP_DOCS}{rid}), "
+             "or a delegate decides it under a grant (doc-hold.py decide). When the owner approved it in chat, quote "
+             "them: apply ID --owner-words TEXT --said WHERE_WHEN")
 
 
 def spans_in_text(text, needle):
@@ -955,9 +1054,17 @@ def cmd_hold(argv, store_dir):
         closing[store.at(old_id)] = json.dumps(old_obj, indent=2, ensure_ascii=False) + "\n"
 
     held = [i for i in same_target(r, existing, rid) if i not in replaces]
-    if held:
+    # Several holds may stand on one document while their edits touch
+    # different text (owner, 2026-12-23, inquiry matters-gz4meg).
+    clash = {i: p for i in held if (p := touching(r, json.loads(existing[i])))}
+    if clash:
         t = target_key(r)
-        sys.exit(f"doc-hold: {', '.join(held)} already holds {t[0]}:{t[2]}; pass --replaces {','.join(held)}")
+        what = lambda p: ("" if p == [(0, 0)] else " (edit " + "; edit ".join(f"{a} here, {b} there" for a, b in p) + ")")
+        sys.exit(f"doc-hold: {', '.join(i + what(p) for i, p in clash.items())} already holds {t[0]}:{t[2]} text this "
+                 f"one edits; pass --replaces {','.join(clash)}, carrying its other edits, or leave that text alone")
+    if held:
+        print(f"note: also held on {target_key(r)[2]}, on other text: {', '.join(held)}. Check that the wording agrees",
+              file=sys.stderr)
 
     links, adds = private_link_change(r)
     if links > 0:
@@ -1050,8 +1157,8 @@ def cmd_decisions(argv, store_dir):
         print("\n".join(noted))
 
 
-def print_trailers(r, rid, path):
-    print(f'Commit trailer: Doc-change-approved: "approved release {rid}" -> {path}')
+def print_trailers(r, words, path):
+    print(f'Commit trailer: Doc-change-approved: "{words}" -> {path}')
     if about_trailer(r):
         print("Commit trailer: " + about_trailer(r).strip())
 
@@ -1059,16 +1166,23 @@ def print_trailers(r, rid, path):
 def cmd_apply(argv, store_dir):
     argv, repo_dir = UC.flag(argv, "--repo-dir")
     argv, matter_id = UC.flag(argv, "--matter")
-    all_edits = "--all-edits" in argv
-    argv = [a for a in argv if a != "--all-edits"]
+    argv, owner_words = UC.flag(argv, "--owner-words")
+    argv, said = UC.flag(argv, "--said")
+    argv = [a for a in argv if a != "--all-edits"]  # what --owner-words means
     if len(argv) < 3:
-        sys.exit("doc-hold: apply ID [--repo-dir DIR] [--matter M] [--all-edits]")
+        sys.exit("doc-hold: apply ID [--repo-dir DIR] [--matter M] [--owner-words TEXT --said WHERE_WHEN]")
+    if owner_words is not None and not (owner_words.strip() and (said or "").strip()):
+        sys.exit("doc-hold: --owner-words quotes the owner approving this hold, and --said names where and when")
     rid = argv[2]
     store = HoldStore(store_dir)
     r = store.release(rid)
     t = target_key(r)
     if not t:
         sys.exit(f"doc-hold: release {rid} has invalid file {r.get('file')!r}")
+    if owner_words is not None:
+        decs, words = None, f"{quote_safe(owner_words)} ({quote_safe(said)})"
+    else:
+        decs, words = authorization(store, rid)
     root = Path(repo_dir or os.getcwd()).resolve()
     dest = root / t[2]
     if r.get("new"):
@@ -1078,7 +1192,7 @@ def cmd_apply(argv, store_dir):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(content, encoding="utf-8", newline="\n")
         print(f"Applied new document {t[2]} from {rid}.")
-        print_trailers(r, rid, t[2])
+        print_trailers(r, words, t[2])
         return
     if not dest.is_file():
         sys.exit(f"doc-hold: target file does not exist: {dest}")
@@ -1088,11 +1202,18 @@ def cmd_apply(argv, store_dir):
         # closure() returns the edits a matter needs as {call, edit, ...}; this
         # release's own are those with call None (another release's carry its id).
         keep_idx = [x["edit"] - 1 for x in res["edits"] if x["call"] is None]
-    decs = None
-    if not all_edits:
-        rows = store.decisions(rid)
-        if rows:
-            decs = rows[-1].get("decisions") or []
+    # Only what was decided lands: an edit the owner left open, or that the
+    # decision does not list, stays held.
+    if decs:
+        said_yes = {d.get("edit") for d in decs if isinstance(d, dict) and d.get("decision") in ("confirmed", "amended", "applied")}
+        said_no = {d.get("edit") for d in decs if isinstance(d, dict) and d.get("decision") == "discarded"}
+        n = len(r.get("edits") or [])
+        waiting = [k for k in range(1, n + 1) if k not in said_yes | said_no and (keep_idx is None or k - 1 in keep_idx)]
+        if waiting:
+            print(f"note: edit(s) {', '.join(map(str, waiting))} undecided and not applied", file=sys.stderr)
+            keep_idx = [k for k in (keep_idx if keep_idx is not None else range(n)) if k + 1 not in waiting]
+            if not keep_idx:
+                sys.exit(f"doc-hold: {rid} has no decided edit to apply")
     cur = dest.read_text(encoding="utf-8")
     if UC.is_list(r):
         doc = json.loads(cur)
@@ -1117,7 +1238,7 @@ def cmd_apply(argv, store_dir):
                     hit[k] = vals[k]
         dest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         print(f"Applied {len(sets)} list entry edit(s) to {t[2]} from {rid}.")
-        print_trailers(r, rid, t[2])
+        print_trailers(r, words, t[2])
         return
     nxt, applied, skipped, err = apply_edits_to_text(cur, r.get("edits") or [], decs, keep_idx)
     if err:
@@ -1128,12 +1249,13 @@ def cmd_apply(argv, store_dir):
         links = len(private_links(nxt)) - len(private_links(cur))
         if links:
             print(f"warning: {t[2]} {link_note(links)}", file=sys.stderr)
-    print_trailers(r, rid, t[2])
+    print_trailers(r, words, t[2])
 
 
 def cmd_close(argv, store_dir):
+    argv, by = UC.flag(argv, "--by")
     if len(argv) < 4:
-        sys.exit("doc-hold: close ID DECISION [NOTE]")
+        sys.exit("doc-hold: close ID DECISION [NOTE] [--by AGENT]")
     rid, decision = argv[2], argv[3]
     note = argv[4] if len(argv) > 4 else ""
     store = HoldStore(store_dir)
@@ -1144,7 +1266,8 @@ def cmd_close(argv, store_dir):
     log = store.at(rid, ".decisions.jsonl")
     got = git(store.repo, "show", f"origin/main:{log}", check=False)
     existing = got.stdout.decode("utf-8") if got.returncode == 0 else ""
-    entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", "")}
+    entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", ""),
+             **({"by": by} if by else {})}
     next_log = existing + ("" if not existing or existing.endswith("\n") else "\n") + json.dumps(entry, ensure_ascii=False) + "\n"
     # Each matter covering the hold settles: released or dropped once no hold
     # it covers is held.
@@ -1163,6 +1286,80 @@ def cmd_close(argv, store_dir):
     print(written[0])
     for m in settled:
         print(f"Matter: {m['id']} is now {m['status']}")
+
+
+def cmd_grant(argv, store_dir):
+    """Record the owner's grant letting one delegate release or discard listed
+    holds until it expires; `show` prints one, `revoke` ends one."""
+    now = lambda: datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    text = lambda g: json.dumps(g, indent=2, ensure_ascii=False) + "\n"
+    if len(argv) > 2 and argv[2] in ("show", "revoke"):
+        argv, by = UC.flag(argv, "--by")
+        if len(argv) < 4 or (argv[2] == "revoke" and not by):
+            sys.exit("doc-hold: grant show <grant-id> | grant revoke <grant-id> --by AGENT")
+        store = HoldStore(store_dir)
+        g = store.grant(argv[3])
+        if g is None:
+            sys.exit(f"doc-hold: no grant {argv[3]} on main")
+        if argv[2] == "show":
+            sys.stdout.write(text(g))
+            return
+        g["revoked"] = {"by": by, "at": now().isoformat()}
+        print(store.write(store.grant_at(g["id"]), text(g), f"doc hold grant {g['id']}: revoked by {by}"))
+        print(f"Grant {g['id']} revoked; apply refuses decisions made under it.")
+        return
+    argv, to = UC.flag(argv, "--to")
+    argv, ids = UC.flag(argv, "--ids")
+    argv, words = UC.flag(argv, "--words")
+    argv, said = UC.flag(argv, "--said")
+    argv, allow = UC.flag(argv, "--allow")
+    argv, hours = UC.flag(argv, "--hours")
+    if not (to and ids and (words or "").strip() and (said or "").strip()):
+        sys.exit("doc-hold: grant --to AGENT --ids ID[,ID] --words TEXT --said WHERE_WHEN "
+                 "[--allow released,discarded] [--hours N]")
+    acts = [a.strip() for a in (allow or ",".join(GRANT_ACTIONS)).split(",") if a.strip()]
+    if not acts or set(acts) - set(GRANT_ACTIONS):
+        sys.exit(f"doc-hold: --allow takes {', '.join(GRANT_ACTIONS)}")
+    try:
+        span = float(hours) if hours else GRANT_HOURS
+    except ValueError:
+        sys.exit("doc-hold: --hours takes a number")
+    store = HoldStore(store_dir)
+    rids = list(dict.fromkeys(i.strip() for i in ids.split(",") if i.strip()))
+    for rid in rids:
+        if store.release(rid).get("status") != "held":
+            sys.exit(f"doc-hold: {rid} is not held; a grant lists held ones only")
+    t = now()
+    g = {"schema": GRANT_SCHEMA, "id": f"g-{t:%y%m%d}-{secrets.token_hex(3)}", "to": to, "holds": rids, "allow": acts,
+         "words": words.strip(), "said": said.strip(),
+         "granted": t.isoformat(), "expires": (t + datetime.timedelta(hours=span)).isoformat()}
+    print(store.write(store.grant_at(g["id"]), text(g), f"doc hold grant {g['id']}: {len(rids)} hold(s) to {to}"))
+    print(f"Grant {g['id']}: {to} may {' or '.join(acts)} {len(rids)} hold(s) until {g['expires']}.")
+
+
+def cmd_decide(argv, store_dir):
+    """A delegate's decision on one hold under a grant, written to the hold's
+    decisions log for `apply` to act on."""
+    argv, gid = UC.flag(argv, "--grant")
+    argv, by = UC.flag(argv, "--by")
+    argv, note = UC.flag(argv, "--note")
+    if len(argv) < 4 or not gid or not by:
+        sys.exit("doc-hold: decide ID released|discarded --grant G --by AGENT [--note TEXT]")
+    rid, decision, note = argv[2], argv[3], (note or "").strip()
+    store = HoldStore(store_dir)
+    r = store.release(rid)
+    if r.get("status") != "held":
+        sys.exit(f"doc-hold: {rid} is {r.get('status')}, not held")
+    at = UC.stamp()
+    bad = grant_problem(store.grant(gid), rid, by, decision, at)
+    if bad:
+        sys.exit(f"doc-hold: {bad}")
+    if decision == "discarded" and not note:
+        sys.exit("doc-hold: a discard under a grant needs --note, the reason")
+    rows = store.decisions(rid) + [{"answer": f"{decision} under grant {gid}", "decision": decision, "by": by,
+                                    "grant": gid, "note": note, "at": at, "file": r.get("file", "")}]
+    print(store.write(store.at(rid, ".decisions.jsonl"), "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows),
+                      f"doc hold {rid}: {decision} by {by} under grant {gid}"))
 
 
 def release_status(store):
@@ -1234,11 +1431,19 @@ def cmd_patch(argv, store_dir):
     sys.stdout.write(last["patch"] if last["patch"].endswith("\n") else last["patch"] + "\n")
 
 
+def side_text(v):
+    """One side of an edit as text: an edit to a list entry holds
+    {text, note} where a document's edit holds a string."""
+    if isinstance(v, dict):
+        return "\n".join(str(v[k]) for k in ("text", "note") if v.get(k))
+    return str(v or "")
+
+
 def word_counts(old, new):
     """Words removed and added between two texts. A word is a run of
     non-space characters; a replaced word counts once on each side."""
     import difflib
-    a, b = str(old or "").split(), str(new or "").split()
+    a, b = side_text(old).split(), side_text(new).split()
     removed = added = 0
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if op in ("delete", "replace"):
@@ -1264,7 +1469,7 @@ def release_stats(r, doc_text=None):
     for k, e in enumerate(r.get("edits") or [], 1):
         rem, add = word_counts(e.get("from"), e.get("to"))
         rows.append({"edit": k, "matters": covers.get(k, []), "removed": rem, "added": add, "net": add - rem,
-                     "from": e.get("from") or "", "to": e.get("to") or ""})
+                     "from": side_text(e.get("from")), "to": side_text(e.get("to"))})
     out = {"id": r.get("id"), "file": r.get("file"), "edits": rows,
            "removed": sum(x["removed"] for x in rows), "added": sum(x["added"] for x in rows)}
     out["net"] = out["added"] - out["removed"]
@@ -1717,7 +1922,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "grant", "decide", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -1726,6 +1931,10 @@ def main(argv):
         return cmd_review(argv, store_dir)
     if cmd == "pull":
         return cmd_pull(argv, store_dir)
+    if cmd == "grant":
+        return cmd_grant(argv, store_dir)
+    if cmd == "decide":
+        return cmd_decide(argv, store_dir)
     if cmd == "why":
         return cmd_why(argv, store_dir)
     if cmd == "hold":

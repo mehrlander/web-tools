@@ -29,7 +29,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const MANIFEST = {
   shell: 'app/index.html',
@@ -175,10 +176,10 @@ const Alpine = await startAlpine(window, [
   'lib/kits/route-activity.js',
   'lib/kits/route-join.js',
   'lib/alpineComponents/estate.js',
-  'lib/alpineComponents/map.js',
+  ...MAP_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const view = Alpine.$data(window.document.getElementById('mp'));
+const view = await mapScope(window.document.getElementById('mp'), Alpine, tick);
 
 // Values cross the jsdom realm boundary, so deepEqual would fail on prototype
 // identity alone (every other estate suite does the same).

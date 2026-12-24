@@ -12,7 +12,8 @@
 // EDGES are the two the app's pre-build walks (node/build/build-app.mjs):
 //   loads   a string literal naming a lib file (gh.load, _selfLoad, a BOOT
 //           manifest's path:), which is also what docs/kits.csv's used_by counts
-//   mounts  an x-data="name(" naming a component by its Alpine.data('name')
+//   mounts  an x-data="name(" naming a component by its Alpine.data('name'),
+//           or a row of a parts table naming it as `data`
 // Comment-only lines are dropped first, so a doc example is not an edge. A path
 // computed at runtime is invisible here, as it is to both builds.
 //
@@ -101,6 +102,8 @@ const code = src => src.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('
 const PATH_RE = /['"`]((?:kits|alpineComponents|ops)\/[\w.-]+\.js|gh-[\w-]+\.js|[\w-]+-bundle\.js|build\.js|entry\.js)['"`]/g;
 const DATA_RE = /['"`]((?:docs|data|state|lists|environment|inquiries|programs|sessions|user-calls|progress|skills|research)\/[\w./-]+\.(?:csv|json|jsonl|md))['"`]/g;
 const XDATA_RE = /x-data(?:=|['"]\s*,\s*)[`'"]\s*([A-Za-z_$][\w$]*)/g;
+// A row of a parts table (map.js MAP_PARTS, fab.js FLOOR_PARTS), whose x-data is filled in from it.
+const PART_RE = /file: 'alpineComponents\/[\w-]+\.js', data: '([A-Za-z_$][\w$]*)'/g;
 
 const src = new Map(files.map(f => [f, text(f)]));
 // How a page boots: the import its code makes.
@@ -112,7 +115,7 @@ for (const f of files) {
   reads.set(f, [...new Set([...c.matchAll(DATA_RE)].map(m => m[1]))].sort());
   const add = (to, kind) => { const k = to + '|' + kind; if (to !== f && !seen.has(k)) { seen.add(k); edges.push({ from: f, to, kind }); } };
   for (const m of c.matchAll(PATH_RE)) if (libSet.has(m[1])) add('lib/' + m[1], 'loads');
-  for (const m of c.matchAll(XDATA_RE)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
+  for (const re of [XDATA_RE, PART_RE]) for (const m of c.matchAll(re)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
   if (f.startsWith('pages/') && bootOf(f) === 'loader') add('lib/entry.js', 'imports');
 }
 edges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind));
@@ -191,8 +194,15 @@ for (const s of scripts) src.set(s.path, text(s.path));
 // TESTS that reach a file: the node/test files that name it by file name, as
 // docs/kits.csv's `tested` column reads it, counted.
 const testFiles = walk('node/test').filter(f => /\.test\.mjs$/.test(f));
-const testSrc = testFiles.map(f => text(f));
-const testsOf = f => { const b = path.basename(f); return testSrc.filter(t => t.includes(b)).length; };
+// Searching every test's whole text for every file was half this script's time.
+// A name made of NAME_RUN's characters can only sit inside one run of them, so
+// a name with a dot is looked for among each test's distinct dotted runs.
+const NAME_RUN = /[\w.-]+/g;
+const testSrc = testFiles.map(f => { const t = text(f); return { text: t, dotted: [...new Set(t.match(NAME_RUN))].filter(r => r.includes('.')).join('\n') }; });
+const testsOf = f => {
+  const b = path.basename(f), part = b.includes('.') && b.match(NAME_RUN)?.[0] === b ? 'dotted' : 'text';
+  return testSrc.filter(t => t[part].includes(b)).length;
+};
 
 const isPage = f => f.startsWith('pages/');
 const onMap = new Set([...files, ...scripts.map(s => s.path)]);
@@ -226,6 +236,9 @@ events.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) |
 const BUILDS = [['app', 'dist/app.js'], ['lib', 'dist/web-tools.js']];
 const gz = b => gzipSync(b).length;
 const contrib = new Map(), bundles = [];
+// The library's build repeats nearly every line of the app's, so a line's
+// gzipped size is kept for the second build.
+const lineGz = new Map();
 for (const [key, out] of BUILDS) {
   if (!existsSync(path.join(repoRoot, out))) continue;
   const whole = readFileSync(path.join(repoRoot, out));
@@ -235,7 +248,8 @@ for (const [key, out] of BUILDS) {
     if (!m) continue;
     const f = JSON.parse(m[1]), b = Buffer.from(line + '\n');
     if (!contrib.has(f)) contrib.set(f, {});
-    contrib.get(f)[key] = { raw: b.length, gz: gz(b) };
+    if (!lineGz.has(line)) lineGz.set(line, gz(b));
+    contrib.get(f)[key] = { raw: b.length, gz: lineGz.get(line) };
     n++; cached += b.length;
   }
   bundles.push({ key, path: out, raw: whole.length, gz: gz(whole), files: n, cached, label: key === 'app' ? 'The app\'s pre-build' : 'The whole library\'s pre-build' });
