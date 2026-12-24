@@ -98,7 +98,7 @@ test('a document an address selects opens its repo\'s documents and is drawn', a
   selected = 'doc:mehrlander/home:notes/n249.md';
   data.reveal();
   await tick();
-  assert.equal(data.picks.repo, 'mehrlander/home');
+  assert.equal(data.picks.repo, '', 'no pick hid it, so none is set');
   assert.equal(data.picks.author, '', 'a conflicting contributor pick cannot hide the addressed document');
   assert.ok(data.visible.some((r) => r.id === selected), 'the selected row is drawn past the page');
 });

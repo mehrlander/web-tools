@@ -1083,16 +1083,16 @@
    "layer": "component",
    "family": "alpineComponents/docs-held",
    "lines": 1900,
-   "bytes": 132609,
+   "bytes": 132624,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 121036,
-     "gz": 36590
+     "raw": 121053,
+     "gz": 36595
     },
     "lib": {
-     "raw": 121036,
-     "gz": 36590
+     "raw": 121053,
+     "gz": 36595
     }
    },
    "reads": [
@@ -1405,17 +1405,17 @@
    "path": "lib/alpineComponents/held-doc.js",
    "layer": "component",
    "family": "alpineComponents/held-doc",
-   "lines": 252,
-   "bytes": 16403,
+   "lines": 251,
+   "bytes": 16336,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 16866,
-     "gz": 5760
+     "raw": 16796,
+     "gz": 5743
     },
     "lib": {
-     "raw": 16866,
-     "gz": 5760
+     "raw": 16796,
+     "gz": 5743
     }
    }
   },
@@ -2931,16 +2931,16 @@
    "layer": "component",
    "family": "alpineComponents/waiting",
    "lines": 2260,
-   "bytes": 160421,
+   "bytes": 160419,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 161969,
-     "gz": 42488
+     "raw": 161965,
+     "gz": 42485
     },
     "lib": {
-     "raw": 161969,
-     "gz": 42488
+     "raw": 161965,
+     "gz": 42485
     }
    },
    "reads": [
