@@ -367,3 +367,58 @@ test('every record on disk draws each answer once and loses none', { skip: !dir 
     for (const q of rec.questions) assert.doesNotMatch(b.md(q.stem) + b.answersFor(q.n).map((a) => b.md(a.text)).join(''), /<script|href="javascript/i, f);
   }
 });
+
+// A list a position numbers for itself, as in matters-gz4meg on 2026-12-16 and
+// 2026-12-23, whose fifth item, "History", read as the answer to question 5.
+const OWNQS = '1. **Which edits carry a matter.** (A) Every edit; (B) some.\n2. **Kinds of matter.** (A) None. (B) A small set, such as correction.\n3. **Storage.** Fields or a file per matter?';
+const reads = (text) => { const [p] = withPositions(OWNQS, text).positions; return [p.parts.map((a) => [a.qs, a.text.split('\n')[0]]), p.general.length]; };
+
+test('a list a position numbers for itself answers no question, or the one its lead names', () => {
+  assert.deepEqual(reads(`- **Words standing session, 2026-12-23, on one held unit.** Counts below.
+  1. **One unit: yes.** One record should carry the title.
+  2. **Sizing.** Four documents change.
+  3. **History:** releases replaced.`), [[], 4], 'every item stays in the whole position');
+  const [p] = withPositions(OWNQS, `- **Words standing session, 2026-12-16, question 2** (its sections):
+  1. **The pairs:** its title.
+  2. **What landing needs:** the others.
+  3. **History:** releases replaced.`).positions;
+  assert.deepEqual(p.parts.map((a) => a.qs), [[2]]);
+  assert.match(p.parts[0].text, /History/, 'whole, under the question the lead names');
+});
+
+test('a numbered list answers the questions where it refers to them, skips, or says so', () => {
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.**
+  1. (B), as built.
+  2. **Kinds.** None yet.
+  3. Unchanged.`)[0].map((a) => a[0]), [[1], [2], [3]], 'an item that says nothing of its question goes with the rest');
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.** One to one.
+  1. **Sizing.** Yes.
+  2. **History.** No.`)[0].map((a) => a[0]), [[1], [2]]);
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.**
+  1. Yes.
+  3. No.`)[0].map((a) => a[0]), [[1], [3]], 'a list of one\'s own does not skip');
+  assert.deepEqual(reads(`- **Code standing session, 2026-12-15.**
+  1. **Sizing.** Yes.
+  2. **Questions 2 and 3:** one file.`), [[[[2, 3], 'one file.']], 1], 'an item that names its questions answers those');
+});
+
+test('each written form of a pick marks its option, in the chips and in Compare', () => {
+  const keys = ['A', 'B', 'C', 'D'];
+  for (const [text, want] of [
+    ['answered (A).', ['A']],
+    ['(A)', ['A']],
+    ['**(A), with a smaller phase 1.** Keep it.', ['A']],
+    ['A: the owner states or cuts.', ['A']],
+    ['**B:** a list.', ['B']],
+    ['5: (A). The resolver is a kit.', ['A']],
+    ['Answered by main as (B): it says pinned.', ['B']],
+    ['**Whether to declare one.** Declared, as (A).', ['A']],
+    ['Record (A) and (B), and leave (C) for later.', ['A', 'B']],
+    ['A combination: (A) each session; (B) a sweep.', []],
+    ['Not (B). Testing asks something else.', []],
+    ['E: no such option.', []],
+  ]) assert.deepEqual(R.picks(text, keys), want, text);
+  const b = briefOf(withPositions(QS, '- **Words standing session**, 2026-12-15: 1, answered (A). 2, B: the second.'));
+  assert.deepEqual([1, 2].map((n) => b.answersFor(n)[0].picks), [['A'], ['B']]);
+  assert.match(b.cellHtml(b.answersFor(1)), /bg-sky-600[^>]*>A</);
+});
