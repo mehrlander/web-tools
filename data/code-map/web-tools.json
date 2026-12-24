@@ -2128,17 +2128,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1359,
-   "bytes": 95945,
+   "lines": 1360,
+   "bytes": 96000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 98700,
-     "gz": 25468
+     "raw": 98756,
+     "gz": 25484
     },
     "lib": {
-     "raw": 98700,
-     "gz": 25468
+     "raw": 98756,
+     "gz": 25484
     }
    },
    "reads": [
@@ -5399,17 +5399,17 @@
    "path": "lib/kits/panel-tip.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 306,
-   "bytes": 17548,
+   "lines": 317,
+   "bytes": 18045,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 17903,
-     "gz": 6408
+     "raw": 18411,
+     "gz": 6555
     },
     "lib": {
-     "raw": 17903,
-     "gz": 6408
+     "raw": 18411,
+     "gz": 6555
     }
    }
   },
