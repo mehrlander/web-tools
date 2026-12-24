@@ -10932,7 +10932,7 @@ function app(){ searchViewRedirect(); return {
     if (this._floorPending || framedWindow()) return;
     const fab = this._fabData();
     if (!fab) return;
-    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
+    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.floorShown || fab.bottom : '';
     const matter = tab === 'matters' ? fab.floorMatter || '' : '';
     const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(matter ? { matter } : {}), ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
     const was = this.floorSpec;
