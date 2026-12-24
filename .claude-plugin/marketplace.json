@@ -108,7 +108,8 @@
         "./agents/petrarch.md",
         "./agents/bach.md",
         "./agents/scheherazade.md",
-        "./agents/feynman.md"
+        "./agents/feynman.md",
+        "./agents/sortal-critic.md"
       ],
       "keywords": [
         "conventions",
