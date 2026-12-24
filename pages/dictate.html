@@ -21,7 +21,7 @@
   text, a pad under your thumb, and somewhere for the words to go.
 
   IT IS A PHONE PAGE FIRST. Not responsive-so-it-also-works: the shell is the
-  viewport (h-dvh, no document scroll, so no pull-to-refresh and no rubber
+  viewport (the body is h-dvh, no document scroll, so no pull-to-refresh and no rubber
   band), the controls sit at the bottom where a thumb already is, the type runs
   large enough to read at arm's length while speaking, and the bottom row
   clears the home indicator. A desktop gets the same thing centred, which costs
@@ -4501,11 +4501,25 @@
 </script>
 </head>
 
-<body class="bg-base-200 text-base-content overscroll-none [--fab-bottom:calc(env(safe-area-inset-bottom)+8.5rem)]">
+<!-- ROOM FOR THE FAB (lib/alpineComponents/fab.js). Its footer stands over the
+     window's foot and pads the body by its height and the safe area, so the
+     body is h-dvh and the shell fills what the padding leaves. While it stands
+     the rows below add 6px in place of the safe area, clear of the footer's
+     touch targets, which reach 9px above it. The launcher rests above both key
+     rows: 8.5rem, and the footer's 1.875rem more while it stands, important
+     because the FAB then writes its own value on the launcher itself. With a
+     sheet or the menu open the launcher goes behind it, except in a
+     walkthrough, whose dock it stands in. -->
+<body class="h-dvh bg-base-200 text-base-content overscroll-none
+             [--dictate-foot:env(safe-area-inset-bottom)] has-[[data-fab-bottom][aria-hidden=false]]:[--dictate-foot:0.375rem]
+             [--fab-bottom:calc(env(safe-area-inset-bottom)+8.5rem)]
+             has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(env(safe-area-inset-bottom)+10.375rem)]!
+             [html:not([data-look-open])_&:has([data-dictate-front])_[data-fab-wrap]]:z-40!">
 
 <div x-data="dictate" x-cloak data-dictate-ui
      :data-dictate-pad="(padDrag || pinDrag) ? '' : null"
-     class="h-dvh w-full flex flex-col mx-auto bg-base-100 sm:border-x border-base-300">
+     :data-dictate-front="(sendOpen || autoOpen || menu) ? '' : null"
+     class="relative h-full w-full flex flex-col mx-auto bg-base-100 sm:border-x border-base-300">
 
   <!-- ── The status bar ──────────────────────────────────────────────────
        Three facts and a menu, because a capture surface has to answer "is it
@@ -5096,7 +5110,7 @@
        toast it already carried and the sheet made unreachable: no token here,
        use Copy or Share. The explanation arrives when it is asked for. -->
   <div class="shrink-0 flex items-stretch gap-1 px-1 pb-1 pt-1"
-       style="padding-bottom:calc(env(safe-area-inset-bottom) + 0.25rem)">
+       style="padding-bottom:calc(var(--dictate-foot) + 0.25rem)">
     <button @click="copy()" :disabled="blank"
             class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm"
             :class="lead('copy')" data-title-tip="Copy the words, to paste into a chat">
@@ -5205,7 +5219,7 @@
        AND THE ROW SAYS WHETHER IT SUBMITS. Claude Code prefills a composer and
        waits; ChatGPT is reported to send on arrival. That difference is the
        whole safety story of a one-tap control and cannot live in a doc. -->
-  <div x-show="sendOpen" x-cloak class="fixed inset-0 z-[90] flex items-end justify-center">
+  <div x-show="sendOpen" x-cloak class="absolute inset-0 z-[90] flex items-end justify-center">
     <div class="absolute inset-0 bg-black/40" @click="sendOpen = false"></div>
     <!-- THE HEIGHT IS ESTABLISHED, NOT DERIVED FROM THE SELECTION. Measured at
          390px before this was written: 389 for Share and ChatGPT, 433 for
@@ -5224,7 +5238,7 @@
          refusal, which is an error with something to say and not a selection,
          and it is what the scroll is for. -->
     <div class="relative w-full sm:max-w-md max-h-[85vh] overflow-y-auto bg-base-100 rounded-t-2xl border-t border-base-300 p-4 flex flex-col gap-3"
-         style="padding-bottom:calc(env(safe-area-inset-bottom) + 1.5rem)">
+         style="padding-bottom:calc(var(--dictate-foot) + 1.5rem)">
       <div class="flex items-center gap-2">
         <span class="font-medium">Send</span>
         <span class="font-mono text-xs opacity-40 truncate min-w-0" data-send-count x-text="sendCount"></span>
@@ -5353,10 +5367,10 @@
        behind a link out to GitHub, which is a place you cannot get back from
        with a note half spoken. Nothing explains itself: heard, meant, Add,
        and the rows underneath. -->
-  <div x-show="autoOpen" x-cloak class="fixed inset-0 z-[90] flex items-end justify-center">
+  <div x-show="autoOpen" x-cloak class="absolute inset-0 z-[90] flex items-end justify-center">
     <div class="absolute inset-0 bg-black/40" @click="autoOpen = false"></div>
-    <div class="relative w-full bg-base-100 rounded-t-2xl border-t border-base-300 p-4 flex flex-col gap-3"
-         style="padding-bottom:calc(env(safe-area-inset-bottom) + 1.5rem)">
+    <div class="relative w-full max-h-[85vh] overflow-y-auto bg-base-100 rounded-t-2xl border-t border-base-300 p-4 flex flex-col gap-3"
+         style="padding-bottom:calc(var(--dictate-foot) + 1.5rem)">
       <div class="flex items-center gap-2">
         <span class="font-medium">Autocorrect</span>
         <span class="font-mono text-xs opacity-40" x-text="corrections.length"></span>
