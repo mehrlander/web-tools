@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Inquiry</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧭</text></svg>">
-<!-- Typography rides along for the Record tab, which renders the record's
+<!-- Typography rides along for the Record panel, which renders the record's
      Markdown whole; without it Tailwind's preflight strips list markers. -->
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
@@ -28,8 +28,8 @@
                                       with no token
 
   Any of the three takes `q=<n>` (land on question n, marked) and
-  `pane=timeline|sessions|record` (the tab a phone opens on; at desktop width
-  the questions and the side column stand together). Picking a question or a
+  `pane=compare|timeline|sessions|record` (the panel it opens with; `compare` needs
+  the width for a table, and a phone shows the questions instead). Picking a question or a
   tab stamps them back into the address.
 
   The records are private, so #id= and #gh= read through the viewer's stored
@@ -142,7 +142,7 @@
         const q = new URLSearchParams(location.search);
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
         const pick = k => hash.get(k) || q.get(k);
-        const at = { q: parseInt(pick('q'), 10) || 0, pane: ['timeline', 'sessions', 'record'].includes(pick('pane')) ? pick('pane') : '' };
+        const at = { q: pick('q') || '', pane: ['compare', 'timeline', 'sessions', 'record'].includes(pick('pane')) ? pick('pane') : '' };
         const gz = pick('gz');
         if (gz) return { kind: 'gz', gz, at };
         const id = (pick('id') || '').trim().replace(/\.md$/, '');
@@ -198,8 +198,8 @@
       async go(){
         const v = (this.input || '').trim();
         if (!v) return;
-        const t = v.includes(':') ? { kind: 'path', spec: v, label: v, at: { q: 0, pane: '' } }
-          : { kind: 'id', id: v.replace(/\.md$/, ''), label: v, at: { q: 0, pane: '' } };
+        const t = v.includes(':') ? { kind: 'path', spec: v, label: v, at: { q: '', pane: '' } }
+          : { kind: 'id', id: v.replace(/\.md$/, ''), label: v, at: { q: '', pane: '' } };
         try { history.replaceState(null, '', '#' + (t.kind === 'id' ? 'id=' : 'gh=') + encodeURIComponent(v)); } catch {}
         await this.open(t);
       },
