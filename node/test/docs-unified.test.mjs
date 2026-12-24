@@ -1,8 +1,8 @@
-// alpineComponents/docs-held.js as the Docs view's one list (2026-12-06):
-// every document the index holds is a row, a held one drawn from its call
-// and the rest by name; Held is a filter picked by default while anything is
-// held; the list draws a page at a time; and a document an address selects
-// opens its repo's documents.
+// alpineComponents/docs-held.js as the Context view's Documents: every
+// document the index holds is a row, as main holds it; one with a held edit
+// carries a mark that opens it in Activity's Props (2026-12-24, when the held
+// edits left this list); the list draws a page at a time; and a document an
+// address selects opens its repo's documents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
@@ -20,9 +20,9 @@ const CSV = 'path,subject,words\ndocs/forms/README.md,"forms, the README",120\nd
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
 let selected = '';
-window.cfg = { activity: () => ({}), registry: () => 'me/store', selected: () => selected };
+window.cfg = { list: 'docs', activity: () => ({}), registry: () => 'me/store', selected: () => selected };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
-// The Docs view's held items are doc-release records (kits/doc-releases.js).
+// The held edits are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // A resolver fixture: these contributors come from indexed file evidence,
 // independently of the open call and its filing session.
@@ -49,31 +49,39 @@ const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 100 && (data.loading || !data.docRows.length); i++) await tick();
 
-test('every indexed document is a row, the hub\'s from docs/docs.csv, a held one once', () => {
+test('every indexed document is a row, the hub\'s from docs/docs.csv, a held one as main holds it', () => {
   const ids = data.rows.map((r) => r.id);
-  assert.ok(ids.includes('c1'), 'the held document is its call');
-  assert.ok(!ids.includes('doc:mehrlander/web-tools:docs/forms/README.md'), 'and not a second, unheld row');
+  assert.ok(!ids.includes('c1'), 'no row is drawn from a hold');
+  assert.ok(ids.includes('doc:mehrlander/web-tools:docs/forms/README.md'), 'the held document is a document');
   assert.ok(ids.includes('doc:mehrlander/web-tools:docs/APP.md'), 'the hub\'s registry, quoted commas and all');
   assert.ok(!ids.includes('doc:mehrlander/web-tools:docs/crawled-only.md'), 'the crawl does not speak for the hub');
   assert.ok(ids.includes('doc:mehrlander/home:README.md'));
   assert.equal(data.rows.find((r) => r.id === 'doc:mehrlander/web-tools:docs/APP.md').words, 1694);
+  assert.ok(data.rows.every((r) => !r.held));
 });
 
-test('Held is picked by default, so the list opens as Held did', async () => {
-  assert.equal(data.picks.held, 'held');
-  assert.deepEqual(Array.from(data.shown, (r) => r.id), ['c1']);
-  const held = Array.from(data.filterRows).find((f) => f.key === 'held');
-  assert.deepEqual(Array.from(held.options, (o) => o.label + ' ' + o.n), ['Held 1', 'Not held 252']);
+test('it opens by repo and folder, and offers no facet of the holding', () => {
+  assert.equal(data.group, 'repo,folder');
+  assert.deepEqual(Array.from(data.groupable), ['repo', 'program', 'author', 'folder', 'top']);
 });
 
-test('All shows every document a page at a time, unheld rows by name and word count', async () => {
-  data.setPick('held', '');
-  await tick();
+test('a document with a held edit carries a mark that opens it in Props', async () => {
+  const mark = (id) => el.querySelector('[data-docs-row="doc:mehrlander/web-tools:' + id + '"] [data-docs-held-mark]');
+  assert.notEqual(mark('docs/forms/README.md').style.display, 'none');
+  assert.equal(mark('docs/APP.md').style.display, 'none');
+  const opened = [];
+  window.__app = { goProps: (o) => opened.push(o.item) };
+  mark('docs/forms/README.md').click();
+  delete window.__app;
+  assert.deepEqual(opened, ['c1']);
+});
+
+test('the list draws a page at a time, rows by name and word count', async () => {
   assert.equal(data.shown.length, 253);
   assert.equal(data.visible.length, 200);
   assert.equal(data.more, 53);
   const row = el.querySelector('[data-docs-row="doc:mehrlander/web-tools:docs/APP.md"]');
-  assert.ok(row, 'an unheld row is drawn');
+  assert.ok(row, 'the row is drawn');
   assert.equal(row.dataset.held, 'no');
   const size = row.querySelector('[data-docs-size]');
   assert.equal(size.getAttribute('data-title-tip'), '1,694 words on main', 'the word count in the size bar\'s tip');
@@ -85,13 +93,11 @@ test('All shows every document a page at a time, unheld rows by name and word co
 });
 
 test('a document an address selects opens its repo\'s documents and is drawn', async () => {
-  data.setPick('held', 'held');
   data.setPick('author', 'codex');
   await tick();
   selected = 'doc:mehrlander/home:notes/n249.md';
   data.reveal();
   await tick();
-  assert.equal(data.picks.held, '');
   assert.equal(data.picks.repo, 'mehrlander/home');
   assert.equal(data.picks.author, '', 'a conflicting contributor pick cannot hide the addressed document');
   assert.ok(data.visible.some((r) => r.id === selected), 'the selected row is drawn past the page');
@@ -99,7 +105,7 @@ test('a document an address selects opens its repo\'s documents and is drawn', a
 
 test('Author is independent of holders, counts overlapping membership once, and combines with the other filters', async () => {
   selected = '';
-  data.setPick('held', ''); data.setPick('repo', ''); data.setPick('author', '');
+  data.setPick('repo', ''); data.setPick('author', '');
   await tick();
   const author = data.filterRows.find((f) => f.key === 'author');
   assert.equal(author.total, 253, 'All counts rows, not the 254 contributor memberships');
@@ -123,9 +129,8 @@ test('Author is independent of holders, counts overlapping membership once, and 
   const narrowed = data.filterRows.find((f) => f.key === 'author');
   assert.equal(narrowed.total, 251);
   assert.equal(narrowed.options.find((o) => o.value === 'gemini').n, 0, 'a picked value survives with zero matches');
-  data.setPick('repo', ''); data.setPick('author', ''); data.setPick('held', 'held');
-  assert.ok(data.filterRows.some((f) => f.key === 'author'), 'Author stays visible with one contributor value');
-  data.setPick('held', '');
+  data.setPick('repo', ''); data.setPick('author', '');
+  assert.ok(data.filterRows.some((f) => f.key === 'author'), 'Author stays visible with no contributor picked');
 });
 
 test('multi-contributor grouping repeats membership but the review strip visits every row only once', () => {
