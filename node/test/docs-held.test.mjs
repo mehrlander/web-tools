@@ -98,7 +98,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
     const forms = data.groups.find((g) => g.matter === 'forms-wording-aaaaaa');
     const text = data.matterReference(forms).split('\n');
     assert.equal(text[0], 'Forms wording');
-    assert.equal(text[1], 'https://mehrlander.github.io/web-tools/pages/matter.html#id=forms-wording-aaaaaa');
+    assert.equal(text[1], 'https://mehrlander.github.io/web-tools/app/?view=inquiries&floor=matters&floor.matter=forms-wording-aaaaaa');
     assert.deepEqual(text.slice(2).sort(), [
       '- mehrlander/web-tools:docs/forms/README.md · c1 · page#c1',
       '- mehrlander/web-tools:docs/forms/kinds.md (new document) · c2 · page#c2',

@@ -2799,15 +2799,18 @@ const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new',
 // (`&floor.file=`), SearchGroups.FLOOR_KEYS; `&floor.find=` names the find
 // the Finds page opens on. The Files page's key is `search`, which most
 // addresses name, and ?floor=files is its alias since Files and Search
-// became one page (2026-12-16).
+// became one page (2026-12-16). `&floor.matter=` names the matter the
+// Matters page shows over the view, by its matter/1 id (floor-matters.js,
+// the overlay); Close and Back take it out and leave the docket.
 const floorSpecOf = (q) => {
   if (q.get('view') === 'search' && window.SearchGroups) { q = new URLSearchParams(q); window.SearchGroups.fromSearchView(q); }
   const raw = (q.get('floor') || (q.get('view') === 'traffic' ? 'traffic' : '')).trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
   const at = tab ? (q.get('floor.at') || '').trim() : '';
   const find = tab === 'finds' ? (q.get('floor.find') || '').trim() : '';
+  const matter = tab === 'matters' ? (q.get('floor.matter') || '').trim() : '';
   const search = tab === 'search' && window.SearchGroups ? window.SearchGroups.floorSpecOf(q) : null;
-  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}) };
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(matter ? { matter } : {}), ...(search ? { search } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -10885,6 +10888,11 @@ function app(){ searchViewRedirect(); return {
   //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
   //                         work, open or merged, by its cloud id (the id
   //                         after session_ in a commit's Claude-Session trailer)
+  //   floor.matter=<id>     with floor=matters, that matter shown over the
+  //                         view (floor-matters.js); the address a matter's
+  //                         link names is ?view=inquiries&floor=matters&floor.matter=<id>
+  //                         (kits/matters.js, page). Opening one pushes an
+  //                         entry, so Back closes it onto the docket.
   //
   // A filter key alone opens New. Opening, moving or putting the panel
   // away, or changing the filter, replaces the history entry, as the dock
@@ -10909,7 +10917,7 @@ function app(){ searchViewRedirect(); return {
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
     if (spec.at || spec.find) {
-      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}) };
+      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.matter ? { matter: spec.matter } : {}), ...(spec.search ? { search: spec.search } : {}) };
       try {
         const u = new URL(location.href);
         u.searchParams.delete('floor.at');
@@ -10925,9 +10933,10 @@ function app(){ searchViewRedirect(); return {
     const fab = this._fabData();
     if (!fab) return;
     const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
-    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
+    const matter = tab === 'matters' ? fab.floorMatter || '' : '';
+    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(matter ? { matter } : {}), ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
     const was = this.floorSpec;
-    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
+    if (was.tab === next.tab && was.session === next.session && (was.matter || '') === matter && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
     this.floorSpec = next;
     try {
       const u = new URL(location.href);
@@ -10939,6 +10948,7 @@ function app(){ searchViewRedirect(); return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    if (f.tab === 'matters' && f.matter) p.set('floor.matter', f.matter); else p.delete('floor.matter');
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);
