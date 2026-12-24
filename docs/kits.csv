@@ -33,7 +33,7 @@ lib/kits/data-payload.js,DataPayload,Reading a data toss.,190,no,no,3,pages/bran
 lib/kits/data-shelf.js,dataShelf,shelf record schema + helpers.,73,no,no,1,pages/guides/code-layers.html,yes
 lib/kits/deck-find.js,DeckFind,Ctrl+F inside a deck: find in the slide on screen.,186,no,no,1,app/index.html,yes
 lib/kits/deck-host.js,deckHost,"the host half of swipe-deck's placement contract, for a page that has no host of its own.",286,no,yes,3,lib/kits/demos/deck-host.html;lib/kits/demos/index.html;lib/kits/swipe-deck.js,yes
-lib/kits/diagram.js,Diagram,"a small SVG kit for the figures the Web Tools app generates: tones from daisyUI's colour tokens, wrapped text, boxes, orthogonal edges, and an org-chart…",586,no,no,7,lib/alpineComponents/code-map.js;lib/alpineComponents/floor-anatomy.js;lib/alpineComponents/map-model.js;lib/alpineComponents/map-overview.js;lib/alpineComponents/map-relations.js;lib/alpineComponents/map-skills.js;lib/alpineComponents/map.js,yes
+lib/kits/diagram.js,Diagram,"a small SVG kit for the figures the Web Tools app generates: tones from daisyUI's colour tokens, wrapped text, boxes, orthogonal edges, and an org-chart…",588,no,no,7,lib/alpineComponents/code-map.js;lib/alpineComponents/floor-anatomy.js;lib/alpineComponents/map-model.js;lib/alpineComponents/map-overview.js;lib/alpineComponents/map-relations.js;lib/alpineComponents/map-skills.js;lib/alpineComponents/map.js,yes
 lib/kits/dictate-handoff.js,dictateHandoff,carry a draft from a composer on a page to the dictation page.,78,no,no,2,lib/kits/annotate.js;pages/dictate.html,yes
 lib/kits/dictate-record.js,DictateRecord,"an edit to one file as data: its changes, and notes kept as records anchored to GitHub's copy, serialized as a `dictate/1` record.",353,no,no,1,pages/dictate.html,yes
 lib/kits/dictate.js,Dictate,"voice input as a plain text buffer: start the engine, speak, and read `text` back.",1938,no,yes,12,lib/alpineComponents/idea-board.js;lib/alpineComponents/stage.js;lib/kits/annotate.js;lib/kits/brief.js;lib/kits/demos/annotate.html;lib/kits/demos/dictate.html;lib/kits/demos/index.html;lib/kits/fab-notes.js;lib/kits/md-surface.js;pages/annotate.html;pages/audit-render.html;pages/dictate.html,yes
@@ -57,17 +57,17 @@ lib/kits/fab-drop.js,FabDrop,what a link dropped on the launcher meets (window.F
 lib/kits/fab-finds.js,FabFinds,"what the floor panel's Prompts, Finds, Questions and Standing tabs share (window.FabFinds).",343,no,no,3,lib/alpineComponents/fab.js;lib/alpineComponents/floor-matters.js;lib/alpineComponents/floor-questions.js,no
 lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",988,no,no,2,lib/alpineComponents/fab.js;lib/kits/view-declarations.js,yes
 lib/kits/fab-inspect.js,FabInspect,"the sidebar's Inspect tab, the components and scripts a page loaded (window.FabInspect).",699,no,no,4,lib/alpineComponents/fab.js;lib/alpineComponents/map.js;lib/alpineComponents/program.js;lib/alpineComponents/session-brief.js,yes
-lib/kits/fab-links.js,FabLinks,where a row of the floor panel leads (window.FabLinks).,447,no,no,2,app/index.html;lib/alpineComponents/fab.js,yes
-lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",976,no,no,4,app/index.html;lib/alpineComponents/fab.js;lib/kits/new-material.js;lib/kits/recent-renders.js,yes
+lib/kits/fab-links.js,FabLinks,where a row of the floor panel leads (window.FabLinks).,449,no,no,2,app/index.html;lib/alpineComponents/fab.js,yes
+lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",1009,no,no,4,app/index.html;lib/alpineComponents/fab.js;lib/kits/new-material.js;lib/kits/recent-renders.js,yes
 lib/kits/fab-notes.js,FabNotes,"the floor panel's Notes tab, a note written on the page in view (window.FabNotes).",525,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-pad.js,FabPad,"the arrow pad, four chevrons round the launcher that send arrow keys to the page (window.FabPad).",128,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",559,no,no,1,lib/alpineComponents/fab.js,no
+lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",594,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-peek.js,FabPeek,"Peek on the page in view, and what an element picked with it can do (window.FabPeek).",100,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-probe.js,FabProbe,"the floor panel's Probe tab, a page's events and timings as they happen (window.FabProbe).",247,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-refs.js,FabRefs,"the head of the sidebar's Render tab, the repository, branch, commit and file a view is rendered at (window.FabRefs).",1431,no,no,2,lib/alpineComponents/fab.js;pages/toss-render.html,yes
 lib/kits/fab-ring.js,FabRing,the ring of circles a long press on the launcher opens (window.FabRing).,681,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-search.js,FabSearch,"the floor panel's Files tab, a search over the estate and the folders it covers (window.FabSearch).",752,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-stage.js,FabStage,"the floor panel's Stage tab, the staged set (window.FabStage).",551,no,no,2,app/index.html;lib/alpineComponents/fab.js,yes
+lib/kits/fab-search.js,FabSearch,"the floor panel's Files tab, a search over the estate and the folders it covers (window.FabSearch).",819,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-stage.js,FabStage,"the floor panel's Stage tab, the staged set (window.FabStage).",564,no,no,2,app/index.html;lib/alpineComponents/fab.js,yes
 lib/kits/fab-take.js,FabTake,taking a page away (window.FabTake).,721,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-text.js,FabText,"the sidebar's Text tab, what a page or a passage says (window.FabText).",895,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-token.js,FabToken,"the card that takes a GitHub token, and the way to Shortcuts for one (window.FabToken).",282,no,no,1,lib/alpineComponents/fab.js,no
@@ -141,7 +141,7 @@ lib/kits/propositions.js,Propositions,"the proposition store, web-tools-private 
 lib/kits/range-notes.js,RangeNotes,"Range notes: a note in the notes store (kits/notes.js) about a range of cells in a file, read and written by the workbook viewer.",107,no,no,1,lib/alpineComponents/viewer.js,yes
 lib/kits/reach-figures.js,ReachFigures,"figures for a Search dashboard of what a search reaches, as SVG strings; no app surface draws them yet.",224,no,no,0,,yes
 lib/kits/read-aloud.js,readAloud,"markdown reduced to what is worth hearing, and a player that speaks it.",425,no,yes,4,lib/alpineComponents/session-brief.js;lib/kits/demos/index.html;lib/kits/demos/read-aloud.html;pages/skill-lab.html,yes
-lib/kits/recent-renders.js,RecentRenders,"the FAB floor panel's New list, as data.",500,no,no,4,lib/alpineComponents/fab.js;lib/kits/doc-kinds.js;lib/kits/fab-new.js;lib/kits/fab-page.js,yes
+lib/kits/recent-renders.js,RecentRenders,"the FAB floor panel's New list, as data.",502,no,no,4,lib/alpineComponents/fab.js;lib/kits/doc-kinds.js;lib/kits/fab-new.js;lib/kits/fab-page.js,yes
 lib/kits/record-deck.js,recordDeck,"a table's records, read one at a time.",337,no,no,5,lib/alpineComponents/map-units.js;lib/alpineComponents/viewer.js;lib/kits/demos/row-menu.html;lib/kits/json-explorer.js;lib/kits/tabular-explorer.js,yes
 lib/kits/redact.js,Redact,"cover parts of an image with labelled boxes, crop it, and prove the covered pixels are gone before it is copied out.",585,no,no,1,lib/alpineComponents/stage.js,yes
 lib/kits/repo-activity-cache.js,RepoActivityCache,Activity aggregate for the web-tools ecosystem.,299,no,no,7,app/index.html;lib/alpineComponents/estate.js;lib/alpineComponents/quick-find.js;lib/kits/activity-crawl.js;lib/kits/branch-status.js;lib/kits/route-activity.js;lib/kits/write-kinds.js,yes

@@ -28,12 +28,20 @@
 // then the declaration's tab and source order, and carry no line numbers, so
 // an unrelated edit to a view's file leaves the CSV alone.
 // node/test/view-models.test.mjs holds the declarations to the code.
+//
+// The CSV also carries the tabs of the FAB's floor panel, after the routes, as
+// floor/<tab> and floor/<tab>/<list>. Their model is the `models` of the tab's
+// FLOOR_ANATOMY entry (floor-anatomy.mjs): each list of rows a tab draws says
+// what a row is and what identifies it, and names its sources by the `from` of
+// the fields that show them, so a source is written once. A panel tab is no
+// view, so dist/view-models.json leaves them out.
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { writeCsv, parseCsv } from './registries-load.mjs';
+import { FAB, floorViews, floorFiles, readDeclaration } from './floor-anatomy.mjs';
 
 export const OUT = 'docs/view-models.csv';
 export const ROUTES = 'docs/app-routes.csv';
@@ -43,10 +51,11 @@ export const KINDS = ['file', 'endpoint', 'browser'];
 export const ROLES = ['base', 'joined'];
 
 const OPEN = '/* view-model */', CLOSE = '/* /view-model */';
-// A file's text without its view-model literals. A declaration names the
-// paths a view reads, so a scan for read sites (code-map.mjs, cache-readers.mjs,
-// the check in view-models.test.mjs) drops the literals first, or the
-// declaration would count as the read it describes.
+// A file's text without its view-model literals and its FLOOR_ANATOMY. Both
+// name the paths a view reads, so a scan for read sites (code-map.mjs,
+// cache-readers.mjs, the check in view-models.test.mjs) drops them first, or
+// the declaration would count as the read it describes. No code reads
+// FLOOR_ANATOMY at run time, so the bundles leave it out too.
 export const stripModels = (src) => {
   let out = '', at = 0;
   for (let a = src.indexOf('model: ' + OPEN); a >= 0; a = src.indexOf('model: ' + OPEN, at)) {
@@ -55,7 +64,7 @@ export const stripModels = (src) => {
     out += src.slice(at, a) + 'model: {}';
     at = b + CLOSE.length;
   }
-  return out + src.slice(at);
+  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, '');
 };
 const CALL = /declareView\?\.\(\s*'([\w-]+)'\s*,\s*\{\s*model:\s*$/;
 
@@ -102,12 +111,31 @@ export function routeIds(root = repoRoot) {
   }));
 }
 
+// Each panel tab's models in the shape declarations() gives a view, in
+// FLOOR_VIEWS order: { id: 'floor/<tab>', file, outside, tabs: [{ tab, label, row, key, sources }] }.
+export function floorDeclarations(root = repoRoot) {
+  const from = new Map();
+  for (const f of floorFiles(root)) {
+    const src = readFileSync(path.join(root, f), 'utf8');
+    if (src.includes('const FLOOR_ANATOMY = ')) for (const [k, d] of Object.entries(readDeclaration(src))) from.set(k, { file: f, d });
+  }
+  return floorViews(readFileSync(path.join(root, FAB), 'utf8')).filter(v => from.get(v.key)?.d.models).map(v => {
+    const { file, d } = from.get(v.key);
+    const kind = Object.fromEntries((d.parts || []).flatMap(p => p.fields || []).filter(f => f.kind !== 'derived').map(f => [f.from, f.kind]));
+    return { id: 'floor/' + v.key, file, outside: d.outside || {}, tabs: d.models.map(m => ({
+      tab: m.list || '', label: m.label || v.label, row: m.row, key: m.key,
+      sources: [...(m.base || []).map(s => [s, 'base']), ...Object.entries(m.joined || {}).map(([s, on]) => [s, 'joined', on])]
+        .map(([source, role, on]) => ({ source, kind: kind[source] || '', role, on, cache: (m.cache || {})[source], note: (m.note || {})[source] })),
+    })) };
+  });
+}
+
 export function deriveRows(root = repoRoot) {
   const order = routeIds(root).map(r => r.id);
   const at = (id) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
   const decls = declarations(root).sort((a, b) => at(a.id) - at(b.id) || a.id.localeCompare(b.id));
   const rows = [];
-  for (const d of decls)
+  for (const d of [...decls, ...floorDeclarations(root)])
     for (const t of d.tabs) {
       const view = d.id + (t.tab ? '/' + t.tab : '');
       for (const s of t.sources || [])

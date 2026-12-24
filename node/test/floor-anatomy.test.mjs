@@ -94,7 +94,8 @@ test('every web-tools source path exists', () => {
     const [repo, p] = s.split(':');
     assert.ok(p, `${k}: file source ${s} is not repo:path`);
     if (repo !== HUB) continue;
-    assert.ok(existsSync(path.join(repoRoot, p)), `${k}: ${s} does not exist`);
+    // A {placeholder} names a family of files: its folder must exist.
+    assert.ok(existsSync(path.join(repoRoot, p.includes('{') ? p.split('{')[0].replace(/[^/]*$/, '') : p)), `${k}: ${s} does not exist`);
   }
 });
 
