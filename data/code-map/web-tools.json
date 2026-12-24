@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11385489,
-   "gz": 3311470,
+   "raw": 11385481,
+   "gz": 3311465,
    "files": 228,
-   "cached": 11337470,
+   "cached": 11337462,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12623696,
-   "gz": 3704134,
+   "raw": 12623688,
+   "gz": 3704133,
    "files": 269,
-   "cached": 12574927,
+   "cached": 12574919,
    "label": "The whole library's pre-build"
   }
  ],
@@ -268,8 +268,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4713291,
-    "gz": 1515047,
+    "raw": 4713283,
+    "gz": 1515046,
     "files": 114
    }
   },
@@ -450,8 +450,8 @@
    "tests": 114,
    "boot": "loader",
    "reach": {
-    "raw": 4660987,
-    "gz": 1498055,
+    "raw": 4660979,
+    "gz": 1498054,
     "files": 109
    }
   },
@@ -953,8 +953,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5679824,
-    "gz": 1822130,
+    "raw": 5679816,
+    "gz": 1822129,
     "files": 130
    },
    "routes": [
@@ -1649,16 +1649,16 @@
    "layer": "component",
    "family": "alpineComponents/floor-matters",
    "lines": 439,
-   "bytes": 34485,
+   "bytes": 34477,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 35460,
-     "gz": 9926
+     "raw": 35452,
+     "gz": 9925
     },
     "lib": {
-     "raw": 35460,
-     "gz": 9926
+     "raw": 35452,
+     "gz": 9925
     }
    }
   },
@@ -15968,8 +15968,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11330074,
-    "gz": 3419149,
+    "raw": 11330066,
+    "gz": 3419148,
     "files": 227
    }
   },
