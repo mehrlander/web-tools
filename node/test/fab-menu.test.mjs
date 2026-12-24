@@ -918,7 +918,14 @@ async function mountForTaps() {
 test('every tappable control on the launcher survives the touch guard', async () => {
   const { root, d } = await mountForTaps();
   d.hasToken = false;          // the token badge is gated on it
-  d.pageWalks = ['Tour', 'Deep dive'];
+  // Declared on the page, since the launcher reads the declaration again 1.5 s
+  // after it mounts, which a slow run reaches before the rows are counted.
+  const decl = doc.createElement('script');
+  decl.id = 'look-walkthroughs';
+  decl.type = 'application/json';
+  decl.textContent = JSON.stringify({ Tour: [{ at: 'x' }], 'Deep dive': [{ at: 'x' }] });
+  doc.body.appendChild(decl);
+  d.readPageWalks();
   d.walkChoice = true;         // the walkthrough choice's rows
   await tick(4);
 
@@ -940,6 +947,7 @@ test('every tappable control on the launcher survives the touch guard', async ()
       + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)
       + '" is cancelled by holdTouch, so on a phone it does nothing at all');
   }
+  decl.remove();
 });
 
 test('the two controls that hand a custom scheme to the system are anchors', async () => {

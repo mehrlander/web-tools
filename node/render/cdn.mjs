@@ -402,6 +402,34 @@ function localCommits(u, root, accept = '') {
   return json(200, list, `api commits${q.get('path') ? ' ' + q.get('path') : ''}`);
 }
 
+// One git process reads an object's id, type and bytes together. A read used to
+// start four, each blocking every other answer, and on Windows, where starting
+// a process is slow, a page's reads queued past the sweep's cap. `at` is a full
+// commit id, so what it names never changes and is kept for later pages.
+const objects = new Map();
+let objectBytes = 0;
+export function readObject(root, at, rel) {
+  const spec = rel ? `${at}:${rel}` : `${at}^{tree}`;
+  if (/[\r\n]/.test(spec)) return null;
+  const key = root + '\0' + spec;
+  if (objects.has(key)) return objects.get(key);
+  const out = spawnSync('git', ['-C', root, 'cat-file', '--batch'], { input: spec + '\n', maxBuffer: 256 << 20 }).stdout;
+  const end = out ? out.indexOf(10) : -1;
+  const m = end > 0 && /^([0-9a-f]{40,64}) (\w+) (\d+)$/.exec(out.subarray(0, end).toString());
+  if (!m) return null;
+  const bytes = out.subarray(end + 1, end + 1 + +m[3]);
+  if (bytes.length !== +m[3]) return null;
+  if ((objectBytes += bytes.length) > 128 << 20) { objects.clear(); objectBytes = bytes.length; }
+  const found = { sha: m[1], type: m[2], bytes };
+  objects.set(key, found);
+  return found;
+}
+
+// A page asks for the same ref many times in a burst, so its commit is kept
+// briefly. A ref git does not know is asked again each time.
+const COMMIT_KEPT_MS = 5000;
+const commits = new Map();
+
 // SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a
 // request it does not own, so every other rule still applies.
 function gitEvidence(u, repoRoot) {
@@ -415,9 +443,14 @@ function gitEvidence(u, repoRoot) {
                                               tag: 'git-api ' + tag, body: JSON.stringify(body) });
   const missing = (tag) => json({ message: 'Not Found' }, 'MISS ' + tag, 404);
   const commitOf = (ref) => {
+    const key = root + '\0' + ref, known = commits.get(key);
+    if (known && Date.now() - known.t < COMMIT_KEPT_MS) return known.sha;
     for (const c of [`refs/remotes/origin/${ref}`, ref]) {
       const r = git('rev-parse', '--verify', '-q', `${c}^{commit}`);
-      if (r.status === 0) return r.stdout.trim();
+      if (r.status !== 0) continue;
+      const sha = r.stdout.trim();
+      commits.set(key, { sha, t: Date.now() });
+      return sha;
     }
     return '';
   };
@@ -471,20 +504,18 @@ function gitEvidence(u, repoRoot) {
   if (!at) return null;
   if (what === 'contents') {
     const rel = dec(rest).replace(/\/$/, '');
-    const spec = rel ? `${at}:${rel}` : `${at}^{tree}`;
-    const type = git('cat-file', '-t', spec).stdout.trim();
-    if (type === 'tree') {
-      const entries = git('ls-tree', spec).stdout.split('\n').filter(Boolean).map(line => {
+    const found = readObject(root, at, rel);
+    if (found?.type === 'tree') {
+      const entries = git('ls-tree', found.sha).stdout.split('\n').filter(Boolean).map(line => {
         const [meta, nm] = line.split('\t');
         const [, kind, sha] = meta.split(' ');
         return { name: nm, path: rel ? `${rel}/${nm}` : nm, type: kind === 'tree' ? 'dir' : 'file', sha, size: 0 };
       });
       return json(entries, `${name} dir ${rel || '/'} @${ref}`);
     }
-    if (type === 'blob') {
-      const bytes = spawnSync('git', ['-C', root, 'show', spec], { maxBuffer: 64 << 20 }).stdout;
-      return json({ content: bytes.toString('base64'), encoding: 'base64', sha: git('rev-parse', spec).stdout.trim(),
-                    size: bytes.length }, `${name} ${rel} @${ref}`);
+    if (found?.type === 'blob') {
+      return json({ content: found.bytes.toString('base64'), encoding: 'base64', sha: found.sha,
+                    size: found.bytes.length }, `${name} ${rel} @${ref}`);
     }
     return missing(`${name} ${rel} @${ref}`);
   }
