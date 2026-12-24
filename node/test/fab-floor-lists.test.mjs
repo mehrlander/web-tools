@@ -78,10 +78,15 @@ test('a swipe draws the page it moves toward at once', async () => {
   try {
     d.openFloor('threads');
     await until(() => holds(host, 'threads'), 'the page');
-    const track = host.querySelector('[data-fab-floor-track]');
-    let left = 3 * 390;
-    Object.defineProperty(track, 'clientWidth', { value: 390, configurable: true });
-    Object.defineProperty(track, 'scrollLeft', { get: () => left, set() {}, configurable: true });
+    // jsdom lays nothing out: give the track and its pages the boxes a scroll puts them in.
+    const track = host.querySelector('[data-fab-floor-track]'), W = 390;
+    let left = 0;
+    Object.defineProperty(track, 'clientWidth', { value: W, configurable: true });
+    Object.defineProperty(track, 'scrollLeft', { get: () => left, set: (v) => { left = v; }, configurable: true });
+    const box = (x) => ({ left: x, right: x + W, top: 0, bottom: 300, width: W, height: 300 });
+    track.getBoundingClientRect = () => box(0);
+    [...track.querySelectorAll(':scope > [data-fab-floor-page]')].forEach((p, i) => { p.getBoundingClientRect = () => box(i * W - left); });
+    await until(() => left === 3 * W, 'the opening jump to Threads');
     track.dispatchEvent(new window.Event('scroll')); await tick(3);
     assert.equal(drawn(host, d), 'threads', 'at rest on its page, a scroll event draws nothing');
     left += 30;

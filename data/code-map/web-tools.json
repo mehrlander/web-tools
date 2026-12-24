@@ -1187,17 +1187,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 5027,
-   "bytes": 306162,
+   "lines": 5028,
+   "bytes": 306194,
    "tests": 62,
    "bundle": {
     "app": {
-     "raw": 308502,
-     "gz": 95704
+     "raw": 308535,
+     "gz": 95689
     },
     "lib": {
-     "raw": 308502,
-     "gz": 95704
+     "raw": 308535,
+     "gz": 95689
     }
    },
    "emits": [
@@ -6363,17 +6363,17 @@
    "path": "lib/kits/swipe-deck.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2105,
-   "bytes": 120997,
+   "lines": 2114,
+   "bytes": 121428,
    "tests": 67,
    "bundle": {
     "app": {
-     "raw": 123175,
-     "gz": 41379
+     "raw": 123615,
+     "gz": 41526
     },
     "lib": {
-     "raw": 123175,
-     "gz": 41379
+     "raw": 123615,
+     "gz": 41526
     }
    }
   },
