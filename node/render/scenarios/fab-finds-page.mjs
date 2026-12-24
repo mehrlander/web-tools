@@ -19,7 +19,7 @@ export default async function (page) {
   await page.waitForSelector('[data-fab-find]', { state: 'visible', timeout: 15000 });
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => {
-    const p = document.querySelector('[data-fab-floor-page="finds"]');
+    const p = document.querySelector('[data-fab-floor-list="finds"]');
     return { finds: p.querySelectorAll('[data-fab-find]').length, hits: p.querySelectorAll('[data-fab-find-hit]').length,
       first: p.querySelector('[data-fab-find-link]')?.getAttribute('href'), index: p.querySelector('[data-fab-find-n]')?.textContent || '' };
   });
