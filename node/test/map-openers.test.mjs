@@ -81,8 +81,10 @@ test('each opener comes first in its tab\'s markup', t => {
     }
     if (SLOTTED.has(r.tab)) { unchecked.push(`${r.tab} (slots)`); continue; }
     // Up to the start of the tag that carries the mark: the diagram's own
-    // element may itself be a list part.
-    const before = m.text.slice(0, m.text.lastIndexOf('<', own.at)).match(CONTENT);
+    // element may itself be a list part, and the list of the list-detail
+    // whose opening tag stands directly before it (Lifetimes).
+    const before = m.text.slice(0, m.text.lastIndexOf('<', own.at))
+      .replace(/<div[^>]*data-pattern="list-detail"[^>]*>\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*$/, '').match(CONTENT);
     assert.equal(before, null, `${r.tab}: ${before?.[0]} precedes the opener ${r.opener} in ${m.where}`);
     checked++;
   }

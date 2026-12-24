@@ -42,3 +42,5 @@ After adding or redrawing a diagram, run `npm run diagram-shots -- --only <id>` 
 ## A Map tab's opening diagram
 
 To open a Map tab with a diagram, name the diagram's id in the `opener` column of [`map-tabs.csv`](map-tabs.csv) and draw the diagram first in the tab, below only the tab's own controls ([`map-openers.test.mjs`](../node/test/map-openers.test.mjs)). Leave `opener` empty when no diagram of the tab's data passes **More than a list**.
+
+Keep the opening diagram within a phone's first screen, 390 by 844 px. After adding or changing one, run `npm run map-openers` beside a web-tools-private checkout. The command fails when a tab's opening diagram does not draw or ends below the window. [`map-openers.yml`](../.github/workflows/map-openers.yml) runs it on pull requests, where it skips the tabs that draw only from web-tools-private.
