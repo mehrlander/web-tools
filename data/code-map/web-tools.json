@@ -8690,8 +8690,8 @@
    "path": "skills/hooks/idle-prod.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 825,
-   "bytes": 40801,
+   "lines": 882,
+   "bytes": 45043,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
