@@ -162,6 +162,28 @@ test('the payload source follows the selection rather than always naming the hub
   } finally { data.mapTab = tab; }
 });
 
+test('the chart loads the selected repo\'s payload, not the hub\'s', async () => {
+  const Real = window.GH, was = window.DocGrowth;
+  window.DocGrowth = { join() {} };
+  window.GH = class extends Real {
+    async get(p) {
+      if (!/doc-growth/.test(p)) return super.get(p);
+      asked.push({ repo: this.opts.repo, path: p });
+      return { text: JSON.stringify({ frames: ['2026-01-01'], peak: 1 }) };
+    }
+  };
+  // The drawing is doc-growth's own subject; what is loaded is this one's.
+  const draw = data.growthDraw;
+  data.growthDraw = () => {};
+  try {
+    data.growthRepo = 'mehrlander/home';
+    await data.loadGrowth();
+    assert.equal(data.growthErr, '');
+    assert.equal(data.growthData._repo, 'mehrlander/home');
+    assert.ok(asked.some(a => a.repo === 'mehrlander/home' && a.path === 'data/doc-growth.json'));
+  } finally { window.GH = Real; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
+});
+
 test('a selection naming a repo the cache no longer carries falls back to the hub', () => {
   data.growthRepo = 'mehrlander/departed';
   assert.equal(data.growthSubject.repo, 'mehrlander/web-tools');
@@ -172,6 +194,9 @@ test('a selection naming a repo the cache no longer carries falls back to the hu
 // ── Skills ───────────────────────────────────────────────────────────────────
 
 test('the estate skills half reads each repo\'s own declaration, and skips the hub', async () => {
+  // The hub declares skills here, so leaving it out is a choice and not an
+  // empty row.
+  configs.repos['mehrlander/web-tools'].config.skills = ['tasks'];
   await data.loadEstateSkills();
   assert.deepEqual([...data.estateSkills.map(g => g.repo)], ['mehrlander/home'],
     "the hub's committed set IS the plugin, so counting it here would double it");

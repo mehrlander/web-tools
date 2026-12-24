@@ -110,6 +110,9 @@ test('loadCreatedLists reads titled files only, sorted, and the open tab picks t
   assert.equal(data.createdPick, 'lists/useful-words.json');
   window.__app.listsTab = 'to-do';
   assert.equal(data.createdList, null, 'a built-in tab puts no created list on screen');
+  FILES['lists/blank.json'] = json({ title: '  ', items: [] });
+  await data.loadCreatedLists(reg());
+  assert.ok(!data.createdLists.some(l => l.path === 'lists/blank.json'), 'a title of spaces is no title');
 });
 
 test('adding writes {id, text, note, created_at}, keeps the header, and clears the drafts', async () => {

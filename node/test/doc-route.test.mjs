@@ -480,3 +480,21 @@ test('a push to main reports a document changed outside a pull request without a
     assert.doesNotMatch(r.out, /docs\/b\.md/);
   } finally { s.done(); }
 });
+
+test('a document whose name is not plain ASCII, or holds a space, is held, checked and reported as any other is', () => {
+  for (const doc of ['docs/M\u00f8de.md', 'docs/two words.md']) {
+    const s = sandbox({ seed: { [doc]: 'x' }, staged: { 'docs/docs': { [doc]: 'y' } } });
+    try {
+      assert.match(s.run([doc, '--branch', 'claude/other']).out, /docs\/docs already holds it/, doc);
+      const before = s.git('rev-parse', 'HEAD').trim();
+      s.git('checkout', '-q', '-b', 'claude/work');
+      put(s.work, { [doc]: 'z' });
+      s.git('commit', '-qam', 'Reword');
+      const ci = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']);
+      assert.equal(ci.status, 1, ci.out);
+      assert.ok(ci.out.includes(`::error file=${doc}::`), ci.out);
+      const push = s.run(['--pushed', before, 'HEAD']);
+      assert.ok(push.out.includes(`::warning file=${doc}::`), push.out);
+    } finally { s.done(); }
+  }
+});

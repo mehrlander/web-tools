@@ -94,7 +94,9 @@ def load(name, path):
 
 
 def git(root, *args):
-    r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    # quotePath off: otherwise git prints docs/Møde.md quoted and escaped, which
+    # matches no document, and its change goes unchecked.
+    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], capture_output=True, encoding="utf-8")
     return r.stdout if r.returncode == 0 else None
 
 
@@ -242,7 +244,7 @@ class Checkout:
             if out is None:
                 unread.append(ref)
                 continue
-            for p in out.split():
+            for p in out.splitlines():
                 self._refs.setdefault(p, []).append(ref[len("refs/remotes/origin/"):])
         if unread:
             self.blind.append(f"{len(unread)} staging ref(s) have no merge base here")
