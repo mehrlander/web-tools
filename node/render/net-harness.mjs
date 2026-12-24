@@ -3,7 +3,9 @@
 // from local files (cdn.mjs) and refuses every write to api.github.com. A
 // GraphQL read is the one non-GET let through, so a run can never write to any
 // repo. Each request is recorded as { t, method, url, kind, bytes, type,
-// status, frame } in the array the caller passes.
+// status, frame } in the array the caller passes. `bytes` counts the body
+// uncompressed. A locally answered api.github.com request also carries `body`,
+// out of JSON.stringify's sight, so a caller can gzip it once the page is done.
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -11,6 +13,8 @@ import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolveCdn, typeFor, siblingRoot } from './cdn.mjs';
 import { armTally, noteApi, watchPage } from './api-tally.mjs';
+
+const keepBody = (rec, body) => Object.defineProperty(rec, 'body', { value: body, enumerable: false });
 
 /** Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }. */
 export async function serveRepo(root) {
@@ -89,13 +93,14 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
       return route.fulfill({ status: writeStatus, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
-    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
+    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; keepBody(rec, tree); return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
     const c = resolveCdn(url, root, null);
     rec.kind = c.kind;
     if (c.kind === 'continue' && live && host === 'api.github.com') return live(route, rec);
     if (c.kind === 'continue') return route.continue();
     if (c.kind === 'empty') return route.fulfill({ status: 200, contentType: c.contentType, body: '' });
     rec.bytes = Buffer.byteLength(c.body);
+    if (host === 'api.github.com') keepBody(rec, c.body);
     return route.fulfill({ status: c.status || 200, contentType: c.contentType, body: c.body });
   });
   page.on('response', async resp => {
