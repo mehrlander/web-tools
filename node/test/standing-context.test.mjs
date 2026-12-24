@@ -50,7 +50,7 @@ function project(cfg, served = {}) {
     assert.deepEqual([out.status, out.stderr], [0, '']);
     return out.stdout;
   };
-  return { dir, store, asked: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean),
+  return { dir, store, env, asked: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean),
     start: (session, source = 'startup') => run('standing-sessions.py', [], session, source).trim().split('\n'),
     parts: (session, script = 'standing-context.py') => Array.from({ length: PARTS }, (_, i) => run(script, ['--part', String(i + 1)], session, 'compact')) };
 }
@@ -151,6 +151,19 @@ test('an entry that still says `core` is read by it, and `context` wins where bo
   assert.equal(line({ ...page, core: ['html-style'] }), line(full));
   assert.equal(line({ ...full, core: ['inquiries'] }), line(full));
   assert.deepEqual(project(config({ ...page, core: ['html-style'] }), served).parts(holder.bach), project(config(full), served).parts(holder.bach));
+});
+
+test('--measure reads the declarations on GitHub, and the checkout\'s where GitHub does not answer', () => {
+  const measure = (p) => spawnSync('python3', [path.join(HOOKS, 'standing-context.py'), '--measure', 'bach'], { encoding: 'utf8', env: p.env });
+  const online = project(config(full), served);
+  writeFileSync(path.join(online.store, '.web-tools.json'), JSON.stringify(config()));
+  const offline = project(config(full));
+  rmSync(path.join(offline.dir, 'served', 'mehrlander/web-tools-private/.web-tools.json'));
+  for (const [where, p] of Object.entries({ online, offline })) {
+    const out = measure(p);
+    assert.equal(out.status, 0, `${where}: ${out.stderr}`);
+    assert.match(out.stdout, /characters {2}the html-style skill/, where);
+  }
 });
 
 test('standing-core.py, the hook\'s former name, prints what the hook prints', () => {

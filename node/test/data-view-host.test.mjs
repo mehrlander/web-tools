@@ -56,6 +56,18 @@ test('an envelope retains notes, item selection, and local identity for inline i
   assert.match(root.textContent, /Bundle note/);
 });
 
+test('notes start tucked away on a phone, and the info button shows them', async () => {
+  await mount({ text: JSON.stringify({ kind: 'data-view/1', title: 'Bundle', note: 'Bundle note', items: [
+    { name: 'first.md', content: '# First\n', note: 'Item note' }, { name: 'second.md', content: '# Second\n' },
+  ] }) });
+  const notes = ['Bundle note', 'Item note'].map(text => [...root.querySelectorAll('p')].find(p => p.textContent === text));
+  const tucked = () => notes.map(p => p.classList.contains('hidden'));
+  assert.deepEqual(tucked(), [true, true], 'both notes start tucked away');
+  root.querySelector('header button').click();
+  await window.Alpine.nextTick();
+  assert.deepEqual(tucked(), [false, false], 'and the button shows both');
+});
+
 test('a real item-strip click uses the host viewer rather than the clicked button', async () => {
   const state = await mount({ text: JSON.stringify({ kind: 'data-view/1', items: [
     { name: 'first.md', content: '# First\n' }, { name: 'second.md', content: '# Second\n' },
