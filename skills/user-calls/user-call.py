@@ -117,6 +117,7 @@ def task_refs(c):
     out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
     return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
+PROPOSITION_DOC = r"[1-9]\d*-[1-9]\d*"  # 41-2, the second document of proposition 41
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
@@ -517,7 +518,7 @@ def edit_ref_errors(x, at, n_edits, self_n=None):
     if not isinstance(k, int) or isinstance(k, bool) or k < 1:
         return [f"{at}.edit is an edit's number, counting from 1"]
     if "call" in x:
-        if not re.fullmatch(CALL_ID, str(x["call"])):
+        if not re.fullmatch(f"{CALL_ID}|{PROPOSITION_DOC}", str(x["call"])):
             return [f"{at}.call is another call's id, <session>-<slug>"]
         return []
     if k > n_edits:

@@ -33,7 +33,7 @@ node/build/commit-times.mjs,,node/build,232,npm:commit-times,node/test/;node/tes
 node/build/component-shots.mjs,,node/build,144,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,434,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
-node/build/diagram-shots.mjs,,node/build,185,npm:diagram-shots,,yes,no,yes
+node/build/diagram-shots.mjs,,node/build,185,npm:diagram-shots,,yes,yes,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
 node/build/floor-anatomy.mjs,,node/build,100,npm:floor-anatomy,node/build/commit-rules.mjs;node/test/,yes,no,yes
@@ -484,10 +484,10 @@ skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commi
 skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,315,imported,.githooks/commit-msg,no,no,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,132,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,573,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,yes,yes
+skills/hooks/doc-route.py,,skills/hooks,581,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,169,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,no,yes
-skills/hooks/held-edits.py,,skills/hooks,328,hook:PreToolUse,,yes,no,yes
+skills/hooks/held-edits.py,,skills/hooks,330,hook:PreToolUse,,yes,no,yes
 skills/hooks/idle-prod.py,"has a cloud session schedule an idle prod for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,825,hook:UserPromptSubmit,,yes,yes,yes
 skills/hooks/inquiry-pending.py,,skills/hooks,124,hook:SessionStart,,no,yes,yes
 skills/hooks/invocation.py,"adds, when the user submits a prompt that says an invocation from the Invocations list in a web-tools-private checkout, that entry's note and its skill's text to the session's context; silent otherwise",skills/hooks,163,hook:UserPromptSubmit,,yes,no,yes
@@ -507,7 +507,7 @@ skills/hooks/refresh-plugin.sh,"moves the portable plugin's pin to the tip of we
 skills/hooks/reply-check.py,"sends the final reply back once at Stop: a closing ⚖️ call with no Recommended: clause, or a page committed this turn with no render link",skills/hooks,205,hook:Stop,,no,no,yes
 skills/hooks/send-later-guard.sh,refuses a scheduled check-in other than the idle-prod hook's: denies any other send_later under any server spelling and points at create_trigger for a reminder actually asked for,skills/hooks,73,hook:PreToolUse,,no,no,yes
 skills/hooks/session-activity.py,,skills/hooks,275,hook:SessionEnd,,no,yes,yes
-skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,1027,hook:UserPromptSubmit,skills/hooks/idle-prod.py;skills/hooks/standing-sessions.py;skills/hooks/topic-context.py,yes,yes,yes
+skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,1058,hook:UserPromptSubmit,skills/hooks/idle-prod.py;skills/hooks/standing-sessions.py;skills/hooks/topic-context.py,yes,yes,yes
 skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's own session-*.sh whatever the project root is,skills/hooks,251,hook:SessionStart,,no,yes,yes
 skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,103,hook:Stop,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,159,hook:SessionStart,,yes,no,yes
