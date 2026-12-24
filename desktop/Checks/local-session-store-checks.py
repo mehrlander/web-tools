@@ -124,6 +124,37 @@ class StoreChecks(unittest.TestCase):
             for plan in plans:
                 self.assertIn('INDEX captured_meta', plan)
 
+    def test_an_archived_record_comes_back_only_with_new_activity(self):
+        def capture(state, ended='2026-11-02T00:00:00Z', source='fixture'):
+            store.stage([sessions.record('codex', 'thread-00001', 'Fixture', '2026-11-01T00:00:00Z', ended, [], [], {},
+                                         '', [], [], source, kind='user', source_items=[])], state)
+            return next(store.pending(state), [])
+        def publish(batch, state, on_main):
+            path = batch[0][0]
+            tree = {path: b'{}'} if on_main else {}
+            git = lambda repo, command, *a, **k: b''.join(b'100644 blob ' + b'a' * 40 + b'\t' + p.encode() + b'\0' for p in tree)
+            wrote = []
+            with patch.object(activity.inventory, 'approved_origin', return_value=True), \
+                 patch.object(activity.inventory, 'git', side_effect=git), \
+                 patch.object(activity, '_fetch_base', return_value='base'), \
+                 patch.object(activity.inventory, 'text', return_value='tree'), \
+                 patch.object(activity.session_store, 'reconcile', side_effect=lambda r, b, rows, g: rows), \
+                 patch.object(activity, 'replace_files', side_effect=lambda r, b, files: wrote.extend(files) or 'tree'):
+                activity._publish(Path('.'), {p: r for p, r, _ in batch}, 'main', 'Fixture', reread=store.rereads(state, batch))
+            return path in wrote
+        with tempfile.TemporaryDirectory() as state:
+            first = capture(state)
+            self.assertTrue(publish(first, state, on_main=False), 'a first capture is published')
+            store.acknowledge(state, first)
+            again = capture(state, source='rollout moved')
+            self.assertTrue(publish(again, state, on_main=True), 'a record main holds is still corrected')
+            self.assertFalse(publish(again, state, on_main=False), 'an archived one stays archived')
+            store.acknowledge(state, again)
+            self.assertFalse(publish(capture(state, source='moved again'), state, on_main=False))
+            self.assertTrue(publish(capture(state, ended='2026-12-24T00:00:00Z'), state, on_main=False), 'new activity returns it')
+            self.assertTrue(publish(capture(state, ended='2026-12-24T00:00:00Z', source='x'), state, on_main=False),
+                            'a reread does not hide activity main never had')
+
     def test_pending_reads_only_unpublished_records_in_order(self):
         with tempfile.TemporaryDirectory() as directory:
             rows = [sessions.record('codex', 'thread-0000' + str(n), 'Fixture', '2026-11-01T00:00:00Z',
