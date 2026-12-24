@@ -683,7 +683,7 @@
   //
   // One REST read per repo per load, cached, best-effort: an unanswered call
   // keeps the dimming. The fab asks the same question of the same endpoint for
-  // the escape button's destination (alpineComponents/fab.js, liveTwin).
+  // the escape button's destination (kits/fab-refs.js, liveTwin).
   const repoMeta = new Map();
   function repoInfo(repo) {
     if (!repoMeta.has(repo)) {
