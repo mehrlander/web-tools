@@ -14157,9 +14157,6 @@
     }
   }
   @media (width >= 80rem) {
-    .xl\:inline {
-      display: inline;
-    }
     .xl\:max-h-\[34rem\] {
       max-height: 34rem;
     }
@@ -14171,9 +14168,6 @@
     }
   }
   @media (width >= 96rem) {
-    .\32 xl\:inline {
-      display: inline;
-    }
     .\32 xl\:columns-3 {
       columns: 3;
     }

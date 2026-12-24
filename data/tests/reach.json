@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "aa6368516c5e21a7ca844824acc74fd10776d583",
-    "head_sha": "aa6368516c5e21a7ca844824acc74fd10776d583",
+    "checkout_sha": "cfcc1cdc7843863a86d1798fd17f764b75d95996",
+    "head_sha": "cfcc1cdc7843863a86d1798fd17f764b75d95996",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T21:48:21.962Z",
+  "finished_at": "2026-12-24T21:59:21.432Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -5648,6 +5648,7 @@
         "skills/document-visual-mapping",
         "skills/documentation",
         "skills/documentation/binding",
+        "skills/documentation/propositions.py",
         "skills/documentation/references",
         "skills/drop-link",
         "skills/errands",
@@ -5728,7 +5729,8 @@
       ],
       "missing": [],
       "opaque": [
-        "subprocess:execFileSync"
+        "subprocess:execFileSync",
+        "subprocess:spawnSync"
       ]
     },
     {

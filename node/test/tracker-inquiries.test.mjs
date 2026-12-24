@@ -40,8 +40,8 @@ test('every inquiry file meets the record contract', { skip }, () => {
     if (!k.title) bad.push(`${f}: no title`);
     if (!STATUS.has(k.status)) bad.push(`${f}: status ${k.status} is not one of ${[...STATUS].join(', ')}`);
     if ('lead' in k) bad.push(`${f}: lead: is retired; the program's standing session keeps the record`);
-    // A seed is an idea no program keeps yet, so it may name none.
-    if (!k.program) { if (k.status !== 'seed') bad.push(`${f}: no program:`); }
+    // A seed is an idea no program keeps yet, so it may name none, then or once dropped.
+    if (!k.program) { if (!['seed', 'dropped'].includes(k.status)) bad.push(`${f}: no program:`); }
     else if (PROGRAMS && !PROGRAMS.has(k.program)) bad.push(`${f}: program ${k.program} is not a programs[] name in .web-tools.json`);
     if (['closed', 'dropped'].includes(k.status) && !k.closed) bad.push(`${f}: ${k.status} without closed:`);
     if (text.includes('—')) bad.push(`${f}: em dash`);

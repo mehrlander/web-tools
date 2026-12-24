@@ -29,7 +29,7 @@ function boot(...files) {
 // panel's, reached by Enter on any plain query.
 const BEFORE = {
   sessions: ['session', 'sessions'], branches: ['branch', 'branches'],
-  writes: ['write', 'writes', 'commit', 'commits'], chats: ['chat', 'chats'], local: ['local'],
+  writes: ['write', 'writes', 'commit', 'commits'], props: ['prop', 'props'], chats: ['chat', 'chats'], local: ['local'],
   pages: ['page', 'pages'], contents: ['contents', 'map'], icons: ['icon', 'icons'],
   projects: ['project', 'projects'], distribution: ['distribution'], checkouts: ['checkout', 'checkouts'],
   research: ['research'], exploration: ['exploration'], 'map-tools': ['tool', 'tools'],

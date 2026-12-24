@@ -170,7 +170,7 @@ test('a tap anywhere on a row selects it; its controls keep their own tap, and a
 test('an address naming a matter marks its group and keeps the list grouped by matter', async () => {
   data.setGroup('repo');
   await tick();
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-matter', { detail: { matter: 'skill-x-bbbbbb' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:props-matter', { detail: { matter: 'skill-x-bbbbbb' } }));
   await tick();
   assert.equal(data.group, 'matter,repo', 'matter put first');
   assert.equal(data.focusMatter, 'skill-x-bbbbbb');
@@ -195,8 +195,8 @@ test('by folder alone, until the reader picks branch', () => {
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
   assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['matter', 'held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'the add menu offers the rest');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['matter', 'held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'a level\'s menu swaps it for another facet');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['matter', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'the add menu offers the rest');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['matter', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'a level\'s menu swaps it for another facet');
   assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
@@ -297,9 +297,8 @@ test('two levels: branch then folder, inner heads indented, a third facet replac
 
 test('the filter rows are drawn from the facet declaration, narrow the list, and their labels group', async () => {
   const rows = data.filterRows;
-  assert.deepEqual(Array.from(rows, (f) => f.key), ['held', 'repo', 'author'], 'Author always shows; Program has one value, so none');
-  assert.equal(data.picks.held, 'held', 'Held is on while anything is held');
-  assert.deepEqual(Array.from(rows[1].options, (o) => o.label + ' ' + o.n), ['web-tools 7', 'other 1']);
+  assert.deepEqual(Array.from(rows, (f) => f.key), ['repo', 'author'], 'Author always shows; Program has one value, so none');
+  assert.deepEqual(Array.from(rows[0].options, (o) => o.label + ' ' + o.n), ['web-tools 7', 'other 1']);
   data.setPick('repo', 'acme/other');
   await tick();
   assert.deepEqual(Array.from(data.shown, (r) => r.id), ['c5']);
@@ -327,32 +326,32 @@ test('the filter rows are drawn from the facet declaration, narrow the list, and
   await tick();
 });
 
-test('the grouping rides in the Docs address, the browser\'s choice only the default', async () => {
+test('the grouping rides in the Props address, the browser\'s choice only the default', async () => {
   const synced = [];
-  window.__app = { view: 'docs', docsGroup: '', syncUrl: () => synced.push(window.__app.docsGroup) };
+  window.__app = { view: 'props', propsGroup: '', syncUrl: () => synced.push(window.__app.propsGroup) };
   data.setGroup('branch');
-  assert.equal(window.__app.docsGroup, 'branch', 'the toggle writes the address');
+  assert.equal(window.__app.propsGroup, 'branch', 'the toggle writes the address');
   assert.deepEqual(synced, ['branch'], 'and the shell restamps it');
   assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch', 'kept as the default too');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'folder' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:props-group', { detail: { group: 'folder' } }));
   assert.equal(data.group, 'folder', 'an address naming a grouping switches the mounted list');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'inquiry' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:props-group', { detail: { group: 'inquiry' } }));
   assert.equal(data.group, 'folder', 'the Calls view\'s own grouping leaves the list as it is');
   data.setGroup('branch,folder');
-  assert.equal(window.__app.docsGroup, 'branch,folder', 'two levels in the address, outer first');
+  assert.equal(window.__app.propsGroup, 'branch,folder', 'two levels in the address, outer first');
   data.setGroup('none');
-  assert.equal(window.__app.docsGroup, 'none', 'flat written as none');
+  assert.equal(window.__app.propsGroup, 'none', 'flat written as none');
   data.setGroup('branch');
   // A list mounted on an address that names one follows the address, not the browser.
   window.localStorage.setItem('web-tools:docs-held:group', 'folder');
-  window.__app.docsGroup = 'branch';
+  window.__app.propsGroup = 'branch';
   const two = window.document.createElement('div');
   two.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(two);
   Alpine.initTree(two);
   assert.equal(Alpine.$data(two).group, 'branch');
   // With none in the address, the browser's choice.
-  window.__app.docsGroup = '';
+  window.__app.propsGroup = '';
   const three = window.document.createElement('div');
   three.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(three);
@@ -520,7 +519,6 @@ test('a matter row\'s edit excerpts read as text, not Markdown', () => {
 
 test('Docs facets support exclusion filtering, badges, and keeping filtered ungrouped facets visible', async () => {
   data.setPick('repo', '');
-  data.setPick('held', 'held');
   data.setBy(['folder']);
   await tick();
   data.excludeGroup('repo', 'acme/other');

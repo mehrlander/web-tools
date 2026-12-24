@@ -473,6 +473,7 @@ document-types,kind,recorded,,counted,column,yes,policy;resources;description;pr
 document-types,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the type has no kind to take it from"
 document-types,title,recorded,,value,column,yes,,,value,the type as a reader sees it
 document-types,gloss,recorded,,value,column,yes,,,value,"what one document of this type is, in a sentence"
+document-types,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this type
 document-types,properties,recorded,,counted,list,no,,,value,the properties the type's contract or check asks of every document; blank where none is stated yet
 document-types,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
 document-types,contract,recorded,,counted,column,yes,,,locator,the document that states the type's form; blank where none does yet

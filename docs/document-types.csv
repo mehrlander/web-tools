@@ -1,31 +1,31 @@
-type,kind,zone,title,gloss,properties,held_in,contract,check
-agent-instructions,policy,,Agent instructions,A root file such as CLAUDE.md or AGENTS.md: the rules every session in that repository follows.,,,,
-convention,policy,,Convention,"A rule for how work is done that applies across jobs, such as how a reply closes.",,,,
-doctrine,policy,,Doctrine,"A belief and the distinctions that follow from it, set out for a large topic with far-reaching effects.",,,,
-skill,resources,,Skill,A folder that tells a session how to do one kind of job: SKILL.md and its references.,name;description,front-matter,skills/skill-prefs/SKILL.md,node/test/skills-registry.test.mjs
-agent,resources,,Agent,"One subagent: its brief, tools and model.",name;description,front-matter,,node/test/agents-registry.test.mjs
-role,resources,,Role,"One standing session: its name, purpose and context.",,,,
-charter,resources,,Charter,"One program: what it is for, what it measures and which files it governs.",,,skills/programs/SKILL.md,
-persona,resources,,Persona,"One writer or thinker, with samples to imitate.",,,,
-prompt,resources,,Prompt,Text a tool hands to a model each time it runs.,,,,
-specification,resources,,Specification,"The form that one kind of file or data takes, for whoever writes or reads it.",,,,
-readme,description,,README,"What one folder, page or script holds.",,,,
-reference,description,,Reference,How one part of the system works.,,,,
-profile,description,,Profile,A page kept current about the owner or one repository.,,,,
-inquiry,process,,Inquiry,"A question that takes more than one session, with its positions, log and materials.",id;title;status;opened;program,front-matter,skills/inquiries/SKILL.md,skills/inquiries/inquiry_check.py
-user-call,process,,User call,"One question for the owner, with what the answer rests on. A request for comment is one form.",question;brief;status,json,docs/envelopes/user-call.md,skills/user-calls/user-call.py
-proposition,process,,Proposition,"A proposed change to documentation, held for the owner.",title;why;status;documents,json,docs/envelopes/proposition.md,skills/documentation/doc-hold.py
-snag,process,,Snag,"A recurring defect, with the dates it was seen.",id;text;repo;seen,json,,
-errand,process,,Errand,A job for a machine or assistant the session cannot be.,,,skills/errands/SKILL.md,
-task,process,,Task,An item of work with a status. Retired in December 2026.,,,,
-probe,research,,Probe,A test that settles one uncertainty.,date;title;question;summary,registry,docs/probes.md,python/probes.py
-exploration,research,,Exploration,A look at a subject with no single question to settle.,,,,
-case-study,research,,Case study,One finished episode and the lesson it left.,lesson;situation;turn,body,docs/case-studies.md,
-evaluation,research,,Evaluation,"A labeled sample or a set of graded cases, with its scores.",,,skills/gold-set/SKILL.md,
-session-record,records,,Session record,"What one session did, as recorded at the time.",,,,
-report,records,,Report,"What one run, survey, search or stretch of work produced.",,,,
-submission,records,,Submission,A document as it was sent to an outside reader.,,,,
-chron-entry,papers,,Chron entry,A dated piece kept in the running log.,,,,
-note,papers,,Note,A dated working paper kept beside what it concerns.,date;purpose,front-matter,,
-draft,,scaffold,Draft,"Work toward one product, gone when the product is out.",,,,
-source-bundle,,,Source bundle,"Material brought in from outside, with a README that says where it came from.",title;acquired,front-matter,docs/source-bundles.md,python/source-bundles.py
+type,kind,zone,title,gloss,unit,properties,held_in,contract,check
+agent-instructions,policy,,Agent instructions,A root file such as CLAUDE.md or AGENTS.md: the rules every session in that repository follows.,file,,,,
+convention,policy,,Convention,"A rule for how work is done that applies across jobs, such as how a reply closes.",file,,,,
+doctrine,policy,,Doctrine,"A belief and the distinctions that follow from it, set out for a large topic with far-reaching effects.",file,,,,
+skill,resources,,Skill,A folder that tells a session how to do one kind of job: SKILL.md and its references.,folder,name;description,front-matter,skills/skill-prefs/SKILL.md,node/test/skills-registry.test.mjs
+agent,resources,,Agent,"One subagent: its brief, tools and model.",file,name;description,front-matter,,node/test/agents-registry.test.mjs
+role,resources,,Role,"One standing session: its name, purpose and context.",file,,,,
+charter,resources,,Charter,"One program: what it is for, what it measures and which files it governs.",file,,,skills/programs/SKILL.md,
+persona,resources,,Persona,"One writer or thinker, with samples to imitate.",file,,,,
+prompt,resources,,Prompt,Text a tool hands to a model each time it runs.,file,,,,
+specification,resources,,Specification,"The form that one kind of file or data takes, for whoever writes or reads it.",file,,,,
+readme,description,,README,"What one folder, page or script holds.",file,,,,
+reference,description,,Reference,How one part of the system works.,file,,,,
+profile,description,,Profile,A page kept current about the owner or one repository.,file,,,,
+inquiry,process,,Inquiry,"A question that takes more than one session, with its positions, log and materials.",folder,id;title;status;opened;program,front-matter,skills/inquiries/SKILL.md,skills/inquiries/inquiry_check.py
+user-call,process,,User call,"One question for the owner, with what the answer rests on. A request for comment is one form.",file,question;brief;status,json,docs/envelopes/user-call.md,skills/user-calls/user-call.py
+proposition,process,,Proposition,"A proposed change to documentation, held for the owner.",file,title;why;status;documents,json,docs/envelopes/proposition.md,skills/documentation/doc-hold.py
+snag,process,,Snag,"A recurring defect, with the dates it was seen.",item,id;text;repo;seen,json,,
+errand,process,,Errand,A job for a machine or assistant the session cannot be.,file,,,skills/errands/SKILL.md,
+task,process,,Task,An item of work with a status. Retired in December 2026.,file,,,,
+probe,research,,Probe,A test that settles one uncertainty.,folder,date;title;question;summary,registry,docs/probes.md,python/probes.py
+exploration,research,,Exploration,"An open question about a subject, with what was found gathered in one folder.",folder,,,,
+case-study,research,,Case study,One finished episode and the lesson it left.,file,lesson;situation;turn,body,docs/case-studies.md,
+evaluation,research,,Evaluation,"A labeled sample or a set of graded cases, with its scores.",folder,,,skills/gold-set/SKILL.md,
+session-record,records,,Session record,"What one session did, as recorded at the time.",file,,,,
+report,records,,Report,"What one run, survey, search or stretch of work produced.",file,,,,
+submission,records,,Submission,A document as it was sent to an outside reader.,file,,,,
+chron-entry,papers,,Chron entry,A dated piece kept in the running log.,file,,,,
+note,papers,,Note,A dated working paper kept beside what it concerns.,file,date;purpose,front-matter,,
+draft,,scaffold,Draft,"Work toward one product, gone when the product is out.",file,,,,
+source-bundle,,,Source bundle,"Material brought in from outside, with a README that says where it came from.",folder,title;acquired,front-matter,docs/source-bundles.md,python/source-bundles.py
