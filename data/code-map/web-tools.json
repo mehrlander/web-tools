@@ -4458,16 +4458,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 710,
-   "bytes": 63348,
+   "bytes": 63397,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 64754,
-     "gz": 18444
+     "raw": 64803,
+     "gz": 18467
     },
     "lib": {
-     "raw": 64754,
-     "gz": 18444
+     "raw": 64803,
+     "gz": 18467
     }
    }
   },
