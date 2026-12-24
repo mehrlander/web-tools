@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11465454,
-   "gz": 3351188,
+   "raw": 11465459,
+   "gz": 3351175,
    "files": 281,
-   "cached": 11415658,
+   "cached": 11415663,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12703958,
-   "gz": 3743925,
+   "raw": 12703963,
+   "gz": 3743914,
    "files": 322,
-   "cached": 12653412,
+   "cached": 12653417,
    "label": "The whole library's pre-build"
   }
  ],
@@ -267,8 +267,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4771916,
-    "gz": 1555382,
+    "raw": 4771921,
+    "gz": 1555369,
     "files": 137
    }
   },
@@ -449,8 +449,8 @@
    "tests": 117,
    "boot": "loader",
    "reach": {
-    "raw": 4719612,
-    "gz": 1538390,
+    "raw": 4719617,
+    "gz": 1538377,
     "files": 132
    }
   },
@@ -952,8 +952,8 @@
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5739708,
-    "gz": 1862917,
+    "raw": 5739713,
+    "gz": 1862904,
     "files": 153
    },
    "routes": [
@@ -1628,7 +1628,7 @@
    "layer": "component",
    "family": "alpineComponents/floor-matters",
    "lines": 492,
-   "bytes": 38665,
+   "bytes": 38656,
    "tests": 4,
    "bundle": {
     "app": {
@@ -4467,16 +4467,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 449,
-   "bytes": 25778,
+   "bytes": 25800,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 26276,
-     "gz": 7838
+     "raw": 26298,
+     "gz": 7845
     },
     "lib": {
-     "raw": 26276,
-     "gz": 7838
+     "raw": 26298,
+     "gz": 7845
     }
    },
    "reads": [
@@ -4489,16 +4489,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 1009,
-   "bytes": 65671,
+   "bytes": 65625,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 60555,
-     "gz": 17107
+     "raw": 60567,
+     "gz": 17110
     },
     "lib": {
-     "raw": 60555,
-     "gz": 17107
+     "raw": 60567,
+     "gz": 17110
     }
    },
    "reads": [
@@ -4548,7 +4548,7 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 594,
-   "bytes": 40412,
+   "bytes": 40384,
    "tests": 0,
    "bundle": {
     "app": {
@@ -6047,16 +6047,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 502,
-   "bytes": 29275,
+   "bytes": 29246,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29917,
-     "gz": 10432
+     "raw": 29888,
+     "gz": 10409
     },
     "lib": {
-     "raw": 29917,
-     "gz": 10432
+     "raw": 29888,
+     "gz": 10409
     }
    }
   },
@@ -18149,8 +18149,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11301135,
-    "gz": 3467871,
+    "raw": 11301140,
+    "gz": 3467858,
     "files": 277
    }
   },

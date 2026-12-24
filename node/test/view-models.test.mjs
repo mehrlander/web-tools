@@ -58,7 +58,7 @@ const HOSTS = { writes: 'lib/alpineComponents/estate.js' };
 // built at run time, so the code map has no edge to them.
 const READS_THROUGH = {
   'token-usage': ['lib/alpineComponents/estate.js'],
-  docs: ['lib/kits/map-ui.js', ...['harness', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'].map(p => `lib/alpineComponents/map-${p}.js`)],
+  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'].map(p => `lib/alpineComponents/map-${p}.js`)],
 };
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
