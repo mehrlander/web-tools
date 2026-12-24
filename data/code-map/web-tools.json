@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11467305,
-   "gz": 3351719,
+   "raw": 11476256,
+   "gz": 3354806,
    "files": 281,
-   "cached": 11417509,
+   "cached": 11426460,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12705809,
-   "gz": 3744441,
+   "raw": 12714760,
+   "gz": 3747609,
    "files": 322,
-   "cached": 12655263,
+   "cached": 12664214,
    "label": "The whole library's pre-build"
   }
  ],
@@ -2581,17 +2581,17 @@
    "path": "lib/alpineComponents/map-zoning.js",
    "layer": "component",
    "family": "alpineComponents/map-zoning",
-   "lines": 424,
-   "bytes": 26067,
+   "lines": 538,
+   "bytes": 34848,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 26707,
-     "gz": 8698
+     "raw": 35658,
+     "gz": 11664
     },
     "lib": {
-     "raw": 26707,
-     "gz": 8698
+     "raw": 35658,
+     "gz": 11664
     }
    },
    "reads": [
@@ -12966,6 +12966,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/map-zoning.js",
+   "to": "lib/kits/treemap.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/code-map.js",
    "kind": "mounts"
@@ -18155,8 +18160,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11302986,
-    "gz": 3468433,
+    "raw": 11311937,
+    "gz": 3471399,
     "files": 277
    }
   },
@@ -18360,8 +18365,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4977416,
-    "gz": 1546510,
+    "raw": 4986367,
+    "gz": 1549476,
     "files": 127
    }
   },

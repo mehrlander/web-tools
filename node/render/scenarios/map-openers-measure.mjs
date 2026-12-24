@@ -48,7 +48,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { siblingRoot } from '../cdn.mjs';
 
 const WAIT = +(process.env.MAP_WAIT || 8000), SETTLE = +(process.env.MAP_SETTLE || 700);
-const NEEDS_REGISTRY = new Set(['connections', 'coverage', 'lenovo', 'records', 'session-processing', 'scheduled']);
+const NEEDS_REGISTRY = new Set(['connections', 'coverage', 'lenovo', 'records', 'session-processing', 'scheduled', 'zoning']);
 
 // docs/map-tabs.csv, read just far enough for the tab and opener columns.
 function openers() {
@@ -118,5 +118,5 @@ export default async function (page, { repoRoot }) {
   if (missing.length) console.log(`map-opener: NOT DRAWN ${missing.length} of ${tabs.length}: ${missing.join(', ')}`);
   if (past.length) console.log(`map-opener: PAST THE FLOOR HEADER ${past.length} of ${tabs.length}: ${past.join(', ')}`);
   if (process.env.MAP_STRICT && missing.length + past.length)
-    throw new Error(`map-openers-measure: ${missing.length} opener(s) did not draw, ${past.length} end past the floor panel's header: ${[...missing, ...past].join(', ')}`);
+    throw new Error(`map-openers-measure: ${missing.length} opener(s) did not draw, ${past.length} end past the floor panel's header: ${[...missing, ...past].join(', ')}. The rule is in docs/diagrams.md, "A Map tab's opening diagram".`);
 }
