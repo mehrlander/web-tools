@@ -6052,6 +6052,9 @@
   .h-56 {
     height: calc(var(--spacing) * 56);
   }
+  .h-72 {
+    height: calc(var(--spacing) * 72);
+  }
   .h-\[1\.5px\] {
     height: 1.5px;
   }
@@ -6360,12 +6363,6 @@
   }
   .max-h-\[min\(30dvh\,14rem\)\] {
     max-height: min(30dvh, 14rem);
-  }
-  .max-h-\[min\(34dvh\,15rem\)\] {
-    max-height: min(34dvh, 15rem);
-  }
-  .max-h-\[min\(55dvh\,30rem\)\] {
-    max-height: min(55dvh, 30rem);
   }
   .max-h-\[min\(60vh\,26rem\)\] {
     max-height: min(60vh, 26rem);
@@ -10389,6 +10386,13 @@
   .to-transparent {
     --tw-gradient-to: transparent;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+  .mask-r-from-\[calc\(100\%-1\.5rem\)\] {
+    mask-image: var(--tw-mask-linear), var(--tw-mask-radial), var(--tw-mask-conic);
+    mask-composite: intersect;
+    --tw-mask-linear: var(--tw-mask-left), var(--tw-mask-right), var(--tw-mask-bottom), var(--tw-mask-top);
+    --tw-mask-right: linear-gradient(to right, var(--tw-mask-right-from-color) var(--tw-mask-right-from-position), var(--tw-mask-right-to-color) var(--tw-mask-right-to-position));
+    --tw-mask-right-from-position: calc(100% - 1.5rem);
   }
   @layer daisyui.l1.l2 {
     .loading-dots {
@@ -14868,6 +14872,12 @@
   .has-\[details\[open\]\]\:z-30:has(:is(details[open])) {
     z-index: 30;
   }
+  .aria-expanded\:border-primary\![aria-expanded="true"] {
+    border-color: var(--color-primary) !important;
+  }
+  .aria-expanded\:text-primary[aria-expanded="true"] {
+    color: var(--color-primary);
+  }
   .aria-pressed\:border-blue-600\/35[aria-pressed="true"] {
     border-color: color-mix(in srgb, oklch(54.6% 0.245 262.881) 35%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -14936,9 +14946,6 @@
   .aria-selected\:text-\[var\(--ink\)\][aria-selected="true"] {
     color: var(--ink);
   }
-  .aria-selected\:text-primary[aria-selected="true"] {
-    color: var(--color-primary);
-  }
   .aria-selected\:text-primary-content[aria-selected="true"] {
     color: var(--color-primary-content);
   }
@@ -14979,6 +14986,9 @@
   .aria-selected\:after\:content-\[\'\'\][aria-selected="true"]::after {
     --tw-content: '';
     content: var(--tw-content);
+  }
+  .aria-\[current\=true\]\:border-base-content[aria-current="true"] {
+    border-color: var(--color-base-content);
   }
   .data-hot\:bg-base-200\/80[data-hot] {
     background-color: var(--color-base-200);
@@ -16129,12 +16139,6 @@
     .md\:inline-block {
       display: inline-block;
     }
-    .md\:max-h-\[min\(48dvh\,28rem\)\] {
-      max-height: min(48dvh, 28rem);
-    }
-    .md\:max-h-\[min\(60dvh\,36rem\)\] {
-      max-height: min(60dvh, 36rem);
-    }
     .md\:w-80 {
       width: calc(var(--spacing) * 80);
     }
@@ -16937,6 +16941,9 @@
     .\@3xl\:col-span-1 {
       grid-column: span 1 / span 1;
     }
+    .\@3xl\:col-span-2 {
+      grid-column: span 2 / span 2;
+    }
     .\@3xl\:col-start-1 {
       grid-column-start: 1;
     }
@@ -17065,6 +17072,9 @@
     }
     .\@3xl\:grid-cols-\[11rem_10rem_minmax\(0\,1fr\)\] {
       grid-template-columns: 11rem 10rem minmax(0,1fr);
+    }
+    .\@3xl\:grid-cols-\[auto_minmax\(0\,1fr\)\] {
+      grid-template-columns: auto minmax(0,1fr);
     }
     .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,2fr\)\] {
       grid-template-columns: minmax(0,1fr) auto minmax(0,2fr);
@@ -17310,8 +17320,8 @@
     .\@5xl\:top-2 {
       top: calc(var(--spacing) * 2);
     }
-    .\@5xl\:order-none {
-      order: 0;
+    .\@5xl\:col-span-1 {
+      grid-column: span 1 / span 1;
     }
     .\@5xl\:col-start-1 {
       grid-column-start: 1;
@@ -17331,6 +17341,9 @@
     .\@5xl\:hidden {
       display: none;
     }
+    .\@5xl\:h-\[min\(36rem\,70dvh\)\] {
+      height: min(36rem, 70dvh);
+    }
     .\@5xl\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -17340,8 +17353,8 @@
     .\@5xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,20rem\)\] {
-      grid-template-columns: minmax(0,1fr) minmax(0,20rem);
+    .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,22rem\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(0,22rem);
     }
     .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,25rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,25rem);
@@ -18241,9 +18254,6 @@
   .\[\&\:not\(\:last-child\)\]\:mb-3:not(:last-child) {
     margin-bottom: calc(var(--spacing) * 3);
   }
-  .\[\&\:not\(\[data-ls-stacked\]\)\]\:grid-rows-\[minmax\(0\,1fr\)\]:not([data-ls-stacked]) {
-    grid-template-rows: minmax(0,1fr);
-  }
   .\[\&\>\*\]\:pointer-events-auto > * {
     pointer-events: auto;
   }
@@ -18790,6 +18800,61 @@
   inherits: false;
   initial-value: 100%;
 }
+@property --tw-mask-linear {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-radial {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-conic {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-left {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-right {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-bottom {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-top {
+  syntax: "*";
+  inherits: false;
+  initial-value: linear-gradient(#fff, #fff);
+}
+@property --tw-mask-right-from-position {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --tw-mask-right-to-position {
+  syntax: "*";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-mask-right-from-color {
+  syntax: "*";
+  inherits: false;
+  initial-value: black;
+}
+@property --tw-mask-right-to-color {
+  syntax: "*";
+  inherits: false;
+  initial-value: transparent;
+}
 @property --tw-leading {
   syntax: "*";
   inherits: false;
@@ -18994,41 +19059,6 @@
   initial-value: "";
   inherits: false;
 }
-@property --tw-mask-linear {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
-@property --tw-mask-radial {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
-@property --tw-mask-conic {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
-@property --tw-mask-left {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
-@property --tw-mask-right {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
-@property --tw-mask-bottom {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
-@property --tw-mask-top {
-  syntax: "*";
-  inherits: false;
-  initial-value: linear-gradient(#fff, #fff);
-}
 @property --tw-mask-bottom-from-position {
   syntax: "*";
   inherits: false;
@@ -19092,6 +19122,17 @@
       --tw-gradient-from-position: 0%;
       --tw-gradient-via-position: 50%;
       --tw-gradient-to-position: 100%;
+      --tw-mask-linear: linear-gradient(#fff, #fff);
+      --tw-mask-radial: linear-gradient(#fff, #fff);
+      --tw-mask-conic: linear-gradient(#fff, #fff);
+      --tw-mask-left: linear-gradient(#fff, #fff);
+      --tw-mask-right: linear-gradient(#fff, #fff);
+      --tw-mask-bottom: linear-gradient(#fff, #fff);
+      --tw-mask-top: linear-gradient(#fff, #fff);
+      --tw-mask-right-from-position: 0%;
+      --tw-mask-right-to-position: 100%;
+      --tw-mask-right-from-color: black;
+      --tw-mask-right-to-color: transparent;
       --tw-leading: initial;
       --tw-font-weight: initial;
       --tw-tracking: initial;
@@ -19140,13 +19181,6 @@
       --tw-duration: initial;
       --tw-ease: initial;
       --tw-content: "";
-      --tw-mask-linear: linear-gradient(#fff, #fff);
-      --tw-mask-radial: linear-gradient(#fff, #fff);
-      --tw-mask-conic: linear-gradient(#fff, #fff);
-      --tw-mask-left: linear-gradient(#fff, #fff);
-      --tw-mask-right: linear-gradient(#fff, #fff);
-      --tw-mask-bottom: linear-gradient(#fff, #fff);
-      --tw-mask-top: linear-gradient(#fff, #fff);
       --tw-mask-bottom-from-position: 0%;
       --tw-mask-bottom-to-position: 100%;
       --tw-mask-bottom-from-color: black;

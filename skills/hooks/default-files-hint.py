@@ -68,7 +68,11 @@ def last_load(transcript):
 
 
 def files(folder):
-    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file()}
+    """The folder's files by relative name, without Python's bytecode caches: a
+    hook that imports cite_kinds.py leaves __pycache__/ beside it, and that file's
+    bytes differ between two copies of the same source."""
+    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts}
 
 
 def changed(read, now):

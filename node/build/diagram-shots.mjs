@@ -89,18 +89,15 @@ const RECIPES = {
   // a frame, so the page itself is opened.
   'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
   'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
-  // Both program diagrams are shot on the Map's Lenovo tab, which draws them
-  // on the page; the Program view holds each in a pane that scrolls, and a
-  // shot there is cut at the pane's height.
-  // A phone-width window: the compact form is as wide as its tiles, not its pane.
+  // A phone-width window: a compact form is as wide as its tiles, not its pane.
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
+  'program-figure-stages-compact': { query: 'view=map&tab=session-processing', width: 400 },
   // The estate's repositories come from the config cache, a live read.
   'map-reach-compact': { width: 400, live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
-  'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
+  'program-figure-stages': { query: 'view=map&tab=session-processing' },
   // A skill's process is in the card of a picked skill.
   'map-skill-process': { query: 'view=map&tab=skills&skill=facets', wait: 11000 },
-  'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
   // Four diagrams draw from files the app reads through the live GitHub API.
   // A run with SHOT_LIVE_API=proxy shoots them; any other run keeps the
   // picture the store has, or records LIVE where it has none.

@@ -370,7 +370,9 @@ test('the two sub-tab encodings, counted', () => {
   // grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.
   // 83 to 82 on 2026-12-22: Map › Estate › Programs now redirects to the
   // comparison in the Program view, which opens without a program name.
-  assert.equal(params, 82, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 82 to 83 on 2026-12-23: Map › Harness › Session processing, the
+  // Background program's second diagram (the owner).
+  assert.equal(params, 83, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

@@ -5690,6 +5690,9 @@
   .h-56 {
     height: calc(var(--spacing) * 56);
   }
+  .h-72 {
+    height: calc(var(--spacing) * 72);
+  }
   .h-\[1\.5px\] {
     height: 1.5px;
   }
@@ -5938,12 +5941,6 @@
   }
   .max-h-\[min\(30dvh\,14rem\)\] {
     max-height: min(30dvh, 14rem);
-  }
-  .max-h-\[min\(34dvh\,15rem\)\] {
-    max-height: min(34dvh, 15rem);
-  }
-  .max-h-\[min\(55dvh\,30rem\)\] {
-    max-height: min(55dvh, 30rem);
   }
   .max-h-\[min\(60vh\,26rem\)\] {
     max-height: min(60vh, 26rem);
@@ -13083,9 +13080,6 @@
       background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
   }
-  .aria-selected\:text-primary[aria-selected="true"] {
-    color: var(--color-primary);
-  }
   .aria-selected\:text-primary-content[aria-selected="true"] {
     color: var(--color-primary-content);
   }
@@ -13768,12 +13762,6 @@
     .md\:inline-block {
       display: inline-block;
     }
-    .md\:max-h-\[min\(48dvh\,28rem\)\] {
-      max-height: min(48dvh, 28rem);
-    }
-    .md\:max-h-\[min\(60dvh\,36rem\)\] {
-      max-height: min(60dvh, 36rem);
-    }
     .md\:w-80 {
       width: calc(var(--spacing) * 80);
     }
@@ -14416,6 +14404,9 @@
     .\@3xl\:col-span-1 {
       grid-column: span 1 / span 1;
     }
+    .\@3xl\:col-span-2 {
+      grid-column: span 2 / span 2;
+    }
     .\@3xl\:col-start-1 {
       grid-column-start: 1;
     }
@@ -14532,6 +14523,9 @@
     }
     .\@3xl\:grid-cols-\[11rem_10rem_minmax\(0\,1fr\)\] {
       grid-template-columns: 11rem 10rem minmax(0,1fr);
+    }
+    .\@3xl\:grid-cols-\[auto_minmax\(0\,1fr\)\] {
+      grid-template-columns: auto minmax(0,1fr);
     }
     .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,2fr\)\] {
       grid-template-columns: minmax(0,1fr) auto minmax(0,2fr);
@@ -14770,8 +14764,8 @@
     .\@5xl\:top-2 {
       top: calc(var(--spacing) * 2);
     }
-    .\@5xl\:order-none {
-      order: 0;
+    .\@5xl\:col-span-1 {
+      grid-column: span 1 / span 1;
     }
     .\@5xl\:col-start-1 {
       grid-column-start: 1;
@@ -14791,6 +14785,9 @@
     .\@5xl\:hidden {
       display: none;
     }
+    .\@5xl\:h-\[min\(36rem\,70dvh\)\] {
+      height: min(36rem, 70dvh);
+    }
     .\@5xl\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -14800,8 +14797,8 @@
     .\@5xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,20rem\)\] {
-      grid-template-columns: minmax(0,1fr) minmax(0,20rem);
+    .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,22rem\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(0,22rem);
     }
     .\@5xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,25rem\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,25rem);
@@ -15435,9 +15432,6 @@
   }
   .\[\&\:has\(\>\[data-md-diff-here\]\)\>\*\:not\(\[data-md-diff-here\]\)\]\:opacity-60:has( > [data-md-diff-here]) > :not([data-md-diff-here]) {
     opacity: 60%;
-  }
-  .\[\&\:not\(\[data-ls-stacked\]\)\]\:grid-rows-\[minmax\(0\,1fr\)\]:not([data-ls-stacked]) {
-    grid-template-rows: minmax(0,1fr);
   }
   .\[\&\>\*\]\:pointer-events-auto > * {
     pointer-events: auto;
