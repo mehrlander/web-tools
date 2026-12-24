@@ -8368,8 +8368,8 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 781,
-   "bytes": 36446,
+   "lines": 784,
+   "bytes": 36671,
    "tests": 6,
    "invocation": "imported"
   },
