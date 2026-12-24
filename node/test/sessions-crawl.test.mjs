@@ -36,7 +36,7 @@ const workflowSrc = read('.github', 'workflows', 'activity-cache.yml');
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const win = { GH };
 for (const f of ['lib/kits/csv.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-                 'lib/kits/session-index.js', 'lib/kits/crawl-runs.js', 'lib/kits/sessions-crawl.js'])
+                 'lib/kits/session-index.js', 'lib/kits/crawl-runs.js', 'lib/kits/session-record.js', 'lib/kits/sessions-crawl.js'])
   new Function('window', read(f))(win);
 const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = win;
 
@@ -167,6 +167,25 @@ test('a Lenovo record, named by a 16-character id, reaches the search index', as
   assert.ok(shard, 'an index shard was written');
   const said = X.search([shard[1].doc], 'vermilion');
   assert.deepEqual([...said], ['991771759e3098e9']);
+});
+
+test('an Antigravity wrapper reaches neither the ask nor the index, nor stays on a carried ask', async () => {
+  // Without the wrapper is kits/session-record.js, requestText.
+  const ask = '<USER_REQUEST>\n' + 'Look at the vermilion page. '.repeat(20) + '\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nchartreuse\n</ADDITIONAL_METADATA>';
+  const s = store([record(1, { format: 'local-conversation/2', assistant: 'gemini', engine: 'antigravity',
+    short: '991771759e3098e9', session_id: '991771759e3098e9-x', opening_ask: ask, prompts: [{ text: ask }] })]);
+  await s.pass();
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'))[1].doc;
+  assert.deepEqual([...X.search([shard], 'vermilion')], ['991771759e3098e9']);
+  assert.deepEqual([...X.search([shard], 'chartreuse')], []);
+  const row = s.files[S.CACHE_PATH].doc.rows[0];
+  assert.match(row.ask, /^Look at the vermilion page\./);
+  row.ask = ask.slice(0, 240);   // as the summarizer cut it before the wrapper came off
+  const again = await s.pass();
+  assert.equal(again.reads, 0);
+  assert.match(again.doc.rows[0].ask, /^Look at the vermilion page\./);
+  assert.equal(again.committed, true);
+  assert.equal((await s.pass()).committed, false, 'settled after one pass');
 });
 
 test('a packed record reaches prose search without retaining or inflating its evidence payload', async () => {

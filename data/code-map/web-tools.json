@@ -1146,17 +1146,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13566,
-   "bytes": 878569,
+   "lines": 13571,
+   "bytes": 878844,
    "tests": 52,
    "bundle": {
     "app": {
-     "raw": 881058,
-     "gz": 251363
+     "raw": 881338,
+     "gz": 251423
     },
     "lib": {
-     "raw": 881058,
-     "gz": 251363
+     "raw": 881338,
+     "gz": 251423
     }
    },
    "reads": [
@@ -2669,17 +2669,17 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4142,
-   "bytes": 254562,
+   "lines": 4149,
+   "bytes": 254892,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 260711,
-     "gz": 74522
+     "raw": 261048,
+     "gz": 74600
     },
     "lib": {
-     "raw": 260711,
-     "gz": 74522
+     "raw": 261048,
+     "gz": 74600
     }
    },
    "reads": [
@@ -5893,17 +5893,17 @@
    "path": "lib/kits/repo-sessions-cache.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 2417,
-   "bytes": 137612,
+   "lines": 2428,
+   "bytes": 138202,
    "tests": 33,
    "bundle": {
     "app": {
-     "raw": 140429,
-     "gz": 49472
+     "raw": 141033,
+     "gz": 49714
     },
     "lib": {
-     "raw": 140429,
-     "gz": 49472
+     "raw": 141033,
+     "gz": 49714
     }
    },
    "reads": [
@@ -6136,17 +6136,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 221,
-   "bytes": 11337,
-   "tests": 4,
+   "lines": 248,
+   "bytes": 12752,
+   "tests": 5,
    "bundle": {
     "app": {
-     "raw": 11620,
-     "gz": 4645
+     "raw": 13066,
+     "gz": 5182
     },
     "lib": {
-     "raw": 11620,
-     "gz": 4645
+     "raw": 13066,
+     "gz": 5182
     }
    }
   },
@@ -6190,17 +6190,17 @@
    "path": "lib/kits/sessions-crawl.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 431,
-   "bytes": 24954,
+   "lines": 438,
+   "bytes": 25318,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 25453,
-     "gz": 8585
+     "raw": 25824,
+     "gz": 8725
     },
     "lib": {
-     "raw": 25453,
-     "gz": 8585
+     "raw": 25824,
+     "gz": 8725
     }
    },
    "reads": [
