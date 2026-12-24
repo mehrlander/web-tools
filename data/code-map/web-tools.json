@@ -6470,8 +6470,8 @@
    "path": "node/build/code-map.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 300,
-   "bytes": 18410,
+   "lines": 311,
+   "bytes": 19087,
    "tests": 0,
    "invocation": "npm:code-map"
   },
@@ -6479,10 +6479,19 @@
    "path": "node/build/commit-rules.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 177,
-   "bytes": 8676,
+   "lines": 180,
+   "bytes": 8804,
    "tests": 4,
    "invocation": "npm:artifacts:refresh"
+  },
+  {
+   "path": "node/build/commit-times.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 232,
+   "bytes": 11524,
+   "tests": 1,
+   "invocation": "npm:commit-times"
   },
   {
    "path": "node/build/component-shots.mjs",
@@ -7093,7 +7102,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 289,
+   "tests": 290,
    "invocation": "imported"
   },
   {
@@ -7131,6 +7140,15 @@
    "bytes": 6647,
    "tests": 1,
    "invocation": "imported"
+  },
+  {
+   "path": "node/testing/job-times.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 163,
+   "bytes": 9362,
+   "tests": 1,
+   "invocation": "npm:job-times"
   },
   {
    "path": "node/testing/observe.cjs",
@@ -9577,6 +9595,7 @@
     "node/build/cache-readers.mjs",
     "node/build/code-map.mjs",
     "node/build/commit-rules.mjs",
+    "node/build/commit-times.mjs",
     "node/build/component-shots.mjs",
     "node/build/components-index.mjs",
     "node/build/console-suite.mjs",
@@ -9659,6 +9678,7 @@
    "head": "",
    "files": [
     "node/testing/daily.mjs",
+    "node/testing/job-times.mjs",
     "node/testing/observe.cjs",
     "node/testing/publish.mjs",
     "node/testing/records.mjs",
@@ -14659,6 +14679,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/commit-times.mjs",
+   "to": "node/build/commit-rules.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-times.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/component-shots.mjs",
    "to": "node/build/shot-store.mjs",
    "kind": "calls"
@@ -15306,6 +15336,11 @@
   {
    "from": "node/testing/daily.mjs",
    "to": "node/testing/summary.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/job-times.mjs",
+   "to": "node/build/commit-times.mjs",
    "kind": "calls"
   },
   {
