@@ -6448,9 +6448,6 @@
   .min-w-2 {
     min-width: calc(var(--spacing) * 2);
   }
-  .min-w-3 {
-    min-width: calc(var(--spacing) * 3);
-  }
   .min-w-3\.5 {
     min-width: calc(var(--spacing) * 3.5);
   }
@@ -13303,6 +13300,9 @@
     }
     .max-sm\:mb-2 {
       margin-bottom: calc(var(--spacing) * 2);
+    }
+    .max-sm\:-ml-2 {
+      margin-left: calc(var(--spacing) * -2);
     }
     .max-sm\:ml-0 {
       margin-left: 0px;
