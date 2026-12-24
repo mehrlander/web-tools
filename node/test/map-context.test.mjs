@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
+import { mapScope } from './map-source.mjs';
 
 const { window } = makeWindow();
 
@@ -25,7 +26,7 @@ test('Context opens under Harness and derives question membership from the publi
   window.document.body.appendChild(el);
   Alpine.initTree(el);
   await tick(3);
-  const state = Alpine.$data(el);
+  const state = await mapScope(el, Alpine, tick);
   assert.equal(state.displayTab, 'harness', 'Context is a Harness subview, still addressed as ?tab=context');
   assert.ok(state.ctxReg, 'the public registry loaded on the deep link');
   const rows = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs', 'context-sources.csv'), 'utf8'));
@@ -71,7 +72,7 @@ async function contextState(query = '') {
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   await tick(3);
-  return { state: Alpine.$data(host), host, close() {
+  return { state: await mapScope(host, Alpine, tick), host, close() {
     Alpine.destroyTree(host); host.remove(); window.__app = undefined;
     window.history.replaceState({}, '', '/');
   } };

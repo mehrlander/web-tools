@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tick, repoRoot } from './bootstrap.mjs';
+import { loadMap, mapScope } from './map-source.mjs';
 
 export async function mountMap(window, Alpine) {
   // The stub serves CSV for the CSV-backed registries, so it has to emit some.
@@ -141,9 +142,9 @@ export async function mountMap(window, Alpine) {
   // placement rule (LinkRoute.place).
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
+  loadMap(window);
   Alpine.start();
   await tick(3);
   const el = window.document.getElementById('map');
-  return Object.assign(fixture, { el, data: el && Alpine.$data(el), asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv });
+  return Object.assign(fixture, { el, data: el && await mapScope(el, Alpine, tick), asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv });
 }

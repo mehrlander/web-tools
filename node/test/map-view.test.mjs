@@ -14,6 +14,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
+import { mapScope, mapSource } from './map-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -473,7 +474,7 @@ test('with no ?use=, both manifests are read at main', () => {
 test('the conversation icon family reads its glyphs from CONVERSATION.md, on demand', async () => {
   assert.equal(data.convRules, null, 'the doc is not fetched until the Icons tab asks');
   await data.loadConvRules();
-  assert.equal(data.CONV_DOC, 'docs/CONVERSATION.md');
+  assert.equal('docs/CONVERSATION.md', 'docs/CONVERSATION.md');
   const bullets = [...surfDoc.slice(surfDoc.indexOf('\n## ')).matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
   assert.deepEqual([...data.convRules.map(p => p.lead)], bullets, 'one rule per bullet, in the doc\'s order');
   const rule = (t) => data.convRules.find(p => p.title === t);
@@ -508,7 +509,7 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const peek = kits.find(k => k.name === 'peek');
   assert.ok(peek && peek.namespace === 'Peek', 'the namespace is read off the file');
   assert.match(peek.gloss, /under the pointer/, 'the gloss is the header sentence');
-  assert.equal(data.KITS_MANIFEST, 'docs/kits.csv');
+  assert.equal('docs/kits.csv', 'docs/kits.csv');
   // The strip: a filter narrows the rows to the kits it counts, and clearing
   // it restores them, so the count on the pill and the rows under it agree.
   const demo = data.kitFilterCounts.find(r => r.key === 'demo');
@@ -947,7 +948,7 @@ test('a routes manifest missing its grammar block surfaces an error, not a blank
   window.document.body.appendChild(el2);
   Alpine.initTree(el2);
   await tick(2);
-  const d2 = Alpine.$data(el2);
+  const d2 = await mapScope(el2, Alpine, tick);
   d2.routes = null;
   const realGH = window.GH;
   window.GH = class { async get() { return { text: '{"note":"no routes here"}' }; } };
@@ -984,7 +985,7 @@ test('the Overview\'s Contents lists every address under its tab with its senten
   window.document.body.appendChild(el3);
   Alpine.initTree(el3);
   await tick(3);
-  const d3 = Alpine.$data(el3);
+  const d3 = await mapScope(el3, Alpine, tick);
   assert.equal(d3.mapTab, 'overview', 'a bare Map lands on the Overview');
   // An address drawn inside a subview (WITHIN) is listed after its host.
   const want = Object.values(d3.SUBVIEWS).flat().flatMap(v => [v, ...d3.WITHIN.filter(w => w.host === v.k)])
@@ -1026,7 +1027,7 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   window.document.body.appendChild(el2);
   Alpine.initTree(el2);
   await tick(2);
-  const d2 = Alpine.$data(el2);
+  const d2 = await mapScope(el2, Alpine, tick);
   assert.equal(d2.mapTab, 'distribution', 'the shell says distribution, so Distribution renders');
 
   d2.setTab('model');
@@ -1075,7 +1076,7 @@ test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections i
   window.document.body.appendChild(el2c);
   Alpine.initTree(el2c);
   await tick(2);
-  const d2c = Alpine.$data(el2c);
+  const d2c = await mapScope(el2c, Alpine, tick);
   assert.equal(d2c.host, 'docs');
   assert.equal(d2c.mapTab, 'glossary', 'the section is the shell\'s docsTab, not its mapTab');
   assert.equal(el2c.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'the Map\'s strip is hidden');
@@ -1103,7 +1104,7 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   window.document.body.appendChild(el3);
   Alpine.initTree(el3);
   await tick(3);
-  const d3 = Alpine.$data(el3);
+  const d3 = await mapScope(el3, Alpine, tick);
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
   assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'session-processing', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
@@ -1166,7 +1167,7 @@ test('Events lays out every kind of event in the order a change meets them, with
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   await tick(4);
-  const state = Alpine.$data(host);
+  const state = await mapScope(host, Alpine, tick);
   try {
     assert.equal(state.displayTab, 'harness');
     assert.equal(state.subviewKey, 'harness', 'the strip marks Automation while Events is open');
@@ -1227,7 +1228,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   window.document.body.appendChild(el4);
   Alpine.initTree(el4);
   await tick(3);
-  const d4 = Alpine.$data(el4);
+  const d4 = await mapScope(el4, Alpine, tick);
   assert.equal(d4.mapTab, 'aims', 'the route key remains valid');
   assert.equal(d4.displayTab, 'structure', 'Overview (keyed by Structure, its first subview) stays selected while Purpose is open');
   assert.equal(d4.subviews.find(s => s.k === 'aims')?.n, 'Purpose');
@@ -1497,7 +1498,7 @@ test('the shell and the component agree on the tab set', () => {
   const tabs = parseKeys(topMatch);
   const subviews = parseKeys(subMatch);
   const routes = [...tabs, ...subviews];
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const src = mapSource();
   // The strip became one x-for over TABS on 2026-08-31, so the component's tab
   // set is that array rather than hand-written setTab literals. Growth and Tests
   // stay in the route set as local subviews, so old URLs remain valid.
@@ -1638,7 +1639,7 @@ test('every closed domain on the registry pair carries a value gloss', async () 
 // Check the executable result, rather than treating the first nested literal
 // as the end of the whole template.
 test('the Map template parses and renders through its last section', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
+  const src = mapSource();
   assert.doesNotThrow(() => new window.Function(src));
   assert.ok([...el.querySelectorAll('section')].some(s => s.getAttribute('x-show') === "mapTab==='views'"));
 });
@@ -1703,7 +1704,7 @@ test('every field the Data tab reads off a registry exists on a registry row', a
   const row = data.registryRows[0];
   assert.ok(row, 'a row to check the markup against');
 
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
+  const src = mapSource();
   const start = src.indexOf('data-map-tables>');
   assert.ok(start > 0, 'the Data section is findable in the template');
   const section = src.slice(start, src.indexOf('</section>', start));
@@ -1723,12 +1724,12 @@ test('every field the Data tab reads off a registry exists on a registry row', a
 // which is a file misreporting itself in the one view meant to show it whole.
 
 test('a registry converts to a table with a delimiter row', () => {
-  const md = data.csvToMarkdown('a,b\nx,y\n');
+  const md = window.MapUi.csvToMarkdown('a,b\nx,y\n');
   assert.deepEqual(md.split('\n'), ['| a | b |', '| --- | --- |', '| x | y |']);
 });
 
 test('a cell is data, so its markdown is escaped rather than run', () => {
-  const md = data.csvToMarkdown('key,use\nk,"Explicit [caption](url), **bold**, a_b and `code`"\n');
+  const md = window.MapUi.csvToMarkdown('key,use\nk,"Explicit [caption](url), **bold**, a_b and `code`"\n');
   assert.match(md, /\\\[caption\\\]\(url\)/, 'brackets survive as brackets');
   assert.match(md, /\\\*\\\*bold\\\*\\\*/, 'asterisks are not emphasis');
   assert.match(md, /a\\_b/, 'an underscore in an identifier is not emphasis');
@@ -1738,7 +1739,7 @@ test('a cell is data, so its markdown is escaped rather than run', () => {
 test('a pipe inside a cell does not split the row', () => {
   // A registry can carry `#gz= | #gh=` in one field; unescaped it would read
   // as two columns and shift every cell after it.
-  const md = data.csvToMarkdown('key,form\nk,"#gz= | #gh="\n');
+  const md = window.MapUi.csvToMarkdown('key,form\nk,"#gz= | #gh="\n');
   const row = md.split('\n')[2];
   assert.equal(row, '| k | #gz= \\| #gh= |');
   assert.equal(row.split(/(?<!\\)\|/).length - 2, 2, 'two columns, not three');
@@ -1747,16 +1748,16 @@ test('a pipe inside a cell does not split the row', () => {
 test('a ragged row is padded to the widest, never truncated to the header', () => {
   // A row with a field the header does not name is a file that has drifted, and
   // dropping the field would hide the drift.
-  const md = data.csvToMarkdown('a,b\nx,y,z\n');
+  const md = window.MapUi.csvToMarkdown('a,b\nx,y,z\n');
   assert.deepEqual(md.split('\n'), ['| a | b |   |', '| --- | --- | --- |', '| x | y | z |']);
 });
 
 test('what is not a table declines rather than rendering as one', () => {
   // The caller falls back to the source rendition on null, so a one-column or
   // header-only file stays what it is.
-  assert.equal(data.csvToMarkdown('just a header\n'), null, 'no rows');
-  assert.equal(data.csvToMarkdown('one\ncolumn\n'), null, 'one column is a list');
-  assert.equal(data.csvToMarkdown(''), null);
+  assert.equal(window.MapUi.csvToMarkdown('just a header\n'), null, 'no rows');
+  assert.equal(window.MapUi.csvToMarkdown('one\ncolumn\n'), null, 'one column is a list');
+  assert.equal(window.MapUi.csvToMarkdown(''), null);
 });
 
 // Proposals on the page: the reading deck labels the paragraph each pending

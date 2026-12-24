@@ -5,7 +5,7 @@
 // tab's own controls.
 //
 // "First" is read from source, since the suite runs no browser. A tab's
-// markup is its <section> in map.js, or, where that section only mounts a
+// markup is its <section> in map.js or its part's file (map-source.mjs), or, where that section only mounts a
 // component, that component's file. A diagram is marked there by
 // data-diagram="<id>", written out or through map.js's opener() and
 // treeOpener() helpers. Before the tag that carries the opener's mark the
@@ -23,6 +23,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { mapSource } from './map-source.mjs';
 
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const TABS = parseCsv(read('docs/map-tabs.csv'));
@@ -31,7 +32,7 @@ const FIGURES = new Set(FIGURE_ROWS.map(r => r.id));
 // Tabs whose section passes its parts to a layout helper as named slots.
 const SLOTTED = new Set(['model']);
 const COMPONENTS = 'lib/alpineComponents';
-const src = read(COMPONENTS + '/map.js');
+const src = mapSource();
 
 // Each <section> of the Map's template, to the start of the next.
 const starts = [...src.matchAll(/<section\b[^>]*x-show="([^"]*)"/g)].map(m => ({ at: m.index, show: m[1] }));

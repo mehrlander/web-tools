@@ -38,6 +38,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { mapSource } from './map-source.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
@@ -95,7 +96,7 @@ const DOORS = [
     count: "plural(g.units.length, 'unit')", pending: false, tone: 'ghost' },
 ];
 
-const src = (d) => readFileSync(path.join(repoRoot, d.file), 'utf8');
+const src = (d) => d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
 
 // The deck button's own class attribute, found by the handler that makes it the
 // deck button. Anchoring on the handler rather than on the class string is the

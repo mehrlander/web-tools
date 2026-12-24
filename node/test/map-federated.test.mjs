@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { loadMap, mapScope, mapSource } from './map-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -92,12 +93,12 @@ new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js')
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
+loadMap(window);
 Alpine.start();
 await tick(3);
 
 const el = window.document.getElementById('map');
-const data = Alpine.$data(el);
+const data = await mapScope(el, Alpine, tick);
 
 test('mounts with a token and no startup warnings', () => {
   assert.deepEqual(problems, []);
@@ -276,7 +277,7 @@ test('each set states its own rule, and the tab carries no paragraph doing it in
   for (const key of data.skillSetOrder) {
     assert.ok(data.skillSetGloss(key).length > 40, key + ': the set says what it costs');
   }
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const src = mapSource();
   assert.ok(!src.includes('Two sets, one search'),
     'the explanatory paragraph is replaced by the control it was describing');
   assert.ok(!src.includes("peek('archive/skills/README.md')"),
