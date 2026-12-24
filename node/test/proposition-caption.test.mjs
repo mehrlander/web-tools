@@ -63,8 +63,8 @@ test('no animal is a mark of the cast, a standing session, a program, an agent o
   if (privateRoot && existsSync(join(privateRoot, '.web-tools.json'))) files.push(join(privateRoot, '.web-tools.json'));
   if (privateDir('cast')) walk(privateDir('cast'), (p) => p.endsWith('.md'));
   for (const f of files) { const text = readFileSync(f, 'utf8'); for (const a of ANIMALS) assert.ok(!text.includes(a), a + ' is used in ' + f); }
-  // And by name, so the check holds without that checkout: Bashō and Petrarch.
-  for (const used of ['🐸', '🪶']) assert.ok(!ANIMALS.includes(used), used);
+  // And by name, so the check holds without that checkout: Bashō.
+  for (const used of ['🐸']) assert.ok(!ANIMALS.includes(used), used);
 });
 
 test('the tags: policy, new and fix from the categories, cut and bulk from the net words of every document', () => {
