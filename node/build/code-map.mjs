@@ -76,6 +76,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, existsSy
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
+import { stripModels } from './view-models.mjs';
 
 const OUT = 'data/code-map/web-tools.json';
 const text = f => readFileSync(path.join(repoRoot, f), 'utf8').replace(/\r\n/g, '\n');
@@ -98,7 +99,8 @@ const componentByName = new Map();
 for (const f of libFiles.filter(f => layerOf(f) === 'component'))
   for (const m of text(f).matchAll(/Alpine\.data\(\s*['"]([A-Za-z_$][\w$]*)['"]/g)) componentByName.set(m[1], f);
 
-const code = src => src.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+// A view's data-model declaration names the paths it reads; it is not a read.
+const code = src => stripModels(src).split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
 const PATH_RE = /['"`]((?:kits|alpineComponents|ops)\/[\w.-]+\.js|gh-[\w-]+\.js|[\w-]+-bundle\.js|build\.js|entry\.js)['"`]/g;
 const DATA_RE = /['"`]((?:docs|data|state|lists|environment|inquiries|programs|sessions|user-calls|progress|skills|research)\/[\w./-]+\.(?:csv|json|jsonl|md))['"`]/g;
 const XDATA_RE = /x-data(?:=|['"]\s*,\s*)[`'"]\s*([A-Za-z_$][\w$]*)/g;

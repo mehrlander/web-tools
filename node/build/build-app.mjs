@@ -30,13 +30,16 @@
 // Deterministic (sorted cache, sorted boot, no stamp), held to lib/ by the
 // commit hook (.githooks/pre-commit) and by node/test/derived-artifacts.test.mjs.
 
+import { stripModels } from './view-models.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Keep both graph discovery and emitted source independent of checkout EOLs.
-const sourceText = file => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// Without the view-model literals: dist/view-models.json carries those, so a
+// page that boots from this bundle parses none of them (view-models.mjs).
+const sourceText = file => stripModels(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
 
 const REPO = 'mehrlander/web-tools';
 const PAGE = 'app/index.html';
