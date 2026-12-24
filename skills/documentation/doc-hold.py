@@ -12,7 +12,7 @@ A draft under review is committed too (critic-runs-fxddkn): each recorded run
 names the version it read (`source`: repository, path, checkout HEAD, the
 text's git blob id and whether the file differed from HEAD), and `review`
 commits the draft, every run's text in it, to `doc-drafts/<id>.json` beside
-the store, which `list` and the Docs view do not read. A worker running the
+the store, which `list` and the Props view do not read. A worker running the
 critic for another session's draft starts from `pull <id>`; `review` refuses
 to overwrite a committed draft holding runs the local one lacks. `hold`
 removes the committed draft in the commit that holds the release. `--local`,
@@ -36,7 +36,7 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py list [--repo R] [--path P] [--session S] [--all] [--json] [--store D]
     doc-hold.py decisions <id> [--store D]
     doc-hold.py apply <id> [--repo-dir DIR] [--matter M] [--owner-words TEXT --said WHERE_WHEN] [--store D]
-      (acts on the owner's decision in the Docs view, a decision under a
+      (acts on the owner's decision in the Props view, a decision under a
       grant, or every edit on the owner's quoted words; refuses otherwise.
       A document docs/doc-versions.csv lists gets its next version there)
     doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]
@@ -101,7 +101,7 @@ FOLDERS = ("doc-holds", "doc-releases")  # read order: the first holding an id w
 STATUSES = {"held", "released", "closed"}
 RELEASED_DECISIONS = {"released", "applied", "approved"}
 ALLOWED_STATUS = {"held"}
-APP_DOCS = "https://mehrlander.github.io/web-tools/app/?view=docs&item="
+APP_DOCS = "https://mehrlander.github.io/web-tools/app/?view=props&item="
 GRANT_SCHEMA = "doc-hold-grant/1"
 GRANT_ACTIONS = ("released", "discarded")
 GRANT_HOURS = 48
@@ -840,7 +840,7 @@ def grant_problem(g, rid, by, decision, at, draft=None):
 
 def authorization(store, rid):
     """What `apply` acts on, read from the last decision line back: a line the
-    owner wrote in the Docs view (an `answer` and no `decision`; its `by` is
+    owner wrote in the Props view (an `answer` and no `decision`; its `by` is
     the owner's GitHub login), or one a delegate wrote under a grant that covers it. Returns the per-edit
     decisions (None: every edit) and the words for the commit trailer; exits
     when neither exists."""
@@ -859,9 +859,9 @@ def authorization(store, rid):
             return None, (f"'{quote_safe(g.get('words'))}' ({quote_safe(g.get('said'))}); "
                           f"grant {g['id']}, released by {row.get('by')} {row.get('at')}")
         if row.get("answer") and "decision" not in row:
-            return row.get("decisions") or None, (f"approved {rid} in the Docs view {row.get('at')}"
+            return row.get("decisions") or None, (f"approved {rid} in the Props view {row.get('at')}"
                                                   + (f": {quote_safe(row['note'])}" if row.get("note") else ""))
-    sys.exit(f"doc-hold: {rid} has no decision to apply. The owner decides it in the Docs view ({APP_DOCS}{rid}), "
+    sys.exit(f"doc-hold: {rid} has no decision to apply. The owner decides it in the Props view ({APP_DOCS}{rid}), "
              "or a delegate decides it under a grant (doc-hold.py decide). When the owner approved it in chat, quote "
              "them: apply ID --owner-words TEXT --said WHERE_WHEN")
 
@@ -1450,7 +1450,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
     for n, p in changed.items():
         print(f"Proposition {n} ({p['status']}): {p['title']}")
     for n, i in placed:
-        print(f"Docs view: {APP_DOCS}{n}-{i}")
+        print(f"Props view: {APP_DOCS}{n}-{i}")
     say_animals(changed[n] for n in started)
     if target and not target[1]:
         print(f"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {target[2]}")
@@ -1575,7 +1575,7 @@ def cmd_hold(argv, store_dir):
     print(written)
     for mid in touched:
         print(f"Matter: {mid} ({touched[mid]['status']}): {touched[mid]['title']}")
-    print(f"Docs view: {APP_DOCS}{rid}")
+    print(f"Props view: {APP_DOCS}{rid}")
     t = target_key(r)
     if t and not t[1]:
         print(f"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {t[2]}")

@@ -25,7 +25,7 @@ A proposition's glyph is its own animal, and its document count and tags follow
 the link; skills/documentation/propositions.py composes the caption, and --text
 does not apply to it. Its id is its number, or an old doc hold's or matter's
 id. The link opens its page, which shows its reason, its edits and Approve, and
-the count its documents in the Docs view; a closed one, which the Docs view
+the count its documents in the Props view; a closed one, which the Props view
 does not list, links to its page twice.
 
 For any other kind the link text is by default the glyph, the in-sentence form of
@@ -115,7 +115,7 @@ def resolve(kind, ident):
 
 
 REGISTRY = "mehrlander/web-tools-private"
-PROPOSITION_DOCS = "https://mehrlander.github.io/web-tools/app/?view=docs&group=matter&matter={n}"
+PROPOSITION_DOCS = "https://mehrlander.github.io/web-tools/app/?view=props&group=matter&matter={n}"
 
 
 def run(args, wait, **env):
