@@ -341,7 +341,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 211,
-   "bytes": 11649,
+   "bytes": 11655,
    "tests": 4,
    "boot": "prebuild"
   },
@@ -1499,16 +1499,16 @@
    "layer": "component",
    "family": "alpineComponents/inquiries",
    "lines": 1126,
-   "bytes": 71643,
+   "bytes": 71617,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 70908,
-     "gz": 21479
+     "raw": 70882,
+     "gz": 21468
     },
     "lib": {
-     "raw": 70908,
-     "gz": 21479
+     "raw": 70882,
+     "gz": 21468
     }
    },
    "reads": [
@@ -1520,17 +1520,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1444,
-   "bytes": 100287,
+   "lines": 1432,
+   "bytes": 98507,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 103240,
-     "gz": 27437
+     "raw": 101422,
+     "gz": 27162
     },
     "lib": {
-     "raw": 103240,
-     "gz": 27437
+     "raw": 101422,
+     "gz": 27162
     }
    },
    "reads": [
@@ -2750,17 +2750,17 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 3079,
-   "bytes": 189358,
+   "lines": 3088,
+   "bytes": 190052,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 191111,
-     "gz": 55981
+     "raw": 191818,
+     "gz": 56211
     },
     "lib": {
-     "raw": 191111,
-     "gz": 55981
+     "raw": 191818,
+     "gz": 56211
     }
    },
    "reads": [
@@ -5893,21 +5893,22 @@
    "path": "lib/kits/repo-sessions-cache.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 2428,
-   "bytes": 138202,
+   "lines": 2490,
+   "bytes": 141728,
    "tests": 33,
    "bundle": {
     "app": {
-     "raw": 141033,
-     "gz": 49714
+     "raw": 144640,
+     "gz": 50883
     },
     "lib": {
-     "raw": 141033,
-     "gz": 49714
+     "raw": 144640,
+     "gz": 50883
     }
    },
    "reads": [
     "state/session-menu.json",
+    "state/session-titles.json",
     "state/session-topics.json",
     "state/sessions.json"
    ]
@@ -6190,17 +6191,17 @@
    "path": "lib/kits/sessions-crawl.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 438,
-   "bytes": 25318,
+   "lines": 450,
+   "bytes": 26100,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 25824,
-     "gz": 8725
+     "raw": 26622,
+     "gz": 8942
     },
     "lib": {
-     "raw": 25824,
-     "gz": 8725
+     "raw": 26622,
+     "gz": 8942
     }
    },
    "reads": [
@@ -7917,7 +7918,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 388,
-   "bytes": 16398,
+   "bytes": 16419,
    "tests": 1,
    "invocation": "npm:sessions-refresh"
   },

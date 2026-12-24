@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "e7decb359df1dc9916b92b27e6c2d27bd916dbdb",
-    "head_sha": "e7decb359df1dc9916b92b27e6c2d27bd916dbdb",
+    "checkout_sha": "2ee919c675a50a738633e98caf8271d616b4cd4f",
+    "head_sha": "2ee919c675a50a738633e98caf8271d616b4cd4f",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T20:45:52.847Z",
+  "finished_at": "2026-12-24T21:11:37.142Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -48051,6 +48051,7 @@
         "lib/kits/csv.js",
         "lib/kits/repo-sessions-cache.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-record.js",
         "lib/kits/sessions-crawl.js",
         "node/repo-root.mjs",
         "node/sessions-crawl.mjs",

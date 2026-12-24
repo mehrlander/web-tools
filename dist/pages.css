@@ -6372,6 +6372,9 @@
   .max-h-\[360px\] {
     max-height: 360px;
   }
+  .max-h-\[calc\(100\%-0\.5rem\)\] {
+    max-height: calc(100% - 0.5rem);
+  }
   .max-h-\[calc\(100\%-3\.25rem\)\] {
     max-height: calc(100% - 3.25rem);
   }
@@ -16634,11 +16637,6 @@
       color: var(--ink-3);
     }
   }
-  @container (width < 100rem) {
-    .\@max-\[100rem\]\:hidden {
-      display: none;
-    }
-  }
   @container (width < 56rem) {
     .\@max-4xl\:bottom-0 {
       bottom: 0px;
@@ -16661,6 +16659,9 @@
     }
   }
   @container (width < 48rem) {
+    .\@max-3xl\:left-2 {
+      left: calc(var(--spacing) * 2);
+    }
     .\@max-3xl\:hidden {
       display: none;
     }
@@ -16684,9 +16685,6 @@
     }
   }
   @container (width < 42rem) {
-    .\@max-2xl\:hidden {
-      display: none;
-    }
     .\@max-2xl\:w-max {
       width: max-content;
     }
@@ -17114,6 +17112,12 @@
     .\@3xl\:top-12 {
       top: calc(var(--spacing) * 12);
     }
+    .\@3xl\:right-4 {
+      right: calc(var(--spacing) * 4);
+    }
+    .\@3xl\:left-4 {
+      left: calc(var(--spacing) * 4);
+    }
     .\@3xl\:order-last {
       order: 9999;
     }
@@ -17134,9 +17138,6 @@
     }
     .\@3xl\:col-start-5 {
       grid-column-start: 5;
-    }
-    .\@3xl\:mt-2 {
-      margin-top: calc(var(--spacing) * 2);
     }
     .\@3xl\:mr-16 {
       margin-right: calc(var(--spacing) * 16);
@@ -17367,9 +17368,6 @@
     }
     .\@3xl\:p-0\! {
       padding: 0px !important;
-    }
-    .\@3xl\:px-4 {
-      padding-inline: calc(var(--spacing) * 4);
     }
     .\@3xl\:px-5 {
       padding-inline: calc(var(--spacing) * 5);
@@ -17756,24 +17754,6 @@
     .\@7xl\:last\:before\:w-4:last-child::before {
       content: var(--tw-content);
       width: calc(var(--spacing) * 4);
-    }
-  }
-  @container (width >= 100rem) {
-    .\@\[100rem\]\:hidden {
-      display: none;
-    }
-    .\@\[100rem\]\:grid-cols-\[26rem_minmax\(0\,1fr\)_23rem\] {
-      grid-template-columns: 26rem minmax(0,1fr) 23rem;
-    }
-    .\@\[100rem\]\:grid-cols-\[minmax\(0\,1fr\)_23rem\] {
-      grid-template-columns: minmax(0,1fr) 23rem;
-    }
-    .\@\[100rem\]\:border-l {
-      border-left-style: var(--tw-border-style);
-      border-left-width: 1px;
-    }
-    .\@\[100rem\]\:border-base-300 {
-      border-color: var(--color-base-300);
     }
   }
   @media (pointer: coarse) {

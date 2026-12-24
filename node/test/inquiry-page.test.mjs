@@ -351,9 +351,9 @@ test('Compare has a column a session and says whether their picks agree', () => 
   assert.deepEqual(t.rows.map((r) => r.verdict), ['same', 'differ', ''], 'a session is read by its newest answer');
   assert.equal(t.rows[0].cells['program:content'].length, 2);
   b.events = () => []; b.people = () => [];
-  assert.ok(!b.tabs().some((x) => x.key === 'compare'), 'no table on a phone');
+  assert.ok(!b.flairs().some((x) => x.key === 'compare'), 'no table on a phone');
   b.wide = true;
-  assert.ok(b.tabs().some((x) => x.key === 'compare'));
+  assert.ok(b.flairs().some((x) => x.key === 'compare'));
   assert.equal(b.columns(), false);
   b.roomy = true;
   assert.equal(b.columns(), true, 'the answers stand beside the question where there is room');
