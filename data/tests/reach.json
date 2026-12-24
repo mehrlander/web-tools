@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "522032c1a98a30758be9f90bb85033cab534689f",
-    "head_sha": "522032c1a98a30758be9f90bb85033cab534689f",
+    "checkout_sha": "d206e76cbf3fad2860fa9dff1c8dc481bd28e731",
+    "head_sha": "d206e76cbf3fad2860fa9dff1c8dc481bd28e731",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-24T08:14:43.777Z",
+  "finished_at": "2026-12-24T08:23:46.717Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -16171,6 +16171,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "lib/alpineComponents/console.js",
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
         "lib/alpineComponents/floor-matters.js",
@@ -16183,6 +16184,7 @@
         "lib/kits/assistant-mark.js",
         "lib/kits/brief.js",
         "lib/kits/claude-mark.js",
+        "lib/kits/console.js",
         "lib/kits/csv.js",
         "lib/kits/doc-kinds.js",
         "lib/kits/estate-search.js",
