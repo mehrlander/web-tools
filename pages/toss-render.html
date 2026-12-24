@@ -2142,10 +2142,17 @@ document.addEventListener('click',function(e){
   // than breaking the page. The import's ?ref=main outranks a ?use= or ?lib=
   // in the address, so this FAB always runs main (see SELECTED above).
   // Not in top mode: the page is the tab's document and boots its own.
+  // Framed (an app view), the window above has the FAB and this one would
+  // decline to mount, so its mount goes and the loader boots without it. The
+  // loader stays, since the app's FAB reads this document's gh for its layers.
+  const framed = window.self !== window.top;
+  if (framed) document.querySelector('body > [x-data^="fab"]')?.remove();
   if (!window.__tossTopMode) try {
     await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
-    await gh.load('alpineComponents/fab.js');
-    await gh.load('alpine-bundle.js');
+    if (!framed) {
+      await gh.load('alpineComponents/fab.js');
+      await gh.load('alpine-bundle.js');
+    }
   } catch (e) {
     console.warn('FAB toolbox failed to load; rendering still works.', e);
   }
