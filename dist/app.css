@@ -146,6 +146,7 @@
     --color-blue-100: oklch(93.2% 0.032 255.585);
     --color-blue-200: oklch(88.2% 0.059 254.128);
     --color-blue-300: oklch(80.9% 0.105 251.813);
+    --color-blue-500: oklch(62.3% 0.214 259.815);
     --color-blue-600: oklch(54.6% 0.245 262.881);
     --color-blue-700: oklch(48.8% 0.243 264.376);
     --color-blue-800: oklch(42.4% 0.199 265.638);
@@ -6612,6 +6613,9 @@
   .basis-40 {
     flex-basis: calc(var(--spacing) * 40);
   }
+  .basis-48 {
+    flex-basis: calc(var(--spacing) * 48);
+  }
   .basis-56 {
     flex-basis: calc(var(--spacing) * 56);
   }
@@ -8894,6 +8898,9 @@
   .bg-blue-200 {
     background-color: var(--color-blue-200);
   }
+  .bg-blue-500 {
+    background-color: var(--color-blue-500);
+  }
   .bg-blue-700 {
     background-color: var(--color-blue-700);
   }
@@ -9211,6 +9218,9 @@
   }
   .bg-violet-100 {
     background-color: var(--color-violet-100);
+  }
+  .bg-violet-500 {
+    background-color: var(--color-violet-500);
   }
   .bg-violet-500\/10 {
     background-color: color-mix(in srgb, oklch(60.6% 0.25 292.717) 10%, transparent);
@@ -10134,14 +10144,23 @@
   .pl-12 {
     padding-left: calc(var(--spacing) * 12);
   }
+  .pl-13 {
+    padding-left: calc(var(--spacing) * 13);
+  }
   .pl-14 {
     padding-left: calc(var(--spacing) * 14);
   }
   .pl-16 {
     padding-left: calc(var(--spacing) * 16);
   }
+  .pl-17 {
+    padding-left: calc(var(--spacing) * 17);
+  }
   .pl-18 {
     padding-left: calc(var(--spacing) * 18);
+  }
+  .pl-21 {
+    padding-left: calc(var(--spacing) * 21);
   }
   .pl-24 {
     padding-left: calc(var(--spacing) * 24);

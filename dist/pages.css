@@ -10185,6 +10185,9 @@
   .bg-violet-100 {
     background-color: var(--color-violet-100);
   }
+  .bg-violet-500 {
+    background-color: var(--color-violet-500);
+  }
   .bg-violet-500\/10 {
     background-color: color-mix(in srgb, oklch(60.6% 0.25 292.717) 10%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -11250,14 +11253,23 @@
   .pl-12 {
     padding-left: calc(var(--spacing) * 12);
   }
+  .pl-13 {
+    padding-left: calc(var(--spacing) * 13);
+  }
   .pl-14 {
     padding-left: calc(var(--spacing) * 14);
   }
   .pl-16 {
     padding-left: calc(var(--spacing) * 16);
   }
+  .pl-17 {
+    padding-left: calc(var(--spacing) * 17);
+  }
   .pl-18 {
     padding-left: calc(var(--spacing) * 18);
+  }
+  .pl-21 {
+    padding-left: calc(var(--spacing) * 21);
   }
   .pl-24 {
     padding-left: calc(var(--spacing) * 24);

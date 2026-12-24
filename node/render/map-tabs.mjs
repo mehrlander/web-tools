@@ -7,7 +7,7 @@
 //
 // The page is served from the working tree, and every outside read resolves
 // through cdn.mjs, from the working tree and the sibling checkouts; a read it
-// has no rule for is answered 404, so a run makes no live call. The clock is
+// has no rule for is answered 404, so a run makes no live call. The date is
 // fixed and Math.random seeded, so two runs over the same data agree. Once a
 // tab's reads are in and its pane is quiet the run records:
 //   - the visible tab's markup, normalized (class order, generated ids), and
@@ -85,8 +85,11 @@ await page.route('**/*', async route => {
   return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('request', r => flying.add(r)); for (const e of ['requestfinished', 'requestfailed']) page.on(e, r => flying.delete(r));
-await page.clock.setFixedTime(new Date('2026-12-24T03:00:00Z'));
 await page.addInitScript(() => {
+  // The date alone is fixed. Playwright's own clock also takes over frames, and
+  // Alpine's x-show then runs a show after the hide that followed it.
+  const at = Date.parse('2026-12-24T03:00:00Z'), Real = Date;
+  window.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
   let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
   try { localStorage.setItem('ghToken', 'ghp_fixture'); } catch {}
 });
@@ -95,7 +98,7 @@ const PANE = host === 'docs' ? '[data-pane="docs"]' : '[data-pane="map"]';
 // Quiet: no request in flight, no load job running, and no change in the pane
 // over `ticks` turns of the page's own timer in a row. Counted in the page, so
 // a busy main thread stretches the wait and cannot pass for quiet.
-const quiet = async (ticks = 10, cap = clicks ? 12000 : 30000) => {
+const quiet = async (ticks = 10, cap = clicks ? 12000 : 15000) => {
   const t0 = performance.now(); let still = 0;
   while (performance.now() - t0 < cap) {
     const n = await page.evaluate(([p, ticks]) => new Promise(done => {
@@ -106,7 +109,8 @@ const quiet = async (ticks = 10, cap = clicks ? 12000 : 30000) => {
         const busy = (window.__jobs || []).some(j => j.state === 'running' && /^(Map|Context)/.test(j.name));
         // A line that says a read is under way is not the tab's settled state.
         const reading = [...e.querySelectorAll('p, div, span')].some(n => !n.children.length && /^(Reading|Loading) ?[^.]{0,60}…$/.test(n.textContent.trim()) && n.checkVisibility());
-        if (changed || busy || reading) { o.disconnect(); return done(false); }
+        const spinning = [...e.querySelectorAll('section .loading')].some(n => n.checkVisibility());
+        if (changed || busy || reading || spinning) { o.disconnect(); return done(false); }
         if (--left) return requestAnimationFrame(() => setTimeout(tick, 40));
         o.disconnect(); done(true);
       };
@@ -147,7 +151,7 @@ const read = () => page.evaluate(p => {
     return '<' + n.tagName.toLowerCase() + ' ' + at + '>' + [...n.childNodes].map(clean).join('') + '</>';
   };
   const float = [...document.querySelectorAll('dialog[open], [popover]:popover-open')].filter(vis);
-  const ago = t => t.replace(/\b\d+[sm] ago/g, '# ago');
+  const ago = t => t.replace(/^\d+%$/gm, '#%').replace(/\b\d+[sm] ago/g, '# ago');
   return { html: secs.map(clean).join('\n').replace(/\s+/g, ' ').replace(/\b\d+[sm] ago/g, '# ago'), text: ago(secs.map(s => s.innerText).join('\n').replace(/[ \t]+/g, ' ')),
            float: float.map(f => f.innerText.replace(/\s+/g, ' ').slice(0, 400)).join('|') };
 }, PANE);

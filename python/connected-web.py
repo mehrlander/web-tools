@@ -16,6 +16,9 @@ Content position names, and nothing else:
           path columns of the registries in web-tools docs/registries.csv
   tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and
           a task's prose links, and home's thread manifests
+  tier 4  a file's place, which nobody wrote: the nearest folder README.md above a file no
+          other edge reaches, so the record that describes a folder also reaches its files.
+          A repository's root README.md is not used, since it would reach every file
 
 Left out, as the record says: tier 3 (text-similarity rows, code-span paths), links in
 generated files, a question's links to its own session, and tracker tags. Fields the
@@ -28,7 +31,8 @@ that path), `moved` (through MOVES, a folder that moved), or `missing` (nothing 
 the edge stays in the index and unresolved.csv lists it, as the record asks).
 
 Writes to <private>/state/connected-web/:
-  explore.json         Map snapshot with node labels, numbered links and isolated files
+  explore.json         Map snapshot with node labels, numbered links, isolated files, and
+                       apart from the links the folder README of each isolated file
   edges.csv            tier, field, source, source_kind, target, target_kind, resolution,
                        reason, clause; one row per occurrence, sorted
   backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry
@@ -52,6 +56,7 @@ MOVES = [('tracker/inquiries/', 'inquiries/'), ('user-calls/', 'user-calls/close
 TIER1 = ['inquiry ## Related', 'user-call inquiry_record', 'user-call materials', 'note about',
          'note finding.subjects', 'find session', 'find hits', 'code-map', 'lineage', 'registry']
 TIER2 = ['inquiry prose link', 'task body link', 'thread manifest link', 'Markdown link']
+FOLDER = 'folder README'                        # tier 4, derived in Estate.contained
 
 SCRIPT_EXT = {'py', 'js', 'mjs', 'cjs', 'sh', 'ps1', 'psm1', 'cs', 'm', 'ts', 'bas', 'vba', 'bat', 'cmd'}
 IMAGE_EXT = {'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico'}
@@ -391,6 +396,25 @@ class Estate:
         self.edges.sort()
         return self.edges
 
+    def unlinked(self, edges):
+        """The files of the five indexed classes that no edge has at either end."""
+        linked = {e[2] for e in edges} | {e[4] for e in edges if e[6] != 'missing'}
+        return [(repo, path) for repo, files in sorted(self.files.items()) for path in sorted(files)
+                if self.fclass(path) in ('md', 'script', 'html', 'csv', 'json')
+                and not path.startswith(OUT_REL + '/') and f'{repo}:{path}' not in linked]
+
+    def contained(self, edges):
+        """Tier 4: the nearest folder README.md above each unlinked file, short of the root."""
+        out = []
+        for repo, path in self.unlinked(edges):
+            d = os.path.dirname(path)
+            if d and os.path.basename(path) == 'README.md': d = os.path.dirname(d)
+            while d and f'{d}/README.md' not in self.files[repo]: d = os.path.dirname(d)
+            if d:
+                src, dst = self.node(repo, f'{d}/README.md'), self.node(repo, path)
+                out.append((4, FOLDER, src[0], src[1], dst[0], dst[1], dst[2], 'none', ''))
+        return sorted(out)
+
 
 # ---------- outputs ----------
 def url_of(node, kind):
@@ -418,9 +442,9 @@ def backlinks(edges, labels, kind):
             for tid, g in sorted(groups.items())}
 
 
-def explorer(est, edges, refs, skipped):
+def explorer(est, edges, contained, refs, skipped):
     """One atomic read for Map. Integer endpoints keep repeated paths out of link rows."""
-    nodes, ids, linked, links = [], {}, set(), []
+    nodes, ids, links = [], {}, []
     def index(key, kind):
         if key not in ids:
             ids[key] = len(nodes)
@@ -428,34 +452,25 @@ def explorer(est, edges, refs, skipped):
         return ids[key]
     for tier, field, src, sk, dst, dk, resolution, _, clause in edges:
         links.append([index(src, sk), index(dst, dk), tier, field, resolution, clause])
-        linked.add(src)
-        if resolution != 'missing':
-            linked.add(dst)
-    isolated = []
-    for repo, files in sorted(est.files.items()):
-        for path in sorted(files):
-            if est.fclass(path) not in ('md', 'script', 'html', 'csv', 'json'):
-                continue
-            key, kind, _ = est.node(repo, path)
-            if key not in linked and not path.startswith(OUT_REL + '/'):
-                isolated.append(index(key, kind))
+    isolated = [index(*est.node(repo, path)[:2]) for repo, path in est.unlinked(edges)]
+    folders = [[index(e[2], e[3]), index(e[4], e[5])] for e in contained]
     dates = {r: subprocess.check_output(['git', '-C', p, 'log', '-1', '--format=%ct'],
                                         text=True).strip() for r, p in sorted(est.repos.items())}
     return dict(schema='connected-web-map/1', refs=refs, skipped=skipped, dates=dates,
-                nodes=nodes, links=links, isolated=isolated, subjects=est.subjects)
+                nodes=nodes, links=links, isolated=isolated, folders=folders, subjects=est.subjects)
 
 
-def write(out, est, edges, refs, skipped):
+def write(out, est, edges, contained, refs, skipped):
     snapshot = os.path.join(out, 'explore.json')
     os.makedirs(out, exist_ok=True)
     with open(snapshot, 'w', encoding='utf-8', newline='\n') as fh:
-        json.dump(explorer(est, edges, refs, skipped), fh, ensure_ascii=False, separators=(',', ':'))
+        json.dump(explorer(est, edges, contained, refs, skipped), fh, ensure_ascii=False, separators=(',', ':'))
         fh.write('\n')
     os.makedirs(os.path.join(out, 'backlinks'), exist_ok=True)
     def csv_out(name, header, rows):
         with open(os.path.join(out, name), 'w', newline='', encoding='utf-8') as fh:
             w = csv.writer(fh, lineterminator='\n'); w.writerow(header); w.writerows(rows)
-    csv_out('edges.csv', ['tier', 'field', 'source', 'source_kind', 'target', 'target_kind', 'resolution', 'reason', 'clause'], edges)
+    csv_out('edges.csv', ['tier', 'field', 'source', 'source_kind', 'target', 'target_kind', 'resolution', 'reason', 'clause'], edges + contained)
     miss = collections.OrderedDict()
     for e in edges:
         if e[6] != 'missing': continue
@@ -470,7 +485,7 @@ def write(out, est, edges, refs, skipped):
                   fh, ensure_ascii=False, separators=(',', ':'), sort_keys=False)
         fh.write('\n')
     with open(os.path.join(out, 'summary.json'), 'w', encoding='utf-8') as fh:
-        json.dump(summary(edges, refs, skipped), fh, ensure_ascii=False, indent=1)
+        json.dump(summary(edges + contained, refs, skipped), fh, ensure_ascii=False, indent=1)
         fh.write('\n')
 
 
@@ -501,16 +516,17 @@ def main():
     for r in skipped: print(f'connected-web: no checkout for {r}; skipped', file=sys.stderr)
     est = Estate(repos)
     edges = est.build()
+    contained = est.contained(edges)
     refs = {r: subprocess.run(['git', '-C', p, 'rev-parse', '--short=9', 'HEAD'], capture_output=True, text=True).stdout.strip()
             for r, p in sorted(repos.items())}
-    s = summary(edges, refs, skipped)
+    s = summary(edges + contained, refs, skipped)
     print(f"{s['edges']} edges: " + ', '.join(f'tier {t} {n}' for t, n in s['tiers'].items())
           + '; ' + ', '.join(f'{k} {n}' for k, n in s['resolution'].items()))
     for f in s['fields']: print(f"  {f['tier']}  {f['edges']:>6}  {f['field']}")
     if a.write or a.out:
         if not a.out and 'web-tools-private' not in repos: sys.exit('connected-web: --write needs a web-tools-private checkout')
         out = a.out or os.path.join(repos['web-tools-private'], OUT_REL)
-        write(out, est, edges, refs, skipped)
+        write(out, est, edges, contained, refs, skipped)
         print(f'wrote {out}')
 
 
