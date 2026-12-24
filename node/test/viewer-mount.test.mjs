@@ -154,6 +154,7 @@ window.Tabulator = class {
   on(event, fn) { (this._handlers[event] ||= []).push(fn); setTimeout(() => fn(), 0); }
   getRows() { return []; }
 };
+const realLoadAsset = R.loadAsset;
 R.loadAsset = () => Promise.resolve();
 window.xlsxKit = {
   readZip: async () => ({ xl: { sheets: {
@@ -438,4 +439,23 @@ test('drawSheet draws an external link as an anchor and an internal one for loca
     assert.equal(a[1].getAttribute('data-goto'), "'Data'!A1");
     assert.equal(a[1].textContent, 'Data');
   } finally { kit.sheetLayout = was; }
+});
+
+test('Prism is told where its languages are as it arrives, and a pane draws without its autoloader', async () => {
+  const code = R.modules.find(m => m.id === 'code'), add = doc.head.appendChild;
+  const was = window.Prism;
+  let coloured = 0;
+  try {
+    doc.head.appendChild = (el) => {
+      window.Prism = { plugins: { autoloader: { languages_path: 'read off the script' } }, highlightAll: () => coloured++ };
+      el.onload();
+      return el;
+    };
+    await realLoadAsset.call(R, 'https://cdn.example/prism.min.js,prism-autoloader.min.js');
+    assert.equal(window.Prism.plugins.autoloader.languages_path, 'https://cdn.jsdelivr.net/npm/prismjs/components/');
+    // A core another script loaded, with no autoloader.
+    window.Prism = { plugins: {}, highlightAll: () => coloured++ };
+    code.after({ name: 'a.js', ext: 'js', content: 'let a;' }, { alive: () => false, root: doc.body });
+    assert.equal(coloured, 1);
+  } finally { doc.head.appendChild = add; window.Prism = was; }
 });

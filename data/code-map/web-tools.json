@@ -2904,8 +2904,8 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 6570,
-   "bytes": 375648,
+   "lines": 6580,
+   "bytes": 376031,
    "tests": 19,
    "bundle": {
     "app": {
