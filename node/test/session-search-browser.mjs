@@ -93,7 +93,7 @@ try {
         if (url.pathname.startsWith(prefix + '/')) return json({ message: 'Not found' }, 404);
       }
       const resolved = resolveCdn(url.href, repoRoot);
-      if (resolved.kind === 'fulfill') return route.fulfill({ status: 200, contentType: resolved.contentType, body: resolved.body });
+      if (resolved.kind === 'fulfill') return route.fulfill({ status: resolved.status || 200, contentType: resolved.contentType, body: resolved.body });
       if (url.hostname === 'api.github.com') return json({ message: 'Not found' }, 404);
       return route.abort();
     });

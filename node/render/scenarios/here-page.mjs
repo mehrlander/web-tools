@@ -7,7 +7,7 @@
 // The Stage opens first, as the bookmark opens it, and its courier card's
 // storage link opens the tab, with a record store in the card.
 //
-//   SHOT_NO_LIVE_API=1 npm run shot -- app/index.html \
+//   npm run shot -- app/index.html \
 //     --script node/render/scenarios/here-page.mjs
 
 export default async (page) => {

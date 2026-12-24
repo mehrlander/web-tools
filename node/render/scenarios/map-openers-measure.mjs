@@ -6,14 +6,14 @@
 // top, height and bottom in px against the limit, the top of the floor panel's header.
 //
 // The render it belongs to spends none of the GitHub allowance. Two switches
-// of node/render/screenshot.mjs do that, and this scenario refuses to run
-// without them:
-//   SHOT_TOKEN=1        opens the app as a signed-in reader with a stand-in
-//                       token, so a tab that reads web-tools-private draws
-//                       from the sibling checkout (node/render/cdn.mjs)
-//   SHOT_NO_LIVE_API=1  answers every other api.github.com read with a local
-//                       404, logged as `api off <path>` and counted as
-//                       `blocked` on the run's render-api line
+// of node/render/screenshot.mjs decide that, and this scenario refuses to run
+// with either set otherwise:
+//   SHOT_TOKEN=1   opens the app as a signed-in reader with a stand-in token,
+//                  so a tab that reads web-tools-private draws from the
+//                  sibling checkout (node/render/cdn.mjs)
+//   SHOT_LIVE_API  unset, so every other api.github.com read gets a local
+//                  404, logged as `api off <path>` and counted as `blocked`
+//                  on the run's render-api line
 // A tab that needs data neither answers (a pull request's files, a search, a
 // branch other than a sibling checkout's) draws its empty or error state, and
 // its line here reads drew=no.
@@ -66,8 +66,8 @@ function openers() {
 }
 
 export default async function (page, { repoRoot }) {
-  if (!process.env.SHOT_TOKEN || !process.env.SHOT_NO_LIVE_API)
-    throw new Error('map-openers-measure: set SHOT_TOKEN=1 and SHOT_NO_LIVE_API=1, so the run reads nothing live');
+  if (!process.env.SHOT_TOKEN || process.env.SHOT_LIVE_API)
+    throw new Error('map-openers-measure: set SHOT_TOKEN=1 and leave SHOT_LIVE_API unset, so the run reads nothing live');
   const reg = openers();
   const tabs = (process.env.MAP_TABS || [...reg.keys()].join(',')).split(',').map(s => s.trim()).filter(Boolean);
   await page.waitForFunction(() => window.__app?.goMap, null, { timeout: 30000 });

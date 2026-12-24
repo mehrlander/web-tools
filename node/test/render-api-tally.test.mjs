@@ -1,19 +1,34 @@
 // The GitHub API tally a headless render prints (node/render/api-tally.mjs):
 // the line's format, how the shared routing path counts each disposition, and
-// the exit behavior. Browser-free and offline: no request leaves the process.
+// the exit behavior. Also the rule that decides whether a request may go live
+// (SHOT_LIVE_API, node/render/cdn.mjs), as each caller applies it.
+// Browser-free and offline: no request leaves the process.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { formatLine, parseLine, peekTally, noteRate, noteApi, watchPage, forwardTally, PREFIX } from '../render/api-tally.mjs';
-import { resolveCdn, REPO } from '../render/cdn.mjs';
+import { relayLiveReads, resolveCdn, REPO } from '../render/cdn.mjs';
 import { liveFetch } from '../render/live-proxy.mjs';
+import { guardAndRecord } from '../render/net-harness.mjs';
 
 const TALLY = pathToFileURL(path.join(repoRoot, 'node/render/api-tally.mjs')).href;
 const delta = (before, after) => Object.fromEntries(Object.keys(after.counts).map(k => [k, after.counts[k] - before.counts[k]]));
+
+const USER = 'https://api.github.com/user';                 // no local rule answers it
+const OWN = `https://api.github.com/repos/${REPO}`;          // answered from the checkout
+// Run fn with SHOT_LIVE_API set to `value` (undefined: unset) and the git answers off.
+async function withLive(value, fn) {
+  const kept = ['SHOT_LIVE_API', 'SHOT_GIT_API'].map(k => [k, process.env[k]]);
+  delete process.env.SHOT_GIT_API;
+  if (value === undefined) delete process.env.SHOT_LIVE_API; else process.env.SHOT_LIVE_API = value;
+  try { return await fn(); }
+  finally { for (const [k, v] of kept) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+}
 
 test('the line has a fixed prefix, every field in a fixed order, and parses back', () => {
   assert.equal(formatLine({}), 'render-api: renders=0 local=0 live-proxy=0 live-anon=0 blocked=0 rate=- anon-rate=-');
@@ -27,42 +42,94 @@ test('the line has a fixed prefix, every field in a fixed order, and parses back
   assert.equal(parseLine('requests: fulfill=1 empty=0 continue=0'), null);
 });
 
-test('resolveCdn counts api.github.com answers as local, blocked or live-anon, and ignores other hosts', () => {
-  const env = { ...process.env };
-  delete process.env.SHOT_GIT_API; delete process.env.SHOT_NO_LIVE_API;
-  try {
-    let b = peekTally();
-    resolveCdn(`https://api.github.com/repos/${REPO}`, repoRoot, null);       // own metadata, answered here
-    resolveCdn('https://api.github.com/user', repoRoot, null);                  // no rule: passes through
-    resolveCdn('https://fonts.googleapis.com/css2?family=X', repoRoot, null);   // not the API
-    assert.deepEqual(delta(b, peekTally()), { local: 1, 'live-proxy': 0, 'live-anon': 1, blocked: 0 });
-
-    process.env.SHOT_NO_LIVE_API = '1';
-    b = peekTally();
-    const r = resolveCdn('https://api.github.com/user', repoRoot, null);
-    assert.equal(r.status, 404);
+test('an unanswered API request is refused with a 404 unless SHOT_LIVE_API is 1, or proxy where a guarded relay is in place', async () => {
+  for (const value of [undefined, '', '0', 'yes', 'proxy']) await withLive(value, () => {
+    const b = peekTally(), r = resolveCdn(USER, repoRoot, null);
+    assert.deepEqual([r.kind, r.status, r.refused], ['fulfill', 404, true], `SHOT_LIVE_API=${value}`);
+    assert.match(r.tag, /^api off \/user$/);
     assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 0, blocked: 1 });
-  } finally { process.env = env; }
+    assert.equal(peekTally().refused, b.refused + 1);
+  });
+  relayLiveReads();   // as screenshot.mjs and route-audit.mjs do
+  for (const value of ['1', 'proxy']) await withLive(value, () => {
+    const b = peekTally();
+    assert.deepEqual(resolveCdn(USER, repoRoot, null), { kind: 'continue' }, `SHOT_LIVE_API=${value}`);
+    assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 1, blocked: 0 });
+    assert.equal(peekTally().refused, b.refused);
+  });
 });
 
-test('liveFetch moves a refused write and a read past the budget floor from live-anon to blocked, offline', async () => {
-  const env = { ...process.env };
-  delete process.env.SHOT_NO_LIVE_API;
-  try {
-    const url = `https://api.github.com/repos/${REPO}/issues`;
-    let b = peekTally();
-    assert.equal(resolveCdn(url, repoRoot, null).kind, 'continue');
-    const w = await liveFetch('POST', url, {}, '{}');
-    assert.equal(w.status, 409);
-    assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 0, blocked: 1 });
-
-    b = peekTally();
-    resolveCdn('https://api.github.com/user/repos', repoRoot, null);
-    const g = await liveFetch('GET', 'https://api.github.com/user/repos', {}, null, { tripped: true });
-    assert.equal(g.status, 404);
-    assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 0, blocked: 1 });
-  } finally { process.env = env; }
+test('SHOT_LIVE_API changes no answer a local rule gives, and no other host', async () => {
+  const urls = [`${OWN}/contents/package.json`, `${OWN}/contents/no-such-file`, 'https://fonts.googleapis.com/css2?family=X'];
+  const ask = (value) => withLive(value, () => {
+    const b = peekTally(), answers = urls.map(u => resolveCdn(u, repoRoot, null));
+    assert.equal(resolveCdn(OWN, repoRoot, null).status ?? 200, 200);   // its body carries the time
+    assert.deepEqual(delta(b, peekTally()), { local: 3, 'live-proxy': 0, 'live-anon': 0, blocked: 0 });
+    assert.equal(peekTally().refused, b.refused);
+    return answers;
+  });
+  const off = await ask(undefined);
+  assert.deepEqual(off.map(r => r.kind), ['fulfill', 'fulfill', 'continue']);
+  assert.deepEqual(await ask('1'), off);
+  assert.deepEqual(await ask('proxy'), off);
 });
+
+test('net-harness refuses by default, and hands an allowed read to the caller\'s live hook or the network', async () => {
+  const run = async (live) => {
+    let handler; const reqs = [], did = [];
+    await guardAndRecord({ route: async (_, h) => { handler = h; }, on() {} },
+      { origin: 'http://127.0.0.1:9', root: repoRoot, reqs, live });
+    await handler({ request: () => ({ url: () => USER, method: () => 'GET', resourceType: () => 'fetch', frame: () => null }),
+      fulfill: (f) => did.push('fulfill ' + f.status), continue: () => did.push('continue') });
+    return [...did, reqs[0].kind];
+  };
+  const hook = (route) => route.fulfill({ status: 'by the hook' });
+  assert.deepEqual(await withLive(undefined, () => run(null)), ['fulfill 404', 'blocked']);
+  assert.deepEqual(await withLive(undefined, () => run(hook)), ['fulfill 404', 'blocked']);
+  assert.deepEqual(await withLive('1', () => run(null)), ['continue', 'continue']);
+  assert.deepEqual(await withLive('1', () => run(hook)), ['fulfill by the hook', 'continue']);
+});
+
+// A caller that answers every resolved request with 200 turns a refused read
+// into a successful one whose body is an error.
+test('every script that fulfills resolveCdn\'s answer passes its status on', () => {
+  const files = readdirSync(path.join(repoRoot, 'node'), { recursive: true }).map(String)
+    .filter(f => f.endsWith('.mjs') && !f.includes('node_modules'));
+  const callers = files.map(f => [f, readFileSync(path.join(repoRoot, 'node', f), 'utf8')]).filter(([, s]) => /= resolveCdn\(/.test(s));
+  assert.ok(callers.length > 50, 'the scan finds the callers');
+  const fixed = /status:\s*200,\s*contentType:\s*(\w+)\.contentType,\s*body:\s*(?:\1\.kind[^:]*:\s*)?\1\.body/;
+  assert.deepEqual(callers.filter(([, s]) => fixed.test(s)).map(([f]) => f), []);
+});
+
+test('a run that refused requests says so on its line, and how to allow them; the fields still parse', () => {
+  const t = { renders: 1, counts: { local: 4, 'live-proxy': 0, 'live-anon': 0, blocked: 3 }, rate: null, anonRate: null };
+  const plain = formatLine(t), noted = formatLine({ ...t, refused: 2 });
+  assert.ok(noted.startsWith(plain + ' ('));
+  assert.match(noted, /\(2 requests .*404.*SHOT_LIVE_API=proxy.*SHOT_LIVE_API=1.*\)$/);
+  assert.match(formatLine({ ...t, refused: 1 }), /\(1 request with/);
+  assert.deepEqual(parseLine(noted), t);
+  const out = child(`t.noteRefused('https://api.github.com/a'); t.noteRefused('https://fonts.googleapis.com/x'); t.endRender();
+    t.noteApi('https://api.github.com/b', 'blocked');`);
+  assert.equal(out.length, 2);
+  assert.match(out[0], /blocked=1 .*\(1 request /);
+  assert.doesNotMatch(out[1], /\(/, 'a blocked write is not a refused read, and the note does not carry over');
+  assert.deepEqual(child(`t.forwardTally(${JSON.stringify(noted)});`), [noted]);
+});
+
+test('liveFetch moves a refused write and a read past the budget floor from live-anon to blocked, offline', () => withLive('proxy', async () => {
+  const url = `https://api.github.com/repos/${REPO}/issues`;
+  let b = peekTally();
+  assert.equal(resolveCdn(url, repoRoot, null).kind, 'continue');
+  const w = await liveFetch('POST', url, {}, '{}');
+  assert.equal(w.status, 409);
+  assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 0, blocked: 1 });
+
+  b = peekTally();
+  resolveCdn('https://api.github.com/user/repos', repoRoot, null);
+  const g = await liveFetch('GET', 'https://api.github.com/user/repos', {}, null, { tripped: true });
+  assert.equal(g.status, 404);
+  assert.deepEqual(delta(b, peekTally()), { local: 0, 'live-proxy': 0, 'live-anon': 0, blocked: 1 });
+}));
 
 test('rate readings: noteRate keeps a proxy answer, watchPage keeps only a passed-through answer', () => {
   noteRate(new Headers({ 'x-ratelimit-resource': 'core', 'x-ratelimit-limit': '15000', 'x-ratelimit-remaining': '14463' }));

@@ -13,7 +13,7 @@
     "job-times": "node node/testing/job-times.mjs",
     "preview": "node node/render/preview.mjs",
     "shot": "node node/render/screenshot.mjs",
-    "map-openers": "MAP_STRICT=1 SHOT_TOKEN=1 SHOT_NO_LIVE_API=1 node node/render/screenshot.mjs app/index.html --query 'view=map&tab=policy' --width 390 --height 844 --touch --script node/render/scenarios/map-openers-measure.mjs",
+    "map-openers": "MAP_STRICT=1 SHOT_TOKEN=1 node node/render/screenshot.mjs app/index.html --query 'view=map&tab=policy' --width 390 --height 844 --touch --script node/render/scenarios/map-openers-measure.mjs",
     "cite": "python3 python/cite.py",
     "hops": "node node/render/hops.mjs",
     "page-measures": "node node/render/page-measures.mjs",

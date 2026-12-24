@@ -46,7 +46,7 @@ const route = page => page.route('**/*', r => {
   const c = resolveCdn(u, root, null);
   if (c.kind === 'continue') return r.continue();
   if (c.kind === 'empty') return r.fulfill({ status: 200, contentType: c.contentType, body: '' });
-  return r.fulfill({ status: 200, contentType: c.contentType, body: c.body });
+  return r.fulfill({ status: c.status || 200, contentType: c.contentType, body: c.body });
 });
 const ready = page => page.waitForSelector('[data-ls="drag-splitter"].drag-splitter', { timeout: 30000 });
 const read = page => page.evaluate(() => {

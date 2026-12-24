@@ -42,8 +42,9 @@ test('an absent commit is a 404, not a pass-through', () => {
   assert.equal(r.status, 404);
 });
 
-test('another repo\'s commits still pass through', () => {
-  assert.equal(R('https://api.github.com/repos/someone/else/commits').kind, 'continue');
+test('another repo\'s commits get no answer from this repo\'s history', () => {
+  const r = R('https://api.github.com/repos/someone/else/commits');
+  assert.ok(r.refused || r.kind === 'continue', 'left to the live-read rule (render-api-tally.test.mjs)');
 });
 
 // The sha media type, which the app's ?use= boot and the shell-pin probe use to

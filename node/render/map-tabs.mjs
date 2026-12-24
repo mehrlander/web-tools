@@ -18,7 +18,6 @@
 // One <tab>.json per tab, and run.json with page errors, console errors and the
 // element count of the Map. --compare prints a line per
 // tab that differs and exits 1 when any does.
-// Run it with SHOT_NO_LIVE_API=1, so the API tally counts no refused read as live.
 // --code serves the app from another checkout, so two versions of the code can
 // be compared over one set of data.
 // --host docs opens the Docs view's sections, which the same component draws.

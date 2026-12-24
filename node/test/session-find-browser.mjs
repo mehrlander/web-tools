@@ -88,7 +88,7 @@ try {
       }
       const resolved = resolveCdn(url, root, null);
       if (resolved.kind === 'continue') return route.abort();
-      return route.fulfill({ status: 200, contentType: resolved.contentType,
+      return route.fulfill({ status: resolved.status || 200, contentType: resolved.contentType,
         body: resolved.kind === 'empty' ? '' : resolved.body });
     });
     const url = `${origin}/pages/session.html#gz=${gz}&find=cobalt%20orchard`;
