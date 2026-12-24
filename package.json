@@ -39,6 +39,7 @@
     "pages-shots": "node node/build/pages-shots.mjs",
     "pages-index": "node node/build/pages-index.mjs",
     "docs-readme": "node node/build/docs-readme.mjs",
+    "doc-versions": "node node/build/doc-versions.mjs",
     "docs-reach": "node node/build/docs-reach.mjs",
     "vendor-docs": "node node/build/vendor-docs.mjs",
     "lists-md": "node node/build/lists-md.mjs",
