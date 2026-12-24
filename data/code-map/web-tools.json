@@ -7770,6 +7770,15 @@
    "invocation": "argv"
   },
   {
+   "path": "node/render/floor-timing.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 163,
+   "bytes": 10718,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -10779,6 +10788,7 @@
     "node/render/chromium.mjs",
     "node/render/fab-parts.mjs",
     "node/render/fab-surfaces.mjs",
+    "node/render/floor-timing.mjs",
     "node/render/hops.mjs",
     "node/render/hover-latency.mjs",
     "node/render/live-budget.mjs",
@@ -16999,6 +17009,26 @@
   },
   {
    "from": "node/render/fab-surfaces.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/floor-timing.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/floor-timing.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/floor-timing.mjs",
+   "to": "node/render/net-harness.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/floor-timing.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
