@@ -1,0 +1,95 @@
+{
+  "title": "Lenovo jobs, made legible",
+  "subject": "The compact diagram at the top of the Map's Lenovo tab",
+  "made": "2026-12-24",
+  "brief": {
+    "background": "The compact diagram showed fifteen jobs as icons with no words. A first-time reader shown it could name no job, no time and no condition. It should let a reader say what runs, in what order, what starts it and which jobs call Gemini, without a tap and within a phone's first screen.",
+    "methodology": "Each concept answers a different failing of the tile drawing. Concepts 1, 2 and 3 were rendered from the real job data at phone width, and the numbered line went through three more versions. A first-time reader answered questions from the old drawing and from the numbered line."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Names under the tiles",
+      "kind": "smallest change",
+      "commentary": "Keeps the left-to-right drawing and answers the first complaint directly. The names need about twice the width, so on a phone **it scrolls sideways**, and the conditions still hide behind the diamond.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 150\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><rect x=\"20\" y=\"30\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><text x=\"37\" y=\"84\" text-anchor=\"middle\">Poller</text><rect x=\"100\" y=\"30\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><text x=\"117\" y=\"84\" text-anchor=\"middle\">Turns</text><rect x=\"180\" y=\"30\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><text x=\"197\" y=\"84\" text-anchor=\"middle\">Cache</text><rect x=\"260\" y=\"30\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><text x=\"277\" y=\"84\" text-anchor=\"middle\">Rows</text><path d=\"M56 47H96\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><path d=\"M136 47H176\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><path d=\"M216 47H256\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><text x=\"20\" y=\"130\" fill=\"#6b7280\">scrolls past the edge</text></svg>"
+    },
+    {
+      "n": 2,
+      "title": "Numbered line",
+      "kind": "form",
+      "commentary": "The daemon's tick is a sequence, so its steps read as **numbered stops on one line**, and the jobs of a step hang from it. Names get the full width of a phone.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 190\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><path d=\"M22 40V160\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><circle cx=\"22\" cy=\"40\" r=\"11\" fill=\"#1f2937\"/><text x=\"22\" y=\"45\" fill=\"#fff\" text-anchor=\"middle\">1</text><text x=\"46\" y=\"45\" >Turn summaries</text><text x=\"310\" y=\"45\" fill=\"#6b7280\" text-anchor=\"end\">if changed</text><circle cx=\"22\" cy=\"100\" r=\"11\" fill=\"#1f2937\"/><text x=\"22\" y=\"105\" fill=\"#fff\" text-anchor=\"middle\">2</text><text x=\"46\" y=\"105\" >Sessions cache</text><text x=\"310\" y=\"105\" fill=\"#6b7280\" text-anchor=\"end\">if changed</text><circle cx=\"22\" cy=\"160\" r=\"11\" fill=\"#1f2937\"/><text x=\"22\" y=\"165\" fill=\"#fff\" text-anchor=\"middle\">3</text><text x=\"46\" y=\"165\" >Schedule runner</text><text x=\"310\" y=\"165\" fill=\"#6b7280\" text-anchor=\"end\">if due</text><text x=\"66\" y=\"74\" >Title and topics</text></svg>"
+    },
+    {
+      "n": 3,
+      "title": "Written sentences",
+      "kind": "words alone",
+      "commentary": "Nothing needs decoding: each job is a sentence with its condition. **The passing of data disappears**, and fifteen sentences take reading rather than a glance.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 160\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><text x=\"14\" y=\"30\" >1. Turn summaries, if a session</text><text x=\"14\" y=\"56\" >   changed, quiet for a minute</text><text x=\"14\" y=\"82\" >2. Sessions cache, if records</text><text x=\"14\" y=\"108\" >   changed</text><text x=\"14\" y=\"134\" >3. Schedule runner, if due</text></svg>"
+    },
+    {
+      "n": 4,
+      "title": "Daily clock",
+      "kind": "time",
+      "commentary": "Places each job at the hour it runs. Three jobs have a schedule of their own on the tick; **the rest run on conditions** and have no place on a clock.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 190\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><circle cx=\"160\" cy=\"95\" r=\"70\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\"/><path d=\"M160 95V45\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><path d=\"M160 95L200 115\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><text x=\"236\" y=\"60\" >News</text><text x=\"236\" y=\"78\" fill=\"#6b7280\">04:10</text><text x=\"20\" y=\"60\" fill=\"#6b7280\">Others?</text></svg>"
+    },
+    {
+      "n": 5,
+      "title": "Board by engine",
+      "kind": "grouping",
+      "commentary": "Columns for script, Gemini text and Gemini agent show at once **what costs a Gemini call**. The order of the tick is lost.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 180\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><rect x=\"6\" y=\"14\" width=\"96\" height=\"150\" rx=\"6\" fill=\"#f9fafb\" stroke=\"#d1d5db\"/><text x=\"14\" y=\"34\" font-weight=\"600\">Script</text><text x=\"14\" y=\"62\" >Poller</text><text x=\"14\" y=\"86\" >Cache</text><text x=\"14\" y=\"110\" >Runner</text><rect x=\"112\" y=\"14\" width=\"96\" height=\"150\" rx=\"6\" fill=\"#f9fafb\" stroke=\"#d1d5db\"/><text x=\"120\" y=\"34\" font-weight=\"600\">Text</text><text x=\"120\" y=\"62\" >Turns</text><text x=\"120\" y=\"86\" >Topics</text><text x=\"120\" y=\"110\" >News</text><rect x=\"218\" y=\"14\" width=\"96\" height=\"150\" rx=\"6\" fill=\"#f9fafb\" stroke=\"#d1d5db\"/><text x=\"226\" y=\"34\" font-weight=\"600\">Agent</text><text x=\"226\" y=\"62\" >Errands</text><text x=\"226\" y=\"86\" >Threads</text></svg>"
+    },
+    {
+      "n": 6,
+      "title": "Key beside the tiles",
+      "kind": "legend",
+      "commentary": "Leaves the drawing alone and explains its marks. A reader still **matches fifteen tiles to a key**, and no job gets a name.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 160\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><rect x=\"14\" y=\"20\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><rect x=\"62\" y=\"20\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><rect x=\"110\" y=\"20\" width=\"34\" height=\"34\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><text x=\"14\" y=\"90\" >&#9670; has a condition</text><text x=\"14\" y=\"114\" >&#9201; has a schedule</text><text x=\"14\" y=\"138\" >dotted: data only</text></svg>"
+    },
+    {
+      "n": 7,
+      "title": "When and what table",
+      "kind": "table",
+      "commentary": "A row per job with its start in a column of its own, so **schedules and conditions line up**. A plain table does not show which job belongs to which step.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 150\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><text x=\"14\" y=\"28\" font-weight=\"600\">Job</text><text x=\"306\" y=\"28\" font-weight=\"600\" text-anchor=\"end\">Starts</text><path d=\"M14 38H306\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><text x=\"14\" y=\"62\" >Conversation capture</text><text x=\"306\" y=\"62\" fill=\"#6b7280\" text-anchor=\"end\">every 15 min</text><text x=\"14\" y=\"90\" >List names</text><text x=\"306\" y=\"90\" fill=\"#6b7280\" text-anchor=\"end\">every 30 min</text><text x=\"14\" y=\"118\" >Gemini errands</text><text x=\"306\" y=\"118\" fill=\"#6b7280\" text-anchor=\"end\">if one is filed</text></svg>"
+    },
+    {
+      "n": 8,
+      "title": "One job in focus",
+      "kind": "interaction",
+      "commentary": "Shows the picked job large with what comes before and after it. Each relation becomes clear, but **only one at a time**, and the whole is never in view.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 165\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"#1f2937\"><text x=\"160\" y=\"28\" fill=\"#6b7280\" text-anchor=\"middle\">from Turn summaries</text><path d=\"M160 36V52\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><rect x=\"60\" y=\"56\" width=\"200\" height=\"54\" rx=\"6\" fill=\"#eff6ff\" stroke=\"#93c5fd\"/><text x=\"160\" y=\"88\" text-anchor=\"middle\" font-weight=\"600\">Title and topics</text><path d=\"M160 112V128\" fill=\"none\" stroke=\"#6b7280\" stroke-width=\"1.5\" /><text x=\"160\" y=\"148\" fill=\"#6b7280\" text-anchor=\"middle\">to Workthreads</text></svg>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      2
+    ],
+    "grafts": [
+      [
+        7,
+        "what starts each job, aligned at the right"
+      ],
+      [
+        6,
+        "a short key under the drawing"
+      ],
+      [
+        8,
+        "the picked job's arrows in blue"
+      ],
+      [
+        3,
+        "plain words for a condition, in place of the amber diamond"
+      ]
+    ],
+    "rationale": "The numbered line names every job and shows the order within a phone's width. The start column answers when each job runs, and the key covers the marks that remain. The data arrows were the least clear piece after that, so a job started by hand also names the job it exchanges data with.",
+    "assumptions": [
+      "The daemon tick stays a sequence of a few steps. Each added job makes the drawing 28 pixels taller.",
+      "The short names and start words are kept in the jobs CSV beside the full ones and need an edit when a job changes."
+    ]
+  }
+}

@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-31 by a skill, 46 by a page or component. The remaining 54 are
+31 by a skill, 46 by a page or component. The remaining 55 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -174,6 +174,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
 - [`traffic-ideas.json`](prototypes/traffic-ideas.json) *(record, orphan)* — the idea board for the Traffic page: eight concepts for trimming the floor panel's Traffic page to the questions it answers, and the selection the pills came from
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds
+- [`lenovo-jobs-ideas.json`](prototypes/lenovo-jobs-ideas.json) *(record, orphan)* — the idea board for the Lenovo tab's compact diagram: eight ways to make fifteen jobs legible on a phone, and the numbered line selected with four grafts
 - [`forms-tab-ideas.json`](prototypes/forms-tab-ideas.json) *(record, orphan)* — the idea board for the Map's Forms tab: eight ways to show the estate's forms with the pages that carry each, and the selection the tab builds
 - [`finds-recognition-ideas.json`](prototypes/finds-recognition-ideas.json) *(record, orphan)* — the idea board for reading the Finds list for recognition: eight ways to make each find a memory cue, and cue headlines selected with three grafts
 - [`finds-row-ideas.json`](prototypes/finds-row-ideas.json) *(record, orphan)* — the idea board for a row of the Finds list: eight ways to show where an ask was made, where its answer stands and what answered it, and the trace line selected with two grafts

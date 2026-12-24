@@ -1952,6 +1952,34 @@ test('a rejected or applied proposal leaves the row count and the paragraph', ()
   } finally { data.docPending = null; }
 });
 
+// The Scheduled tab says each schedule in the reader's own time, and a Lenovo
+// job's last run and failure come from the daemon's run state.
+test('a scheduled task reads in local time, with a Lenovo job\'s last run', () => {
+  const tz = process.env.TZ, old = data.schedDaemon;
+  const say = (cron) => data.schedLocal(data.schedCron(cron)).replace(/\u202f/g, ' ');
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  try {
+    assert.equal(say('0 * * * *'), 'Hourly');
+    assert.equal(say('35 * * * *'), 'Hourly at :35');
+    assert.equal(say('*/5 * * * *'), 'Every 5 minutes');
+    assert.equal(say('7,22,37,52 * * * *'), 'Every 15 minutes');
+    assert.equal(say('50 11 * * *'), 'Daily at 4:50 AM');
+    assert.equal(say('17 3 * * 1'), 'Sundays at 8:17 PM', 'a UTC Monday can be a local Sunday');
+    assert.equal(say('30 14 * * 1-5'), 'Weekdays at 7:30 AM');
+    assert.equal(say('0 9 1 * *'), 'Monthly, on the 1st at 2:00 AM');
+    assert.equal(say('*/10 15-23 * 1-4,12 1-5'), 'Every 10 minutes, 8 AM to 5 PM, weekdays, Dec to Apr');
+    assert.equal(say('1,5 3 * * *'), data.schedWords(data.schedCron('1,5 3 * * *')), 'an unnamed shape keeps the UTC reading');
+    data.schedDaemon = { good: { fired: '2026-12-23T11:50Z' }, bad: { fired: '2026-12-22T11:50Z', tried: '2026-12-23T12:50Z', failures: 2, error: 'x.py exited 1' } };
+    const row = (id, runner = 'daemon') => ({ id, runner });
+    assert.match(data.schedLastRun(row('good')), /^Last completed start: Wed, Dec 23, 4:50.AM\.$/);
+    assert.match(data.schedLastRun(row('bad')), /^Failing, 2 tries, last tried .*; last completed start .*\. x\.py exited 1$/);
+    assert.deepEqual([row('good'), row('bad'), row('bad', 'hosted')].map(t => data.schedFailing(t)), [false, true, false]);
+  } finally {
+    data.schedDaemon = old;
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
+});
+
 // The Scheduled tab's editor opens a schedule in the pickers it fits, writes
 // the cron the pickers name, and saves by rewriting one row's two cells in the
 // registry file as read, guarded by its sha; a row that moved is refused.
