@@ -125,7 +125,7 @@ export function floorDeclarations(root = repoRoot) {
     return { id: 'floor/' + v.key, file, outside: d.outside || {}, tabs: d.models.map(m => ({
       tab: m.list || '', label: m.label || v.label, row: m.row, key: m.key,
       sources: [...(m.base || []).map(s => [s, 'base']), ...Object.entries(m.joined || {}).map(([s, on]) => [s, 'joined', on])]
-        .map(([source, role, on]) => ({ source, kind: kind[source] || '', role, on, cache: (m.cache || {})[source] })),
+        .map(([source, role, on]) => ({ source, kind: kind[source] || '', role, on, cache: (m.cache || {})[source], note: (m.note || {})[source] })),
     })) };
   });
 }

@@ -102,6 +102,12 @@ test('changes() keeps one row per pull request with its pages as items, a page o
   assert.equal(R.summary('no guide'), '');
 });
 
+test('changes() keeps every commit no pull request brought in as its own row, opening at the commit', () => {
+  const loose = (sha, at) => ({ pr: 'a/b@' + sha, repo: 'a/b', number: null, at, title: sha, targets: [] });
+  const { rows } = R.changes({}, { merged: [loose('c1', '2026-12-08T10:00:00Z'), loose('c2', '2026-12-08T09:00:00Z')] });
+  assert.deepEqual(rows.map(r => [r.id, r.diff]), [['a/b@c1', 'https://github.com/a/b/commit/c1'], ['a/b@c2', 'https://github.com/a/b/commit/c2']]);
+});
+
 test('the New page reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
   window.localStorage.setItem('ghToken', 'test-token');
