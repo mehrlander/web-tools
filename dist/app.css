@@ -4044,6 +4044,9 @@
   .bottom-0 {
     bottom: 0px;
   }
+  .bottom-1 {
+    bottom: var(--spacing);
+  }
   .bottom-1\/2 {
     bottom: calc(1 / 2 * 100%);
   }
@@ -5761,6 +5764,9 @@
   .h-\[32rem\] {
     height: 32rem;
   }
+  .h-\[34px\] {
+    height: 34px;
+  }
   .h-\[34rem\] {
     height: 34rem;
   }
@@ -5772,6 +5778,9 @@
   }
   .h-\[55\%\] {
     height: 55%;
+  }
+  .h-\[60px\] {
+    height: 60px;
   }
   .h-\[60vh\] {
     height: 60vh;
@@ -10730,6 +10739,12 @@
   .text-\[\#d97757\] {
     color: #d97757;
   }
+  .text-\[color-mix\(in_oklab\,var\(--color-base-content\)_60\%\,var\(--color-base-100\)\)\] {
+    color: var(--color-base-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab,var(--color-base-content) 60%,var(--color-base-100));
+    }
+  }
   .text-\[color-mix\(in_oklab\,var\(--color-base-content\)_85\%\,transparent\)\] {
     color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
@@ -13203,9 +13218,6 @@
   }
   .aria-pressed\:ring-\[var\(--color-primary\)\][aria-pressed="true"] {
     --tw-ring-color: var(--color-primary);
-  }
-  .aria-selected\:border-primary[aria-selected="true"] {
-    border-color: var(--color-primary);
   }
   .aria-selected\:bg-primary[aria-selected="true"] {
     background-color: var(--color-primary);

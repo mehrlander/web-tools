@@ -31,9 +31,10 @@ test('every figure row names a file that holds its function', () => {
   }
 });
 
+// An address of the app, or one of a page under pages/ with the file it opens.
 test('every figure row gives an address and what its marks stand for', () => {
   for (const r of ROWS) {
-    assert.match(r.view, /^\?(view|file)=/, `${r.id}: view is an app address`);
+    assert.match(r.view, /^(\?(view|file)=|pages\/[\w-]+\.html#)/, `${r.id}: view is an address of the app or of a page`);
     assert.ok(r.gloss.trim().endsWith('.'), `${r.id}: gloss is one sentence`);
   }
 });

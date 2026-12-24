@@ -350,7 +350,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 1239,
-   "bytes": 86876,
+   "bytes": 86907,
    "tests": 1,
    "boot": "prebuild"
   },
@@ -1064,17 +1064,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 252,
-   "bytes": 15865,
+   "lines": 249,
+   "bytes": 15605,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 16295,
-     "gz": 5725
+     "raw": 16032,
+     "gz": 5654
     },
     "lib": {
-     "raw": 16295,
-     "gz": 5725
+     "raw": 16032,
+     "gz": 5654
     }
    }
   },
@@ -1899,17 +1899,17 @@
    "path": "lib/alpineComponents/map-overview.js",
    "layer": "component",
    "family": "alpineComponents/map-overview",
-   "lines": 744,
-   "bytes": 55067,
+   "lines": 747,
+   "bytes": 55355,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 56471,
-     "gz": 16299
+     "raw": 56765,
+     "gz": 16389
     },
     "lib": {
-     "raw": 56471,
-     "gz": 16299
+     "raw": 56765,
+     "gz": 16389
     }
    },
    "reads": [
@@ -4457,17 +4457,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 676,
-   "bytes": 55926,
+   "lines": 680,
+   "bytes": 59687,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 57076,
-     "gz": 16111
+     "raw": 61019,
+     "gz": 17432
     },
     "lib": {
-     "raw": 57076,
-     "gz": 16111
+     "raw": 61019,
+     "gz": 17432
     }
    }
   },
@@ -7286,8 +7286,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 185,
-   "bytes": 12089,
+   "lines": 187,
+   "bytes": 12265,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },

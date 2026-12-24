@@ -802,7 +802,7 @@
     const most = Math.max(1, ...wrote);
     const bars = vs.map((v, i) => { const w = 27.5 * wrote[i] / most, y = 98 + 16 * i;
       return piece(v.label, `${open.title}'s version: ${wrote[i]} words.`, [270, y - 9, 49, 16], `<rect x="273" y="${y - 2.5}" width="${w}" height="5" rx="2.5" fill="${c}" stroke="none"/>` + text(277 + w, y + 4, wrote[i], 'start', shade(65))); }).join('');
-    return `<figure class="mx-auto w-full max-w-md text-base-content"><svg viewBox="0 0 320 139" width="100%" role="group" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+    return `<figure data-diagram="bakeoff-process" class="mx-auto w-full max-w-md text-base-content"><svg viewBox="0 0 320 139" width="100%" role="group" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
       aria-label="How the versions were made: ${n} agents in ${gs.length} groups; instructions, the ${esc(lower(m.inputs?.[0]) || 'original')} and an order go in a folder, the folder to one agent alone, and two versions come out">
       ${box}${steps}${para}${slip}${arrow(186, 80, 7, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
   }

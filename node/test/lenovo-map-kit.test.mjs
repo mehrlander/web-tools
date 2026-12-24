@@ -57,12 +57,12 @@ for (const [name, markup] of Object.entries(TABS)) {
 
 // ── With a token: the declaration read, drawn and linked ───────────────────
 const JOBS = 'id,label,starts,tick_order,call,trigger\npoller,Poller,tick,0,script,each minute\nstep1,Step 1,tick,1,text,\n';
-const FLOW = 'id,stage,kind,lane,label,order,jobs,call\nrecord,record,lane,,The record,1,,\nrecord-1,record,field,record,prompts,1,,\ntopics,processing,lane,,Topics,1,step1,\ntopics-step,processing,step,topics,Two calls,1,,text\n';
+const FLOW = 'id,stage,kind,lane,label,order,jobs,call\ncloud,sources,lane,,Cloud,1,,\nrecord,record,lane,,The record,1,,\nrecord-1,record,field,record,prompts,1,,\ntopics,processing,lane,,Topics,1,step1,\ntopics-step,processing,step,topics,Two calls,1,,text\n';
 const DIAGRAMS = [
   { key: 'gemini', label: 'Lenovo jobs', nodes: 'jobs.csv', edges: 'jobs-e.csv', layout: 'lanes', lanes: { by: 'starts', rows: [{ key: 'tick', label: 'Each tick' }] } },
-  { key: 'session-flow', label: 'Session processing', nodes: 'flow.csv', edges: 'flow-e.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'record', label: 'Record' }, { key: 'processing', label: 'Processing' }] } },
+  { key: 'session-flow', label: 'Session processing', nodes: 'flow.csv', edges: 'flow-e.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'sources', label: 'Sources' }, { key: 'record', label: 'Record' }, { key: 'processing', label: 'Processing' }] } },
 ];
-const FILES = { 'jobs.csv': JOBS, 'jobs-e.csv': 'from,to\npoller,step1\n', 'flow.csv': FLOW, 'flow-e.csv': 'from,to\nrecord,topics\n' };
+const FILES = { 'jobs.csv': JOBS, 'jobs-e.csv': 'from,to\npoller,step1\n', 'flow.csv': FLOW, 'flow-e.csv': 'from,to\ncloud,record\nrecord,topics\n' };
 let manifest;
 const went = [], stamped = [];
 const signIn = () => {
@@ -88,8 +88,8 @@ test('each tab draws its own diagram once the kits arrive, its compact form firs
   const flow = await mount(TABS['Session processing']);
   assert.equal(flow.data.error, '');
   const drawn = [...flow.host.querySelectorAll('[data-diagram]')].map(n => n.dataset.diagram);
-  assert.deepEqual(drawn, ['program-figure-stages-compact', 'program-figure-stages']);
-  assert.equal(flow.data.pick, 'record', 'the first card is open');
+  assert.deepEqual(drawn, ['session-path', 'program-figure-stages']);
+  assert.equal(flow.data.pick, 'cloud', 'the first card is open');
   assert.deepEqual(stamped, [], 'and the address does not name it until a reader picks');
   flow.host.querySelector('[data-part="compact"] [data-node="topics"]').click();
   await tick(3);
