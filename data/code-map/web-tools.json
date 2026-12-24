@@ -473,8 +473,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1160,
-   "bytes": 81600,
+   "lines": 1239,
+   "bytes": 86876,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -7777,8 +7777,8 @@
    "path": "skills/hooks/default-files-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 128,
-   "bytes": 5286,
+   "lines": 132,
+   "bytes": 5553,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -13342,6 +13342,11 @@
   {
    "from": "pages/inspection.html",
    "to": "lib/kits/md-diff.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {
