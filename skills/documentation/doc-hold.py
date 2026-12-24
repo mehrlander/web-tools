@@ -39,6 +39,11 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
       (acts on the owner's decision in the Docs view, a decision under a
       grant, or every edit on the owner's quoted words; refuses otherwise)
     doc-hold.py close <id> <decision> [note] [--by AGENT] [--store D]
+      (a released proposition's landing can change lines beside other held
+      edits: those are moved onto main's new text in the same commit)
+    doc-hold.py refit <id> [--store D]
+      (the same for every held edit on <id>'s document, for a landing that
+      reached main after its hold was closed)
     doc-hold.py grant --to AGENT --ids ID[,ID] --words TEXT --said WHERE_WHEN
                       [--allow released,discarded] [--hours N] [--store D]
     doc-hold.py grant show <grant-id> [--store D]
@@ -67,6 +72,7 @@ and the decisions on the earlier draft no longer count. `hold`, `matter file`
 and `matter frame` take --pairs PAIR[,PAIR], what the change does.
 """
 import datetime
+import difflib
 import importlib.util
 import io
 import json
@@ -162,13 +168,32 @@ def same_target(rel, releases, rid):
     return out
 
 
+def hunks(a, b):
+    """The line changes from lines `a` to lines `b`, [(first, end, new lines)]
+    over `a`; first == end where lines are only added."""
+    return [(i, k, b[m:n]) for op, i, k, m, n in
+            difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op != "equal"]
+
+
+def hunk_lines(h, lines):
+    """The indexes of the lines a change is about: those it replaces or
+    removes, or for added lines the line they hang on, the nearest one before
+    them that holds a letter or digit, else the nearest after."""
+    i, k, _ = h
+    if i < k:
+        return set(range(i, k))
+    order = [*range(i - 1, -1, -1), *range(i, len(lines))]
+    return set([x for x in order if re.search(r"\w", lines[x])][:1])
+
+
 def touching(r, o):
     """The edits of hold `r` that touch text hold `o` also edits, as pairs of
     edit numbers (r's, o's); [(0, 0)] where either is a new document. Two
-    edits touch when they share a line, or one's line lies inside the
-    other's: each would then stop finding its text once the other lands. A
-    line with no letter or digit (a rule, a fence) is no evidence. A list
-    entry's edit is its entry."""
+    edits touch when they change one line, or one's line lies inside the
+    other's; added lines count as a change to the line they hang on. The
+    unchanged lines an edit's `from` carries do not count (refit). A line
+    with no letter or digit (a rule, a fence) is no evidence. A list entry's
+    edit is its entry."""
     if r.get("new") or o.get("new"):
         return [(0, 0)]
     whole = lambda h: str(h.get("file") or "").partition("#")[2]
@@ -177,7 +202,9 @@ def touching(r, o):
         f = e.get("from")
         if not isinstance(f, str):
             return {("item", e.get("item") or whole(h))}
-        return {" ".join(x.split()) for x in f.splitlines() if re.search(r"\w", x)}
+        f = f.splitlines()
+        at = set().union(*(hunk_lines(x, f) for x in hunks(f, str(e.get("to") or "").splitlines())))
+        return {" ".join(f[k].split()) for k in at if re.search(r"\w", f[k])}
 
     def meet(a, b):
         if a & b:
@@ -187,6 +214,66 @@ def touching(r, o):
     A = [lines(r, e) for e in r.get("edits") or []]
     B = [lines(o, e) for e in o.get("edits") or []]
     return [(i, j) for i, a in enumerate(A, 1) for j, b in enumerate(B, 1) if meet(a, b)]
+
+
+def refit(e, old, new):
+    """Edit `e`, which stands once in the text `old`, as the {from, to} that
+    makes the same change in the text `new`: a merge by line, in which the
+    text's own changes and the edit's must not touch. None where they do,
+    where the result has no one place in `new`, or where it would remove or
+    add any line the edit does not: an approval of `e` covers its refit."""
+    at = spans_in_text(old, e["from"])
+    if len(at) != 1:
+        return None
+    a, z = at[0]
+    first = old.rfind("\n", 0, a) + 1
+    end = old.find("\n", z)
+    end = len(old) if end < 0 else end
+    O, N = old.split("\n"), new.split("\n")
+    was, want = old[first:end].split("\n"), (old[first:a] + e["to"] + old[z:end]).split("\n")
+    lo = old.count("\n", 0, first)
+    hi = lo + len(was)
+    mine = [(i + lo, k + lo, t) for i, k, t in hunks(was, want)]
+    about = set().union(*({x + lo for x in hunk_lines((i - lo, k - lo, t), was)} for i, k, t in mine))
+    theirs = hunks(O, N)
+    if any(about & hunk_lines(h, O) for h in theirs):
+        return None
+    # A change that crosses the edit's first or last line is taken in whole.
+    for i, k, _ in theirs:
+        if i < hi and k > lo and i < k:
+            lo, hi = min(lo, i), max(hi, k)
+
+    def build(hs):
+        out, x = [], lo
+        for i, k, t in sorted(hs, key=lambda h: h[:2]):
+            out += O[x:i] + t
+            x = k
+        return "\n".join(out + O[x:hi])
+    inside = [h for h in theirs if lo <= h[0] and h[1] <= hi and (h[0] < h[1] or lo < h[0] < hi)]
+    f, t = build(inside), build(inside + mine)
+    # The lines removed and the lines added, each in order. Two changes the
+    # landing brought together compare as they did apart.
+    said = lambda x, y: ([z for i, k, _ in hunks(x, y) for z in x[i:k]], [z for *_, n in hunks(x, y) for z in n])
+    if said(f.split("\n"), t.split("\n")) != said(was, want) or len(spans_in_text(new, f)) != 1:
+        return None
+    return {"from": f, "to": t}
+
+
+def past_texts(repo, ref, rel, limit=100):
+    """The texts file `rel` has had at `ref`, newest first, each read when
+    asked for; none where `repo` is no checkout."""
+    r = git(repo, "log", f"-{limit}", "--format=%H", ref, "--", rel, check=False)
+    for sha in r.stdout.decode().split() if r.returncode == 0 else []:
+        got = git(repo, "show", f"{sha}:{rel}", check=False)
+        if got.returncode == 0:
+            yield got.stdout.decode("utf-8", "replace")
+
+
+def refit_from(e, past, new):
+    """refit() from the newest of the texts `past` that holds the edit's
+    `from`; None where none does."""
+    old = next((t for t in past if len(spans_in_text(t, e["from"])) == 1), None)
+    return None if old is None else refit(e, old, new)
 
 
 def repo_info(file_path):
@@ -550,10 +637,12 @@ class HoldStore:
             git(self.repo, "fetch", "-q", "origin", "main")
         sys.exit("doc-hold: push to main kept losing the race; nothing was written")
 
-    def amend(self, ref, change, msg):
+    def amend(self, ref, change, msg, also=None):
         """Rewrite the proposition document `ref` names: `change(p, doc, rec)`
         edits the record and its entry in place, on each attempt afresh, and
-        may return a decision line to append. Returns (path, the record)."""
+        may return a decision line to append. `also(props)`, given every
+        proposition with this one changed, returns others to write with it.
+        Returns (path, the record)."""
         def build():
             rec = self.one(ref)
             at = rec["proposition"]
@@ -561,7 +650,8 @@ class HoldStore:
             doc, before = p["documents"][at["document"] - 1], p["status"]
             row = change(p, doc, rec)
             p["updated"] = doc["updated"] = UC.stamp()
-            files = self.prop_files([p])
+            others = also({**self.state[0], p["n"]: p}) if also else []
+            files = self.prop_files([p, *others])
             if row:
                 row = {**row, "document": at["document"], "draft": at["draft"]}
                 files[f"{self.props_path}/{p['n']}.decisions.jsonl"] = self.log_text(p["n"]) + json.dumps(row, ensure_ascii=False) + "\n"
@@ -780,8 +870,9 @@ def spans_in_text(text, needle):
     return [(m.start(), m.end()) for m in rx.finditer(text)]
 
 
-def apply_edits_to_text(base_text, edits, decisions=None, keep_indices=None):
-    """Apply selected `{from, to}` edits onto `base_text`.
+def apply_edits_to_text(base_text, edits, decisions=None, keep_indices=None, fit=None):
+    """Apply selected `{from, to}` edits onto `base_text`. `fit(edit)`, where
+    given, moves an edit whose `from` is gone onto `base_text`, or gives None.
     Returns `(new_text, applied_count, skipped_applied_count, error_or_None)`."""
     n = len(edits)
     wanted = set(keep_indices) if keep_indices is not None else set(range(n))
@@ -801,6 +892,11 @@ def apply_edits_to_text(base_text, edits, decisions=None, keep_indices=None):
             continue
         to_text = dec.get("to") if verdict == "amended" and isinstance(dec.get("to"), str) else e["to"]
         hits = spans_in_text(base_text, e["from"])
+        # Asked before "already present": where an edit only removes lines, its
+        # `to` can stand in a text that still has them.
+        moved = fit({"from": e["from"], "to": to_text}) if fit and not hits and verdict != "applied" else None
+        if moved:
+            hits, to_text = spans_in_text(base_text, moved["from"]), moved["to"]
         if len(hits) > 1:
             return base_text, 0, already_applied, f"edit {i + 1} matches {len(hits)} places in file"
         if not hits:
@@ -1603,7 +1699,9 @@ def cmd_apply(argv, store_dir):
         print(f"Applied {len(sets)} list entry edit(s) to {t[2]} from {rid}.")
         print_trailers(r, words, t[2])
         return
-    nxt, applied, skipped, err = apply_edits_to_text(cur, r.get("edits") or [], decs, keep_idx)
+    # Another hold may have landed in this one's paragraph or list.
+    nxt, applied, skipped, err = apply_edits_to_text(
+        cur, r.get("edits") or [], decs, keep_idx, lambda e: refit_from(e, past_texts(root, "HEAD", t[2]), cur))
     if err:
         sys.exit(f"doc-hold: could not apply {rid} cleanly: {err}")
     dest.write_text(nxt, encoding="utf-8", newline="\n")
@@ -1613,6 +1711,76 @@ def cmd_apply(argv, store_dir):
         if links:
             print(f"warning: {t[2]} {link_note(links)}", file=sys.stderr)
     print_trailers(r, words, t[2])
+
+
+class Refit:
+    """The held edits on hold `r`'s document that no longer stand on main,
+    moved onto the text it has now (refit), so the app finds them again. The
+    draft does not go up: refit changes no line the edit removes or adds, so
+    a decision on the draft still covers it. Main is read once, from a local
+    checkout; `run(props)` is then made on every attempt at the push, and
+    `lines` says what the last one did."""
+
+    def __init__(self, store, r):
+        self.store, self.lines, self.r = store, [], r
+        t = target_key(r)
+        self.key = t if t and not t[1] and not UC.is_list(r) else None
+        self.dir = self.key and find_checkout(t[0], [Path(store.repo).resolve().parent, Path.cwd().parent])
+        if self.dir:
+            git(self.dir, "fetch", "-q", "origin", "main", check=False)
+            self.main = main_text_of(r, [], {t[0]: self.dir})
+
+    def run(self, props):
+        """The propositions changed, from `props` {number: record}."""
+        self.lines, out = [], {}
+        here = [h for p in props.values() for h in PR.holds(p)
+                if h.get("status") == "held" and target_key(h) == self.key and h.get("edits")] if self.key else []
+        if here and not self.dir:
+            self.lines = [f"note: no checkout of {self.key[0]} here, so {', '.join(h['id'] for h in here)} on {self.key[2]} "
+                          "were not checked against its new text. Beside one, run: doc-hold.py refit " + here[0]["id"]]
+            return []
+        for h in here:
+            at = h["proposition"]
+            p = PR.copy(out.get(at["n"]) or props[at["n"]])
+            doc, moved, lost = p["documents"][at["document"] - 1], [], []
+            # A text the owner wrote for an edit was written on the old `from`:
+            # apply moves the two together.
+            last = next((x for x in reversed(self.store.decisions(h["id"])) if x.get("decisions")), {})
+            own = {d.get("edit") for d in last.get("decisions") or [] if d.get("decision") == "amended"}
+            for k, e in enumerate(doc["edits"], 1):
+                if spans_in_text(self.main, e["from"]) or k in own:
+                    continue
+                new = refit_from(e, past_texts(self.dir, "origin/main", self.key[2]), self.main)
+                if new:
+                    e.update(new)
+                    moved.append(k)
+                elif not spans_in_text(self.main, e["to"]):
+                    lost.append(k)
+            num = lambda ks: f"edit{'s' * (len(ks) > 1)} {', '.join(map(str, ks))}"
+            if moved:
+                p["updated"] = doc["updated"] = UC.stamp()
+                out[p["n"]] = p
+                self.lines.append(f"{h['id']}: {num(moved)} moved onto the text now on main, the change the same")
+            if lost:
+                self.lines.append(f"{h['id']}: {num(lost)} left as held: main no longer has the text, and the change could not "
+                                  f"be moved onto what it has. Redraft with hold --replaces {h['id']}")
+        if here and not self.lines and self.r.get("status") != "held" and not wording_on_main(self.r, self.main):
+            self.lines = [f"note: main does not read as {self.r['id']} proposed. If its landing is still to reach main, run "
+                          f"after it: doc-hold.py refit {here[0]['id']}"]
+        return list(out.values())
+
+
+def cmd_refit(argv, store_dir):
+    if len(argv) < 3:
+        sys.exit("doc-hold: refit ID, a hold on the document whose held edits to move onto main's text")
+    store = HoldStore(store_dir)
+    r = store.release(argv[2])
+    if "proposition" not in r:
+        sys.exit(f"doc-hold: {argv[2]} is in the old store")
+    fit = Refit(store, r)
+    if fit.run(store.state[0]):
+        store.transact(lambda: (store.prop_files(fit.run(store.state[0])), f"held edits on {fit.key[2]}: moved onto main's text", None))
+    print("\n".join(fit.lines) or f"every held edit on {r['file']} stands on main")
 
 
 def cmd_close(argv, store_dir):
@@ -1631,8 +1799,12 @@ def cmd_close(argv, store_dir):
             PR.settle(p, now, note)
             return {"answer": decision, "decision": decision, "note": note, "at": now, "file": doc.get("file", ""),
                     **({"by": by} if by else {})}
-        path, p, moved = store.amend(r["id"], change, f"proposition {r['id']}: {status}, {decision}" + about_trailer(r))
+        fit = Refit(store, {**r, "status": status}) if status == "released" else None
+        path, p, moved = store.amend(r["id"], change, f"proposition {r['id']}: {status}, {decision}" + about_trailer(r),
+                                     fit and fit.run)
         print(path)
+        for line in fit.lines if fit else []:
+            print(line)
         if moved:
             print(f"Proposition {p['n']} is now {p['status']}")
         return
@@ -2443,7 +2615,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "grant", "decide", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "why", "grant", "decide", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check", "orphans", "matter", "refit"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -2468,6 +2640,8 @@ def main(argv):
         return cmd_apply(argv, store_dir)
     if cmd == "close":
         return cmd_close(argv, store_dir)
+    if cmd == "refit":
+        return cmd_refit(argv, store_dir)
     if cmd == "closure":
         return cmd_closure(argv, store_dir)
     if cmd == "patch":
