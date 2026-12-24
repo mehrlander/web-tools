@@ -63,7 +63,7 @@ const OPENERS = TABS.filter(r => r.opener);
 test('map-tabs.csv has the opener column, and each opener is a registered diagram', () => {
   assert.ok('opener' in TABS[0], 'docs/map-tabs.csv has no opener column');
   assert.ok(OPENERS.length >= 10, 'openers parsed short: ' + OPENERS.length);
-  for (const r of OPENERS) assert.ok(FIGURES.has(r.opener), `${r.tab}: opener ${r.opener} has no row in docs/figures.csv`);
+  for (const r of OPENERS) assert.ok(FIGURES.has(r.opener), `${r.tab}: opener ${r.opener} has no row in docs/figures.csv; docs/diagrams.md says how a diagram is registered and how a tab opens with one`);
 });
 
 test('each opener comes first in its tab\'s markup', t => {
