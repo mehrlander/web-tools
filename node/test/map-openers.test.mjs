@@ -34,9 +34,10 @@ const SLOTTED = new Set(['model']);
 const COMPONENTS = 'lib/alpineComponents';
 const src = mapSource();
 
-// Each <section> of the Map's template, to the start of the next.
+// Each <section> of the Map's template, to the start of the next or the template's end.
 const starts = [...src.matchAll(/<section\b[^>]*x-show="([^"]*)"/g)].map(m => ({ at: m.index, show: m[1] }));
-const sections = starts.map((s, i) => ({ show: s.show, text: src.slice(s.at, starts[i + 1]?.at ?? src.length) }));
+// A file's last section ends with its template.
+const sections = starts.map((s, i) => { const end = src.indexOf('\n      `,', s.at); return { show: s.show, text: src.slice(s.at, Math.min(starts[i + 1]?.at ?? src.length, end < 0 ? src.length : end)) }; });
 const sectionOf = tab => sections.find(s => new RegExp(`mapTab\\s*===\\s*'${tab}'`).test(s.show)
   || new RegExp(`\\[[^\\]]*'${tab}'[^\\]]*\\]\\.includes\\(mapTab\\)`).test(s.show));
 const componentFile = name => readdirSync(path.join(repoRoot, COMPONENTS)).filter(f => f.endsWith('.js'))

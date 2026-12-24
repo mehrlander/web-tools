@@ -161,7 +161,7 @@ test('the five converted sites read the shared helper', () => {
   // Named, because these are the sites the task inventoried and the ones a
   // future edit is most likely to un-convert.
   for (const rel of [
-    'lib/alpineComponents/map.js',
+    'lib/kits/map-ui.js',
     'lib/kits/text-diff.js',
     'lib/kits/chat-render.js',
     'lib/kits/source-peek.js',

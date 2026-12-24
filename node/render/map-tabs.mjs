@@ -2,7 +2,7 @@
 // What every Map tab shows, headless, so two versions of the Map can be compared.
 //
 //   node node/render/map-tabs.mjs --out <dir> [--tabs a,b] [--width 1280]
-//       [--clicks 0] [--shots] [--host docs] [--workers 4] [--data <dir>]
+//       [--clicks 0] [--shots] [--host docs] [--workers 4] [--code <dir>]
 //   node node/render/map-tabs.mjs --compare <dir A> <dir B>
 //
 // The page is served from the working tree, and every outside read resolves
@@ -19,8 +19,8 @@
 // element count of the Map. --compare prints a line per
 // tab that differs and exits 1 when any does.
 // Run it with SHOT_NO_LIVE_API=1, so the API tally counts no refused read as live.
-// --data reads the repository's files from another checkout, so two versions of
-// the code can be compared over one set of data.
+// --code serves the app from another checkout, so two versions of the code can
+// be compared over one set of data.
 // --host docs opens the Docs view's sections, which the same component draws.
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -61,8 +61,7 @@ const out = opt('out', ''); if (!out) { console.error('--out <dir> is required')
 mkdirSync(out, { recursive: true });
 const width = +opt('width', 1280), clicks = +opt('clicks', 0), host = opt('host', 'map');
 
-const data = path.resolve(opt('data', repoRoot));
-const { origin, close } = await serveRepo(repoRoot);
+const { origin, close } = await serveRepo(path.resolve(opt('code', repoRoot)));
 const browser = await launch({ args: ['--no-sandbox'] });
 // The Docs view draws MAP_STRIP.DOCS; the Map draws every other row of the registry.
 const docsKeys = [...(/DOCS: \[([\s\S]*?)\n    \]/.exec(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))?.[1] || '').matchAll(/k: '([a-z-]+)'/g)].map(m => m[1]);
@@ -80,7 +79,7 @@ await page.route('**/*', async route => {
   const url = route.request().url();
   if (url.startsWith(origin)) return route.continue();
   if (route.request().method() !== 'GET') return route.fulfill({ status: 409, contentType: 'application/json', body: '{}' });
-  const r = resolveCdn(url, data, null, route.request().headers());
+  const r = resolveCdn(url, repoRoot, null, route.request().headers());
   if (r.kind === 'continue') return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' });
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
   return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
@@ -105,7 +104,9 @@ const quiet = async (ticks = 10, cap = clicks ? 12000 : 30000) => {
       o.observe(e, { subtree: true, childList: true, attributes: true, characterData: true });
       const tick = () => {
         const busy = (window.__jobs || []).some(j => j.state === 'running' && /^(Map|Context)/.test(j.name));
-        if (changed || busy) { o.disconnect(); return done(false); }
+        // A line that says a read is under way is not the tab's settled state.
+        const reading = [...e.querySelectorAll('p, div, span')].some(n => !n.children.length && /^(Reading|Loading) ?[^.]{0,60}…$/.test(n.textContent.trim()) && n.checkVisibility());
+        if (changed || busy || reading) { o.disconnect(); return done(false); }
         if (--left) return requestAnimationFrame(() => setTimeout(tick, 40));
         o.disconnect(); done(true);
       };

@@ -27,10 +27,10 @@ node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ 
 node/build/build-pages-css.mjs,,node/build,81,npm:build:pages-css,node/build/commit-rules.mjs,yes,no,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,102,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,125,imported,node/test/,no,no,yes
-node/build/code-map.mjs,,node/build,300,npm:code-map,node/build/commit-rules.mjs,yes,no,no
+node/build/code-map.mjs,,node/build,303,npm:code-map,node/build/commit-rules.mjs,yes,no,no
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,177,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
 node/build/component-shots.mjs,,node/build,144,npm:component-shots,data/ui-units/README.md,yes,yes,yes
-node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
+node/build/components-index.mjs,,node/build,434,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/diagram-shots.mjs,,node/build,185,npm:diagram-shots,,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
@@ -86,7 +86,7 @@ node/render/hops.mjs,,node/render,128,npm:hops,node/test/,no,no,yes
 node/render/hover-latency.mjs,"pointer-move latency on a page headless: move-to-frame-end per move, Event Timing, long tasks, main-thread phases and a CPU profile under CPU throttling; --idle and --before separate background work and test an ablation",node/render,222,npm:hover-idle,,yes,no,no
 node/render/live-budget.mjs,,node/render,84,imported,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
 node/render/live-proxy.mjs,,node/render,64,imported,node/render/route-audit.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
-node/render/map-tabs.mjs,,node/render,185,argv,,yes,no,no
+node/render/map-tabs.mjs,,node/render,186,argv,,yes,no,no
 node/render/measure.mjs,,node/render,190,imported,node/render/page-measures.mjs;node/render/screenshot.mjs,no,no,yes
 node/render/net-harness.mjs,,node/render,114,imported,node/render/boot-timing.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/route-audit.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs,no,no,no
 node/render/net-wait-calibrate.mjs,,node/render,58,npm:net-wait:calibrate,,yes,no,no

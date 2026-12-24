@@ -18,12 +18,8 @@ import { parseCsv } from '../build/registries-load.mjs';
 import { FRAME, PART_FILES } from './map-source.mjs';
 
 const INLINE = [
-  'connections', 'links', 'coverage', 'structure', 'overview', 'reach', 'estate', 'distribution',
-  'showing', 'fab', 'anatomy', 'icons', 'growth', 'themes', 'glossary', 'comments', 'zoning',
-  'harness', 'tools', 'lenovo', 'records', 'session-processing', 'events', 'scheduled', 'set',
-  'context', 'lifetimes', 'kits', 'components', 'code', 'skills', 'agents', 'peeves', 'views',
-  'policy', 'outposts', 'checkouts', 'model', 'units', 'forms', 'dimensions', 'patterns',
-  'diagrams', 'projects', 'research', 'exploration', 'watch', 'public', 'names',
+  'connections', 'links', 'coverage', 'estate', 'anatomy', 'lenovo', 'records',
+  'session-processing', 'code',
 ];
 
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');

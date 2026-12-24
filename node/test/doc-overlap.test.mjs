@@ -80,7 +80,7 @@ test('the Map reads the tables and keeps similar wording off the shingle dial', 
   const pairs = src.slice(src.indexOf('get overlapPairs(){'), src.indexOf('get themeEdges(){'));
   assert.ok(pairs.length > 100, 'the Themes tab derives its similar-wording pairs');
   assert.doesNotMatch(pairs, /themeTh/, 'the shingle threshold must not apply to the embedding measure');
-  assert.match(src, /case 'themes':\s+P\.push\(this\.loadThemes\(\)\); P\.push\(this\.loadOverlap\(\)\); break;/, 'both measures load with the tab, since they share its list');
+  assert.match(src, /tabReads\(\) \{ return Promise\.all\(\[this\.loadThemes\(\), this\.loadOverlap\(\)\]\); \}/, 'both measures load with the tab, since they share its list');
   assert.match(src, /text\.slice\(start, end\)/, 'a card cuts passages by UTF-16 offset, as this test does');
 });
 

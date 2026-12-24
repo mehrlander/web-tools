@@ -17,10 +17,11 @@ In Claude Code a skill can declare its mode in frontmatter (disable-model-invoca
 
 ## Key insights
 
-- **Structure.** The default sections are below; omit one that would state nothing, as this skill omits Goal and output, Process, and Extending:
+- **Structure.** The default sections are below; omit one that would state nothing, as this skill omits Goal and output, Resources, Process, and Extending:
   - *Premise:* the situation the skill answers, a constraint or an opportunity. State the forces either way, so the skill's later choices read as consequences, and lead with what the skill enables rather than what the model lacks. The reader should come away understanding the situation, not the fix.
   - *Goal and output:* shape or behavior. If the skill produces artifacts with a fixed shape, name it; if it shapes behavior, say so, and invent no schema. A skill whose artifacts are kept writes them where `skill-outputs/README.md` in web-tools-private directs, and names each artifact's role in this section.
-  - *Process:* how the work plays out, when the skill has a sequenced process or an interaction with the user; a skill that offers reference material only has none. A step exists only if it yields a named, inspectable artifact. A step that lives inside one generation is a disposition: it shapes output and cannot be verified or relied on as a stage. Only an output-to-output chain honestly claims to be a pipeline.
+  - *Resources:* the files, folders and agents the skill relies on, companion files included. Link each one and say what it holds or when to read it. Write "No script" when the list has no script.
+  - *Process:* how the work plays out, when the skill has a sequenced process or an interaction with the user; a skill that offers reference material only has none. Draw a diagram of a process that branches or loops; write a straight run of steps as a numbered list. A step exists only if it yields a named, inspectable artifact. A step that lives inside one generation is a disposition: it shapes output and cannot be verified or relied on as a stage. Only an output-to-output chain honestly claims to be a pipeline.
   - *Key insights:* the heart of a skill. Don't over-explain.
   - *Extending:* a growth path, when there is one. For example, a skill may address certain libraries and could address others. It's good to highlight parts that we intend to expand.
 
@@ -30,6 +31,6 @@ In Claude Code a skill can declare its mode in frontmatter (disable-model-invoca
 
 - **Trigger.** The stock advice is to write the description pushy, but test this against the skill’s premise. The trigger should name the situation that summons the skill, never the material it produces. inspire-excellence is the cautionary case: a session built its trigger from the vocabulary of the prompts the skill writes, firing on its own output instead of the request that calls for it.
 
-- **Packaging.** Prefer a single SKILL.md to a zip bundle: easier to see, edit, and swap. Add companion files only when the skill needs them, as html-style does. Edits here are a scratch copy and never reach the user's library on their own. While drafting, present the file as markdown after any change, for review and without asking each round whether it is done. When the user says it is done, present it as a .skill for them to import. A companion file is named in a Bundled section, the file and when to read it: an unnamed companion is invisible to the session and unprotected in a repack. The unit of update is the folder; repack whole, never a lone SKILL.md over a bundle.
+- **Packaging.** Prefer a single SKILL.md to a zip bundle: easier to see, edit, and swap. Add companion files only when the skill needs them, as html-style does. Edits here are a scratch copy and never reach the user's library on their own. While drafting, present the file as markdown after any change, for review and without asking each round whether it is done. When the user says it is done, present it as a .skill for them to import. The unit of update is the folder; repack whole, never a lone SKILL.md over a bundle.
 
 - **Frontmatter.** Keep the YAML valid. A colon in the description can break parsing, since YAML reads it as a key; avoid colons there, or wrap the whole value in double quotes. Confirm it parses before handing over a .skill.

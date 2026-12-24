@@ -8,8 +8,10 @@ docs/examples/which-link.html,1
 docs/prototypes/sidebar-row-actions.html,24
 lib/alpineComponents/crumb-bar.js,1
 lib/alpineComponents/fab.js,4
+lib/alpineComponents/map-policy.js,1
+lib/alpineComponents/map-showing.js,1
 lib/alpineComponents/map-tests.js,2
-lib/alpineComponents/map.js,5
+lib/alpineComponents/map-units.js,3
 lib/alpineComponents/public-browse.js,2
 lib/alpineComponents/repo.js,3
 lib/alpineComponents/sheet-modal.js,2

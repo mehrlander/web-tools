@@ -92,7 +92,7 @@ test('source provenance follows the selected collection and preserves an externa
     assert.equal(data.mapSources[0].addr, 'mehrlander/home@feature/census:data/inventory.csv');
     data.mapTab = 'views';
     assert.ok(!paths().includes('state/activity.json'), 'live GitHub reads are not attributed to an unused cache');
-    assert.equal(data.mapSourceNote, '', 'the narrative in the same panel already says where the dates come from');
+    assert.deepEqual([...data.about.notes], [], 'the narrative in the same panel already says where the dates come from');
   } finally { Object.assign(data, old); }
 });
 
@@ -493,13 +493,6 @@ test('the conversation icon family reads its glyphs from CONVERSATION.md, on dem
   assert.ok(fam.every(m => m.from.path === 'docs/CONVERSATION.md'), 'each member is a glyph from the doc');
 });
 
-test('Docs loads on demand and carries the registry', async () => {
-  assert.equal(data.docsReg, null, 'the registry is not fetched until the tab is opened');
-  await data.loadDocsReg();
-  assert.equal(data.docsErr, '');
-  assert.ok(data.docsReg.documents.length > 30);
-});
-
 // The kit shelf: every column derived, so the tab's whole job is to filter
 // and to make the warning states countable. The demo link is an APP VIEW of
 // this app, which is what puts the FAB's layer strip and takes over the demo.
@@ -529,48 +522,6 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   assert.match(href, /^\?view=app&/, 'an app view of this app');
   assert.ok(href.includes('appPath=lib%2Fkits%2Fdemos%2F' + withDemo.name + '.html'), href);
   assert.equal(data.kitTotals.kits, kits.length);
-});
-
-test('the Docs folder rail rolls up, nests, and prunes by reach without changing shape', () => {
-  const folders = data.docFolders;
-  assert.equal(folders[0].dir, 'docs', 'the root folder leads the rail');
-  assert.ok(folders.length > 3, 'subfolders get their own rows');
-  for (const f of folders) assert.equal(f.depth, f.dir.split('/').length - 1, f.dir);
-  assert.equal(folders[0].n, data.docsReg.documents.length, 'the root rolls up the whole registry');
-  assert.equal(folders[0].words, data.docWordTotal, 'and the whole mass');
-
-  assert.equal(data.docDir, 'docs', 'the root folder opens selected');
-  assert.ok(data.docDirFiles.length > 0, 'the selected folder lists files');
-  assert.ok(data.docDirFiles.every(d => d.path.slice('docs/'.length).indexOf('/') === -1),
-    'direct files only; subfolder contents stay behind their rail rows');
-  assert.ok(data.docDirGloss.length > 0, 'the folder gloss reads from its README row');
-
-  data.docReach = 'orphan';
-  const filtered = data.docFolders;
-  assert.equal(filtered.length, folders.length, 'a filter moves counts, not the tree shape');
-  assert.ok(filtered[0].n < folders[0].n, 'the rollup honors the filter');
-  assert.ok(data.docDirFiles.every(d => d.reach === 'orphan'), 'the file list honors it too');
-  data.docReach = '';
-
-  assert.equal(data.folderGh('docs/envelopes'),
-    'https://github.com/mehrlander/web-tools/tree/main/docs/envelopes',
-    'a folder links to its GitHub tree at the read ref');
-});
-
-test('Docs search starts corpus-wide, matches subject text, and can then be folder-scoped', () => {
-  data.docQ = 'chat-handoff';
-  data.docSearchDir = '';
-  const corpusHits = data.docDirFiles;
-  assert.ok(corpusHits.length > 0, 'a subject-only phrase finds at least one document');
-  assert.ok(corpusHits.length < data.docsReg.documents.length, 'the query narrows the corpus');
-  assert.ok(corpusHits.every(d => (d.path + ' ' + d.subject).toLowerCase().includes('chat-handoff')));
-
-  const folder = corpusHits[0].path.slice(0, corpusHits[0].path.lastIndexOf('/'));
-  data.docSearchDir = folder;
-  assert.ok(data.docDirFiles.every(d => d.path.startsWith(folder + '/')),
-    'the folder scope applies only after the reader chooses it');
-  data.docQ = '';
-  data.docSearchDir = '';
 });
 
 test('a row title opens the doc deck: full folder, tapped row first, rendered by kind, cached', async () => {
@@ -613,8 +564,9 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
     return { close(){}, setTitle(){}, setSubtitle(){}, setLink(){},
              deck: { active: () => 2 }, el: {} };
   } };
-  const files = data.docDirFiles;
-  await data.openDocDeck(files[2]);
+  const files = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8')).filter(d => /^docs\/[^/]+$/.test(d.path));
+  await data.openFileDeck(files, 2, { icon: 'ph-books', key: 'docs:docs',
+    label: d => ({ title: d.path.slice(d.path.lastIndexOf('/') + 1), subtitle: d.subject || '' }) });
   const o = opened[0];
   assert.equal(o.count, files.length, 'the deck pages the whole selected folder');
   assert.equal(o.start, 2, 'and opens on the tapped row');
@@ -858,86 +810,7 @@ test('repository links page within the current deck and drill for a child with B
 // are asserted: absent without a token, and never a bare zero on an injected
 // doc, which is the case where the number would be exactly backwards.
 
-test('without a token the registry renders and the readership column does not', () => {
-  assert.equal(data.hasToken(), false);
-  assert.equal(data.docReads, null, 'no token, no column, no error');
-  assert.equal(data.docsErr, '', 'the registry is public and must not fail with it');
-});
-
-test('readership joins the repo-qualified cache path to the hub-relative registry row', async () => {
-  window.__app = { hasToken: () => true, REGISTRY_REPO: 'mehrlander/web-tools-private' };
-  await data.loadDocReads();
-
-  assert.equal(data.registry(), 'mehrlander/web-tools-private');
-  assert.equal(data.docReadKey('docs/APP.md'), 'web-tools/docs/APP.md');
-  assert.equal(data.docReadsSessions, 42);
-  assert.equal(data.docReadLabel({ path: 'docs/APP.md', reach: 'project' }), '9 reads');
-  assert.match(data.docReadHint({ path: 'docs/APP.md', reach: 'project' }), /9 of 42/);
-  assert.match(data.docReadHint({ path: 'docs/APP.md', reach: 'project' }), /shell reads/,
-    'the counting caveat moved from the retired standing paragraph into the title, and names both channels');
-  // Another repo's docs/ file is in the same rollup and must not be read as this one's.
-  assert.equal(data.docReadLabel({ path: 'docs/elsewhere.md', reach: 'orphan' }), '');
-});
-
-// The label used to close with "not measurable here, and not zero". The first
-// half is a fact about this column; the second was a claim about a delivery
-// path nothing was checking, and it was false from 2026-08-07, when the hook
-// carrying both documents began arriving as a 2 KB preview of 36 KB. So what is
-// pinned here is that the label states the limit rather than vouching for the
-// channel: a tooltip is a bad place to keep a promise nothing enforces.
-test('an injected doc says what this column cannot see, not that the text arrived', () => {
-  const injected = { path: 'docs/CONVENTIONS.md', reach: 'injected' };
-  assert.equal(data.docReadLabel(injected), 'injected');
-  assert.match(data.docReadHint(injected), /cannot measure it/);
-  assert.doesNotMatch(data.docReadHint(injected), /not zero/,
-    'the retired half: never vouch for a delivery path from a tooltip');
-  // Unmeasurable stays distinguishable from unread: injected carries a word,
-  // a never-opened doc shows nothing at all (the tail hides on empty).
-  assert.equal(data.docReadLabel({ path: 'docs/nobody-opens-this.md', reach: 'orphan' }), '');
-});
-
-// Since 2026-10-25 the column takes both facts from the read counts where they
-// hold the repo, so Inventory and Growth count reads alike; the cache answers
-// only for a repo the counts do not hold.
-test('readership reads the Growth read counts on background, the cache only where they lack the repo', async () => {
-  fixture.docReads = {
-    from: '2026-07-29', sessions: 600,
-    repos: { 'mehrlander/web-tools': {
-      'docs/APP.md': { opened: [3, 40, 80], context: [], via: { shell: 2, tool: 1 } },
-      'docs/CONVENTIONS.md': { opened: [], context: [1, 2, 3, 4], basis: { reconstructed: 4 } },
-    } },
-  };
-  data.docReads = null; data.docReadsDoc = null; data._growthReads = null;
-  await data.loadDocReads();
-  assert.ok(asked.some(a => a.path === 'state/doc-reads.json' && a.ref === 'background'), 'read on the background branch');
-  assert.equal(data.docReadLabel({ path: 'docs/APP.md', reach: 'project' }), '3 reads', 'not the cache\'s 9');
-  assert.match(data.docReadHint({ path: 'docs/APP.md', reach: 'project' }), /3 of 600 recorded sessions \(2 by shell, 1 by file tool\), last 2026-10-17/);
-  const injected = { path: 'docs/CONVENTIONS.md', reach: 'injected' };
-  assert.equal(data.docReadLabel(injected), '4 in context', 'presence from the counts, never added to opening');
-  assert.match(data.docReadHint(injected), /4 of 600 recorded sessions, by reconstruction/);
-  assert.equal(data.docReadLabel({ path: 'docs/nobody-opens-this.md', reach: 'orphan' }), '',
-    'a file the counts hold no row for reads as unopened, not as the cache\'s answer');
-  data.docRepo = 'mehrlander/budget-wa';
-  assert.equal(data.docCounted({ path: 'docs/APP.md' }), null, 'a repo the counts lack falls back to the cache');
-  data.docRepo = '';
-  fixture.docReads = null; data.docReadsDoc = null; data._growthReads = null;
-});
-
-test('an absent check renders as visibly absent, and only where one is owed', () => {
-  // A copy with no check is the finding; a pointer or live read is fine bare.
-  assert.equal(data.checkText({ relation: 'copy' }), 'unchecked');
-  assert.match(data.checkTone({ relation: 'copy' }), /text-warning/);
-  assert.match(data.checkTone({ relation: 'copy', check: 'none; two hand-kept copies' }), /text-warning/,
-    'a check field explaining that none exists still reads as unchecked');
-  assert.match(data.checkTone({ relation: 'copy', check: 'byte equality' }), /text-base-content/);
-  assert.equal(data.checkText({ relation: 'pointer' }), 'no check needed');
-  assert.match(data.checkTone({ relation: 'live read' }), /text-base-content/);
-});
-
-test('Showing rows resolve their icons and GitHub links', () => {
-  assert.equal(data.modeIcon({ trust: 'untrusted' }), 'ph-shield-check');
-  assert.equal(data.modeIcon({ trust: 'trusted' }), 'ph-key');
-  assert.equal(data.modeIcon({ trust: 'whatever' }), 'ph-arrow-bend-down-right', 'unknown trust falls back');
+test('Showing rows resolve their GitHub links', () => {
   assert.equal(data.routeGh({ repo: 'me/proj', ref: 'main', path: 'pages/x.html' }),
     'https://github.com/me/proj/blob/main/pages/x.html');
   assert.equal(data.routeGh({ repo: 'me/proj', path: 'pages/x.html' }),
@@ -960,12 +833,6 @@ test('a routes manifest missing its grammar block surfaces an error, not a blank
   window.GH = realGH;
   assert.equal(d2.routes, null);
   assert.match(d2.routesErr, /no grammar block/);
-});
-
-test('openConfig opens the repo dialog on the Config tab without throwing', () => {
-  // No #repo element is mounted in this harness, so the call must no-op safely
-  // (optional chaining) rather than throw; the real wiring is the shell dialog.
-  assert.doesNotThrow(() => data.openConfig('me/proj'));
 });
 
 // ── The tab in the URL ───────────────────────────────────────────────────────
@@ -1949,6 +1816,34 @@ test('a rejected or applied proposal leaves the row count and the paragraph', ()
     data.retireDeckProposal(e, el, true);
     assert.equal(data.docPending.get('docs/x.md').staged, 2, 'an Undo puts it back');
   } finally { data.docPending = null; }
+});
+
+// The Scheduled tab says each schedule in the reader's own time, and a Lenovo
+// job's last run and failure come from the daemon's run state.
+test('a scheduled task reads in local time, with a Lenovo job\'s last run', () => {
+  const tz = process.env.TZ, old = data.schedDaemon;
+  const say = (cron) => data.schedLocal(data.schedCron(cron)).replace(/\u202f/g, ' ');
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  try {
+    assert.equal(say('0 * * * *'), 'Hourly');
+    assert.equal(say('35 * * * *'), 'Hourly at :35');
+    assert.equal(say('*/5 * * * *'), 'Every 5 minutes');
+    assert.equal(say('7,22,37,52 * * * *'), 'Every 15 minutes');
+    assert.equal(say('50 11 * * *'), 'Daily at 4:50 AM');
+    assert.equal(say('17 3 * * 1'), 'Sundays at 8:17 PM', 'a UTC Monday can be a local Sunday');
+    assert.equal(say('30 14 * * 1-5'), 'Weekdays at 7:30 AM');
+    assert.equal(say('0 9 1 * *'), 'Monthly, on the 1st at 2:00 AM');
+    assert.equal(say('*/10 15-23 * 1-4,12 1-5'), 'Every 10 minutes, 8 AM to 5 PM, weekdays, Dec to Apr');
+    assert.equal(say('1,5 3 * * *'), data.schedWords(data.schedCron('1,5 3 * * *')), 'an unnamed shape keeps the UTC reading');
+    data.schedDaemon = { good: { fired: '2026-12-23T11:50Z' }, bad: { fired: '2026-12-22T11:50Z', tried: '2026-12-23T12:50Z', failures: 2, error: 'x.py exited 1' } };
+    const row = (id, runner = 'daemon') => ({ id, runner });
+    assert.match(data.schedLastRun(row('good')), /^Last completed start: Wed, Dec 23, 4:50.AM\.$/);
+    assert.match(data.schedLastRun(row('bad')), /^Failing, 2 tries, last tried .*; last completed start .*\. x\.py exited 1$/);
+    assert.deepEqual([row('good'), row('bad'), row('bad', 'hosted')].map(t => data.schedFailing(t)), [false, true, false]);
+  } finally {
+    data.schedDaemon = old;
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
 });
 
 // The Scheduled tab's editor opens a schedule in the pickers it fits, writes
