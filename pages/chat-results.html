@@ -95,7 +95,7 @@
       while (!window.chatRender) await new Promise(r => setTimeout(r, 50));
       await chatRender.ready();
       window.ViewDeclarations?.declare?.('page/chat-results', { model: /* view-model */ {
-        row: 'One chat that a search of the chat archive returned, with why it matched and the passages that did.',
+        shape: 'collection', row: 'One chat that a search of the chat archive returned, with why it matched and the passages that did.',
         key: 'the result id in the envelope',
         sources: [
           { source: '{owner}/{repo}:{envelope}.json', kind: 'file', role: 'base', note: "the results envelope the address's src names; with no src and no gz the page shows a built-in example" },

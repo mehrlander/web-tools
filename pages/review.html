@@ -335,7 +335,7 @@ function reviewApp() { return {
     // See the gate above the module script.
     await window.__depsReady;
     window.ViewDeclarations?.declare?.('page/review', { model: /* view-model */ {
-      row: "One changed file in a comparison of two refs, or the one file the page's address names.",
+      shape: 'collection', row: "One changed file in a comparison of two refs, or the one file the page's address names.",
       key: 'the file path',
       sources: [
         { source: 'GET /repos/{owner}/{repo}/compare/{base}...{head}', kind: 'endpoint', role: 'base', note: 'not read when the address names one file, which is then the only row' },

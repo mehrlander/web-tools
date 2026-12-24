@@ -169,7 +169,7 @@
         window.addEventListener('hashchange', () => location.reload());
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/turn', { model: /* view-model */ {
-          row: "One turn of a recorded session, the one the page's address names: what the owner asked, how the reply closed, and the files the turn changed.",
+          shape: 'record', row: "One turn of a recorded session, the one the page's address names: what the owner asked, how the reply closed, and the files the turn changed.",
           key: 'the short session id and the turn number',
           sources: [
             { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },
