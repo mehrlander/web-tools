@@ -50,19 +50,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 11479111,
-   "gz": 3353904,
+   "raw": 11479149,
+   "gz": 3353917,
    "files": 276,
-   "cached": 11429610,
+   "cached": 11429648,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12717615,
-   "gz": 3746779,
+   "raw": 12717653,
+   "gz": 3746789,
    "files": 317,
-   "cached": 12667364,
+   "cached": 12667402,
    "label": "The whole library's pre-build"
   }
  ],
@@ -267,8 +267,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 4792344,
-    "gz": 1559364,
+    "raw": 4792382,
+    "gz": 1559375,
     "files": 137
    }
   },
@@ -449,8 +449,8 @@
    "tests": 117,
    "boot": "loader",
    "reach": {
-    "raw": 4740040,
-    "gz": 1542372,
+    "raw": 4740078,
+    "gz": 1542383,
     "files": 132
    }
   },
@@ -952,8 +952,8 @@
    "tests": 58,
    "boot": "loader",
    "reach": {
-    "raw": 5760136,
-    "gz": 1866899,
+    "raw": 5760174,
+    "gz": 1866910,
     "files": 153
    },
    "routes": [
@@ -5953,16 +5953,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 500,
-   "bytes": 29055,
+   "bytes": 29091,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29695,
-     "gz": 10345
+     "raw": 29733,
+     "gz": 10356
     },
     "lib": {
-     "raw": 29695,
-     "gz": 10345
+     "raw": 29733,
+     "gz": 10356
     }
    }
   },
@@ -7734,9 +7734,9 @@
    "path": "node/build/vendor-docs.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 52,
-   "bytes": 2237,
-   "tests": 3,
+   "lines": 68,
+   "bytes": 3195,
+   "tests": 4,
    "invocation": "npm:vendor-docs"
   },
   {
@@ -8850,8 +8850,8 @@
    "path": "skills/hooks/default-files-hint.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 132,
-   "bytes": 5553,
+   "lines": 161,
+   "bytes": 6905,
    "tests": 1,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -16932,6 +16932,11 @@
   },
   {
    "from": "node/build/vendor-docs.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/vendor-docs.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
@@ -17945,8 +17950,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 11316425,
-    "gz": 3465396,
+    "raw": 11316463,
+    "gz": 3465407,
     "files": 272
    }
   },

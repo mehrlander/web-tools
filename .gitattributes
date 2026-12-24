@@ -99,6 +99,7 @@ docs/glossary/stats.csv               edit=regenerated linguist-generated
 data/csv-census.csv                   edit=regenerated linguist-generated
 skills/default/CONVERSATION.md        edit=regenerated linguist-generated
 skills/default/QUALIFIED-WRITING.md   edit=regenerated linguist-generated
+skills/hooks/doc-versions.csv         edit=regenerated linguist-generated
 skills/peeves/peeves.csv             edit=regenerated linguist-generated
 docs/house-policies.md               edit=regenerated linguist-generated
 docs/components.csv                  edit=regenerated linguist-generated

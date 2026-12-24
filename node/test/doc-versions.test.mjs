@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { indexed, started, update } from '../build/doc-versions.mjs';
+import { versions } from '../build/vendor-docs.mjs';
 import { readRules } from '../build/commit-rules.mjs';
 
 const FILE = 'docs/doc-versions.csv', COMMITS = 100;
@@ -295,9 +296,19 @@ test('a merge adds nothing for words a side already raised, and raises words nei
   } finally { s.done(); }
 });
 
-test('the rule runs for every listed document, and none is generated', () => {
+test('the rule runs for every listed document, none is generated, and the plugin copy merges where the registry does', () => {
   const docs = indexed(), rule = readRules(repoRoot).find((r) => r.rule === 'doc-versions');
   const seen = new Set(git(repoRoot, 'ls-files', '--', ...rule.sources).split('\n'));
   assert.deepEqual(docs.filter((d) => !seen.has(d)), [], 'docs/commit-rules.csv, rule doc-versions: a source must match each');
   assert.doesNotMatch(git(repoRoot, 'check-attr', 'edit', '--', ...docs), /regenerated|tool-written/, 'a document a tool rewrites would rise with no one changing its wording');
+  const row = (document, version) => ({ document, version, date: 'D', propositions: 'x' });
+  assert.equal(versions([row('docs/APP.md', '1'), row('docs/CONVERSATION.md', '1'), row('docs/CONVERSATION.md', '2'), row('skills/default/SKILL.md', '1')]),
+    'document,version\ndocs/CONVERSATION.md,1\ndocs/CONVERSATION.md,2\nskills/default/SKILL.md,1\n');
+  const s = sandbox();
+  try {
+    const copy = (c, q) => ({ 'copy.csv': versions([...'12'.slice(0, c)].map((v) => row('docs/CONVERSATION.md', v)).concat([...'12'.slice(0, q)].map((v) => row('docs/QUALIFIED-WRITING.md', v)))) });
+    s.commit('base', copy(1, 1)); git(s.repo, 'checkout', '-q', '-b', 'side'); s.commit('side', copy(1, 2));
+    git(s.repo, 'checkout', '-q', 'main'); s.commit('main', copy(2, 1)); git(s.repo, 'merge', '-q', '--no-edit', 'side');
+    assert.equal(readFileSync(join(s.repo, 'copy.csv'), 'utf8'), copy(2, 2)['copy.csv']);
+  } finally { s.done(); }
 });
