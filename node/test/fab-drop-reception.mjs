@@ -59,7 +59,7 @@ await ctx.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 const shotAt = process.argv.indexOf('--shot');
 const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';

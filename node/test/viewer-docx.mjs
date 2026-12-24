@@ -187,7 +187,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 // JSZip as the global both the kit and the painter read; the CDN shim cannot
 // synthesize its ESM entry (see viewer-xlsx.mjs).

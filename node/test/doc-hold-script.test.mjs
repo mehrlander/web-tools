@@ -351,6 +351,18 @@ test('a --filter=blob:none store clone lists and holds without fetching blobs ou
   } finally { s.done(); }
 });
 
+test('stats reads an edit to a list entry as its text and note', () => {
+  const box = mkdtempSync(join(tmpdir(), 'doc-hold-entry-'));
+  try {
+    const p = join(box, 'r.json');
+    writeFileSync(p, JSON.stringify({ schema: 'doc-release/1', id: 'aaaa0000-entry', status: 'held', file: 'acme/widget:lists/peeves.json',
+      edits: [{ item: 'P39', from: { text: 'Check-ins', note: 'Timed ones.' }, to: { text: 'Check-ins', note: 'None.' } }] }));
+    const r = spawnSync('python3', [SCRIPT, 'stats', p], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /\| E1 None\..*\| 2 \| 1 \| -1 \|/);
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
 test('stats counts words removed, added and net per edit, by matter, with the document length', () => {
   const box = mkdtempSync(join(tmpdir(), 'doc-hold-stats-'));
   try {
@@ -592,8 +604,9 @@ test('two holds stand on one document when their edits touch different text, and
   } finally { s.done(); }
 });
 
-test('touching: shared lines and contained lines touch; rules, short scraps and other entries do not', () => {
+test('touching: a line both change or hang on touches; lines an edit leaves, rules, short scraps and other entries do not', () => {
   const E = (...from) => ({ edits: from.map((x) => ({ from: x, to: 'z' })) });
+  const list = (x) => x.replace(/\w+/g, '- Item $& here.').replace(/ (?=- )/g, '\n'), G = (from, to) => ({ edits: [{ from: list(from), to: list(to) }] });
   const L = (...item) => ({ file: 'o/r:lists/x.json', edits: item.map((x) => ({ item: x, from: { text: 'a' }, to: { text: 'b' } })) });
   const asks = {
     apart: [E('One line of text.'), E('Another line of text.')],
@@ -603,10 +616,17 @@ test('touching: shared lines and contained lines touch; rules, short scraps and 
     fresh: [{ new: true, content: 'x' }, E('One line of text.')],
     entries: [L('a', 'b'), L('c')],
     entry: [L('a', 'b'), L('b')],
+    // One list of three, by the lines each changes.
+    left: [G('a1 a2 a3', 'a1 z a3'), G('a1 a2 a3', 'a1 a2 z')],
+    same: [G('a1 a2 a3', 'a1 z a3'), G('a1 a2 a3', 'a1 y a3')],
+    after: [G('a1 a2 a3', 'a1 a2 z a3'), G('a1 a2 a3', 'a1 y a3')],
+    before: [G('a1 a2 a3', 'a1 a2 z a3'), G('a1 a2 a3', 'a1 a2 y')],
+    added: [G('a1 a2 a3', 'a1 a2 z a3'), G('a1 a2 a3', 'a1 a2 y a3')],
   };
   const out = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
 s=importlib.util.spec_from_file_location('dh',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 print(json.dumps({k:m.touching(*v) for k,v in json.load(sys.stdin).items()}))`, SCRIPT], { encoding: 'utf8', input: JSON.stringify(asks) });
   assert.equal(out.status, 0, out.stderr);
-  assert.deepEqual(JSON.parse(out.stdout), { apart: [], line: [[2, 1]], inside: [[1, 1]], scraps: [], fresh: [[0, 0]], entries: [], entry: [[2, 1]] });
+  assert.deepEqual(JSON.parse(out.stdout), { apart: [], line: [[2, 1]], inside: [[1, 1]], scraps: [], fresh: [[0, 0]], entries: [], entry: [[2, 1]],
+    left: [], same: [[1, 1]], after: [[1, 1]], before: [], added: [[1, 1]] });
 });

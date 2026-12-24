@@ -47,7 +47,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
@@ -57,7 +57,7 @@ const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';
 const HUB = 'mehrlander/web-tools', FIX = 'node/test/fixtures/full-app.html';
 // Open an address the way a tap does: push it and route, after the stubs.
 const open = (href, stub) => page.evaluate(([href, stub, HUB, FIX]) => {
-  const s = window.__shell;
+  const s = window.__appData;
   s.fullAppKeys = stub ? [HUB + ':' + FIX] : [];
   s.appViews = stub ? [{ repo: HUB, ref: '', path: FIX, slug: 'fixture', query: '', label: 'Fixture',
     icon: 'ph-app-window', key: HUB + ':' + FIX, fullApp: true }] : [];
@@ -81,7 +81,7 @@ const chrome = () => page.evaluate(() => {
   return { header: vis(document.querySelector('header')), aside: vis(document.querySelector('aside')),
     fab: [...document.querySelectorAll('[x-data="fab()"]')].some(vis),
     frame: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null,
-    path: location.pathname + location.search + location.hash, framed: window.__shell.fullAppFramed };
+    path: location.pathname + location.search + location.hash, framed: window.__appData.fullAppFramed };
 });
 
 try {
@@ -90,7 +90,7 @@ try {
   // window, so the check does.
   await page.waitForFunction(() => {
     const d = window.Alpine && document.body._x_dataStack && window.Alpine.$data(document.body);
-    if (d) window.__shell = d;
+    if (d) window.__appData = d;
     return !!(d && d._booted);
   }, { timeout: 30000 });
   await page.waitForTimeout(800);

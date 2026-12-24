@@ -70,6 +70,14 @@ test('a modified documentation file is refused without a trailer, and passes wit
   assert.equal(yes.status, 0, yes.err);
 });
 
+test('a document whose name is not plain ASCII, or holds a space, is refused as any other is', () => {
+  for (const doc of ['docs/M\u00f8de.md', 'docs/two words.md']) {
+    const r = gate({ [doc]: '# Thing\n\nOne.\n' }, { [doc]: '# Thing\n\nTwo.\n' }, 'Revise the thing\n');
+    assert.equal(r.status, 1, doc);
+    assert.ok(r.err.includes('documentation changed: ' + doc), r.err);
+  }
+});
+
 test('on a feature branch without Doc-branch-approved or a holding branch, edits refuse and point to doc-holds', () => {
   const seed = { [DOC]: '# Thing\n\nOne.\n' };
   const stage = { [DOC]: '# Thing\n\nTwo.\n' };

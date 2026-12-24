@@ -44,6 +44,7 @@ const data = Alpine.$data(doc.getElementById('v'));
 let plan = 'hold';
 let release = null;
 let started = 0;
+const seen = [];
 
 R.modules.unshift({
   id: 'probe', label: 'Probe', icon: 'ph-bug',
@@ -52,6 +53,7 @@ R.modules.unshift({
   render: () => '<div data-probe="root"></div>',
   after: async (f, ctx) => {
     started++;
+    seen.push(ctx);
     if (plan === 'throw') throw new Error('the bytes did not open');
     if (plan === 'hold') await new Promise(r => { release = r; });
     ctx.root.__probe = { name: f.name };
@@ -117,6 +119,23 @@ test('a module that gives up does not reject show()', async () => {
   const said = problems.slice(before).map(p => p.join(' ')).join('\n');
   assert.match(said, /probe module failed to mount/,
     'the failure was swallowed without a word');
+});
+
+test('a mount a later show() overtook is told it no longer holds the viewer', async () => {
+  // `alive` is what a module asks before it draws, after each wait of its own.
+  plan = 'hold';
+  release = null;
+  seen.length = 0;
+  const slow = data.show('slow.probe', 'x', { local: true });
+  await tick(6);
+  const free = release;
+  assert.equal(seen[0].alive(), true, 'the mount under way holds it');
+  plan = 'quick';
+  await data.show('quick.probe', 'x', { local: true });
+  assert.equal(seen[1].alive(), true);
+  assert.equal(seen[0].alive(), false, 'the earlier mount would draw over the file now shown');
+  free();
+  await slow;
 });
 
 // ── the workbook's first sheet ───────────────────────────────────────────────
@@ -349,6 +368,33 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
     assert.ok(!root.hasAttribute('data-owns-arrows'), 'and the claim is dropped');
     root.remove();
   } finally { Object.assign(kit, was); }
+});
+
+test('an arrow into a merged block lands on that block, not on another beside it', () => {
+  const kit = window.xlsxKit, was = { ...kit };
+  const cell = (col, text, rowSpan = 1) => ({ col, text, rowSpan, colSpan: 1, numeric: false, style: null, raw: null, spillLeft: 0, spillRight: 0 });
+  const sheet = { merges: [{ r1: 1, c1: 0, r2: 2, c2: 0 }, { r1: 1, c1: 2, r2: 2, c2: 2 }],
+    rows: [{ row: 1, cells: { 0: 'Left', 1: 'x', 2: 'Right' } }, { row: 2, cells: { 1: 'y' } }] };
+  Object.assign(kit, {
+    colLetter: (n) => String.fromCharCode(65 + n), formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    sheetLayout: () => ({ cols: [0, 1, 2].map(index => ({ index, width: 64 })), maxCol: 2, freeze: null, truncated: null, empty: false,
+      rows: [{ row: 1, height: 20, cells: [cell(0, 'Left', 2), cell(1, 'x'), cell(2, 'Right', 2)] }, { row: 2, height: 20, cells: [cell(1, 'y')] }] }),
+  });
+  const root = doc.createElement('div'), pane = doc.createElement('div');
+  try {
+    root.append(pane); doc.body.append(root);
+    root.getBoundingClientRect = () => ({ width: 300, height: 200, left: 0, right: 300, top: 0, bottom: 200 });
+    const drawn = R.drawSheet(sheet, {}, 'k');
+    pane.append(drawn);
+    const sel = R.mountSheetSelect(root, pane, () => ({ s: sheet, xl: {}, layout: drawn.__layout, name: 'Data' }));
+    const from = (a, key) => {
+      sel.select(pane.querySelector(`td[data-c="${a}"]`));
+      doc.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      return sel.range().address;
+    };
+    assert.equal(from('B2', 'ArrowRight'), 'C1:C2');
+    assert.equal(from('B2', 'ArrowLeft'), 'A1:A2');
+  } finally { root.remove(); window.xlsxKit = was; }
 });
 
 test('sheetEdge lands where Excel\'s Ctrl+arrow does', () => {

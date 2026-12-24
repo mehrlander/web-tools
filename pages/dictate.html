@@ -5100,7 +5100,7 @@
     <button @click="copy()" :disabled="blank"
             class="btn h-12 min-h-0 grow basis-0 px-0 gap-1.5 text-sm"
             :class="lead('copy')" data-title-tip="Copy the words, to paste into a chat">
-      <i class="ph ph-clipboard-text text-lg"></i>Copy
+      <i class="ph ph-copy text-lg"></i>Copy
     </button>
     <!-- THE TARGET, IN FILE MODE, small and on the centre line between Copy
          and Send, where a thumb rests. A note's row has four destinations and
@@ -5336,7 +5336,7 @@
         <button x-show="file" @click="copyPayload()"
                 class="btn h-12 min-h-0 grow basis-0 gap-1.5 btn-ghost bg-base-200"
                 :data-title-tip="sendWhat === 'record' ? 'Copy the changes and notes' : sendWhat === 'patch' ? 'Copy the patch: git apply takes it' : 'Copy the whole file'">
-          <i class="ph ph-clipboard-text text-lg"></i><span>Copy</span>
+          <i class="ph ph-copy text-lg"></i><span>Copy</span>
         </button>
         <button @click="send()" :disabled="!sendReady"
                 class="btn btn-primary h-12 min-h-0 gap-2 grow">

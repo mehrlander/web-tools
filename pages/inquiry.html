@@ -107,6 +107,23 @@
 
       async init(){
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/inquiry', { model: /* view-model */ {
+          row: "One inquiry record, the one the page's address names, with its questions, positions, sessions and calls.",
+          key: 'the record id',
+          sources: [
+            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base', note: 'tracker/inquiries/ where the first address is not found' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'base', note: 'in place of the first, when the address names a file by repository and path' },
+            { source: 'mehrlander/web-tools-private:inquiries/{related id}.md', kind: 'file', role: 'joined', on: 'each related record id named in the record', note: 'its title and status' },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: "the short id and dates of the record's sessions" },
+            { source: 'mehrlander/web-tools-private:state/session-topics.json', kind: 'file', role: 'joined', on: 'session id, and record id', note: 'read at the background branch: session titles, and the sessions that addressed the record' },
+            { source: 'mehrlander/web-tools-private:user-calls/{id}.json', kind: 'file', role: 'joined', on: 'user call id linked in the record' },
+            { source: 'mehrlander/web-tools-private:user-calls/closed/{id}.json', kind: 'file', role: 'joined', on: 'user call id linked in the record', note: 'read when the first address is not found, since a closed call moves there' },
+            { source: 'mehrlander/web-tools-private:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'user call id linked in the record', note: 'open calls only: whether the call is answered' },
+            { source: 'mehrlander/web-tools-private:.web-tools.json', kind: 'file', role: 'joined', on: 'program name', note: 'its `programs` entries: label, icon and standing session' },
+            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'repository and pull request number named in the record', note: 'the state and title of each' },
+            { source: 'mehrlander/web-tools-private:state/connected-web/backlinks/inquiry.json', kind: 'file', role: 'joined', on: 'record id', note: 'what links to the record' },
+          ],
+        } /* /view-model */ });
         const t = this.resolve();
         if (t) { this.input = t.label || ''; await this.open(t); }
         // A link that changes only the fragment does not reload the page: a

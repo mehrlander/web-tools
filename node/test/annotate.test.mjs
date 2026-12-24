@@ -2380,6 +2380,31 @@ test('the card recognizes a selection and offers it, and the offer outlives the 
   }
 });
 
+test('selecting the whole document is not offered, and takes the last chip away', async () => {
+  const prev = window.Range.prototype.getBoundingClientRect;
+  window.Range.prototype.getBoundingClientRect = () => ({ width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 });
+  const chip = async (range) => {
+    const sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(range);
+    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 40));
+    return doc.querySelector('[data-annotate-offer]');
+  };
+  try {
+    A.enable({ doc, subject: { title: 'x', url: '' } });
+    A.clear();
+    const words = doc.createRange(), all = doc.createRange();
+    words.selectNodeContents(doc.getElementById('p1'));
+    all.selectNode(doc.documentElement);
+    assert.ok(await chip(words), 'a passage is offered');
+    assert.equal(await chip(all), null, 'the chip for the earlier passage is gone');
+  } finally {
+    window.getSelection().removeAllRanges();
+    A.disable();
+    window.Range.prototype.getBoundingClientRect = prev;
+  }
+});
+
 test('the set has a second reading: on the page, where a screenshot can hold it', () => {
   // A list in a 360px card and the passages it describes cannot both be in one
   // frame, which is the whole reason for the second reading.

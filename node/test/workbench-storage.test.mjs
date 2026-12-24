@@ -59,3 +59,14 @@ test('without formerKey the cache reads storageKey alone', () => {
   assert.deepEqual(wb.tabs.map(t => t.name), ['here']);
   assert.equal(store.has('old-key'), true);
 });
+
+test('a saved tab comes back with its fixed mark, dimension and generator', () => {
+  const store = new Map(), make = () => loadFactory(store)({ persist: true, storageKey: 'k' });
+  const wb = make();
+  wb.tabs = [Object.assign(wb.blankTab('mine', 'rows => rows'), { fixed: true, dim: 'month', gen: 'pivot' })];
+  wb.saveTabs();
+  const again = make();
+  again.restoreTabs();
+  assert.deepEqual(again.tabs.map(t => [t.name, t.fnSrc, t.fixed, t.dim, t.gen]),
+                   [['mine', 'rows => rows', true, 'month', 'pivot']]);
+});

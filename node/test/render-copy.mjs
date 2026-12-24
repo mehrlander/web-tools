@@ -97,7 +97,7 @@ async function open(url, { block = false } = {}) {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(2500);
@@ -220,11 +220,10 @@ console.log('\n── toss #gh=pages/shorter.html  (subject in a frame) ──�
 {
   const t = await open(`${origin}/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/shorter.html`);
   const r = await t.page.evaluate(async () => {
-    const el = [...document.querySelectorAll('[x-data]')].find(e => {
-      try { return 'takeGroups' in window.Alpine.$data(e); } catch { return false; }
-    });
+    const el = document.querySelector('[x-data^="fab"]');
     if (!el) return { error: 'no fab' };
     const d = window.Alpine.$data(el);
+    await d._kitLoad('take');               // the takes' own file, as the drawer reads it
     await d.detect();                       // the drawer's scan, which reaches the frame
     window.__copied = null;
     window.io = window.io || {};
@@ -271,11 +270,10 @@ console.log('\n── pages/toss-render.html  (#gz= payload) ──────�
   const b64 = gzipSync(Buffer.from(payload)).toString('base64')
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const t = await open(`${origin}/pages/toss-render.html#gz=${b64}`);
-  const seen = await t.page.evaluate(() => {
-    const el = [...document.querySelectorAll('[x-data]')].find(e => {
-      try { return 'takeGroups' in window.Alpine.$data(e); } catch { return false; }
-    });
+  const seen = await t.page.evaluate(async () => {
+    const el = document.querySelector('[x-data^="fab"]');
     const d = el ? window.Alpine.$data(el) : null;
+    await d?._kitLoad('take');
     return {
       stamped: typeof window.__tossPayload === 'string' && window.__tossPayload.length > 0,
       adopted: d ? d.payloadHtml : null,

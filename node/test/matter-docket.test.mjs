@@ -44,3 +44,10 @@ test('a category comes from the record, then the classification, and an unknown 
   assert.deepEqual(plain(M.pairsOf(m('a'), read).map((p) => p.mark)), ['DN']);
   assert.deepEqual(plain(M.pairsOf(m('z'), read)), []);
 });
+
+test("a default document shows its last row's version, and none when the file was not read", () => {
+  const versions = D.versionsOf(window.Csv.rows('document,version,date,propositions\ndocs/CONVERSATION.md,1,2026-12-24,\ndocs/CONVERSATION.md,2,2026-12-25,44\n'));
+  const of = (v) => plain(D.build([], [], null, null, v)[0].docs.map((d) => [d.name, d.version]));
+  assert.deepEqual(of(versions), [['default', ''], ['CONVERSATION', '2'], ['QUALIFIED-WRITING', ''], ['documentation', '']]);
+  assert.ok(of(null).every(([, v]) => v === ''));
+});

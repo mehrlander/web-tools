@@ -1,5 +1,5 @@
 // The floor panel's New page, one row per change (PAGES_BODY in
-// lib/alpineComponents/fab.js): the open pull requests and those merged in
+// lib/kits/fab-new.js): the open pull requests and those merged in
 // the last two weeks, newest change first, in recency bands, each its PR's
 // one-line "What this PR does" with its state (an open branch's PR number, or
 // main with the merge date), footprints where the PR has a walkthrough and a
@@ -29,6 +29,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../../repo-root.mjs';
+import { fabParts } from '../fab-parts.mjs';
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
@@ -36,6 +37,7 @@ export default async function (page) {
     const el = document.querySelector('[x-data*="fab()"]');
     return el && el._x_dataStack && window.Alpine && window.__app;
   }, null, { timeout: 30000 });
+  await fabParts(page);
   // The branch's kit, over whatever copy the page's build carries.
   await page.addScriptTag({ content: readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8') });
   const dir = process.env.FAB_PAGES_SHOTS || '';

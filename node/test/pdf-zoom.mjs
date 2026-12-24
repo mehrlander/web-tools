@@ -106,7 +106,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 const thrown = [];
 page.on('pageerror', e => { thrown.push(e.message); console.log(`  [pageerror] ${e.message}`); });
@@ -266,7 +266,7 @@ try {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await phone.goto(`${origin}/pages/data-view.html?src=${encodeURIComponent(`${REPO}@main:${SIX}`)}`,
                    { waitUntil: 'domcontentloaded' });

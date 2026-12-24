@@ -1,9 +1,13 @@
 // The pieces netlog.mjs and hops.mjs share: the loopback static server over the
 // working tree, and the request route that answers CDN and same-repo API calls
 // from local files (cdn.mjs) and refuses every write to api.github.com. A
-// GraphQL read is the one non-GET let through, so a run can never write to any
-// repo. Each request is recorded as { t, method, url, kind, bytes, type,
-// status, frame } in the array the caller passes.
+// GraphQL read is the one non-GET cdn.mjs is asked about, so a run can never
+// write to any repo. A read cdn.mjs has no answer for is refused too, unless
+// SHOT_LIVE_API allows it (cdn.mjs's header), and is recorded as `blocked`.
+// Each request is recorded as { t, method, url, kind, bytes, type, status,
+// frame } in the array the caller passes. `bytes` counts the body
+// uncompressed. A locally answered api.github.com request also carries `body`,
+// out of JSON.stringify's sight, so a caller can gzip it once the page is done.
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -11,6 +15,8 @@ import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolveCdn, typeFor, siblingRoot } from './cdn.mjs';
 import { armTally, noteApi, watchPage } from './api-tally.mjs';
+
+const keepBody = (rec, body) => Object.defineProperty(rec, 'body', { value: body, enumerable: false });
 
 /** Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }. */
 export async function serveRepo(root) {
@@ -64,12 +70,13 @@ export function siblingTree(url, root) {
  * api.github.com are answered 403 and marked WRITE-BLOCKED, the rest resolve
  * through cdn.mjs. Records into `reqs`, timed from `t0`. With `siblingTrees`,
  * a sibling checkout's recursive tree is answered by siblingTree above. With
- * `live`, an api.github.com read no rule answered is handed to live(route,
- * rec) instead of passing to the network (route-audit.mjs: the agent proxy
- * or the machine's own token, behind live-budget.mjs's guard). `writeStatus`
- * is the status a refused write gets (default 403); a run with a token seeded
- * passes 409, since the app reads a 403 as a bad token and opens its token
- * view, as live-proxy.mjs explains.
+ * `live`, an api.github.com read no rule answered and SHOT_LIVE_API allowed is
+ * handed to live(route, rec) instead of passing to the network
+ * (route-audit.mjs, which sets the variable: the agent proxy or the machine's
+ * own token, behind live-budget.mjs's guard). `writeStatus` is the status a
+ * refused write gets (default 403); a run with a token seeded passes 409, since
+ * the app reads a 403 as a bad token and opens its token view, as
+ * live-proxy.mjs explains.
  */
 export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false, live = null, writeStatus = 403 }) {
   armTally();
@@ -89,13 +96,14 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
       return route.fulfill({ status: writeStatus, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
-    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
+    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; keepBody(rec, tree); return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
     const c = resolveCdn(url, root, null);
-    rec.kind = c.kind;
+    rec.kind = c.refused ? 'blocked' : c.kind;
     if (c.kind === 'continue' && live && host === 'api.github.com') return live(route, rec);
     if (c.kind === 'continue') return route.continue();
     if (c.kind === 'empty') return route.fulfill({ status: 200, contentType: c.contentType, body: '' });
     rec.bytes = Buffer.byteLength(c.body);
+    if (host === 'api.github.com') keepBody(rec, c.body);
     return route.fulfill({ status: c.status || 200, contentType: c.contentType, body: c.body });
   });
   page.on('response', async resp => {

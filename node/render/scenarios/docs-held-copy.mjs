@@ -3,7 +3,7 @@
 // the matter head's copy button and reads the clipboard back. Held records
 // are served here (no live API), as docs-held-matters.mjs serves them.
 //
-//   SHOT_NO_LIVE_API=1 npm run shot -- app/index.html --width 390 --height 844 --touch \
+//   npm run shot -- app/index.html --width 390 --height 844 --touch \
 //     --script node/render/scenarios/docs-held-copy.mjs
 //
 // It prints one line, `docs-held-copy: {…}`, with the head's height before and

@@ -199,7 +199,10 @@ test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap m
 test('the frame has a measured height, and the list and the open question each scroll inside it', () => {
   const brief = src('lib/alpineComponents/inquiry-brief.js');
   assert.match(brief, /:style="fit \? 'height:' \+ fit \+ 'px' : ''" data-part="frame"/);
-  assert.match(brief, /<main class="[^"]*@3xl:overflow-y-auto[^"]*" data-part="questions"/, 'the list scrolls by itself');
+  assert.match(brief, /<div class="[^"]*@3xl:overflow-y-auto[^"]*" data-part="lines"/, 'the list scrolls by itself');
+  const row = brief.slice(brief.indexOf('data-part="lines"'), brief.indexOf('data-part="parts"'));
+  assert.match(row, /truncate[^>]*x-html="plainTitle\(qu\)"/, 'a question is one line in the list');
+  assert.ok(brief.indexOf('data-part="next"') > brief.indexOf('</aside>'), 'Next stands at the foot, outside what scrolls');
   const open = brief.slice(brief.indexOf('data-part="detail"'), brief.indexOf('</article>'));
   const at = open.indexOf('data-part="detail-body"');
   assert.ok(at > 0 && open.indexOf('data-part="numbers"') < at && open.indexOf('<h2') < at, 'every question\'s number, and the title, stay above what scrolls');
@@ -315,10 +318,11 @@ test('options, the route and the picks are read from a question and its answers'
   assert.deepEqual(R.picks('Between (A) and (B).', keys), []);
 });
 
-test('what waits on the owner comes first, and a wide frame opens on it', () => {
+test('the list keeps the record\'s order, and a wide frame opens on what waits on the owner', () => {
   const qs = QS.replace('**Third.** Why?', '**Third.** Why? Route: *owner*.');
   const b = briefOf(withPositions(qs, '', '- 2026-12-03, question 1: "Take it."'));
-  assert.deepEqual(b.groups().map((g) => [g.key, g.items.map((x) => x.n)]), [['owner', [3]], ['rest', [1, 2]]], 'a decided question no longer waits');
+  assert.deepEqual(b.rec.questions.filter((x) => b.waits(x)).map((x) => x.n), [3], 'a decided question no longer waits');
+  assert.deepEqual(b.rows().slice(0, 3).map((x) => x.n), [1, 2, 3]);
   assert.equal(b.at().key, '', 'a phone opens on the list');
   b.wide = true;
   assert.equal(b.at().key, 'q3');

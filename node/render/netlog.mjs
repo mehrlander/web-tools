@@ -11,6 +11,10 @@
 //   node node/render/netlog.mjs app/index.html [--query k=v&..] [--wait MS]
 //        [--fab] [--click <selector>] [--notoken] [--label <name>]
 //
+// An API read no local rule answers gets a local 404 and is listed as
+// `blocked`, so the calls a real answer would have led to are missing from the
+// counts. SHOT_LIVE_API=1 sends those reads live (cdn.mjs's header).
+//
 // The token comes from $GITHUB_TOKEN (the session's own in the sandbox). Two
 // readings to keep in mind: same-repo and sibling-clone API reads are served
 // from disk in contents-API shape, so their byte column is the base64 payload

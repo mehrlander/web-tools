@@ -69,7 +69,7 @@ const page0 = async () => {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    if (r.kind === 'fulfill') return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    if (r.kind === 'fulfill') return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
     return route.abort();
   });
   const p = await ctx.newPage();

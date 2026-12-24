@@ -222,6 +222,7 @@ test('a row is one line: the short title, or the title\'s head where there is no
   assert.equal(model.listTitle({ short: 'Snyder v. Phelps', title: 'Snyder v. Phelps, 562 U.S. 443 (2011): Opinion of the Court' }), 'Snyder v. Phelps');
   assert.equal(model.listTitle({ title: 'Snyder v. Phelps, 562 U.S. 443 (2011): Opinion of the Court' }), 'Snyder v. Phelps, 562 U.S. 443',
     'a ref without `short` still lists');
+  assert.equal(model.listTitle({ id: 'snyder-phelps' }), 'snyder-phelps', 'a piece with no title is listed by its id');
   const names = {
     'John G. Roberts Jr., Chief Justice': 'Roberts',
     'John G. Roberts Jr. (counsel of record, Hogan & Hartson L.L.P.), with Lorane F. Hebert': 'Roberts',

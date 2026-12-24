@@ -28,6 +28,8 @@ test('repoGlyph: resolves from estateRepos or config icon, falls back to ph-fold
   // 4. From browserStore.config
   browserStore.config = { icon: 'bank' };
   assert.equal(shell.repoGlyph('mehrlander/home'), 'ph-bank');
+  browserStore.config = { icon: 'ph-bank' };
+  assert.equal(shell.repoGlyph('mehrlander/home'), 'ph-bank', 'a config icon may carry the prefix');
 });
 
 test('repoLanding: discovers landing from cfg.landing, showing.app, or repo pages', () => {

@@ -71,6 +71,23 @@
       src: '',
       async init() {
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/user-call', { model: /* view-model */ {
+          row: 'One user call: a question a session filed for the owner, with its recommendation, materials and answers. The page shows the one its address names.',
+          key: 'the call id, which is the file name',
+          sources: [
+            { source: '{owner}/{repo}:user-calls/{id}.json', kind: 'file', role: 'base' },
+            { source: '{owner}/{repo}:user-calls/closed/{id}.json', kind: 'file', role: 'base', note: 'read when the first address is not found, since a closed call moves there' },
+            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id' },
+            { source: '{owner}/{repo}:{material}', kind: 'file', role: 'joined', on: "each file in the call's materials" },
+            { source: '{owner}/{repo}:{document}', kind: 'file', role: 'joined', on: 'the file a documentation call edits' },
+            { source: '{owner}/{repo}:{tree}.json', kind: 'file', role: 'joined', on: "the call's tree" },
+            { source: '{owner}/{repo}:{glossary}.json', kind: 'file', role: 'joined', on: "the call's glossary" },
+            { source: '{owner}/{repo}:{views}.json', kind: 'file', role: 'joined', on: "the call's views" },
+            { source: 'mehrlander/web-tools:skills/peeves/peeves.csv', kind: 'file', role: 'joined', on: 'the peeve id in a critic run' },
+            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: "the call's pull request" },
+            { source: 'GET /repos/{owner}/{repo}/commits/{sha}/check-runs', kind: 'endpoint', role: 'joined', on: "the pull request's newest commit" },
+          ],
+        } /* /view-model */ });
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
         this.src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
         if (!this.src) return;

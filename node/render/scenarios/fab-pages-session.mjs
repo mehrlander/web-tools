@@ -19,6 +19,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../../repo-root.mjs';
+import { fabParts } from '../fab-parts.mjs';
 
 const ID = '01Ug8CXAtTdCAqhzUhcYETSa';
 
@@ -28,6 +29,7 @@ export default async function (page) {
     const el = document.querySelector('[x-data*="fab()"]');
     return el && el._x_dataStack && window.Alpine && window.__app;
   }, null, { timeout: 30000 });
+  await fabParts(page);
   await page.addScriptTag({ content: readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8') });
   await page.waitForFunction(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).bottom === 'new', null, { timeout: 20000 });
   const dir = process.env.FAB_SESSION_SHOTS || '';
