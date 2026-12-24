@@ -78,7 +78,8 @@ const chrome = () => page.evaluate(() => {
   const vis = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
   const fr = document.querySelector('main iframe');
   const r = fr ? fr.getBoundingClientRect() : null;
-  return { header: vis(document.querySelector('header')), aside: vis(document.querySelector('aside')),
+  const foot = document.querySelector('[data-fab-standing-footer]')?.getBoundingClientRect();
+  return { footer: foot ? Math.round(innerHeight - foot.top) : 0, header: vis(document.querySelector('header')), aside: vis(document.querySelector('aside')),
     fab: [...document.querySelectorAll('[x-data="fab()"]')].some(vis),
     frame: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null,
     path: location.pathname + location.search + location.hash, framed: window.__appData.fullAppFramed };
@@ -112,7 +113,10 @@ try {
   c = await chrome();
   ok('the address stays at ?app=<slug>', c.path === '/web-tools/app/?app=fixture#view=a&tab=t1', c.path);
   ok('the header and sidebar are hidden and the fab is kept', c.framed && !c.header && !c.aside && c.fab, JSON.stringify(c));
-  ok('the frame fills the window', JSON.stringify(c.frame) === JSON.stringify([0, 0, 1280, 800]), JSON.stringify(c.frame));
+  // The floor panel's header stands along the foot of the window (7ddb6e3f7),
+  // so the frame's bottom edge is that header's top.
+  ok('the frame fills the window down to the standing footer', c.footer > 0 && c.footer < 40
+    && JSON.stringify(c.frame) === JSON.stringify([0, 0, 1280, 800 - c.footer]), JSON.stringify([c.frame, c.footer]));
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
 
   console.log('the full app changes its own route:');
