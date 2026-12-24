@@ -171,11 +171,17 @@ def prepare_family_layout_patch(root, layout, family_record, aliases, *, store_i
     store_key, identity_for = _writer.store_key, _writer.store_identity
     layout = validate_layout_document(root, layout)
     family_id = store_key(store_identity)
-    repository = family_record.get('repository') if isinstance(family_record, dict) else None
-    if (not isinstance(family_record, dict) or not isinstance(owner, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{15,127}', owner)
-            or not isinstance(aliases, dict) or family_record.get('storeIdentity') != store_identity):
-        raise LayoutError('workspace-layout-unavailable')
     before_family = copy.deepcopy(layout.get('families', {}).get(family_id))
+    if not isinstance(owner, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{15,127}', owner) or not isinstance(aliases, dict):
+        raise LayoutError('workspace-layout-unavailable')
+    if family_record is None:
+        if before_family is None or before_family.get('storeIdentity') != store_identity:
+            raise LayoutError('workspace-layout-unavailable')
+        repository = before_family.get('repository')
+    else:
+        if not isinstance(family_record, dict) or family_record.get('storeIdentity') != store_identity:
+            raise LayoutError('workspace-layout-unavailable')
+        repository = family_record.get('repository')
     owned = set(aliases)
     if before_family:
         owned.update(member['path'] for member in before_family['members'] if member['role'] != 'protected-original-anchor')
@@ -183,7 +189,10 @@ def prepare_family_layout_patch(root, layout, family_record, aliases, *, store_i
     after = {path: aliases.get(path) for path in sorted(owned)}
     candidate = copy.deepcopy(layout)
     candidate.update(schemaVersion=2, writerProtocol=1, rootIdentity=identity_for(root))
-    candidate.setdefault('families', {})[family_id] = copy.deepcopy(family_record)
+    if family_record is None:
+        candidate.setdefault('families', {}).pop(family_id, None)
+    else:
+        candidate.setdefault('families', {})[family_id] = copy.deepcopy(family_record)
     for path, original in after.items():
         candidate['aliases'].pop(path, None)
         if original is not None:
