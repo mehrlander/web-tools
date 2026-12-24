@@ -42,7 +42,7 @@ python3 user-call.py closure <id or call.json> <matter>     # the edits a matter
 
 `closure` reads a call's `needs` and `matters` fields, as the contract's [Needs and matters](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#needs-and-matters) section defines them. Documentation's [Selective landing](../documentation/SKILL.md#holding-and-landing) runs `closure` to land one matter ahead of the call's other edits.
 
-`user-call.py` finds the store, web-tools-private's `user-calls/` folder, in a checkout in or beside the project root, or takes the folder `--store` names. `add` and `close` commit and push straight to the store's main. `close`, and `add --replaces`, move the closed call and its answers to [`user-calls/closed/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls/closed). The checkout's branch stays as it is.
+`user-call.py` finds the store, web-tools-private's `user-calls/` folder, in a checkout in or beside the project root, or takes the folder `--store` names. `add` and `close` commit and push straight to the store's main. `close`, and `add --replaces`, move the closed call and its answers to `user-calls/closed/`. The checkout's branch stays as it is.
 
 ## Key insights
 

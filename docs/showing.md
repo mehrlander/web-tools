@@ -41,27 +41,29 @@ make one and which pages it reaches.
 
 ## Nesting
 
-A 🥏 link is served by main's `toss-render.html`, so the deployed shell parses the
-address. To preview a branch change to the shell itself, nest it: address the
-branch's `toss-render.html` as the page, and pass the page to show as a trailing
-fragment. Main's shell runs the branch's shell in a frame, which renders the page
-two frames deep. A `?query` reaches the inner shell through the params shim, and
-a trailing `#frag` arrives as a real `location.hash`.
+Main's [`toss-render.html`](../pages/toss-render.html) (Toss Render) serves
+every 🥏 link and parses its address. To preview a branch change to Toss Render
+itself, nest it: address the branch's `toss-render.html` as the page, and pass
+the page to show as a trailing fragment. Main's Toss Render runs the branch's
+Toss Render in a frame. The page then renders two frames deep. A `?query`
+reaches the inner Toss Render through Toss Render's params shim, the code that
+hands a framed page its query. A trailing `#frag` arrives as a real
+`location.hash`.
 
-The inner shell never becomes the top-level document, so its changes to
+The inner Toss Render is a nested document. Its changes to
 `document.title`, the favicon, `history.replaceState` or top-level navigation run
 without visible effect. At depth 2 the icon is dimmed twice, and the tab's icon
 and label describe different levels; both are correct.
 
 In a nested preview, the FAB (the floating action button every lib page carries)
-lists actions from both the framed page and the shell, and the shell's rows carry
-a stacked-windows icon.
+lists actions from both the framed page and the outer Toss Render. The outer
+Toss Render's rows show a stacked-windows icon.
 [`node/test/subject-actions.mjs`](../node/test/subject-actions.mjs) tests how an
 action is invoked across the frame boundary.
 
 ## Picking versions inside a toss
 
-`#gh=` picks the displayed file. `refs=owner/repo@ref` on the shell's query sets
+`#gh=` picks the displayed file. `refs=owner/repo@ref` on Toss Render's query sets
 the version of each repository the page's code reads; it can repeat, and
 `@ref:path` narrows it to one file. `?lib=<ref>` does the same for web-tools.
 Writes, and the reads pinned to main by design, ignore these selections. `?top`
@@ -73,20 +75,21 @@ makes the page the top-level document.
 - **The bootstrap.** `lib/gh-api.js` fetches files at a ref, so it cannot be
   fetched that way itself; each page loads it by explicit URL in a hand-written
   boot preamble. A toss reaches a change to a page's preamble, since it serves the
-  branch's page file whole. Nothing reaches a change to the shell's preamble,
-  because the shell always runs from main.
-- **The document boundary.** A framed toss is two documents, the shell and the
-  framed page, and each creates its own `gh` loader, whose ref every later load
-  uses. The framed page's `gh` uses the Web Tools ref the shell resolved; the
-  shell's uses main. So whatever the shell contributes to the view (today the FAB
-  and the Alpine bundle) comes from main, whatever the address names. A branch
-  change there shows through `?top`, where the page mounts its own FAB.
-- **Never pin both documents.** `?use=` on the shell alongside an `@ref` in the
-  fragment pins two documents in one view, and on an iPhone that kills Safari's web
-  process on the first tap of the FAB, whatever refs are named. The cause is
+  branch's page file whole. No link previews a change to Toss Render's preamble.
+  Toss Render always runs from main.
+- **The document boundary.** A framed toss is two documents: Toss Render, the
+  top-level document, and the framed page. Each creates its own `gh` loader. Every
+  later load in that document uses the loader's ref. The framed page's
+  `gh` uses the Web Tools ref Toss Render resolved; Toss Render's uses main. The
+  parts Toss Render contributes to the view, today the FAB and the Alpine
+  bundle, come from main for any ref in the address. A branch change to those
+  parts shows through `?top`, where the page mounts its own FAB.
+- **Never pin both documents.** `?use=` on Toss Render alongside an `@ref` in the
+  fragment pins two documents in one view. On an iPhone, that pairing kills
+  Safari's web process on the first tap of the FAB, for any pair of refs. The cause is
   unknown; the record is the snag `shell-pin-kills-the-tab`.
-- **The shell itself.** `pages/toss-render.html` cannot render itself at the top
-  level, so a branch change to it previews by nesting (above).
+- **Toss Render itself.** `pages/toss-render.html` cannot render itself at the top
+  level. A branch change to it previews by nesting (above).
 
 ## The FAB's ref check
 
@@ -94,7 +97,7 @@ Every page that boots lib honors `?use=`, and every one carries the FAB. A page
 that pins the ref in its own boot block and ignores the parameter loads
 default-branch code under a preview banner. The FAB compares `window.gh.ref` with
 the address and says when `?use=` was ignored. Inside a toss it checks the framed
-page against the ref the shell resolved, and marks any layer that booted a
+page against the ref Toss Render resolved, and marks any document that booted a
 different one.
 
 A wrong link renders something plausible and reports no error, which the
