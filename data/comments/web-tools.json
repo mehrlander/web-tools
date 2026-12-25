@@ -142007,12 +142007,16 @@
 
 ["comment","owner/repo:path names a file in a sibling checkout; anything else is a path here.",[],[]],
 
+["comment","A comment that mentions the schema is not a test that reads it.",[],[]],
+
 ["comment",[
 "Ids a test writes on purpose to see a reader refuse them. The list is exact",
 "both ways, so an entry cannot outlive the fixture it excuses."
 ],[],[]],
 
-["comment","Derived copies of other files' text, which would only repeat what their sources write.",[],[]]
+["comment","Derived copies of other files' text, which would only repeat what their sources write.",[],[]],
+
+["comment","A test may write an id under the wrong key to see a reader refuse it.",[],[]]
 ]],
 ["node/test/generated-merge.test.mjs",[
 ["header",[
@@ -148251,7 +148255,7 @@
 "space, no pdf.js and no DOM. Hand-built items keep a failure unambiguous",
 "between the extractor and the search. The pdf.js-lazy path (lookAt().find)",
 "and the flow's highlight drawing need a browser and are covered by",
-"node/test/viewer-pdf.mjs."
+"node/test/viewer-find.mjs."
 ],[],[]],
 
 ["comment",[
@@ -148816,7 +148820,7 @@
 "Regression. pdf.js delivers colour operands as a Uint8ClampedArray, and",
 "mapping one in place returns another typed array that coerces hex strings",
 "back to numbers, so every colour silently became #000 and no white rule was",
-"ever filtered. Caught only against a real PDF; pinned here as the cheap check."
+"ever filtered. A stand-in pdf.js draws one such stroke for `open` to read."
 ],[],[]],
 
 ["comment",[
@@ -148832,7 +148836,7 @@
 ],[],[]],
 
 ["comment",[
-"\"1,204,556\" starts at 460 and runs past the 540 boundary. Centre-based",
+"\"1,204,556\" starts at 460 and runs past the 500 boundary. Centre-based",
 "assignment would file it in the last column; start-based keeps it in its own."
 ],[],[]],
 
@@ -148850,17 +148854,29 @@
 ],[],[]],
 
 ["comment",[
-"Top rule, left rule, bottom rule, but no right vertical. Three junctions",
-"exist; the fourth corner does not, so no cell may be reported."
+"Top, left and bottom rules, and a right vertical that leaves the top rule",
+"but never reaches the bottom one: three corners exist and the fourth does not."
 ],[],[]],
+
+["comment","A second vertical below makes the fourth corner, unconnected to the one above.",[],[]],
 
 ["comment","A header row with no interior vertical: one wide cell over two narrow ones.",[],[]],
 
 ["comment","A cell of two lines whose pieces the page drew out of reading order.",[],[]],
 
 ["comment",[
-"Starts 0.3pt left of the 100 boundary: real coordinate bleed, not a",
-"different cell."
+"Centred 0.3pt right of the rule at 200, inside both padded cells; more of it",
+"lies in the right one."
+],[],[]],
+
+["comment",[
+"One starts 0.3pt left of the 100 boundary, one ends 0.2pt short of it: real",
+"coordinate bleed, not a different cell. Only the pad reaches the second."
+],[],[]],
+
+["comment",[
+"The middle rule is drawn as 6pt dashes with 2pt gaps, and has to be joined",
+"before it can divide the rows."
 ],[],[]],
 
 ["comment",[
@@ -148969,7 +148985,7 @@
 "real inverse is exact, and this is the test that says so."
 ],[],[]],
 
-["comment","the shortcut that used to be taken",[],[]],
+["comment","dividing by the scale gives x 120",[],[]],
 
 ["comment","glyphs inherit the item's vertical band",[],[]],
 
@@ -161731,7 +161747,7 @@
 ],[],[]],
 
 ["comment",[
-"A void element must not be pushed onto the stack. An unclosed <i> would",
+"A void element must not be pushed onto the stack. An unclosed <input> would",
 "otherwise make every later title in the file look like its child, and in a",
 "UI file full of icon glyphs that silently marks the whole file reachable."
 ],[],[]],
@@ -165479,6 +165495,12 @@
 ],[],[]],
 
 ["comment",[
+"One component's data object, off the page: its element is never attached, so",
+"no template is drawn, and every method but init and destroy only records its",
+"name. What is left is what the component declares, and what it calls on a re-read."
+],[],[]],
+
+["comment",[
 "The prefixes quick-find's VIEW_PREFIXES held on main before the move, less",
 "search:, which left with the Search view (2026-12-15): Search is the floor",
 "panel's, reached by Enter on any plain query."
@@ -165488,6 +165510,10 @@
 "The next slice (inquiry refresh-shortcut-k8qopw): the buttons the",
 "declarations cover are retired, and each view with a re-read declares it."
 ],[],[]],
+
+["comment","[file, its Alpine.data name, the view it declares on, the method its re-read runs]",[],[]],
+
+["comment","the bench stays mounted once opened",[],[]],
 
 ["comment",[
 "The shortcut on pages outside the app (inquiry refresh-shortcut-k8qopw): the",
