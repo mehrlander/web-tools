@@ -7313,7 +7313,7 @@ function app(){ searchViewRedirect(); return {
     // documents inventory (?view=map&tab=docs) opens Documents, keeping &doc=.
     if (p.get('view') === 'calls') {
       const t = p.get('tab'), g = p.get('group');
-      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'props'); p.delete('tab'); }
+      if (t === 'docs' || (!t && g && !['inquiry', 'program'].includes(g))) { p.set('view', 'props'); p.delete('tab'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
