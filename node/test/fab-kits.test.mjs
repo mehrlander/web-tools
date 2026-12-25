@@ -1,11 +1,11 @@
 // The launcher keeps its parts in files of their own, joined on first use
 // (lib/alpineComponents/fab.js, FAB_KITS; inquiry large-files-split-pdi6ly).
 //
-// fab.js is the launcher at rest, the floor panel's frame and the switching
-// between its tabs. These checks keep it one, and keep the parts reachable:
+// fab.js is the launcher at rest and the opening of its two surfaces. These checks
+// keep it one, and keep the parts reachable:
 //   - every tab and tool of the floor panel is drawn by a file of its own, or
-//     by fab.js while INLINE still names it. INLINE only shrinks: a new tab
-//     gets a file, and a tab that moves out leaves the list.
+//     by fab-floor.js while INLINE still names it. INLINE only shrinks: a new
+//     tab gets a file, and a tab that moves out leaves the list.
 //   - every kit registers what the table says, and no name is defined twice.
 //   - a name one file reads or sets is there when it does: its own, fab.js's, that
 //     of a kit it needs, or a door or a rest, which stand in until the kit joins.
@@ -23,7 +23,7 @@ import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { facts, ownObject, partObject, property, walk } from './part-facts.mjs';
 
-// Traffic is a component of its own already (traffic-view.js), which fab.js
+// Traffic is a component of its own already (traffic-view.js), which fab-floor.js
 // mounts; Console and Peek are kits (console.js, peek.js) given a place here.
 const INLINE = ['traffic', 'console', 'peek'];
 
@@ -38,14 +38,14 @@ const needsOf = (key, out = new Set([key])) => { for (const k of FAB_KITS[key].n
 const stubs = new Map(Object.entries(FAB_KITS).flatMap(([key, k]) => [...(k.doors || []), ...(k.rests || [])].map(n => [n, key])));
 
 const kitOf = new Function('return ' + /const FLOOR_KIT = (\{[^}]*\});/.exec(frame)[1])();
-test('every floor panel tab and tool is drawn by a file of its own, or by fab.js while INLINE names it', () => {
+test('every floor panel tab and tool is drawn by a file of its own, or by fab-floor.js while INLINE names it', () => {
   const keys = [...keysOf('FLOOR_VIEWS'), ...keysOf('FLOOR_TOOLS'), ...keysOf('FLOOR_LISTS').filter(k => k !== 'prompts')];
   assert.ok(keys.length > 12, 'FLOOR_VIEWS, FLOOR_TOOLS or FLOOR_LISTS parsed short: ' + keys.join(' '));
   const drawn = (k) => [FAB_KITS[kitOf[k]] && 'lib/' + FAB_KITS[kitOf[k]].path, FLOOR_PARTS[k] && 'lib/' + FLOOR_PARTS[k].file].filter(Boolean);
   for (const k of keys) assert.ok(drawn(k).length < 2, k + ' is drawn by two files: ' + drawn(k).join(', '));
   assert.deepEqual(keys.filter(k => !drawn(k).length && !INLINE.includes(k)), [],
     'a new tab of the floor panel gets a file of its own: a kit in FAB_KITS and FLOOR_KIT, or a component in FLOOR_PARTS (fab.js)');
-  assert.deepEqual(INLINE.filter(k => !keys.includes(k) || drawn(k).length), [], 'these left fab.js; drop them from INLINE');
+  assert.deepEqual(INLINE.filter(k => !keys.includes(k) || drawn(k).length), [], 'these left fab-floor.js; drop them from INLINE');
 });
 
 test('the table and the files name the same kits', () => {
