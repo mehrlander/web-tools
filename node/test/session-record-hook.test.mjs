@@ -14,8 +14,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { repoRoot } from '../repo-root.mjs';
 
-const HOOK = 'skills/hooks/session-record.sh';
+const HOOK = join(repoRoot, 'skills/hooks/session-record.sh');
+// Without a store of this machine's own, which the hook would run.
+const { SESSIONS_STORE, ...ENV } = process.env;
 const PAYLOAD = JSON.stringify({
   session_id: 'abcdef12-0000-0000-0000-000000000000',
   transcript_path: '/does/not/matter.jsonl',
@@ -41,7 +44,7 @@ function run(root, { env = {}, payload = PAYLOAD, receipt } = {}) {
   const res = spawnSync('bash', [HOOK], {
     input: payload,
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: root, SESSIONS_SYNC_SECS: '0', ...env },
+    env: { ...ENV, CLAUDE_PROJECT_DIR: root, SESSIONS_SYNC_SECS: '0', ...env },
   });
   return {
     status: res.status,
@@ -51,12 +54,14 @@ function run(root, { env = {}, payload = PAYLOAD, receipt } = {}) {
   };
 }
 
+// The project root is a folder down, since the hook also looks beside it.
 function scratch(fn) {
-  const dir = mkdtempSync(join(tmpdir(), 'session-hook-'));
+  const top = mkdtempSync(join(tmpdir(), 'session-hook-')), dir = join(top, 'root');
+  mkdirSync(dir);
   try {
     return fn(dir);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(top, { recursive: true, force: true });
   }
 }
 
@@ -124,7 +129,7 @@ test('passes the store report through without waiting on its background job', ()
     const res = spawnSync('bash', [HOOK], {
       input: PAYLOAD,
       encoding: 'utf8',
-      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+      env: { ...ENV, CLAUDE_PROJECT_DIR: dir },
     });
     assert.equal(res.status, 0);
     assert.equal(res.stdout.trim(), '{"systemMessage":"Session record: test"}');
@@ -232,7 +237,7 @@ test('SESSIONS_STORE pointing nowhere is not an error', () => {
 // which is where it already sat. Asserting the absence is the point: the old
 // declaration reads as diligence and would otherwise be added back.
 test('the hook is wired at the default location, and the entry does not redeclare it', () => {
-  const market = JSON.parse(readFileSync('.claude-plugin/marketplace.json', 'utf8'));
+  const market = JSON.parse(readFileSync(join(repoRoot, '.claude-plugin/marketplace.json'), 'utf8'));
   const portable = market.plugins.find((p) => p.name === 'portable');
   assert.ok(portable, 'the portable plugin should still exist');
   assert.equal(portable.hooks, undefined,
@@ -240,7 +245,7 @@ test('the hook is wired at the default location, and the entry does not redeclar
 
   // Default discovery: `hooks/hooks.json` in the plugin root, and the plugin
   // root is the entry's source, not the repo root.
-  const hooksPath = join(portable.source, 'hooks', 'hooks.json');
+  const hooksPath = join(repoRoot, portable.source, 'hooks', 'hooks.json');
   const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'));
   // Stop also carries the reply check (reply-check.test.mjs asserts its entry).
   const commands = hooks.hooks.Stop.flatMap((g) => g.hooks.map((h) => h.command))
