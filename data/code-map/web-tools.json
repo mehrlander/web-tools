@@ -2177,7 +2177,7 @@
    "family": "alpineComponents/map-tools",
    "lines": 350,
    "bytes": 28000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 26000,
@@ -4633,7 +4633,7 @@
    "family": "alpineComponents/stage",
    "lines": 640,
    "bytes": 24000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5847,7 +5847,7 @@
    "family": "alpineComponents/stage",
    "lines": 590,
    "bytes": 32000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 25000,
@@ -6872,7 +6872,7 @@
    "family": "kits/wsl-*",
    "lines": 400,
    "bytes": 17000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 15000,
@@ -7369,7 +7369,7 @@
    "family": "scripts:node/build",
    "lines": 190,
    "bytes": 12000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:diagram-shots"
   },
   {
@@ -7531,7 +7531,7 @@
    "family": "scripts:node/build",
    "lines": 190,
    "bytes": 8900,
-   "tests": 1,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -7612,7 +7612,7 @@
    "family": "scripts:node/build",
    "lines": 290,
    "bytes": 18000,
-   "tests": 0,
+   "tests": 1,
    "invocation": "npm:ui-shots"
   },
   {
@@ -8179,7 +8179,7 @@
    "family": "scripts:node",
    "lines": 480,
    "bytes": 28000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:ui-units"
   },
   {
