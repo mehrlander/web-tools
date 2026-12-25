@@ -14,6 +14,8 @@ import { str, num, fx, row, sheet, rels, workbook } from './xlsx-parts.mjs';
 
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 fakeLayout(window);
+// No column is measured here, with or without the canvas package installed.
+window.HTMLCanvasElement.prototype.getContext = () => null;
 const gh = fakeGH();
 window.GH = gh.GH;
 window.gh = new gh.GH({ repo: 'me/page' });

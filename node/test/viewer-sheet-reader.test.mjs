@@ -29,6 +29,8 @@ for (const [p, xml] of workbook({
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const { document } = window;
 fakeLayout(window, { width: 400 });
+// No column is measured here, with or without the canvas package installed.
+window.HTMLCanvasElement.prototype.getContext = () => null;
 const STORE = 'notes/notes.jsonl', AT = 'me/books:FY26%20plan.xlsx#';
 const note = (n, about, text, more) => JSON.stringify({ id: 'n' + n, at: `2026-12-0${n}T08:00:00Z`, author: 'ana', about: AT + about, text, ...more });
 const gh = fakeGH({
