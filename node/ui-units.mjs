@@ -98,7 +98,7 @@ const mapTabs = csv('web-tools', 'docs/map-tabs.csv');
 const mapSrc = read('web-tools', 'lib/alpineComponents/map.js');
 const optionsIn = (block) => [...(block || '').matchAll(/\{ k: '([a-z-]+)', n: '([^']+)'/g)].map(m => ({ k: m[1], n: m[2] }));
 const mapTabNames = new Map(optionsIn(mapSrc.match(/\n\s*TABS:\s*\[([\s\S]*?)\n\s*\],/)?.[1]).map(o => [o.k, o.n]));
-const subBlock = mapSrc.match(/SUBVIEWS:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*SUBVIEW_PARENT:/)?.[1] || '';
+const subBlock = mapSrc.match(/SUBVIEWS:\s*\{([\s\S]*?)\r?\n\s*\},/)?.[1] || '';
 const mapSubviews = new Map();
 for (const m of subBlock.matchAll(/(\w+):\s*\[([\s\S]*?)\]/g)) for (const o of optionsIn(m[2])) mapSubviews.set(o.k, { parent: m[1], n: o.n });
 // An address a subview draws inside itself (map()'s WITHIN) is named under

@@ -44,7 +44,7 @@ const tapAt = (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); d.on
 const disc = (host) => host.querySelector('[data-fab-wrap] > [role=button]');
 const count = (d, name) => { const was = d[name]; const c = { n: 0 }; d[name] = function (...a) { c.n++; return was.apply(this, a); }; c.restore = () => { d[name] = was; }; return c; };
 
-const hold = async (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); await until(() => d._lpFired, 'the long press to fire'); await tick(2); };
+const hold = async (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); await until(() => d.lpFired, 'the long press to fire'); await tick(2); };
 const longPress = async (d, x = 970, y = 710) => {
   await hold(d, x, y);
   d.onUp(ev('pointerup', x, y));

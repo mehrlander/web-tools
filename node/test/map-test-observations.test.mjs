@@ -144,6 +144,8 @@ test('a picked method says its meaning once, in its group heading', async () => 
   data.toggleDim('method', 'pure'); await tick(2);
   assert.equal(notes.textContent.trim(), '');
   assert.deepEqual([...data.testGroups.map(g => g.method)], ['pure']);
+  assert.ok(data.testGroups[0].hint.length > 10);
+  assert.ok(el.querySelector('[data-map-sticky="group"] [data-part="summary"]').textContent.includes(data.testGroups[0].hint));
   data.toggleDim('kind', 'gate'); await tick(2);
   assert.match(notes.textContent, /kind gate:/);
   data.clearDims(); await tick(2);
@@ -182,6 +184,7 @@ test('per-file costs keep their venue, and the suite cost points to the testing 
   window.TOKEN = 'fixture'; window.__app._authState = 'auth'; await settled();
   assert.equal(data.testObservedRun.source.checkout_sha, 'b'.repeat(40));
   assert.equal(panel().querySelector('[data-test-observed-cost]'), null);
+  assert.equal(panel().textContent.match(/suite cost/gi).length, 1, 'the one line that points to the measure');
   const opened = [];
   window.__app.goProgram = (...a) => opened.push(a);
   panel().querySelector('[data-test-cost-measure]').click();
@@ -217,6 +220,8 @@ test('a row names its cost and opens what it read in the panel-tip, and no accor
   for (const d of shown.dependencies) assert.ok(tip.textContent.includes(d.path), d.path);
   assert.deepEqual([...tip.querySelectorAll('h4')].map(h => h.textContent.trim().split(/\s+/)[0]).filter(k => k !== 'Dependency'),
     [...data.dependencyGroups(shown)].map(g => g.kind), 'one heading a way of reading');
+  assert.deepEqual(JSON.parse(JSON.stringify(data.dependencyGroups(shown))), [{ kind: 'Read', paths: [a, 'lib/a.js'] },
+    { kind: 'Directory', paths: ['plugins'] }, { kind: 'Absent', paths: ['optional/feature.json'] }]);
   data.closeTestTip(); await settled();
 });
 

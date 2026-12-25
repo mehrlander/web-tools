@@ -572,7 +572,7 @@ test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   // no onUp: the gesture is abandoned
   d.closeRadial();
   d.onDown({ clientX: 0, clientY: 0, pointerId: 2, currentTarget: { setPointerCapture(){} } });
-  assert.equal(d._lpFired, false, 'a fresh press starts unspent');
+  assert.equal(d.lpFired, false, 'a fresh press starts unspent');
   d.onUp({});
   assert.equal(d.open, true, 'so the next tap opens the drawer');
   d.close();
@@ -590,7 +590,7 @@ test('over a toss, the subject frame is probed rather than taken on the scan fla
   const d = await mountFab();
   d.viaToss = true;
   assert.equal(d.subjectReached, false, 'the drawer has not been opened, so no scan has run');
-  assert.equal(d._annDoc(), framed, 'the frame is readable now, whatever the scan flag says');
+  assert.equal(d._subjectWin().document, framed, 'the frame is readable now, whatever the scan flag says');
   delete window.__tossFrame;
 });
 
@@ -599,7 +599,7 @@ test('a sealed frame falls back to the shell rather than throwing', async () => 
   window.__tossFrame = { get contentDocument() { throw new Error('cross-origin'); } };
   const d = await mountFab();
   d.viaToss = true;
-  assert.equal(d._annDoc(), doc, 'an unreadable subject leaves the shell as all there is');
+  assert.equal(d._subjectWin().document, doc, 'an unreadable subject leaves the shell as all there is');
   delete window.__tossFrame;
 });
 
@@ -730,7 +730,7 @@ test('send files where there is a token and hands over the capture where there i
   probeLoader(t, d);
 
   // THE ROUTE IS DECIDED BEFORE THE AWAIT, which is the whole reason
-  // `probeCanFile` exists as a mirror rather than as a fallback after a failed
+  // `hasToken` is read before the tap rather than as a fallback after a failed
   // write: iOS spends the gesture on the first await, so a share offered after
   // a refused file arrives with no transient activation and is refused too.
   let sent = null;
@@ -738,7 +738,7 @@ test('send files where there is a token and hands over the capture where there i
   window.localStorage.setItem('ghToken', 'a-token');
   await d.openProbe();
   await tick(1);
-  assert.equal(d.probeCanFile, true);
+  assert.equal(d.hasToken, true);
   await d.probeVerb('send');
   assert.ok(sent && sent.probeId, 'the capture itself is what goes, not a summary of it');
   assert.match(d.outMsg, /^Filed x-1234\.json/);
@@ -750,7 +750,7 @@ test('send files where there is a token and hands over the capture where there i
   window.navigator.clipboard = { writeText: async (t) => { copied = t; } };
   await d.openProbe();
   await tick(1);
-  assert.equal(d.probeCanFile, false);
+  assert.equal(d.hasToken, false);
   await d.probeVerb('send');
   assert.ok(copied && JSON.parse(copied).probeId, 'and it is the same capture, whole');
   assert.match(d.outMsg, /clipboard/);
@@ -772,10 +772,10 @@ test('send files where there is a token and hands over the capture where there i
 test('a snapshot that fails to build is not reported as no probe on this view', async (t) => {
   clearPages();
   const d = await mountFab();
-  const wasCopy = window.copy;
-  t.after(() => { window.copy = wasCopy; });
-  let copied = 0;
-  window.copy = () => { copied++; };
+  const wasClip = window.navigator.clipboard;
+  t.after(() => { window.navigator.clipboard = wasClip; });
+  let copied = 0, shut = false;
+  window.navigator.clipboard = { writeText: async () => { if (shut) throw new Error('no'); copied++; } };
   probeLoader(t, d);
   // What pressing Copy says: the fab's own line, its error line, and any line
   // the press added to the trace.
@@ -796,6 +796,9 @@ test('a snapshot that fails to build is not reported as no probe on this view', 
   await tick(2);
   assert.match((await press()).msg, /copied/i, 'a probe that is on copies its snapshot');
   assert.equal(copied, 1);
+  shut = true;
+  assert.equal((await press()).msg, 'Could not copy the snapshot: the clipboard refused it', 'a refused write is not told as a copy');
+  shut = false;
 
   const real = window.Probe.snapshot;
   window.Probe.snapshot = () => { throw new TypeError("Cannot read properties of null (reading 'start')"); };
@@ -813,7 +816,7 @@ test('a snapshot that fails to build is not reported as no probe on this view', 
 
   // Snapshot, beside Copy, builds the same capture where there is no token to
   // file it with, and said there was nothing to send.
-  d.probeCanFile = false;
+  d.hasToken = false;
   window.Probe.snapshot = () => { throw new TypeError('no start'); };
   try { await d.probeVerb('send'); } finally { window.Probe.snapshot = real; }
   assert.equal(d.outMsg, 'Could not build the snapshot: no start');

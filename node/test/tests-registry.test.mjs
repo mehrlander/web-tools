@@ -1,4 +1,7 @@
-// docs/tests.csv — the test registry, and the gate that keeps it honest.
+// The test registry, and the gate that keeps it honest: docs/tests-authored.csv,
+// which a branch writes, and the derivation docs/tests.csv holds a copy of. The
+// copy is written on main only (docs/commit-rules.csv), so what is held here is
+// the derivation itself, run on this tree.
 //
 // This is the documents registry pointed at the suite instead of at docs/. The
 // registry answers "what is this file and what keeps it true"; this answers
@@ -24,59 +27,32 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { parseCsv, splitList } from '../build/registries-load.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 
 // The per-value glosses, read from the table that owns them. KINDS itself is
 // imported below from tests-index.mjs, which already had the domain.
 const VOCAB = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'vocabularies.csv'), 'utf8'));
 const glossOf = (v) => VOCAB.find(r =>
   r.registry === 'tests-authored' && r.property === 'kind' && r.value === v)?.gloss;
-import { deriveTests, KINDS, METHODS, NOT_A_TEST } from '../build/tests-index.mjs';
+import { deriveTests, KINDS, METHODS, NOT_A_TEST, TEST_COLS } from '../build/tests-index.mjs';
 
 // The authored half, joined on path. A test with no authored row reads as
 // undefined kind, which the typing check below reports.
 const AUTHORED = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'tests-authored.csv'), 'utf8'));
 const purposeOf = new Map(AUTHORED.map(a => [a.path, a]));
-const DERIVED_HEADER = readFileSync(path.join(repoRoot, 'docs', 'tests.csv'), 'utf8').split('\n')[0].trim().split(',');
-const registry = { tests: parseCsv(readFileSync(path.join(repoRoot, 'docs', 'tests.csv'), 'utf8')).map(t => ({
-  ...t,
-  kind: purposeOf.get(t.path)?.kind,
-  protects: purposeOf.get(t.path)?.protects ?? '',
-  // A blank means NOT ASSERTED, so it reads back as null rather than 0: a browser
-  // check reports no assertion count because test() is not its unit, which is a
-  // different claim from a suite that ran zero.
-  test_count: t.test_count === '' ? null : +t.test_count,
-  // Three states, two spellings. A blank cell cannot tell null (not applicable:
-  // test() is not this check's unit) from [] (a suite that declares none), and
-  // both write blank. They are not independent: a check with no assertion count
-  // has no assertions to smoke, so the dependency decides it. Same shape as
-  // deriver-when-computed, and the reason no token is needed here.
-  boot_smoke: t.test_count === '' ? null
-    : t.boot_smoke === '' ? [] : splitList(t.boot_smoke).map(Number),
-  test_names: t.test_count === '' ? null
-    : t.test_names === '' ? [] : splitList(t.test_names),
-})) };
+const registry = { tests: [...deriveTests(repoRoot)].map(([path, d]) => ({
+  path, ...d, kind: purposeOf.get(path)?.kind, protects: purposeOf.get(path)?.protects ?? '' })) };
 
-test('every test file has exactly one row, and every row exists', () => {
-  const derived = deriveTests(repoRoot);
-  const rows = registry.tests.map(t => t.path);
-  assert.equal(rows.length, new Set(rows).size, 'a path appears in two rows');
-  for (const p of derived.keys())
-    assert.ok(rows.includes(p), 'a test file with no registry row: ' + p + '; run: npm run tests-index');
-  for (const p of rows)
-    assert.ok(derived.has(p), 'a registry row with no file: ' + p + '; run: npm run tests-index');
-});
-
-// The split of 2026-10-23: what a person writes about a test lives in
-// docs/tests-authored.csv, one row per test file, and docs/tests.csv carries
-// only what tests-index derives, so a restamp can never meet a hand edit.
+// What a person writes about a test lives in docs/tests-authored.csv, and
+// docs/tests.csv carries only what tests-index derives, so a restamp can never
+// meet a hand edit.
 test('the authored half has one row per test file, and the derived half none of its columns', () => {
   const paths = AUTHORED.map(a => a.path);
   assert.equal(paths.length, new Set(paths).size, 'a path appears twice in docs/tests-authored.csv');
   assert.deepEqual([...paths].sort(), registry.tests.map(t => t.path).sort(),
-    'docs/tests-authored.csv and docs/tests.csv list different files; run: npm run tests-index');
+    'docs/tests-authored.csv and node/test/ list different files; run: node node/build/tests-index.mjs --rows');
   for (const c of ['kind', 'protects'])
-    assert.ok(!DERIVED_HEADER.includes(c), `docs/tests.csv carries the authored column ${c}`);
+    assert.ok(!TEST_COLS.includes(c), `docs/tests.csv carries the authored column ${c}`);
 });
 
 test('every row is typed, and the kind vocabulary is closed', () => {
@@ -87,7 +63,7 @@ test('every row is typed, and the kind vocabulary is closed', () => {
       `${t.path}: method must be one of ${METHODS}, got ${t.method}`);
     assert.ok(typeof t.runner === 'string' && t.runner, t.path + ': runner');
   }
-  for (const k of KINDS)
+  for (const { value: k } of VOCAB.filter(r => r.registry === 'tests-authored' && r.property === 'kind'))
     assert.ok(KINDS.includes(k), 'the kinds gloss describes an unknown kind: ' + k);
   for (const k of KINDS)
     assert.ok(glossOf(k), 'a kind with no gloss: ' + k);
@@ -99,23 +75,6 @@ test('a Map registry loader is Alpine while a kit loader remains kit', () => {
     'loading the Map kits registry does not execute a kit through the test loader');
   assert.equal(derived.get('node/test/treemap.test.mjs').method, 'kit',
     'a check that calls the kit loader keeps its existing classification');
-});
-
-// The derived half, held the same way reach and words are held in the
-// documents registry: the registry carries a copy so the app can render it
-// without walking the repo, and this keeps the copy true.
-test('the declared derivation matches the files on disk', () => {
-  const derived = deriveTests(repoRoot);
-  for (const t of registry.tests) {
-    const d = derived.get(t.path);
-    if (!d) continue; // the completeness test owns this
-    assert.equal(t.test_count, d.test_count, `${t.path}: test_count; run: npm run tests-index`);
-    assert.equal(t.method, d.method, `${t.path}: method; run: npm run tests-index`);
-    assert.equal(t.runner, d.runner, `${t.path}: runner; run: npm run tests-index`);
-    assert.deepEqual(t.boot_smoke, d.boot_smoke, `${t.path}: boot_smoke; run: npm run tests-index`);
-    assert.deepEqual(t.test_names, d.test_names,
-      `${t.path}: test_names; run: npm run tests-index`);
-  }
 });
 
 // `test_count` and `test_names` are two independent reads of the same call

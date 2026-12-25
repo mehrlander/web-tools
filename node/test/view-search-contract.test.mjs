@@ -7,9 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import vm from 'node:vm';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { FRAME, mapSource } from './map-source.mjs';
 
@@ -19,12 +18,7 @@ const csv = (rel) => parseCsv(read(rel));
 
 // The declarations, as the app makes them.
 const declared = (() => {
-  const document = { addEventListener() {}, dispatchEvent() { return true; } };
-  class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document };
-  const ctx = vm.createContext({ window, document, CustomEvent, Date, Promise, console });
-  for (const f of ['lib/kits/view-declarations.js', 'lib/kits/app-views.js'])
-    vm.runInContext(read(f), ctx, { filename: f });
+  const window = runLib(makeWindow().window, 'lib/kits/view-declarations.js', 'lib/kits/app-views.js');
   const units = new Map(window.AppViews.ROWS.map(r => [r.id, r.unit]));
   return window.ViewDeclarations.all().filter(v => v.search)
     .map(v => ({ id: v.id, kind: v.search.kind, unit: units.get(v.id) }));
@@ -63,6 +57,7 @@ const REGION = {
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
+  'map/exploration': { file: MAP, at: `<section x-show="mapTab==='research' || mapTab==='exploration'"` },
   'view/sessions/table': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'table' && !sessionStrip"` },
   ...Object.fromEntries(['compactions', 'repos', 'programs', 'gemini', 'counts']
     .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),
@@ -112,8 +107,9 @@ function drawn(unit) {
       if (f && !seen.has(f)) { seen.add(f); more += read(f); }
     }
     for (const [, name] of text.matchAll(/x-html="([\w]+)\(\)"/g)) {
-      const k = src.search(new RegExp(`\\n\\s+${name}\\(\\)\\s*\\{`));
-      if (k >= 0 && !seen.has(name)) { seen.add(name); more += src.slice(k, k + 6000); }
+      // A method runs to the closing brace at its own indent.
+      const m = new RegExp(`\\n( +)${name}\\(\\)\\s*\\{(?:.*\\}|[^]*?\\n\\1\\}),?\\n`).exec(src);
+      if (m && !seen.has(name)) { seen.add(name); more += m[0]; }
     }
     if (!more) break;
     text += more;

@@ -1,7 +1,7 @@
 // The derived fields of docs/docs.csv: `reach` (who can get to a document)
 // and `words` (how much of the folder it is). Both are computed from disk
-// rather than declared by hand, both are restamped by `npm run docs-reach`,
-// and both are gated by docs-registry.test.mjs.
+// rather than declared by hand, and `npm run docs-reach` writes both, on main
+// (docs/commit-rules.csv). A row a branch adds leaves them blank.
 //
 // One module and one npm script for two fields, because both write the same
 // file: two writers would race on key order and on each other's output. The
@@ -90,13 +90,8 @@
 // own row would be stale the moment it was written. The stamp therefore runs
 // to a fixpoint. It converges in two passes, because the digits of a value do
 // not change the token count, and it asserts convergence rather than assuming
-// it: a derivation that silently failed to settle would produce a file that
-// fails its own test on every other run.
-
-// Run it directly (`npm run docs-reach`) to restamp docs/docs.csv after adding
-// a doc, pointing a skill or page at one, or editing any doc's length. Both
-// fields are cached copies of the derivation, held to it by
-// docs-registry.test.mjs.
+// it: a derivation that silently failed to settle would write different bytes
+// on every other run.
 
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';

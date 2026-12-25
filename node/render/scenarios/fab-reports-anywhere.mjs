@@ -22,19 +22,18 @@ export default async function (page) {
     const load = d._selfLoad.bind(d);
     d._selfLoad = async (p, ready) => {
       const ok = await load(p, ready);
-      if (window.PageReport) window.PageReport.send = async (extra) => { seen.push(extra); return { ok: true, path: 'stub.json' }; };
+      if (window.PageReport) window.PageReport.auto = async (extra) => { seen.push(extra); return { ok: true, path: 'stub.json' }; };
       return ok;
     };
     // A tap that died mid-toggle, stamped where it happened. The stamp is the
     // point: a matrix is run link by link, so the page that FILES a trail is
     // the next one opened, never the one that crashed.
-    localStorage.setItem('fab:step', JSON.stringify({
+    await d._reportUnfinished(JSON.stringify({
       start: Date.now() - 900, at: Date.now(),
       where: { case: 'THE-CELL-THAT-CRASHED', use: 'abc1234', url: 'https://x/y?case=THE-CELL-THAT-CRASHED' },
       steps: [{ stage: 'open', ms: 3 }, { stage: 'd:end', ms: 61 }],
     }));
-    await d._reportUnfinished();
-    return { seen, left: localStorage.getItem('fab:step') };
+    return { seen };
   });
 
   if (!sent.seen.length) throw new Error('an unfinished tap filed nothing from a page with no reporter of its own');
@@ -47,16 +46,6 @@ export default async function (page) {
     throw new Error(`the report wears the filing page's tag, not the crashing one's: ${r.case}`);
   if (r.use !== 'abc1234')
     throw new Error(`the ?use= came from the filing page, not the crashing one: ${r.use}`);
-  if (sent.left) throw new Error('the crumb was reported and not cleared, so it will file forever');
 
-  // A clean load files nothing at all.
-  const clean = await page.evaluate(async () => {
-    const d = Alpine.$data(document.querySelector('[x-data*="fab"]') || document.body);
-    const before = window.__fabCrumb;
-    await d._reportUnfinished();
-    return { changed: window.__fabCrumb !== before };
-  });
-  if (clean.changed) throw new Error('a load with no crumb still did something');
-
-  console.log('filed from peek with no reporter of its own · case/use/viaToss ride · cleared after · clean load silent');
+  console.log('filed from peek with no reporter of its own · case/use/viaToss ride');
 }

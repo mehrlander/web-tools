@@ -2,10 +2,10 @@
 // generated files included.
 //
 // GitHub merges line by line and runs no merge driver, and a pull request in
-// conflict gets no checks. So a generated file must keep the lines of the
-// source it holds, and must not hold a number that most edits change. Each
-// test edits one source file twice, far apart, generates from each edit, and
-// merges the results as GitHub does.
+// conflict gets no checks. So a generated file a branch commits must keep the
+// lines of the source it holds, and a registry a branch adds rows to must not
+// hold a number that most edits change. The files that count or index the whole
+// tree are written on main only (docs/commit-rules.csv) and are not held here.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ import { parse } from 'acorn';
 import { repoRoot } from '../repo-root.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { bundleText, bundleEntries, stripComments } from '../build/bundle-text.mjs';
-import { about, keepCount, keepCounts, QUARTER } from '../build/counts.mjs';
+import { about, keepCount } from '../build/counts.mjs';
 import { parseCsv, writeCsv } from '../build/registries-load.mjs';
 
 const { buildKit } = loadKit(repoRoot, 'lib/build.js');
@@ -94,51 +94,6 @@ test('the app bundle\'s heading states no number of files, which every added fil
   assert.doesNotMatch(read('dist/app.js').split('\n\n')[0], /\d/);
 });
 
-// ── The comments payload ────────────────────────────────────────────────────
-
-test('two edits far apart in one file merge cleanly in the comments payload', (t) => {
-  const dir = box(t), say = (n) => `// Comment ${n} says why the code below it is there, in a dozen words or more, as they do.`;
-  const code = (extra = {}) => Array.from({ length: 12 }, (_, n) => [extra[n] || say(n), `const c${n} = ${n};`, ...(extra['code' + n] || []), '']).flat().join('\n');
-  // Each side adds lines, which moves every comment below them. Comments 7 and
-  // 8 are neighbours, one rewritten on each side, and both sides edit the long
-  // comment 5, one near its top and one near its end.
-  const long = (...edits) => Array.from({ length: 9 }, (_, n) => say('5, line ' + n) + (edits.includes(n) ? ' Edited.' : '')).join('\n');
-  const sides = [{ 5: long() }, { 2: say('2, now longer, on two lines') + '\n' + say('2b'), code4: ['let left = 1;', 'left++;'], 5: long(1), 7: say('7, rewritten') },
-    { 5: long(7), 8: say('8, rewritten'), code8: ['let right = 1;'], 10: say('10, rewritten') }];
-  const program = `
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location('comments', 'python/comment-blocks.py')
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-out = []
-for src in json.load(sys.stdin):
-    rows = [[kind, text, [], []] for _, kind, text in m.blocks_of('lib/x.js', src)]
-    out.append(m.render([['lib/x.js', rows]]))
-print(json.dumps(out))
-`;
-  const r = spawnSync('python3', ['-X', 'utf8', '-c', program], { cwd: repoRoot, encoding: 'utf8',
-    input: JSON.stringify([...sides, { ...sides[1], ...sides[2], 5: long(1, 7) }].map(code)) });
-  assert.equal(r.status, 0, r.stderr || r.error?.message);
-  const [base, left, right, both] = JSON.parse(r.stdout);
-  assert.equal(JSON.parse(base).files[0][1].length, 12);
-  const merged = merge(dir, base, left, right);
-  assert.equal(merged.conflicts, 0);
-  assert.equal(merged.text, both);
-});
-
-test('the committed comments payload has each line of a comment on a line, a blank line between blocks, and no line number', () => {
-  const text = read('data/comments/web-tools.json'), { files } = JSON.parse(text);
-  let lines = 3;
-  for (const [file, rows] of files) {
-    lines += 2 + rows.length - 1;
-    for (const [kind, said, ...rest] of rows) {
-      assert.ok(typeof kind === 'string' && rest.length === 2 && rest.every(Array.isArray), file);
-      for (const l of [].concat(said)) assert.ok(typeof l === 'string' && !l.includes('\n'), file);
-      lines += Array.isArray(said) ? said.length + 2 : 1;
-    }
-  }
-  assert.equal(text.split('\n').length, lines);
-});
-
 // ── Counts ──────────────────────────────────────────────────────────────────
 
 test('a stored count is rounded, and stays until the true one is more than a tenth away', () => {
@@ -151,7 +106,6 @@ test('a stored count is rounded, and stays until the true one is more than a ten
   assert.equal(keepCount('5251', 5251), 5300, 'an exact count is replaced');
   assert.equal(keepCount('0', 1), 1, 'none is never kept for some');
   assert.equal(keepCount('1', 0), 0, 'nor some for none');
-  assert.deepEqual([keepCount('5300', 6200, QUARTER), keepCount('5300', 7200, QUARTER)], [5300, 7200], 'a check allows a quarter');
 });
 
 test('python/csv-census.py stores a count as node/build/counts.mjs does', () => {
@@ -162,36 +116,27 @@ test('python/csv-census.py stores a count as node/build/counts.mjs does', () => 
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('census', 'python/csv-census.py')
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(json.dumps([[m.keep_count(s, n), m.keep_count(s, n, m.QUARTER)] for s, n in json.load(sys.stdin)]))
+print(json.dumps([m.keep_count(s, n) for s, n in json.load(sys.stdin)]))
 `;
   const r = spawnSync('python3', ['-X', 'utf8', '-c', program], { cwd: repoRoot, encoding: 'utf8', input: JSON.stringify(cases) });
   assert.equal(r.status, 0, r.stderr || r.error?.message);
-  assert.deepEqual(JSON.parse(r.stdout), cases.map(([s, n]) => [keepCount(s, n), keepCount(s, n, QUARTER)]));
+  assert.deepEqual(JSON.parse(r.stdout), cases.map(([s, n]) => keepCount(s, n)));
 });
 
-test('two edits to one file leave a registry\'s row as it was, and two rows that do move merge', (t) => {
-  const cols = ['path', 'lines', 'tested'], stamp = (stored, sizes) => writeCsv(keepCounts(
-    sizes.map(([p, lines]) => ({ path: p, lines, tested: 'yes' })), parseCsv(stored), ['lines']), cols);
-  const base = stamp('', [['a.js', 3214], ['b.js', 640], ['c.js', 90], ['d.js', 1210]]);
-  assert.equal(stamp(base, [['a.js', 3260], ['b.js', 640], ['c.js', 90], ['d.js', 1210]]), base);
-  const left = stamp(base, [['a.js', 4000], ['b.js', 640], ['c.js', 90], ['d.js', 1230]]);
-  const right = stamp(base, [['a.js', 3190], ['b.js', 640], ['c.js', 90], ['d.js', 2000]]);
-  const merged = merge(box(t), base, left, right);
+test('main\'s new counts merge with a row a branch adds, and two edits to one file leave its row as it was', (t) => {
+  const cols = ['path', 'role', 'lines'], text = (rows) => writeCsv(rows.map(([p, role, lines]) => ({ path: p, role, lines })), cols);
+  const stamp = (stored, sizes) => writeCsv(parseCsv(stored).map(r => ({ ...r, lines: keepCount(r.lines, sizes[r.path]) })), cols);
+  const base = text([['a.js', 'one', 3200], ['b.js', 'two', 640], ['c.js', 'three', 90], ['d.js', 'four', 1200]]);
+  const main = stamp(base, { 'a.js': 3260, 'b.js': 650, 'c.js': 91, 'd.js': 2000 });
+  assert.equal(main, base.replace('1200', '2000'));
+  const merged = merge(box(t), base, main, text([['a.js', 'one', 3200], ['ab.js', 'new', ''], ['b.js', 'two', 640], ['c.js', 'three', 90], ['d.js', 'four', 1200]]));
   assert.equal(merged.conflicts, 0);
-  assert.equal(stamp(merged.text, [['a.js', 3976], ['b.js', 640], ['c.js', 90], ['d.js', 2020]]), merged.text, 'a run after the merge changes nothing');
+  assert.equal(stamp(merged.text, { 'a.js': 3260, 'ab.js': 40, 'b.js': 650, 'c.js': 91, 'd.js': 2000 }).split('\n')[2], 'ab.js,new,40', 'main fills in the new row');
 });
 
-test('no committed file holds an exact count of something most commits change', () => {
-  const COUNTS = {
-    'data/csv-census.csv': ['rows', 'bytes'], 'docs/docs.csv': ['words'], 'docs/kits.csv': ['lines'],
-    'docs/components.csv': ['lines', 'loads'], 'docs/harness.csv': ['lines'],
-  };
-  const exact = [];
-  const hold = (file, name, n) => { if (about(Number(n)) !== Number(n)) exact.push(`${file} ${name}: ${n}`); };
-  for (const [file, cols] of Object.entries(COUNTS)) for (const r of parseCsv(read(file))) for (const c of cols) hold(file, `${r.path} ${c}`, r[c]);
-  for (const f of JSON.parse(read('data/code-map/web-tools.json')).files) {
-    for (const k of ['lines', 'bytes', 'tests']) hold('code map', `${f.path} ${k}`, f[k]);
-    for (const [b, s] of Object.entries(f.bundle || {})) for (const k of ['raw', 'gz']) hold('code map', `${f.path} ${b} ${k}`, s[k]);
-  }
+test('a registry a branch adds rows to holds no exact count', () => {
+  const COUNTS = { 'docs/docs.csv': 'words', 'docs/harness.csv': 'lines' };
+  const exact = Object.entries(COUNTS).flatMap(([file, c]) => parseCsv(read(file))
+    .filter(r => r[c] && about(Number(r[c])) !== Number(r[c])).map(r => `${file} ${r.path}: ${r[c]}`));
   assert.deepEqual(exact, [], 'store it through node/build/counts.mjs');
 });

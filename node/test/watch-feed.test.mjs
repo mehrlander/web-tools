@@ -19,7 +19,7 @@ const commit = (sha, message, date) => ({ sha, commit: { message, committer: { d
 test('topicNames: newest first, each companion once, corrections skipped, "+N more" kept for a file read', () => {
   const { names, partial } = W.topicNames([
     commit('c5', 'topics: 2026-12-03-aaaaaaaa via Gemini daemon', '2026-12-04T10:00:00Z'),
-    commit('c4', 'topics: correction to 2026-12-02-bbbbbbbb (status, claude:bbbbbbbb)', '2026-12-04T09:00:00Z'),
+    commit('c4', 'topics: correction to 2026-12-01-dddddddd (status, claude:dddddddd)', '2026-12-04T09:00:00Z'),
     commit('c3', 'topics: 2026-12-02-bbbbbbbb (+2 more) via Gemini daemon', '2026-12-04T08:00:00Z'),
     commit('c2', 'topics: 2026-12-03-aaaaaaaa via Gemini daemon', '2026-12-04T07:00:00Z'),
     commit('c1', 'Merge branch main', '2026-12-04T06:00:00Z'),
