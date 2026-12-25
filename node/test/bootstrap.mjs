@@ -491,8 +491,10 @@ export const tick = async (n = 2) => {
 // (the element is not drawn yet) counts as not yet, except the last one.
 export async function until(read, what, ms = 8000) {
   const t0 = performance.now();
-  for (;;) {
-    const late = performance.now() - t0 > ms;
+  // A look can be slow, a whole tab's text on a busy machine. The page then gets
+  // as long as the look took, to draw in, and time alone does not end the wait.
+  for (let looks = 0; ; looks++) {
+    const began = performance.now(), late = began - t0 > ms && looks > 40;
     let v;
     try { v = read(); } catch (e) { if (late && !what) throw e; v = undefined; }
     if (v) return v;
@@ -500,7 +502,7 @@ export async function until(read, what, ms = 8000) {
       if (what) assert.fail('timed out waiting for ' + what);
       return v;
     }
-    await new Promise((r) => realTimeout(r, 10));
+    await new Promise((r) => realTimeout(r, Math.max(10, performance.now() - began)));
   }
 }
 
