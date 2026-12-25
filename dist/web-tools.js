@@ -70559,7 +70559,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -71189,7 +71189,7 @@ document.addEventListener('alpine:init', function () {\n\
             }\n\
           }\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
-                      label: frag ? (v.seeds ? 'Search for \"' + frag + '\"' : 'Filter ' + v.title + ' for \"' + frag + '\"') : 'Open ' + v.title,\n\
+                      label: frag ? 'Filter ' + v.title + ' for \"' + frag + '\"' : 'Open ' + v.title,\n\
                       sub: (v.sub ? v.sub + ' ' : '') + '→' });\n\
           sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length || rows.length);\n\
           return secs;\n\
@@ -71572,7 +71572,7 @@ document.addEventListener('alpine:init', function () {\n\
         else if (r.kind === 'view' || r.kind === 'go') r.go?.();\n\
         else if (r.kind === 'policy') S?.goPolicy?.(r.id);\n\
         else if (r.kind === 'policies-tab') { S?.goMap?.('policy'); if (r.frag) this.seedView(r.frag); }\n\
-        else if (r.kind === 'view-seed') { r.vp.go(S, r.frag); if (r.frag && !r.vp.seeds) this.seedView(r.frag); }\n\
+        else if (r.kind === 'view-seed') { r.vp.go(S); if (r.frag) this.seedView(r.frag); }\n\
         else if (r.kind === 'list') S?.goLists?.(r.tab);\n\
         else if (r.kind === 'branch') {\n\
           document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail',\n\
@@ -114615,7 +114615,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -114649,6 +114649,15 @@ return (async () => {\n\
         document.head.appendChild(s);\n\
       }\n\
     };\n\
+    const readVocab = () => {\n\
+      const run = async () => {\n\
+        const r = await fetch(vocabUrl);\n\
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });\n\
+        const j = await r.json();\n\
+        return { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
+      };\n\
+      return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
+    };\n\
     async function drain() {\n\
       timer = 0;\n\
       const batch = queue; queue = [];\n\
@@ -114660,11 +114669,16 @@ return (async () => {\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
 \n\
-        reading ||= fetch(vocabUrl).then((r) => r.json());\n\
-        try {\n\
-          const j = await reading;\n\
-          vocab ||= { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
-        } catch (e) { reading = null; return; }\n\
+\n\
+        if (refused > 1) return;\n\
+        const asked = reading ||= readVocab();\n\
+        try { vocab = await asked; } catch (e) {\n\
+          if (reading === asked) {\n\
+            reading = null; refused++;\n\
+            window.__note?.(e, { where: 'kits/app-css-probe.js', why: 'classes missing from the stylesheet are not reported' });\n\
+          }\n\
+          return;\n\
+        }\n\
       }\n\
       const shaped = [...unknown].filter((t) => isTailwind(t, vocab) || isDaisy(t, vocab));\n\
       unknown.clear();\n\
@@ -114716,7 +114730,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -114768,11 +114781,6 @@ return (async () => {\n\
         sub: context ? 'Context' : 'Map', go: (S) => tab === 'list' ? S.goDocs?.('list') : S.goMap?.(tab) };\n\
     }),\n\
   ];\n\
-  const declare = () => {\n\
-    for (const { id, ...search } of ROWS) {\n\
-      window.ViewDeclarations.declare(id, { search: { kind: 'filter', ...search } });\n\
-    }\n\
-  };\n\
  \n\
  \n\
 \n\
@@ -114784,9 +114792,7 @@ return (async () => {\n\
     rendered: 'ph-eye', waiting: 'ph-clock-countdown', search: 'ph-magnifying-glass', context: 'ph-book-open-text',\n\
   };\n\
   window.AppViews = { ROWS, ICONS };\n\
-  if (window.ViewDeclarations) declare();\n\
-  else (window.__viewDeclarationQueue = window.__viewDeclarationQueue || [])\n\
-    .push(...ROWS.map(({ id, ...search }) => [id, { search: { kind: 'filter', ...search } }]));\n\
+  for (const { id, ...search } of ROWS) window.ViewDeclarations.declare(id, { search: { kind: 'filter', ...search } });\n\
 })();\n\
 ",
   "lib/kits/assistant-mark.js": " \n\
@@ -115110,7 +115116,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -116422,7 +116428,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -116436,7 +116442,7 @@ return (async () => {\n\
     try { standalone = !!nav.standalone || mm('(display-mode: standalone)'); } catch (e) {}\n\
     try { touch = (nav.maxTouchPoints || 0) > 1; } catch (e) {}\n\
     const ua = String(nav.userAgent || '');\n\
-    const browser = /Edg\\//.test(ua) ? 'Edge'\n\
+    const browser = /Edg(iOS|A)?\\//.test(ua) ? 'Edge'\n\
       : /CriOS\\//.test(ua) ? 'Chrome'\n\
       : /FxiOS\\/|Firefox\\//.test(ua) ? 'Firefox'\n\
       : /Chrome\\//.test(ua) ? 'Chrome'\n\
@@ -116506,15 +116512,16 @@ return (async () => {\n\
     if (!v.length) return null;\n\
     return v[Math.min(v.length - 1, Math.ceil(p / 100 * v.length) - 1)];\n\
   };\n\
-\n\
+ \n\
  \n\
   function fileOf(url) {\n\
     const s = String(url || '').replace(/[?#].*$/, '');\n\
     if (!s) return '';\n\
     const lib = /(?:^|\\/)lib\\/(.+\\.js)$/.exec(s);\n\
     if (lib) return lib[1];\n\
-    const dist = /(?:^|\\/)(dist\\/(?:app|web-tools|[a-z-]+-page)\\.js)$/.exec(s);\n\
-    if (dist) return dist[1];\n\
+    const host = /^https?:\\/\\/([^/]+)/i.exec(s)?.[1];\n\
+    const dist = /(?:^|\\/)(dist\\/[\\w-]+\\.js)$/.exec(s);\n\
+    if (dist && (!host || host === window.location?.host || host === 'mehrlander.github.io')) return dist[1];\n\
     const page = /(?:^|\\/)((?:pages|app)\\/.+\\.html)$/.exec(s);\n\
     if (page) return page[1];\n\
     try { return new URL(s).host || s; } catch (e) { return s.slice(0, 60); }\n\
@@ -118919,7 +118926,9 @@ return (async () => {\n\
 \n\
  \n\
   function declare(box, o) {\n\
-    const source = String((o && o.source) ?? '');\n\
+ \n\
+ \n\
+    const source = String((o && o.source) ?? '').replace(/\\r\\n/g, '\\n');\n\
     if (!window.srcDoc) return box;\n\
     return window.srcDoc.declare(box, {\n\
       kind: KIND, addr: (o && o.addr) || {}, source,\n\
@@ -120325,13 +120334,8 @@ return (async () => {\n\
  \n\
   const termsOf = (kind, text) => window.SessionIndex.tokens(kind === 'html' ? htmlText(text) : text);\n\
 \n\
-  const fnv = (s) => {\n\
-    let h = 0x811c9dc5;\n\
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-    return h >>> 0;\n\
-  };\n\
   const bucketsFor = (docs, postings = 0) => Math.max(1, Math.ceil(docs / BUCKET_DOCS), Math.ceil(postings / BUCKET_POSTINGS));\n\
-  const bucketOf = (path, n) => fnv(path) % n;\n\
+  const bucketOf = (path, n) => window.SessionIndex.wordHash(path) % n;\n\
   const shardPath = (repo, k, group = 'prose') => SHARD_DIR + '/' + String(repo).replace('/', '.') + '.' + group + '.' + k + '.json';\n\
 \n\
   const groupOfShard = (p) => (/\\.(prose|code|data)\\.\\d+\\.json$/.exec(String(p || '')) || [])[1] || '';\n\
@@ -120872,28 +120876,10 @@ return (async () => {\n\
 (() => {\n\
   const KIND = 'data-view/1';\n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-  const grammar = () => {\n\
-    if (!window.RepoAddress) throw new Error('kits/data-payload.js requires window.RepoAddress (load repo-address.js first)');\n\
-    return window.RepoAddress;\n\
-  };\n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-  function parseSpec(spec) {\n\
-    return grammar().parse(spec);\n\
-  }\n\
+  const parseSpec = (spec) => window.RepoAddress.parse(spec);\n\
 \n\
   const basename = (p) => String(p || '').split('/').pop() || '';\n\
 \n\
@@ -121063,16 +121049,6 @@ return (async () => {\n\
   const SHELF_TYPES = ['js', 'html', 'json', 'text'];\n\
 \n\
  \n\
-\n\
-  function isShelfShaped(r) {\n\
-    if (!r || typeof r !== 'object') return false;\n\
-    if (typeof r.name !== 'string' || !r.name.trim()) return false;\n\
-    if (!SHELF_TYPES.includes(r.type)) return false;\n\
-    if (r.code != null && typeof r.code !== 'string') return false;\n\
-    return true;\n\
-  }\n\
-\n\
- \n\
  \n\
   function describeRejection(r) {\n\
     if (!r || typeof r !== 'object') return 'not an object';\n\
@@ -121081,6 +121057,7 @@ return (async () => {\n\
     if (r.code != null && typeof r.code !== 'string') return 'code is not a string';\n\
     return '';\n\
   }\n\
+  const isShelfShaped = (r) => !describeRejection(r);\n\
 \n\
  \n\
  \n\
@@ -140230,15 +140207,14 @@ window.FabTraffic = {\n\
       for (const s of l.steps) for (const r of s.rows) visit(r, l);\n\
       for (const r of l.boxes) visit(r, l);\n\
     }\n\
-    const all = rows;\n\
     const legend = {\n\
-      call: Object.keys(FACETS.call).filter(k => all.some(r => clean(r.call) === k)),\n\
-      writes_to: [...new Set(all.flatMap(r => list(r.writes_to)))],\n\
-      gate: all.some(r => clean(r.gate)),\n\
-      cron: all.some(r => clean(r.cron)),\n\
-      dashed: all.some(r => no(r.confirmed)),\n\
+      call: Object.keys(FACETS.call).filter(k => rows.some(r => clean(r.call) === k)),\n\
+      writes_to: [...new Set(rows.flatMap(r => list(r.writes_to)))],\n\
+      gate: rows.some(r => clean(r.gate)),\n\
+      cron: rows.some(r => clean(r.cron)),\n\
+      dashed: rows.some(r => no(r.confirmed)),\n\
     };\n\
-    return { lanes, order, legend, inside, runs, edges, byId: new Map(rows.map(r => [r.id, r])), laneOf: new Map(order.map(o => [o.id, o.group])) };\n\
+    return { lanes, order, legend, inside, runs, edges, byId: new Map(rows.map(r => [r.id, r])) };\n\
   };\n\
 \n\
   const legendHtml = (lg, extra = '') => {\n\
@@ -141535,10 +141511,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, ref = 'HEAD', cap = FOLDER_CAP } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, cap = FOLDER_CAP } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     if (prev?.sha === headSha) return { ...prev, carried: true };\n\
-    const t = await readTree(makeGH(repo), headSha || ref);\n\
+    const t = await readTree(makeGH(repo), headSha);\n\
     const { dirs, files, collapsed } = encode(t.paths, cap);\n\
     return { sha: headSha, at: new Date().toISOString(), files, collapsed,\n\
              truncated: t.truncated, calls: t.calls, dirs };\n\
@@ -141876,8 +141852,9 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+\n\
   function bracket(p, i) {\n\
-    let j = i + 1, out = '[';\n\
+    let j = i + 1, out = '(?!/)[';\n\
     if (p[j] === '!' || p[j] === '^') { out += '^'; j++; }\n\
     if (p[j] === ']') { out += '\\\\]'; j++; }\n\
     for (; j < p.length; j++) {\n\
@@ -141908,7 +141885,8 @@ window.FabTraffic = {\n\
       } else if (c === '?') re += '[^/]';\n\
       else if (c === '[') {\n\
         const b = bracket(p, i);\n\
-        if (b) { re += b[0]; i = b[1]; } else re += '\\\\[';\n\
+        if (!b) return '(?!)';\n\
+        re += b[0]; i = b[1];\n\
       } else if (c === '\\\\' && i + 1 < p.length) re += esc(p[++i]);\n\
       else re += esc(c);\n\
     }\n\
@@ -141922,8 +141900,12 @@ window.FabTraffic = {\n\
     for (; i < s.length && s[i] !== '\"'; i++) {\n\
       if (s[i] !== '\\\\') { out += s[i]; continue; }\n\
       const n = s[++i];\n\
-      if (/[0-7]/.test(n)) { out += String.fromCharCode(parseInt(s.slice(i, i + 3), 8)); i += 2; }\n\
-      else out += ESC[n] ?? n;\n\
+      if (/^[0-7]{3}/.test(s.slice(i))) {\n\
+ \n\
+        const [run] = s.slice(i - 1).match(/^(?:\\\\[0-7]{3})+/);\n\
+        out += new TextDecoder().decode(Uint8Array.from(run.slice(1).split('\\\\'), o => parseInt(o, 8)));\n\
+        i += run.length - 2;\n\
+      } else out += ESC[n] ?? n;\n\
     }\n\
     return [out, s.slice(i + 1)];\n\
   }\n\
@@ -141949,7 +141931,9 @@ window.FabTraffic = {\n\
       if (pattern.startsWith('[attr]')) { if (!dir) macros[pattern.slice(6)] = attrs; return; }\n\
       if (pattern[0] === '!' || pattern.endsWith('/')) return;\n\
       const noDir = !pattern.includes('/');\n\
-      const re = new RegExp('^' + globSource(noDir ? pattern : pattern.replace(/^\\//, '')) + '$');\n\
+      let re;\n\
+      try { re = new RegExp('^' + globSource(noDir ? pattern : pattern.replace(/^\\//, '')) + '$'); }\n\
+      catch (e) { return;   }\n\
       const base = dir ? dir + '/' : '';\n\
       const match = noDir\n\
         ? (path) => re.test(path.slice(path.lastIndexOf('/') + 1))\n\
@@ -143269,7 +143253,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -146165,8 +146148,12 @@ window.FabTraffic = {\n\
         shown.set(p, { sha, at: asked }); changed.push(p);\n\
         got.set(keyOf(p), { sha, at: asked, text });\n\
       };\n\
-      const alone = (p) => attempt([p], async () => {\n\
-        const f = await gh.bytes(p, how), text = textOf(f.bytes, f.size);\n\
+ \n\
+\n\
+      const alone = (ref, dir, p) => attempt([p], async () => {\n\
+        const f = await window.GH.found(gh.bytes(p, how));\n\
+        if (!f) return folder(ref, dir, [p]);\n\
+        const text = textOf(f.bytes, f.size);\n\
         await kept;\n\
         await give(new Map([[p, text]]), { at: asked, kept: false });\n\
         drew(p, f.sha, text);\n\
@@ -146196,7 +146183,7 @@ window.FabTraffic = {\n\
         const ref = gh.readRef(p), dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '', k = ref + ':' + dir;\n\
         (folders.get(k) || folders.set(k, { ref, dir, ps: [] }).get(k)).ps.push(p);\n\
       }\n\
-      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map(alone))));\n\
+      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map((p) => alone(ref, dir, p)))));\n\
       await kept;\n\
  \n\
       if (mine === era && got.size) keep(me, got).catch(unkept);\n\
@@ -163658,20 +163645,21 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -163703,24 +163691,31 @@ window.FabTraffic = {\n\
       };\n\
     }\n\
     const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+ \n\
+\n\
     const read = async () => {\n\
-      try { return (JSON.parse((await gh.get(PATH, FRESH())).text) || {}).reviewed || {}; }\n\
-      catch (e) { if (e && e.status === 404) return {}; throw e; }\n\
+      let got = null;\n\
+      try { got = await gh.get(PATH, FRESH()); } catch (e) { if (e?.status !== 404) throw e; }\n\
+      if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+      const mine = window.LastWrite?.ours(gh.repo, PATH, got && got.sha, gh.ref);\n\
+      if (mine?.text != null) got = mine;\n\
+      return { sha: got?.sha, reviewed: (got && JSON.parse(got.text)?.reviewed) || {} };\n\
     };\n\
- \n\
- \n\
-    let last = Promise.resolve(), mine = {};\n\
+    const TRIES = 3;\n\
+    let last = Promise.resolve();\n\
     const add = async (ids) => {\n\
-      const cur = { ...mine, ...await read() }, at = new Date().toISOString();\n\
-      for (const id of ids) cur[id] ||= at;\n\
       if (typeof gh.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-      const n = ids.length;\n\
-      await gh.save(PATH, { reviewed: cur }, n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`);\n\
-      return (mine = cur);\n\
+      const n = ids.length, message = n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`;\n\
+      for (let tries = 1; ; tries++) {\n\
+        const { sha, reviewed } = await read(), at = new Date().toISOString();\n\
+        for (const id of ids) reviewed[id] ||= at;\n\
+        try { await gh.save(PATH, { reviewed }, message, { sha, strict: true }); return reviewed; }\n\
+        catch (e) { if (![409, 422].includes(e?.status) || tries >= TRIES) throw e; }\n\
+      }\n\
     };\n\
     return {\n\
       kind: 'shared',\n\
-      load: read,\n\
+      load: async () => (await read()).reviewed,\n\
       add(ids) { return (last = last.catch(() => {}).then(() => add(ids))); },\n\
     };\n\
   }\n\
@@ -172454,6 +172449,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
 \n\
@@ -172482,7 +172478,7 @@ ${body.outerHTML}\n\
 \n\
   function subject({ repo, path, sheet, address }) {\n\
     if (!repo || !path || !sheet || !address) throw new Error('a range note needs a repo, a path, a sheet and an address');\n\
-    return fileKey(repo, path) + encodeURIComponent(sheet) + '!' + address;\n\
+    return fileKey(repo, path) + encodeURIComponent(sheet).replace(/!/g, '%21') + '!' + address;\n\
   }\n\
 \n\
 \n\
@@ -175070,7 +175066,9 @@ ${body.outerHTML}\n\
       const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
       const at = seg.indexOf('=');\n\
       if (at < 1) return null;\n\
-      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+      let named = seg.slice(at + 1);\n\
+      try { named = decodeURIComponent(named); } catch (e) {   }\n\
+      addr = parse(named);\n\
     }\n\
     if (!addr) return null;\n\
     const q = addr.path.indexOf('?');\n\
@@ -175102,8 +175100,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -175712,24 +175709,24 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
+\n\
  \n\
-  const FILES = new Map();\n\
-  function readSvg(ref) {\n\
-    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
-    if (!FILES.has(key)) {\n\
-      FILES.set(key, (async () => {\n\
-        try {\n\
-          if (!window.GH) return null;\n\
+  let missed = 0;\n\
+  async function once(map, key, { repo, ref, path }, make, why) {\n\
+    if (!window.GH) return null;\n\
+    try {\n\
+      return await window.GH.once(map, key, async () => {\n\
 \n\
 \n\
 \n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
-          return drawable((await g.get(ref.path)).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return FILES.get(key);\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        return file && make(file.text);\n\
+      });\n\
+    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
+\n\
+  const FILES = new Map();\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -175751,26 +175748,20 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
 \n\
 \n\
-  async function manifest(repo) {\n\
-    try {\n\
-      return await window.GH.once(CONFIGS, repo, async () => {\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
-        return file && JSON.parse(file.text);\n\
-      });\n\
-    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
-  }\n\
+  const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
   function of(repo) {\n\
-    if (!MANIFESTS.has(repo)) {\n\
-      MANIFESTS.set(repo, (async () => {\n\
-        const cfg = await manifest(repo);\n\
-        const l = await load(spec(cfg, repo));\n\
-        return l.declared || l.svg ? l : null;\n\
-      })());\n\
-    }\n\
-    return MANIFESTS.get(repo);\n\
+    const hit = MARKS.get(repo);\n\
+    if (hit && Date.now() < hit.until) return hit.p;\n\
+    const own = { until: Infinity }, before = missed;\n\
+    MARKS.set(repo, own);\n\
+    return own.p = (async () => {\n\
+      const l = await load(spec(await manifest(repo), repo));\n\
+      if (missed > before) own.until = Date.now() + RETRY_MS;\n\
+      return l.declared || l.svg ? l : null;\n\
+    })();\n\
   }\n\
 \n\
   function html(s, o = {}) {\n\
@@ -181513,12 +181504,14 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const cutPrint = (h) => h >>> (32 - PRINTS.BITS);\n\
+\n\
+  const wordHash = (w) => {\n\
+    let h = 0x811c9dc5;\n\
+    for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
+    return h >>> 0;\n\
+  };\n\
   function printRuns(words) {\n\
-    const wh = words.map((w) => {\n\
-      let h = 0x811c9dc5;\n\
-      for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-      return h >>> 0;\n\
-    });\n\
+    const wh = words.map(wordHash);\n\
     const out = [];\n\
     for (let i = 0; i + PRINTS.K <= wh.length; i++) {\n\
       let h = 0;\n\
@@ -181637,7 +181630,7 @@ ${body.outerHTML}\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -183616,6 +183609,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -183792,15 +183787,17 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
   function sumsCost(model, m) {\n\
     const p = PRICES[model];\n\
     if (!p) return null;\n\
     const v = (k) => num(m && m[k]);\n\
-    const cost = (v('input') * p.input + v('cache_read') * p.cacheRead + v('output') * p.output) / 1e6\n\
-      + (v('cache_write_1h') * p.input * WRITE_1H + v('cache_write_5m') * p.input * WRITE_5M) / 1e6;\n\
-    const reload = (v('reload_write_1h') * p.input * WRITE_1H + v('reload_write_5m') * p.input * WRITE_5M) / 1e6\n\
-      - v('reload_written') * p.cacheRead / 1e6;\n\
-    return { cost, reload };\n\
+    const wrote = (h1, m5) => (v(h1) * p.input * WRITE_1H + v(m5) * p.input * WRITE_5M) / 1e6;\n\
+    const read = (v('input') * p.input + v('cache_read') * p.cacheRead) / 1e6, output = v('output') * p.output / 1e6;\n\
+    const write = wrote('cache_write_1h', 'cache_write_5m'), reloadWrite = wrote('reload_write_1h', 'reload_write_5m');\n\
+    return { cost: read + write + output, read, write, output, reloadWrite, reload: reloadWrite - v('reload_written') * p.cacheRead / 1e6 };\n\
   }\n\
 \n\
   function fromExtract(extract) {\n\
@@ -183859,7 +183856,7 @@ ${body.outerHTML}\n\
     };\n\
   }\n\
 \n\
-  window.SessionUsage = { PRICES, WRITE_1H, WRITE_5M, IDLE_CONTEXT, isOwnerPrompt, stepCost, compactionName, read, fromExtract };\n\
+  window.SessionUsage = { PRICES, WRITE_1H, WRITE_5M, IDLE_CONTEXT, isOwnerPrompt, stepCost, sumsCost, compactionName, read, fromExtract };\n\
 })();\n\
 ",
   "lib/kits/sessions-crawl.js": " \n\
@@ -184594,7 +184591,6 @@ ${body.outerHTML}\n\
  \n\
 (() => {\n\
   const ROOT = 'skill-outputs';\n\
-  const SCHEMA = 'skill-output/1';\n\
   const MANIFEST = 'output.json';\n\
   const FALLBACK_ENTRIES = ['index.html', 'diff.html'];\n\
 \n\
@@ -184677,7 +184673,7 @@ ${body.outerHTML}\n\
       .map(i => ({ addr: i.addr.trim(), note: typeof i.note === 'string' ? i.note : '' }));\n\
 \n\
     return {\n\
-      schema: typeof parsed?.schema === 'string' ? parsed.schema : (hasManifest ? '' : ''),\n\
+      schema: typeof parsed?.schema === 'string' ? parsed.schema : '',\n\
       skill: (typeof parsed?.skill === 'string' && parsed.skill) || skill,\n\
       folder,\n\
       dir,\n\
@@ -184712,7 +184708,6 @@ ${body.outerHTML}\n\
 \n\
   window.SkillOutputs = {\n\
     ROOT,\n\
-    SCHEMA,\n\
     MANIFEST,\n\
     isRunDirName,\n\
     sortRunDirs,\n\
@@ -195657,13 +195652,12 @@ ${body.outerHTML}\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
       for (const [model, m] of Object.entries(b.models || {})) {\n\
-        const p = rates(model);\n\
-        if (!p) { unpriced.add(model || '(no model)'); continue; }\n\
-        const reload = wrote(p, m.reload_write_1h, m.reload_write_5m);\n\
-        parts.read += (num(m.cache_read) * p.read + num(m.input) * p.input) / 1e6;\n\
-        parts.reload += reload;\n\
-        parts.write += wrote(p, m.cache_write_1h, m.cache_write_5m) - reload;\n\
-        parts.output += num(m.output) * p.output / 1e6;\n\
+        const c = window.SessionUsage.sumsCost(model, m);\n\
+        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
+        parts.read += c.read;\n\
+        parts.reload += c.reloadWrite;\n\
+        parts.write += c.write - c.reloadWrite;\n\
+        parts.output += c.output;\n\
       }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
@@ -196878,7 +196872,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\

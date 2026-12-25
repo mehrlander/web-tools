@@ -14200,7 +14200,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -14234,6 +14234,15 @@ return (async () => {\n\
         document.head.appendChild(s);\n\
       }\n\
     };\n\
+    const readVocab = () => {\n\
+      const run = async () => {\n\
+        const r = await fetch(vocabUrl);\n\
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });\n\
+        const j = await r.json();\n\
+        return { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
+      };\n\
+      return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
+    };\n\
     async function drain() {\n\
       timer = 0;\n\
       const batch = queue; queue = [];\n\
@@ -14244,12 +14253,17 @@ return (async () => {\n\
       }\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
-        // One read, however many passes wait for it.\n\
-        reading ||= fetch(vocabUrl).then((r) => r.json());\n\
-        try {\n\
-          const j = await reading;\n\
-          vocab ||= { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
-        } catch (e) { reading = null; return; }\n\
+        // One read, however many passes wait for it, and one more try where it\n\
+        // failed.\n\
+        if (refused > 1) return;\n\
+        const asked = reading ||= readVocab();\n\
+        try { vocab = await asked; } catch (e) {\n\
+          if (reading === asked) {\n\
+            reading = null; refused++;\n\
+            window.__note?.(e, { where: 'kits/app-css-probe.js', why: 'classes missing from the stylesheet are not reported' });\n\
+          }\n\
+          return;\n\
+        }\n\
       }\n\
       const shaped = [...unknown].filter((t) => isTailwind(t, vocab) || isDaisy(t, vocab));\n\
       unknown.clear();\n\
@@ -15520,7 +15534,9 @@ window.copy.text = (text) => {\n\
       const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
       const at = seg.indexOf('=');\n\
       if (at < 1) return null;\n\
-      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+      let named = seg.slice(at + 1);\n\
+      try { named = decodeURIComponent(named); } catch (e) { /* a bare percent sign: the address as written */ }\n\
+      addr = parse(named);\n\
     }\n\
     if (!addr) return null;\n\
     const q = addr.path.indexOf('?');\n\
@@ -15552,8 +15568,7 @@ window.copy.text = (text) => {\n\
   // browsing, while a branch is invisible unless something points at it, and a\n\
   // consumer that forgets the ref reads the default branch and silently finds\n\
   // nothing. And writing into a branch presumes the branch exists: the Contents\n\
-  // API can PUT to an existing one, but creating a ref needs the Git Data API,\n\
-  // which this lib does not carry. A repo that wants transient bulk kept off\n\
+  // API can PUT to an existing one and creates none. A repo that wants transient bulk kept off\n\
   // its main history can still say so, by naming a ref.\n\
   //\n\
   // Returns { repo, ref, dir } or null when nothing is declared. `dir` is\n\
@@ -18497,25 +18512,25 @@ window.copy.text = (text) => {\n\
     return { repo, glyph: glyph || NEUTRAL, declared: !!(glyph || own), weight, tone, mark: own || drawnRef(repo) };\n\
   }\n\
 \n\
-  // A file, read once per repo@ref:path for the page's life. A value is\n\
-  // { src, ink } for a drawable SVG and null for anything else.\n\
-  const FILES = new Map();\n\
-  function readSvg(ref) {\n\
-    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
-    if (!FILES.has(key)) {\n\
-      FILES.set(key, (async () => {\n\
-        try {\n\
-          if (!window.GH) return null;\n\
-          // No ref named means the page's selection decides (refs=, ?use= for\n\
-          // the hub), and main where it names none, so a preview link can pin\n\
-          // the branch that changes a mark.\n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
-          return drawable((await g.get(ref.path)).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return FILES.get(key);\n\
+  // A file's text, read once per repository, ref and path for the page's life,\n\
+  // through `make`; null where there is no such file. One that could not be\n\
+  // read is null too, noted as `why`, and asked for again.\n\
+  let missed = 0;\n\
+  async function once(map, key, { repo, ref, path }, make, why) {\n\
+    if (!window.GH) return null;\n\
+    try {\n\
+      return await window.GH.once(map, key, async () => {\n\
+        // No ref named means the page's selection decides (refs=, ?use= for\n\
+        // the hub), and main where it names none, so a preview link can pin\n\
+        // the branch that changes a mark.\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        return file && make(file.text);\n\
+      });\n\
+    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
+  // { src, ink } for a drawable SVG, and null for anything else.\n\
+  const FILES = new Map();\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
   // An SVG document whose root is <svg>, or nothing. `ink` is a file that\n\
   // paints with currentColor, which the page then colours.\n\
   function drawable(text) {\n\
@@ -18537,26 +18552,20 @@ window.copy.text = (text) => {\n\
   // the hub's drawn mark, which is public. null when nothing draws: no glyph\n\
   // declared and no file read, so the caller counts it rather than drawing a\n\
   // neutral glyph for it.\n\
-  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
-  // The parsed manifest, once per repository, or null where it has none. One\n\
-  // that could not be read is null too, noted, and asked for again.\n\
-  async function manifest(repo) {\n\
-    try {\n\
-      return await window.GH.once(CONFIGS, repo, async () => {\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
-        return file && JSON.parse(file.text);\n\
-      });\n\
-    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
-  }\n\
+  // Where a read failed, the mark drawn without it stands for a minute: long\n\
+  // enough that a redraw does not ask again, and then the next one does.\n\
+  const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
   function of(repo) {\n\
-    if (!MANIFESTS.has(repo)) {\n\
-      MANIFESTS.set(repo, (async () => {\n\
-        const cfg = await manifest(repo);\n\
-        const l = await load(spec(cfg, repo));\n\
-        return l.declared || l.svg ? l : null;\n\
-      })());\n\
-    }\n\
-    return MANIFESTS.get(repo);\n\
+    const hit = MARKS.get(repo);\n\
+    if (hit && Date.now() < hit.until) return hit.p;\n\
+    const own = { until: Infinity }, before = missed;\n\
+    MARKS.set(repo, own);\n\
+    return own.p = (async () => {\n\
+      const l = await load(spec(await manifest(repo), repo));\n\
+      if (missed > before) own.until = Date.now() + RETRY_MS;\n\
+      return l.declared || l.svg ? l : null;\n\
+    })();\n\
   }\n\
 \n\
   function html(s, o = {}) {\n\
@@ -18713,8 +18722,8 @@ window.copy.text = (text) => {\n\
 // web-tools-private.\n\
 //\n\
 //   declare(id, {     (a view's route key, or page/<name> for pages/<name>.html)\n\
-//     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], seed, inline,\n\
-//                title, icon, sub, go(S, q), seeds },\n\
+//     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,\n\
+//                title, icon, sub, go(S) },\n\
 //     refresh: [{ label, kind, run, last?, default? }],\n\
 //     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }\n\
 //              or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },\n\
@@ -29250,12 +29259,14 @@ if (boot) {\n\
   // the murmur3 finalizer so a window's minimum is not biased by the combination.\n\
   // A print is a run's hash cut to BITS.\n\
   const cutPrint = (h) => h >>> (32 - PRINTS.BITS);\n\
+  // FNV-1a over a string's characters, unsigned.\n\
+  const wordHash = (w) => {\n\
+    let h = 0x811c9dc5;\n\
+    for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
+    return h >>> 0;\n\
+  };\n\
   function printRuns(words) {\n\
-    const wh = words.map((w) => {\n\
-      let h = 0x811c9dc5;\n\
-      for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-      return h >>> 0;\n\
-    });\n\
+    const wh = words.map(wordHash);\n\
     const out = [];\n\
     for (let i = 0; i + PRINTS.K <= wh.length; i++) {\n\
       let h = 0;\n\
@@ -29374,7 +29385,7 @@ if (boot) {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -29572,13 +29583,8 @@ if (boot) {\n\
   // A file's terms, by its kind.\n\
   const termsOf = (kind, text) => window.SessionIndex.tokens(kind === 'html' ? htmlText(text) : text);\n\
 \n\
-  const fnv = (s) => {\n\
-    let h = 0x811c9dc5;\n\
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-    return h >>> 0;\n\
-  };\n\
   const bucketsFor = (docs, postings = 0) => Math.max(1, Math.ceil(docs / BUCKET_DOCS), Math.ceil(postings / BUCKET_POSTINGS));\n\
-  const bucketOf = (path, n) => fnv(path) % n;\n\
+  const bucketOf = (path, n) => window.SessionIndex.wordHash(path) % n;\n\
   const shardPath = (repo, k, group = 'prose') => SHARD_DIR + '/' + String(repo).replace('/', '.') + '.' + group + '.' + k + '.json';\n\
   // A shard path's group; '' for a shard written before the groups (RULES 1).\n\
   const groupOfShard = (p) => (/\\.(prose|code|data)\\.\\d+\\.json$/.exec(String(p || '')) || [])[1] || '';\n\

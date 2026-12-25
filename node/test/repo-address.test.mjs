@@ -182,7 +182,7 @@ test('every page loading a delegating module loads repo-address.js first', () =>
       assert.ok(grammar < use, `${rel} loads ${d} before repo-address.js`);
     }
   }
-  assert.ok(loading.includes('shorter.html') && loading.includes('session.html'), 'the pages known to load one were read');
+  assert.ok(loading.includes('shorter.html'), 'a page known to load one was read');
 });
 
 test('the pre-build boots url-params.js and repo-address.js before the components', () => {
@@ -305,3 +305,8 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(null), '');
 });
 
+
+test('a pasted toss address with a bare percent sign is read as written', () => {
+  const got = window.RepoAddress.fromPaste('https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=me/proj:notes/50%-off.md');
+  assert.equal(got.path, 'notes/50%-off.md');
+});

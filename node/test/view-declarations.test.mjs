@@ -22,7 +22,7 @@ function boot(...files) {
   class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
   const window = { document };
   const ctx = vm.createContext({ window, document, CustomEvent, Date, Promise, console });
-  for (const f of files) vm.runInContext(src(f), ctx, { filename: f });
+  for (const f of files) Array.isArray(f) ? vm.runInContext(f[1], ctx, { filename: f[0] }) : vm.runInContext(src(f), ctx, { filename: f });
   return { window, document, CustomEvent };
 }
 
@@ -82,12 +82,10 @@ test('quick-find opens exactly the views the registry declares, and holds no tab
   assert.equal(find('zz:x'), 'new-view');
 });
 
-test('the app table declared before the registry loads is queued, not lost', () => {
-  const { window } = boot('lib/kits/app-views.js', 'lib/kits/view-declarations.js');
-  const usual = boot('lib/kits/view-declarations.js', 'lib/kits/app-views.js').window;
-  const ids = w => [...w.ViewDeclarations.prefixed().map(v => v.id)];
-  assert.ok(ids(window).length);
-  assert.deepEqual(ids(window), ids(usual));
+test('a view declared before the registry loads is queued, not lost, and the app\'s table joins it', () => {
+  const { window } = boot(['queue.js', "window.__viewDeclarationQueue = [['early', { search: { kind: 'filter', prefix: ['early'] } }]];"], 'lib/kits/view-declarations.js', 'lib/kits/app-views.js');
+  const ids = [...window.ViewDeclarations.prefixed().map(v => v.id)];
+  assert.ok(ids.includes('early') && ids.includes('sessions'), ids.join());
 });
 
 test('a second declare merges search and refresh; a second load keeps both', () => {

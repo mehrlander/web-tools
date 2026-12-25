@@ -199,3 +199,30 @@ test('no render site brings back the bindings that drew a repository mark around
   }
   assert.deepEqual(found, [], 'draw it with RepoMark.html (the component\'s markHtml or repoMarkHtml)');
 });
+
+test('a manifest or a file that could not be read is noted, stands for a minute, and is then read again', async (t) => {
+  const GH0 = window.GH, now0 = window.Date.now, notes = [];
+  let now = 1e12;
+  window.Date.now = () => now;   // the kit runs in the page's realm
+  window.__note = (e, about) => notes.push(about.why);
+  t.after(() => { window.GH = GH0; window.Date.now = now0; delete window.__note; });
+  let down = new Set(['.web-tools.json']);
+  window.GH = class extends GH0 {
+    async get(p) { if (down.has(p)) { reads.push('refused ' + p); throw Object.assign(new Error('502'), { status: 502 }); } return super.get(p); }
+  };
+  for (const s of ['found', 'once']) window.GH[s] = GH0[s];
+  for (const f of ['.web-tools.json', 'icon.svg']) files['me/late:' + f] = files['me/a:' + f];
+  reads.length = 0;
+  assert.equal(await M.of('me/late'), null);
+  await M.of('me/late');
+  assert.deepEqual(reads, ['refused .web-tools.json'], 'a redraw does not ask again');
+  assert.deepEqual(notes, ['me/late is drawn without its manifest']);
+  now += 61000;
+  down = new Set(['icon.svg']);
+  assert.equal((await M.of('me/late')).glyph, 'ph-house', 'the glyph, while its mark cannot be read');
+  assert.equal(notes.at(-1), 'me/late:icon.svg is not drawn');
+  now += 61000;
+  down = new Set();
+  assert.ok((await M.of('me/late')).svg.ink);
+  assert.equal(reads.filter(r => r === 'me/late:.web-tools.json').length, 1, 'the manifest that was read is kept');
+});

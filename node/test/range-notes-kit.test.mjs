@@ -95,3 +95,10 @@ test('the notes on a file, their overlaps, and the block a reader copies', () =>
     '    x\ty', '    z\tw',
   ].join('\n'));
 });
+
+test('a sheet named with a ! is encoded, read back whole, and its notes are found', () => {
+  const s = R.subject({ ...file, sheet: 'Go! 100%', address: 'B2' });
+  assert.ok(N.isLocator(s), s);
+  assert.equal(R.parse(s).sheet, 'Go! 100%');
+  assert.equal(R.onFile([N.make({ about: s, text: 'x', author: 'me' })], file.repo, file.path).length, 1);
+});
