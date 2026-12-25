@@ -1144,7 +1144,7 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 13623,
-   "bytes": 883659,
+   "bytes": 883658,
    "tests": 55,
    "bundle": {
     "app": {
