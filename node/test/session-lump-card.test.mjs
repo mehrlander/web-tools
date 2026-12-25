@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { repoRoot, withTraffic, withMarkdown } from './bootstrap.mjs';
+import { repoRoot, runLib, withTraffic, withMarkdown } from './bootstrap.mjs';
 
 const { window: dom } = new JSDOM('<!doctype html><body></body>');
 const window = withTraffic({});
@@ -32,6 +32,7 @@ window.chatRender = {
 };
 window.document = dom.document;
 withMarkdown(window);
+runLib(window, 'lib/kits/repo-address.js');
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8'))(window, dom.document);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/turn-views.js'), 'utf8'))(window);
 const { turns, card, isSend, clockOf } = window.sessionRender;
