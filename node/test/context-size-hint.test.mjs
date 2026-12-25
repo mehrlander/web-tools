@@ -133,9 +133,12 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
   try {
     assert.equal(s.run(['not json', prompt]), '', 'no usage entry');
     assert.equal(s.run([reply(500_000).slice(0, 80)]), '', 'a cut line');
+    // A transcript the hook would speak on, so the session id is what keeps the last two silent.
+    assert.match(context(s.run([reply(500_000)])), /about 500,000/);
     for (const input of ['not json', '{}', '[1]',
       JSON.stringify({ transcript_path: path.join(s.dir, 'missing.jsonl'), session_id: 'x' }),
-      JSON.stringify({ transcript_path: s.transcript })]) {
+      JSON.stringify({ transcript_path: s.transcript }),
+      JSON.stringify({ transcript_path: s.transcript, session_id: '../elsewhere' })]) {
       assert.equal(execFileSync('python3', [HOOK], { input, env: { ...process.env, TMPDIR: s.dir },
         encoding: 'utf8' }).trim(), '', `silent on ${input.slice(0, 40)}`);
     }
