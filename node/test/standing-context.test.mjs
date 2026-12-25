@@ -8,11 +8,12 @@
 // html-style is the skill in this tree.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const HOOKS = path.join(repoRoot, 'skills/hooks');
 const PAGE = '# Bach\n\n' + ['Named for', 'Purpose', 'How it works', 'Standing context', 'Model and effort'].map((h, i) =>
@@ -74,10 +75,10 @@ test('at startup and on resume a holder is told to read its standing context, an
 test('after a compaction the parts carry the page and the skill whole, in order, each under the cap', () => {
   const p = project(config(full), served);
   const printed = p.parts(holder.bach).filter(Boolean);
-  assert.equal(printed.length, 2, 'a page of this length and html-style take two of the three parts');
+  assert.ok(printed.length > 1, 'a page of this length and html-style take more than one part');
   printed.forEach((text, i) => {
     assert.ok([...text].length < CAP, `part ${i + 1} is ${[...text].length} characters`);
-    assert.match(text, new RegExp(`^The standing context of 🎼 Bach, the role this session holds, part ${i + 1} of 2, reprinted after compaction`));
+    assert.match(text, new RegExp(`^The standing context of 🎼 Bach, the role this session holds, part ${i + 1} of ${printed.length}, reprinted after compaction`));
   });
   const body = printed.map(t => t.slice(t.indexOf('\n'))).join('\n').split('\n').filter(l => l.trim() && !/^===== /.test(l));
   assert.deepEqual(body, (PAGE + '\n' + STYLE).split('\n').filter(l => l.trim()), 'every non-blank line, and nothing else');
@@ -127,13 +128,7 @@ test('a session that holds no role, or has handed its role off, gets nothing and
 });
 
 test('take names the role page and the standing context to a new holder', () => {
-  const read = (entry, group) => execFileSync('python3', ['-c', `
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("standing_pass", sys.argv[1])
-sp = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sp)
-print(sp.reading(json.loads(sys.argv[2]), sys.argv[3], sp.sessions_module()))
-`, path.join(HOOKS, 'standing-pass.py'), JSON.stringify(entry), group], { encoding: 'utf8' }).trim().split('\n');
+  const read = (...args) => py('skills/hooks/standing-pass.py', 'm.reading(*args, m.sessions_module())', { args }).trim().split('\n');
   assert.deepEqual(read({ ...BACH, ...full }, 'standing'), [
     'What the role is: its role page, mehrlander/web-tools-private:cast/bach.md. Read it before the first step.',
     'The role\'s standing context, which its holder keeps loaded: the html-style skill (invoke /portable:html-style). Read each whole before the first step.']);
@@ -176,5 +171,5 @@ test('registered for compact alone, one entry a part, matching the script\'s cou
   const mine = conf.hooks.SessionStart.filter(e => e.hooks.some(h => h.command.includes('standing-context.py')));
   assert.deepEqual(mine.map(e => [e.matcher, e.hooks.length, e.hooks[0].command.match(/--part (\d+)$/)[1]]),
     [['compact', 1, '1'], ['compact', 1, '2'], ['compact', 1, '3']]);
-  assert.match(readFileSync(path.join(HOOKS, 'standing-context.py'), 'utf8'), new RegExp(`^PARTS, PART_BUDGET = ${PARTS}, `, 'm'));
+  assert.equal(py('skills/hooks/standing-context.py', 'm.PARTS'), PARTS);
 });

@@ -15,7 +15,7 @@ for (const f of ['lib/vanilla-bundle.js', 'lib/kits/table-stats.js', 'lib/kits/t
   new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
 const { TableStats, TabularExplorer } = window;
 
-test('one parser: decoration and accounting negatives are numbers, codes are not', () => {
+test('the parser: decoration and accounting negatives are numbers, codes are not', () => {
   const p = TableStats.parseNum;
   assert.equal(p('$1,234.50'), 1234.5);
   assert.equal(p('(23.00)'), -23);
@@ -33,7 +33,7 @@ test('the profile marks a distinct count it stopped counting', () => {
   assert.equal(cols.find(c => c.name === 'k').distinctCount, 3);
 });
 
-test("the explorer's Pivot reads the shared engine: an Across column and a skipped-row note", () => {
+test("the explorer's Pivot reads the shared engine: an Across column and a skipped-row note", (t) => {
   const container = window.document.createElement('div');
   window.document.body.append(container);
   const rows = [
@@ -42,6 +42,10 @@ test("the explorer's Pivot reads the shared engine: an Across column and a skipp
     { fund: 'B', year: '2027', amount: 'n/a' },
     { fund: 'B', year: '2028', amount: '(1.00)' },
   ];
+  const engine = TableStats.pivot.tree;
+  let asked = 0;
+  TableStats.pivot.tree = (...a) => { asked++; return engine(...a); };
+  t.after(() => { TableStats.pivot.tree = engine; });
   const exp = TabularExplorer.mount(container, { rows, name: 'f.csv' });
   exp.setView('pivot');
   const selects = [...container.querySelectorAll('select')];
@@ -52,6 +56,7 @@ test("the explorer's Pivot reads the shared engine: an Across column and a skipp
   assert.deepEqual(head, ['fund', 'Rows', '2027', '2028', 'SUM of amount (total)']);
   const foot = [...container.querySelectorAll('tfoot td')].map(td => td.textContent);
   assert.equal(foot.at(-1), '14.25', 'the grand total is not the sum of the parseable amounts');
+  assert.ok(asked, 'the figures are TableStats.pivot\'s');
   assert.match(container.textContent, /1 row skipped: no number in amount/, 'the "n/a" row vanished without a word');
   exp.destroy();
 });
