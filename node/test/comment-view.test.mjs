@@ -214,6 +214,19 @@ test('render marks the words looked up and opens a bar to its code', () => {
   assert.equal(bar.nextElementSibling.textContent, 'import csv\n');
 });
 
+test('a long file is all on the page, in panes the browser skips until they are near', () => {
+  const el = window.document.createElement('div');
+  const src = Array.from({ length: 100 }, (_, i) => `// comment number ${i} says a word\nrun(${i});`).join('\n');
+  const out = CV.render(el, src, 'js', { mark: /number 99/g });
+  assert.deepEqual([out.marks, out.blocks], [1, 100], 'a mark in the last comment is counted');
+  const panes = [...el.querySelectorAll('[data-cv-pane]')];
+  assert.ok(panes.length > 5);
+  for (const p of panes) assert.match(p.getAttribute('style'), /content-visibility:auto;contain-intrinsic-size:auto \d{3,4}px/);
+  assert.deepEqual([...el.querySelectorAll('[data-cv-kind]')].map((b) => +b.textContent.match(/\d+/)[0]), [...Array(100).keys()], 'in file order');
+  el.querySelectorAll('[data-cv-code]')[99].click();
+  assert.equal(el.querySelector('pre').textContent, 'run(99);');
+});
+
 test('a long triple-quoted string after a dict-key colon is not a docstring', () => {
   const src = 'def f():\n    d = {"k":\n\"\"\"one two three four five six seven eight nine ten eleven twelve thirteen\"\"\"}\n    return d\n';
   assert.deepEqual(CV.blocks(src, 'py').map((x) => x.kind), []);
