@@ -81,6 +81,7 @@ test('offsets cut the recorded text out of every file the scan still describes',
 function themesPart(more) {
   const { window } = makeWindow();
   let part;
+  // own way: it reads this checkout's own files, whole
   window.GH = class { async get(p) { return { text: more[p] ?? readFileSync(path.join(repoRoot, p), 'utf8') }; } };
   window.Alpine = { data: (name, make) => { part = make.call({}); } };
   loadKit('csv', { window });

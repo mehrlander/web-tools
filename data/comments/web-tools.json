@@ -134549,6 +134549,8 @@
 "with `more` files beside them."
 ],[],[]],
 
+["comment","own way: it reads this checkout's own files, whole",[],[]],
+
 ["comment","A card cuts a passage by UTF-16 offset, as the check above does.",[],[]],
 
 ["comment",[
@@ -144387,6 +144389,8 @@
 "Owner, 2026-12-24: \"scrolling is held inside the container. I think each",
 "question needs a tighter height budget.\""
 ],[],[]],
+
+["comment","own way: jsdom lays nothing out, so the class is what says the list scrolls",[],[]],
 
 ["comment","The component itself, its methods run on a record with no page drawn.",[],[]],
 
@@ -166204,8 +166208,6 @@
 "script still reads, and `calls` in user-calls/ on main, its clone parked on",
 "another branch."
 ],[],[]],
-
-["comment","The reader drops the quotes around a value; user-call.py keeps them.",[],[]],
 
 ["comment",[
 "The ✍️ figure counts held doc releases; a documentation call in the",
@@ -195946,8 +195948,8 @@
 ],[],[]],
 
 ["comment",[
-"Match InquiryRecords.front: literal trimmed values, the last duplicate",
-"key wins. Do not accept a quoted or commented name the reader rejects."
+"Match InquiryRecords.front: trimmed values, one quoted whole without",
+"its quotes, the last duplicate key wins. A commented name stays rejected."
 ],[],[]],
 
 ["docstring",[

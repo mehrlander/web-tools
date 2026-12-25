@@ -77,7 +77,7 @@ test('the questions are the numbered items at the margin of ## Questions', () =>
   assert.deepEqual(py('record_questions', '# No questions here\n\n1. A list item.\n'), []);
 });
 
-test('program references use the inquiry reader\'s literal frontmatter values', () => {
+test('program references use the inquiry reader\'s frontmatter values', () => {
   const { front } = runLib({}, 'lib/kits/repo-address.js', 'lib/kits/inquiry-records.js').InquiryRecords;
   const linked = call('x', { inquiry_record: RID });
   const errors = (record, program) => py('grounding_errors', linked, record, [program]);
@@ -85,11 +85,12 @@ test('program references use the inquiry reader\'s literal frontmatter values', 
   for (const [record, program] of [
     [RECORD.replace(/\n/g, '\r\n'), 'content'],
     [lines('program: unknown\nprogram: content'), 'content'],
-    [lines('program: "content"'), '"content"'],
+    [lines('program: "content"'), 'content'],
+    [lines("program: 'content'"), 'content'],
+    [lines('program: "content" or so'), '"content" or so'],
     [lines('program: content # a comment'), 'content # a comment'],
   ]) {
-    // The reader drops the quotes around a value; user-call.py keeps them.
-    assert.equal(front(record).program, program.replace(/^"(.*)"$/, '$1'), 'as the reader has it');
+    assert.equal(front(record).program, program, 'as the reader has it');
     assert.deepEqual(errors(record, program), [], program);
     if (program !== 'content') assert.ok(errors(record, 'content').some((e) => e.includes('not a programs[] name')), program);
   }
