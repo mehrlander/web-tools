@@ -49,7 +49,7 @@ test('an absent anchor says so on screen rather than landing nowhere', async () 
   w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
   assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the nowhere\.$/);
-  assert.equal(card(w).querySelector('code').textContent, 'nowhere');
+  assert.equal(card(w).querySelector('[data-look-anchor]').textContent, 'nowhere');
 });
 
 test('a page that says it is busy is waited for past the anchor wait, then answered', async () => {
