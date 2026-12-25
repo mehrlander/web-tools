@@ -143308,6 +143308,8 @@
 "message and the rate figure as fields. `fail` is set per test."
 ],[],[]],
 
+["comment","The whole list is held in kept-files.test.mjs.",[],[]],
+
 ["comment",[
 "Asserted through the listener rather than by matching the source. Three",
 "regexes stood here, and one of them pinned `e.key !== 'ghToken'`, so closing",

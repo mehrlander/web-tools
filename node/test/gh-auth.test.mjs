@@ -55,7 +55,8 @@ test('clear removes the saved and shared token through the same boundary', () =>
   h.window.ghAuth.save('account-a');
   assert.deepEqual(h.deleted, [], 'a new token leaves the kept private texts');
   h.window.ghAuth.clear();
-  assert.deepEqual(h.deleted, ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n));
+  // The whole list is held in kept-files.test.mjs.
+  for (const n of ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs']) assert.ok(h.deleted.includes('web-tools-' + n), n);
   assert.equal(h.window.localStorage.getItem('ghToken'), null);
   assert.equal(h.window.TOKEN, '');
   assert.equal(h.memoClears(), 2);
