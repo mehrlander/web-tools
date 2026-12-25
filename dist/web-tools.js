@@ -23997,11 +23997,6 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-const REPO_VIEWS = ['landing', 'pages', 'atlas', 'config', 'files', 'project'];\n\
-\n\
 \n\
 \n\
  \n\
@@ -24251,9 +24246,12 @@ const FLOOR_VIEWS = [\n\
  \n\
 const FAB_KITS = {\n\
   drawer: { path: 'kits/fab-drawer.js', ns: 'FabDrawer', needs: ['refs', 'guide'],\n\
-    doors: ['ensurePicker'] },\n\
-  refs: { path: 'kits/fab-refs.js', ns: 'FabRefs', needs: ['inspect'],\n\
-    doors: ['goNewer', 'goTarget'] },\n\
+    doors: ['ensurePicker'],\n\
+    rests: ['_typeLayers'] },\n\
+  newer: { path: 'kits/fab-newer.js', ns: 'FabNewer' },\n\
+  refs: { path: 'kits/fab-refs.js', ns: 'FabRefs', needs: ['inspect', 'newer'],\n\
+    doors: ['goNewer', 'goTarget'],\n\
+    rests: ['_scanForget'] },\n\
   guide: { path: 'kits/fab-guide.js', ns: 'FabGuide', needs: ['inspect', 'refs', 'take'],\n\
     doors: [\n\
       'openRender', 'openAbout', 'loadVersion', 'loadGuide',\n\
@@ -24296,9 +24294,9 @@ const FAB_KITS = {\n\
   drop: { path: 'kits/fab-drop.js', ns: 'FabDrop', needs: ['ring'],\n\
     doors: [\n\
       '_askDropButtons', 'readDropDir', 'openDropWheel', 'takeLinkDrop', 'receiveDrop', 'deliverDrop',\n\
-      'dropCardDo',\n\
+      'dropCardDo', 'riseFloor', 'floorCaught',\n\
     ],\n\
-    rests: ['_dropButtonsHeard', 'dropLeave'],\n\
+    rests: ['_dropButtonsHeard', 'dropLeave', 'floorSink', 'floorRelease'],\n\
     opens: { takeLinkDrop: '', receiveDrop: '' } },\n\
   stage: { path: 'kits/fab-stage.js', ns: 'FabStage', needs: ['drop', 'links'],\n\
     doors: ['showStaged', 'stageOpenView'],\n\
@@ -24310,9 +24308,11 @@ const FAB_KITS = {\n\
     doors: ['raisePad'],\n\
     rests: ['lowerPad'],\n\
     opens: { raisePad: 'over' } },\n\
+  tuck: { path: 'kits/fab-tuck.js', ns: 'FabTuck',\n\
+    doors: ['hide', 'padUp', 'untuck', '_makeWay'] },\n\
   dock: { path: 'kits/fab-dock.js', ns: 'FabDock',\n\
     doors: ['_lookWatch'],\n\
-    rests: ['_endWalk', '_flipFrom'] },\n\
+    rests: ['_endWalk', '_flipFrom', '_liftDocks'] },\n\
   crash: { path: 'kits/fab-crash.js', ns: 'FabCrash',\n\
     doors: ['_reportUnfinished'] },\n\
   page: { path: 'kits/fab-page.js', ns: 'FabPage', needs: ['new', 'refs', 'links', 'inspect'],\n\
@@ -24461,7 +24461,7 @@ const registerFab = function() {\n\
 \n\
     const off = new AbortController();\n\
     const on = (target, type, fn, opts) => target.addEventListener(type, fn, { ...opts, signal: off.signal });\n\
-    const reads = new Map(), scans = new Map();\n\
+    const reads = new Map();\n\
     const own = {\n\
       ...kitStubs(),\n\
       description: 'Draggable floating button and view-mode indicator: its launcher marks a view rendered off the default branch or without a token, and opens a drawer whose tabs report what this page is, how it was delivered, and what it says, and take a note on it. The full account is docs/fab.md.',\n\
@@ -24480,7 +24480,7 @@ const registerFab = function() {\n\
                      : stow === 'at' ? 'opacity-0'\n\
                      : stow === 'back' ? 'transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none'\n\
                      : (tuckNow ? '!bottom-0 !right-0' : ''))\"\n\
-             data-dom-shot-ignore data-fab-wrap :data-drop-reach=\"dropSpread.r + DROP_HALF\"\n\
+             data-dom-shot-ignore data-fab-wrap data-drop-reach=\"144\"\n\
              @dragleave=\"dropLeave($event)\"\n\
              @pointerdown=\"onDown($event)\"\n\
              @pointermove=\"onMove($event)\"\n\
@@ -24611,59 +24611,8 @@ const registerFab = function() {\n\
               <i class=\"ph ph-key text-[11px]\"></i>\n\
             </button>\n\
           </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <button type=\"button\" x-show=\"tuckNow && !stow\" x-cloak data-fab-tab\n\
-                  x-transition:enter.opacity.origin.bottom.right.scale.50.duration.160ms\n\
-                  x-transition:leave.opacity.origin.bottom.right.scale.50.duration.120ms\n\
-                  class=\"relative block size-[26px] rounded-tl-2xl border-t-[1.5px] border-l-[1.5px] shadow-md cursor-pointer touch-none before:absolute before:-left-2 before:-top-2 before:right-0 before:bottom-0 before:content-['']\"\n\
-                  :class=\"offRef ? 'bg-[color-mix(in_oklab,var(--color-warning)_28%,var(--color-base-100))] border-warning text-warning'\n\
-                                 : 'bg-[color-mix(in_oklab,var(--color-primary)_22%,var(--color-base-100))] border-primary/80 text-primary/80'\"\n\
-                  aria-label=\"Bring back the web-tools panel button\" data-title-tip=\"Pull out the panel button\"\n\
-                  @pointerdown.stop @pointerup.stop\n\
-                  @touchstart.stop @click.stop=\"untuck()\">\n\
-            <span class=\"absolute left-[6.5px] top-[10.5px] h-[1.5px] w-[11px] -rotate-45 rounded-full bg-current\"></span>\n\
-            <span class=\"absolute left-[11.5px] top-[13.5px] h-[1.5px] w-[6px] -rotate-45 rounded-full bg-current\"></span>\n\
-          </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <template x-if=\"newerCheckedAt &amp;&amp; refPinned\">\n\
-            <span class=\"sr-only\" aria-hidden=\"true\" data-fab-newer-tick\n\
-                  x-init=\"everyTick($el, 5000, () => _newerTickRun())\"></span>\n\
-          </template>\n\
-          <button type=\"button\" x-show=\"newer &amp;&amp; !docked\" x-cloak\n\
-                  @pointerdown.stop @pointerup.stop @click.stop=\"goNewer()\"\n\
-                  class=\"absolute -bottom-1.5 -right-1.5 h-6 min-w-6 px-1 rounded-full bg-info text-info-content flex items-center justify-center gap-0.5 shadow ring-2 ring-[var(--color-base-100)] text-[11px] font-semibold leading-none before:absolute before:-inset-2 before:content-['']\"\n\
-                  data-fab-newer\n\
-                  :aria-label=\"newer ? ('Show the latest version: ' + newerCount) : ''\"\n\
-                  :data-title-tip=\"newer ? newerCount : null\">\n\
-            <i class=\"ph ph-arrow-clockwise text-[11px]\"></i><span x-text=\"newer ? newer.ahead : ''\"></span>\n\
-          </button>\n\
+          ${FAB_SEAT('tab')}\n\
+          ${FAB_SEAT('newer')}\n\
 \n\
 \n\
 \n\
@@ -24720,57 +24669,9 @@ const registerFab = function() {\n\
 \n\
 \n\
         ${FAB_SEAT('push')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        <div data-fab-drag-wash aria-hidden=\"true\" :data-state=\"linkDrop ? 'on' : null\"\n\
-             class=\"fixed inset-0 z-[2147482800] pointer-events-none bg-base-100/40 transition-opacity duration-150 motion-reduce:transition-none\"\n\
-             :class=\"linkDrop ? 'opacity-100' : 'opacity-0'\"></div>\n\
         <div class=\"fixed inset-0 z-[2147482850] overflow-hidden pointer-events-none\" data-fab-bottom-viewport\n\
              :style=\"noteViewport ? { top: noteViewport.top + 'px', height: noteViewport.height + 'px', bottom: 'auto' } : {}\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        <div x-show=\"linkDrop &amp;&amp; !bottom &amp;&amp; !floorRise &amp;&amp; !footerOn\" x-cloak data-fab-floor-rise\n\
-             :data-fab-drop=\"linkDrop ? 'stage' : null\" aria-hidden=\"true\"\n\
-             @dragenter=\"if (linkDrop) { $event.preventDefault(); riseFloor() }\"\n\
-             @dragover=\"if (linkDrop) { $event.preventDefault(); riseFloor() }\"\n\
-             @drop=\"floorCaught()\"\n\
-             class=\"pointer-events-auto absolute inset-x-0 bottom-0 h-6.5 pointer-coarse:h-7.5\"></div>\n\
+        ${FAB_SEAT('rise')}\n\
         <div data-fab-bottom :aria-hidden=\"bottom || footerOn || floorRise ? 'false' : 'true'\" aria-label=\"Floor panel\"\n\
              :data-fab-standing-footer=\"!bottom &amp;&amp; footerOn ? '' : null\"\n\
              :data-fab-risen=\"floorRise ? '' : null\"\n\
@@ -24784,16 +24685,7 @@ const registerFab = function() {\n\
              :class=\"'bottom-0 right-0'\n\
                      + (bottom || floorRise ? ' translate-y-0 pointer-events-auto shadow-[0_-4px_16px_rgb(0_0_0/0.18)]'\n\
                         : footerOn ? ' ${FOOTER_LIFT} pointer-events-auto' : ' translate-y-full')\">\n\
-          <div x-show=\"linkDrop &amp;&amp; (bottom || floorRise)\" x-cloak data-fab-floor-face :data-state=\"floorOver ? 'over' : 'lit'\"\n\
-               class=\"pointer-events-none absolute inset-x-0 z-20 border-4 flex items-center justify-center p-3 bottom-[calc(1.25rem+1px+env(safe-area-inset-bottom))] pointer-coarse:bottom-[calc(1.5rem+1px+env(safe-area-inset-bottom))]\"\n\
-               :class=\"(!bottom &amp;&amp; footerOn ? 'top-6.5 pointer-coarse:top-7.5 ' : 'top-5.5 pointer-coarse:top-6.5 ')\n\
-                       + (floorOver ? 'border-solid border-info bg-info/20' : 'border-dashed border-info bg-info/5')\">\n\
-            <div x-show=\"!linkQuiet\" class=\"flex items-center gap-2 rounded-2xl border-2 border-info px-4 py-3 text-sm font-medium shadow-lg\"\n\
-                 :class=\"floorOver ? 'bg-info text-info-content scale-105 shadow-[0_0_24px_var(--color-info)]' : 'bg-base-100 text-base-content'\">\n\
-              <i class=\"ph ph-tray-arrow-down text-2xl\" :class=\"floorOver ? '' : 'text-info'\"></i>\n\
-              <span>Stage</span>\n\
-            </div>\n\
-          </div>\n\
+          ${FAB_SEAT('face')}\n\
 \n\
 \n\
 \n\
@@ -24937,36 +24829,7 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-      floorRise: false, _floorRiseT: 0, _floorCaught: false,\n\
-      riseFloor() {\n\
-        clearTimeout(this._floorRiseT);\n\
-        if (this.bottom || this.floorRise) return;\n\
-        this._bottomRead();\n\
-        this._kitLoad('floor');\n\
-        this.floorRise = true;\n\
-      },\n\
-\n\
-\n\
-\n\
-      floorSink(ms = 400) {\n\
-        clearTimeout(this._floorRiseT);\n\
-        if (!this.floorRise || this._floorCaught) return;\n\
-        this._floorRiseT = setTimeout(() => { if (!this.floorOver || !this.linkDrop) this.floorRise = false; }, ms);\n\
-      },\n\
-\n\
- \n\
-\n\
-      floorCaught() {\n\
-        if (!this.floorRise) return;\n\
-        clearTimeout(this._floorRiseT);\n\
-        this._floorCaught = true;\n\
-        this._floorRiseT = setTimeout(() => this.floorRelease(), 4000);\n\
-      },\n\
-      floorRelease() {\n\
-        clearTimeout(this._floorRiseT);\n\
-        this._floorCaught = false;\n\
-        this.floorRise = false;\n\
-      },\n\
+      floorRise: false,\n\
 \n\
  \n\
 \n\
@@ -24991,188 +24854,14 @@ const registerFab = function() {\n\
         clearTimeout(this._dropGlideT);\n\
         this._dropGlideT = setTimeout(() => { this.dropGlide = false; }, 320);\n\
       },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      DROP_R: 104, DROP_HALF: 40, DROP_STEP: 56, DROP_CHORD: 96,\n\
-      get dropSpread() {\n\
-        const n = 2 + this.dropExtras.length;\n\
-        const step = Math.min(this.DROP_STEP, this.dropCentred ? 360 / n : 90 / (n - 1));\n\
-        return { step, r: Math.max(this.DROP_R, Math.ceil(this.DROP_CHORD / 2 / Math.sin(step * Math.PI / 360))) };\n\
-      },\n\
-\n\
- \n\
-      dropDir: { x: -1, y: -1 },\n\
-\n\
- \n\
-      dropExtras: [],\n\
       dropCard: null,\n\
+\n\
+ \n\
+ \n\
+      _linkAwait(win) {\n\
+        try { on(win, 'dragenter', (e) => { if (Array.from(e.dataTransfer?.types || []).includes('text/uri-list')) this._kitLoad('drop'); }, { capture: true }); } catch (e) {   }\n\
+      },\n\
       closeDropWheel() { this.linkOver = false; this.dropAim = ''; },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      _recv: null,\n\
-      receptionWire() {\n\
-        if (this._recv || this.hosted) return;\n\
-        if (window.__app) return;\n\
-        try { if (window.top !== window && window.parent.document) return; } catch (e) {   }\n\
-\n\
-\n\
-        const prev = window.__fabReception;\n\
-        if (prev && prev !== this) {\n\
-          if (prev.$root?.isConnected) return;\n\
-          try { prev.receptionUnwire(); } catch (e) {}\n\
-        }\n\
-        window.__fabReception = this;\n\
-        const ctl = new AbortController();\n\
-        this._recv = { ctl, on: false, quiet: false, stay: false, t: 0, docs: new WeakSet(), obs: [] };\n\
-        this._recvWindow(window, true);\n\
-        this._recvFrames(document);\n\
-      },\n\
-      receptionUnwire() {\n\
-        const r = this._recv;\n\
-        if (!r) return;\n\
-        clearTimeout(r.t);\n\
-        r.ctl.abort();\n\
-        r.obs.forEach(o => { try { o.disconnect(); } catch (e) {} });\n\
-        this._recv = null;\n\
-        if (window.__fabReception === this) window.__fabReception = null;\n\
-      },\n\
-      _recvLive() { return !!this._recv && !window.__app; },\n\
-      _recvIsLink(dt) { return Array.from(dt?.types || []).includes('text/uri-list'); },\n\
- \n\
-\n\
- \n\
-      _recvClaimed(e) {\n\
-        const t = e.target, types = Array.from(e.dataTransfer?.types || []);\n\
-        if (!t?.closest) return false;\n\
-        if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable) return !types.includes('Files');\n\
-        const zone = t.closest('[data-own-drop]');\n\
-        if (!zone) return false;\n\
-        const k = String(zone.getAttribute('data-own-drop') ?? '').trim().split(/\\s+/).filter(Boolean);\n\
-        return !k.length || (k.includes('files') && types.includes('Files'))\n\
-          || (k.includes('link') && types.includes('text/uri-list'))\n\
-          || (k.includes('text') && types.some(x => /^text\\//.test(x)));\n\
-      },\n\
- \n\
-\n\
-      _recvNote(quiet, stay) {\n\
-        const r = this._recv;\n\
-        if (!r) return;\n\
-        clearTimeout(r.t);\n\
-        r.t = setTimeout(() => this._recvEnd(), 700);\n\
-        if (!r.on) r.stay = !!stay;\n\
-        else if (!stay && r.stay) r.stay = false;\n\
-        if (r.on && r.quiet === !!quiet) return;\n\
-        r.on = true; r.quiet = !!quiet;\n\
-        window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true, quiet: !!quiet, stay: r.stay } }));\n\
-\n\
-        this._selfLoad('kits/link-route.js', () => !!window.LinkRoute);\n\
-      },\n\
-      _recvEnd() {\n\
-        const r = this._recv;\n\
-        if (!r) return;\n\
-        clearTimeout(r.t);\n\
-        if (!r.on) return;\n\
-        r.on = false; r.quiet = false; r.stay = false;\n\
-        window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));\n\
-      },\n\
-      _recvOnFab(t) { return !!t?.closest?.('[data-fab-wrap]') && this.$root.contains(t); },\n\
-\n\
- \n\
-      _recvWindow(w, own) {\n\
-        const on = { signal: this._recv.ctl.signal, capture: true };\n\
-        const seen = (e) => {\n\
-          if (!this._recvLive() || !this._recvIsLink(e.dataTransfer)) return;\n\
-          this._recvNote(this._recvClaimed(e), own && this._recvOnFab(e.target) && !this._recv.on);\n\
-        };\n\
-        w.addEventListener('dragenter', seen, on);\n\
-        w.addEventListener('dragover', seen, on);\n\
-        w.addEventListener('drop', (e) => {\n\
-          if (!this._recvLive()) return;\n\
-          const link = this._recvIsLink(e.dataTransfer);\n\
-          this._recvEnd();\n\
-          if (!own || !link || e.defaultPrevented) return;\n\
-          const how = this._recvChoice(e.target);\n\
-          if (!how) return;\n\
-          e.preventDefault();\n\
- \n\
-          if (e.target?.closest?.('[data-fab-bottom], [data-fab-floor-rise]')) this.floorCaught();\n\
-          e.stopPropagation();\n\
-          let uri = '', text = '';\n\
-          try { uri = (window.LinkRoute?.firstUri || ((l) => String(l || '').split(/\\r?\\n/).map(x => x.trim()).find(x => x && !x.startsWith('#')) || ''))(e.dataTransfer.getData('text/uri-list')); } catch (err) {}\n\
-          try { text = e.dataTransfer.getData('text/plain') || ''; } catch (err) {}\n\
-          this.takeLinkDrop({ uri, text: text || uri }, how);\n\
-        }, on);\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      _recvChoice(t) {\n\
-        if (!this._recvOnFab(t) && !(t?.closest?.('[data-fab-bottom], [data-fab-floor-rise]') && this.$root.contains(t))) return null;\n\
-        const how = t.closest('[data-fab-drop]')?.getAttribute('data-fab-drop') || '';\n\
-        return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\\w.-]{1,40}$/.test(how) ? how : null;\n\
-      },\n\
-\n\
-\n\
-      _recvFrames(doc) {\n\
-        const r = this._recv;\n\
-        if (!r) return;\n\
-        const wire = (f) => {\n\
-          try {\n\
-            const w = f.contentWindow, d = w?.document;\n\
-            if (!w || !d || r.docs.has(d)) return;\n\
-            r.docs.add(d);\n\
-            this._recvWindow(w, false);\n\
-            this._recvFrames(d);\n\
-          } catch (e) {   }\n\
-        };\n\
-        const scan = () => doc.querySelectorAll('iframe').forEach(f => {\n\
-          if (!f.__fabRecvLoad) { f.__fabRecvLoad = true; f.addEventListener('load', () => this._recv && wire(f), { signal: r.ctl.signal }); }\n\
-          wire(f);\n\
-        });\n\
-        try {\n\
-          scan();\n\
-          const View = doc.defaultView;\n\
-          if (!View?.MutationObserver) return;\n\
-          let t = 0;\n\
-          const o = new View.MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 150); });\n\
-          o.observe(doc.documentElement, { childList: true, subtree: true });\n\
-          r.obs.push(o);\n\
-        } catch (e) {}\n\
-      },\n\
 \n\
       open: false,\n\
 \n\
@@ -25222,29 +24911,7 @@ const registerFab = function() {\n\
       hasToken: true,\n\
 \n\
  \n\
-\n\
- \n\
- \n\
-\n\
-      newer: null,\n\
-\n\
-\n\
- \n\
-      pin: null, line: null,\n\
-\n\
- \n\
       subjectBranch: '',\n\
-      _newerKey: '', _newerBusy: '', _newerAt: 0,\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      newerCheckedAt: 0, newerNow: 0, NEWER_EVERY: 120000,\n\
  \n\
  \n\
 \n\
@@ -25455,9 +25122,10 @@ const registerFab = function() {\n\
  \n\
 \n\
         whenIdle(() => { if (!gone && this.footerOn) this.$nextTick(() => this._primeClasses()); });\n\
-        if (this.bottom) this._liftDocks(true);\n\
         on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
-        on(window, 'look:start', () => { if (this.bottom || this.footerOn) this._liftDocks(true); });\n\
+ \n\
+\n\
+        on(window, 'look:start', () => { if (this._kitJoin('dock')) this._liftDocks(true); else this._kitLoad('dock'); });\n\
         on(window, 'wt:bridge-registration', () => this._syncBridgeUrl());\n\
         const bridge = new MutationObserver(() => this._syncBridgeUrl());\n\
         bridge.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-registered-url'] });\n\
@@ -25482,7 +25150,7 @@ const registerFab = function() {\n\
  \n\
         if (window.gh?.load) this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
         on(document, 'web-tools:hard-refresh', () => this.hardRefresh());\n\
-        on(window, 'mark-pad', (e) => this.padUp(!!(e.detail && e.detail.shown)));\n\
+        on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.kitIn.tuck) this.padUp(up); });\n\
  \n\
 \n\
 \n\
@@ -25504,9 +25172,8 @@ const registerFab = function() {\n\
           if (centred !== this.dropCentred) this._glideDrop();\n\
         });\n\
         on(window, 'message', (e) => this._dropButtonsHeard(e));\n\
- \n\
-\n\
-        setTimeout(() => this.receptionWire(), 0);\n\
+        this._linkAwait(window);\n\
+        document.querySelectorAll('iframe').forEach(f => this._linkAwait(f.contentWindow));\n\
 \n\
         setTimeout(() => {\n\
           this.watchDecks();\n\
@@ -25584,7 +25251,7 @@ const registerFab = function() {\n\
         if (this.footerOn) this._footerRoom();\n\
         window.mountTemplate(this, this.template, () => {\n\
           if (!this.footerOn) return;\n\
-          this.$nextTick(() => { this._footerPad(); this.panelClock(true); this._liftDocks(true); });\n\
+          this.$nextTick(() => { this._footerPad(); this.panelClock(true); });\n\
         });\n\
  \n\
  \n\
@@ -25625,6 +25292,7 @@ const registerFab = function() {\n\
           if (!f || f.tagName !== 'IFRAME') return;\n\
           try {\n\
             const w = f.contentWindow;\n\
+            this._linkAwait(w);\n\
             if (w && !w.__fabLayerWatch) { w.__fabLayerWatch = true; w.addEventListener('toss-subject', () => this.refreshLayers()); }\n\
           } catch (err) {   }\n\
           this.refreshLayers();\n\
@@ -25637,16 +25305,11 @@ const registerFab = function() {\n\
         this.adoptSubject();\n\
         this.refreshLayers();\n\
         this._probeFromAddress();\n\
- \n\
-\n\
-\n\
-        this.checkNewer();\n\
-        this.checkLine();\n\
+        this._offMain();\n\
  \n\
  \n\
         this.readPageWalks();\n\
         setTimeout(() => this.readPageWalks(), 1500);\n\
-        on(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') this.checkNewer(true); });\n\
 \n\
  \n\
 \n\
@@ -25684,12 +25347,10 @@ const registerFab = function() {\n\
         if (this.footerOn) this._footerPad(false);\n\
         this._kitsTell('left');\n\
         gone = true;\n\
-        cancelAnimationFrame(this._floorLiftRaf);\n\
         off.abort();\n\
         this._offConsole?.();\n\
         clearTimeout(this._pageIdentT);\n\
         this.$root?.removeAttribute('data-web-tools-fab');\n\
-        this.receptionUnwire();\n\
       },\n\
 \n\
  \n\
@@ -25872,11 +25533,15 @@ const registerFab = function() {\n\
           this.defaultBranch = 'main';\n\
         }\n\
         if (refChanged || pathChanged) setTimeout(() => this.readPageWalks(), 300);\n\
-        if (refChanged) { this.checkNewer(); this.checkLine(); }\n\
+        if (refChanged) this._offMain();\n\
 \n\
  \n\
         this._kitsTell('subjectChanged', { repo: this.repo !== was.repo, ref: refChanged, path: pathChanged });\n\
       },\n\
+\n\
+ \n\
+ \n\
+      _offMain() { if (this.offRef && this.hasToken) this._kitLoad('newer'); },\n\
 \n\
       infer() {\n\
         const ds = this.$root.dataset || {};\n\
@@ -26435,6 +26100,7 @@ const registerFab = function() {\n\
         const aim = low && nx >= L.x[1];\n\
         const pad = low && nx <= L.x[0];\n\
         if ((aim && !this.tuckAim) || (pad && !this.padAim)) { try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {} }\n\
+        if (aim) this._kitLoad('tuck');\n\
         this.tuckAim = aim;\n\
         this.padAim = pad;\n\
       },\n\
@@ -26660,17 +26326,10 @@ const registerFab = function() {\n\
         return win.Look?.linkTo ? win.Look : null;\n\
       },\n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
       tucked: false,\n\
-      tuckKept: false,\n\
       hidden: false,\n\
       deckOpen: false,\n\
 \n\
@@ -26678,118 +26337,38 @@ const registerFab = function() {\n\
 \n\
 \n\
       get tuckNow() { return !this.docked && (this.hidden || (this.tucked && !this.open)); },\n\
-      padUp(up) {\n\
-        if (!up) this.tuckKept = false;\n\
-        this.setTucked(this.hidden || (up && !this.tuckKept));\n\
-      },\n\
-      hide() { const was = this.tuckNow; this.hidden = true; this.tuckKept = false; this.setTucked(true, was); },\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      setTucked(on, was = this.tuckNow) {\n\
-        this.tucked = on;\n\
-        this._travel(was, this.tuckNow);\n\
-        const floor = Math.max(this.deckOpen ? this.deckFloor() : 0, 26);\n\
-        for (const doc of this.tuckDocs()) {\n\
-          try {\n\
-            if (on) doc.documentElement.style.setProperty('--mark-pad-bottom', `${floor + 8}px`);\n\
-            else doc.documentElement.style.removeProperty('--mark-pad-bottom');\n\
-          } catch (err) {   }\n\
-        }\n\
-      },\n\
-\n\
- \n\
-\n\
-      deckFloor() {\n\
-        for (const doc of this.tuckDocs()) {\n\
-          try {\n\
-            const panel = doc.querySelector('.sd-overlay')?.firstElementChild;\n\
-            const foot = panel && [...panel.children].find(e => doc.defaultView.getComputedStyle(e).gridRowStart === '4');\n\
-            const r = foot && foot.getClientRects().length ? foot.getBoundingClientRect() : null;\n\
-            if (r && r.height) return Math.max(0, Math.round(doc.defaultView.innerHeight - r.top));\n\
-          } catch (err) {   }\n\
-        }\n\
-        return 0;\n\
-      },\n\
       tuckDocs() {\n\
         const out = [];\n\
         for (const doc of new Set([document, window.__tossFrame?.contentDocument])) { try { if (doc && doc.documentElement) out.push(doc); } catch (err) {   } }\n\
         return out;\n\
       },\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
+      watchDecks() {\n\
+        const signs = ['data-deck-open', 'data-peek-open', 'data-look-open'], read = () => this._makeWay();\n\
+        for (const doc of this.tuckDocs()) new MutationObserver(read).observe(doc.documentElement, { attributes: true, attributeFilter: signs });\n\
+ \n\
+ \n\
+        on(window, 'look:slot', read);\n\
+        if (this.tuckDocs().some(d => signs.some(a => d.documentElement.hasAttribute(a)))) read();\n\
+      },\n\
 \n\
- \n\
- \n\
       peekLift: 0,\n\
       get yShown() {\n\
         const lift = this.peekLift;\n\
         return lift ? Math.min(this.y, this.HOME - lift) : this.y;\n\
       },\n\
-      watchDecks() {\n\
-        const read = () => {\n\
-          const open = this.tuckDocs().some(d => d.documentElement.hasAttribute('data-deck-open'));\n\
-          if (open !== this.deckOpen) { this.deckOpen = open; if (this.tucked) requestAnimationFrame(() => this.setTucked(true)); }\n\
-          let lift = 0;\n\
-          for (const doc of this.tuckDocs()) {\n\
-            try {\n\
-              if (doc.documentElement.getAttribute('data-peek-open') !== 'bottom') continue;\n\
-              const r = doc.querySelector('[data-peek-panel]')?.getBoundingClientRect();\n\
-              if (r && r.height) { lift = Math.round(r.height) + 12; break; }\n\
-            } catch (err) {   }\n\
-          }\n\
- \n\
-\n\
-          if (!lift && open) { const foot = this.deckFloor(); if (foot) lift = Math.max(0, foot - this.launchLift) + 12; }\n\
-          this.peekLift = lift;\n\
-          const look = this.tuckDocs().find(d => { try { return d.documentElement.hasAttribute('data-look-open'); } catch (err) { return false; } }) || null;\n\
-          if (look !== this._lookDoc) this._lookWatch(look);\n\
-        };\n\
-        for (const doc of this.tuckDocs()) {\n\
-          try { new MutationObserver(read).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-deck-open', 'data-peek-open', 'data-look-open'] }); } catch (err) {   }\n\
-        }\n\
- \n\
- \n\
-        on(window, 'look:slot', read);\n\
-        read();\n\
-      },\n\
-      untuck() { const was = this.tuckNow; this.hidden = false; this.tuckKept = true; this.setTucked(false, was); },\n\
-\n\
-\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
       stow: '',\n\
       STOWED: 'translate(39px, calc(var(--fab-bottom, 24px) + 15px)) scale(0.46)',\n\
-      _stowN: 0,\n\
 \n\
       _still() { try { return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } },\n\
-      _travel(was, now) {\n\
-        if (was === now) return;\n\
-        const n = ++this._stowN;\n\
-        if (this._still() || typeof requestAnimationFrame !== 'function') { this.stow = ''; return; }\n\
-        const end = (ms) => setTimeout(() => { if (n === this._stowN) this.stow = ''; }, ms);\n\
-        if (now) { this.stow = 'out'; end(200); return; }\n\
-        this.stow = 'at';\n\
-        requestAnimationFrame(() => requestAnimationFrame(() => {\n\
-          if (n !== this._stowN) return;\n\
-          this.stow = 'back';\n\
-          end(300);\n\
-        }));\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -26889,82 +26468,6 @@ const registerFab = function() {\n\
         span.setAttribute('data-fab-class-primer', '');\n\
         span.className = [...tokens].join(' ');\n\
         this.$root.appendChild(span);\n\
-      },\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      _floorLifted: null,\n\
-      _floorLiftRaf: 0,\n\
-      _liftDocks(open) {\n\
-        cancelAnimationFrame(this._floorLiftRaf);\n\
-        if (!this._floorLifted) this._floorLifted = new Map();\n\
-        const panel = this.$root.querySelector('[data-fab-bottom]');\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-        let tail = 20, found = null, foundAt = 0;\n\
-        const search = () => {\n\
-          const docs = [];\n\
-          const own = document.querySelector('[data-look=\"dock\"]');\n\
-          if (own) docs.push([document, own, null]);\n\
-          for (const f of document.querySelectorAll('iframe')) {\n\
-            try { const dock = f.contentDocument?.querySelector('[data-look=\"dock\"]'); if (dock) docs.push([f.contentDocument, dock, f]); } catch (err) {   }\n\
-          }\n\
-          return docs;\n\
-        };\n\
-        const tick = (now) => {\n\
-          const seen = new Set();\n\
-          if (!found || now - foundAt > 5000 || found.some(([doc, dock, f]) => !dock.isConnected || (f && f.contentDocument !== doc))) { found = search(); foundAt = now; }\n\
-          const docs = found;\n\
-          if (!docs.length && !this._floorLifted.size) return;\n\
-          const top = docs.length && (this.bottom || this.footerOn) && panel ? panel.getBoundingClientRect().top : Infinity;\n\
-          for (const [doc, dock, frame] of docs) {\n\
-            try {\n\
-              const oy = frame ? frame.getBoundingClientRect().top : 0;\n\
-              const h = doc.defaultView.innerHeight;\n\
-              const lift = Math.round(oy + h - top) + 8;\n\
-              const cap = h - dock.getBoundingClientRect().height - 12;\n\
-              const px = lift > 20 ? Math.max(0, Math.min(lift, cap)) : 0;\n\
-              const v = px > 12 ? px + 'px' : '';\n\
-              seen.add(doc);\n\
-              if (this._floorLifted.get(doc) === v) continue;\n\
-              if (v) doc.documentElement.style.setProperty('--look-dock-floor', v);\n\
-              else doc.documentElement.style.removeProperty('--look-dock-floor');\n\
-              this._floorLifted.set(doc, v);\n\
-            } catch (err) {   }\n\
-          }\n\
-          for (const [doc, v] of this._floorLifted) {\n\
-            if (seen.has(doc)) continue;\n\
-            try { if (v) doc.documentElement.style.removeProperty('--look-dock-floor'); } catch (err) {}\n\
-            this._floorLifted.delete(doc);\n\
-          }\n\
-          if (open ? seen.size > 0 : --tail > 0) this._floorLiftRaf = requestAnimationFrame(tick);\n\
-        };\n\
-        this._floorLiftRaf = requestAnimationFrame(tick);\n\
       },\n\
       _wrapRect() {\n\
         try { return this.$root.querySelector('[data-fab-wrap]').getBoundingClientRect(); } catch (err) { return null; }\n\
@@ -27276,13 +26779,6 @@ const registerFab = function() {\n\
       get viewingRef() { return this.previewRef || this.defaultBranch || 'main'; },\n\
 \n\
 \n\
- \n\
-\n\
-\n\
-      _scanRead(key, make) { return window.GH.once(scans, key, make, { ttl: 60000 }); },\n\
-      _scanForget() { scans.clear(); },\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -27468,86 +26964,6 @@ const registerFab = function() {\n\
         return out;\n\
       },\n\
 \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      _typeLayers(out, top) {\n\
-        let search = '', topHash = '';\n\
-        try { search = String(top.location.search || ''); topHash = String(top.location.hash || ''); } catch (e) {}\n\
-        let q; try { q = new URLSearchParams(search); } catch (e) { q = new URLSearchParams(''); }\n\
-        let shell = null; try { shell = top.__app || null; } catch (e) {}\n\
-        out.forEach((L, i) => {\n\
-          L.type = ''; L.typeLabel = '';\n\
-          if (L.sealed || L.role === 'renderer') return;\n\
-          const path = L.path || '';\n\
-          const hash = i === 0 ? topHash : (L.hash || '');\n\
-          if (/(^|\\/)branch\\.html$/.test(path)) {\n\
-            L.type = 'branch'; L.typeLabel = this._briefLabel(hash, 'branch'); return;\n\
-          }\n\
-          if (/(^|\\/)session\\.html$/.test(path)) {\n\
-            L.type = 'session'; L.typeLabel = this._briefLabel(hash, 'session'); return;\n\
-          }\n\
-          const isShell = i === 0 && (!!shell || /(^|\\/)app\\/index\\.html$/.test(path));\n\
-          if (isShell) {\n\
- \n\
- \n\
-            if (q.has('app') || q.get('view') === 'app') return;\n\
-            const view = q.get('view') || (q.has('repo') ? 'landing' : '');\n\
-            const stop = this._viewStop(shell, view);\n\
-            if (view === 'project' || q.has('project')) {\n\
-              const proj = (q.get('project') || '').split('/').filter(Boolean).pop() || '';\n\
-              L.type = 'project';\n\
-              L.typeLabel = [q.get('repo') || L.repo, proj].filter(Boolean).join(' / ') + (stop ? ' › ' + stop : '');\n\
-              return;\n\
-            }\n\
-            const repoScoped = view === 'public'\n\
-              || (q.has('repo') && (shell ? !shell.estateCtx : REPO_VIEWS.includes(view)));\n\
-            if (repoScoped) {\n\
-              L.type = 'repo';\n\
-              L.typeLabel = (q.get('repo') || L.repo || '') + (stop && stop !== 'Overview' ? ' › ' + stop : '');\n\
-              return;\n\
-            }\n\
-            L.type = 'estate'; L.typeLabel = stop; return;\n\
-          }\n\
-\n\
-\n\
-          const ext = (path.split('.').pop() || '').toLowerCase();\n\
-          if (L.route === 'chat-results') L.type = 'fileset';\n\
-          else if (ext === 'html') L.type = 'page';\n\
-          else if (ext === 'json' || ext === 'csv' || ext === 'tsv') L.type = 'data';\n\
-          else L.type = 'file';\n\
-        });\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-      _briefLabel(hash, kind) {\n\
-        let h; try { h = new URLSearchParams(String(hash || '').replace(/^#/, '')); } catch (e) { return ''; }\n\
-        if (kind === 'branch') {\n\
-          if (h.get('pr')) return 'PR #' + h.get('pr');\n\
-          const gh = h.get('gh') || '';\n\
-          return gh.includes('@') ? gh.slice(gh.indexOf('@') + 1) : '';\n\
-        }\n\
-        if (h.get('id')) return h.get('id');\n\
-        const gh = h.get('gh') || '';\n\
-        return gh.split(':').pop().split('/').pop() || '';\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-      _viewStop(shell, view) {\n\
-        if (!view) return '';\n\
-        const pretty = k => k === 'landing' ? 'Overview' : k.charAt(0).toUpperCase() + k.slice(1);\n\
-        let nav = null;\n\
-        try { nav = (shell?.estateNav || []).find(n => n.view === view || (n.views || []).includes(view)) || null; } catch (e) {}\n\
-        if (!nav) return pretty(view);\n\
-        return nav.view === view ? nav.label : nav.label + ' › ' + pretty(view);\n\
-      },\n\
-\n\
  \n\
 \n\
 \n\
@@ -27593,99 +27009,6 @@ const registerFab = function() {\n\
         this.viaToss = i > 0;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      async checkNewer(fresh) {\n\
-        const repo = this.repo || this._pageRepo(), sha = this.previewRef || '';\n\
-        const key = repo + '@' + this.subjectBranch + '@' + sha;\n\
-        if (key !== this._newerKey) { this.newer = null; this.pin = null; this._newerKey = key; this._newerAt = 0; this.newerCheckedAt = 0; }\n\
-        if (!repo || this.subjectLocal || !/^[0-9a-f]{7,40}$/.test(sha) || !this.hasToken || !window.GH) return;\n\
-        if (this._newerBusy === key || (fresh && Date.now() - this._newerAt < 30000)) return;\n\
-        this._newerBusy = key;\n\
-        try {\n\
-          await window.GH.job('Launcher: newer versions', fresh ? 'timer' : 'arrival', async () => {\n\
-            const gh = new window.GH({ repo, token: this._savedToken() });\n\
-            const opts = Object.assign({ quiet: true }, fresh ? window.GH.FRESH : {});\n\
-            let branch = this.subjectBranch || this._pageBranch();\n\
-            if (!branch) {\n\
-              const prs = await gh.req('commits/' + sha + '/pulls', opts);\n\
-              const open = (Array.isArray(prs) ? prs : []).find(p =>\n\
-                p && p.state === 'open' && p.head && p.head.repo && p.head.repo.full_name === repo);\n\
-              branch = open ? open.head.ref : '';\n\
-            }\n\
-            if (!branch || this._newerKey !== key) return;\n\
-            const c = await gh.req('compare/' + sha + '...' + window.RepoAddress.github.enc(branch), opts);\n\
-            if (this._newerKey !== key) return;\n\
-            const ahead = (c && c.ahead_by) || 0, commits = (c && c.commits) || [];\n\
-            this.pin = { branch, newer: ahead, gone: ((c && c.behind_by) || 0) > 0 };\n\
-            this.newerCheckedAt = this.newerNow = Date.now();\n\
-            this.checkLine();\n\
- \n\
- \n\
-\n\
-            const tip = ahead && commits.length === ahead ? commits[ahead - 1].sha.slice(0, 12) : '';\n\
-            this.newer = ahead ? { branch, ahead, sha: tip, target: tip ? branch + '@' + tip : branch } : null;\n\
-          });\n\
-        } catch (e) {\n\
- \n\
-          window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Newer versions of ' + repo + ' are not counted' });\n\
-        } finally {\n\
-          if (this._newerBusy === key) this._newerBusy = '';\n\
-          this._newerAt = Date.now();\n\
-        }\n\
-      },\n\
-      _newerTickRun() {\n\
-        if (!this.newerCheckedAt) return;\n\
-        this.newerNow = Date.now();\n\
-        if (document.visibilityState === 'visible' && this.refPinned\n\
-            && this.newerNow - this.newerCheckedAt >= this.NEWER_EVERY) this.checkNewer(true);\n\
-      },\n\
-      get newerChecked() {\n\
-        if (!this.newerCheckedAt) return '';\n\
-        const s = Math.max(0, Math.floor((this.newerNow - this.newerCheckedAt) / 1000));\n\
-        return 'checked ' + (s < 10 ? 'just now' : s < 60 ? Math.floor(s / 5) * 5 + 's ago' : Math.floor(s / 60) + 'm ago');\n\
-      },\n\
- \n\
-      get newerCount() {\n\
-        const n = (this.newer && this.newer.ahead) || 0;\n\
-        return window.plural(n, 'newer version');\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      get refPinned() { return /^[0-9a-f]{7,40}$/i.test(this.viewingRef || ''); },\n\
-      get refLine() {\n\
-        return this.refPinned ? (this.subjectBranch || (this.pin && this.pin.branch) || this._pageBranch() || '') : this.viewingRef;\n\
-      },\n\
-\n\
-\n\
-      _pageBranch() {\n\
-        try { return (!this.viaToss && (window.__refBranch || (this._topAddress() || {}).branch)) || ''; } catch { return ''; }\n\
-      },\n\
- \n\
-\n\
-      _pageRepo() {\n\
-        try { return (!this.viaToss && (window.__refRepo || (this._topAddress() || {}).repo)) || ''; } catch { return ''; }\n\
-      },\n\
-\n\
  \n\
  \n\
 \n\
@@ -27712,36 +27035,6 @@ const registerFab = function() {\n\
                    path: qi < 0 ? a.path : a.path.slice(0, qi), pageQuery: qi < 0 ? '' : a.path.slice(qi + 1),\n\
                    at, end: at + m[2].length };\n\
         } catch (e) { return null; }\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      _topUrlAt(ref) {\n\
-        const t = this._topAddress();\n\
-        if (!t || !ref) return '';\n\
-        const R = window.RepoAddress, p = R.splitPin(ref);\n\
-        const v = R.fmt({ repo: t.repo, ref: p.ref, branch: p.branch, path: t.path }) + (t.pageQuery ? '?' + t.pageQuery : '');\n\
-        const enc = (x) => encodeURIComponent(x).replace(/%2F/g, '/').replace(/%40/g, '@').replace(/%3A/g, ':');\n\
-        const q = String(location.search);\n\
-        return location.origin + location.pathname + q.slice(0, t.at) + enc(v) + q.slice(t.end) + location.hash;\n\
-      },\n\
- \n\
-\n\
-\n\
-      async checkLine() {\n\
-        const repo = this.repo || this._pageRepo(), ref = this.refLine || '', base = this.defaultBranch || 'main';\n\
-        const key = repo + '@' + ref;\n\
-        if (key !== this._lineKey) { this.line = null; this._lineKey = key; }\n\
-        if (!repo || !ref || this.subjectLocal || ref === base || !this.hasToken || !window.GH) return;\n\
-        if (this._lineBusy === key || this.line) return;\n\
-        this._lineBusy = key;\n\
-        try {\n\
-          const gh = new window.GH({ repo, token: this._savedToken() }), { enc } = window.RepoAddress.github;\n\
-          const c = await window.GH.job('Launcher: where the branch stands', 'arrival', () => gh.req('compare/' + enc(base) + '...' + enc(ref), { quiet: true }));\n\
-          if (this._lineKey === key) this.line = { ahead: (c && c.ahead_by) || 0, behind: (c && c.behind_by) || 0 };\n\
-        } catch (e) { window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'How far ' + ref + ' has moved from ' + base + ' is not shown' }); }\n\
-        finally { if (this._lineBusy === key) this._lineBusy = ''; }\n\
       },\n\
 \n\
 \n\
@@ -27837,33 +27130,6 @@ const registerFab = function() {\n\
 \n\
       get takePath() { return (this.subjectVia && this.subjectVia.path) || this.path; },\n\
       get takeRef() { return (this.subjectVia ? this.subjectVia.ref : this.ref) || 'main'; },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      get probeOn() {\n\
-        try { const w = this._subjectWin(); return !!(w && w.Probe && w.Probe.on); }\n\
-        catch (e) { return false; }\n\
-      },\n\
 \n\
 \n\
  \n\
@@ -115344,6 +114610,7 @@ window.FabData = {\n\
   "lib/kits/fab-dock.js": "\n\
  \n\
 \n\
+ \n\
 \n\
  \n\
 \n\
@@ -115360,8 +114627,85 @@ window.FabDock = {\n\
              class=\"fixed pointer-events-none border-[1.5px] z-[2147483050]\"\n\
              :class=\"ghostGo ? 'transition-[left,top,width,height,border-radius,background-color] duration-300 ease-in-out' : ''\"\n\
              :style=\"ghostStyle\"></div>` }),\n\
+  joined() { this._liftDocks(!!this.bottom || this.footerOn); },\n\
+  left() { cancelAnimationFrame(this._floorLiftRaf); },\n\
   members() {\n\
     return {\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      _floorLifted: null,\n\
+      _floorLiftRaf: 0,\n\
+      _liftDocks(open) {\n\
+        cancelAnimationFrame(this._floorLiftRaf);\n\
+        if (!this._floorLifted) this._floorLifted = new Map();\n\
+        const panel = this.$root.querySelector('[data-fab-bottom]');\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+        let tail = 20, found = null, foundAt = 0;\n\
+        const search = () => {\n\
+          const docs = [];\n\
+          const own = document.querySelector('[data-look=\"dock\"]');\n\
+          if (own) docs.push([document, own, null]);\n\
+          for (const f of document.querySelectorAll('iframe')) {\n\
+            try { const dock = f.contentDocument?.querySelector('[data-look=\"dock\"]'); if (dock) docs.push([f.contentDocument, dock, f]); } catch (err) {   }\n\
+          }\n\
+          return docs;\n\
+        };\n\
+        const tick = (now) => {\n\
+          const seen = new Set();\n\
+          if (!found || now - foundAt > 5000 || found.some(([doc, dock, f]) => !dock.isConnected || (f && f.contentDocument !== doc))) { found = search(); foundAt = now; }\n\
+          const docs = found;\n\
+          if (!docs.length && !this._floorLifted.size) return;\n\
+          const top = docs.length && (this.bottom || this.footerOn) && panel ? panel.getBoundingClientRect().top : Infinity;\n\
+          for (const [doc, dock, frame] of docs) {\n\
+            try {\n\
+              const oy = frame ? frame.getBoundingClientRect().top : 0;\n\
+              const h = doc.defaultView.innerHeight;\n\
+              const lift = Math.round(oy + h - top) + 8;\n\
+              const cap = h - dock.getBoundingClientRect().height - 12;\n\
+              const px = lift > 20 ? Math.max(0, Math.min(lift, cap)) : 0;\n\
+              const v = px > 12 ? px + 'px' : '';\n\
+              seen.add(doc);\n\
+              if (this._floorLifted.get(doc) === v) continue;\n\
+              if (v) doc.documentElement.style.setProperty('--look-dock-floor', v);\n\
+              else doc.documentElement.style.removeProperty('--look-dock-floor');\n\
+              this._floorLifted.set(doc, v);\n\
+            } catch (err) {   }\n\
+          }\n\
+          for (const [doc, v] of this._floorLifted) {\n\
+            if (seen.has(doc)) continue;\n\
+            try { if (v) doc.documentElement.style.removeProperty('--look-dock-floor'); } catch (err) {}\n\
+            this._floorLifted.delete(doc);\n\
+          }\n\
+          if (open ? seen.size > 0 : --tail > 0) this._floorLiftRaf = requestAnimationFrame(tick);\n\
+        };\n\
+        this._floorLiftRaf = requestAnimationFrame(tick);\n\
+      },\n\
 \n\
 \n\
  \n\
@@ -115785,8 +115129,93 @@ window.FabDrawer = {\n\
             <div x-init=\"_crumbD('d:end')\" class=\"hidden\"></div>\n\
             </div>` };\n\
   },\n\
+  joined() { this._typeLayers(this.layers, window); },\n\
   members() {\n\
+ \n\
+\n\
+ \n\
+ \n\
+    const REPO_VIEWS = ['landing', 'pages', 'atlas', 'config', 'files', 'project'];\n\
     return {\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      _typeLayers(out, top) {\n\
+        let search = '', topHash = '';\n\
+        try { search = String(top.location.search || ''); topHash = String(top.location.hash || ''); } catch (e) {}\n\
+        let q; try { q = new URLSearchParams(search); } catch (e) { q = new URLSearchParams(''); }\n\
+        let shell = null; try { shell = top.__app || null; } catch (e) {}\n\
+        out.forEach((L, i) => {\n\
+          L.type = ''; L.typeLabel = '';\n\
+          if (L.sealed || L.role === 'renderer') return;\n\
+          const path = L.path || '';\n\
+          const hash = i === 0 ? topHash : (L.hash || '');\n\
+          if (/(^|\\/)branch\\.html$/.test(path)) {\n\
+            L.type = 'branch'; L.typeLabel = this._briefLabel(hash, 'branch'); return;\n\
+          }\n\
+          if (/(^|\\/)session\\.html$/.test(path)) {\n\
+            L.type = 'session'; L.typeLabel = this._briefLabel(hash, 'session'); return;\n\
+          }\n\
+          const isShell = i === 0 && (!!shell || /(^|\\/)app\\/index\\.html$/.test(path));\n\
+          if (isShell) {\n\
+ \n\
+ \n\
+            if (q.has('app') || q.get('view') === 'app') return;\n\
+            const view = q.get('view') || (q.has('repo') ? 'landing' : '');\n\
+            const stop = this._viewStop(shell, view);\n\
+            if (view === 'project' || q.has('project')) {\n\
+              const proj = (q.get('project') || '').split('/').filter(Boolean).pop() || '';\n\
+              L.type = 'project';\n\
+              L.typeLabel = [q.get('repo') || L.repo, proj].filter(Boolean).join(' / ') + (stop ? ' › ' + stop : '');\n\
+              return;\n\
+            }\n\
+            const repoScoped = view === 'public'\n\
+              || (q.has('repo') && (shell ? !shell.estateCtx : REPO_VIEWS.includes(view)));\n\
+            if (repoScoped) {\n\
+              L.type = 'repo';\n\
+              L.typeLabel = (q.get('repo') || L.repo || '') + (stop && stop !== 'Overview' ? ' › ' + stop : '');\n\
+              return;\n\
+            }\n\
+            L.type = 'estate'; L.typeLabel = stop; return;\n\
+          }\n\
+\n\
+\n\
+          const ext = (path.split('.').pop() || '').toLowerCase();\n\
+          if (L.route === 'chat-results') L.type = 'fileset';\n\
+          else if (ext === 'html') L.type = 'page';\n\
+          else if (ext === 'json' || ext === 'csv' || ext === 'tsv') L.type = 'data';\n\
+          else L.type = 'file';\n\
+        });\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      _briefLabel(hash, kind) {\n\
+        let h; try { h = new URLSearchParams(String(hash || '').replace(/^#/, '')); } catch (e) { return ''; }\n\
+        if (kind === 'branch') {\n\
+          if (h.get('pr')) return 'PR #' + h.get('pr');\n\
+          const gh = h.get('gh') || '';\n\
+          return gh.includes('@') ? gh.slice(gh.indexOf('@') + 1) : '';\n\
+        }\n\
+        if (h.get('id')) return h.get('id');\n\
+        const gh = h.get('gh') || '';\n\
+        return gh.split(':').pop().split('/').pop() || '';\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+      _viewStop(shell, view) {\n\
+        if (!view) return '';\n\
+        const pretty = k => k === 'landing' ? 'Overview' : k.charAt(0).toUpperCase() + k.slice(1);\n\
+        let nav = null;\n\
+        try { nav = (shell?.estateNav || []).find(n => n.view === view || (n.views || []).includes(view)) || null; } catch (e) {}\n\
+        if (!nav) return pretty(view);\n\
+        return nav.view === view ? nav.label : nav.label + ' › ' + pretty(view);\n\
+      },\n\
       dockMark(key) {\n\
         if (key === 'bridge') {\n\
           return '<svg viewBox=\"0 0 24 24\" fill=\"#0f766e\" class=\"size-5 shrink-0 block\" aria-hidden=\"true\"><path d=\"M5 3.5 H19 A2.5 2.5 0 0 1 21.5 6 V19.5 A1 1 0 0 1 20.5 20.5 H17 V13.5 A5 5 0 0 0 7 13.5 V20.5 H3.5 A1 1 0 0 1 2.5 19.5 V6 A2.5 2.5 0 0 1 5 3.5 Z\"/></svg>';\n\
@@ -115935,6 +115364,8 @@ window.FabDrawer = {\n\
   "lib/kits/fab-drop.js": " \n\
  \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -116005,11 +115436,124 @@ window.FabDrop = {\n\
                 <span x-text=\"g.label\" data-fab-drop-label class=\"pointer-events-none max-w-15 truncate text-xs font-medium leading-tight\"></span>\n\
               </div>\n\
             </template>\n\
+          </div>`, rise: `\n\
+\n\
+\n\
+\n\
+\n\
+        <div data-fab-drag-wash aria-hidden=\"true\" :data-state=\"linkDrop ? 'on' : null\"\n\
+             class=\"fixed inset-0 z-[2147482800] pointer-events-none bg-base-100/40 transition-opacity duration-150 motion-reduce:transition-none\"\n\
+             :class=\"linkDrop ? 'opacity-100' : 'opacity-0'\"></div>\n\
+        <div x-show=\"linkDrop &amp;&amp; !bottom &amp;&amp; !floorRise &amp;&amp; !footerOn\" x-cloak data-fab-floor-rise\n\
+             :data-fab-drop=\"linkDrop ? 'stage' : null\" aria-hidden=\"true\"\n\
+             @dragenter=\"if (linkDrop) { $event.preventDefault(); riseFloor() }\"\n\
+             @dragover=\"if (linkDrop) { $event.preventDefault(); riseFloor() }\"\n\
+             @drop=\"floorCaught()\"\n\
+             class=\"pointer-events-auto absolute inset-x-0 bottom-0 h-6.5 pointer-coarse:h-7.5\"></div>`, face: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-show=\"linkDrop &amp;&amp; (bottom || floorRise)\" x-cloak data-fab-floor-face :data-state=\"floorOver ? 'over' : 'lit'\"\n\
+               class=\"pointer-events-none absolute inset-x-0 z-20 border-4 flex items-center justify-center p-3 bottom-[calc(1.25rem+1px+env(safe-area-inset-bottom))] pointer-coarse:bottom-[calc(1.5rem+1px+env(safe-area-inset-bottom))]\"\n\
+               :class=\"(!bottom &amp;&amp; footerOn ? 'top-6.5 pointer-coarse:top-7.5 ' : 'top-5.5 pointer-coarse:top-6.5 ')\n\
+                       + (floorOver ? 'border-solid border-info bg-info/20' : 'border-dashed border-info bg-info/5')\">\n\
+            <div x-show=\"!linkQuiet\" class=\"flex items-center gap-2 rounded-2xl border-2 border-info px-4 py-3 text-sm font-medium shadow-lg\"\n\
+                 :class=\"floorOver ? 'bg-info text-info-content scale-105 shadow-[0_0_24px_var(--color-info)]' : 'bg-base-100 text-base-content'\">\n\
+              <i class=\"ph ph-tray-arrow-down text-2xl\" :class=\"floorOver ? '' : 'text-info'\"></i>\n\
+              <span>Stage</span>\n\
+            </div>\n\
           </div>` }),\n\
+  joined() {\n\
+ \n\
+\n\
+    setTimeout(() => this.receptionWire());\n\
+  },\n\
+  left() { this.receptionUnwire(); },\n\
   members() {\n\
     const { DROP_BUTTONS_ASK, DROP_BUTTONS, DROP_BUTTON, cleanDropButtons, dropButtonsIn } = window.FabDropButtons;\n\
     const radialOffset = window.FabRing.radialOffset;\n\
     return {\n\
+      _floorRiseT: 0,\n\
+      _floorCaught: false,\n\
+      riseFloor() {\n\
+        clearTimeout(this._floorRiseT);\n\
+        if (!this.linkDrop || this.bottom || this.floorRise) return;\n\
+        this._bottomRead();\n\
+        this._kitLoad('floor');\n\
+        this.floorRise = true;\n\
+      },\n\
+\n\
+\n\
+\n\
+      floorSink(ms = 400) {\n\
+        clearTimeout(this._floorRiseT);\n\
+        if (!this.floorRise || this._floorCaught) return;\n\
+        this._floorRiseT = setTimeout(() => { if (!this.floorOver || !this.linkDrop) this.floorRise = false; }, ms);\n\
+      },\n\
+\n\
+ \n\
+\n\
+      floorCaught() {\n\
+        if (!this.floorRise) return;\n\
+        clearTimeout(this._floorRiseT);\n\
+        this._floorCaught = true;\n\
+        this._floorRiseT = setTimeout(() => this.floorRelease(), 4000);\n\
+      },\n\
+      floorRelease() {\n\
+        clearTimeout(this._floorRiseT);\n\
+        this._floorCaught = false;\n\
+        this.floorRise = false;\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      DROP_R: 104,\n\
+      DROP_HALF: 40,\n\
+      DROP_STEP: 56,\n\
+      DROP_CHORD: 96,\n\
+      get dropSpread() {\n\
+        const n = 2 + this.dropExtras.length;\n\
+        const step = Math.min(this.DROP_STEP, this.dropCentred ? 360 / n : 90 / (n - 1));\n\
+        return { step, r: Math.max(this.DROP_R, Math.ceil(this.DROP_CHORD / 2 / Math.sin(step * Math.PI / 360))) };\n\
+      },\n\
+\n\
+ \n\
+      dropDir: { x: -1, y: -1 },\n\
+\n\
+\n\
+      dropExtras: [],\n\
 \n\
 \n\
 \n\
@@ -116367,6 +115911,154 @@ window.FabDrop = {\n\
         this._recvGo(app.origin + app.pathname + (app.search || '') + '#go=' + encodeURIComponent(link));\n\
       },\n\
       _recvGo(href) { location.assign(href); },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      _recv: null,\n\
+      receptionWire() {\n\
+        if (this._recv || this.hosted) return;\n\
+        if (window.__app) return;\n\
+        try { if (window.top !== window && window.parent.document) return; } catch (e) {   }\n\
+\n\
+\n\
+        const prev = window.__fabReception;\n\
+        if (prev && prev !== this) {\n\
+          if (prev.$root?.isConnected) return;\n\
+          try { prev.receptionUnwire(); } catch (e) {}\n\
+        }\n\
+        window.__fabReception = this;\n\
+        const ctl = new AbortController();\n\
+        this._recv = { ctl, on: false, quiet: false, stay: false, t: 0, docs: new WeakSet() };\n\
+        this._recvWindow(window, true);\n\
+        this._recvFrames(document);\n\
+      },\n\
+      receptionUnwire() {\n\
+        const r = this._recv;\n\
+        if (!r) return;\n\
+        clearTimeout(r.t);\n\
+        r.ctl.abort();\n\
+        this._recv = null;\n\
+        if (window.__fabReception === this) window.__fabReception = null;\n\
+      },\n\
+      _recvLive() { return !!this._recv && !window.__app; },\n\
+      _recvIsLink(dt) { return Array.from(dt?.types || []).includes('text/uri-list'); },\n\
+ \n\
+\n\
+ \n\
+      _recvClaimed(e) {\n\
+        const t = e.target, types = Array.from(e.dataTransfer?.types || []);\n\
+        if (!t?.closest) return false;\n\
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable) return !types.includes('Files');\n\
+        const zone = t.closest('[data-own-drop]');\n\
+        if (!zone) return false;\n\
+        const k = String(zone.getAttribute('data-own-drop') ?? '').trim().split(/\\s+/).filter(Boolean);\n\
+        return !k.length || (k.includes('files') && types.includes('Files'))\n\
+          || (k.includes('link') && types.includes('text/uri-list'))\n\
+          || (k.includes('text') && types.some(x => /^text\\//.test(x)));\n\
+      },\n\
+ \n\
+\n\
+      _recvNote(quiet, stay) {\n\
+        const r = this._recv;\n\
+        if (!r) return;\n\
+        clearTimeout(r.t);\n\
+        r.t = setTimeout(() => this._recvEnd(), 700);\n\
+        if (!r.on) r.stay = !!stay;\n\
+        else if (!stay && r.stay) r.stay = false;\n\
+        if (r.on && r.quiet === !!quiet) return;\n\
+        r.on = true; r.quiet = !!quiet;\n\
+        window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true, quiet: !!quiet, stay: r.stay } }));\n\
+\n\
+        this._selfLoad('kits/link-route.js', () => !!window.LinkRoute);\n\
+      },\n\
+      _recvEnd() {\n\
+        const r = this._recv;\n\
+        if (!r) return;\n\
+        clearTimeout(r.t);\n\
+        if (!r.on) return;\n\
+        r.on = false; r.quiet = false; r.stay = false;\n\
+        window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));\n\
+      },\n\
+      _recvOnFab(t) { return !!t?.closest?.('[data-fab-wrap]') && this.$root.contains(t); },\n\
+\n\
+ \n\
+      _recvWindow(w, own) {\n\
+        const on = { signal: this._recv.ctl.signal, capture: true };\n\
+        const seen = (e) => {\n\
+          if (!this._recvLive() || !this._recvIsLink(e.dataTransfer)) return;\n\
+          this._recvNote(this._recvClaimed(e), own && this._recvOnFab(e.target) && !this._recv.on);\n\
+        };\n\
+        w.addEventListener('dragenter', seen, on);\n\
+        w.addEventListener('dragover', seen, on);\n\
+        w.addEventListener('drop', (e) => {\n\
+          if (!this._recvLive()) return;\n\
+          const link = this._recvIsLink(e.dataTransfer);\n\
+          this._recvEnd();\n\
+          if (!own || !link || e.defaultPrevented) return;\n\
+          const how = this._recvChoice(e.target);\n\
+          if (!how) return;\n\
+          e.preventDefault();\n\
+ \n\
+          if (e.target?.closest?.('[data-fab-bottom], [data-fab-floor-rise]')) this.floorCaught();\n\
+          e.stopPropagation();\n\
+          let uri = '', text = '';\n\
+          try { uri = (window.LinkRoute?.firstUri || ((l) => String(l || '').split(/\\r?\\n/).map(x => x.trim()).find(x => x && !x.startsWith('#')) || ''))(e.dataTransfer.getData('text/uri-list')); } catch (err) {}\n\
+          try { text = e.dataTransfer.getData('text/plain') || ''; } catch (err) {}\n\
+          this.takeLinkDrop({ uri, text: text || uri }, how);\n\
+        }, on);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+      _recvChoice(t) {\n\
+        if (!this._recvOnFab(t) && !(t?.closest?.('[data-fab-bottom], [data-fab-floor-rise]') && this.$root.contains(t))) return null;\n\
+        const how = t.closest('[data-fab-drop]')?.getAttribute('data-fab-drop') || '';\n\
+        return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\\w.-]{1,40}$/.test(how) ? how : null;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      _recvFrames(doc) {\n\
+        const r = this._recv;\n\
+        if (!r) return;\n\
+        const wire = (f) => {\n\
+          if (f?.tagName !== 'IFRAME') return;\n\
+          try {\n\
+            const w = f.contentWindow, d = w?.document;\n\
+            if (!w || !d || r.docs.has(d)) return;\n\
+            r.docs.add(d);\n\
+            this._recvWindow(w, false);\n\
+            this._recvFrames(d);\n\
+          } catch (e) {   }\n\
+        };\n\
+        doc.querySelectorAll('iframe').forEach(wire);\n\
+        doc.addEventListener('load', (e) => wire(e.target), { capture: true, signal: r.ctl.signal });\n\
+      },\n\
     };\n\
   },\n\
 };\n\
@@ -120507,6 +120199,190 @@ window.FabNew = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/fab-newer.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+window.FabNewer = {\n\
+\n\
+\n\
+  joined() {\n\
+    this.checkNewer(); this.checkLine();\n\
+    this._newerSeen = () => { if (document.visibilityState === 'visible') this.checkNewer(true); };\n\
+    document.addEventListener('visibilitychange', this._newerSeen);\n\
+  },\n\
+  left() { document.removeEventListener('visibilitychange', this._newerSeen); },\n\
+  subjectChanged({ repo, ref }) { if (repo || ref) { this.checkNewer(); this.checkLine(); } },\n\
+  seats: () => ({ newer: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"newerCheckedAt &amp;&amp; refPinned\">\n\
+            <span class=\"sr-only\" aria-hidden=\"true\" data-fab-newer-tick\n\
+                  x-init=\"everyTick($el, 5000, () => _newerTickRun())\"></span>\n\
+          </template>\n\
+          <button type=\"button\" x-show=\"newer &amp;&amp; !docked\" x-cloak\n\
+                  @pointerdown.stop @pointerup.stop @click.stop=\"goNewer()\"\n\
+                  class=\"absolute -bottom-1.5 -right-1.5 h-6 min-w-6 px-1 rounded-full bg-info text-info-content flex items-center justify-center gap-0.5 shadow ring-2 ring-[var(--color-base-100)] text-[11px] font-semibold leading-none before:absolute before:-inset-2 before:content-['']\"\n\
+                  data-fab-newer\n\
+                  :aria-label=\"newer ? ('Show the latest version: ' + newerCount) : ''\"\n\
+                  :data-title-tip=\"newer ? newerCount : null\">\n\
+            <i class=\"ph ph-arrow-clockwise text-[11px]\"></i><span x-text=\"newer ? newer.ahead : ''\"></span>\n\
+          </button>` }),\n\
+  members() {\n\
+    return {\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      newer: null,\n\
+\n\
+\n\
+ \n\
+      pin: null,\n\
+      line: null,\n\
+      _newerKey: '',\n\
+      _newerBusy: '',\n\
+      _newerAt: 0,\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      newerCheckedAt: 0,\n\
+      newerNow: 0,\n\
+      NEWER_EVERY: 120000,\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      async checkNewer(fresh) {\n\
+        const repo = this.repo || this._pageRepo(), sha = this.previewRef || '';\n\
+        const key = repo + '@' + this.subjectBranch + '@' + sha;\n\
+        if (key !== this._newerKey) { this.newer = null; this.pin = null; this._newerKey = key; this._newerAt = 0; this.newerCheckedAt = 0; }\n\
+        if (!repo || this.subjectLocal || !/^[0-9a-f]{7,40}$/.test(sha) || !this.hasToken || !window.GH) return;\n\
+        if (this._newerBusy === key || (fresh && Date.now() - this._newerAt < 30000)) return;\n\
+        this._newerBusy = key;\n\
+        try {\n\
+          await window.GH.job('Launcher: newer versions', fresh ? 'timer' : 'arrival', async () => {\n\
+            const gh = new window.GH({ repo, token: this._savedToken() });\n\
+            const opts = Object.assign({ quiet: true }, fresh ? window.GH.FRESH : {});\n\
+            let branch = this.subjectBranch || this._pageBranch();\n\
+            if (!branch) {\n\
+              const prs = await gh.req('commits/' + sha + '/pulls', opts);\n\
+              const open = (Array.isArray(prs) ? prs : []).find(p =>\n\
+                p && p.state === 'open' && p.head && p.head.repo && p.head.repo.full_name === repo);\n\
+              branch = open ? open.head.ref : '';\n\
+            }\n\
+            if (!branch || this._newerKey !== key) return;\n\
+            const c = await gh.req('compare/' + sha + '...' + window.RepoAddress.github.enc(branch), opts);\n\
+            if (this._newerKey !== key) return;\n\
+            const ahead = (c && c.ahead_by) || 0, commits = (c && c.commits) || [];\n\
+            this.pin = { branch, newer: ahead, gone: ((c && c.behind_by) || 0) > 0 };\n\
+            this.newerCheckedAt = this.newerNow = Date.now();\n\
+            this.checkLine();\n\
+ \n\
+ \n\
+\n\
+            const tip = ahead && commits.length === ahead ? commits[ahead - 1].sha.slice(0, 12) : '';\n\
+            this.newer = ahead ? { branch, ahead, sha: tip, target: tip ? branch + '@' + tip : branch } : null;\n\
+          });\n\
+        } catch (e) {\n\
+ \n\
+          window.__note?.(e, { where: 'kits/fab-newer.js', why: 'Newer versions of ' + repo + ' are not counted' });\n\
+        } finally {\n\
+          if (this._newerBusy === key) this._newerBusy = '';\n\
+          this._newerAt = Date.now();\n\
+        }\n\
+      },\n\
+      _newerTickRun() {\n\
+        if (!this.newerCheckedAt) return;\n\
+        this.newerNow = Date.now();\n\
+        if (document.visibilityState === 'visible' && this.refPinned\n\
+            && this.newerNow - this.newerCheckedAt >= this.NEWER_EVERY) this.checkNewer(true);\n\
+      },\n\
+      get newerChecked() {\n\
+        if (!this.newerCheckedAt) return '';\n\
+        const s = Math.max(0, Math.floor((this.newerNow - this.newerCheckedAt) / 1000));\n\
+        return 'checked ' + (s < 10 ? 'just now' : s < 60 ? Math.floor(s / 5) * 5 + 's ago' : Math.floor(s / 60) + 'm ago');\n\
+      },\n\
+\n\
+      get newerCount() {\n\
+        const n = (this.newer && this.newer.ahead) || 0;\n\
+        return window.plural(n, 'newer version');\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      get refPinned() { return /^[0-9a-f]{7,40}$/i.test(this.viewingRef || ''); },\n\
+      get refLine() {\n\
+        return this.refPinned ? (this.subjectBranch || (this.pin && this.pin.branch) || this._pageBranch() || '') : this.viewingRef;\n\
+      },\n\
+\n\
+\n\
+      _pageBranch() {\n\
+        try { return (!this.viaToss && (window.__refBranch || (this._topAddress() || {}).branch)) || ''; } catch { return ''; }\n\
+      },\n\
+ \n\
+\n\
+      _pageRepo() {\n\
+        try { return (!this.viaToss && (window.__refRepo || (this._topAddress() || {}).repo)) || ''; } catch { return ''; }\n\
+      },\n\
+ \n\
+\n\
+\n\
+      async checkLine() {\n\
+        const repo = this.repo || this._pageRepo(), ref = this.refLine || '', base = this.defaultBranch || 'main';\n\
+        const key = repo + '@' + ref;\n\
+        if (key !== this._lineKey) { this.line = null; this._lineKey = key; }\n\
+        if (!repo || !ref || this.subjectLocal || ref === base || !this.hasToken || !window.GH) return;\n\
+        if (this._lineBusy === key || this.line) return;\n\
+        this._lineBusy = key;\n\
+        try {\n\
+          const gh = new window.GH({ repo, token: this._savedToken() }), { enc } = window.RepoAddress.github;\n\
+          const c = await window.GH.job('Launcher: where the branch stands', 'arrival', () => gh.req('compare/' + enc(base) + '...' + enc(ref), { quiet: true }));\n\
+          if (this._lineKey === key) this.line = { ahead: (c && c.ahead_by) || 0, behind: (c && c.behind_by) || 0 };\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-newer.js', why: 'How far ' + ref + ' has moved from ' + base + ' is not shown' }); }\n\
+        finally { if (this._lineBusy === key) this._lineBusy = ''; }\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/fab-notes.js": "\n\
  \n\
  \n\
@@ -122492,7 +122368,28 @@ window.FabRefs = {\n\
               </div>\n\
               </div>` }),\n\
   members() {\n\
+    const scans = new Map();\n\
     return {\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      _scanRead(key, make) { return window.GH.once(scans, key, make, { ttl: 60000 }); },\n\
+      _scanForget() { scans.clear(); },\n\
+ \n\
+ \n\
+ \n\
+\n\
+      _topUrlAt(ref) {\n\
+        const t = this._topAddress();\n\
+        if (!t || !ref) return '';\n\
+        const R = window.RepoAddress, p = R.splitPin(ref);\n\
+        const v = R.fmt({ repo: t.repo, ref: p.ref, branch: p.branch, path: t.path }) + (t.pageQuery ? '?' + t.pageQuery : '');\n\
+        const enc = (x) => encodeURIComponent(x).replace(/%2F/g, '/').replace(/%40/g, '@').replace(/%3A/g, ':');\n\
+        const q = String(location.search);\n\
+        return location.origin + location.pathname + q.slice(0, t.at) + enc(v) + q.slice(t.end) + location.hash;\n\
+      },\n\
  \n\
  \n\
 \n\
@@ -123597,6 +123494,12 @@ window.FabRing = {\n\
           </div>` }),\n\
   members() {\n\
     return {\n\
+ \n\
+\n\
+      get probeOn() {\n\
+        try { const w = this._subjectWin(); return !!(w && w.Probe && w.Probe.on); }\n\
+        catch (e) { return false; }\n\
+      },\n\
  \n\
  \n\
 \n\
@@ -127617,6 +127520,139 @@ window.FabTraffic = {\n\
         if (keys) bits.push(this.fmtB(bytes) + ' in ' + window.plural(keys, 'key'));\n\
         if (this.trafEstimate) bits.push(this.fmtB(this.trafEstimate) + ' in ' + (this.trafDbs.length ? window.plural(this.trafDbs.length, 'database') : 'quota storage'));\n\
         return bits.length ? bits.join(' · ') : this.trafStoreUnread ? 'could not be read' : 'nothing stored';\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/fab-tuck.js": "\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+window.FabTuck = {\n\
+  seats: () => ({ tab: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <button type=\"button\" x-show=\"tuckNow && !stow\" x-cloak data-fab-tab\n\
+                  x-transition:enter.opacity.origin.bottom.right.scale.50.duration.160ms\n\
+                  x-transition:leave.opacity.origin.bottom.right.scale.50.duration.120ms\n\
+                  class=\"relative block size-[26px] rounded-tl-2xl border-t-[1.5px] border-l-[1.5px] shadow-md cursor-pointer touch-none before:absolute before:-left-2 before:-top-2 before:right-0 before:bottom-0 before:content-['']\"\n\
+                  :class=\"offRef ? 'bg-[color-mix(in_oklab,var(--color-warning)_28%,var(--color-base-100))] border-warning text-warning'\n\
+                                 : 'bg-[color-mix(in_oklab,var(--color-primary)_22%,var(--color-base-100))] border-primary/80 text-primary/80'\"\n\
+                  aria-label=\"Bring back the web-tools panel button\" data-title-tip=\"Pull out the panel button\"\n\
+                  @pointerdown.stop @pointerup.stop\n\
+                  @touchstart.stop @click.stop=\"untuck()\">\n\
+            <span class=\"absolute left-[6.5px] top-[10.5px] h-[1.5px] w-[11px] -rotate-45 rounded-full bg-current\"></span>\n\
+            <span class=\"absolute left-[11.5px] top-[13.5px] h-[1.5px] w-[6px] -rotate-45 rounded-full bg-current\"></span>\n\
+          </button>` }),\n\
+  members() {\n\
+    return {\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+      tuckKept: false,\n\
+      padUp(up) {\n\
+        if (!up) this.tuckKept = false;\n\
+        this.setTucked(this.hidden || (up && !this.tuckKept));\n\
+      },\n\
+      hide() { const was = this.tuckNow; this.hidden = true; this.tuckKept = false; this.setTucked(true, was); },\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      setTucked(on, was = this.tuckNow) {\n\
+        this.tucked = on;\n\
+        this._travel(was, this.tuckNow);\n\
+        const floor = Math.max(this.deckOpen ? this.deckFloor() : 0, 26);\n\
+        for (const doc of this.tuckDocs()) {\n\
+          try {\n\
+            if (on) doc.documentElement.style.setProperty('--mark-pad-bottom', `${floor + 8}px`);\n\
+            else doc.documentElement.style.removeProperty('--mark-pad-bottom');\n\
+          } catch (err) {   }\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+\n\
+      deckFloor() {\n\
+        for (const doc of this.tuckDocs()) {\n\
+          try {\n\
+            const panel = doc.querySelector('.sd-overlay')?.firstElementChild;\n\
+            const foot = panel && [...panel.children].find(e => doc.defaultView.getComputedStyle(e).gridRowStart === '4');\n\
+            const r = foot && foot.getClientRects().length ? foot.getBoundingClientRect() : null;\n\
+            if (r && r.height) return Math.max(0, Math.round(doc.defaultView.innerHeight - r.top));\n\
+          } catch (err) {   }\n\
+        }\n\
+        return 0;\n\
+      },\n\
+      untuck() { const was = this.tuckNow; this.hidden = false; this.tuckKept = true; this.setTucked(false, was); },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+      _stowN: 0,\n\
+      _travel(was, now) {\n\
+        if (was === now) return;\n\
+        const n = ++this._stowN;\n\
+        if (this._still() || typeof requestAnimationFrame !== 'function') { this.stow = ''; return; }\n\
+        const end = (ms) => setTimeout(() => { if (n === this._stowN) this.stow = ''; }, ms);\n\
+        if (now) { this.stow = 'out'; end(200); return; }\n\
+        this.stow = 'at';\n\
+        requestAnimationFrame(() => requestAnimationFrame(() => {\n\
+          if (n !== this._stowN) return;\n\
+          this.stow = 'back';\n\
+          end(300);\n\
+        }));\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      _makeWay() {\n\
+        const open = this.tuckDocs().some(d => d.documentElement.hasAttribute('data-deck-open'));\n\
+        if (open !== this.deckOpen) { this.deckOpen = open; if (this.tucked) requestAnimationFrame(() => this.setTucked(true)); }\n\
+        let lift = 0;\n\
+        for (const doc of this.tuckDocs()) {\n\
+          try {\n\
+            if (doc.documentElement.getAttribute('data-peek-open') !== 'bottom') continue;\n\
+            const r = doc.querySelector('[data-peek-panel]')?.getBoundingClientRect();\n\
+            if (r && r.height) { lift = Math.round(r.height) + 12; break; }\n\
+          } catch (err) {   }\n\
+        }\n\
+ \n\
+\n\
+        if (!lift && open) { const foot = this.deckFloor(); if (foot) lift = Math.max(0, foot - this.launchLift) + 12; }\n\
+        this.peekLift = lift;\n\
+        const look = this.tuckDocs().find(d => { try { return d.documentElement.hasAttribute('data-look-open'); } catch (err) { return false; } }) || null;\n\
+        if (look !== this._lookDoc) this._lookWatch(look);\n\
       },\n\
     };\n\
   },\n\
