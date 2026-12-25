@@ -152349,6 +152349,8 @@
 
 ["comment","A hold an older script writes under a converted matter joins it.",[],[]],
 
+["comment","The store's files, by path, as they were and once converted.",[],[]],
+
 ["comment","A converted store with a remote, and the repository its documents are in.",[],[]],
 
 ["comment","the line that names no document decides none",[],[]],
@@ -152487,12 +152489,10 @@
 ["comment",[
 "\"<path>\" -> parsed JSON served from the registry",
 "every save call: { repo, path, value, message }",
-"\"<repo>\" -> [blob paths] served from git/trees"
-],[],[]],
-
-["comment",[
+"\"<repo>\" -> [blob paths] served from git/trees",
+"\"<repo>:<path>\" -> raw text served from any repo",
 "\"<repo>\" -> [file names] served from contents/lists",
-"\"<repo>\" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // \"<repo>:<path>\" -> raw text served from any repo"
+"\"<repo>\" -> { name: { sha, commit: { message, author } } } served from commits/<sha>"
 ],[],[]],
 
 ["comment",[
@@ -152501,6 +152501,8 @@
 ],[],[]],
 
 ["comment","The views' search prefixes the finder reads (its former VIEW_PREFIXES).",[],[]],
+
+["comment","The rows acted on here type into no box: its own case has the real one.",[],[]],
 
 ["comment",[
 "Alpine data lives in the jsdom realm, so its arrays fail deepEqual's",
@@ -152630,9 +152632,7 @@
 ["comment",[
 "me/tools is an estate repo, so tools: is its address head, not the Map's",
 "Tools tab."
-],[],[]],
-
-["comment","Earlier cases acted on rows that seed for real; let their retries lapse.",[],[]]
+],[],[]]
 ]],
 ["node/test/range-notes-kit.test.mjs",[
 ["header",[
@@ -158764,10 +158764,7 @@
 "list naming the set was updated except the one that acts on it."
 ],[],[]],
 
-["comment",[
-"The arms, read out of goSub's own body so a `goSub('x')` written elsewhere",
-"in the component cannot pass for one."
-],[],[]],
+["comment","The estate component as Alpine would make it, beside this window.",[],[]],
 
 ["comment",[
 "A nav entry reaches every view it declares, not just its primary one:",
@@ -158779,13 +158776,9 @@
 
 ["comment",[
 "── The Activity group's front door ──────────────────────────────────────",
-"The group opened on Branches because Branches was the pane that existed",
-"first. The front door answers \"what have I been doing\", which is the",
-"session's question, and the Sessions pane nests the Branches row itself",
-"under the session that made it, so nothing is lost by arriving there.",
-"",
-"Every deep link into the Branches pane (a branch-detail event, a repo's",
-"abandoned set, the branch-count badge) still goes there."
+"The group opens on Inquiries. Every deep link into the Branches pane (a",
+"branch-detail event, a repo's abandoned set, the branch-count badge) still",
+"goes there."
 ],[],[]],
 
 ["comment","The Repos grid is the Map's Estate › Repos subview since 2026-12-16.",[],[]],

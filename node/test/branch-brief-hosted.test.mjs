@@ -65,6 +65,7 @@ class FakeGH {
   async compare(base, head) {
     calls.compare.push(this.repo + '@' + head);
     if (hold) await hold;
+    if (refused?.test('compare/')) throw refusal();
     return compareFor(head);
   }
   async req(p) {
@@ -295,6 +296,21 @@ test('a part that did not read is named, and read again on the next visit', asyn
   await visit();
   assert.equal(says(), '');
   assert.equal(data.brief.prs[0].number, 443);
+});
+
+test('a branch whose compare does not read says so, and does not read as one with no files', async () => {
+  try {
+    refused = /^compare|^git\/trees/;
+    window.BranchBrief.forget();
+    await mount('feat/c');
+    assert.equal(data.error, 'Could not read me/tools@feat/c');
+    const seen = readerSees(window.document.body);
+    assert.match(seen, /Could not read me\/tools@feat\/c/);
+    assert.match(seen, /GitHub refused the read/);
+  } finally { refused = null; window.BranchBrief.forget(); }
+  await mount('feat/c');
+  assert.equal(data.error, '');
+  assert.equal(data.brief.files.length, 1);
 });
 
 test('a guide whose renderer did not load says so, and is drawn once it has', async () => {
