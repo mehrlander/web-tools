@@ -113,6 +113,19 @@ test('the Map reads the tables and keeps similar wording off the shingle dial', 
   assert.deepEqual([...box.querySelectorAll('[data-theme-cut]')].map(n => n.textContent), [cut, cut]);
 });
 
+test('a passage three files carry says its words once, or pair by pair where they differ', () => {
+  const part = themesPart({}), files = ['x/a.md', 'x/b.md', 'x/c.md'];
+  const said = (in_, ...words) => {
+    const pairs = [[0, 1], [0, 2], [1, 2]].slice(0, words.length).map(([a, b], i) => ({ a: files[a], b: files[b], words: words[i], about: words[i] === 40 }));
+    const box = document.createElement('div');
+    box.innerHTML = part.themeCarried({ files }, { files: files.slice(0, in_), pairs });
+    return box.textContent;
+  };
+  assert.equal(said(2, 30), '30 words', 'the files of a two-file row need no naming');
+  assert.equal(said(3, 30, 30, 30), '12330 words');
+  assert.equal(said(3, 30, 40, 12), '1230 words13~40 words2312 words');
+});
+
 // data/doc-overlap/gold-set/gold.csv — the hand-labelled sample that scores the
 // cutoff (python/doc-overlap-gold.py; the method is the gold-set skill). The
 // file is precious: a rerun of its agents would label a different set, so it is

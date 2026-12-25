@@ -196,6 +196,10 @@ test('the wide form\'s columns fit the pane at the largest size, keep the parts 
     assert.ok(a.ws.every(w => w >= 358 * .86 - 1), 'no drawing under .86 of its size');
   }
   assert.ok(C(parts, 2324, 900).high <= 901);
+  // Of two columns and three on a pane too short, three scroll less.
+  const short = C(parts, 1024, 470);
+  assert.equal(short.cols.length, 3);
+  assert.ok(short.high > 471 && short.high < C(parts, 700, 470).high);
   assert.ok(Math.min(...C(parts, 2324, 900).ws) > 358 * 1.2, 'room is used to enlarge the drawings');
 });
 
@@ -225,6 +229,14 @@ test('on a wide pane every part of the selected step stands under its heading, w
   opened[1].render(0, slide);
   assert.deepEqual([slide.querySelector('[data-series-card]').dataset.seriesCard, [...slide.querySelectorAll('[data-series-go]')].map(b => b.dataset.seriesGo)], ['record-see', ['1']], 'with the part after it at its side');
   kit.destroy();
+  // A long title takes its room from its drawing, so both still fit the pane.
+  const width = title => {
+    const deck = { ...WIDE.decks[0], cards: WIDE.decks[0].cards.slice(0, 1).map(c => ({ ...c, title, h: 600 })) };
+    const k = w.DiagramSeries.attach(root, { ...WIDE, decks: [deck] }), at = parseInt(root.querySelector('[data-series-whole] [style^="width:"]').style.width);
+    k.destroy();
+    return at;
+  };
+  assert.ok(width('A title of many words '.repeat(6)) < width('Short') - 20);
 });
 
 test('a tab whose diagram names a series opens on its steps over the first one\'s parts; the takeover is opened from the panel, and an address naming a lane opens the lanes', async () => {

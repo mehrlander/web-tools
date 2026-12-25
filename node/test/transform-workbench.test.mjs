@@ -296,6 +296,14 @@ test('batches are looked at one at a time or together, and one taken away leaves
   const shown = () => plain(wb.tabs[wb.active].rows).map((r) => r.a);
   await wb.setScope('later'); assert.deepEqual(shown(), [3]);
   await wb.setScope('__all'); assert.deepEqual(shown(), [1, 2, 3]);
+  // A tag column names each row's batch, in one batch as in all of them.
+  const tagged = () => plain(wb.tabs[wb.active].rows).map((r) => r.a + (r.batch || ''));
+  wb.tagCol = 'batch'; await wb.modeChanged(); await until(() => !wb.running, 'the run');
+  const [first, later] = wb.datasets.map((d) => d.name);
+  await wb.setScope('__all'); assert.deepEqual(tagged(), ['1' + first, '2' + first, '3' + later]);
+  await wb.setScope('later'); assert.deepEqual(tagged(), ['3later']);
+  wb.tagCol = ''; await wb.modeChanged(); await until(() => !wb.running, 'the run');
+  await wb.setScope('__all'); assert.deepEqual(tagged(), ['1', '2', '3']);
   wb.addRecipe('firsts');
   assert.deepEqual([wb.tabs[wb.active].name, wb.addableRecipes().length], ['firsts', 0]);
   await wb.run(); await wb.setScope('__all'); assert.deepEqual(shown(), [1]);

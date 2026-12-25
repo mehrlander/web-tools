@@ -1158,6 +1158,9 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(m.querySelector('[data-measure-series-label]').textContent, 'Weekly share of recorded turn closings');
   assert.equal(data.measureState(p.measures[0]), 'ok');
   assert.equal(data.measureWeeks(p.measures[0]).length, 2, 'one column per week');
+  const last = data.measureWeeks(p.measures[0]).at(-1), day = new Date(last.week + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  assert.equal(m.querySelector('[data-measure-week]').textContent, 'Week of ' + day);
+  assert.equal([...m.querySelectorAll('[data-chart-tip]')].at(-1).getAttribute('aria-label'), 'Week of ' + day + ': ' + last.share);
   assert.equal(data.measureMarkOf(p.measures[0]), 'ok', 'the summary\'s lead category is marked');
 
   page.querySelector('[data-program-tab="areas"]').click(); await frame();

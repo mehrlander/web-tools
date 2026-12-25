@@ -227,7 +227,7 @@ estate-screen-words.test.mjs
 estate-search.test.mjs
   github 1
 estate-session-discussion.test.mjs
-  github 1, load 1
+  load 1
 estate-session-hidden.test.mjs
 estate-session-list.test.mjs
 estate-session-rail.test.mjs
@@ -704,7 +704,6 @@ shell-branch-addresses.test.mjs
 shell-errands.test.mjs
   source 2
 shell-freshness.test.mjs
-  github 1
 shell-full-app.test.mjs
 shell-hidden.test.mjs
 shell-intake.test.mjs
