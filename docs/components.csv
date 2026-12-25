@@ -127,7 +127,7 @@ pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of lin
 pages/matter.html,matterPage,page,,144,0,,,0,1,pages/matter.html,web-tools:pages/matter.html,0,doc-releases;matters;title-tip;user-calls;word-counts,,,,,,0,,,yes
 pages/naming-study.html,namingStudy,page,,928,0,,,0,1,pages/naming-study.html,web-tools:pages/naming-study.html,0,gz-payload;panel-tip;title-tip,,,,,,0,,,yes
 pages/passage-reader.html,passageReader,page,,912,0,,,0,1,pages/passage-reader.html,web-tools:pages/passage-reader.html,1,gz-payload;repo-address;swipe-deck;title-tip;url-params,,,,linked-swiper:1,detail;item;list,0,,,no
-pages/pdf-inspect.html,pdfInspect,page,,1553,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;persistence;repo-address,,,,,,0,,,yes
+pages/pdf-inspect.html,pdfInspect,page,,1554,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;pdf-tables;persistence;repo-address,,,,,,0,,,yes
 pages/pip-steps.html,pip,page,"Steps that float over another app, through iOS Picture-in-Picture.",151,0,,,0,1,pages/pip-steps.html,web-tools:pages/pip-steps.html,0,,,,,,,0,,,no
 pages/probe-window.html,probeWindow,page,,198,0,,,0,1,pages/probe-window.html,web-tools:pages/probe-window.html,0,probe,,,,,,0,,,yes
 pages/reception.html,reception,page,,181,0,,,0,1,pages/reception.html,web-tools:pages/reception.html,0,,,,,,,0,,,yes
