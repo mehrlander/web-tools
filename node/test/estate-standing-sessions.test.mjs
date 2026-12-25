@@ -235,7 +235,7 @@ test('the other cards group under the standing session that started them, a work
     'g:session_01StandingAAA=grand001+worker01 g:other=ordinary');
   assert.equal(data.standingRows[0].workers, 2);
   // Shut: the loop draws only the heads.
-  assert.equal(data.sessionListItems.map(i => i.key).join(), 'g:01StandingAAA,g:other');
+  assert.equal(data.sessionListItems.map(i => i.key).join(), 'g:session_01StandingAAA,g:other');
   data.toggleSessionGroup(groups[1]);
   assert.equal(data.sessionListItems.filter(i => !i.head).map(i => i.id).join(), 'ordinary');
   // A narrowing the reader sets opens every group.
