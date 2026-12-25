@@ -3,8 +3,7 @@
 // is the boundary here; what it does with a copy is covered by its view tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeWindow, captureAlpineErrors, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, runLib, tick } from './bootstrap.mjs';
 import { shellScript } from './shell.mjs';
 
 const REPO = 'example/estate', REF = 'review/powershell';
@@ -15,14 +14,9 @@ const defer = () => { let resolve; const promise = new Promise(r => { resolve = 
 const plain = text => [{ kind: 'text', type: 'text/plain', text }];
 const { window, problems } = makeWindow();
 window.TextDecoder = TextDecoder;
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = Alpine; captureAlpineErrors(Alpine);
-for (const name of ['csv', 'file-correspondence', 'repo-address', 'assistant-mark', 'link-route'])
-  new window.Function(readFileSync(new URL('../../lib/kits/' + name + '.js', import.meta.url), 'utf8'))();
+const Alpine = await startAlpine(window, ['csv', 'file-correspondence', 'link-route'].map(name => `lib/kits/${name}.js`));
 const correspondence = window.FileCorrespondence, address = window.RepoAddress;
 const app = new window.Function(shellScript() + '\nreturn app;')();
-Alpine.start();
-await tick(2);
 let mounted;
 test.afterEach(async () => {
   if (mounted) Alpine.mutateDom(() => { Alpine.destroyTree(mounted); mounted.remove(); });
@@ -53,7 +47,6 @@ function fixture({ active = A, busy = false } = {}) {
   el.setAttribute('x-data', 'powershellOutpostView()');
   Alpine.mutateDom(() => { window.document.body.appendChild(el); Alpine.initTree(el); });
   mounted = el;
-  const workspace = { captures: 0 };
   window.FileCorrespondence = { ...correspondence, open: async opts => {
     comparisons.push(opts); return { record: { observation: 'Compared' }, saved: true };
   } };
@@ -69,7 +62,7 @@ function fixture({ active = A, busy = false } = {}) {
   window.addEventListener = (type, handler) => { (handlers[type] ||= []).push(handler); };
   try { shell.wireAppPaste(); shell.wireAppDrop(); } finally { window.addEventListener = originalAdd; }
   const fire = async (type, event) => { for (const handler of handlers[type] || []) await handler(event); };
-  return { shell, workspace, store, received, staged, comparisons, toasts, el, fire, matched };
+  return { shell, store, received, staged, comparisons, toasts, el, fire, matched };
 }
 
 function clipboard(source = text, { files = [], items = [], type = 'text/plain' } = {}) {
@@ -104,8 +97,8 @@ test('native CodeMirror, textarea, input and contenteditable paste never enters 
     await h.fire('paste', e);
     assert.equal(e.defaultPrevented, false);
   }
-  assert.equal(h.workspace.captures, 0);
   assert.equal(h.shell.correspondencePending, null);
+  assert.deepEqual(h.comparisons, []);
   assert.deepEqual(h.received, []);
   assert.deepEqual(h.staged, []);
 });
@@ -176,6 +169,13 @@ for (const type of ['drop', 'paste']) test(`a file ${type} read after the select
   assert.equal(h.received[0].target.path, A);
 });
 
+test('app Paste read after the selection changes still lands on the file selected when it was pressed', async () => {
+  const h = fixture();
+  window.io.pasteItems = async () => { h.shell.powershellOutpostItem = B; return plain('function Get-Report { 1 }\r\n'); };
+  await h.shell.pasteAnywhere();
+  assert.equal(h.received[0].target.path, A);
+});
+
 test('app Paste follows explicit single-line addresses before code intake', async () => {
   const h = fixture();
   const opened = [];
@@ -229,7 +229,7 @@ test('native field drops and already-handled drops remain untouched', async () =
   assert.equal(e.defaultPrevented, false);
   const handled = event(clipboard(text), { drop: true }); handled.preventDefault();
   await h.fire('drop', handled);
-  assert.equal(h.workspace.captures, 0);
+  assert.deepEqual(h.comparisons, []);
   assert.deepEqual(h.received, []);
   assert.deepEqual(h.staged, []);
 });
@@ -247,7 +247,7 @@ test('the Outpost tab takes a copy in place, and Files keeps the Stage compariso
 });
 
 test('on the Outpost tab with no file open, pasted PowerShell is matched to the file it most resembles; prose still goes to the Stage', async () => {
-  new window.Function(readFileSync(new URL('../../lib/kits/powershell-match.js', import.meta.url), 'utf8'))();
+  runLib(window, 'lib/kits/powershell-match.js');
   try {
     const h = fixture({ active: '' });
     const code = 'function Get-Thing {\r\n  $x = Get-Item $env:TEMP\r\n}\r\n';
