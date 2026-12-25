@@ -39,18 +39,13 @@ const WAITING = new Set(`
   lib/alpineComponents/compress-output.js
   lib/alpineComponents/console.js
   lib/alpineComponents/estate.js
-  lib/alpineComponents/idea-board.js
-  lib/alpineComponents/inquiry-brief.js
   lib/alpineComponents/powershell-file.js
   lib/alpineComponents/powershell-outpost-view.js
-  lib/alpineComponents/program.js
   lib/alpineComponents/session-brief.js
   lib/alpineComponents/stage.js
   lib/alpineComponents/state-view.js
   lib/alpineComponents/transform-workbench.js
-  lib/alpineComponents/user-call-form.js
   lib/alpineComponents/viewer.js
-  lib/alpineComponents/waiting.js
   lib/kits/annotate.js
   lib/kits/fab-inspect.js
   lib/kits/fab-notes.js

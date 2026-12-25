@@ -69,10 +69,10 @@ test('loadPins reads lists/pin.json; a missing file is an empty list, not an err
   assert.equal(data.pinItems[0].title, 'A');
 });
 
-test('a non-404 load failure is surfaced in pinErr', async () => {
+test('a load that fails says so and leaves the pins on screen', async () => {
   files[PIN] = 500;
   await data.loadPins(reg());
-  assert.equal(data.pinItems.length, 0);
+  assert.equal(data.pinItems.length, 1);
   assert.match(data.pinErr, /^Load failed: .*500/);
 });
 
@@ -173,7 +173,7 @@ test('deletePin removes the item and saves with an Unpin message', async () => {
   ] };
   await data.loadPins(reg());
   writes.length = 0;
-  await data.deletePin(data.pinItems[0]);
+  await data.deleteItem(data.PIN_PATH, data.pinItems[0]);
   assert.deepEqual([...data.pinItems.map(i => i.id)], ['b']);
   assert.equal(writes[0].path, 'lists/pin.json');
   assert.match(writes[0].message, /^Unpin "One" via Web Tools$/);

@@ -47,7 +47,7 @@ window.gh = { load: async () => {} };
 window.__form = { src: STORE + ':user-calls/' + OWN + '.json' };
 
 const Alpine = await startAlpine(window, ['lib/kits/term-marks.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/call-answer.js', 'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const data = () => Alpine.$data(window.document.getElementById('form'));
 await until(() => data().chainHTML || data().chainErr, 'the tree to be drawn');
 

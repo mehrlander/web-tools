@@ -142,6 +142,8 @@ test('a temporarily unreadable final result preserves the interim reply and keep
   assert.equal(data.pingItems[0].reply, 'Interim reply');
   assert.ok(data.pingTimer);
   settle();
+  const said = window.document.querySelector('[x-text="pingErr"]');
+  await until(() => said.style.display !== 'none' && /^1 question could not be read/.test(said.textContent), 'the tab to say so');
   FILES[BG + result] = { id, ok: true, data: { settled: true, reply: 'Final reply' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].reply, 'Final reply');
@@ -175,15 +177,14 @@ test('a question just sent survives a listing that has not caught up with it', a
 test('a listing GitHub refuses is said on the tab, and a poll that fails keeps the questions shown', async () => {
   await seed();
   const id = await send('rivers?');
-  gh.answers['contents/errands/requests'] = 500;
-  try {
-    await data.loadPings({ quiet: true }); settle();
-    assert.equal(data.pingErr, '', 'the next poll reads it again');
-    await data.loadPings(); settle();
-  } finally { delete gh.answers['contents/errands/requests']; }
   const said = window.document.querySelector('[x-text="pingErr"]');
+  await until(() => said.style.display === 'none', 'the case before to have left no error');
+  gh.answers['contents/errands/requests'] = 500;
+  try { await data.loadPings({ quiet: true }); settle(); } finally { delete gh.answers['contents/errands/requests']; }
   await until(() => said.style.display !== 'none' && /^Load failed: /.test(said.textContent), 'the tab to say so');
   assert.equal(data.pingItems[0].id, id);
+  await data.loadPings({ quiet: true }); settle();
+  assert.equal(data.pingErr, '', 'and a poll that reads clears it');
 });
 
 test('opening the view lists earlier asks newest first, from the app and the command line', async () => {

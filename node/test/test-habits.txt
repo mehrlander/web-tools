@@ -62,7 +62,6 @@ call-answers-unread.test.mjs
   load 1
 call-buster.test.mjs
 calls-context.test.mjs
-  github 2, wait 1
 cdn-esm-mirror.test.mjs
 cdn-raw-ref.test.mjs
   repo 1, temp 1
@@ -83,7 +82,7 @@ cite-links.test.mjs
 claude-mark.test.mjs
   source 1
 clipboard-one-owner.test.mjs
-  load 1, source 2
+  source 2
 closing-state.test.mjs
   load 1
 code-map-totals.test.mjs
@@ -297,7 +296,7 @@ fab-radial.test.mjs
 fab-search-page.test.mjs
   github 3, wait 1
 fab-select.test.mjs
-  alpine 2, github 1, layout 1, style 1, wait 7
+  alpine 2, github 1, layout 1, style 1, wait 5
 fab-signals.test.mjs
   style 1, wait 1
 fab-stage-page.test.mjs
@@ -523,7 +522,6 @@ mention.test.mjs
   github 1, wait 1
 merge-gate.test.mjs
 new-material.test.mjs
-  load 1, wait 1
 notes-kit.test.mjs
   load 3
 notes.test.mjs
@@ -587,7 +585,7 @@ progress-digest.test.mjs
 prompt-link.test.mjs
 proposition-caption.test.mjs
 propositions.test.mjs
-  github 1, load 2, python 3, source 1, temp 1
+  load 2, python 3, source 1, temp 1
 public-browse.test.mjs
   github 1, wait 4
 python-ls-files-z.test.mjs
@@ -800,7 +798,6 @@ swipe-deck-width.test.mjs
 table-stats.test.mjs
   load 1
 tabular-explorer.test.mjs
-  load 3
 temp-folder.test.mjs
   temp 2
 tend-branches.test.mjs

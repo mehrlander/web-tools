@@ -2496,6 +2496,13 @@ return (async () => {\n\
     return cur ? cur.sha : null;\n\
   }\n\
 \n\
+  // The blob sha of a file that holds this content, '' where it holds another or\n\
+  // cannot be read, and then the save's own failure is what the caller hears.\n\
+  async function holds(gh, path, content) {\n\
+    try { const f = await gh.bytes(path, { ...FRESH(), ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
+    catch (e) { window.__note?.(e, { where: 'gh-store.js', why: 'Whether ' + path + ' was saved could not be checked' }); return ''; }\n\
+  }\n\
+\n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
@@ -2508,7 +2515,8 @@ return (async () => {\n\
     gh._shas ||= {};\n\
     // An explicit sha wins over anything cached: the caller passing one is\n\
     // telling this function the answer a read would only guess at.\n\
-    if (opts.sha) gh._shas[path] = opts.sha;\n\
+    // A strict caller passing none read that there is no such file.\n\
+    if (opts.sha) gh._shas[path] = opts.sha; else if (opts.strict) delete gh._shas[path];\n\
     let was = null;\n\
     const put = () => {\n\
       const body = { message: msg, content };\n\
@@ -2516,13 +2524,20 @@ return (async () => {\n\
       if (gh.ref) body.branch = gh.ref;\n\
       return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
+    const saved = (res) => {\n\
+      gh._shas[path] = res.content.sha;\n\
+      window.LastWrite?.wrote(gh.repo, path, { was, sha: res.content.sha, text: opts.text }, gh.ref);\n\
+      return res;\n\
+    };\n\
     for (let attempt = 1; ; attempt++) {\n\
-      try {\n\
-        const res = await put();\n\
-        gh._shas[path] = res.content.sha;\n\
-        window.LastWrite?.wrote(gh.repo, path, { was, sha: res.content.sha, text: opts.text }, gh.ref);\n\
-        return res;\n\
-      } catch (e) {\n\
+      try { return saved(await put()); }\n\
+      catch (e) {\n\
+        // No status: GitHub's answer never came, and the save may have landed.\n\
+        // It did if the file now holds what was sent.\n\
+        if (!e?.status) {\n\
+          const sha = await holds(gh, path, content);\n\
+          if (sha) return saved({ content: { sha, path } });\n\
+        }\n\
         // 409 = write race (stale SHA, or the branch advanced mid-commit).\n\
         // 422 = file exists but no SHA in body. Both recover the same way:\n\
         // refetch the current SHA and put again.\n\
@@ -2553,6 +2568,28 @@ return (async () => {\n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
     return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
+  };\n\
+\n\
+  // ADD TO A FILE THAT OTHERS ALSO ADD TO, a log of JSON lines above all.\n\
+  // `make(text)` gives the whole new text from the file's own ('' for none) and\n\
+  // is asked again for each try, so what landed in between is kept. `message`\n\
+  // may be a function, read once `make` has run. Resolves to the new text.\n\
+  const APPEND_TRIES = 6;\n\
+  window.GH.prototype.append = async function(path, make, message) {\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      // An answer that lags behind this page's last write gives way to it.\n\
+      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
+      const text = make(cur?.text || '');\n\
+      try {\n\
+        await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: cur?.sha, strict: true, text });\n\
+        return text;\n\
+      } catch (e) {\n\
+        if ((e?.status !== 409 && e?.status !== 422) || attempt >= APPEND_TRIES) throw e;\n\
+        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
+      }\n\
+    }\n\
   };\n\
 \n\
   // Raw bytes (Uint8Array/ArrayBuffer): the binary-safe sibling of save(), for\n\
@@ -15550,7 +15587,20 @@ window.copy.text = (text) => {\n\
     of: (addr, line) => (addr && addr.repo ? github.blob(addr.repo, addr.ref, addr.path, line) : ''),\n\
   };\n\
 \n\
-  window.RepoAddress = { parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  // A page of this app's own repository, and a place in the app itself, at the\n\
+  // version this page runs at: main's published address, or on a preview the\n\
+  // toss renderer at its ref, which carries the query and fragment through to\n\
+  // the page, and the app under ?use=.\n\
+  const HUB = 'mehrlander/web-tools', SITE = 'https://mehrlander.github.io/web-tools/';\n\
+  const running = () => { const at = window.GH?.refFor?.(HUB); return at && at !== 'main' ? at : ''; };\n\
+  const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
+  const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
+    + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
+\n\
+  // A repo-relative path: no scheme, drive, query or climb.\n\
+  const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
+\n\
+  window.RepoAddress = { page, app, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -27104,11 +27154,8 @@ if (boot) {\n\
 // skills/notes/ (SKILL.md, note.py); this is the browser's half, and the\n\
 // two agree on the record, the locator grammar and the store.\n\
 //\n\
-// APPEND IS A COMPARE-AND-SWAP. gh-store's save() answers a 409 by fetching the\n\
-// current sha and putting the SAME bytes again, which for a whole-document\n\
-// writer is right and for an append is a lost note: whatever landed in between\n\
-// is overwritten. So append() re-reads the file and re-appends on every\n\
-// conflict, and each PUT carries the sha of the exact bytes it extended.\n\
+// append() goes through gh-store.js's, which adds to the file as it stands at\n\
+// each try, so a note that landed in between is kept.\n\
 //\n\
 // A read seconds after a write can be served the version that write replaced,\n\
 // and kits/last-write.js then gives the one append() wrote.\n\
@@ -27168,7 +27215,7 @@ if (boot) {\n\
     const cut = a ? a.path.indexOf('#') : -1;\n\
     const path = a ? (cut < 0 ? a.path : a.path.slice(0, cut)) : '';\n\
     if (!path) return none;\n\
-    const at = { repo: a.repo, ref: a.ref, path, fragment: cut < 0 ? '' : a.path.slice(cut + 1) };\n\
+    const at = { repo: a.repo, ref: a.ref, path: path.replace(/%20/g, ' '), fragment: cut < 0 ? '' : a.path.slice(cut + 1) };\n\
     let m = /^sessions\\/\\d{4}\\/\\d{2}\\/([\\w-]+)\\.json$/.exec(path);\n\
     if (m) return { kind: 'session', ...at, name: m[1], short: m[1].split('-').pop() };\n\
     m = /^user-calls\\/(?:closed\\/)?([\\w.-]+)\\.json$/.exec(path);\n\
@@ -27228,7 +27275,6 @@ if (boot) {\n\
     return clip(s.slice(0, end).replace(/([^.])[.。।]$/, '$1'), max);\n\
   }\n\
 \n\
-  const TRIES = 6;\n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
@@ -27285,11 +27331,19 @@ if (boot) {\n\
   const listItem = (repo, path, id) => `${repo}:${path}#${id}`;\n\
 \n\
   // A page's locator, from a GitHub blob URL or anything RepoAddress reads (a\n\
-  // toss link, a bare address). The ref is dropped: a note is about the file.\n\
+  // toss link, a bare address). The ref is dropped: a note is about the file. In\n\
+  // a blob URL a branch with an assistant's prefix takes two segments and any\n\
+  // other ref one, as in kits/link-route.js. A space in the path stays %20,\n\
+  // since a locator holds none; subject() gives it back.\n\
   function fromUrl(url) {\n\
     const s = String(url || '');\n\
-    const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/[^/]+\\/([^?#]+)/);\n\
-    if (blob) return blob[1] + ':' + decodeURIComponent(blob[2]);\n\
+    const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/([^?#]+)/);\n\
+    if (blob) {\n\
+      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && window.AssistantMark?.PREFIX_RE.test(segs[0] + '/') ? 2 : 1).join('/');\n\
+      let plain = path;\n\
+      try { plain = decodeURIComponent(path); } catch { /* a bare percent sign is part of the name */ }\n\
+      return path && blob[1] + ':' + plain.replace(/\\s/g, encodeURIComponent);\n\
+    }\n\
     const a = window.RepoAddress && window.RepoAddress.fromPaste(s);\n\
     return a ? a.repo + ':' + a.path : '';\n\
   }\n\
@@ -27304,13 +27358,15 @@ if (boot) {\n\
 \n\
   // Every read and write is announced, so each view on the page holding this\n\
   // store's notes (Lists, Activity, Tending) shows the same ones.\n\
-  const publish = (gh, notes) => {\n\
+  const publish = (gh, text) => {\n\
+    const notes = parse(text), lost = String(text || '').split('\\n').filter(l => l.trim()).length - notes.length;\n\
+    if (lost) window.__note?.(new Error(lost + (lost === 1 ? ' line is' : ' lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
     const E = window.CustomEvent;\n\
     if (E && window.dispatchEvent) window.dispatchEvent(new E('notes:changed', { detail: { repo: gh.repo, notes } }));\n\
     return notes;\n\
   };\n\
 \n\
-  async function load(gh) { return publish(gh, parse((await read(gh)).text)); }\n\
+  async function load(gh) { return publish(gh, (await read(gh)).text); }\n\
 \n\
   // Append one note, or several as one commit; returns every note on main after\n\
   // the write. Several go together because each write carries the whole file\n\
@@ -27319,23 +27375,11 @@ if (boot) {\n\
   async function append(gh, note) {\n\
     const list = Array.isArray(note) ? note : [note];\n\
     if (!list.length) return load(gh);\n\
+    if (typeof gh.append !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
     const message = list.length === 1 ? `note: ${list[0].about}\\n\\n${list[0].text.slice(0, 200)}`\n\
       : `notes: ${list.length}\\n\\n` + list.map(n => `${n.about}: ${n.text.split('\\n')[0].slice(0, 80)}`).join('\\n');\n\
-    for (let attempt = 1; ; attempt++) {\n\
-      const cur = await read(gh);\n\
-      const text = (cur.text && !cur.text.endsWith('\\n') ? cur.text + '\\n' : cur.text) + list.map(n => JSON.stringify(n) + '\\n').join('');\n\
-      const body = { message, content: window.GH.toBase64(text) };\n\
-      if (cur.sha) body.sha = cur.sha;\n\
-      if (gh.ref) body.branch = gh.ref;\n\
-      try {\n\
-        const res = await gh.req('contents/' + PATH, { method: 'PUT', body: JSON.stringify(body) });\n\
-        (await last())?.wrote(gh.repo, PATH, { was: cur.sha, sha: res.content.sha, text }, gh.ref);\n\
-        return publish(gh, parse(text));\n\
-      } catch (e) {\n\
-        if ((e.status !== 409 && e.status !== 422) || attempt >= TRIES) throw e;\n\
-        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
-      }\n\
-    }\n\
+    const text = await gh.append(PATH, (was) => (was && !was.endsWith('\\n') ? was + '\\n' : was) + list.map(n => JSON.stringify(n) + '\\n').join(''), message);\n\
+    return publish(gh, text);\n\
   }\n\
 \n\
   // The signed-in login, asked once per page.\n\

@@ -47,11 +47,10 @@ window.mdDiff = { render: async (host, a, b, opts) => {
 } };
 window.Diff = {};
 window.MdSurface = { patch: (p, a, b) => 'PATCH ' + p + ' ' + JSON.stringify(b) };
-const heads = [];
-window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', onHead: (hd) => heads.push(hd) };
+window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', hosted: true };
 
 const Alpine = await startAlpine(window, ['lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 await until(() => data().doc.ready, 'the document to be read');
@@ -86,13 +85,14 @@ test('a new document carries a copy icon at the end of its head row, which copie
   const icon = btn.querySelector('i');
   assert.ok(icon.classList.contains('ph-copy'));
   const copied = [];
-  window.io = { copy: async (t) => { copied.push(t); return true; } };
+  const { text } = window.copy;
+  window.copy.text = async (t) => { copied.push(t); return true; };
   btn.click();
   await until(() => copied.length);
   assert.deepEqual(copied, [DOC], 'the text as the branch holds it');
   await until(() => icon.classList.contains('ph-check'));
   assert.ok(icon.classList.contains('ph-check'), 'the icon turns to a check once the copy worked');
-  delete window.io;
+  window.copy.text = text;
 });
 
 test('a documentation slide fills the deck: no ground padding and no card border', () => {

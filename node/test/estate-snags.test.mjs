@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tapUndo } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -62,7 +62,7 @@ const SNAGS = [
 
 async function seed(items = SNAGS) {
   writes.length = 0;
-  data.snagDraft = ''; data.snagRepo = ''; data.editId = null; data.undoOffer = null;
+  data.snagDraft = ''; data.snagRepo = ''; data.editId = null;
   files[SNAG] = { items };
   await data.loadSnags(reg());
 }
@@ -152,27 +152,27 @@ test('a refused save puts the typed snag back in the box', async () => {
 test('an edit rewrites the title and the entry, a cleared entry is deleted, and no change writes nothing', async () => {
   await seed();
   const it = data.snagItems.find(x => x.id === 'gate-skipped-the-new-folder');
-  data.startSnagEdit(it);
+  data.startEdit(data.SNAG_PATH, it);
   assert.equal(data.snagOpen, it.id, 'editing opens the entry');
   data.editDraft = 'a gate skipped the folder added that day and the next';
   data.editNote = '';
-  await data.commitSnagEdit(it);
+  await data.commitEdit(it);
   const after = saved().find(x => x.id === it.id);
   assert.equal(after.text, 'a gate skipped the folder added that day and the next');
   assert.equal('note' in after, false, 'cleared means absent, not empty');
 
   const n = writes.length;
   const same = data.snagItems.find(x => x.id === it.id);
-  data.startSnagEdit(same);
-  await data.commitSnagEdit(same);
+  data.startEdit(data.SNAG_PATH, same);
+  await data.commitEdit(same);
   assert.equal(writes.length, n);
 });
 
 test('a delete offers an undo that puts the snag back where it was', async () => {
   await seed();
-  await data.deleteSnag(data.snagItems.find(x => x.id === 'old-label-kept-on-a-button'));
+  await data.deleteItem(data.SNAG_PATH, data.snagItems.find(x => x.id === 'old-label-kept-on-a-button'));
   assert.deepEqual(ids(saved()), ['gate-skipped-the-new-folder', 'copy-outlasted-its-source']);
-  await data.takeUndo();
+  await tapUndo(Alpine, writes);
   assert.deepEqual(ids(saved()), ids(SNAGS));
 });
 

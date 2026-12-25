@@ -92,7 +92,7 @@ test('a matter holding one new document and one shared release approves both, co
   // Approve sends each release's own decisions; another matter's edit is left as it stands.
   const sent = {};
   window.TOKEN = 't';
-  window.UserCallForm = { releaseCall: async (r, o) => { sent[r.id] = o.decisions ?? 'all'; } };
+  window.CallAnswer = { releaseCall: async (r, o) => { sent[r.id] = o.decisions ?? 'all'; } };
   const said = await view(both.id, [A, both], files, async (btn, d) => {
     btn.click(); btn.click();
     await until(() => d.sent || d.sendErr, 'the approval');

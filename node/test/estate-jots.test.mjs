@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tapUndo } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -76,10 +76,10 @@ test('loadJots reads lists/jot.json; a missing file is an empty pile, not an err
   assert.equal(data.jotItems[0].text, 'an idea');
 });
 
-test('a non-404 load failure is surfaced in jotErr', async () => {
+test('a load that fails says so and leaves the jots on screen', async () => {
   seedFiles({ 'lists/jot.json': 500 });
   await data.loadJots(reg());
-  assert.equal(data.jotItems.length, 0);
+  assert.equal(data.jotItems.length, 1);
   assert.match(data.jotErr, /500|Server Error/);
 });
 
@@ -122,7 +122,7 @@ test('jotPile orders newest first regardless of stored order', () => {
 test('deleteJot removes the item and saves the remainder', async () => {
   seedFiles({ 'lists/jot.json': { items: ['old', 'new', 'mid'].map((text) => ({ id: text, text })) } });
   await data.loadJots(reg());
-  await data.deleteJot(data.jotItems[1]);
+  await data.deleteItem(data.JOT_PATH, data.jotItems[1]);
   assert.deepEqual([...data.jotItems.map(i => i.id)], ['old', 'mid']);
   assert.equal(gh.writes[0].path, 'lists/jot.json');
   assert.match(gh.writes[0].message, /^Delete jot "new" via Web Tools$/);
@@ -130,8 +130,8 @@ test('deleteJot removes the item and saves the remainder', async () => {
 
 test('the to-do and pin lists also live under lists/ (moved out of state/)', async () => {
   gh.writes.length = 0;
-  await data.writeTodos(items => items, 'probe');
-  await data.writePins(items => items, 'probe');
+  await data.writeList(data.TODO_PATH, items => items, 'probe');
+  await data.writeList(data.PIN_PATH, items => items, 'probe');
   assert.deepEqual(gh.writes.map(s => s.path), ['lists/to-do.json', 'lists/pin.json']);
 });
 
@@ -147,7 +147,7 @@ test('a write merges against a FRESH read, so a jot added elsewhere survives (th
   // The save carries all three: B was not clobbered by the pane's stale copy.
   assert.deepEqual([...gh.writes.at(-1).value.items.map(i => i.text)], ['A', 'B', 'C']);
   // Deletion goes through the same fresh read.
-  await data.deleteJot({ id: 'jB', text: 'B' });
+  await data.deleteItem(data.JOT_PATH, { id: 'jB', text: 'B' });
   assert.deepEqual([...gh.writes.at(-1).value.items.map(i => i.text)], ['A', 'C']);
 });
 
@@ -184,7 +184,7 @@ test('a to-do or pin gesture keeps an item written elsewhere since the pane load
   land('lists/to-do.json', { id: 't2', text: 'from a session', done: false });
   land('lists/pin.json', { id: 'p2', target: 'me/home:b.md', title: 'B' });
   await data.toggleTodo(data.todoItems[0]);
-  await data.deletePin(data.pinItems[0]);
+  await data.deleteItem(data.PIN_PATH, data.pinItems[0]);
   assert.deepEqual(held('lists/to-do.json').map(i => [i.id, i.done]), [['t1', true], ['t2', false]]);
   assert.deepEqual(held('lists/pin.json').map(i => i.id), ['p2']);
   assert.deepEqual([...data.todoItems.map(i => i.id)], ['t1', 't2'], 'and the pane shows what the file holds');
@@ -193,9 +193,9 @@ test('a to-do or pin gesture keeps an item written elsewhere since the pane load
 test('an undo puts back the one item, and keeps what landed since', async () => {
   seedFiles({ 'lists/to-do.json': { items: [{ id: 't1', text: 'a', done: false }, { id: 't2', text: 'b', done: false }] } });
   await data.loadTodos(reg());
-  await data.deleteTodo(data.todoItems[0]);
+  await data.deleteItem(data.TODO_PATH, data.todoItems[0]);
   land('lists/to-do.json', { id: 't3', text: 'from a phone', done: false });
-  await data.takeUndo();
+  await tapUndo(Alpine, gh.writes);
   assert.deepEqual(held('lists/to-do.json').map(i => i.id), ['t1', 't2', 't3']);
 });
 
@@ -203,13 +203,13 @@ test('an undo puts a deleted item back at its old position, middle or alone', as
   const t = id => ({ id, text: id, done: false });
   seedFiles({ 'lists/to-do.json': { items: [t('t1'), t('t2'), t('t3')] } });
   await data.loadTodos(reg());
-  await data.deleteTodo(data.todoItems[1]);
-  await data.takeUndo();
+  await data.deleteItem(data.TODO_PATH, data.todoItems[1]);
+  await tapUndo(Alpine, gh.writes);
   assert.deepEqual(held('lists/to-do.json').map(i => i.id), ['t1', 't2', 't3']);
   seedFiles({ 'lists/to-do.json': { items: [t('t1')] } });
   await data.loadTodos(reg());
-  await data.deleteTodo(data.todoItems[0]);
-  await data.takeUndo();
+  await data.deleteItem(data.TODO_PATH, data.todoItems[0]);
+  await tapUndo(Alpine, gh.writes);
   assert.deepEqual(held('lists/to-do.json').map(i => i.id), ['t1']);
 });
 
@@ -223,8 +223,8 @@ test('an undo puts a deleted item back at its old position, middle or alone', as
 test('the registry client is held, not rebuilt per gesture', async () => {
   const first = data.regGH();
   BUILT = 0;
-  await data.writeTodos(items => items, 'probe');
-  await data.writePins(items => items, 'probe');
+  await data.writeList(data.TODO_PATH, items => [...items], 'probe');
+  await data.writeList(data.PIN_PATH, items => [...items], 'probe');
   await data.reloadTodos();
   assert.equal(BUILT, 0, 'no gesture builds its own client');
   assert.equal(data.regGH(), first, 'and they all share the one the writes cache their shas on');

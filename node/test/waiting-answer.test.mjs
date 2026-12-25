@@ -6,7 +6,7 @@
 
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const CALLS = [
@@ -35,16 +35,14 @@ const MENU = { recent: [['aaaa1111', '2026-10-06T06:00:00Z', 'ask', 'session_01A
 // clean draft with passing checks, and moved after the call (one commit and
 // one comment after it, one of each before); of the decision's three PRs one
 // is open, one closed after the call, and one merged before it.
-const READS = {
-  'pulls/7': { state: 'open', draft: true, mergeable_state: 'draft', head: { sha: 'abc', ref: 'claude/spend', repo: { full_name: 'acme/widget' } },
+const PULLS = {
+  7: { state: 'open', draft: true, mergeable_state: 'draft', head: { sha: 'abc', ref: 'claude/spend', repo: { full_name: 'acme/widget' } },
                changed_files: 1, additions: 1, deletions: 1 },
-  'commits/abc/check-runs': { check_runs: [{ status: 'completed', conclusion: 'success' }] },
-  'pulls/7/commits?per_page=100': [{ commit: { committer: { date: '2026-10-06T05:00:00Z' } } }, { commit: { committer: { date: '2026-10-06T07:00:00Z' } } }],
-  'pulls/7/reviews?per_page=100': [{ submitted_at: '2026-10-01T00:00:00Z', state: 'APPROVED', user: { login: 'old' }, body: '' }],
-  'pulls/1': { state: 'open' }, 'pulls/2': { state: 'closed', merged_at: null, closed_at: '2026-10-06T09:00:00Z' },
-  'pulls/3': { state: 'closed', merged_at: '2026-10-01T00:00:00Z', closed_at: '2026-10-01T00:00:00Z' },
+  1: { state: 'open' }, 2: { state: 'closed', merged_at: null, closed_at: '2026-10-06T09:00:00Z' },
+  3: { state: 'closed', merged_at: '2026-10-01T00:00:00Z', closed_at: '2026-10-01T00:00:00Z' },
 };
-const asked = [];
+const CHECKS = { abc: [{ status: 'completed', conclusion: 'success' }] };
+const COMMITS = [{ commit: { committer: { date: '2026-10-06T05:00:00Z' } } }, { commit: { committer: { date: '2026-10-06T07:00:00Z' } } }];
 // The notes store: a tending finding that names the decision call among its
 // subjects, Gemini agreeing with the call, and the owner's reply to Gemini.
 const CALL_LOC = 'me/store:user-calls/s1-close-two.json';
@@ -57,52 +55,43 @@ const NOTES = [
   { id: 'ng1', at: '2026-10-06T08:00:00Z', author: 'gemini', about: CALL_LOC, text: 'All three still hold.', vote: 'up' },
   { id: 'no1', at: '2026-10-06T09:00:00Z', author: 'me', about: 'note:ng1', text: 'Good.' },
 ];
-const put = [];
-// The errands store, as the Gemini check writes and reads it.
-const saved = [], RESULTS = {};
-// A tracker task's status, as its file says it.
-const TASKS = { 'tracker/tasks/trim-ab12cd.md': 'in-progress' };
-window.GH = class {
-  static FRESH = { cache: 'no-store' };
-  static ago = fakeGH().GH.ago;
-  static toBase64(t) { return Buffer.from(t).toString('base64'); }
-  async save(path, data, message) { saved.push({ repo: this.repo, path, data, message }); return { ok: true }; }
-  constructor(o = {}) { this.repo = o.repo; }
-  async get(path) {
-    if (path === 'state/session-menu.json') return { text: JSON.stringify(MENU) };
-    const res = /^errands\/results\/(.+)\.json$/.exec(path);
-    if (res && RESULTS[res[1]]) return { text: JSON.stringify(RESULTS[res[1]]) };
-    // The sha follows the content, as GitHub's does, so the kit's guard
-    // against a stale read after its own write sees a newer file as newer.
-    if (path === 'notes/notes.jsonl') return { text: NOTES.map((n) => JSON.stringify(n)).join('\n') + '\n', sha: 's' + NOTES.length };
-    if (path in TASKS) return { text: '---\nid: x\nstatus: ' + TASKS[path] + '\n---\n# A task\n' };
-    throw new Error('no ' + path);
-  }
-  async req(path, opts = {}) {
-    asked.push([this.repo, path, opts.cache || '']);
-    if (path === '/user') return { login: 'owner' };
-    if (path === 'contents/notes/notes.jsonl' && opts.method === 'PUT') { put.push(JSON.parse(opts.body)); return { content: { sha: 's1' } }; }
-    if (path.startsWith('issues/7/comments')) return [{ created_at: '2026-10-06T05:30:00Z' }, { created_at: '2026-10-06T08:00:00Z' }];
-    if (path.startsWith('commits?')) return path.includes('docs%2Fwhy.md') ? [{ sha: 'x' }] : [];
-    if (path in READS) return READS[path];
-    throw Object.assign(new Error('unexpected ' + path), { status: 404 });
-  }
-};
+const NOTES_AT = 'me/store:notes/notes.jsonl', TASK_AT = 'acme/widget:tracker/tasks/trim-ab12cd.md';
+const lines = (rows) => rows.map((n) => JSON.stringify(n) + '\n').join('');
+const task = (status) => '---\nid: x\nstatus: ' + status + '\n---\n# A task\n';
+const gh = fakeGH({
+  files: { 'me/store:state/session-menu.json': MENU, [NOTES_AT]: lines(NOTES), [TASK_AT]: task('in-progress'),
+    'me/store:.web-tools.json': { programs: [] } },
+  answers: {
+    '/user': { login: 'owner' },
+    'pulls/*': (r) => PULLS[r.path.slice(6)] || 404,
+    'pulls/7/commits': (r) => COMMITS.slice((r.query.page || 1) * 100 - 100, (r.query.page || 1) * 100),
+    'pulls/7/reviews': [{ submitted_at: '2026-10-01T00:00:00Z', state: 'APPROVED', user: { login: 'old' }, body: '' }],
+    'issues/7/comments': [{ created_at: '2026-10-06T05:30:00Z' }, { created_at: '2026-10-06T08:00:00Z' }],
+    'commits/*/check-runs': (r) => ({ check_runs: CHECKS[r.path.split('/')[1]] }),
+    'commits': (r) => (r.query.path === 'docs/why.md' ? [{ sha: 'x' }] : []),
+    'contents/errands/**': (r) => (r.method === 'GET' && !(`me/store@background:${r.path.slice(9)}` in gh.files) ? 404 : undefined),
+  },
+});
+window.GH = gh.GH;
+const addNote = (n) => { gh.files[NOTES_AT] += JSON.stringify(n) + '\n'; };
+// The Gemini checks filed.
+const saved = () => gh.writes.filter((w) => w.path.startsWith('errands/requests/'));
 window.claudeMark = { svg: () => '<svg data-mark></svg>' };
-window.UserCalls = { STORE: 'me/store', list: async () => CALLS, pendingEdits: async () => new Map(),
-                     href: (c) => 'page#' + c.id, sessionHref: () => '', fileKey: (f) => String(f || ''), dictateHref: () => '#' };
+window.UserCalls = { STORE: 'me/store', list: async () => CALLS, get: async () => null, inquiryRecord: () => null, pendingEdits: async () => new Map(),
+                     href: (c) => 'page#' + c.id, sessionHref: (c) => (c.session ? 'session#' + c.session : ''), fileKey: (f) => String(f || ''), dictateHref: () => '#' };
 window.UserCallForm = {
-  prOf: (ref) => { const m = String(ref || '').match(/^([^/]+\/[^#]+)#(\d+)$/); return m ? { slug: m[1], n: m[2] } : null; },
-  postAnswer: async (a) => { posted.push(a); return a.entry; },
   linkOf: (l) => ({ href: l.ref, label: l.label || l.ref, icon: 'ph-link' }),
+  PR_TONE: {}, shipText: (x) => x.text || x.new, changeOf: () => ({ icon: 'ph-check', tone: '', label: 'Shipped' }),
 };
+runLib(window, 'lib/kits/call-answer.js');
+window.CallAnswer.postAnswer = async (a) => { posted.push(a); return a.entry; };
 const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/alpineComponents/waiting.js']);
 const el = window.document.getElementById('w');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 40 && (data.loadingCalls || data.loadingPending); i++) await tick(5);
 data.markNear(); await tick(40);
-const askedOnLoad = asked.slice();
+const askedOnLoad = gh.requests.slice();
 const q = (sel) => el.querySelector(sel);
 // Select a call: the Calls view lists each kind under its own tab, so the
 // tab follows the call's kind.
@@ -156,7 +145,7 @@ test('the second tap writes Merge beside the call and comments it on the PR', as
   assert.equal(a.path, 'user-calls/s1-merge-7.answers.jsonl');
   assert.equal(a.repo, 'me/store');
   assert.equal(a.entry.answer, 'Merge');
-  assert.deepEqual({ ...a.pr }, { slug: 'acme/widget', n: '7' });
+  assert.equal(a.pr.label, 'widget #7');
   assert.match(a.comment, /Answer: \*\*Merge\*\*/, 'the comment wakes the session watching the PR');
   assert.ok(!data.openCalls.some(c => c.id === 's1-merge-7'), 'the call leaves the open list');
   assert.equal(window.__app.waitingCount, 1);
@@ -165,6 +154,7 @@ test('the second tap writes Merge beside the call and comments it on the PR', as
 test('a merge card\'s body holds what ships, what stays loose and the effect, and no material twice', async () => {
   const c = CALLS[0];
   data.showAnswered = true; pick(c.id); data.markNear(); await tick(60);
+  assert.match(document.querySelector('[data-waiting-answered-toggle]').textContent, /\b1 answered\b/, 'the answered calls are counted');
   const card = el.querySelector('[data-waiting-detail-call][data-id="s1-merge-7"]');
   assert.ok(card, 'the card mounted');
   assert.equal(card.querySelector('[data-waiting-pr]'), null, 'the PR is in the header, not the body');
@@ -241,16 +231,17 @@ test('what moved since filing is counted in the header, which has no refresh of 
 
 test('an unknown mergeability is read once more, past the cache, while GitHub works it out', async () => {
   const c = { id: 's1-unknown', kind: 'decision', pr: 'acme/widget#8', open: true };
-  READS['pulls/8'] = { state: 'open', draft: false, mergeable_state: 'unknown', head: { sha: 'def', ref: 'x', repo: { full_name: 'acme/widget' } } };
-  READS['commits/def/check-runs'] = { check_runs: [] };
+  PULLS[8] = { state: 'open', draft: false, mergeable_state: 'unknown', head: { sha: 'def', ref: 'x', repo: { full_name: 'acme/widget' } } };
+  CHECKS.def = [];
   data.RECHECK_MS = 10;
   await data.readFacts(c);
   assert.equal(data.facts[c.id].mergeable, 'unknown');
-  READS['pulls/8'] = { ...READS['pulls/8'], mergeable_state: 'dirty' };
+  PULLS[8] = { ...PULLS[8], mergeable_state: 'dirty' };
   await until(() => data.facts[c.id].mergeable === 'dirty');
   assert.equal(data.facts[c.id].mergeable, 'dirty');
-  assert.ok(asked.some(([, p, cache]) => p === 'pulls/8' && cache === 'no-store'), 'the second read is not served from the cache');
-  assert.equal(asked.filter(([, p]) => p === 'pulls/8').length, 2, 'once more, not a loop');
+  const asked = gh.requests.filter((r) => r.path === 'pulls/8');
+  assert.equal(asked.at(-1).cache, 'no-store', 'the second read is not served from the cache');
+  assert.equal(asked.length, 2, 'once more, not a loop');
   assert.equal(data.ciIcon(c), '', 'a PR with no checks at all draws no CI mark');
   assert.equal(data.mergeTip(c), 'Conflicts with main.', 'a decision\'s PR is a material: no promise about what Merge does');
 });
@@ -368,7 +359,7 @@ test('a call says what sort it is: its name in the row, its shape atop the card,
   assert.match(data.depsTip(named), /call s1-close-two: open; task trim-ab12cd: in-progress/);
 
   decision.open = false;
-  TASKS['tracker/tasks/trim-ab12cd.md'] = 'done';
+  gh.files[TASK_AT] = task('done');
   delete data.deps['acme/widget:tracker/tasks/trim-ab12cd.md'];
   await data.loadDeps(named);
   assert.equal(data.easy(named), true, 'with nothing left to wait on it is easy');
@@ -421,7 +412,7 @@ test('an address naming a call opens Waiting on it, and the address then follows
 test('a call carries its notes and findings, a vote reaches the row, and a note is kept without answering', async () => {
   const decision = CALLS[1];
   await until(() => data.allNotes.length === 4);
-  assert.ok(askedOnLoad.length && !askedOnLoad.some(([, p]) => p === '/user'), 'no login read on load');
+  assert.ok(askedOnLoad.length && !askedOnLoad.some((r) => r.path === '/user'), 'no login read on load');
   assert.deepEqual(Array.from(data.noteRows(decision), (x) => x.n.id + '@' + x.d), ['nf1@0', 'ng1@0', 'no1@1'],
     'the finding naming it once, then Gemini, then the reply nested under Gemini');
   assert.equal(data.noteRows(decision)[0].n.finding.status, 'settled', 'the finding as its update left it');
@@ -435,8 +426,8 @@ test('a call carries its notes and findings, a vote reaches the row, and a note 
 
   const answersBefore = posted.length;
   await data.saveNote(decision, '  Hold #2 a day.  ');
-  assert.equal(put.length, 1, 'one write to the notes store');
-  const wrote = Buffer.from(put[0].content, 'base64').toString().trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  assert.equal(gh.writes.filter((w) => w.path === 'notes/notes.jsonl').length, 1, 'one write to the notes store');
+  const wrote = JSON.parse(gh.files[NOTES_AT].trim().split('\n').at(-1));
   assert.equal(wrote.about, CALL_LOC);
   assert.equal(wrote.author, 'owner');
   assert.equal(wrote.text, 'Hold #2 a day.');
@@ -455,12 +446,12 @@ test('the Gemini mark opens a form in the footer and files nothing; Ask files th
   foot().querySelector('[data-waiting-gemini]').click();
   await until(() => foot().querySelector('[data-waiting-ask] textarea'));
   assert.ok(foot().querySelector('[data-waiting-ask] textarea'), 'the form opens in the footer, like the note');
-  assert.equal(saved.length, 0, 'opening the form files nothing');
+  assert.equal(saved().length, 0, 'opening the form files nothing');
   data.questions[merge.id] = '  Is the preset still needed?  ';
   foot().querySelector('[data-waiting-ask-send]').click();
-  await until(() => saved.length === 1);
-  assert.equal(saved.length, 1, 'one request filed');
-  const req = saved[0];
+  await until(() => saved().length === 1);
+  assert.equal(saved().length, 1, 'one request filed');
+  const req = { ...saved()[0], data: saved()[0].value };
   assert.equal(req.repo, 'me/store');
   assert.match(req.path, /^errands\/requests\/daemon-\d{4}-\d{2}-\d{2}-call-check-[a-z0-9]+\.json$/);
   assert.equal(req.data.run.op, 'call-check');
@@ -481,9 +472,9 @@ test('the Gemini mark opens a form in the footer and files nothing; Ask files th
   assert.equal(data.geminiBusy(merge), true, 'one check at a time');
   assert.equal(data.questions[merge.id], '', 'the box clears once the question is filed');
 
-  NOTES.push({ id: 'ngc1', at: new Date().toISOString(), author: 'gemini', about: 'me/store:user-calls/s1-merge-7.json',
+  addNote({ id: 'ngc1', at: new Date().toISOString(), author: 'gemini', about: 'me/store:user-calls/s1-merge-7.json',
                text: 'Merged already, so nothing is left to vote on.' });
-  RESULTS[data.checks[merge.id].id] = { ok: true, message: 'Gemini: moot. Merged already.', closedAt: new Date().toISOString() };
+  gh.files[`me/store@background:errands/results/${data.checks[merge.id].id}.json`] = { ok: true, message: 'Gemini: moot. Merged already.', closedAt: new Date().toISOString() };
   await until(() => data.checks[merge.id].stage === 'done');
   await until(() => data.allNotes.some((n) => n.id === 'ngc1'));
   assert.equal(data.noteRows(merge).at(-1).n.text, 'Merged already, so nothing is left to vote on.', 'the verdict reaches the card');
@@ -491,18 +482,17 @@ test('the Gemini mark opens a form in the footer and files nothing; Ask files th
   assert.match(data.geminiTip(merge), /^Checked .*Gemini: moot\. Merged already\. Ask again/);
 
   await data.askGemini(merge, '   ');
-  assert.equal(saved.length, 2);
-  assert.equal('question' in saved[1].data.run.args, false, 'an empty box asks the plain check, with no question field');
-  assert.match(saved[1].data.title, /^Gemini check: /);
+  assert.equal(saved().length, 2);
+  assert.equal('question' in saved()[1].value.run.args, false, 'an empty box asks the plain check, with no question field');
+  assert.match(saved()[1].value.title, /^Gemini check: /);
 });
 
 test('a withdrawn vote leaves the row: an author\'s latest vote is the one that counts', async () => {
   const decision = CALLS[1];
-  NOTES.push({ id: 'ng2', at: '2026-10-06T10:00:00Z', author: 'gemini', about: CALL_LOC, text: 'Taken back.', vote: '' });
+  addNote({ id: 'ng2', at: '2026-10-06T10:00:00Z', author: 'gemini', about: CALL_LOC, text: 'Taken back.', vote: '' });
   await data.loadNotes();
   await until(() => data.allNotes.some((n) => n.id === 'ng2'));
   assert.doesNotMatch(data.callLine(decision), /Gemini votes/);
-  NOTES.pop();
 });
 
 
@@ -522,7 +512,7 @@ test('a session filter keeps one session\'s calls in every tab, under a chip tha
     await until(() => chip().style.display !== 'none');
     assert.equal(JSON.stringify(data.openCalls.map((c) => c.id)), '["cafe0001-mine"]');
     assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["you",1],["decision",1],["merge",0]]');
-    assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), '../pages/session.html#id=cafe0001');
+    assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), 'session#cafe0001&pane=calls');
     assert.ok(!chip().querySelector('[data-waiting-session-link]').target, 'the same tab');
     window.__app.waitingSession = 'cafe0001';
     chip().querySelector('[data-waiting-session-clear]').click();

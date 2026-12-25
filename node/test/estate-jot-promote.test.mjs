@@ -159,8 +159,8 @@ test('an empty or whitespace jot promotes nothing', async () => {
 test('writeTodos reports whether the write landed, which is what promoteJot reads', async () => {
   await seed({ todos: [] });
   const row = { id: 't1', text: 'x', done: false };
-  assert.equal(await data.writeTodos(items => [...items, row], 'a message'), true);
+  assert.equal(await data.writeList(data.TODO_PATH, items => [...items, row], 'a message'), true);
   refused.add('lists/to-do.json');
-  assert.equal(await data.writeTodos(items => [...items, { ...row, id: 't2' }], 'a message'), false);
+  assert.equal(await data.writeList(data.TODO_PATH, items => [...items, { ...row, id: 't2' }], 'a message'), false);
   assert.deepEqual([...data.todoItems.map(i => i.id)], ['t1'], 'and a failed write takes the pane back');
 });

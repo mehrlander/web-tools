@@ -123,7 +123,7 @@ test('a created list named like a built-in tab takes -list, and a hand-named fil
   assert.equal(keys.filter(k => k === 'ping').length, 1, 'the built-in Ping keeps its key');
   assert.ok(keys.includes('my-reading'));
   window.__app.listsTab = 'my-reading';
-  assert.equal(data.createdPick, 'lists/My_Reading.json');
+  assert.equal(data.createdList.path, 'lists/My_Reading.json');
 });
 
 test("a row's note button opens the Note tab on that item", async () => {

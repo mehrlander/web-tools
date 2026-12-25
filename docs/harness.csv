@@ -149,7 +149,6 @@ node/render/scenarios/app-map-lenovo.mjs,,node/render/scenarios,66,driver,,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/app-switch-open.mjs,,node/render/scenarios,16,driver,,no,no,no
-node/render/scenarios/app-waiting.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/approve-app-view.mjs,"approve.html as a promoted app view, with the shell drawn around it: stages the estate config a headless run has no token to read",node/render/scenarios,73,driver,,no,no,no
 node/render/scenarios/approve-header.mjs,,node/render/scenarios,290,driver,,no,no,no
 node/render/scenarios/audit-absorb.mjs,,node/render/scenarios,160,driver,,no,no,no
@@ -426,6 +425,7 @@ node/testing/publish.mjs,,node/testing,180,imported,.github/workflows/test.yml;n
 node/testing/records.mjs,,node/testing,200,imported,node/test/;node/testing/daily.mjs;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
 node/testing/run.mjs,,node/testing,260,npm:test:observe,.github/workflows/test.yml;node/test/,yes,no,yes
 node/testing/select.mjs,,node/testing,200,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,no,yes
+node/testing/slow-frames.cjs,,node/testing,11,none found,,no,no,yes
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
 node/testing/summary.mjs,,node/testing,120,imported,.github/workflows/test.yml;node/test/;node/testing/daily.mjs;node/testing/publish.mjs,no,no,yes
 node/ui-units-surfaces.mjs,,node,12,imported,node/test/;node/ui-units.mjs,no,no,yes

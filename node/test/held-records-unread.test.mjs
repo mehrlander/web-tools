@@ -48,7 +48,7 @@ const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'ut
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js',
   'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/word-counts.js',
-  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
+  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
 Alpine.data('heldDoc', () => ({}));
 const KITS = ['user-calls', 'propositions', 'matters', 'doc-releases'].map((k) => readFileSync(path.join(repoRoot, 'lib/kits/' + k + '.js'), 'utf8'));
 // The kits new over these files, as on a reload: each keeps what it has read.
@@ -152,6 +152,12 @@ test('the Documents tab says a held record did not read, since its mark is missi
   const failed = await props(TWO, { 'doc-holds/aaaa1111-two.json': LIMIT() }, 'docs');
   assert.match(failed.sees, /1 record could not be read: aaaa1111-two/);
   assert.doesNotMatch((await props(TWO, {}, 'docs')).sees, /could not be read/);
+});
+
+test('Documents says which of its reads failed', async () => {
+  const failed = await props(TWO, { 'state/docs.json': LIMIT(), 'docs/docs.csv': LIMIT(), '.web-tools.json': LIMIT() }, 'docs');
+  assert.match(failed.sees, /Could not be read: /);
+  for (const what of ['the document index', "the hub's documents", 'the programs']) assert.ok(failed.sees.includes(what), what);
 });
 
 test('the Matters tab names the record that did not read, and its counts are not the whole', async () => {
