@@ -131,6 +131,25 @@ test('a walkthrough from an id goes to another page as the id and the stop, not 
   assert.equal(h.get('steps'), null, 'the steps are not re-encoded');
 });
 
+test('a page the toss renderer frames, with no address of its own, reads a stored walkthrough through the site above it', async () => {
+  const { window } = makeWindow({
+    html: '<!doctype html><html><head></head><body><iframe id="view"></iframe></body></html>',
+    url: 'https://mehrlander.github.io/web-tools/pages/toss-render.html',
+  });
+  const w = window.document.getElementById('view').contentWindow, reads = [], asked = [];
+  assert.equal(w.location.hostname, '', 'the frame cannot say which site it is on, as a blob: page cannot');
+  w.TOKEN = 't0ken';
+  w.__import = async (url) => {
+    asked.push(url);
+    return { default: fakeGH({ [PATH]: { id: ID, intro: '', steps: [{ say: 'Read.' }] } }, reads) };
+  };
+  new w.Function(KIT.replaceAll('await import(', 'await window.__import('))();
+  open.push(w);
+  const got = await w.Look.resolveHash('#look=' + ID);
+  assert.deepEqual(asked, ['https://mehrlander.github.io/web-tools/lib/gh-api.js']);
+  assert.equal(got.steps[0].say, 'Read.');
+});
+
 test('steps changed on the way no longer match the record, so they travel whole', async () => {
   // A tapped link stamps the stops before it with this page; the record does
   // not say that, so the id would lose it.
