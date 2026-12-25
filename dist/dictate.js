@@ -15251,7 +15251,7 @@ window.copy.text = (text) => {\n\
 //\n\
 // A repository document also has a place in the app: the Map tab that holds\n\
 // it (PLACES, below). place(path) names that tab for any path, and the Map's\n\
-// setOwner reads it; mapSearch(repo, path, hub) gives the Map address of the\n\
+// distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the\n\
 // entry, or '' where the Map holds none, for a document page to link to\n\
 // (inquiries/record-addresses-j78nq4.md in web-tools-private,\n\
 // question 6).\n\

@@ -455,7 +455,6 @@ look.test.mjs
   github 1, layout 20
 machine-paths.test.mjs
 machines.test.mjs
-  github 1
 map-configs-share.test.mjs
   wait 2
 map-context.test.mjs

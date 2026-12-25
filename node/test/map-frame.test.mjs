@@ -4,11 +4,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, runLib, tick, until } from './bootstrap.mjs';
-import { committed, HUB, mapPage } from './map-page.mjs';
+import { fakeClock, readerSees, runLib, tick, until } from './bootstrap.mjs';
+import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const GLOSS = committed('docs/glossary/terms.csv', 'docs/glossary/senses.csv', 'docs/glossary/stats.csv');
-const { window, gh, notes, refused, open } = await mapPage();
+const { window, gh, notes, refused, open } = await mapPage({ answers: { '': r => ({ full_name: r.repo, private: false }) } });
 const { document } = window;
 
 test('a read that fails is said on the tab and noted, and the next visit reads again', async () => {
@@ -70,6 +70,9 @@ test('a pointer opens a panel and takes it away with it; a press keeps it until 
   const { part } = m, sym = { name: 'x' }, other = { name: 'y' };
   const button = document.createElement('button');
   m.el.append(button);
+  // jsdom stops its frames with the real clearInterval, so none may be waiting
+  // when the clock is taken over: that one would keep the process alive.
+  for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r));
   const clock = fakeClock(t, window);
   try {
     part.tipHover('iconTip', { f: {}, m: sym }, button);
@@ -123,6 +126,48 @@ test('a tapped row, a card stepped to and the cards full screen hold one pick', 
     assert.equal(m.part.peeveSel, rows[1].id, 'a slide moves the list');
     assert.deepEqual(opened[0].went, [], 'and does not come back to the deck as a pick');
   } finally { window.swipeDeck.open = was; m.done(); }
+});
+
+test('FAB\'s cards full screen name their signal, and a slide moves the list', async () => {
+  const opened = [], was = window.swipeDeck.open;
+  window.swipeDeck.open = o => { opened.push(o); return { o, close: () => o.onClose(), drop() {}, deck: { go() {} } }; };
+  const fab = await open('fab', { host: '', files: committed('docs/fab-signals.csv') });
+  try {
+    const rows = await until(() => fab.part.fabSel && fab.part.fabRows, 'the signals');
+    fab.el.querySelector('[data-map-part="showing"] [data-swipe-cards]').click();
+    await until(() => opened.length, 'the deck');
+    opened[0].onSlide(1);
+    assert.equal(fab.part.fabSel, rows[1].id);
+    const slide = document.createElement('div');
+    opened[0].render(1, slide);
+    assert.equal(slide.querySelector('h2').textContent, rows[1].title);
+  } finally { window.swipeDeck.open = was; fab.done(); }
+});
+
+test('Emails\' card follows the domain tapped in its list', async () => {
+  const rows = [['a@one.org', 3], ['b@two.org', 4]].map(([text, line]) => ({ text, domain: text.split('@')[1], path: 'a.md', line }));
+  const m = await open('names', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: 'id,machine,path\n',
+    [REGISTRY + ':state/watch.json']: { marks: [], sources: {}, public: { repo: HUB, files: [] }, names: { home: rows } } } });
+  const list = await until(() => m.part.namesSel && m.part.namesDomains, 'the domains');
+  m.el.querySelector(`[data-row="${list[1].domain}"]`).click();
+  await tick(2);
+  assert.equal(m.part.namesSel, list[1].domain);
+  await until(() => m.el.querySelector('[data-names-root] [data-part="detail"]').textContent.includes(list[1].addrs[0].text), 'its card');
+  m.done();
+});
+
+test('a repository pressed in Routes opens its panel, and a second press shuts it', async () => {
+  const m = await open('reach', { host: '', files: { ...committed('docs/portable.csv', 'docs/outposts.csv'), [HUB + ':.web-tools.json']: { note: 'The hub itself' } } });
+  const hub = await until(() => m.el.querySelector('[data-reach-hub]'), 'the hub\'s box');
+  const panel = m.el.querySelector('[role="dialog"][x-ref="reachTipPanel"]');
+  hub.click();
+  await until(() => /The hub itself/.test(readerSees(panel)), 'its note in the panel');
+  assert.match(readerSees(panel), /source[\s\S]*\/plugin install[\s\S]*\d+ shipped/, 'its verdict, its install line and its counts');
+  assert.equal(hub.getAttribute('aria-expanded'), 'true');
+  hub.click();
+  await until(() => m.part.reachTip === null, 'the panel shut');
+  assert.equal(hub.getAttribute('aria-expanded'), 'false');
+  m.done();
 });
 
 test('where the cards\' kit does not load, the column beside the list says so', async () => {

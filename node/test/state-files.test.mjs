@@ -156,7 +156,6 @@ test('another token is not given the first one\'s copy, and signing out drops it
 // Read by no other way: a second read of 2 to 3 MB that no later visit gains
 // from. The two Map files are to be moved; the list may only get shorter.
 test('every file of the app and the pages reads these three through StateFiles', () => {
-  const LEFT = ['lib/alpineComponents/map-reach.js', 'lib/alpineComponents/map.js'];
   const sources = readSources(repoRoot).filter((s) => ['configs', 'activity', 'sessions'].includes(s.key));
   assert.equal(sources.length, 3);
   const code = (f) => stripComments(readFileSync(path.join(repoRoot, f), 'utf8'));
@@ -165,5 +164,5 @@ test('every file of the app and the pages reads these three through StateFiles',
   const direct = /\.(?:get|bytes)\([^\n]*(?:state\/(?:configs|activity|sessions)\.json|Repo(?:Config|Activity|Sessions)Cache[^\n]*CACHE_PATH)/;
   // The crawl's own file folds onto a fresh read.
   const other = readers.filter((f) => f !== 'lib/kits/sessions-crawl.js' && (!/\bStateFiles\b/.test(code(f)) || direct.test(code(f))));
-  assert.deepEqual(other.sort(), LEFT, 'read it with StateFiles.read or watch (lib/kits/state-files.js)');
+  assert.deepEqual(other, [], 'read it with StateFiles.read or watch (lib/kits/state-files.js)');
 });
