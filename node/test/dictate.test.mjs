@@ -83,11 +83,13 @@ test('spoken punctuation becomes words, tapped marks become punctuation', async 
 
   // A tapped mark rides the stop-restart cycle: parked, engine stopped, then
   // written by the end handler, which also restarts it.
+  const first = FakeSR.last;
   d.punct('.');
   assert.match(d.text, /simple period\. $/,
     'the tapped mark replaces the pause\'s rather than doubling it');
   await new Promise(r => setTimeout(r, 5));
-  assert.ok(FakeSR.last.started > 0, 'the engine is restarted after the mark');
+  assert.notEqual(FakeSR.last, first, 'the engine is restarted after the mark');
+  assert.ok(FakeSR.last.started > 0);
   d.stop();
 });
 
@@ -399,8 +401,10 @@ test('putting the microphone down ends the sentence; the mark cycle does not', a
   d.text = '';
   d.start();
   FakeSR.last.say([{ t: 'before the mark', final: true }]);
+  const before = FakeSR.last;
   d.punct(',');
   await new Promise(r => setTimeout(r, 5));
+  assert.notEqual(FakeSR.last, before, 'the microphone is listening again after the mark');
   FakeSR.last.say([{ t: 'After the mark', final: true }]);
   assert.equal(d.text, 'before the mark, after the mark.',
     'the comma continued it, exactly as a tapped comma should');

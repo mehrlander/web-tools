@@ -24,6 +24,8 @@
 // Not part of `npm test` (needs a browser). Prints a report; exits nonzero only
 // if a case failed to render at all, since a wrong version is the finding, not
 // a failure of the probe.
+//
+// test:browser: skip, prints what an experiment measured, and holds nothing to it
 
 import http from 'node:http';
 import path from 'node:path';

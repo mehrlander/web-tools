@@ -18,7 +18,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
@@ -143,7 +146,8 @@ test('insertion at the head keeps the tail aligned', () => {
 test('a moved block does not smear across the file', () => {
   const a = lines('h1\nx\ny\nz\nh2\np\nq');
   const b = lines('h1\nh2\np\nq\nx\ny\nz');
-  check(a, b, 'moved block', 3);
+  const ops = check(a, b, 'moved block', 3);
+  assert.equal(editCount(ops), 6, 'the three moved lines, out and in');
 });
 
 test('repeated lines do not mis-anchor', () => {
@@ -153,6 +157,10 @@ test('repeated lines do not mis-anchor', () => {
   const b = lines('x\nx\nx\nx\nB\nx\nx\nx\nx');
   const ops = check(a, b, 'all duplicates');
   assert.equal(editCount(ops), 2);
+  // The same with the ends changed too, so trimming them cannot leave a block
+  // of one line against one line.
+  const ends = check(lines('P\nx\nx\nA\nx\nx\nQ'), lines('R\nx\nx\nB\nx\nx\nS'), 'duplicates between changes');
+  assert.equal(editCount(ends), 6);
 });
 
 test('a realistic two-version document', () => {
@@ -233,9 +241,9 @@ test('word diff escapes markup rather than emitting it', () => {
 test('word diff bails out on a pathological line instead of hanging', () => {
   const long = Array.from({ length: 5000 }, (_, i) => 'w' + i).join(' ');
   const t0 = process.hrtime.bigint();
-  const { lh } = app.wordDiff(long, long + ' tail');
+  const { lh, rh } = app.wordDiff(long, long + ' tail');
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  assert.ok(!lh.includes('w-del'), 'over the cap the line is returned plain');
+  assert.ok(!lh.includes('w-del') && !rh.includes('w-add'), 'over the cap the line is returned plain');
   assert.ok(ms < 300, `took ${ms.toFixed(0)}ms; the cap is not doing its job`);
 });
 
@@ -257,6 +265,10 @@ test('a generated patch applies back to the modified text', () => {
     const applied = app.applyPatch(A.replace(/\n$/, ''), app.patch);
     assert.equal(applied, B.replace(/\n$/, ''), `context ${ctx}: patch did not round trip`);
   }
+  // applyPatch reads neither the counts nor the new side's start, and git does.
+  const a = lines('a\nb\nc\nd\ne'), b = lines('a\nb\nnew\nc\nd\ne');
+  const [header] = textDiff.patch(textDiff.lines(a, b), a, b, { context: 1 }).match(/^@@.*@@$/m);
+  assert.equal(header, '@@ -2,2 +2,3 @@');
 });
 
 test('with no context, a one-sided hunk is numbered as diff -U0 numbers it', () => {
@@ -277,6 +289,51 @@ test('with no context, a one-sided hunk is numbered as diff -U0 numbers it', () 
     assert.ok(app.patch.includes(header), `expected ${header} in:\n${app.patch}`);
     assert.equal(app.applyPatch(A.trimEnd(), app.patch), B.trimEnd());
   }
+});
+
+// A patch is read by other tools, so these write files and run them. The page's
+// own applier is held to the same answer: it once agreed with the generator's
+// mistakes, which is why the round trip above missed them.
+const applied = (tool, before, patch) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'text-diff-'));
+  try {
+    writeFileSync(path.join(dir, 'f'), before);
+    writeFileSync(path.join(dir, 'p'), patch);
+    const [cmd, args] = tool === 'git' ? ['git', ['apply', '--unidiff-zero', 'p']] : ['patch', ['-p1', '-s', '-i', 'p']];
+    const r = spawnSync(cmd, args, { cwd: dir, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dir) }, encoding: 'utf8' });
+    if (r.status !== 0) return tool + ': ' + (r.stderr || r.stdout);
+    // git and patch both delete a file a patch empties.
+    try { return readFileSync(path.join(dir, 'f'), 'utf8'); } catch { return ''; }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+};
+const patchOf = (A, B, context) => {
+  const a = A.split('\n'), b = B.split('\n');
+  return textDiff.patch(textDiff.lines(a, b), a, b, { context, nameA: 'f', nameB: 'f' });
+};
+
+test('git and GNU patch accept the patch, and so does the page', () => {
+  const tools = ['git', 'patch'].filter(t => spawnSync(t, ['--version']).status === 0);
+  assert.ok(tools.includes('git'));
+  for (const [name, A, B] of [
+    ['a change by the end of the file', 'a\nb\nc\nd\n', 'a\nb\nX\nd\n'],
+    ['a line added after line 2', 'a\nb\nc\nd\ne\n', 'a\nb\nNEW\nc\nd\ne\n'],
+    ['a line added at the top', 'a\nb\n', 'NEW\na\nb\n'],
+    ['a removed comment', '-- old comment\nselect 1\n', 'select 1\n'],
+    ['no final newline on either side', 'a\nb', 'a\nc'],
+    ['a final newline added', 'a\nb', 'a\nb\n'],
+    ['a final newline dropped with the last line', 'a\nb\n', 'a'],
+    ['an empty file filled', '', 'a\nb\n'],
+    ['a file emptied', 'a\nb\n', ''],
+  ]) for (const context of [0, 3]) {
+    const p = patchOf(A, B, context);
+    for (const tool of tools) assert.equal(applied(tool, A, p), B, `${tool}, context ${context}: ${name}\n${p}`);
+    assert.equal(app.applyPatch(A, p), B, `the page, context ${context}: ${name}\n${p}`);
+  }
+});
+
+test('a removed line that starts with dashes is drawn as removed', () => {
+  const rows = textDiff.patchRows(patchOf('-- old comment\nselect 1\n', 'select 1\n', 3));
+  assert.deepEqual(rows.slice(0, 5).map(r => r.t), ['meta', 'meta', 'hunk', 'del', 'ctx']);
 });
 
 test('identical sides produce no patch', () => {

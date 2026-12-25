@@ -1,8 +1,8 @@
 order,rule,kind,sources,command,outputs,repair,description
 1,toss-inline,generate,lib/gh-api.js;lib/kits/repo-address.js;lib/kits/assistant-mark.js;docs/routes-routes.csv;pages/toss-render.html;node/build/toss-inline.mjs,npm run toss-inline,pages/toss-render.html,yes,"the toss renderer's copies of library code, written from their sources"
-2,pre-build,build,lib/;node/build/build-lib.mjs,npm run build:lib,dist/web-tools.js;dist/budget-lens.js,yes,the full library and Budget Lens startup modules
+2,pre-build,build,lib/;node/build/build-lib.mjs;node/build/bundle-text.mjs;node/build/registrations.mjs,npm run build:lib,dist/web-tools.js;dist/budget-lens.js,yes,the full library and Budget Lens startup modules
 3,dictate-build,build,lib/;pages/dictate.html,npm run build:dictate,dist/dictate.js,yes,the dictation page's own build
-4,app-build,build,lib/;app/index.html,npm run build:app,dist/app.js,yes,the app's pre-build: only what app/index.html reaches
+4,app-build,build,lib/;app/index.html;node/build/build-app.mjs;node/build/bundle-text.mjs;node/build/registrations.mjs,npm run build:app,dist/app.js,yes,the app's pre-build: only what app/index.html reaches
 5,app-css,build,lib/;app/index.html;dist/app.js;pages/branch.html;package.json;node/build/build-app-css.mjs,npm run build:app-css,dist/app.css;dist/app-css.json,yes,"the app's Tailwind utilities, compiled ahead of time"
 6,console-suite,build,console/base.js;console/mods/,npm run build:console,console/suite.js,yes,"the console base and its mods, as one paste"
 7,pages-catalogs,generate,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,npm run pages-index,pages/README.md;pages/index.html;pages/pages.csv,yes,the three page catalogs

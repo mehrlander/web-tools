@@ -12,6 +12,8 @@
 // It installs each version into node/.preview/pdfjs-versions/ on demand, so it
 // needs npm and the network. Not part of any suite; run it when the question
 // comes up again.
+//
+// test:browser: skip, prints a comparison of pdf.js versions, and installs them
 
 import path from 'node:path';
 import http from 'node:http';

@@ -25,6 +25,8 @@
 // off the requests it made, with their HTTP status.
 //
 // Not part of `npm test`: it needs the network and a pushed commit.
+//
+// test:browser: skip, reads live GitHub, for a commit it is given
 
 import { chromium } from 'playwright';
 import { launch as launchChromium } from '../render/chromium.mjs';
