@@ -6,38 +6,33 @@
 // counts, with no control on the pane to bring it back, and `attached` (every
 // checkout the container held) does not count as working there.
 //
-// Driven over the same fake GH as estate-session-scope; no network, no pixels.
+// Driven over a fake GitHub; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return { default_branch: 'main' }; }
-  async save() { return {}; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
-  hasToken: () => true, _authState: 'auth', view: 'activity',
+  hasToken: () => true, _authState: 'auth', view: 'sessions',
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
   anchorMenu: () => ({}),
   estateHidden: ['mehrlander/fun'], estateHiddenReady: true,
   accountRepoNames: ['mehrlander/budget-drs-acfr', 'mehrlander/site.github.io'],
 };
+
+window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -73,7 +68,10 @@ test('a session that worked in a hidden repo leaves the rows and the tree', () =
   assert.equal(data.sessionRepos.some(r => r.repo === 'fun'), false, 'no chip for the hidden repo');
 });
 
-test('the pane has no control that shows it again', () => {
+test('the pane has no control that shows it again', async () => {
+  const pane = window.document.getElementById('es');
+  await until(() => /aaaaaaaa/.test(pane.innerHTML), 'the rows to be drawn');
+  assert.doesNotMatch(readerSees(pane), /hidden (repo|session)|show hidden|bbbbbbbb/i);
   assert.equal('showHiddenSessions' in data, false);
   assert.equal('hiddenSessionCount' in data, false);
 });
