@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { loadKit } from './bootstrap.mjs';
-import { THEME_NAMES, SAFELIST, derived, designSystem } from '../build/build-app-css.mjs';
+import { THEME_NAMES, SAFELIST, derived, designSystem, cutRootHas } from '../build/build-app-css.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const css = read('dist/app.css');
@@ -67,6 +67,13 @@ test('every SAFELIST and derived entry is a class Tailwind compiles, and is buil
   assert.deepEqual(list.filter((c) => !css.includes('.' + cssEscape(c))), []);
 });
 
+test('the app\'s :root:has() rules go, and what they stood beside stays', () => {
+  assert.equal(cutRootHas(':where(:root),:root:has(input.theme-controller[value=winter]:checked),[data-theme=winter] {\n  color: red;\n}'),
+    ':where(:root),[data-theme=winter] {\n  color: red;\n}');
+  assert.equal(cutRootHas('.modal {\n  .open {\n    opacity: 1;\n  }\n  :root:has(&) {\n    --lock:  ;\n  }\n}'), '.modal {\n  .open {\n    opacity: 1;\n  }\n}');
+  assert.throws(() => cutRootHas(':root:has(.a) .b {}'), /does not know/);
+});
+
 test('the probe strips variants, the important mark and a modifier', () => {
   const u = AppCssProbe.utilityOf;
   assert.equal(u('hover:bg-primary/50'), 'bg-primary');
@@ -95,6 +102,7 @@ test('prebuilt stylesheets eliminate document-wide Blink invalidation selectors'
       `${name} must not include bare universal ::backdrop in reset rules`);
     assert.ok(sheet.includes('.modal::backdrop'), `${name} must keep scoped .modal::backdrop rules`);
   }
+  assert.ok(!css.includes(':root:has('), 'dist/app.css carries no :root:has(), which restyles the page on any change');
 });
 
 // CSS.escape as the CSSOM defines it, for the characters Tailwind's classes use.

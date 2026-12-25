@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // view-models.mjs: docs/view-models.csv, the declared data model of each app
 // view (inquiry view-data-model-7zlexc in web-tools-private): one row per view
-// and source, with what one row of the view is and what identifies it.
+// and source, with the view's shape, what one row of it is and what identifies it.
 //
 //   node node/build/view-models.mjs           -> docs/view-models.csv, dist/view-models.json
 //   node node/build/view-models.mjs --check   -> exit 1 if either is stale
@@ -16,7 +16,7 @@
 // view calls ViewDeclarations.declare (lib/kits/view-declarations.js):
 //
 //   window.ViewDeclarations?.declare?.('tasks', { model: /* view-model */ {
-//     row: 'One tracker task.', key: 'tracker and task id',
+//     shape: 'collection', row: 'One tracker task.', key: 'tracker and task id',
 //     sources: [{ source: 'owner/repo:path', kind: 'file', role: 'base' }],
 //   } /* /view-model */ });
 //
@@ -49,25 +49,28 @@ import { FAB, floorViews, floorFiles, readDeclaration } from './floor-anatomy.mj
 export const OUT = 'docs/view-models.csv';
 export const ROUTES = 'docs/app-routes.csv';
 export const JSON_OUT = 'dist/view-models.json';
-export const COLS = ['view', 'row', 'key', 'source', 'kind', 'role', 'on', 'cache', 'note', 'file'];
+export const COLS = ['view', 'shape', 'row', 'key', 'source', 'kind', 'role', 'on', 'cache', 'note', 'file'];
+export const SHAPES = ['collection', 'record', 'summary', 'mixed', 'tool'];
 export const KINDS = ['file', 'endpoint', 'browser'];
 export const ROLES = ['base', 'joined'];
 
 const OPEN = '/* view-model */', CLOSE = '/* /view-model */';
+const newlines = (s) => '\n'.repeat(s.split('\n').length - 1);
 // A file's text without its view-model literals and its FLOOR_ANATOMY. Both
 // name the paths a view reads, so a scan for read sites (code-map.mjs,
 // cache-readers.mjs, the check in view-models.test.mjs) drops them first, or
 // the declaration would count as the read it describes. No code reads
-// FLOOR_ANATOMY at run time, so the bundles leave it out too.
+// FLOOR_ANATOMY at run time, so the bundles leave it out too. The lines stay,
+// blank, so a line number in a bundled file is the line in its source.
 export const stripModels = (src) => {
   let out = '', at = 0;
   for (let a = src.indexOf('model: ' + OPEN); a >= 0; a = src.indexOf('model: ' + OPEN, at)) {
     const b = src.indexOf(CLOSE, a);
     if (b < 0) break;
-    out += src.slice(at, a) + 'model: {}';
+    out += src.slice(at, a) + 'model: {}' + newlines(src.slice(a, b));
     at = b + CLOSE.length;
   }
-  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, '');
+  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, newlines);
 };
 const CALL = /ViewDeclarations\?\.declare\?\.\(\s*'((?:page\/)?[\w-]+)'\s*,\s*\{\s*model:\s*$/;
 
@@ -129,7 +132,7 @@ export function floorDeclarations(root = repoRoot) {
     const { file, d } = from.get(v.key);
     const kind = Object.fromEntries((d.parts || []).flatMap(p => p.fields || []).filter(f => f.kind !== 'derived').map(f => [f.from, f.kind]));
     return { id: 'floor/' + v.key, file, outside: d.outside || {}, tabs: d.models.map(m => ({
-      tab: m.list || '', label: m.label || v.label, row: m.row, key: m.key,
+      tab: m.list || '', label: m.label || v.label, shape: m.shape || 'collection', row: m.row, key: m.key,
       sources: [...(m.base || []).map(s => [s, 'base']), ...Object.entries(m.joined || {}).map(([s, on]) => [s, 'joined', on])]
         .map(([source, role, on]) => ({ source, kind: kind[source] || '', role, on, cache: (m.cache || {})[source], note: (m.note || {})[source] })),
     })) };
@@ -145,21 +148,22 @@ export function deriveRows(root = repoRoot) {
     for (const t of d.tabs) {
       const view = d.id + (t.tab ? '/' + t.tab : '');
       for (const s of t.sources || [])
-        rows.push({ view, row: t.row || '', key: t.key || '', source: s.source, kind: s.kind || '',
+        rows.push({ view, shape: t.shape || '', row: t.row || '', key: t.key || '', source: s.source, kind: s.kind || '',
           role: s.role || '', on: s.on || '', cache: s.cache || '', note: s.note || '', file: d.file });
     }
   return rows;
 }
 
-// dist/view-models.json: { <view id>: { default?, tabs: [{ tab, label?, row, key, sources }] } },
+// dist/view-models.json: { <view id>: { file, default?, tabs: [{ tab, label?, shape, row, key, sources }] } },
 // each source as { source, kind, role, on?, cache? }.
 export function deriveJson(root = repoRoot) {
   const out = {};
   for (const d of declarations(root).sort((a, b) => a.id.localeCompare(b.id))) {
     out[d.id] = {
+      file: d.file,
       ...(d.default == null ? {} : { default: String(d.default) }),
       tabs: d.tabs.map(t => ({
-        tab: t.tab || '', ...(t.label ? { label: t.label } : {}), row: t.row || '', key: t.key || '',
+        tab: t.tab || '', ...(t.label ? { label: t.label } : {}), shape: t.shape || '', row: t.row || '', key: t.key || '',
         sources: (t.sources || []).map(s => ({ source: s.source, kind: s.kind, role: s.role,
           ...(s.on ? { on: s.on } : {}), ...(s.cache ? { cache: s.cache } : {}) })),
       })),

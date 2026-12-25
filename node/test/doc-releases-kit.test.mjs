@@ -58,7 +58,7 @@ test('fromTree pairs releases with .decisions.jsonl, computes open state, and re
 
 test('href and decisionsPath name a release in the Docs view and beside its record', () => {
   const rel = { schema: 'doc-release/1', id: 's1-guide', _path: 'doc-releases/s1-guide.json', _source: 'doc-release' };
-  assert.equal(R.href(rel), 'https://mehrlander.github.io/web-tools/app/?view=docs&item=s1-guide');
+  assert.equal(R.href(rel), 'https://mehrlander.github.io/web-tools/app/?view=props&item=s1-guide');
   assert.equal(R.decisionsPath(rel), 'doc-releases/s1-guide.decisions.jsonl');
   assert.equal(R.href({}), '');
 });

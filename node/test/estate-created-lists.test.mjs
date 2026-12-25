@@ -7,13 +7,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSettles, startAlpine } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
 
 let FILES = {};    // "<path>" -> file text served from the registry
 let SAVES = [];    // every save: { path, value, message }
 let DELS = [];
+let REFUSED = {};  // "<path>" -> the error its read fails with
 
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
 
@@ -24,6 +25,7 @@ class FakeGH {
   async repos() { return []; }
   async ls() { return []; }
   async get(name) {
+    if (this.repo === REGISTRY && name in REFUSED) throw REFUSED[name];
     if (this.repo === REGISTRY && name in FILES) return { text: FILES[name] };
     throw notFound();
   }
@@ -421,4 +423,51 @@ test('a list keeps its plain note and no trace', async () => {
   const row = rowOf('Testing beats guessing.');
   assert.equal(row.querySelector('[data-part="trace"]'), null);
   assert.equal(row.querySelector('[data-part="note"]').textContent, 'Run the check.');
+});
+
+// ── A list whose file cannot be read ─────────────────────────────────────────
+// The reader would see the Lists view with one list gone and nothing said, which
+// is how a list somebody deleted looks.
+async function listsAfter(change) {
+  seed();
+  window.__app.listsTab = 'to-do';
+  const said = [];
+  const store = Alpine.store('toast');
+  Alpine.store('toast', (...a) => said.push(a.slice(0, 2).join(' ')));
+  try {
+    change();
+    await data.loadCreatedLists(reg());
+    return { sees: await readerSettles(window.document.body), said };
+  } finally { REFUSED = {}; Alpine.store('toast', store); }
+}
+const gone = () => { delete FILES['lists/useful-words.json']; };
+
+test('a list that is not there is simply not listed', async () => {
+  assert.match((await listsAfter(() => {})).sees, /Useful words and phrases/);
+  const without = await listsAfter(gone);
+  assert.doesNotMatch(without.sees, /Useful words and phrases/);
+  assert.deepEqual(without.said, []);
+  assert.equal(data.createdErr, '');
+});
+
+for (const [why, change] of [
+  ['a rate limit (403)', () => { REFUSED['lists/useful-words.json'] = Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); }],
+  ['a stray comma in the file', () => { FILES['lists/useful-words.json'] = '{"title": "Useful words and phrases", "items": [],}'; }],
+]) test('a list that cannot be read does not look like a list that is not there: ' + why, async () => {
+  const without = await listsAfter(gone);
+  const failed = await listsAfter(change);
+  assert.match(failed.sees, /Aphorisms/, 'one unreadable file leaves the other lists on screen');
+  assert.notDeepEqual(failed, without, 'the view reads the same as when the list does not exist');
+});
+
+test('the view names what could not be read, with the reasons in its tip', async () => {
+  const line = () => [...window.document.querySelectorAll('.text-error')].find((el) => /could not be read/.test(el.textContent));
+  await listsAfter(() => { REFUSED['lists/useful-words.json'] = Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); });
+  assert.equal(line().textContent, '1 list could not be read: useful-words.json');
+  assert.equal(line().getAttribute('data-title-tip'), 'useful-words.json: 403: API rate limit exceeded');
+  const five = ['a', 'b', 'c', 'd', 'e'];
+  await listsAfter(() => { for (const n of five) FILES['lists/' + n + '.json'] = 'not JSON'; });
+  assert.equal(line().textContent, '5 lists could not be read: a.json, b.json, c.json and 2 more');
+  await listsAfter(() => {});
+  assert.equal(line(), undefined, 'a read that works takes the line away');
 });

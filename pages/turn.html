@@ -169,7 +169,7 @@
         window.addEventListener('hashchange', () => location.reload());
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/turn', { model: /* view-model */ {
-          row: "One turn of a recorded session, the one the page's address names: what the owner asked, how the reply closed, and the files the turn changed.",
+          shape: 'record', row: "One turn of a recorded session, the one the page's address names: what the owner asked, how the reply closed, and the files the turn changed.",
           key: 'the short session id and the turn number',
           sources: [
             { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },
@@ -255,9 +255,9 @@
       get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
       get owner() { return STORE.split('/')[0]; },
       get title() {
-        const r = this.record || {};
+        const r = this.record || {}, from = new Date(this.turn?.from || NaN);
         return (r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', ') + ' · ' + this.short
-          + (this.turn?.from ? ' · ' + this.turn.from.slice(5, 16).replace('T', ' ') : '');
+          + (isNaN(from) ? '' : ' · ' + from.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
       },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.

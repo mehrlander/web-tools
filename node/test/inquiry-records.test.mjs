@@ -68,15 +68,15 @@ test('questions and the latest progress entry come from their sections', () => {
   assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
 });
 
-test('order puts drafts first, then open, closed and dropped', () => {
+test('order puts seeds first, then draft, open, closed and dropped', () => {
   const rows = [
     R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
     R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
-    R.parse('e.md', rec('e', 'draft', 'p', '')),
+    R.parse('e.md', rec('e', 'draft', 'p', '')), R.parse('f.md', rec('f', 'seed', '', '')),
   ];
   const g = R.order(rows);
-  assert.deepEqual(g.map((x) => x.status), ['draft', 'open', 'closed', 'dropped']);
-  assert.deepEqual(g[1].rows.map((r) => r.id).sort(), ['b', 'd']);
+  assert.deepEqual(g.map((x) => x.status), ['seed', 'draft', 'open', 'closed', 'dropped']);
+  assert.deepEqual(g[2].rows.map((r) => r.id).sort(), ['b', 'd']);
   assert.equal(R.siblingId('inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('inquiries/materials/b-222222.md'), '');

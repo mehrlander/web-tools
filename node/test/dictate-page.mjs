@@ -139,19 +139,19 @@ try {
   console.log('geometry at 390x844:');
   await open();
   const boxes = await page.evaluate(() => {
-    const byTitle = (t) => document.querySelector(`button[title^="${t}"]`);
     const r = (el) => el ? el.getBoundingClientRect().toJSON() : null;
     return {
       copy: r([...document.querySelectorAll('button')].find(b => /Copy/.test(b.textContent))),
       drop: r([...document.querySelectorAll('button')].find(b => /Drop/.test(b.textContent))),
       pad: r(document.querySelector('[data-dictate-ui] button:has(i.ph-crosshair)')),
-      mic: r(document.querySelector('button[title*="listening"], button[title*="Recording"]')),
+      mic: r(document.querySelector('button[data-title-tip*="listening"], button[data-title-tip*="Recording"]')),
       back: r(document.querySelector('button:has(i.ph-backspace)')),
       fab: r(document.querySelector('.fixed[class*="bottom-[var(--fab-bottom"]')),
       // Controls only: the empty page's tap-anywhere target is the text
       // surface itself, which the launcher floats over as it does the words.
       buttons: [...document.querySelectorAll('[data-dictate-ui] button')].filter(b => b.offsetParent)
         .map(b => b.getBoundingClientRect().toJSON()).filter(b => b.height < 200),
+      foot: document.querySelector('[data-dictate-ui]').getBoundingClientRect().bottom,
       h: innerHeight, docH: document.body.scrollHeight, w: innerWidth,
     };
   });
@@ -181,8 +181,8 @@ try {
   ok('and it is the last key, at the right edge',
     !!boxes.back && boxes.back.right > boxes.w - 12, JSON.stringify(boxes.back));
   ok('the destinations are on the bottom row',
-    !!boxes.copy && !!boxes.drop && boxes.copy.bottom > boxes.h - 24
-    && boxes.drop.bottom > boxes.h - 24, JSON.stringify([boxes.copy, boxes.drop]));
+    !!boxes.copy && !!boxes.drop && boxes.copy.bottom > boxes.foot - 24
+    && boxes.drop.bottom > boxes.foot - 24, JSON.stringify([boxes.copy, boxes.drop]));
   // 92px at 390 with all four showing, 44 tall. A name that no longer fits
   // beside its icon wraps and the height goes with it, so height is the check
   // that catches a label growing past the room the row has.
@@ -217,6 +217,52 @@ try {
   ok('the painter is asked for no arrow cluster',
     !(await page.evaluate(() => !!document.querySelector('[data-d="nudge"]'))));
 
+  // ── 1b. Nothing of the FAB's stands on a control, at any shape ───────
+  // The FAB's footer is fixed over the window's foot, and its launcher's home
+  // is over the footer. Until 2026-12-24 the shell was the full window tall,
+  // so the destinations lay under the footer and the launcher on Backspace,
+  // with ?footer=0 the only way clear. Hit testing rather than boxes, since
+  // the footer's touch targets reach past it, and a sheet may cover the
+  // launcher but not the reverse. The tap-anywhere canvas is the text's, not a
+  // control, so it is left out.
+  console.log('nothing of the FAB on a control:');
+  const onControls = (p) => p.evaluate(() => {
+    const out = [];
+    for (const e of document.querySelectorAll('[data-dictate-ui] :is(button, a, input)')) {
+      const b = e.getBoundingClientRect();
+      if (!b.height || !e.checkVisibility() || /start talking/.test(e.textContent)) continue;
+      for (const x of [0.08, 0.5, 0.92]) for (const y of [0.1, 0.5, 0.9]) {
+        const hit = document.elementFromPoint(b.left + b.width * x, b.top + b.height * y);
+        const on = hit?.closest('[data-fab-wrap]') ? 'launcher' : hit?.closest('[data-fab-bottom]') ? 'footer' : '';
+        const line = `${e.textContent.trim() || e.dataset.titleTip} under the ${on}`;
+        if (on && !out.includes(line)) out.push(line);
+      }
+    }
+    if (!document.querySelector('[data-fab-wrap]')) out.push('no launcher mounted');
+    const over = document.documentElement.scrollHeight - innerHeight;
+    if (over > 1) out.push(`the document scrolls ${over}px`);
+    return out;
+  });
+  for (const [width, height, touch] of [[390, 844, true], [360, 640, true], [844, 390, true], [1280, 900, false]]) {
+    for (const query of ['', '?footer=0']) {
+      const c2 = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+      const p2 = await c2.newPage();
+      await p2.route('**/*', routeAll);
+      await p2.goto(`${origin}/pages/dictate.html${query}`, { waitUntil: 'domcontentloaded' });
+      await p2.waitForSelector('[data-fab-wrap]');
+      await p2.waitForTimeout(1500);
+      for (const [name, act] of [['reading', ''], ['typing', 'c.d.text = "Some words."; c.editOpen(0)'],
+        ['the menu', 'c.editClose(); c.menu = true'], ['Send', 'c.menu = false; c.openSend()'],
+        ['Autocorrect', 'c.sendOpen = false; c.openAuto()']]) {
+        await p2.evaluate(`{ const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0]; ${act} }`);
+        await p2.waitForTimeout(300);
+        const bad = await onControls(p2);
+        ok(`${width}x${height}${query} ${name}`, !bad.length, bad.join('; '));
+      }
+      await c2.close();
+    }
+  }
+
   // ── 1c. The menu overlays; it does not shove the words down ──────────
   // It was a band inserted between the header and the text, so opening it
   // pushed the words down the screen to show four controls that are not about
@@ -225,7 +271,7 @@ try {
   const topOf = () => page.evaluate(() =>
     document.querySelector('[x-ref="view"]').getBoundingClientRect().top);
   const shut = await topOf();
-  await page.locator('button[title="More"]').click();
+  await page.locator('button[data-title-tip="More"]').click();
   await page.waitForTimeout(200);
   ok('the menu opens', await page.locator('button:has-text("Breaks")').isVisible());
   ok('and the text has not moved', Math.abs((await topOf()) - shut) < 1,
@@ -243,7 +289,7 @@ try {
       const b = document.querySelector('button:has(i.ph-book-open)');
       return !b || b.closest('[x-show="menu"]') !== null;
     }));
-  await page.locator('button[title="More"]').click();
+  await page.locator('button[data-title-tip="More"]').click();
   await page.waitForTimeout(200);
   await page.locator('button:has-text("Autocorrect")').click();
   await page.waitForTimeout(300);
@@ -679,9 +725,12 @@ try {
   await page.waitForTimeout(150);
   ok('a tap on the header background disarms', (await armed()) === null, String(await armed()));
   ok('and leaves the selection alone', !!(await sel()));
-  await target.click();
+  // Tapped, not clicked: a mouse click on this phone context focuses the button
+  // as a keyboard would, and its title-tip then opens over the words pressed below.
+  await target.tap();
   await page.waitForTimeout(150);
   ok('the header tap did not eat the target\'s own tap', (await armed()) === 'end');
+  ok('and opens no title-tip over the words', await page.evaluate(() => !document.querySelector('#wt-title-tip[data-open]')));
   await page.evaluate(() => { const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0]; c.armed = null; c.paint(); });
 
   // AND IT HOLDS THE iOS SHEET for the length of the extension. The pane has
@@ -833,7 +882,12 @@ try {
   // A double tap on the words opens the keyboard, with the caret where it
   // landed. The pencil is retired, so this is the only way in.
   const line = await page.locator('[x-ref="body"] [data-d="text"]').first().boundingBox();
-  await page.mouse.dblclick(line.x + 60, line.y + 12);
+  // Two real taps, not dispatched pointer events: the browser's own mousedown
+  // after the second is what took the focus back and closed the field. On the
+  // last line, clear of the target's title-tip, which is still up.
+  await page.touchscreen.tap(line.x + 60, line.y + line.height - 12);
+  await page.waitForTimeout(80);
+  await page.touchscreen.tap(line.x + 60, line.y + line.height - 12);
   await page.waitForTimeout(300);
   // READ THE OPACITY, not `isVisible`. The textarea is never `display:none`
   // any more, because WebKit only raises the keyboard for a focus taken inside
@@ -850,7 +904,7 @@ try {
   ok('and lands the caret in it, which is what raises the keyboard', opened.focused,
     JSON.stringify(opened));
   ok('there is no pencil to have opened it instead',
-    !(await page.evaluate(() => !!document.querySelector('button[title*="Type instead"]'))));
+    !(await page.evaluate(() => !!document.querySelector('button[data-title-tip*="Type instead"]'))));
   await page.evaluate(() => document.querySelector('[x-ref="ta"]').blur());
   await page.waitForTimeout(300);
   const closed = await typing();
@@ -938,7 +992,7 @@ try {
     c.precise = false; c.d.select(4, 9); c.armed = null; c.paint();
   });
   await page.waitForTimeout(200);
-  await page.locator('button[title^="Type."]').click();
+  await page.locator('button[data-title-tip^="Type."]').click();
   await page.waitForTimeout(400);
   const carried = await page.evaluate(() => {
     const ta = document.querySelector('[x-ref="ta"]');
@@ -1090,7 +1144,7 @@ try {
   // Last, because it writes a shorter list into the page's own state and the
   // correction assertions above need both entries still in it.
   console.log('removing a correction:');
-  await page.locator('button[title="More"]').click();
+  await page.locator('button[data-title-tip="More"]').click();
   await page.waitForTimeout(200);
   await page.locator('button:has-text("Autocorrect")').click();
   await page.waitForTimeout(300);
@@ -1257,7 +1311,7 @@ try {
   const bar = await page.evaluate(() => { const shown = [...document.querySelectorAll('[data-md-card-bar]')].filter((x) => !x.classList.contains('invisible'));
     const b = shown[0]; if (!b) return null;
     const card = b.closest('[data-md-card]').getBoundingClientRect(), r = b.getBoundingClientRect();
-    const k = b.querySelector('[title^="Remove"]'), kr = k.getBoundingClientRect(), hit = getComputedStyle(k, '::before');
+    const k = b.querySelector('[data-title-tip^="Remove"]'), kr = k.getBoundingClientRect(), hit = getComputedStyle(k, '::before');
     return { n: shown.length, inCard: !!b.closest('[data-md-card]'), straddles: r.top < card.bottom && r.bottom > card.bottom,
              centred: Math.abs((r.left + r.right) / 2 - (card.left + card.right) / 2), words: b.textContent.replace(/\s+/g, ''),
              h: Math.round(r.height), fs: parseFloat(getComputedStyle(b).fontSize),
@@ -1766,7 +1820,7 @@ try {
   await reset();
   const sheet = await page.evaluate(() => {
     const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0], md = c.$refs.md;
-    const word = md.querySelector('p span[data-src]'), key = document.querySelector('[data-dictate-ui] button:has(i.ph-clipboard-text)');
+    const word = md.querySelector('p span[data-src]'), key = [...document.querySelectorAll('[data-dictate-ui] button')].find((b) => b.textContent.trim() === 'Copy');
     const fire = (el, type) => { const r = el.getBoundingClientRect();
       const t = new Touch({ identifier: 7, target: el, clientX: r.left + 2, clientY: r.top + 2 });
       return !el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] })); };
@@ -2273,8 +2327,11 @@ try {
     await wait(100);
     out.undone = c.notesAt(u.o).map((n) => n.text).sort().join('|');
     const floor = c.$refs.view.getBoundingClientRect().bottom;
-    out.over = c.infoPlace({ getBoundingClientRect: () => ({ top: floor - 40, bottom: floor - 20, left: 30 }) }).pos;
-    out.under = c.infoPlace({ getBoundingClientRect: () => ({ top: 100, bottom: 120, left: 30 }) }).pos;
+    // A panel 300px tall, since the placement turns on whether it fits.
+    const place = (top) => { const p = c.infoPlace({ getBoundingClientRect: () => ({ top, bottom: top + 20, left: 30 }) }, { offsetWidth: 340, offsetHeight: 300, scrollHeight: 300 });
+      return { badge: top, top: parseInt(p.pos.match(/top:(\d+)px/)[1], 10), max: parseInt(p.pos.match(/max-height:(\d+)px/)[1], 10) }; };
+    out.over = place(floor - 40);
+    out.under = place(100);
     c.notes = saved; c.save(); c.cardInfo = null; c.d.caretAt(0); c.paint(); await wait(100);
     return out;
   });
@@ -2282,7 +2339,7 @@ try {
     single.fields === 1 && single.value === 'First thought.\n\nSecond thought.' && single.folded.join('|') === 'One thought.'
       && single.trashed === 0 && single.undone === 'First thought.|Second thought.', JSON.stringify(single));
   ok('with room under the badge the panel opens under it, and with none it opens over it',
-    single.under === 'top:126px' && /^bottom:\d+px$/.test(single.over), JSON.stringify({ under: single.under, over: single.over }));
+    single.under.top === 126 && single.under.max >= 300 && single.over.top + 300 === single.over.badge - 6 && single.over.max >= 300, JSON.stringify({ under: single.under, over: single.over }));
   const kept = await page.evaluate(async () => {
     const c = document.querySelector('[x-data="dictate"]')._x_dataStack[0], wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const on = () => c.notes.map((n) => (n.o == null ? null : c.fileBase.slice(n.o, n.e))).join();
@@ -2495,7 +2552,10 @@ try {
     const C = 'document.querySelector(\'[x-data="dictate"]\')._x_dataStack[0]';
     const st = () => pg.evaluate(`(() => { const x = ${C}, s = document.getSelection(); return { sel: s.toString(), a: x.d.range.start, b: x.d.range.end,
       native: x.native, typing: x.typing, painted: document.querySelectorAll('[data-md-surface="sel"]').length }; })()`);
+    // Scrolled to the middle first: a paragraph low in the view can sit under
+    // the count of changes, and a click there reaches the count.
     const at = (k, line = 0) => pg.evaluate(`(() => { const ps = ${C}.$refs.md.querySelectorAll('[data-md-block] p'), p = ps[Math.min(${k}, ps.length - 1)];
+      p.scrollIntoView({ block: 'center' });
       const r = [...p.querySelector('[data-src]').getClientRects()][${line}] || p.querySelector('[data-src]').getBoundingClientRect(); return { x: r.left, y: r.top, h: r.height, w: r.width }; })()`);
     const p1 = await at(1);
     await pg.mouse.click(p1.x + 30, p1.y + p1.h / 2); await pg.waitForTimeout(200);

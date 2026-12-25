@@ -258,6 +258,13 @@ test('a schema-3 record says its prose was not captured', () => {
   assert.match(note.md, /prose was not captured/i);
 });
 
+test('a session whose only gap is its uncaptured agents says so', () => {
+  const r = { ...REC, schema: 7, tools: { Agent: 3 } };
+  assert.match(turns(r).find(t => t.capture)?.md || '', /3 agents were dispatched/);
+  assert.equal(turns({ ...r, schema: 8 }).find(t => t.capture), undefined, 'schema 8 reads their work');
+  assert.equal(turns({ ...r, tools: { Bash: 3 } }).find(t => t.capture), undefined, 'and a session that ran none has no gap');
+});
+
 test('the capture note folds into the first card rather than taking a slide', () => {
   const g = groups(turns({ ...REC, schema: 3, replies: [], last_message: 'The final word.' }));
   assert.equal(g[0][0].role, 'meta', 'the note should lead the first card');
@@ -780,12 +787,12 @@ test('find counts every matching turn while bounding previews per exchange', () 
   assert.ok(result.hits[0].passages.every(p => p.text.length <= 242));
 });
 
-test('find excludes tools, subagents, metadata, injected records and relayed prompt origins', () => {
+test('find excludes tools, subagents, metadata, injected records and technical prompt origins', () => {
   const r = findRecord([
     say('Ordinary ask.', 0),
-    say('excluded peer prose', 1, { origin: 'peer' }),
-    say('excluded notification prose', 2, { origin: 'task_notification' }),
-    say('excluded alias prose', 3, { origin: 'task-notification' }),
+    say('excluded system prose', 1, { origin: 'system' }),
+    say('excluded harness prose', 2, { origin: { kind: 'harness' } }),
+    say('excluded brief prose', 3, { origin: 'subagent' }),
   ], [say('Ordinary reply.', 4)], {
     opening_ask: 'excluded title-only text',
     last_message: 'excluded stale fallback',
@@ -801,9 +808,27 @@ test('find excludes tools, subagents, metadata, injected records and relayed pro
   assert.equal(find(r, 'excluded').total, 0);
   assert.equal(find(r, 'excluded').occurrenceTotal, 0);
   assert.equal(find(r, 'ordinary').total, 2);
-  assert.ok(turns(r).some(t => t.origin === 'peer'), 'deck provenance must survive without removing its card');
+  assert.ok(turns(r).some(t => t.origin === 'system'), 'deck provenance must survive without removing its card');
   assert.equal(groups(turns(r)).filter(c => c.some(t => t.role === 'user')).length, 4,
     'search eligibility must not renumber the existing deck');
+});
+
+// A session the index lists has a passage to show when it opens: the two skip
+// the same prompts, and a brief another session sent is not one of them.
+test('find and the session index agree on which prompts answer a search', () => {
+  const w = {};
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(w);
+  assert.deepEqual([...window.sessionRender.FIND_TECHNICAL], [...w.SessionIndex.TECHNICAL]);
+  for (const origin of [undefined, 'peer', 'task_notification', 'task-notification', 'system', 'developer', 'harness', 'subagent', 'guardian_review'])
+    for (const as of [origin, { kind: origin }]) {
+      const r = findRecord([say('A zebra brief.', 0, origin ? { origin: as } : {})], [say('Done.', 1)]);
+      const listed = Object.values(w.SessionIndex.fileByMonth(r)).some(m => m.terms.has('zebra'));
+      assert.equal(find(r, 'zebra').total, listed ? 1 : 0, String(origin));
+    }
+  const labels = (p) => find(findRecord([p], []), 'zebra').hits[0].passages[0].label;
+  assert.equal(labels(say('A zebra.', 0)), 'You');
+  assert.equal(labels(say('A zebra.', 0, { origin: 'task_notification' })), 'Another session');
+  assert.equal(labels(say('<task-notification>zebra</task-notification>', 0, { origin: 'task_notification' })), 'Notification');
 });
 
 test('exact occurrence totals distinguish repeated words from passages and exchanges', () => {
@@ -958,7 +983,7 @@ test('opening a source match reveals folded prose in order and leaves tools lazy
 test('source marking shares find eligibility, normalization and empty-query handling', async () => {
   const r = findRecord([
     say('Read .claude/uploads/needle.', 0),
-    say('needle peer prose', 3, { origin: 'peer' }),
+    say('needle system prose', 3, { origin: 'system' }),
   ], [say('The needle answer. ' + 'Captured text. '.repeat(30), 1)], {
     calls: [{ at: at(2), name: 'Bash', body: 'needle result' }],
     files: { 'needle.md': { read: 1 } },

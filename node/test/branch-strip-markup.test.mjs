@@ -62,7 +62,7 @@ test('estate.js branchRowBody renders frisbee dropdown button and omits staging 
     'signpost icon carries standard data-title-tip'
   );
   assert.ok(
-    body.includes(':data-title-tip="rt.label + (rt.url ? \', on this branch: \' : \', on main (no tip crawled): \')') &&
+    body.includes(':data-title-tip="rt.label + (rt.url ? \', on this branch: \' : rt.main ? \', on main (no tip crawled): \' : \': \')') &&
     body.includes('+ rt.hits.join(\', \')"'),
     'route chips use :data-title-tip instead of :title'
   );

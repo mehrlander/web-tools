@@ -71,7 +71,7 @@ function sandbox() {
     const rec = run(repo, ['review', draftPath, filePath, reportPath]);
     assert.equal(rec.status, 0, rec.stderr || rec.stdout);
   };
-  // A decision line as the Docs view writes it, committed to the store's main.
+  // A decision line as the Props view writes it, committed to the store's main.
   const ownerDecides = (rid, row) => {
     git(store, 'pull', '--rebase', '-q', 'origin', 'main');
     writeFileSync(join(store, `doc-releases/${rid}.decisions.jsonl`), JSON.stringify(row) + '\n');
@@ -118,7 +118,7 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(h1.status, 0, h1.stderr);
     assert.match(h1.stdout, /doc-releases\/abcd1234-guide-wording\.json/);
-    assert.match(h1.stdout, /\?view=docs&item=abcd1234-guide-wording/);
+    assert.match(h1.stdout, /\?view=props&item=abcd1234-guide-wording/);
 
     const listed = JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout);
     assert.equal(listed.length, 1);
@@ -502,6 +502,20 @@ q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_lin
   const [py, got] = JSON.parse(out.stdout);
   assert.deepEqual(py, names, 'doc-hold.py and public-github-links.test.mjs name the same public repositories');
   assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
+
+  // The hold itself, on a checkout whose origin is web-tools.
+  const s = sandbox();
+  try {
+    const { work } = initRepo(join(s.box, 'mehr' + 'lander'), 'web-tools', { 'docs/x.md': '# X\n\nSee it.\n' });
+    const file = join(work, 'docs/x.md'), draft = join(s.box, 'x.json');
+    writeFileSync(file, `# X\n\nSee [it](${at}secret-repo/blob/main/a.md).\n`);
+    assert.equal(s.run(work, ['draft', file, '--session', 'dddd1111', '--slug', 'x-link', '--summary', 'Link it', '-o', draft]).status, 0);
+    s.passReport(draft, file);
+    const h = s.run(work, ['hold', draft, '--store', s.storeDir, ...M]);
+    assert.equal(h.status, 1);
+    assert.match(h.stderr, /doc-hold: edit\(s\) 1: .*Name the path in backticks, without a link/);
+    assert.deepEqual(JSON.parse(s.run(work, ['list', '--json', '--store', s.storeDir]).stdout), []);
+  } finally { s.done(); }
 });
 
 test('apply lands only what was decided: a grant binds its delegate, an open edit waits, and the owner can be quoted', () => {
@@ -539,13 +553,16 @@ test('apply lands only what was decided: a grant binds its delegate, an open edi
     const part = apply();
     assert.equal(part.status, 0, part.stderr);
     assert.match(part.stderr, /edit\(s\) 2 undecided and not applied/);
-    assert.match(part.stdout, /approved aaaa1111-guide-grant in the Docs view 2026-12-12T10:00:00Z/);
+    assert.match(part.stdout, /approved aaaa1111-guide-grant in the Props view 2026-12-12T10:00:00Z/);
     assert.equal(readFileSync(guide, 'utf8'), base.replace(/^(# Guide\n\n)[^\n]+/, '$1Plain first.'));
 
     // A grant.
     const mk = (...more) => at(['grant', '--to', 'gemini:g1', '--ids', rid, '--words', 'Release the "guide" edit', '--said', 'chat', ...more]).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
     const decide = (gid, act, by, ...more) => at(['decide', rid, act, '--grant', gid, '--by', by, ...more]);
     assert.match(at(['grant', '--to', 'gemini:g1', '--ids', 'nope-missing', '--words', 'w', '--said', 's']).stderr, /no hold nope-missing/);
+    const other = hold('bbbb2222', 'guide-other', base.replace('# Guide', '# The guide'));
+    const elsewhere = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.match(decide(elsewhere, 'released', 'gemini:g1').stderr, /does not list aaaa1111-guide-grant/);
     const g1 = mk('--allow', 'released');
     assert.deepEqual(JSON.parse(at(['grant', 'show', g1]).stdout).holds, [rid]);
     assert.match(decide(g1, 'released', 'codex:c1').stderr, /is to gemini:g1, not codex:c1/);

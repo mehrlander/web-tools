@@ -456,6 +456,7 @@ floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,val
 doc-versions,date,recorded,,value,column,yes,,,value,the UTC day doc-hold.py apply or the commit hook wrote the version
 doc-versions,propositions,recorded,,counted,list,yes,,,value,"the ids of the doc holds whose wording the version landed, semicolon-separated, 44-2 being the second document of proposition 44; blank on a first version and on one the commit hook added"
 view-models,view,computed,node/build/view-models.mjs,value,column,yes,,,label,"the route's key in docs/app-routes.csv, with /tab where the view's row differs by tab; floor/ and the tab's key for a tab of the FAB's floor panel, with /list where the tab draws more than one kind of row"
+view-models,shape,computed,node/build/view-models.mjs,value,column,yes,,,label,"what the view shows: collection for a list, record for one item with its parts, summary for counts, mixed for several kinds of item, tool for work on what the reader enters"
 view-models,row,computed,node/build/view-models.mjs,value,column,yes,,,value,"what one row of the view is, in one sentence"
 view-models,key,computed,node/build/view-models.mjs,value,column,yes,,,value,what identifies a row
 view-models,source,computed,node/build/view-models.mjs,value,column,yes,,,locator,"one source of the rows: owner/repo:path for a repository file, the method and path for an endpoint, or the store and name for what the browser holds; {placeholders} stand for parts computed at run time"
@@ -465,3 +466,15 @@ view-models,on,computed,node/build/view-models.mjs,counted,column,yes,,,value,th
 view-models,cache,computed,node/build/view-models.mjs,counted,column,yes,,,value,a browser store that can serve the source without a fetch; blank where the declaration names none
 view-models,note,computed,node/build/view-models.mjs,counted,column,yes,,,value,a remark the declaration makes on the source; blank where none
 view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,the file that holds the declaration
+document-kinds,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this kind
+document-kinds,title,recorded,,value,column,yes,,,value,the kind as a reader sees it
+document-kinds,gloss,recorded,,value,column,yes,,,value,the sentence that defines the kind
+document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
+document-types,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the type has no kind to take it from"
+document-types,title,recorded,,value,column,yes,,,value,the type as a reader sees it
+document-types,gloss,recorded,,value,column,yes,,,value,"what one document of this type is, in a sentence"
+document-types,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this type
+document-types,properties,recorded,,counted,list,no,,,value,the properties the type's contract or check asks of every document; blank where none is stated yet
+document-types,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
+document-types,contract,recorded,,counted,column,yes,,,locator,the document that states the type's form; blank where none does yet
+document-types,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this type and reports a missing property; blank where none does yet

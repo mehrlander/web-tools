@@ -10,6 +10,7 @@
     "test": "node node/testing/suite.mjs",
     "test:observe": "node node/testing/run.mjs --all --observe",
     "test:diff": "node node/testing/run.mjs",
+    "test:browser": "node node/testing/browser.mjs",
     "job-times": "node node/testing/job-times.mjs",
     "preview": "node node/render/preview.mjs",
     "shot": "node node/render/screenshot.mjs",

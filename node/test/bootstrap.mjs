@@ -20,11 +20,12 @@
 // Each *.test.mjs runs in its own process under `node --test`, so the global
 // patches makeWindow applies can't leak between test files.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { after } from 'node:test';
 
 const require = createRequire(import.meta.url);
 
@@ -172,6 +173,37 @@ export function withTraffic(w) {
   return w;
 }
 
+// Every window makeWindow() hands out is closed once the file's last test has
+// ended. A timer still pending in an open window (a toast's 8 s, a poll's 15 s)
+// would keep the process alive until it fired, with nothing left to test. An
+// error raised after the last test is reported as before, except one inside a
+// page timer the close cancelled, which no longer runs.
+//
+// The hook is added only when the test file has run to its end. node:test runs
+// a file-level after() the first time no test is running, and in a file that
+// awaits between two tests that can be before the later ones are registered.
+// The list is weak: a pending timer holds its own window, and a window nothing
+// holds needs no closing. A script that is not a test file gets no hook, since
+// after() would make it print a test report. jsdom-window-close.test.mjs checks
+// all of this.
+const windows = [];
+const entry = process.argv[1] || '';
+if (entry.endsWith('.test.mjs')) {
+  import(pathToFileURL(realpathSync(entry)).href).then(() => {
+    after(async () => {
+      // Work the last test left in flight (a $nextTick, a faked read) finishes
+      // on the page as it was.
+      await new Promise((r) => setTimeout(r, 20));
+      await tick(3);
+      const open = windows.map((ref) => ref.deref()).filter((w) => w?.document);
+      // Empty the page first, so components run destroy() while it has a document.
+      for (const w of open) w.document.body?.replaceChildren();
+      await tick(1);
+      for (const w of open) w.close();
+    });
+  }, () => {}); // Node reports a test file that fails to load
+}
+
 // jsdom window prepared for the real Alpine runtime. Returns:
 //   window   — the jsdom window (runScripts: 'dangerously')
 //   setMedia(matches) — flip every matchMedia query the page has made and fire
@@ -190,6 +222,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
     url,
   });
   const { window } = dom;
+  windows.push(new WeakRef(window));
 
   // Node ships its own global Event/CustomEvent; Alpine (imported in the Node
   // realm) mints events with them and dispatches on jsdom nodes, which throws
@@ -363,4 +396,37 @@ export async function until(read, what, ms = 8000) {
     if (v) return v;
     await new Promise((r) => setTimeout(r, 10));
   }
+}
+
+// What a reader can see of a mounted element, for a test that asks whether two
+// states can be told apart: the text of everything not hidden by x-show,
+// `hidden` or the `hidden` class, with each tip and label. Two states that read
+// the same here look the same on the page, whatever the component knows.
+export function readerSees(el) {
+  const out = [];
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(n.tagName)) return;
+    if (n.style?.display === 'none' || n.hidden || n.classList.contains('hidden')) return;
+    for (const a of ['data-title-tip', 'aria-label', 'title', 'placeholder']) {
+      const v = n.getAttribute(a);
+      if (v) out.push('[' + v.replace(/\s+/g, ' ').trim() + ']');
+    }
+    n.childNodes.forEach(walk);
+  };
+  walk(el);
+  return out.join('\n');
+}
+
+// The same once the element has stopped changing: x-show and the lazy parts of
+// a view land some frames after the data does, so a fixed pause would compare
+// one state half drawn with another finished.
+export async function readerSettles(el, { quiet = 200, most = 4000 } = {}) {
+  let was = readerSees(el), since = Date.now();
+  for (const end = since + most; Date.now() < end && Date.now() - since < quiet;) {
+    await new Promise((r) => setTimeout(r, 20));
+    const now = readerSees(el);
+    if (now !== was) { was = now; since = Date.now(); }
+  }
+  return was;
 }

@@ -176,7 +176,7 @@ test('Question paths separate a request from its material and never turn shared 
     assert.ok(prompt.triggers.some(t => /compact/.test(t.matcher)), 'it fires again after a compaction');
     assert.equal(reading.from.id, 'plugin-default');
     assert.equal(reading.kind, 'asks to read');
-    assert.deepEqual([...reading.targets.map(r => r.id)].sort(), ['plugin-surfacing', 'plugin-writing']);
+    assert.deepEqual([...reading.targets.map(r => r.id)].sort(), ['plugin-mandate', 'plugin-surfacing', 'plugin-writing']);
     assert.ok(state.ctxGroupedSources.some(r => r.id === 'wt-claude'), 'related instructions remain in the table without an invented delivery edge');
     state.skillUses = { default: { sessions: 7 } };
     assert.equal(state.ctxMeasurement(reading.targets[0]), 'No joined tally', 'a skill invocation does not prove a document was read');

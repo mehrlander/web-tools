@@ -20,12 +20,15 @@
   "mehrlander/web-tools:docs/house-policies.md"
  ],
  "lib/alpineComponents/docs-held.js": [
+  "mehrlander/web-tools-private:inquiries/materials/matters-gz4meg/matter-pairs-2026-12-23.csv",
   "mehrlander/web-tools-private:notes/notes.jsonl",
   "mehrlander/web-tools:docs/CONVERSATION.md",
   "mehrlander/web-tools:docs/QUALIFIED-WRITING.md",
+  "mehrlander/web-tools:docs/WORKING-MANDATE.md",
   "mehrlander/web-tools:skills/default/CONVERSATION.md",
   "mehrlander/web-tools:skills/default/QUALIFIED-WRITING.md",
   "mehrlander/web-tools:skills/default/SKILL.md",
+  "mehrlander/web-tools:skills/default/WORKING-MANDATE.md",
   "mehrlander/web-tools:skills/default/cite-kinds.csv",
   "mehrlander/web-tools:skills/documentation/SKILL.md",
   "mehrlander/web-tools:skills/peeves/peeves.csv",
@@ -42,6 +45,7 @@
   "mehrlander/web-tools-private:state/reply-prints.json",
   "mehrlander/web-tools-private:state/search-reach.json",
   "mehrlander/web-tools-private:state/session-menu.json",
+  "mehrlander/web-tools-private:state/session-titles.json",
   "mehrlander/web-tools-private:state/session-topics.json",
   "mehrlander/web-tools-private:state/sessions.json",
   "mehrlander/web-tools:docs/app-routes.csv",

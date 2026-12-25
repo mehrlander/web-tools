@@ -45,7 +45,7 @@ window.GH = class {
   static FRESH = { cache: 'no-store' };
   static ago(iso){ return Math.round((Date.now() - Date.parse(iso)) / 3600e3) + 'h ago'; }
   constructor(opts){ this.opts = opts; }
-  async folderTexts(folder){ asked.push(this.opts.ref + ':' + folder); return give(mains); }
+  async folderFiles(folder){ asked.push(this.opts.ref + ':' + folder); return give(mains); }
   async get(file){
     if (this.opts.repo === registry) asked.push(this.opts.ref + ':' + file);
     if (file === TASKS) return { text: give(tasks) };
