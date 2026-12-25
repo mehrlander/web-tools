@@ -304,9 +304,7 @@ test('a branch whose compare does not read says so, and does not read as one wit
     window.BranchBrief.forget();
     await mount('feat/c');
     assert.equal(data.error, 'Could not read me/tools@feat/c');
-    const seen = readerSees(window.document.body);
-    assert.match(seen, /Could not read me\/tools@feat\/c/);
-    assert.match(seen, /GitHub refused the read/);
+    await until(() => /Could not read me\/tools@feat\/c[^]*GitHub refused the read/.test(readerSees(window.document.body)), 'the refusal to be shown');
   } finally { refused = null; window.BranchBrief.forget(); }
   await mount('feat/c');
   assert.equal(data.error, '');
