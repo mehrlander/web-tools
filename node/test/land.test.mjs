@@ -13,17 +13,14 @@
 // element because a second landing elsewhere must not clear this one's mark.
 // Neither is visible in a screenshot.
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib, fakeClock } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+const { window } = makeWindow();
 // jsdom carries no matchMedia, and the kit guards its own call, so the default
 // realm is the "no preference" case. The reduced-motion test installs one.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/land.js'), 'utf8'))();
-const Land = window.Land;
+const { Land } = runLib(window, 'lib/kits/land.js');
 
 // jsdom implements no scrollIntoView, and the kit calls it for a target in no
 // scroller. Stubbed here rather than guarded in the kit: the gap is the test
@@ -36,7 +33,10 @@ const el = () => {
   return d;
 };
 const lit = (d) => Land.MARK.every(c => d.classList.contains(c));
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
+// Dwells and frames run on a clock the case moves.
+let wait;
+window.requestAnimationFrame = (cb) => window.setTimeout(cb, 16);
+beforeEach((t) => { wait = fakeClock(t, window).advance; });
 
 test('a landing tints its target and fades the tint on its own', async () => {
   // A mark that stays turns into a claim about the document rather than an
@@ -202,8 +202,11 @@ test('a landing is re-asserted once the layout settles under it', async () => {
 
   Land.mark(d, { dwell: 20 });
   top = 300;                      // the layout moved after the first scroll
-  await wait(450);
+  await wait(20);
   assert.deepEqual(seen, [72, 272], 'scrolled once, then again to where the target went');
+  top = 400;                      // and once more after that frame
+  await wait(430);
+  assert.deepEqual(seen, [72, 272, 372], 'a slower layout is caught when it settles');
 
   seen.length = 0; top = 100;
   Land.mark(d, { dwell: 20 });

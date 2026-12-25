@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeClock, makeWindow, repoRoot, tick } from './bootstrap.mjs';
 
 const src = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 
@@ -273,23 +273,28 @@ test('the window is a page on the house stack, light, with one scroll region', (
   assert.equal(scrollers.length, 1, 'exactly one pane may scroll; found ' + scrollers.length);
 });
 
-test('the kit stays the model: no second stylesheet, no second DOM', () => {
+test('the kit stays the model: no second stylesheet, no second DOM', async () => {
   // The window is a page and owns its view. This is what stops the kit growing
   // a private copy of a stylesheet and a renderer, which is where the dark
   // theme and the double scrollbar came from.
-  const kit = src('lib/kits/probe.js');
-  assert.equal(/const WIN_CSS/.test(kit), false,
-    'the kit carries no stylesheet of its own');
-  assert.equal(/function renderWindow/.test(kit), false,
-    'the kit builds no second DOM');
   // It opens the page by NAVIGATION, never by writing a document: measured
   // 2026-09-10, a document written into a blank window loads no external
   // subresource at all, so a written window can never be on the house stack.
-  assert.equal(/w\.document\.write/.test(kit), false,
-    'the window is navigated to, not written into');
-  assert.match(kit, /window\.open\(winSrc/, 'it opens the page source as a blob');
-  assert.match(kit, /gh\.get\('pages\/probe-window\.html'\)/,
-    'fetched at whatever ref the kit itself was loaded from, so it needs no deploy');
+  const w = boot(), popup = makeWindow().window, asked = [], opened = [];
+  const blank = popup.document.documentElement.outerHTML;
+  // own way: this is the loader's gh.get, which reads one file, not a GitHub client
+  w.gh = { get: async (p) => { asked.push(p); return { text: 'THE PAGE' }; } };
+  w.URL.createObjectURL = (blob) => 'blob:' + blob.size;
+  w.open = (url) => { opened.push(url); return popup; };
+  w.Probe.arm(hostOf(w));
+  await tick();
+  assert.deepEqual(asked, ['pages/probe-window.html'], 'fetched at whatever ref the kit itself was loaded from, so it needs no deploy');
+  assert.equal(w.Probe.openWindow(), true);
+  w.Probe.log('while open', 'x');
+  assert.deepEqual(opened, ['blob:8'], 'it opens the page source as a blob');
+  assert.equal(popup.document.documentElement.outerHTML, blank, 'and puts neither a stylesheet nor an element in the window');
+  w.Probe.closeWindow();
+  w.Probe.stop();
 });
 
 test('a live line is read at draw time, not at registration', () => {
@@ -311,12 +316,14 @@ test('the trace keeps order, deltas and a bounded tail', () => {
   assert.equal(t.at(-1).tag, 'two');
   assert.ok(t.at(-1).t >= t.at(-2).t, 'stamps must not go backwards');
   assert.ok(t.at(-1).d >= 0, 'each entry carries its delta from the one before');
+  w.Probe.unhost();
   for (let i = 0; i < 500; i++) w.Probe.log('fill', i);
   assert.ok(w.Probe.trace().length <= 400, 'the retained trace is bounded');
 });
 
-test('panel-tip.js reports every branch it takes, refusals included', () => {
+test('panel-tip.js reports every branch it takes, refusals included', async (t) => {
   const w = boot({ search: '?probe=on' });
+  const time = fakeClock(t, w);
   const seen = [];
   const chained = w.__panelTipProbe;              // the probe's own listener
   w.__panelTipProbe = (tag, el, d) => { seen.push(tag); chained(tag, el, d); };
@@ -324,7 +331,7 @@ test('panel-tip.js reports every branch it takes, refusals included', () => {
   const pop = w.document.getElementById('pop');
   const trigger = w.document.getElementById('trigger');
   let closed = 0;
-  w.PanelTip.wire(pop, { onClose: () => { closed++; }, except: ['[data-obs]'], label: 'note card' });
+  const wired = w.PanelTip.wire(pop, { onClose: () => { closed++; }, except: ['[data-obs]'], label: 'note card' });
   assert.ok(seen.includes('wire:on'), 'the attach is reported, with the panel named');
 
   // A press on the trigger is NOT a press outside, and the refusal is the
@@ -348,6 +355,23 @@ test('panel-tip.js reports every branch it takes, refusals included', () => {
   w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert.ok(seen.includes('key:esc'), 'the Escape close is reported');
   assert.equal(closed, 2);
+
+  // A press inside, a pointer back on the trigger, a pointer that stays away,
+  // the page scrolling and a resize; then the same scroll and resize over a
+  // panel wired to ignore them.
+  const send = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true }));
+  send(pop, 'pointerdown');
+  send(w.document.body, 'pointerover'); send(trigger, 'pointerover');
+  assert.equal(closed, 2);
+  send(w.document.body, 'pointerover'); await time.advance(320);
+  send(w.document, 'scroll'); send(w, 'resize');
+  assert.equal(closed, 5);
+  wired.detach();
+  w.PanelTip.wire(pop, { onClose: () => { closed++; }, stale: false, label: 'note card' });
+  send(w.document, 'scroll'); send(w, 'resize');
+  assert.equal(closed, 5);
+  assert.deepEqual([...new Set(seen)].sort(), ['gone:close', 'gone:off', 'key:esc', 'over:arm', 'over:close', 'over:near',
+    'press:close', 'press:except', 'press:in', 'scroll:close', 'scroll:inside', 'scroll:off', 'wire:on']);
 
   // The trace carries them as card:<door>:<verdict>, which is the shape a
   // reader of the overlay is scanning for.
@@ -439,7 +463,11 @@ test('a filed capture carries what a screenshot cannot, joined by the load id', 
   assert.equal(s.live.obs, 'open=true pinned=false');
   assert.ok(Array.isArray(s.trace) && s.trace.length, 'the whole trace files, not the drawn tail');
   assert.equal(typeof s.environment.hover, 'boolean');
-  assert.ok('under' in s.pointer, 'what the pointer was over is part of the capture');
+  w.document.elementFromPoint = () => w.document.getElementById('trigger');
+  w.document.dispatchEvent(new w.MouseEvent('pointermove', { clientX: 12, clientY: 34, bubbles: true }));
+  const { x, y, under } = w.Probe.state().pointer;
+  assert.deepEqual([x, y], [12, 34]);
+  assert.match(under, /trigger/, 'what the pointer was over is part of the capture');
 });
 
 test('a draw queued before stop() does not bring the overlay back', () => {
@@ -454,6 +482,9 @@ test('a draw queued before stop() does not bring the overlay back', () => {
   w.Probe.log('tap', 'queued');
   assert.ok(frames.length, 'the log queued a draw');
   w.Probe.stop();
+  let asked = 0;
+  w.__probeWatch = () => { asked += 1; };
   frames.splice(0).forEach((f) => f());
   assert.equal(w.document.getElementById('wt-probe'), null, 'the queued frame draws nothing');
+  assert.equal(asked, 0, 'and reads nothing from the page, as a draw does');
 });

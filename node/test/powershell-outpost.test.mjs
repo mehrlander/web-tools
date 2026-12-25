@@ -12,14 +12,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { webcrypto } from 'node:crypto';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, withBase64 } from './bootstrap.mjs';
 
-const win = { crypto: webcrypto, GH: { FRESH: { cache: 'no-store' }, toBase64: s => Buffer.from(s, 'utf8').toString('base64') } };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(win);
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/powershell-outpost.js'), 'utf8'))(win);
+const win = { crypto: webcrypto, GH: withBase64({ FRESH: { cache: 'no-store' } }) };
+for (const kit of ['csv', 'powershell-outpost']) loadKit(kit, { window: win });
 const K = win.PowerShellOutpost;
 
 const MANIFEST = JSON.stringify({
@@ -152,8 +149,8 @@ test('the sequence: unknown, compared, recorded, reloaded, GitHub moves, verifie
   //    does not know, and the derivation reads the ledger alone.
   const check = { path: FORMS, revision: sha40('a'), blobSha: sha40('2'), incomingSha256: sha64('c'),
     exact: true, lineEndingsOnly: false, source: 'paste', checkedAt: '2026-09-14T09:00:00Z' };
-  assert.equal(K.derive(forms, []).state, 'unknown', 'a comparison alone claims nothing durable');
-  assert.equal(K.isRecorded(check, []), false);
+  assert.equal(K.isRecorded(check, []), false, 'a comparison alone claims nothing durable');
+  assert.equal(K.isRecorded(check, [rowOf({})]), false, 'nor does a row at the same revision for other bytes');
   // 3. The placement is recorded, explicitly, as its own row.
   const installed = rowOf({});
   let rows = [installed];
@@ -209,7 +206,8 @@ test('a form\'s controller and XAML read apart, and repository-only material say
 
 test('a locally known area is carried as local, never as a repository folder', () => {
   assert.deepEqual(m.localAreas.map(a => a.name), ['Leg', 'ISELog', 'Odd']);
-  assert.ok(!items.some(it => /Leg|ISELog/.test(it.rel)), 'nothing in the inventory pretends those exist in GitHub');
+  const names = K.groups(items, m).flatMap(g => [g.area, ...g.units.map(u => u.name)]);
+  assert.deepEqual(names.filter(n => /Leg|ISELog|Odd/.test(n)), [], 'no area or unit pretends those exist in GitHub');
 });
 
 test('a row is validated field by field, and only an explicit kind claims a placement', () => {
@@ -222,8 +220,7 @@ test('a row is validated field by field, and only an explicit kind claims a plac
   assert.throws(() => rowOf({ method: '' }), /method/);
   assert.throws(() => rowOf({ path: 'C:\\Users\\x\\Forms.psm1' }), /repository-relative/); // machine-path-ok: a fake path, fed in to be rejected
   assert.equal(rowOf({ note: 'two\nlines, "quoted"' }).note, 'two lines, "quoted"', 'a note is one line');
-  assert.equal(K.line(rowOf({ note: 'two lines, "quoted"' })).split(',').length, 10,
-    'a note with a comma is quoted, so it stays one field');
+  assert.equal(K.observations(CSV_HEAD + K.line(rowOf({ note: 'one, two' })) + '\n')[0].note, 'one, two', 'a note with a comma is quoted, so it stays one field');
   assert.deepEqual(K.observations(CSV_HEAD + K.line(rowOf({ note: 'a, "b"' })) + '\n')[0].note, 'a, "b"');
   // fromCheck can only ever yield verified or differs.
   for (const c of [{ exact: true }, { exact: false, lineEndingsOnly: true }, { exact: false, lineEndingsOnly: false }]) {
@@ -495,19 +492,19 @@ test('same relative file in a different project never closes this project\'s ado
 
 test('manifest and ledger read failures leave both published files untouched', async () => {
   const cases = [
-    { manifest: '{broken' },
-    { manifest: JSON.stringify({ ...adoptionManifest(), observations: 'some-other-ledger.csv' }) },
-    { manifest: JSON.stringify({ ...adoptionManifest(), pending_adoption: {} }) },
-    { ledger: 'date,path\n' },
-    { failAt: 'read ' + LEDGER, status: 403 },
-    { failAt: 'read ' + MANIFEST_PATH, status: 404 },
-    { missingShaAt: 'GET git/ref/heads/codex/adoption' },
-    { missingShaAt: 'GET git/commits/' + sha40('a') },
+    { manifest: '{broken', says: /JSON/ },
+    { manifest: JSON.stringify({ ...adoptionManifest(), observations: 'some-other-ledger.csv' }), says: /does not name this observations file/ },
+    { manifest: JSON.stringify({ ...adoptionManifest(), pending_adoption: {} }), says: /pending_adoption/ },
+    { ledger: 'date,path\n', says: /header/ },
+    { failAt: 'read ' + LEDGER, status: 403, says: /read failed/ },
+    { failAt: 'read ' + MANIFEST_PATH, status: 404, says: /read failed/ },
+    { missingShaAt: 'GET git/ref/heads/codex/adoption', says: /Could not read the tip/ },
+    { missingShaAt: 'GET git/commits/' + sha40('a'), says: /carries no tree/ },
   ];
-  for (const input of cases) {
+  for (const { says, ...input } of cases) {
     const s = atomicStub(input);
     const original = [...s.files];
-    await assert.rejects(s.append());
+    await assert.rejects(s.append(), says);
     assert.equal(s.published(), false);
     assert.deepEqual([...s.files], original);
     assert.ok(s.calls.every(c => c.method === 'GET'), 'invalid input never reaches an object or branch write');

@@ -13,26 +13,20 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { makeWindow, mount as mountIn, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { repoRoot } from '../repo-root.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-const run = file => new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-run('lib/vanilla-bundle.js');
-run('lib/kits/csv.js');
-const Alpine = await startAlpine(window, ['lib/alpineComponents/diagram-map.js', 'lib/alpineComponents/lenovo-map.js']);
+const { window } = makeWindow();
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/alpineComponents/diagram-map.js', 'lib/alpineComponents/lenovo-map.js']);
 
 const mount = async (markup) => {
   const host = window.document.createElement('div');
   host.innerHTML = markup;
   window.document.body.appendChild(host);
   Alpine.initTree(host);
-  for (let i = 0; i < 6; i++) await tick(3);
-  const el = host.querySelector('[data-diagram-map]').closest('[x-data]');
-  return { host, el, data: Alpine.$data(el), done() { Alpine.destroyTree(host); host.remove(); } };
+  const el = (await until(() => host.querySelector('[data-diagram-map]'), 'the component')).closest('[x-data]'), data = Alpine.$data(el);
+  if (data.authed) await until(() => data.error || (data.ready && host.querySelector('[data-diagram]')), 'the diagram, or its error');
+  return { host, el, data, done() { Alpine.destroyTree(host); host.remove(); } };
 };
 const TABS = { Lenovo: '<div x-data="lenovoMap()"></div>', 'Session processing': '<div x-data="diagramMap(\'session-flow\')"></div>' };
 
@@ -71,7 +65,7 @@ const signIn = () => {
     setMapCtx(s) { stamped.push(JSON.stringify(s)); this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem: (tab, id) => went.push(tab + ':' + id) });
   window.GH = class { async get(f) { const text = f === '.web-tools.json' ? JSON.stringify(manifest) : FILES[f]; if (text === undefined) throw new Error('Not found: ' + f); return { text }; } };
   delete window.Programs; delete window.FigureLanes;
-  window.gh = { load: async f => { if (/program\.js|figure-lanes\.js/.test(f)) run('lib/' + f); } };
+  window.gh = { load: async f => { if (/program\.js|figure-lanes\.js/.test(f)) runLib(window, 'lib/' + f); } };
 };
 
 test('an absent `diagrams` field is named in the error, with the file it belongs in', async () => {
@@ -119,7 +113,7 @@ const SERIES = { read: '2026-12-24', overview: { title: 'From talk to thread', r
     { key: 'threads', title: 'Threads', chips: [], cards: [{ id: 'threads-1', n: 1, title: 'Inputs', when: 'by hand', h: 50, svg: mark, fault: { label: 'Open: question 6', href: 'https://example.test/q' } }] }] };
 
 test('the series kit draws marks only, and the last card of a deck names the next diagram', () => {
-  run('lib/kits/diagram-series.js');
+  runLib(window, 'lib/kits/diagram-series.js');
   const D = window.DiagramSeries, bad = svg => D.usable({ ...SERIES, overview: { ...SERIES.overview, rows: [{ ...SERIES.overview.rows[0], svg }] } });
   assert.equal(D.usable(SERIES), true);
   for (const svg of ['<script>1</script>', '<g onload="x()"/>', '<image href="x"/>', '<foreignObject/>', undefined]) assert.equal(bad(svg), false, String(svg));
@@ -144,7 +138,7 @@ const WIDE = { ...SERIES, zones: [{ key: 'made', icon: 'ph-gear-six', title: 'Ho
   decks: [{ ...SERIES.decks[0], cards: [{ ...SERIES.decks[0].cards[1], zone: 'see' }, { ...SERIES.decks[0].cards[0], zone: 'made' }] }, SERIES.decks[1], { key: 'lists', title: 'Lists', cards: [{ id: 'lists-1', n: 1, title: 'Four counts', zone: 'made', h: 50, svg: mark }] }] };
 
 test('a step fed by another than the one before it names that step, stacked and across', () => {
-  run('lib/kits/diagram-series.js');
+  runLib(window, 'lib/kits/diagram-series.js');
   const D = window.DiagramSeries;
   assert.equal(D.usable(WIDE), true);
   assert.equal(D.usable({ ...WIDE, overview: { ...WIDE.overview, rows: WIDE.overview.rows.map(r => r.flow ? { ...r, flow: { ...r.flow, svg: '<image href="x"/>' } } : r) } }), false, 'a flow holds marks only too');
@@ -156,7 +150,7 @@ test('a step fed by another than the one before it names that step, stacked and 
 });
 
 test('the wide form\'s columns fit the pane at the largest size, keep the parts in order, and give a pane too short the least to scroll', () => {
-  run('lib/kits/diagram-series.js');
+  runLib(window, 'lib/kits/diagram-series.js');
   const C = window.DiagramSeries.columns, parts = [486, 488, 152, 348, 88, 106].map(h => ({ h }));
   for (const [W, H] of [[2324, 900], [1584, 540], [1024, 470], [700, 500]]) {
     const a = C(parts, W, H);
@@ -170,8 +164,7 @@ test('the wide form\'s columns fit the pane at the largest size, keep the parts 
 
 test('on a wide pane every part of the selected step stands under its heading, with no part tabs, and a click on a step redraws it', async () => {
   const w = makeWindow({ html: '<!doctype html><html><body><div id="x"></div></body></html>' }).window;
-  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/linked-swiper.js'); runIn('lib/kits/diagram-series.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/linked-swiper.js', 'lib/kits/diagram-series.js');
   Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get: () => 1600 });
   Object.defineProperty(w.HTMLElement.prototype, 'clientHeight', { get: () => 700 });
   w.HTMLElement.prototype.scrollIntoView = () => {};
@@ -200,15 +193,14 @@ test('on a wide pane every part of the selected step stands under its heading, w
 test('a tab whose diagram names a series opens on its steps over the first one\'s parts; the takeover is opened from the panel, and an address naming a lane opens the lanes', async () => {
   // The set is read once per page, so this component starts from its own copy.
   const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
-  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/csv.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/csv.js');
   const A = await startAlpine(w, ['lib/alpineComponents/diagram-map.js']);
   const opened = [];
   w.swipeDeck = { open: o => { const h = { o, close: () => o.onClose(), drop: () => o.onClose() }; opened.push(h); o.onSlide(o.start); return h; } };
   w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
   const files = { ...FILES, 'series.json': JSON.stringify(SERIES), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series: 'series.json' }] }) };
   w.GH = class { async get(f) { return { text: files[f] }; } };
-  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runIn('lib/' + f); } };
+  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
   const host = w.document.createElement('div');
   host.innerHTML = TABS['Session processing'];
   w.document.body.appendChild(host);
@@ -254,7 +246,7 @@ const FACTS = key => ({ read: '2026-12-25', zones: [{ key: 'made', icon: 'ph-gea
   decks: [{ key: key + '-fetch', title: 'Fetch', cards: ['made', 'checked'].map(zone => ({ id: key + '-fetch-' + zone, zone, icon: 'ph-dot', title: zone === 'made' ? 'How it is made' : 'Who checked it', h: 90, svg: mark, notes: [{ head: 'Checked by', text: 'No one <yet>' }] })) }] });
 
 test('a part to each heading keeps the headings in equal columns, a loop is marked on its step, and the notes show in full screen only', () => {
-  run('lib/kits/diagram-series.js');
+  runLib(window, 'lib/kits/diagram-series.js');
   const D = window.DiagramSeries, s = FACTS('bill'), five = [500, 40, 300, 150, 90].map(h => ({ h })), zone = i => i;
   const a = D.columns(five, 2200, 900, { zone });
   assert.deepEqual([a.cols.length, new Set(a.ws).size], [5, 1]);

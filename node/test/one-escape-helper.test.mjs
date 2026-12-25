@@ -26,7 +26,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 
 // ── the helper itself, run the way the boot chain runs it ──────────────────
 const win = {};
@@ -146,7 +147,7 @@ const scanned = [...walk(path.join(repoRoot, 'lib')), ...walk(path.join(repoRoot
   // The bundle is where the helper lives.
   .filter(f => f.rel !== 'lib/vanilla-bundle.js');
 
-test('no file defines its own HTML-escape helper', () => {
+test('no file under lib/ or pages/ defines its own HTML-escape helper', () => {
   const found = scanned
     .filter(({ rel }) => !EXEMPT.has(rel))
     .filter(({ full }) => definesEscape(readFileSync(full, 'utf8')))
@@ -165,18 +166,32 @@ test('every exemption is real, so the list cannot outlive its reasons', () => {
   }
 });
 
-test('the five converted sites read the shared helper', () => {
+test('the five converted sites draw hostile text as text', () => {
   // Named, because these are the sites the task inventoried and the ones a
   // future edit is most likely to un-convert.
-  for (const rel of [
-    'lib/kits/map-ui.js',
-    'lib/kits/text-diff.js',
-    'lib/kits/chat-render.js',
-    'lib/kits/source-peek.js',
-    'pages/repo-atlas.html',
+  const { window } = makeWindow();
+  runLib(window, 'lib/vanilla-bundle.js', ...['map-ui', 'text-diff', 'chat-render', 'source-peek'].map((k) => `lib/kits/${k}.js`));
+  const { MapUi, textDiff, chatRender, SourcePeek } = window, bad = '"><img/src=x>&amp;';
+  const crumbs = window.document.createElement('div');
+  crumbs.id = 'crumbs';
+  new window.Function('$', 'S', lift(readFileSync(path.join(repoRoot, 'pages/repo-atlas.html'), 'utf8'), 'esc', 'renderCrumbs') + 'renderCrumbs();')(
+    (id) => (id === 'crumbs' ? crumbs : window.document.createElement('b')), { viewRoot: { name: bad } });
+  const seg = { key: bad, n: 1, tone: '', aria: bad };
+  for (const [site, html, times] of [
+    ['map-ui segBars', MapUi.segBars({ label: bad, rows: [{ label: bad, tip: bad, total: 1, count: bad, segs: [seg] }] }), 6],
+    ['map-ui squareRows', MapUi.squareRows({ label: bad, rows: [{ label: bad, tip: bad, items: [seg] }] }), 5],
+    ['map-ui swatch', MapUi.swatch('', bad, 1, bad), 2],
+    ['text-diff', Object.values(textDiff.words(bad, 'a')).join('') + textDiff.words(bad, bad).lh, 2],
+    ['chat-render', chatRender.block({ lang: '', code: bad }).querySelector('pre').outerHTML, 1],
+    ['source-peek tableHtml', SourcePeek.tableHtml([[bad], [bad]]), 3],
+    ['source-peek metaHtml', SourcePeek.metaHtml([{ key: bad, value: bad }]), 2],
+    ['repo-atlas', crumbs.innerHTML, 1],
   ]) {
-    const src = readFileSync(path.join(repoRoot, rel), 'utf8');
-    assert.match(src, /window\.esc\(/, `${rel} no longer reads window.esc`);
+    const box = window.document.createElement('div');
+    box.innerHTML = html;
+    assert.equal(box.querySelector('img'), null, site + ' let the text become an element');
+    const drawn = [box, ...box.querySelectorAll('*')].flatMap((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).concat([...el.attributes].map((a) => a.value)));
+    assert.equal(drawn.filter((v) => v === bad).length, times, site);
   }
 });
 

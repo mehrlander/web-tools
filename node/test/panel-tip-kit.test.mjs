@@ -80,8 +80,11 @@ test('a press outside is not swallowed, which is why it cannot be the only way o
   // What was pressed still acts: dismissing never costs the press.
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => {} });
+  let heard = 0;
+  $('#under').addEventListener('pointerdown', () => { heard += 1; }, { once: true });
   const ev = press($('#under'));
   assert.equal(ev.defaultPrevented, false);
+  assert.equal(heard, 1, 'what was pressed hears the press');
   w.detach();
 });
 
@@ -99,7 +102,7 @@ test('the control that toggles a panel-tip is not "outside" it', () => {
   w.detach();
 });
 
-test('wire warns about nothing on a screen with no hover, since it draws nothing to press', () => {
+test('on a screen with no hover Escape and a press outside still close it, and nothing is warned', () => {
   setHover(false);
   const pop = $('#pop');
   pop.style.pointerEvents = 'none';

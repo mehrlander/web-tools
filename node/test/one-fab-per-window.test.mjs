@@ -14,14 +14,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const BOOT = read('lib/gh-boot.js');
 const TOSS = read('pages/toss-render.html');
 
-const lifted = BOOT.match(/function wantsFab\(win\) \{[\s\S]*?\n\}/);
-assert.ok(lifted, 'wantsFab is declared in gh-boot.js');
-const wantsFab = new Function(lifted[0] + '\nreturn wantsFab;')();
+const PARTS = lift(BOOT, 'wantsFab', 'FAB_BOOT');
+const wantsFab = new Function(PARTS + 'return wantsFab;')();
+// The mount block, a statement of the boot function with no name of its own.
+const MOUNT = BOOT.match(/\n  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*\n/)?.[0];
+assert.ok(MOUNT, 'the FAB mount block is where it was');
 
 const page = (html, props = {}) => {
   const win = { document: new JSDOM(html).window.document, ...props };
@@ -46,20 +49,18 @@ test('a framed page does not, stamped by a renderer or not', () => {
 });
 
 test('gh-boot loads the FAB only behind that answer', () => {
-  const gate = BOOT.indexOf('wantsFab(window)');
-  assert.ok(gate > 0);
-  for (const m of BOOT.matchAll(/gh\.load\(FAB_BOOT\.\w+\)/g)) assert.ok(m.index > gate, m[0] + ' comes after the gate');
+  // Outside the mount block, which the next case runs, no code names a FAB file.
+  const rest = BOOT.replace(MOUNT, '').replace(/^\s*\/\/.*$/gm, '').replace(lift(BOOT, 'FAB_BOOT').trim(), '');
+  // own way: the claim is that nothing else names it, and one run shows only the path it took
+  assert.doesNotMatch(rest, /FAB_BOOT|components\/fab\.js/i);
 });
 
 test('gh-boot, run in its own window and in a frame, loads the FAB in the first only', async () => {
   // The mount block, with its waits cut to nothing and its loads recorded.
-  const block = BOOT.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{ console\.warn\('gh-boot: use-mode extras failed/);
-  assert.ok(block, 'the FAB mount block is where it was');
-  const names = BOOT.match(/const FAB_BOOT = (\{[\s\S]*?\n\});/)[1];
   const boot = async (props) => {
     const win = page(PLAIN, props), loaded = [];
     const gh = { load: async (p) => { loaded.push(p); if (/alpine-bundle/.test(p)) win.document.dispatchEvent(new win.document.defaultView.Event('alpine:initialized')); } };
-    new Function('window', 'document', 'gh', 'setTimeout', `${lifted[0]}\nconst FAB_BOOT = ${names};\n${block[0]}', e); }`)(
+    new Function('window', 'document', 'gh', 'setTimeout', PARTS + MOUNT)(
       win, win.document, gh, (fn) => setImmediate(fn));
     for (let i = 0; i < 300; i++) await new Promise(setImmediate);
     return loaded;
@@ -70,8 +71,6 @@ test('gh-boot, run in its own window and in a frame, loads the FAB in the first 
 
 test('the FAB waits for the page\'s own files, then starts Alpine and is mounted by it at once', async () => {
   // The mount block on a clock the test moves, so its waits are the real ones.
-  const block = BOOT.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{ console\.warn\('gh-boot: use-mode extras failed/)[0];
-  const names = BOOT.match(/const FAB_BOOT = (\{[\s\S]*?\n\});/)[1];
   let now = 0;
   const timers = [];
   const until = async (t) => {
@@ -93,7 +92,7 @@ test('the FAB waits for the page\'s own files, then starts Alpine and is mounted
     win.Alpine = { initTree: (el) => inited.push(el) };
     win.document.dispatchEvent(new win.document.defaultView.Event('alpine:initialized'));
   } };
-  new Function('window', 'document', 'gh', 'setTimeout', 'Date', `${lifted[0]}\nconst FAB_BOOT = ${names};\n${block}', e); }`)(
+  new Function('window', 'document', 'gh', 'setTimeout', 'Date', PARTS + MOUNT)(
     win, win.document, gh, (fn, ms) => timers.push({ at: now + ms, fn }), { now: () => now });
   await until(5000);
   assert.deepEqual(loaded, [], 'the page is still loading its own files');
