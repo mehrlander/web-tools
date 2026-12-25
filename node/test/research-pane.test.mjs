@@ -5,7 +5,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
-import { makeWindow, mount, readerSees, runLib, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, runLib, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const HUB = 'mehrlander/web-tools', AT = 'o/r:research/2026-12-01-one/';
@@ -21,7 +21,7 @@ const gh = fakeGH({ files: { ...FILES } });
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
 Object.assign(window, { marked, DOMPurify: createDOMPurify(window), TOKEN: 't', GH: gh.GH });
 window.gh = { load: async (p) => { runLib(window, 'lib/' + p); } };
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js',
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/repo-address.js',
   'lib/alpineComponents/probe-record.js', 'lib/alpineComponents/research.js']);
 const noted = [];
 window.__note = (e, { why }) => noted.push(why);
@@ -72,4 +72,26 @@ test('the pane draws its own list and card beside another view that has a swiper
   assert.equal(shell._host, window.document.body, 'the other view\'s element is left alone');
   m.done();
   delete window.__app;
+});
+
+test('signed in, the pane lists what the page holds of the estate while GitHub is asked, and says when that did not refresh', async () => {
+  const entry = (label) => ({ path: `research/2026-12-03-${label}/README.md`, kind: 'probe', label });
+  gh.files['me/registry:state/configs.json'] = { repos: { 'o/r': { config: { estate: true, research: [entry('held')] } } } };
+  window.__app = Alpine.reactive({ REGISTRY_REPO: 'me/registry', hasToken: () => true, estateHidden: [], researchItem: '', _authState: 'auth' });
+  const open = () => mount(window, 'research()'), labels = (m) => m.data.rows.map((r) => r.label).join();
+  const first = await open();
+  await until(() => labels(first) === 'held,Another probe,A probe', 'the whole list');
+  first.done();
+
+  let land;
+  gh.files[HUB + ':.web-tools.json'] = () => new Promise((done) => { land = () => done(FILES[HUB + ':.web-tools.json']); });
+  gh.answers['/repos/me/registry/git/trees/*'] = 500;
+  await window.StateFiles.read(new gh.GH({ token: 't', repo: 'me/registry', ref: 'main' }), 'state/configs.json', { fresh: true }).catch(() => {});
+  const again = await open();
+  await until(() => labels(again) === 'held', 'the held rows, with the hub still out');
+  land();
+  await until(() => labels(again) === 'held,Another probe,A probe', 'the hub\'s own');
+  await until(() => /Other repositories not refreshed, shown as of just now: GitHub had a fault of its own \(500\)/.test(readerSees(again.el)), 'the reason');
+  again.done();
+  delete gh.answers['/repos/me/registry/git/trees/*']; delete window.__app;
 });

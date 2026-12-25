@@ -125,6 +125,11 @@
 "each one folds a read into a write."
 ],[],[]],
 
+["comment",[
+"The registry's three large caches, one copy of each for every view here,",
+"drawn from what this device kept of them (window.StateFiles)."
+],[],[]],
+
 ["comment","Config-aggregate builders for the private cache (state/configs.json).",[],[]],
 
 ["comment",[
@@ -1059,6 +1064,10 @@
 "GitHub, it would otherwise resolve against this page."
 ],[],[]],
 
+["comment","The views that draw rows of their own from this device (kits/kept-files.js).",[],[]],
+
+["comment","A config -> what it declares, by Programs' name for it (declaredIn).",[],[]],
+
 ["comment",[
 "The shell: which repository and view are on screen.",
 "A retired ?view=search address is rewritten before app() runs, since its fields seed",
@@ -1346,6 +1355,8 @@
 "the count follows the FAB's state."
 ],[],[]],
 
+["comment","Behind the view's own rows, since this device may hold the files of both.",[],[]],
+
 ["comment",[
 "Read before anything paints, so the shell never flashes its full self on",
 "the way to a ?header=0 load. Same read on popstate (restoreFromUrl)."
@@ -1391,10 +1402,7 @@
 "which had no token to run with."
 ],[],[]],
 
-["comment",[
-"The sidebar is built from the cache as it stood when the page opened, so it",
-"is read again where the check committed something."
-],[],[]],
+["comment","A check that commits something draws it (drawSaved).",[],[]],
 
 ["comment",[
 "Only what the pane on screen reads (ensureFresh), once the address",
@@ -1567,16 +1575,26 @@
 ],[],[]],
 
 ["comment",[
-"The estate's sidebar from one read of the registry's config cache",
-"(state/configs.json):",
-"estateRepos, every repository with estate:true, with its icon, group and order;",
-"appViews, every `pages` entry flagged appView:true.",
+"The estate's sidebar and app views, from the registry's config cache",
+"(state/configs.json): as this device last read it, and again whenever the page",
+"has another copy (kits/state-files.js). Resolves once something is drawn or",
+"nothing can be; `sidebarRead`, once what is drawn is as GitHub holds it.",
 "Neither without a token, so no private repository or page is named."
 ],[],[]],
 
 ["comment",[
-"Every repo the crawl covers, config or not: the satellites rule",
-"(satelliteClaims) reads names, and most satellites have no config."
+"A view whose own rows this device also keeps shows them first: they owe",
+"nothing to the sidebar, and working both out at once holds the rows back.",
+"Seen twice, so a frame has drawn them."
+],[],[]],
+
+["comment","No cache yet (404) is an estate nothing has crawled.",[],[]],
+
+["comment","The watch says why it failed.",[],[]],
+
+["comment",[
+"estateRepos: every repository with estate:true, with its icon, group and order.",
+"appViews: every `pages` entry flagged appView:true."
 ],[],[]],
 
 ["comment",[
@@ -1643,12 +1661,6 @@
 ],[],[]],
 
 ["comment",[
-"No cache yet (404) is an estate nothing has crawled. Any other failure",
-"goes to the outer catch, which says so and keeps the hints below from",
-"being stored empty."
-],[],[]],
-
-["comment",[
 "Two views with one label look like one view listed twice, so a repeated label",
 "takes the promoting repository as a suffix. `declaredBy` and not `repo`, since",
 "two repositories may promote one page. `baseLabel` keeps the declared text."
@@ -1661,13 +1673,16 @@
 ],[],[]],
 
 ["comment",[
+"Every repo the crawl covers, config or not: the satellites rule",
+"(satelliteClaims) reads names, and most satellites have no config."
+],[],[]],
+
+["comment",[
 "Each its own job: started and not awaited, its calls are off the",
 "await chain of the sidebar's.",
 "independent; the list renders without it",
 "likewise: one extra GET, off the render path"
 ],[],[]],
-
-["comment","What an earlier read listed stays, under the error.",[],[]],
 
 ["comment",[
 "The one resolver of who is hidden, for the sidebar and the Repos grid: the stored",
@@ -1724,7 +1739,7 @@
 "listens, hence the timeout."
 ],[],[]],
 
-["comment","Read every manifest now, then the lists built from them, then tell the views.",[],[]],
+["comment","Read every manifest now, which draws what it saves, then tell the views.",[],[]],
 
 ["comment","The registry, where every file under state/ is kept, always at main.",[],[]],
 
@@ -1759,7 +1774,8 @@
 
 ["comment",[
 "Folded onto the file as it is now, not as it was before the reads. Every",
-"repository it already holds is carried, seen by this token or not."
+"repository it already holds is carried, seen by this token or not. A pass",
+"that finds nothing new to the copy above has nothing to save."
 ],[],[]],
 
 ["comment",[
@@ -1816,8 +1832,6 @@
 "as a change to the registry on the next pass (repo-activity-cache.js)."
 ],[],[]],
 
-["comment","Saved as its own text, a line a folder, and remembered as the document.",[],[]],
-
 ["comment",[
 "── Sessions: state/sessions.json ─────────────────────────────────────────",
 "The registry's session records, a row each. The Gemini daemon and Actions keep",
@@ -1832,14 +1846,9 @@
 ["comment",[
 "── Refresh: branches, sessions, or both ──────────────────────────────────",
 "A crawl a tap asked for: its busy flag and progress bar while it runs, then the",
-"pill's record, the new document for the views that draw it, and one toast.",
+"pill's record, the word that it has run, and one toast.",
 "Together, sessions go first: both commit to the registry's main, and two saves",
 "at once refuse each other."
-],[],[]],
-
-["comment",[
-"The finished document goes with the event, so no view reads it again: `sha` is",
-"main's for that copy, which a later confirmCache compares."
 ],[],[]],
 
 ["comment",[
@@ -1863,6 +1872,18 @@
 "write gives way to it (kits/last-write.js). A 404 is a first run; any other",
 "failure throws, since folding onto nothing would save a file holding only what",
 "this pass read."
+],[],[]],
+
+["comment",[
+"Saves what `make` folds onto that file, null for nothing to save, and folds",
+"again onto a fresh read where another write got in first (gh-store.js, fold).",
+"A copy of this page's that GitHub refused is no longer read for the file.",
+"Gives { doc, sha, saved }, `doc` the file as it then stands."
+],[],[]],
+
+["comment",[
+"What a crawl has just saved, drawn by every view that shows it. Where that read",
+"fails they say so, and the next check draws it."
 ],[],[]],
 
 ["comment","A run's record rides the commit it was making anyway (kits/crawl-runs.js).",[],[]],
@@ -2677,6 +2698,8 @@
 "form, still resolve."
 ],[],[]],
 
+["comment","The sidebar may stand on this device's last copy until GitHub's is in.",[],[]],
+
 ["comment",[
 "A slug the config cache does not know is most often a cache behind its",
 "manifest, so a miss buys one forced refresh and one retry, at most once a",
@@ -3268,10 +3291,8 @@
 "The age is the trigger. Load, arrival, return and a timer set for the moment the",
 "oldest reading on screen turns CHECK_MS old are when it is consulted, so a tab left",
 "open and visible is checked too.",
-"A crawl that is skipped still answers: its cost guards compare the store with what",
-"this BROWSER last folded, which every tab shares, so a pass that hands back no",
-"document confirms by one listing of state/, and the estate reads again a file whose",
-"sha is not the one it shows."
+"A crawl that is skipped still answers, by one listing of state/: a file that moved",
+"is read and drawn by every view that shows it (kits/state-files.js)."
 ],[],[]],
 
 ["comment",[
@@ -3304,10 +3325,8 @@
 ],[],[]],
 
 ["comment",[
-"One check of one cache. A crawl that ran hands its document over; one that",
-"declined, or that never hands one (configs), confirms by sha. crawlChecking is what",
-"the pills and the State rows read while it runs. A second call joins one that is",
-"running."
+"One check of one cache. crawlChecking is what the pills and the State rows read",
+"while it runs. A second call joins one that is running."
 ],[],[]],
 
 ["comment",[
@@ -3319,15 +3338,15 @@
 ["comment",[
 "What a check came back with. It is a confirmation only when it ran without error",
 "and this browser's stamp is inside the window: a crawl that declined for want of",
-"input looked at nothing. A failure keeps the last good `at`."
+"input looked at nothing. A failure keeps the last good `at`, or the time the copy",
+"on screen was kept."
 ],[],[]],
 
 ["comment","The reader's own check of one cache: what is on main, with no crawl.",[],[]],
 
 ["comment",[
-"Main's blob sha for one cache file, announced for the estate to compare with the",
-"copy it shows. A listing can lag a write this page just made, so the estate",
-"reconciles against LastWrite."
+"The page's copy of one cache made current, and drawn by every view that shows it",
+"where it moved (kits/state-files.js)."
 ],[],[]],
 
 ["comment",[
@@ -3908,8 +3927,8 @@
 ],[],[]],
 
 ["comment",[
-"One session among the estate's rows when they are loaded, else in the sessions",
-"cache, which then seeds the estate too. `why` says what kept it from being read."
+"One session among the estate's rows, else in the sessions cache. `why` says what",
+"kept it from being read."
 ],[],[]],
 
 ["comment",[
@@ -4245,11 +4264,11 @@
 
 ["comment","Keep desktop navigation in place, but clear the overlay on phones.",[],[]],
 
-["comment","The sidebar shares the program declarations with the Program view.",[],[]],
-
 ["comment",[
-"The standing sessions no program owns (web-tools-private's `standing`),",
-"read the same way, for the Sessions list's Other standing sessions group."
+"The sidebar shares the program declarations with the Program view. The",
+"standing sessions no program owns (web-tools-private's `standing`) are read",
+"the same way, for the Sessions list's Other standing sessions group. Each is",
+"worked out once for a config, since a redraw of that list asks many times."
 ],[],[]],
 
 ["comment","A program's own icon, an SVG drawn in its own colour like a project's.",[],[]],
@@ -10836,7 +10855,9 @@
 ["comment",[
 "The open file's entry in the app's Map, when the host can name one",
 "(opts.mapLink; pages/toss-render.html asks kits/link-route.js)."
-],[],[]]
+],[],[]],
+
+["comment","'' reads the repository's own default branch, whatever its name",[],[]]
 ]],
 ["lib/alpineComponents/default-bundle.js",[
 ["header",[
@@ -12213,6 +12234,8 @@
 "that read it (the `tab` watcher below states the same rule)."
 ],[],[]],
 
+["comment","What ends each cache's watch (drawCache), by its key.",[],[]],
+
 ["comment",[
 "openFindings' memo, in the closure for the same reason: the fold over",
 "the notes store, rebuilt only when the store's array is replaced."
@@ -12298,8 +12321,8 @@
 ],[],[]],
 
 ["comment",[
-"The registry's caches (readCache, landCache): the method that takes each",
-"one's document, the flag that says a read is under way, and the address",
+"The registry's caches (readCache): the method that takes each one's",
+"document, the flag that says there is nothing to draw yet, and the address",
 "that waits for its list."
 ],[],[]],
 
@@ -12378,8 +12401,7 @@
 
 ["comment",[
 "A cache that could not be read, which is not an empty one: the pane's",
-"empty state gives way to this. `field` holds the reason (GH.why), and",
-"stands until a read succeeds, the next attempt included."
+"empty state gives way to this, which stands until a read succeeds."
 ],[],[]],
 
 ["comment",[
@@ -14786,25 +14808,10 @@
 ],[],[]],
 
 ["comment",[
-"A config save routes through the shell (web-tools:config-saved): it",
-"force-rebuilds the registry cache and THEN dispatches configs-refreshed.",
-"The estate reloads on configs-refreshed only, so it reads the committed",
-"cache. Reloading on config-saved too would race the rebuild and render",
-"the pre-save group/order until the next refresh. The shell's Refresh",
-"views button and the Repos-view Refresh button both route here as well."
-],[],[]],
-
-["comment",[
 "A hide toggle writes the registry's own config, which the cache will",
 "agree with only after the next crawl. The shell announces the change",
 "instead, and the grid re-filters from the config map it already",
 "holds: one pass over an object, no reads."
-],[],[]],
-
-["comment",[
-"A crawl hands its own document over, so the common case costs no",
-"read; one that had none to give sends the event bare. A check that",
-"built nothing names main's blob sha instead."
 ],[],[]],
 
 ["comment",[
@@ -14943,6 +14950,11 @@
 ["comment","The alignment grades ride the same entries.",[],[]],
 
 ["comment",[
+"The cards are up, and the Repos pane reads their metadata and its",
+"Unfiled rows. One not yet mounted does as it mounts (repos-view.js init)."
+],[],[]],
+
+["comment",[
 "Public: the shell's public default card only, no activity (all",
 "of it lives in the private registry). The Lists view clears its own."
 ],[],[]],
@@ -14961,12 +14973,6 @@
 ["comment",[
 "Any other failure is the reader's to see, not a cold start: a scan",
 "and a crawl would spend what is left of the hour's requests."
-],[],[]],
-
-["comment",[
-"The Repos pane's card metadata and Unfiled rows, awaited so their",
-"reads stay inside the job load runs in. A pane not yet mounted runs",
-"the same pass when it mounts (repos-view.js init)."
 ],[],[]],
 
 ["comment",[
@@ -15028,12 +15034,11 @@
 ["comment",[
 "── The three caches ───────────────────────────────────────────────────",
 "configs, activity and sessions are one file each in the registry",
-"(CACHES), read whole and landed one way, whether this view read the",
-"file or the crawl that built it handed it over.",
-"",
-"The blob sha of each copy on screen, so the shell's freshness rule can",
-"ask whether main still holds it (app/index.html, \"Freshness\"). '' means",
-"unknown, which a check reads as different."
+"(CACHES). The page holds one copy of each (kits/state-files.js), which",
+"this view draws from the first pane that needs it on: at once as this",
+"device last read it, and again whenever another copy comes, whichever",
+"reader or crawl of the page brought it.",
+"when what is drawn was last current"
 ],[],[]],
 
 ["comment",[
@@ -15043,24 +15048,12 @@
 "moment nothing could be read would look dead."
 ],[],[]],
 
-["comment",[
-"A read that fails keeps the copy on screen, says why, and answers",
-"{ error } so its job ends failed. The sha goes, so the next check reads",
-"again."
-],[],[]],
+["comment","Gives { error } where the read failed, so its job ends failed.",[],[]],
 
 ["comment",[
-"Seconds after this page's own write a read can still be served the",
-"copy it replaced (lib/kits/last-write.js)."
+"What a pane says of a cache that did not read: over rows it goes on",
+"showing, how old they are, and with none, that it has none."
 ],[],[]],
-
-["comment",[
-"The shell checked a cache: it hands over the document its crawl built,",
-"or main's sha alone. Nothing to do for the copy already on screen, nor,",
-"with no document, for a cache this view has not read."
-],[],[]],
-
-["comment","Another sessions cache can name new discussion shards.",[],[]],
 
 ["comment",[
 "Every branch name the cache knows per repo (the default, the scanned",
@@ -15072,6 +15065,10 @@
 "Force the crawl (the Activity view's Refresh button). The shell owns the",
 "crawl + throttle and fires web-tools:activity-refreshed when it commits."
 ],[],[]],
+
+["comment","Rows of its own, since a card opened on one fills it in (ensureProse).",[],[]],
+
+["comment","Another copy can name new discussion shards.",[],[]],
 
 ["comment",[
 "── Topics, from the follow-up's rollup ────────────────────────────────",
@@ -17291,8 +17288,8 @@
 "",
 "The whole list, landed branches included; `branchScope` narrows it.",
 "",
-"MEMOISED on the activity document's identity plus a revision that",
-"absorbCompare bumps when it patches a row in place. Alpine re-evaluates",
+"MEMOISED on the activity entries' identity plus a revision that a change",
+"of the declared authors bumps. Alpine re-evaluates",
 "a getter on every access inside every effect, and this one is read by",
 "a dozen others (three bindings per Repos card through abandonedByRepo,",
 "the scope chips, the Sessions tabs, the session tree), so a 15-card grid",
@@ -19619,7 +19616,8 @@
 ["comment",[
 "Both lists. Which one a row reads from depends on whether it has an",
 "open PR, and that precedence is allBranchRows-s business rather than",
-"this function-s; writing both means the update lands either way."
+"this function-s; writing both means the update lands either way. In a",
+"copy, since the document is the whole page's (kits/state-files.js)."
 ],[],[]],
 
 ["comment",[
@@ -19627,8 +19625,6 @@
 "for every row, and a row read since is fresher than the stamp says.",
 "Benign as directions go, but the stamp should still say it."
 ],[],[]],
-
-["comment","the patched row has to reach allBranchRows' memo",[],[]],
 
 ["comment",[
 "The read belongs to THIS card only when it is the same branch, so a card",
@@ -25033,10 +25029,10 @@
 ["comment","FLOOR_ANATOMY end",[],[]],
 
 ["comment",[
-"The standing sessions: state/sessions.json's rows (the Activity",
-"view's copy when the app has one loaded), then each standing",
-"session's topic companion for its last closing line, as",
-"pages/standing.html does."
+"The standing sessions: state/sessions.json's rows, the page's copy",
+"(kits/state-files.js), then each standing session's topic companion for",
+"its last closing line, as pages/standing.html does. The list this device",
+"last read shows at once, with the lines it had then."
 ],[],[]],
 
 ["comment","A session with no companion yet has no closing line.",[],[]],
@@ -25992,6 +25988,8 @@
 ["comment","not read yet",[],[]],
 
 ["comment","The floor panel's session emoji, for a session with no seat; without it the marks keep an icon.",[],[]],
+
+["comment","What marks the rows is read once some are drawn, so that none waits for it.",[],[]],
 
 ["comment","The rows show at once as this device last read them.",[],[]],
 
@@ -37209,8 +37207,8 @@
 "works\" is the panel's sticky footer, outside every group (`foot` below).",
 "",
 "PR rows resolve through the activity cache (state/activity.json,",
-"lib/kits/repo-activity-cache.js), read lazily ONCE on first focus and re-read on",
-"web-tools:activity-refreshed. Opening a branch dispatches",
+"lib/kits/repo-activity-cache.js), drawn from the page's copy from the first",
+"focus on (ensureActivity). Opening a branch dispatches",
 "web-tools:open-branch-detail, which the estate consumes exactly like a",
 "&detail= deep link: switch to the Open list, open the takeover, tolerate a",
 "row the cache does not carry.",
@@ -37395,13 +37393,6 @@
 ],[],[]],
 
 ["comment",[
-"The crawl commits a fresh cache and announces it; re-read so PR rows",
-"track the estate rather than the first read of the day.",
-"The crawl hands its document along on the event; take it rather than",
-"reading the file back (an older shell's detail-less event still reads)."
-],[],[]],
-
-["comment",[
 "The crawl that refreshed activity may also have rewritten the file",
 "index (it is a leg of the same crawl and hands its write to",
 "EstateSearch), so the next focus asks for it again."
@@ -37419,9 +37410,11 @@
 ],[],[]],
 
 ["comment",[
-"One read of the registry's activity cache, the same file the estate's",
-"Open list renders from. Token-gated; a signed-out viewer keeps the",
-"repo/view lanes and simply has no PR rows to match."
+"The page's copy of the registry's activity cache, the same the estate's",
+"Open list renders from (kits/state-files.js): at once as last read, and",
+"again as it changes, checked at most once a minute as the box is used.",
+"Token-gated; a signed-out viewer keeps the repo/view lanes and simply",
+"has no PR rows to match."
 ],[],[]],
 
 ["comment",[
@@ -39151,6 +39144,8 @@
 ],["docs/view-models.csv"],[]],
 
 ["comment","A sign-in, or the shell rewriting the config cache, reads again.",[],[]],
+
+["comment","What the page or this device holds is listed while the reads are out.",[],[]],
 
 ["comment",[
 "An entry's value for a filter row; an entry with no lifecycle is",
@@ -45005,10 +45000,8 @@
 ["comment","A minute is the resolution GH.ago reports below an hour.",[],[]],
 
 ["comment",[
-"A crawl has finished. Activity and Sessions hand over the document",
-"they built, which the source strip draws: an immediate read of the",
-"committed file can return the copy before it. The Calls tab, when it",
-"is open, reads the run that just ended."
+"A crawl has finished. The Calls tab, when it is open, reads the run",
+"that just ended."
 ],[],[]],
 
 ["comment",[
@@ -45167,9 +45160,7 @@
 
 ["comment",[
 "── The 24-hour source strip ────────────────────────────────────────",
-"From the two caches that hold dated events. A crawl that just finished",
-"hands its document over (`seed`), since an immediate read of the",
-"committed file can return the browser's copy from before the write."
+"From the two caches that hold dated events."
 ],[],[]],
 
 ["comment",[
@@ -45195,6 +45186,11 @@
 ],[],[]],
 
 ["comment","{ key, span, left, name, detail, when, ago }",[],[]],
+
+["comment",[
+"From the page's copies (kits/state-files.js), as last read and then as",
+"they are."
+],[],[]],
 
 ["comment","The titles are counted off the sessions file, held here already.",[],[]],
 
@@ -50966,7 +50962,7 @@
 "node/test/dropped-reads.test.mjs refuses a catch that drops a failed read."
 ],[],[]],
 
-["comment","A failed read's reason, in words.",[],[]],
+["comment","A failed read's reason, in words. One that has been given them keeps them.",[],[]],
 
 ["comment",[
 "A pull request's state in one word, from GitHub's own object: 'merged',",
@@ -52217,7 +52213,10 @@
 "cannot be read, and then the save's own failure is what the caller hears."
 ],[],[]],
 
-["comment","the longest text kits/last-write.js is given to hold",[],[]],
+["comment",[
+"The text kits/last-write.js is given to hold, null for one longer than any",
+"file a page draws (state/activity.json, 2.9 million characters)."
+],[],[]],
 
 ["comment",[
 "The text a view drew may be the device's kept copy, so an edit of a file",
@@ -52266,10 +52265,19 @@
 ],[],[]],
 
 ["comment",[
+"SAVE A WHOLE FILE THAT OTHERS ALSO WRITE. `read()` gives the file as it is",
+"now, null for none, and `make(held)` the new text from what it gave, or null",
+"for nothing to save. Another write in between refuses the save, and then both",
+"run again, so no save goes over a version it was not made from, and a read",
+"that fails ends it with nothing saved. `message` may be a function, read once",
+"`make` has run. Resolves to { held, text, sha }, `text` null where nothing",
+"was saved."
+],[],[]],
+
+["comment",[
 "ADD TO A FILE THAT OTHERS ALSO ADD TO, a log of JSON lines above all.",
-"`make(text)` gives the whole new text from the file's own ('' for none) and",
-"is asked again for each try, so what landed in between is kept. `message`",
-"may be a function, read once `make` has run. Resolves to the new text."
+"`make(text)` gives the whole new text from the file's own ('' for none).",
+"Resolves to the new text."
 ],[],[]],
 
 ["comment","An answer that lags behind this page's last write gives way to it.",[],[]],
@@ -63010,6 +63018,7 @@
 ],[],[]],
 
 ["comment",[
+"the next search asks GitHub for the session cache, whatever its age",
 "The registry's file-name index (state/files.json, lib/kits/file-index.js),",
 "read once per page and kept: the crawl rewrites it at most once per push to",
 "a default branch."
@@ -63111,16 +63120,14 @@
 ],[],[]],
 
 ["comment",[
-"The registry's session cache, with its rows read. Shared by sessions()",
-"and sessionsById(), so either pays for state/sessions.json once."
+"What a search holds beside the page's copy of the session cache",
+"(state/sessions.json, kits/state-files.js), shared by sessions() and",
+"sessionsById(). Another copy starts it over, since it can name months these",
+"shards lack. One that did not refresh is searched as last read, and `stale`",
+"says so."
 ],[],[]],
 
 ["comment","Pinned to main: the session store is live shared state written there.",[],[]],
-
-["comment",[
-"Through the kit's constant, like every other read of this file. The",
-"literal stays as the fallback for a boot where the kit has not loaded."
-],[],[]],
 
 ["comment",[
 "A session BY ITS ID, in any spelling a reader holds: the archive's short",
@@ -64232,7 +64239,9 @@
 "tab's list (WatchFeed.standing, program-session only), since a find",
 "can name a seat that list no longer holds, such as Search or Domain.",
 "`nameOf`, unlisted too, gives each session's seat name by the same keys,",
-"and `titles` the title of any session another one started, by its short."
+"and `titles` the title of any session another one started, by its short.",
+"`draw` is given the seats first from the rows as last read",
+"(kits/state-files.js), where the page has the declared ones."
 ],[],[]],
 
 ["comment","The seats last read, null before the first reading.",[],[]],
@@ -65172,6 +65181,11 @@
 ],[],[]],
 
 ["comment","One session's list wants that session's open pull requests' files.",[],[]],
+
+["comment",[
+"The page's copy of the activity cache (kits/state-files.js), its",
+"repositories; `draw` is given them first as last read."
+],[],[]],
 
 ["comment",[
 "The files of open pull requests, into _recentFiles. Gives back those",
@@ -70658,13 +70672,16 @@
 "which names every file's sha, and a blob read for each that moved. All its",
 "files then come from one commit. A folder with nothing kept is read a file at",
 "a time, each drawn as it arrives, which costs no round trip more than before.",
-"Two feeds asking at once share each request (gh-api.js).",
+"Two feeds asking at once share each request (gh-api.js). A file this page saved",
+"is drawn as it saved it, over an answer that lags behind the save and by a read",
+"that was out when it was made (kits/last-write.js).",
 "",
 "THE STORE is UserCalls.shaStore's, in a database of its own: each text under",
 "its blob sha, and an index naming each file's sha and when it was last",
 "current, with the answers and listings above beside them. One turn on the",
 "index writes both, so two tabs cannot part them. Past MOST characters the",
-"files longest unread go. Storage that fails is an empty one.",
+"files longest unread go. The registry's three crawl files take 7.4 million",
+"(kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.",
 "",
 "WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the",
 "index and in localStorage's wt:kept, which is written before any text is. A",
@@ -70932,6 +70949,13 @@
 "file -> what this page last wrote to it: { sha, text, was, at }, `was` the",
 "blob shas its writes replaced (null for no file), and a crawl's `doc`."
 ],[],[]],
+
+["comment",[
+"The shas are also held for this tab, so a page loaded again inside the lag",
+"is not shown the older copy. They go with the token."
+],[],[]],
+
+["comment","no store: the page's own memory serves",[],[]],
 
 ["comment",[
 "After a save: the blob sha it replaced, null for a new file, and what it",
@@ -73117,8 +73141,8 @@
 ["comment",[
 "The short for a claude.ai id, or the claude.ai id for a short, from the",
 "sessions cache rows: the phone's copy first, which is small and holds",
-"every session that worked a branch, then the whole cache (near 2 MB),",
-"read only when the link itself needs the short."
+"every session that worked a branch, then the page's copy of the whole cache",
+"(kits/state-files.js), asked for only when the link itself needs the short."
 ],[],[]],
 
 ["comment",[
@@ -83416,10 +83440,10 @@
 ],[],[]],
 
 ["comment",[
-"ONE REPO'S ENTRY, for a reader that needs no other: its shard, or the",
-"whole file's entry where the shard is not written yet. `reg` is a GH on",
-"the registry; `opts` passes through to get (GH.FRESH for a forced read).",
-"Null when neither holds the repo."
+"ONE REPO'S ENTRY, for a reader that needs no other: its shard, or its entry",
+"in the page's copy of the whole file (kits/state-files.js) where the shard is",
+"not written yet. `reg` is a GH on the registry; `opts` passes through to get",
+"(GH.FRESH for a forced read). Null when neither holds the repo."
 ],[],[]]
 ]],
 ["lib/kits/repo-address.js",[
@@ -88536,10 +88560,12 @@
 "makes the same calls from Node, on the hourly activity-cache Action.",
 "",
 "What the caller supplies, none of it read off a global: `reg`, a GH client on",
-"the registry at main; `S`, the RepoSessionsCache kit; `readFold(path)` and",
-"`saveFold(path, doc, message, base)`, which read and write with whatever",
-"conflict handling the caller has; `readTitles()`; and `loadIndex()`, which",
-"resolves to the SessionIndex kit. Optional: `tick(patch)` for progress,",
+"the registry at main; `S`, the RepoSessionsCache kit; `readFold(path)`, a file",
+"as { doc, sha }, null for none; `saveFold(path, make, message)`, where",
+"`make(doc)` gives the new document from the one held, or null for nothing to",
+"save, and may be asked again when another write got in first, resolving to",
+"{ sha, saved }; `readTitles()`; and `loadIndex()`, which resolves to the",
+"SessionIndex kit. Optional: `tick(patch)` for progress,",
 "`onFailure({ phase, error, path? })` for derived output failures,",
 "`runs` (the CrawlRuns kit), `via` for the run record, `readChats(prev)` for",
 "the reach summary's chats lane (readChatReach below), `reindex` to rebuild",
@@ -88655,9 +88681,8 @@
 ],[],[]],
 
 ["comment",[
-"This read decides which records are stale AND supplies the sha the save",
-"rides on, so a copy that is behind both under-reads the store and writes",
-"with a dead sha. The caller's readFold is where that is handled."
+"This read decides which records are stale, so a copy that is behind",
+"under-reads the store. The caller's readFold is where that is handled."
 ],[],[]],
 
 ["comment",[
@@ -88706,24 +88731,18 @@
 "The scope is the FULL listing, never `take`: a record the cap deferred",
 "must keep its row, and only a record genuinely gone from the store loses",
 "one.",
-"buildCache takes the wrapper off an ask it carries"
-],[],[]],
-
-["comment",[
+"buildCache takes the wrapper off an ask it carries",
 "COMPLETE only when this pass left nothing behind, in the cache or beside",
 "it: what was left is read by the next one."
 ],[],[]],
+
+["comment","The blob sha of the copy main now holds for what this pass hands over.",[],[]],
 
 ["comment",[
 "A bounded caller must remember successful reads before it continues.",
 "The semantic cache gate ignores source SHAs, so a partial pass with only",
 "new native evidence would otherwise select the same records next time; and",
 "so would any caller, of a record owed from the last pass."
-],[],[]],
-
-["comment",[
-"The blob sha of the copy main now holds for what this pass hands over:",
-"the base it matched, or the commit below."
 ],[],[]],
 
 ["comment",[
@@ -89924,6 +89943,51 @@
 "far into it the offset sits. Returns null where the offset is in markup or",
 "in a unit that is not on screen."
 ],[],[]]
+]],
+["lib/kits/state-files.js",[
+["header",[
+"kits/state-files.js: the registry's large crawl files, one parsed copy of each for the whole page (window.StateFiles).",
+"",
+"state/configs.json, state/activity.json and state/sessions.json are 2 to 3 MB",
+"each, and most views of the app draw from one or more. Here each is drawn from",
+"this device's last copy (kits/kept-files.js) and then as GitHub holds it, and",
+"every reader on the page shares the copy, the read and its answer.",
+"",
+"  const { doc, at } = await StateFiles.read(gh, 'state/configs.json', { draw, fresh, cause });",
+"",
+"  read    `gh` is a client on the registry at main. Resolves once the page's",
+"          copy is current: as it is, if GitHub named it current within RECENT",
+"          and has not failed to since, else as GitHub lists it now. `fresh`",
+"          asks whatever its age. Rejects when any of that failed, a file that",
+"          is not there (404) included, with `why`, the reason in words",
+"          (GH.why), and the copy still held: `doc`, null for none, and `at`,",
+"          when that was last current, or 0.",
+"  draw    draw(doc, { at, kept }), for a reader that shows something while it",
+"          waits: called at once with the copy the page or the device holds,",
+"          `kept` true while GitHub has not named it current, and again if the",
+"          read brings another",
+"  watch   StateFiles.watch(gh, path, draw, say) -> stop. The same calls, from",
+"          whichever reader's read, for as long as a view is open and the token",
+"          stands. It asks for nothing itself. `say`, where given, is called as",
+"          each of those reads ends, with { at, why, status }: `why` it failed, ''",
+"          where it did not, and when what is on screen was last current.",
+"",
+"THE COPY IS SHARED, SO NOTHING WRITES TO IT. A reader that adds to a row or",
+"patches an entry makes its own. The document, `repos` and `rows` are frozen,",
+"which also has Alpine read their thousands of parts as they are, not each",
+"through a proxy.",
+"",
+"FOR DRAWING, NEVER FOR WRITING, as kept-files.js says. A crawl folds onto a",
+"fresh read of its own (app/index.html, saveFold), and its save is drawn by the",
+"next read here (kits/last-write.js)."
+],[],[]],
+
+["comment",[
+"repository, token and path -> { path, doc, at, kept, gone, feed, draws, says, end }",
+"A copy goes with the token that read it, and so does every watch."
+],[],[]],
+
+["comment","One view's fault is not another's, nor the copy's.",[],[]]
 ]],
 ["lib/kits/subject-channel.js",[
 ["header",[
@@ -97114,11 +97178,9 @@
 "shared path. The Map's Projects, Probes and Exploration tabs and the",
 "Activity group's Research pane read them through this kit.",
 "",
-"  readConfigsCache(registry, token, force)  the registry's config cache",
-"                             (state/configs.json), parsed; one fresh read",
-"                             shared for SHARE_MS (below)",
-"  dropConfigsShare()         end that share early (a sign-in change, a",
-"                             configs-refreshed event)",
+"  readConfigsCache(registry, token, force, draw)  the registry's config",
+"                             cache (state/configs.json), parsed; `draw` as",
+"                             StateFiles.read has it",
 "  workPath(path)             a repo-relative path with no '.', '..', ':'",
 "                             or query characters",
 "  LIFECYCLES                 the research[].lifecycle values, in their",
@@ -97131,33 +97193,28 @@
 "                             as { ...entry, repo, ref, project }",
 "  readSources(o) -> { sources, errors, readErrors }; readErrors leaves out",
 "                    what is wrong with a research entry",
-"    o: { hub, hubRef, registry, token, authed, force, selRef(repo, path) }",
+"    o: { hub, hubRef, registry, token, authed, force, selRef(repo, path), draw }",
 "    authed (default: a token is given) decides whether the cache is read.",
 "    The hub's manifest is read at hubRef; signed in, every estate",
 "    repository's comes from the config cache, re-read at its selected ref",
-"    where that is not main. Sorted hub first, then by name.",
+"    where that is not main. Sorted hub first, then by name. `draw(sources)`",
+"    is called while those reads are out, with what the page or this device",
+"    holds of the cache.",
 "",
 "Attaches to window.WorkDeclarations, loaded via",
 "gh.load('kits/work-declarations.js')."
 ],["docs/manifest-fields.csv"],[]],
 
 ["comment",[
-"ONE FRESH READ OF THE CONFIG CACHE, SHARED. Several loaders read the",
-"registry's state/configs.json (about 0.9 MB): work declarations, the data",
-"census, estate columns and test execution. Each reads it FRESH, since a",
-"loader caches its own result and a read it does make must see the file as",
-"it is now, past GH's memo and the HTTP cache. Unjoined, those reads were",
-"the Map's heaviest traffic: one load read the file seven times in four",
-"minutes, and the traffic logs for 2026-10-16 to 30 came to 174 MB of it.",
-"So a fresh read is shared: its in-flight promise, then its text, for",
-"SHARE_MS from when it started. A forced load (Refresh) always starts a",
-"new read, which later loaders then share; a failed read is dropped, so the",
-"next loader reads again; a different token or registry is a miss; and",
-"dropConfigsShare() ends the share early. Each caller parses its own copy,",
-"so no two loaders hold one object."
+"Several loaders of the Map read the config cache at once. The page holds one",
+"copy of it (kits/state-files.js), which GitHub names current at most a minute",
+"before it is given here, or now for a forced load. Nothing writes to it."
 ],[],[]],
 
-["comment","The cache is live registry state, written on main.",[],[]],
+["comment",[
+"The Map still asks for this (lib/alpineComponents/map.js). No copy outlives a",
+"token or a crawl of this page, so there is nothing to do."
+],[],[]],
 
 ["comment",[
 "The one list in the app. The Research pane's Lifecycle filter takes its",
@@ -97167,7 +97224,9 @@
 ["comment",[
 "A repeated path in one manifest lists once; an entry under a declared",
 "project carries that project, the deepest that holds it."
-],[],[]]
+],[],[]],
+
+["comment","A cache that did not refresh is still what this device last read of it.",[],[]]
 ]],
 ["lib/kits/wring.js",[
 ["header",[
@@ -115601,6 +115660,11 @@
 ],[],[]],
 
 ["comment",[
+"A save is refused, as net-harness.mjs refuses one: the read's own body in",
+"answer would tell the page it had saved."
+],[],[]],
+
+["comment",[
 "SHOT_LIVE_API=proxy answers the api.github.com reads no rule took from",
 "the live API through the agent proxy (node/render/live-proxy.mjs)."
 ],[],[]],
@@ -118789,9 +118853,15 @@
 
 ["comment","gh-boot.js gives every page one",[],[]],
 
-["comment","gh-store.js's append, over whatever reads and writes the test's client has.",[],[]],
+["comment","gh-store.js's append and fold, over whatever reads and writes the test's client has.",[],[]],
 
-["comment","gh-fetch.js's ages; the short one is made from whatever long one the test has.",[],[]],
+["comment","Its ages are gh-fetch.js's; the short one is made from whatever long one the test has.",[],[]],
+
+["comment",[
+"A client that answers paths alone also gives a file's bytes, and the listing",
+"and the blobs of state/, whose files a page reads by sha once it has them",
+"(kits/state-files.js). The sha is the text, so it moves with it."
+],[],[]],
 
 ["comment","every page has one before its first kit",[],[]],
 
@@ -118987,6 +119057,12 @@
 "a document's kind is window.DocKinds', the assistant prefixes a branch label drops are window.AssistantMark's, a",
 "repository's mark is window.RepoMark's, and every byte count a view shows is",
 "window.Traffic.fmtBytes'."
+],[],[]],
+
+["comment",[
+"The registry's three crawl caches as a page holds them (lib/kits/state-files.js),",
+"for a test's list of files. forgetFiles drops the page's copies, so the next",
+"read asks the test's GitHub again."
 ],[],[]],
 
 ["comment",[
@@ -126304,15 +126380,12 @@
 "                      things: checked N, checking…, or check failed. It read",
 "                      the file's own stamp until 2026-10-05, as \"as of\", and",
 "                      a write time keeps aging over a store nobody changed.",
-"  THE CONFIRM         A check whose crawl handed back no document names",
-"                      main's blob sha instead. The pane re-reads only when",
-"                      that sha is not the copy it shows, and never lets a",
-"                      lagging read put an older copy back."
+"  THE COPY            Each cache is the page's one copy (kits/state-files.js),",
+"                      drawn by a pane from the first time it needs it on, and",
+"                      again when another comes, whichever read brought it."
 ],[],[]],
 
-["comment","Put a document on the registry's main, and return its sha there.",[],[]],
-
-["comment","The reads of the three caches, without the session topics' own beside them.",[],[]],
+["comment","The files of the registry's that a step read, by path or by sha, and a folder it listed.",[],[]],
 
 ["comment",[
 "The Sessions pane draws a branch tile under each row, so its pill speaks for",
@@ -126320,19 +126393,13 @@
 ],[],[]],
 
 ["comment",[
-"A check over a quiet store hands back main's copy, restamped. Taking it",
-"would rebuild the whole Sessions tree every five minutes over identical rows."
+"The cards are the config cache's alone, so another copy of it leaves the",
+"megabytes of the other two on screen."
 ],[],[]],
 
 ["comment",[
-"The cards are the config cache's alone, so another copy of it re-reads that",
-"file and leaves the megabytes of the other two on screen."
-],[],[]],
-
-["comment",[
-"The contents API is read-after-write eventual: seconds after this page's own",
-"commit, a read can still be served the copy that commit replaced. A confirm",
-"that re-read through that lag must not put the older copy back."
+"Seconds after this page's own commit GitHub can still answer with the copy that",
+"commit replaced (kits/last-write.js)."
 ],[],[]]
 ]],
 ["node/test/estate-gemini.test.mjs",[
@@ -127316,10 +127383,13 @@
 ],[],[]],
 
 ["comment",[
-"the config cache's answer; null is a registry with none",
+"Longer than a frame. Alpine loses the last hide when a hide, a show and a hide",
+"all fall inside one."
+],[],[]],
+
+["comment",[
 "how often the account's repositories were listed",
-"An answer from GitHub takes longer than a frame. Alpine loses the last hide when",
-"a hide, a show and a hide all fall inside one."
+"What the registry holds, a value a file (fake-gh.mjs), and the page's copies dropped."
 ],[],[]],
 
 ["comment",[
@@ -128962,32 +129032,11 @@
 "reads the version for."
 ],[],[]],
 
-["comment",[
-"── The age pill answers \"when was this last CHECKED\" ───────────────────────",
-"A refresh on Branches and a refresh on Sessions gave two different answers to",
-"that, off one gesture, and the cause was that the activity crawl handed its",
-"freshly built document to the pane while the sessions crawl fired a bare",
-"event and made the pane re-read the file. Two consequences, both visible:",
-"a pass that changes nothing does not commit, so the stored file still carries",
-"the PREVIOUS pass's stamp and the pill snapped back to it; and a pass that",
-"did commit was read moments after its own write.",
-"",
-"Measured 2026-08-27 against the real store: the pane read \"1h\" straight after",
-"a refresh whose crawl had committed three minutes earlier."
-],[],[]],
+["comment","── The stamp of a pass that changes nothing ────────────────────────────────",[],[]],
 
 ["comment",[
-"`titlesAt` rides the document above and is deliberately NOT landed here.",
-"The pane held it until 2026-08-28 to date one row's tooltip; the export's",
-"age belongs with its coverage and source on the State view, so the pane",
-"reads the document's rows and leaves the column's freshness alone."
-],[],[]],
-
-["comment",[
-"The whole failure in one assertion. buildCache stamps generatedAt on every",
-"build, commit or no commit, so a quiet pass reports that it checked. The",
-"stored file keeps the older stamp on purpose, and the State view is where",
-"last-BUILT is answered; the pill is not."
+"buildCache stamps generatedAt on every build. The stored file keeps the",
+"older stamp on purpose, and the State view is where last-BUILT is answered."
 ],[],[]],
 
 ["comment",[
@@ -132041,7 +132090,9 @@
 ["comment",[
 "The app's crawls fold what they read into a stored file (state/configs.json,",
 "state/activity.json, state/calls.json) and save the result."
-],[],[]]
+],[],[]],
+
+["comment","A shell over a stored file that another device saves while the first fold is made.",[],[]]
 ]],
 ["node/test/failure-notes.test.mjs",[
 ["header",[
@@ -132124,7 +132175,7 @@
 "  window.GH = gh.GH;                       or, for a kit: new gh.GH({ repo: 'me/home' })",
 "",
 "WHAT IT ANSWERS. From `files`: reading, listing, saving and deleting a file, a",
-"blob by its sha and a recursive tree. A value is text, bytes, an object sent as",
+"blob by its sha, a recursive tree and one folder's. A value is text, bytes, an object sent as",
 "JSON, or a function called for one of these at each read, which may be async.",
 "The files are read live, so a test changes the page's GitHub by assigning to",
 "gh.files. A file that is not there is GitHub's 404, and a save under a stale",
@@ -132165,9 +132216,16 @@
 
 ["comment","path -> key of every file this repository has at this ref.",[],[]],
 
+["comment","the sha a folder's listing last gave each file",[],[]],
+
 ["comment","A blob is asked for by its sha alone, whatever ref holds it.",[],[]],
 
-["comment","`main:docs` is the folder docs at main, its paths written from there.",[],[]],
+["comment",[
+"`main:docs` is the folder docs at main, its paths written from there.",
+"Not recursive, it names the folders in it and not what they hold."
+],[],[]],
+
+["comment","A function is asked for what it holds now, so its sha moves with it.",[],[]],
 
 ["comment",[
 "The two files write to window.GH and call window.fetch; the rest of what",
@@ -133435,6 +133493,8 @@
 ],[],[]],
 
 ["comment","A file that answers when told to.",[],[]],
+
+["comment","so it is read as on a first visit",[],[]],
 
 ["comment","so the list is read as on a first visit",[],[]]
 ]],
@@ -135280,6 +135340,11 @@
 
 ["comment","dropped as the next page loads",[],[]],
 
+["comment",[
+"── What this page saved ────────────────────────────────────────────────────",
+"A page that has visited, and saves A while GitHub goes on naming the old one."
+],[],[]],
+
 ["comment","A tree that lags names the older sha again. Its text is gone, so the newer entry stands.",[],[]]
 ]],
 ["node/test/kept-folders.test.mjs",[
@@ -136744,13 +136809,15 @@
 "The Map's four config-cache loaders share one fresh read. Work",
 "declarations, the data census, estate columns and test execution each read",
 "the registry's state/configs.json FRESH; loaders that open within a minute",
-"of each other share one read (readConfigsCache in kits/work-declarations.js), a forced load",
-"starts a new one, a failed read is not kept, and a configs-refreshed ends",
-"the share. Driven through the real component, so the count is what a Map",
+"of each other share one read (readConfigsCache in kits/work-declarations.js,",
+"over kits/state-files.js), a forced load starts a new one, and one that failed",
+"is asked for again. Driven through the real component, so the count is what a Map",
 "load would send."
 ],[],[]],
 
 ["comment","map.js runs in the jsdom realm, so its Date is this one.",[],[]],
+
+["comment","A copy GitHub is asked about is asked for by path the first time, and then by one listing of state/.",[],[]],
 
 ["comment","How many reads of the config cache `act` sends.",[],[]]
 ]],
@@ -136797,7 +136864,9 @@
 "The Map Data lifecycle: public boot, credentials, refresh, and the Files",
 "handoff. Real Alpine watches/events drive invalidation; no cache reset in",
 "the tests can hide a missing production reset."
-],[],[]]
+],[],[]],
+
+["comment","What the shell does before it announces a crawl: the page's copy is what was saved.",[],[]]
 ]],
 ["node/test/map-draws-once.test.mjs",[
 ["header",[
@@ -140225,6 +140294,8 @@
 "Tailwind on this page, so the column is laid out by these five rules alone."
 ],[],[]],
 
+["comment","The kit loads pdf.js through this file's loadAsset.",[],[]],
+
 ["comment",[
 "Mount the flow on the fixture at `start`, wait for the size pass to run its",
 "course, and report where the column is."
@@ -143410,6 +143481,8 @@
 ],[],[]],
 
 ["comment","Read twice, once before its last change: the later reading is the row.",[],[]],
+
+["comment","Once the file is held, a read asks only whether it moved.",[],[]],
 
 ["comment","One card per PR, newest push first; the fake lists docs/new.md for every PR.",[],["docs/new.md"]],
 
@@ -148502,6 +148575,8 @@
 
 ["comment","Its own copy of the reader left a 2 s timer running after every --git pass.",[],[]],
 
+["comment","`make` gives the new document from the one stored, or null for none to save.",[],[]],
+
 ["comment","A shard is saved as its compact text; a later read parses it.",[],[]],
 
 ["comment",[
@@ -148676,7 +148751,7 @@
 "already shows the repo, so repeating it there would say it twice."
 ],[],[]],
 
-["comment","What the boot crawl does: the manifests are fixed and committed elsewhere.",[],[]],
+["comment","What the boot crawl does: the manifests are fixed and committed, and drawn.",[],[]],
 
 ["comment","The shell's own init(), with the parts of the page this harness lacks left out.",[],[]]
 ]],
@@ -148841,13 +148916,6 @@
 ],[],[]],
 
 ["comment",[
-"A pass that committed nothing still hands its document over, and that changed",
-"on purpose: its stamp says when the store was checked, and its sha says which",
-"copy of main it matches. Going quiet on it left a tab showing an older copy",
-"that the hourly Action, or a sibling tab, had already replaced."
-],[],[]],
-
-["comment",[
 "A crawl that declined for want of input looked at nothing, so its own stamp",
 "stays old and the pill must not claim a check."
 ],[],[]],
@@ -148860,9 +148928,8 @@
 ],[],[]],
 
 ["comment",[
-"The confirm itself: one FRESH listing of the directory, whose answer names",
-"main's blob sha for the file. FRESH because a cached listing would confirm",
-"the copy it was cached beside."
+"The confirm itself: one listing of state/, and the file where it moved, drawn by",
+"whatever shows it. The copy on screen and its age stand where that fails."
 ],[],[]]
 ]],
 ["node/test/shell-full-app.test.mjs",[
@@ -149552,7 +149619,7 @@
 
 ["comment","so two shells hold the same clock",[],[]],
 
-["comment","the follow-on jobs (privacy, the rail) are not under test",[],[]],
+["comment","The jobs that follow (privacy, the rail) are not under test.",[],[]],
 
 ["comment","In a repo, the trail's first crumb opens that menu with no repos in it.",[],[]],
 
@@ -149974,6 +150041,11 @@
 ],[],[]],
 
 ["comment","And the byte-count rule every size on screen goes through (kits/traffic.js).",[],[]],
+
+["comment",[
+"The registry's three crawl caches, one copy of each for the page, over the",
+"reads of whatever client the test gives it (kits/state-files.js)."
+],[],[]],
 
 ["comment",[
 "`fire` is the point of the recording: hand a test the same call the browser",
@@ -152640,6 +152712,25 @@
 
 ["comment","And a source nobody reads is not silently fine.",[],[]]
 ]],
+["node/test/state-files.test.mjs",[
+["header",[
+"lib/kits/state-files.js: one parsed copy of each crawl file for the whole page,",
+"drawn from this device's last copy and then as GitHub holds it. Over the real",
+"kits/kept-files.js, last-write.js and gh-store.js, a fake GitHub and",
+"fake-indexeddb. A page is a new window over the same storage."
+],[],[]],
+
+["comment","What a draw was given: the document's rows or repositories, and whether it was kept.",[],[]],
+
+["comment","A first visit, stored.",[],[]],
+
+["comment",[
+"Read by no other way: a second read of 2 to 3 MB that no later visit gains",
+"from. The two Map files are to be moved; the list may only get shorter."
+],[],[]],
+
+["comment","The crawl's own file folds onto a fresh read.",[],[]]
+]],
 ["node/test/state-history.test.mjs",[
 ["header",[
 "alpineComponents/state-view.js — the History panel's readings.",
@@ -152788,8 +152879,6 @@
 "a Stop hook and fires every turn, so `ended` walks forward while `started`",
 "stays pinned. This row is the whole reason the rail reads `ended`."
 ],[],[]],
-
-["comment","Reads of the two files the strips are drawn from.",[],[]],
 
 ["comment",[
 "A row's rail for one span, as drawn: { label, box }, `box` holding the",
@@ -152974,12 +153063,7 @@
 "nothing rather than resolve to an event outside the span."
 ],[],[]],
 
-["comment",[
-"The crawl has already paid for and built this document. Reading the moving",
-"main URL again immediately can return the browser's pre-write response, so",
-"the event copy must feed the Branches strip while the other stream keeps",
-"its ordinary committed-file fallback."
-],[],[]]
+["comment","What the shell does once a crawl has saved (drawSaved), before it says so.",[],[]]
 ]],
 ["node/test/state-the-rule.test.mjs",[
 ["header",[
@@ -153359,7 +153443,7 @@
 ],[],[]],
 
 ["comment",[
-"Two GETs for two caches. The view refuses a 1.5 MB fetch for four",
+"Two reads for two caches. The view refuses a 1.5 MB fetch for four",
 "timestamps elsewhere on this screen, so buying a second one here for four",
 "numbers already inside a file it holds would be the same trade it refused."
 ],[],[]],
@@ -153595,7 +153679,9 @@
 "an open file shows, and what leaving the view ends."
 ],[],[]],
 
-["comment","A finished crawl hands over the document it built, which the strip draws.",[],[]],
+["comment","GitHub answers anew, and the page holds no copy of the crawl files.",[],[]],
+
+["comment","A finished crawl has drawn what it saved before it says so.",[],[]],
 
 ["comment","Last, since jsdom's animation frames run on the clock this one stops.",[],[]]
 ]],
@@ -173337,7 +173423,11 @@
 "one of these past CHECKIN_MIN reads as a session that may have stalled."
 ],[],[]],
 
+["comment","The list this device last read shows while GitHub is asked.",[],[]],
+
 ["comment","Filled through the reactive copy, so each later read redraws.",[],[]],
+
+["comment","One row per standing session of the index, with what its later reads add.",[],[]],
 
 ["comment",[
 "The companion's last agenda stretch is what the session is on now, and",

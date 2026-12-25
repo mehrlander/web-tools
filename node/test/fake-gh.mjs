@@ -19,7 +19,7 @@
 //   window.GH = gh.GH;                       or, for a kit: new gh.GH({ repo: 'me/home' })
 //
 // WHAT IT ANSWERS. From `files`: reading, listing, saving and deleting a file, a
-// blob by its sha and a recursive tree. A value is text, bytes, an object sent as
+// blob by its sha, a recursive tree and one folder's. A value is text, bytes, an object sent as
 // JSON, or a function called for one of these at each read, which may be async.
 // The files are read live, so a test changes the page's GitHub by assigning to
 // gh.files. A file that is not there is GitHub's 404, and a save under a stale
@@ -96,9 +96,10 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
     if (typeof v === 'number') refuse(v);
     return v;
   };
+  const listed = {};   // the sha a folder's listing last gave each file
   const entry = (p, v) => {
     const known = typeof v !== 'function' && typeof v !== 'number' && !(v instanceof Error);
-    return { name: p.split('/').pop(), path: p, type: 'file', sha: blobSha(known ? v : p), size: known ? bytesOf(v).length : 0 };
+    return { name: p.split('/').pop(), path: p, type: 'file', sha: blobSha(known ? v : p), size: known ? bytesOf(v).length : undefined };
   };
 
   async function file(r, p, key) {
@@ -147,15 +148,24 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
         // A blob is asked for by its sha alone, whatever ref holds it.
         for (const key of Object.keys(files)) {
           const { repo, ref = 'main', p } = split(key);
-          if ((!repo || repo === r.repo) && entry(p, files[key]).sha === r.path.slice(10)) return file({ ...r, ref }, p, key);
+          if ((!repo || repo === r.repo) && [entry(p, files[key]).sha, listed[key]].includes(r.path.slice(10))) return file({ ...r, ref }, p, key);
         }
       }
-      if (r.method === 'GET' && r.path.startsWith('git/trees/') && r.query.recursive) {
-        // `main:docs` is the folder docs at main, its paths written from there.
-        const [ref, dir] = r.path.slice(10).split(/:(.*)/), under = dir ? dir + '/' : '';
-        const rows = Object.entries(tree({ ...r, ref })).filter(([p]) => p.startsWith(under));
+      // `main:docs` is the folder docs at main, its paths written from there.
+      // Not recursive, it names the folders in it and not what they hold.
+      const [ref, dir] = r.path.startsWith('git/trees/') ? r.path.slice(10).split(/:(.*)/) : [];
+      if (r.method === 'GET' && ref && (r.query.recursive || dir)) {
+        const under = dir ? dir + '/' : '';
+        const rows = Object.entries(tree({ ...r, ref })).filter(([p, k]) => p.startsWith(under) && files[k] !== 404);
         if (dir && !rows.length) return refuse(404);
-        return { truncated: false, tree: rows.map(([p, k]) => ({ ...entry(p, files[k]), path: p.slice(under.length), type: 'blob', mode: '100644' })) };
+        const file = (p, v) => ({ ...entry(p, v), path: p.slice(under.length), type: 'blob', mode: '100644' });
+        if (r.query.recursive) return { truncated: false, tree: rows.map(([p, k]) => file(p, files[k])) };
+        const own = rows.filter(([p]) => !p.slice(under.length).includes('/')), folders = new Set(rows.map(([p]) => p.slice(under.length).split('/')).filter((x) => x[1]).map((x) => x[0]));
+        // A function is asked for what it holds now, so its sha moves with it.
+        const now = (k) => typeof files[k] === 'function' ? settle(files[k], r).catch(() => files[k]) : files[k];
+        const held = await Promise.all(own.map(async ([p, k]) => file(p, await now(k))));
+        own.forEach(([, k], i) => { listed[k] = held[i].sha; });
+        return { truncated: false, tree: [...held, ...[...folders].map((p) => ({ path: p, type: 'tree', mode: '040000', sha: blobSha(under + p) }))] };
       }
     }
     unanswered.push(`${r.method} ${r.full}`);

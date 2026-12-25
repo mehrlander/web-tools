@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withMarkdown, withReads, withTraffic } from './bootstrap.mjs';
+import { repoRoot, runLib, withMarkdown, withReads, withTraffic } from './bootstrap.mjs';
 
 export const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
 
@@ -71,6 +71,9 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/search-groups.js'), 'utf8'))(win);
   // And the byte-count rule every size on screen goes through (kits/traffic.js).
   withReads(withMarkdown(withTraffic(win)));
+  // The registry's three crawl caches, one copy of each for the page, over the
+  // reads of whatever client the test gives it (kits/state-files.js).
+  runLib(win, ...['last-write', 'user-calls', 'kept-files', 'state-files'].map((k) => 'lib/kits/' + k + '.js'));
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
     shellScript(page) + '\n;__exports.app = app;__exports.gallery = gallery;')(
     win, doc, alpine, loc, hist, exports);

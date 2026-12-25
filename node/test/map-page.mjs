@@ -13,7 +13,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fakeLayout, makeWindow, mount, readerSees, repoRoot, runLib, startAlpine, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, readerSees, repoRoot, runLib, startAlpine, until, forgetFiles, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { MAP_FILES } from './map-source.mjs';
 
@@ -29,11 +29,11 @@ export async function mapPage({ answers = {} } = {}) {
   window.GH = gh.GH;
   window.gh = { load: async (p) => { if (refused.has(p)) throw Object.assign(new Error('refused'), { status: 500 }); runLib(window, 'lib/' + p); } };
   const { shown } = fakeLayout(window, { width: 900 });
-  const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/kits/source-peek.js', 'lib/kits/panel-tip.js', ...MAP_FILES]);
+  const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/work-declarations.js', 'lib/kits/source-peek.js', 'lib/kits/panel-tip.js', ...MAP_FILES]);
 
   const open = async (tab, { host = 'docs', files = {}, token = false, app = {} } = {}) => {
     notes.length = 0;
-    window.WorkDeclarations.dropConfigsShare();
+    forgetFiles(window);
     for (const k of Object.keys(gh.files)) delete gh.files[k];
     Object.assign(gh.files, SHARED, files);
     window.TOKEN = token ? 'gh_test' : '';

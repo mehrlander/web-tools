@@ -21,7 +21,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runLib } from './bootstrap.mjs';
+import { runLib, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { py } from './python.mjs';
 import { scratch } from './scratch-git.mjs';
@@ -38,7 +38,7 @@ function realm(files, { tips = false, hover = false } = {}) {
   const { GH } = fakeGH({ files });
   return lookPage('<p data-at="a">A</p>', { hash: 'look=' + ID, gh: GH, token: 't0ken', before(w) {
     w.matchMedia = (q) => ({ matches: hover && /hover: hover/.test(q), addEventListener() {}, removeEventListener() {} });
-    runLib(w, 'lib/kits/lists.js');
+    runLib(w, ...STATE_FILES, 'lib/kits/lists.js');
     if (tips) w.TitleTip = {};
   } });
 }

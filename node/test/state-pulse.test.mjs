@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, repoRoot, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, repoRoot, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const HOUR = 3600 * 1000;
@@ -38,9 +38,11 @@ const SESSIONS = {
   ],
 };
 
-const gh = fakeGH({ files: { 'state/activity.json': ACTIVITY, 'state/sessions.json': SESSIONS }, answers: { commits: [] } });
-// Reads of the two files the strips are drawn from.
-const gets = () => gh.reads.filter(p => /activity|sessions/.test(p)).length;const { window } = makeWindow({
+const gh = fakeGH({ files: { 'state/activity.json': ACTIVITY, 'state/sessions.json': SESSIONS }, answers: { commits: [] }, methods: { ago: () => 'a while ago' } });
+gh.GH.ago = () => 'a while ago';
+const filesRead = (from) => gh.reads.slice(from).map((r) => r.split('/').pop()).sort();
+
+const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -48,7 +50,7 @@ window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
+  ...STATE_FILES, 'lib/alpine-bundle.js',
   'lib/kits/crawl-runs.js',
   'lib/kits/repo-activity-cache.js',
   'lib/alpineComponents/state-view.js',
@@ -256,9 +258,10 @@ test('both spans come off one read of each cache', async () => {
   // The spans are two readings of events already in hand. Deriving them must
   // not cost two reads apiece: the whole reason the toggle could be retired is
   // that showing both is free once the events are loaded.
-  const before = gets();
+  forgetFiles(window);
+  const before = gh.reads.length;
   await data.loadPulse();
-  assert.equal(gets() - before, 2, 'two caches, one read each, four rails');
+  assert.deepEqual(filesRead(before), ['activity.json', 'sessions.json'], 'two caches, one read each, four rails');
   const day = data.pulse.activity[24], week = data.pulse.activity[168];
   assert.ok(day && week, 'a streamed row gets a strip per span');
   // 168h reaches the 30h and 40h events the 24h span excluded.
@@ -335,18 +338,14 @@ test('a rail with no events cannot open a card', () => {
   assert.equal(data.peek, null);
 });
 
-test('a completed crawl document wins over a cached repeat read', async () => {
-  // The crawl has already paid for and built this document. Reading the moving
-  // main URL again immediately can return the browser's pre-write response, so
-  // the event copy must feed the Branches strip while the other stream keeps
-  // its ordinary committed-file fallback.
+test('a crawl\'s new document draws the strip, and only the file that moved is read', async () => {
   const freshAt = iso(0.05);
-  const fresh = {
-    repos: { 'me/a': { recentCommits: [{ sha: 'fresh', date: freshAt }] } },
-  };
-  const before = gets();
-  await data.loadPulse({ activity: fresh });
-  assert.equal(gets() - before, 1, 'only the unseeded Sessions stream is fetched');
+  gh.files['state/activity.json'] = { repos: { 'me/a': { recentCommits: [{ sha: 'fresh', date: freshAt }] } } };
+  const before = gh.reads.length;
+  // What the shell does once a crawl has saved (drawSaved), before it says so.
+  await window.StateFiles.read(data.registry(), 'state/activity.json', { fresh: true });
+  await data.loadPulse();
+  assert.deepEqual(filesRead(before), ['activity.json']);
   assert.equal(data.widest('activity').newest, freshAt,
     'last change comes from the document the crawl just produced');
 });

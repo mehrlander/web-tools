@@ -3,7 +3,7 @@
 // an open file shows, and what leaving the view ends.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, fakeLayout, makeWindow, mount, readerSees, readerSettles, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeClock, fakeLayout, makeWindow, mount, readerSees, readerSettles, startAlpine, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
@@ -26,13 +26,15 @@ const heal = () => {
   gh.answers.commits = (r) => (history[r.query.path] || [commit(4)]).slice(0, +r.query.per_page || 30);
 };
 heal();
+// GitHub answers anew, and the page holds no copy of the crawl files.
+const anew = (files = {}) => { heal(); Object.assign(gh.files, files); forgetFiles(window); };
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 fakeLayout(window);
 const notes = [], jobs = [];
 Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} }, __note: (e, about) => notes.push(about.why),
   __job: (name, opts, fn) => { jobs.push(name); return (fn || opts)(); },
   __app: { REGISTRY_REPO: 'me/registry', hasToken: () => true, estateRepos: [{ repo: 'me/a' }, { repo: 'me/b' }], setStateItem() {}, crawlProgress: {}, crawlChecking: {} } });
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/crawl-runs.js', 'lib/kits/estate-search.js', 'lib/kits/csv.js',
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/crawl-runs.js', ...STATE_FILES, 'lib/kits/estate-search.js', 'lib/kits/csv.js',
   'lib/kits/swipe-deck.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js', 'lib/kits/view-declarations.js', 'lib/alpineComponents/state-view.js']);
 const { el: shell } = await mount(window, '<div x-data="{}"></div>');
 
@@ -60,19 +62,18 @@ test('a file GitHub refuses is unread, not quiet, unnamed or never run', async (
   assert.deepEqual(notes, []);
   good.done();
 
-  for (const f of ['activity', 'sessions', 'scheduled-tasks']) gh.files['state/' + f + '.json'] = 403;
-  gh.files['docs/app-routes.csv'] = 500;
+  anew({ ...Object.fromEntries(['activity', 'sessions', 'scheduled-tasks'].map((f) => ['state/' + f + '.json', 403])), 'docs/app-routes.csv': 500 });
   const v = await open();
   for (const key of ['activity', 'sessions']) assert.match(text(v.card(key)), /last change unread/, key);
   assert.match(text(v.card('titles')), /unread named/);
   assert.match(text(v.card('titles')), /used by not read: GitHub had a fault/);
   assert.match(text(v.card('scheduled')), /could not be read: GitHub refused the read \(403\)/);
-  assert.equal(notes.length, 4);
+  assert.equal(notes.filter((w) => !/^Not read/.test(w)).length, 4);
 
-  heal();
+  anew();
   await v.data.load();
   assert.match(text(v.card('titles')), /1 of 2 named/);
-  gh.files['state/sessions.json'] = 403;
+  anew({ 'state/sessions.json': 403 });
   await v.data.load();
   assert.match(text(v.card('titles')), /1 of 2 named/, 'a later failure keeps what was read');
   heal();
@@ -148,9 +149,10 @@ test('leaving with a file open lets the next visit open one, and leaves nothing 
   const again = await open();
   await again.show('files', 'contents');
   assert.deepEqual([again.data.open, again.data.stripOpen], ['files', true]);
-  // A finished crawl hands over the document it built, which the strip draws.
-  const cache = { repos: { 'me/a': { recentCommits: [{ sha: 'fresh', date: ago(0.05) }] } } };
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:activity-refreshed', { detail: { cache } }));
+  // A finished crawl has drawn what it saved before it says so.
+  gh.files['state/activity.json'] = { repos: { 'me/a': { recentCommits: [{ sha: 'fresh', date: ago(0.05) }] } } };
+  await window.StateFiles.read(new gh.GH({ repo: 'me/registry', ref: 'main', token: 't' }), 'state/activity.json', { fresh: true });
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:activity-refreshed'));
   await until(() => again.data.widest('activity').n === 1 && again.data.widest('activity').marks[0].detail === 'fresh', 'the finished crawl');
   assert.deepEqual(Object.keys(Alpine.$data(shell)), before, 'nothing is written on the page around it');
   again.done();

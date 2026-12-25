@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, runLib, startAlpine, tick as settle, until } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, startAlpine, tick as settle, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
@@ -21,7 +21,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 const REGISTRY = 'me/registry';
 
 const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } }), FILES = gh.files;
-const hold = (files) => { for (const k of Object.keys(FILES)) delete FILES[k]; Object.assign(FILES, files); };
+const hold = (files) => { for (const k of Object.keys(FILES)) delete FILES[k]; Object.assign(FILES, files); forgetFiles(window); };
 const asked = (path) => gh.reads.filter((r) => r === REGISTRY + '@main:' + path).length;
 // The deck, stubbed. openSession's job here is to fetch the right record and
 // hand it over; what the deck DOES with it is session-render.js's own test.
@@ -89,7 +89,7 @@ const shell = {
 window.__app = shell;
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
+  'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/closing-state.js',
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/surface.js',
@@ -1306,72 +1306,18 @@ test('the row version moved, so one pass re-reads the store and heals it', () =>
 });
 
 
-// ── The age pill answers "when was this last CHECKED" ───────────────────────
-// A refresh on Branches and a refresh on Sessions gave two different answers to
-// that, off one gesture, and the cause was that the activity crawl handed its
-// freshly built document to the pane while the sessions crawl fired a bare
-// event and made the pane re-read the file. Two consequences, both visible:
-// a pass that changes nothing does not commit, so the stored file still carries
-// the PREVIOUS pass's stamp and the pill snapped back to it; and a pass that
-// did commit was read moments after its own write.
-//
-// Measured 2026-08-27 against the real store: the pane read "1h" straight after
-// a refresh whose crawl had committed three minutes earlier.
+// ── The stamp of a pass that changes nothing ────────────────────────────────
 
-test('a handed document lands without a read', async () => {
-  hold({
-    'state/sessions.json': {
-      generatedAt: '2026-08-05T10:00:00Z',
-      rows: [window.RepoSessionsCache.summarize(rec(), 'sha1')],
-    },
-  });
-  await data.readCache('sessions');
-
-  gh.reads.length = 0;
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:sessions-refreshed', { detail: { cache: {
-    generatedAt: '2026-08-05T18:30:00Z', titlesAt: '2026-08-05',
-    rows: [window.RepoSessionsCache.summarize(rec({ short: 'newone' }), 'sha2')],
-    attention: [{ path: 'a.js', count: 1, sessions: 1, last: '' }],
-  } } }));
-  await settle(4);
-  // `titlesAt` rides the document above and is deliberately NOT landed here.
-  // The pane held it until 2026-08-28 to date one row's tooltip; the export's
-  // age belongs with its coverage and source on the State view, so the pane
-  // reads the document's rows and leaves the column's freshness alone.
-  assert.equal(data.sessionsTitlesAt, undefined, 'the pane no longer holds the export date');
-  assert.equal(data.sessionRows_.length, 1);
-  assert.equal(data.sessionRows_[0].id, 'newone');
-  assert.ok(!asked('state/sessions.json'), 'the crawl was holding the document; re-reading it is the bug');
-});
-
-test('a crawl that committed nothing still moves the stamp it hands over', () => {
-  // The whole failure in one assertion. buildCache stamps generatedAt on every
-  // build, commit or no commit, so a quiet pass reports that it checked. The
-  // stored file keeps the older stamp on purpose, and the State view is where
-  // last-BUILT is answered; the pill is not.
+test('a crawl that finds nothing new stamps its document and does not commit it', () => {
+  // buildCache stamps generatedAt on every build. The stored file keeps the
+  // older stamp on purpose, and the State view is where last-BUILT is answered.
   const quiet = window.RepoSessionsCache.buildCache(
     { generatedAt: '2026-08-05T10:00:00Z', rows: [], byPath: {} },
     {}, [], '2026-08-05T18:30:00Z', null);
   assert.equal(quiet.generatedAt, '2026-08-05T18:30:00Z');
   assert.equal(window.RepoSessionsCache.cacheChanged(
-    { generatedAt: '2026-08-05T10:00:00Z', rows: [] }, quiet), false,
-    'and it is still not worth a commit, which is why the pane must be handed it');
+    { generatedAt: '2026-08-05T10:00:00Z', rows: [] }, quiet), false);
 });
-
-test('a detail-less event still falls back to reading, so the contract only widened', async () => {
-  hold({
-    'state/sessions.json': {
-      generatedAt: '2026-08-05T21:00:00Z',
-      rows: [window.RepoSessionsCache.summarize(rec({ short: 'reread' }), 'sha9')],
-    },
-  });
-  gh.reads.length = 0;
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:sessions-refreshed'));
-  await until(() => data.sessionRows_[0]?.id === 'reread', 'the file to be read again');
-  assert.ok(asked('state/sessions.json'));
-  assert.equal(data.sessionRows_[0].id, 'reread');
-});
-
 
 // ── Linking a captured file ─────────────────────────────────────────────────
 // A record stores "<checkout>/<path>" and names that checkout's branch, and

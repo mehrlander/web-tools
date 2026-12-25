@@ -4,16 +4,16 @@
 // GitHub refusing one read at a time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, makeWindow, mount, startAlpine } from './bootstrap.mjs';
+import { fakeClock, makeWindow, mount, startAlpine, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REG = 'me/registry', SHA = '1b65a1985' + '0'.repeat(31);
 const gh = fakeGH(), notes = [];
 const { window } = makeWindow();
-Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} }, __note: (e, about) => notes.push(about.why),
+Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} }, __note: (e, about) => { if (!/^(Not read: state|This device keeps)/.test(about.why)) notes.push(about.why); },
   __app: { REGISTRY_REPO: REG, DEFAULT_REPO: 'me/tools', hasToken: () => true, estateRepos: [{ repo: 'me/tools' }, { repo: 'me/home' }], estateNav: [], appNav: [], estateHidden: [] } });
 await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/chat-archive.js', 'lib/kits/session-index.js',
-  'lib/kits/file-index.js', 'lib/kits/content-index.js', 'lib/kits/estate-search.js', 'lib/kits/view-declarations.js', 'lib/alpineComponents/quick-find.js']);
+  'lib/kits/file-index.js', 'lib/kits/content-index.js', ...STATE_FILES, 'lib/kits/estate-search.js', 'lib/kits/view-declarations.js', 'lib/alpineComponents/quick-find.js']);
 const ES = window.EstateSearch, X = window.SessionIndex, CI = window.ContentIndex;
 window.ViewDeclarations.declare('sessions', { search: { prefix: ['session', 'sessions'], inline: true, title: 'Sessions', does: 'filter' } });
 const { data: finder } = await mount(window, 'quickFind()');
@@ -22,7 +22,7 @@ const commit = { sha: SHA, commit: { author: { name: 'Claude', date: '2026-12-01
 const shard = (id, text) => X.buildShard({ [id]: X.tokens(text) });
 // The estate as GitHub answers it, but for what a case changes.
 const setup = (files = {}, answers = {}) => {
-  ES.reset(); notes.length = 0; gh.unanswered.length = 0;
+  ES.reset(); forgetFiles(window); notes.length = 0; gh.unanswered.length = 0;
   for (const o of [gh.files, gh.answers]) for (const k of Object.keys(o)) delete o[k];
   Object.assign(gh.files, {
     [REG + ':state/sessions.json']: { rows: [{ id: 'aaaa1111', day: '2026-10-02', title: 'Tools', agent: 'https://claude.ai/code/session_01Ab' }, { id: 'bbbb2222', day: '2026-11-02' }] },
