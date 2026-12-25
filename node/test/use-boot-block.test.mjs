@@ -76,6 +76,19 @@ test('a fetch that failed is never blob-imported', () => {
     'a ?use= block blob-imports without checking the response');
 });
 
+test('a ref that climbs to another account is refused before its code is fetched', async () => {
+  // '../../someone/else/main' in the address resolves to their repository, and
+  // the code would run on the origin that holds the reader's token.
+  const open = pages.filter(p => [...p.src.matchAll(RAW)].some(m => m[1] === 'mehrlander/web-tools' && /^dist\//.test(m[3])
+    && !/if \(\/\\\.\\\.\|%\/\.test\(\w+\)\) throw/.test(p.src.slice(0, m.index)))).map(p => p.rel);
+  assert.deepEqual(open, []);
+  for (const use of ['../../someone/else/main', '%2e%2e/%2e%2e/someone/else/main']) {
+    const bad = await bootWith('?use=' + encodeURIComponent(use));
+    assert.match(bad.failed, /no ref of this repository/);
+    assert.deepEqual([bad.fetched, bad.imported], [[], []]);
+  }
+});
+
 // ── the chain family: one block, in lib/entry.js ────────────────────────────
 // The one page allowed its own copy: an instrument whose subject is the boot.
 // It takes entry.js's two routes apart to learn which one kills Safari's web

@@ -1219,7 +1219,7 @@ function prebuiltCss(gh, win) {\n\
     let sheet = el, vocabUrl = vocab;\n\
     const ref = (win.__refs || {})['mehrlander/web-tools'];\n\
     const file = el.tagName === 'LINK' && ((el.getAttribute('href') || '').match(/(?:^|\\/)dist\\/([\\w-]+\\.css)$/) || [])[1];\n\
-    if (ref && file) {\n\
+    if (ref && file && !/\\.\\.|%/.test(ref)) {\n\
       const raw = `https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/`;\n\
       try {\n\
         const r = await fetch(raw + file, { cache: 'no-store' });\n\

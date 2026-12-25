@@ -106468,6 +106468,8 @@ try {\n\
   if (apiRef === 'main') {\n\
     await import('./gh-api.js');\n\
   } else {\n\
+\n\
+    if (/\\.\\.|%/.test(apiRef)) throw new Error('entry.js: no ref of this repository: ' + apiRef);\n\
     const res = await fetch(`https://raw.githubusercontent.com/${repo}/${apiRef}/lib/gh-api.js`, { cache: 'no-store' });\n\
     if (!res.ok) throw new Error(`entry.js: gh-api.js@${apiRef} answered HTTP ${res.status}`);\n\
     const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
@@ -107087,7 +107089,7 @@ function prebuiltCss(gh, win) {\n\
     let sheet = el, vocabUrl = vocab;\n\
     const ref = (win.__refs || {})['mehrlander/web-tools'];\n\
     const file = el.tagName === 'LINK' && ((el.getAttribute('href') || '').match(/(?:^|\\/)dist\\/([\\w-]+\\.css)$/) || [])[1];\n\
-    if (ref && file) {\n\
+    if (ref && file && !/\\.\\.|%/.test(ref)) {\n\
       const raw = `https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/`;\n\
       try {\n\
         const r = await fetch(raw + file, { cache: 'no-store' });\n\

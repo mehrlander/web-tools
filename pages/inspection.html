@@ -46,6 +46,7 @@
 <script type="module">
   const use = new URLSearchParams(location.search).get('use');
   if (use) {
+    if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
     const r = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${r.status})`);
     const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));

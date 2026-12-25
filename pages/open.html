@@ -34,6 +34,7 @@
   };
   try {
     if (use) {
+      if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
       const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
       if (!src.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${src.status})`);
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
