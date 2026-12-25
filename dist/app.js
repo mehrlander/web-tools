@@ -62734,6 +62734,8 @@ const PROGRAM_PARTS = {\n\
 };\n\
 const PART_SEAT = (...at) => window.partSeat(PROGRAM_PARTS, ...at);\n\
 \n\
+const TAB_SEAT = (tab) => `<div class=\"contents\" x-show=\"tabOf(p) === '${tab}'\">${PART_SEAT(tab, tab, `openPart('${tab}')`)}</div>`;\n\
+\n\
 document.addEventListener('alpine:init', function() {\n\
   const HUB = 'mehrlander/web-tools', { HOME, dayKey } = window.Programs;\n\
  \n\
@@ -62995,8 +62997,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
               <div x-show=\"!sfOn(p)\" class=\"grow min-h-0 overflow-y-auto px-4 sm:px-6 mt-3 @container\" data-program-body>\n\
-                ${PART_SEAT('areas', 'areas', \"openPart('areas')\")}\n\
-                ${PART_SEAT('measures', 'measures', \"openPart('measures')\")}\n\
+                ${TAB_SEAT('areas')}\n\
+                ${TAB_SEAT('measures')}\n\
                 <section x-show=\"tabOf(p) === 'changes'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-at=\"program-changes\" data-program-commits>\n\
                   <span x-show=\"commitsOf(p).read < p.watches.length\" class=\"text-xs tabular-nums text-base-content/40\"\n\
                         :data-title-tip=\"commitsOf(p).left?.tip || 'Signed in, every watched path is read'\"\n\
@@ -63052,8 +63054,8 @@ document.addEventListener('alpine:init', function() {\n\
                   <a :href=\"inquiriesUrl(p)\" @click=\"LinkRoute.follow($event)\" class=\"self-start inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-program-inquiries-link>\n\
                     <span x-text=\"'All ' + p.label + ' inquiries'\"></span><i class=\"ph ph-arrow-right\"></i></a>\n\
                 </section>\n\
-                ${PART_SEAT('progress', 'progress', \"openPart('progress')\")}\n\
-                ${PART_SEAT('talk', 'talk', \"openPart('talk')\")}\n\
+                ${TAB_SEAT('progress')}\n\
+                ${TAB_SEAT('talk')}\n\
               </div>\n\
             </div>\n\
           </template>\n\
@@ -142334,13 +142336,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
+\n\
+ \n\
+let BOARD_MOUNTS = 0;\n\
+\n\
 window.ProgramDecks = {\n\
   members({ job, charterText }) {\n\
     const WHERE = 'kits/program-decks.js';\n\
  \n\
     let fileDeck = null, boardDeck = null, boardKey = '';\n\
- \n\
-    let BOARD_MOUNTS = 0;\n\
     return {\n\
  \n\
 \n\
@@ -142350,7 +142354,7 @@ window.ProgramDecks = {\n\
       async openFile(p, path, title){\n\
         if (!p || !path) return;\n\
         const href = window.RepoAddress.github.blob(p.repo, p.ref || 'main', path);\n\
-        if (!window.swipeDeck && window.gh?.load) { try { await window.gh.load('kits/swipe-deck.js'); } catch {   } }\n\
+        if (!window.swipeDeck && window.gh?.load) { try { await window.gh.load('kits/swipe-deck.js', { retry: true }); } catch {   } }\n\
         if (!window.swipeDeck) { window.open(href, '_blank', 'noopener'); return; }\n\
         fileDeck?.close?.();\n\
         const parent = window.swipeDeck.top?.() || null, name = title || path.split('/').pop();\n\
@@ -144312,7 +144316,7 @@ window.ProgramSearch = {\n\
             this.sf.named = rows;\n\
           })());\n\
           if (k.kind !== 'id') lanes.push((async () => {\n\
-            if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js');\n\
+            if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js', { retry: true });\n\
             if (!live()) return;\n\
             const res = await ES.sessions({ q, registry, token, older, hidden: window.__app?.estateHidden });\n\
             if (!live()) return;\n\
@@ -144345,7 +144349,7 @@ window.ProgramSearch = {\n\
         for (const p of this.rows.filter(r => r.session))\n\
           window.EstateSearch.sessionsById({ id: p.session, registry, token }).then(ids => {\n\
             if (ids?.[0]?.id) this.sfSeats = { ...this.sfSeats, [ids[0].id]: p };\n\
-          }).catch(() => { seated = false; });\n\
+          }).catch(e => { seated = false; window.__note?.(e, { where: 'kits/program-search.js', why: 'A program\\'s own session is not marked as one' }); });\n\
       },\n\
       sfSeat(id){ return this.sfSeats[id] || null; },\n\
       sfHref(id, find){ return window.RepoAddress.session(id, find ? '&find=' + encodeURIComponent(find) : ''); },\n\
@@ -144968,8 +144972,8 @@ window.ProgramTalk = {\n\
  \n\
  \n\
     async readInquiries(repo, token, fresh = false){\n\
-      if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
-      if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js')\n\
+      if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js', { retry: true });\n\
+      if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js', { retry: true })\n\
         .catch(e => window.__note?.(e, { where: 'kits/programs.js', why: 'The inquiries are read whole, with none kept' }));\n\
       const R = window.InquiryRecords, byProgram = {};\n\
       const { dir, records, unread } = await R.readAll(new window.GH({ token: token || '', repo, ref: 'main' }), { fresh });\n\
