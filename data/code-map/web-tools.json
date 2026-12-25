@@ -4861,17 +4861,17 @@
    "path": "lib/kits/linked-swiper.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 644,
-   "bytes": 34068,
+   "lines": 646,
+   "bytes": 34200,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 34806,
-     "gz": 11871
+     "raw": 34940,
+     "gz": 11909
     },
     "lib": {
-     "raw": 34806,
-     "gz": 11871
+     "raw": 34940,
+     "gz": 11909
     }
    }
   },

@@ -674,3 +674,18 @@ test('a pick made while the strip still has a scroll to report stands', async ()
   assert.deepEqual(s.picks, [['b', 'api']], 'the old card\'s scroll did not pick it back');
   assert.deepEqual(selected(s.list), ['b']);
 });
+
+test('a card holding a swiper of its own: its arrows and door move only the inner one', async () => {
+  const window = page();
+  const decks = [];
+  const outer = mountList(window, ['s1', 's2'], { extra: { deck: () => decks.push('outer') } });
+  const inner = mountList(window, ['t1', 't2'], { extra: { deck: () => decks.push('inner') } });
+  await tick(2);
+  outer.card.append(inner.root);
+  inner.card.querySelector('[data-swipe-step="1"]').click();
+  await tick(2);
+  assert.equal(inner.sel(), 't2');
+  assert.equal(outer.sel(), 's1', 'the outer list stays on its row');
+  inner.card.querySelector('[data-swipe-cards]').click();
+  assert.deepEqual(decks, ['inner'], 'one deck opens, the inner one');
+});
