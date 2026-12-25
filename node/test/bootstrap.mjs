@@ -456,13 +456,14 @@ export const tick = async (n = 2) => {
 export async function until(read, what, ms = 8000) {
   const t0 = performance.now();
   for (;;) {
-    if (performance.now() - t0 > ms) {
-      if (what) assert.fail('timed out waiting for ' + what);
-      return read();
-    }
+    const late = performance.now() - t0 > ms;
     let v;
-    try { v = read(); } catch { v = undefined; }
+    try { v = read(); } catch (e) { if (late && !what) throw e; v = undefined; }
     if (v) return v;
+    if (late) {
+      if (what) assert.fail('timed out waiting for ' + what);
+      return v;
+    }
     await new Promise((r) => realTimeout(r, 10));
   }
 }
