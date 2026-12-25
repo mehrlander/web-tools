@@ -85,7 +85,7 @@ function serve(files) {
 }
 
 const bytes = await fixture();
-const kit = readFileSync(path.join(root, 'lib', 'kits', 'pdf.js'), 'utf8');
+const kit = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(root, 'lib', 'kits', f), 'utf8')).join('\n');
 const pdflib = readFileSync(path.join(root, 'node_modules', 'pdf-lib', 'dist', 'pdf-lib.min.js'));
 const browser = await launchChromium();
 console.log(`chromium ${browser.version()}\n`);

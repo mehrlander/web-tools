@@ -413,8 +413,8 @@
    "path": "pages/pdf-inspect.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1553,
-   "bytes": 77450,
+   "lines": 1554,
+   "bytes": 77489,
    "tests": 2,
    "boot": "loader"
   },
@@ -2404,17 +2404,17 @@
    "path": "lib/alpineComponents/powershell-outpost-view.js",
    "layer": "component",
    "family": "alpineComponents/powershell-outpost-view",
-   "lines": 2481,
-   "bytes": 182621,
+   "lines": 2485,
+   "bytes": 182887,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 157389,
-     "gz": 35314
+     "raw": 157511,
+     "gz": 35368
     },
     "lib": {
-     "raw": 157389,
-     "gz": 35314
+     "raw": 157511,
+     "gz": 35368
     }
    }
   },
@@ -5472,16 +5472,30 @@
    }
   },
   {
+   "path": "lib/kits/pdf-tables.js",
+   "layer": "kit",
+   "family": "kits/pdf-*",
+   "lines": 1279,
+   "bytes": 61517,
+   "tests": 1,
+   "bundle": {
+    "lib": {
+     "raw": 43645,
+     "gz": 12084
+    }
+   }
+  },
+  {
    "path": "lib/kits/pdf.js",
    "layer": "kit",
-   "family": "shared:both",
-   "lines": 2400,
-   "bytes": 119509,
+   "family": "kits/pdf-*",
+   "lines": 1141,
+   "bytes": 58338,
    "tests": 9,
    "bundle": {
     "lib": {
-     "raw": 73766,
-     "gz": 20035
+     "raw": 30711,
+     "gz": 8753
     }
    }
   },
@@ -7607,7 +7621,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 174,
-   "bytes": 9178,
+   "bytes": 9200,
    "tests": 4,
    "invocation": "npm:build:app"
   },
@@ -10842,6 +10856,17 @@
    "head": ""
   },
   {
+   "key": "kits/pdf-*",
+   "title": "pdf-*",
+   "kind": "stem",
+   "layer": "kit",
+   "files": [
+    "lib/kits/pdf-tables.js",
+    "lib/kits/pdf.js"
+   ],
+   "head": ""
+  },
+  {
    "key": "kits/powershell-*",
    "title": "powershell-*",
    "kind": "stem",
@@ -11146,7 +11171,6 @@
     "lib/kits/matters.js",
     "lib/kits/notes.js",
     "lib/kits/panel-tip.js",
-    "lib/kits/pdf.js",
     "lib/kits/peek.js",
     "lib/kits/persistence.js",
     "lib/kits/probe.js",
@@ -15319,6 +15343,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/pdf.js",
+   "to": "lib/kits/pdf-tables.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/probe.js",
    "to": "lib/kits/page-report.js",
    "kind": "loads"
@@ -16347,6 +16376,11 @@
    "from": "pages/pdf-inspect.html",
    "to": "lib/entry.js",
    "kind": "imports"
+  },
+  {
+   "from": "pages/pdf-inspect.html",
+   "to": "lib/kits/pdf-tables.js",
+   "kind": "loads"
   },
   {
    "from": "pages/pdf-inspect.html",

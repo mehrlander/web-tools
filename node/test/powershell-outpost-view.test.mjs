@@ -1412,6 +1412,16 @@ test('an edit the browser will not save stays with its file and the page says so
     assert.match(readerSees(el.querySelector('[data-unsaved-drafts]')), /Forms\.psm1/, 'the page does');
     await data.reload(); await opened(FORMS); await until(() => !inlineCard().loading, 'the file again');
     assert.equal(inlineCard().text, original + '# kept\n');
+    // The view closed and opened again on the same page: a new component.
+    const again = window.document.createElement('div');
+    again.setAttribute('x-data', window.document.getElementById('v').getAttribute('x-data'));
+    window.document.body.append(again);
+    try {
+      await until(() => Alpine.$data(again)?.draftList?.length, 'the unsaved edit in the view opened again');
+      const reopened = Alpine.$data(again);
+      assert.equal(reopened.draftList[0].text, original + '# kept\n');
+      await until(() => /could not save the draft of Forms\.psm1/.test(reopened.unsavedLine()), 'the save tried again, and its failure said');
+    } finally { Alpine.destroyTree(again); again.remove(); }
     full = false; inlineCard().setEditing(true); type('# saved\n');
     await until(() => inlineCard().saveState === 'Saved in this browser', 'the next save'); await settle();
     assert.equal(data.unsavedLine(), '');

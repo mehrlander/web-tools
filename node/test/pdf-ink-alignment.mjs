@@ -104,7 +104,7 @@ const { bytes, truth } = await buildFixture();
 await mkdir(outDir, { recursive: true });
 await writeFile(path.join(outDir, 'fonts.pdf'), bytes);
 
-const kit = readFileSync(path.join(root, 'lib', 'kits', 'pdf.js'), 'utf8')
+const kit = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(root, 'lib', 'kits', f), 'utf8')).join('\n')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@[\d.]+\/build\/pdf\.min\.js/, '/pdf.min.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@[\d.]+\/build\/pdf\.worker\.min\.js/, '/pdf.worker.min.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdf-lib@[\d.]+\/dist\/pdf-lib\.min\.js/, '/pdf-lib.min.js');
