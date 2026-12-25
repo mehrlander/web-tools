@@ -1821,7 +1821,7 @@
    "family": "alpineComponents/map-icons",
    "lines": 560,
    "bytes": 38000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 33000,

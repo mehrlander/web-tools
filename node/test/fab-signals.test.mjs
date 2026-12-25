@@ -16,7 +16,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { FRAME } from './fab-source.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'fab-signals.csv'), 'utf8'));
 const fab = readFileSync(path.join(repoRoot, FRAME), 'utf8');
@@ -71,11 +71,11 @@ test('a live glyph or badge is drawn where its row says', async () => {
     assert.ok(WHEN[r.key], `${r.key}: a live row needs its state in WHEN`);
     await put(WHEN[r.key]);
     if (!CORNER[r.part]) { assert.ok(glyph().classList.contains(r.icon), `${r.key}: the FAB draws ${r.icon}`); continue; }
-    const badge = [...root.querySelectorAll('button i.' + r.icon)].map(i => i.closest('button')).find(b => CORNER[r.part].test(b.className));
-    assert.ok(badge && shown(badge), `${r.key}: ${r.icon} is drawn in the ${r.part} corner`);
-    assert.ok(badge.classList.contains('bg-' + r.tone), `${r.key}: its badge is drawn in ${r.tone}`);
+    const badge = () => [...root.querySelectorAll('button i.' + r.icon)].map(i => i.closest('button')).find(b => CORNER[r.part].test(b.className) && shown(b));
+    const drawn = await until(badge, `${r.key}: ${r.icon} in the ${r.part} corner`, 2000);
+    assert.ok(drawn.classList.contains('bg-' + r.tone), `${r.key}: its badge is drawn in ${r.tone}`);
     await put({});
-    assert.ok(![...root.querySelectorAll('button i.' + r.icon)].some(i => CORNER[r.part].test(i.closest('button').className) && shown(i)), `${r.key}: no badge at rest`);
+    await until(() => !badge(), `${r.key}: no badge at rest`, 2000);
   }
 });
 

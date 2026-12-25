@@ -143080,7 +143080,7 @@
 "row's icon and name columns must exist in that CSV and give the family at",
 "least one member, a folder must hold SVG files, one SVG must exist, and any",
 "other row must have its own entry in ICON_READERS in",
-"lib/alpineComponents/map.js. The reader set is held in both directions, so a",
+"lib/alpineComponents/map-icons.js. The reader set is held in both directions, so a",
 "reader cannot outlive its row. A row's doc is held to the passage it names."
 ],["docs/icon-families.csv"],[]],
 
@@ -159038,6 +159038,8 @@
 "load-skill, which is the thing that does the fetching, so it is read there."
 ],[],[]],
 
+["comment","Every library address it gives, but the one it shows as another source.",[],[]],
+
 ["comment",[
 "archive/skills/archive.csv — the retired skills, held to their folder the same",
 "way. The Map view's Skills tab renders it as the foot of Yours, so a folder",
@@ -164026,7 +164028,9 @@
 ["comment",[
 "The selection a link carries: two repositories, a file entry, a folder entry,",
 "and lib as the web-tools entry."
-],[],[]]
+],[],[]],
+
+["comment","The shim's own template, in a page at a link that carries the selection.",[],[]]
 ]],
 ["node/test/toss-top-mode.test.mjs",[
 ["header",[
