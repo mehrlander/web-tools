@@ -11,6 +11,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, runLib, withMarkdown, withReads, withTraffic } from './bootstrap.mjs';
 
+// The shell's parts: its SHELL_PARTS table.
+export const SHELL_PARTS = () => new Function('return ' + /^const SHELL_PARTS = (\{[^]*?\n\});/m.exec(page)[1])();
+
 // The views with a file of their own that the shell mounts in its scope.
 export const SHELL_VIEWS = ['alpineComponents/repo-front.js', 'alpineComponents/project-view.js'];
 
@@ -54,7 +57,7 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
     : name === 'toast' ? ((icon, msg, cls) => toasts.push({ icon, msg, cls })) : {}) };
   const loc = { search, href: 'https://localhost/', pathname: '/app/index.html', hash: '' };
   const hist = { pushState: () => {}, replaceState: () => {} };
-  const exports = {};
+  const exports = {}, views = {};
   // kits/csv.js and kits/repo-address.js ride in the pre-build's boot list, so
   // the real shell always has window.Csv and window.RepoAddress by the time any
   // method runs; the harness installs them for the same reason. The board
@@ -83,12 +86,22 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // The registry's three crawl caches, one copy of each for the page, over the
   // reads of whatever client the test gives it (kits/state-files.js).
   runLib(win, ...['last-write', 'user-calls', 'kept-files', 'state-files'].map((k) => 'lib/kits/' + k + '.js'));
+  const run = (file) => new Function('window', 'document', 'Alpine', 'location', 'history', readFileSync(path.join(repoRoot, 'lib', file), 'utf8'))(
+    win, { ...doc, addEventListener: (type, fn) => (type === 'alpine:init' ? fn() : doc.addEventListener(type, fn)) },
+    { ...alpine, data: (name, make) => { views[name] = make; } }, loc, hist);
+  // The shell's parts, open from the start: each one's members laid on the shell as
+  // window.viewParts lays them. How a part opens is shell-parts.test.mjs's.
+  win.viewParts = (own, where, table, shared) => {
+    for (const { path: file, ns } of Object.values(table)) {
+      run(file);
+      Object.defineProperties(own, Object.getOwnPropertyDescriptors(win[ns].members(shared)));
+    }
+    return Object.assign(own, { partSeats: {}, partErr: {}, openPart: async () => true });
+  };
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
     shellScript(page) + '\n;__exports.app = app;__exports.readAhead = readAhead;')(
     win, doc, alpine, loc, hist, exports);
   // The files the page keeps beside this one, run as it runs them.
-  const views = {}, run = (file) => new Function('window', 'document', 'Alpine', 'location', 'history', readFileSync(path.join(repoRoot, 'lib', file), 'utf8'))(
-    win, { ...doc, addEventListener: (_, start) => start() }, { ...alpine, data: (name, make) => { views[name] = make; } }, loc, hist);
   ['kits/repo-doc.js', 'alpineComponents/gallery.js', ...SHELL_VIEWS].forEach(run);
   // `fire` is the point of the recording: hand a test the same call the browser
   // would make, so a visibility change or a bfcache restore is something the

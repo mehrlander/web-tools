@@ -29,6 +29,7 @@ import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
+const crawlSrc = readFileSync(path.join(repoRoot, 'lib', 'kits', 'shell-crawls.js'), 'utf8');
 const viewSrc = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
 
 // This browser's storage, one for the file: each case that crawls starts it empty.
@@ -42,9 +43,9 @@ test('one floor, shared, and no per-cache interval left to drift', () => {
   // Three constants became one. The old names are asserted absent rather than
   // merely unused: a reintroduced CONFIG_CACHE_INTERVAL_MS would gate a crawl
   // on the clock again with nothing else in the suite to notice.
-  assert.doesNotMatch(shellSrc, /_CACHE_INTERVAL_MS/,
+  assert.doesNotMatch(shellSrc + crawlSrc, /_CACHE_INTERVAL_MS/,
     'a per-cache interval is back; the gate belongs inside the crawl');
-  assert.match(shellSrc, /^ {2}CRAWL_FLOOR_MS: 60 \* 1000,$/m);
+  assert.match(crawlSrc, /^ {6}CRAWL_FLOOR_MS: 60 \* 1000,$/m);
 });
 
 test('an unforced config pass inside the floor asks GitHub nothing, and an unforced activity or sessions pass never does', async () => {
@@ -52,18 +53,18 @@ test('an unforced config pass inside the floor asks GitHub nothing, and an unfor
   const asked = () => h.gh.requests.splice(0).length;
   await h.shell.refreshConfigCache(false);
   assert.ok(asked() > 0, 'the first pass crawls');
-  const last = () => Number(ls.get(h.shell._cacheCheckKey));
+  const last = () => Number(ls.get(h.shell.CHECKED_AT.configs));
   assert.ok(last() > 0, 'and stamps when it looked');
   assert.equal((await h.shell.refreshConfigCache(false)).skipped, true);
   assert.equal(asked(), 0);
   await h.shell.refreshConfigCache(true);
   assert.ok(asked() > 0, 'a Refresh crawls inside the floor');
-  ls.set(h.shell._cacheCheckKey, String(Date.now() - h.shell.CRAWL_FLOOR_MS - 1));
+  ls.set(h.shell.CHECKED_AT.configs, String(Date.now() - h.shell.CRAWL_FLOOR_MS - 1));
   await h.shell.refreshConfigCache(false);
   assert.ok(asked() > 0, 'and so does an arrival after it');
 
   Object.assign(h.win, { RepoActivityCache: {}, BranchStatus: {}, RepoSessionsCache: {} });
-  for (const [pass, key] of [['refreshActivityCache', h.shell._activityCheckKey], ['refreshSessionsCache', h.shell._sessionsCheckKey]]) {
+  for (const [pass, key] of [['refreshActivityCache', h.shell.CHECKED_AT.activity], ['refreshSessionsCache', h.shell.CHECKED_AT.sessions]]) {
     assert.equal((await h.shell[pass](false)).skipped, true, pass);
     assert.ok(Number(ls.get(key)) > 0, pass + ' stamps the check');
   }
@@ -80,7 +81,7 @@ test('refreshActivityCache skips _crawlActivity on unforced passes and runs it o
   const skipped = await h.shell.refreshActivityCache(false);
   assert.equal(skipped.skipped, true);
   assert.deepEqual(calls, []);
-  assert.ok(Number(ls.get(h.shell._activityCheckKey)) > 0, 'unforced pass stamps _activityCheckKey');
+  assert.ok(Number(ls.get(h.shell.CHECKED_AT.activity)) > 0, 'unforced pass stamps CHECKED_AT.activity');
   await h.shell.refreshActivityCache(true);
   assert.deepEqual(calls, ['crawl'], 'manual Refresh still crawls');
 });
@@ -114,7 +115,7 @@ function configShell(pushed, cached = {}) {
   // One crawl past the floor: the repositories whose manifest it read.
   h.crawl = async (force = false) => {
     h.gh.reads.length = 0;
-    await h.shell._crawlConfigs(force, ls.delete(h.shell._cacheCheckKey));
+    await h.shell._crawlConfigs(force, ls.delete(h.shell.CHECKED_AT.configs));
     return h.gh.reads.filter(r => r.endsWith(':.web-tools.json')).map(r => r.split('@')[0]).sort();
   };
   h.marks = () => h.shell._marks(h.shell._configMarkKey);
@@ -219,7 +220,7 @@ function sessionsShell() {
 test('a Refresh folds the sessions again even when no record has moved', async () => {
   const h = sessionsShell();
   await h.shell.refreshSessionsCache(true);
-  assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0, 'the pass stamps `checked`');
+  assert.ok(Number(ls.get(h.shell.CHECKED_AT.sessions)) > 0, 'the pass stamps `checked`');
   await h.shell.refreshSessionsCache(true);
   assert.equal(h.folds, 2, 'the same listing is folded again');
   assert.equal((await h.shell.refreshSessionsCache(false)).skipped, true);
@@ -233,7 +234,7 @@ test('a sessions pass whose listing did not come back stamps no check and says w
   let r;
   try { r = await h.shell.refreshSessionsCache(true); } finally { console.warn = warn; }
   assert.equal(r.error, '502 upstream');
-  assert.equal(ls.get(h.shell._sessionsCheckKey), undefined);
+  assert.equal(ls.get(h.shell.CHECKED_AT.sessions), undefined);
   assert.equal(h.folds, 0);
   h.listing = [];
   h.win.SessionsCrawl.listRecords = async () => [];

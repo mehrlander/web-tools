@@ -603,6 +603,7 @@ node/test/shell-hidden.test.mjs,behavior,"The registry hide list stays a display
 node/test/shell-intake.test.mjs,behavior,"The app-wide intake GESTURES in the shell: which drop and paste events are taken, which are declined, and where the view goes after; plus the header Paste button's reporting and the shell's `menu` declaration. The fold they call is stage.test.mjs's."
 node/test/shell-leave.test.mjs,behavior,"The app shell's way out of a frame and its sidebar mark: a framed app hands its address to toss-render's __tossLeave or the top window and never navigates its own frame, and the mark is the app switcher, not a menu. A break reloads the app inside the preview."
 node/test/shell-panes.test.mjs,behavior,"Every estate nav stop resolves to a pane that exists in the markup, and every Activity pill tap to a shell method that navigates."
+node/test/shell-parts.test.mjs,behavior,
 node/test/shell-powershell-intake.test.mjs,behavior,PowerShell paste and drop must retain their captured file identity through clipboard reads and signature choice while native editor paste and Stage intake remain available.
 node/test/shell-projects.test.mjs,behavior,Project rows render from the manifest and degrade quietly when the field is absent or malformed.
 node/test/shell-repos.test.mjs,behavior,"Repo front page renders masthead, tabs, switcher, and deep links cleanly."

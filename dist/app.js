@@ -158234,6 +158234,412 @@ window.ProgramTalk = {\n\
   window.SessionsCrawl = { BUDGET, listRecords, readRecord, readTitles, readChatReach, fold, reindex, writeReach };\n\
 })();\n\
 ",
+  "lib/kits/shell-crawls.js": " \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.ShellCrawls = {\n\
+  members() {\n\
+    return {\n\
+\n\
+      async refreshConfigs(){\n\
+        if (this.configRefreshing || !this.hasToken()) return;\n\
+        this.configRefreshing = true;\n\
+        this.openCrawl('configs', 'Reading configs', 'repos');\n\
+        try {\n\
+          this.noteCheck('configs', await window.GH.job('Refresh repo configs', 'tap', () => this.refreshConfigCache(true)));\n\
+          document.dispatchEvent(new CustomEvent('web-tools:configs-refreshed'));\n\
+        } finally { this.configRefreshing = false; this.closeCrawl('configs'); }\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      CRAWL_FLOOR_MS: 60 * 1000,\n\
+      _configMarkKey: 'wt:configWatermarks',\n\
+      _marks(key){\n\
+        try { const m = JSON.parse(localStorage.getItem(key) || '{}'); return m && typeof m === 'object' ? m : {}; }\n\
+        catch { return {}; }\n\
+      },\n\
+      stampCheck(key){ try { localStorage.setItem(this.CHECKED_AT[key], String(Date.now())); } catch {} },\n\
+      async refreshConfigCache(force){\n\
+        if (!this.hasToken() || !window.RepoConfigCache) return { skipped: true };\n\
+ \n\
+\n\
+ \n\
+        const running = this._configCrawl;\n\
+        if (running && (!force || running.forced)) return running;\n\
+        if (running) { await running; return this.refreshConfigCache(true); }\n\
+        const crawl = this._crawlConfigs(force).catch((e) => this.crawlFailed('config cache refresh', e))\n\
+          .finally(() => { this._configCrawl = null; });\n\
+        crawl.forced = !!force;\n\
+        return this._configCrawl = crawl;\n\
+      },\n\
+      async _crawlConfigs(force){\n\
+        const R = window.RepoConfigCache, reg = this.registry(), t0 = Date.now();\n\
+        if (!force && t0 - this.checkStamp('configs') < this.CRAWL_FLOOR_MS) return { skipped: true };\n\
+        let repos, pushedAt = new Map();\n\
+        try {\n\
+          const all = await new window.GH({ token: window.TOKEN }).repos();\n\
+          repos = all.map(r => r.full_name);\n\
+          pushedAt = new Map(all.map(r => [r.full_name, r.pushed_at || '']));\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'kits/shell-crawls.js', why: 'The config crawl reads the repositories it knows and finds no new one' });\n\
+          repos = this.estateRepos.map(r => r.repo);\n\
+        }\n\
+        if (!repos.length) return { skipped: true, reason: 'no repos to read' };\n\
+\n\
+\n\
+\n\
+        const { doc: stored } = await window.GH.found(window.StateFiles.read(reg, R.CACHE_PATH, { fresh: force }), {});\n\
+        const kept = stored?.repos || {}, marks = this._marks(this._configMarkKey);\n\
+        const due = repos.filter(r => force || !kept[r] || !pushedAt.get(r) || marks[r] !== pushedAt.get(r));\n\
+        let done = repos.length - due.length;\n\
+        const tick = () => this.tickCrawl('configs', { total: repos.length, done, active: [] });\n\
+        tick();\n\
+        const { got, unread } = await window.GH.readEach(due, async (repo) => {\n\
+          try { return [repo, await this._readManifest(repo)]; } finally { done++; tick(); }\n\
+        }, { where: 'kits/shell-crawls.js', what: 'manifest of' });\n\
+ \n\
+        for (const [repo] of got) marks[repo] = pushedAt.get(repo);\n\
+        try { localStorage.setItem(this._configMarkKey, JSON.stringify(Object.fromEntries(repos.filter(r => marks[r]).map(r => [r, marks[r]])))); } catch {}\n\
+\n\
+\n\
+\n\
+\n\
+        let changed;\n\
+        const fold = (prev) => {\n\
+          const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));\n\
+          changed = R.changedRepos(prev, next).length;\n\
+          if (!changed) return null;\n\
+          next.runs = this.runRecord(prev, t0, { checked: repos.length, changed, skipped: repos.length - due.length, failed: unread.length });\n\
+          return next;\n\
+        };\n\
+        const saved = !!fold(stored || null) && (await this.saveFold(reg, R.CACHE_PATH, fold, 'Update config cache (state/configs.json)')).saved;\n\
+        this.stampCheck('configs');\n\
+        if (saved) await this.drawSaved('configs');\n\
+        return { committed: saved, changed, checked: repos.length, failed: unread.length };\n\
+      },\n\
+\n\
+\n\
+ \n\
+      async _readManifest(repo){\n\
+        const gh = new window.GH({ token: window.TOKEN, repo, ref: 'main' }), P = window.PortableAlign;\n\
+        const [manifest, settingsText, claudeMd] = await Promise.all(['.web-tools.json', ...(P ? ['.claude/settings.json', 'CLAUDE.md'] : [])]\n\
+          .map(async (path) => (await window.GH.found(gh.get(path)))?.text ?? null));\n\
+        const parsed = manifest ? JSON.parse(manifest) : null;\n\
+        const config = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;\n\
+        const entry = { config, configName: config && '.web-tools.json' };\n\
+        if (!P) return entry;\n\
+        let settings = null;\n\
+        try { settings = JSON.parse(settingsText); } catch {   }\n\
+        const role = repo === (P.HUB || 'mehrlander/web-tools') ? 'hub' : repo === this.REGISTRY_REPO ? 'registry' : null;\n\
+        entry.align = P.assess({ repo, role, settings, claudeMd, config });\n\
+        entry.align.scope = typeof config?.scope === 'string' ? config.scope : '';\n\
+\n\
+        entry.align.skills = Array.isArray(config?.skills) ? config.skills : [];\n\
+        return entry;\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      ACTIVITY_REPO_POOL: 2,\n\
+      async refreshActivityCache(force){\n\
+        if (!this.hasToken() || !window.RepoActivityCache || !window.BranchStatus) return { skipped: true };\n\
+        if (this._activityCrawl) return this._activityCrawl;\n\
+\n\
+        if (!force) { this.stampCheck('activity'); return { skipped: true, reason: 'Actions keeps this cache; an arrival reads it' }; }\n\
+        this._activityCrawl = this._crawlActivity().catch((e) => this.crawlFailed('activity cache refresh', e));\n\
+        try { return await this._activityCrawl; } finally { this._activityCrawl = null; }\n\
+      },\n\
+      async _crawlActivity(){\n\
+        const A = window.RepoActivityCache, reg = this.registry(), t0 = Date.now(), now = Date.now();\n\
+\n\
+ \n\
+        const configs = (await window.GH.found(window.StateFiles.read(reg, this.cachePath('configs')), {})).doc?.repos || {};\n\
+        const hidden = this.resolveHidden(configs[this.REGISTRY_REPO]?.config);\n\
+        const members = Object.keys(configs).filter(r => configs[r]?.config?.estate === true && !hidden.has(r));\n\
+        if (!members.length) return { skipped: true, reason: 'no estate members in the config cache yet' };\n\
+ \n\
+\n\
+        const metaOf = new Map((await new window.GH({ token: window.TOKEN }).repos()\n\
+          .catch(e => { window.__note?.(e, { where: 'kits/shell-crawls.js', why: 'The activity crawl takes main for every default branch' }); return []; })).map(r => [r.full_name, r]));\n\
+        let prev = (await this.readForFold(reg, A.CACHE_PATH))?.doc || null;\n\
+\n\
+        const fetched = {}, failed = [], active = [], queue = [...members];\n\
+        let done = 0;\n\
+        const tick = () => this.tickCrawl('activity', { total: members.length, done, active });\n\
+        tick();\n\
+        const worker = async () => {\n\
+          for (let repo; (repo = queue.shift());) {\n\
+            active.push(repo); tick();\n\
+            try {\n\
+              const meta = metaOf.get(repo), deep = window.ActivityCrawl.needsScan(prev?.repos?.[repo], meta?.pushed_at || '');\n\
+              fetched[repo] = await window.ActivityCrawl.crawlRepo(repo, meta, now, {\n\
+                makeGH: (r, ref) => new window.GH({ token: window.TOKEN, repo: r, ref }),\n\
+                B: window.BranchStatus, checks: window.RepoChecks, cfg: configs[repo].config, deep, prev });\n\
+ \n\
+              if (deep && fetched[repo]?.partial) failed.push(repo);\n\
+            } catch (e) { this.crawlMissed(failed, repo, e); }\n\
+            active.splice(active.indexOf(repo), 1); done++; tick();\n\
+          }\n\
+        };\n\
+        await Promise.all(Array.from({ length: this.ACTIVITY_REPO_POOL }, worker));\n\
+\n\
+ \n\
+\n\
+        let next, changed;\n\
+        const { saved } = await this.saveFold(reg, A.CACHE_PATH, (held) => {\n\
+          prev = held;\n\
+          next = A.buildCache(prev, fetched, new Date(now).toISOString(), A.COMMIT_CAP, members);\n\
+          changed = A.changedRepos(prev, next);\n\
+          if (!changed.length) return null;\n\
+          next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, pass: 'scan' });\n\
+          return next;\n\
+        }, 'Update activity cache (state/activity.json)');\n\
+        this.stampCheck('activity');\n\
+        if (saved) await this.drawSaved('activity');\n\
+\n\
+        try {\n\
+          if (!reg.commitFiles) await window.gh?.load?.('gh-transfer.js');\n\
+          if (A.saveShards && reg.commitFiles) await A.saveShards(reg, prev, next);\n\
+        } catch (e) { this.crawlMissed([], 'activity by repository', e); }\n\
+ \n\
+        await this._crawlFiles(members, next).catch(e => this.crawlMissed([], 'the file index', e));\n\
+        return { total: members.length, changed, failed, committed: saved };\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+      async _crawlFiles(members, act){\n\
+        const F = window.FileIndex;\n\
+        if (!F || !members?.length) return null;\n\
+        const t0 = Date.now(), reg = this.registry();\n\
+        const before = (await this.readForFold(reg, F.CACHE_PATH))?.doc || null, fetched = {}, failed = [], queue = [...members];\n\
+        let calls = 0;\n\
+        const worker = async () => {\n\
+          for (let repo; (repo = queue.shift());) {\n\
+ \n\
+\n\
+            const commits = act?.repos?.[repo]?.recentCommits;\n\
+            const head = window.RepoActivityCache?.contentHead?.(commits) || commits?.[0]?.sha || '';\n\
+            try {\n\
+              const e = await F.crawlRepo(repo, head, { makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }), prev: before?.repos?.[repo] || null });\n\
+              if (e) { fetched[repo] = e; calls += e.carried ? 0 : (e.calls || 0); }\n\
+            } catch (e) { this.crawlMissed(failed, repo, e); }\n\
+          }\n\
+        };\n\
+        await Promise.all(Array.from({ length: this.ACTIVITY_REPO_POOL }, worker));\n\
+        let changed;\n\
+        const { doc, saved } = await this.saveFold(reg, F.CACHE_PATH, (prev) => {\n\
+          const next = F.buildIndex(prev, fetched, members, new Date().toISOString());\n\
+          changed = F.changedRepos(prev, next);\n\
+          if (!changed.length) return null;\n\
+          next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, calls });\n\
+          return next;\n\
+        }, 'Update file index (state/files.json)', F.serialize);\n\
+        if (saved) window.EstateSearch?.setFileIndex?.(doc);\n\
+        return { changed, failed, doc };\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      async refreshSessionsCache(force){\n\
+        if (!this.hasToken() || !window.RepoSessionsCache) return { skipped: true };\n\
+        if (this._sessionsCrawl) return this._sessionsCrawl;\n\
+        if (!force) { this.stampCheck('sessions'); return { skipped: true, reason: 'the daemon keeps this cache; an arrival reads it' }; }\n\
+        this._sessionsCrawl = this._crawlSessions().catch((e) => this.crawlFailed('sessions cache refresh', e));\n\
+        try { return await this._sessionsCrawl; } finally { this._sessionsCrawl = null; }\n\
+      },\n\
+      async _crawlSessions(){\n\
+        const S = window.RepoSessionsCache, C = window.SessionsCrawl, reg = this.registry();\n\
+        const listing = await C.listRecords(reg, S);\n\
+        if (!listing.length) return { skipped: true, reason: 'no session records in the registry' };\n\
+        this.stampCheck('sessions');\n\
+        const r = await C.fold({\n\
+          reg, S, listing, runs: window.CrawlRuns,\n\
+          readFold: (path) => this.readForFold(reg, path),\n\
+          saveFold: (path, make, message) => this.saveFold(reg, path, make, message),\n\
+ \n\
+          readTitles: () => window.SessionsCrawl.readTitles(new window.GH({ token: window.TOKEN, repo: S.TITLES_REPO }), S),\n\
+          loadIndex: async () => {\n\
+            if (!window.SessionIndex) await window.gh.load('kits/session-index.js');\n\
+            return window.SessionIndex;\n\
+          },\n\
+          tick: (patch) => this.tickCrawl('sessions', patch),\n\
+          onFailure: ({ phase, error, path }) => window.__note?.(error, { where: 'the sessions crawl', why: (path || 'Its ' + phase) + ' waits for the next pass' }),\n\
+        });\n\
+        if (r.committed) await this.drawSaved('sessions');\n\
+        return r;\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      CRAWLS: {\n\
+        activity: { run: 'refreshActivityCache', busy: 'activityRefreshing', job: 'Refresh branches', verb: 'Refreshing activity', unit: 'repos' },\n\
+        sessions: { run: 'refreshSessionsCache', busy: 'sessionsRefreshing', job: 'Refresh sessions', verb: 'Listing records', unit: 'records' },\n\
+      },\n\
+      async refreshActivity(){ await this.refreshCrawls(['activity']); },\n\
+      async refreshSessions(){ await this.refreshCrawls(['sessions']); },\n\
+      async refreshActivityGroup(){\n\
+        if (this.activityGroupRefreshing) return;\n\
+        this.activityGroupRefreshing = true;\n\
+        try { await this.refreshCrawls(['sessions', 'activity']); } finally { this.activityGroupRefreshing = false; }\n\
+      },\n\
+      async refreshCrawls(keys){\n\
+        if (!this.hasToken()) return;\n\
+        const got = {};\n\
+        for (const key of keys) {\n\
+          const c = this.CRAWLS[key];\n\
+          if (this[c.busy]) continue;\n\
+          this[c.busy] = true;\n\
+          this.openCrawl(key, c.verb, c.unit);\n\
+          try { got[key] = await window.GH.job(c.job, 'tap', () => this[c.run](true)); }\n\
+          finally { this[c.busy] = false; this.closeCrawl(key); }\n\
+          this.noteCheck(key, got[key]);\n\
+          document.dispatchEvent(new CustomEvent('web-tools:' + key + '-refreshed'));\n\
+        }\n\
+        this.reportRefresh(got);\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      reportRefresh({ activity: a, sessions: s }){\n\
+        const toast = Alpine.store('toast');\n\
+        if (!toast || (!a && !s)) return;\n\
+        const name = a ? 'Activity' : 'Sessions', both = !!(a && s);\n\
+        const sep = both ? ' · ' : ': ', of = (field) => [['branches', a], ['sessions', s]].filter(([, r]) => r?.[field])\n\
+          .map(([half, r]) => [both && half, field === 'error' ? r.error : r.reason].filter(Boolean).join(': ')).join(' · ');\n\
+        const tail = (a?.failed?.length ? ' · ' + window.plural(a.failed.length, 'repo') + ' failed, see console' : '')\n\
+          + (s?.deferred ? ' · ' + window.plural(s.deferred, 'record') + ' deferred to the next pass' : '');\n\
+        const warn = a?.failed?.length ? 'alert-warning' : '';\n\
+        if (a?.error || s?.error) return toast('warning', name + ' refresh failed' + sep + of('error'), 'alert-error', 6000);\n\
+        const did = [a?.changed?.length && window.plural(a.changed.length, 'repo') + ' changed', s?.committed && window.plural(s.read || 0, 'record') + ' read'].filter(Boolean);\n\
+        if (did.length) return toast('arrows-clockwise', name + ' refreshed · ' + did.join(' · ') + tail, warn || 'alert-success', 4000);\n\
+        if (a?.skipped || s?.skipped) { if (of('skipped')) toast('warning', name + ' refresh skipped' + sep + of('skipped'), 'alert-warning', 4000); return; }\n\
+        const looked = [a && window.plural(a.total || 0, 'repo') + ' checked', s && window.plural(s.total || 0, 'record') + (both ? ' checked' : ' on file')].filter(Boolean);\n\
+        toast('check', 'No ' + (a ? 'activity changes' : 'new sessions') + ' · ' + looked.join(', ') + tail, warn || 'alert-info', 3000);\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+      openCrawl(key, verb, unit){\n\
+        this.crawlProgress = { ...this.crawlProgress, [key]: { verb, unit, done: 0, total: 0, active: [], calls0: window.__trafficTotals?.calls || 0, t0: Date.now() } };\n\
+      },\n\
+      tickCrawl(key, patch){\n\
+        const p = this.crawlProgress[key];\n\
+        if (!p) return;\n\
+        this.crawlProgress = { ...this.crawlProgress, [key]: { ...p, ...patch, active: [...(patch.active ?? p.active)] } };\n\
+      },\n\
+ \n\
+      closeCrawl(key){\n\
+        const slot = this.crawlProgress[key];\n\
+        this.crawlProgress = { ...this.crawlProgress, [key]: null };\n\
+        if (slot) this.saveCrawlCalls(key, slot).catch(e => this.crawlMissed([], 'the call log', e));\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      async readForFold(reg, path){\n\
+        const r = await window.GH.found(reg.get(path, window.GH.FRESH)), read = r && { doc: JSON.parse(r.text), sha: r.sha };\n\
+        return window.LastWrite?.reconcile(this.REGISTRY_REPO, path, read) || read;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      async saveFold(reg, path, make, message, text = (d) => JSON.stringify(d, null, 2)){\n\
+        let doc = null, tried = false;\n\
+        const read = () => { if (tried) window.LastWrite?.forget(this.REGISTRY_REPO, path); tried = true; return this.readForFold(reg, path); };\n\
+        const { held, text: saved, sha } = await reg.fold(path, read, (base) => {\n\
+          doc = make(base?.doc ?? null);\n\
+          return doc == null || typeof doc === 'string' ? doc : text(doc);\n\
+        }, message);\n\
+        if (saved != null) window.LastWrite?.note(this.REGISTRY_REPO, path, doc, sha);\n\
+        return { doc: saved == null ? held?.doc ?? null : doc, sha, saved: saved != null };\n\
+      },\n\
+ \n\
+\n\
+      drawSaved(key){ return this.confirmCache(key, { fresh: true }).catch(() => {}); },\n\
+ \n\
+      runRecord(prev, t0, figures){\n\
+        return window.CrawlRuns?.push(prev?.runs, { at: new Date().toISOString(), ms: Date.now() - t0, ...figures }) ?? prev?.runs;\n\
+      },\n\
+ \n\
+      crawlFailed(what, e){\n\
+        console.warn(what + ':', e);\n\
+        window.__note?.(e, { where: 'kits/shell-crawls.js', why: 'The ' + what + ' stopped before it saved anything' });\n\
+        return { changed: [], failed: [], error: e?.message || String(e) };\n\
+      },\n\
+ \n\
+      crawlMissed(failed, what, e){\n\
+        failed.push(what);\n\
+        console.warn('crawl: ' + what, e);\n\
+        window.__note?.(e, { where: 'kits/shell-crawls.js', why: 'A Refresh left ' + what + ' as it was' });\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      CALLS_PATH: 'state/calls.json',\n\
+      CALLS_CAP: 400,\n\
+      async saveCrawlCalls(key, slot){\n\
+        if (!this.hasToken() || !slot?.t0) return;\n\
+        const ledger = (window.__traffic || []).filter(e => e.n > slot.calls0), all = ledger.filter(e => String(e.url || '').includes('api.github.com'));\n\
+        if (!all.length) return;\n\
+        const lost = ledger[0].n - slot.calls0 - 1 + Math.max(0, all.length - this.CALLS_CAP);\n\
+        const rows = all.slice(-this.CALLS_CAP).map(e => ({\n\
+          m: e.method, u: String(e.url).replace(/^https?:\\/\\/api\\.github\\.com\\//, ''),\n\
+          s: e.status || 0, ms: e.ms || 0, b: e.wire ?? null,\n\
+ \n\
+\n\
+          ...(e.status >= 400 && e.rate != null ? { rate: e.rate } : {}),\n\
+          ...(e.status >= 400 && e.msg ? { msg: e.msg } : {}),\n\
+        }));\n\
+        const rates = rows.filter(r => r.rate != null).map(r => r.rate);\n\
+        const run = { at: new Date(slot.t0).toISOString(), ms: Date.now() - slot.t0, verb: slot.verb, unit: slot.unit,\n\
+          calls: rows.length + lost, rows, truncated: lost > 0,\n\
+          failed: rows.filter(r => r.s >= 400).length, rateLow: rates.length ? Math.min(...rates) : null };\n\
+        await this.saveFold(this.registry(), this.CALLS_PATH, (held) => ({ generatedAt: new Date().toISOString(), runs: { ...held?.runs, [key]: run } }),\n\
+          'Log ' + key + ' crawl calls (state/calls.json)');\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/skill-outputs.js": " \n\
  \n\
 \n\
