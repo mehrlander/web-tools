@@ -13,7 +13,7 @@ const SIZE = { width: 1280, height: 900 };
 const view = (o) => ({ repo: 'budget-drs', host: 'budget-drs app', kind: 'view', view: 'funding', tab: '',
   files: 'app/view/views/funding.js', ...o });
 
-test('the budget-drs checkout is the sibling node/ui-units.mjs reads the app from', () => {
+test('the budget-drs checkout is the folder beside this repository', () => {
   assert.equal(HUB, repoRoot);
   assert.equal(BUDGET_DRS, path.join(path.resolve(repoRoot, '..'), 'budget-drs'));
   assert.equal(TOOL_ROOT['budget-drs'], BUDGET_DRS);

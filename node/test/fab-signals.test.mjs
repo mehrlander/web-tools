@@ -2,9 +2,9 @@
 // reader, one row per tint, glyph and badge. The Map's FAB tab renders every
 // row, and docs/fab.md points there rather than restating it.
 //
-// A live row is held to the FAB's own markup in lib/alpineComponents/fab.js,
-// in both directions: its glyph, its colour and its corner must be what the
-// markup draws, and every glyph the markup draws must have a live row, so a
+// A live row is held to the FAB in both directions: put in the row's state, the
+// mounted launcher must draw its glyph, colour and corner, and every glyph the
+// markup in lib/alpineComponents/fab.js draws must have a live row, so a
 // signal cannot be added to the FAB, or built from a proposal, without the
 // table saying what it means. A proposed row is held only to its shape: a
 // Phosphor class that exists, or a drawn SVG that does.
@@ -16,6 +16,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { FRAME } from './fab-source.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'fab-signals.csv'), 'utf8'));
 const fab = readFileSync(path.join(repoRoot, FRAME), 'utf8');
@@ -39,36 +40,65 @@ test('every glyph the FAB draws has a live row', () => {
   for (const c of drawn) assert.ok(live.some(r => r.icon === c), `${c} is drawn by the FAB but no live row says what it means`);
 });
 
-test('a live glyph or badge is drawn where its row says', () => {
+// The launcher, put in the state each live row's `when` describes.
+const WHEN = {
+  'tint-default': {}, 'tint-off-branch': { use: 'claude/x' }, 'glyph-sidebar': {},
+  'glyph-link-drop': { linkDrop: true }, 'glyph-highlighter': { selOffer: { quote: 'q' } },
+  'glyph-frisbee': { use: 'claude/x' }, 'glyph-pad-aim': { padAim: true }, 'badge-no-token': { hasToken: false },
+  'badge-newer': { newer: { branch: 'claude/x', ahead: 2, sha: 'c', target: 'claude/x@c' } }, 'badge-walkthrough': { pageWalks: ['w'] },
+};
+const REST = { linkDrop: false, selOffer: null, padAim: false, hasToken: true, newer: null, pageWalks: [] };
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+const Alpine = await startAlpine(window, ['lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', FRAME]);
+let root;
+// A fresh launcher per state, since the off-branch reading comes from the address.
+const put = async ({ use, ...state }) => {
+  window.history.replaceState(null, '', use ? '?use=' + use : window.location.pathname);
+  root?.remove();
+  root = window.document.createElement('div');
+  root.setAttribute('x-data', 'fab()');
+  window.document.body.append(root);
+  await tick(6);
+  Object.assign(Alpine.$data(root), REST, state);
+  await tick(2);
+};
+const disc = () => root.querySelector('[data-fab-press-cue]').parentElement;
+const glyph = () => disc().querySelector(':scope > i.text-2xl');
+const shown = (el) => { for (let e = el; e; e = e.parentElement) if (e.style.display === 'none') return false; return true; };
+
+test('a live glyph or badge is drawn where its row says', async () => {
   for (const r of live.filter(r => r.icon)) {
-    const at = markup.indexOf('ph ' + r.icon);
-    assert.ok(at > 0, `${r.key}: the FAB draws ${r.icon}`);
-    if (!CORNER[r.part]) continue;
-    // The badge's own element: the nearest opening tag before its icon that
-    // places something in a corner.
-    const tag = markup.slice(0, at).split(/<(?=div|button)/).reverse().find(t => /-right-|-left-/.test(t)) || '';
-    assert.match(tag, CORNER[r.part], `${r.key}: its badge sits in the ${r.part} corner`);
-    assert.ok(tag.includes('bg-' + r.tone), `${r.key}: its badge is drawn in ${r.tone}`);
+    assert.ok(WHEN[r.key], `${r.key}: a live row needs its state in WHEN`);
+    await put(WHEN[r.key]);
+    if (!CORNER[r.part]) { assert.ok(glyph().classList.contains(r.icon), `${r.key}: the FAB draws ${r.icon}`); continue; }
+    const badge = () => [...root.querySelectorAll('button i.' + r.icon)].map(i => i.closest('button')).find(b => CORNER[r.part].test(b.className) && shown(b));
+    const drawn = await until(badge, `${r.key}: ${r.icon} in the ${r.part} corner`, 2000);
+    assert.ok(drawn.classList.contains('bg-' + r.tone), `${r.key}: its badge is drawn in ${r.tone}`);
+    await put({});
+    await until(() => !badge(), `${r.key}: no badge at rest`, 2000);
   }
 });
 
-test('a live tint is a colour the FAB wears', () => {
-  for (const r of live.filter(r => r.part === 'tint'))
-    assert.match(markup, new RegExp(`var\\(--color-${r.tone}\\)_\\d+%,var\\(--color-base-100\\)\\)\\] border-${r.tone}/\\d+ hover:`), `${r.key}: the FAB is tinted ${r.tone} at rest`);
+test('a live tint is a colour the FAB wears', async () => {
+  for (const r of live.filter(r => r.part === 'tint')) {
+    await put(WHEN[r.key]);
+    assert.match(disc().className, new RegExp(`(^| )bg-\\[color-mix\\(in_oklab,var\\(--color-${r.tone}\\)`), `${r.key}: the FAB is tinted ${r.tone} at rest`);
+    assert.match(disc().className, new RegExp(`(^| )border-${r.tone}/`), `${r.key}: and so is its edge`);
+  }
 });
 
-test('the glyph and the selection ring follow the tint', () => {
-  const at = markup.indexOf('<i class="text-2xl');
-  const glyph = markup.slice(at, markup.indexOf('</i>', at));
-  assert.ok(at > 0, 'the glyph element is found');
+test('the glyph and the selection ring follow the tint', async () => {
   // Drawn in the tone, or in a mix taken from it (the off-branch glyph is the
   // warning colour deepened toward the text colour, so it reads on a light page).
-  const drawnIn = (tone) => glyph.includes(`'text-${tone}`) || glyph.includes(`text-[color-mix(in_oklab,var(--color-${tone})`);
-  for (const r of live.filter(r => r.part === 'glyph' && r.tone !== 'tint'))
+  const drawnIn = (tone) => new RegExp(`(^| )text-(${tone}|\\[color-mix\\(in_oklab,var\\(--color-${tone}\\))`).test(glyph().className);
+  for (const r of live.filter(r => r.part === 'glyph' && r.tone !== 'tint')) {
+    await put(WHEN[r.key]);
     assert.ok(drawnIn(r.tone), `${r.key}: the glyph is drawn in ${r.tone}`);
+  }
   for (const r of live.filter(r => r.part === 'tint')) {
+    await put({ ...WHEN[r.key], selOffer: { quote: 'q' } });
     assert.ok(drawnIn(r.tone), `${r.key}: the glyph follows the ${r.tone} tint`);
-    assert.ok(markup.includes(`ring-[var(--color-${r.tone})]`), `${r.key}: the selection ring follows the ${r.tone} tint`);
+    assert.ok(disc().classList.contains(`ring-[var(--color-${r.tone})]`), `${r.key}: the selection ring follows the ${r.tone} tint`);
   }
 });
 

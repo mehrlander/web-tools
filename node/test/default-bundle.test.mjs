@@ -10,6 +10,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
 import { mapSource } from './map-source.mjs';
+import { makeShell } from './shell.mjs';
 
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const ctx = { window: {}, document: { addEventListener() {} } };
@@ -53,7 +54,10 @@ test('every hook a part names is a plugin hook file', () => {
 
 test('the shell routes Default as a Docs tab of its own, and the Skills card points to it', () => {
   const shell = read('app/index.html');
-  assert.match(shell, /const DOCS_OWN = \['default', 'sources', 'invocations'\];/);
+  const { shell: s } = makeShell({ search: '?view=docs&tab=default&item=skills/default/SKILL.md' });
+  s.syncUrl = () => {};
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, s.parseUrl());
+  assert.deepEqual([s.view, s.docsTab, s.docsDefaultSeen, s.docsDefaultItem], ['docs', 'default', true, 'skills/default/SKILL.md']);
   assert.match(shell, /x-data="defaultBundle\(\)"/);
   assert.match(mapSource(), /s\.name === 'default' \? '\?view=docs&tab=default'/);
   assert.match(read('lib/alpineComponents/docs-held.js'), /DefaultBundle\?\.isOriginal\(r\.repo, r\.path\)/);

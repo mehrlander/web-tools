@@ -28,36 +28,23 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { mountMap } from './map-fixture.mjs';
 import { mapSource } from './map-source.mjs';
 
 const src = mapSource();
 const shell = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const ROWS = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'map-tabs.csv'), 'utf8'));
 
-// The literals live in a component that needs a browser to evaluate, so read
-// just their source blocks. Scoping matters now that Purpose, Growth, and Tests
-// are addressable subviews rather than entries in the top-level strip.
-const tabsBlock = src.match(/TABS:\s*\[([\s\S]*?)\r?\n\s*\],\r?\n\s*SUBVIEWS:/)?.[1] || '';
-const subviewsBlock = src.match(/SUBVIEWS:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*SUBVIEW_PARENT:/)?.[1] || '';
-// An icon is a Phosphor class in quotes, or the name of a glyph the app draws
-// itself (REGISTRY_GLYPH, since Phosphor has no registry), held as a constant.
-const optionPattern = /\{ k: '([a-z-]+)', n: '([A-Za-z ]+)', i: (?:'(ph-[a-z-]+)'|([A-Z_]+_GLYPH))/g;
-const TABS = [...tabsBlock.matchAll(optionPattern)].map(m => ({ k: m[1], n: m[2], i: m[3] || m[4] }));
-const SUBVIEWS = [...subviewsBlock.matchAll(optionPattern)]
-  .map(m => ({ k: m[1], n: m[2], i: m[3] || m[4] }));
-// The same block read per tab, the way node/ui-units.mjs reads it to label a
-// unit: each group's key, then its options in strip order.
-const SUBVIEW_GROUPS = [...subviewsBlock.matchAll(/(\w+):\s*\[([\s\S]*?)\]/g)]
-  .map(m => ({ parent: m[1], options: [...m[2].matchAll(optionPattern)].map(o => [o[1], o[2]]) }));
-// Addresses a subview draws inside itself (Automation's trigger views, and
-// Tables' Registries narrowing), each with the subview that hosts it.
-const withinBlock = src.match(/WITHIN:\s*\[([\s\S]*?)\r?\n\s*\],/)?.[1] || '';
-const WITHIN = [...withinBlock.matchAll(/\{ k: '([a-z]+)', n: '([^']+)', i: (?:'(ph-[a-z-]+)'|([A-Z_]+_GLYPH)), host: '([a-z]+)' \}/g)]
-  .map(m => ({ k: m[1], n: m[2], i: m[3] || m[4], host: m[5] }));
-const parentBlock = src.match(/SUBVIEW_PARENT:\s*\{([^}]+)\}/)?.[1] || '';
-const SUBVIEW_PARENT = Object.fromEntries(
-  [...parentBlock.matchAll(/(?:^|,)\s*'?([a-z-]+)'?: '([a-z]+)'(?=\s*(?:,|$))/g)]
-    .map(m => [m[1], m[2]]));
+// The strip as the mounted component holds it, copied out of the page's realm.
+const { window } = makeWindow({ html: '<!doctype html><html><body><div id="map" x-data="map()"></div></body></html>' });
+const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
+window.Alpine = Alpine;
+const { el, data } = await mountMap(window, Alpine);
+const { TABS, SUBVIEWS: BY_TAB, SUBVIEW_PARENT, WITHIN, DOCS } = JSON.parse(JSON.stringify({
+  TABS: data.TABS, SUBVIEWS: data.SUBVIEWS, SUBVIEW_PARENT: data.SUBVIEW_PARENT, WITHIN: data.WITHIN, DOCS: data.DOCS }));
+const SUBVIEWS = Object.values(BY_TAB).flat();
+const SUBVIEW_GROUPS = Object.entries(BY_TAB).map(([parent, options]) => ({ parent, options: options.map(o => [o.k, o.n]) }));
 // One lede per address, named by its key: the same string the shell validates
 // ?tab= against, so a failure names the address a reader would type.
 const LEDES = ROWS.map(r => ({ n: r.tab, g: r.gloss, narrative: r.narrative }));
@@ -66,8 +53,6 @@ const routeKeys = name => (shell.match(new RegExp(`const ${name} = \\[([^\\]]+)\
 const MAP_ROUTES = [...routeKeys('MAP_TABS'), ...routeKeys('MAP_SUBVIEWS')];
 // The sections the Docs view draws with this component (MAP_STRIP.DOCS), the
 // Map's Docs group until 2026-12-08, and the shell's list of them.
-const docsBlock = src.match(/DOCS:\s*\[([\s\S]*?)\r?\n\s*\],/)?.[1] || '';
-const DOCS = [...docsBlock.matchAll(optionPattern)].map(m => ({ k: m[1], n: m[2], i: m[3] || m[4] }));
 const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 
 // The grouping the owner settled on 2026-10-07 (discussion around PR #887),
@@ -106,7 +91,7 @@ test('an address drawn inside a subview is routable and names a host on the stri
   }
 });
 
-test('every tab in the strip is one entry in the array that generates it', () => {
+test('every tab in the strip is one entry in the array that generates it', async () => {
   // 12 to 13 on 2026-09-05: the Kits tab. 13 to 14 on 2026-09-08: the Views tab.
   // 14 to 13 on 2026-09-09: the Injection tab retired with the injection hook,
   // which is the Routes pane arriving from the Activity view. It reads one
@@ -165,30 +150,36 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   for (const w of WITHIN) parents[w.k] = SUBVIEW_GROUPS.find(g => g.options.some(([k]) => k === w.host)).parent;
   assert.deepEqual(SUBVIEW_PARENT, parents, 'SUBVIEW_PARENT agrees with SUBVIEWS and WITHIN');
   assert.deepEqual(routeKeys('MAP_TABS'), TABS.map(t => t.k), 'the shell lists the tabs in strip order');
-  // One x-for per level, not hand-copied buttons: the copies are what let a tab
-  // ship without a sentence, and what let the Injection tab ship without an icon.
-  const buttons = src.match(/role="tab" @click="setTab\(/g) || [];
-  assert.equal(buttons.length, 2, 'the top-level strip and subview strip each generate one button shape');
-  assert.match(src, /<template x-for="t in TABS"/, 'the strip loops over the array');
-  assert.match(src, /<template x-for="s in subviews"/, 'the nested strip loops over the current parent subviews');
-  assert.match(src, /@click="setTab\(t\.k\)"/,
-    'a top-level stop opens its own route, so Browser opens Model');
-  assert.match(src, /displayTab === t\.k/, 'a selected subview keeps its parent highlighted');
-  assert.match(src, /lede: this\.ledeParts\.map\(/, 'the About contract carries the selected description, including its references');
+  const strip = slot => [...el.querySelectorAll(`[data-map-sticky="nav"] [data-slot="${slot}"] button`)];
+  const chosen = slot => strip(slot).filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.textContent.trim());
+  const old = data.mapTab;
+  try {
+    for (const [tab, options] of GROUPS.filter(([n]) => n === 'Browser' || n === 'Data')) {
+      strip('frame:tabs').find(b => b.textContent.trim() === tab).click();
+      await tick();
+      assert.deepEqual(strip('frame:tabs').map(b => b.textContent.trim()), GROUPS.map(([n]) => n));
+      assert.deepEqual(strip('frame:subtabs').map(b => b.textContent.trim()), options.map(([, n]) => n), tab);
+      assert.equal(data.mapTab, options[0][0], `${tab} opens its own route`);
+      strip('frame:subtabs')[1].click();
+      await tick();
+      assert.deepEqual([chosen('frame:tabs'), chosen('frame:subtabs')], [[tab], [options[1][1]]], 'a selected subview keeps its tab highlighted');
+    }
+    data.mapTab = 'aims';
+    assert.equal(data.about.lede.map(p => p.t).join(''), ROWS.find(r => r.tab === 'aims').gloss, 'About carries the selected description');
+  } finally { data.mapTab = old; }
 });
+
+// Every element under a node, those still in a template included.
+const everyElement = node => [...node.querySelectorAll('*')].flatMap(e => [e, ...(e.content ? everyElement(e.content) : [])]);
 
 // Pill rows stay on one line and scroll sideways. A filter row that wraps
 // pushes the list down a line per wrap, which is what the Data tab's
 // repository row did until 2026-10-12.
 test('no filter row wraps', () => {
-  const consts = Object.fromEntries([...src.matchAll(/const (map\w+) = '([^']*)'/g)].map(m => [m[1], m[2]]));
-  assert.ok(consts.mapPillStrip, 'mapPillStrip not found as a plain string constant');
-  const tags = [...src.matchAll(/<[a-z]+\b[^>]*data-slot="frame:(?:filters|count-chips)"[^>]*>/g)].map(m => m[0]);
-  assert.ok(tags.length >= 8, 'filter rows parsed short: ' + tags.length);
-  for (const tag of tags) {
-    const classes = tag.replace(/\$\{(\w+)\}|' \+ (\w+) \+ '/g, (_, a, b) => ' ' + (consts[a || b] || '') + ' ');
-    assert.doesNotMatch(classes, /(^|[\s:"'])flex-wrap\b/, 'a filter row wraps: ' + tag.slice(0, 140));
-  }
+  const rows = everyElement(el).filter(e => /^frame:(filters|count-chips)$/.test(e.getAttribute('data-slot') || ''));
+  assert.ok(rows.length >= 8, 'filter rows found short: ' + rows.length);
+  for (const row of rows) for (const e of [row, ...everyElement(row)])
+    assert.doesNotMatch(e.className, /(^|[\s:])flex-wrap\b/, 'a filter row wraps: ' + e.outerHTML.slice(0, 140));
 });
 
 // The house rule puts filters in a header dropdown, never in a chip row that
@@ -198,6 +189,8 @@ test('no filter row wraps', () => {
 test('a phone holds only the navigation and the current group heading', () => {
   const layers = new Set([...src.matchAll(/data-map-sticky="([a-z]+)"/g)].map(m => m[1]));
   assert.deepEqual([...layers].sort(), ['group', 'nav']);
+  for (const e of everyElement(el).filter(e => /^frame:(toolbar|filters|count-chips)$/.test(e.getAttribute('data-slot') || '')))
+    assert.doesNotMatch(e.className, /(^|\s)(max-\w+:)?sticky\b/, 'controls held on a phone: ' + e.outerHTML.slice(0, 140));
 });
 
 // The Map's Docs group moved to the Docs view on 2026-12-08 under its own
@@ -226,16 +219,27 @@ test('docs/map-tabs.csv holds one row per Map address, and no other', () => {
   for (const r of ROWS) assert.ok(r.narrative, `${r.tab}: no narrative`);
 });
 
-test('the lede comes from the CSV and links to its own row', () => {
-  assert.doesNotMatch(tabsBlock + subviewsBlock, /\bg: '/,
+test('the lede comes from the CSV and links to its own row', async () => {
+  assert.ok([...TABS, ...SUBVIEWS, ...WITHIN, ...DOCS].every(t => !('g' in t)),
     'a sentence is back in the array; it belongs in docs/map-tabs.csv');
-  assert.match(src, /const TAB_LEDES = 'docs\/map-tabs\.csv'/);
-  assert.match(src, /get ledeParts\(\)\{\s+const row = this\.tabLedes\?\.\[this\.mapTab\];/,
-    'one row per address, so the lede is a lookup with no parent fallback');
-  // A landing, not a filter: the sentence is read among the others, so every
-  // row stays and this one is scrolled to and marked.
-  assert.match(src, /openFile\(TAB_LEDES, \{ col: 'tab', row: this\.mapTab \}\)/,
-    'the link lands on the row among the others');
+  const old = data.mapTab;
+  try {
+    for (const r of ROWS) {
+      data.mapTab = r.tab;
+      const parts = data.ledeParts;
+      assert.equal(parts.map(p => p.t).join(''), r.gloss, r.tab);
+      assert.deepEqual([...parts.filter(p => p.to).map(p => p.t + '=' + p.to)], (r.refs || '').split(';').filter(Boolean), r.tab);
+    }
+    data.mapTab = 'no-row';
+    assert.equal(data.ledeParts.length, 0, 'one row per address, with no parent fallback');
+    // A landing, not a filter: the sentence is read among the others, so every
+    // row stays and this one is scrolled to and marked.
+    const opened = [];
+    window.__app = { ensureBrowser: async () => {}, openFile: (...a) => opened.push(a) };
+    data.mapTab = 'aims';
+    await data.openLedeRow();
+    assert.equal(JSON.stringify(opened), JSON.stringify([['docs/map-tabs.csv', { col: 'tab', row: 'aims' }]]));
+  } finally { data.mapTab = old; delete window.__app; }
 });
 
 test('the Map description points at the CSV instead of restating it', () => {
@@ -266,26 +270,23 @@ test('reader labels clarify the stable route keys', () => {
 // View-local searches are siblings under mapTab, so only one has layout at a
 // time. That keeps the shell's first-visible data-find-input rule deterministic
 // while letting each large inventory use the same `/` interaction.
-const sectionSource = (key) => {
-  // The tag may carry more attributes after x-show (an x-effect that marks a
-  // named item), so the match stops at the attribute.
-  const start = src.indexOf(`<section x-show="mapTab==='${key}'"`);
-  if (start < 0) return '';
-  const end = src.indexOf('</section>', start);
-  return src.slice(start, end < 0 ? undefined : end);
-};
-
-test('Distribution is a searchable delivery crosswalk, not a second artifact inventory', () => {
-  const section = sectionSource('distribution');
-  assert.ok(section, 'the Distribution route has a section');
-  assert.match(section, /<input\b[^>]*\bdata-find-input\b[^>]*\bx-model="setQ"/s,
-    'Distribution participates in the app-wide finder convention');
-  assert.match(section, /x-for="sec in setSections"/,
-    'delivery-mode groups come from the component rather than duplicated markup');
-  assert.match(section, /kindLabel\(it\)/,
-    'each cross-kind row says whether it is a skill, document, directory, or standalone tool');
-  assert.match(section, /openSetOwner\(it\)/,
-    'a row can cross-reference the owning Skills, Docs, or Automation inventory');
+test('Distribution is a searchable delivery crosswalk, not a second artifact inventory', async () => {
+  const section = el.querySelector(`section[x-show="mapTab==='distribution'"]`);
+  const input = section.querySelector('input[data-find-input]');
+  const shown = () => [...section.querySelectorAll('[data-part="item"]')].map(row =>
+    [row.querySelector('[data-part="title"]').textContent, row.querySelector('.badge').textContent, row.querySelector('[data-part="links"]').textContent.trim()]);
+  const search = async q => { input.value = q; input.dispatchEvent(new window.Event('input', { bubbles: true })); await tick(3); };
+  const old = data.mapTab;
+  try {
+    data.mapTab = 'distribution';
+    await tick(3);
+    // Each row says what kind of thing it is and which inventory owns it.
+    assert.deepEqual(shown().sort(), [['Working conventions', 'Document', 'Docs'], ['in-flight', 'Skill', 'Skills'], ['sunset-scan.py', 'Standalone tool', 'Automation']]);
+    await search('sunset');
+    assert.deepEqual(shown().map(r => r[0]), ['sunset-scan.py']);
+    section.querySelector('[data-part="links"]').click();
+    assert.equal(data.mapTab, 'harness', 'the owner link opens the owning inventory');
+  } finally { await search(''); data.mapTab = old; }
 });
 
 test('every tab key the view dispatches on has an entry', () => {
@@ -309,12 +310,9 @@ test('every icon is a name the installed Phosphor carries', () => {
   const sheet = readFileSync(
     path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css'), 'utf8');
   const carried = new Set([...sheet.matchAll(/\.ph\.ph-([a-z0-9-]+)/g)].map(m => m[1]));
-  for (const t of [...TABS, ...SUBVIEWS]) {
-    if (t.i.endsWith('_GLYPH')) {
-      assert.match(src, new RegExp(`const ${t.i} = '[^']*\\[mask:url\\(data:image/svg\\+xml,`),
-        `${t.n}: ${t.i} is not a mask glyph map.js defines`);
-      continue;
-    }
+  for (const t of [...TABS, ...SUBVIEWS, ...WITHIN, ...DOCS]) {
+    // Phosphor has no registry glyph, so the app draws that one as a mask.
+    if (t.i.includes('[mask:url(data:image/svg+xml,')) continue;
     assert.ok(carried.has(t.i.slice(3)), `${t.n}: ${t.i} is not an icon the font carries`);
   }
 });

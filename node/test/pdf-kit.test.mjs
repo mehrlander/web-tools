@@ -122,15 +122,29 @@ test('usable honours a non-white page background', () => {
   assert.equal(pdf.geom.usable(lines, 'h', { background: '#ffffff' }).length, 1);
 });
 
-test('usable filters a white stroke handed over as a typed array', () => {
+test('a white stroke that pdf.js hands over as a typed array keeps its colour and is filtered', async () => {
   // Regression. pdf.js delivers colour operands as a Uint8ClampedArray, and
   // mapping one in place returns another typed array that coerces hex strings
   // back to numbers, so every colour silently became #000 and no white rule was
-  // ever filtered. Caught only against a real PDF; pinned here as the cheap check.
-  const hex = '#' + Array.from(new Uint8ClampedArray([255, 255, 255]))
-    .map(c => c.toString(16).padStart(2, '0')).join('');
-  assert.equal(hex, '#ffffff');
-  assert.equal(pdf.geom.usable([hline(100, 0, 300, { color: hex })], 'h').length, 0);
+  // ever filtered. A stand-in pdf.js draws one such stroke for `open` to read.
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  const page = {
+    getTextContent: async () => ({ items: [], styles: {} }),
+    getOperatorList: async () => ({
+      fnArray: [1, 2],
+      argsArray: [new window.Uint8ClampedArray([255, 255, 255]), [[3, 4], [0, 100, 300, 100]]],
+    }),
+  };
+  window.pdfjsLib = {
+    GlobalWorkerOptions: { workerSrc: 'present' },
+    OPS: { setStrokeRGBColor: 1, constructPath: 2, moveTo: 3, lineTo: 4 },
+    getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page,
+      getOutline: async () => [], getMetadata: async () => ({}) }) }),
+  };
+  window.eval(KIT);
+  const { paths } = await window.pdf.open(new window.Uint8Array(1));
+  assert.deepEqual(plain(paths.h.map(l => l.color)), ['#ffffff']);
+  assert.equal(pdf.geom.usable(paths.h, 'h').length, 0);
 });
 
 test('overlapArea and centroid agree on a contained box', () => {
@@ -224,6 +238,7 @@ test('columns switches to the right edge for a right-aligned money column', () =
 test('columns can be forced onto a given edge', () => {
   const cols = pdf.stream.columns(TABLE_ITEMS, { edge: 'x2' });
   assert.ok(cols.every(c => c.edge === 'x2'));
+  assert.deepEqual(plain(cols).map(c => Math.round(c.at)), [324, 500]);
 });
 
 test('gutters finds the whitespace between columns', () => {
@@ -243,12 +258,12 @@ test('gutters is defeated by a row that spans the page, where columns is not', (
 });
 
 test('split assigns a value by where it starts, not where its centre lands', () => {
-  // "1,204,556" starts at 460 and runs past the 540 boundary. Centre-based
+  // "1,204,556" starts at 460 and runs past the 500 boundary. Centre-based
   // assignment would file it in the last column; start-based keeps it in its own.
   const rows = pdf.stream.split([
     item('Health Care Authority', 100, 660, 100),
     item('1,204,556', 460, 660, 100),
-  ], [100, 300, 460, 620]);
+  ], [100, 300, 460, 500, 620]);
   assert.equal(rows[0].cells[2], '1,204,556');
   assert.equal(rows[0].cells[3], '');
 });
@@ -315,12 +330,17 @@ test('cells returns nothing for an L of rules with no closing corner', () => {
 });
 
 test('cells rejects a three-cornered rectangle', () => {
-  // Top rule, left rule, bottom rule, but no right vertical. Three junctions
-  // exist; the fourth corner does not, so no cell may be reported.
-  const c = pdf.lattice.cells(pdf.lattice.junctions(
-    [hline(700, 100, 300, { id: 1 }), hline(660, 100, 300, { id: 2 })],
-    [vline(100, 660, 700, { id: 3 })]));
-  assert.equal(c.length, 0);
+  // Top, left and bottom rules, and a right vertical that leaves the top rule
+  // but never reaches the bottom one: three corners exist and the fourth does not.
+  const rules = [hline(700, 100, 300, { id: 1 }), hline(660, 100, 300, { id: 2 })];
+  const sides = [vline(100, 660, 700, { id: 3 }), vline(300, 690, 700, { id: 4 })];
+  const cells = v => {
+    const j = pdf.lattice.junctions(rules, v);
+    return [j.length, pdf.lattice.cells(j).length];
+  };
+  assert.deepEqual(cells(sides), [3, 0]);
+  // A second vertical below makes the fourth corner, unconnected to the one above.
+  assert.deepEqual(cells([...sides, vline(300, 640, 660, { id: 5 })]), [4, 0]);
 });
 
 test('cluster keeps one grid together and separates two tables', () => {
@@ -375,6 +395,11 @@ test('assign places text by majority overlap', () => {
   const again = pdf.lattice.anchorGrid(table);
   const jumbled = pdf.lattice.assign(again, [item('fund', 110, 682, 20), item('name', 140, 690, 20), item('Agency', 105, 690, 30)]);
   assert.equal(plain(pdf.lattice.toMatrix(jumbled))[0][0], 'Agency name fund');
+
+  // Centred 0.3pt right of the rule at 200, inside both padded cells; more of it
+  // lies in the right one.
+  const astride = pdf.lattice.assign(pdf.lattice.anchorGrid(table), [item('astride', 180.3, 685, 40)]);
+  assert.deepEqual(plain(pdf.lattice.toMatrix(astride))[0], ['', 'astride']);
 });
 
 test('assign reports text that belongs to no cell', () => {
@@ -390,14 +415,18 @@ test('assign keeps text that overruns its cell by a rounding error', () => {
   const { h, v } = gridLines();
   const table = pdf.lattice.cluster(pdf.lattice.cells(pdf.lattice.junctions(h, v)))[0];
   const grid = pdf.lattice.anchorGrid(table);
-  // Starts 0.3pt left of the 100 boundary: real coordinate bleed, not a
-  // different cell.
-  const placed = pdf.lattice.assign(grid, [item('DRS', 99.7, 665, 20)], { pad: 0.5 });
+  // One starts 0.3pt left of the 100 boundary, one ends 0.2pt short of it: real
+  // coordinate bleed, not a different cell. Only the pad reaches the second.
+  const placed = pdf.lattice.assign(grid, [item('DRS', 99.7, 665, 20), item('1', 95.8, 685, 4)], { pad: 0.5 });
   assert.equal(placed.unplaced.length, 0);
 });
 
 test('grids runs the whole pipeline through dotted rules and white strokes', () => {
-  const { h, v } = gridLines();
+  const { h: [top, , bottom], v } = gridLines();
+  // The middle rule is drawn as 6pt dashes with 2pt gaps, and has to be joined
+  // before it can divide the rows.
+  const dashed = Array.from({ length: 26 }, (_, i) => hline(680, 100 + i * 8, 106 + i * 8, { id: 300 + i }));
+  const h = [top, ...dashed, bottom];
   const noise = [
     ...Array.from({ length: 30 }, (_, i) => hline(670, 100 + i * 2, 101 + i * 2, { id: 100 + i })),
     hline(690, 100, 300, { color: '#ffffff', id: 200 }),
@@ -721,13 +750,14 @@ test('unbox recovers PDF coordinates from a dragged screen rectangle', () => {
   assert.deepEqual(plain(back), plain(pdf.geom.box(100, 640, 300, 700)));
 });
 
-test('unbox is exact under a translated viewport, where naive scaling is not', () => {
+test('point, unpoint and unbox are exact under a translated viewport', () => {
   const shifted = { width: 1224, height: 1584, transform: [2, 0, 0, -2, 40, 1584] };
   const v = pdf.view(shifted);
   const p = v.point(100, 700);
   assert.equal(p.x, 240);                 // 100*2 + 40
   assert.equal(v.unpoint(p.x, p.y).x, 100);
-  assert.notEqual(p.x / 2, 100);          // the shortcut that used to be taken
+  const box = pdf.geom.box(100, 640, 300, 700);
+  assert.deepEqual(plain(v.unbox(v.box(box))), plain(box));  // dividing by the scale gives x 120
 });
 
 test('view rejects a degenerate transform instead of returning nonsense', () => {

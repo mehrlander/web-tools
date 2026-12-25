@@ -8610,6 +8610,12 @@
 "from the table costs every body. Each must be answered by the index."
 ],[],[]],
 
+["comment","Sent again in the same turn: a second message, kept.",[],[]],
+
+["comment","In one source only: kept.",[],[]],
+
+["comment","An archived record that still holds both copies does not restore one.",[],[]],
+
 ["comment",[
 "The filename selects another wanted join key, while its body",
 "claims the first identity. Both claims must agree."
@@ -9271,6 +9277,15 @@
 ["comment","Reclassification of an existing item supersedes its old projection.",[],[]],
 
 ["comment","Polling an unchanged source does not create one commit per observation.",[],[]],
+
+["docstring",[
+"The prompts with one row for each message the owner sent.",
+"",
+"Codex keeps an owner message in its rollout file and in its history",
+"database under two ids, about 20 ms apart, with one turn_id. The history",
+"copy is kept: the rollout's repeats its text and adds the image tags sent",
+"to the model. Both copies stay in `source_items`."
+],[],[]],
 
 ["comment",[
 "SQLite reaches a column stored after `body` by reading the whole body.",
@@ -13998,6 +14013,15 @@
 "are read with a token on main, once per page load, since a link chip needs",
 "the other diagram's rows.",
 "",
+"A diagram may name a `series`, a JSON file of drawn diagrams",
+"(kits/diagram-series.js). Its tab then opens on the series: its steps, over a",
+"panel of the selected step's diagram, whose part is held in the sub-address.",
+"A control beside the title opens the form below, as an address that names one",
+"of its boxes does.",
+"",
+"`?data=<branch>` reads the registry at that branch instead of main, to look",
+"at a change to a diagram's files before it merges.",
+"",
 "Top to bottom: the compact form, one screen tall; a strip of cards, one per",
 "box, that swipes and opens full screen (kits/linked-swiper.js over",
 "kits/swipe-deck.js); the full drawing. A wider pane stands the strip beside",
@@ -14020,6 +14044,8 @@
 
 ["comment","A diagram whose rows do not load carries its own error, so the others draw.",[],[]],
 
+["comment","A series that does not load leaves the lanes, and says why.",[],[]],
+
 ["comment","The strip and the open deck, DOM objects kept out of the reactive state.",[],[]],
 
 ["comment",[
@@ -14037,6 +14063,19 @@
 ["comment","The boxes in reading order, one card each.",[],[]],
 
 ["comment","A stage's name is too long for the head row, where a lane's letter already places it.",[],[]],
+
+["comment",[
+"── The series ─────────────────────────────────────────────────────",
+"Where an address lands: a part of the series, or one of the lanes. True",
+"when nothing is left for the lanes' strip to show."
+],[],[]],
+
+["comment",[
+"The Map's pane sets the height, so the list and the panel share one screen.",
+"On a phone the panel ends above the launcher."
+],[],[]],
+
+["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
 
 ["comment","The group goes on its own line, so the head row keeps the name whole.",[],[]],
 
@@ -26051,11 +26090,17 @@
 "(data-peek-open, kits/peek.js); while that is the bottom, a launcher",
 "that would sit over the panel stands on its top edge instead",
 "(peekLift, the panel's measured height plus a gap), and one already",
-"above it stays put. yShown is the y the launcher is drawn at; the",
+"above it stays put. An open deck's footer lifts it the same way.",
+"yShown is the y the launcher is drawn at; the",
 "HOME is its home's distance from the bottom."
 ],[],[]],
 
 ["comment","a frame we may not reach",[],[]],
+
+["comment",[
+"Over a deck, it stands on the deck's own footer, whose next button",
+"is in the launcher's corner."
+],[],[]],
 
 ["comment","no observer here",[],[]],
 
@@ -26346,7 +26391,9 @@
 "sizing keeps a body sized to the window (h-dvh, h-screen) at that",
 "size, so its last row ends above the footer; a body that grows with",
 "its content gains that much scroll. The page's own padding is kept",
-"under it, and given back when the footer goes (on false)."
+"under it, and given back when the footer goes (on false). A deck",
+"(kits/swipe-deck.js) ends above the footer by the same measure, its",
+"--deck-bottom, so its own previous, dots and next stay in reach."
 ],[],[]],
 
 ["comment",[
@@ -34784,7 +34831,7 @@
 ["comment",[
 "Where a diagram lives, from its address: a Map tab under the strip",
 "stop that holds it, a Docs section under Docs, any other view under",
-"its own name, and the file viewer for ?file=."
+"its own name, the file viewer for ?file=, and Pages for a page of its own."
 ],[],[]],
 
 ["comment",[
@@ -69225,6 +69272,117 @@
 "so a standfirst lines up with the commentary under it."
 ],[],[]]
 ]],
+["lib/kits/diagram-series.js",[
+["header",[
+"diagram-series.js: a series of drawn diagrams, the steps of one process in",
+"order, as a list with a detail. The list has one numbered row per step and",
+"stays in view; the panel under it holds the selected step's diagram, whose",
+"numbered parts a strip of tabs counts and names.",
+"",
+"  usable(series)               whether every drawing holds only the marks below",
+"  find(series, id)             { deck, i } for a deck's key or a card's id, or null",
+"  listHtml(series, whole)      the rows, each a button with data-series-deck",
+"  columns(cards, W, H, o)      the wide form's columns: { cols, ws, hs, high }",
+"  cardHtml(series, deck, i, o) one part; o.next names the next step on the last",
+"  attach(root, series, opts)   the list and its panel, drawn into root",
+"                               -> { show(id), fit(), destroy() }",
+"  open(series, id, opts)       one step's parts full screen, in the Swipe Deck",
+"                               takeover; opts { onSlide(id), onClose() }",
+"",
+"attach() opts: sel, the id to start on; onPick(cardId), told of each move",
+"the reader makes; action { icon, title, onClick }, a control beside the title.",
+"",
+"Under WHOLE pixels the list stands over a strip of parts",
+"(kits/linked-swiper.js), and a swipe past a step's last part goes on to the",
+"next step. From WHOLE up the steps stand across the top and every part of",
+"the selected one shows at once, under the headings the file names (`zones`),",
+"at the largest size at which all of them fit. There are no part tabs there.",
+"The takeover opens from the panel's head, or at WHOLE from beside the title",
+"and from a click on a part. In a wide pane it draws the part as large as the",
+"height allows, with the parts before and after it at its sides.",
+"",
+"The series is a JSON file whose shape its writer states",
+"(web-tools-private:programs/background/session-diagrams.mjs): { read, zones,",
+"overview: { title, rows }, decks: [{ key, title, chips, cards }] }. A card's",
+"`zone` names the heading it stands under, and `zones` keeps their order. A",
+"row's `from` names the step whose output it reads. Each `svg` is the inside",
+"of a drawing 358 wide. Every word and count drawn comes from that file, with",
+"the date it was read beside the title."
+],[],[]],
+
+["comment","Marks only: no element that loads, links or runs, and no handler.",[],[]],
+
+["comment",[
+"The step a row reads from: a line joins their numbers where the rows",
+"stack, an arrow where they stand across. A row that reads from a step",
+"other than the one before it says so in words."
+],[],[]],
+
+["comment",[
+"The steps across the top. A line over the cards runs from a step to one",
+"further on that reads its output, and names it."
+],[],[]],
+
+["comment","o.bare leaves the title to the panel's head, which shows it under the tabs.",[],[]],
+
+["comment","`below` puts the link under the drawing, beside a line that ends it.",[],[]],
+
+["comment",[
+"One part in the takeover. In a wide pane it is drawn as large as the pane's",
+"height allows, and the parts before and after it stand at its sides, each",
+"a button that goes there. The slide is the size container these measure."
+],[],[]],
+
+["comment",[
+"A part's number, or its icon where it has none: square, since the steps'",
+"numbers are round."
+],[],[]],
+
+["comment",[
+"── The wide form ────────────────────────────────────────────────────────",
+"Tries every way of breaking the parts, in order, into columns. A column is",
+"as wide as fills the height H, within lo to hi of a drawing's own size, and",
+"the widest give way first when they pass W together. It keeps the break",
+"that covers the most of the pane or, when none fits, the one that scrolls",
+"least. o.head(i, first) is the height that stands above part i, o.over(i, w)",
+"the height of its title and link at width w, and o.zone(i) its heading."
+],[],[]],
+
+["comment","A heading that starts at a column's foot and runs on to the next.",[],[]],
+
+["comment",[
+"One step's parts under their headings, drawn into el. A part whose title is",
+"its heading's own shows the heading alone."
+],[],[]],
+
+["comment","A title grows with its drawing, so it stays the larger of the two.",[],[]],
+
+["comment","Parts that scroll can be scrolled clear of the app's launcher.",[],[]],
+
+["comment","A title's lines are estimated, so a fit is checked once drawn.",[],[]],
+
+["comment",[
+"The wide form of the selected step. A part an address or the takeover",
+"names is outlined; a step's first part stands for the step."
+],[],[]],
+
+["comment",[
+"The panel's foot fades, with a button down, while the shown part runs on",
+"below it."
+],[],[]],
+
+["comment",[
+"Closing the takeover leaves its last part selected. The Back that closes",
+"it also restores the address it opened from, so the part is set again",
+"once that has run."
+],[],[]],
+
+["comment","A click on a part of the wide form, or Enter on it, opens that part.",[],[]],
+
+["comment","`live` names the deck on screen: a deck it replaced reports nothing.",[],[]],
+
+["comment","The next deck takes this one's place, and its history entry.",[],[]]
+]],
 ["lib/kits/diagram.js",[
 ["header",[
 "diagram.js — a small SVG kit for the figures the Web Tools app generates: tones from daisyUI's colour tokens, wrapped text, boxes, orthogonal edges, and an org-chart layout and a layered flow, each with a phone variant.",
@@ -101000,6 +101158,7 @@
 "             whose content sets its own edges, which is what kits/file-deck.js",
 "             passes a tighter value for. Ignored under `slideScroll: false`,",
 "             where the slide has no padding to give.",
+"  part       string: what the count counts, so it reads \"part 1 of 6\"",
 "  subheader  Element | (deck) => Element | null",
 "                  a row under the header the caller fills and the kit only",
 "                  places. Swap it per slide with `handle.setSubheader`. NOT",
@@ -111147,7 +111306,14 @@
 "a frame, so the page itself is opened."
 ],[],[]],
 
+["comment","The app frames pages/inspection.html to show the file.",[],[]],
+
 ["comment","A phone-width window: a compact form is as wide as its tiles, not its pane.",[],[]],
+
+["comment",[
+"The strip draws the parts beside the shown one too, and the shot takes the",
+"first match: only the addressed part keeps the mark."
+],[],[]],
 
 ["comment","The estate's repositories come from the config cache, a live read.",[],[]],
 
@@ -124896,7 +125062,7 @@
 
 ["comment",[
 "A guard whose pattern drifted would pass by matching nothing. These are",
-"three of the copies it replaced, verbatim."
+"copies it replaced, verbatim."
 ],[],[]],
 
 ["comment","And the allowed boot readers are still where the allowance says.",[],[]],
@@ -124960,7 +125126,9 @@
 ["header",[
 "Alpine's load: pinned, parallel, ordered, and preloaded by the app shell at",
 "the same addresses (a preload at another address is a second download)."
-],[],[]]
+],[],[]],
+
+["comment","The scripts the bundle inserts, in a page that has Alpine or not.",[],[]]
 ]],
 ["node/test/alpine-teardown.mjs",[
 ["header",[
@@ -125060,6 +125228,8 @@
 "it puts there rather than defining a second one (node/test/one-escape-helper)."
 ],[],[]],
 
+["comment","A render whose kind names a glyph the annotator has no default for.",[],[]],
+
 ["comment","── The outline: a section is a RUN of siblings ─────────────────────────────",[],[]],
 
 ["comment","An outline around the heading alone would claim the note is about a title.",[],[]],
@@ -125117,12 +125287,6 @@
 "locate() walks up from the tapped node, so the second render was fully",
 "pickable while nothing on screen said it was markdown. The rules were drawn",
 "from declaredIn until 2026-09-06, so they marked one document of two."
-],[],[]],
-
-["comment",[
-"jsdom computes no rects, so the rules themselves are real-browser behavior",
-"(verified headless, like the pick engine above). What is checkable here is",
-"the reading the paint is built on, which is the half that was wrong."
 ],[],[]],
 
 ["comment",[
@@ -126299,6 +126463,8 @@
 "  - the probe tells a Tailwind class and a daisyUI class from a Phosphor one."
 ],[],[]],
 
+["comment","The class names a stylesheet's selectors hold, escaped as written there.",[],[]],
+
 ["comment","Whether Tailwind compiles each candidate: its CSS, or null for one it does not know.",[],[]],
 
 ["comment",[
@@ -126960,6 +127126,8 @@
 "carry: getElementById and an activeElement that focus() moves."
 ],[],[]],
 
+["comment","The id the router looks the finder up by, and quick-find's box carries.",[],[]],
+
 ["comment",[
 "A finder box the router can find, focus, and write into. `rects` stands in",
 "for getClientRects().length, which is how the router asks whether an element",
@@ -127014,8 +127182,11 @@
 ["comment",[
 "The only thing joining these two files. quick-find registers no key of its",
 "own since the router took `/` over, so a rename here fails silently in the",
-"app: the box is simply never found."
+"app: the box is simply never found.",
+"The router's side is the cases above, whose fake document answers this id alone."
 ],[],[]],
+
+["comment","jsdom adds key listeners of its own at the first query",[],[]],
 
 ["comment",[
 "Which boxes wear data-find-input, held BOTH ways: a declared box that lost its",
@@ -127083,12 +127254,11 @@
 "this file is the wiring the kit cannot see, and one measurement that is the",
 "entire reason the split exists rather than a reserved-name convention.",
 "",
-"Source assertions rather than a mounted shell, following app-routes.test.mjs:",
-"the shell's component is a 3,000-line inline literal with no export, and the",
-"logic worth executing has been moved to the kit where it can be."
+"The cases run the shell itself (makeShell, node/test/shell.mjs). Two read its",
+"source: how init() holds the sidebar read, and which keys it writes."
 ],[],[]],
 
-["comment","The `app` row of the VIEWS table, sliced from its key to the next row's.",[],[]],
+["comment","The shell at an address, with the kit that reads the fragment.",[],[]],
 
 ["comment",[
 "`when` is the gate: both spellings have to pass it, or one of them is a",
@@ -127106,32 +127276,21 @@
 "only thing naming the route and dropping it would make the link inert."
 ],[],[]],
 
-["comment",[
-"The landing row carries `self: true` and predates this; the app row is the",
-"first conditional one. A reader of the table must handle both or one of",
-"the two silently stops naming itself."
-],[],[]],
+["comment","The landing row carries `self: true`; the app row's is a function.",[],[]],
 
 ["comment",[
-"routeFromUrl keys on url.view. A short address names no view, so parseUrl",
-"supplies it; without this the whole form is inert and lands on the estate.",
-"?app= wins over a view= beside it, which is the view's own (appQueryOn)."
+"routeFromUrl keys on url.view, and a short address names no view. ?app=",
+"wins over a view= beside it, which is the view's own (appQueryOn)."
 ],[],[]],
-
-["comment","And the gate that decides an address is an address at all.",[],[]],
 
 ["comment",[
 "A slug carries no repo and no path, so the collected list is the only thing",
-"that knows where the page is, and that list is a crawl. The wait is inside",
-"the slug branch on purpose: every other address still routes at first",
-"paint. A test that only checked \"await appViewsReady appears somewhere\"",
-"would pass if the wait were hoisted to the top and slowed every open."
+"that knows where the page is. Every other address routes at first paint."
 ],[],[]],
 
-["comment",[
-"And the promise has to be held, not dropped, or the await never settles",
-"against anything real."
-],[],[]],
+["comment","settled before init, so an early caller waits for nothing",[],[]],
+
+["comment","init() is too large to run here; it has to keep the promise it waits on.",[],[]],
 
 ["comment",[
 "A link that silently resolves to an empty frame is worse than one that",
@@ -127144,51 +127303,31 @@
 ],[],[]],
 
 ["comment",[
-"v.query holds what was captured when the address arrived. A LIVE read here",
-"would hand the next app view the fragment belonging to the one before it,",
-"which is bug two below."
+"v.query holds what was captured when the address arrived. A live read",
+"would hand the next app view the fragment belonging to the one before it."
 ],[],[]],
 
 ["comment",[
-"── Two bugs a browser found after every source assertion above passed ───────",
-"",
-"Both were invisible to this file's own method, which is worth saying plainly:",
-"the wiring read correctly and did the wrong thing. They are pinned here so",
-"they cannot come back, and the drive that caught them is the reason to reach",
-"for a browser on an address change rather than trusting a grep."
+"By the time the app route opens, two unrelated syncUrl writes have run, and",
+"each deletes every VIEW_KEY it does not stamp, `on` among them. parseUrl's",
+"snapshot is taken before any of that. The fragment is carried through, so",
+"it is read live and wins."
 ],[],[]],
 
 ["comment",[
-"BUG ONE. By the time the app route opens, two unrelated syncUrl writes have",
-"run (ensureBrowser moves the browsed ref; the ref watcher stamps), and each",
-"deletes every VIEW_KEY it does not stamp. `on` is a VIEW_KEY, so a live",
-"read found it already gone and the fallback delivered nothing, silently.",
-"parseUrl's snapshot is taken before any of that, so the value comes from",
-"there. The fragment needs no such thread, since syncUrl carries it through."
+"Left in place, switching from a deep-linked view to another would hand the",
+"second one the first one's params and leave an address that lies."
 ],[],[]],
 
 ["comment",[
-"BUG TWO. The fragment is one view's address. Left in place, switching from",
-"a deep-linked budget-drs to News handed News the params that belonged to",
-"budget-drs, and left an address that lied about what was on screen. The",
-"shell's own three keys survive the switch, since a stage link is nobody's",
-"view."
+"Held to what StageLink reads there, so the exception cannot drift into a",
+"general-purpose reservation."
 ],[],[]],
 
 ["comment",[
-"And syncUrl has to honour it exactly once, or every later write would",
-"re-apply a stale fragment."
-],[],[]],
-
-["comment",[
-"Held to what StageLink actually reads there, so the exception cannot drift",
-"into a general-purpose reservation."
-],[],[]],
-
-["comment",[
-"The fallback exists for a context that eats the '#'. It is inbound only:",
-"being in VIEW_KEYS means the next stamp drops it, and the fragment form is",
-"what the reader ends up holding."
+"The fallback exists for a context that eats the '#'. Being in VIEW_KEYS",
+"means the next stamp drops it, and the fragment form is what the reader",
+"ends up holding."
 ],[],[]],
 
 ["comment",[
@@ -127235,8 +127374,6 @@
 "keys do not conflict; under one namespace they would."
 ],[],[]],
 
-["comment","appViewFromUrl's body, for the branch assertions above.",[],[]],
-
 ["comment",[
 "── A missed slug is a stale cache far more often than a dead link ──────────",
 "",
@@ -127252,6 +127389,8 @@
 "one forced refresh and one retry before the fallback, and this pins all three",
 "halves: the retry, the guard that bounds it, and the fallback it precedes."
 ],[],[]],
+
+["comment","A refresh already running is waited out: refreshConfigs() returns at once then.",[],[]],
 
 ["comment","── A remembered view is seated before the boot's reads ──────────────────────",[],[]],
 
@@ -127404,14 +127543,13 @@
 ],[],[]],
 
 ["comment",[
-"Both the CSS and JS injections, marker and fallback paths: four call sites.",
-"Capture only what follows the comma; the replacer's own `()` would end an",
-"unbalanced-paren match early."
+"Every pattern String.replace reads in a replacement string, in the shape of",
+"Alpine's minified magic registration."
 ],[],[]],
 
 ["comment",[
-"The exact shape from Alpine's minified magic registration, plus the other",
-"patterns String.replace would eat."
+"The baked form of a page that pulls Alpine and Tabulator, each a stand-in",
+"file holding PAYLOAD."
 ],[],[]],
 
 ["comment","swapIcons as the script holds it, over a one-icon core.",[],[]]
@@ -129435,6 +129573,8 @@
 "only \"gh is not defined\"."
 ],[],[]],
 
+["comment","Without the ref, the first split that names a file is lib/gh-api.js.",[],[]],
+
 ["comment",[
 "The contents rule reads material at the ref asked for. A folder there is a",
 "tree, which `git show` printed as text and the rule sent as a file's bytes,",
@@ -130326,6 +130466,11 @@
 "structure, and lives in gh-boot.js's declared BOOT manifest."
 ],["docs/code-layers.md"],[]],
 
+["comment",[
+"Kits the scan sees no window namespace on (git-change.js and wsl-core.js name",
+"the global through a variable), and one that carries its own component."
+],[],[]],
+
 ["comment","gh-api.js defines GH; entry.js imports it",[],[]],
 
 ["comment","A root file may also register a namespace (gh-auth.js), but never only that.",[],[]],
@@ -130956,7 +131101,9 @@
 "TMPDIR pointed at a scratch folder so each test keeps its own band marks."
 ],[],[]],
 
-["comment","One model response, split across the three input counters the hook adds up.",[],[]]
+["comment","One model response, split across the three input counters the hook adds up.",[],[]],
+
+["comment","A transcript the hook would speak on, so the session id is what keeps the last two silent.",[],[]]
 ]],
 ["node/test/context-sources.test.mjs",[
 ["header",[
@@ -131300,7 +131447,12 @@
 "parse a registry with the same code."
 ],[],[]],
 
-["comment","The shape of the copies: a character loop that toggles on a double quote.",[],[]]
+["comment","Counts a line's fields and reads none.",[],[]],
+
+["comment",[
+"The shape of the copies: a character loop that toggles on a double quote,",
+"under the usual names or on the line that compares with one."
+],[],[]]
 ]],
 ["node/test/data-payload.test.mjs",[
 ["header",[
@@ -131517,7 +131669,9 @@
 ["comment",[
 "THE HALF THE OBVIOUS SCAN GETS WRONG. Each of these is valid and must never",
 "be reported; a scan that flags them sends someone to \"fix\" working markup."
-],[],[]]
+],[],[]],
+
+["comment","text-base/7 is a font size over a line height; base alone is no colour.",[],[]]
 ]],
 ["node/test/deck-dock-reflow.mjs",[
 ["header",[
@@ -131820,7 +131974,9 @@
 ["comment",[
 "Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its",
 "bytes differ between two copies of one source, and one copy may lack it."
-],[],[]]
+],[],[]],
+
+["comment","The JSON array is no payload at all, so the hook raises on it.",[],[]]
 ]],
 ["node/test/derived-csv-merge.test.mjs",[
 ["header",[
@@ -134121,7 +134277,8 @@
 "kits/docx.js — the preparation a .docx gets before the page render paints",
 "it. DOMParser and XMLSerializer come from jsdom, as in xlsx.test.mjs; the",
 "fixtures are hand-built WordprocessingML parts, so the pure normalize()",
-"logic is exercised without a real .docx, JSZip, or the painter.",
+"logic is exercised without a real .docx or the painter; prepare() gets a",
+"small zip.",
 "",
 "The two gaps the kit closes are each held here against the shape that",
 "exposed them: a content control wrapping a table ROW and one wrapping a",
@@ -134140,6 +134297,8 @@
 "Four levels: a Symbol dot, a Wingdings square, a Courier \"o\" that is a real",
 "letter and must not change, and a Symbol byte the table does not carry."
 ],[],[]],
+
+["comment","prepare(): the package's parts normalized, and what it does not read kept.",[],[]],
 
 ["comment",[
 "The row control's row is now a direct child of the table, before the",
@@ -134338,8 +134497,9 @@
 "",
 "This check reads source, not a browser. It flags a `dragenter`,",
 "`dragover` or `drop` handler that calls preventDefault() unconditionally",
-"(an Alpine `.prevent` modifier, or a handler whose first statement is the",
-"call), unless its element carries `data-own-drop`."
+"(an Alpine `.prevent` modifier, or a call in the handler with no condition",
+"before it), unless its element carries `data-own-drop`. A handler that calls a",
+"named function is not followed into it."
 ],[],["inquiries/app-link-drop-jur75f.md"]],
 
 ["comment",[
@@ -134347,7 +134507,11 @@
 "line that starts a new tag, which is enough for an attribute check."
 ],[],[]],
 
-["comment","addEventListener('dragover', e => e.preventDefault()) and its block form.",[],[]]
+["comment","Whether a handler's text calls `v`.preventDefault() with no condition before it.",[],[]],
+
+["comment","addEventListener('dragover', e => e.preventDefault()) and its block form.",[],[]],
+
+["comment","The handler's text: to the `})` that closes a block, else to the line's end.",[],[]]
 ]],
 ["node/test/drop-zone.test.mjs",[
 ["header",[
@@ -134373,8 +134537,8 @@
 "environment's setup script, saved and run by the first of two lines in",
 "claude.ai's environment settings, and the startup hook that reports which",
 "version of it built the container. The script's own contract (it records",
-"itself to ~/.claude/environment-setup.ran) is held by reading it; running it",
-"would install a plugin. The hook is run against a temporary HOME."
+"itself to ~/.claude/environment-setup.ran) is held by running it with stand-ins",
+"for `claude` and `git`. Both run against a temporary HOME."
 ],[],[]]
 ]],
 ["node/test/errands.test.mjs",[
@@ -140070,9 +140234,9 @@
 "reader, one row per tint, glyph and badge. The Map's FAB tab renders every",
 "row, and docs/fab.md points there rather than restating it.",
 "",
-"A live row is held to the FAB's own markup in lib/alpineComponents/fab.js,",
-"in both directions: its glyph, its colour and its corner must be what the",
-"markup draws, and every glyph the markup draws must have a live row, so a",
+"A live row is held to the FAB in both directions: put in the row's state, the",
+"mounted launcher must draw its glyph, colour and corner, and every glyph the",
+"markup in lib/alpineComponents/fab.js draws must have a live row, so a",
 "signal cannot be added to the FAB, or built from a proposal, without the",
 "table saying what it means. A proposed row is held only to its shape: a",
 "Phosphor class that exists, or a drawn SVG that does."
@@ -140083,10 +140247,9 @@
 "which kits/fab-ring.js draws."
 ],[],[]],
 
-["comment",[
-"The badge's own element: the nearest opening tag before its icon that",
-"places something in a corner."
-],[],[]],
+["comment","The launcher, put in the state each live row's `when` describes.",[],[]],
+
+["comment","A fresh launcher per state, since the off-branch reading comes from the address.",[],[]],
 
 ["comment",[
 "Drawn in the tone, or in a mix taken from it (the off-branch glyph is the",
@@ -140960,7 +141123,7 @@
 ["header",[
 "docs/figures.csv: the figures the Web Tools app draws, one row each",
 "(inquiry diagram-kit-o08dnw, question 3, option A). The gate holds each row",
-"to the code it names: the file exists and still contains the function, so a",
+"to the code it names: the file exists and still defines the function, so a",
 "renamed or deleted figure fails here rather than leaving a stale row. The",
 "completeness check (question 3, option C) runs the other way: every",
 "function, getter or method under lib/ whose name ends in Svg has a row",
@@ -140973,6 +141136,10 @@
 "data-diagram value is a row's id. A diagram added with the attribute and no",
 "row fails here whatever its function is called, which the Svg scan misses."
 ],["docs/figures.csv"],[]],
+
+["comment","A definition of `name`: a function, a variable, a getter, a method, or a property holding a function.",[],[]],
+
+["comment","An address of the app, or one of a page under pages/ with the file it opens.",[],[]],
 
 ["comment",[
 "Names ending in Svg that draw a part of a registered diagram, or no diagram,",
@@ -140987,7 +141154,7 @@
 
 ["comment","A literal value, in markup or in a setAttribute call.",[],[]],
 
-["comment","A value chosen in code: the id, quoted, in a file that sets the attribute.",[],[]],
+["comment","A value chosen in code: the id, quoted, on the line that sets the attribute.",[],[]],
 
 ["comment",[
 "An SVG <title> shows on a mouse hover only: a phone and a screenshot never",
@@ -142107,6 +142274,11 @@
 ["node/test/format-id.test.mjs",[
 ["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
 
+["comment",[
+"The ids a document writes, read here rather than by the kit, so a key the kit",
+"stops reading is a miss."
+],[],[]],
+
 ["comment","Reads every tracked JSON file. Test selection cannot skip it on a JSON change.",[],[]]
 ]],
 ["node/test/formats-registry.test.mjs",[
@@ -142127,12 +142299,16 @@
 
 ["comment","owner/repo:path names a file in a sibling checkout; anything else is a path here.",[],[]],
 
+["comment","A comment that mentions the schema is not a test that reads it.",[],[]],
+
 ["comment",[
 "Ids a test writes on purpose to see a reader refuse them. The list is exact",
 "both ways, so an entry cannot outlive the fixture it excuses."
 ],[],[]],
 
-["comment","Derived copies of other files' text, which would only repeat what their sources write.",[],[]]
+["comment","Derived copies of other files' text, which would only repeat what their sources write.",[],[]],
+
+["comment","A test may write an id under the wrong key to see a reader refuse it.",[],[]]
 ]],
 ["node/test/generated-merge.test.mjs",[
 ["header",[
@@ -142343,8 +142519,13 @@
 "hit live (shorter.html on a phone through a #gh= toss: the chain's four",
 "sequential API round trips outran the 1500ms timer, and gh-boot's Alpine",
 "initialized the page's inline x-data against helpers that had not loaded).",
-"gh-boot itself is network-bound, so like the pre-build boot-order test this",
-"pins the source contract rather than driving the timer live."
+"gh-boot itself is network-bound, so its mount block is cut out and run on a",
+"clock the test moves."
+],[],[]],
+
+["comment",[
+"The mount block, run in a window holding `props`: each file it loads, with",
+"the clock's reading. A wait passes at once and moves the clock by its length."
 ],[],[]],
 
 ["comment",[
@@ -142354,8 +142535,7 @@
 
 ["comment",[
 "The second layer: pages that publish no __pageBoot (all of them, today)",
-"are protected by the in-flight tally gh-api.js keeps on the GH class.",
-"The wait must sit between the __pageBoot await and the Alpine fallback."
+"are protected by the in-flight tally gh-api.js keeps on the GH class."
 ],[],[]]
 ]],
 ["node/test/gh-graphql-partial.test.mjs",[
@@ -142835,6 +143015,8 @@
 
 ["comment","Node's gzip, as stage-link.mjs and the build scripts mint it.",[],[]],
 
+["comment","random, so gzip leaves it large",[],[]],
+
 ["comment",[
 "The files that keep a gzip stream of their own, each for a reason the codec",
 "cannot answer. A new one fails here."
@@ -142851,7 +143033,9 @@
 "their shape, not their truth: one row per key, a harness the tab lays out,",
 "dates that parse and run forward, a basis wherever a date is given, and a",
 "first use that names its session."
-],["docs/harness-tools.csv","docs/harness-limits.csv"],[]]
+],["docs/harness-tools.csv","docs/harness-limits.csv"],[]],
+
+["comment","The harnesses the tab lays out, from its own list.",[],[]]
 ]],
 ["node/test/headlines.test.mjs",[
 ["header",[
@@ -143178,7 +143362,7 @@
 "row's icon and name columns must exist in that CSV and give the family at",
 "least one member, a folder must hold SVG files, one SVG must exist, and any",
 "other row must have its own entry in ICON_READERS in",
-"lib/alpineComponents/map.js. The reader set is held in both directions, so a",
+"lib/alpineComponents/map-icons.js. The reader set is held in both directions, so a",
 "reader cannot outlive its row. A row's doc is held to the passage it names."
 ],["docs/icon-families.csv"],[]],
 
@@ -143628,8 +143812,9 @@
 "skills/hooks/invocation.py: the UserPromptSubmit hook that adds an",
 "invocation's entry, and its skill's text, to the session's context when the",
 "owner's prompt says it. Driven as a subprocess over a scratch session root",
-"holding a web-tools-private checkout with an Invocations list; the skills",
-"it reads are this repository's own, beside the hook."
+"holding a web-tools-private checkout with an Invocations list; the hook",
+"runs from a scratch plugin whose two skills are one short enough to add whole",
+"and one too long."
 ],[],[]],
 
 ["comment",[
@@ -144123,7 +144308,16 @@
 
 ["comment","No token below, so load() returns before it reads anything.",[],[]],
 
-["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]]
+["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]],
+
+["comment","── A diagram with a series: the overview, its decks and the lanes ─────────",[],[]],
+
+["comment",[
+"The same series as a wide pane reads it: headings, a step fed by another than",
+"the one before it, and a part whose title is its heading's own."
+],[],[]],
+
+["comment","The set is read once per page, so this component starts from its own copy.",[],[]]
 ]],
 ["node/test/lib-parses.test.mjs",[
 ["header",[
@@ -144168,7 +144362,7 @@
 "",
 "The tab draws what docs/environment/container.md establishes: the layers a",
 "web session runs on and what each event does to each of them. The facts are",
-"owned there, not here, so the data cites a passage for every effect and this",
+"owned there, not here, so an effect can cite its passage, and this",
 "check holds three things a reader of the tab cannot see for themselves:",
 "",
 "  every citation lands on a heading that exists, so a renamed section in",
@@ -144499,16 +144693,11 @@
 "     it, honours --look-dock-floor (DOCK_BOTTOM);",
 "  2. the FAB writes --look-dock-floor on every same-origin document holding",
 "     a dock, from the panel's drawn box, whenever the panel opens or closes.",
-"The render is checked by hand in the PR (before and after screenshots)."
+"jsdom has no layout, so the boxes below are given and frames are stepped by",
+"hand. The render is checked by hand in the PR."
 ],[],[]],
 
-["comment","No other place puts the dock's foot back at a fixed inset.",[],[]],
-
-["comment",[
-"An open panel with no dock anywhere schedules no frames: an endless loop",
-"kept the jsdom suite's fab-menu test from exiting (2026-12-08). A",
-"walkthrough opening announces itself, and the loop starts again."
-],[],[]]
+["comment","Frames are stepped by hand, and the panel stands 368 px tall in a 768 px window.",[],[]]
 ]],
 ["node/test/look-framed.test.mjs",[
 ["header",[
@@ -145334,8 +145523,8 @@
 "Map, then in the app's shell. A member that moves between files, or a call",
 "into another part, breaks silently: the tab that needed it draws wrong the",
 "first time someone opens it. This reads every file's code and markup and",
-"fails on a name that only another part defines, and on a member of the Map",
-"read by nothing in reach."
+"fails on a name that only another part defines, and on a member of `this`",
+"that no Map file defines."
 ],[],[]],
 
 ["comment","The bare names of the Alpine expressions in a piece of markup.",[],[]],
@@ -145347,7 +145536,10 @@
 
 ["comment","The kits' members are the Map's own (map.js, mix).",[],[]],
 
-["comment","figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",[],[]]
+["comment",[
+"figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",
+"README is part of a file name in a link, not a constant."
+],[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
 ["header",[
@@ -145513,26 +145705,7 @@
 "must equal the shell's MAP_ROUTES in both directions."
 ],["docs/map-tabs.csv"],[]],
 
-["comment",[
-"The literals live in a component that needs a browser to evaluate, so read",
-"just their source blocks. Scoping matters now that Purpose, Growth, and Tests",
-"are addressable subviews rather than entries in the top-level strip."
-],[],[]],
-
-["comment",[
-"An icon is a Phosphor class in quotes, or the name of a glyph the app draws",
-"itself (REGISTRY_GLYPH, since Phosphor has no registry), held as a constant."
-],[],[]],
-
-["comment",[
-"The same block read per tab, the way node/ui-units.mjs reads it to label a",
-"unit: each group's key, then its options in strip order."
-],[],[]],
-
-["comment",[
-"Addresses a subview draws inside itself (Automation's trigger views, and",
-"Tables' Registries narrowing), each with the subview that hosts it."
-],[],[]],
+["comment","The strip as the mounted component holds it, copied out of the page's realm.",[],[]],
 
 ["comment",[
 "One lede per address, named by its key: the same string the shell validates",
@@ -145619,10 +145792,7 @@
 "the new Events view; both keep a top-level parent."
 ],[],[]],
 
-["comment",[
-"One x-for per level, not hand-copied buttons: the copies are what let a tab",
-"ship without a sentence, and what let the Injection tab ship without an icon."
-],[],[]],
+["comment","Every element under a node, those still in a template included.",[],[]],
 
 ["comment",[
 "Pill rows stay on one line and scroll sideways. A filter row that wraps",
@@ -145659,10 +145829,7 @@
 "while letting each large inventory use the same `/` interaction."
 ],[],[]],
 
-["comment",[
-"The tag may carry more attributes after x-show (an x-effect that marks a",
-"named item), so the match stops at the attribute."
-],[],[]],
+["comment","Each row says what kind of thing it is and which inventory owns it.",[],[]],
 
 ["comment",[
 "x-show=\"mapTab==='k'\" is how each section decides to render, so the set of",
@@ -145677,6 +145844,8 @@
 "scans the file wholesale; this holds the array specifically, so a bad name",
 "fails beside the tab it belongs to."
 ],[],[]],
+
+["comment","Phosphor has no registry glyph, so the app draws that one as a mask.",[],[]],
 
 ["comment",[
 "Sentence-final punctuation, counted outside the abbreviations and decimals",
@@ -146310,7 +146479,10 @@
 "nothing open before it is not a fault here."
 ],[],[]],
 
-["comment","[offset, what is wrong] for each fault in a piece of markup.",[],[]],
+["comment",[
+"[offset, what is wrong] for each fault in a piece of markup.",
+"`whole` adds each element left open at the end."
+],[],[]],
 
 ["comment",[
 "Each template string of a script, an expression left as blanks so that every",
@@ -146318,6 +146490,8 @@
 ],[],[]],
 
 ["comment","Comments go first, since one can mention a <script> tag.",[],[]],
+
+["comment","The faults in an HTML file, in its body and in its scripts' strings.",[],[]],
 
 ["comment","A string that holds a whole document writes its own end tag as <\\/script>.",[],[]]
 ]],
@@ -146541,15 +146715,7 @@
 "address as a code span\" is a degraded fallback rather than a safe harbour."
 ],[],[]],
 
-["comment",[
-"The instruction surfaces that feed the write path. The caption skill states",
-"the slash-joined pair as the chat row shape, which is correct and stays; what",
-"must not come back is the guide-body sync telling a session to write that list",
-"into a PR body. It did until 2026-08-25, contradicting CONVERSATION.md's own",
-"\"The body does not enumerate files\" since 2026-08-08."
-],["docs/CONVERSATION.md"],[]],
-
-["comment","The rule lives in CONVERSATION.md's \"The PR guide\", which every session loads.",["docs/CONVERSATION.md"],[]],
+["comment","What a session writes into a PR body follows \"The PR guide\" in docs/CONVERSATION.md.",["docs/CONVERSATION.md"],[]],
 
 ["comment",[
 "── Bare URLs ───────────────────────────────────────────────────────────────",
@@ -148382,7 +148548,7 @@
 "space, no pdf.js and no DOM. Hand-built items keep a failure unambiguous",
 "between the extractor and the search. The pdf.js-lazy path (lookAt().find)",
 "and the flow's highlight drawing need a browser and are covered by",
-"node/test/viewer-pdf.mjs."
+"node/test/viewer-find.mjs."
 ],[],[]],
 
 ["comment",[
@@ -148947,7 +149113,7 @@
 "Regression. pdf.js delivers colour operands as a Uint8ClampedArray, and",
 "mapping one in place returns another typed array that coerces hex strings",
 "back to numbers, so every colour silently became #000 and no white rule was",
-"ever filtered. Caught only against a real PDF; pinned here as the cheap check."
+"ever filtered. A stand-in pdf.js draws one such stroke for `open` to read."
 ],[],[]],
 
 ["comment",[
@@ -148963,7 +149129,7 @@
 ],[],[]],
 
 ["comment",[
-"\"1,204,556\" starts at 460 and runs past the 540 boundary. Centre-based",
+"\"1,204,556\" starts at 460 and runs past the 500 boundary. Centre-based",
 "assignment would file it in the last column; start-based keeps it in its own."
 ],[],[]],
 
@@ -148981,17 +149147,29 @@
 ],[],[]],
 
 ["comment",[
-"Top rule, left rule, bottom rule, but no right vertical. Three junctions",
-"exist; the fourth corner does not, so no cell may be reported."
+"Top, left and bottom rules, and a right vertical that leaves the top rule",
+"but never reaches the bottom one: three corners exist and the fourth does not."
 ],[],[]],
+
+["comment","A second vertical below makes the fourth corner, unconnected to the one above.",[],[]],
 
 ["comment","A header row with no interior vertical: one wide cell over two narrow ones.",[],[]],
 
 ["comment","A cell of two lines whose pieces the page drew out of reading order.",[],[]],
 
 ["comment",[
-"Starts 0.3pt left of the 100 boundary: real coordinate bleed, not a",
-"different cell."
+"Centred 0.3pt right of the rule at 200, inside both padded cells; more of it",
+"lies in the right one."
+],[],[]],
+
+["comment",[
+"One starts 0.3pt left of the 100 boundary, one ends 0.2pt short of it: real",
+"coordinate bleed, not a different cell. Only the pad reaches the second."
+],[],[]],
+
+["comment",[
+"The middle rule is drawn as 6pt dashes with 2pt gaps, and has to be joined",
+"before it can divide the rows."
 ],[],[]],
 
 ["comment",[
@@ -149100,7 +149278,7 @@
 "real inverse is exact, and this is the test that says so."
 ],[],[]],
 
-["comment","the shortcut that used to be taken",[],[]],
+["comment","dividing by the scale gives x 120",[],[]],
 
 ["comment","glyphs inherit the item's vertical band",[],[]],
 
@@ -149667,30 +149845,29 @@
 ],[],[]],
 
 ["comment",[
-"The vendored copies. The plugin ships CONVENTIONS.md and CONVERSATION.md inside",
-"the default skill so loading them costs no fetch; docs/ is the",
+"The vendored copies. The plugin ships the VENDORED docs below inside the",
+"default skill so loading them costs no fetch; docs/ is the",
 "authoritative and these are copies by design. They have drifted",
 "before and were resynced by hand (2b785b2), which is exactly the failure",
 "mode of an ungated copy."
-],["docs/CONVERSATION.md"],["CONVENTIONS.md"]],
+],[],[]],
 
 ["comment",[
 "A traveling doc's links have to resolve where it lands, not only where it is",
-"written. These two ship inside the plugin and are also fetched into a",
+"written. These ship inside the plugin and are also fetched into a",
 "consumer session's context, so a relative link is dead in both places unless",
-"its target travels with them. CONVENTIONS.md and CONVERSATION.md ship together,",
+"its target travels with them. The vendored docs ship together,",
 "so their mutual links stay relative; everything else in docs/ does not, and",
 "is written as an absolute hub URL. Thirteen such links were dead in the",
 "vendored copies until 2026-08-05 (dead-links.py found them); this is the",
-"gate that keeps the next one from shipping."
-],["docs/CONVERSATION.md"],["CONVENTIONS.md"]],
-
-["comment",[
-"Both docs quote link TEMPLATES ([branch-name](url), the caption's",
-"(…) stand-ins). Only a target shaped like a repo path is a real link."
+"gate that keeps the next one from shipping.",
+"The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported."
 ],[],[]],
 
-["comment","The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported.",[],[]]
+["comment",[
+"The docs quote link TEMPLATES ([branch-name](url), the caption's",
+"(…) stand-ins). Only a target shaped like a repo path is a real link."
+],[],[]]
 ]],
 ["node/test/powershell-file-browser.mjs",[
 ["header",[
@@ -150657,10 +150834,17 @@
 "and each row's `file` is a file on disk."
 ],["docs/manifest-fields.csv","node/README.md","docs/agents.csv"],[]],
 
+["comment","The component waits for a page; the reading of a declaration does not.",[],[]],
+
 ["comment",[
 "Where a repository is checked out: this one for web-tools, the private",
 "checkout node/private-root.mjs finds, else a plain sibling; '' when absent",
 "or behind its origin/main."
+],[],[]],
+
+["comment",[
+"The declarations for a case that checks each one; with none to read, as in",
+"CI, the case skips rather than passing on nothing."
 ],[],[]],
 
 ["comment",[
@@ -150690,11 +150874,6 @@
 ["comment",[
 "The installed font's names, where it is installed; an icon class names",
 "one or draws nothing (python/blank-icons.py, which reads no JSON)."
-],[],[]],
-
-["comment",[
-"The rows a groups panel draws, grouped as Programs.groups groups",
-"them: by `by`, or its part before `split`, where `where` lets a row in."
 ],[],[]],
 
 ["comment",[
@@ -151902,6 +152081,8 @@
 "into a successful one whose body is an error."
 ],[],[]],
 
+["comment","Each object that carries an answer's type and body, under the name its resolveCdn call gave it.",[],[]],
+
 ["comment",[
 "fulfilled here: skipped",
 "already answered: skipped"
@@ -151928,6 +152109,8 @@
 ],[],[]],
 
 ["comment","One, not two: CI checks out at depth 1, where HEAD has no parent to list.",[],[]],
+
+["comment","Not a merge, whose files git names differently in each of its formats.",[],[]],
 
 ["comment",[
 "The sha media type, which the app's ?use= boot and the shell-pin probe use to",
@@ -153478,6 +153661,8 @@
 "what a reader actually sees."
 ],[],[]],
 
+["comment","The parameters the page's code reads, its comment lines left out.",[],[]],
+
 ["comment",[
 "Pull the TOSS_ROUTES literal out of the page source. Deliberately strict",
 "about the one-line-per-route shape: if the literal is reformatted past what",
@@ -153488,6 +153673,11 @@
 ["comment",[
 "the route keys, covered above",
 "the renderer side, not a toss-render param"
+],[],[]],
+
+["comment",[
+"And the other way: a parameter the table leaves out is one the fab would",
+"read as a route key. `w` sets the frame's width and delivers nothing."
 ],[],[]],
 
 ["comment",[
@@ -153600,11 +153790,6 @@
 ],["docs/routes-kinds.csv"],[]],
 
 ["comment",[
-"The KIND_VIEW literal, read the same strict way as TOSS_ROUTES: a shape this",
-"cannot parse comes back short and fails loudly rather than passing on half."
-],[],[]],
-
-["comment",[
 "Every kind KIND() can return. Collected from its `return '...'` literals,",
 "which is what makes \"the classifier answers something the table does not",
 "carry\" a failure rather than a surprise in the app."
@@ -153661,7 +153846,9 @@
 "pages/data-view.html) went on disagreeing until 2026-08-31: unknown",
 "extensions, the JSON table test, and the size guard all differed. A private",
 "re-implementation is what this forbids, by name."
-],[],[]]
+],[],[]],
+
+["comment","The file host opens each file in whatever mode the policy answers.",[],[]]
 ]],
 ["node/test/row-menu.test.mjs",[
 ["header",[
@@ -154849,8 +155036,8 @@
 ],[],[]],
 
 ["comment",[
-"repoA is found as a child of ws; ws is found as a sibling of itself via",
-"the parent scan. Deduping is what keeps that from doubling every note."
+"ws is the project root, and the parent scan finds it again as a sibling",
+"of itself. Deduping is what keeps that from doubling every note."
 ],[],[]],
 
 ["comment",[
@@ -156159,6 +156346,8 @@
 "tooling. That is an ordinary state, not a failure to report."
 ],[],[]],
 
+["comment","The search goes on to a later checkout that has one.",[],[]],
+
 ["comment","The escape hatch for a layout the bounded search would not reach.",[],[]],
 
 ["comment",[
@@ -156794,6 +156983,11 @@
 "the slotted nodes throws at startup, which lazy @click-only slots miss.",
 "Not covered here (needs real pixels/gestures): drag physics, CSS visuals."
 ],["docs/environment/testing.md"],[]],
+
+["comment",[
+"jsdom default 768",
+"The state a case starts from, whatever the one before it left."
+],[],[]],
 
 ["comment",[
 "Compared outside assert.equal: on a mismatch it formats both jsdom nodes",
@@ -158453,10 +158647,13 @@
 "(2026-10-06) and a session's compaction summary on the Compactions page's",
 "thumbnail (2026-11-22). The galleries read the shots with the viewer's token.",
 "",
-"Held here: no screenshot folder is tracked, each of the three writers aims",
-"at the store, and the name pages-shots gives a page's shot is the one the",
+"Held here: no screenshot folder is tracked, each writer aims at the store, and the name pages-shots gives a page's shot is the one the",
 "app's catalogThumbPath and the gallery's catalog look up."
-],[],[]]
+],[],[]],
+
+["comment","Each writer runs a browser when loaded, so its output path is read, not run.",[],[]],
+
+["comment","the caller names the folder",[],[]]
 ]],
 ["node/test/shot-warnings.mjs",[
 ["header",[
@@ -159243,6 +159440,8 @@
 "load-skill, which is the thing that does the fetching, so it is read there."
 ],[],[]],
 
+["comment","Every library address it gives, but the one it shows as another source.",[],[]],
+
 ["comment",[
 "archive/skills/archive.csv — the retired skills, held to their folder the same",
 "way. The Map view's Skills tab renders it as the foot of Yours, so a folder",
@@ -159267,7 +159466,9 @@
 "recorded the first bite, in estate.js. Write such a byte as an escape."
 ],[],[]],
 
-["comment","Binary formats that legitimately hold NUL bytes; every other tracked file is text.",[],[]]
+["comment","Binary formats that legitimately hold NUL bytes; every other tracked file is text.",[],[]],
+
+["comment","deleted in the working tree",[],[]]
 ]],
 ["node/test/source-peek.test.mjs",[
 ["header",[
@@ -160773,6 +160974,8 @@
 "reading the one it arrives in."
 ],[],[]],
 
+["comment","The rows of `list` that owe a read, by each of the two rules.",[],[]],
+
 ["comment",[
 "Search is the shell's: the sidebar finder and the floor panel's Search page",
 "ride every view (inquiry floor-consolidation-i43015, question 2), so a cache",
@@ -160799,6 +161002,8 @@
 ["comment","Upper: a pathless source claimed without the source it rides in.",[],[]],
 
 ["comment","Lower: the declaring kit on a row is support on its own.",[],[]],
+
+["comment","Lower: both rules name a row that drops the reads its files owe.",[],[]],
 
 ["comment","And a source nobody reads is not silently fine.",[],[]]
 ]],
@@ -161939,7 +162144,7 @@
 ],[],[]],
 
 ["comment",[
-"A void element must not be pushed onto the stack. An unclosed <i> would",
+"A void element must not be pushed onto the stack. An unclosed <input> would",
 "otherwise make every later title in the file look like its child, and in a",
 "UI file full of icon glyphs that silently marks the whole file reachable."
 ],[],[]],
@@ -162892,6 +163097,8 @@
 "the outer runner's internal child protocol."
 ],[],[]],
 
+["comment","Whether the row holds module lookups, which it must where Node has the hooks.",[],[]],
+
 ["comment","The intentional output input above is not a worker observation.",[],[]]
 ]],
 ["node/test/test-publishing.test.mjs",[
@@ -163180,6 +163387,8 @@
 "dead-opacity scanner knows about, and it must use `@theme inline`. Inline is",
 "load-bearing rather than stylistic, so it gets its own assertion."
 ],[],[]],
+
+["comment","gh-boot run in a page's head, and the style element it leaves there.",[],[]],
 
 ["comment",[
 "79 pages load Tailwind and daisyUI, and almost every dead class lives in a",
@@ -163720,6 +163929,8 @@
 "indentation. A reformat past this reads back nothing and fails here loudly."
 ],[],[]],
 
+["comment","The page's <base> is the deployed page, so a resolved href would leave the blob.",[],[]],
+
 ["comment","1. No token saved",[],[]],
 
 ["comment","2. Classic token saved, /user rejects with 401",[],[]],
@@ -164238,7 +164449,9 @@
 ["comment",[
 "The selection a link carries: two repositories, a file entry, a folder entry,",
 "and lib as the web-tools entry."
-],[],[]]
+],[],[]],
+
+["comment","The shim's own template, in a page at a link that carries the selection.",[],[]]
 ]],
 ["node/test/toss-top-mode.test.mjs",[
 ["header",[
@@ -164677,6 +164890,11 @@
 
 ["comment","Zero-weight files are left out.",[],[]],
 
+["comment",[
+"Too small for headers, lib's whole box is its target and holds kits's; the",
+"corner of kits's frame is in both."
+],[],[]],
+
 ["comment","Edges are half-open: x + w is outside.",[],[]],
 
 ["comment","A caller's own parent link.",[],[]]
@@ -165026,8 +165244,10 @@
 ],[],[]],
 
 ["comment",[
-"The loader line: a template literal naming the ref. lib/entry.js names the",
-"repo by variable too; the pre-build pages spell it out."
+"The loader line: a template literal naming the ref, by whatever variable.",
+"lib/entry.js names the repo by variable too; the pre-build pages spell it",
+"out. A pinned commit's bytes never change, so `sha ? {} :` may leave them",
+"to the HTTP cache."
 ],[],[]]
 ]],
 ["node/test/user-call-answered.test.mjs",[
@@ -165702,6 +165922,12 @@
 ],[],[]],
 
 ["comment",[
+"One component's data object, off the page: its element is never attached, so",
+"no template is drawn, and every method but init and destroy only records its",
+"name. What is left is what the component declares, and what it calls on a re-read."
+],[],[]],
+
+["comment",[
 "The prefixes quick-find's VIEW_PREFIXES held on main before the move, less",
 "search:, which left with the Search view (2026-12-15): Search is the floor",
 "panel's, reached by Enter on any plain query."
@@ -165711,6 +165937,10 @@
 "The next slice (inquiry refresh-shortcut-k8qopw): the buttons the",
 "declarations cover are retired, and each view with a re-read declares it."
 ],[],[]],
+
+["comment","[file, its Alpine.data name, the view it declares on, the method its re-read runs]",[],[]],
+
+["comment","the bench stays mounted once opened",[],[]],
 
 ["comment",[
 "The shortcut on pages outside the app (inquiry refresh-shortcut-k8qopw): the",
@@ -166931,7 +167161,9 @@
 ["header",[
 "alpineComponents/viewer.js: the `textInfo` host option. A text file's header",
 "shows a button for the FAB's Text tab in place of the lines and size."
-],[],[]]
+],[],[]],
+
+["comment","Which of the two the header shows: the button, or the lines and size.",[],[]]
 ]],
 ["node/test/viewer-xlsx.mjs",[
 ["header",[
@@ -167521,7 +167753,7 @@
 ]],
 ["node/test/word-counts.test.mjs",[
 ["header",[
-"kits/word-counts.js against Python difflib, by the rule in the kit's",
+"kits/word-counts.js against doc-hold.py's word_counts, by the rule in the kit's",
 "header. The fixed pairs run everywhere. A second check covers every edit in",
 "the doc-hold records of a web-tools-private checkout beside this one,",
 "and skips with its reason when there is none or it is behind its main."
@@ -167917,6 +168149,10 @@
 "derived from the record rather than written beside it."
 ],[],[]],
 
+["comment","One row more than the default cap of 2000.",[],[]],
+
+["comment","Two sheets whose names are not filenames and reduce to the same one.",[],[]],
+
 ["comment","And the address round-trips through the vocabulary that owns it.",[],[]],
 
 ["comment","---- what each kind actually says ---------------------------------------",[],[]],
@@ -168020,7 +168256,8 @@
 ["comment",[
 "The surnames run most common first, as the Census list does; the filler",
 "puts Class and Start past the 1,000 most common, where an ordinary word",
-"beside an ordinary first name stops reading as a person."
+"beside an ordinary first name stops reading as a person. Period stands for a",
+"surname that is also a workbook word, which only the kit's stop list refuses."
 ],[],[]],
 
 ["comment","Cover is a form; Staff a table; Totals carries the near-misses.",[],[]],
@@ -168085,7 +168322,8 @@
 
 ["comment",[
 "The browser's own inflate against JSZip's, on every committed workbook:",
-"the same parts in, so the same read out, media included."
+"the same parts in, so the same read out, media included. JSZip's opener is",
+"off during the native read, which would otherwise fall back to it unseen."
 ],[],[]],
 
 ["comment",[
@@ -168150,9 +168388,14 @@
 "and the trap never enters the fixture. That is what happened first."
 ],[],[]],
 
-["comment","Workbook order is deliberately not the order the parts will be named in.",[],[]],
+["comment","A merge; the text its slave cell holds is added to the part below.",[],[]],
 
-["comment","A merge whose text sits in the SLAVE cell, which Excel does not display.",[],[]],
+["comment",[
+"ExcelJS names the parts in workbook order; the first and last are swapped",
+"so that a reader going by part name gets the sheets wrong."
+],[],[]],
+
+["comment","Text under the merge, which Excel does not display.",[],[]],
 
 ["comment","Which part the writer gave each sheet, since it names them by internal id.",[],[]],
 
@@ -168216,6 +168459,11 @@
 "`out` is the same reader run over the result."
 ],[],[]],
 
+["comment",[
+"The text under Report's merge does not come through, so the count falls by",
+"one from what the kept sheets held."
+],[],[]],
+
 ["comment","The calc chain row is the declared drop, so it is never flagged short.",[],[]],
 
 ["comment","A workbook-scoped row has no honest per-sheet expectation.",[],[]],
@@ -168227,8 +168475,8 @@
 
 ["comment",[
 "The writer normalises a merge onto its top-left cell. The fixture's Report",
-"sheet has 'shown' at the top-left of A5:B5, so nothing is lost there; this",
-"asserts the classifier reports the category rather than a raw count."
+"sheet has 'shown' at the top-left of A5:B5 and 'under' beneath it in B5,",
+"which Excel does not display, so its loss is not a lost value."
 ],[],[]],
 
 ["comment",[
@@ -168272,6 +168520,8 @@
 "identical: JSZip stamps `new Date()` on every entry it is handed."
 ],[],[]],
 
+["comment","A minute apart: a zip entry's time has a two-second step.",[],[]],
+
 ["comment",[
 "The invariant the gold set bought. Every other rule in verify() checks the",
 "wiring BETWEEN parts; this is the first that looks inside one, because the",
@@ -168289,8 +168539,7 @@
 "kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom (same",
 "pattern as compression.test.mjs); fixtures are minimal hand-built XML parts",
 "so the pure analyze()/views/sheetRows logic is exercised without a real",
-".xlsx file or JSZip (readZip's lazy JSZip load is exercised on the browser",
-"side only — see kits/demos/xlsx.html)."
+".xlsx file. The readZip cases build their zips with JSZip."
 ],[],[]],
 
 ["comment",[
@@ -168553,6 +168802,8 @@
 "Read off the sheets, not off a layout, so a workbook past the draw cap",
 "still reports every note it carries."
 ],[],[]],
+
+["comment","Calc is first in the workbook and second among the part files.",[],[]],
 
 ["comment",[
 "Modern Excel writes threadedComments/*.xml AND a legacy comments part that",

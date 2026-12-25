@@ -9,43 +9,75 @@
 //      it, honours --look-dock-floor (DOCK_BOTTOM);
 //   2. the FAB writes --look-dock-floor on every same-origin document holding
 //      a dock, from the panel's drawn box, whenever the panel opens or closes.
-// The render is checked by hand in the PR (before and after screenshots).
+// jsdom has no layout, so the boxes below are given and frames are stepped by
+// hand. The render is checked by hand in the PR.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { repoRoot as ROOT } from '../repo-root.mjs';
+import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
 
-const look = fs.readFileSync(path.join(ROOT, 'lib/kits/look.js'), 'utf8');
-const fab = fs.readFileSync(path.join(ROOT, 'lib/alpineComponents/fab.js'), 'utf8');
 
-test('the dock\'s foot honours --look-dock-floor wherever it is set', () => {
-  const m = look.match(/const DOCK_BOTTOM = '([^']+)'/);
-  assert.ok(m, 'look.js defines DOCK_BOTTOM');
-  assert.match(m[1], /^bottom:max\(12px, env\(safe-area-inset-bottom\), var\(--look-dock-floor, 0px\)\);$/);
-  // No other place puts the dock's foot back at a fixed inset.
-  assert.doesNotMatch(look, /bottom:max\(12px, env\(safe-area-inset-bottom\)\);/,
-    'every dock bottom goes through DOCK_BOTTOM');
-  assert.match(look, /'dock', 'position:fixed;[^]*?\+ DOCK_BOTTOM \+/, 'the dock is drawn with DOCK_BOTTOM');
-  assert.match(look, /css\(r\.dock, 'top:auto;' \+ DOCK_BOTTOM\)/, 'a raised dock comes back down to DOCK_BOTTOM');
+const FLOOR = '--look-dock-floor';
+
+test('the dock\'s foot honours --look-dock-floor wherever it is set', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body><p data-at="x">Hello</p></body></html>', url: 'https://localhost/test/' });
+  window.Element.prototype.getClientRects = () => [{}];
+  window.Element.prototype.animate = () => ({ cancel() {} });
+  window.scrollTo = () => {};
+  try {
+    let started = 0;
+    window.addEventListener('look:start', () => { started++; });
+    new window.Function(fs.readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8'))();
+    window.Look.start([{ at: 'x', say: 'One' }, { at: 'x', say: 'Two' }], { wait: 0, search: 0 });
+    assert.equal(started, 1, 'the kit announces a walkthrough');
+    const dock = window.document.querySelector('[data-look="dock"]');
+    const foot = dock.style.bottom;
+    assert.match(foot, /^max\(12px,.*var\(--look-dock-floor, 0px\)\)$/, 'the dock is drawn with it');
+    dock.insertAdjacentHTML('beforeend', '<button data-console>Console</button>');
+    dock.querySelector('[data-console]').click();
+    assert.equal(dock.style.bottom, 'auto', 'the console sends the dock to the top');
+    const next = () => dock.querySelector('[data-go="1"]');
+    await until(next, 'the step drew its buttons');
+    next().click();
+    await until(() => dock.textContent.includes('Two'), 'the second step drew');
+    assert.equal(dock.style.bottom, foot, 'and it comes back down to the same foot');
+  } finally { window.Look?.stop(); window.close(); }
 });
 
-test('the FAB lifts the dock in every same-origin document while the floor panel is open', () => {
-  const at = fab.indexOf('_liftDocks(open) {');
-  assert.ok(at > 0, 'fab.js defines _liftDocks');
-  const body = fab.slice(at, fab.indexOf('\n      },\n', at));
-  assert.match(body, /querySelectorAll\('iframe'\)/, 'frames are walked, not only the toss frame');
-  assert.match(body, /\[data-fab-bottom\]|panel\.getBoundingClientRect\(\)\.top/, 'the lift is read off the panel as drawn');
-  assert.match(body, /setProperty\('--look-dock-floor'/);
-  assert.match(body, /removeProperty\('--look-dock-floor'\)/, 'the lift is cleared when the panel closes');
-  assert.match(fab, /\$watch\('bottom', \(now, was\) => \{[^}]*this\._liftDocks\(!!now \|\| this\.footerOn\)/, 'opening or closing the panel runs it, and the standing footer keeps it running');
-  assert.match(fab, /cancelAnimationFrame\(this\._floorLiftRaf\)/);
-  // An open panel with no dock anywhere schedules no frames: an endless loop
-  // kept the jsdom suite's fab-menu test from exiting (2026-12-08). A
-  // walkthrough opening announces itself, and the loop starts again.
-  assert.match(body, /if \(open \? seen\.size > 0 : --tail > 0\) this\._floorLiftRaf = requestAnimationFrame\(tick\)/,
-    'the loop stops when no document holds a dock');
-  assert.match(fab, /addEventListener\('look:start', this\._lookStartListener\)/, 'a walkthrough opening restarts it');
-  assert.match(look, /w\.dispatchEvent\(new w\.CustomEvent\('look:start'\)\)/, 'the kit announces a walkthrough up the frame chain');
+test('the FAB lifts the dock in every same-origin document while the floor panel is open', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
+  let Alpine;
+  try {
+    Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/fab.js']);
+    const doc = window.document;
+    const host = doc.createElement('div');
+    host.innerHTML = '<div x-data="fab()" data-repo="me/tools" data-path="pages/index.html"></div>';
+    doc.body.append(host);
+    const frame = doc.createElement('iframe');
+    doc.body.append(frame);
+    Alpine.initTree(host);
+    await tick(3);
+    const d = Alpine.$data(host.firstElementChild);
+    // Frames are stepped by hand, and the panel stands 368 px tall in a 768 px window.
+    let queue = new Map(), id = 0;
+    window.requestAnimationFrame = (fn) => { queue.set(++id, fn); return id; };
+    window.cancelAnimationFrame = (n) => queue.delete(n);
+    const frames = (n) => { for (let i = 0; i < n; i++) { const run = queue; queue = new Map(); for (const fn of run.values()) fn(i * 16); } };
+    host.querySelector('[data-fab-bottom]').getBoundingClientRect = () => ({ top: d.bottom ? 400 : 768 });
+    const docs = [doc, frame.contentDocument];
+    const floors = () => docs.map((x) => x.documentElement.style.getPropertyValue(FLOOR));
+
+    d.openFloor('new'); await tick(2); frames(3);
+    assert.equal(queue.size, 0, 'with no dock anywhere the loop stops');
+    for (const x of docs) x.body.insertAdjacentHTML('beforeend', '<div data-look="dock"></div>');
+    window.dispatchEvent(new window.CustomEvent('look:start'));
+    frames(2);
+    assert.deepEqual(floors(), ['376px', '376px'], 'each dock clears the panel\'s top by 8 px');
+    d.bottom = ''; await tick(2); frames(2);
+    assert.deepEqual(floors(), ['', ''], 'closing the panel clears it');
+    frames(40);
+    assert.equal(queue.size, d.footerOn ? 1 : 0, 'the loop ends after the close, unless the standing footer keeps it');
+  } finally { Alpine?.destroyTree(window.document.body); window.close(); }
 });

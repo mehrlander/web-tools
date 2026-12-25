@@ -97,8 +97,11 @@ test('every script that fulfills resolveCdn\'s answer passes its status on', () 
     .filter(f => f.endsWith('.mjs') && !f.includes('node_modules'));
   const callers = files.map(f => [f, readFileSync(path.join(repoRoot, 'node', f), 'utf8')]).filter(([, s]) => /= resolveCdn\(/.test(s));
   assert.ok(callers.length > 50, 'the scan finds the callers');
-  const fixed = /status:\s*200,\s*contentType:\s*(\w+)\.contentType,\s*body:\s*(?:\1\.kind[^:]*:\s*)?\1\.body/;
-  assert.deepEqual(callers.filter(([, s]) => fixed.test(s)).map(([f]) => f), []);
+  // Each object that carries an answer's type and body, under the name its resolveCdn call gave it.
+  const drops = (s) => [...s.matchAll(/(\w+) = resolveCdn\(/g)].some(([, r]) =>
+    [...s.matchAll(new RegExp(`\\{[^{}]*\\b${r}\\.contentType\\b[^{}]*\\}`, 'g'))].some(([o]) => o.includes(r + '.body') && !o.includes(r + '.status')));
+  assert.ok(drops('const q = resolve' + 'Cdn(u); route.fulfill({ body: q.body, contentType: q.contentType })'));
+  assert.deepEqual(callers.filter(([, s]) => drops(s)).map(([f]) => f), []);
 });
 
 test('a run that refused requests says so on its line, and how to allow them; the fields still parse', () => {
@@ -130,6 +133,7 @@ test('a lowered live floor is on the line with its reason, and no reason can pas
 
 test('liveFetch moves a refused write and a read past the budget floor from live-anon to blocked, offline', () => withLive('proxy', async () => {
   const url = `https://api.github.com/repos/${REPO}/issues`;
+  relayLiveReads();
   let b = peekTally();
   assert.equal(resolveCdn(url, repoRoot, null).kind, 'continue');
   const w = await liveFetch('POST', url, {}, '{}');
