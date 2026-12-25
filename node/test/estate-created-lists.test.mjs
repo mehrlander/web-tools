@@ -7,42 +7,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, readerSettles, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSettles, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-let FILES = {};    // "<path>" -> file text served from the registry
-let SAVES = [];    // every save: { path, value, message }
-let DELS = [];
-let REFUSED = {};  // "<path>" -> the error its read fails with
-
-const notFound = () => Object.assign(new Error('404'), { status: 404 });
-
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    if (this.repo === REGISTRY && name in REFUSED) throw REFUSED[name];
-    if (this.repo === REGISTRY && name in FILES) return { text: FILES[name] };
-    throw notFound();
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    if (path === 'contents/lists')
-      return Object.keys(FILES).filter(f => f.startsWith('lists/')).map(f => ({ type: 'file', name: f.slice(6), path: f }));
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ path, value, message });
-    FILES[path] = JSON.stringify(value, null, 2);
-    return {};
-  }
-  async del(path, message) { DELS.push({ path, message }); delete FILES[path]; return { deleted: true }; }
-}
+const gh = fakeGH();
+const FILES = gh.files, SAVES = gh.writes;
+const at = (p) => `${REGISTRY}@main:${p}`;
+const deleted = () => gh.writes.filter(w => w.method === 'DELETE').map(w => w.path);
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -50,7 +23,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
@@ -74,28 +47,31 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
-const json = (v) => JSON.stringify(v);
-const saved = (p) => JSON.parse(FILES[p]);
+const reg = () => new gh.GH({ repo: REGISTRY });
+const saved = (p) => { const f = FILES[at(p)]; return typeof f === 'string' ? JSON.parse(f) : f; };
 
 // Arrays built in the jsdom realm are not deepEqual to this realm's under
 // strict mode, so a value read back from the component is copied across first.
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function seed() {
-  SAVES = []; DELS = [];
+  SAVES.length = 0;
   window.__app.listsTab = 'aphorisms';
   data.createdNew = false;
-  FILES = {
-    'lists/to-do.json': json({ items: [] }),
-    'lists/jot.json': json({ items: [] }),
-    'lists/autocorrect.json': json({ note: 'find and replace', items: [{ from: 'a', to: 'b' }] }),
-    'lists/useful-words.json': json({ title: 'Useful words and phrases', icon: 'book-open-text',
-      items: [{ id: 'l1', text: 'appurtenance', note: 'something that belongs to a larger thing', created_at: '2026-10-17T00:00:00Z' }] }),
-    'lists/aphorisms.json': json({ title: 'Aphorisms', icon: 'quotes', kept: 'by hand',
-      items: [{ id: 'l2', text: 'Testing beats guessing.', created_at: '2026-10-18T00:00:00Z' }] }),
-  };
+  for (const k of Object.keys(FILES)) delete FILES[k];
+  Object.assign(FILES, {
+    [at('lists/to-do.json')]: { items: [] },
+    [at('lists/jot.json')]: { items: [] },
+    [at('lists/autocorrect.json')]: { note: 'find and replace', items: [{ from: 'a', to: 'b' }] },
+    [at('lists/useful-words.json')]: { title: 'Useful words and phrases', icon: 'book-open-text',
+      items: [{ id: 'l1', text: 'appurtenance', note: 'something that belongs to a larger thing', created_at: '2026-10-17T00:00:00Z' }] },
+    [at('lists/aphorisms.json')]: { title: 'Aphorisms', icon: 'quotes', kept: 'by hand',
+      items: [{ id: 'l2', text: 'Testing beats guessing.', created_at: '2026-10-18T00:00:00Z' }] },
+  });
 }
+
+// Another session adds an item after this page read the list.
+const landed = (p) => { const f = structuredClone(saved(p)); f.items.push({ id: 'elsewhere', text: 'added elsewhere' }); FILES[at(p)] = f; };
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
@@ -112,7 +88,7 @@ test('loadCreatedLists reads titled files only, sorted, and the open tab picks t
   assert.equal(data.createdPick, 'lists/useful-words.json');
   window.__app.listsTab = 'to-do';
   assert.equal(data.createdList, null, 'a built-in tab puts no created list on screen');
-  FILES['lists/blank.json'] = json({ title: '  ', items: [] });
+  FILES[at('lists/blank.json')] = { title: '  ', items: [] };
   await data.loadCreatedLists(reg());
   assert.ok(!data.createdLists.some(l => l.path === 'lists/blank.json'), 'a title of spaces is no title');
 });
@@ -120,12 +96,16 @@ test('loadCreatedLists reads titled files only, sorted, and the open tab picks t
 test('adding writes {id, text, note, created_at}, keeps the header, and clears the drafts', async () => {
   seed();
   await data.loadCreatedLists(reg());
+  landed('lists/aphorisms.json');
+  gh.requests.length = 0;
   data.createdDraft = 'Reducing documentation is a virtue.';
   data.createdNoteDraft = 'A jot from 2026-08-31';
   await data.addToCreated();
+  assert.equal(gh.requests.find(r => r.path === 'contents/lists/aphorisms.json').cache, 'no-store', 'read again past the cache');
   const file = saved('lists/aphorisms.json');
   assert.equal(file.kept, 'by hand', 'a key the pane does not know survives');
-  const it = file.items[1];
+  assert.deepEqual(file.items.slice(0, 2).map(i => i.id), ['l2', 'elsewhere'], 'an item another session added stays');
+  const it = file.items[2];
   assert.match(it.id, /^l/);
   assert.equal(it.text, 'Reducing documentation is a virtue.');
   assert.equal(it.note, 'A jot from 2026-08-31');
@@ -136,21 +116,20 @@ test('adding writes {id, text, note, created_at}, keeps the header, and clears t
 
   data.createdDraft = 'Without a note';
   await data.addToCreated();
-  assert.ok(!('note' in saved('lists/aphorisms.json').items[2]), 'an empty note is absent, not empty');
+  assert.ok(!('note' in saved('lists/aphorisms.json').items[3]), 'an empty note is absent, not empty');
 });
 
 test('a failed add puts both drafts back', async () => {
   seed();
   await data.loadCreatedLists(reg());
-  const real = FakeGH.prototype.save;
-  FakeGH.prototype.save = async () => { throw new Error('conflict'); };
+  gh.answers['PUT **'] = 500;
   try {
     data.createdDraft = 'kept';
     data.createdNoteDraft = 'also kept';
     await data.addToCreated();
     assert.equal(data.createdDraft, 'kept');
     assert.equal(data.createdNoteDraft, 'also kept');
-  } finally { FakeGH.prototype.save = real; }
+  } finally { delete gh.answers['PUT **']; }
 });
 
 test('an edit rewrites text and note, a cleared note goes, and an unchanged edit writes nothing', async () => {
@@ -162,6 +141,7 @@ test('an edit rewrites text and note, a cleared note goes, and an unchanged edit
   await data.commitCreatedEdit(list, it);
   assert.equal(SAVES.length, 0, 'opening and closing an edit leaves no commit');
 
+  landed(list.path);
   data.startCreatedEdit(it);
   data.editDraft = 'appurtenance (n.)';
   data.editNote = '';
@@ -169,6 +149,7 @@ test('an edit rewrites text and note, a cleared note goes, and an unchanged edit
   const row = saved('lists/useful-words.json').items[0];
   assert.equal(row.text, 'appurtenance (n.)');
   assert.ok(!('note' in row));
+  assert.equal(saved('lists/useful-words.json').items[1].id, 'elsewhere');
   assert.equal(data.editId, null);
 });
 
@@ -176,10 +157,11 @@ test('a delete offers an undo that puts the item back', async () => {
   seed();
   await data.loadCreatedLists(reg());
   const list = data.createdList;
+  landed('lists/aphorisms.json');
   await data.deleteFromCreated(list, list.items[0]);
-  assert.equal(saved('lists/aphorisms.json').items.length, 0);
+  assert.deepEqual(saved('lists/aphorisms.json').items.map(i => i.id), ['elsewhere']);
   await data.takeUndo();
-  assert.deepEqual(saved('lists/aphorisms.json').items.map(i => i.id), ['l2']);
+  assert.deepEqual(saved('lists/aphorisms.json').items.map(i => i.id), ['l2', 'elsewhere']);
 });
 
 test('check-off is off until the list turns it on, then done items sink below open ones', async () => {
@@ -253,7 +235,7 @@ test('a rename moves the file to the new title\u2019s name, and a taken name is 
   data.createdSetTitle = 'Sayings';
   data.createdSetIcon = 'chat-centered-text';
   await data.saveCreatedSettings();
-  assert.ok(!('lists/aphorisms.json' in FILES), 'the old file is gone');
+  assert.ok(!(at('lists/aphorisms.json') in FILES), 'the old file is gone');
   const file = saved('lists/sayings.json');
   assert.equal(file.title, 'Sayings');
   assert.equal(file.icon, 'chat-centered-text');
@@ -262,15 +244,15 @@ test('a rename moves the file to the new title\u2019s name, and a taken name is 
   assert.equal(data.createdList.path, 'lists/sayings.json');
   assert.equal(data.createdPick, 'lists/sayings.json');
   assert.equal(window.__app.listsTab, 'sayings', 'the open tab follows the file');
-  assert.match(SAVES.at(-1).message, /^Rename the list "Aphorisms" to "Sayings"/);
+  assert.match(SAVES.findLast(w => w.method === 'PUT').message, /^Rename the list "Aphorisms" to "Sayings"/);
   assert.deepEqual(plain(data.createdLists.map(l => l.title)), ['Sayings', 'Useful words and phrases']);
 
   // A case change keeps the same file name, so it is an edit in place.
-  const before = DELS.length;
+  const before = deleted().length;
   data.toggleCreatedSettings();
   data.createdSetTitle = 'SAYINGS';
   await data.saveCreatedSettings();
-  assert.equal(DELS.length, before);
+  assert.equal(deleted().length, before);
   assert.equal(saved('lists/sayings.json').title, 'SAYINGS');
 
   // A title whose file name another list holds writes nothing.
@@ -306,27 +288,26 @@ test('only an empty list can be deleted', async () => {
   seed();
   await data.loadCreatedLists(reg());
   await data.deleteCreatedList();
-  assert.equal(DELS.length, 0);
-  FILES['lists/empty.json'] = json({ title: 'Empty', items: [] });
+  assert.deepEqual(deleted(), []);
+  FILES[at('lists/empty.json')] = { title: 'Empty', items: [] };
   await data.loadCreatedLists(reg());
   data.goList('empty');
   await data.deleteCreatedList();
-  assert.deepEqual(DELS.map(d => d.path), ['lists/empty.json']);
+  assert.deepEqual(deleted(), ['lists/empty.json']);
   assert.ok(!data.createdLists.some(l => l.path === 'lists/empty.json'));
   assert.equal(window.__app.listsTab, 'aphorisms', 'the next created list opens in its place');
 });
 
 test('starting another edit commits an open created-list edit first', async () => {
   seed();
-  FILES['lists/jot.json'] = json({ items: [{ id: 'j1', text: 'a jot', created_at: '2026-10-01T00:00:00Z' }] });
+  FILES[at('lists/jot.json')] = { items: [{ id: 'j1', text: 'a jot', created_at: '2026-10-01T00:00:00Z' }] };
   await data.loadCreatedLists(reg());
   await data.loadJots(reg());
   const list = data.createdList, it = list.items[0];
   data.startCreatedEdit(it);
   data.editDraft = 'Testing beats guessing, usually.';
   data.startJotEdit(data.jotItems[0]);
-  await new Promise(r => setTimeout(r, 0));
-  assert.equal(saved('lists/aphorisms.json').items[0].text, 'Testing beats guessing, usually.');
+  await until(() => saved('lists/aphorisms.json').items[0].text === 'Testing beats guessing, usually.', 'the open edit to be saved');
   assert.equal(data.editId, 'j1');
   data.cancelEdit();
 });
@@ -340,7 +321,7 @@ test('a note about a created-list item is labelled with the list and the item', 
 
 test('the jot writer keeps the file’s other top-level keys', async () => {
   seed();
-  FILES['lists/jot.json'] = json({ owner: 'me', items: [] });
+  FILES[at('lists/jot.json')] = { owner: 'me', items: [] };
   data.jotDraft = 'an idea';
   await data.addJot();
   assert.equal(saved('lists/jot.json').owner, 'me');
@@ -352,43 +333,38 @@ test('the jot writer keeps the file’s other top-level keys', async () => {
 // row opens it for reading: the note runs in full and the pencil shows. It
 // does not open the edit form, which only the pencil does.
 const doc = window.document;
-const settle = async () => { await Alpine.nextTick(); await new Promise(r => setTimeout(r, 30)); };
-const rowOf = (text) => [...doc.querySelectorAll('[data-pattern="list"] > [data-part="item"]')]
-  .find(el => el.textContent.includes(text));
+const rowOf = (text) => until(() => [...doc.querySelectorAll('[data-pattern="list"] > [data-part="item"]')]
+  .find(el => el.textContent.includes(text)), 'the row');
 
 test('a tap on a row opens it for reading, and only the pencil opens the edit form', async () => {
   seed();
-  FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
+  FILES[at('lists/aphorisms.json')] = { title: 'Aphorisms', icon: 'quotes', items: [
     { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', created_at: '2026-10-18T00:00:00Z' },
     { id: 'l3', text: 'Reducing documentation is a virtue.', created_at: '2026-10-19T00:00:00Z' },
-  ] });
+  ] };
   window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('aphorisms');
-  await settle();
 
-  const row = rowOf('Testing beats guessing.');
-  assert.ok(row, 'the row rendered');
+  const row = await rowOf('Testing beats guessing.');
   const note = row.querySelector('[data-part="note"]');
   assert.ok(note.className.includes('line-clamp-2'), 'a closed row clamps its note');
   assert.equal(row.querySelector('i.ph-quotes'), null, 'no icon column repeating the tab');
 
   row.querySelector('[data-part="read"] p').click();
-  await settle();
+  await until(() => row.dataset.open === 'true', 'the row to open');
   assert.equal(data.editId, null, 'a tap does not edit');
-  assert.equal(row.dataset.open, 'true');
+
   assert.ok(!row.querySelector('[data-part="note"]').className.includes('line-clamp-2'), 'an open row shows the whole note');
   assert.ok(!row.querySelector('[data-part="edit"]').className.includes('hover:none'), 'the pencil shows on a touch screen once the row is open');
 
-  rowOf('Reducing documentation').querySelector('[data-part="read"] p').click();
-  await settle();
-  assert.equal(row.dataset.open, 'false', 'one row is open at a time');
+  const other = await rowOf('Reducing documentation');
+  other.querySelector('[data-part="read"] p').click();
+  await until(() => row.dataset.open === 'false', 'the first row to close, one being open at a time');
 
-  const other = rowOf('Reducing documentation');
   other.querySelector('[data-part="edit"]').click();
-  await settle();
+  await until(() => other.querySelector('textarea'), 'the edit form');
   assert.equal(data.editId, 'l3', 'the pencil opens the edit form');
-  assert.ok(other.querySelector('textarea'));
   data.cancelEdit();
   data.leaveList();
   assert.equal(data.createdOpenId, '', 'leaving the list closes the open row');
@@ -396,15 +372,14 @@ test('a tap on a row opens it for reading, and only the pencil opens the edit fo
 
 test('a list that cites ids leads the text with the id, not a column of its own', async () => {
   seed();
-  FILES['lists/peeves.json'] = json({ title: 'Peeves', icon: 'prohibit', show_id: true,
-    items: [{ id: 'P01', text: 'Documentation bloat', note: 'Instructions growing.' }] });
+  FILES[at('lists/peeves.json')] = { title: 'Peeves', icon: 'prohibit', show_id: true,
+    items: [{ id: 'P01', text: 'Documentation bloat', note: 'Instructions growing.' }] };
   window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('peeves');
   // The stub shell's listsTab is not reactive, so the rows are drawn again by hand.
   data.createdLists = [...data.createdLists];
-  await settle();
-  const row = rowOf('Documentation bloat');
+  const row = await rowOf('Documentation bloat');
   const id = row.querySelector('[data-part="id"]');
   assert.equal(id.textContent, 'P01');
   assert.equal(id.parentElement.tagName, 'P', 'the id runs inside the title line');
@@ -412,17 +387,17 @@ test('a list that cites ids leads the text with the id, not a column of its own'
 
 test('a list keeps its plain note and no trace', async () => {
   seed();
-  FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
+  FILES[at('lists/aphorisms.json')] = { title: 'Aphorisms', icon: 'quotes', items: [
     { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', session: 'a5dce315', found: 'open' },
-  ] });
+  ] };
   window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('aphorisms');
   data.createdLists = [...data.createdLists];
-  await settle();
-  const row = rowOf('Testing beats guessing.');
-  assert.equal(row.querySelector('[data-part="trace"]'), null);
+  await tick();
+  const row = await rowOf('Testing beats guessing.');
   assert.equal(row.querySelector('[data-part="note"]').textContent, 'Run the check.');
+  assert.doesNotMatch(row.textContent, /a5dce315|\bopen\b/, 'neither the session nor what was found');
 });
 
 // ── A list whose file cannot be read ─────────────────────────────────────────
@@ -438,9 +413,9 @@ async function listsAfter(change) {
     change();
     await data.loadCreatedLists(reg());
     return { sees: await readerSettles(window.document.body), said };
-  } finally { REFUSED = {}; Alpine.store('toast', store); }
+  } finally { Alpine.store('toast', store); }
 }
-const gone = () => { delete FILES['lists/useful-words.json']; };
+const gone = () => { delete FILES[at('lists/useful-words.json')]; };
 
 test('a list that is not there is simply not listed', async () => {
   assert.match((await listsAfter(() => {})).sees, /Useful words and phrases/);
@@ -451,8 +426,8 @@ test('a list that is not there is simply not listed', async () => {
 });
 
 for (const [why, change] of [
-  ['a rate limit (403)', () => { REFUSED['lists/useful-words.json'] = Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); }],
-  ['a stray comma in the file', () => { FILES['lists/useful-words.json'] = '{"title": "Useful words and phrases", "items": [],}'; }],
+  ['a rate limit (403)', () => { FILES[at('lists/useful-words.json')] = 403; }],
+  ['a stray comma in the file', () => { FILES[at('lists/useful-words.json')] = '{"title": "Useful words and phrases", "items": [],}'; }],
 ]) test('a list that cannot be read does not look like a list that is not there: ' + why, async () => {
   const without = await listsAfter(gone);
   const failed = await listsAfter(change);
@@ -462,11 +437,11 @@ for (const [why, change] of [
 
 test('the view names what could not be read, with the reasons in its tip', async () => {
   const line = () => [...window.document.querySelectorAll('.text-error')].find((el) => /could not be read/i.test(el.textContent));
-  await listsAfter(() => { REFUSED['lists/useful-words.json'] = Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); });
+  await listsAfter(() => { FILES[at('lists/useful-words.json')] = 403; });
   assert.equal(line().textContent, 'Could not be read: useful-words.json');
   assert.equal(line().getAttribute('data-title-tip'), 'lists/useful-words.json: GitHub refused the read (403)');
   const five = ['a', 'b', 'c', 'd', 'e'];
-  await listsAfter(() => { for (const n of five) FILES['lists/' + n + '.json'] = 'not JSON'; });
+  await listsAfter(() => { for (const n of five) FILES[at('lists/' + n + '.json')] = 'not JSON'; });
   assert.equal(line().textContent, 'Could not be read: a.json, b.json, c.json and 2 more');
   await listsAfter(() => {});
   assert.equal(line(), undefined, 'a read that works takes the line away');
