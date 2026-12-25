@@ -34208,22 +34208,14 @@
 ],[],[]],
 
 ["comment",[
-"One table of workspaces: each repository first, as the workspace",
-"its inbox and loose research belong to, then its declared",
-"projects under it. Every row has the same columns, so the parts",
-"a workspace can carry read down a column. On a narrow pane the columns fold",
-"into lines under the name and each value takes its own label."
+"One list of workspaces: each repository first, then its declared",
+"projects under it. The parts a workspace has sit beside its name,",
+"and one it lacks is left out."
 ],[],[]],
 
 ["comment",[
 "Name: a repository in mono with its glyph; a project",
 "indented under it with its own icon and its folder."
-],[],[]],
-
-["comment",[
-"Parts: fixed slots, so a column reads as which",
-"workspaces have one. On a narrow pane only the parts a",
-"row has are shown, each with its name."
 ],[],[]],
 
 ["comment","Probes and Exploration are one section over two kinds of account.",[],[]],
@@ -34244,17 +34236,16 @@
 
 ["comment",[
 "The Projects tab's rows: every estate repository as a workspace of its",
-"own (its inbox, research filed under no project),",
-"its declared projects under it, all on one set of columns so a glance",
-"down a column compares workspaces. A repository whose projects match",
-"the search keeps its own row as their heading."
+"own, its declared projects under it. A repository's research counts",
+"every account it declares, its projects' included. A repository whose",
+"projects match the search keeps its own row as their heading."
 ],[],[]],
 
 ["comment","The projects the rows show, for the toolbar's tally.",[],[]],
 
 ["comment",[
-"The parts a workspace can carry beyond its README, in fixed slots:",
-"a landing app, an inbox for deposits, a PowerShell outpost."
+"What a workspace has beyond its README, each part with where it opens.",
+"Research splits by the tab that lists it: Probes or Exploration."
 ],[],[]],
 
 ["comment",[
@@ -34263,11 +34254,12 @@
 "rows each repository holds on that tab."
 ],[],[]],
 
+["comment","The Probes tab lists case studies too (docs/case-studies.md); Exploration lists its own.",["docs/case-studies.md"],[]],
+
 ["comment",[
-"A project's path, or '.' for the repository root: research filed under",
-"no project, which is what a repository's row in Projects counts.",
-"The Probes tab lists case studies too (docs/case-studies.md); Exploration lists its own."
-],["docs/case-studies.md"],[]],
+"The tab opens at its top: a row far down this list would otherwise",
+"leave the reader among the cards, past the count and the filter."
+],[],[]],
 
 ["comment",[
 "A folder account's other files by kind: [{ key, label, icon, files }].",
@@ -152949,7 +152941,9 @@
 "not one still being drawn."
 ],[],[]],
 
-["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]]
+["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]],
+
+["comment","The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.",[],[]]
 ]],
 ["node/test/session-search-browser.mjs",[
 ["header",[
@@ -181598,6 +181592,80 @@
 "wrapped, since `!!a || b` negates the wrong half and reads as a fix."
 ],[],[]]
 ]],
+["python/build-tooltips.py",[
+["header",[
+"Write docs/tooltips.csv: every tooltip written in lib/, app/, pages/ and userscripts/.",
+"",
+"    python3 python/build-tooltips.py           # write the table",
+"    python3 python/build-tooltips.py --check   # exit 1 if the committed table is behind",
+"",
+"Modelled on budget-drs's data/design/catalog/tools/build-tooltips.py, with its",
+"columns unchanged: placement, file, line, mechanism, form, text, expression,",
+"words, source.",
+"",
+"The rule `tooltips` in docs/commit-rules.csv runs it on main only: refresh-derived.yml",
+"writes the table after each push, since its line numbers move in most commits",
+"that touch lib/. A branch's own copy is not compared with the code.",
+"",
+"Scope: every tracked .html, .js and .mjs file under lib/, app/, pages/ and",
+"userscripts/, less vendored code and the outputs docs/commit-rules.csv declares",
+"(generated catalogs and builds). A file a rule both reads and writes, such as",
+"pages/toss-render.html, stays in.",
+"",
+"A row is one of these, found across the whole file so an attribute may span lines:",
+"",
+"    data-title-tip=\"...\"        :data-title-tip=\"...\"        \"title-tip\"",
+"    data-title-tip-lead=\"...\"                                \"title-tip-lead\"",
+"    el.dataset.titleTip = ...   setAttribute('data-title-tip', ...)",
+"    title=\"...\"   :title=\"...\"   el.title = ...              \"title\"",
+"    data-tip=\"...\"                                           \"data-tip\"",
+"    { tip: ..., titleTip: ..., tooltip: ... }                \"tip-prop\": a property",
+"        a view later hands to one of the above; the row does not check that it does",
+"    PanelTip.wire(el, ...)                                   \"panel-tip\": the panel's",
+"        content is markup, so the row records the element and holds no text",
+"",
+"`form` is `literal` (fixed words), `template` (fixed words around a value filled",
+"in at runtime), or `expression` (a computed value: text read from data or code,",
+"or a count or state with no written words). `words` counts a literal's words.",
+"`placement` is the file's folder and stem plus a slug of the words or the",
+"expression; it changes when the words change. `source` is blank: no data cell",
+"is yet listed as a tooltip's source (budget-drs's DATA_CELLS)."
+],["docs/tooltips.csv","docs/commit-rules.csv"],[]],
+
+["comment","An attribute in markup, whether in an .html file or a string of a .js one.",[],[]],
+
+["comment","A property of an object literal that carries a tip's words.",[],[]],
+
+["comment","An assignment from script, to an element (a name that reads as one) and not to document.title.",[],[]],
+
+["comment","title= on these names the element and shows nothing on hover.",[],[]],
+
+["docstring","The JS expression starting at src[i]: up to a top-level , ; ) ] } or the cap.",[],[]],
+
+["docstring","Spans of // and /* */ comments in JS, skipping strings, templates and regex literals.",[],[]],
+
+["comment","stack: brace depths inside ${}",[],[]],
+
+["comment","last significant character, to tell a regex from a division",[],[]],
+
+["comment","inside a template literal's text",[],[]],
+
+["comment","back into the template's text",[],[]],
+
+["docstring","Spans of comments, where a match is prose about a tip and not a tip.",[],[]],
+
+["docstring","Whether a string that follows `before` is a call's argument or an index, not shown text.",[],[]],
+
+["comment","a conditional, not ?. or ??",[],[]],
+
+["docstring","(form, text, expression). A template whose fixed part holds no word is an expression.",[],[]],
+
+["comment","the attribute sits in a JS string: its text is outside the quotes",[],[]],
+
+["comment","one level of the enclosing string's escapes",[],[]],
+
+["comment","wire() serving a title-tip, not a panel",[],[]]
+]],
 ["python/build-tree.py",[
 ["header",[
 "Render a repository file tree as a linked markdown table for chat.",
@@ -185794,8 +185862,9 @@
 "these, because they were never trying to be one of the nine. `rules` is",
 "docs/run-methods.csv's semicolon list of constraints, declared a list in",
 "docs/properties.csv; it crossed the word threshold when two methods joined.",
-"`command` is a command line, docs/commit-rules.csv's."
-],["docs/run-methods.csv","docs/properties.csv","docs/commit-rules.csv"],[]],
+"`command` is a command line, docs/commit-rules.csv's. `expression` is the code",
+"that computes a tooltip, docs/tooltips.csv's."
+],["docs/run-methods.csv","docs/properties.csv","docs/commit-rules.csv","docs/tooltips.csv"],[]],
 
 ["comment",[
 "Options that take a value. Without this the value is read as a path prefix,",
