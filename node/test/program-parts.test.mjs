@@ -14,7 +14,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
-import { makeWindow, mount, readerSees, repoRoot, runLib, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, repoRoot, runLib, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { holdParts } from './part-facts.mjs';
 import { PROGRAM, PROGRAM_PARTS, PROGRAMS } from './program-source.mjs';
@@ -101,15 +101,17 @@ test('what the reader did in a tab is there when they come back to it', async ()
   const v = await open('one', 'talk');
   try {
     await until(() => v.$('[data-program-talk]'), 'Talk');
-    v.d.openCompose('new'); await tick(3);
+    v.d.openCompose('new');
     v.d.compose.text = 'Half a thought';
+    await until(() => v.$('[data-talk-compose-text]'), 'the composer');
     shell.programTab = 'measures';
     await until(() => v.$('[data-program-measure]') && v.d.measureView(v.p.measures[0]), 'the measures');
     v.d.measureMark[v.p.measures[0]] = 'open';
-    shell.programTab = 'talk'; await tick(5);
+    shell.programTab = 'talk';
+    await until(() => v.sees('[data-program-talk]').includes('The first note'), 'Talk again');
     assert.equal(v.$('[data-talk-compose-text]').value, 'Half a thought');
-    shell.programTab = 'measures'; await tick(5);
-    assert.equal(v.d.measureMarkOf(v.p.measures[0]), 'open');
+    shell.programTab = 'measures';
+    await until(() => v.$('[data-program-measures] [aria-checked="true"]')?.textContent.includes('Open'), 'the marked category');
   } finally { v.done(); }
 });
 
@@ -144,9 +146,10 @@ test('a part that lands after the reader has left its tab is there when they ret
   const v = await open('one', 'talk', async (p) => { if (/talk/.test(p)) await held; return here(p); });
   try {
     await until(() => parts().includes('talk'), 'Talk to be asked for');
-    shell.programTab = 'changes'; await tick(3);
-    arrive(); await tick(5);
+    shell.programTab = 'changes';
     await until(() => v.sees('[data-program-commits]').includes('A change'), 'the tab in view');
+    arrive();
+    await until(() => v.$('[data-program-talk]'), 'the part');
     assert.equal(v.sees('[data-program-talk]'), '', 'with none of Talk over it');
     shell.programTab = 'talk';
     await until(() => v.sees('[data-program-talk]').includes('The first note'), 'Talk');
@@ -176,12 +179,12 @@ test('a tab whose file did not load says so, and opens on the button or the next
 
 test('the charter opens at the tap that brings its deck, and at the next where that failed; a board the address names opens at once', async () => {
   const opened = [];
-  window.swipeDeck = { open: (o) => { opened.push(o.title); return { close() {} }; } };
+  window.swipeDeck = { open: (o) => { opened.push(o.title); return { close() { opened.pop(); } }; } };
   window.IdeaBoard = {};
   let fail = true;
   const v = await open('one', 'changes', async (p) => { if (fail && /decks/.test(p)) throw new Error('offline'); if (!/swipe-deck/.test(p)) return here(p); });
   try {
-    await tick(5);
+    await until(() => v.sees('[data-program-commits]').includes('A change'), 'the commits');
     assert.deepEqual(parts(), [], 'an address with no board asks for none');
     v.$('[data-program-charter-open]').click();
     await until(() => said.length, 'the failure');
@@ -193,7 +196,9 @@ test('the charter opens at the tap that brings its deck, and at the next where t
     shell.programBoard = 'x/y:a.json';
     await until(() => opened.length === 2, 'the board');
     assert.equal(opened[1], 'Idea board');
-  } finally { shell.programBoard = ''; await tick(3); v.done(); delete window.swipeDeck; delete window.IdeaBoard; }
+    shell.programBoard = '';
+    await until(() => opened.length === 1, 'the board to close');
+  } finally { shell.programBoard = ''; v.done(); delete window.swipeDeck; delete window.IdeaBoard; }
 });
 
 test('all of it stayed quiet', () => assert.deepEqual(problems, []));
