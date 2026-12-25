@@ -156183,7 +156183,11 @@
 "functions are lifted out of pages/toss-render.html."
 ],[],[]],
 
-["comment","A payload page is sealed: the shell cannot read its document.",[],[]]
+["comment","A payload page is sealed: the shell cannot read its document.",[],[]],
+
+["comment","Focusing the frame takes this window's focus, which jsdom does not say.",[],[]],
+
+["comment","the new document has replaced the old",[],[]]
 ]],
 ["node/test/toss-look.test.mjs",[
 ["header",[
@@ -175211,8 +175215,10 @@
 "Only from the frame itself or from nowhere, since anything else is where",
 "the reader has gone since the reveal. And not where the frame has the",
 "keyboard already, which would take the caret out of a field in it: a page",
-"that can be read says so, and for a sealed one this window losing its focus",
-"after the reveal is the reader's click into the frame."
+"that can be read says so. For a sealed one this window's own focus says it:",
+"lost to the frame at the reveal, back when the new document replaces the old,",
+"and lost again when the reader clicks in. A click that comes quickly after the",
+"new document leaves it lost throughout."
 ],[],[]],
 
 ["comment",[
