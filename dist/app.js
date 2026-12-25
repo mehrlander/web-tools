@@ -114779,7 +114779,7 @@ window.FabTraffic = {\n\
     const bandHtml = b => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${esc(b.key)}\" style=\"left:0;top:${b.y}px;width:${c.w}px;height:${b.h}px\"></div>`\n\
       + (b.head ? '' : `<div class=\"absolute flex items-center gap-1.5 text-sm\" style=\"left:${T.side - 9}px;top:${b.y}px;height:${T.row}px\">${icon(b.icon, 'text-xl text-primary')}<span class=\"font-semibold\">${esc(b.label)}</span></div>`);\n\
     const engines = Object.keys(FACETS.call).filter(k => c.rows.some(r => r.call === k));\n\
-    const key = `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70 pt-1\" style=\"max-width:${c.w}px\" data-part=\"compact-key\">`\n\
+    const key = `<div class=\"flex flex-wrap items-center gap-x-3 text-xs text-base-content/70 pt-0.5\" style=\"max-width:${c.w}px\" data-part=\"compact-key\">`\n\
       + engines.map(k => `<span class=\"inline-flex items-center gap-1\">${face(k)}<span>${esc(FACETS.call[k].label)}</span></span>`).join('')\n\
       + (c.rows.some(t => t.n) ? '<span class=\"inline-flex items-center gap-1\"><span class=\"inline-flex size-4 items-center justify-center rounded-full bg-neutral text-neutral-content font-bold\" aria-hidden=\"true\">1</span><span>run order</span></span>' : '')\n\
       + (c.arrows.length ? '<span class=\"inline-flex items-center gap-1\"><i class=\"ph ph-dots-three text-lg\" aria-hidden=\"true\"></i><i class=\"ph ph-caret-right -ml-2.5\" aria-hidden=\"true\"></i><span>data only, starts nothing</span></span>' : '') + '</div>';\n\
