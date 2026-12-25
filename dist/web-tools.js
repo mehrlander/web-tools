@@ -52168,6 +52168,25 @@ function registerMapReach() {\n\
       script: { icon: 'ph-file-code',  label: 'Script' },\n\
       agent:  { icon: 'ph-robot',      label: 'Agent' },\n\
     };\n\
+ \n\
+    const askedLayout = () => { try { return new URLSearchParams(location.search).get('reachLayout') === 'b' ? 'b' : 'a'; } catch { return 'a'; } };\n\
+\n\
+    const ROUTE_CARD = `<button type=\"button\" :data-reach-route=\"rt.use\" @click=\"pickReach(rt.use)\" :aria-pressed=\"reachUse === rt.use ? 'true' : 'false'\" data-part=\"route\"\n\
+        class=\"relative flex flex-col gap-1 min-w-0 w-full rounded-box border-2 bg-base-100 px-3 py-2 text-left text-base cursor-pointer hover:border-primary\"\n\
+        :class=\"reachUse === rt.use ? 'border-primary bg-primary/10' : 'border-base-300'\">\n\
+        <span class=\"font-semibold\" x-text=\"rt.label\"></span>\n\
+        <span class=\"flex flex-wrap gap-x-3 gap-y-0.5\"><template x-for=\"k in rt.kinds\" :key=\"k.kind\">\n\
+          <span class=\"inline-flex items-center gap-1.5 whitespace-nowrap\"><i class=\"ph text-lg text-base-content/60\" :class=\"k.icon\"></i><span x-text=\"k.text\"></span></span></template></span>\n\
+        <span :class=\"!rt.takers && 'text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
+      </button>`;\n\
+    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
+        @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\"\n\
+        class=\"flex items-center gap-2 min-w-0 w-full rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-left text-base cursor-pointer hover:border-primary\">\n\
+        <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/70 [mask:var(--mark)_center/contain_no-repeat]\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
+        <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg text-base-content/70\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
+        <span class=\"truncate font-medium\" x-text=\"r.name\"></span>\n\
+        <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/50\" aria-label=\"Private\" data-title-tip=\"Private\"></i>\n\
+      </button>`;\n\
     const ACCOUNT_OBSERVED = 'environment/account-skills.csv';\n\
 \n\
 \n\
@@ -52214,84 +52233,62 @@ function registerMapReach() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='reach'\" x-effect=\"mapTab === 'reach' && $nextTick(() => reachMeasure())\">\n\
-            ${mapToolbar(`<span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-base-content/40\"></span>public</span>\n\
-              <span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-dashed border-base-content/40\"></span>private</span>\n\
-              <span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-dotted border-base-content/30\"></span>unknown</span>`)}\n\
-\n\
+          <section x-show=\"mapTab==='reach'\" x-effect=\"mapTab === 'reach' && reachUse && reachLayout && reachRepos && $nextTick(() => reachMeasure())\">\n\
+            ${mapToolbar('', '', `<div class=\"join\" role=\"radiogroup\" aria-label=\"Version\" data-reach-switch>\n\
+                <template x-for=\"k in ['a', 'b']\" :key=\"k\">\n\
+                  <button type=\"button\" role=\"radio\" :aria-checked=\"reachLayout === k ? 'true' : 'false'\" @click=\"setReachLayout(k)\"\n\
+                          class=\"btn btn-sm join-item\" :class=\"reachLayout === k && 'btn-primary'\" x-text=\"'Version ' + k.toUpperCase()\"></button>\n\
+                </template>\n\
+              </div>`)}\n\
             <div x-show=\"reachLoading && !reachRepos\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
+            <div x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
 \n\
-\n\
-\n\
-            <div x-show=\"reachRepos\" class=\"min-w-0 mb-6 overflow-x-auto\" data-pattern=\"figure\" data-at=\"diagram-map-reach-compact\"\n\
-                 x-html=\"reachCompactHtml\" @click=\"reachCompactClick($event)\"></div>\n\
-            <div x-ref=\"reach\" x-show=\"reachRepos\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
-                 x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
-                 class=\"relative grid grid-cols-1 gap-y-5 @3xl:gap-y-0 @3xl:items-center @3xl:grid-cols-[minmax(9rem,auto)_minmax(7rem,1fr)_minmax(13rem,auto)_minmax(3rem,0.7fr)_minmax(12rem,auto)]\">\n\
-\n\
-\n\
-\n\
-              <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\"\n\
-                   x-html=\"reachSvg\" @click=\"$event.target.dataset?.route && reachEdgeClick($event.target.dataset.route)\"\n\
-                   @mouseover=\"reachHot = $event.target.dataset?.route || ''\" @mouseout=\"reachHot = ''\"></svg>\n\
-\n\
-              <div class=\"relative @3xl:col-start-1 justify-self-start\" data-reach-node=\"hub\">\n\
-                <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
-                  <button type=\"button\" class=\"flex items-center gap-2 px-3 py-2 rounded-box bg-base-100 border-2 hover:border-primary\"\n\
-                          data-reach-hub data-reach-tip :class=\"reachVisClass(r)\" :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                          @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
-                    <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
-                    <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
-                    <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/40\"></i>\n\
-                  </button>\n\
-                </template>\n\
+              <div x-show=\"reachLayout === 'a'\" class=\"grid grid-cols-1 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start\">\n\
+                <div x-ref=\"reach\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
+                     x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
+                     class=\"relative grid grid-cols-1 gap-4 @3xl:gap-0 @3xl:items-center @3xl:grid-cols-[auto_minmax(2rem,1fr)_minmax(14rem,19rem)_minmax(3rem,2fr)_minmax(12rem,17rem)]\">\n\
+                  <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"reachSvg\"></svg>\n\
+                  <div class=\"relative @3xl:col-start-1 justify-self-start\">\n\
+                    <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
+                      <button type=\"button\" class=\"flex items-center gap-2 px-3 py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
+                              data-reach-hub data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
+                              @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
+                        <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
+                        <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div class=\"relative @3xl:col-start-3 flex flex-col gap-3\" data-part=\"list\">\n\
+                    <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">${ROUTE_CARD}</template>\n\
+                  </div>\n\
+                  <div class=\"relative @3xl:col-start-5 flex flex-col gap-4\">\n\
+                    <template x-for=\"g in reachTakes\" :key=\"g.k\">\n\
+                      <div class=\"flex flex-col gap-1.5\">\n\
+                        <h3 class=\"text-base font-semibold\" x-text=\"g.label + ' · ' + g.rows.length\"></h3>\n\
+                        <template x-for=\"r in g.rows\" :key=\"r.repo\">${REPO_BOX}</template>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+                <div class=\"min-w-0 rounded-box border border-primary p-4 scroll-mt-16\" data-part=\"detail\" x-html=\"reachFilesHtml\" @click=\"reachFilesTap($event)\"></div>\n\
               </div>\n\
 \n\
-              <div class=\"relative @3xl:col-start-2 flex flex-row flex-wrap gap-2 @3xl:flex-col @3xl:items-center @3xl:gap-3 @3xl:py-4\">\n\
-                <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">\n\
-                  <button type=\"button\" :data-reach-route=\"rt.use\" data-reach-tip :aria-expanded=\"reachTipIs('route', rt.use)\"\n\
-                          @click=\"toggleReachTip('route', rt.use, $el)\"\n\
-                          @mouseenter=\"reachHot = rt.use; hoverReachTip('route', rt.use, $el)\" @mouseleave=\"reachHot = ''; leaveReachTip()\"\n\
-                          class=\"flex items-baseline gap-2 px-2.5 py-1 rounded-full border bg-base-100 transition-colors\"\n\
-                          :class=\"reachHot === rt.use ? 'border-primary text-primary' : 'border-base-300 text-base-content/70 hover:border-primary hover:text-primary'\">\n\
-                    <span class=\"font-mono text-sm\" x-text=\"rt.use\"></span>\n\
-                    <span class=\"text-base font-semibold tabular-nums\" x-text=\"rt.n\"></span>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-3 rounded-box border border-base-300 bg-base-200/40 p-3 flex flex-col gap-2\" data-reach-set>\n\
-                <template x-for=\"r in reachRepos?.filter(r => !r.hub) || []\" :key=\"r.repo\">\n\
-                  <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left hover:border-primary\"\n\
-                          :data-reach-repo=\"r.repo\" data-reach-tip :class=\"reachVisClass(r)\" :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                          @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
-                    <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                          :class=\"r.read ? 'text-base-content/70' : 'text-base-content/30'\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
-                    <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg\" :class=\"(r.icon || 'ph-git-branch') + (r.read ? ' text-base-content/70' : ' text-base-content/30')\"></i>\n\
-                    <span class=\"text-base\" :class=\"r.read ? 'font-medium' : 'text-base-content/50'\" x-text=\"r.name\"></span>\n\
-                    <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/40\"></i>\n\
-                  </button>\n\
-                </template>\n\
-                <span x-show=\"reachRepos && !reachRepos.some(r => !r.hub)\" class=\"text-sm text-base-content/40 px-1\">0</span>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-5 flex flex-col gap-2\">\n\
-                <template x-for=\"o in reachOutposts\" :key=\"o.id\">\n\
-                  <button type=\"button\" :data-reach-outpost=\"o.id\" data-reach-tip :aria-expanded=\"reachTipIs('outpost', o.id)\"\n\
-                          @click=\"toggleReachTip('outpost', o.id, $el)\" @mouseenter=\"hoverReachTip('outpost', o.id, $el)\" @mouseleave=\"leaveReachTip()\"\n\
-                          class=\"flex items-center gap-2 px-3 py-1.5 rounded-box border border-dashed border-base-content/25 text-left hover:border-primary hover:text-primary\">\n\
-                    <span x-show=\"outpostMark(o)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/50 [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                          :style=\"markStyle(outpostMark(o))\" aria-hidden=\"true\"></span>\n\
-                    <i x-show=\"!outpostMark(o)\" class=\"ph ph-flag-pennant text-lg text-base-content/50\"></i>\n\
-                    <span class=\"text-base\" x-text=\"o.title\"></span>\n\
-                    <span class=\"font-mono text-sm text-base-content/40 @3xl:hidden\" x-text=\"o.from.split('/')[1]\"></span>\n\
-                  </button>\n\
-                </template>\n\
+              <div x-show=\"reachLayout === 'b'\">\n\
+                <div class=\"grid grid-cols-1 gap-3 @5xl:grid-cols-[minmax(13rem,1fr)_repeat(var(--routes),minmax(0,1fr))]\" :style=\"'--routes:' + reachRoutes.length\">\n\
+                  <span class=\"hidden @5xl:block\"></span>\n\
+                  <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">${ROUTE_CARD}</template>\n\
+                  <div class=\"@5xl:col-span-2 flex flex-col\" data-part=\"list\">\n\
+                    <template x-for=\"r in reachTakes.flatMap(g => g.rows)\" :key=\"r.repo\">\n\
+                      <div class=\"grid grid-cols-[minmax(0,1fr)_7rem] @5xl:grid-cols-2 gap-3 items-center border-b border-base-300/70 py-1\" data-part=\"item\">\n\
+                        ${REPO_BOX}\n\
+                        <span class=\"flex justify-center items-center gap-1.5 text-base\"><i class=\"ph-bold\" :class=\"reachTook(r) ? 'ph-check text-primary text-xl' : r.align ? 'ph-minus text-base-content/40' : 'ph-question text-base-content/40'\"></i><span class=\"@5xl:sr-only\" x-text=\"reachTook(r) ? 'Plugin' : r.align ? 'No plugin' : 'No record'\"></span></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div class=\"@5xl:[grid-column:3/-1] self-start min-w-0\"><div class=\"min-w-0 rounded-box border border-primary p-4 scroll-mt-16\" data-part=\"detail\" x-html=\"reachFilesHtml\" @click=\"reachFilesTap($event)\"></div></div>\n\
+                </div>\n\
               </div>\n\
             </div>\n\
 \n\
@@ -52346,51 +52343,6 @@ function registerMapReach() {\n\
                     </div>\n\
                   </template>\n\
 \n\
-\n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'route'\">\n\
-                    <div class=\"flex flex-col gap-2.5 max-h-72 overflow-y-auto -mx-1 px-1\">\n\
-                      <template x-for=\"g in reachTipBody.groups\" :key=\"g.kind\">\n\
-                        <div class=\"flex flex-col gap-1\">\n\
-                          <div class=\"flex items-center gap-1.5 font-mono text-xs text-base-content/50\">\n\
-                            <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.kind\"></span><span x-text=\"g.rows.length\"></span>\n\
-                          </div>\n\
-                          <div class=\"flex flex-wrap gap-1\">\n\
-                            <template x-for=\"it in g.rows\" :key=\"it.path\">\n\
-                              <button type=\"button\" class=\"px-2 py-0.5 rounded-md bg-base-200/70 hover:bg-primary/10 hover:text-primary\"\n\
-                                      @click=\"openReachRow(it)\" x-text=\"it.title || it.path\"></button>\n\
-                            </template>\n\
-                          </div>\n\
-                        </div>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'outpost'\">\n\
-                    <div class=\"flex flex-col gap-2.5\">\n\
-                      <p class=\"text-base text-base-content/80\" x-text=\"reachTipBody.where\"></p>\n\
-                      <div class=\"grid grid-cols-2 gap-1.5\">\n\
-                        <template x-for=\"b in [['declared', 'ph-file-text', reachTipBody.declared], ['observed', 'ph-eye', reachTipBody.observed]]\" :key=\"b[0]\">\n\
-                          <div class=\"rounded-lg border border-base-300 px-2.5 py-1.5 min-w-0\">\n\
-                            <div class=\"flex items-center gap-1 font-mono text-xs text-base-content/50\"><i class=\"ph\" :class=\"b[1]\"></i><span x-text=\"b[0]\"></span></div>\n\
-                            <div class=\"text-sm break-words\" :class=\"b[2].loc && 'font-mono text-xs mt-0.5'\" x-text=\"b[2].text\"></div>\n\
-                          </div>\n\
-                        </template>\n\
-                        <div class=\"col-span-2 flex justify-center text-base-content/30 -my-1\"><i class=\"ph ph-arrows-in-line-vertical\"></i></div>\n\
-                        <div class=\"col-span-2 rounded-lg border border-base-300 bg-base-200/40 px-2.5 py-1.5\">\n\
-                          <div class=\"flex items-center gap-1 font-mono text-xs text-base-content/50\"><i class=\"ph ph-check-circle\"></i><span>check</span>\n\
-                            <span class=\"ml-auto font-sans\" x-text=\"reachTipBody.cadence\"></span></div>\n\
-                          <div class=\"font-mono text-xs mt-0.5 break-words\" x-text=\"reachTipBody.check\"></div>\n\
-                        </div>\n\
-                        <div x-show=\"reachTipBody.record\" class=\"col-span-2 flex items-start gap-1.5 px-1 text-sm text-base-content/60\">\n\
-                          <i class=\"ph ph-notebook mt-0.5\"></i><span class=\"font-mono text-xs break-words\" x-text=\"reachTipBody.record\"></span>\n\
-                        </div>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
@@ -52577,8 +52529,9 @@ function registerMapReach() {\n\
       setUse: '',\n\
       setKind: '',\n\
       reachRepos: null, reachLoading: false, reachErr: '',\n\
-      reachPaths: [], reachHot: '',\n\
-      reachPick: null,\n\
+      reachPaths: [],\n\
+      reachLayout: askedLayout(),\n\
+      reachUse: 'plugin',\n\
       reachTip: null, reachTipClose: '', _reachTipT: null, _reachTipWired: false,\n\
       setHit(it){\n\
         if (this.setUse && it.use !== this.setUse) return false;\n\
@@ -52620,22 +52573,66 @@ function registerMapReach() {\n\
       },\n\
 \n\
  \n\
+\n\
  \n\
- \n\
+\n\
       get reachRoutes(){\n\
-        const n = {};\n\
-        for (const it of this.manifest?.items || []) if (it.use) n[it.use] = (n[it.use] || 0) + 1;\n\
-        return Object.entries(n).map(([use, c]) => ({ use, n: c })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
+        const by = {};\n\
+        for (const it of this.manifest?.items || []) if (it.use) (by[it.use] ||= []).push(it);\n\
+        const took = (this.reachRepos || []).filter(r => this.reachTook(r)).length;\n\
+        return Object.entries(by).map(([use, rows]) => ({ use, n: rows.length,\n\
+          label: this.setRouteDefs.find(d => d.key === use)?.label || use,\n\
+          takers: use === 'plugin' ? took : 0,\n\
+          kinds: this.reachKinds(rows).map(g => ({ ...g, text: g.rows.length + ' ' + (g.rows.length === 1 ? g.kind : g.kind === 'directory' ? 'directories' : g.kind + 's') })),\n\
+        })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
+      },\n\
+      reachKinds(rows){\n\
+        const by = {};\n\
+        for (const it of rows) (by[it.kind] ||= { kind: this.kindLabel(it).toLowerCase(), icon: this.kindIcon(it), rows: [] }).rows.push(it);\n\
+        return Object.values(by).sort((a, b) => b.rows.length - a.rows.length);\n\
+      },\n\
+      reachTook(r){ return !r.hub && !!(r.align?.plugins || []).length; },\n\
+      get reachTakes(){\n\
+        const set = (this.reachRepos || []).filter(r => !r.hub);\n\
+        return [\n\
+          { k: 'yes', label: 'Plugin enabled', rows: set.filter(r => this.reachTook(r)) },\n\
+          { k: 'no', label: 'Plugin not enabled', rows: set.filter(r => r.align && !this.reachTook(r)) },\n\
+          { k: 'none', label: 'No record', rows: set.filter(r => !r.align) },\n\
+        ].filter(g => g.rows.length);\n\
+      },\n\
+      setReachLayout(k){\n\
+        this.reachLayout = k;\n\
+        const u = new URL(location.href);\n\
+        u.searchParams.set('reachLayout', k);\n\
+        try { history.replaceState(history.state, '', u); } catch {}\n\
+      },\n\
+\n\
+\n\
+      pickReach(use){\n\
+        this.reachUse = use;\n\
+        this.$nextTick(() => {\n\
+          const d = [...this.$root.querySelectorAll('[data-at=\"diagram-map-reach-routes\"] [data-part=\"detail\"]')].find(e => e.offsetWidth);\n\
+          if (d && d.getBoundingClientRect().top > innerHeight * 0.8) d.scrollIntoView({ behavior: 'smooth', block: 'start' });\n\
+        });\n\
+      },\n\
+      get reachFilesHtml(){\n\
+        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.setRouteDefs.find(d => d.key === this.reachUse);\n\
+        if (!rt) return '';\n\
+        return `<div class=\"flex flex-col gap-4 text-base\"><div class=\"flex items-start gap-3\"><div class=\"grow min-w-0\"><h3 class=\"text-xl font-semibold\">${esc(rt.label)}</h3><p>${esc(def?.gloss || '')}</p></div>`\n\
+          + `<button type=\"button\" class=\"btn btn-sm shrink-0\" data-reach-dist>Open in Distribution</button></div>`\n\
+          + rt.kinds.map(g => `<div class=\"flex flex-col gap-1.5\"><div class=\"flex items-center gap-1.5 font-semibold\"><i class=\"ph text-lg ${g.icon}\" aria-hidden=\"true\"></i>${esc(g.text)}</div>`\n\
+            + `<div class=\"flex flex-wrap gap-1.5\">${g.rows.map(it => `<button type=\"button\" class=\"btn btn-sm btn-soft font-normal text-base h-auto py-0.5\" data-reach-file=\"${esc(it.path)}\">${esc(it.title || it.path)}</button>`).join('')}</div></div>`).join('') + '</div>';\n\
+      },\n\
+      reachFilesTap(e){\n\
+        if (e.target.closest('[data-reach-dist]')) return this.openRoute(this.reachUse);\n\
+        const f = e.target.closest('[data-reach-file]');\n\
+        const it = f && (this.manifest?.items || []).find(x => x.use === this.reachUse && x.path === f.dataset.reachFile);\n\
+        if (it) this.openReachRow(it);\n\
       },\n\
  \n\
       get reachOutposts(){\n\
         return (this.outpostsReg?.outposts || []).map(o => ({\n\
           id: o.id, title: o.title, from: String(o.declared || '').split(':')[0], declared: o.declared }));\n\
-      },\n\
-      reachVisClass(r){\n\
-        return r.vis === 'public' ? 'border-base-content/40'\n\
-          : r.vis === 'private' ? 'border-dashed border-base-content/40'\n\
-          : 'border-dotted border-base-content/25';\n\
       },\n\
       openRoute(use){\n\
         this.setUse = use;\n\
@@ -52702,7 +52699,7 @@ function registerMapReach() {\n\
         this._reachTipWired = true;\n\
         await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
         if (!window.PanelTip || !this.$refs.reachTip) return;\n\
-        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', 'svg path[data-route]', '.sd-overlay'], stale: false });\n\
+        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', '.sd-overlay'], stale: false });\n\
         const gone = () => { if (this.reachTip && !this.reachTip.pinned) this.closeReachTip(); };\n\
         window.addEventListener('scroll', gone, { passive: true });\n\
         window.addEventListener('resize', () => this.reachTip && this.closeReachTip());\n\
@@ -52742,160 +52739,11 @@ function registerMapReach() {\n\
       },\n\
       closeReachTip(){ clearTimeout(this._reachTipT); this.reachTip = null; },\n\
  \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      get reachCompact(){\n\
-        const repos = this.reachRepos;\n\
-        if (!repos) return null;\n\
-        const T = { tile: 36, gap: 8, col: 18, pad: 4, icon: 28, lane: 6, pill: 28, pillW: 126, rail: 10 };\n\
-        const hub = repos.find(r => r.hub), set = repos.filter(r => !r.hub), routes = this.reachRoutes, outs = this.reachOutposts;\n\
-        const step = T.tile + T.gap, top = T.icon + T.pad;\n\
-        const cols = Math.max(1, Math.ceil(set.length / 6)), rows = Math.max(1, Math.ceil(set.length / cols), outs.length, Math.ceil(routes.length * (T.pill + T.gap) / step));\n\
-        const laneH = top + rows * step - T.gap + T.pad;\n\
-        const xRoute = T.tile + T.col, xSet = xRoute + T.pillW + T.col, setW = T.pad * 2 + cols * step - T.gap;\n\
-        const xOut = xSet + setW + T.col, outW = T.pad * 2 + T.tile, w = xOut + outW;\n\
-        const tiles = [], byKey = new Map();\n\
-        const put = (t) => { tiles.push(t); byKey.set(t.kind + ':' + t.key, t); return t; };\n\
-        const pills = routes.map((rt, i) => ({ ...rt, x: xRoute, y: top + i * (T.pill + T.gap), w: T.pillW, h: T.pill }));\n\
-        const mid = pills.length ? (pills[0].y + pills[pills.length - 1].y + T.pill) / 2 : top + T.tile / 2;\n\
-        if (hub) put({ kind: 'repo', key: hub.repo, row: hub, x: 0, y: Math.round(mid - T.tile / 2), size: T.tile, hub: true });\n\
-        set.forEach((r, i) => put({ kind: 'repo', key: r.repo, row: r, col: i % cols, last: i % cols === cols - 1,\n\
-          x: xSet + T.pad + (i % cols) * step, y: top + Math.floor(i / cols) * step, size: T.tile }));\n\
-        outs.forEach((o, i) => put({ kind: 'outpost', key: o.id, row: o, x: xOut + T.pad, y: top + i * step, size: T.tile }));\n\
-        const lanes = [\n\
-          { key: 'set', label: 'Repositories', icon: 'ph-git-branch', n: set.length, x: xSet, y: 0, w: setW, h: laneH },\n\
-          { key: 'outposts', label: 'Outposts', icon: 'ph-flag-pennant', n: outs.length, x: xOut, y: 0, w: outW, h: laneH },\n\
-        ];\n\
-        const edges = [], H = byKey.get('repo:' + hub?.repo), chan = xSet + setW + T.col / 2;\n\
-        for (const p of pills) {\n\
-          const cy = p.y + p.h / 2, sw = +(1 + Math.sqrt(p.n) * 0.3).toFixed(2);\n\
-          if (H) edges.push({ kind: 'route', route: p.use, w: sw, d: `M${H.x + H.size} ${H.y + H.size / 2}C${p.x - 4} ${H.y + H.size / 2} ${H.x + H.size + 4} ${cy} ${p.x} ${cy}` });\n\
-          edges.push({ kind: 'route', route: p.use, w: sw, d: `M${p.x + p.w} ${cy}H${xSet}` });\n\
-        }\n\
-\n\
-\n\
- \n\
-        for (const o of outs) {\n\
-          const to = byKey.get('outpost:' + o.id), from = byKey.get('repo:' + o.from);\n\
-          if (!to || !from) continue;\n\
-          const ty = to.y + to.size / 2, fx = from.x + from.size / 2, fb = from.y + from.size;\n\
-          const d = from.hub ? `M${fx} ${fb}V${laneH + T.rail / 2}H${chan}V${ty}H${to.x}`\n\
-            : from.last && from.y === to.y ? `M${from.x + from.size} ${ty}H${to.x}`\n\
-            : from.last ? `M${from.x + from.size} ${from.y + from.size / 2}H${chan}V${ty}H${to.x}`\n\
-            : `M${fx} ${fb}V${fb + T.gap / 2}H${chan}V${ty}H${to.x}`;\n\
-          edges.push({ kind: 'outpost', from: o.from, to: o.id, w: 1.5, d });\n\
-        }\n\
-        return { w, h: laneH + (outs.some(o => o.from === hub?.repo) ? T.rail : 0), T, tiles, pills, lanes, edges, byKey };\n\
-      },\n\
-      get reachCompactHtml(){\n\
-        const c = this.reachCompact;\n\
-        if (!c) return '';\n\
-        const pick = this.reachPick, is = (kind, key) => !!pick && pick.kind === kind && pick.key === key;\n\
-        const ic = (name, cls) => `<i class=\"ph ${name} ${cls}\" aria-hidden=\"true\"></i>`;\n\
-        const mark = (src, cls) => `<span class=\"inline-block size-5 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat] ${cls}\" style=\"--mark:url(&quot;${esc(src)}&quot;)\" aria-hidden=\"true\"></span>`;\n\
-        const takes = r => !r.hub && !!(r.align?.plugins || []).length;\n\
-        const face = t => {\n\
-          if (t.kind === 'outpost') { const m = this.outpostMark(t.row); return m ? mark(m, 'text-base-content/60') : ic('ph-flag-pennant', 'text-xl text-base-content/60'); }\n\
-          const r = t.row, m = r.hub ? '' : this.repoMark(r.repo), tone = r.hub ? 'text-primary' : r.read ? 'text-base-content/70' : 'text-base-content/30';\n\
-          return (m ? mark(m, tone) : ic(r.icon || 'ph-git-branch', 'text-xl ' + tone))\n\
-            + (takes(r) ? `<span class=\"absolute -top-1.5 -right-1.5 inline-flex rounded-full bg-base-100\" data-part=\"plugin\">${ic('ph-plug', 'text-sm text-primary')}</span>` : '');\n\
-        };\n\
-        const name = t => t.kind === 'outpost' ? t.row.title : t.row.name;\n\
-        const edge = t => t.kind === 'outpost' ? 'border border-dashed border-base-content/25' : 'border-2 ' + this.reachVisClass(t.row);\n\
-        const tile = t => `<button type=\"button\" data-node=\"${esc(t.kind + ':' + t.key)}\" data-part=\"tile\" data-reach-tip aria-pressed=\"${is(t.kind, t.key)}\" aria-label=\"${esc(name(t))}\" data-title-tip=\"${esc(name(t))}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg ${edge(t)} bg-base-100 cursor-pointer transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${t.x}px;top:${t.y}px;width:${t.size}px;height:${t.size}px\">${face(t)}</button>`;\n\
-        const pill = p => `<button type=\"button\" data-route-pick=\"${esc(p.use)}\" data-part=\"route\" data-reach-tip aria-pressed=\"${is('route', p.use)}\"`\n\
-          + ` class=\"absolute inline-flex items-baseline justify-between gap-2 px-2.5 rounded-full border border-base-300 bg-base-100 text-base-content/70 cursor-pointer transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:text-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;line-height:${p.h - 2}px\"><span class=\"font-mono text-sm whitespace-nowrap\">${esc(p.use)}</span><span class=\"text-base font-semibold tabular-nums\">${p.n}</span></button>`;\n\
-        const laneHtml = l => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${l.key}\" style=\"left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px\"></div>`\n\
-          + `<button type=\"button\" data-lane-pick=\"${l.key}\" aria-pressed=\"${is('lane', l.key)}\" data-title-tip=\"${esc(l.label)}\" aria-label=\"${esc(l.label)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${l.x + c.T.pad}px;top:0;width:${c.T.tile}px;height:${c.T.icon}px\">${ic(l.icon, 'text-xl ' + (l.n ? 'text-primary' : 'text-base-content/40'))}</button>`;\n\
-        const hot = e => e.kind === 'route' ? is('route', e.route) : is('outpost', e.to) || is('repo', e.from);\n\
-        const path = e => `<path d=\"${e.d}\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"${e.w}\"`\n\
-          + (e.kind === 'route' ? ` data-route=\"${esc(e.route)}\"` : ` data-from=\"${esc(e.from)}\" data-to=\"${esc(e.to)}\" stroke-dasharray=\"2 4\"`)\n\
-          + ` data-kind=\"${e.kind}\" class=\"${hot(e) ? 'text-primary' : e.kind === 'route' ? 'text-base-content/25' : 'text-base-content/50'}\"/>`;\n\
-        const two = (icon, first, second) => icon + `<span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere]\">${esc(first)}</span>`\n\
-          + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + '</span>';\n\
-        const box = html => `<span class=\"shrink-0 inline-flex items-center h-6\">${html}</span>`;\n\
-        const t = pick && c.byKey.get(pick.kind + ':' + pick.key), rt = pick?.kind === 'route' && c.pills.find(p => p.use === pick.key);\n\
-        const ln = pick?.kind === 'lane' && c.lanes.find(l => l.key === pick.key);\n\
-        const def = rt && this.setRouteDefs.find(d => d.key === rt.use);\n\
-        const short = repo => String(repo || '').split('/')[1] || repo;\n\
-        const repoLine = r => [r.hub ? 'the hub' : '', r.vis, r.read ? '' : 'not read', takes(r) ? 'enables ' + r.align.plugins.join(', ') : ''].filter(Boolean).join(' · ');\n\
-        const caption = rt ? two(box(ic('ph-arrow-right', 'text-xl text-primary')), (def?.label || rt.use) + ' · ' + rt.n, def?.gloss || '')\n\
-          : ln ? two(box(ic(ln.icon, 'text-xl text-primary')), ln.label + ' · ' + ln.n, ln.key === 'set' ? 'A plug marks one that enables a hub plugin.' : 'A line runs from the repository that declares each.')\n\
-          : t && t.kind === 'outpost' ? two(box(face(t)), t.row.title, 'Outpost · declared in ' + short(t.row.from))\n\
-          : t ? two(box(face({ ...t, row: { ...t.row, align: null } })), t.row.name, repoLine(t.row))\n\
-          : ic('ph-hand-tap', 'shrink-0 text-xl text-primary') + '<span>Tap a tile or a route</span>';\n\
-        return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-reach-compact\">`\n\
-          + `<div class=\"relative shrink-0\" style=\"width:${c.w}px;height:${c.h}px\">` + c.lanes.map(laneHtml).join('')\n\
-          + `<svg class=\"absolute inset-0 pointer-events-none\" width=\"${c.w}\" height=\"${c.h}\" viewBox=\"0 0 ${c.w} ${c.h}\" aria-hidden=\"true\">` + c.edges.map(path).join('') + '</svg>'\n\
-          + c.pills.map(pill).join('') + c.tiles.map(tile).join('') + '</div>'\n\
-          + `<div class=\"flex items-start gap-1.5 min-h-12 min-w-0 text-base leading-6\" data-part=\"compact-caption\" aria-live=\"polite\">${caption}</div></div>`;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      reachCompactClick(e){\n\
-        const tile = e.target.closest?.('[data-node]'), route = e.target.closest?.('[data-route-pick]'), lane = e.target.closest?.('[data-lane-pick]');\n\
-        if (!tile && !route && !lane) return;\n\
-        const i = tile ? tile.getAttribute('data-node').indexOf(':') : 0;\n\
-        const next = tile ? { kind: tile.getAttribute('data-node').slice(0, i), key: tile.getAttribute('data-node').slice(i + 1) }\n\
-          : route ? { kind: 'route', key: route.getAttribute('data-route-pick') } : { kind: 'lane', key: lane.getAttribute('data-lane-pick') };\n\
-        const same = this.reachPick && this.reachPick.kind === next.kind && this.reachPick.key === next.key;\n\
-        this.reachPick = same ? null : next;\n\
-        this.closeReachTip();\n\
-        if (same || next.kind === 'lane') return;\n\
-        const root = e.currentTarget;\n\
-        this.$nextTick(() => { const at = root.querySelector('[data-part=\"compact-caption\"]'); if (at) this.toggleReachTip(next.kind, next.key, at, true); });\n\
-      },\n\
-      reachEdgeClick(use){\n\
-        const el = this.$refs.reach?.querySelector('[data-reach-route=\"' + String(use).replace(/[^\\w-]/g, '') + '\"]');\n\
-        if (el) this.toggleReachTip('route', use, el);\n\
-      },\n\
-\n\
- \n\
- \n\
       get reachTipBody(){\n\
         const t = this.reachTip;\n\
         if (!t) return null;\n\
         const items = this.manifest?.items || [];\n\
         const n = (k, x) => x + ' ' + k + (x === 1 ? '' : 's');\n\
-\n\
-        const loc = (v) => { const m = String(v || '').match(/^[\\w.-]+\\/([\\w.-]+):(.+)$/);\n\
-          return m ? { loc: true, text: m[1] + ' · ' + m[2].replace(/\\//g, '/\\u200b') } : { loc: false, text: v || '' }; };\n\
-        if (t.kind === 'route') {\n\
-          const rows = items.filter(it => it.use === t.key);\n\
-          const def = this.setRouteDefs.find(d => d.key === t.key);\n\
-          const groups = Object.values(rows.reduce((a, it) => {\n\
-            const k = this.kindLabel(it);\n\
-            (a[k] ||= { kind: k.toLowerCase(), icon: this.kindIcon(it), rows: [] }).rows.push(it);\n\
-            return a;\n\
-          }, {})).sort((a, b) => b.rows.length - a.rows.length);\n\
-          return { kind: 'route', icon: 'ph-arrow-right', title: def?.label || t.key, badge: t.key, groups,\n\
-                   links: [{ label: 'Open in Distribution', icon: 'ph-package', text: 'Distribution', go: () => this.openRoute(t.key) }] };\n\
-        }\n\
-        if (t.kind === 'outpost') {\n\
-          const o = (this.outpostsReg?.outposts || []).find(x => x.id === t.key) || {};\n\
-          return { kind: 'outpost', icon: 'ph-flag-pennant', title: o.title || t.key, badge: '',\n\
-                   where: o.gloss || '', declared: loc(o.declared), observed: loc(o.observed),\n\
-                   check: loc(o.check).text, cadence: o.cadence || '', record: loc(o.record).text,\n\
-                   links: [{ label: 'Open in Outposts', icon: 'ph-flag-pennant', text: 'Outposts', go: () => this.setTab('outposts') }] };\n\
-        }\n\
         const r = (this.reachRepos || []).find(x => x.repo === t.key) || {};\n\
         const c = r.conf || {}, a = r.align;\n\
         const projects = (c.projects || []).length;\n\
@@ -52940,8 +52788,6 @@ function registerMapReach() {\n\
           if (r) { n.vis = r.private ? 'private' : 'public'; n.pushed = r.pushed_at || ''; }\n\
         }));\n\
       },\n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -52950,61 +52796,23 @@ function registerMapReach() {\n\
         if (!root || this.mapTab !== 'reach' || !root.offsetWidth) return;\n\
         const b = root.getBoundingClientRect();\n\
         const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();\n\
-          return { l: r.left - b.left, r: r.right - b.left, t: r.top - b.top, bt: r.bottom - b.top,\n\
-                   cx: (r.left + r.right) / 2 - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
-        const hub = box(root.querySelector('[data-reach-hub]'));\n\
-        const set = box(root.querySelector('[data-reach-set]'));\n\
-        if (!hub || !set) { this.reachPaths = []; return; }\n\
-        const side = set.l > hub.r + 8;\n\
-        const curve = (x1, y1, x2, y2) => side\n\
-          ? 'M' + x1 + ' ' + y1 + ' C' + (x1 + x2) / 2 + ' ' + y1 + ' ' + (x1 + x2) / 2 + ' ' + y2 + ' ' + x2 + ' ' + y2\n\
-          : 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + y2) / 2 + ' ' + x2 + ' ' + (y1 + y2) / 2 + ' ' + x2 + ' ' + y2;\n\
-        const paths = [];\n\
+          return { l: r.left - b.left, r: r.right - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
+        const hub = box(root.querySelector('[data-reach-hub]')), paths = [];\n\
+        const curve = (a, z) => { const m = (a.r + z.l) / 2; return `M${a.r} ${a.cy}C${m} ${a.cy} ${m} ${z.cy} ${z.l} ${z.cy}`; };\n\
         for (const rt of this.reachRoutes) {\n\
           const lab = box(root.querySelector('[data-reach-route=\"' + rt.use + '\"]'));\n\
-          if (!lab) continue;\n\
+          if (!hub || !lab || lab.l < hub.r) continue;\n\
           const w = 1.5 + Math.sqrt(rt.n) * 0.6;\n\
-          const ty = Math.min(Math.max(lab.cy, set.t + 16), set.bt - 16);\n\
-          paths.push(side\n\
-            ? { key: 'a:' + rt.use, kind: 'route', route: rt.use, w, d: curve(hub.r, hub.cy, lab.l, lab.cy) }\n\
-            : { key: 'a:' + rt.use, kind: 'route', route: rt.use, w, d: curve(hub.cx, hub.bt, lab.cx, lab.t) });\n\
-\n\
- \n\
-\n\
- \n\
-          const takers = side && rt.use === 'plugin'\n\
-            ? (this.reachRepos || []).filter(r => !r.hub && r.align && (r.align.plugins || []).length) : [];\n\
-          const graded = side && rt.use === 'plugin' && (this.reachRepos || []).some(r => !r.hub && r.align);\n\
-          if (graded) {\n\
-            for (const r of takers) {\n\
-              const to = box(root.querySelector('[data-reach-repo=\"' + r.repo + '\"]'));\n\
-              if (to) paths.push({ key: 'b:plugin:' + r.repo, kind: 'route', route: rt.use, w: Math.max(2, w * 0.6),\n\
-                                   d: curve(lab.r, lab.cy, to.l, to.cy) });\n\
-            }\n\
-          } else paths.push(side\n\
-            ? { key: 'b:' + rt.use, kind: 'route', route: rt.use, w, d: curve(lab.r, lab.cy, set.l, ty) }\n\
-            : { key: 'b:' + rt.use, kind: 'route', route: rt.use, w, d: curve(lab.cx, lab.bt, lab.cx, set.t) });\n\
-        }\n\
-        if (side) for (const o of this.reachOutposts) {\n\
-          const from = box(root.querySelector('[data-reach-repo=\"' + o.from + '\"]'))\n\
-                    || (o.from === this.hub() ? hub : null);\n\
-          const to = box(root.querySelector('[data-reach-outpost=\"' + o.id + '\"]'));\n\
-          if (!from || !to) continue;\n\
-\n\
-\n\
-          const low = Math.max(set.bt, to.cy) + 28;\n\
-          paths.push({ key: 'o:' + o.id, kind: 'outpost', w: 1.5, d: o.from === this.hub()\n\
-            ? 'M' + hub.cx + ' ' + hub.bt + ' C' + hub.cx + ' ' + low + ' ' + (to.l - 90) + ' ' + low + ' ' + to.l + ' ' + to.cy\n\
-            : curve(from.r, from.cy, to.l, to.cy) });\n\
+          paths.push({ route: rt.use, w, d: curve(hub, lab) });\n\
+          if (rt.takers) for (const r of this.reachRepos.filter(x => this.reachTook(x))) {\n\
+            const to = box(root.querySelector('[data-reach-repo=\"' + r.repo + '\"]'));\n\
+            if (to) paths.push({ route: rt.use, w: Math.max(2, w * 0.6), d: curve(lab, to) });\n\
+          }\n\
         }\n\
         this.reachPaths = paths;\n\
       },\n\
       get reachSvg(){\n\
-        return this.reachPaths.map(p => '<path d=\"' + p.d + '\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"' + p.w + '\"'\n\
-          + (p.kind === 'route'\n\
-            ? ' data-route=\"' + String(p.route).replace(/[^\\w-]/g, '') + '\" class=\"cursor-pointer [pointer-events:visibleStroke] '\n\
-              + (this.reachHot === p.route ? 'stroke-current text-primary' : 'stroke-current text-base-content/20') + '\"'\n\
-            : ' stroke-dasharray=\"2 5\" class=\"stroke-current text-base-content/25\"') + '></path>').join('');\n\
+        return this.reachPaths.map(p => `<path d=\"${p.d}\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"${p.w}\" class=\"${p.route === this.reachUse ? 'text-primary' : 'text-base-content/25'}\"/>`).join('');\n\
       },\n\
       kindIcon(it){ return (KIND[it.kind] || KIND.doc).icon; },\n\
       kindLabel(it){ return (KIND[it.kind] || KIND.doc).label; },\n\

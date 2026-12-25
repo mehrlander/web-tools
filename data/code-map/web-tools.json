@@ -1989,17 +1989,17 @@
    "path": "lib/alpineComponents/map-reach.js",
    "layer": "component",
    "family": "alpineComponents/map-reach",
-   "lines": 1000,
-   "bytes": 75000,
+   "lines": 840,
+   "bytes": 57000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 65000,
-     "gz": 16000
+     "raw": 50000,
+     "gz": 12000
     },
     "lib": {
-     "raw": 65000,
-     "gz": 16000
+     "raw": 50000,
+     "gz": 12000
     }
    },
    "reads": [
