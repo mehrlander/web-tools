@@ -129249,7 +129249,7 @@
 "distinguishes (docs/loader.md, \"The selection\")."
 ],["docs/loader.md"],[]],
 
-["comment","lib/build.js is a browser script that installs window.buildKit.",[],[]],
+["comment","A build that booted sets window; the next case starts without one.",[],[]],
 
 ["comment",[
 "Emit a bundle holding one cached file and a trivial gh-boot, and import it.",
@@ -129290,15 +129290,13 @@
 ]],
 ["node/test/call-answer.test.mjs",[
 ["header",[
-"kits/call-answer.js — answering a documentation user call, for Dictate and",
-"the Docs tab of the Map view alike.",
+"kits/call-answer.js: answering a held documentation release, for the Docs",
+"view's Held tab and the viewer's Preview alike.",
 "",
 "What can go wrong is an answer line that says something other than what the",
 "owner decided: an edit staged in the wrong place or twice, a patch carrying",
 "an edit that was discarded, a summary that miscounts, or the line written",
-"somewhere user-call.py's `answers` does not look. The page halves (how each",
-"surface arrives at a decision) are covered by node/test/dictate-page.mjs",
-"and node/test/map-view.test.mjs."
+"somewhere doc-release.py's `decisions` does not look."
 ],[],[]],
 
 ["comment",[
@@ -129420,6 +129418,10 @@
 "bare specifier a browser could not resolve."
 ],[],[]],
 
+["comment","Every module a parsed file names, in an import, an export from or an import().",[],[]],
+
+["comment","What the mirror serves for a package holding this one file.",[],[]],
+
 ["comment","a package with no root entry, e.g. legacy-modes",[],[]]
 ]],
 ["node/test/cdn-npm-default.test.mjs",[
@@ -129469,7 +129471,10 @@
 "manifest days old (2026-10-24, the surfacing program's icon)."
 ],[],[]],
 
-["comment","A repo whose `main` and `origin/main` hold different copies of a.txt.",[],[]]
+["comment",[
+"A repo whose `main` and `origin/main` hold different copies of a.txt, and",
+"whose working file is neither."
+],[],[]]
 ]],
 ["node/test/chat-archive.test.mjs",[
 ["header",[
@@ -129986,7 +129991,9 @@
 "real disposable Git repositories rather than by stubbing git/npm. The local",
 "file dependency makes npm prove installation and version metadata without a",
 "registry request."
-],[],[]]
+],[],[]],
+
+["comment","Each hook runs with stand-ins that write down how they were called.",[],[]]
 ]],
 ["node/test/cite-links.test.mjs",[
 ["header",[
@@ -130085,8 +130092,8 @@
 ],[],[]],
 
 ["comment",[
-"Three since 2026-12-02: the branch takeover's and the Activity row's",
-"session marks draw through kits/session-marks.js, whose own test covers it."
+"The branch takeover's and the Activity row's session marks draw through",
+"kits/session-marks.js, whose own test covers it."
 ],[],[]]
 ]],
 ["node/test/claude-md.test.mjs",[
@@ -130151,6 +130158,8 @@
 "falls back through window.copy.legacy like everything else."
 ],[],[]],
 
+["comment","Node's own, which makeWindow() replaces with jsdom's",[],[]],
+
 ["comment",[
 "annotate.js's exception is earned: the card mounts into ARBITRARY",
 "documents, including a page running inside a toss frame, so its fallback",
@@ -130158,15 +130167,11 @@
 "textarea so its own observer ignores it."
 ],[],[]],
 
-["comment","A drop page that loads no library.",[],[]],
-
 ["comment",[
 "Fetched when the kit loads, never inside the click: a write has to run in",
 "the gesture that asked for it, and an await before it can spend the user",
-"activation Safari counts.",
-"session-export.js was here and is not: it stopped copying on 2026-09-06,",
-"so the delegate and the load-time fetch went with the button. A kit that",
-"does not copy is not exempt from this rule, it is outside it."
+"activation Safari counts. The other kits that call io.copy (brief,",
+"fab-peek, fab-take) load it on the way to their first copy."
 ],[],[]],
 
 ["comment",[
@@ -130233,10 +130238,7 @@
 
 ["comment",[
 "repo-sessions-cache.js owned the parser and estate.js the glyph-and-gloss",
-"table, each correct about its own half and neither able to see the other.",
-"estate.js is in this list because it was the OTHER half: it kept its own",
-"SESSION_STATE literal for one commit after this kit landed, which is the",
-"split with an extra step rather than the split ended."
+"table, each correct about its own half and neither able to see the other."
 ],[],[]],
 
 ["comment",[
@@ -130376,11 +130378,11 @@
 "",
 "The kit finds blocks in the browser and python/comment-blocks.py finds them",
 "for data/comments/web-tools.json, so the Comments tab's search and its card",
-"read the same file two ways. The first test holds them to the same blocks,",
-"file by file: the same kinds and words, in the same order."
+"read the same file two ways. One test holds them to the same blocks, file by",
+"file: the same kinds and words, in the same order."
 ],[],[]],
 
-["comment","The payload holds no line numbers, so the kit's own are held to the source.",[],[]],
+["comment","The payload's rows hold no line numbers, so the kit's own are held to the source.",[],[]],
 
 ["comment",[
 "A one-line docstring has under twelve words, which embedded-prose.py",
@@ -130456,9 +130458,12 @@
 "words not to be gated: the in-document sentence was retired for the declaration."
 ],[],[]],
 
+["comment","A SKILL.md is documentation wherever it sits, but for the folders the gate leaves out.",[],[]],
+
 ["comment",[
 "chron/, blog/ and dump/ are exempt by name: a dated entry in a running log",
-"is not a claim anyone approved the language of."
+"is not a claim anyone approved the language of.",
+"A name that is documentation elsewhere, so only the exemption passes it."
 ],[],[]],
 
 ["comment",[
@@ -130492,12 +130497,11 @@
 "strip, so a card is drawn once and a pick redraws it."
 ],[],[]],
 
+["comment","The component keeps what it read at the top of its file, so each case loads it anew.",[],[]],
+
 ["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]],
 
-["comment",[
-"The component on the kit, as its template mounts it. Nothing is read, so",
-"the summaries' cache stays as the card tests below expect it."
-],[],[]]
+["comment","The component on the kit, as its template mounts it. Nothing is read.",[],[]]
 ]],
 ["node/test/compactions-usage-chart.test.mjs",[
 ["header",[
@@ -130535,9 +130539,14 @@
 ]],
 ["node/test/components-index.test.mjs",[
 ["header",[
-"components-index.test.mjs — verifies the unified docs/components.csv index",
-"covers library components (lib/alpineComponents/*.js), inline shell",
+"components-index.test.mjs: the generator of docs/components.csv",
+"(node/build/components-index.mjs) covers library components (lib/alpineComponents/*.js), inline shell",
 "components (app/index.html), and standalone page components (pages/*.html)."
+],["docs/components.csv"],[]],
+
+["comment",[
+"The rows as the generator makes them now; derived-artifacts.test.mjs holds",
+"the committed docs/components.csv to the same."
 ],["docs/components.csv"],[]],
 
 ["comment",[
@@ -130582,7 +130591,7 @@
 "rather than storing \"\", and a field the form does not render survives an edit",
 "to one it does.",
 "",
-"Real Alpine under jsdom (bootstrap.mjs recipe), with GH stubbed."
+"Real Alpine under jsdom, over fake-gh.mjs's GitHub."
 ],[],[]],
 
 ["comment",[
@@ -130591,18 +130600,17 @@
 "renders and must keep. All three shapes are in real manifests."
 ],[],[]],
 
+["comment","a key the form has no control for",[],[]],
+
 ["comment",[
 "The real registry, so the reference the editor shows is the one the gate",
 "holds to the estate's manifests rather than a fixture that can agree with a",
 "broken reader."
 ],[],[]],
 
-["comment",[
-"The shared CSV parser, because the field reference reads a registry with it.",
-"The same kit the component uses at runtime, not a second parse for the test."
-],[],[]],
+["comment","kits/csv.js because the field reference reads a registry with it.",[],[]],
 
-["comment","The address kit, which builds the file's GitHub link (every page boots it first).",[],[]],
+["comment","Each case starts from the manifest as it was read.",[],[]],
 
 ["comment","Siblings keep both their values and their authored shapes.",[],[]],
 

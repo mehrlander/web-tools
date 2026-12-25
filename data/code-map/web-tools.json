@@ -6124,7 +6124,7 @@
    "family": "kits/session-*",
    "lines": 1600,
    "bytes": 93000,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 36000,
