@@ -193,7 +193,8 @@ test('the outline row of that exchange carries one quiet line, and its panel hol
 });
 
 test('summaries GitHub refuses to list are said to be unread, not absent', async (t) => {
-  window.GH = fakeGH({ files: { 'sessions/compactions': 403, 'sessions/usage': 403 } }).GH;
+  window.GH = fakeGH({ answers: { 'git/trees/**': 403 } }).GH;
+  window.TOKEN = 't';
   window.gh = { load: async (kit) => runLib(window, 'lib/' + kit) };
   await startAlpine(window, ['lib/alpineComponents/compactions.js']);
   const { el, data, done } = await mount(window, 'compactions', { props: {} });
