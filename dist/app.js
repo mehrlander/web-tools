@@ -57931,6 +57931,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const strip = el?.parentElement;\n\
         if (!strip) return;\n\
         const a = el.getBoundingClientRect(), b = strip.getBoundingClientRect();\n\
+\n\
+\n\
+        if (!b.width && window.ResizeObserver) return void new ResizeObserver((_, shown) => {\n\
+          if (!strip.clientWidth) return;\n\
+          shown.disconnect();\n\
+          if (el.getAttribute('aria-selected') === 'true') this.revealTab(el);\n\
+        }).observe(strip);\n\
         if (a.left < b.left) strip.scrollLeft += a.left - b.left - 8;\n\
         else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 8;\n\
       },\n\

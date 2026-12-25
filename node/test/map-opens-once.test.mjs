@@ -162,3 +162,21 @@ test('a test file\'s row reads the file from its name, and its count opens one p
     assert.ok([...m.el.querySelectorAll('[data-test-row] .badge')].every((b) => /gate|smoke/.test(b.textContent)));
   } finally { m.done(); }
 });
+
+test('a tab opened by a link is scrolled into view once its strip is shown, however soon it was drawn', async () => {
+  const m = await open('peeves', { host: '', files: FILES });
+  let shown = null, over = 0;
+  const had = window.ResizeObserver;
+  try {
+    const strip = m.el.querySelector('[data-slot="frame:tabs"]'), tab = await until(() => strip.querySelector('[aria-selected="true"]'), 'the open tab');
+    const place = (el, box) => { el.getBoundingClientRect = () => ({ left: 0, right: 0, width: 0, ...box }); };
+    window.ResizeObserver = class { constructor(tell) { this.tell = tell; } observe() { shown = () => this.tell([], this); } disconnect() { over++; } };
+    strip.scrollLeft = 0; place(strip); place(tab);
+    m.frame.revealTab(tab);
+    assert.equal(strip.scrollLeft, 0, 'nothing has a place while the view is hidden');
+    place(strip, { right: 300, width: 300 }); place(tab, { left: 400, right: 480, width: 80 });
+    shown();
+    assert.equal(strip.scrollLeft, 188);
+    assert.equal(over, 1, 'and it is not asked again');
+  } finally { window.ResizeObserver = had; m.done(); }
+});
