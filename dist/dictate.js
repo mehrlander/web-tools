@@ -14081,7 +14081,7 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 // In the table:\n\
 //   needs  the parts whose members this one uses, opened with it\n\
 //   doors  its methods another file calls first: the call opens the part, then runs\n\
-//   taps   doors a pointer opens: an event is handed on as the element it was heard on,\n\
+//   taps   doors a pointer opens: an event is handed on with the element it was heard on,\n\
 //          which it forgets before the part is open, and the last tap alone runs\n\
 //   rests  its methods with nothing to do until then, but to drop a tap that waits\n\
 //   ahead  library files it will ask for itself, started beside its own\n\
@@ -14124,7 +14124,7 @@ window.viewParts = (own, where, table, shared) => {\n\
     let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
     for (const name of taps) own[name] = async function (...args) {\n\
-      const mine = last = {}, given = args.map(a => a?.currentTarget || a)\n\
+      const mine = last = {}, given = args.map(a => a?.currentTarget ? { currentTarget: a.currentTarget, target: a.target, type: a.type } : a)\n\
       if (await own.openPart(key) && last === mine) return this[name](...given)\n\
     }\n\
     for (const name of rests) own[name] = () => { last = null }\n\
