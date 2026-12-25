@@ -8151,7 +8151,7 @@
    "family": "scripts:node",
    "lines": 480,
    "bytes": 28000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:ui-units"
   },
   {
@@ -8619,7 +8619,7 @@
    "family": "scripts:python",
    "lines": 110,
    "bytes": 4000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:sunset"
   },
   {

@@ -124896,7 +124896,7 @@
 
 ["comment",[
 "A guard whose pattern drifted would pass by matching nothing. These are",
-"three of the copies it replaced, verbatim."
+"copies it replaced, verbatim."
 ],[],[]],
 
 ["comment","And the allowed boot readers are still where the allowance says.",[],[]],
@@ -125060,6 +125060,8 @@
 "it puts there rather than defining a second one (node/test/one-escape-helper)."
 ],[],[]],
 
+["comment","A render whose kind names a glyph the annotator has no default for.",[],[]],
+
 ["comment","── The outline: a section is a RUN of siblings ─────────────────────────────",[],[]],
 
 ["comment","An outline around the heading alone would claim the note is about a title.",[],[]],
@@ -125117,12 +125119,6 @@
 "locate() walks up from the tapped node, so the second render was fully",
 "pickable while nothing on screen said it was markdown. The rules were drawn",
 "from declaredIn until 2026-09-06, so they marked one document of two."
-],[],[]],
-
-["comment",[
-"jsdom computes no rects, so the rules themselves are real-browser behavior",
-"(verified headless, like the pick engine above). What is checkable here is",
-"the reading the paint is built on, which is the half that was wrong."
 ],[],[]],
 
 ["comment",[
@@ -126960,6 +126956,8 @@
 "carry: getElementById and an activeElement that focus() moves."
 ],[],[]],
 
+["comment","The id the router looks the finder up by, and quick-find's box carries.",[],[]],
+
 ["comment",[
 "A finder box the router can find, focus, and write into. `rects` stands in",
 "for getClientRects().length, which is how the router asks whether an element",
@@ -127014,8 +127012,11 @@
 ["comment",[
 "The only thing joining these two files. quick-find registers no key of its",
 "own since the router took `/` over, so a rename here fails silently in the",
-"app: the box is simply never found."
+"app: the box is simply never found.",
+"The router's side is the cases above, whose fake document answers this id alone."
 ],[],[]],
+
+["comment","jsdom adds key listeners of its own at the first query",[],[]],
 
 ["comment",[
 "Which boxes wear data-find-input, held BOTH ways: a declared box that lost its",
@@ -145384,26 +145385,7 @@
 "must equal the shell's MAP_ROUTES in both directions."
 ],["docs/map-tabs.csv"],[]],
 
-["comment",[
-"The literals live in a component that needs a browser to evaluate, so read",
-"just their source blocks. Scoping matters now that Purpose, Growth, and Tests",
-"are addressable subviews rather than entries in the top-level strip."
-],[],[]],
-
-["comment",[
-"An icon is a Phosphor class in quotes, or the name of a glyph the app draws",
-"itself (REGISTRY_GLYPH, since Phosphor has no registry), held as a constant."
-],[],[]],
-
-["comment",[
-"The same block read per tab, the way node/ui-units.mjs reads it to label a",
-"unit: each group's key, then its options in strip order."
-],[],[]],
-
-["comment",[
-"Addresses a subview draws inside itself (Automation's trigger views, and",
-"Tables' Registries narrowing), each with the subview that hosts it."
-],[],[]],
+["comment","The strip as the mounted component holds it, copied out of the page's realm.",[],[]],
 
 ["comment",[
 "One lede per address, named by its key: the same string the shell validates",
@@ -145490,10 +145472,7 @@
 "the new Events view; both keep a top-level parent."
 ],[],[]],
 
-["comment",[
-"One x-for per level, not hand-copied buttons: the copies are what let a tab",
-"ship without a sentence, and what let the Injection tab ship without an icon."
-],[],[]],
+["comment","Every element under a node, those still in a template included.",[],[]],
 
 ["comment",[
 "Pill rows stay on one line and scroll sideways. A filter row that wraps",
@@ -145530,10 +145509,7 @@
 "while letting each large inventory use the same `/` interaction."
 ],[],[]],
 
-["comment",[
-"The tag may carry more attributes after x-show (an x-effect that marks a",
-"named item), so the match stops at the attribute."
-],[],[]],
+["comment","Each row says what kind of thing it is and which inventory owns it.",[],[]],
 
 ["comment",[
 "x-show=\"mapTab==='k'\" is how each section decides to render, so the set of",
@@ -145548,6 +145524,8 @@
 "scans the file wholesale; this holds the array specifically, so a bad name",
 "fails beside the tab it belongs to."
 ],[],[]],
+
+["comment","Phosphor has no registry glyph, so the app draws that one as a mask.",[],[]],
 
 ["comment",[
 "Sentence-final punctuation, counted outside the abbreviations and decimals",
@@ -150526,10 +150504,17 @@
 "and each row's `file` is a file on disk."
 ],["docs/manifest-fields.csv","node/README.md","docs/agents.csv"],[]],
 
+["comment","The component waits for a page; the reading of a declaration does not.",[],[]],
+
 ["comment",[
 "Where a repository is checked out: this one for web-tools, the private",
 "checkout node/private-root.mjs finds, else a plain sibling; '' when absent",
 "or behind its origin/main."
+],[],[]],
+
+["comment",[
+"The declarations for a case that checks each one; with none to read, as in",
+"CI, the case skips rather than passing on nothing."
 ],[],[]],
 
 ["comment",[
@@ -150559,11 +150544,6 @@
 ["comment",[
 "The installed font's names, where it is installed; an icon class names",
 "one or draws nothing (python/blank-icons.py, which reads no JSON)."
-],[],[]],
-
-["comment",[
-"The rows a groups panel draws, grouped as Programs.groups groups",
-"them: by `by`, or its part before `split`, where `where` lets a row in."
 ],[],[]],
 
 ["comment",[
@@ -156586,6 +156566,11 @@
 "the slotted nodes throws at startup, which lazy @click-only slots miss.",
 "Not covered here (needs real pixels/gestures): drag physics, CSS visuals."
 ],["docs/environment/testing.md"],[]],
+
+["comment",[
+"jsdom default 768",
+"The state a case starts from, whatever the one before it left."
+],[],[]],
 
 ["comment",[
 "Compared outside assert.equal: on a mismatch it formats both jsdom nodes",
@@ -167694,6 +167679,10 @@
 "derived from the record rather than written beside it."
 ],[],[]],
 
+["comment","One row more than the default cap of 2000.",[],[]],
+
+["comment","Two sheets whose names are not filenames and reduce to the same one.",[],[]],
+
 ["comment","And the address round-trips through the vocabulary that owns it.",[],[]],
 
 ["comment","---- what each kind actually says ---------------------------------------",[],[]],
@@ -168066,8 +168055,7 @@
 "kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom (same",
 "pattern as compression.test.mjs); fixtures are minimal hand-built XML parts",
 "so the pure analyze()/views/sheetRows logic is exercised without a real",
-".xlsx file or JSZip (readZip's lazy JSZip load is exercised on the browser",
-"side only — see kits/demos/xlsx.html)."
+".xlsx file. The readZip cases build their zips with JSZip."
 ],[],[]],
 
 ["comment",[
@@ -168330,6 +168318,8 @@
 "Read off the sheets, not off a layout, so a workbook past the draw cap",
 "still reports every note it carries."
 ],[],[]],
+
+["comment","Calc is first in the workbook and second among the part files.",[],[]],
 
 ["comment",[
 "Modern Excel writes threadedComments/*.xml AND a legacy comments part that",
