@@ -9,7 +9,7 @@
 // The script throws where the page shows no find, no find shows a hit, or the
 // newest find shows no index (F<n>).
 //
-// test:browser: app/index.html --width 1280 --height 800
+// test:browser: needs=web-tools-private app/index.html --width 1280 --height 800
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
