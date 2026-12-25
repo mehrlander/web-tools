@@ -1572,6 +1572,9 @@ return (async () => {\n\
  \n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
+\n\
+\n\
+    const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
     let rate = null;\n\
     let rateAt = 0;\n\
 \n\
@@ -1763,7 +1766,7 @@ return (async () => {\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
         window.__trafficRate = rate;\n\
         window.__trafficRateAt = rateAt;\n\
@@ -1793,7 +1796,7 @@ return (async () => {\n\
       if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
       if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
       if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       totals.ms += row.ms || 0;\n\
       fireTraffic();\n\
     };\n\
@@ -1807,7 +1810,7 @@ return (async () => {\n\
       T.push(row);\n\
       totals.calls++;\n\
       row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       if (row.wire == null && !row.error) totals.unknown++;\n\
       totals.ms += row.ms || 0;\n\
     }\n\
@@ -2184,6 +2187,24 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+window.h = (tag, attrs = {}, ...kids) => {\n\
+  const n = document.createElement(tag)\n\
+  for (const [k, v] of Object.entries(attrs)) {\n\
+    if (v == null || v === false) continue\n\
+    if (k === 'text') n.textContent = v\n\
+    else if (k === 'html') n.innerHTML = v\n\
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v)\n\
+    else n.setAttribute(k, v)\n\
+  }\n\
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
+  return n\n\
+}\n\
+\n\
  \n\
 \n\
  \n\
@@ -2340,9 +2361,6 @@ window.route = (root, type, routes) =>\n\
 \n\
  \n\
  \n\
-\n\
- \n\
- \n\
 const copyLegacy = (text) => {\n\
   const t = document.createElement('textarea')\n\
   t.value = text\n\
@@ -2379,6 +2397,31 @@ window.copy = (v) => {\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) {   }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
   "lib/gh-auth.js": " \n\
@@ -2728,6 +2771,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
  \n\
+  const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
   const QUERIES = {\n\
  \n\
  \n\
@@ -2813,8 +2857,26 @@ window.copy.legacy = copyLegacy\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+ \n\
+ \n\
+    lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Commit {\n\
+        ${SLOTS.map(i => `f${i}: history(first:1, path:$p${i}) { nodes { oid committedDate messageHeadline url author { name user { login } } } }`).join('\\n        ')}\n\
+      } } }\n\
+    }`,\n\
   };\n\
   window.GH.queries = QUERIES;\n\
+\n\
+\n\
+\n\
+ \n\
+  proto.lastCommits = async function(paths, ref) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.lastCommits, { owner, name, at: ref, ...Object.fromEntries(paths.slice(0, SLOTS.length).map((p, i) => ['p' + i, p])) });\n\
+    const at = data?.repository?.object;\n\
+    if (!at) throw new Error('No commit at ' + ref);\n\
+    return new Map(paths.map((p, i) => [p, at['f' + i]?.nodes?.[0]]).filter(([, c]) => c));\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -2881,8 +2943,8 @@ window.copy.legacy = copyLegacy\n\
     });\n\
   };\n\
 \n\
-  proto.branches = async function(per = 100) {\n\
-    return this.req(`branches?per_page=${per}`);\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
 \n\
@@ -3595,7 +3657,9 @@ window.copy.legacy = copyLegacy\n\
       const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
       const at = seg.indexOf('=');\n\
       if (at < 1) return null;\n\
-      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+      let named = seg.slice(at + 1);\n\
+      try { named = decodeURIComponent(named); } catch (e) {   }\n\
+      addr = parse(named);\n\
     }\n\
     if (!addr) return null;\n\
     const q = addr.path.indexOf('?');\n\
@@ -3627,8 +3691,7 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -3834,7 +3897,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -3863,20 +3926,19 @@ window.copy.legacy = copyLegacy\n\
 (() => {\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
+ \n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
  \n\
@@ -4023,6 +4085,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
 \n\
  \n\
 \n\
@@ -4054,7 +4117,7 @@ window.copy.legacy = copyLegacy\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -4265,12 +4328,15 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-  function branch(text) {\n\
+ \n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -4306,11 +4372,10 @@ window.copy.legacy = copyLegacy\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -4336,13 +4401,13 @@ window.copy.legacy = copyLegacy\n\
  \n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
 \n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+\n\
+\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+\n\
+\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
  \n\
  \n\
@@ -4365,7 +4430,7 @@ window.copy.legacy = copyLegacy\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -4448,7 +4513,7 @@ window.copy.legacy = copyLegacy\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": " \n\
@@ -5240,17 +5305,11 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -5289,9 +5348,6 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
 \n\
- \n\
- \n\
-\n\
   function repoOf(url) {\n\
     const s = String(url || '');\n\
     let m = s.match(/api\\.github\\.com\\/repos\\/([^/?#]+)\\/([^/?#]+)/);\n\
@@ -5303,6 +5359,9 @@ window.copy.legacy = copyLegacy\n\
     return null;\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
   function classify(url, entry) {\n\
  \n\
 \n\
@@ -5451,7 +5510,7 @@ window.copy.legacy = copyLegacy\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
       g.ms += num(e.ms);\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (e.status === 304) g.cached++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(c.group, g);\n\
@@ -5471,7 +5530,7 @@ window.copy.legacy = copyLegacy\n\
       const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(key, g);\n\
     }\n\
@@ -5489,7 +5548,7 @@ window.copy.legacy = copyLegacy\n\
       wire: known.reduce((s, e) => s + e.wire, 0),\n\
       unknown: list.length - known.length,\n\
       ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
-      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      errors: list.filter(isFailed).length,\n\
       writes: list.filter(isWrite).length,\n\
       slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
     };\n\
@@ -5556,7 +5615,7 @@ window.copy.legacy = copyLegacy\n\
     g.calls++;\n\
     if (isWrite(e)) g.writes++;\n\
     if (e.hidden) g.hiddenCalls++;\n\
-    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (isFailed(e)) g.errors++;\n\
     if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
   }\n\
 \n\
@@ -5695,16 +5754,10 @@ window.copy.legacy = copyLegacy\n\
     }\n\
     return bins;\n\
   }\n\
-\n\
  \n\
-\n\
   function pruneBins(bins, now, o = {}) {\n\
     const oldest = binKey(now - o.keep, o.step, o.offset);\n\
     for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
-    if (o.callersKeep) {\n\
-      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
-      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
-    }\n\
     return bins;\n\
   }\n\
  \n\
@@ -5715,7 +5768,6 @@ window.copy.legacy = copyLegacy\n\
     { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
     { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
   ];\n\
-  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
 \n\
   function callerRows(bins, now, rangeKey, offset = 0) {\n\
     const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
@@ -5768,13 +5820,15 @@ window.copy.legacy = copyLegacy\n\
       out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
         detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
     }\n\
-    const base = o.baseline || 0;\n\
-    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+\n\
+\n\
+    const base = o.baseline || 0, core = recent.filter(isCoreCall);\n\
+    if (core.length >= TRIPWIRES.burst.n && core.length >= TRIPWIRES.burst.times * base) {\n\
       const tally = {};\n\
-      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      for (const e of core) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
       const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
-      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
-        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: core.length, caller: top[0][0],\n\
+        detail: core.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
           top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
     }\n\
     return out;\n\
@@ -5835,7 +5889,6 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
  \n\
- \n\
   function axisMarks(bars, range, every = 3) {\n\
     const marks = [];\n\
     bars.forEach((b, i) => {\n\
@@ -5843,13 +5896,28 @@ window.copy.legacy = copyLegacy\n\
       const midnight = h === 0 && m === 0;\n\
       if (range.key === 'day') {\n\
         if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
-      } else if (range.key === 'week') {\n\
-        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
-      } else if (midnight && d.getDay() === 1) {\n\
-        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
-      }\n\
+      } else if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
     });\n\
     return marks;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function settled(ledger, at, now, stale = 120000) {\n\
+    const { after = 0, pending = [] } = at || {}, list = ledger || [];\n\
+    const waiting = new Set(pending), rows = [], left = [];\n\
+    let last = after;\n\
+    for (const e of list) {\n\
+      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
+      last = Math.max(last, e.n);\n\
+      if (!e.status && !e.error && now - e.t < stale) left.push(e.n); else rows.push(e);\n\
+    }\n\
+    return { rows, after: last, pending: left, lost: list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0 };\n\
   }\n\
 \n\
 \n\
@@ -5865,8 +5933,8 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
   function isNotFound(e) { return !e.error && e.status === 404; }\n\
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
@@ -6000,9 +6068,9 @@ window.copy.legacy = copyLegacy\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
     summary, storageRows,\n\
-    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, settled, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
-    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
 \n\
@@ -6019,11 +6087,6 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -6200,15 +6263,11 @@ window.copy.legacy = copyLegacy\n\
   "lib/kits/assistant-mark.js": " \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
  \n\
  \n\
-\n\
  \n\
 \n\
 \n\
@@ -6238,67 +6297,6 @@ window.copy.legacy = copyLegacy\n\
     copilot: 'Copilot',\n\
   };\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  function codexBlossomPath({\n\
-    h = 3.146,\n\
-    d = 6.523,\n\
-    R = 5.273,\n\
-    yT = -5.930,\n\
-    scale = 0.87,\n\
-    rotDeg = 0,\n\
-    cx = 12,\n\
-    cy = 12,\n\
-  } = {}) {\n\
-    const rot = ([x, y], deg) => {\n\
-      const rad = (deg * Math.PI) / 180;\n\
-      const c = Math.cos(rad);\n\
-      const s = Math.sin(rad);\n\
-      return [x * c - y * s, x * s + y * c];\n\
-    };\n\
-    const s3 = Math.sqrt(3);\n\
-    const C0 = [-d + R, yT];\n\
-    const C1 = rot(C0, 60);\n\
-    const dx = C1[0] - C0[0];\n\
-    const dy = C1[1] - C0[1];\n\
-    const dist = Math.hypot(dx, dy);\n\
-    const mx = (C0[0] + C1[0]) / 2;\n\
-    const my = (C0[1] + C1[1]) / 2;\n\
-    const hPerp = Math.sqrt(Math.max(0, R * R - (dist / 2) ** 2));\n\
-    const candA = [mx + hPerp * (dy / dist), my - hPerp * (dx / dist)];\n\
-    const candB = [mx - hPerp * (dy / dist), my + hPerp * (dx / dist)];\n\
-    const P0 = Math.hypot(...candA) >= Math.hypot(...candB) ? candA : candB;\n\
-\n\
-    const T0 = [-d, yT];\n\
-    const B0 = [-d, (h - 0.5 * d) / (s3 / 2)];\n\
-    const V0 = [0, (2 * h) / s3];\n\
-\n\
-    let ccw = Math.atan2(P0[1] - C0[1], P0[0] - C0[0]) - Math.atan2(T0[1] - C0[1], T0[0] - C0[0]);\n\
-    while (ccw < 0) ccw += Math.PI * 2;\n\
-    const largeArc = ccw > Math.PI ? 1 : 0;\n\
-\n\
-    const Rs = R * scale;\n\
-    const toAbs = (pt, deg) => {\n\
-      const [rx, ry] = rot(pt, deg);\n\
-      return [cx + rx * scale, cy + ry * scale];\n\
-    };\n\
-    const fmt = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;\n\
-\n\
-    const arms = [];\n\
-    for (let k = 0; k < 6; k++) {\n\
-      const deg = rotDeg + k * 60;\n\
-      const Pk = toAbs(P0, deg);\n\
-      const Tk = toAbs(T0, deg);\n\
-      const Bk = toAbs(B0, deg);\n\
-      const Vk = toAbs(V0, deg);\n\
-      arms.push(`M${fmt(Pk)} A${Rs.toFixed(2)},${Rs.toFixed(2)} 0 ${largeArc},0 ${fmt(Tk)} L${fmt(Bk)} L${fmt(Vk)}`);\n\
-    }\n\
-    return arms.join(' ');\n\
-  }\n\
-\n\
 \n\
  \n\
   const PATH = {\n\
@@ -6307,7 +6305,9 @@ window.copy.legacy = copyLegacy\n\
 \n\
     antigravity: 'M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5',\n\
 \n\
-    codex: codexBlossomPath(),\n\
+    codex: 'M14.58,4.09 A4.59,4.59 0 0,0 6.32,6.84 L6.32,11.88 L12.00,15.16 M20.14,10.28 A4.59,4.59 0 0,0 13.63,4.51 L9.26,7.03 L9.26,13.58 '\n\
+      + 'M17.56,18.19 A4.59,4.59 0 0,0 19.31,9.66 L14.94,7.14 L9.26,10.42 M9.42,19.91 A4.59,4.59 0 0,0 17.68,17.16 L17.68,12.12 L12.00,8.84 '\n\
+      + 'M3.86,13.72 A4.59,4.59 0 0,0 10.37,19.49 L14.74,16.97 L14.74,10.42 M6.44,5.81 A4.59,4.59 0 0,0 4.69,14.34 L9.06,16.86 L14.74,13.58',\n\
 \n\
     grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',\n\
  \n\
@@ -6316,26 +6316,32 @@ window.copy.legacy = copyLegacy\n\
     unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',\n\
   };\n\
 \n\
+ \n\
 \n\
  \n\
  \n\
-\n\
-  const DECLARED = new Map();\n\
+  const DECLARED = new Map(), ANYWHERE = new Map();\n\
   function declare(rows) {\n\
-    DECLARED.clear();\n\
+    DECLARED.clear(); ANYWHERE.clear();\n\
     for (const r of rows || []) {\n\
       const branch = (r.branch || '').trim(), who = (r.assistant || '').trim();\n\
       if (!branch || !who) continue;\n\
       const repo = (r.repo || '').trim();\n\
-      if (repo) DECLARED.set(repo + '@' + branch, who);\n\
+      if (repo) DECLARED.set(repo + '@' + branch, who); else ANYWHERE.set(branch, who);\n\
       if (!DECLARED.has(branch)) DECLARED.set(branch, who);\n\
     }\n\
     return DECLARED.size;\n\
   }\n\
   function declared(name, repo) {\n\
     if (!name) return '';\n\
-    return (repo && DECLARED.get(repo + '@' + name)) || DECLARED.get(name) || '';\n\
+    return (repo ? DECLARED.get(repo + '@' + name) || ANYWHERE.get(name) : DECLARED.get(name)) || '';\n\
   }\n\
+\n\
+ \n\
+\n\
+ \n\
+  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
+  const WHO = { chatgpt: 'codex', antigravity: 'gemini', agent: '' };\n\
 \n\
   const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\
 \n\
@@ -6362,35 +6368,12 @@ window.copy.legacy = copyLegacy\n\
     const name = typeof item === 'string' ? item : (item.name || item.head || '');\n\
     const repo = typeof item === 'object' ? (item.repo || '') : '';\n\
     const session = typeof item === 'object' ? (item.session || '') : '';\n\
-    const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';\n\
-    const trailer = typeof item === 'object' ? (item.trailer || '') : '';\n\
-\n\
  \n\
+\n\
     const row = declared(name, repo);\n\
     if (row) return row;\n\
-\n\
-\n\
- \n\
-\n\
-    if (name.startsWith('gemini/') || name.startsWith('antigravity/')\n\
-        || trailer.includes('Co-Authored-By: Gemini')\n\
-        || trailer.includes('Gemini')) {\n\
-      return 'gemini';\n\
-    }\n\
-    if (name.startsWith('codex/') || name.startsWith('chatgpt/')) {\n\
-      return 'codex';\n\
-    }\n\
-    if (name.startsWith('grok/') || name.endsWith('-grok') || subject.includes('Grok') || trailer.includes('Grok')) {\n\
-      return 'grok';\n\
-    }\n\
-    if (name.startsWith('copilot/')) {\n\
-      return 'copilot';\n\
-    }\n\
-    if (name.startsWith('claude/') || SESSION_RE.test(session) || trailer.includes('Claude-Session')) {\n\
-      return 'claude';\n\
-    }\n\
-    if (contributors(trailer).includes('codex')) return 'codex';\n\
-    return 'unknown';\n\
+    const prefix = (PREFIX_RE.exec(name)?.[0] || '').slice(0, -1).toLowerCase();\n\
+    return (WHO[prefix] ?? prefix) || (SESSION_RE.test(session) ? 'claude' : contributors(item)[0]) || 'unknown';\n\
   }\n\
 \n\
   function svg(assistant, { cls = 'w-4 h-4 shrink-0', color, showHuman = false } = {}) {\n\
@@ -6418,12 +6401,7 @@ window.copy.legacy = copyLegacy\n\
   }\n\
 \n\
  \n\
-\n\
  \n\
- \n\
- \n\
-\n\
-  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
   function shortBranch(name) {\n\
     const s = String(name || '');\n\
     return s.replace(PREFIX_RE, '').replace(/-grok$/i, '') || s;\n\
@@ -6434,7 +6412,6 @@ window.copy.legacy = copyLegacy\n\
     LABEL,\n\
     PATH,\n\
     PREFIX_RE,\n\
-    codexBlossomPath,\n\
     classify,\n\
     contributors,\n\
     shortBranch,\n\
@@ -6581,24 +6558,24 @@ window.copy.legacy = copyLegacy\n\
   }\n\
 \n\
  \n\
+\n\
  \n\
-  const FILES = new Map();\n\
-  function readSvg(ref) {\n\
-    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
-    if (!FILES.has(key)) {\n\
-      FILES.set(key, (async () => {\n\
-        try {\n\
-          if (!window.GH) return null;\n\
+  let missed = 0;\n\
+  async function once(map, key, { repo, ref, path }, make, why) {\n\
+    if (!window.GH) return null;\n\
+    try {\n\
+      return await window.GH.once(map, key, async () => {\n\
 \n\
 \n\
 \n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
-          return drawable((await g.get(ref.path)).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return FILES.get(key);\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        return file && make(file.text);\n\
+      });\n\
+    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
+\n\
+  const FILES = new Map();\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -6620,26 +6597,20 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
  \n\
-  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
 \n\
 \n\
-  async function manifest(repo) {\n\
-    try {\n\
-      return await window.GH.once(CONFIGS, repo, async () => {\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
-        return file && JSON.parse(file.text);\n\
-      });\n\
-    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
-  }\n\
+  const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
   function of(repo) {\n\
-    if (!MANIFESTS.has(repo)) {\n\
-      MANIFESTS.set(repo, (async () => {\n\
-        const cfg = await manifest(repo);\n\
-        const l = await load(spec(cfg, repo));\n\
-        return l.declared || l.svg ? l : null;\n\
-      })());\n\
-    }\n\
-    return MANIFESTS.get(repo);\n\
+    const hit = MARKS.get(repo);\n\
+    if (hit && Date.now() < hit.until) return hit.p;\n\
+    const own = { until: Infinity }, before = missed;\n\
+    MARKS.set(repo, own);\n\
+    return own.p = (async () => {\n\
+      const l = await load(spec(await manifest(repo), repo));\n\
+      if (missed > before) own.until = Date.now() + RETRY_MS;\n\
+      return l.declared || l.svg ? l : null;\n\
+    })();\n\
   }\n\
 \n\
   function html(s, o = {}) {\n\
@@ -6679,7 +6650,6 @@ window.copy.legacy = copyLegacy\n\
 \n\
  \n\
 \n\
- \n\
  \n\
  \n\
 \n\
@@ -6741,7 +6711,7 @@ window.copy.legacy = copyLegacy\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -6773,19 +6743,11 @@ window.copy.legacy = copyLegacy\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\
@@ -6805,23 +6767,17 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -6830,6 +6786,12 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
@@ -6862,10 +6824,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
  \n\
- \n\
 \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -7136,14 +7095,20 @@ window.copy.legacy = copyLegacy\n\
     loadModels(read, { retry = false } = {}) {\n\
       if (built || (failed && !retry)) return Promise.resolve(false);\n\
       if (loading) return loading;\n\
-      read = read || ((p) => window.gh.get(p, { quiet: true }).then(r => r.text));\n\
+      read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
-      return (loading = Promise.resolve().then(() => read(MODELS)).then((text) => {\n\
+      const fetchText = async () => await read(MODELS);\n\
+      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
         built = out; loading = null; emit();\n\
         return true;\n\
-      }).catch(() => { loading = null; failed = true; return false; }));\n\
+      }).catch((e) => {\n\
+        window.__note?.(e, { where: 'view-declarations', why: 'the view models did not load' });\n\
+        loading = null; failed = true;\n\
+        return false;\n\
+      }));\n\
     },\n\
     fetchOf, sourceTest, told,\n\
 \n\
@@ -7160,7 +7125,10 @@ window.copy.legacy = copyLegacy\n\
     async run(r) {\n\
       if (!r) return;\n\
       r.busy = true; emit();\n\
+\n\
+\n\
       try { return await r.run(); }\n\
+      catch (e) { window.__note?.(e, { where: 'view-declarations', why: 'the refresh \"' + (r.label || 'Read again') + '\" failed' }); }\n\
       finally { r.busy = false; r.lastRun = Date.now(); emit(); }\n\
     },\n\
 \n\
@@ -7186,12 +7154,6 @@ window.copy.legacy = copyLegacy\n\
   };\n\
 \n\
   window.ViewDeclarations = api;\n\
-  try {\n\
-    document.addEventListener('web-tools:declare-view', (e) => {\n\
-      const d = e.detail || {};\n\
-      api.declare(d.id, d.entry || {});\n\
-    });\n\
-  } catch {}\n\
  \n\
  \n\
 \n\
@@ -7212,10 +7174,8 @@ window.copy.legacy = copyLegacy\n\
   if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n\
 })();\n\
 ",
-  "lib/kits/dock-split.js": " \n\
+  "lib/kits/dock-split.js": "\n\
  \n\
-\n\
-\n\
  \n\
 return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js'))\n\
   .then(() => {\n\
@@ -7245,30 +7205,16 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 (() => {\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the drag-splitter draws inside whatever host lays out the split, with or without Tailwind, and the host owns only the grid track */\n\
 .drag-splitter{position:relative;touch-action:none;\n\
@@ -7282,16 +7228,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter:hover,.drag-splitter:focus-visible{--drag-splitter-line:var(--color-primary)}\n\
 .drag-splitter:hover::before,.drag-splitter:focus-visible::before{border-color:var(--color-primary)}\n\
 .drag-splitter:focus-visible{outline:none}\n\
-/* The grip. A hairline is not something a finger believes it can take hold of,\n\
-   so the line carries a pill at its middle: small, rounded, and the only part\n\
-   that looks like a physical control. It grows while dragging.\n\
-   base-100 fill so the line does not show through it, and a shadow so it sits ON\n\
-   the rule rather than reading as a thickening OF it. Its border is base-content\n\
-   at 22% rather than the line's own base-300, and that is not a preference: a 1px\n\
-   base-300 capsule on a base-300 rule is invisible, and the handle is the whole\n\
-   reason the rule is allowed to be 1px. The first port of this kit used\n\
-   var(--drag-splitter-line) for the border and lost the grip at rest, which is the one\n\
-   defect a screenshot of a mid-drag state cannot show. */\n\
 .drag-splitter::before{content:\"\";flex:none;border-radius:999px;\n\
   background:var(--color-base-100);\n\
   border:1px solid color-mix(in srgb,var(--color-base-content) 22%,transparent);\n\
@@ -7299,8 +7235,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
   transition:border-color .12s,background-color .12s,width .12s,height .12s}\n\
 .drag-splitter.is-col::before{width:8px;height:40px}\n\
 .drag-splitter.is-row::before{height:8px;width:40px}\n\
-/* The hit area, which is the difference between a control and a target you\n\
-   miss. Bigger than the track in the axis that matters, and invisible. */\n\
 .drag-splitter::after{content:\"\";position:absolute;top:0;left:0;right:0;bottom:0}\n\
 .drag-splitter.is-col::after{left:-15px;right:-15px}\n\
 .drag-splitter.is-row::after{top:-15px;bottom:-15px}\n\
@@ -7308,9 +7242,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter.is-dragging::before{background:var(--color-primary);border-color:var(--color-primary)}\n\
 .drag-splitter.is-col.is-dragging::before{width:8px;height:60px}\n\
 .drag-splitter.is-row.is-dragging::before{height:8px;width:60px}\n\
-/* The readout floats out of the track over the panes, which is why the handle\n\
-   raises its z-index while dragging. A pill with a lifted shadow, matching the\n\
-   grip it belongs to, rather than a plain rounded box. */\n\
 .drag-splitter-readout{position:absolute;pointer-events:none;white-space:nowrap;\n\
   font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;\n\
   padding:2px 7px;border-radius:999px;\n\
@@ -7320,16 +7251,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter.is-dragging .drag-splitter-readout{opacity:1}\n\
 .drag-splitter.is-col .drag-splitter-readout{left:50%;transform:translateX(-50%);top:calc(50% - 96px)}\n\
 .drag-splitter.is-row .drag-splitter-readout{top:50%;transform:translateY(-50%);left:calc(50% - 108px)}\n\
-/* Centred on the line is the default. The after option remains for a caller\n\
-   whose own frame cannot let the readout straddle its edge; swipe-deck no longer\n\
-   needs it because its drag-splitter is a sibling of the clipping overlay. (No backticks\n\
-   in here: this comment lives INSIDE a template literal, and a stray pair ends\n\
-   the string and turns the rest of the stylesheet into JavaScript.) */\n\
-.drag-splitter.is-col .drag-splitter-readout.at-after{left:10px;transform:none}\n\
-.drag-splitter.is-row .drag-splitter-readout.at-after{top:10px;transform:none;left:calc(50% - 108px)}\n\
-/* Document-wide while a drag is live: the pointer routinely leaves the track,\n\
-   and without these it flickers back to a text caret and starts selecting the\n\
-   page it is dragging over. */\n\
 html.drag-splitter-dragging *{user-select:none !important;-webkit-user-select:none !important}\n\
 html.drag-splitter-dragging-col *{cursor:col-resize !important}\n\
 html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
@@ -7344,11 +7265,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     document.head.appendChild(el);\n\
     styled = true;\n\
   }\n\
-\n\
-\n\
-\n\
-\n\
-  const LEGACY = 'dk-split';\n\
 \n\
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));\n\
 \n\
@@ -7376,7 +7292,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const from = o.from === 'start' ? 'start' : 'end';\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
-    handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+    handle.classList.add('drag-splitter', vert ? 'is-col' : 'is-row');\n\
 \n\
 \n\
     const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
@@ -7387,7 +7303,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (o.label && !handle.getAttribute('aria-label')) handle.setAttribute('aria-label', o.label);\n\
 \n\
     const readout = document.createElement('span');\n\
-    readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');\n\
+    readout.className = 'drag-splitter-readout';\n\
     handle.appendChild(readout);\n\
 \n\
  \n\
@@ -7426,7 +7342,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       try { handle.setPointerCapture(ev.pointerId); } catch {}\n\
       ev.preventDefault();\n\
       handle.classList.add('is-dragging');\n\
-      document.documentElement.classList.add('drag-splitter-dragging', 'dk-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
+      document.documentElement.classList.add('drag-splitter-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
       let last = read();\n\
       const move = (e) => {\n\
         const r = o.bounds ? o.bounds() : document.documentElement.getBoundingClientRect();\n\
@@ -7443,7 +7359,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         window.removeEventListener('pointerup', up);\n\
         window.removeEventListener('pointercancel', up);\n\
         handle.classList.remove('is-dragging');\n\
-        document.documentElement.classList.remove('drag-splitter-dragging', 'dk-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
+        document.documentElement.classList.remove('drag-splitter-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
         o.onCommit?.(last);\n\
       };\n\
       window.addEventListener('pointermove', move);\n\
@@ -7451,7 +7367,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       window.addEventListener('pointercancel', up);\n\
     }\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
     function onKeyDown(ev) {\n\
@@ -7489,7 +7405,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
         for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
-        handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
+        handle.classList.remove('drag-splitter', 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\
   }\n\
@@ -10280,7 +10196,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -10375,57 +10291,43 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n\
     || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n\
-/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n\
-   bound title-tip whose expression resolved to '', which keeps the attribute\n\
-   and opens nothing. */\n\
 [data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n\
   outline-offset:2px}\n\
-/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n\
 :is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\
-\n\
-/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n\
-   notes card at 2147482600, and a title-tip under them opened unseen. */\n\
 #wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n\
-  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n\
-     and the box must never sit between the pointer and the control. */\n\
   pointer-events:none;\n\
-  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n\
-     takes the pointer is a panel-tip; see the header. */\n\
   max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n\
   padding:7px 10px;border-radius:7px;\n\
   font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n\
   text-transform:none;letter-spacing:normal;\n\
-  /* pre-line, not normal: a caller that wrote a blank line between two\n\
-     parts of a title-tip (who left a comment, then what the cell stores) meant\n\
-     the break. Runs of spaces still collapse and the text still wraps. */\n\
   white-space:pre-line;\n\
-  /* A hash, a path or a URL has no break point, and the box clips rather than\n\
-     scrolls, so an unbroken run longer than 34ch lost its tail. */\n\
   overflow-wrap:anywhere;\n\
   background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n\
   border:1px solid var(--color-base-300,#d9dee3);\n\
   box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n\
   opacity:0;transition:opacity 90ms ease}\n\
 #wt-title-tip[data-open]{opacity:1}\n\
-/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n\
-   so dismissing never depends on finding a tap-safe spot around it. */\n\
 @media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n\
-/* The plain look: the browser's own tooltip, redrawn so it survives a\n\
-   screenshot and keeps the theme. For a few words. */\n\
 #wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n\
   font-size:11px;line-height:1.35;\n\
   border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n\
-/* The lead line sits on its own row above the title-tip; a title-tip with none is\n\
-   unchanged, since the element is not created at all. */\n\
 #wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n\
-/* A pill lead sits in the line, and the text runs on after it. */\n\
 #wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n\
   padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n\
-/* A repository's mark, in the line before the path it owns. */\n\
 #wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n\
-/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n\
 #wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n\
 #wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n\
   line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n\
@@ -10584,9 +10486,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     px = e.clientX; py = e.clientY;\n\
     if (!FINE()) return;\n\
     const el = trigger(e.target);\n\
-    if (!el || el === current) return;\n\
+    if (!el) return;\n\
     clearTimeout(openT);\n\
-    openT = setTimeout(() => open(el), OPEN_MS);\n\
+    if (el === current) clearTimeout(closeT);\n\
+    else openT = setTimeout(() => open(el), OPEN_MS);\n\
   });\n\
 \n\
   document.addEventListener('pointerout', (e) => {\n\
@@ -10602,12 +10505,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
+  let swallowed = false;\n\
   document.addEventListener('pointerdown', (e) => {\n\
  \n\
  \n\
-    if (panel && current && panel.contains(e.target)) {\n\
-      close(); e.preventDefault(); e.stopPropagation(); return;\n\
-    }\n\
+    swallowed = !!(panel && current && panel.contains(e.target));\n\
+    if (swallowed) { close(); e.preventDefault(); e.stopPropagation(); return; }\n\
     const el = trigger(e.target);\n\
 \n\
  \n\
@@ -10624,9 +10527,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (current) close();\n\
   }, true);\n\
 \n\
-\n\
+ \n\
   document.addEventListener('click', (e) => {\n\
-    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n\
+    if (swallowed || (panel && panel.contains(e.target))) { e.preventDefault(); e.stopPropagation(); }\n\
+    swallowed = false;\n\
   }, true);\n\
 \n\
 \n\
@@ -10646,7 +10550,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (trigger(e.target) === current && current) close();\n\
   });\n\
 \n\
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\
+  document.addEventListener('keydown', (e) => { swallowed = false; if (e.key === 'Escape' && current) close(); });\n\
 \n\
 \n\
  \n\
@@ -10703,38 +10607,35 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
   const checked = new WeakSet();\n\
+  function tabStop(el) {\n\
+    if (!text(el) || el.hasAttribute('tabindex') || /^(?:a|button|input|select|textarea|summary)$/i.test(el.tagName)) return;\n\
+    if (!el.closest(CONTROL)) el.tabIndex = 0;\n\
+  }\n\
   function refresh(root = document) {\n\
     root.querySelectorAll('[data-title-tip]').forEach((el) => {\n\
       if (checked.has(el)) return;\n\
       checked.add(el);\n\
       name(el);\n\
     });\n\
-    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n\
-      const n = el.tagName.toLowerCase();\n\
-      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n\
-          || n === 'textarea' || n === 'summary') return;\n\
-      if (el.closest(CONTROL)) return;\n\
-      el.tabIndex = 0;\n\
-    });\n\
+    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach(tabStop);\n\
   }\n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
   let pending = 0;\n\
   const observer = new MutationObserver((records) => {\n\
+    if (current && !current.isConnected) close();\n\
     for (const r of records) {\n\
       if (r.type === 'attributes') {\n\
-        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n\
+        if (r.oldValue !== r.target.getAttribute('data-title-tip')) { name(r.target); tabStop(r.target); }\n\
       } else if (named.has(r.target)) name(r.target);\n\
     }\n\
     if (pending) return;\n\
@@ -11213,8 +11114,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
  \n\
 (() => {\n\
@@ -11349,19 +11248,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     return rows.filter((r) => hit(r) && fs.every((f) => passes(r, f, picks[f.key])));\n\
   }\n\
 \n\
-  function counts(rows, facets, picks = {}, hit = () => true) {\n\
-    const fs = facets.filter((f) => f.filter), active = facets.filter((f) => f.filter || isFiltered(picks[f.key])), out = {};\n\
-    for (const f of fs) {\n\
-      const by = new Map();\n\
-      for (const r of rows) {\n\
-        if (!hit(r) || !active.every((o) => o === f || passes(r, o, picks[o.key]))) continue;\n\
-        for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
-      }\n\
-      for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n\
-      out[f.key] = [...by];\n\
-    }\n\
-    return out;\n\
-  }\n\
+ \n\
+  const counts = (rows, facets, picks = {}, hit = () => true) =>\n\
+    Object.fromEntries(facets.filter((f) => f.filter).map((f) => [f.key, facetCounts(rows, facets, f.key, picks, hit)]));\n\
 \n\
   const cmp = (f) => (a, b) => {\n\
     if ((a === NONE) !== (b === NONE)) return a === NONE ? 1 : -1;\n\
@@ -11469,7 +11358,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-  const LABEL = 'data-pill-from=\"row\" :data-pill-scope=\"dragScope\"';\n\
   const PILL = 'select-none [-webkit-touch-callout:none]';\n\
 \n\
  \n\
@@ -11485,9 +11373,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',\n\
   ];\n\
 \n\
- \n\
-  const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';\n\
-  const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';\n\
+\n\
+\n\
+  const ON_HINT = 'Tap to ungroup; drag to reorder or remove';\n\
+  const OFF_DRAG = 'drag between the levels to set its level';\n\
 \n\
  \n\
   const FILTERABLE_EXPR = \"(typeof facetFilterable === 'function' && facetFilterable(k))\";\n\
@@ -11563,7 +11452,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
               <span class=\"inline-flex items-stretch overflow-hidden rounded hover:bg-base-200/70\">\n\
                 <button type=\"button\" class=\"flex cursor-pointer items-center gap-1 px-1.5 py-0.5 font-medium text-base-content hover:bg-base-200 ${PILL}\" :data-crumb=\"k\"\n\
                         :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n\
-                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove; right-click to filter\"\n\
+                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove\"\n\
                         :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to change'\"\n\
                         @click=\"open = !open\">\n\
                   <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
@@ -11660,7 +11549,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         + `<input type=\"checkbox\" class=\"checkbox checkbox-xs flex-none\" data-facet-check=\"${idx}\" ${checked ? 'checked' : ''}>`\n\
         + `<span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate${checked ? '' : ' opacity-45 line-through'}\">${body}</span>`\n\
         + `</label>`\n\
-        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex\">Only</button>`\n\
+        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60\">Only</button>`\n\
         + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n\
     }).join('') + `</ul>`;\n\
     const foot = el?.dataset?.facetPeekHint && !filterable\n\
@@ -11797,7 +11686,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     NONE, DEPTH,\n\
     parsePick, formatPick, isFiltered, isValueIncluded, toggleValue, excludeValue, onlyValue, filterSummary, readPick, stampPick,\n\
     passes, filter, counts, facetCounts, values, place, group, toggle, read, stamp, drop, tag, swap,\n\
-    groupRow, crumbs, peekOn, peek, unpeek, HEAD, LABEL, PILL,\n\
+    groupRow, crumbs, peekOn, peek, unpeek, HEAD,\n\
   };\n\
 })();\n\
 ",
@@ -11975,7 +11864,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     try { drop?.(d); } catch (err) { console.error(err); }\n\
   });\n\
   window.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(); });\n\
-  document.addEventListener('keydown', (e) => { quiet = false; if (e.key === 'Escape' && g?.up) end(); });\n\
+  document.addEventListener('keydown', (e) => {\n\
+    if (e.repeat) return;\n\
+    quiet = false;\n\
+\n\
+ \n\
+    if (e.key === 'Escape' && g?.up) { end(); quiet = true; }\n\
+  });\n\
   document.addEventListener('touchmove', (e) => { if (g?.up) e.preventDefault(); }, { passive: false });\n\
 \n\
   document.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('[data-pill-drag]')) e.preventDefault(); });\n\

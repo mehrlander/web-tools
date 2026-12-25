@@ -111,7 +111,7 @@
           shape: 'record', row: "One inquiry record, the one the page's address names, with its questions, positions, sessions and calls.",
           key: 'the record id',
           sources: [
-            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base', note: 'tracker/inquiries/ where the first address is not found' },
+            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base' },
             { source: '{owner}/{repo}:{path}', kind: 'file', role: 'base', note: 'in place of the first, when the address names a file by repository and path' },
             { source: 'mehrlander/web-tools-private:inquiries/{related id}.md', kind: 'file', role: 'joined', on: 'each related record id named in the record', note: 'its title and status' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: "the short id and dates of the record's sessions" },

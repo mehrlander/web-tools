@@ -192,6 +192,15 @@ test('del reads its sha past the HTTP cache', async () => {
   assert.equal(reads[0].opts?.cache, 'no-store');
 });
 
+test('del under a sha the caller read asks for no other', async () => {
+  const { gh, reads } = makeGH(), sent = [];
+  const req = gh.req;
+  gh.req = function (path, opts) { sent.push(JSON.parse(opts?.body || '{}').sha); return req.call(this, path, opts); };
+  await gh.del('surfaces/x.json', 'drop it', { sha: 'the one read' });
+  assert.equal(reads.length, 0);
+  assert.deepEqual(sent, ['the one read']);
+});
+
 // The sha a successful write hands back is the one copy of it that no cache can
 // stale, which is why callers hold their GH rather than minting one per save.
 test('a successful write leaves the new sha on the instance for the next one', async () => {

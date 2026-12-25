@@ -408,13 +408,8 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   assert.deepEqual(reading, ['https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md',
     'https://github.com/' + hub + '/blob/codex/program-preview/programs/surfacing/README.md'], 'another repository at main, the program\'s own at its revision');
   const wrote = [];
-  const clip = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
-  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: t => { wrote.push(t); return Promise.resolve(); } } });
-  try {
-    page.querySelector('[data-program-brief-copy]').click(); await tick(3);
-  } finally {
-    if (clip) Object.defineProperty(window.navigator, 'clipboard', clip); else delete window.navigator.clipboard;
-  }
+  window.copy = { text: async t => !!wrote.push(t) };
+  page.querySelector('[data-program-brief-copy]').click(); await tick(3);
   assert.equal(wrote.length, 1);
   assert.match(wrote[0], /^# Surfacing\n\n## Mission\n\nEvery reply hands the reader what it made\.\n\n## Plots\n\n1\. \*\*Reply\.\*\* /);
   assert.equal(data.copied, 'brief');

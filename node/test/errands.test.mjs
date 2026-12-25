@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadKit } from './bootstrap.mjs';
 
-const { Errands: E } = loadKit('errands');
+const page = loadKit('errands'), { Errands: E } = page;
 
 const RUN = { script: 'me/tools@main:ps/list.ps1', method: 'ise-f5', venue: 'work-machine', outputType: 'json' };
 
@@ -249,6 +249,15 @@ test('fulfill performs each read against the token, and never throws', async () 
   assert.deepEqual([down.ok, down.error], [false, 'unexpected req git/trees/main?recursive=1'], 'a read that fails is an answer');
   const br = await read({ action: 'branches' }, { branches: [{ name: 'main', commit: { sha: 'abc' } }] });
   assert.deepEqual(br.data.branches, [{ name: 'main', sha: 'abc' }]);
+  const names = Array.from({ length: 230 }, (_, i) => ({ name: 'b' + i, commit: { sha: 's' + i } }));
+  // own way: a client that pages, as the stub above does not
+  class Paged { async branches(per, at) { return names.slice((at - 1) * per, at * per); } }
+  const jobs = [];
+  page.__job = (name, o, fn) => { jobs.push(name); return fn(); };
+  const all = await E.fulfill(E.normalize({ id: 'many', note: 'n', repo: 'o/r', action: 'branches' }), { GH: Paged, now: 'T' });
+  delete page.__job;
+  assert.equal(all.data.branches.length, 230, 'every page of a long list');
+  assert.deepEqual(jobs, ['Errand: many']);
   const f = await read({ action: 'fetch', paths: ['a.js', 'missing.js'] }, { files: { 'a.js': { size: 3, text: 'hi\n' } } });
   assert.equal(f.data.files[0].text, 'hi\n');
   assert.equal(f.data.files[1].ok, false, 'one missing file does not sink the rest');

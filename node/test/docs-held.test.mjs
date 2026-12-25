@@ -93,7 +93,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
   c2.new = true;
   const copied = [];
   let allowed = false;
-  window.io = { copy: async (t) => allowed && !!copied.push(t) };
+  window.copy.text = async (t) => allowed && !!copied.push(t);
   try {
     await data.readMatters(); await tick();
     const forms = data.groups.find((g) => g.matter === 'forms-wording-aaaaaa');

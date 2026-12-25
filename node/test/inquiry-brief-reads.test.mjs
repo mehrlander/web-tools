@@ -154,10 +154,10 @@ test('what did not read is said, and the next card asks again', async () => {
 
 test('Copied is said only when the browser copied', async () => {
   const m = await card();
-  window.io = { copy: async () => false };
+  window.copy.text = async () => false;
   await m.data.copy();
   assert.equal(m.data.copied, false);
-  window.io = { copy: async (t) => t === m.data.text };
+  window.copy.text = async (t) => t === m.data.text;
   await m.data.copy();
   assert.equal(m.data.copied, true);
   m.done();

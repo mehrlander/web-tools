@@ -85,13 +85,14 @@ test('a new document carries a copy icon at the end of its head row, which copie
   const icon = btn.querySelector('i');
   assert.ok(icon.classList.contains('ph-copy'));
   const copied = [];
-  window.io = { copy: async (t) => { copied.push(t); return true; } };
+  const { text } = window.copy;
+  window.copy.text = async (t) => { copied.push(t); return true; };
   btn.click();
   await until(() => copied.length);
   assert.deepEqual(copied, [DOC], 'the text as the branch holds it');
   await until(() => icon.classList.contains('ph-check'));
   assert.ok(icon.classList.contains('ph-check'), 'the icon turns to a check once the copy worked');
-  delete window.io;
+  window.copy.text = text;
 });
 
 test('a documentation slide fills the deck: no ground padding and no card border', () => {

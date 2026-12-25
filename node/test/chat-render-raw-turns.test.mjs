@@ -21,7 +21,9 @@ const marked = { lexer: () => [], parser: () => '', parse: () => '' };
 window.marked = marked;
 // The deck and the takeover moved to swipe-deck.js, which chat-render now
 // delegates to; openTranscript throws without it, on purpose.
-runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
+const need = [];
+window.gh = { load: async (p) => { need.push(p); if (window.kits?.[p]) window.kits[p](); else throw new Error('offline'); } };
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
 const cr = window.chatRender;
 
 const PASTE = ['// COA', 'let', ...Array.from({ length: 400 }, (_, i) => `    Step${i} = Table.SelectRows(Source, each [n] = ${i}),`)].join('\n');
@@ -48,14 +50,13 @@ test('markup in a paste is escaped, never mounted', () => {
 
 test('the copy control says whether the copy was made', async () => {
   for (const [made, says] of [[true, 'Copied'], [false, 'Not copied']]) {
-    window.io = { copy: async () => made };
+    window.copy = { text: async () => made };
     const { el } = body({ role: 'user', md: PASTE });
     const copy = [...el.querySelectorAll('button')].find((b) => /Copy/.test(b.textContent));
     copy.click();
     await until(() => !/^\s*Copy\s*$/.test(copy.textContent));
     assert.equal(copy.textContent.trim(), says);
   }
-  delete window.io;
 });
 
 test('an assistant turn still goes through markdown', () => {
@@ -108,6 +109,53 @@ test('expanding puts the paste in its own bounded scroller, so the reply stays r
   assert.equal(expand.textContent.trim(), 'Collapse');
   expand.dispatchEvent(new window.Event('click'));
   assert.equal(el.querySelector('.overflow-y-auto'), null, 'collapse drops the expanded panes again');
+});
+
+// ── a fenced block's views ──────────────────────────────────────────────────
+const card = (spec) => {
+  const el = cr.block(spec);
+  window.document.body.append(el);
+  const button = (label) => [...el.querySelectorAll('button')].find(b => b.textContent.trim() === label);
+  return { el, button };
+};
+
+test('Render loads the sandbox kit it draws with, and a failed load says so and tries again', async () => {
+  const { el, button } = card({ lang: 'html', code: '<b>hi</b>' });
+  const heard = [], add = window.addEventListener;
+  window.addEventListener = (type, ...rest) => { heard.push(type); return add.call(window, type, ...rest); };
+  button('Render').click();
+  await until(() => /Render did not load: offline/.test(el.textContent));
+  assert.equal(el.querySelector('iframe'), null);
+  window.kits = { 'kits/proof.js': () => runLib(window, 'lib/kits/proof.js') };
+  button('Render').click();
+  await until(() => el.querySelector('iframe'));
+  assert.match(el.querySelector('iframe').srcdoc, /<b>hi<\/b>/);
+  assert.doesNotMatch(el.textContent, /did not load/);
+  const other = card({ lang: 'svg', code: '<svg></svg>' });
+  other.button('Render').click();
+  await until(() => other.el.querySelector('iframe'));
+  assert.ok(heard.filter(t => t === 'message').length <= 1, 'one listener sizes every frame');
+  window.addEventListener = add;
+});
+
+test('a JSON table has a column for every key, its name shown as text', async () => {
+  window.kits = {};
+  const made = [], head = window.document.head, append = head.appendChild;
+  window.Tabulator = class { constructor(_target, opts) { made.push(opts); } };
+  head.appendChild = (el) => { el.onload(); return el; };
+  const { button } = card({ lang: 'json', code: '[{"a":1},{"<img src=x>":2}]' });
+  button('Table').click();
+  await until(() => made.length);
+  head.appendChild = append;
+  assert.deepEqual(Array.from(made[0].columns, c => c.title), ['a', '&lt;img src=x&gt;']);
+});
+
+test('an editor that does not load is said on the button', async () => {
+  const { button, el } = card({ lang: 'js', code: 'let a' });
+  button('Edit').click();
+  await until(() => button('No editor'));
+  assert.match(button('No editor').getAttribute('data-title-tip'), /offline/);
+  assert.match(el.querySelector('pre').textContent, /let a/, 'the code still stands');
 });
 
 // ── the fullscreen header owns the chat's identity ──────────────────────────

@@ -479,3 +479,11 @@ test('the read is a job, and every call it makes is in the traffic record as tha
   assert.deepEqual([job.cause, job.state, job.calls], ['tap', 'done', 2]);
   assert.deepEqual(win.__traffic.map((r) => r.job), [job.id, job.id]);
 });
+
+test('a listed file that does not exist is null on a first visit too', async () => {
+  delete git[B];
+  const v = view(await page(), [A, B, 'other/d.json']);
+  git['other/e.json'] = 'e';
+  await v.read();
+  assert.deepEqual(v.on, { [A]: 'a one', [B]: null, 'other/d.json': null });
+});

@@ -481,6 +481,22 @@ test('the kits give each proposition as a matter and holds, beside the closed ol
   assert.deepEqual([keys(ms.find((m) => m.id === '1')), keys(ms.find((m) => m.id === '3')), keys({ id: 'old' })], [['prescriptive-correct', 'descriptive-new'], [], ['descriptive-new']]);
 });
 
+test('one() reads what the store\'s last read does not hold: a record filed since, or left out of it', async () => {
+  load();
+  await P.read({});
+  const nine = JSON.stringify({ ...GOOD, n: 9, title: 'Filed since', needs: [], was: {} });
+  assert.equal((await P.one('9')).props.size, 0, 'not there yet');
+  files.set('propositions/9.json', nine);
+  assert.equal((await P.one('9')).props.get(9)?.title, 'Filed since');
+
+  files.set('propositions/9.json', '{ cut');
+  P.clear();
+  assert.deepEqual(J((await P.read({})).unread.map((u) => u.id)), ['9']);
+  await assert.rejects(async () => P.one('9'), /9 could not be read/, 'left out is not the same as absent');
+  files.set('propositions/9.json', nine);
+  P.clear();
+});
+
 test('before the conversion the kits read the old stores as they did', async () => {
   load(false);
   assert.deepEqual(Array.from(await window.Matters.list({}), (m) => m.id).sort(), ['m-filed-dddddd', 'm-old-cccccc', 'm-one-aaaaaa', 'm-two-bbbbbb']);

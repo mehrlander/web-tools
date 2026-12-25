@@ -52,7 +52,7 @@ const ALLOWED = {
   'pages/toss-render.html': 'its critical render path loads no lib',
   'pages/shortcut-edit.html': 'loads no lib',
   'pages/wsl-sync/pension-map.html': 'loads no lib',
-  'lib/kits/compression.js': 'the GZ64: protocol, a different format for a different reader',
+  'lib/kits/compression.js': 'code it writes into a page that loads no lib',
   'lib/alpineComponents/transform-workbench.js': 'its pasted bundles are standard base64, which its paste detector tests for',
   'lib/alpineComponents/file-review.js': 'inflates a .gz file being reviewed, not a link',
   'pages/chat-results.html': 'sample chat turns that quote the API, not code that runs',

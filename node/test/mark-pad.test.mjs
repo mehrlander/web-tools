@@ -138,3 +138,15 @@ test('a count of a hundred or more stacks n over m inside the bookmark, which ke
   assert.equal(few.$('mark').querySelector('[data-count]').hasAttribute('data-stacked'), false, 'a short count sits on one line');
   assert.equal(few.$('mark').querySelector('[data-count]').textContent, '10/14');
 });
+
+test('a list the page fails to give is said once, and the pad goes', () => {
+  const notes = [], win = { __note: (e, o) => notes.push([e.message, o.why]) };
+  let broken = false;
+  const boom = () => { throw new Error('no doc'); };
+  const { handle } = pad({ items: () => broken ? boom() : marks(2), kinds: () => broken ? boom() : [] }, win);
+  assert.equal(handle.el.hidden, false);
+  broken = true;
+  handle.refresh(); handle.refresh();
+  assert.equal(handle.el.hidden, true);
+  assert.deepEqual(notes, [['no doc', "the page's items() failed, so the pad has none"]]);
+});
