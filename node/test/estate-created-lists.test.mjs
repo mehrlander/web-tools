@@ -461,13 +461,13 @@ for (const [why, change] of [
 });
 
 test('the view names what could not be read, with the reasons in its tip', async () => {
-  const line = () => [...window.document.querySelectorAll('.text-error')].find((el) => /could not be read/.test(el.textContent));
+  const line = () => [...window.document.querySelectorAll('.text-error')].find((el) => /could not be read/i.test(el.textContent));
   await listsAfter(() => { REFUSED['lists/useful-words.json'] = Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); });
-  assert.equal(line().textContent, '1 list could not be read: useful-words.json');
-  assert.equal(line().getAttribute('data-title-tip'), 'useful-words.json: 403: API rate limit exceeded');
+  assert.equal(line().textContent, 'Could not be read: useful-words.json');
+  assert.equal(line().getAttribute('data-title-tip'), 'lists/useful-words.json: GitHub refused the read (403)');
   const five = ['a', 'b', 'c', 'd', 'e'];
   await listsAfter(() => { for (const n of five) FILES['lists/' + n + '.json'] = 'not JSON'; });
-  assert.equal(line().textContent, '5 lists could not be read: a.json, b.json, c.json and 2 more');
+  assert.equal(line().textContent, 'Could not be read: a.json, b.json, c.json and 2 more');
   await listsAfter(() => {});
   assert.equal(line(), undefined, 'a read that works takes the line away');
 });

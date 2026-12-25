@@ -5021,7 +5021,7 @@ function app(){ searchViewRedirect(); return {
     if (!this.hasToken() || !window.UserCalls) { this.waitingCount = 0; return; }
     try {
       const list = await window.UserCalls.list();
-      this.waitingCount = window.UserCalls.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, !!list.unread);
+      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, list.unread);
     }
     catch (e) {
       this.waitingCount = '?';

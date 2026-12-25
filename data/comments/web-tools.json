@@ -10960,7 +10960,13 @@
 "registry is not fetched by kits/content-registry.js because that kit is",
 "pure by contract (the caller knows the repo and ref, so the caller",
 "fetches), which is why the memo lives here beside its one caller.",
-"'repo@ref' -> { at, rows }"
+"'repo@ref'"
+],[],[]],
+
+["comment",[
+"A part of the page it can do without, read once a TTL for each key:",
+"{ value, unread }, a null value where the repository has none or it did",
+"not read, which `unread` then names."
 ],[],[]],
 
 ["comment",[
@@ -10977,7 +10983,7 @@
 "Keyed by ref because a branch may ADD a route or move a route's files, and",
 "the question this page asks is what the branch does, not what main does.",
 "Only the hub declares routes, so every other repo is a null nobody fetches.",
-"ref -> promise of the manifest, or null"
+"ref"
 ],[],[]],
 
 ["comment",[
@@ -10992,7 +10998,7 @@
 "to say and they are read at different depths: what went wrong, what to",
 "do about it, and what actually threw. The last one used to BE the",
 "message, which is how a reader got",
-"\"undefined is not an object (evaluating 'window.BranchBrief.fetchBrief')\"",
+"\"undefined is not an object (evaluating 'window.BranchBrief.readBrief')\"",
 "presented as though GitHub had refused the branch (reported from a",
 "phone, 2026-08-07)."
 ],[],[]],
@@ -11070,6 +11076,8 @@
 ],[],[]],
 
 ["comment","The guide: which PR is on display, and its rendered body.",[],[]],
+
+["comment","the parts of this branch that did not read, [{ id, error }]",[],[]],
 
 ["comment",[
 "The layout, and the one thing it decides: WHERE the scrollbar is.",
@@ -11561,8 +11569,6 @@
 "default would take the reader off the head they just opened."
 ],[],[]],
 
-["comment","never rejects; this only states so",[],[]],
-
 ["comment",[
 "Last, and only once this branch is on screen: the neighbours the",
 "embedder named. Nothing here is awaited or rendered."
@@ -11769,11 +11775,11 @@
 
 ["comment",[
 "The content registry, read at the BRANCH ref so a branch that declares",
-"new rows reviews under them. Absent or unparsable means no",
-"categorization, which is the flat list this pane always had: the",
-"registry owes the repo no inventory, and this pane owes the registry",
-"no error. Landing late is fine: `fileGroups` falls back to the flat",
-"list until it arrives, so the pane regroups rather than appearing.",
+"new rows reviews under them. Absent means no categorization, which is",
+"the flat list this pane always had: the registry owes the repo no",
+"inventory. One that did not read is named in `unread`. Landing late is",
+"fine: `fileGroups` falls back to the flat list until it arrives, so the",
+"pane regroups rather than appearing.",
 "",
 "The reader is lazy-loaded HERE, not owed to the page's own load chain",
 "(the estate's sessionRender idiom). This is load-bearing for previews:",
@@ -11798,16 +11804,6 @@
 "whole critical path of an otherwise free step (measured at 246ms",
 "against 53ms for a fully warmed one, branch-step-cost.mjs)."
 ],[],[]],
-
-["comment",[
-"The PROMISE is stored, for the same reason readBrief stores one: a",
-"warm still in flight has to be JOINED, not raced. Storing the",
-"resolved rows instead left the arriving reader issuing a second",
-"request while the prefetch was mid-air, so the neighbour was warmed",
-"and the step paid for it anyway."
-],[],[]],
-
-["comment","never rejects, so the memo is always an answer",[],[]],
 
 ["comment",[
 "Drop the memo ahead of its expiry. The refresh message is the reader",
@@ -11835,21 +11831,15 @@
 ],[],[]],
 
 ["comment",[
-"Read at the branch ref, memoized per ref, and never rejecting, so the",
-"memo always holds an answer rather than a retry. A repo that declares no",
-"routes is answered without a request at all: routes are one page in one",
-"repo, and asking every other repo for a CSV it cannot have is a 404 per",
-"branch step for a question already settled by the repo's name."
+"Read at the branch ref. A repo that declares no routes is answered",
+"without a request at all: routes are one page in one repo, and asking",
+"every other repo for a CSV it cannot have is a 404 per branch step for",
+"a question already settled by the repo's name."
 ],[],[]],
 
 ["comment",[
-"The vocabulary is glosses only, so a repo mid-rename still gets",
-"its routes; the manifest is the half this row cannot do without."
-],[],[]],
-
-["comment",[
-"Only Map has a tab registry, so only Map's chip can name a tab;",
-"a missing file costs the tab name and nothing else."
+"A branch without the vocabulary or the Map's tab registry still has",
+"its routes: the chips lose a gloss or a tab name."
 ],[],[]],
 
 ["comment",[
@@ -14718,8 +14708,6 @@
 ],[],[]],
 
 ["comment","When the list was last known current, while it may not be.",[],[]],
-
-["comment","What did not read, once an id: a proposition is a matter and its holds.",[],[]],
 
 ["comment",[
 "The edits of a row's document one matter covers: a head line and up to",
@@ -21513,7 +21501,7 @@
 "extracts and set at once, so the rows take their order in one move."
 ],[],[]],
 
-["comment","no companion yet: the index's state stands",[],[]],
+["comment","Without a companion yet, or one that read, the index's state stands.",[],[]],
 
 ["comment",[
 "Which standing session started a session, walking up the `spawned`",
@@ -28804,7 +28792,7 @@
 
 ["comment","When the rows were last known current: mattersAsOf while they may not be.",[],[]],
 
-["comment","The matters and holds that did not read, [{ id, error }] of each.",[],[]],
+["comment","The matters that did not read, and what else of the docket did not.",[],[]],
 
 ["comment","The matter whose reference was just copied (mattersCopy), for its check.",[],[]],
 
@@ -28819,8 +28807,6 @@
 ],[],[]],
 
 ["comment","A count of matters: '3+', or '?' for none, while one did not read.",[],[]],
-
-["comment","What did not read, once an id: a proposition is a matter and its holds.",[],[]],
 
 ["comment",[
 "A group's link mark says what its matters share, not that they land",
@@ -35820,8 +35806,6 @@
 
 ["comment","The last reading of an outpost whose record is a folder of dated files.",[],[]],
 
-["comment","unread: the row says nothing about a date",[],[]],
-
 ["comment","The account's skills, needing attention first, each with its declared note.",[],[]]
 ]],
 ["lib/alpineComponents/map-registries.js",[
@@ -39681,6 +39665,11 @@
 ],[],[]],
 
 ["comment","an old id reads as the proposition's number",[],[]],
+
+["comment",[
+"What of this matter did not read: its category, a matter it needs or one",
+"of its holds."
+],[],[]],
 
 ["comment","Sections 2, 3 and 5 from the matter and its releases.",[],[]],
 
@@ -44812,14 +44801,14 @@
 "For exactly one record: the LIVE session's, which is rewritten and",
 "republished on every Stop. Everything else is frozen and the expiry costs a",
 "conditional request nobody notices. Same minute branch-brief uses.",
-"[repo, path] -> { at, promise }"
+"[repo, path]"
 ],[],[]],
 
 ["comment",[
 "The store's own listing, for resolving a short id to a path. One recursive",
 "tree read names every record, so a deck of twenty sessions addressed by id",
 "pays for it once rather than twenty times. Keyed by repo, same expiry.",
-"repo -> { at, promise }"
+"repo"
 ],[],[]],
 
 ["comment",[
@@ -44838,7 +44827,7 @@
 "the Sessions swiper opened it before the rollup was joined, so the slide",
 "had no summary and the header named the session by its branch, \"HEAD\"",
 "(reported 2026-10-22). Same memo, same expiry, as RECORDS.",
-"[repo, path] -> { at, promise }",
+"[repo, path]",
 "How long a slide's outline waits for that file before it is built without",
 "it. Built once with the summaries, not once bare and again when they land:",
 "a swiper builds three slides at a time, and on a phone the second build of",
@@ -44971,7 +44960,10 @@
 
 ["comment","The copy button's tick, for a moment after a copy lands.",[],[]],
 
-["comment","The Now section's data: fetched by loadWork, standalone only.",[],[]],
+["comment",[
+"The Now section's data: fetched by loadWork, standalone only.",
+"`unread` names what of it GitHub did not give, [{ id, error }]."
+],[],[]],
 
 ["comment",[
 "The Views tab's selection, an index into work.views, which the list",
@@ -45389,8 +45381,6 @@
 
 ["comment","The host's address follows the tab and the turn (onPlace).",[],[]],
 
-["comment","a host that throws is not this view's problem",[],[]],
-
 ["comment",[
 "The instant of the ask that opened card k, the value an address's",
 "`at` carries for it; '' for no card."
@@ -45507,6 +45497,8 @@
 "record) shows the row's own choice until it does. Setting it shows",
 "that tab, which is how `pane=` and the deck's links land."
 ],[],[]],
+
+["comment","asked for again",[],[]],
 
 ["comment",[
 "── The cost, on the Overview ─────────────────────────────────────────",
@@ -45856,8 +45848,6 @@
 "the search is cleared. The compact reader keeps its list of passages."
 ],[],[]],
 
-["comment","a host callback must not prevent reading the source",[],[]],
-
 ["comment",[
 "The magnifier opens the field in place of the title, and turns into",
 "the way to close it, which clears any search it holds; Escape closes",
@@ -46013,6 +46003,8 @@
 "every document rendered blank (owner, 2026-10-22)."
 ],[],[]],
 
+["comment","read again on the next visit",[],[]],
+
 ["comment","A card drawn before its file arrived holds a placeholder; fill it.",[],[]],
 
 ["comment",[
@@ -46046,8 +46038,6 @@
 "and a closed one in its closed/ subfolder, listed here too, since this",
 "page asks for one session's calls alone."
 ],[],[]],
-
-["comment","one unreadable call is not the list failing",[],[]],
 
 ["comment","The Turns list marks each turn's open calls (turnFlair).",[],[]],
 
@@ -46181,7 +46171,7 @@
 "the Views tab's reads."
 ],[],[]],
 
-["comment","a branch that cannot be read leaves its files unchanged here",[],[]],
+["comment","what fileBody says in place of \"unchanged\"",[],[]],
 
 ["comment",[
 "A file as the Files tab draws it: its checkout, its path there, what",
@@ -46457,8 +46447,6 @@
 "not know, warm the neighbours, draw the pane."
 ],[],[]],
 
-["comment","a host that throws on meta is not this view's problem",[],[]],
-
 ["comment",[
 "A turn named by number (turn.html's ✕ and Session link): its",
 "card in the Turns tab, selected and not opened full screen."
@@ -46481,9 +46469,8 @@
 "Read the neighbours the host named, into the module cache, after this",
 "one has settled. Nothing is rendered and nothing is awaited: the point",
 "is only that the next slide's record is already in flight when the",
-"reader swipes. Failures are silent, since a warm that fails costs a",
-"warm and the real open will report it properly. Same contract, and the",
-"same reasoning, as branch-brief's."
+"reader swipes. A failure is only noted, since the real open reads",
+"again and reports it. Same contract as branch-brief's."
 ],[],[]],
 
 ["comment",[
@@ -46585,8 +46572,6 @@
 
 ["comment","What each turn holds, on the index and beside the title.",[],[]],
 
-["comment","host bookkeeping cannot prevent reading",[],[]],
-
 ["comment",[
 "A repository's mark as the app's estate list declares it (its manifest's",
 "icon, mark, tone and weight, read from the config cache), or null where",
@@ -46649,14 +46634,10 @@
 "record's."
 ],[],[]],
 
-["comment","A failed read must not stand as the answer for a minute.",[],[]],
-
 ["comment",[
 "Neighbour warming and branch resolution need only the inline metadata.",
 "Opening the actual record shares one verified full-evidence decode."
 ],[],[]],
-
-["comment","A failed read must not be cached as the answer for a minute.",[],[]],
 
 ["comment",[
 "The record reading, lent to a page that shows part of a session without",
@@ -46665,7 +46646,8 @@
 "`pathOf` takes either form of id resolvePath takes, and a day when known.",
 "A Claude session id (session_01…) to the record's { id, day }, through",
 "the sessions index (state/sessions.json, the RepoSessionsCache's rows,",
-"each with `agent`, the session's claude.ai URL). Read once per page."
+"each with `agent`, the session's claude.ai URL). Read once per page.",
+"Where it does not read, a message between sessions keeps its claude.ai link."
 ],[],[]],
 
 ["comment",[
@@ -46678,8 +46660,6 @@
 "the store listing: one blob read in place of a whole-tree read.",
 "`archive: false` asks about main alone."
 ],[],[]],
-
-["comment","the listing answers",[],[]],
 
 ["comment",[
 "What to show while `read` fetches a path pathOf found in the archive,",
@@ -55422,6 +55402,8 @@
 ],[],[]]
 ]],
 ["lib/alpineComponents/viewer.js",[
+["comment","Whether the text reached the clipboard.",[],[]],
+
 ["comment",[
 "Where Prism's autoloader fetches a language from: JSDELIVR, AND THE SAME",
 "PACKAGE THE CORE CAME FROM. The cdnjs path this used has no version segment,",
@@ -58467,6 +58449,8 @@
 
 ["comment","The mode a freshly shown file opens in. Three forms, see resolveDefaultMode.",[],[]],
 
+["comment","whether the last copy was made, for a moment after it",[],[]],
+
 ["comment",[
 "A VIEWER OWNS ITS TAPS. Inside an immersive deck (the Stage reader,",
 "the file browser's) a tap on the document toggles the deck's header",
@@ -60309,6 +60293,41 @@
 "`run: true` says the caller will run the text rather than show it. Here it",
 "changes nothing; under a pre-build it is what lets the build answer from",
 "its own copy, which carries no comments (lib/build.js, `bare`)."
+],[],[]],
+
+["comment",[
+"FOUND, ABSENT OR UNREAD. A read ends in one of three ways: GitHub gives the",
+"thing, it answers 404 because there is no such thing, or no answer comes,",
+"for a dropped connection, a used-up hourly limit or a refused token. A page",
+"that takes the third for the second tells its reader there is nothing.",
+"",
+"  await GH.found(gh.get(path))        what a read gives, null on a 404. Any",
+"  await GH.found(gh.req(tree), [])    other failure is thrown, for the view",
+"                                      to show where it puts its errors",
+"",
+"For many things, or for a part a view can do without:",
+"",
+"  const { got, unread } = await GH.readEach(ids, (id) => ..., { where: 'kits/x.js', what: 'user call' });",
+"  const left = GH.leftOut(unread, 'call');      // { text, tip }, null for none",
+"  const count = GH.atLeast(got.length, unread); // 3, '3+', or '?' where none did",
+"",
+"`got` is what was found, in the order of `ids`. `unread` is [{ id, error }],",
+"`error` the reason in words, GH.why(e). Each is also noted (gh-boot.js,",
+"__note) as \"The user call x is left out\", unless no `where` is given.",
+"Where the ids are not strings, `id: (x) => x.path` names them. leftOut takes",
+"several `unread` as one list and names each id once.",
+"node/test/dropped-reads.test.mjs refuses a catch that drops a failed read."
+],[],[]],
+
+["comment","A failed read's reason, in words.",[],[]],
+
+["comment",[
+"ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms",
+"or else for the visit; `fresh` reads again. The promise is kept, so a",
+"second caller joins a read still under way. A read that fails is forgotten,",
+"and an answer with something in its `unread` is kept a minute. It is",
+"forgotten inside the read, since a .catch on the promise would end the",
+"async stack that a job's calls are found by (gh-boot.js, the job ledger)."
 ],[],[]],
 
 ["comment",[
@@ -66073,18 +66092,7 @@
 "renders completely; the envelope only ever adds. That is what lets the page",
 "ship before any authoring convention exists for it.",
 "",
-"Reading splits two ways, and both axes are about the surface rather than",
-"about the data.",
-"",
-"  fetch* vs read*   `fetchBrief` always asks GitHub; `readBrief` puts a",
-"                    sixty-second read-through cache in front of it, for a",
-"                    surface that opens the same branch repeatedly inside one",
-"                    pass. The swiper steps back and forth over a list and",
-"                    warms its neighbours, and re-reading a branch the reader",
-"                    crossed ten seconds ago is the cost that makes stepping",
-"                    feel like waiting. See the note above the cache for why a",
-"                    TTL is the only form of it that keeps this page's",
-"                    freshness claim honest.",
+"Reading splits in two, by what each half costs.",
 "",
 "  guide vs compare  the PR list is a few KB and the compare is most of a",
 "                    megabyte on a repo that commits a bundle. `readGuide` and",
@@ -66257,50 +66265,24 @@
 "a failure, so it is reported as `noBase` and not thrown.",
 "",
 "Splitting them is what lets a reader open the guide without paying for the",
-"diff. `fetchBrief` still runs both together, for a caller that wants the",
-"whole thing in one await; the swiper takes them one at a time."
+"diff. `readBrief` runs both together, or the guide alone under `defer`; the",
+"swiper takes them one at a time.",
+"",
+"EACH IS KEPT FOR SIXTY SECONDS under its own key, one reading pass: a step",
+"back to a branch, or on to one read ahead, costs nothing, and the next",
+"visit reads GitHub again. The guide's key has no base, since the pulls call",
+"takes none."
 ],[],[]],
 
 ["comment",[
-"Both at once. They share no input, and the pulls call used to wait on the",
-"compare purely because it was written second. One page load hardly noticed;",
-"the swiper pays it once per step, where a whole round trip on the critical",
-"path is the difference between a step and a wait.",
-"",
-"When a branch has merged or its ref was pruned on GitHub, compare(base, branch)",
-"yields either 0 commits ahead or 404. If the branch has an associated merged",
-"or closed PR with boundary SHAs, we fall back to compare(pull.base.sha, pull.head.sha)",
-"so the historical diff and commit list remain intact."
+"Once a branch has merged, or GitHub has pruned its ref, its own compare",
+"shows no commits or 404s. Where `pull` names the two shas it merged, the",
+"comparison of those stands in for it, `prFallback`, and is kept in its place."
 ],[],[]],
 
 ["comment",[
-"── the read-through cache ────────────────────────────────────────────────",
-"",
-"The page's standing claim is that every fact is read at open time, so",
-"nothing here can be stale. A cache is in tension with that claim and earns",
-"its place only where the alternative is worse: the swiper, which reloads",
-"one branch every time a finger crosses it and re-reads a branch the reader",
-"stepped past ten seconds ago.",
-"",
-"The reconciliation is a TTL, not a session-lifetime store. Inside one",
-"reading pass a step is free and a step back is free; leave the takeover",
-"open while work lands and the next visit reads GitHub again. Sixty seconds",
-"is the span over which a branch page's facts can be treated as one",
-"observation, and it is short enough that no reader can act on a stale one",
-"without first watching it sit.",
-"",
-"The PROMISE is cached, not its value, so a warm still in flight is joined",
-"rather than re-issued: that is the whole mechanism behind prefetching a",
-"neighbour, since the step lands mid-fetch by design. A rejection evicts",
-"itself, because a failed read must not be the answer for a minute.",
-"",
-"The two reads are cached SEPARATELY, under their own keys, because they are",
-"now asked for separately: a reader who opens four guides and one Files pane",
-"should pay for four guides and one compare. `readBrief` composes the two",
-"rather than caching a third thing, so a compare fetched later joins the",
-"guide already held and neither is read twice.",
-"",
-"The guide's key omits the base, since the pulls call does not take one."
+"Both, side by side. The page stands without the pull requests, so where",
+"they do not read they are named in `unread` ([{ id, error }])."
 ],[],[]],
 
 ["comment",[
@@ -67471,6 +67453,8 @@
 "The guard survives for the page that never gets it, and falls back to the",
 "modern API alone, which is honest: no io.js, no legacy path."
 ],[],[]],
+
+["comment","the next caller tries again",[],[]],
 
 ["comment",[
 "`!max-w-none`, AND THE BANG IS LOAD-BEARING. Typography's stylesheet is",
@@ -72306,8 +72290,8 @@
 ["comment","read order: the first holding an id wins",[],[]],
 
 ["comment",[
-"A log with text and no line that parses did not read: taken as no",
-"decision, it would show a decided hold as open."
+"A line that does not parse may be the latest decision: left out, it would",
+"show a decided hold as open."
 ],[],[]],
 
 ["comment",[
@@ -74809,7 +74793,7 @@
 "branch looked at."
 ],[],[]],
 
-["comment","the scan's open PR is still the fallback",[],[]],
+["comment","said where the scan has no open one to show",[],[]],
 
 ["comment",[
 "The guide body, rendered once per PR through the shared kit. The",
@@ -77806,12 +77790,15 @@
 
 ["comment",[
 "An item's whole text: a local text's own, a repo file's as read at",
-"its ref, a binary's none."
+"its ref, a binary's none. A read that fails throws."
 ],[],[]],
+
+["comment","The same for the preview, the reason in the text's place.",[],[]],
 
 ["comment",[
 "The set as one block, in the bench's own format (ensureBundle): each",
-"file under a `// === key ===` header, a binary as a note."
+"file under a `// === key ===` header, a binary as a note. A file that",
+"did not read has the reason under its header, and is named."
 ],[],[]],
 
 ["comment",[
@@ -80171,7 +80158,9 @@
 "marked and DOMPurify, lazily and once per page. The same URLs",
 "source-peek.js, guide-render.js and chat-render.js use, so the three share",
 "one cached pair. DOMPurify is not optional: see render's note."
-],[],[]]
+],[],[]],
+
+["comment","the next guide tries again",[],[]]
 ]],
 ["lib/kits/gz-payload.js",[
 ["header",[
@@ -80526,7 +80515,7 @@
 "record on every app boot (measured 2026-12-12: 109 at boot, and 108 more",
 "when Tasks opened). `fresh` forgets the page's promise; `store` replaces",
 "the sha store (a test passes UserCalls.memStore()).",
-"-> { dir, records: [{ name, text }], unread: [{ name, error }], rev },",
+"-> { dir, records: [{ name, text }], unread: [{ id, error }], rev },",
 "`unread` holding each record that did not read and is left out of",
 "`records`. Two answers with one `rev` are the same. `kept(answer, at)`,",
 "where given, is called first with the records as this device last read",
@@ -80535,7 +80524,7 @@
 
 ["comment","The records a listing names, from the store, and by sha where `text` says how.",[],[]],
 
-["comment","one unreadable record is not the list failing",[],[]],
+["comment","One unreadable record is not the list failing.",[],[]],
 
 ["comment",[
 "A failed read is forgotten inside it, not by a .catch on its promise:",
@@ -81154,12 +81143,11 @@
 "                              ledger). Resolves to { at, changed }, the paths",
 "                              drawn anew, once what is drawn is current.",
 "                              Rejects when any of it is not: `why` is the",
-"                              reason in words, `failed` the paths. The view",
+"                              reason in words (GH.why), `failed` the paths. The view",
 "                              then shows feed.at beside its rows.",
 "  feed.at                     when what is drawn was last known current, 0",
 "                              when nothing is",
 "  KeptFiles.shows(repo, path) whether a view of this page draws that file",
-"  KeptFiles.why(e)            a failed read's reason, in words",
 "  KeptFiles.remember(gh, [[name, value]])   keeps an answer that is no file's",
 "                              text and never changes, such as a merge, with",
 "                              this token's files; it resolves when it is in",
@@ -82749,22 +82737,21 @@
 ],[],[]],
 
 ["comment",[
-"The created lists, title order. A file that fails to read or parse is left",
-"out rather than failing the folder: one hand-edited file with a stray comma",
-"should not take every other list off the screen. The array then carries",
-"`unread`, [{ path, error }], for a view to say so: left out in silence, a",
-"list that could not be read looks like one somebody deleted."
+"The created lists of one repository, title order. A file that fails to read",
+"or parse is left out rather than failing the folder, and the array then",
+"carries `unread`, [{ id, error }], for GH.leftOut to say."
+],[],[]],
+
+["comment",[
+"Those of several, `homes` being [[client, repo]], each list with its `repo`.",
+"A folder that does not read is named in `unread` as \"lists in <repo>\"."
 ],[],[]],
 
 ["comment",[
 "Every list the Lists view draws, for a search over them, each with its",
 "`repo`: the built-in ones, then the created ones of the registry and the",
-"hub in title order. `gh(repo)` makes a client. One that does not read is",
-"left out and named in `unread`, as discover does; a folder that does not",
-"read is there without a `path`."
+"hub. `gh(repo)` makes a client. `unread` is as above."
 ],[],[]],
-
-["comment","What to say of all()'s `unread`: { text, tip }, or null for none.",[],[]],
 
 ["comment","A list's file is named from its title, here and on every rename (move).",[],[]],
 
@@ -84222,7 +84209,7 @@
 "current doc proposals directly in the view, so they are simply",
 "there\"). From lib/kits/user-calls.js: the Text collection's proposals",
 "Dictate would stage on the file as it stands. Read after the registry and never in its",
-"way: no token, or a failed read, is no markers rather than an error."
+"way: no token is no markers, and a failed read is noted and made again on the next call."
 ],[],[]],
 
 ["comment",[
@@ -85126,11 +85113,13 @@
 "The floor panel's Matters tab draws it (alpineComponents/floor-matters.js).",
 "",
 "  MatterDocket.read({ token, fresh, kept }) -> { matters, rows, pairs,",
-"                                             versions }: the",
+"                                             versions, unread }: the",
 "                                             matter store, the placement rows",
 "                                             and the categories read for",
 "                                             records without their own, and",
-"                                             each document's current version",
+"                                             each document's current version.",
+"                                             `unread` names what of them did not",
+"                                             read, for GH.leftOut",
 "  MatterDocket.fields(m, row)             -> the docket's fields for one",
 "                                             matter (THE SEAM, below)",
 "  MatterDocket.held(m, rels)              -> the ids of the matter's held",
@@ -85190,8 +85179,6 @@
 "`kept(docket, at)`, where given, is called first with the same as this",
 "device last read it, at `at` (kits/kept-files.js)."
 ],[],[]],
-
-["comment","The docket reads without the versions; a failed read leaves them out.",[],[]],
 
 ["comment","THE SEAM: a matter/1 record's own field first, the audit row's after.",[],[]],
 
@@ -85279,7 +85266,7 @@
 
 ["comment",[
 "An unreadable classification leaves matters without a category rather",
-"than stopping the view that asked."
+"than stopping the view that asked, which finds it in the Map's `unread`."
 ],[],[]],
 
 ["comment",[
@@ -85294,10 +85281,9 @@
 "lacks by sha, in one read where there are many (gh-fetch.js, folderTexts)."
 ],[],[]],
 
-["comment",[
-"one unreadable matter is not the list failing",
-"its proposition stands in for it"
-],[],[]],
+["comment","A proposition stands in for the matter it was made from.",[],[]],
+
+["comment","One unreadable matter is not the list failing.",[],[]],
 
 ["comment",[
 "One matter without the whole store: the list when it has been read, else",
@@ -105845,7 +105831,9 @@
 "                                               less the ids and notes, plus `reason`",
 "                                               moot: the same for those whose text or file is",
 "                                               gone (reason 'gone' or 'file'), which no one",
-"                                               can act on; an applied one is left out",
+"                                               can act on; an applied one is left out.",
+"                                               A file that did not read is in the",
+"                                               Map's `unread`, [{ id, error }]",
 "  UserCalls.where(call)                     -> owner/repo[@ref]:path of a call",
 "  UserCalls.inquiryRecord(call)             -> { id, questions } the call's",
 "                                               `inquiry_record` names, or null",
@@ -105871,10 +105859,7 @@
 "files that changed.",
 "",
 "  UserCalls.fromTree(entries, { text, store }) -> list's assembly from a tree",
-"  UserCalls.memStore()                          -> an in-memory sha store",
-"  UserCalls.atLeast(n, unread)                  -> a count for a badge when",
-"                                               some of it did not read: '3+',",
-"                                               or '?' where none did"
+"  UserCalls.memStore()                          -> an in-memory sha store"
 ],["docs/direct-to-main.csv"],[]],
 
 ["comment",[
@@ -105884,8 +105869,8 @@
 ],[],[]],
 
 ["comment",[
-"An answers file's lines. One with text and no line that parses did not",
-"read: taken as no answer, it would show an answered call as open."
+"An answers file's lines. One that does not parse may be the latest answer:",
+"left out, it would show an answered call as open."
 ],[],[]],
 
 ["comment",[
@@ -105941,7 +105926,7 @@
 "await is the one reaction and the read's calls keep their job."
 ],[],[]],
 
-["comment","one unreadable call is not the list failing",[],[]],
+["comment","One unreadable call is not the list failing.",[],[]],
 
 ["comment",[
 "The live folder only: the tree of user-calls/ is read without recursion,",
@@ -105974,10 +105959,7 @@
 "fetched on demand only. Null when neither holds it."
 ],[],[]],
 
-["comment",[
-"A file main no longer holds is a reason, not a failure; any other",
-"failed read is said nothing about, since it may be this reader's."
-],[],[]],
+["comment","A file main no longer holds is a reason, not a failure.",[],[]],
 
 ["comment",[
 "A rejection is a down vote in reviews.jsonl (Text Lab's and the",
@@ -112347,6 +112329,44 @@
 ],[],[]],
 
 ["comment","The registered paths .gitattributes holds write-once: the records.",[],[]]
+]],
+["node/build/dropped-reads.mjs",[
+["header",[
+"dropped-reads.mjs: every catch in lib/, app/ and pages/ that drops a failed",
+"read, and the count each file may still hold (docs/dropped-reads.csv).",
+"",
+"  node node/build/dropped-reads.mjs [file...]   each one, with its line",
+"  npm run dropped-reads                         lowers the counts to what is",
+"                                                there now and raises none. The",
+"                                                commit hook runs it",
+"",
+"A READ is a call that asks GitHub: a method of the client (gh.get, gh.req),",
+"a fetch, a function named read, fetch or scan, or a waited-for call that is",
+"handed a client or a token. A library file (gh.load) is not one.",
+"",
+"A CATCH is a try's catch, .catch(fn) or .then(ok, fn). It keeps the failure",
+"when it throws, notes it (window.__note), tests it for a 404, or puts the",
+"error where it can be seen: in an assignment, a returned value or a call's",
+"arguments. `void e`, a bare `e` and console.log(e) put it nowhere."
+],["docs/dropped-reads.csv"],[]],
+
+["comment",[
+"Whether the call's promise is waited for: awaited, chained on, or itself what",
+"a .catch or .then hangs from."
+],[],[]],
+
+["comment","Whether a read's failure can leave `node`: one an inner catch keeps cannot.",[],[]],
+
+["comment","Whether the caught error gets anywhere (A CATCH, above).",[],[]],
+
+["comment","[{ line, text }] of each dropped read in a file's source.",[],[]],
+
+["comment","path -> its dropped reads, for each file that has any.",[],[]],
+
+["comment",[
+"With no table, every count is written as it is: for a change to what the",
+"scan finds."
+],[],[]]
 ]],
 ["node/build/floor-anatomy.mjs",[
 ["header",[
@@ -128582,6 +128602,12 @@
 ["comment","Give a fake GH (a class or a plain object) whichever of them it lacks.",[],[]],
 
 ["comment",[
+"What the page's GH makes of a failed read (gh-api.js, \"Found, absent or",
+"unread\"), given to any GH put on window `w`: a fake says what GitHub answers,",
+"and the real code reads it. A note goes to `w.__note`."
+],[],[]],
+
+["comment",[
 "CDN url → vendored loader. Each must return what the kit's `await import()`",
 "would have resolved to (a module-namespace-like object)."
 ],[],[]],
@@ -129390,6 +129416,8 @@
 
 ["comment","when set, compares wait on it",[],[]],
 
+["comment","the reads GitHub refuses, by path",[],[]],
+
 ["comment",[
 "The SCAN's two reads, base tree and tip tree, which is what turns a file",
 "list into landed / differs / missing. Every branch's one changed file",
@@ -129454,6 +129482,12 @@
 ["comment",[
 "The stub records every contents read; the mounted slides read their files",
 "too, so count the registry path alone."
+],[],[]],
+
+["comment",[
+"What the page can do without is named where it does not read. Left out in",
+"silence, a branch reads as having no pull request, its files as having no",
+"groups, and its changes as reaching no view."
 ],[],[]],
 
 ["comment",[
@@ -135334,6 +135368,17 @@
 
 ["comment","A minimal File stand-in: arrayBuffer() plus the fields the gates read.",[],[]]
 ]],
+["node/test/dropped-reads.test.mjs",[
+["header",[
+"A read that failed is not a read that found nothing. Where a catch drops the",
+"failure, a view draws a refused read as an empty list, a zero or a section",
+"that is not there. node/build/dropped-reads.mjs finds each such catch, and",
+"docs/dropped-reads.csv holds how many a file may still have. The commit hook",
+"lowers a count as its file is converted; nothing raises one."
+],["docs/dropped-reads.csv"],[]],
+
+["comment","The scan itself: what drops a failure, and what keeps it.",[],[]]
+]],
 ["node/test/environment-report.test.mjs",[
 ["header",[
 ".claude/environment-setup.sh and skills/hooks/environment-report.sh: the",
@@ -136886,6 +136931,8 @@
 "The marks are read off which row the deck holds, so the state alone is",
 "enough here; the deck that sets it is the other tests' subject."
 ],[],[]],
+
+["comment","A refused lookup is not a pull request without a guide.",[],[]],
 
 ["comment",[
 "Tailwind 4 gives a plain button the arrow, and a link the hand, so a row",
@@ -139665,6 +139712,8 @@
 "better account of what the branch did."
 ],[],[]],
 
+["comment","A refused lookup is not a branch without a pull request.",[],[]],
+
 ["comment","The ends are ends: stepping past them is a no-op, not a wrap.",[],[]],
 
 ["comment",[
@@ -141118,6 +141167,11 @@
 ["comment",[
 "A repo file's row opens it in the page area above, by its kind",
 "(FLOOR_HOMES), and rings it here; the panel shows no preview of it."
+],[],[]],
+
+["comment",[
+"A file that did not read has no text to copy: the reason is said, not",
+"copied as the file's own words, and the file is asked for again."
 ],[],[]],
 
 ["comment","The bar: the set as one block, in the bench's format, and a link.",[],[]],
@@ -143262,7 +143316,9 @@
 "shared minute memo and with no-store, unless the caller named a cache of",
 "its own; after it, reads share the memo again. The Map's declared re-read",
 "opens one (inquiry refresh-shortcut-k8qopw)."
-],[],[]]
+],[],[]],
+
+["comment","Found, absent or unread: what the shared reads make of each answer.",[],[]]
 ]],
 ["node/test/gh-auth.test.mjs",[
 ["header",[
@@ -147416,6 +147472,8 @@
 "anyway so a later outerHTML round trip cannot revive it."
 ],[],[]],
 
+["comment","The Map's sheet draws through md-doc, and by itself where that did not load.",[],[]],
+
 ["comment",[
 "md-doc sanitizes when the caller passes no sanitize option, which is how",
 "md-surface.js, map.js's sheet, audit-render.html and dictate.html call it."
@@ -147428,8 +147486,6 @@
 ],[],[]],
 
 ["comment","How many such calls each exception may hold, and why it is one.",[],[]],
-
-["comment","The Map's own drawing of a document where kits/md-doc.js did not load.",[],[]],
 
 ["comment",[
 "`md` answers with HTML that the page shows as text, and `mdplain` reads",
@@ -155194,6 +155250,18 @@
 "so `dev` is a branch to look for and miss, not an empty string to ignore.",
 "The error naming it is the proof the name survived the reduction."
 ],[],[]]
+]],
+["node/test/session-brief-unread.test.mjs",[
+["header",[
+"The session page when one of its reads fails. The real component and its kits",
+"(branch-brief.js, user-calls.js) read a fake GitHub that refuses one address",
+"at a time. Each part a refused read would have filled is named: left out in",
+"silence, a session shows no branch, no call or no answer where it has one."
+],[],[]],
+
+["comment","What GitHub answers from here on: everything, or all but one address.",[],[]],
+
+["comment","The page over that GitHub, opened new as on a reload, and what it shows.",[],[]]
 ]],
 ["node/test/session-brief.test.mjs",[
 ["header",[
@@ -165938,6 +166006,13 @@
 
 ["comment","A caller's own parent link.",[],[]]
 ]],
+["node/test/turn-view.test.mjs",[
+["header",[
+"lib/kits/turn-view.js, the note bar under a file a turn changed: what it says",
+"once Send has ended. A note that GitHub refused stays a draft, and a reader",
+"told nothing takes it for sent."
+],[],[]]
+]],
 ["node/test/turn-views.test.mjs",[
 ["header",[
 "A turn's window and the files it changed, read from a record alone",
@@ -166762,7 +166837,9 @@
 ["comment",[
 "The store's directory as one git tree, and its blobs by sha, as list() reads them.",
 "Not recursive, as GitHub's is not: a subfolder is one `tree` entry."
-],[],[]]
+],[],[]],
+
+["comment","a number is a read that fails",[],[]]
 ]],
 ["node/test/userscript-stubs.test.mjs",[
 ["header",[
@@ -172362,7 +172439,7 @@
 "DOM, and run this page's `init()`. Any kit the page loads for itself is",
 "therefore undefined at component-init time, and which one you notice depends",
 "only on how far init gets before it touches one: `reviewTarget.parse` in",
-"resolve(), or `BranchBrief.fetchBrief` one await later. Both were live, and",
+"resolve(), or `BranchBrief.readBrief` one await later. Both were live, and",
 "the second was reported from a real browser on 2026-08-07.",
 "",
 "The build already solved this once, for itself: url-params.js and",

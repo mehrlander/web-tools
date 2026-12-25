@@ -732,6 +732,87 @@ class GH {
 
  
 
+
+
+
+
+
+ 
+ 
+
+
+ 
+
+ 
+
+ 
+  static async found(read, none = null) {
+    try { return await read; }
+    catch (e) { if (e?.status === 404) return none; throw e; }
+  }
+ 
+  static why(e) {
+    const s = e?.status;
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
+    if (s === 0) return 'GitHub did not answer';
+    if (s === 401) return 'GitHub refused the token (401)';
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
+    if (/secondary rate limit/i.test(e?.detail || e?.message || '')) return 'too many requests at once, so GitHub refused this one (' + s + '); it takes them again within minutes';
+    if (s === 403) return 'GitHub refused the read (403)';
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';
+    return String(e?.message || e);
+  }
+  static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
+    const unread = [];
+    const all = await Promise.all(ids.map(async (x, i) => {
+      try { return await read(x); }
+      catch (e) {
+        unread[i] = { id: id(x), error: GH.why(e) };
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        return null;
+      }
+    }));
+    return { got: all.filter((x) => x != null), unread: unread.filter(Boolean) };
+  }
+  static leftOut(unread, noun = '') {
+    const why = new Map((unread || []).map((u) => [u.id, u.error])), n = why.size;
+    return !n ? null : {
+      text: (noun ? n + ' ' + noun + (n === 1 ? '' : 's') + ' could not be read: ' : 'Could not be read: ')
+        + [...why.keys()].slice(0, 3).map((id) => id.split('/').pop()).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''),
+      tip: [...why].map(([id, error]) => id + ': ' + error).join('\n'),
+    };
+  }
+  static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
+
+
+ 
+
+
+
+
+  static once(map, key, read, { ttl = Infinity, fresh = false } = {}) {
+    const hit = map.get(key), now = Date.now();
+    if (hit && !fresh && now < hit.until) return hit.p;
+    const own = { until: now + ttl };
+    map.set(key, own);
+    return own.p = (async () => {
+      try {
+        const got = await read();
+        if (got?.unread?.length) own.until = Math.min(own.until, now + GH.MEMO_MS);
+        return got;
+      } catch (e) { if (map.get(key) === own) map.delete(key); throw e; }
+    })();
+  }
+
+
+
+
+ 
+
+ 
+
  
   async recentFiles(n = 8) {
  

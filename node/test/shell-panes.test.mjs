@@ -174,6 +174,7 @@ test('arriving at Sessions checks both caches it renders', () => {
 test('the badge of open calls is not zero when they did not read', async () => {
   const { shell, win } = makeShell();
   shell.hasToken = () => true;
+  win.GH = {};
   const open = [{ id: 'a', open: true }, { id: 'b', open: false }];
   const kit = { window: { GH: { FRESH: {} } } };
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))(kit.window);

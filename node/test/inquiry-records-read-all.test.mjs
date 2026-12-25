@@ -5,9 +5,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runLib } from './bootstrap.mjs';
+import { runLib, withReads } from './bootstrap.mjs';
 
-const window = { GH: { FRESH: { cache: 'no-store' } } };
+const window = withReads({ GH: { FRESH: { cache: 'no-store' } } });
 globalThis.window = window;
 runLib(window, 'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js');
 const R = window.InquiryRecords, U = window.UserCalls;

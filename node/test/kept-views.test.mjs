@@ -121,7 +121,7 @@ test('Inquiries keeps the row of a record that has not moved, and reads one that
   const [a, b] = Alpine.raw(v.rows);
   v.take(of(texts, 'r1'));
   assert.equal(drawn, 1, 'the same records are not drawn again');
-  v.take({ ...of({ ...texts, 'b-bbbbbb': record('b-bbbbbb', 'More.\n') }, 'r2'), unread: [{ name: 'c-cccccc.md', error: '500' }] });
+  v.take({ ...of({ ...texts, 'b-bbbbbb': record('b-bbbbbb', 'More.\n') }, 'r2'), unread: [{ id: 'c-cccccc.md', error: '500' }] });
   assert.deepEqual([Alpine.raw(v.rows)[0] === a, Alpine.raw(v.rows)[1] === b, drawn], [true, false, 2]);
   assert.match(Alpine.$data(card.children[1]).got, /More\./);
   assert.equal(v.err, '1 record could not be read: c-cccccc.md');

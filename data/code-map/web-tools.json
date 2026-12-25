@@ -3201,7 +3201,7 @@
    "family": "shared:app",
    "lines": 250,
    "bytes": 10000,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 7900,
@@ -3256,17 +3256,17 @@
    "path": "lib/kits/branch-brief.js",
    "layer": "kit",
    "family": "kits/branch-*",
-   "lines": 470,
-   "bytes": 24000,
+   "lines": 340,
+   "bytes": 19000,
    "tests": 14,
    "bundle": {
     "app": {
-     "raw": 12000,
-     "gz": 3000
+     "raw": 8500,
+     "gz": 2600
     },
     "lib": {
-     "raw": 12000,
-     "gz": 3000
+     "raw": 8500,
+     "gz": 2600
     }
    }
   },
@@ -4904,7 +4904,7 @@
    "family": "shared:both",
    "lines": 650,
    "bytes": 34000,
-   "tests": 11,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5152,7 +5152,7 @@
    "family": "alpineComponents/floor-matters",
    "lines": 210,
    "bytes": 12000,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 8300,
@@ -6645,7 +6645,7 @@
    "family": "kits/turn-*",
    "lines": 440,
    "bytes": 26000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -7400,6 +7400,15 @@
    "bytes": 4500,
    "tests": 1,
    "invocation": "npm:docs-readme"
+  },
+  {
+   "path": "node/build/dropped-reads.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 140,
+   "bytes": 8000,
+   "tests": 1,
+   "invocation": "npm:dropped-reads"
   },
   {
    "path": "node/build/floor-anatomy.mjs",
@@ -10915,6 +10924,7 @@
     "node/build/doc-versions.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
+    "node/build/dropped-reads.mjs",
     "node/build/floor-anatomy.mjs",
     "node/build/graph.mjs",
     "node/build/graphql-schema.mjs",
@@ -16800,6 +16810,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/dropped-reads.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/floor-anatomy.mjs",
    "kind": "calls"
   },
@@ -16971,6 +16986,11 @@
   {
    "from": "node/build/docs-readme.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/dropped-reads.mjs",
+   "to": "node/build/bundle-text.mjs",
    "kind": "calls"
   },
   {

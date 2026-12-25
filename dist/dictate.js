@@ -728,6 +728,87 @@ class GH {
     };
   }
 
+  // FOUND, ABSENT OR UNREAD. A read ends in one of three ways: GitHub gives the
+  // thing, it answers 404 because there is no such thing, or no answer comes,
+  // for a dropped connection, a used-up hourly limit or a refused token. A page
+  // that takes the third for the second tells its reader there is nothing.
+  //
+  //   await GH.found(gh.get(path))        what a read gives, null on a 404. Any
+  //   await GH.found(gh.req(tree), [])    other failure is thrown, for the view
+  //                                       to show where it puts its errors
+  //
+  // For many things, or for a part a view can do without:
+  //
+  //   const { got, unread } = await GH.readEach(ids, (id) => ..., { where: 'kits/x.js', what: 'user call' });
+  //   const left = GH.leftOut(unread, 'call');      // { text, tip }, null for none
+  //   const count = GH.atLeast(got.length, unread); // 3, '3+', or '?' where none did
+  //
+  // `got` is what was found, in the order of `ids`. `unread` is [{ id, error }],
+  // `error` the reason in words, GH.why(e). Each is also noted (gh-boot.js,
+  // __note) as "The user call x is left out", unless no `where` is given.
+  // Where the ids are not strings, `id: (x) => x.path` names them. leftOut takes
+  // several `unread` as one list and names each id once.
+  // node/test/dropped-reads.test.mjs refuses a catch that drops a failed read.
+  static async found(read, none = null) {
+    try { return await read; }
+    catch (e) { if (e?.status === 404) return none; throw e; }
+  }
+  // A failed read's reason, in words.
+  static why(e) {
+    const s = e?.status;
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
+    if (s === 0) return 'GitHub did not answer';
+    if (s === 401) return 'GitHub refused the token (401)';
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
+    if (/secondary rate limit/i.test(e?.detail || e?.message || '')) return 'too many requests at once, so GitHub refused this one (' + s + '); it takes them again within minutes';
+    if (s === 403) return 'GitHub refused the read (403)';
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';
+    return String(e?.message || e);
+  }
+  static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
+    const unread = [];
+    const all = await Promise.all(ids.map(async (x, i) => {
+      try { return await read(x); }
+      catch (e) {
+        unread[i] = { id: id(x), error: GH.why(e) };
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        return null;
+      }
+    }));
+    return { got: all.filter((x) => x != null), unread: unread.filter(Boolean) };
+  }
+  static leftOut(unread, noun = '') {
+    const why = new Map((unread || []).map((u) => [u.id, u.error])), n = why.size;
+    return !n ? null : {
+      text: (noun ? n + ' ' + noun + (n === 1 ? '' : 's') + ' could not be read: ' : 'Could not be read: ')
+        + [...why.keys()].slice(0, 3).map((id) => id.split('/').pop()).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''),
+      tip: [...why].map(([id, error]) => id + ': ' + error).join('\n'),
+    };
+  }
+  static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
+
+  // ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms
+  // or else for the visit; `fresh` reads again. The promise is kept, so a
+  // second caller joins a read still under way. A read that fails is forgotten,
+  // and an answer with something in its `unread` is kept a minute. It is
+  // forgotten inside the read, since a .catch on the promise would end the
+  // async stack that a job's calls are found by (gh-boot.js, the job ledger).
+  static once(map, key, read, { ttl = Infinity, fresh = false } = {}) {
+    const hit = map.get(key), now = Date.now();
+    if (hit && !fresh && now < hit.until) return hit.p;
+    const own = { until: now + ttl };
+    map.set(key, own);
+    return own.p = (async () => {
+      try {
+        const got = await read();
+        if (got?.unread?.length) own.until = Math.min(own.until, now + GH.MEMO_MS);
+        return got;
+      } catch (e) { if (map.get(key) === own) map.delete(key); throw e; }
+    })();
+  }
+
   // Distinct files touched by the most recent commits on the current ref, newest
   // first. Fetches commit details in small parallel batches (newest first) and
   // collects each commit's file list until `n` unique paths are gathered or
@@ -2913,71 +2994,46 @@ return (async () => {\n\
   }\n\
   const append = (reg, path, item, message) => mutate(reg, path, items => [...items, item], message);\n\
 \n\
-  // The created lists, title order. A file that fails to read or parse is left\n\
-  // out rather than failing the folder: one hand-edited file with a stray comma\n\
-  // should not take every other list off the screen. The array then carries\n\
-  // `unread`, [{ path, error }], for a view to say so: left out in silence, a\n\
-  // list that could not be read looks like one somebody deleted.\n\
+  // The created lists of one repository, title order. A file that fails to read\n\
+  // or parse is left out rather than failing the folder, and the array then\n\
+  // carries `unread`, [{ id, error }], for GH.leftOut to say.\n\
+  const WHERE = 'kits/lists.js';\n\
+  const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
+  const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
   async function discover(reg) {\n\
-    let entries;\n\
-    try { entries = await reg.req('contents/' + DIR, FRESH()); }\n\
-    catch (e) { if (e && e.status === 404) return []; throw e; }\n\
+    const entries = await window.GH.found(reg.req('contents/' + DIR, FRESH()), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
       .filter(p => !isBuiltIn(p) && !Object.hasOwn(ELSEWHERE, p));\n\
-    const unread = [];\n\
-    const found = await Promise.all(paths.map(async (path) => {\n\
-      try {\n\
-        const { header, items, text } = await read(reg, path);\n\
-        return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
-      } catch (e) {\n\
-        unread.push({ path, error: e?.message || String(e) });\n\
-        window.__note?.(e, { where: 'kits/lists.js', why: path + ' is left out of the lists' });\n\
-        return null;\n\
-      }\n\
-    }));\n\
-    const lists = found.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));\n\
-    return unread.length ? Object.assign(lists, { unread }) : lists;\n\
+    const { got, unread } = await window.GH.readEach(paths, async (path) => {\n\
+      const { header, items, text } = await read(reg, path);\n\
+      return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
+    }, { where: WHERE, what: 'list' });\n\
+    return naming(got.sort(byTitle), unread);\n\
+  }\n\
+  // Those of several, `homes` being [[client, repo]], each list with its `repo`.\n\
+  // A folder that does not read is named in `unread` as \"lists in <repo>\".\n\
+  async function created(homes) {\n\
+    const { got, unread } = await window.GH.readEach(homes, async ([reg, repo]) => {\n\
+      const lists = await discover(reg);\n\
+      return { lists: lists.map(l => ({ ...l, repo })), unread: lists.unread || [] };\n\
+    }, { where: WHERE, what: 'folder', id: ([, repo]) => 'lists in ' + repo.split('/').pop() });\n\
+    return naming(got.flatMap(h => h.lists).sort(byTitle), [...unread, ...got.flatMap(h => h.unread)]);\n\
   }\n\
 \n\
   // Every list the Lists view draws, for a search over them, each with its\n\
   // `repo`: the built-in ones, then the created ones of the registry and the\n\
-  // hub in title order. `gh(repo)` makes a client. One that does not read is\n\
-  // left out and named in `unread`, as discover does; a folder that does not\n\
-  // read is there without a `path`.\n\
+  // hub. `gh(repo)` makes a client. `unread` is as above.\n\
   async function all(gh, reg, hub) {\n\
-    const unread = [];\n\
-    const missed = (e, repo, path) => {\n\
-      unread.push({ repo, path, error: e?.message || String(e) });\n\
-      window.__note?.(e, { where: 'kits/lists.js', why: (path || 'The lists in ' + repo) + (path ? ' is' : ' are') + ' left out of the search' });\n\
-    };\n\
     const [own, made] = await Promise.all([\n\
-      Promise.all(BUILT_IN.map(async (b) => {\n\
-        try { const { header, items } = await read(gh(reg), b.path); return { ...describe(b.path, header), items, repo: reg }; }\n\
-        catch (e) { missed(e, reg, b.path); return null; }\n\
-      })),\n\
-      Promise.all([...new Set([reg, hub])].map(async (repo) => {\n\
-        try {\n\
-          const got = await discover(gh(repo));\n\
-          unread.push(...(got.unread || []).map(u => ({ ...u, repo })));\n\
-          return got.map(({ text, header, ...l }) => ({ ...l, repo }));\n\
-        } catch (e) { missed(e, repo); return []; }\n\
-      })),\n\
+      window.GH.readEach(BUILT_IN, async (b) => {\n\
+        const { header, items } = await read(gh(reg), b.path);\n\
+        return { ...describe(b.path, header), items, repo: reg };\n\
+      }, { where: WHERE, what: 'list', id: (b) => b.path }),\n\
+      created([...new Set([reg, hub])].map(repo => [gh(repo), repo])),\n\
     ]);\n\
-    const lists = [...own.filter(Boolean), ...made.flat().sort((a, b) => a.title.localeCompare(b.title))];\n\
-    return unread.length ? Object.assign(lists, { unread }) : lists;\n\
-  }\n\
-  // What to say of all()'s `unread`: { text, tip }, or null for none.\n\
-  function leftOut(unread) {\n\
-    if (!unread?.length) return null;\n\
-    const short = (u) => u.path ? u.path.split('/').pop() : u.repo.split('/').pop();\n\
-    const files = unread.filter(u => u.path), n = files.length;\n\
-    return {\n\
-      text: [...unread.filter(u => !u.path).map(u => 'The lists in ' + short(u) + ' could not be read'),\n\
-             ...(n ? [n + (n === 1 ? ' list' : ' lists') + ' could not be read: ' + files.slice(0, 3).map(short).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '')] : [])].join(' · '),\n\
-      tip: unread.map(u => short(u) + ': ' + u.error).join('\\n'),\n\
-    };\n\
+    return naming([...own.got, ...made.map(({ text, header, ...l }) => l)], [...own.unread, ...(made.unread || [])]);\n\
   }\n\
 \n\
   // A list's file is named from its title, here and on every rename (move).\n\
@@ -3025,7 +3081,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, all, leftOut, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/dictate.js": "// kits/dictate.js — voice input as a plain text buffer: start the engine, speak,\n\
@@ -7537,9 +7593,9 @@ return (async () => {\n\
     }\n\
     tool('copy', 'ph-copy', 'Copy this section', async (b) => {\n\
       const text = payload(sec, addr);\n\
-      try { await copyText(text); flash(b, 'ph-check', 'text-success'); }\n\
-      catch { flash(b, 'ph-warning', 'text-warning'); }\n\
-      if (typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
+      const ok = await copyText(text);\n\
+      flash(b, ok ? 'ph-check' : 'ph-warning', ok ? 'text-success' : 'text-warning');\n\
+      if (ok && typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
     });\n\
     if (window.Annotate && window.Annotate.noteSection) {\n\
       tool('note', 'ph-note-pencil', 'Note this section', (b) => {\n\
@@ -8161,7 +8217,7 @@ return (async () => {\n\
   const needMarked = () => markedP ||= Promise.all([\n\
     window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]);\n\
+  ]).catch((e) => { markedP = null; throw e; });   // the next guide tries again\n\
 \n\
   window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
 })();\n\
@@ -23149,6 +23205,87 @@ export default class GH {\n\
       size: b.size,\n\
       url: b.url\n\
     };\n\
+  }\n\
+\n\
+  // FOUND, ABSENT OR UNREAD. A read ends in one of three ways: GitHub gives the\n\
+  // thing, it answers 404 because there is no such thing, or no answer comes,\n\
+  // for a dropped connection, a used-up hourly limit or a refused token. A page\n\
+  // that takes the third for the second tells its reader there is nothing.\n\
+  //\n\
+  //   await GH.found(gh.get(path))        what a read gives, null on a 404. Any\n\
+  //   await GH.found(gh.req(tree), [])    other failure is thrown, for the view\n\
+  //                                       to show where it puts its errors\n\
+  //\n\
+  // For many things, or for a part a view can do without:\n\
+  //\n\
+  //   const { got, unread } = await GH.readEach(ids, (id) => ..., { where: 'kits/x.js', what: 'user call' });\n\
+  //   const left = GH.leftOut(unread, 'call');      // { text, tip }, null for none\n\
+  //   const count = GH.atLeast(got.length, unread); // 3, '3+', or '?' where none did\n\
+  //\n\
+  // `got` is what was found, in the order of `ids`. `unread` is [{ id, error }],\n\
+  // `error` the reason in words, GH.why(e). Each is also noted (gh-boot.js,\n\
+  // __note) as \"The user call x is left out\", unless no `where` is given.\n\
+  // Where the ids are not strings, `id: (x) => x.path` names them. leftOut takes\n\
+  // several `unread` as one list and names each id once.\n\
+  // node/test/dropped-reads.test.mjs refuses a catch that drops a failed read.\n\
+  static async found(read, none = null) {\n\
+    try { return await read; }\n\
+    catch (e) { if (e?.status === 404) return none; throw e; }\n\
+  }\n\
+  // A failed read's reason, in words.\n\
+  static why(e) {\n\
+    const s = e?.status;\n\
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';\n\
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';\n\
+    if (s === 0) return 'GitHub did not answer';\n\
+    if (s === 401) return 'GitHub refused the token (401)';\n\
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return \"GitHub's hourly limit is used up (\" + s + ')';\n\
+    if (/secondary rate limit/i.test(e?.detail || e?.message || '')) return 'too many requests at once, so GitHub refused this one (' + s + '); it takes them again within minutes';\n\
+    if (s === 403) return 'GitHub refused the read (403)';\n\
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';\n\
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';\n\
+    return String(e?.message || e);\n\
+  }\n\
+  static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {\n\
+    const unread = [];\n\
+    const all = await Promise.all(ids.map(async (x, i) => {\n\
+      try { return await read(x); }\n\
+      catch (e) {\n\
+        unread[i] = { id: id(x), error: GH.why(e) };\n\
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
+        return null;\n\
+      }\n\
+    }));\n\
+    return { got: all.filter((x) => x != null), unread: unread.filter(Boolean) };\n\
+  }\n\
+  static leftOut(unread, noun = '') {\n\
+    const why = new Map((unread || []).map((u) => [u.id, u.error])), n = why.size;\n\
+    return !n ? null : {\n\
+      text: (noun ? n + ' ' + noun + (n === 1 ? '' : 's') + ' could not be read: ' : 'Could not be read: ')\n\
+        + [...why.keys()].slice(0, 3).map((id) => id.split('/').pop()).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''),\n\
+      tip: [...why].map(([id, error]) => id + ': ' + error).join('\\n'),\n\
+    };\n\
+  }\n\
+  static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }\n\
+\n\
+  // ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms\n\
+  // or else for the visit; `fresh` reads again. The promise is kept, so a\n\
+  // second caller joins a read still under way. A read that fails is forgotten,\n\
+  // and an answer with something in its `unread` is kept a minute. It is\n\
+  // forgotten inside the read, since a .catch on the promise would end the\n\
+  // async stack that a job's calls are found by (gh-boot.js, the job ledger).\n\
+  static once(map, key, read, { ttl = Infinity, fresh = false } = {}) {\n\
+    const hit = map.get(key), now = Date.now();\n\
+    if (hit && !fresh && now < hit.until) return hit.p;\n\
+    const own = { until: now + ttl };\n\
+    map.set(key, own);\n\
+    return own.p = (async () => {\n\
+      try {\n\
+        const got = await read();\n\
+        if (got?.unread?.length) own.until = Math.min(own.until, now + GH.MEMO_MS);\n\
+        return got;\n\
+      } catch (e) { if (map.get(key) === own) map.delete(key); throw e; }\n\
+    })();\n\
   }\n\
 \n\
   // Distinct files touched by the most recent commits on the current ref, newest\n\

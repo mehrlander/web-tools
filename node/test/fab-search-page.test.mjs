@@ -292,13 +292,13 @@ test('Lists: a list or a folder of them that does not read is named above the re
     await d.floorSearchOpen({ q: 'floor', group: 'lists' });
     await until(() => note()?.textContent);
     assert.deepEqual(labels(), ['Floors', 'a floor plan']);
-    assert.equal(note().textContent, '1 list could not be read: b.json');
-    assert.equal(note().dataset.titleTip, 'b.json: 403: API rate limit exceeded');
+    assert.equal(note().textContent, 'Could not be read: b.json');
+    assert.equal(note().dataset.titleTip, 'lists/b.json: GitHub refused the read (403)');
     refuse = (p) => p === 'contents/lists';
     d._floorListsAt = 0;
     await d.floorSearchOpen({ q: 'brick', group: 'lists' });
     await until(() => d.floorSearchRan && !d.floorSearchBusy && d.floorSearchRanQ === 'brick' && /lists in/.test(note().textContent));
-    assert.match(note().textContent, /^The lists in \S+ could not be read · The lists in web-tools could not be read$/);
+    assert.match(note().textContent, /^Could not be read: lists in \S+, lists in web-tools$/);
     assert.equal(host.querySelector('[data-fab-search-empty]').style.display, 'none');
     refuse = () => false;
     d._floorListsAt = 0;

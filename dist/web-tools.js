@@ -742,6 +742,87 @@ class GH {
 
  
 
+
+
+
+
+
+ 
+ 
+
+
+ 
+
+ 
+
+ 
+  static async found(read, none = null) {
+    try { return await read; }
+    catch (e) { if (e?.status === 404) return none; throw e; }
+  }
+ 
+  static why(e) {
+    const s = e?.status;
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
+    if (s === 0) return 'GitHub did not answer';
+    if (s === 401) return 'GitHub refused the token (401)';
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
+    if (/secondary rate limit/i.test(e?.detail || e?.message || '')) return 'too many requests at once, so GitHub refused this one (' + s + '); it takes them again within minutes';
+    if (s === 403) return 'GitHub refused the read (403)';
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';
+    return String(e?.message || e);
+  }
+  static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
+    const unread = [];
+    const all = await Promise.all(ids.map(async (x, i) => {
+      try { return await read(x); }
+      catch (e) {
+        unread[i] = { id: id(x), error: GH.why(e) };
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        return null;
+      }
+    }));
+    return { got: all.filter((x) => x != null), unread: unread.filter(Boolean) };
+  }
+  static leftOut(unread, noun = '') {
+    const why = new Map((unread || []).map((u) => [u.id, u.error])), n = why.size;
+    return !n ? null : {
+      text: (noun ? n + ' ' + noun + (n === 1 ? '' : 's') + ' could not be read: ' : 'Could not be read: ')
+        + [...why.keys()].slice(0, 3).map((id) => id.split('/').pop()).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''),
+      tip: [...why].map(([id, error]) => id + ': ' + error).join('\n'),
+    };
+  }
+  static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
+
+
+ 
+
+
+
+
+  static once(map, key, read, { ttl = Infinity, fresh = false } = {}) {
+    const hit = map.get(key), now = Date.now();
+    if (hit && !fresh && now < hit.until) return hit.p;
+    const own = { until: now + ttl };
+    map.set(key, own);
+    return own.p = (async () => {
+      try {
+        const got = await read();
+        if (got?.unread?.length) own.until = Math.min(own.until, now + GH.MEMO_MS);
+        return got;
+      } catch (e) { if (map.get(key) === own) map.delete(key); throw e; }
+    })();
+  }
+
+
+
+
+ 
+
+ 
+
  
   async recentFiles(n = 8) {
  
@@ -1465,6 +1546,14 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
   const REGISTRIES = new Map();\n\
   const registryTtl = () => window.BranchBrief?.TTL_MS || 60000;\n\
+ \n\
+ \n\
+ \n\
+  const WHERE = 'alpineComponents/branch-brief.js';\n\
+  const part = (map, key, path, read) => window.GH.once(map, key, async () => {\n\
+    const { got: [value = null], unread } = await window.GH.readEach([path], read, { where: WHERE });\n\
+    return { value, unread };\n\
+  }, { ttl: registryTtl() });\n\
 \n\
  \n\
   let NOTES = null;\n\
@@ -1558,7 +1647,9 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
       pane: '',\n\
 \n\
-      guideIdx: 0, guideHtml: '', guideTargets: [], guideFor: null,\n\
+      guideIdx: 0, guideHtml: '', guideTargets: [], guideFor: null, guideErr: '',\n\
+      unread: [],\n\
+      get left() { return window.GH.leftOut(this.unread); },\n\
       notes: [], notesOn: false, notesErr: '', noteDraft: '',\n\
 \n\
       template: `\n\
@@ -1802,6 +1893,8 @@ document.addEventListener('alpine:init', function () {\n\
             </div>\n\
           </div>\n\
 \n\
+          <p x-show=\"left\" data-branch-unread class=\"shrink-0 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\"></p>\n\
+\n\
 \n\
 \n\
 \n\
@@ -1881,7 +1974,7 @@ document.addEventListener('alpine:init', function () {\n\
                       </template>\n\
                     </div>\n\
                     <div x-show=\"guideHtml\" x-html=\"guideHtml\" :class=\"guideBodyClass\"></div>\n\
-                    <div x-show=\"!guideHtml && guidePr.body\" class=\"text-sm opacity-50\">Rendering…</div>\n\
+                    <div x-show=\"!guideHtml && guidePr.body\" data-branch-guide-wait class=\"text-sm\" :class=\"guideErr ? 'text-error break-words' : 'opacity-50'\" x-text=\"guideErr || 'Rendering…'\"></div>\n\
                     <div x-show=\"!guidePr.body\" class=\"text-sm opacity-50 italic\">This PR has an empty body.</div>\n\
                   </div>\n\
                 </template>\n\
@@ -1911,7 +2004,7 @@ document.addEventListener('alpine:init', function () {\n\
                   <div class=\"p-4 flex flex-col gap-2\">\n\
                     <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                       <span class=\"text-xs uppercase tracking-wide opacity-60\">What this branch did</span>\n\
-                      <span class=\"text-xs opacity-45\">no pull request describes it</span>\n\
+                      <span x-show=\"!unread.some(u => u.id === 'pull requests')\" class=\"text-xs opacity-45\">no pull request describes it</span>\n\
                     </div>\n\
                     <div x-show=\"!!brief?.pending || filesLoading\" class=\"text-sm opacity-50 italic\">Reading the commits…</div>\n\
                     <div x-show=\"!!brief?.noBase\" class=\"text-sm opacity-50 italic\">\n\
@@ -2265,20 +2358,16 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
       warmNeighbours() {\n\
         const alsoCompare = !!this.brief && !this.brief.pending;\n\
-        for (const n of (o.warm || [])) {\n\
-          if (!n || !n.repo || !n.branch) continue;\n\
-          if (n.repo === this.repo && n.branch === this.branch) continue;\n\
-          try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: n.repo, ref: n.branch });\n\
-            const at = { repo: n.repo, branch: n.branch, base: n.base || '' };\n\
-            window.BranchBrief.readGuide(gh, at).catch(() => {});\n\
+        const near = (o.warm || []).filter((n) => n?.repo && n.branch && !(n.repo === this.repo && n.branch === this.branch));\n\
+        window.GH.readEach(near, (n) => {\n\
+          const gh = new window.GH({ token: window.TOKEN, repo: n.repo, ref: n.branch });\n\
+          const at = { repo: n.repo, branch: n.branch, base: n.base || '' };\n\
  \n\
 \n\
  \n\
-            this.readRegistry(n.repo, n.branch).catch(() => {});\n\
-            if (alsoCompare) window.BranchBrief.readCompare(gh, at).catch(() => {});\n\
-          } catch {}\n\
-        }\n\
+          return Promise.all([window.BranchBrief.readGuide(gh, at), this.readRegistry(n.repo, n.branch),\n\
+            alsoCompare && window.BranchBrief.readCompare(gh, at)]);\n\
+        }, { where: WHERE, what: 'read ahead of', id: (n) => n.repo + '@' + n.branch });\n\
       },\n\
 \n\
 \n\
@@ -2318,7 +2407,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-        this.scan = null; this.scanError = ''; this.fallbackFiles = [];\n\
+        this.scan = null; this.scanError = ''; this.fallbackFiles = []; this.unread = [];\n\
         this.fileState = o.fileState || '';\n\
  \n\
 \n\
@@ -2361,7 +2450,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-          const routes = this.loadRouteManifest(pass);\n\
+          this.loadRouteManifest(pass);\n\
  \n\
  \n\
  \n\
@@ -2374,11 +2463,9 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
           const at = { repo: this.repo, branch: this.branch, base: this.base, pull: o.pull || null };\n\
-          const defer = o.facts?.ahead != null;\n\
-          const r = await (defer ? window.BranchBrief.readGuide(gh, at)\n\
-                                 : window.BranchBrief.readBrief(gh, at));\n\
+          const r = await window.BranchBrief.readBrief(gh, { ...at, defer: o.facts?.ahead != null });\n\
           if (pass !== this._pass) return;\n\
-          this._pulls = r.pulls;\n\
+          this._pulls = r.pulls; this.unread.push(...r.unread);\n\
           this.brief = this.assemble({ compare: r.compare || null, noBase: !!r.noBase, prFallback: !!r.prFallback });\n\
  \n\
 \n\
@@ -2431,7 +2518,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
           if (this.pane) this.$nextTick(() => this.scrollToSection(this.pane));\n\
-          routes.catch(() => {});\n\
         } catch (e) {\n\
           if (pass === this._pass) this.fail(e);\n\
         } finally {\n\
@@ -2695,7 +2781,7 @@ document.addEventListener('alpine:init', function () {\n\
                        pr: pr ? pr.number : 0, prState: pr ? this.prStateLabel : '',\n\
                        state: this.brief?.state || '', pane: this.pane,\n\
                        prFallback: !!this.brief?.prFallback });\n\
-        } catch {}\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'The header may still name another branch' }); }\n\
       },\n\
 \n\
 \n\
@@ -2730,9 +2816,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
+ \n\
+\n\
 \n\
 \n\
  \n\
@@ -2748,8 +2834,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
       async loadRegistry(pass) {\n\
-        const rows = await this.readRegistry(this.repo, this.branch);\n\
-        if (pass === this._pass) this.registry = rows;\n\
+        const { value, unread } = await this.readRegistry(this.repo, this.branch);\n\
+        if (pass === this._pass) { this.registry = value; this.unread.push(...unread); }\n\
       },\n\
 \n\
  \n\
@@ -2760,26 +2846,13 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
       readRegistry(repo, ref) {\n\
-        const key = repo + '@' + ref;\n\
-        const hit = REGISTRIES.get(key);\n\
-        if (hit && Date.now() - hit.at < registryTtl()) return hit.p;\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        const p = (async () => {\n\
-          try {\n\
-            if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js');\n\
-            if (!window.ContentRegistry && window.gh?.load) await window.gh.load('kits/content-registry.js');\n\
-            const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
-            const csv = (await gh.get(window.ContentRegistry?.PATH || 'data/design/content.csv')).text;\n\
-            const parsed = window.ContentRegistry?.parse?.(csv) || [];\n\
-            return parsed.length ? parsed : null;\n\
-          } catch { return null; }\n\
-        })();\n\
-        REGISTRIES.set(key, { at: Date.now(), p });\n\
-        return p;\n\
+        return part(REGISTRIES, repo + '@' + ref, 'data/design/content.csv', async (path) => {\n\
+          if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js');\n\
+          if (!window.ContentRegistry && window.gh?.load) await window.gh.load('kits/content-registry.js');\n\
+          const file = await window.GH.found(new window.GH({ token: window.TOKEN, repo, ref }).get(path));\n\
+          const rows = file ? window.ContentRegistry?.parse?.(file.text) : null;\n\
+          return rows?.length ? rows : null;\n\
+        });\n\
       },\n\
  \n\
 \n\
@@ -2803,45 +2876,31 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       async loadRouteManifest(pass) {\n\
-        const m = await this.readRouteManifest(this.repo, this.branch);\n\
-        if (pass === this._pass) this.routeManifest = m;\n\
+        const { value, unread } = await this.readRouteManifest(this.repo, this.branch);\n\
+        if (pass === this._pass) { this.routeManifest = value; this.unread.push(...unread); }\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
  \n\
+\n\
  \n\
       readRouteManifest(repo, ref) {\n\
-        if (repo !== ROUTES_REPO) return Promise.resolve(null);\n\
-        const hit = MANIFESTS.get(ref);\n\
-        if (hit && Date.now() - hit.at < registryTtl()) return hit.p;\n\
-        const p = (async () => {\n\
-          try {\n\
-            if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js');\n\
-            if (!window.routeActivity && window.gh?.load) await window.gh.load('kits/route-activity.js');\n\
-            if (!window.routeActivity || !window.Csv) return null;\n\
-            const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
+        if (repo !== ROUTES_REPO) return Promise.resolve({ value: null, unread: [] });\n\
+        return part(MANIFESTS, ref, ROUTES_CSV, async () => {\n\
+          if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js');\n\
+          if (!window.routeActivity && window.gh?.load) await window.gh.load('kits/route-activity.js');\n\
+          const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
  \n\
  \n\
-            const [routes, vocab, mapTabs] = await Promise.all([\n\
-              gh.get(ROUTES_CSV).then(r => r.text),\n\
-              gh.get(ROUTES_VOCAB).then(r => r.text).catch(() => ''),\n\
-              gh.get(MAP_TABS_CSV).then(r => r.text).catch(() => ''),\n\
-            ]);\n\
- \n\
-\n\
-            const tabFiles = window.routeActivity.tabFilesFrom(mapTabs ? window.Csv.rows(mapTabs) : []);\n\
-            return window.routeActivity.manifest(\n\
-              window.Csv.rows(routes).map(r => ({\n\
-                ...r, files: window.Csv.list(r.files), tabs: window.Csv.list(r.tabs),\n\
-                ...(r.key === 'map' ? { tabFiles } : {}),\n\
-              })),\n\
-              window.Csv.rows(vocab));\n\
-          } catch { return null; }\n\
-        })();\n\
-        MANIFESTS.set(ref, { at: Date.now(), p });\n\
-        return p;\n\
+          const [routes, vocab, mapTabs] = await Promise.all([ROUTES_CSV, ROUTES_VOCAB, MAP_TABS_CSV]\n\
+            .map((path) => window.GH.found(gh.get(path).then((f) => window.Csv.rows(f.text)), [])));\n\
+          if (!routes.length) return null;\n\
+          const tabFiles = window.routeActivity.tabFilesFrom(mapTabs);\n\
+          return window.routeActivity.manifest(routes.map(r => ({\n\
+            ...r, files: window.Csv.list(r.files), tabs: window.Csv.list(r.tabs),\n\
+            ...(r.key === 'map' ? { tabFiles } : {}),\n\
+          })), vocab);\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -3020,12 +3079,15 @@ document.addEventListener('alpine:init', function () {\n\
         const key = pr ? String(pr.number) : '';\n\
         if (this.guideFor === key) return;\n\
         this.guideFor = key;\n\
-        this.guideHtml = ''; this.guideTargets = [];\n\
+        this.guideHtml = ''; this.guideTargets = []; this.guideErr = '';\n\
         if (!pr || !pr.body) return;\n\
         try {\n\
           if (!window.GuideRender) await window.gh?.load('kits/guide-render.js');\n\
           await window.GuideRender.needMarked();\n\
-        } catch { return; }\n\
+        } catch (e) {\n\
+          if (this.guideFor === key) { this.guideFor = null; this.guideErr = 'The guide could not be drawn: ' + (e?.message || e); }\n\
+          return;\n\
+        }\n\
         if (this.guideFor !== key) return;\n\
         const out = window.GuideRender.render(pr.body, {\n\
           knownRefs: [this.branch, this.base, 'main'].filter(Boolean),\n\
@@ -3060,13 +3122,10 @@ document.addEventListener('alpine:init', function () {\n\
       get stageDepositUrl() {\n\
         const dir = window.BranchStatus ? window.BranchStatus.dropDir(this.inbox) : 'dump';\n\
         const dest = this.repo + '@' + this.branch + ':' + dir;\n\
-        let u = 'https://mehrlander.github.io/web-tools/app/?view=stage&dest='\n\
+        const u = 'https://mehrlander.github.io/web-tools/app/?view=stage&dest='\n\
           + encodeURIComponent(dest);\n\
-        try {\n\
-          const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
-          if (use) u += '&use=' + encodeURIComponent(use);\n\
-        } catch { }\n\
-        return u;\n\
+        const use = window.GH.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
+        return use ? u + '&use=' + encodeURIComponent(use) : u;\n\
       },\n\
       get compareUrl() {\n\
         return window.RepoAddress.github.compare(this.repo, this.base, this.branch);\n\
@@ -8992,7 +9051,7 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
           const rows = window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' }).get(file)).text);\n\
           this.rest = { id, tab, noun, total: rows.filter(counts).length };\n\
-        } catch {}\n\
+        } catch (e) { window.__note?.(e, { where: 'alpineComponents/diagram-map.js', why: 'The count beside the diagram is left out' }); }\n\
       },\n\
       rest: null,\n\
 \n\
@@ -9934,7 +9993,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
       <div class=\"@container flex min-w-0 flex-col gap-2\" data-docs-held>\n\
         <p x-show=\"!loading && !token\" class=\"text-base text-base-content/60\">Documentation is listed from the private registry: add a token on Repos.</p>\n\
         <div x-show=\"error\" class=\"alert alert-error px-3 py-2\"><i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span></div>\n\
-        <p x-show=\"leftOut\" class=\"text-sm text-error break-words\" x-text=\"leftOut\" :data-title-tip=\"leftOutTip || null\" data-docs-unread></p>\n\
+        <p x-show=\"leftOut\" class=\"text-sm text-error break-words\" x-text=\"leftOut\" :data-title-tip=\"left?.tip || null\" data-docs-unread></p>\n\
 \n\
 <!--CONTROLS-->\n\
         <p x-show=\"!loading && token && !shown.length && !(PROPS && !calls.length && (error || leftOut))\" class=\"text-base text-base-content/60\"\n\
@@ -10223,7 +10282,7 @@ ${ROWS('h')}\n\
         this.takeHolds(window.DocReleases ? await window.DocReleases.list({ token: this.token, fresh, kept }) : []);\n\
         this.asOfs.holds = 0; this.holdsAt = from;\n\
       } catch (e) {\n\
-        const why = window.KeptFiles?.why(e) || e?.message || e, some = this.allCalls.length;\n\
+        const why = window.GH.why(e), some = this.allCalls.length;\n\
         this.error = (some ? 'Could not refresh the held documents: ' : 'The held documents could not be read: ') + why;\n\
         window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: some ? 'The held documents are shown as last read' : PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
       }\n\
@@ -10272,20 +10331,14 @@ ${ROWS('h')}\n\
         this.mattersErr = '';\n\
         this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
-        this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + (window.KeptFiles?.why(e) || e?.message || e);\n\
+        this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + window.GH.why(e);\n\
         window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
       }\n\
     },\n\
+    get left() { return window.GH.leftOut([...this.unreadHolds, ...this.unreadMatters], 'record'); },\n\
+    get leftOut() { return [this.mattersErr, this.left?.text].filter(Boolean).join(' · '); },\n\
  \n\
     get asOf() { const at = [this.asOfs.holds, this.asOfs.matters].filter(Boolean); return at.length ? Math.min(...at) : 0; },\n\
-\n\
-    get unreadAll() { return [...new Map([...this.unreadHolds, ...this.unreadMatters].map((u) => [u.id, u])).values()]; },\n\
-    get leftOut() {\n\
-      const ids = this.unreadAll.map((u) => u.id), n = ids.length;\n\
-      return [this.mattersErr, n && n + (n === 1 ? ' record' : ' records') + ' could not be read: '\n\
-        + ids.slice(0, 3).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '')].filter(Boolean).join(' · ');\n\
-    },\n\
-    get leftOutTip() { return this.unreadAll.map((u) => u.id + ': ' + u.error).join('\\n'); },\n\
     get matterIdx() {\n\
       const idx = new Map(this.matters.map((m) => [m.id, m]));\n\
       return { byId: idx, byRelease: window.Matters ? window.Matters.byRelease(this.matters) : new Map() };\n\
@@ -15147,7 +15200,7 @@ ${opts.nested ? '' : `\n\
                 <div x-show=\"bt.guide.state === 'ready'\" class=\"px-3 py-2.5\"\n\
                      :class=\"guidePeekClass()\" x-html=\"bt.guide.html || ''\"></div>\n\
                 <p x-show=\"bt.guide.state !== 'ready'\" class=\"px-3 py-2.5 text-sm text-base-content/50\"\n\
-                   x-text=\"bt.guide.state === 'failed' ? 'Could not read the pull request. A GitHub token may be needed.'\n\
+                   x-text=\"bt.guide.state === 'failed' ? 'The pull request could not be read: ' + bt.guide.err\n\
                          : bt.guide.state === 'none' ? 'This pull request has no guide.'\n\
                          : 'Reading the pull request…'\"></p>\n\
               </div>\n\
@@ -21279,11 +21332,11 @@ ${opts.nested ? '' : `\n\
         const W = window.WatchFeed;\n\
         if (!W || !due.length) return;\n\
         const read = {};\n\
-        await Promise.all(due.map(async (r) => {\n\
-          const path = W.topicPath(r.day + '-' + r.id);\n\
-          try { if (path) read[r.id] = W.lastState(JSON.parse((await this.regGH('background').get(path)).text)); }\n\
-          catch {   }\n\
-        }));\n\
+ \n\
+        await window.GH.readEach(due, async (r) => {\n\
+          const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
+          if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
+        }, { where: 'alpineComponents/estate.js', what: 'last line of session', id: (r) => r.id });\n\
         this.standingLast = { ...this.standingLast, ...read };\n\
       },\n\
 \n\
@@ -24127,7 +24180,7 @@ ${opts.nested ? '' : `\n\
           const out = window.GuideRender.render(md, { knownRefs: [row.name, row.def || 'main', 'main'],\n\
                                                       preferRef: row.name });\n\
           set({ state: 'ready', html: this.linksAway(out.html) });\n\
-        } catch { set({ state: 'failed', html: '' }); }\n\
+        } catch (e) { set({ state: 'failed', html: '', err: e?.message || String(e) }); }\n\
       },\n\
       guideSection(body){\n\
         const s = String(body || ''), open = '[//]: # (guide)', shut = '[//]: # (/guide)';\n\
@@ -32944,7 +32997,7 @@ function registerFloorMatters() {\n\
     mattersAsOf: 0, mattersKnownAt: 0,\n\
     mattersTip: null, mattersOpenId: '', mattersMarks: {},\n\
  \n\
-    mattersUnread: [], mattersHoldsUnread: [],\n\
+    mattersUnread: [], mattersElseUnread: [],\n\
 \n\
     mattersCopied: '',\n\
 \n\
@@ -32965,14 +33018,8 @@ function registerFloorMatters() {\n\
     },\n\
     mattersMark(k) { return MARKS[k] || MARKS.unplaced; },\n\
 \n\
-    mattersAtLeast(n) { return window.UserCalls?.atLeast?.(n, !!this.mattersUnread.length) ?? n; },\n\
-\n\
-    get _mattersUnreadAll() { return [...new Map([...this.mattersUnread, ...this.mattersHoldsUnread].map(u => [u.id, u])).values()]; },\n\
-    get mattersLeftOut() {\n\
-      const ids = this._mattersUnreadAll.map(u => u.id), n = ids.length;\n\
-      return n ? n + (n === 1 ? ' record' : ' records') + ' could not be read: ' + ids.slice(0, 3).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '') : '';\n\
-    },\n\
-    get mattersLeftOutTip() { return this._mattersUnreadAll.map(u => u.id + ': ' + u.error).join('\\n'); },\n\
+    mattersAtLeast(n) { return window.GH.atLeast(n, this.mattersUnread); },\n\
+    get mattersLeftOut() { return window.GH.leftOut([...this.mattersUnread, ...this.mattersElseUnread], 'record'); },\n\
  \n\
 \n\
 \n\
@@ -33027,9 +33074,9 @@ function registerFloorMatters() {\n\
       const at = {}, first = !this.mattersItems.length, from = Date.now();\n\
       const asOf = (k, t) => { at[k] = t; const ts = Object.values(at).filter(Boolean); this.mattersAsOf = ts.length ? Math.min(...ts) : 0; if (t) this.mattersKnownAt = this.mattersAsOf; };\n\
       const draw = async () => {\n\
-        const D = window.MatterDocket, mine = ++turn, { matters, rows, pairs, versions } = docket, held = rels && new Map(rels.map(r => [r.id, r]));\n\
+        const D = window.MatterDocket, mine = ++turn, { matters, rows, pairs, versions, unread } = docket, held = rels && new Map(rels.map(r => [r.id, r]));\n\
         this.mattersUnread = matters.unread || [];\n\
-        this.mattersHoldsUnread = rels?.unread || [];\n\
+        this.mattersElseUnread = [...unread, ...(rels?.unread || [])];\n\
  \n\
         if (this.mattersOpenId) this.mattersOpenId = window.Matters?.canon?.(this.mattersOpenId) || this.mattersOpenId;\n\
         if (held) await D.count(held);\n\
@@ -33059,7 +33106,7 @@ function registerFloorMatters() {\n\
         await draw();\n\
         this.mattersAsOf = 0; this.mattersKnownAt = from;\n\
       } catch (e) {\n\
-        const why = window.KeptFiles?.why(e) || e?.message || e;\n\
+        const why = window.GH.why(e);\n\
         this.mattersError = this.mattersItems.length ? 'Could not refresh the matters: ' + why : 'Could not read the matters: ' + why;\n\
         window.__note?.(e, { where: 'alpineComponents/floor-matters.js', why: this.mattersItems.length ? 'The matters are shown as last read' : 'No matter is shown' });\n\
       } finally { this.mattersLoading = false; }\n\
@@ -33230,7 +33277,7 @@ function registerFloorMatters() {\n\
                     aria-label=\"Read the matters again\" data-title-tip=\"Read the matters again\"><i class=\"ph ph-arrow-clockwise text-sm\" :class=\"mattersLoading &amp;&amp; 'animate-spin'\"></i></button>\n\
           </div>\n\
           <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
-          <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut\" :data-title-tip=\"mattersLeftOutTip || null\" data-fab-matters-unread></div>\n\
+          <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
           <div x-show=\"!mattersError &amp;&amp; mattersLoading &amp;&amp; !mattersSections.length\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">Reading the matters…</div>\n\
           <div x-show=\"!mattersError &amp;&amp; !mattersLoading &amp;&amp; mattersAt &amp;&amp; !mattersItems.length &amp;&amp; !mattersLeftOut\" class=\"shrink-0 text-sm text-base-content/50 px-1 py-2\">No matter is open.</div>\n\
           <div x-show=\"mattersSections.length\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] flex flex-col gap-2 pb-2\" aria-label=\"Matter docket\" data-fab-matters-list>\n\
@@ -36538,7 +36585,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
     description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
-    rows: [], loading: true, err: '', ref: 'main', sel: '',\n\
+    rows: [], loading: true, err: '', errTip: '', ref: 'main', sel: '',\n\
     asOf: 0,\n\
     _at: 0, _rev: '',\n\
     status: STATUS_DEFAULT, program: '', subject: '',\n\
@@ -36574,7 +36621,7 @@ document.addEventListener('alpine:init', function () {\n\
           <div class=\"min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
           <span x-show=\"asOf\" class=\"flex-none text-xs text-base-content/50\" data-inquiries-asof x-text=\"asOf ? 'as of ' + window.GH.ago(asOf) : ''\"></span>\n\
         </div>\n\
-        <p x-show=\"err\" class=\"flex-none text-base text-error font-mono\" x-text=\"err\"></p>\n\
+        <p x-show=\"err\" class=\"flex-none text-sm text-error break-words\" x-text=\"err\" :data-title-tip=\"errTip || null\" data-inquiries-unread></p>\n\
         <div x-show=\"loading && !rows.length\" class=\"flex flex-none items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Reading the records</div>\n\
         <div x-show=\"rows.length\" class=\"flex min-h-0 flex-1 flex-col rounded data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\" data-group-drop\n\
@@ -36674,7 +36721,7 @@ document.addEventListener('alpine:init', function () {\n\
       if (job !== IN_JOB) return asJob('records', force ? 'tap' : 'arrival', () => this.load(force, IN_JOB));\n\
       if (force) window.__inquiryBriefClearCache?.();\n\
       const R = window.InquiryRecords, authed = this.hasToken(), hubRef = useRef(), reg = this.registry();\n\
-      this.loading = true; this.err = ''; this.ref = 'main';\n\
+      this.loading = true; this.err = ''; this.errTip = ''; this.ref = 'main';\n\
       if (this.rows.length) this.asOf = this._at;\n\
       try {\n\
         const hubGh = new window.GH({ token: authed ? window.TOKEN : '', repo: HUB, ref: hubRef });\n\
@@ -36692,7 +36739,7 @@ document.addEventListener('alpine:init', function () {\n\
         this.asOf = 0; this._at = from;\n\
         asJob('calls', force ? 'tap' : 'arrival', () => this.loadCalls(force));\n\
       } catch (e) {\n\
-        const why = window.KeptFiles?.why(e) || e?.message || String(e);\n\
+        const why = window.GH.why(e);\n\
         this.err = this.rows.length ? 'Could not refresh: ' + why : 'Inquiry records unavailable: ' + why;\n\
         window.__note?.(e, { where: 'alpineComponents/inquiries.js', why: this.rows.length ? 'The inquiry records are shown as last read' : 'No inquiry record is shown' });\n\
       } finally { this.loading = false; if (!this.rows.length) this.redraw(); }\n\
@@ -36701,8 +36748,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
     take({ dir, records, unread = [], rev }) {\n\
       const R = window.InquiryRecords, rows = [], moved = [];\n\
-      this.err = !unread.length ? '' : unread.length + (unread.length === 1 ? ' record' : ' records') + ' could not be read: '\n\
-        + unread.slice(0, 3).map((u) => u.name).join(', ') + (unread.length > 3 ? ' and ' + (unread.length - 3) + ' more' : '');\n\
+      const left = window.GH.leftOut(unread, 'record');\n\
+      this.err = left?.text || ''; this.errTip = left?.tip || '';\n\
       if (rev && rev === this._rev) return;\n\
       this._rev = rev;\n\
       const had = new Map(Alpine.raw(this.rows).map((r) => [r.file, r]));\n\
@@ -36872,7 +36919,7 @@ document.addEventListener('alpine:init', function () {\n\
       if (!n && !u) return null;\n\
       const tip = [n === 1 ? 'An open user call waits for the owner' : n ? n + ' open user calls wait for the owner' : '',\n\
         u ? u + (u === 1 ? ' linked call' : ' linked calls') + ' could not be read' : ''].filter(Boolean).join('. ');\n\
-      return { count: window.UserCalls?.atLeast ? window.UserCalls.atLeast(n, u) : n, tip };\n\
+      return { count: window.GH.atLeast(n, u), tip };\n\
     },\n\
 \n\
  \n\
@@ -39742,7 +39789,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"createdErr\" class=\"text-base text-error font-mono mb-2\" x-text=\"createdErr\" :data-title-tip=\"createdErrTip || null\"></div>\n\
+            <div x-show=\"createdErr\" class=\"mb-2 text-sm text-error break-words\" x-text=\"createdErr\" :data-title-tip=\"createdErrTip || null\"></div>\n\
 \n\
 \n\
 \n\
@@ -42736,37 +42783,19 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       async loadCreatedLists(reg){\n\
         this.createdLoading = true;\n\
-        this.createdErr = ''; this.createdErrTip = '';\n\
         try {\n\
           const L = await this.listsKit();\n\
           const own = this.registry(), hub = this.defaultRepo();\n\
 \n\
 \n\
-          const unread = [], said = [];\n\
-          const homes = [[reg, own], ...(hub === own ? [] : [[this.listGH({ repo: hub }), hub]])];\n\
-          const found = (await Promise.all(homes.map(async ([gh, repo]) => {\n\
-            try {\n\
-              const got = await L.discover(gh);\n\
-              unread.push(...(got.unread || []));\n\
-              return got.map(l => ({ ...l, repo }));\n\
-            } catch (e) {\n\
-              said.push('The lists in ' + this.repoShort(repo) + ' could not be read: ' + (e?.message || e));\n\
-              window.__note?.(e, { where: 'alpineComponents/lists-view.js', why: 'The lists in ' + repo + ' are left out' });\n\
-              return [];\n\
-            }\n\
-          }))).flat().sort((a, b) => a.title.localeCompare(b.title));\n\
+          const found = await L.created([[reg, own], ...(hub === own ? [] : [[this.listGH({ repo: hub }), hub]])]);\n\
           for (const l of found) window.SourcePeek?.seed(this.listPeek(l.path, l.repo), l.text);\n\
           this.createdLists = found.map(({ text, ...l }) => l);\n\
-          if (unread.length) {\n\
-            const names = unread.map(u => u.path.split('/').pop());\n\
-            said.push(unread.length + (unread.length === 1 ? ' list' : ' lists') + ' could not be read: '\n\
-              + names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : ''));\n\
-            this.createdErrTip = unread.map(u => u.path.split('/').pop() + ': ' + u.error).join('\\n');\n\
-          }\n\
-          this.createdErr = said.join(' · ');\n\
+          const left = window.GH.leftOut(found.unread);\n\
+          this.createdErr = left?.text || ''; this.createdErrTip = left?.tip || '';\n\
         } catch (e) {\n\
           this.createdLists = [];\n\
-          this.createdErr = 'Load failed: ' + (e?.message || e);\n\
+          this.createdErr = 'Load failed: ' + (e?.message || e); this.createdErrTip = '';\n\
         } finally { this.createdLoading = false; }\n\
       },\n\
 \n\
@@ -48966,7 +48995,8 @@ function registerMapIcons() {\n\
           window.SourcePeek?.seed(this.peek(ICON_FAMILIES), raw);\n\
           this.iconsReg = rows;\n\
           [...new Set(rows.map(f => f.doc).filter(d => d?.includes('#')))].forEach(d => this.loadIconDoc(gh, d));\n\
-          gh.get('docs/outposts.csv').then(j => { this.iconOutposts = window.Csv.rows(j.text); }).catch(() => {});\n\
+          gh.get('docs/outposts.csv').then(j => { this.iconOutposts = window.Csv.rows(j.text); })\n\
+            .catch(e => window.__note?.(e, { where: 'map-icons.js', why: 'The outposts\\' titles are left out' }));\n\
           const svg = path => gh.get(path).then(j => { this.iconSvgs = { ...this.iconSvgs,\n\
             [path]: { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text), mask: /currentColor/.test(j.text),\n\
                       desc: (j.text.match(/<desc>([^<]*)<\\/desc>/) || [])[1] || '' } }; })\n\
@@ -53183,7 +53213,7 @@ function registerMapReach() {\n\
             const files = await new window.GH({ token: window.TOKEN, repo: m[1], ref: 'main' }).req('contents/' + m[2] + '?ref=main');\n\
             const days = files.map(f => f.name.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0]).filter(Boolean).sort();\n\
             this.outpostRead = { ...this.outpostRead, [o.id]: days.at(-1) || '' };\n\
-          } catch (e) {   }\n\
+          } catch (e) { window.__note?.(e, { where: 'map-reach.js', why: 'The last reading of ' + o.id + ' is left out' }); }\n\
         }\n\
       },\n\
 \n\
@@ -56077,7 +56107,7 @@ function registerMapSkills() {\n\
 \n\
  \n\
           await Promise.all(this.estateAgents.flatMap(g => g.agents).map(async a => {\n\
-            const out = await window.SourcePeek?.read(this.estateAgentAddr(a)).catch(() => null);\n\
+            const out = await window.SourcePeek?.read(this.estateAgentAddr(a));\n\
             for (const f of out?.text ? window.SourcePeek.splitFrontmatter(out.text).fields : []) {\n\
               if (f.key === 'description') a.about = f.value;\n\
               if (f.key === 'model') a.model = f.value;\n\
@@ -64201,6 +64231,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
   </div>\n\
   <div x-show=\"err\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
+  <p x-show=\"left\" class=\"mx-4 mt-3 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\" data-matter-unread></p>\n\
   <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the matter…</div>\n\
     <template x-if=\"m\">\n\
       <div class=\"pb-24\" data-part=\"matter-page\">\n\
@@ -64392,6 +64423,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       window.Matters.readPairs?.({ token: token() }).then((read) => { this.pairRead = read; if (this.m) this.pairs = window.Matters.pairsOf(this.m, read); });\n\
       this.err = ''; this.loading = true; this.m = null; this.quotes = []; this.quotesRead = false; this.asOf = 0;\n\
       let was = null;\n\
+      const take = (all, rels) => {\n\
+        this.all = all; this.rels = new Map(rels.map((r) => [r.id, r]));\n\
+        this.unread = new Map((rels.unread || []).map((u) => [u.id, u.error]));\n\
+      };\n\
       const full = Promise.all([window.Matters.list({ token: token(), fresh }), window.DocReleases.list({ token: token(), fresh })]);\n\
       full.catch(() => {});\n\
       try {\n\
@@ -64401,7 +64436,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           const id = window.Matters.canon?.(this.id) ?? this.id, m = rels && all?.[0].find((x) => x.id === id);\n\
           if (m) {\n\
             this.id = id; was = all[0].rev + rels[0].rev;\n\
-            this.all = all[0]; this.rels = new Map(rels[0].map((r) => [r.id, r]));\n\
+            take(all[0], rels[0]);\n\
             opts.onMeta?.(m);\n\
             this.build(m);\n\
             this.m = m; this.asOf = Math.min(all[1], rels[1]);\n\
@@ -64414,7 +64449,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             this.id = m0.id;\n\
             const r0 = await window.DocReleases.some((m0.releases || []).map((x) => x.id), { token: token() }).catch(() => null);\n\
             if (r0 && !this.m) {\n\
-              this.all = [m0]; this.rels = new Map(r0.map((r) => [r.id, r]));\n\
+              take([m0], r0);\n\
               opts.onMeta?.(m0);\n\
               this.build(m0);\n\
               this.m = m0;\n\
@@ -64429,9 +64464,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (bad) throw new Error('The matter ' + this.id + ' could not be read: ' + bad.error);\n\
         if (!m) throw new Error('No matter ' + this.id + ' in ' + STORE + ' matters/.');\n\
         if (!this.m) opts.onMeta?.(m);\n\
-        if (was === null || was !== all.rev + rels.rev) {\n\
-          this.all = all; this.rels = new Map(rels.map((r) => [r.id, r]));\n\
-          this.unread = new Map((rels.unread || []).map((u) => [u.id, u.error]));\n\
+        if (was !== all.rev + rels.rev || rels.unread) {\n\
+          take(all, rels);\n\
           this.build(m);\n\
           this.m = m;\n\
         }\n\
@@ -64440,11 +64474,17 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.readQuotes();\n\
       } catch (e) {\n\
         window.__note?.(e, { where: 'alpineComponents/matter-brief.js', why: this.m ? 'The matter is not known to be current' : 'No matter is shown' });\n\
-        if (this.asOf) this.err = 'Could not refresh: ' + (window.KeptFiles?.why(e) || e?.message || e);\n\
+        if (this.asOf) this.err = 'Could not refresh: ' + window.GH.why(e);\n\
         else if (!this.m) this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the matters are in a private repository.');\n\
       } finally { this.loading = false; }\n\
     },\n\
 \n\
+\n\
+ \n\
+    get left() {\n\
+      const own = new Set([...(this.m?.needs || []), ...(this.m?.releases || []).map((x) => x.id)]), of = (us) => [...(us || [])].filter((u) => own.has(u.id));\n\
+      return window.GH.leftOut([...(this.pairRead?.unread || []), ...of(this.all.unread), ...of([...this.unread].map(([id, error]) => ({ id, error })))], 'record');\n\
+    },\n\
  \n\
     build(m) {\n\
       const W = window.WordCounts, M = window.Matters;\n\
@@ -73269,7 +73309,7 @@ document.addEventListener('alpine:init', function () {\n\
           if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');\n\
           const got = await window.Lists.all((repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' }), S.REGISTRY_REPO, S.DEFAULT_REPO || hubRepo());\n\
           this.lists_ = got;\n\
-          this.listsLeft_ = window.Lists.leftOut(got.unread);\n\
+          this.listsLeft_ = window.GH.leftOut(got.unread);\n\
           if (got.unread) this._listsNext = Date.now() + 60000;\n\
         } catch (e) {\n\
           this._listsNext = Date.now() + 60000;\n\
@@ -77879,6 +77919,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
   const STORE = 'mehrlander/web-tools-private';\n\
+  const WHERE = 'alpineComponents/session-brief.js';\n\
 \n\
 \n\
  \n\
@@ -78083,7 +78124,9 @@ document.addEventListener('alpine:init', function() {\n\
       findCopied: -1,\n\
       findCopyError: '',\n\
  \n\
-      work: { loading: false, loaded: false, branches: [], views: [], asks: [], last: null, err: '' },\n\
+ \n\
+      work: { loading: false, loaded: false, branches: [], views: [], asks: [], last: null, unread: [] },\n\
+      get workLeft() { return window.GH?.leftOut(this.work.unread); },\n\
       lastOpen: false,\n\
 \n\
  \n\
@@ -78106,12 +78149,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
       fSel: '', diffsState: '',\n\
-      nowRef: o.nowRef || (() => {\n\
-        try {\n\
-          const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));\n\
-          return h.get('now') || new URLSearchParams(location.search).get('now') || 'main';\n\
-        } catch { return 'main'; }\n\
-      })(),\n\
+      nowRef: o.nowRef || new URLSearchParams((location.hash || '').replace(/^#/, '')).get('now')\n\
+        || new URLSearchParams(location.search).get('now') || 'main',\n\
       viewPeek: null, _peekTimer: null,\n\
 \n\
  \n\
@@ -78123,7 +78162,7 @@ document.addEventListener('alpine:init', function() {\n\
       _head: null, _headFx: null, _chromeKey: '', _findT: 0, _findKey: null,\n\
       _recSwitching: false, _rawExplorer: null, _viewSwiper: null, _viewKeys: '',\n\
       _turnSwiper: null, _turnKeys: '', _notes: null,\n\
-      _fileSwiper: null, _fileKeys: '', _diffs: null, _diffsLoading: null,\n\
+      _fileSwiper: null, _fileKeys: '', _diffs: null, _diffsLoading: null, _diffsUnread: [],\n\
       _costKey: '', _costHost: null, _costObs: null, _costW: 0,\n\
       _boxWired: false,\n\
 \n\
@@ -78539,7 +78578,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"!lent && (work.loading || work.last || now || work.err || work.asks.length)\"\n\
+          <section x-show=\"workLeft || !lent && (work.loading || work.last || now || nowErr || work.asks.length)\"\n\
                    class=\"shrink-0 flex flex-col gap-2.5 mt-1\">\n\
 \n\
 \n\
@@ -78632,7 +78671,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </template>\n\
               </div>\n\
             </div>\n\
-            <div x-show=\"nowErr\" class=\"shrink-0 text-sm text-warning font-mono break-all\" x-text=\"nowErr\"></div>\n\
+            <div x-show=\"nowErr\" class=\"shrink-0 text-sm text-error break-words\" x-text=\"nowErr\"></div>\n\
             <div x-show=\"!now && work.last\" class=\"shrink-0 flex gap-2 items-start text-base cursor-pointer\"\n\
                  @click=\"lastOpen = !lastOpen\">\n\
               <span class=\"shrink-0 leading-snug\" x-text=\"work.last && work.last.glyph\"></span>\n\
@@ -78691,9 +78730,9 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
               </template>\n\
             </div>\n\
-            <div x-show=\"work.loading || work.err\" class=\"shrink-0 flex gap-2 items-center\">\n\
+            <div x-show=\"work.loading || workLeft\" class=\"shrink-0 flex gap-2 items-center\">\n\
               <span x-show=\"work.loading\" class=\"loading loading-dots loading-xs opacity-40\"></span>\n\
-              <span x-show=\"work.err\" class=\"text-sm text-error\" x-text=\"work.err\"></span>\n\
+              <span x-show=\"workLeft\" data-session-unread class=\"min-w-0 text-sm text-error break-words\" x-text=\"workLeft?.text\" :data-title-tip=\"workLeft?.tip || null\"></span>\n\
             </div>\n\
           </section>\n\
 \n\
@@ -79016,7 +79055,7 @@ document.addEventListener('alpine:init', function() {\n\
           const report = () => {\n\
             const tab = this.asked;\n\
             try { o.onPlace({ tab, at: tab === 'turns' ? this.turnAtOf(this.tSel) : '' }); }\n\
-            catch {   }\n\
+            catch (e) { window.__note?.(e, { where: WHERE, why: 'The address may name another tab or turn' }); }\n\
           };\n\
           this.$watch('asked', report);\n\
           this.$watch('tSel', report);\n\
@@ -79330,7 +79369,10 @@ document.addEventListener('alpine:init', function() {\n\
         if (tab === 'views') this.$nextTick(() => this.mountViews());\n\
         if (tab === 'calls') this.$nextTick(() => this.mountCalls());\n\
         if (tab === 'turns') this.$nextTick(() => this.mountTurns());\n\
-        if (tab === 'files') this.$nextTick(() => this.mountFiles());\n\
+        if (tab === 'files') {\n\
+          if (this._diffsUnread.length) { this._diffsUnread = []; this._diffsLoading = null; this.diffsState = ''; }\n\
+          this.$nextTick(() => this.mountFiles());\n\
+        }\n\
       },\n\
  \n\
  \n\
@@ -79757,7 +79799,8 @@ document.addEventListener('alpine:init', function() {\n\
             const b = live.find((x) => x.branch === branch) || null;\n\
             const pushed = pushes.some((x) => x.branch === branch) || !!(b && (b.pr || b.ahead > 0));\n\
             const ahead = at.branch === branch ? at.ahead_base : 0;\n\
-            const look = pushed ? { word: 'pushed', mark: 'ph-arrow-up', tone: 'text-success' }\n\
+            const look = b?.prUnread ? { word: 'pull requests not read', mark: 'ph-warning', tone: 'text-error' }\n\
+              : pushed ? { word: 'pushed', mark: 'ph-arrow-up', tone: 'text-success' }\n\
               : ahead > 0 ? { word: ahead + (ahead === 1 ? ' commit' : ' commits') + ', not pushed',\n\
                               mark: 'ph-warning', tone: 'text-warning' }\n\
               : null;\n\
@@ -79950,7 +79993,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       fileHref(path) {\n\
         if (typeof o.fileHref !== 'function') return '';\n\
-        try { return o.fileHref(path, this.record) || ''; } catch { return ''; }\n\
+        try { return o.fileHref(path, this.record) || ''; }\n\
+        catch (e) { window.__note?.(e, { where: WHERE, why: 'The file ' + path + ' has no link' }); return ''; }\n\
       },\n\
 \n\
       get cards() {\n\
@@ -79999,7 +80043,7 @@ document.addEventListener('alpine:init', function() {\n\
           try {\n\
             o.onMatches({ exchanges: result.hits.length, passages: result.total,\n\
               occurrences: result.occurrenceTotal, matchedTerms: [...result.matchedTerms], allTerms: result.allTerms });\n\
-          } catch {   }\n\
+          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The list does not show how many places match' }); }\n\
         }\n\
         if (notify && typeof o.onFind === 'function') o.onFind(query);\n\
         if (!this.compact && this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
@@ -80136,8 +80180,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
           if (path) {\n\
-            try { this.record = await readRecord(this.repo, path); this.path = path; }\n\
-            catch { path = ''; }\n\
+            this.record = await window.GH.found(readRecord(this.repo, path));\n\
+            if (this.record) this.path = path;\n\
           }\n\
           if (!this.record) {\n\
             path = await this.resolvePath();\n\
@@ -80225,13 +80269,15 @@ document.addEventListener('alpine:init', function() {\n\
         const day = (p) => (p.match(/(\\d{4}-\\d{2}-\\d{2})-[0-9a-f]+\\.json$/) || [])[1] || '';\n\
 \n\
         let best = null, bestDay = '', read = 0;\n\
+        const unread = [];\n\
         for (const path of paths) {\n\
 \n\
 \n\
           if (best && day(path) < bestDay) break;\n\
           if (++read > WALK_CAP) break;\n\
           let rec;\n\
-          try { rec = await readRecord(this.repo, path, { evidence: false }); } catch { continue; }\n\
+          try { rec = await readRecord(this.repo, path, { evidence: false }); }\n\
+          catch (e) { unread.push({ id: path, error: e?.message || String(e) }); continue; }\n\
           if (!sessionBranches(rec).some(r => r.branch === want)) continue;\n\
 \n\
  \n\
@@ -80240,7 +80286,8 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         if (!best) {\n\
           throw new Error(`No session on ${want} in the ${read} most recent records.`\n\
-            + ' A record is published when the session it describes stops, so a live one may not be here yet.');\n\
+            + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
+            + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
         }\n\
         this.record = await evidenceRecord(best, this.repo);\n\
         this.id = best.short || this.id;\n\
@@ -80266,25 +80313,24 @@ document.addEventListener('alpine:init', function() {\n\
         const owner = String(this.repo || STORE).split('/')[0];\n\
         const refs = sessionBranches(this.record);\n\
         if (!refs.length || !window.GH) { w.loading = false; w.loaded = true; return; }\n\
-        try {\n\
-          const got = await Promise.all(refs.map((r) => this.readBranch(owner + '/' + r.name, r.branch)));\n\
-          w.branches = got.map((g) => g.branch);\n\
-          w.asks = got.flatMap((g) => g.asks);\n\
-          const views = got.flatMap((g) => g.views);\n\
+        const { got, unread } = await window.GH.readEach(refs, (r) => this.readBranch(owner + '/' + r.name, r.branch),\n\
+          { where: WHERE, what: 'branch', id: (r) => r.name + '@' + r.branch });\n\
+        w.unread.push(...unread, ...got.flatMap((g) => g.unread));\n\
+        w.branches = got.map((g) => g.branch);\n\
+        w.asks = got.flatMap((g) => g.asks);\n\
+        const views = got.flatMap((g) => g.views);\n\
  \n\
  \n\
 \n\
-          const keyOf = (v) => v.slug + '@' + v.branch;\n\
-          const newest = new Map();\n\
-          for (const v of views) if ((v.at || '') > (newest.get(keyOf(v)) || '')) newest.set(keyOf(v), v.at || '');\n\
-          views.sort((a, b) => (newest.get(keyOf(b)) || '').localeCompare(newest.get(keyOf(a)) || '')\n\
-                               || keyOf(a).localeCompare(keyOf(b))\n\
-                               || (b.at || '').localeCompare(a.at || ''));\n\
-          w.views = views.slice(0, 24);\n\
-          if (this.pane === 'views') this.$nextTick(() => this.mountViews());\n\
-        } catch (e) {\n\
-          w.err = 'Could not read the branches: ' + (e?.message || e);\n\
-        } finally { w.loading = false; w.loaded = true; }\n\
+        const keyOf = (v) => v.slug + '@' + v.branch;\n\
+        const newest = new Map();\n\
+        for (const v of views) if ((v.at || '') > (newest.get(keyOf(v)) || '')) newest.set(keyOf(v), v.at || '');\n\
+        views.sort((a, b) => (newest.get(keyOf(b)) || '').localeCompare(newest.get(keyOf(a)) || '')\n\
+                             || keyOf(a).localeCompare(keyOf(b))\n\
+                             || (b.at || '').localeCompare(a.at || ''));\n\
+        w.views = views.slice(0, 24);\n\
+        if (this.pane === 'views') this.$nextTick(() => this.mountViews());\n\
+        w.loading = false; w.loaded = true;\n\
       },\n\
 \n\
       async readBranch(slug, branch) {\n\
@@ -80293,60 +80339,60 @@ document.addEventListener('alpine:init', function() {\n\
         const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: branch });\n\
         const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', views: 0,\n\
                     url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + slug + '@' + encodeURIComponent(branch) };\n\
-        const out = { branch: b, asks: [], views: [], err: '' };\n\
-        try {\n\
-          const conf = await gh.get('.web-tools.json').then((r) => JSON.parse(r.text)).catch(() => null);\n\
-          if (conf?.icon) b.icon = conf.icon;\n\
-          const r = await window.BranchBrief.readBrief(gh, { repo: slug, branch, base: 'main' });\n\
-          const cmp = r.compare || {};\n\
-          this.keepDiffs(slug, branch, cmp);\n\
-          b.ahead = cmp.ahead_by ?? '?'; b.behind = cmp.behind_by ?? '?';\n\
-          b.files = (cmp.files || []).length;\n\
-          b.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
-          const pr = (r.pulls || [])[0];\n\
-          if (pr) {\n\
-            b.pr = pr.number;\n\
-            b.prTitle = pr.title || '';\n\
-            b.prUrl = pr.html_url || window.RepoAddress.github.pull(slug, pr.number);\n\
-            b.prState = pr.merged_at ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open';\n\
-            b.url += '&pr=' + pr.number;\n\
-            if (!pr.merged_at && pr.state !== 'closed') {\n\
+        const out = { branch: b, asks: [], views: [], unread: [] };\n\
+        const { got: [conf], unread } = await window.GH.readEach(['.web-tools.json'],\n\
+          (p) => window.GH.found(gh.get(p).then((r) => JSON.parse(r.text))), { where: WHERE, id: (p) => slug + ':' + p });\n\
+        if (conf?.icon) b.icon = conf.icon;\n\
+        const r = await window.BranchBrief.readBrief(gh, { repo: slug, branch, base: 'main' });\n\
+        out.unread.push(...unread, ...(r.unread || []).map((u) => ({ ...u, id: repoShort + ' ' + u.id })));\n\
+        b.prUnread = !!r.unread?.length;\n\
+        const cmp = r.compare || {};\n\
+        this.keepDiffs(slug, branch, cmp);\n\
+        b.ahead = cmp.ahead_by ?? '?'; b.behind = cmp.behind_by ?? '?';\n\
+        b.files = (cmp.files || []).length;\n\
+        b.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
+        const pr = (r.pulls || [])[0];\n\
+        if (pr) {\n\
+          b.pr = pr.number;\n\
+          b.prTitle = pr.title || '';\n\
+          b.prUrl = pr.html_url || window.RepoAddress.github.pull(slug, pr.number);\n\
+          b.prState = pr.merged_at ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open';\n\
+          b.url += '&pr=' + pr.number;\n\
+          if (!pr.merged_at && pr.state !== 'closed') {\n\
  \n\
  \n\
-              for (const t of this.openThreads(pr.body)) {\n\
-                if (!/^(🟡|🛵|✴|👁|✍|🪧|⚖|🆚|🟠)/u.test(t.glyph)) continue;\n\
-                out.asks.push({ ...t, key: slug + '#' + pr.number + ':' + t.title, pr: pr.number,\n\
-                                repoShort, prUrl: pr.html_url || window.RepoAddress.github.pull(slug, pr.number) });\n\
-              }\n\
+            for (const t of this.openThreads(pr.body)) {\n\
+              if (!/^(🟡|🛵|✴|👁|✍|🪧|⚖|🆚|🟠)/u.test(t.glyph)) continue;\n\
+              out.asks.push({ ...t, key: slug + '#' + pr.number + ':' + t.title, pr: pr.number,\n\
+                              repoShort, prUrl: pr.html_url || window.RepoAddress.github.pull(slug, pr.number) });\n\
             }\n\
           }\n\
+        }\n\
 \n\
  \n\
-          const seenSha = new Set();\n\
-          const paths = (r.compare?.files || [])\n\
-            .filter((f) => f.status !== 'removed' && /\\.(html?|md|markdown)$/i.test(f.filename))\n\
-            .filter((f) => !f.sha || (!seenSha.has(f.sha) && seenSha.add(f.sha)))\n\
-            .map((f) => f.filename);\n\
-          const showing = conf?.showing || null;\n\
-          const dated = await Promise.all(paths.slice(0, 24).map(async (path) => {\n\
-            const c = await gh.req('commits?sha=' + encodeURIComponent(branch) + '&path=' + encodeURIComponent(path) + '&per_page=1').catch(() => null);\n\
-            return { path, at: c?.[0]?.commit?.committer?.date || '' };\n\
-          }));\n\
-          for (const { path, at } of dated) {\n\
-            const md = /\\.(md|markdown)$/i.test(path);\n\
-            const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], showing) || [])[0];\n\
-            out.views.push({\n\
-              key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at,\n\
-              name: path.split('/').pop(), dir: path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '',\n\
-              repoShort, short, icon: b.icon, slug, branch, html: '',\n\
-              url: t ? t.url : window.RepoAddress.github.blob(slug, branch, path),\n\
-              ago: at ? this.ago(at) : '',\n\
-            });\n\
-          }\n\
-          b.views = out.views.length;\n\
-        } catch (e) {\n\
-          out.err = slug + '@' + branch + ': ' + (e?.message || e);\n\
+        const seenSha = new Set();\n\
+        const paths = (r.compare?.files || [])\n\
+          .filter((f) => f.status !== 'removed' && /\\.(html?|md|markdown)$/i.test(f.filename))\n\
+          .filter((f) => !f.sha || (!seenSha.has(f.sha) && seenSha.add(f.sha)))\n\
+          .map((f) => f.filename).slice(0, 24);\n\
+        const showing = conf?.showing || null, date = {};\n\
+        const dates = await window.GH.readEach(paths, async (path) => {\n\
+          const c = await gh.req('commits?sha=' + encodeURIComponent(branch) + '&path=' + encodeURIComponent(path) + '&per_page=1');\n\
+          date[path] = c?.[0]?.commit?.committer?.date;\n\
+        }, { where: WHERE, id: (path) => path + ' date' });\n\
+        out.unread.push(...dates.unread);\n\
+        for (const path of paths) {\n\
+          const at = date[path] || '', md = /\\.(md|markdown)$/i.test(path);\n\
+          const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], showing) || [])[0];\n\
+          out.views.push({\n\
+            key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at,\n\
+            name: path.split('/').pop(), dir: path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '',\n\
+            repoShort, short, icon: b.icon, slug, branch, html: '',\n\
+            url: t ? t.url : window.RepoAddress.github.blob(slug, branch, path),\n\
+            ago: at ? this.ago(at) : '',\n\
+          });\n\
         }\n\
+        b.views = out.views.length;\n\
         return out;\n\
       },\n\
 \n\
@@ -80363,13 +80409,15 @@ document.addEventListener('alpine:init', function() {\n\
         const md = list.filter((v) => v.kind === 'md' && !v.mdRead);\n\
         if (!md.length) return;\n\
         for (const v of md) v.mdRead = true;\n\
-        await window.chatRender?.ready?.().catch(() => {});\n\
+        await window.chatRender?.ready?.().catch((e) => window.__note?.(e, { where: WHERE, why: 'The documents are shown as plain text' }));\n\
         for (const v of md) {\n\
           try {\n\
             const gh = new window.GH({ token: window.TOKEN, repo: v.slug, ref: v.branch });\n\
-            const text = (await gh.get(v.path)).text;\n\
-            v.html = window.markdownHtml(text);\n\
-          } catch { v.html = ''; }\n\
+            v.html = window.markdownHtml((await gh.get(v.path)).text);\n\
+          } catch (e) {\n\
+            v.mdRead = false;\n\
+            v.html = '<p class=\"text-sm text-error break-words\">' + window.esc('This document could not be read: ' + (e?.message || e)) + '</p>';\n\
+          }\n\
  \n\
           for (const el of this.$refs.viewCard?.querySelectorAll('[data-md]') || []) {\n\
             if (el.getAttribute('data-md') === v.key) el.innerHTML = v.html || '';\n\
@@ -80427,24 +80475,22 @@ document.addEventListener('alpine:init', function() {\n\
         if (this.lent || !this.path || !window.GH) return;\n\
         try {\n\
           const g = new window.GH({ token: window.TOKEN, repo: this.repo || STORE, ref: this.nowRef });\n\
-          this.now = JSON.parse((await g.get(this.path.replace(/\\.json$/, '.now.json'))).text);\n\
-          this.nowErr = '';\n\
-          this.loadAnswers();\n\
-        } catch (e) {\n\
-          this.now = null;\n\
+          const file = await window.GH.found(g.get(this.path.replace(/\\.json$/, '.now.json')));\n\
+          this.now = file && JSON.parse(file.text);\n\
 \n\
  \n\
-          this.nowErr = this.nowRef !== 'main' ? 'No action message on ' + this.nowRef + ': ' + (e?.message || e) : '';\n\
-        }\n\
+          this.nowErr = file || this.nowRef === 'main' ? '' : 'No action message on ' + this.nowRef;\n\
+          if (file) this.loadAnswers();\n\
+        } catch (e) { this.now = null; this.nowErr = 'The action message could not be read: ' + (e?.message || e); }\n\
       },\n\
  \n\
       answersPath() { return this.path.replace(/\\.json$/, '.now.answers.jsonl'); },\n\
       async loadAnswers() {\n\
         try {\n\
           const g = new window.GH({ token: window.TOKEN, repo: this.repo || STORE, ref: this.nowRef });\n\
-          const t = (await g.get(this.answersPath(), window.GH.FRESH)).text;\n\
-          this.answers = t.split('\\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);\n\
-        } catch { this.answers = []; }\n\
+          const file = await window.GH.found(g.get(this.answersPath(), window.GH.FRESH));\n\
+          this.answers = (file?.text || '').split('\\n').filter(Boolean).map((l) => JSON.parse(l));\n\
+        } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + (e?.message || e); }\n\
       },\n\
 \n\
       answerFor(a) {\n\
@@ -80475,22 +80521,18 @@ document.addEventListener('alpine:init', function() {\n\
           const slug = owner + '/' + r.name;\n\
           if (r.name && !places.some((p) => p.repo === slug)) places.push({ repo: slug, ref: 'main' });\n\
         }\n\
-        const found = [], answering = [];\n\
-        await Promise.all(places.map(async ({ repo, ref }) => {\n\
+        const stores = await window.GH.readEach(places, async ({ repo, ref }) => {\n\
           const g = new window.GH({ token: window.TOKEN, repo, ref });\n\
-          const ls = (dir) => g.req('contents/' + dir + '?ref=' + encodeURIComponent(ref)).then((x) => (Array.isArray(x) ? x : []), () => null);\n\
-          const [live, shut] = await Promise.all([ls('user-calls'), ls('user-calls/closed')]);\n\
-          if (!live && !shut) return;\n\
-          const mine = [...(live || []), ...(shut || [])].filter((f) => new RegExp('^' + sid + '-[a-z0-9-]+\\\\.json$').test(f.name));\n\
-          await Promise.all(mine.map(async (f) => {\n\
-            try {\n\
-              const c = JSON.parse((await g.get(f.path)).text);\n\
-              found.push({ ...c, _repo: repo, _ref: ref, _path: f.path });\n\
-              answering.push(this.loadCallAnswers(found[found.length - 1]));\n\
-            } catch {   }\n\
-          }));\n\
-        }));\n\
+          const ls = (dir) => window.GH.found(g.req('contents/' + dir + '?ref=' + encodeURIComponent(ref)), []);\n\
+          const mine = (await Promise.all([ls('user-calls'), ls('user-calls/closed')])).flat()\n\
+            .filter((f) => new RegExp('^' + sid + '-[a-z0-9-]+\\\\.json$').test(f.name));\n\
+          return window.GH.readEach(mine, async (f) => ({ ...JSON.parse((await g.get(f.path)).text), _repo: repo, _ref: ref, _path: f.path }),\n\
+            { where: WHERE, what: 'user call', id: (f) => f.name });\n\
+        }, { where: WHERE, what: 'list of', id: (p) => 'calls in ' + p.repo.split('/').pop() });\n\
+        this.work.unread.push(...stores.unread, ...stores.got.flatMap((s) => s.unread));\n\
+        const found = stores.got.flatMap((s) => s.got);\n\
         found.sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || (a.created || '').localeCompare(b.created || ''));\n\
+        const answering = found.map((c) => this.loadCallAnswers(c));\n\
         this.calls = found;\n\
         this.callsLoading = false;\n\
         if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
@@ -80510,12 +80552,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
         if (this.lent || this.compact) return;\n\
-        const want = (() => {\n\
-          try {\n\
-            const h = new URLSearchParams((location.hash || '').replace(/^#/, '')), s = new URLSearchParams(location.search);\n\
-            return h.get('user-call') || h.get('call') || s.get('user-call') || s.get('call');\n\
-          } catch { return null; }\n\
-        })();\n\
+        const h = new URLSearchParams((location.hash || '').replace(/^#/, '')), s = new URLSearchParams(location.search);\n\
+        const want = h.get('user-call') || h.get('call') || s.get('user-call') || s.get('call');\n\
         if (!want) return;\n\
         const id = want.startsWith(sid + '-') ? want : sid + '-' + want;\n\
         const c = found.find((x) => x.slug === want || x.id === want || x.id === id);\n\
@@ -80754,7 +80792,10 @@ document.addEventListener('alpine:init', function() {\n\
           const inbound = tv ? window.TurnViews.peers(this.record).filter((p) => p.at >= tv.from && (!tv.to || p.at < tv.to)) : [];\n\
           const list = inbound.length ? [...card, ...inbound].sort((x, y) => String(x.at).localeCompare(String(y.at))) : card;\n\
           window.sessionRender.card?.(list, host, { lump: true, spawn: tv?.spawn || null, ...(footer ? { footer } : {}),\n\
-                                                    ...(this.findQuery ? { find: this.findQuery } : {}) })?.catch?.(() => {});\n\
+                                                    ...(this.findQuery ? { find: this.findQuery } : {}) })?.catch?.((e) => {\n\
+            host.className = 'text-sm text-error break-words';\n\
+            host.textContent = 'This turn could not be drawn: ' + (e?.message || e);\n\
+          });\n\
         };\n\
  \n\
 \n\
@@ -80805,15 +80846,14 @@ document.addEventListener('alpine:init', function() {\n\
           const owner = String(this.repo || STORE).split('/')[0];\n\
           const read = new Set((this.work.branches || []).map((b) => b.slug + '@' + b.branch));\n\
           if (window.BranchBrief && window.GH) {\n\
-            await Promise.all(sessionBranches(this.record).map(async (r) => {\n\
+            const { unread } = await window.GH.readEach(sessionBranches(this.record), async (r) => {\n\
               const slug = owner + '/' + r.name;\n\
               if (read.has(slug + '@' + r.branch)) return;\n\
-              try {\n\
-                const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: r.branch });\n\
-                const got = await window.BranchBrief.readBrief(gh, { repo: slug, branch: r.branch, base: 'main' });\n\
-                this.keepDiffs(slug, r.branch, got.compare || {});\n\
-              } catch {   }\n\
-            }));\n\
+              const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: r.branch });\n\
+              const got = await window.BranchBrief.readBrief(gh, { repo: slug, branch: r.branch, base: 'main' });\n\
+              this.keepDiffs(slug, r.branch, got.compare || {});\n\
+            }, { where: WHERE, what: 'change of', id: (r) => r.name + '@' + r.branch });\n\
+            this._diffsUnread = unread;\n\
           }\n\
           this.diffsState = 'read';\n\
         })();\n\
@@ -80906,8 +80946,10 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         const kinds = Object.entries((this.record?.files || {})[path] || {}).filter(([, n]) => +n > 0)\n\
           .map(([k, n]) => this.plural(+n, k.toLowerCase())).join(', ');\n\
+        const unread = this._diffsUnread.find((u) => u.id.startsWith(f.checkout + '@'))?.error;\n\
         const why = f.scratch ? 'Kept in a scratchpad, which no branch holds.'\n\
           : this.diffsState !== 'read' ? 'Reading its branch\\'s change.'\n\
+          : unread ? 'Its branch\\'s change could not be read: ' + unread\n\
           : f.wrote ? 'Changed by the session and not in its branch\\'s change against main.'\n\
           : 'Read, not changed.';\n\
         const href = this.fileHref(path);\n\
@@ -81177,7 +81219,7 @@ document.addEventListener('alpine:init', function() {\n\
           if (!window.GH.toBase64 && window.gh?.load) await window.gh.load('gh-store.js');\n\
           const repo = this.repo || STORE, path = this.answersPath();\n\
           const g = new window.GH({ token: window.TOKEN, repo, ref: this.nowRef });\n\
-          const by = (await g.req('/user').catch(() => ({})))?.login || '';\n\
+          const by = (await g.req('/user').catch((e) => window.__note?.(e, { where: WHERE, why: 'The answer is sent without a name' })))?.login || '';\n\
           const entry = { ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString(), by };\n\
 \n\
           const pr = ans.comment ? this.askPr(a) : null;\n\
@@ -81543,7 +81585,7 @@ document.addEventListener('alpine:init', function() {\n\
           try {\n\
             o.onMeta({ title: this.head.title, agent: this.agentUrl, cards: this.cards,\n\
                        path: this.path });\n\
-          } catch {   }\n\
+          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The header keeps the title it was lent' }); }\n\
         }\n\
         this.$nextTick(async () => {\n\
           this.runFind(false, true);\n\
@@ -81584,13 +81626,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
       warm() {\n\
-        for (const n of (o.warm || []).slice(0, 2)) {\n\
-          const p = n?.path || (n?.id && n?.day && window.RepoSessionsCache?.pathOf?.({ id: n.id, day: n.day }));\n\
-          if (p) readRecord(this.repo, p, { evidence: false }).catch(() => {});\n\
-        }\n\
+        const paths = (o.warm || []).slice(0, 2)\n\
+          .map((n) => n?.path || (n?.id && n?.day && window.RepoSessionsCache?.pathOf?.({ id: n.id, day: n.day }))).filter(Boolean);\n\
+        window.GH.readEach(paths, (p) => readRecord(this.repo, p, { evidence: false }), { where: WHERE, what: 'read ahead of' });\n\
       },\n\
 \n\
  \n\
@@ -81757,7 +81797,7 @@ document.addEventListener('alpine:init', function() {\n\
             ...(window.TurnViews ? { marks: (i) => { const calls = this.openCallsByTurn(); return this.turnMarks(i, calls.get(i) || 0); } } : {}),\n\
           });\n\
           if (typeof o.onOpen === 'function') {\n\
-            try { o.onOpen(deck); } catch {   }\n\
+            try { o.onOpen(deck); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The address does not follow the turn on screen' }); }\n\
           }\n\
         } catch (e) {\n\
           this.err = e?.message || String(e);\n\
@@ -81844,92 +81884,66 @@ document.addEventListener('alpine:init', function() {\n\
   async function readRecord(repo, path, { evidence = true } = {}) {\n\
     const key = JSON.stringify([repo, path]);\n\
     const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-    let hit = RECORDS.get(key);\n\
-    if (!fresh(hit)) {\n\
+    const record = await window.GH.once(RECORDS, key, async () => {\n\
       const kept = ARCHIVED.get(key);\n\
-      const promise = (async () => {\n\
-        if (fresh(kept)) return inert(await window.SessionRecord.readArchived(kept.place));\n\
-        const f = await g.get(path);\n\
-        let rec = JSON.parse(f.text);\n\
+      if (fresh(kept)) return inert(await window.SessionRecord.readArchived(kept.place));\n\
+      const f = await g.get(path);\n\
+      let rec = JSON.parse(f.text);\n\
  \n\
  \n\
-        let size = f.size;\n\
-        if (rec?.format === 'sharded/1') {\n\
-          size = rec.record_bytes || size;\n\
-          if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-          rec = await window.SessionRecord.assemble(rec, window.SessionRecord.fromClient(g));\n\
-        }\n\
+      let size = f.size;\n\
+      if (rec?.format === 'sharded/1') {\n\
+        size = rec.record_bytes || size;\n\
+        if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
+        rec = await window.SessionRecord.assemble(rec, window.SessionRecord.fromClient(g));\n\
+      }\n\
  \n\
  \n\
  \n\
  \n\
-        if (rec && typeof rec === 'object' && f.sha) Object.defineProperty(rec, '_blob', { value: f.sha });\n\
-        if (rec && typeof rec === 'object' && size) Object.defineProperty(rec, '_size', { value: size });\n\
-        return inert(rec);\n\
-      })();\n\
-      hit = { at: Date.now(), promise };\n\
-      RECORDS.set(key, hit);\n\
-\n\
-      promise.catch(() => { if (RECORDS.get(key)?.promise === promise) RECORDS.delete(key); });\n\
-    }\n\
-    const record = await hit.promise;\n\
+      if (rec && typeof rec === 'object' && f.sha) Object.defineProperty(rec, '_blob', { value: f.sha });\n\
+      if (rec && typeof rec === 'object' && size) Object.defineProperty(rec, '_size', { value: size });\n\
+      return inert(rec);\n\
+    }, { ttl: TTL_MS });\n\
  \n\
  \n\
     try { return evidence ? inert(await evidenceRecord(record, repo, g)) : record; }\n\
-    catch (error) {\n\
-      if (RECORDS.get(key) === hit) RECORDS.delete(key);\n\
-      throw error;\n\
-    }\n\
+    catch (error) { RECORDS.delete(key); throw error; }\n\
   }\n\
 \n\
-  function readTopics(repo, path) {\n\
-    const key = JSON.stringify([repo, path]);\n\
-    const hit = TOPICS.get(key);\n\
-    if (fresh(hit)) return hit.promise;\n\
-    const promise = (async () => {\n\
-      const ref = window.RepoSessionsCache?.TOPICS_REF || 'background';\n\
-      const g = new window.GH({ token: window.TOKEN, repo, ref });\n\
-      return JSON.parse((await g.get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
-    })();\n\
-    TOPICS.set(key, { at: Date.now(), promise });\n\
-    promise.catch(() => { if (TOPICS.get(key)?.promise === promise) TOPICS.delete(key); });\n\
-    return promise;\n\
-  }\n\
+  const readTopics = (repo, path) => window.GH.once(TOPICS, JSON.stringify([repo, path]), async () => {\n\
+    const g = new window.GH({ token: window.TOKEN, repo, ref: window.RepoSessionsCache?.TOPICS_REF || 'background' });\n\
+    return JSON.parse((await g.get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
+  }, { ttl: TTL_MS });\n\
 \n\
-  async function listing(repo) {\n\
-    const hit = LISTINGS.get(repo);\n\
-    if (fresh(hit)) return hit.promise;\n\
-    const promise = (async () => {\n\
-      const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-      const tree = await g.req('git/trees/main?recursive=1');\n\
-      return (tree.tree || [])\n\
-        .filter(n => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path))\n\
-        .map(n => n.path);\n\
-    })();\n\
-    LISTINGS.set(repo, { at: Date.now(), promise });\n\
-\n\
-    promise.catch(() => LISTINGS.delete(repo));\n\
-    return promise;\n\
-  }\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-  let AGENTS = null;\n\
-  const agentIndex = (repo) => AGENTS || (AGENTS = (async () => {\n\
+  const listing = (repo) => window.GH.once(LISTINGS, repo, async () => {\n\
     const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-    const doc = JSON.parse((await g.get('state/sessions.json')).text);\n\
+    const tree = await g.req('git/trees/main?recursive=1');\n\
+    return (tree.tree || [])\n\
+      .filter(n => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path))\n\
+      .map(n => n.path);\n\
+  }, { ttl: TTL_MS });\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+  const AGENTS = new Map();\n\
+  const agentIndex = (repo) => window.GH.once(AGENTS, repo, async () => {\n\
     const map = new Map();\n\
-    for (const r of doc?.rows || []) {\n\
-      const m = /(session_[A-Za-z0-9]+)/.exec(String(r?.agent || ''));\n\
-      if (m && r.id) map.set(m[1], { id: r.id, day: r.day || '' });\n\
-    }\n\
-    return map;\n\
-  })().catch(() => { AGENTS = null; return new Map(); }));\n\
+    const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
+      const doc = JSON.parse((await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path)).text);\n\
+      for (const r of doc?.rows || []) {\n\
+        const m = /(session_[A-Za-z0-9]+)/.exec(String(r?.agent || ''));\n\
+        if (m && r.id) map.set(m[1], { id: r.id, day: r.day || '' });\n\
+      }\n\
+    }, { where: WHERE });\n\
+    return Object.assign(map, { unread });\n\
+  });\n\
 \n\
   window.SessionRecords = {\n\
     STORE,\n\
@@ -81952,7 +81966,7 @@ document.addEventListener('alpine:init', function() {\n\
       if (!/^[0-9a-f]{4,}$/i.test(short)) return '';\n\
       const guess = /^\\d{4}-\\d{2}-\\d{2}$/.test(day)\n\
         ? 'sessions/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + short + '.json' : '';\n\
-      if (guess) { try { await readRecord(repo, guess); return guess; } catch {   } }\n\
+      if (guess && await window.GH.found(readRecord(repo, guess))) return guess;\n\
       return (await locate(repo, (day ? day + '-' : '') + short, { archive }))?.path || '';\n\
     },\n\
 \n\
@@ -100865,6 +100879,10 @@ window.__trafficViewRegistered = true;\n\
 })();\n\
 ",
   "lib/alpineComponents/viewer.js": "const viewerGh = () => typeof gh === 'undefined' ? window.gh : gh;\n\
+\n\
+const viewerCopy = async (text) => {\n\
+  try { return window.io?.copy ? !!(await window.io.copy(text)) : (await navigator.clipboard.writeText(text), true); } catch { return false; }\n\
+};\n\
 const ViewRegistry = {\n\
   _loadedAssets: new Set(),\n\
   loadAsset(url) {\n\
@@ -103803,8 +103821,7 @@ const ViewRegistry = {\n\
             box.querySelector('[data-xs=\"ex-copy\"]').onclick = async () => {\n\
               if (!built?.url) return;\n\
               if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-              if (window.io) await window.io.copy(built.url);\n\
-              else await navigator.clipboard.writeText(built.url);\n\
+              await viewerCopy(built.url);\n\
             };\n\
             box.querySelector('[data-xs=\"ex-open\"]').onclick = () => {\n\
               if (built?.url) window.open(built.url, '_blank', 'noopener');\n\
@@ -105470,12 +105487,8 @@ const ViewRegistry = {\n\
       }\n\
       return lines.join('\\n');\n\
     };\n\
-    const write = async (text) => {\n\
-      if (!text) return false;\n\
-      try { return window.io?.copy ? !!(await window.io.copy(text)) : (await navigator.clipboard.writeText(text), true); } catch { return false; }\n\
-    };\n\
     const copy = async (formulas) => {\n\
-      const ok = await write(tsv(formulas));\n\
+      const text = tsv(formulas), ok = !!text && await viewerCopy(text);\n\
       iconCopy.hidden = true; iconOk.hidden = !ok; iconFail.hidden = ok;\n\
       setTimeout(() => { iconCopy.hidden = false; iconOk.hidden = iconFail.hidden = true; }, 1200);\n\
       return ok;\n\
@@ -106009,9 +106022,6 @@ const ViewRegistry = {\n\
       return out;\n\
     };\n\
     const textOf = (list) => R.block(list, { ...file, now: rowsOf });\n\
-    const write = async (text) => {\n\
-      try { return window.io?.copy ? !!(await window.io.copy(text)) : (await navigator.clipboard.writeText(text), true); } catch { return false; }\n\
-    };\n\
 \n\
 \n\
     const mark = () => {\n\
@@ -106150,7 +106160,7 @@ const ViewRegistry = {\n\
     panel.addEventListener('click', async (e) => {\n\
       if (e.target.closest('[data-rn=\"all\"]')) {\n\
         const b = e.target.closest('[data-rn=\"all\"]');\n\
-        const ok = await write(textOf(notes));\n\
+        const ok = await viewerCopy(textOf(notes));\n\
         b.innerHTML = ok ? '<i class=\"ph ph-check\"></i> Copied' : '<i class=\"ph ph-warning\"></i> Copy failed';\n\
         return;\n\
       }\n\
@@ -106188,7 +106198,7 @@ const ViewRegistry = {\n\
           { heading: 'Notes' },\n\
           { label: 'Add note', icon: 'ph-note-pencil', run: () => compose(q) },\n\
           ...(on.length ? [{ label: `Copy notes (${on.length})`, icon: 'ph-copy',\n\
-            run: () => write(textOf(on)).then(ok => ok ? 'Copied' : 'Copy failed') }] : []),\n\
+            run: () => viewerCopy(textOf(on)).then(ok => ok ? 'Copied' : 'Copy failed') }] : []),\n\
         ];\n\
       },\n\
       notes: () => notes,\n\
@@ -107054,8 +107064,8 @@ function registerViewer() {\n\
 \n\
             <button x-show=\"showCopy && !binaryMode\" @click=\"copy()\"\n\
                     class=\"btn btn-square btn-ghost hover:text-primary\"\n\
-                    :data-title-tip=\"copied ? 'Copied' : 'Copy the text of this file'\">\n\
-              <i class=\"ph text-lg\" :class=\"copied ? 'ph-check' : 'ph-copy'\"></i>\n\
+                    :data-title-tip=\"copied == null ? 'Copy the text of this file' : copied ? 'Copied' : 'The copy failed'\">\n\
+              <i class=\"ph text-lg\" :class=\"copied == null ? 'ph-copy' : copied ? 'ph-check' : 'ph-warning'\"></i>\n\
             </button>\n\
           </div>\n\
 \n\
@@ -107125,7 +107135,7 @@ function registerViewer() {\n\
       identify: opts.identify !== false,\n\
  \n\
       defaultMode: opts.defaultMode || 'raw',\n\
-      copied: false,\n\
+      copied: null,\n\
 \n\
       init() {\n\
         this.$root.__viewer = this;\n\
@@ -107451,9 +107461,8 @@ function registerViewer() {\n\
 \n\
       async copy() {\n\
         if (!this.content) return;\n\
-        await navigator.clipboard.writeText(this.content);\n\
-        this.copied = true;\n\
-        setTimeout(() => { this.copied = false; }, 1500);\n\
+        this.copied = await viewerCopy(this.content);\n\
+        setTimeout(() => { this.copied = null; }, 1500);\n\
       }\n\
     };\n\
   });\n\
@@ -108167,7 +108176,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                 <template x-if=\"lk === 'inquiry' || lk === 'program'\">\n\
                   <div class=\"flex flex-col max-sm:-mx-4\" data-waiting-inquiries>\n\
                     <div x-show=\"loadingCalls && !calls.length\" class=\"flex px-2 py-2\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
-                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\"></div>\n\
+                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\" data-calls-unread></div>\n\
                     <div x-show=\"!loadingCalls && !callsErr && !inquiryCalls.length\" class=\"text-sm text-base-content/50 px-2 py-1\">None open.</div>\n\
                     <template x-for=\"g in callGroups\" :key=\"group + ':' + (g.id || '-')\">\n\
                       <section class=\"flex flex-col\" :data-waiting-inquiry=\"group === 'inquiry' ? g.id || '-' : null\"\n\
@@ -108185,7 +108194,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                 <template x-if=\"lk !== 'docs' && lk !== 'inquiry' && lk !== 'program'\">\n\
                   <div class=\"flex flex-col max-sm:-mx-4\" data-waiting-calls>\n\
                     <div x-show=\"loadingCalls && !calls.length\" class=\"flex px-2 py-2\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
-                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\"></div>\n\
+                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\" data-calls-unread></div>\n\
                     <div x-show=\"!loadingCalls && !callsErr && !tabCalls.length\" class=\"text-sm text-base-content/50 px-2 py-1\">None open.</div>\n\
                     <template x-for=\"c in tabCalls\" :key=\"c.id\">\n\
                       <div class=\"flex flex-col\">\n\
@@ -108414,7 +108423,7 @@ ${CARD}\n\
           this.asOfs.calls = 0; this._at = from;\n\
         }\n\
         catch (e) {\n\
-          const what = PROPS ? 'held documents' : 'user calls', why = window.KeptFiles?.why(e) || e?.message || e;\n\
+          const what = PROPS ? 'held documents' : 'user calls', why = window.GH.why(e);\n\
           this.callsErr = this.calls.length ? 'Could not refresh: ' + why : 'User calls could not be read: ' + why;\n\
           window.__note?.(e, { where: 'alpineComponents/waiting.js', why: this.calls.length ? 'The ' + what + ' are shown as last read' : 'The list of ' + what + ' is empty' });\n\
         }\n\
@@ -108438,10 +108447,8 @@ ${CARD}\n\
  \n\
  \n\
       take(calls) {\n\
-        const unread = calls.unread || [], n = unread.length;\n\
-        this.callsErr = !n ? '' : n + (n === 1 ? ' call' : ' calls') + ' could not be read: '\n\
-          + unread.slice(0, 3).map((u) => u.id).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '');\n\
-        this.callsErrTip = unread.map((u) => u.id + ': ' + u.error).join('\\n');\n\
+        const left = window.GH.leftOut(calls.unread, 'call');\n\
+        this.callsErr = left?.text || ''; this.callsErrTip = left?.tip || '';\n\
         if (calls.rev && calls.rev === this._rev) return;\n\
         this._rev = calls.rev;\n\
         const raw = window.Alpine?.raw || ((x) => x), was = new Map(raw(this.calls).map((c) => [c.id, raw(c)]));\n\
@@ -109048,7 +109055,7 @@ ${CARD}\n\
       get settledCalls() { return this.openCalls.filter((c) => this.settled(c)); },\n\
       get listCalls() { return [...this.waitingCalls, ...this.settledCalls]; },\n\
  \n\
-      atLeast(n) { return U()?.atLeast?.(n, !!this.callsErr) ?? n; },\n\
+      atLeast(n) { return window.GH.atLeast(n, !!this.callsErr); },\n\
 \n\
  \n\
       syncCount() {\n\
@@ -119570,17 +119577,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -119816,163 +119812,47 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
-  async function fetchGuide(gh, { repo, branch } = {}) {\n\
-    const owner = String(repo || '').split('/')[0];\n\
-    const list = await gh.req(\n\
-      `pulls?state=all&head=${encodeURIComponent(owner + ':' + branch)}&per_page=10`).catch(() => []);\n\
+\n\
+\n\
+ \n\
+  const TTL_MS = 60000;\n\
+  const READS = new Map();\n\
+  const guideKey = (repo, branch) => 'guide:' + repo + '@' + branch;\n\
+  const cmpKey = (repo, branch, base) => 'cmp:' + repo + '@' + branch + '...' + (base || '');\n\
+\n\
+  const readGuide = (gh, { repo, branch } = {}) => window.GH.once(READS, guideKey(repo, branch), async () => {\n\
+    const list = await gh.req(`pulls?state=all&head=${encodeURIComponent(String(repo || '').split('/')[0] + ':' + branch)}&per_page=10`);\n\
     const pulls = (list || []).slice().sort((a, b) => (b.number || 0) - (a.number || 0));\n\
     return { pull: pulls[0] || null, pulls };\n\
+  }, { ttl: TTL_MS });\n\
+\n\
+\n\
+ \n\
+ \n\
+  async function readCompare(gh, { repo, branch, base, pull } = {}) {\n\
+    const kept = (read, fresh) => window.GH.once(READS, cmpKey(repo, branch, base), read, { ttl: TTL_MS, fresh });\n\
+    const own = await kept(async () => {\n\
+      const compare = await window.GH.found(gh.compare(base, branch));\n\
+      return { compare, noBase: !compare };\n\
+    });\n\
+    const over = own.noBase || (own.compare.ahead_by === 0 && (pull?.merged_at || pull?.state === 'closed'));\n\
+    if (!over || !pull?.base?.sha || !pull?.head?.sha) return own;\n\
+    const compare = await window.GH.found(gh.compare(pull.base.sha, pull.head.sha));\n\
+    return compare && (compare.total_commits || compare.files?.length) ? kept(() => ({ compare, noBase: false, prFallback: true }), true) : own;\n\
   }\n\
 \n\
-  async function fetchCompare(gh, { branch, base, pull } = {}) {\n\
-    try {\n\
-      const res = await gh.compare(base, branch);\n\
-      if (res && res.ahead_by === 0 && pull?.base?.sha && pull?.head?.sha && (pull.merged_at || pull.state === 'closed')) {\n\
-        try {\n\
-          const fallback = await gh.compare(pull.base.sha, pull.head.sha);\n\
-          if (fallback && ((fallback.total_commits || 0) > 0 || (fallback.files?.length || 0) > 0)) {\n\
-            return { compare: fallback, noBase: false, prFallback: true };\n\
-          }\n\
-        } catch {}\n\
-      }\n\
-      return { compare: res, noBase: false };\n\
-    } catch (err) {\n\
-      if (err && err.status === 404) {\n\
-        if (pull?.base?.sha && pull?.head?.sha) {\n\
-          try {\n\
-            const fallback = await gh.compare(pull.base.sha, pull.head.sha);\n\
-            if (fallback && ((fallback.total_commits || 0) > 0 || (fallback.files?.length || 0) > 0)) {\n\
-              return { compare: fallback, noBase: false, prFallback: true };\n\
-            }\n\
-          } catch {}\n\
-        }\n\
-        return { compare: null, noBase: true };\n\
-      }\n\
-      throw err;\n\
-    }\n\
-  }\n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  async function fetchBrief(gh, o = {}) {\n\
-    const [cmp, guide] = await Promise.all([fetchCompare(gh, o), fetchGuide(gh, o)]);\n\
-    const pull = o.pull || guide.pull;\n\
-    if ((cmp.noBase || cmp.compare?.ahead_by === 0) && pull?.base?.sha && pull?.head?.sha) {\n\
-      if (pull.merged_at || pull.state === 'closed' || cmp.noBase) {\n\
-        try {\n\
-          const fallback = await gh.compare(pull.base.sha, pull.head.sha);\n\
-          if (fallback && ((fallback.total_commits || 0) > 0 || (fallback.files?.length || 0) > 0)) {\n\
-            return { compare: fallback, noBase: false, prFallback: true, ...guide };\n\
-          }\n\
-        } catch {}\n\
-      }\n\
-    }\n\
-    return { ...cmp, ...guide };\n\
-  }\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-  const TTL_MS = 60000;\n\
-  const _reads = new Map();\n\
-  const briefKey = (repo, branch, base) => repo + '@' + branch + '...' + (base || '');\n\
-\n\
-  function readThrough(key, make) {\n\
-    const hit = _reads.get(key);\n\
-    const now = Date.now();\n\
-    if (hit && now - hit.at < TTL_MS) return hit.p;\n\
-    const p = make();\n\
-    _reads.set(key, { at: now, p });\n\
-    p.catch(() => { if (_reads.get(key)?.p === p) _reads.delete(key); });\n\
-    return p;\n\
-  }\n\
-\n\
-  const readGuide = (gh, o = {}) =>\n\
-    readThrough('guide:' + o.repo + '@' + o.branch, () => fetchGuide(gh, o));\n\
-\n\
-  async function readCompare(gh, o = {}) {\n\
-    const key = 'cmp:' + briefKey(o.repo, o.branch, o.base);\n\
-    const hit = _reads.get(key);\n\
-    const now = Date.now();\n\
-    let p;\n\
-    if (hit && now - hit.at < TTL_MS) {\n\
-      p = hit.p;\n\
-    } else {\n\
-      p = fetchCompare(gh, o);\n\
-      _reads.set(key, { at: now, p });\n\
-      p.catch(() => { if (_reads.get(key)?.p === p) _reads.delete(key); });\n\
-    }\n\
-    const res = await p;\n\
-    const pull = o.pull;\n\
-    if ((res.noBase || res.compare?.ahead_by === 0) && pull?.base?.sha && pull?.head?.sha) {\n\
-      if (pull.merged_at || pull.state === 'closed' || res.noBase) {\n\
-        try {\n\
-          const fallback = await gh.compare(pull.base.sha, pull.head.sha);\n\
-          if (fallback && ((fallback.total_commits || 0) > 0 || (fallback.files?.length || 0) > 0)) {\n\
-            const fbRes = { compare: fallback, noBase: false, prFallback: true };\n\
-            _reads.set(key, { at: Date.now(), p: Promise.resolve(fbRes) });\n\
-            return fbRes;\n\
-          }\n\
-        } catch {}\n\
-      }\n\
-    }\n\
-    return res;\n\
-  }\n\
-\n\
-  function readBrief(gh, opts = {}) {\n\
-    return Promise.all([readCompare(gh, opts), readGuide(gh, opts)])\n\
-      .then(async ([cmp, guide]) => {\n\
-        const pull = opts.pull || guide.pull;\n\
-        if ((cmp.noBase || cmp.compare?.ahead_by === 0) && pull?.base?.sha && pull?.head?.sha) {\n\
-          if (pull.merged_at || pull.state === 'closed' || cmp.noBase) {\n\
-            try {\n\
-              const fallback = await gh.compare(pull.base.sha, pull.head.sha);\n\
-              if (fallback && ((fallback.total_commits || 0) > 0 || (fallback.files?.length || 0) > 0)) {\n\
-                const fbRes = { compare: fallback, noBase: false, prFallback: true };\n\
-                _reads.set('cmp:' + briefKey(opts.repo, opts.branch, opts.base), {\n\
-                  at: Date.now(),\n\
-                  p: Promise.resolve(fbRes),\n\
-                });\n\
-                return { ...fbRes, ...guide };\n\
-              }\n\
-            } catch {}\n\
-          }\n\
-        }\n\
-        return { ...cmp, ...guide };\n\
-      });\n\
+  async function readBrief(gh, { defer = false, ...o } = {}) {\n\
+    const [, { got: [guide = { pull: null, pulls: [] }], unread }] = await Promise.all([\n\
+      defer || readCompare(gh, o),\n\
+      window.GH.readEach(['pull requests'], () => readGuide(gh, o), { where: 'kits/branch-brief.js', what: 'list of' }),\n\
+    ]);\n\
+    return { ...(defer ? { compare: null, noBase: false } : await readCompare(gh, { ...o, pull: o.pull || guide.pull })), ...guide, unread };\n\
   }\n\
 \n\
  \n\
@@ -119980,9 +119860,9 @@ return (async () => {\n\
 \n\
 \n\
   function forget(repo, branch, base) {\n\
-    if (repo === undefined) { _reads.clear(); return; }\n\
-    _reads.delete('guide:' + repo + '@' + branch);\n\
-    _reads.delete('cmp:' + briefKey(repo, branch, base));\n\
+    if (repo === undefined) { READS.clear(); return; }\n\
+    READS.delete(guideKey(repo, branch));\n\
+    READS.delete(cmpKey(repo, branch, base));\n\
   }\n\
 \n\
 \n\
@@ -120003,7 +119883,6 @@ return (async () => {\n\
   }\n\
 \n\
   window.BranchBrief = { KIND, readAuthored, state, assemble,\n\
-                         fetchBrief, fetchGuide, fetchCompare,\n\
                          readBrief, readGuide, readCompare, forget,\n\
                          fetchPullTarget, TTL_MS };\n\
 })();\n\
@@ -121910,7 +121789,7 @@ return (async () => {\n\
     Promise.all([\n\
       window.marked || loadAsset('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
       window.DOMPurify || loadAsset('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-    ]));\n\
+    ]).catch((e) => { readyPromise = null; throw e; }));\n\
 \n\
   const needCm6 = async () => {\n\
     if (!window.cm6 && ghRef) await ghRef.load('kits/cm6.js');\n\
@@ -121931,8 +121810,8 @@ return (async () => {\n\
     return b;\n\
   };\n\
   const copyBtn = getText => iconBtn('ph-copy', 'Copy', async ({ ic, tx }) => {\n\
-    await copyText(getText());\n\
-    ic.className = 'ph ph-check text-[13px]'; tx.textContent = 'Copied';\n\
+    const ok = await copyText(getText());\n\
+    ic.className = 'ph ' + (ok ? 'ph-check' : 'ph-warning') + ' text-[13px]'; tx.textContent = ok ? 'Copied' : 'Not copied';\n\
     setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = 'Copy'; }, 1300);\n\
   });\n\
 \n\
@@ -130561,15 +130440,10 @@ return (async () => {\n\
     cache.set(key, p);\n\
     return p;\n\
   };\n\
-  const jsonl = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
-    .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);\n\
  \n\
-\n\
-  const decisionsIn = (text) => {\n\
-    const got = jsonl(text);\n\
-    if (!got.length && String(text || '').trim()) throw new Error('the decision log is not JSON');\n\
-    return got;\n\
-  };\n\
+ \n\
+  const decisionsIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
+    .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the decision log is not JSON'); } });\n\
   const withUnread = (list, unread) => (unread.length ? Object.assign(list, { unread }) : list);\n\
 \n\
  \n\
@@ -130658,7 +130532,7 @@ return (async () => {\n\
         return hold;\n\
       } catch (e) {\n\
         if (text) window.__note?.(e, { where: 'kits/doc-releases.js', why: 'The held document ' + id + ' is left out' });\n\
-        return { id, _path: dir + '/' + file, unread: e?.message || String(e) };\n\
+        return { id, _path: dir + '/' + file, unread: window.GH.why(e) };\n\
       }\n\
     }));\n\
     if (text) {\n\
@@ -135334,8 +135208,8 @@ window.FabGuide = {\n\
 \n\
 \n\
 \n\
-                          <div x-show=\"(refLine || viewingRef) !== (defaultBranch || 'main')\" class=\"text-[12px] opacity-50 italic\"\n\
-                               x-text=\"'No pull request on ' + (refLine || viewingRef)\"></div>\n\
+                          <div x-show=\"(refLine || viewingRef) !== (defaultBranch || 'main')\" class=\"text-[12px] break-words\"\n\
+                               :class=\"prsErr ? 'text-error' : 'opacity-50 italic'\" x-text=\"noPrSaid\"></div>\n\
 \n\
 \n\
 \n\
@@ -135654,7 +135528,7 @@ window.FabGuide = {\n\
  \n\
 \n\
 \n\
-      prHistory: [], _prsFor: '', _prsBusy: false, guideIdx: 0,\n\
+      prHistory: [], _prsFor: '', _prsBusy: false, prsErr: '', guideIdx: 0,\n\
       pageLast: null,\n\
  \n\
 \n\
@@ -135955,6 +135829,10 @@ window.FabGuide = {\n\
 \n\
 \n\
       get guideBusy() { return this._prsBusy && !this.branchPrs.length; },\n\
+      get noPrSaid() {\n\
+        const ref = this.refLine || this.viewingRef;\n\
+        return this.prsErr ? 'The pull requests of ' + ref + ' could not be read: ' + this.prsErr : 'No pull request on ' + ref;\n\
+      },\n\
  \n\
 \n\
       get otherVersions() {\n\
@@ -135970,6 +135848,7 @@ window.FabGuide = {\n\
 \n\
  \n\
         const ref = this.refLine || this.viewingRef;\n\
+        this.prsErr = '';\n\
         if (this._prsFor === ref || this._prsBusy) return;\n\
         this._prsBusy = true;\n\
         try {\n\
@@ -135997,7 +135876,7 @@ window.FabGuide = {\n\
           this._prsFor = ref;\n\
           this.guideIdx = 0;\n\
           if (rows.length) this.renderPrBody();\n\
-        } catch (e) {   }\n\
+        } catch (e) { this.prsErr = e?.message || String(e); }\n\
         this._prsBusy = false;\n\
       },\n\
       get guideBodyClass() { return window.GuideRender?.bodyClass('drawer') || 'text-[13px]'; },\n\
@@ -142690,7 +142569,7 @@ window.FabSearch = {\n\
         return ['to-do', 'jot', 'pin', 'snag', 'ping', 'note'].includes(k) ? k + '-list' : k;\n\
       },\n\
       async _fsLists(q, cap, token) {\n\
-        const lists = await this._fsListsRead(token), left = window.Lists?.leftOut(lists.unread), ql = q.toLowerCase(), rows = [];\n\
+        const lists = await this._fsListsRead(token), left = window.GH.leftOut(lists.unread), ql = q.toLowerCase(), rows = [];\n\
         for (const l of lists) if (String(l.title || '').toLowerCase().includes(ql)) {\n\
           rows.push({ key: 'l:' + l.repo + ':' + l.path, kind: 'list', tab: this._fsListTab(l), icon: 'ph-' + (l.icon || 'list-bullets'), tint: 'text-success',\n\
                       label: l.title, sub: (l.items || []).length + ' items', tip: 'Opens the list in the Lists view above' });\n\
@@ -142863,7 +142742,7 @@ window.FabStage = {\n\
     this.floorPartHandle('stage', { busy: () => false, refresh: () => {\n\
       this.stageTexts = {};\n\
       const r = this.floorStaged.find(x => x.key === this.stageOpen);\n\
-      if (r) this._stageRead(r).catch(() => {});\n\
+      if (r) this._stageShow(r);\n\
     } });\n\
   },\n\
   seats: () => ({ stage: `\n\
@@ -143082,7 +142961,8 @@ window.FabStage = {\n\
                       </div>\n\
                       <div class=\"p-1\" data-fab-staged-body>\n\
                         <span x-show=\"r.binary\" class=\"block px-1 py-1 font-mono text-xs text-base-content/60\" x-text=\"'binary · ' + r.size\"></span>\n\
-                        <span x-show=\"!r.binary &amp;&amp; stageTexts[r.key] == null &amp;&amp; !r.local\" class=\"loading loading-dots loading-sm text-base-content/40 m-1\"></span>\n\
+                        <span x-show=\"!r.binary &amp;&amp; stageTexts[r.key] == null &amp;&amp; !r.local &amp;&amp; !stageErr\" class=\"loading loading-dots loading-sm text-base-content/40 m-1\"></span>\n\
+                        <p x-show=\"stageErr\" class=\"px-1 py-1 text-sm text-error break-words\" x-text=\"stageErr\"></p>\n\
                         <pre x-show=\"stagePreview(r) != null\" class=\"max-h-96 overflow-auto whitespace-pre-wrap break-all rounded bg-base-200 p-2 font-mono text-sm\" x-text=\"stagePreview(r)\" data-fab-staged-text></pre>\n\
                       </div>\n\
                     </section>\n\
@@ -143100,7 +142980,7 @@ window.FabStage = {\n\
  \n\
 \n\
 \n\
-      stageOpen: '', stageTexts: {}, stageBusy: false, stageDone: '',\n\
+      stageOpen: '', stageTexts: {}, stageErr: '', stageBusy: false, stageDone: '',\n\
       stageArmed: '', stageSending: false, stageSendNote: '',\n\
       STAGE_PREVIEW: 6000,\n\
       get stageHere() { return !!(window.StageIntake && window.__app); },\n\
@@ -143279,11 +143159,11 @@ window.FabStage = {\n\
         const IN = window.StageIntake;\n\
         this.stageOpen = IN && added.length === 1 ? IN.keyOf(added[0]) : '';\n\
         this.openFloor('stage');\n\
-        if (this.stageOpen) { const r = this.floorStaged.find(x => x.key === this.stageOpen); if (r) this._stageRead(r).catch(() => {}); }\n\
+        if (this.stageOpen) { const r = this.floorStaged.find(x => x.key === this.stageOpen); if (r) this._stageShow(r); }\n\
       },\n\
       stageToggle(r) {\n\
         this.stageOpen = this.stageOpen === r.key ? '' : r.key;\n\
-        if (this.stageOpen) { this._stageRead(r).catch(() => {}); this._stageReveal(); }\n\
+        if (this.stageOpen) { this._stageShow(r); this._stageReveal(); }\n\
       },\n\
  \n\
 \n\
@@ -143303,15 +143183,20 @@ window.FabStage = {\n\
         return inst;\n\
       },\n\
  \n\
- \n\
+\n\
       async _stageRead(r) {\n\
         if (r.local) return r.binary ? null : String(r.it.text || '');\n\
-        if (this.stageTexts[r.key] != null) return this.stageTexts[r.key];\n\
-        let text;\n\
-        try { text = (await this._stageGh(r.it.repo, r.it.ref).get(r.it.path)).text; }\n\
-        catch (e) { text = '// Could not read ' + r.label + ': ' + (e?.message || e); }\n\
-        this.stageTexts = { ...this.stageTexts, [r.key]: text };\n\
-        return text;\n\
+        if (this.stageTexts[r.key] == null) {\n\
+          const { text } = await this._stageGh(r.it.repo, r.it.ref).get(r.it.path);\n\
+          this.stageTexts = { ...this.stageTexts, [r.key]: text };\n\
+        }\n\
+        return this.stageTexts[r.key];\n\
+      },\n\
+ \n\
+      async _stageShow(r) {\n\
+        this.stageErr = '';\n\
+        try { await this._stageRead(r); }\n\
+        catch (e) { this.stageErr = 'Could not read ' + r.label + ': ' + (e?.message || e); }\n\
       },\n\
       async _stageClip(text, msg) {\n\
         const toast = Alpine.store('toast');\n\
@@ -143319,9 +143204,12 @@ window.FabStage = {\n\
         catch (e) { toast?.('warning', 'Copy failed: ' + (e?.message || e), 'alert-error', 5000); return false; }\n\
       },\n\
       async stageCopy(r) {\n\
-        const text = await this._stageRead(r);\n\
+        let text;\n\
+        try { text = await this._stageRead(r); }\n\
+        catch (e) { return Alpine.store('toast')?.('warning', 'Could not read ' + r.label + ': ' + (e?.message || e), 'alert-error', 5000); }\n\
         if (text != null && await this._stageClip(text, 'Copied ' + r.name)) this._stageMark(r.key);\n\
       },\n\
+\n\
 \n\
 \n\
       async stageCopyAll() {\n\
@@ -143329,9 +143217,15 @@ window.FabStage = {\n\
         if (!rows.length || this.stageBusy) return;\n\
         this.stageBusy = true;\n\
         try {\n\
+          const unread = [];\n\
           const parts = await Promise.all(rows.map(async r => '// === ' + (r.local ? '(local) ' + r.name : r.label) + ' ===\\n'\n\
-            + (r.binary ? '// (binary, ' + r.size + ', staged for copy)' : await this._stageRead(r))));\n\
-          if (await this._stageClip(parts.join('\\n\\n'), 'Copied ' + rows.length + (rows.length === 1 ? ' file' : ' files') + ' as text')) this._stageMark('copy');\n\
+            + (r.binary ? '// (binary, ' + r.size + ', staged for copy)' : await this._stageRead(r).catch((e) => {\n\
+              unread.push({ id: r.label, error: e?.message || String(e) });\n\
+              return '// Could not read ' + r.label + ': ' + (e?.message || e);\n\
+            }))));\n\
+          const n = rows.length - unread.length;\n\
+          if (n && await this._stageClip(parts.join('\\n\\n'), 'Copied ' + n + (n === 1 ? ' file' : ' files') + ' as text')) this._stageMark('copy');\n\
+          if (unread.length) Alpine.store('toast')?.('warning', window.GH.leftOut(unread).text, 'alert-error', 5000);\n\
         } finally { this.stageBusy = false; }\n\
       },\n\
  \n\
@@ -148991,7 +148885,7 @@ window.FabTraffic = {\n\
   const needMarked = () => markedP ||= Promise.all([\n\
     window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]);\n\
+  ]).catch((e) => { markedP = null; throw e; });\n\
 \n\
   window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
 })();\n\
@@ -149728,7 +149622,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -149743,26 +149637,21 @@ window.FabTraffic = {\n\
       const files = (entries || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
       let have = new Map();\n\
       try { if (st) have = await st.getMany(files.map((f) => f.sha)); } catch {}\n\
-      const fetched = [], unread = [];\n\
-      const got = await Promise.all(files.map(async (f) => {\n\
+      const fetched = [];\n\
+ \n\
+      const { got, unread } = await window.GH.readEach(files, async (f) => {\n\
         let t = have.get(f.sha);\n\
         if (typeof t !== 'string') {\n\
-          try {\n\
-            if (!text) throw new Error('not kept on this device');\n\
-            t = await text(f.sha); fetched.push([f.sha, t]);\n\
-          } catch (e) {\n\
-            unread.push({ name: f.path, error: e?.message || String(e) });\n\
-            if (text) window.__note?.(e, { where: 'kits/inquiry-records.js', why: 'The inquiry record ' + f.path + ' is left out' });\n\
-            return null;\n\
-          }\n\
+          if (!text) throw new Error('not kept on this device');\n\
+          t = await text(f.sha); fetched.push([f.sha, t]);\n\
         }\n\
         return { name: f.path, text: t };\n\
-      }));\n\
+      }, { where: text && 'kits/inquiry-records.js', what: 'inquiry record', id: (f) => f.path });\n\
       if (text) {\n\
         try { if (st && fetched.length) await st.putMany(fetched); } catch {}\n\
         try { if (st) await st.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
       }\n\
-      return { dir, records: got.filter(Boolean), unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.name)].join() };\n\
+      return { dir, records: got, unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() };\n\
     };\n\
     const read = async () => {\n\
       let dir = DIR, tree = await K.tree(gh, dir);\n\
@@ -151774,12 +151663,11 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -151925,18 +151813,6 @@ window.FabTraffic = {\n\
     return new TextDecoder().decode(bytes);\n\
   };\n\
   const broken = (e) => e?.cut || e?.name === 'SyntaxError';\n\
-  function why(e) {\n\
-    const s = e?.status;\n\
-    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';\n\
-    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';\n\
-    if (s === 0) return 'GitHub did not answer';\n\
-    if (s === 401) return 'GitHub refused the token (401)';\n\
-    if ((s === 403 || s === 429) && e.rateRemaining === 0) return \"GitHub's hourly limit is used up (\" + s + ')';\n\
-    if (s === 403) return 'GitHub refused the read (403)';\n\
-    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';\n\
-    return String(e?.message || e);\n\
-  }\n\
-\n\
   function feed(paths, draw, { job = 'Kept files' } = {}) {\n\
     const shown = new Map();\n\
     let who = '', running = null;\n\
@@ -152017,7 +151893,7 @@ window.FabTraffic = {\n\
       if (failed.size) {\n\
         const names = [...failed.keys()], e = failed.get(names[0]);\n\
         window.__note?.(e, { where: WHERE, why: (names.some((p) => shown.has(p)) ? 'Shown as last read: ' : 'Not read: ') + names.join(', ') });\n\
-        throw Object.assign(new Error(e?.message || String(e), { cause: e }), { status: e?.status, why: why(e), failed: names });\n\
+        throw Object.assign(new Error(e?.message || String(e), { cause: e }), { status: e?.status, why: window.GH.why(e), failed: names });\n\
       }\n\
       return { at: asked, changed };\n\
     }\n\
@@ -152033,7 +151909,7 @@ window.FabTraffic = {\n\
     };\n\
   }\n\
 \n\
-  window.KeptFiles = { DB, feed, why, remember, recall, tree, keepTree, lastTree, text, whole, first, shows: (repo, path) => drawn.has(repo + ':' + path) };\n\
+  window.KeptFiles = { DB, feed, remember, recall, tree, keepTree, lastTree, text, whole, first, shows: (repo, path) => drawn.has(repo + ':' + path) };\n\
 })();\n\
 ",
   "lib/kits/land.js": " \n\
@@ -155361,69 +155237,44 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
+  const WHERE = 'kits/lists.js';\n\
+  const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
+  const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
   async function discover(reg) {\n\
-    let entries;\n\
-    try { entries = await reg.req('contents/' + DIR, FRESH()); }\n\
-    catch (e) { if (e && e.status === 404) return []; throw e; }\n\
+    const entries = await window.GH.found(reg.req('contents/' + DIR, FRESH()), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
       .filter(p => !isBuiltIn(p) && !Object.hasOwn(ELSEWHERE, p));\n\
-    const unread = [];\n\
-    const found = await Promise.all(paths.map(async (path) => {\n\
-      try {\n\
-        const { header, items, text } = await read(reg, path);\n\
-        return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
-      } catch (e) {\n\
-        unread.push({ path, error: e?.message || String(e) });\n\
-        window.__note?.(e, { where: 'kits/lists.js', why: path + ' is left out of the lists' });\n\
-        return null;\n\
-      }\n\
-    }));\n\
-    const lists = found.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));\n\
-    return unread.length ? Object.assign(lists, { unread }) : lists;\n\
+    const { got, unread } = await window.GH.readEach(paths, async (path) => {\n\
+      const { header, items, text } = await read(reg, path);\n\
+      return isList({ ...header, items }) ? { ...describe(path, header), header, items, text } : null;\n\
+    }, { where: WHERE, what: 'list' });\n\
+    return naming(got.sort(byTitle), unread);\n\
+  }\n\
+ \n\
+ \n\
+  async function created(homes) {\n\
+    const { got, unread } = await window.GH.readEach(homes, async ([reg, repo]) => {\n\
+      const lists = await discover(reg);\n\
+      return { lists: lists.map(l => ({ ...l, repo })), unread: lists.unread || [] };\n\
+    }, { where: WHERE, what: 'folder', id: ([, repo]) => 'lists in ' + repo.split('/').pop() });\n\
+    return naming(got.flatMap(h => h.lists).sort(byTitle), [...unread, ...got.flatMap(h => h.unread)]);\n\
   }\n\
 \n\
  \n\
 \n\
-\n\
- \n\
 \n\
   async function all(gh, reg, hub) {\n\
-    const unread = [];\n\
-    const missed = (e, repo, path) => {\n\
-      unread.push({ repo, path, error: e?.message || String(e) });\n\
-      window.__note?.(e, { where: 'kits/lists.js', why: (path || 'The lists in ' + repo) + (path ? ' is' : ' are') + ' left out of the search' });\n\
-    };\n\
     const [own, made] = await Promise.all([\n\
-      Promise.all(BUILT_IN.map(async (b) => {\n\
-        try { const { header, items } = await read(gh(reg), b.path); return { ...describe(b.path, header), items, repo: reg }; }\n\
-        catch (e) { missed(e, reg, b.path); return null; }\n\
-      })),\n\
-      Promise.all([...new Set([reg, hub])].map(async (repo) => {\n\
-        try {\n\
-          const got = await discover(gh(repo));\n\
-          unread.push(...(got.unread || []).map(u => ({ ...u, repo })));\n\
-          return got.map(({ text, header, ...l }) => ({ ...l, repo }));\n\
-        } catch (e) { missed(e, repo); return []; }\n\
-      })),\n\
+      window.GH.readEach(BUILT_IN, async (b) => {\n\
+        const { header, items } = await read(gh(reg), b.path);\n\
+        return { ...describe(b.path, header), items, repo: reg };\n\
+      }, { where: WHERE, what: 'list', id: (b) => b.path }),\n\
+      created([...new Set([reg, hub])].map(repo => [gh(repo), repo])),\n\
     ]);\n\
-    const lists = [...own.filter(Boolean), ...made.flat().sort((a, b) => a.title.localeCompare(b.title))];\n\
-    return unread.length ? Object.assign(lists, { unread }) : lists;\n\
-  }\n\
- \n\
-  function leftOut(unread) {\n\
-    if (!unread?.length) return null;\n\
-    const short = (u) => u.path ? u.path.split('/').pop() : u.repo.split('/').pop();\n\
-    const files = unread.filter(u => u.path), n = files.length;\n\
-    return {\n\
-      text: [...unread.filter(u => !u.path).map(u => 'The lists in ' + short(u) + ' could not be read'),\n\
-             ...(n ? [n + (n === 1 ? ' list' : ' lists') + ' could not be read: ' + files.slice(0, 3).map(short).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '')] : [])].join(' · '),\n\
-      tip: unread.map(u => short(u) + ': ' + u.error).join('\\n'),\n\
-    };\n\
+    return naming([...own.got, ...made.map(({ text, header, ...l }) => l)], [...own.unread, ...(made.unread || [])]);\n\
   }\n\
 \n\
  \n\
@@ -155471,7 +155322,7 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, all, leftOut, create, move, remove };\n\
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
   "lib/kits/load-timing.js": "\n\
@@ -158813,7 +158664,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
         async loadDocPending(){\n\
           if (this.docPending || this._docPendingRun) return;\n\
           const t = window.TOKEN;\n\
@@ -158826,7 +158677,7 @@ window.FabTraffic = {\n\
             for (const [k, v] of by) if (k.startsWith(hub) && v.staged) mine.set(k.slice(hub.length), v);\n\
             this.docPending = mine;\n\
             this.remarkDeck();\n\
-          } catch { this.docPending = new Map(); }\n\
+          } catch (e) { window.__note?.(e, { where: 'kits/map-deck.js', why: 'The edits waiting on a document are not marked' }); }\n\
           finally { this._docPendingRun = false; }\n\
         },\n\
  \n\
@@ -160128,7 +159979,7 @@ window.FabTraffic = {\n\
         const fenced = sp?.fenceFrontmatter ? sp.fenceFrontmatter(text) : text;\n\
         if (window.mdDoc) { window.mdDoc.render(host, fenced, { addr }); return 'rendered'; }\n\
         host.innerHTML = '<div class=\"prose prose-sm !max-w-none break-words prose-pre:bg-base-200 prose-pre:text-base-content\">'\n\
-          + window.marked.parse(fenced) + '</div>';\n\
+          + window.markdownHtml(fenced) + '</div>';\n\
         return 'rendered';\n\
       } catch {   }\n\
     }\n\
@@ -160773,9 +160624,11 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+\n\
  \n\
  \n\
  \n\
+\n\
  \n\
  \n\
 \n\
@@ -160842,7 +160695,7 @@ window.FabTraffic = {\n\
     { path: 'docs/WORKING-MANDATE.md', name: 'WORKING-MANDATE' },\n\
   ];\n\
   const onDoc = (it, path) => it.documents.some((d) => d.path === path && (!d.repo || d.repo === DEFAULT_REPO));\n\
-  let cached = null;\n\
+  const READS = new Map();\n\
 \n\
   const list = (s) => String(s || '').split(';').map((x) => x.trim()).filter(Boolean);\n\
   const pathOf = (file) => (window.RepoAddress?.parse?.(String(file || ''))?.path) || String(file || '').replace(/^[^:]*:/, '');\n\
@@ -160864,26 +160717,26 @@ window.FabTraffic = {\n\
     if (!window.Matters) await window.gh.load('kits/matters.js');\n\
     if (!window.Csv) await window.gh.load('kits/csv.js');\n\
     if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
-    const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' }), K = window.KeptFiles;\n\
-    let p = null;\n\
-    if (!cached || fresh) p = cached = (async () => { try {\n\
+    const client = (repo) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' }), g = client(STORE), K = window.KeptFiles;\n\
+    const now = window.GH.once(READS, 'docket', async () => {\n\
+      const textOf = (gh, path) => window.GH.found(gh.get(path).then((f) => f?.text || ''), '');\n\
       const [matters, text, pairs, versions] = await Promise.all([\n\
         window.Matters.list({ token, fresh }),\n\
-        g.get(PLACEMENT).then((f) => f?.text || '', (e) => { if (e?.status === 404) return ''; throw e; }),\n\
+        textOf(g, PLACEMENT),\n\
         window.Matters.readPairs?.({ token }) || new Map(),\n\
- \n\
-        new window.GH({ token: token ?? window.TOKEN, repo: DEFAULT_REPO, ref: 'main' }).get(VERSIONS).then((f) => f?.text || '', () => ''),\n\
+        window.GH.readEach([VERSIONS], (p) => textOf(client(DEFAULT_REPO), p), { where: 'kits/matter-docket.js' }),\n\
       ]);\n\
-      const beside = { rows: window.Csv.rows(text), pairs: [...pairs], versions: [...versionsOf(window.Csv.rows(versions))] };\n\
-      K.remember(g, [['docket', beside]]);\n\
-      return docket(matters, beside);\n\
-    } catch (e) { if (cached === p) cached = null; throw e; } })();\n\
-    return kept ? K.first(cached, async () => {\n\
+      const beside = { rows: window.Csv.rows(text), pairs: [...pairs], versions: [...versionsOf(window.Csv.rows(versions.got[0] || ''))] };\n\
+      const unread = [...(pairs.unread || []), ...versions.unread];\n\
+      if (!unread.length) K.remember(g, [['docket', beside]]);\n\
+      return docket(matters, beside, unread);\n\
+    }, { fresh });\n\
+    return kept ? K.first(now, async () => {\n\
       const [was, beside] = await Promise.all([window.Matters.kept?.({ token }), K.recall(g, ['docket'])]);\n\
       return was && beside.size ? [docket(was[0], beside.get('docket')), was[1]] : null;\n\
-    }, kept) : cached;\n\
+    }, kept) : now;\n\
   }\n\
-  const docket = (matters, { rows, pairs, versions }) => ({ matters, rows, pairs: new Map(pairs), versions: new Map(versions) });\n\
+  const docket = (matters, { rows, pairs, versions }, unread = []) => ({ matters, rows, pairs: new Map(pairs), versions: new Map(versions), unread: [...(matters.unread || []), ...unread] });\n\
 \n\
  \n\
   function fields(m, row = {}) {\n\
@@ -160983,7 +160836,7 @@ window.FabTraffic = {\n\
     return out.filter((s) => s.docs || s.groups.length);\n\
   }\n\
 \n\
-  window.MatterDocket = { STORE, PLACEMENT, STATES, DEFAULT_DOCS, versionsOf, read, fields, held, counts, count, build, clear() { cached = null; } };\n\
+  window.MatterDocket = { STORE, PLACEMENT, STATES, DEFAULT_DOCS, versionsOf, read, fields, held, counts, count, build, clear() { READS.clear(); } };\n\
 })();\n\
 ",
   "lib/kits/matters.js": "\n\
@@ -161056,7 +160909,6 @@ window.FabTraffic = {\n\
     correct: { mark: 'C', label: 'correct', tip: 'the text was wrong about what already existed, or left it out' },\n\
     clarify: { mark: 'L', label: 'clarify', tip: 'the text was right, and the edit makes it clearer or shorter' },\n\
   };\n\
-  let pairsRead = null;\n\
   let cached = null, listed = null;\n\
 \n\
   const oneLine = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= n && !v.includes('\\n');\n\
@@ -161134,16 +160986,15 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
-  function readPairs({ token } = {}) {\n\
-    return pairsRead || (pairsRead = (async () => {\n\
-      try {\n\
-        if (!window.Csv) await window.gh.load('kits/csv.js');\n\
-        const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
-        const rows = window.Csv.rows((await g.get(PAIRS_CSV))?.text || '');\n\
-        return new Map(rows.map((r) => [r.id, pairKeys(r.primary + ';' + r.pairs)]));\n\
-      } catch { pairsRead = null; return new Map(); }\n\
-    })());\n\
-  }\n\
+  const PAIRED = new Map();\n\
+  const readPairs = ({ token } = {}) => window.GH.once(PAIRED, 'pairs', async () => {\n\
+    const { got: [rows], unread } = await window.GH.readEach([PAIRS_CSV], async (p) => {\n\
+      if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+      const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
+      return window.Csv.rows((await window.GH.found(g.get(p)))?.text || '');\n\
+    }, { where: 'kits/matters.js' });\n\
+    return Object.assign(new Map((rows || []).map((r) => [r.id, pairKeys(r.primary + ';' + r.pairs)])), { unread });\n\
+  });\n\
 \n\
   const page = (m) => (m?.id ? APP + '?view=inquiries&floor=matters&floor.matter=' + encodeURIComponent(m.id) : '');\n\
   const standalone = (m) => (m?.id ? APP.replace(/app\\/$/, 'pages/') + 'matter.html#id=' + encodeURIComponent(m.id) : '');\n\
@@ -161164,35 +161015,30 @@ window.FabTraffic = {\n\
 \n\
   async function assemble(now, entries, text, many) {\n\
     const P = window.Propositions, made = now ? [...now.props.values()].map(P.matter) : [];\n\
-    const files = (entries || []).filter((e) => e.type === 'blob' && e.path.endsWith('.json'));\n\
+ \n\
+    const idOf = (f) => f.path.slice(0, -'.json'.length);\n\
+    const files = (entries || []).filter((e) => e.type === 'blob' && e.path.endsWith('.json') && !now?.ids.has(idOf(e)));\n\
     const store = window.UserCalls?.shaStore?.(DB) || null;\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
     const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
-    const unread = [...(now?.unread || [])];\n\
-    const out = await Promise.all(files.map(async (f) => {\n\
-      const id = f.path.slice(0, -'.json'.length);\n\
-      try {\n\
-        let t = have.get(f.sha);\n\
-        if (t == null) {\n\
-          if (!text) throw new Error('not kept on this device');\n\
-          t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
-        }\n\
-        const m = JSON.parse(t), errs = check(m);\n\
-        if (errs.length) throw new Error(errs[0]);\n\
-        return m;\n\
-      } catch (e) {\n\
-        if (now?.ids.has(id)) return null;\n\
-        unread.push({ id, error: e?.message || String(e) });\n\
-        if (text) window.__note?.(e, { where: 'kits/matters.js', why: 'The matter ' + id + ' is left out' });\n\
-        return null;\n\
+ \n\
+    const { got: old, unread: missed } = await window.GH.readEach(files, async (f) => {\n\
+      let t = have.get(f.sha);\n\
+      if (t == null) {\n\
+        if (!text) throw new Error('not kept on this device');\n\
+        t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
       }\n\
-    }));\n\
+      const m = JSON.parse(t), errs = check(m);\n\
+      if (errs.length) throw new Error(errs[0]);\n\
+      return m;\n\
+    }, { where: text && 'kits/matters.js', what: 'matter', id: idOf });\n\
+    const unread = [...(now?.unread || []), ...missed];\n\
     if (text) {\n\
       try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
       try { if (store) await store.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
     }\n\
-    const list = [...made, ...out.filter((m) => m && !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
+    const list = [...made, ...old.filter((m) => !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
     Object.defineProperty(list, 'rev', { value: [now?.rev, ...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() });\n\
     return unread.length ? Object.assign(list, { unread }) : list;\n\
   }\n\
@@ -161231,14 +161077,12 @@ window.FabTraffic = {\n\
     if (listed) return listed.find((m) => m.id === canon(id)) || null;\n\
     const P = await props(), at = await P?.one(id, { token }), hit = at && P.resolve(id, at)[0];\n\
     if (hit) return P.matter(at.props.get(hit.n));\n\
-    try {\n\
-      const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
-      const m = JSON.parse((await g.get(DIR + '/' + id + '.json')).text);\n\
-      return check(m).length ? null : m;\n\
-    } catch (e) { if (e?.status === 404) return null; throw e; }\n\
+    const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
+    const m = JSON.parse((await window.GH.found(g.get(DIR + '/' + id + '.json')))?.text || 'null');\n\
+    return m && !check(m).length ? m : null;\n\
   }\n\
 \n\
-  window.Matters = { STORE, DIR, SCHEMA, STATUSES, list, kept, one, canon, check, filed, byRelease, edits, href, page, standalone, PAIRS_CSV, pairsOf, readPairs, clear() { cached = null; listed = null; pairsRead = null; } };\n\
+  window.Matters = { STORE, DIR, SCHEMA, STATUSES, list, kept, one, canon, check, filed, byRelease, edits, href, page, standalone, PAIRS_CSV, pairsOf, readPairs, clear() { cached = null; listed = null; PAIRED.clear(); } };\n\
 })();\n\
 ",
   "lib/kits/md-diff.js": "\n\
@@ -164557,9 +164401,9 @@ window.FabTraffic = {\n\
     }\n\
     tool('copy', 'ph-copy', 'Copy this section', async (b) => {\n\
       const text = payload(sec, addr);\n\
-      try { await copyText(text); flash(b, 'ph-check', 'text-success'); }\n\
-      catch { flash(b, 'ph-warning', 'text-warning'); }\n\
-      if (typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
+      const ok = await copyText(text);\n\
+      flash(b, ok ? 'ph-check' : 'ph-warning', ok ? 'text-success' : 'text-warning');\n\
+      if (ok && typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
     });\n\
     if (window.Annotate && window.Annotate.noteSection) {\n\
       tool('note', 'ph-note-pencil', 'Note this section', (b) => {\n\
@@ -168482,9 +168326,11 @@ window.FabTraffic = {\n\
     try { window.Alpine.store('toast')(icon, msg, ok ? 'alert-success' : 'alert-error', ok ? 2600 : 5000); }\n\
     catch { if (!ok) console.warn('[md-track] ' + msg); }\n\
   };\n\
-  const copy = async (text) => {\n\
-    try { if (window.io && window.io.copy) return await window.io.copy(text); await navigator.clipboard.writeText(text); return true; }\n\
-    catch { return false; }\n\
+  const copy = async (text, what) => {\n\
+    let ok = true;\n\
+    try { if (window.io && window.io.copy) ok = await window.io.copy(text); else await navigator.clipboard.writeText(text); }\n\
+    catch { ok = false; }\n\
+    say(ok ? 'clipboard-text' : 'warning', ok ? 'Copied the ' + what : 'The browser refused the clipboard', ok);\n\
   };\n\
 \n\
  \n\
@@ -168779,7 +168625,7 @@ window.FabTraffic = {\n\
       const menu = el('ul', 'menu menu-sm absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 shadow-lg hidden');\n\
       const path = menuItem('ph-map-pin', 'Copy the address', 'The file and the lines the edit touches', async () => {\n\
         const [o, n] = full(file, base, st.text);\n\
-        say('clipboard-text', await copy(where(file, o, n)) ? 'Copied the address' : 'The browser refused the clipboard', true);\n\
+        copy(where(file, o, n), 'address');\n\
       });\n\
       const ticket = menuItem('ph-ticket', 'Submit ticket', 'An assistant applies the edit on a branch of its own and opens a draft PR', () => {\n\
         bar.__sheet.classList.remove('hidden');\n\
@@ -168789,7 +168635,7 @@ window.FabTraffic = {\n\
       menu.append(menuItem('ph-git-diff', 'Copy the patch', 'A unified diff that git apply takes', async () => {\n\
         const p = patchOf(file, base, st.text);\n\
         if (!p) { say('info', 'Nothing has changed'); return; }\n\
-        say(await copy(p) ? 'clipboard-text' : 'warning', 'Copied the patch', true);\n\
+        copy(p, 'patch');\n\
       }), path, ticket);\n\
       bar.__menu = menu;\n\
       bar.__sheet = buildSheet();\n\
@@ -178058,7 +177904,7 @@ ${body.outerHTML}\n\
 \n\
   const isNum = (v) => Number.isInteger(v) && v >= 1;\n\
   const jsonl = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
-    .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);\n\
+    .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the decision log is not JSON'); } });\n\
   const empty = () => ({ props: new Map(), ids: new Map(), logs: new Map(), unread: [] });\n\
   const lines = (rows, document, draft) => (rows || []).filter((x) => x && x.document === document && x.draft === draft);\n\
 \n\
@@ -178130,18 +177976,14 @@ ${body.outerHTML}\n\
       try {\n\
         if (typeof text !== 'string') throw text;\n\
         if (!m) { for (const [k, v] of Object.entries(JSON.parse(text))) out.ids.set(k, [].concat(v)); continue; }\n\
-        if (m[2] !== 'json') {\n\
-          const got = jsonl(text);\n\
-          if (!got.length && String(text || '').trim()) throw new Error('the decision log is not JSON');\n\
-          out.logs.set(+m[1], got); continue;\n\
-        }\n\
+        if (m[2] !== 'json') { out.logs.set(+m[1], jsonl(text)); continue; }\n\
         const p = JSON.parse(text), errs = check(p);\n\
         if (errs.length) throw new Error(errs[0]);\n\
         if (p.n !== +m[1]) throw new Error('its number is ' + p.n);\n\
         out.props.set(p.n, p);\n\
       } catch (e) {\n\
         const id = m ? m[1] : name;\n\
-        if (!bad.has(id)) bad.set(id, e?.message || String(e));\n\
+        if (!bad.has(id)) bad.set(id, window.GH.why(e));\n\
         if (!quiet) window.__note?.(e, { where: 'kits/propositions.js', why: (m ? 'Proposition ' + id : DIR + '/' + name) + ' is left out' });\n\
       }\n\
     }\n\
@@ -179043,7 +178885,7 @@ ${body.outerHTML}\n\
   const GENERATED = new RegExp('^(?:' + [\n\
     'dist/', 'console/suite\\\\.js$', 'plugins/h/skills/',\n\
     'pages/(?:README\\\\.md|index\\\\.html|pages\\\\.csv)$',\n\
-    'docs/(?:tests|tests-authored|harness|kits|components|floor-anatomy|view-models|registries|themes|docs|doc-versions)\\\\.csv$',\n\
+    'docs/(?:tests|tests-authored|harness|kits|components|floor-anatomy|view-models|registries|themes|docs|doc-versions|dropped-reads)\\\\.csv$',\n\
     'docs/(?:README|house-policies)\\\\.md$', 'docs/glossary/stats\\\\.csv$',\n\
     'skills/default/', 'skills/hooks/doc-versions\\\\.csv$', 'skills/peeves/peeves\\\\.(?:md|csv)$',\n\
     'data/comments/', 'data/code-map/', 'data/skill-flows/', 'data/csv-census\\\\.csv$',\n\
@@ -201563,9 +201405,10 @@ ${body.outerHTML}\n\
       f.value = typing;\n\
       if (had) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }\n\
     }\n\
-    const keep = () => {\n\
-      try { localStorage.setItem(m.key, JSON.stringify(drafts)); status = ''; }\n\
-      catch { status = 'This browser would not keep the note; Send before leaving.'; }\n\
+    const keep = (said = '') => {\n\
+      status = said;\n\
+      try { localStorage.setItem(m.key, JSON.stringify(drafts)); }\n\
+      catch { status ||= 'This browser would not keep the note; Send before leaving.'; }\n\
       changed?.(); paint();\n\
     };\n\
     function add() {\n\
@@ -201579,6 +201422,7 @@ ${body.outerHTML}\n\
     async function send() {\n\
       if (sending || !drafts.length) return;\n\
       sending = true; status = 'Sending…'; paint();\n\
+      let said;\n\
       try {\n\
         const reg = await registry();\n\
         const author = await window.Notes.author(reg);\n\
@@ -201591,13 +201435,13 @@ ${body.outerHTML}\n\
         const ids = new Set(notes.map((n) => n.id));\n\
         sent = [...sent, ...all.filter((n) => ids.has(n.id))];\n\
         drafts = drafts.filter((d) => !out.some((x) => x.id === d.id));\n\
-        status = 'Sent ' + out.length + ' note' + (out.length === 1 ? '' : 's') + '.';\n\
+        said = 'Sent ' + out.length + ' note' + (out.length === 1 ? '' : 's') + '.';\n\
         SENT = Promise.resolve(all);\n\
       } catch (e) {\n\
-        status = 'Not sent: ' + (e?.message || String(e));\n\
+        said = 'Not sent: ' + (e?.message || String(e));\n\
       }\n\
       sending = false;\n\
-      keep();\n\
+      keep(said);\n\
     }\n\
     el.addEventListener('input', (e) => {\n\
       if (!e.target.matches('[data-draft]')) return;\n\
@@ -202842,6 +202686,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -202862,9 +202708,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -202889,16 +202732,10 @@ ${body.outerHTML}\n\
     cache.set(key, p);\n\
     return p;\n\
   };\n\
-  const jsonl = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
-    .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);\n\
  \n\
-\n\
-  const answersIn = (text) => {\n\
-    const got = jsonl(text);\n\
-    if (!got.length && String(text || '').trim()) throw new Error('the answers file is not JSON');\n\
-    return got;\n\
-  };\n\
-  const atLeast = (n, unread) => !unread ? n : n ? n + '+' : '?';\n\
+ \n\
+  const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
+    .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
  \n\
 \n\
  \n\
@@ -203003,28 +202840,23 @@ ${body.outerHTML}\n\
       have.set(sha, p);\n\
       return p;\n\
     };\n\
-    const unread = [];\n\
-    const calls = await Promise.all(callNames.map(async (n) => {\n\
-      const id = n.slice(0, -'.json'.length), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
+ \n\
+    const idOf = (n) => n.slice(0, -'.json'.length);\n\
+    const { got: calls, unread } = await window.GH.readEach(callNames, async (n) => {\n\
+      const id = idOf(n), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
       if (made?.has(key)) return made.get(key);\n\
-      try {\n\
-        const c = JSON.parse(await read(blobs.get(n)));\n\
-        const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
-        const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
-                       open: c.status !== 'closed' && !answers.length };\n\
-        made?.set(key, call);\n\
-        return call;\n\
-      } catch (e) {\n\
-        unread.push({ id, error: e?.message || String(e) });\n\
-        if (text) window.__note?.(e, { where: 'kits/user-calls.js', why: 'The user call ' + id + ' is left out' });\n\
-        return null;\n\
-      }\n\
-    }));\n\
+      const c = JSON.parse(await read(blobs.get(n)));\n\
+      const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
+      const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
+                     open: c.status !== 'closed' && !answers.length };\n\
+      made?.set(key, call);\n\
+      return call;\n\
+    }, { where: text && 'kits/user-calls.js', what: 'user call', id: idOf });\n\
     if (text) {\n\
       try { if (fetched.length) await store.putMany(fetched); } catch {}\n\
       try { await store.keep(new Set(wanted)); } catch {}\n\
     }\n\
-    const list = calls.filter(Boolean).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));\n\
+    const list = calls.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));\n\
     return unread.length ? Object.assign(list, { unread }) : list;\n\
   }\n\
 \n\
@@ -203069,8 +202901,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
   async function answersAt(gh, path, how) {\n\
-    try { return answersIn((await gh.get(String(path).replace(/\\.json$/, '.answers.jsonl'), how)).text); }\n\
-    catch (e) { if (e?.status === 404) return []; throw e; }\n\
+    return answersIn((await window.GH.found(gh.get(String(path).replace(/\\.json$/, '.answers.jsonl'), how)))?.text);\n\
   }\n\
 \n\
   async function readCall(gh, path, how) {\n\
@@ -203082,10 +202913,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
   function get(id, { token, fresh = false } = {}) {\n\
-    return memo('call:' + id, fresh, async () => {\n\
-      try { return await readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined); }\n\
-      catch (e) { if (e?.status === 404) return null; throw e; }\n\
-    });\n\
+    return memo('call:' + id, fresh, () => window.GH.found(readCall(client(STORE, token), DIR + '/' + id + '.json', fresh ? window.GH.FRESH : undefined)));\n\
   }\n\
 \n\
   function pendingEdits({ token, fresh = false } = {}) {\n\
@@ -203099,15 +202927,12 @@ ${body.outerHTML}\n\
       if (!window.mdVariants) await window.gh?.load?.('kits/md-variants.js');\n\
       if (!window.mdDiff) await window.gh?.load?.('kits/md-diff.js');\n\
       const V = window.mdVariants;\n\
-      const index = V && window.mdDiff ? await V.index({ token, fresh }).catch(() => null) : null;\n\
+      const index = V && window.mdDiff ? await V.index({ token, fresh }) : null;\n\
       const named = new Set((index?.proposals || []).map((p) => p.repo + ':' + p.path));\n\
-      await Promise.all([...named].map(async (k) => {\n\
+      const { unread } = await window.GH.readEach([...named], async (k) => {\n\
         const i = k.indexOf(':'), repo = k.slice(0, i), path = k.slice(i + 1);\n\
  \n\
- \n\
-        let text;\n\
-        try { text = (await client(repo, token).get(path)).text; }\n\
-        catch (e) { if (e?.status !== 404) return; text = null; }\n\
+        const text = (await window.GH.found(client(repo, token).get(path)))?.text ?? null;\n\
         const file = { repo, path };\n\
         const mine = (v) => (v?.proposals || []).filter((p) => p.repo === repo && p.path === path);\n\
 \n\
@@ -203137,8 +202962,8 @@ ${body.outerHTML}\n\
         if (items.length) Object.assign(at(k), { staged: items.length, items, bases: [...new Set(items.map((x) => x.basis).filter(Boolean))] });\n\
         if (missed.length) Object.assign(at(k), { unstaged: missed.filter((u) => !MOOT.has(u.reason)),\n\
                                                   moot: missed.filter((u) => MOOT.has(u.reason)) });\n\
-      }));\n\
-      return by;\n\
+      }, { where: 'kits/user-calls.js', what: 'list of edits on' });\n\
+      return unread.length ? Object.assign(by, { unread }) : by;\n\
     });\n\
   }\n\
 \n\
@@ -203266,7 +203091,7 @@ ${body.outerHTML}\n\
     return discussion;\n\
   }\n\
 \n\
-  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, atLeast, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
+  window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
                        clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
