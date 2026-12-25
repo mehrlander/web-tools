@@ -25911,6 +25911,9 @@ const registerFab = function() {\n\
         window.addEventListener('toss-subject-mark', this._pageIdentListener);\n\
         this.$watch('repo', this._pageIdentListener);\n\
         this.$watch('path', this._pageIdentListener);\n\
+\n\
+ \n\
+        this.$watch(() => window.__app?.view, () => { this._pageIdentListener(); setTimeout(() => this._pageIdentRead(), 1500); });\n\
         this._pageIdentRead();\n\
         setTimeout(() => this._pageIdentRead(), 1500);\n\
       },\n\
