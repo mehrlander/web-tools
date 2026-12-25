@@ -206,7 +206,7 @@ test('the scan leaves sessions and ahead/behind to the ref menu, and one compare
                branches: [{ name: 'main', fileOid: 'o0', date: iso(0), sha: 'm0' }, { name: 'claude/x', fileOid: 'o1', date: iso(1), sha: 'x1' }] };
     }
     async pulls() { return [{ number: 5, head: 'claude/x', title: 'X', session: 'https://claude.ai/code/session_body' }]; }
-    async branchSessions() { asked.sessions++; return { 'claude/x': 'https://claude.ai/code/session_walk' }; }
+    async branchesDatedSessions() { asked.sessions++; return { sessions: { 'claude/x': 'https://claude.ai/code/session_walk' } }; }
     async compare(base, head) { asked.compare.push(head); return { ahead_by: 2, behind_by: 1, files: [{ filename: 'app/index.html' }] }; }
     async req() { return []; }
   };

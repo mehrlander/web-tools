@@ -87,83 +87,46 @@ test('a branch with no footer in reach simply has no session', async () => {
   assert.equal(branches.find(b => b.name === 'b-old').name, 'b-old', 'and it keeps its row');
 });
 
-// ── The order, and what happens when the server will not take it ────────────
+// ── The order ───────────────────────────────────────────────────────────────
 //
-// GitHub's refs connection defaults to ALPHABETICAL. With a 500 cap and branch
-// names shaped `claude/<slug>-<hash>`, that made the walk an arbitrary sample
-// that every caller then sorted by date and read as a recency window. Measured
-// 2026-09-09: web-tools had 579 branches and home 644, so 79 and 144 were cut
-// by name.
-//
-// The order cannot be exercised against the real API from the Claude Code web
-// sandbox, whose proxy serves a pinned set of GraphQL operations. So what is
-// tested here is the degradation: an untested query must not be able to break a
-// crawl, and it must say which walk the caller actually got.
+// GitHub lists branches by name unless told otherwise, and a cap over that is a
+// sample by name: 2026-09-09 it left out 144 of home's 644. So every query that
+// walks branches says newest first, in itself.
 
-const orderOf = (calls) => calls.map(c => c.vars.order);
-const reset = () => { delete GH._refOrder; };
-
-test('the walk asks for newest-first', async () => {
-  reset();
-  const { gh, calls } = makeGh();
-  const out = await gh.branchesDatedSessions();
-  assert.deepEqual(calls[0].vars.order, { field: 'TAG_COMMIT_DATE', direction: 'DESC' });
-  assert.match(calls[0].query, /orderBy:\$order/);
-  assert.equal(out.ordered, true);
+test('every query that walks branches asks for newest first', async () => {
+  const walks = Object.entries(GH.queries).filter(([, q]) => /\brefs\(/.test(q));
+  assert.equal(walks.length, 3);
+  for (const [name, q] of walks) assert.match(q, /refs\([^)]*orderBy:\{field:TAG_COMMIT_DATE, direction:DESC\}\)/, name);
 });
 
-test('a server that refuses the order still returns branches, unordered', async () => {
-  reset();
+test('a page that fails ends the walk with its error, and the next walk asks the same way', async () => {
   const gh = new GH({ repo: 'me/home' });
-  const calls = [];
-  gh.graphql = async (query, vars) => {
-    calls.push({ query, vars });
-    if (vars.order) throw new Error('Argument "orderBy" has invalid value');
-    return { repository: { refs: PAGES[calls.filter(c => !c.vars.order).length - 1] } };
+  const sent = [];
+  gh.graphql = async (query) => {
+    sent.push(query);
+    if (sent.length === 1) throw new Error('502 upstream');
+    return { repository: { refs: PAGES[1] } };
   };
-  const out = await gh.branchesDatedSessions();
-  assert.equal(out.ordered, false, 'and it says the window is not a recency window');
-  assert.deepEqual(out.branches.map(b => b.name), ['b-new', 'b-mid', 'b-old'],
-                   'the local sort still runs, so the SAMPLE is ordered even when the cut was not');
-  assert.equal(orderOf(calls)[0].field, 'TAG_COMMIT_DATE', 'it tried');
-  assert.equal(orderOf(calls)[1], null, 'then retried without');
-});
-
-test('the refusal is remembered, so the probe is paid once and not per page', async () => {
-  reset();
-  const gh = new GH({ repo: 'me/home' });
-  const calls = [];
-  gh.graphql = async (query, vars) => {
-    calls.push({ query, vars });
-    if (vars.order) throw new Error('nope');
-    return { repository: { refs: PAGES[calls.filter(c => !c.vars.order).length - 1] } };
-  };
-  await gh.branchesDatedSessions();
-  const first = calls.length;
-  calls.length = 0;
-  await gh.branchesDatedSessions();
-  assert.ok(!calls.some(c => c.vars.order), 'the second walk never probes again');
-  assert.ok(calls.length < first, 'and costs one call fewer than the first');
-  reset();
-});
-
-test('a failure AFTER the order worked is raised, not retried away', async () => {
-  // Once the schema is known to accept it, a refusal is an outage and swallowing
-  // it would hide one behind a silently worse walk.
-  reset();
-  const gh = new GH({ repo: 'me/home' });
-  let n = 0;
-  gh.graphql = async (query, vars) => {
-    if (++n !== 2) return { repository: { refs: PAGES[1] } };   // one page, succeeds, as a retry would
-    throw new Error('502 upstream');
-  };
-  await gh.branchesDatedSessions();                              // primes the flag
   await assert.rejects(() => gh.branchesDatedSessions(), /502 upstream/);
-  reset();
+  assert.equal(sent.length, 1, 'no second try by name');
+  await gh.branchesDatedSessions();
+  assert.equal(sent[1], sent[0]);
+});
+
+test('a repository GitHub does not show is a failure, not one with no branches', async () => {
+  const gh = new GH({ repo: 'me/gone' });
+  gh.graphql = async (_q, _v, { errors }) => { errors.push({ message: "Could not resolve to a Repository" }); return { repository: null }; };
+  await assert.rejects(() => gh.branchesDated(), (e) => e.status === 404 && /Could not resolve/.test(e.message));
+});
+
+test('two walks at once keep their own errors', async () => {
+  const ask = (repo, errs) => { const gh = new GH({ repo }); gh.graphql = async (_q, _v, { errors }) => { await null; errors.push(...errs); return { repository: { refs: PAGES[1] } }; }; return gh.branchesDatedSessions(); };
+  await Promise.all([ask('me/well', []), ask('me/ill', [{ message: 'only here' }])]);
+  assert.equal(window.__graphQLByRepo['me/well'].raw._errors, undefined);
+  assert.deepEqual(window.__graphQLByRepo['me/ill'].raw._errors, [{ message: 'only here' }]);
 });
 
 test('capped says whether the cap cut at all', async () => {
-  reset();
   const { gh } = makeGh();
   assert.equal((await gh.branchesDatedSessions()).capped, false, 'three branches, no cut');
   const { gh: gh2 } = makeGh();
@@ -195,7 +158,6 @@ test("a branch cut from main after a merge does not take the merged side's sessi
   // trailer, on top of main's #902 merge. That merge's second parent carries
   // session_013LbCHB's trailer, and the old walk took it, which put a session
   // idle for nearly eight hours at the top of the Activity Sessions list.
-  reset();
   const name = 'gemini/repo-view-presentation';
   const nodes = [
     node('3ef6891', ['0fbc86e'], 'fix(shell): use ph-folder-simple fallback for repo glyph to satisfy phosphor font'),
@@ -210,9 +172,6 @@ test("a branch cut from main after a merge does not take the merged side's sessi
   const gh = new GH({ repo: 'mehrlander/web-tools' });
   gh.graphql = oneBranch(name, nodes);
   assert.equal((await gh.branchesDatedSessions()).sessions[name], undefined, 'no commit of its own names a session');
-  gh.graphql = oneBranch(name, nodes);
-  assert.deepEqual(await gh.branchSessions(), {}, "and the fab's walk agrees");
-  reset();
 });
 
 test('a branch whose tip merged main in keeps its own session', async () => {
@@ -220,7 +179,6 @@ test('a branch whose tip merged main in keeps its own session', async () => {
   // sorts ahead of the branch's own commit. A walk that stopped on reaching
   // main would read this branch as blank; the first parent reaches its own
   // trailer one step down, and never the merged side's session_01K8wz3Y.
-  reset();
   const name = 'claude/relaxed-dirac-vlpusa';
   const nodes = [
     node('a612b1e', ['c0fbf4f', 'e78f5e6'], "Merge remote-tracking branch 'origin/main' into claude/relaxed-dirac-vlpusa"),
@@ -235,5 +193,4 @@ test('a branch whose tip merged main in keeps its own session', async () => {
   const gh = new GH({ repo: 'mehrlander/web-tools' });
   gh.graphql = oneBranch(name, nodes);
   assert.equal((await gh.branchesDatedSessions()).sessions[name], SESS('011JKNtBXapiLmbAr9wJ2iEh'));
-  reset();
 });

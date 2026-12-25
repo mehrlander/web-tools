@@ -177,7 +177,6 @@ test('a successful deep activity scan returns its rows and coverage', async () =
     assert.equal(out.scan.pending, 3);
     assert.equal(out.scan.beyondHorizon, 4);
     assert.equal(out.scan.truncated, true);
-    assert.equal(out.scan.listOrdered, true);
     assert.equal(out.scan.listCapped, false);
     assert.deepEqual(out.scan.branches.map(b => b.name), ['codex/fresh-work']);
   }

@@ -499,27 +499,7 @@ class GH {
     }
 
     if (!res.ok) {
-      const limit = res.headers.get('x-ratelimit-remaining');
-
-
-
-
-      let detail = '';
-      try { detail = (await res.json())?.message || ''; } catch {}
- 
-
- 
- 
-
- 
-      try { window.__noteApiError?.(url, res.status, detail); } catch {}
-      const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);
-      err.status = res.status;
-
- 
-      err.detail = detail;
-      err.rateRemaining = limit == null ? null : Number(limit);
-      throw err;
+      throw await GH.failure(res, url);
     }
 
 
@@ -538,6 +518,19 @@ class GH {
       }
     }
     return bodyText;
+  }
+
+ 
+
+
+
+  static async failure(res, url, name = 'GitHub Error') {
+    const limit = res.headers?.get?.('x-ratelimit-remaining');
+    let detail = '';
+    try { detail = (await res.json())?.message || ''; } catch {}
+    try { window.__noteApiError?.(url, res.status, detail); } catch {}
+    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+      { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
   }
 
 
@@ -86961,7 +86954,7 @@ git checkout ${branch}`;\n\
                   <span>Branches: <span class=\"text-base-content font-semibold\" x-text=\"currentGraphQL?.branches?.length ?? currentGraphQL?.branchesCount ?? 0\"></span></span>\n\
                   <span>Sessions linked: <span class=\"text-primary font-semibold\" x-text=\"currentGraphQL?.sessions ? Object.keys(currentGraphQL.sessions).length : (currentGraphQL?.sessionsCount ?? 0)\"></span></span>\n\
                   <span x-show=\"currentGraphQL?.isAll\">Scope: <span class=\"text-primary font-semibold\" x-text=\"(currentGraphQL?.repoCount ?? 0) + ' repos'\"></span></span>\n\
-                  <span>Order: <span :class=\"currentGraphQL?.ordered ? 'text-success' : 'text-warning'\" x-text=\"currentGraphQL?.ordered ? 'TAG_COMMIT_DATE' : 'fallback'\"></span></span>\n\
+                  <span>Order: <span class=\"text-success\">TAG_COMMIT_DATE</span></span>\n\
                 </div>\n\
 \n\
 \n\
@@ -87530,7 +87523,6 @@ git checkout ${branch}`;\n\
           branchesCount: totalBranches.length,\n\
           sessions: totalSessions,\n\
           sessionsCount: Object.keys(totalSessions).length,\n\
-          ordered: true,\n\
           raw: rawAll,\n\
           query: (typeof window !== 'undefined' && window.GH?.queries?.branchesDatedSessions) || 'query BranchesDatedSessions...',\n\
         };\n\
@@ -87543,9 +87535,7 @@ git checkout ${branch}`;\n\
         }\n\
         const r = this.graphQLRepo;\n\
         if (typeof window !== 'undefined') {\n\
-          return window.__graphQLByRepo?.[r] ||\n\
-            (window.__lastActivityGraphQL?.repo === r ? window.__lastActivityGraphQL : null) ||\n\
-            null;\n\
+          return window.__graphQLByRepo?.[r] || null;\n\
         }\n\
         return null;\n\
       },\n\
@@ -108009,13 +107999,13 @@ return (async () => {\n\
   window.GH.sessionIn = sessionIn;\n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
   const lineSession = target => {\n\
     const nodes = (target && target.history && target.history.nodes) || [];\n\
     const byOid = new Map(nodes.filter(c => c && c.oid).map(c => [c.oid, c]));\n\
@@ -108030,46 +108020,16 @@ return (async () => {\n\
     return '';\n\
   };\n\
 \n\
- \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
   const QUERIES = {\n\
  \n\
  \n\
-\n\
- \n\
  \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {\n\
+    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit { oid committedDate messageHeadline } } }\n\
             }\n\
@@ -108085,30 +108045,14 @@ return (async () => {\n\
             }\n\
           }\n\
         }`,\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {\n\
+    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit {\n\
                 oid committedDate messageHeadline\n\
-                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
-            }\n\
-          }\n\
-        }`,\n\
-    branchSessions: `query BranchSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
-          repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor) {\n\
-              pageInfo { hasNextPage endCursor }\n\
-              nodes { name target { ... on Commit {\n\
                 history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
             }\n\
           }\n\
@@ -108171,20 +108115,28 @@ return (async () => {\n\
       const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
       for (const e of data?.repository?.object?.entries || [])\n\
         if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) { folderRefused = true; }\n\
+    } catch (e) {\n\
+ \n\
+      folderRefused = !!e?.status;\n\
+      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+    }\n\
     return texts;\n\
   };\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
-    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`;\n\
-    return this.req(`${endpoint}?sort=updated&per_page=100`, opts);\n\
+    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const rows = await this.req(`${endpoint}?sort=updated&per_page=100${page > 1 ? '&page=' + page : ''}`, opts) || [];\n\
+      out.push(...rows);\n\
+      if (rows.length < 100) return out;\n\
+    }\n\
   };\n\
 \n\
 \n\
  \n\
   proto.ls = async function(path = '', opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
+    const data = await this.req(`contents/${window.GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
     if (!Array.isArray(data)) throw new Error('Path is not a directory');\n\
     return data.sort((a, b) => {\n\
       if (a.type === b.type) return a.name.localeCompare(b.name);\n\
@@ -108192,8 +108144,10 @@ return (async () => {\n\
     });\n\
   };\n\
 \n\
+ \n\
   proto.branches = async function(per = 100) {\n\
-    return this.req(`branches?per_page=${per}`);\n\
+    const rows = await this.req(`branches?per_page=${per}`) || [];\n\
+    return Object.assign(rows, { capped: rows.length >= per });\n\
   };\n\
 \n\
 \n\
@@ -108225,7 +108179,7 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
   proto.graphql = async function(query, variables = {}, opts = {}) {\n\
     try {\n\
 \n\
@@ -108251,11 +108205,7 @@ return (async () => {\n\
           throw err;\n\
         }\n\
       }\n\
-      if (!res.ok) {\n\
-        const err = new Error(`GitHub GraphQL Error ${res.status}`);\n\
-        err.status = res.status;\n\
-        throw err;\n\
-      }\n\
+      if (!res.ok) throw await window.GH.failure(res, 'https://api.github.com/graphql', 'GitHub GraphQL Error');\n\
       const json = await res.json();\n\
 \n\
 \n\
@@ -108268,40 +108218,15 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+      opts.errors?.push(...(json.errors || []));\n\
       if (json.errors && json.data != null) {\n\
         const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;\n\
         if (unexpected.length) {\n\
           try { console.warn(`gh-fetch: GraphQL ${opOf(query)} returned partial data (${unexpected.length} unexpected field error(s); first: ${unexpected[0]?.message})`); } catch {}\n\
         }\n\
-        try {\n\
-          if (typeof window !== 'undefined') {\n\
-            window.__lastGraphQLCall = {\n\
-              query,\n\
-              variables,\n\
-              operation: opOf(query),\n\
-              at: new Date().toISOString(),\n\
-              status: res.status,\n\
-              data: json.data,\n\
-              errors: json.errors || null,\n\
-            };\n\
-          }\n\
-        } catch {}\n\
         return json.data;\n\
       }\n\
       if (json.errors) throw new Error(json.errors.map(e => e.message).join('; '));\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: res.status,\n\
-            data: json.data,\n\
-            errors: null,\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       return json.data;\n\
     } catch (e) {\n\
 \n\
@@ -108312,211 +108237,64 @@ return (async () => {\n\
  \n\
  \n\
       try { console.warn(`gh-fetch: GraphQL ${opOf(query)} rejected: ${e?.message || e}`); } catch {}\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: e?.status || 0,\n\
-            error: e?.message || String(e),\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       throw e;\n\
     }\n\
   };\n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
  \n\
 \n\
-  const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };\n\
-  proto.orderedRefs = async function(query, vars) {\n\
-    const GHc = this.constructor;\n\
-    if (GHc._refOrder === null) {\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
+ \n\
+  const walkRefs = async (gh, query, vars, { per, max, expected }) => {\n\
+    const [owner, name] = (gh.repo || '').split('/');\n\
+    const nodes = [], errors = [];\n\
+    let repo, cursor = null, more = true;\n\
+    while (more && nodes.length < max) {\n\
+      const data = await gh.graphql(query, { owner, name, ...vars, per: Math.min(per, max - nodes.length), cursor }, { expected, errors });\n\
+      repo = data?.repository;\n\
+      if (!repo) throw Object.assign(new Error(errors[0]?.message || 'GitHub sent no repository ' + gh.repo), { status: 404 });\n\
+      nodes.push(...(repo.refs?.nodes || []));\n\
+      more = !!repo.refs?.pageInfo?.hasNextPage;\n\
+      cursor = repo.refs?.pageInfo?.endCursor;\n\
     }\n\
-    try {\n\
-      const data = await this.graphql(query, { ...vars, order: REF_ORDER });\n\
-      GHc._refOrder = REF_ORDER;\n\
-      return { data, ordered: true };\n\
-    } catch (e) {\n\
-\n\
- \n\
-      if (GHc._refOrder) throw e;\n\
-      GHc._refOrder = null;\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
-    }\n\
+    return { nodes, repo, errors, capped: more };\n\
   };\n\
+ \n\
+  const branchRow = ({ name, target }) => ({ name, date: target?.committedDate || '', ago: window.GH.ago(target?.committedDate),\n\
+    sha: target?.oid || '', subject: target?.messageHeadline || '' });\n\
 \n\
+  const newestFirst = (rows) => rows.sort((a, b) => b.date.localeCompare(a.date));\n\
+\n\
+ \n\
   proto.branchesDated = async function(per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let cursor = null;\n\
-    while (out.length < max) {\n\
-      const { data } = await this.orderedRefs(\n\
-        QUERIES.branchesDated,\n\
-        { owner, name, per: Math.min(per, max - out.length), cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+    return newestFirst((await walkRefs(this, QUERIES.branchesDated, {}, { per, max })).nodes.map(branchRow));\n\
   };\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
 \n\
   proto.branchesDatedSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    const sessions = {};\n\
-    let cursor = null, ordered = false, lastData = null, more = false;\n\
-    while (out.length < max) {\n\
-      const page = await this.orderedRefs(\n\
-        QUERIES.branchesDatedSessions,\n\
-        { owner, name, per: Math.min(per, max - out.length), depth, cursor }\n\
-      );\n\
-      const data = page.data;\n\
-      lastData = data;\n\
-      ordered = page.ordered;\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        out.push(n);\n\
-        const s = lineSession(n.target);\n\
-        if (s) sessions[n.name] = s;\n\
-      }\n\
-      more = !!refs.pageInfo?.hasNextPage;\n\
-      if (!more) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-\n\
- \n\
-\n\
- \n\
-    const res = { branches, sessions, ordered, capped: more };\n\
-    try {\n\
-      if (typeof window !== 'undefined') {\n\
-        const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
-        window.__graphQLByRepo = window.__graphQLByRepo || {};\n\
-        const lastErrors = (window.__lastGraphQLCall?.operation === 'BranchesDatedSessions') ? window.__lastGraphQLCall.errors : null;\n\
-        const rawPayload = lastErrors && lastData ? { ...lastData, _errors: lastErrors } : lastData;\n\
-        const snapshot = {\n\
-          repo: this.repo || (owner + '/' + name),\n\
-          at: new Date().toISOString(),\n\
-          duration,\n\
-          query: QUERIES.branchesDatedSessions,\n\
-          variables: { owner, name, per: Math.min(per, max), depth, order: ordered ? REF_ORDER : null },\n\
-          raw: rawPayload,\n\
-          errors: lastErrors || null,\n\
-          branches,\n\
-          sessions,\n\
-          ordered,\n\
-          capped: res.capped,\n\
-        };\n\
-        window.__graphQLByRepo[snapshot.repo] = snapshot;\n\
-        window.__lastActivityGraphQL = snapshot;\n\
-      }\n\
-    } catch {}\n\
-    return res;\n\
+    const query = QUERIES.branchesDatedSessions, t0 = Date.now();\n\
+    const { nodes, repo, errors, capped } = await walkRefs(this, query, { depth }, { per, max });\n\
+    const branches = newestFirst(nodes.map(branchRow));\n\
+    const sessions = Object.fromEntries(nodes.map(n => [n.name, lineSession(n.target)]).filter(([, s]) => s));\n\
+    const [owner, name] = this.repo.split('/');\n\
+    (window.__graphQLByRepo ||= {})[this.repo] = {\n\
+      repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
+      raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
+    };\n\
+    return { branches, sessions, capped };\n\
   };\n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
   proto.branchesForPath = async function(path, per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let defaultBranch = '', defaultOid = null, cursor = null;\n\
-    while (out.length < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchesForPath,\n\
-        { owner, name, path, per: Math.min(per, max - out.length), cursor },\n\
- \n\
-        { expected: EXPECTED.missingFile }\n\
-      );\n\
-      const repo = (data && data.repository) || {};\n\
-      const dbr = repo.defaultBranchRef;\n\
-      if (dbr) {\n\
-        defaultBranch = dbr.name || '';\n\
-        defaultOid = (dbr.target && dbr.target.file && dbr.target.file.oid) || null;\n\
-      }\n\
-      const refs = repo.refs || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '',\n\
-                 fileOid: (t.file && t.file.oid) || null };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-    return { defaultBranch, defaultOid, branches };\n\
-  };\n\
-\n\
-  proto.tags = async function(per = 100) {\n\
-    return this.req(`tags?per_page=${per}`);\n\
-  };\n\
-\n\
-  proto.commit = async function(sha) {\n\
-    return this.req(`commits/${sha}`);\n\
+    const { nodes, repo } = await walkRefs(this, QUERIES.branchesForPath, { path }, { per, max, expected: EXPECTED.missingFile });\n\
+    return { defaultBranch: repo.defaultBranchRef?.name || '', defaultOid: repo.defaultBranchRef?.target?.file?.oid || null,\n\
+      branches: newestFirst(nodes.map(n => ({ ...branchRow(n), fileOid: n.target?.file?.oid || null }))) };\n\
   };\n\
 \n\
   proto.compare = async function(base, head) {\n\
@@ -108644,63 +108422,6 @@ return (async () => {\n\
     const data = await this.req('pulls?state=all&sort=updated&direction=desc&per_page=1');\n\
     const p = (data || [])[0];\n\
     return { updatedAt: p?.updated_at || '', number: p?.number || 0 };\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-  proto.branchSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = {};\n\
-    let cursor = null, seen = 0;\n\
-    while (seen < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchSessions,\n\
-        { owner, name, per: Math.min(per, max - seen), depth, cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        seen++;\n\
-        const s = lineSession(n.target);\n\
-        if (s) out[n.name] = s;\n\
-      }\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out;\n\
   };\n\
 \n\
   proto.history = async function(path, limit = 20) {\n\
@@ -109587,14 +109308,12 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
       ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
                              pending: scanned.pending || 0,\n\
                              beyondHorizon: scanned.beyondHorizon || 0,\n\
-                             listOrdered: branchWalk ? !!branchWalk.ordered : null,\n\
                              listCapped: branchWalk ? !!branchWalk.capped : null,\n\
                              branches } } : {}),\n\
 \n\
@@ -127679,7 +127398,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       }\n\
       if (e.action === 'branches') {\n\
         const b = await gh.branches();\n\
-        return { ...base, ok: true, data: { branches: b.map(x => ({ name: x.name, sha: x.commit?.sha })) } };\n\
+        return { ...base, ok: true, data: { truncated: b.capped, branches: b.map(x => ({ name: x.name, sha: x.commit?.sha })) } };\n\
       }\n\
       const files = [];\n\
       for (const p of e.paths) {\n\
@@ -135663,9 +135382,9 @@ window.FabRefs = {\n\
         return (w && w.repo === this.repo && w.walk[name]) || '';\n\
       },\n\
       async loadBranchSessions(gh) {\n\
-        if (typeof gh?.branchSessions !== 'function') return;\n\
+        if (typeof gh?.branchesDatedSessions !== 'function') return;\n\
         const repo = this.repo;\n\
-        try { this._sessWalk = { repo, walk: await this._scanRead('walk|' + repo, () => gh.branchSessions()) || {} }; }\n\
+        try { this._sessWalk = { repo, walk: await this._scanRead('walk|' + repo, () => gh.branchesDatedSessions().then(r => r.sessions)) || {} }; }\n\
         catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches with no open pull request name no session' }); return; }\n\
         for (const row of this.pageBranches) row.session = this._sessWalkFor(row.name) || row.pr?.session || '';\n\
       },\n\

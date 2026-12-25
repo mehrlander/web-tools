@@ -492,27 +492,7 @@ class GH {
     }
 
     if (!res.ok) {
-      const limit = res.headers.get('x-ratelimit-remaining');
-      // Carry GitHub's own message: the status alone cannot separate a commit
-      // race ("is at ... but expected ...") from a real permission or rate
-      // problem, and the rate figure shown here has been read as the cause of
-      // failures it had nothing to do with.
-      let detail = '';
-      try { detail = (await res.json())?.message || ''; } catch {}
-      // The message is the difference between two 404s that read alike in a
-      // log: "No common ancestor" (a real answer about two histories) and "Not
-      // Found" (a ref, or a permission, that is not there). The traffic ledger
-      // never touches a body, deliberately, so this is the one place that can
-      // hand it over. Measured 2026-08-17: a run came back with 86 of 183 calls
-      // at 404 and nothing recorded could say which kind they were.
-      try { window.__noteApiError?.(url, res.status, detail); } catch {}
-      const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);
-      err.status = res.status;
-      // The parts as fields too, for a reader that explains the failure
-      // (gh-auth's onFail record) rather than printing the message.
-      err.detail = detail;
-      err.rateRemaining = limit == null ? null : Number(limit);
-      throw err;
+      throw await GH.failure(res, url);
     }
     // Still not JSON after a network read: say so, rather than let JSON.parse
     // report a character position, or hand a raw .json file back as metadata.
@@ -531,6 +511,19 @@ class GH {
       }
     }
     return bodyText;
+  }
+
+  // The error a refused answer becomes: its status, GitHub's own words and the
+  // calls left, as fields and in the message. The status alone cannot tell a
+  // commit race from a missing permission, or two 404s apart ("No common
+  // ancestor", "Not Found"). The traffic ledger reads no body, so it is told.
+  static async failure(res, url, name = 'GitHub Error') {
+    const limit = res.headers?.get?.('x-ratelimit-remaining');
+    let detail = '';
+    try { detail = (await res.json())?.message || ''; } catch {}
+    try { window.__noteApiError?.(url, res.status, detail); } catch {}
+    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+      { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
   }
 
   // One fetch, retried once on a dropped connection when the call is a read.
@@ -14690,14 +14683,14 @@ window.copy.legacy = copyLegacy\n\
   const sessionIn = text => (String(text || '').match(SESSION_RE) || [''])[0];\n\
   window.GH.sessionIn = sessionIn;\n\
 \n\
-  // The session a branch's OWN commits name, from the history nodes the two\n\
-  // walks below fetch. Not the first trailer in that history: `history` is git\n\
-  // log order, every ancestor newest first across both parents of each merge,\n\
-  // so a branch cut from main after a merge, or one that merged main in,\n\
-  // reaches other sessions' commits within a few nodes. The commits made on a\n\
-  // branch, its merges of main included, sit on its first-parent line, so the\n\
-  // walk follows first parents and never enters a merged side. It cannot see\n\
-  // where that line meets main's, which is the limit stated on branchSessions.\n\
+  // The session a branch's own commits name, from the last few commits a walk\n\
+  // below fetched. A quarter of branch tips are merges GitHub wrote, which carry\n\
+  // no trailer, so the tip alone is not enough. `history` lists every ancestor\n\
+  // across both parents of a merge, main's own sessions among them, so the walk\n\
+  // follows first parents and never enters a merged side. Good enough to link an\n\
+  // icon: it cannot see where the branch left main, so where the branch's own\n\
+  // commits name none it can still reach a squash merge on main.\n\
+  // skills/in-flight/in-flight.py is the exact one.\n\
   const lineSession = target => {\n\
     const nodes = (target && target.history && target.history.nodes) || [];\n\
     const byOid = new Map(nodes.filter(c => c && c.oid).map(c => [c.oid, c]));\n\
@@ -14712,46 +14705,16 @@ window.copy.legacy = copyLegacy\n\
     return '';\n\
   };\n\
 \n\
-  // The GraphQL query documents, named and lifted out of the methods that send\n\
-  // them. The sandbox cannot POST GraphQL (its proxy serves a pinned set of\n\
-  // operations), so these ship unverified against live data and each degrades\n\
-  // rather than throws. But the question they raise first is a typecheck, not a\n\
-  // data question, and a typecheck needs no network: GitHub publishes its schema\n\
-  // as a static document, so `npm test` validates every document below against a\n\
-  // pruned copy of it (node/test/graphql-schema.test.mjs). Naming them here is\n\
-  // what lets a checker read them without executing a request. Live behavior\n\
-  // stays the live-confirm task's business.\n\
+  // The GraphQL query documents, by name, so node/test/graphql-schema.test.mjs\n\
+  // can check each against GitHub's schema: the web sandbox cannot send one.\n\
   const QUERIES = {\n\
-    // ORDERED, and that is the difference between the freshest 500 and an\n\
-    // arbitrary 500. GitHub's refs connection defaults to ALPHABETICAL, so a\n\
-    // repo past `max` kept whichever branch names sorted first and every caller\n\
-    // then sorted THAT sample by date, which reads as a recency window and is\n\
-    // not one. Branch names here are `claude/<slug>-<hash>`, so alphabetical is\n\
-    // arbitrary with respect to age.\n\
-    //\n\
-    // WHAT IT WAS ACTUALLY CUTTING WAS LIVE WORK, which is the measurement that\n\
-    // settles this and was not the one expected. 2026-09-09, against the two\n\
-    // repos past the cap:\n\
-    //\n\
-    //   home        644 branches, 98 active in the last 14 days. The\n\
-    //               alphabetical-first 500 holds exactly 75 of them, and the\n\
-    //               crawl reported active=75.\n\
-    //   web-tools   579 branches, 122 active. The alphabetical-first 500 holds\n\
-    //               101; the crawl reported 99, the gap being a few hours of\n\
-    //               drift between the crawl and the reading.\n\
-    //\n\
-    // A date-ordered walk would hold every active branch by construction, so\n\
-    // the exact agreement on home is what proves the order rather than merely\n\
-    // suggesting it. Roughly a quarter of each repo's CURRENT work was missing\n\
-    // from the pane, not just its old branches.\n\
-    //\n\
-    // TAG_COMMIT_DATE despite the name: RefOrderField has exactly two values,\n\
-    // and this one orders any ref by its target commit's date. `orderedRefs`\n\
-    // below retries without it if the server refuses, since this sandbox cannot\n\
-    // exercise GraphQL and an untested query must not be able to break a crawl.\n\
-    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {\n\
+    // Every walk of branches is newest first, so a cap cuts the oldest. GitHub's\n\
+    // own order is by name, and 500 of home's 644 branches by name left out 23 of\n\
+    // the 98 active in two weeks (2026-09-09). TAG_COMMIT_DATE orders any ref by\n\
+    // its commit's date, despite its name.\n\
+    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit { oid committedDate messageHeadline } } }\n\
             }\n\
@@ -14767,30 +14730,14 @@ window.copy.legacy = copyLegacy\n\
             }\n\
           }\n\
         }`,\n\
-    // branchesDated and branchSessions in ONE round trip. They walk the same\n\
-    // refs connection with the same page size, and the crawl always wants both,\n\
-    // so asking twice paid for the same pagination twice: measured 2026-08-17\n\
-    // off the activity crawl's call log, 79 GraphQL posts costing 75s of request\n\
-    // time across 22 repos, three per repo where two of them were this pair.\n\
-    // The node budget is the reason this is safe: refs(first:100) with\n\
-    // history(first:8) and each node's first parent is 1,700 nodes, well inside\n\
-    // GitHub's limit, and the extra fields ride a response the query was\n\
-    // already paying for. The parent is what lineSession walks.\n\
-    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {\n\
+    // 1,700 nodes a page of 100, well inside GitHub's limit. The parent is what\n\
+    // lineSession walks.\n\
+    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit {\n\
                 oid committedDate messageHeadline\n\
-                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
-            }\n\
-          }\n\
-        }`,\n\
-    branchSessions: `query BranchSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
-          repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor) {\n\
-              pageInfo { hasNextPage endCursor }\n\
-              nodes { name target { ... on Commit {\n\
                 history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
             }\n\
           }\n\
@@ -14853,20 +14800,28 @@ window.copy.legacy = copyLegacy\n\
       const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
       for (const e of data?.repository?.object?.entries || [])\n\
         if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) { folderRefused = true; }\n\
+    } catch (e) {\n\
+      // A dropped connection says nothing about GraphQL: the next folder asks again.\n\
+      folderRefused = !!e?.status;\n\
+      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+    }\n\
     return texts;\n\
   };\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
-    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`;\n\
-    return this.req(`${endpoint}?sort=updated&per_page=100`, opts);\n\
+    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const rows = await this.req(`${endpoint}?sort=updated&per_page=100${page > 1 ? '&page=' + page : ''}`, opts) || [];\n\
+      out.push(...rows);\n\
+      if (rows.length < 100) return out;\n\
+    }\n\
   };\n\
 \n\
   // `opts` rides through to fetch for the same reason get()'s does: a listing\n\
   // read to recover a blob sha must not be answered from the browser's cache.\n\
   proto.ls = async function(path = '', opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
+    const data = await this.req(`contents/${window.GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
     if (!Array.isArray(data)) throw new Error('Path is not a directory');\n\
     return data.sort((a, b) => {\n\
       if (a.type === b.type) return a.name.localeCompare(b.name);\n\
@@ -14874,8 +14829,10 @@ window.copy.legacy = copyLegacy\n\
     });\n\
   };\n\
 \n\
+  // One page of names, for a caller GraphQL refused; `capped` says there are more.\n\
   proto.branches = async function(per = 100) {\n\
-    return this.req(`branches?per_page=${per}`);\n\
+    const rows = await this.req(`branches?per_page=${per}`) || [];\n\
+    return Object.assign(rows, { capped: rows.length >= per });\n\
   };\n\
 \n\
   // GraphQL primitive: POST to the v4 endpoint reusing the REST token in\n\
@@ -14907,7 +14864,7 @@ window.copy.legacy = copyLegacy\n\
   // opts.expected is a predicate over one GraphQL error. Errors it accepts are\n\
   // dropped from the console note; anything left is still reported. Omit it and\n\
   // every field error is unexpected, which is the right default for a query\n\
-  // whose normal answer carries none.\n\
+  // whose normal answer carries none. An array in opts.errors is given them all.\n\
   proto.graphql = async function(query, variables = {}, opts = {}) {\n\
     try {\n\
       // One retry on a DROPPED CONNECTION, the same allowance GH.req makes for\n\
@@ -14933,11 +14890,7 @@ window.copy.legacy = copyLegacy\n\
           throw err;\n\
         }\n\
       }\n\
-      if (!res.ok) {\n\
-        const err = new Error(`GitHub GraphQL Error ${res.status}`);\n\
-        err.status = res.status;\n\
-        throw err;\n\
-      }\n\
+      if (!res.ok) throw await window.GH.failure(res, 'https://api.github.com/graphql', 'GitHub GraphQL Error');\n\
       const json = await res.json();\n\
       // GraphQL's partial-response model: errors ride BESIDE data, and for\n\
       // Commit.file(path:) they routinely do. Measured live 2026-08-02 (the\n\
@@ -14950,40 +14903,15 @@ window.copy.legacy = copyLegacy\n\
       // Only the errors the caller did NOT expect are worth a line. A console\n\
       // that warns about normal behaviour trains its reader to skip it, and\n\
       // the rejections below are the thing this log exists to make visible.\n\
+      opts.errors?.push(...(json.errors || []));\n\
       if (json.errors && json.data != null) {\n\
         const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;\n\
         if (unexpected.length) {\n\
           try { console.warn(`gh-fetch: GraphQL ${opOf(query)} returned partial data (${unexpected.length} unexpected field error(s); first: ${unexpected[0]?.message})`); } catch {}\n\
         }\n\
-        try {\n\
-          if (typeof window !== 'undefined') {\n\
-            window.__lastGraphQLCall = {\n\
-              query,\n\
-              variables,\n\
-              operation: opOf(query),\n\
-              at: new Date().toISOString(),\n\
-              status: res.status,\n\
-              data: json.data,\n\
-              errors: json.errors || null,\n\
-            };\n\
-          }\n\
-        } catch {}\n\
         return json.data;\n\
       }\n\
       if (json.errors) throw new Error(json.errors.map(e => e.message).join('; '));\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: res.status,\n\
-            data: json.data,\n\
-            errors: null,\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       return json.data;\n\
     } catch (e) {\n\
       // Every caller degrades on purpose (a rejected query costs a feature,\n\
@@ -14994,211 +14922,64 @@ window.copy.legacy = copyLegacy\n\
       // and the message GitHub sent. The rethrow keeps the degrade paths\n\
       // exactly as they were.\n\
       try { console.warn(`gh-fetch: GraphQL ${opOf(query)} rejected: ${e?.message || e}`); } catch {}\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: e?.status || 0,\n\
-            error: e?.message || String(e),\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       throw e;\n\
     }\n\
   };\n\
 \n\
-  // Branches with tip-commit dates, sorted newest-first. REST's branches\n\
-  // endpoint carries no commit date, so this goes through GraphQL. Sorting is\n\
-  // client-side: RefOrderField has only ALPHABETICAL and TAG_COMMIT_DATE, and\n\
-  // the latter only orders refs/tags/ — there's no server-side commit-date sort\n\
-  // for refs/heads/. committedDate is ISO-8601, so a string sort is chronological.\n\
-  // Each row also carries the tip sha and subject line (additive; the same one\n\
-  // call already fetches the commit), which the branches view keys on.\n\
-  // Server pages are alphabetical, so ONE page of a many-branch repo is the\n\
-  // alphabetical first `per`, not the newest — hence pagination up to `max`\n\
-  // refs (per page-size steps), so \"sorted newest-first\" stays honest.\n\
-  // ── One refs page, newest-first where the server allows it ───────────────\n\
+  // ── Branches ──────────────────────────────────────────────────────────────\n\
   //\n\
-  // The order is what makes a capped walk a RECENCY window rather than an\n\
-  // alphabetical sample (see the branchesDated query). It is also the one thing\n\
-  // in this file that cannot be exercised from the Claude Code web sandbox,\n\
-  // whose proxy serves a pinned set of GraphQL operations, so it is written to\n\
-  // degrade rather than to be trusted: a server that refuses `orderBy` gets one\n\
-  // retry without it, and the caller is told which walk it got.\n\
-  //\n\
-  // The probe result is remembered on the CONSTRUCTOR rather than the instance,\n\
-  // since the crawl builds one GH per repo and the schema is a property of the\n\
-  // host, not of the repo. So a refusal costs one extra call per page load, not\n\
-  // one per repo. `undefined` is untried, an object is the order to send, and\n\
-  // `null` is a server that refused.\n\
-  const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };\n\
-  proto.orderedRefs = async function(query, vars) {\n\
-    const GHc = this.constructor;\n\
-    if (GHc._refOrder === null) {\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
+  // One walk of a repository's branches, newest first, in pages of `per` up to\n\
+  // `max`. Gives { nodes, repo, errors, capped }: `repo` the last page's\n\
+  // repository, `errors` what GraphQL sent beside the data, and `capped` whether\n\
+  // there are more branches than `max`.\n\
+  const walkRefs = async (gh, query, vars, { per, max, expected }) => {\n\
+    const [owner, name] = (gh.repo || '').split('/');\n\
+    const nodes = [], errors = [];\n\
+    let repo, cursor = null, more = true;\n\
+    while (more && nodes.length < max) {\n\
+      const data = await gh.graphql(query, { owner, name, ...vars, per: Math.min(per, max - nodes.length), cursor }, { expected, errors });\n\
+      repo = data?.repository;\n\
+      if (!repo) throw Object.assign(new Error(errors[0]?.message || 'GitHub sent no repository ' + gh.repo), { status: 404 });\n\
+      nodes.push(...(repo.refs?.nodes || []));\n\
+      more = !!repo.refs?.pageInfo?.hasNextPage;\n\
+      cursor = repo.refs?.pageInfo?.endCursor;\n\
     }\n\
-    try {\n\
-      const data = await this.graphql(query, { ...vars, order: REF_ORDER });\n\
-      GHc._refOrder = REF_ORDER;\n\
-      return { data, ordered: true };\n\
-    } catch (e) {\n\
-      // A refusal AFTER a success is a real failure, not a schema mismatch, so\n\
-      // it is raised rather than swallowed: retrying would hide an outage.\n\
-      if (GHc._refOrder) throw e;\n\
-      GHc._refOrder = null;\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
-    }\n\
+    return { nodes, repo, errors, capped: more };\n\
   };\n\
+  // A branch as every list has it: its last commit's date, age, sha and subject.\n\
+  const branchRow = ({ name, target }) => ({ name, date: target?.committedDate || '', ago: window.GH.ago(target?.committedDate),\n\
+    sha: target?.oid || '', subject: target?.messageHeadline || '' });\n\
+  // The dates are ISO 8601, so their text sorts by time.\n\
+  const newestFirst = (rows) => rows.sort((a, b) => b.date.localeCompare(a.date));\n\
 \n\
+  // REST's branch list carries no date, so this one needs a token.\n\
   proto.branchesDated = async function(per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let cursor = null;\n\
-    while (out.length < max) {\n\
-      const { data } = await this.orderedRefs(\n\
-        QUERIES.branchesDated,\n\
-        { owner, name, per: Math.min(per, max - out.length), cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+    return newestFirst((await walkRefs(this, QUERIES.branchesDated, {}, { per, max })).nodes.map(branchRow));\n\
   };\n\
 \n\
-  // Both halves of what the activity crawl asks of a repo's branches: the dated\n\
-  // list AND the authoring session per branch, from one walk of one connection.\n\
-  //\n\
-  // The two callers that want only one half keep their own method: the fab reads\n\
-  // branchesDated for a list it renders without sessions, and branchSessions\n\
-  // stands alone because a caller that swallows its failure must be able to lose\n\
-  // it without losing the branch list. This is for the caller that wants both,\n\
-  // which is every crawl of every estate repo.\n\
-  //\n\
-  // Returns { branches, sessions }: branches exactly as branchesDated shapes\n\
-  // them, sessions keyed by branch name, so a caller swaps two awaits for one\n\
-  // and changes nothing downstream.\n\
+  // The dated list, and the session each branch's own commits name, by branch.\n\
+  // `capped` says whether `max` cut it. The State view shows the last answer for\n\
+  // each repository, from window.__graphQLByRepo.\n\
   proto.branchesDatedSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    const sessions = {};\n\
-    let cursor = null, ordered = false, lastData = null, more = false;\n\
-    while (out.length < max) {\n\
-      const page = await this.orderedRefs(\n\
-        QUERIES.branchesDatedSessions,\n\
-        { owner, name, per: Math.min(per, max - out.length), depth, cursor }\n\
-      );\n\
-      const data = page.data;\n\
-      lastData = data;\n\
-      ordered = page.ordered;\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        out.push(n);\n\
-        const s = lineSession(n.target);\n\
-        if (s) sessions[n.name] = s;\n\
-      }\n\
-      more = !!refs.pageInfo?.hasNextPage;\n\
-      if (!more) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-    // `ordered` says whether the cap above cut by DATE or by NAME, and\n\
-    // `capped` whether it cut at all. Together they are the difference between\n\
-    // \"the 500 newest branches\" and \"500 of the branches\", which every reading\n\
-    // downstream has been treating as the same sentence.\n\
-    const res = { branches, sessions, ordered, capped: more };\n\
-    try {\n\
-      if (typeof window !== 'undefined') {\n\
-        const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
-        window.__graphQLByRepo = window.__graphQLByRepo || {};\n\
-        const lastErrors = (window.__lastGraphQLCall?.operation === 'BranchesDatedSessions') ? window.__lastGraphQLCall.errors : null;\n\
-        const rawPayload = lastErrors && lastData ? { ...lastData, _errors: lastErrors } : lastData;\n\
-        const snapshot = {\n\
-          repo: this.repo || (owner + '/' + name),\n\
-          at: new Date().toISOString(),\n\
-          duration,\n\
-          query: QUERIES.branchesDatedSessions,\n\
-          variables: { owner, name, per: Math.min(per, max), depth, order: ordered ? REF_ORDER : null },\n\
-          raw: rawPayload,\n\
-          errors: lastErrors || null,\n\
-          branches,\n\
-          sessions,\n\
-          ordered,\n\
-          capped: res.capped,\n\
-        };\n\
-        window.__graphQLByRepo[snapshot.repo] = snapshot;\n\
-        window.__lastActivityGraphQL = snapshot;\n\
-      }\n\
-    } catch {}\n\
-    return res;\n\
+    const query = QUERIES.branchesDatedSessions, t0 = Date.now();\n\
+    const { nodes, repo, errors, capped } = await walkRefs(this, query, { depth }, { per, max });\n\
+    const branches = newestFirst(nodes.map(branchRow));\n\
+    const sessions = Object.fromEntries(nodes.map(n => [n.name, lineSession(n.target)]).filter(([, s]) => s));\n\
+    const [owner, name] = this.repo.split('/');\n\
+    (window.__graphQLByRepo ||= {})[this.repo] = {\n\
+      repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
+      raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
+    };\n\
+    return { branches, sessions, capped };\n\
   };\n\
 \n\
-  // branchesDated plus, per branch tip, the blob id of ONE path — and the\n\
-  // default branch's copy to compare against — so a caller can mark where a\n\
-  // file differs from the default branch without a per-branch compare call.\n\
-  // Newest tip first, so the `max` cap drops the oldest branches: in the\n\
-  // default alphabetical order, 500 of web-tools' 1,717 heads stopped at\n\
-  // claude/e... on 2026-12-08 and no claude/f... branch was ever read.\n\
-  // Commit.file(path:) resolves the tree entry at that commit; a null there\n\
-  // means the path doesn't exist on that branch. Same pagination honesty as\n\
-  // branchesDated. Returns { defaultBranch, defaultOid, branches }, branches\n\
-  // sorted newest-first, each { name, date, ago, sha, subject, fileOid }.\n\
+  // The dated list with the blob id of one path at each branch (null where the\n\
+  // branch has no such file), and the default branch's own to compare with, so a\n\
+  // caller can mark where a file differs without a compare per branch.\n\
   proto.branchesForPath = async function(path, per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let defaultBranch = '', defaultOid = null, cursor = null;\n\
-    while (out.length < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchesForPath,\n\
-        { owner, name, path, per: Math.min(per, max - out.length), cursor },\n\
-        // A branch without the path is the answer, not a fault: see EXPECTED.\n\
-        { expected: EXPECTED.missingFile }\n\
-      );\n\
-      const repo = (data && data.repository) || {};\n\
-      const dbr = repo.defaultBranchRef;\n\
-      if (dbr) {\n\
-        defaultBranch = dbr.name || '';\n\
-        defaultOid = (dbr.target && dbr.target.file && dbr.target.file.oid) || null;\n\
-      }\n\
-      const refs = repo.refs || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '',\n\
-                 fileOid: (t.file && t.file.oid) || null };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-    return { defaultBranch, defaultOid, branches };\n\
-  };\n\
-\n\
-  proto.tags = async function(per = 100) {\n\
-    return this.req(`tags?per_page=${per}`);\n\
-  };\n\
-\n\
-  proto.commit = async function(sha) {\n\
-    return this.req(`commits/${sha}`);\n\
+    const { nodes, repo } = await walkRefs(this, QUERIES.branchesForPath, { path }, { per, max, expected: EXPECTED.missingFile });\n\
+    return { defaultBranch: repo.defaultBranchRef?.name || '', defaultOid: repo.defaultBranchRef?.target?.file?.oid || null,\n\
+      branches: newestFirst(nodes.map(n => ({ ...branchRow(n), fileOid: n.target?.file?.oid || null }))) };\n\
   };\n\
 \n\
   proto.compare = async function(base, head) {\n\
@@ -15326,63 +15107,6 @@ window.copy.legacy = copyLegacy\n\
     const data = await this.req('pulls?state=all&sort=updated&direction=desc&per_page=1');\n\
     const p = (data || [])[0];\n\
     return { updatedAt: p?.updated_at || '', number: p?.number || 0 };\n\
-  };\n\
-\n\
-  // The authoring session per branch, as { [branchName]: sessionUrl }.\n\
-  //\n\
-  // This exists because the PR body is the wrong source. A PR body only carries\n\
-  // the footer while the PR is OPEN, and open PRs are a rounding error against a\n\
-  // branch estate: 2 of 404 branches in mehrlander/home, 3 of 291 in web-tools.\n\
-  // The commit trailer is attached to the work instead, so it survives merge and\n\
-  // close. Measured over branches active in the last 30 days it resolves 121 of\n\
-  // 126 (home) and 107 of 110 (web-tools); the misses are honest, since a\n\
-  // human-authored commit has no session at all.\n\
-  //\n\
-  // Why a history walk rather than the tip alone: a quarter of branch tips are\n\
-  // merge commits (\"Merge main into...\", \"Merge pull request #N\"), which GitHub\n\
-  // generates and which carry no trailer. Tip-only resolves 88 of 124 branches;\n\
-  // walking a few commits back resolves 119.\n\
-  //\n\
-  // The walk follows first parents (lineSession), and that is a correction.\n\
-  // It used to take the first trailer anywhere in `history`, which follows all\n\
-  // parents, and on 2026-10-07 that named a session that never committed on\n\
-  // the branch for 105 of web-tools' 423 walk-attributed branches.\n\
-  // gemini/repo-view-presentation was the visible one: three trailerless\n\
-  // commits of its own, then main's #902 merge, whose merged side carried\n\
-  // session_013LbCHB's trailer, so a session idle for nearly eight hours rose\n\
-  // to the top of the Activity Sessions list. Measured on the same 423,\n\
-  // against the first trailer on each branch's own first-parent line: the\n\
-  // first-parent walk corrects 72 of the 105 and turns no right answer wrong.\n\
-  // It still names a wrong session 27 times, every one a squash merge or\n\
-  // direct push on main's line that the walk reached past the fork point,\n\
-  // which it cannot see. It reads blank 11 times where the branch's own\n\
-  // trailer sits beyond the eight nodes fetched; the old walk had 2 of those\n\
-  // right. Good enough to link an icon; `skills/in-flight/in-flight.py` is\n\
-  // the precise instrument when the attribution has to be right.\n\
-  //\n\
-  // Deliberately a separate call rather than extra fields on branchesDated:\n\
-  // callers treat this as optional and swallow its failure, so a GraphQL shape\n\
-  // that some server rejects costs the session links and nothing else. Folding\n\
-  // it into branchesDated would take the whole branch list down with it.\n\
-  proto.branchSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = {};\n\
-    let cursor = null, seen = 0;\n\
-    while (seen < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchSessions,\n\
-        { owner, name, per: Math.min(per, max - seen), depth, cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        seen++;\n\
-        const s = lineSession(n.target);\n\
-        if (s) out[n.name] = s;\n\
-      }\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out;\n\
   };\n\
 \n\
   proto.history = async function(path, limit = 20) {\n\
@@ -22941,27 +22665,7 @@ export default class GH {\n\
     }\n\
 \n\
     if (!res.ok) {\n\
-      const limit = res.headers.get('x-ratelimit-remaining');\n\
-      // Carry GitHub's own message: the status alone cannot separate a commit\n\
-      // race (\"is at ... but expected ...\") from a real permission or rate\n\
-      // problem, and the rate figure shown here has been read as the cause of\n\
-      // failures it had nothing to do with.\n\
-      let detail = '';\n\
-      try { detail = (await res.json())?.message || ''; } catch {}\n\
-      // The message is the difference between two 404s that read alike in a\n\
-      // log: \"No common ancestor\" (a real answer about two histories) and \"Not\n\
-      // Found\" (a ref, or a permission, that is not there). The traffic ledger\n\
-      // never touches a body, deliberately, so this is the one place that can\n\
-      // hand it over. Measured 2026-08-17: a run came back with 86 of 183 calls\n\
-      // at 404 and nothing recorded could say which kind they were.\n\
-      try { window.__noteApiError?.(url, res.status, detail); } catch {}\n\
-      const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);\n\
-      err.status = res.status;\n\
-      // The parts as fields too, for a reader that explains the failure\n\
-      // (gh-auth's onFail record) rather than printing the message.\n\
-      err.detail = detail;\n\
-      err.rateRemaining = limit == null ? null : Number(limit);\n\
-      throw err;\n\
+      throw await GH.failure(res, url);\n\
     }\n\
     // Still not JSON after a network read: say so, rather than let JSON.parse\n\
     // report a character position, or hand a raw .json file back as metadata.\n\
@@ -22980,6 +22684,19 @@ export default class GH {\n\
       }\n\
     }\n\
     return bodyText;\n\
+  }\n\
+\n\
+  // The error a refused answer becomes: its status, GitHub's own words and the\n\
+  // calls left, as fields and in the message. The status alone cannot tell a\n\
+  // commit race from a missing permission, or two 404s apart (\"No common\n\
+  // ancestor\", \"Not Found\"). The traffic ledger reads no body, so it is told.\n\
+  static async failure(res, url, name = 'GitHub Error') {\n\
+    const limit = res.headers?.get?.('x-ratelimit-remaining');\n\
+    let detail = '';\n\
+    try { detail = (await res.json())?.message || ''; } catch {}\n\
+    try { window.__noteApiError?.(url, res.status, detail); } catch {}\n\
+    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),\n\
+      { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });\n\
   }\n\
 \n\
   // One fetch, retried once on a dropped connection when the call is a read.\n\
