@@ -11511,6 +11511,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+    const FIRST_ROWS = 12;\n\
     const MEMO = new Map();\n\
     const memo = (name, inputs, make) => {\n\
       const had = MEMO.get(name);\n\
@@ -11725,9 +11726,9 @@ document.addEventListener('alpine:init', function() {\n\
     const columnMenu = `\n\
                 <div class=\"dropdown dropdown-end ml-auto\">\n\
                   <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
+                    <i class=\"ph ph-columns\"></i><span x-text=\"tableOpen ? tableCols.length : ''\"></span></button>\n\
                   <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
+                    <template x-for=\"c in tableOpen ? tableColumns : []\" :key=\"c.field\">\n\
                       <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
                         <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
                         <span x-text=\"c.title\"></span></button></li>\n\
@@ -12243,7 +12244,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
-          <div x-effect=\"tab; $nextTick(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
+          <div x-effect=\"tab; requestAnimationFrame(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
 \n\
 \n\
@@ -14354,7 +14355,7 @@ ${panel ? '' : `\n\
                   ${branchRowBody()}\n\
                 </div>\n\
               </template>\n\
-              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE')}\n\
+              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE', 'branchShowN >= LIST_PAGE && ')}\n\
             </div>\n\
 \n\
 \n\
@@ -14538,7 +14539,7 @@ ${panel ? '' : `\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE')}\n\
+              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE', 'writeShowN >= LIST_PAGE && ')}\n\
             </div>\n\
           </div>\n\
           </template>\n\
@@ -14696,7 +14697,7 @@ ${panel ? '' : `\n\
                @pointerdown=\"stopSettle()\" @keydown=\"stopSettle()\"\n\
                class=\"fixed z-[56] w-fit overflow-y-auto\n\
                       rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
-               :style=\"rowCardStyle\">\n\
+               :style=\"rowCard ? rowCardStyle : ''\">\n\
             <template x-if=\"rowCard\">\n\
               <div class=\"flex flex-col\">\n\
 \n\
@@ -15302,8 +15303,8 @@ ${panel ? '' : `\n\
  \n\
       LIST_PAGE: 60,\n\
       sessionShowN: 60,\n\
-      branchShowN: 60,\n\
-      writeShowN: 60,\n\
+      branchShowN: FIRST_ROWS,\n\
+      writeShowN: FIRST_ROWS,\n\
 \n\
  \n\
  \n\
@@ -15376,6 +15377,13 @@ ${panel ? '' : `\n\
             .find(e => e.offsetParent);\n\
           el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });\n\
         });\n\
+      },\n\
+      growRows(n){\n\
+        requestAnimationFrame(() => setTimeout(() => {\n\
+          if (this[n] >= this.LIST_PAGE) return;\n\
+          this[n] += FIRST_ROWS;\n\
+          this.growRows(n);\n\
+        }));\n\
       },\n\
       get sessionNodesShown(){ return this.sessionNodes.slice(0, this.sessionShowN); },\n\
       get openRowsShown(){ return this.openRows.slice(0, this.branchShowN); },\n\
@@ -15611,6 +15619,9 @@ ${panel ? '' : `\n\
                            this.sessionStateFilter, this.sessionLaunched, this.sessionTopic, this.branchScope,\n\
                            this.openRepoFilter, this.openAssistantFilter, this.writeKind].join('|'),\n\
                     () => { this.sessionShowN = this.branchShowN = this.writeShowN = this.LIST_PAGE; });\n\
+\n\
+        this.$watch(() => this.tab === 'branches' && this.openRows.length > 0, (on) => on && this.growRows('branchShowN'));\n\
+        this.$watch(() => this.tab === 'writes' && this.writeList.length > 0, (on) => on && this.growRows('writeShowN'));\n\
         this.$watch(() => [this.activityQuery, this.sessionDiscussion, this.sessionScope,\n\
                            this.sessionRepoFilter, this.sessionStateFilter, this.sessionLaunched].join('|'),\n\
                     () => this.stampSessionSearch());\n\
@@ -16058,6 +16069,9 @@ ${panel ? '' : `\n\
         if (busy) this[busy] = true;\n\
         try {\n\
           if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+\n\
+\n\
+          if (key !== 'configs') await window.__app?.appViewsReady;\n\
           this.drawCache(key);\n\
           await window.StateFiles.read(this.regGH(), path, opts);\n\
         } catch (e) {\n\
@@ -19599,13 +19613,11 @@ ${panel ? '' : `\n\
         const notes = this.noteItems;\n\
         if (findingsMemo && findingsMemo.notes === notes) return findingsMemo.list;\n\
         const list = window.Findings ? window.Findings.fold(notes).filter(f => f.open) : [];\n\
-        findingsMemo = { notes, list };\n\
+        findingsMemo = { notes, list, onBranch: window.Findings?.onBranch(list) };\n\
         return list;\n\
       },\n\
       rowFindings(r){\n\
-        if (!window.Findings) return [];\n\
-        const prs = [r.pr?.number, r.prLast?.number];\n\
-        return this.openFindings.filter(f => window.Findings.touchesBranch(f, r.repo, r.name, prs));\n\
+        return this.openFindings.length ? findingsMemo.onBranch(r.repo, r.name, [r.pr?.number, r.prLast?.number]) : [];\n\
       },\n\
  \n\
  \n\
@@ -19908,13 +19920,16 @@ ${panel ? '' : `\n\
 \n\
 \n\
       get branchScopes(){\n\
-        const all = this.queriedBranchRows, reach = this.sessionReach;\n\
+        const all = this.queriedBranchRows;\n\
  \n\
  \n\
         const owed = { unrecorded: !this.sessionRows_.length,\n\
                        found: !this.notesRead && !this.noteItems.length };\n\
-        return this.BRANCH_SCOPES.map(s => ({ ...s,\n\
-          count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+        return memo('branchScopes', [Alpine.raw(this.allBranchRows), this.activityQuery.trim(), this.branchWindow, Alpine.raw(this.sessionRows_),\n\
+          Alpine.raw(this.openFindings), owed.unrecorded, owed.found, Math.floor(Date.now() / 60000)], () => {\n\
+          const reach = owed.unrecorded ? null : this.sessionReach;\n\
+          return this.BRANCH_SCOPES.map(s => ({ ...s, count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+        });\n\
       },\n\
       get branchScopeGroups(){\n\
         const out = [];\n\
@@ -20245,12 +20260,16 @@ ${panel ? '' : `\n\
  \n\
 \n\
       get standingRows(){\n\
-        const nodes = new Map();\n\
+        const all = this.standingThreads, shell = window.__app;\n\
+        return memo('standingRows', [this.sessionTree, this.sessionGroups, Alpine.raw(all), Alpine.raw(shell?.sidebarPrograms), Alpine.raw(shell?.sidebarStanding),\n\
+          Alpine.raw(this.standingLast), this.standingKits, Math.floor(Date.now() / 60000)], () => this.buildStandingRows(all));\n\
+      },\n\
+      buildStandingRows(all){\n\
+        const nodes = new Map(), workers = this.sessionGroupCounts;\n\
         for (const n of this.sessionTree.nodes) {\n\
           const k = this.nodeSessionKey(n);\n\
           if (k && (!nodes.has(k) || n.kind === 'record')) nodes.set(k, n);\n\
         }\n\
-        const all = this.standingThreads, workers = this.sessionGroupCounts;\n\
         return this.standingAll.map(p => {\n\
           const n = nodes.get(window.RepoAddress.sessionId(p.session)) || null, row = n?.row || null;\n\
           const open = (row?.topicStatus || []).filter(t => t.status === 'open');\n\
@@ -21406,6 +21425,8 @@ ${panel ? '' : `\n\
  \n\
  \n\
 \n\
+\n\
+      get tableOpen(){ return this.branchTab === 'table' || this.sessionTab === 'table'; },\n\
       get tableCols(){\n\
         const held = this.tableCols_ && this.tableCols_[this.tableGrain];\n\
         return held || this.tableColumns.filter(c => c.dflt).map(c => c.field);\n\
@@ -24413,6 +24434,11 @@ const renew = (was, now) => {\n\
   for (const k of Object.keys(now)) { const v = renew(was[k], now[k]); if (window.Alpine.raw(v) !== window.Alpine.raw(was[k])) was[k] = v; }\n\
   return was;\n\
 };\n\
+ \n\
+\n\
+let wide = window.innerWidth;\n\
+window.addEventListener?.('resize', () => { wide = 0; });\n\
+const windowWidth = () => wide ||= window.innerWidth;\n\
 \n\
 \n\
 const whenIdle = (fn) => { if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn); else setTimeout(fn, 200); };\n\
@@ -27243,8 +27269,8 @@ const registerFab = function() {\n\
       _preDock: null,\n\
       get docked() { return !!this.lookSlot && !this.dockDrag; },\n\
       get menuLeft() {\n\
-        const cx = this.docked ? this.lookSlot.left + 28 : window.innerWidth - this.HOME - 28 + this.x;\n\
-        return cx < window.innerWidth / 2;\n\
+        const cx = this.docked ? this.lookSlot.left + 28 : windowWidth() - this.HOME - 28 + this.x;\n\
+        return cx < windowWidth() / 2;\n\
       },\n\
       get wrapStyle() {\n\
         const f = this.flip;\n\
@@ -111002,7 +111028,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [[document.documentElement, true]], walk = null, timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -111045,13 +111071,21 @@ return (async () => {\n\
       };\n\
       return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
     };\n\
-    async function drain() {\n\
+    async function drain(deadline) {\n\
       timer = 0;\n\
-      const batch = queue; queue = [];\n\
-      for (const root of batch) {\n\
-        if (root.nodeType !== 1) continue;\n\
-        note(root);\n\
-        for (const el of root.querySelectorAll('[class]')) note(el);\n\
+      built ||= selectorClasses(link.sheet);\n\
+\n\
+ \n\
+      const until = deadline?.timeRemaining ? performance.now() + Math.max(deadline.timeRemaining(), 4) : Infinity;\n\
+      for (let n = 0; walk || queue.length; n++) {\n\
+        if (!(n % 40) && performance.now() > until) return schedule();\n\
+        if (!walk) {\n\
+          const [root, inside] = queue.shift();\n\
+          if (root.nodeType !== 1) continue;\n\
+          note(root);\n\
+          if (inside && root.firstElementChild) walk = document.createTreeWalker(root, 1);\n\
+        } else if (walk.nextNode()) note(walk.currentNode);\n\
+        else walk = null;\n\
       }\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
@@ -111084,13 +111118,12 @@ return (async () => {\n\
     }\n\
     const observer = new MutationObserver((records) => {\n\
       for (const r of records) {\n\
-        if (r.type === 'attributes') queue.push(r.target);\n\
-        else for (const n of r.addedNodes) queue.push(n);\n\
+        if (r.type === 'attributes') queue.push([r.target, false]);\n\
+        else for (const n of r.addedNodes) queue.push([n, true]);\n\
       }\n\
       schedule();\n\
     });\n\
     const begin = () => {\n\
-      built = selectorClasses(link.sheet);\n\
       observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });\n\
       schedule();\n\
     };\n\
@@ -138009,6 +138042,16 @@ window.FabTraffic = {\n\
     const want = new Set([repo + '@' + branch, ...prNumbers.filter(Boolean).map(n => repo + '#' + n)]);\n\
     return f.subjects.some(s => want.has(s));\n\
   }\n\
+\n\
+ \n\
+  function onBranch(fs) {\n\
+    const by = new Map();\n\
+    fs.forEach((f, i) => { for (const s of f.subjects) (by.get(s) || by.set(s, new Set()).get(s)).add(i); });\n\
+    return (repo, branch, prNumbers = []) => {\n\
+      const hits = [repo + '@' + branch, ...prNumbers.filter(Boolean).map(n => repo + '#' + n)].flatMap(k => [...by.get(k) || []]);\n\
+      return hits.length ? [...new Set(hits)].sort((a, b) => a - b).map(i => fs[i]) : [];\n\
+    };\n\
+  }\n\
   const touchesRepo = (f, repo) => f.subjects.some(s => repoOf(s) === repo);\n\
 \n\
  \n\
@@ -138026,7 +138069,7 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   window.Findings = { KINDS, ORDER, kindOf, parse, repoOf, fold, sortOpen, sortClosed,\n\
-                      touchesBranch, touchesRepo, resolution, reopening };\n\
+                      touchesBranch, onBranch, touchesRepo, resolution, reopening };\n\
 })();\n\
 ",
   "lib/kits/format-id.js": " \n\
