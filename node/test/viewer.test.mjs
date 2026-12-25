@@ -14,6 +14,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="v" x-data="viewer({ defaultMode: { md: 'preview', json: 'tree', '*': 'raw' } })"></div>
+    <div id="narrowed" x-data="viewer({ modules: { xlsx: { filter: { col: 'Fund', find: '600-6' } } } })"></div>
   </body></html>`,
 });
 
@@ -547,6 +548,9 @@ test('a narrowed workbook reference is claimed by the grid', () => {
   assert.ok(!grid.claims(f, { filter: { col: 'Fund' } }), 'half a narrowing is not one');
   assert.ok(!grid.claims({ name: 'a.csv', ext: 'csv', content: '' }, { filter: { col: 'a', find: 'b' } }),
     'a csv is the table mode, not this one');
+  const opens = (v) => v.resolveDefaultMode(f, R.getModes(f)).id;
+  assert.equal(opens(Alpine.$data(window.document.getElementById('narrowed'))), 'xlsx', 'and the viewer opens it there');
+  assert.equal(opens(data), 'sheet');
 });
 
 // Excel's exported VBA modules (.bas, .cls, .frm) open in the Code view and

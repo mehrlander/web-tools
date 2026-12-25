@@ -186,9 +186,9 @@ test('theme colours resolve against the workbook theme, with Excel lightening ap
   assert.ok(parseInt(light.slice(1, 3), 16) > 0x15, `lightened accent 1 is lighter: ${light}`);
   // A series with no colour takes the workbook's accents, not a built-in guess.
   assert.deepEqual(line.autoColors.slice(0, 2), ['#4f81bd', '#c0504d'], 'the fixture carries the Office 2007 theme');
-  const auto = xlsxKit.parseChartXml(chartXml('col', lit([1, 2])), theme);
+  const auto = xlsxKit.parseChartXml(chartXml('col', lit([1, 2])), theme.with(4, '#123456'));
   const doc = new JSDOM(xlsxChartKit.renderSvg(auto, 480, 280), { contentType: 'image/svg+xml' }).window.document;
-  assert.deepEqual([...doc.querySelectorAll('svg svg rect')].map(r => r.getAttribute('fill')), ['#156082', '#156082']);
+  assert.deepEqual([...doc.querySelectorAll('svg svg rect')].map(r => r.getAttribute('fill')), ['#123456', '#123456']);
 });
 
 test('a pie varies colour by point and honours a point fill', () => {

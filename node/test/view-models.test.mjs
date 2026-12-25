@@ -40,8 +40,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import vm from 'node:vm';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { OUT, JSON_OUT, COLS, SHAPES, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
@@ -236,17 +236,11 @@ test('dist/view-models.json is the declarations, and the bundles carry no litera
   }
 });
 
-// The kit in a bare vm, as node/test/view-declarations.test.mjs boots it.
-function boot(gh, location) {
-  const listeners = {};
-  const document = {
-    addEventListener: (t, f) => (listeners[t] ||= []).push(f),
-    dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
-  };
-  class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document, gh, location };
-  vm.runInContext(read('lib/kits/view-declarations.js'), vm.createContext({ window, document, CustomEvent, Date, Promise, console, URL }));
-  return window.ViewDeclarations;
+// The kit in a window of its own, on the page at `pathname`.
+function boot(gh, pathname = '/') {
+  const { window } = makeWindow({ url: 'https://localhost' + pathname });
+  window.gh = gh;
+  return runLib(window, 'lib/kits/view-declarations.js').ViewDeclarations;
 }
 const SRC = (source, kind, role, more = {}) => ({ source, kind, role, ...more });
 
@@ -396,25 +390,61 @@ test('a source whose path is set at run time claims no fetch', () => {
   assert.equal(got.sources.reduce((n, s) => n + s.calls, 0), 0, 'no source claims an unrelated fetch');
 });
 
-test('the Data tab is built only while open, with no timer and one listener', () => {
-  const fab = read('lib/kits/fab-data.js');
-  const a = fab.indexOf('<div data-fab-data ');
-  assert.ok(a > 0, 'fab-data.js has no Data tab');
-  const gate = fab.lastIndexOf('<template x-if=', a);
-  assert.match(fab.slice(gate, a), /^<template x-if="open && activeTab === 'data'">\s*$/, 'the tab\'s content sits directly under an x-if on the open sidebar\'s Data tab');
-  const body = fab.slice(a, fab.indexOf('` }),', a));
-  assert.match(body, /\(fresh \|\| !D\.modelsFailed\(\)\)/, 'a redraw does not read the models again after a failed read');
-  assert.match(body, /data-fab-data-retry @click="read\(true\)"/, 'a failed read offers Try again');
-  for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
-    assert.ok(!body.includes(word), `the Data tab uses ${word}`);
-  assert.equal(fab.split('addEventListener').length - 1, 1, 'the pane listens for the registry\'s event, once, outside the x-if that is rebuilt');
-  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), viaToss, \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on its tick and the shell\'s view and tab fields');
-  assert.match(body, /no fetch recorded/);
-  assert.ok(!/__traffic|__ghFiles/.test(body), 'the tab reads the fetch records through the kit, in load(), and binds neither');
+test('the Data tab is built only while open, with no timer and one listener', async (t) => {
+  const { window } = makeWindow({ url: 'https://localhost/app/index.html' });
+  let heard = 0;
+  const gh = fakeGH({ files: { [JSON_OUT]: 500 } });
+  window.gh = new gh.GH({ repo: 'o/r' });
+  await startAlpine(window, ['lib/kits/view-declarations.js', 'lib/kits/fab-data.js']);
+  const { document, ViewDeclarations: D, FabData } = window;
+  let view = 'one';
+  D.current = () => view;
+  D.declare('one', { model: { row: 'One thing.', key: 'id', sources: [SRC('o/r:state/x.json', 'file', 'base')] } });
+  global.location = window.location;   // the tab's expressions run in Node
+  t.after(() => { delete global.location; });
+  const listen = document.addEventListener;
+  document.addEventListener = function (type, ...a) { heard += type === 'web-tools:views-declared'; return listen.call(this, type, ...a); };
+  // The launcher around the pane, less everything but whether it is open.
+  window.Alpine.data('launcher', () => ({ open: false, activeTab: 'data', viaToss: false, ...FabData.members() }));
+  const { el, data, done } = await mount(window, `<div x-data="launcher">${FabData.seats().data}</div>`);
+  const tab = () => el.querySelector('[data-fab-data]'), at = (k) => tab().querySelector(`[data-fab-data-${k}]`);
+  assert.ok(!tab(), 'a closed sidebar holds none of it');
+
+  data.open = true;
+  await until(() => at('row'), 'the model');
+  assert.match(at('row').textContent, /One thing\./);
+  assert.equal(at('source').dataset.state, 'none');
+  assert.match(at('source').textContent, /no fetch recorded/);
+  assert.equal(gh.reads.length, 0, 'a declared model needs no read');
+
+  // The shell's view changes, and the bundle holds no model for this one.
+  window.__app = window.Alpine.reactive({ view });
+  data.open = false; await tick(); assert.ok(!tab(), 'shut, it is taken down');
+  data.open = true; await until(() => at('row'), 'the model again');
+  view = window.__app.view = 'inquiries';
+  await until(() => at('retry')?.style.display === '', 'the failed read');
+  assert.match(at('none').textContent, /could not be read/);
+  assert.equal(gh.reads.length, 1);
+  el.querySelector('[data-fab-data-pane]').dispatchEvent(new window.Event('pointerenter'));
+  await tick();
+  assert.equal(gh.reads.length, 1, 'a redraw does not read the models again after a failed read');
+  gh.files[JSON_OUT] = read(JSON_OUT);
+  at('retry').click();
+  await until(() => at('row'), 'the model the bundle left out');
+  assert.equal(gh.reads.length, 2, 'Try again does');
+  assert.match(at('row').textContent, /inquiry/);
+
+  data.activeTab = 'session'; await tick();
+  assert.ok(!tab(), 'another tab takes it down too');
+  assert.equal(heard, 1, 'one listener, however often it is rebuilt');
+  // Alpine runs timers of its own, so a run cannot tell these.
+  assert.doesNotMatch(FabData.seats().data, /setInterval|setTimeout|everyTick|requestAnimationFrame|clockNow/, 'no timer');
+  assert.doesNotMatch(FabData.seats().data, /__traffic|__ghFiles/, 'the fetch records are read through the kit, in load(), and never bound');
+  done();
 });
 
 test('outside the app the model shown is the page file\'s, and in it the view\'s', () => {
-  const at = (pathname, current) => { const D = boot(null, { pathname }); if (current) D.current = () => current; return D; };
+  const at = (pathname, current) => { const D = boot(null, pathname); if (current) D.current = () => current; return D; };
   const D = at('/web-tools/pages/user-call.html');
   assert.equal(D.modelId(), 'page/user-call');
   D.declare('page/user-call', { model: { row: 'One call.', key: 'id', sources: [SRC('o/r:user-calls/{id}.json', 'file', 'base')] } });

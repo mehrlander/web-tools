@@ -13,8 +13,8 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { sourceAndRemote, githubOver } from './scratch-git.mjs';
-import { makeWindow, startAlpine, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
+import { sourceAndRemote, githubOver, scratchRepo } from './scratch-git.mjs';
+import { makeWindow, startAlpine, loadKit, mount, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
 
 const calls = [];
 const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); };
@@ -265,10 +265,12 @@ const readerViewer = (i) => window.document
 
 // The deck builds a slide from its scroll handler, on a real animation frame,
 // and the slide then resolves its content asynchronously. `tick` only turns the
-// microtask queue, so it lands before the frame and sees an empty slide. Wall
-// clock rather than requestAnimationFrame: awaiting a frame hangs rather than
-// fails when jsdom's frame clock is not running. Same idiom as file-deck's.
-const shown = async () => { await new Promise(r => setTimeout(r, 50)); await tick(3); };
+// microtask queue, so it lands before the frame and sees an empty slide.
+const shown = async () => {
+  await tick();
+  await new Promise(r => window.requestAnimationFrame(r));
+  await tick();
+};
 
 test('view loads a ref into the inline reader, not the shared activeFile', async () => {
   reset();
@@ -356,6 +358,7 @@ test('a fetch that fails still opens, as a note rather than a closed modal', asy
 });
 
 test('view shows a local text item inline', async () => {
+  reset();
   const loc = { local: true, id: 90, name: 'n.txt', path: 'n.txt', size: 2, isText: true, text: 'hi' };
   store.stage = [loc];
   await data.view(loc);
@@ -794,7 +797,7 @@ test('the row draws a guessed extension differently from a stated one', async ()
     .filter(s => /^\.(ps1|html)$/.test(s.textContent || ''));
   const cls = Object.fromEntries(tails.map(s => [s.textContent, s.className]));
   assert.match(cls['.ps1'], /decoration-dotted/, 'the sniffed one is drawn as a guess');
-  assert.doesNotMatch(cls['.html'] || '', /decoration-dotted/, 'the stated one is drawn plain');
+  assert.doesNotMatch(cls['.html'], /decoration-dotted/, 'the stated one is drawn plain');
 });
 
 test('a rename clears the guess, since the name is then authored', async () => {
@@ -871,10 +874,11 @@ test('a rows function is a transform, and other JavaScript is not', () => {
   assert.equal(kindOfPaste('function tidy(rows) { return rows }'), 'fn');
 });
 
-test('a pasted bundle opens in the tool, since reading it shows gzip strings', async () => {
+test('a pasted bundle opens in the tool, since reading it shows gzip strings', async (t) => {
   reset();
   let opened = null;
   const real = data.openTransform.bind(data);
+  t.after(() => { data.openTransform = real; });
   data.openTransform = async (it) => { opened = it; };
   window.StageIntake.take({ text: BUNDLE, size: BUNDLE.length });
   window.StageIntake.focus(data.localItems[0]);
@@ -882,13 +886,13 @@ test('a pasted bundle opens in the tool, since reading it shows gzip strings', a
   assert.ok(opened, 'focus routed it to the workbench');
   assert.match(opened.name, /\.json$/);
   assert.equal(data.reader, null, 'and did not also open the reader on it');
-  data.openTransform = real;
 });
 
-test('every other arrival still opens on its own content', async () => {
+test('every other arrival still opens on its own content', async (t) => {
   reset();
   let opened = null;
   const real = data.openTransform.bind(data);
+  t.after(() => { data.openTransform = real; });
   data.openTransform = async (it) => { opened = it; };
   const csv = 'a,b\n1,2\n3,4';
   window.StageIntake.take({ text: csv, size: csv.length });
@@ -896,7 +900,6 @@ test('every other arrival still opens on its own content', async () => {
   await tick(3);
   assert.equal(opened, null, 'rows are worth looking at, so the reader is the right first look');
   assert.ok(data.reader, 'the reader opened instead');
-  data.openTransform = real;
 });
 
 test('prose, markdown and an empty stage offer nothing', () => {
@@ -972,10 +975,11 @@ test('only markup is a source, since text is already what it is', () => {
 // and the bytes behind it. The card itself (its look, its dwell, where it lands)
 // is the kit's and is tested there.
 
+// What seedPeeks hands the card: the [key, text, kind] of each.
 const peeks = () => {
-  const seeded = new Map();
-  window.SourcePeek = { addr: () => '', seed: (k, t) => seeded.set(k, t) };
-  data.seedPeeks();
+  const seeded = [];
+  window.SourcePeek = { addr: () => '', seed: (...row) => seeded.push(row) };
+  try { data.seedPeeks(); } finally { delete window.SourcePeek; }
   return seeded;
 };
 
@@ -988,7 +992,7 @@ test('a text flavor carries its own name as the key, and its bytes behind it', a
   const html = data.offers.find(o => data.flavorLabel(o) === 'html');
   assert.equal(data.peekKey(html), html.name,
     'the key is the file name, so the card head says what it is without an address');
-  assert.equal(peeks().get(html.name), PAGE,
+  assert.equal(peeks().find(r => r[0] === html.name)[1], PAGE,
     'and the bytes are handed over, so a key that is not an address never reaches the network');
 });
 
@@ -999,13 +1003,11 @@ test('a conversion previews as source, not as the markdown its name implies', as
   await data.runAction(data.offers.find(o => data.flavorLabel(o) === 'html'),
                        { id: 'markdown', label: 'Markdown' });
   await tick(3);
-  const seeded = [];
-  window.SourcePeek = { addr: () => '', seed: (k, text, kind) => seeded.push([k, kind]) };
-  data.seedPeeks();
+  const seeded = peeks();
   const md = seeded.find(r => /-markdown\.md$/.test(r[0]));
-  assert.deepEqual(plain_(md && md[1]), 'source',
+  assert.deepEqual(plain_(md && md[2]), 'source',
     'the card previews what the reader is about to see, and a conversion opens raw');
-  assert.equal(seeded.find(r => /-paste\.html$/.test(r[0]))[1], undefined,
+  assert.equal(seeded.find(r => /-paste\.html$/.test(r[0]))[2], undefined,
     'a flavor the clipboard carried keeps the rendition its extension picks');
 });
 
@@ -1013,7 +1015,7 @@ test('an image carries no peek, since the card reads text', async () => {
   reset();
   await paste(fakeCd({ types: ['Files'], files: [fakeFile('image.png', 'image/png', 4096)] }));
   assert.equal(data.peekKey(data.offers[0]), '');
-  assert.equal(peeks().size, 0);
+  assert.equal(peeks().length, 0);
 });
 
 test('an image pill shows its image instead, and closing the bar lets the URL go', async () => {
@@ -1149,6 +1151,8 @@ test('a data: URI is read, and its own media type beats the sniff', () => {
   const png = 'data:image/png;base64,' + IN.b64OfBytes(PNG);
   assert.equal(IN.base64Info(png).ext, 'png');
   assert.equal(IN.base64Info(png).mime, 'image/png');
+  const webp = IN.base64Info('data:image/webp;base64,' + IN.b64OfBytes(PNG));
+  assert.deepEqual([webp.ext, webp.mime], ['webp', 'image/webp'], 'the encoder said webp, whatever the first bytes say');
   const svg = 'data:image/svg+xml;base64,' + IN.b64OfText('<svg xmlns="http://www.w3.org/2000/svg"/>');
   assert.equal(IN.base64Info(svg).ext, 'xml',
     'text wins where the bytes are text: the decode reads as markup and is named for it');
@@ -1174,8 +1178,7 @@ test('to base64 stages a .txt named for its flavor, and back again sniffs what i
   await tick(3);
   const enc = data.localItems.find(it => /-base64\.txt$/.test(it.name));
   assert.ok(enc, 'named for its source, so the pair reads as a pair');
-  assert.equal(window.atob(enc.text), window.btoa ? window.atob(window.StageIntake.b64OfText(PAGE)) : '',
-    'and it is the flavor, encoded');
+  assert.equal(Buffer.from(enc.text, 'base64').toString(), PAGE, 'and it is the flavor, encoded');
 
   // Now the inverse, from a paste of that encoding.
   reset();
@@ -1191,12 +1194,13 @@ test('to base64 stages a .txt named for its flavor, and back again sniffs what i
     + 'are markup, so the markdown action is offered either way');
 });
 
-test('copy hands the flavor to the house clipboard helper, and says which', async () => {
+test('copy hands the flavor to the house clipboard helper, and says which', async (t) => {
   reset();
   const copied = [];
   const said = [];
   const realToast = Alpine.store('toast');
   const realIo = window.io;
+  t.after(() => { window.io = realIo; Alpine.store('toast', realToast); });
   window.io = { copy: async (t) => { copied.push(t); return true; } };
   Alpine.store('toast', (kind, msg) => said.push(msg));
   await paste(fakeCd({ types: ['text/html'], data: { 'text/html': PAGE } }));
@@ -1204,8 +1208,6 @@ test('copy hands the flavor to the house clipboard helper, and says which', asyn
   assert.deepEqual(plain_(copied), [PAGE]);
   assert.match(said[0] || '', /^Copied .*\.html$/);
   assert.equal(data.localItems.length, 1, 'copying stages nothing: it is the one verb with no file');
-  window.io = realIo;
-  Alpine.store('toast', realToast);
 });
 
 test('the markdown action converts once and stages the result under its own name', async () => {
@@ -1228,21 +1230,27 @@ test('the markdown action converts once and stages the result under its own name
     'and it is composable: the markdown has its own copy without a trip through the list');
 });
 
-test('nothing is loaded or converted until the action is chosen', async () => {
+test('nothing is loaded or converted until the action is chosen', async (t) => {
   reset();
   delete window.TurndownService;
+  let loads = 0;
+  const realDeps = data.loadMarkdownDeps;
+  t.after(() => { data.loadMarkdownDeps = realDeps; });
+  data.loadMarkdownDeps = async () => { loads++; };
   await paste(fakeCd({ types: ['text/html'], data: { 'text/html': PAGE } }));
   assert.ok(ids(data.offers[0]).includes('markdown'), 'the menu draws from the flavor alone');
+  assert.equal(loads, 0);
   assert.equal(data._mdText, null, 'and 31 KB is not fetched to fill it in');
   assert.equal(data.localItems.length, 1, 'nor is anything converted');
 });
 
-test('a converter that will not load is reported, not swallowed', async () => {
+test('a converter that will not load is reported, not swallowed', async (t) => {
   reset();
   delete window.TurndownService;
   const said = [];
   const realToast = Alpine.store('toast');
   const realDeps = data.loadMarkdownDeps.bind(data);
+  t.after(() => { data.loadMarkdownDeps = realDeps; Alpine.store('toast', realToast); });
   Alpine.store('toast', (kind, msg) => said.push(msg));
   // A load that resolves without the global arriving, which is what a blocked
   // host or a bad pin actually looks like: the script tag settles and the
@@ -1254,8 +1262,6 @@ test('a converter that will not load is reported, not swallowed', async () => {
   assert.equal(data.localItems.length, 1, 'nothing half-made is staged');
   assert.match(said[0] || '', /^Markdown: the markdown converter is not loaded/);
   assert.equal(data.mdBusy, false, 'and the pill stops spinning');
-  data.loadMarkdownDeps = realDeps;
-  Alpine.store('toast', realToast);
 });
 
 test('a second paste under the same sniffed name is converted again', async () => {
@@ -1263,29 +1269,37 @@ test('a second paste under the same sniffed name is converted again', async () =
   stubTurndown();
   const OTHER = PAGE + '<p>and a second document entirely</p>';
   await paste(fakeCd({ types: ['text/html'], data: { 'text/html': PAGE } }));
-  const first = await data.mdFor(data.offers[0]);
-  reset();
+  const { name } = data.offers[0], first = await data.mdFor(data.offers[0]);
+  store.stage = []; data.offers = [];
   await paste(fakeCd({ types: ['text/html'], data: { 'text/html': OTHER } }));
+  assert.equal(data.offers[0].name, name);
   const second = await data.mdFor(data.offers[0]);
   assert.notEqual(second, first,
     'two pastes on one day carry the same sniffed name, so a name-keyed cache '
     + 'would hand the second the first one\'s markdown');
 });
 
-test('the reader\'s header converts a staged file, however it arrived', () => {
+const markdownAction = () => data._rActions(0).find(a => a.icon === 'ph-markdown-logo');
+
+test('the reader\'s header converts a staged file, however it arrived', async () => {
   reset();
+  stubTurndown();
   IN().take({ text: PAGE, name: 'page.html' });
-  const it = data.localItems[0];
-  assert.equal(it.local && it.isText && IN().isMarkup(it.name), true,
+  await data.readerAt(0);
+  await shown();
+  await markdownAction().onClick();
+  assert.equal(data.localItems.at(-1).name, 'page-markdown.md',
     'the bar is about the paste; a dropped or fetched file keeps its route through the reader');
-  assert.equal(IN().derivedName(it.name, 'markdown'), 'page-markdown.md');
+  assert.match(data.localItems.at(-1).text, /^MD</);
 });
 
 test('a ref is never a source, since it has no text until it is fetched', () => {
   reset();
   IN().take({ text: 'me/a:docs/page.html', size: 18 });
   assert.equal(data.refItems.length, 1);
-  assert.deepEqual(plain_(data.offers), [], 'a ref line stages refs and carries no flavor bar');
+  assert.equal(markdownAction(), undefined);
+  store.stage = [{ ...store.stage[0], local: true, isText: true, name: 'page.html', text: PAGE }];
+  assert.ok(markdownAction(), 'the same page held as text has one');
 });
 
 test('prose with a stray tab is not a grid', async () => {
@@ -1781,13 +1795,17 @@ test('a gz-only link reads as no items, a live payload and its dest', async () =
   assert.equal(link.dest, 'me/private@main:in/box', 'and the destination rides with it');
 });
 
-test('a local BINARY still cannot ride, and the refusal says which', async () => {
+test('a local BINARY still cannot ride, and the refusal says which', async (t) => {
   reset();
   store.stage = [{ local: true, id: 96, name: 'a.bin', path: 'a.bin', size: 2,
                    isText: false, bytes: new Uint8Array([1, 2]) }];
+  const said = [], realToast = Alpine.store('toast');
+  t.after(() => Alpine.store('toast', realToast));
+  Alpine.store('toast', (kind, msg) => said.push(msg));
   data.linkCopied = false;
   await data.copyLink();
   assert.equal(data.linkCopied, false);
+  assert.match(said[0], /a local binary can't ride a link/);
 });
 
 test('refs and pasted text ride one link together', async () => {
@@ -1915,7 +1933,7 @@ test('Search matches filename-contains across the trees, basename first', async 
   reset();
   data.addTab = 'search';
   data.trees = {
-    'me/open': { paths: ['lib/alpha.js', 'docs/notes.md', 'src/x-alpha-y.js'], truncated: false },
+    'me/open': { paths: ['lib/x-alpha-y.js', 'docs/notes.md', 'src/alpha.js'], truncated: false },
   };
   store.repo = 'me/open';
   store.config = null;
@@ -1925,7 +1943,7 @@ test('Search matches filename-contains across the trees, basename first', async 
   assert.match(data.addEmpty, /two characters/);
 
   data.addQ = 'alpha';
-  assert.deepEqual(plain_(data.addRows()).map(r => r.path), ['lib/alpha.js', 'src/x-alpha-y.js'],
+  assert.deepEqual(plain_(data.addRows()).map(r => r.path), ['src/alpha.js', 'lib/x-alpha-y.js'],
     'the basename-prefix hit outranks the one that merely contains it');
   assert.equal(data.addRows().every(r => r.kind === 'file'), true, 'files only');
 
@@ -1955,7 +1973,8 @@ test('Browse and Search share one tree cache, so neither refetches the other\'s'
   store.config = null;
   window.__app = { estateRepos: [{ repo: 'me/fav' }] };
   data.trees = {};
-  githubReq = async () => ({ tree: [{ type: 'blob', path: 'a.js' }] });
+  let reads = 0;
+  githubReq = async () => { reads++; return { tree: [{ type: 'blob', path: 'a.js' }] }; };
 
   // Joined, not deep-equal: the array is built in the jsdom realm, so its
   // prototype is not this one's and deepStrictEqual fails on identity.
@@ -1966,6 +1985,9 @@ test('Browse and Search share one tree cache, so neither refetches the other\'s'
   // ...and tapping Search reads what is left, not what is already in hand.
   await data.loadAllTrees();
   assert.equal(data.addUnread().join(','), '');
+  await data.enter('me/fav', '', '');
+  await data.loadAllTrees();
+  assert.equal(reads, 2, 'one read for each repo, whichever pane asked first');
 
   githubReq = noRepo;
   data.addScope = null; data.trees = {}; data.addTab = 'recent';
@@ -2129,10 +2151,11 @@ test('diffHandoff hides when either side is a local file', () => {
   store.stage = [
     { repo: 'me/a', ref: '', path: 'lib/x.js' },
     { local: true, id: 98, name: 'pasted.txt', path: 'pasted.txt', size: 4, isText: true, text: 'hi' },
+    { repo: 'me/b', ref: '', path: 'lib/x.js' },
   ];
   data.diffA = 0; data.diffB = 1;
   assert.equal(data.diffHandoff, '', 'a dropped file has no address to hand over');
-  data.diffB = 0;
+  data.diffB = 2;
   assert.ok(data.diffHandoff, 'two repo items are handoffable');
 });
 
@@ -2265,9 +2288,11 @@ test('the picker offers three views and switching rebuilds without re-diffing', 
   const { el } = await threeUp('unified');
   const tabs = [...el.querySelectorAll('[role="tab"]')].map(b => b.textContent.trim());
   assert.deepEqual(tabs, ['Unified', 'Split', 'Patch']);
+  const ops = data._diffOps;
+  assert.doesNotMatch(el.textContent, /@@ /);
   data.setCmpView('patch');
   await shown();
-  assert.equal(data.cmpView, 'patch');
+  assert.match(data._cmpDeck.deck.track.children[0].textContent, /@@ /, 'the slide is the patch now');
   data.reader = null;
 });
 
@@ -2336,10 +2361,13 @@ test('patch context is a control, and only Patch shows it', async () => {
 
   // The copy follows the control, so what you hand over is what you read.
   clipWrites.length = 0;
+  await data.copyDiff();
   data.setCmpContext(0);
   await shown();
   await data.copyDiff();
-  assert.ok(clipWrites.at(-1).length < atAll.length);
+  const [all, none] = clipWrites;
+  assert.match(all, /^ keep one$/m);
+  assert.doesNotMatch(none, /^ keep/m);
 
   data.setCmpView('unified');
   await shown();
@@ -2902,10 +2930,21 @@ test('diffLabel names the item\'s own ref, or "default"', () => {
 // as "type two refs to build one"; the boxes are gone, the selects are gone,
 // and the two ways a pair arises are the reader's position (above) and a
 // staged address. Nothing types a ref anywhere.
-test('nothing in the stage asks for a ref to be typed', () => {
+test('nothing in the stage asks for a ref to be typed', async () => {
   assert.equal('diffARef' in data, false);
   assert.equal('diffBRef' in data, false);
   assert.equal('outTab' in data, false, 'and no lens strip picks between them');
+  // Every field the stage draws, the closed panels' included.
+  reset();
+  store.stage = [{ repo: 'me/a', ref: 'main', path: 'x.js' }, { repo: 'me/a', ref: 'dev', path: 'x.js' }];
+  await data.view(data.items[0]);
+  await shown();
+  const within = (el) => [...el.querySelectorAll('input:not([type=checkbox]), select'),
+    ...[...el.querySelectorAll('template')].flatMap(t => within(t.content))];
+  const fields = [data.$root, data._rDeck.el].flatMap(within);
+  assert.ok(fields.length > 3);
+  const about = (el) => [...el.attributes].map(a => a.value).join(' ');
+  assert.deepEqual(fields.map(about).filter(s => /\brefs?\b|Ref\b|branch/i.test(s)), []);
 });
 
 test('a version diff is two staged addresses, not a typed ref', () => {
@@ -3069,6 +3108,16 @@ test('mint/parseLink round-trip the read mode, and an unknown mode is dropped', 
   assert.deepEqual(plain_(StageLink.MODES), ['diff', 'read']);
 });
 
+// A link opens its reader once: closed, it stays shut when the set grows.
+const staysShut = async () => {
+  data._rDeck.close();
+  await shown();
+  assert.equal(data._rDeck, null);
+  store.stage = [...store.stage, { local: true, id: 399, name: 'later.md', isText: true, text: 'x' }];
+  await shown();
+  assert.equal(data._rDeck, null, 'the link opened its reader a second time');
+};
+
 test('a read-mode link opens the reader on its first file, once', async () => {
   reset();
   // Flush the emptied stage first: the opener watches the item COUNT, and a
@@ -3084,17 +3133,18 @@ test('a read-mode link opens the reader on its first file, once', async () => {
   assert.ok(data._rDeck, 'the reader opens without a tap');
   assert.equal(data.reader.i, 0, 'on the first file');
   assert.equal(data._cmpDeck, null, 'and compares nothing, since one file is not a pair');
-  assert.equal(data._autoDiffed, true, 'and only arms once');
+  await staysShut();
   data.linkMode = '';
   data.reader = null;
 });
 
-test('the reader copies the file it was given, not the text it shows', async () => {
+test('the reader copies the file it was given, not the text it shows', async (t) => {
   reset();
   const copied = [];
   const said = [];
   const realToast = Alpine.store('toast');
   const realIo = window.io;
+  t.after(() => { window.io = realIo; Alpine.store('toast', realToast); });
   window.io = { copy: async (t) => { copied.push(t); return true; } };
   Alpine.store('toast', (kind, msg) => said.push(msg));
   // Four-space indentation is what the screen halves (fmt), so it is the case
@@ -3109,8 +3159,6 @@ test('the reader copies the file it was given, not the text it shows', async () 
   await copy.onClick();
   assert.deepEqual(plain_(copied), [text], 'and Copy hands back the file byte for byte');
   assert.match(said[0] || '', /^Copied Indent\.ps1$/);
-  window.io = realIo;
-  Alpine.store('toast', realToast);
 });
 
 test('stage-link mints a #gz= read link the stage decodes, and refuses what will not ride', async () => {
@@ -3159,9 +3207,8 @@ test('a diff-mode link opens the reader on its diff, once', async () => {
   assert.ok(data._rDeck, 'the reader opens');
   assert.ok(data._cmpDeck, 'with the comparison drilled over it');
   assert.ok(data.diffRows, 'and it ran without a click');
-  assert.equal(data._autoDiffed, true, 'and only arms once');
+  await staysShut();
   data.linkMode = '';
-  data._cmpDrop();
   data.reader = null;
 });
 
@@ -3212,26 +3259,27 @@ test('read takes the reading from the query too, when a context ate the hash', (
   assert.equal(r.view, 'split');
 });
 
-test('an opening link applies its view at once and its pick when the item lands', async () => {
+// The stage as a link opens it: a second one on the page, read from the address.
+async function openedAt(t, address) {
+  const { pathname, search, hash } = window.location;
+  window.history.replaceState(null, '', pathname + address);
+  t.after(() => window.history.replaceState(null, '', pathname + search + hash));
+  const at = await mount(window, 'stager()');
+  t.after(at.done);
+  return at.data;
+}
+
+test('an opening link applies its view at once and its pick when the item lands', async (t) => {
   reset();
-  data.cmpView = 'unified';
-  data._linkCmp = '';
-  // What init() does with a link, without needing a real location.
-  const lk = window.StageLink.read({
-    hash: '#stage=me/a:first.md,me/a:last.md&cmp=me/a:last.md&view=patch',
-    search: '',
-  });
-  data.cmpView = lk.view;
-  data._linkCmp = lk.cmp;
-  assert.equal(data.cmpView, 'patch', 'the view needs no set to resolve against');
-  assert.equal(data.compareKey, '', 'and the pick waits for its item');
+  const at = await openedAt(t, '#stage=me/a:first.md,me/a:last.md&cmp=me/a:last.md&view=patch');
+  assert.equal(at.cmpView, 'patch', 'the view needs no set to resolve against');
+  assert.equal(at.compareKey, '', 'and the pick waits for its item');
 
   store.stage = [{ repo: 'me/a', ref: '', path: 'first.md' },
                  { repo: 'me/a', ref: '', path: 'last.md' }];
   await tick(2);
-  assert.equal(data.compareKey, 'me/a:last.md', 'taken once the item is staged');
-  assert.equal(data._linkCmp, '', 'and forgotten, so a later removal falls back');
-  data.compareKey = '';
+  assert.equal(at.compareKey, 'me/a:last.md', 'taken once the item is staged');
+  assert.equal(at._linkCmp, '', 'and forgotten, so a later removal falls back');
 });
 
 test('a pick naming something the link did not carry never resolves', async () => {
@@ -3339,7 +3387,7 @@ test('parseDest reads a slashed branch out of owner/repo@ref:dir', () => {
   assert.deepEqual(plain_(d), { repo: 'mehrlander/web-tools', ref: 'claude/app-scripts-staged-files-yhwb4b', dir: 'dump' });
 });
 
-test('a dest= key aims the stage, from the fragment or the query', () => {
+test('a dest= key aims the stage, from the fragment or the query', async (t) => {
   const SL = window.StageLink;
   const dest = 'mehrlander/web-tools@claude/some-branch:dump';
   // Fragment form, beside a staged set.
@@ -3353,6 +3401,8 @@ test('a dest= key aims the stage, from the fragment or the query', () => {
   assert.equal(fromQuery.items.length, 0);
   // Absent is empty, never undefined: the caller assigns it to a text field.
   assert.equal(SL.parseLink('#stage=me/a:x.js').dest, '');
+  for (const address of ['#stage=me/a:x.js&dest=', '?view=stage&dest='])
+    assert.equal((await openedAt(t, address + encodeURIComponent(dest))).destSpec, dest);
 });
 
 test('the destination trigger splits repo from its scope, and the folder never truncates away', () => {
@@ -3385,13 +3435,13 @@ class FakeSR {
   }
 }
 
+// The kit is normally fetched on the first tap; hand it over directly, since
+// the point here is the component's use of it and not the load.
+window.SpeechRecognition = FakeSR;
+loadKit('dictate.js', { window });
+
 test('dictation stages a file that exists nowhere, breaks and all', async () => {
   reset();
-  window.SpeechRecognition = FakeSR;
-  // The kit is normally fetched on the first tap; hand it over directly, since
-  // the point here is the component's use of it and not the load.
-  const { loadKit } = await import('./bootstrap.mjs');
-  loadKit('dictate.js', { window });
   assert.equal(data.dictAvail, true, 'the button is offered once a recognizer exists');
 
   await data.dictStart();
@@ -3785,7 +3835,7 @@ function errandRegistry({ requests = {}, results = [], scripts = {} } = {}) {
 
 const PS_RUN = { script: 'me/tools@main:ps/list.ps1', method: 'ise-f5', venue: 'work-machine', outputType: 'json', outputSigned: true };
 
-test('loadErrands reads the one folder, and drops what it cannot use', async () => {
+test('loadErrands reads the one folder, and drops what it cannot use', async (t) => {
   const reg = errandRegistry({
     requests: {
       'plain.json': { id: 'plain', note: 'the PowerShell files', dest: 'me/dest:dump' },
@@ -3801,6 +3851,7 @@ test('loadErrands reads the one folder, and drops what it cannot use', async () 
     scripts: { 'me/tools:ps/list.ps1': '# @file ps/list.ps1\n$x = 1' },
   });
   window.__app = { REGISTRY_REPO: 'me/registry' };
+  t.after(() => { data.srcGh = realSrcGh; delete window.__app; });
   data.srcGh = (repo) => reg.gh(repo);
   await data.loadErrands();
   assert.deepEqual(plain_(data.errands.map(e => e.id)).sort(), ['ask-old', 'plain', 'ps', 'req-tree'],
@@ -3820,8 +3871,6 @@ test('loadErrands reads the one folder, and drops what it cannot use', async () 
   for (let i = 0; i < 5; i++) await tick();
   assert.equal(ps.scriptText, '# @file ps/list.ps1\n$x = 1', 'the script bytes are on the card');
   assert.equal(data.pointer, 'javascript:void 0', 'the bookmarklet comes from the one copy in the repo');
-  data.srcGh = realSrcGh;
-  delete window.__app;
 });
 
 test('a failed read of the errands is reported, and a missing folder is not', async () => {
@@ -3890,9 +3939,10 @@ test('Copy script puts the errand id in, and the committed bytes stay generic', 
   if (clip) Object.defineProperty(window.navigator, 'clipboard', clip); else delete window.navigator.clipboard;
 });
 
-test('nothing runs on load: a read waits for Run, then its grade decides the button', async () => {
+test('nothing runs on load: a read waits for Run, then its grade decides the button', async (t) => {
   const reg = errandRegistry({ requests: { 'r.json': { id: 'r', action: 'fetch', repo: 'me/open', paths: ['a.md', 'b.md'], note: 'read two' } } });
   window.__app = { REGISTRY_REPO: 'me/registry' };
+  t.after(() => { window.GH = realGH; data.srcGh = realSrcGh; delete window.__app; });
   data.srcGh = (repo) => reg.gh(repo);
   await data.loadErrands();
   const e = data.errands[0];
@@ -3911,15 +3961,13 @@ test('nothing runs on load: a read waits for Run, then its grade decides the but
   assert.equal(reg.saved[0].path, 'errands/results/r.json');
   assert.equal(reg.saved[0].body.data.ok, true, 'what was read goes back with the closing record');
   assert.equal(reg.saved[0].body.verdict.level, 'green');
-  window.GH = realGH;
-  data.srcGh = realSrcGh;
-  delete window.__app;
 });
 
-test('a plain errand is graded against the bench, and a decline must say why', async () => {
+test('a plain errand is graded against the bench, and a decline must say why', async (t) => {
   reset();
   const saved = [];
   window.__app = { REGISTRY_REPO: 'me/registry' };
+  t.after(() => { data.srcGh = realSrcGh; delete window.__app; });
   data.srcGh = () => ({ async save(path, body, msg) { saved.push({ path, body, msg }); return {}; } });
   const e = { ...window.Errands.normalize({ id: 'h', note: 'scripts', dest: 'me/dest:d', expect: { names: ['*.ps1'] } },
                                          { repo: 'me/registry', res: 'errands/results', name: 'h.json' }),
@@ -3939,8 +3987,6 @@ test('a plain errand is graded against the bench, and a decline must say why', a
   assert.equal(saved[0].body.answered, false);
   assert.equal(saved[0].body.ok, true, 'a decline is a served request, not a failure');
   assert.deepEqual(plain_(data.errands), []);
-  data.srcGh = realSrcGh;
-  delete window.__app;
   reset();
 });
 
@@ -4167,33 +4213,23 @@ test('noteSubject survives a stage that no longer holds the subject', () => {
 
 // ── Git Change Handoff Tests ────────────────────────────────────────────────
 
-function makeTestGitChange(opts = {}) {
-  const tempDir = mkdtempSync(path.join(tmpdir(), 'git-change-stage-test-'));
-  const git = (args) => execFileSync('git', args.split(' '), { cwd: tempDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-  try {
-    git('init --initial-branch=main');
-    git('config user.name Test');
-    git('config user.email test@example.com');
-    writeFileSync(path.join(tempDir, 'base.txt'), 'base text\n');
-    git('add base.txt');
-    git('commit -m Base');
-    const baseSha = git('rev-parse HEAD').trim();
-    const branch = opts.branch || 'codex/test-change';
-    if (branch !== 'main' && branch !== 'master') git(`checkout -b ${branch}`);
-    writeFileSync(path.join(tempDir, 'feature.txt'), 'feature content\n');
-    git('add feature.txt');
-    git('commit -m Feature-subject');
-    const headSha = git('rev-parse HEAD').trim();
-    const expectedTree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: tempDir, encoding: 'utf8' }).trim();
-
-    const bundlePath = path.join(tempDir, 'payload.bundle');
-    execFileSync('git', ['bundle', 'create', bundlePath, `refs/heads/${branch}`, `^${baseSha}`], { cwd: tempDir, encoding: 'utf8' });
-    const bundleBytes = readFileSync(bundlePath);
-    const bundleSha256 = createHash('sha256').update(bundleBytes).digest('hex');
-
+// One package for each branch and draft setting, built once, with GitHub
+// answering from the repository it was cut from.
+const packages = new Map();
+function makeTestGitChange({ branch = 'codex/test-change', draftPr = false } = {}) {
+  const key = branch + draftPr;
+  if (!packages.has(key)) {
+    const { dir, git, commit } = scratchRepo({ files: { 'base.txt': 'base text\n' } });
+    const baseSha = git('rev-parse', 'HEAD');
+    if (branch !== 'main') git('checkout', '-qb', branch);
+    const headSha = commit('Feature-subject', { 'feature.txt': 'feature content\n' });
+    const expectedTree = git('rev-parse', 'HEAD^{tree}');
+    const file = path.join(dir, 'payload.bundle');
+    git('bundle', 'create', '-q', file, 'refs/heads/' + branch, '^' + baseSha);
+    const bytes = readFileSync(file);
     const envelope = {
       schema: 'git-change/1',
-      repository: opts.repo || 'mehrlander/web-tools',
+      repository: 'mehrlander/web-tools',
       proposed_branch: branch,
       base: baseSha,
       source_head: headSha,
@@ -4203,20 +4239,19 @@ function makeTestGitChange(opts = {}) {
         message: 'Feature subject\n\nFull details here.',
       },
       changed_files: [{ path: 'feature.txt', status: 'A' }],
-      ...(opts.draftPr ? { draft_pr: { base: 'main', title: 'Feature subject', draft: true } } : {}),
+      ...(draftPr ? { draft_pr: { base: 'main', title: 'Feature subject', draft: true } } : {}),
       payload: {
         format: 'git-bundle',
         encoding: 'base64',
-        byte_count: bundleBytes.length,
-        sha256: bundleSha256,
-        data: bundleBytes.toString('base64'),
+        byte_count: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        data: bytes.toString('base64'),
       },
     };
-    githubReq = githubOver(tempDir);
-    return { envelope, json: JSON.stringify(envelope, null, 2), baseSha, headSha, expectedTree, branch };
-  } finally {
-    process.on('exit', () => rmSync(tempDir, { recursive: true, force: true }));
+    packages.set(key, { dir, envelope, json: JSON.stringify(envelope, null, 2), baseSha, headSha, expectedTree, branch });
   }
+  githubReq = githubOver(packages.get(key).dir);
+  return packages.get(key);
 }
 
 test('StageIntake.isGitChange identifies git-change envelopes and rejects other text', () => {
@@ -4276,24 +4311,18 @@ test('stager two-step arm and manual CLI instructions generation', () => {
   data.disarmGitChangeApply();
   assert.equal(data.gitChangeApplyArmed, false);
 
-  let copiedText = '';
-  window.navigator.clipboard = {
-    writeText: async (t) => { copiedText = t; return Promise.resolve(); }
-  };
+  clipWrites.length = 0;
   data.copyGitChangeInstructions();
-  assert.match(copiedText, /git fetch test-change\.git-bundle refs\/heads\/codex\/test-change:codex\/test-change/);
+  assert.match(clipWrites[0], /git fetch test-change\.git-bundle refs\/heads\/codex\/test-change:codex\/test-change/);
 });
 
 test('copyGitChangeStageLink mints link when within budget', async () => {
   reset();
   const { json } = makeTestGitChange();
   store.stage = [window.StageIntake.textItem('change.git-change.json', json)];
-  let copiedText = '';
-  window.navigator.clipboard = {
-    writeText: async (t) => { copiedText = t; return Promise.resolve(); }
-  };
+  clipWrites.length = 0;
   await data.copyGitChangeStageLink();
-  assert.match(copiedText, /#gz=/);
+  assert.match(clipWrites[0], /#gz=/);
   assert.equal(data.gitChangeLinkCopied, true);
 });
 
@@ -4547,4 +4576,8 @@ test('a second kept edit keeps one -redacted suffix', async () => {
   assert.deepEqual(plain_(store.stage.map(it => it.name)), ['shot-redacted.png']);
   assert.deepEqual([...store.stage[0].bytes], [7]);
   data.reader = null;
+});
+
+test('nothing above left a warning behind but the copies meant to fail', () => {
+  assert.deepEqual(problems.filter(p => !/^copy failures: /.test(p[1])), []);
 });
