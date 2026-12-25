@@ -13,12 +13,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot, withReads } from './bootstrap.mjs';
+import { repoRoot, runLib, withReads } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
-const win = withReads({ GH: { FRESH: { cache: 'no-store' } } });
-for (const kit of ['last-write', 'lists']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
+const win = runLib(withReads({ GH: { FRESH: { cache: 'no-store' } } }), 'lib/kits/last-write.js', 'lib/kits/lists.js');
 const L = win.Lists;
 
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
@@ -303,7 +302,8 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
 });
 
-test('an ask is drawn by the floor panel\'s Finds page, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
+// fab-finds-page.test.mjs has the page itself.
+test('the Lists pane leaves asks to the floor panel\'s Finds page, and no field says where an answer stands', () => {
   assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the floor panel draws Finds');
   assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
   assert.equal('FOUND' in L, false);
@@ -382,21 +382,19 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' },
   ];
   const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
-  const py = spawnSync('python3', ['-I', '-X', 'utf8', '-c',
-    'import json,sys,importlib.util as u;s=u.spec_from_file_location("f",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);' +
-    'print(json.dumps([m.row(h) for h in json.loads(sys.stdin.read())], ensure_ascii=False))',
-    path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
-  assert.equal(py.status, 0, py.stderr);
+  const [printed, block] = py('skills/find-session/finds.py', '[[m.row(h) for h in args], m.block({"text": "t", "hits": args})]', { args: hits });
   const all = L.hitRows({ hits }, true);
   // The one row that may differ: a session with no glyph of its own is ⛺ in
   // the app, and finds.py prints 💬 until web-tools#2310 merges.
-  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout).map(l => l.replace(/^💬 /, '⛺ ')));
+  assert.deepEqual(all.rows.map(md), printed.map(l => l.replace(/^💬 /, '⛺ ')));
   assert.equal(all.more, 0);
   assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 
   const closed = L.hitRows({ hits });
-  assert.equal(closed.rows.length, L.HIT_CAP);
-  assert.equal(closed.more, hits.length - L.HIT_CAP);
+  assert.equal(closed.rows.length, 5);
+  const lines = block.split('\n').slice(1);
+  assert.equal(lines.length, 6, 'the reply shows as many, then the count of the rest');
+  assert.ok(lines[5].startsWith(`- +${closed.more} more in `), lines[5]);
   assert.deepEqual(L.hitRows({ note: 'older entry' }), { rows: [], more: 0 }, 'an entry without hits draws none');
   assert.equal(L.hitRows({ hits: [{ kind: 'pr', url: 'javascript:alert(1)' }] }).rows.length, 0, 'only https links are drawn');
 });

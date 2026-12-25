@@ -4515,17 +4515,9 @@ window.copy.legacy = copyLegacy\n\
 \n\
  \n\
  \n\
-\n\
   function cellsOf(path, text) {\n\
-    const tsv = /\\.tsv$/i.test(String(path || ''));\n\
-    if (!tsv && !window.Csv?.parseLine) return null;\n\
-    const records = [];\n\
-    let open = false;\n\
-    for (const l of String(text == null ? '' : text).replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n').split('\\n')) {\n\
-      if (open) records[records.length - 1] += '\\n' + l; else records.push(l);\n\
-      if (!tsv && l.split('\"').length % 2 === 0) open = !open;\n\
-    }\n\
-    return records.filter(l => l.trim()).map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
+    if (!/\\.tsv$/i.test(String(path || ''))) return window.Csv?.cells ? window.Csv.cells(text) : null;\n\
+    return String(text == null ? '' : text).replace(/^\\uFEFF/, '').split(/\\r\\n?|\\n/).filter(l => l.trim()).map(l => l.split('\\t'));\n\
   }\n\
 \n\
  \n\

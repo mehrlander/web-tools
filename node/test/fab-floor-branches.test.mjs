@@ -4,26 +4,24 @@
 // to the collapsed older list. Fixtures only: window.GH is a stub, so no
 // request leaves the test.
 
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-const doc = window.document;
-const Alpine = await startAlpine(window, [
+await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/recent-renders.js',
   'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js',
   'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
+const mounted = [];
 async function mountFab() {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="o/r" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { d: Alpine.$data(host.firstElementChild), host };
+  const m = await mount(window, '<div x-data="fab()" data-repo="o/r" data-path="app/index.html"></div>');
+  mounted.push(m);
+  return { d: m.data, host: m.el };
 }
+afterEach(() => { for (const m of mounted.splice(0)) m.done(); });
 
 // The fab's arrays belong to the jsdom realm; compare them as plain data.
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -103,14 +101,13 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
 
     // The page: Pending rows, the older line collapsed until tapped.
     d.openFloor('branches');
-    const page = await until(() => host.querySelector('[data-fab-floor-branches]:has([data-fab-floor-older])'), 'the Page tab');
+    const page = await until(() => host.querySelector('[data-fab-floor-branches]:has([data-fab-floor-older])'), 'the Branches page');
     const rows = () => [...page.querySelectorAll('[data-fab-floor-branch]')].filter(li => li.closest('ul').style.display !== 'none');
     assert.equal(rows().length, 3, 'only Pending shows');
     const more = page.querySelector('[data-fab-floor-older]');
     assert.match(more.textContent, /6 older branches/);
-    // Alpine reveals an x-show element on the next animation frame, not a tick.
-    more.click(); await new Promise((r) => setTimeout(r, 60));
-    assert.equal(rows().length, 9, 'the older list opens under it');
+    more.click();
+    await until(() => rows().length === 9, 'the older list to open under it');
   } finally { window.GH = prev; }
 });
 
@@ -157,7 +154,7 @@ test('Recently landed reads one file\'s history and maps each commit to its merg
     await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
     assert.deepEqual(asked.filter(u => !u.startsWith('commits?')), []);
 
-    d.openFloor('branches'); await until(() => host.querySelector('[data-fab-floor-landed]'), 'the Page tab');
+    d.openFloor('branches'); await until(() => host.querySelector('[data-fab-floor-landed]'), 'the Branches page');
     const items = host.querySelectorAll('[data-fab-floor-landed]');
     assert.equal(items.length, 3);
     assert.match(items[1].textContent, /Moves the ring/, 'the guide line stands for the title');
@@ -182,9 +179,9 @@ test('Recently landed stops at one more than it shows, and Show more reads the r
   try {
     window.localStorage.clear();
     await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
-    assert.ok(asked.length - 1 <= d.FLOOR_LANDED + d.MERGED_FETCH, 'not every commit is resolved up front');
+    assert.equal(asked.length - 1, d.FLOOR_LANDED + 1, 'one request a commit, and not every commit up front');
     assert.ok(d.floorLanded.length > d.FLOOR_LANDED && d.floorLandedMore);
-    d.openFloor('branches'); await until(() => host.querySelector('[data-fab-floor-landed]'), 'the Page tab');
+    d.openFloor('branches'); await until(() => host.querySelector('[data-fab-floor-landed]'), 'the Branches page');
     assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, d.FLOOR_LANDED);
     const more = host.querySelector('[data-fab-floor-landed-more]');
     assert.match(more.textContent, /Show more/);
@@ -234,16 +231,16 @@ test('the scan leaves sessions and ahead/behind to the ref menu, and one compare
   } finally { window.GH = prev; d.refMenu = false; }
 });
 
-test('opened on the Page tab, the panel holds the other subjects\' read until the reader moves on', async () => {
+test('opened on Branches, the panel holds the other subjects\' read until the reader moves on', async () => {
   const { d } = await mountFab();
   const calls = [];
   d.loadSubjects = async () => { calls.push('front'); };
-  d.loadFloorBranches = async () => { calls.push('page'); };
+  d.loadFloorBranches = async () => { calls.push('branches'); };
   d.loadPages = async () => { calls.push('new'); };
   d.openFloor('branches'); await tick(3);
-  assert.deepEqual(calls, ['page'], 'the Page tab reads only its own file');
+  assert.deepEqual(calls, ['branches'], 'Branches reads only its own file');
   d.openFloor('new'); await tick(3);
-  assert.deepEqual(calls, ['page', 'new', 'front'], 'moving on reads what was held');
+  assert.deepEqual(calls, ['branches', 'new', 'front'], 'moving on reads what was held');
   d.openFloor('branches'); await tick(3);
   assert.equal(calls.filter(c => c === 'front').length, 1, 'once per opening');
 });
@@ -256,7 +253,7 @@ test('opened on the Page tab, the panel holds the other subjects\' read until th
 // nothing; a moved tip, a branch the crawl never read, or a capped list that
 // does not name the page falls back to the PR's file list or a compare.
 
-// A cold Page-tab open's touch read, sized like the #2259 brief: `prs` open
+// A cold touch read as Branches opens, sized like the #2259 brief: `prs` open
 // PRs and `fresh` PR-less differing tips inside the cutoff. `cache` decides
 // which of them the activity entry holds paths for. Returns the request counts.
 async function touchCounts({ prs, fresh, cache, tag }) {
@@ -328,7 +325,7 @@ test('a moved tip, an unread branch or a capped list that misses the page still 
 
 // ── First draw, without the branch scan ────────────────────────────────────
 //
-// The tab's first draw reads the open PRs and the activity entry only. Its
+// The page's first draw reads the open PRs and the activity entry only. Its
 // Pending holds the open PRs whose files include the page, and the recent
 // branches (tip inside FLOOR_RECENT_DAYS) whose cached path list, or a
 // compare where the cache has none, includes it. The GraphQL scan runs only

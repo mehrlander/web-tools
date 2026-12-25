@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -20,15 +20,17 @@ window.RepoMark = { of: async () => null, spec: () => ({}), html: () => '' };
 const at = '2026-12-22T00:00:00+00:00';
 const SHARED = { schema: 'doc-release/1', id: 'f00dcafe-shared', status: 'held', session: 'f00dcafe', slug: 'shared',
   file: 'me/widget:docs/x.md', base: 'main', created: at,
-  edits: [{ from: 'one alpha', to: 'one beta' }, { from: 'two gamma', to: 'two delta' }] };
+  edits: [{ from: 'one alpha', to: 'one beta' }, { from: 'two gamma', to: 'two delta' },
+    { from: 'three epsilon', to: 'three zeta' }] };
 const NEW = { schema: 'doc-release/1', id: 'f00dcafe-new-doc', status: 'held', session: 'f00dcafe', slug: 'new-doc', new: true,
   content: '# New\n\nBody.\n', file: 'me/widget:docs/new.md', base: 'main', created: at };
-const LINE_A = JSON.stringify({ answer: 'released', decisions: [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'open' }] }) + '\n';
+const LINE_A = JSON.stringify({ answer: 'released', decisions: [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'open' }, { edit: 3, decision: 'open' }] }) + '\n';
 const LINE_NEW = JSON.stringify({ answer: 'approved', decisions: [] }) + '\n';
 const M = (id, releases) => ({ schema: 'matter/1', id, title: id, why: 'w', status: 'open', created: at, updated: at, releases, sessions: ['f00dcafe'] });
 
-// Mount the view for `id` over the given store files and read what it offers.
-async function view(id, matters, files) {
+// Mount the view for `id` over the given store files and read what it offers,
+// or what `act` gives.
+async function view(id, matters, files, act) {
   const entries = Object.keys(files).map((p) => ({ path: p, type: 'blob', sha: p }));
   const rels = await window.DocReleases.fromTree(entries, { text: (p) => files[p], store: null });
   window.Matters.list = async () => matters;
@@ -38,10 +40,11 @@ async function view(id, matters, files) {
   host.setAttribute('x-data', 'matterBrief(window.__opts)');
   window.document.body.appendChild(host);
   Alpine.initTree(host);
-  for (let i = 0; i < 30 && !Alpine.$data(host).m; i++) { await tick(2); await new Promise((r) => setTimeout(r, 5)); }
+  const d = Alpine.$data(host);
+  await until(() => d.m && !d.loading, 'the matter to be read');
   await tick(3);
-  const d = Alpine.$data(host), btn = host.querySelector('[data-matter-approve]');
-  const out = { approvable: d.approvable.map((x) => x.r.id), pending: d.approvable.map((x) => d.pending(x).map((e) => e.edit)),
+  const btn = host.querySelector('[data-matter-approve]');
+  const out = act ? await act(btn, d) : { approvable: d.approvable.map((x) => x.r.id), pending: d.approvable.map((x) => d.pending(x).map((e) => e.edit)),
     left: host.querySelector('[data-matter-unread]').textContent,
     button: btn ? btn.textContent.replace(/\s+/g, ' ').trim() : null };
   Alpine.destroyTree(host); host.remove(); await tick(2);
@@ -81,7 +84,21 @@ test('a new document is approvable before a decision and not after', async () =>
 });
 
 test('a matter holding one new document and one shared release approves both, counting each undecided edit', async () => {
-  const v = await view('b-matter-bbbbbb', [A, B], { ...shared(LINE_A), ...newDoc('') });
+  const both = M('b-matter-bbbbbb', [{ id: SHARED.id, edits: [2, 3] }, { id: NEW.id }]);
+  const files = { ...shared(LINE_A), ...newDoc('') };
+  const v = await view(both.id, [A, both], files);
   assert.deepEqual(v.approvable.sort(), [NEW.id, SHARED.id].sort());
-  assert.equal(v.button, 'Approve 2 edits', 'edit 2 of the shared release and the new document');
+  assert.equal(v.button, 'Approve 3 edits', 'edits 2 and 3 of the shared release and the new document');
+  // Approve sends each release's own decisions; another matter's edit is left as it stands.
+  const sent = {};
+  window.TOKEN = 't';
+  window.UserCallForm = { releaseCall: async (r, o) => { sent[r.id] = o.decisions ?? 'all'; } };
+  const said = await view(both.id, [A, both], files, async (btn, d) => {
+    btn.click(); btn.click();
+    await until(() => d.sent || d.sendErr, 'the approval');
+    return d.sendErr || d.sent;
+  });
+  delete window.TOKEN;
+  assert.equal(said, 'Approved in 2 releases');
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), { [SHARED.id]: ['open', 'confirmed', 'confirmed'], [NEW.id]: 'all' });
 });

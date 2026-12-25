@@ -33,11 +33,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, readerSees, repoRoot, captureAlpineErrors, until } from './bootstrap.mjs';
-
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+import { makeWindow, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 
 const compareFor = (branch) => ({
   ahead_by: 2, behind_by: 0, total_commits: 1,
@@ -60,9 +56,7 @@ const { window } = makeWindow({
   html: '<!doctype html><html><body><div id="m"></div></body></html>',
 });
 
-for (const f of ['lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
+runLib(window, 'lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js');
 
 let refused = null;   // the reads GitHub refuses, by path
 const refusal = () => Object.assign(new Error('API rate limit exceeded'), { status: 403 });
@@ -71,6 +65,7 @@ class FakeGH {
   async compare(base, head) {
     calls.compare.push(this.repo + '@' + head);
     if (hold) await hold;
+    if (refused?.test('compare/')) throw refusal();
     return compareFor(head);
   }
   async req(p) {
@@ -116,23 +111,16 @@ const FACTS = { ahead: 2, behind: 0, firstDate: '2026-08-01T00:00:00Z',
 const OPTS = { repo: 'me/tools', base: 'main', framed: true, facts: FACTS,
                onMeta: (m) => meta.push(m) };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
-                 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(2);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
+  'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
 
 // Mount one, the way a deck slide does: imperative, options by reference
 // through a keyed global, because inside an x-data EXPRESSION Alpine puts
 // every registered component name in scope and a bare `repo` would resolve to
 // the repo data provider rather than to this string.
+// It resolves once the mount has read all it reads unasked.
 let data;
+const settled = (d) => until(() => !d.loading && !d.filesLoading && !d.scanLoading, 'the branch to be read');
 const mount = async (branch, extra = {}) => {
   const host = window.document.getElementById('m');
   host.innerHTML = '';
@@ -141,8 +129,10 @@ const mount = async (branch, extra = {}) => {
   el.setAttribute('x-data', 'branchBrief(window.__opts)');
   host.append(el);
   Alpine.initTree(el);
-  await tick(8);
   data = Alpine.$data(el);
+  await tick();
+  await settled(data);
+  await tick();
   return data;
 };
 
@@ -154,7 +144,7 @@ const reset = () => { calls.compare.length = 0; calls.pulls.length = 0; calls.cs
 // through setPane as well as ensureCompare because an address naming the files
 // is the same gesture arriving from outside, and `pane` is a reported fact the
 // host stamps its address from.
-const openFiles = async (d = data) => { d.setPane('files'); await d.ensureCompare(); await tick(2); };
+const openFiles = async (d = data) => { d.setPane('files'); await d.ensureCompare(); await settled(d); await tick(); };
 
 test('a host mounts it at a branch and is told what the read found', async () => {
   window.BranchBrief.forget();
@@ -190,7 +180,6 @@ test('a branch with no PR has nothing to read first, so it reads the compare at 
   window.BranchBrief.forget();
   reset();
   await mount('feat/c');
-  await tick(4);
   assert.deepEqual(calls.compare, ['me/tools@feat/c'],
     'the deferral buys a reader time on the guide, and there is no guide to spend it on');
 });
@@ -244,8 +233,7 @@ test('the neighbours a host names are warmed, and arriving at one is free', asyn
   window.BranchBrief.forget();
   reset();
   await mount('feat/a', { warm: NEIGHBOURS });
-  await tick(6);
-  assert.ok(calls.pulls.includes('me/tools@feat/b'), 'read ahead of the reader');
+  await until(() => calls.pulls.includes('me/tools@feat/b'), 'the neighbour to be read ahead of the reader');
   assert.deepEqual(calls.compare, [], 'the cheap half only, while the reader is on a guide');
   reset();
   await mount('feat/b');
@@ -258,12 +246,9 @@ test('a reader who is looking at diffs gets the diffs warmed too', async () => {
   reset();
   await mount('feat/a', { warm: NEIGHBOURS });
   await openFiles();
-  await tick(6);
-  // The warm runs at the end of load(), before Files was opened, so this one is
-  // the reader's own compare. Re-warming is what carries the neighbours.
-  data.warmNeighbours();
-  await tick(6);
-  assert.ok(calls.compare.includes('me/tools@feat/b'), 'the next diff is read ahead');
+  // The warm at the end of load() ran before Files was opened, so it is the
+  // reader's own compare that brings the neighbours'.
+  await until(() => calls.compare.includes('me/tools@feat/b'), 'the next diff to be read ahead');
   reset();
   await mount('feat/b');
   await openFiles();
@@ -311,6 +296,19 @@ test('a part that did not read is named, and read again on the next visit', asyn
   await visit();
   assert.equal(says(), '');
   assert.equal(data.brief.prs[0].number, 443);
+});
+
+test('a branch whose compare does not read says so, and does not read as one with no files', async () => {
+  try {
+    refused = /^compare|^git\/trees/;
+    window.BranchBrief.forget();
+    await mount('feat/c');
+    assert.equal(data.error, 'Could not read me/tools@feat/c');
+    await until(() => /Could not read me\/tools@feat\/c[^]*GitHub refused the read/.test(readerSees(window.document.body)), 'the refusal to be shown');
+  } finally { refused = null; window.BranchBrief.forget(); }
+  await mount('feat/c');
+  assert.equal(data.error, '');
+  assert.equal(data.brief.files.length, 1);
 });
 
 test('a guide whose renderer did not load says so, and is drawn once it has', async () => {
@@ -394,18 +392,21 @@ test('framed: the document itself is left alone', async () => {
 
 test('a read that is overtaken does not land on top of the newer one', async () => {
   window.BranchBrief.forget();
-  await mount('feat/a');
+  const d = await mount('feat/a');
+  window.BranchBrief.forget();
   let release;
   hold = new Promise(r => { release = r; });
-  const slow = data.load();                 // feat/a, held
-  await tick(1);
+  const slow = d.load();                    // feat/a, held
+  await tick();
   hold = null;
-  const d = await mount('feat/c');          // a different mount finishes first
+  d.branch = 'feat/c';                      // the same view steps on
+  await d.load();
+  await settled(d);
   release();
-  await tick(6);
-  assert.equal(d.branch, 'feat/c');
-  assert.equal(d.brief.files[0].path, 'feat/c.js');
   await slow;
+  await settled(d);
+  assert.equal(d.brief.files[0].path, 'feat/c.js');
+  assert.equal(d.brief.prs.length, 0, 'and not the pull request of the branch it left');
 });
 
 // The deck is the primary route to the files, which means it cannot require
@@ -428,9 +429,7 @@ test('the deck opens from a branch that has not read its diff', async () => {
   assert.equal(opened.files.length, 1);
   assert.equal(opened.files[0].path, 'feat/a.js');
   assert.equal(data.deckOpening, false, 'the button is not left spinning');
-  // The compare landing re-renders the pane and re-warms; let both settle
-  // inside this test rather than under the next mount's teardown.
-  await tick(6);
+  await settled(data);
   delete window.fileDeck; delete window.swipeDeck;
 });
 
@@ -442,16 +441,7 @@ test('the deck opens from a branch that has not read its diff', async () => {
 test('with nothing lending the head, the compare is not deferred', async () => {
   window.BranchBrief.forget();
   reset();
-  window.__opts = { repo: 'me/tools', base: 'main', branch: 'feat/a',
-                    onMeta: (m) => meta.push(m) };      // no facts: the standalone page
-  const host = window.document.getElementById('m');
-  host.innerHTML = '';
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'branchBrief(window.__opts)');
-  host.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const d = await mount('feat/a', { framed: undefined, facts: undefined });      // the standalone page
   assert.equal(d.brief.pending, false, 'read up front, because nothing else can answer the head');
   assert.equal(d.brief.ahead, 2);
   assert.equal(d.brief.state, 'live');
@@ -463,7 +453,6 @@ test('with nothing lending the head, the compare is not deferred', async () => {
   // the scan rides ensureCompare(), load() called that only for a branch with
   // no guide, and feat/a has a pull request, so a cold page paid for the
   // compare and rendered its file list with no strip over it.
-  await tick(8);
   assert.equal(calls.trees.length, 2, 'the base tree and the tip tree, one read each');
   assert.ok(d.scan, 'the cold host is the one that cannot be lent a verdict, so it computes one');
   assert.equal(d.verdict.nUnique, 1);
@@ -505,15 +494,7 @@ test('no merge base: the page reads the fallback the crawl would have lent it', 
     return realReq.call(this, p);
   };
   try {
-    window.__opts = { repo: 'me/tools', base: 'main', branch: 'feat/a', onMeta: (m) => meta.push(m) };
-    const host = window.document.getElementById('m');
-    host.innerHTML = '';
-    const el = window.document.createElement('div');
-    el.setAttribute('x-data', 'branchBrief(window.__opts)');
-    host.append(el);
-    Alpine.initTree(el);
-    await tick(14);
-    const d = Alpine.$data(el);
+    const d = await mount('feat/a', { framed: undefined, facts: undefined });
     assert.equal(d.brief.noBase, true, 'the 404 is an answer, and the brief carries it');
     assert.equal(d.brief.files.length, 0, 'there is no diff, so the file list stays empty');
     assert.ok(calls.pulls.includes('commits'), 'the fallback walked the branch history');
@@ -522,7 +503,7 @@ test('no merge base: the page reads the fallback the crawl would have lent it', 
     // so the one path classifies missing, which is the actionable half.
     assert.deepEqual([...d.lentMissing], ['feat/a.js'],
       'so the page lists the paths the base does not have, as the takeover does');
-    const box = el.querySelector('[data-swipe-placeholder]');
+    const box = d.$el.querySelector('[data-swipe-placeholder]');
     assert.notEqual(box.style.display, 'none');
     assert.match(box.textContent, /no shared history with main, so no diff to show/);
     assert.doesNotMatch(box.textContent, /no files changed/);
@@ -536,19 +517,19 @@ test('no merge base: the page reads the fallback the crawl would have lent it', 
 
 test('a compare that lands after a step does not overwrite the newer branch', async () => {
   window.BranchBrief.forget();
-  await mount('feat/a');
+  const d = await mount('feat/a');
   let release;
   hold = new Promise(r => { release = r; });
-  const slow = data.ensureCompare();         // feat/a's diff, held
-  await tick(1);
+  const slow = d.ensureCompare();            // feat/a's diff, held
+  await tick();
   hold = null;
-  const d = await mount('feat/c');           // the reader stepped on
-  await tick(4);
+  d.branch = 'feat/c';                       // the reader stepped on
+  await d.load();
+  await settled(d);
   release();
-  await tick(6);
+  await slow;
   assert.equal(d.brief.files[0].path, 'feat/c.js',
     'the held read belonged to a branch nobody is looking at any more');
-  await slow;
 });
 
 
@@ -576,7 +557,6 @@ test('the guide leads and one swiper follows it in the tree', async () => {
   reset();
   const d = await mount('feat/a');
   await openFiles(d);
-  await tick(8);
   const guide = d.$el.querySelector('[data-guide-section]');
   const swipe = d.$el.querySelector('[data-swipe-section]');
   assert.ok(guide && swipe, 'both sections are in the tree');
@@ -589,7 +569,6 @@ test('with no PR, compare is read without asking', async () => {
   window.BranchBrief.forget();
   reset();
   const d = await mount('feat/c');
-  await tick(4);
   assert.equal(d.hasGuide, false);
   assert.equal(d.pane, '', 'no address asked for a section, so none is singled out');
   assert.deepEqual(calls.compare, ['me/tools@feat/c'],
@@ -603,8 +582,8 @@ test('the guide marker asks for the guide, and the ask is reported', async () =>
   window.BranchBrief.forget();
   reset();
   const d = await mount('feat/a');
-  await tick(2);
   assert.equal(d.hasGuide, true, 'so the marker shows');
+  await until(() => d.$el.querySelector('[data-guide-section]').style.display !== 'none', 'the guide it jumps to');
   d.setPane('guide');
   assert.equal(meta.at(-1).pane, 'guide');
   assert.deepEqual(calls.compare, [], 'jumping to the guide is a scroll, not a read');
@@ -617,7 +596,8 @@ test('setPane files automatically triggers ensureCompare when brief is pending',
   assert.equal(d.brief.pending, true);
   assert.deepEqual(calls.compare, []);
   d.setPane('files');
-  await tick(4);
+  await tick();
+  await settled(d);
   assert.deepEqual(calls.compare, ['me/tools@feat/a']);
   assert.equal(d.brief.pending, false);
 });
@@ -626,7 +606,6 @@ test('autoCompare option triggers ensureCompare on mount', async () => {
   window.BranchBrief.forget();
   reset();
   const d = await mount('feat/a', { autoCompare: true });
-  await tick(4);
   assert.deepEqual(calls.compare, ['me/tools@feat/a']);
   assert.equal(d.brief.pending, false);
 });

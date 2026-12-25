@@ -13,28 +13,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  const open = SRC.indexOf('(', start);
-  let depth = 0, afterParams = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { afterParams = j + 1; break; }
-  }
-  depth = 0;
-  for (let j = SRC.indexOf('{', afterParams); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error('unbalanced braces lifting ' + name);
-}
-const routes = (SRC.match(/const TOSS_ROUTES = \{[\s\S]*?\n {2}\};\n/) || [''])[0];
-const hidden = (SRC.match(/const topHidden = [^\n]*\n/) || [''])[0];
-const selection = (SRC.match(/ {2}const parseRefs = [\s\S]*?\n {2}\}\)\(\);\n/) || [''])[0];
-assert.ok(routes && hidden && /const SELECTED = /.test(selection), 'TOSS_ROUTES, topHidden or the selection parse moved');
+const ROUTES = lift(SRC, 'TOSS_ROUTES', 'topHidden');
 
 // addressHtml as showAddress calls it in top mode, with the renderer's own
 // query in scope, since its keys are what the shims preserve.
@@ -43,9 +25,8 @@ function topPage(rendererUrl, { owner = 'mehrlander', name = 'web-tools', ref = 
   // The selection as the renderer parses it from its own query, so a URL the
   // page wrote can be loaded again here and read back as window.__refs.
   const build = new Function('queryParams', 'location', 'window',
-    selection + lift('refForIn') + '\n' + (SRC.match(/const refForSource = [\s\S]*?;\n/) || [''])[0] +
-    routes + hidden + ['topOwned', 'topKeepSource', 'topHistoryShim', 'topParamsShim', 'hashNavigationShim', 'fetchShim', 'libRef', 'addressHtml'].map(lift).join('\n') +
-    '\nreturn addressHtml;');
+    ROUTES + lift(SRC, 'parseRefs', 'refForIn', 'SELECTED', 'refForSource', 'topOwned', 'topKeepSource', 'topHistoryShim', 'topParamsShim',
+      'hashNavigationShim', 'fetchShim', 'libRef', 'addressHtml') + 'return addressHtml;');
   const addressHtml = build(queryParams, new URL(rendererUrl), {});
   const html = addressHtml('<!doctype html><html><head></head><body></body></html>',
     { owner, name, ref, path, pageQuery: '', lib, libAsked: '', top: { addr: queryParams.get('gh'), repo: owner + '/' + name, path } });
@@ -151,7 +132,7 @@ test('an entry the page writes for a target is the page\'s; the link\'s other en
 test('the launcher restores the selection exactly as the renderer does', () => {
   const LAUNCHER = fs.readFileSync(new URL('../../pages/scratch/toss-top-probe.html', import.meta.url), 'utf8');
   const launcherSrc = new Function((LAUNCHER.match(/const keepSource = [\s\S]*?;\n/) || [''])[0] + 'return keepSource;')();
-  const rendererSrc = new Function(lift('topKeepSource') + 'return topKeepSource();')();
+  const rendererSrc = new Function(lift(SRC, 'topKeepSource') + 'return topKeepSource();')();
   assert.match(launcherSrc, /function keep\(q\)/, 'the launcher\'s keepSource moved');
   const K = [['lib', 'main'], ...SEL.map(v => ['refs', v])];
   const run = src => written => {
@@ -171,9 +152,9 @@ function moved(url, pageFrag = '') {
   const w = new JSDOM('', { url }).window;
   const run = new Function('window', 'history', 'location',
     'const queryParams = new URLSearchParams(location.search);\n' +
-    'const readFragment = ' + (SRC.match(/function readFragment\([\s\S]*?\n {2}\}\n/) || [''])[0].replace(/^function readFragment/, 'function') + ';\n' +
+    ROUTES + lift(SRC, 'readFragment', 'topAddressInQuery') +
     'const [hashKey, hashValue] = readFragment(location.hash);\n' +
-    routes + hidden + lift('topAddressInQuery') + '\ntopAddressInQuery(' + JSON.stringify(pageFrag) + ');');
+    'topAddressInQuery(' + JSON.stringify(pageFrag) + ');');
   run(w, w.history, w.location);
   const out = w.location.search + w.location.hash;
   w.close();
@@ -188,10 +169,37 @@ test('an address given in the fragment moves to the query, and its own #frag bec
     'an address already in the query is left alone, and so is a hash that is the page\'s');
 });
 
-test('the renderer never boots its own FAB in top mode', () => {
-  assert.match(SRC, /if \(!window\.__tossTopMode\) try \{\s*\n\s*await import\('https:\/\/mehrlander\.github\.io\/web-tools\/lib\/entry\.js\?ref=main'\)/);
-  assert.match(SRC, /const TOP = queryParams\.has\('top'\) && !queryParams\.has\('w'\);\n\s*window\.__tossTopMode = TOP;/,
-    'top mode is decided before anything awaits, and a forced width keeps its frame');
-  assert.match(SRC, /if \(TOP && !forcedWidth && topHidden\(\)\.some\(k => k !== 'top' && param\(k\)\)\) \{/,
-    'only an address the link carries runs top-level; a paste keeps the frame');
+// The renderer's own decisions about top mode, run in one window: whether the
+// address asks for it, what showAddress does with the page it read, and the
+// module at the end of the page that boots the renderer's launcher.
+const BOOT = [...new JSDOM(SRC).window.document.querySelectorAll('script[type="module"]')].at(-1).textContent;
+async function renderer(search, { pasted = false } = {}) {
+  const log = [], queryParams = new URLSearchParams(search);
+  const win = { gh: { load: async (p) => { log.push('load ' + p); } } };
+  win.self = win.top = win;
+  const document = { open() {}, write: () => log.push('written'), close() {}, querySelector: () => null };
+  const showAddress = new Function('window', 'document', 'queryParams', 'log', `
+    ${lift(SRC, 'TOP', 'window.__tossTopMode', 'TOSS_ROUTES', 'topHidden', 'writeTop', 'showAddress')}
+    const forcedWidth = Number(queryParams.get('w')) || 0, param = k => queryParams.get(k);
+    const SELECTED = {}, OWNERS = ['mehrlander'], RAW_MEDIA = '', PAGE = '<body>page</body>';
+    const parse = a => ({ repo: 'mehrlander/home', ref: 'h', path: a.split(':')[1] });
+    const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'main';
+    const fetch = async () => ({ ok: true }), readContents = async () => PAGE, inlineRelativeDeps = async t => t;
+    const topAddressInQuery = () => {}, addressHtml = t => t, withLook = async t => t, setSubject = () => {};
+    const showTrusted = () => log.push('framed'), showEmpty = m => { throw new Error(m); };
+    return showAddress;`)(win, document, queryParams, log);
+  if (pasted) queryParams.delete('gh');
+  await showAddress('mehrlander/home:a.html');
+  const AsyncFunction = (async () => {}).constructor;
+  await new AsyncFunction('window', 'document', 'gh', 'load', BOOT.replaceAll('import(', 'load('))(
+    win, document, win.gh, async (u) => { log.push('import ' + u.split('/').pop()); });
+  return log;
+}
+
+test('the renderer never boots its own FAB in top mode', async () => {
+  const own = ['import entry.js?ref=main', 'load alpineComponents/fab.js', 'load alpine-bundle.js'];
+  assert.deepEqual(await renderer('?top&gh=mehrlander/home:a.html'), ['written'], 'the page is the document and boots its own');
+  assert.deepEqual(await renderer('?gh=mehrlander/home:a.html'), ['framed', ...own], 'a framed page has the renderer\'s');
+  assert.deepEqual(await renderer('?top&w=390&gh=mehrlander/home:a.html'), ['framed', ...own], 'a forced width keeps its frame');
+  assert.equal((await renderer('?top&gh=x', { pasted: true }))[0], 'framed', 'only an address the link carries runs top-level');
 });

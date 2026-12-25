@@ -20,7 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount, runLib } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { fabSource } from './fab-source.mjs';
 
@@ -43,13 +43,26 @@ const Alpine = await startAlpine(window, [
   'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
-async function mountFab() {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return Alpine.$data(host.firstElementChild);
+async function mountRoot(path = 'app/index.html') {
+  const { el: root, data: d, done } = await mount(window, `<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="${path}"></div>`);
+  const surface = root.querySelector('[data-dom-shot-ignore]');
+  // jsdom implements no pointer capture, and onDown calls for it unguarded.
+  surface.setPointerCapture = () => {};
+  return { root, d, done, surface };
+}
+const mountFab = async () => (await mountRoot()).d;
+
+// The loader a page has, holding the probe's kit alone, and frames that run at
+// once, until the case ends. Returns the files asked for.
+function probeLoader(t, d) {
+  const was = { gh: window.gh, frame: window.requestAnimationFrame }, asked = [];
+  t.after(async () => {
+    try { if (window.Probe?.on) d.probeOff(); d.closeRadial(); await tick(2); }
+    finally { window.gh = was.gh; window.requestAnimationFrame = was.frame; }
+  });
+  window.gh = { load: async (p) => { asked.push(p); if (p === 'kits/probe.js') runLib(window, 'lib/kits/probe.js'); } };
+  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  return asked;
 }
 
 // A contributor mounted into the page the fab is floating over, exactly as
@@ -70,10 +83,13 @@ const shown = async (get) => {
   return get();
 };
 
+// Alpine applies an x-show hide on a later task.
+const hidden = (el, what) => until(() => el.style.display === 'none', what + ' to hide');
+
+// An empty page. A launcher left mounted hears every event a later case sends,
+// and is slow to draw.
 const clearPages = () => {
-  [...doc.body.children].forEach(el => {
-    if (!el.querySelector('[x-data*="fab()"]')) el.remove();
-  });
+  for (const el of [...doc.body.children]) { Alpine.destroyTree(el); el.remove(); }
 };
 
 test('with nothing declaring one, the page contributes no rows', async () => {
@@ -121,6 +137,8 @@ test('a component nested inside a contributor does not contribute it a second ti
 test('the fab does not read its own subtree', async () => {
   clearPages();
   const d = await mountFab();
+  d.$root.insertAdjacentHTML('beforeend', `<div x-data="{ menu: [{ label: 'Its own', run(){} }] }"></div>`);
+  await tick(2);
   d.readPageMenu();
   assert.equal(d.pageMenu.length, 0,
     'the drawer is full of x-data; none of it is the page');
@@ -215,7 +233,8 @@ test('the long-press timer opens the ring and spends the release', async () => {
   d.open = false;
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, button: 0, currentTarget: { setPointerCapture(){} } });
   assert.equal(d.lpCue, true, 'the press cue runs while the press is held');
-  await new Promise(r => setTimeout(r, d.LONG_PRESS + 30));
+  assert.equal(d.radial, false);
+  await until(() => d.radial, 'the ring to open');
   assert.equal(d.radial, true, 'the hold opened the ring');
   assert.equal(d.lpCue, false, 'and the cue is spent');
   assert.equal(page.hdr, true, 'the header is left alone');
@@ -284,10 +303,11 @@ test('a component nested inside the host does not make every page a host', async
   const d = await mountFab();
   stubPasteKits(window);
   d._go = () => {};
-  await mountPage(`<div x-data="{ pasteAnywhere(){} }"><div x-data="{ other: 1 }"></div></div>`);
+  const page = await mountPage(`<div x-data="{ outer: 1 }"><div x-data="{ pasteAnywhere(){} }"><div x-data="{ other: 1 }"></div></div></div>`);
   // The nested child answers for pasteAnywhere through the merged stack; the
-  // scan must find the real host, and exactly one of them.
-  assert.ok(d._stageHost(), 'the host itself is still found');
+  // scan must find the component that has it, by its own scope.
+  const own = page.querySelector('[x-data*="pasteAnywhere"]')._x_dataStack[0];
+  assert.ok(d._stageHost() === own, 'the host itself is found');
 });
 
 test('an empty clipboard reports rather than navigating to an empty Stage', async () => {
@@ -590,20 +610,7 @@ test('the probe is standing equipment: the footer arms it into the panel, and th
   // lives. A diagnostic that lives on one page can be run on one page.
   clearPages();
   const d = await mountFab();
-  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  const previousGh = window.gh, previousFrame = window.requestAnimationFrame;
-  t.after(async () => {
-    try { d.probeOff(); d.closeRadial(); await tick(2); }
-    finally { window.gh = previousGh; window.requestAnimationFrame = previousFrame; }
-  });
-  const asked = [];
-  window.gh = {
-    load: async (p) => {
-      asked.push(p);
-      if (p === 'kits/probe.js') new window.Function(kit)();
-    },
-  };
-  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  const asked = probeLoader(t, d);
 
   assert.equal(d.probeOn, false);
   await d.openProbe();
@@ -653,7 +660,7 @@ test('the probe is standing equipment: the footer arms it into the panel, and th
   d.closeRadial();
 });
 
-test('the long-press menu is gone: its rows live on the ring, the badge and the Probe view', () => {
+test('the long-press menu is gone: its rows live on the ring, the badge and the Probe view', async () => {
   // The rows and the methods are two files apart in review and one tap apart in
   // use: a renamed method leaves a button that looks right and does nothing.
   const src = fabSource();
@@ -661,13 +668,20 @@ test('the long-press menu is gone: its rows live on the ring, the badge and the 
   assert.doesNotMatch(src, /fabMenu|openFabMenu|menuRows|annAim/, 'no menu state, no menu rows, no aims');
   assert.doesNotMatch(app, /get menu\(\)/, 'the app contributes no menu row');
   assert.match(app, /key: 'header'[\s\S]*set: v => this\.setHeader\(v\)/, 'the app declares the header toggle the long press flips');
-  assert.match(src, /key: 'paste'[^\n]*run: \(\) => this\.pasteToStage\(\)/, 'the ring\'s Paste circle puts the clipboard on the Stage');
-  assert.match(src, /run: \(\) => this\.openNotes\(\) \}/, 'and its Note circle opens the page note');
-  assert.match(src, /click: "peekHosted \? \(bottom = 'peek'\) : openPeek\(\)"/, 'Peek is on the floor panel\'s footer');
-  assert.match(src, /key: 'probe',[^\n]*click: 'openProbe\(\)'[^\n]*data-fab-bottom-probe/, 'the floor footer\'s Probe button arms it');
-  const ring = src.slice(src.indexOf('_radialBuiltin() {'), src.indexOf('get radialItems()'));
-  assert.doesNotMatch(ring, /key: 'probe'|key: 'peek'/, 'the probe and Peek are not on the ring');
-  assert.match(ring, /key: 'floor'[\s\S]*run: \(\) => this\.bottom \? this\.closeFloor\(\) : this\.openPanel\(\)/, 'the ring\'s floor circle toggles the panel');
+  clearPages();
+  const { d, root } = await mountRoot(), did = [];
+  for (const k of ['pasteToStage', 'openNotes', 'openPanel', 'closeFloor', 'openPeek', 'openProbe']) d[k] = () => { did.push(k); };
+  const circle = (key) => d.radialItems.find(r => r.key === key);
+  assert.deepEqual([...d.radialItems].map(r => r.key), ['floor', 'paste', 'note', 'pad'], 'the probe and Peek are not on the ring');
+  for (const key of ['paste', 'note', 'floor']) circle(key).run();
+  assert.deepEqual(did, ['pasteToStage', 'openNotes', 'openPanel'], 'Paste, Note and the floor panel are its circles');
+  d.bottom = 'new';
+  circle('floor').run();
+  assert.equal(did.at(-1), 'closeFloor', 'the floor circle puts an open panel away');
+  for (const [tool, opens] of [['peek', 'openPeek'], ['probe', 'openProbe']]) {
+    root.querySelector(`[data-fab-floor-footer] [data-fab-bottom-${tool}]`).click();
+    assert.equal(did.at(-1), opens, `the floor footer has ${tool}`);
+  }
   assert.doesNotMatch(src, /x-text="probeOn|:class="probeOn/,
     'bound to the live cross-realm read, the pressed state renders once and then lies');
 });
@@ -678,14 +692,7 @@ test('the probe\'s verbs sit in the panel beside its reading, and only while one
   // phone.
   clearPages();
   const d = await mountFab();
-  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  const previousGh = window.gh, previousFrame = window.requestAnimationFrame;
-  t.after(async () => {
-    try { d.probeOff(); await tick(2); }
-    finally { window.gh = previousGh; window.requestAnimationFrame = previousFrame; }
-  });
-  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
-  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  probeLoader(t, d);
   const verbs = () => [...doc.querySelectorAll('[data-fab-bottom] button[aria-label]')]
     .map((b) => b.getAttribute('aria-label'))
     .filter((l) => /capture|trace|edge|probe off/i.test(l));
@@ -717,12 +724,10 @@ test('the probe\'s verbs sit in the panel beside its reading, and only while one
   assert.deepEqual(verbs(), []);
 });
 
-test('send files where there is a token and hands over the capture where there is not', async () => {
+test('send files where there is a token and hands over the capture where there is not', async (t) => {
   clearPages();
   const d = await mountFab();
-  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
-  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  probeLoader(t, d);
 
   // THE ROUTE IS DECIDED BEFORE THE AWAIT, which is the whole reason
   // `hasToken` is read before the tap rather than as a fallback after a failed
@@ -767,17 +772,11 @@ test('send files where there is a token and hands over the capture where there i
 test('a snapshot that fails to build is not reported as no probe on this view', async (t) => {
   clearPages();
   const d = await mountFab();
-  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  const was = { gh: window.gh, frame: window.requestAnimationFrame, clipboard: window.navigator.clipboard };
-  t.after(async () => {
-    try { d.probeOff(); await tick(2); }
-    finally { window.gh = was.gh; window.requestAnimationFrame = was.frame; window.navigator.clipboard = was.clipboard; }
-  });
-  let copied = 0;
-  let shut = false;
+  const wasClip = window.navigator.clipboard;
+  t.after(() => { window.navigator.clipboard = wasClip; });
+  let copied = 0, shut = false;
   window.navigator.clipboard = { writeText: async () => { if (shut) throw new Error('no'); copied++; } };
-  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
-  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  probeLoader(t, d);
   // What pressing Copy says: the fab's own line, its error line, and any line
   // the press added to the trace.
   const press = async () => {
@@ -823,7 +822,7 @@ test('a snapshot that fails to build is not reported as no probe on this view', 
   assert.equal(d.outMsg, 'Could not build the snapshot: no start');
 });
 
-test('a probe that cannot load opens the drawer, since that is where the reason is', async () => {
+test('a probe that cannot load opens the drawer, since that is where the reason is', async (t) => {
   // The failure path is the one that must be readable: the reader taps Probe,
   // nothing appears, and without this the sentence saying why sits behind a
   // drawer they have no reason to open. Success leaves it shut, because the
@@ -834,6 +833,8 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
   // so the idle object it installs still carries a working arm(): clear it, or
   // this is a test of a probe that loads perfectly.
   window.Probe = undefined;
+  const wasGh = window.gh;
+  t.after(() => { window.gh = wasGh; });
   window.gh = { load: async () => {} };          // resolves, registers nothing
   d.open = false;
   await d.openProbe();
@@ -859,19 +860,6 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
 // through the template's bindings, because the defect is not in either
 // handler's body. It is in the order they run in, which only a dispatched
 // sequence can express.
-async function mountFabSurface() {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const root = host.firstElementChild;
-  const surface = root.querySelector('[data-dom-shot-ignore]');
-  // jsdom implements no pointer capture, and onDown calls for it unguarded.
-  surface.setPointerCapture = () => {};
-  return { d: Alpine.$data(root), surface };
-}
-
 const sendPointer = (el, type, init) =>
   el.dispatchEvent(new window.MouseEvent(type, {
     bubbles: true, cancelable: true, clientX: 10, clientY: 10, button: 0, ...init,
@@ -879,7 +867,7 @@ const sendPointer = (el, type, init) =>
 
 test('right-click opens the ring without toggling the drawer, in either platform\'s event order', async () => {
   clearPages();
-  const { d, surface } = await mountFabSurface();
+  const { d, surface } = await mountRoot();
   const page = window.Alpine.$data((await headerPage()).firstElementChild);
 
   // macOS and Linux: the context menu is raised by the PRESS.
@@ -917,7 +905,7 @@ test('right-click opens the ring without toggling the drawer, in either platform
 
 test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the drawer', async () => {
   clearPages();
-  const { d, surface } = await mountFabSurface();
+  const { d, surface } = await mountRoot();
   await headerPage();
 
   // Safari on macOS reports button 0 for a ctrl+click and raises contextmenu
@@ -966,19 +954,9 @@ const sendTouch = (el, type = 'touchstart') => {
   return ev;
 };
 
-async function mountForTaps() {
-  clearPages();
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const root = host.firstElementChild;
-  return { root, d: Alpine.$data(root) };
-}
-
 test('every tappable control on the launcher survives the touch guard', async () => {
-  const { root, d } = await mountForTaps();
+  clearPages();
+  const { root, d } = await mountRoot();
   d.hasToken = false;          // the token badge is gated on it
   // Declared on the page, since the launcher reads the declaration again 1.5 s
   // after it mounts, which a slow run reaches before the rows are counted.
@@ -1013,7 +991,8 @@ test('every tappable control on the launcher survives the touch guard', async ()
 });
 
 test('the two controls that hand a custom scheme to the system are anchors', async () => {
-  const { root, d } = await mountForTaps();
+  clearPages();
+  const { root, d } = await mountRoot();
   d.hasToken = false;
   d.openTokenCard();
   d.bottomBuilt = true;
@@ -1029,31 +1008,35 @@ test('the two controls that hand a custom scheme to the system are anchors', asy
     assert.ok(a, name + ' renders');
     assert.equal(a.tagName, 'A', name + ' is an anchor');
     assert.match(a.getAttribute('href') || '', /^shortcuts:\/\//, name + ' carries a shortcuts:// href');
-    assert.equal(sendTouch(a).defaultPrevented, false);
   }
+  // Both stand outside the guarded wrapper; a link inside it keeps its tap too.
+  const link = doc.createElement('a');
+  root.querySelector('[data-fab-wrap]').append(link);
+  assert.equal(sendTouch(link).defaultPrevented, false, 'the guard spares a link');
   assert.notEqual(bridge.style.display, 'none', 'the bridge test shows on the Probe view');
-  // Alpine applies an x-show hide on a later task, not a microtask.
-  d.bottom = 'console'; await tick(2); await new Promise(r => window.setTimeout(r, 30));
-  assert.equal(bridge.style.display, 'none', 'and only there');
+  d.bottom = 'console';
+  await hidden(bridge, 'the bridge test, which shows only there');
 });
 
 test('a tap on the no-token badge opens the paste card and is not a tap on the launcher', async () => {
-  const { root, d } = await mountForTaps();
+  clearPages();
+  const { root, d } = await mountRoot();
   d.hasToken = false;
   await tick(2);
   const badge = root.querySelector('[data-fab-token-badge]');
-  badge.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  for (const type of ['pointerdown', 'pointerup', 'click']) sendPointer(badge, type);
   await tick(2);
   assert.equal(d.tokenCard, true, 'the card is up');
+  assert.equal(d.open, false, 'the drawer is not');
   assert.equal(d.radial, false, 'the ring is not');
   d.tokenCard = false;
-  d.hasToken = true; await tick(2); await new Promise(r => window.setTimeout(r, 30));
-  assert.equal(badge.style.display, 'none', 'with a token saved there is no badge');
+  d.hasToken = true;
+  await hidden(badge, 'the badge, with a token saved,');
 });
 
 test('the launcher disc itself is still guarded, which is what the guard is for', async () => {
   clearPages();
-  const { surface } = await mountFabSurface();
+  const { surface } = await mountRoot();
   // The drag surface is a div driven by pointer events, so cancelling its
   // touchstart costs it nothing and buys the drag inside a sheet.
   assert.equal(sendTouch(surface).defaultPrevented, true,
@@ -1068,20 +1051,11 @@ test('the launcher disc itself is still guarded, which is what the guard is for'
 // value that is not shaped like a token. A wrong string saved silently fails
 // later as a 401 on some unrelated read, which is the failure this whole
 // section exists to end, arriving by the other door.
-async function mountForCard() {
-  clearPages();
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { root: host.firstElementChild, d: Alpine.$data(host.firstElementChild) };
-}
-
 const returnToPage = () => doc.dispatchEvent(new window.Event('visibilitychange'));
 
 test('coming back from Shortcuts raises the paste card, without a second long press', async () => {
-  const { d } = await mountForCard();
+  clearPages();
+  const { d } = await mountRoot();
   d.hasToken = false;
   d._awaitingToken = true;
   returnToPage();
@@ -1091,7 +1065,8 @@ test('coming back from Shortcuts raises the paste card, without a second long pr
 });
 
 test('and it does not raise itself on a tab switch nobody asked for', async () => {
-  const { d } = await mountForCard();
+  clearPages();
+  const { d } = await mountRoot();
   d.hasToken = false;
   d.tokenCard = false;
   d._awaitingToken = false;          // no Get token tap preceded this
@@ -1101,7 +1076,8 @@ test('and it does not raise itself on a tab switch nobody asked for', async () =
 });
 
 test('a token that arrived while away means there is nothing to paste', async () => {
-  const { d } = await mountForCard();
+  clearPages();
+  const { d } = await mountRoot();
   d._awaitingToken = true;
   d._readToken = () => true;         // the trip succeeded by some other route
   returnToPage();
@@ -1111,7 +1087,8 @@ test('a token that arrived while away means there is nothing to paste', async ()
 });
 
 test('the card lives outside the launcher root, whose transform would trap it', async () => {
-  const { root } = await mountForCard();
+  clearPages();
+  const { root } = await mountRoot();
   const card = doc.querySelector('[data-fab-token-card]');
   assert.ok(card, 'the card renders');
   assert.equal(root.contains(card), false,
@@ -1119,7 +1096,8 @@ test('the card lives outside the launcher root, whose transform would trap it', 
 });
 
 test('saving refuses what is not shaped like a token, and says what it got', async () => {
-  const { d } = await mountForCard();
+  clearPages();
+  const { d } = await mountRoot();
   d.tokenCard = true;
 
   d.tokenDraft = '';
@@ -1141,7 +1119,8 @@ test('saving refuses what is not shaped like a token, and says what it got', asy
 });
 
 test('the clipboard reader and the save check ask the same question', async () => {
-  const { d } = await mountForCard();
+  clearPages();
+  const { d } = await mountRoot();
   // One answer, from one place: two copies of the shape test would be two
   // answers to give a reader about the same string.
   const good = 'ghp_' + 'B'.repeat(36);
@@ -1155,13 +1134,7 @@ test('the clipboard reader and the save check ask the same question', async () =
 // The door other surfaces use (kits/subject-channel.js, and the viewer's
 // figures button): the drawer opens on the tab the event names.
 test('web-tools:open-drawer opens the drawer on the tab it names', async () => {
-  // The event goes to every launcher still listening, and opening a drawer
-  // draws it: with the earlier tests' launchers mounted, this test took two
-  // minutes. Tear them down first, so the event reaches only the one here.
-  for (const el of doc.querySelectorAll('[x-data*="fab()"]')) {
-    Alpine.destroyTree(el);
-    el.parentElement.remove();
-  }
+  clearPages();
   const d = await mountFab();
   assert.equal(d.open, false);
   window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { tab: 'text' } }));
@@ -1183,12 +1156,8 @@ async function mountWalks(walks) {
   decl.id = 'look-walkthroughs';
   decl.textContent = JSON.stringify(walks);
   doc.body.append(decl);
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { decl, host, d: Alpine.$data(host.firstElementChild) };
+  const { root: host, d } = await mountRoot('pages/index.html');
+  return { decl, host, d };
 }
 const walkCircle = (d) => [...d.radialItems].find(r => r.key === 'walk');
 
@@ -1246,19 +1215,8 @@ test('a page that declares no walkthrough has no walkthrough circle', async () =
 // A page that declares a walkthrough shows a badge on the launcher, top-left,
 // and a tap on it starts the first one.
 test('the walkthrough badge offers a declared walkthrough, hidden while the launcher wears the pad', async () => {
-  const decl = doc.createElement('script');
-  decl.type = 'application/json';
-  decl.id = 'look-walkthroughs';
-  decl.textContent = JSON.stringify({ tour: [{ say: 'Welcome' }] });
-  doc.body.append(decl);
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
-  // Alpine applies an x-show hide on a later task, not a microtask.
-  const settle = () => new Promise(r => window.setTimeout(r, 30));
+  clearPages();
+  const { decl, host, d } = await mountWalks({ tour: [{ say: 'Welcome' }] });
   const was = window.Look;
   let started = null, stopped = 0;
   window.Look = { linkTo() {}, start: (steps) => { started = steps; }, stop: () => { stopped++; } };
@@ -1270,17 +1228,17 @@ test('the walkthrough badge offers a declared walkthrough, hidden while the laun
     assert.match(badge.className, /-top-[\d.]+ -left-[\d.]+/, 'in the top-left corner');
     badge.click(); await tick(3);
     assert.equal(JSON.stringify(started), JSON.stringify([{ say: 'Welcome' }]), 'a tap starts it');
-    d.raisePad(); await tick(2); await settle();
-    assert.equal(badge.style.display, 'none', 'hidden while the launcher wears the pad');
+    d.raisePad();
+    await hidden(badge, 'the badge, while the launcher wears the pad,');
     d.tap(null); await tick(2);
     assert.equal(d.padOn, false, 'a tap takes the pad off');
     decl.remove();
-    d.readPageWalks(); await tick(2); await settle();
-    assert.equal(badge.style.display, 'none', 'a page with no walkthrough shows no badge');
+    d.readPageWalks();
+    await hidden(badge, 'the badge, on a page with no walkthrough,');
   } finally { window.Look = was; decl.remove(); host.remove(); }
 });
 
-test('armed from the Probe tab, the reading never draws in the corner, not for one frame', async () => {
+test('armed from the Probe tab, the reading never draws in the corner, not for one frame', async (t) => {
   // The owner saw the dark corner overlay flash before the reading moved into
   // the panel (2026-12-03, on web-tools#1770): the kit was armed bare, drew
   // its first frame in the corner, and only then was handed the panel. Every
@@ -1288,9 +1246,7 @@ test('armed from the Probe tab, the reading never draws in the corner, not for o
   // a re-arm through the idle shape's arm().
   clearPages();
   const d = await mountFab();
-  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
-  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  probeLoader(t, d);
   const seen = [];
   const mo = new window.MutationObserver((recs) => {
     for (const r of recs) for (const n of r.addedNodes) {

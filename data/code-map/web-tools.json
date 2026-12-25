@@ -351,7 +351,7 @@
    "family": "pages:prebuild",
    "lines": 1200,
    "bytes": 87000,
-   "tests": 1,
+   "tests": 2,
    "boot": "prebuild"
   },
   {
@@ -657,7 +657,7 @@
    "family": "pages:loader",
    "lines": 1700,
    "bytes": 92000,
-   "tests": 3,
+   "tests": 4,
    "boot": "loader"
   },
   {
@@ -3654,17 +3654,17 @@
    "path": "lib/kits/csv.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 68,
-   "bytes": 3000,
+   "lines": 81,
+   "bytes": 3500,
    "tests": 76,
    "bundle": {
     "app": {
-     "raw": 1700,
-     "gz": 610
+     "raw": 2100,
+     "gz": 740
     },
     "lib": {
-     "raw": 1700,
-     "gz": 610
+     "raw": 2100,
+     "gz": 740
     }
    }
   },
@@ -4830,7 +4830,7 @@
    "family": "shared:both",
    "lines": 120,
    "bytes": 6500,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 2700,
