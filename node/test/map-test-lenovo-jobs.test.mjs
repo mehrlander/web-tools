@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, repoRoot, captureAlpineErrors, STATE_FILES } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
@@ -55,7 +55,7 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);

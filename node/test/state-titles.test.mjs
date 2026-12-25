@@ -21,7 +21,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { fakeLayout, makeWindow, startAlpine, repoRoot, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, startAlpine, repoRoot, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The route manifest, which carries the authored side of who reads what.
@@ -49,7 +49,8 @@ const SESSIONS = {
 
 const gh = fakeGH({ files: { 'state/sessions.json': SESSIONS, 'state/activity.json': { repos: {} }, 'docs/app-routes.csv': ROUTES_CSV },
   answers: { commits: [] } });
-const card = (key) => window.document.getElementById('state-' + key);const { window } = makeWindow({
+const card = (key) => window.document.getElementById('state-' + key);
+const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -58,7 +59,7 @@ const { shown } = fakeLayout(window);
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
+  ...STATE_FILES, 'lib/alpine-bundle.js',
   'lib/kits/csv.js',
   'lib/kits/crawl-runs.js',
   'lib/kits/repo-activity-cache.js',
@@ -82,6 +83,7 @@ test('the row exists before anything is read', async () => {
   let answer;
   const answered = new Promise(r => { answer = r; });
   gh.files['state/sessions.json'] = async () => { await answered; return SESSIONS; };
+  forgetFiles(window);
   const reading = data.load();
   try {
     await until(() => card('titles'), 'the card while the file is still being read');
@@ -150,10 +152,10 @@ test('an old export is marked, at the cadence the capture is meant to run', () =
 });
 
 test('the reading rides the read the strip already makes', async () => {
-  // Two GETs for two caches. The view refuses a 1.5 MB fetch for four
+  // Two reads for two caches. The view refuses a 1.5 MB fetch for four
   // timestamps elsewhere on this screen, so buying a second one here for four
   // numbers already inside a file it holds would be the same trade it refused.
-  gh.reads.length = 0;
+  gh.reads.length = 0; forgetFiles(window);
   await data.loadPulse();
   assert.deepEqual(gh.reads.sort(), ['me/registry@main:state/activity.json', 'me/registry@main:state/sessions.json'], 'no read of its own');
 });

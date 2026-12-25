@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { fakeClock, makeWindow, startAlpine, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
 
@@ -25,6 +25,7 @@ let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } }
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
   async get(name) {
+    if (this.repo === REGISTRY && FILES[name] instanceof Error) throw FILES[name];
     if (this.repo === REGISTRY && FILES[name]) return { text: JSON.stringify(FILES[name]) };
     if (TEXTS[this.repo + ':' + name]) return { text: TEXTS[this.repo + ':' + name] };
     throw Object.assign(new Error('404'), { status: 404 });
@@ -99,7 +100,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/session-index.js',
   'lib/kits/file-index.js',
-  'lib/kits/estate-search.js',
+  ...STATE_FILES, 'lib/kits/estate-search.js',
   'lib/kits/lists.js',
   // The views' search prefixes the finder reads (its former VIEW_PREFIXES).
   'lib/kits/view-declarations.js',
@@ -310,6 +311,7 @@ test('jotThis saves nothing when the pile cannot be read, rather than a pile of 
 
 test('with every read failing no lane goes on spinning: each says what it could not read', async () => {
   const { get, req, rawText } = FakeGH.prototype, noted = [];
+  forgetFiles(window);
   const down = async () => { throw Object.assign(new Error('GitHub Error 502'), { status: 502 }); };
   window.EstateSearch.reset();
   Object.assign(data, { trees_: {}, treeLeft_: {}, act_: {}, _actNext: 0, idx_: null, _idxAsked: false, lists_: null, listsLeft_: null, _listsNext: 0 });
@@ -1002,9 +1004,9 @@ test('session: lists matching sessions in place, above the row that opens Sessio
 });
 
 test('a session search that cannot read its index says it failed, not that no session holds the words', async () => {
-  const { rawText } = FakeGH.prototype;
-  window.EstateSearch.reset();
-  FakeGH.prototype.rawText = async () => { throw Object.assign(new Error('GitHub refused the read'), { status: 403 }); };
+  const index = 'state/sessions.json', held = FILES[index];
+  window.EstateSearch.reset(); forgetFiles(window);
+  FILES[index] = Object.assign(new Error('GitHub refused the read'), { status: 403 });
   try {
     await until(() => !data.sess_?.loading, 'the last search to end');
     for (const q of ['archive prefix', 'session:archive prefix']) {
@@ -1013,7 +1015,7 @@ test('a session search that cannot read its index says it failed, not that no se
       const row = data.rows.find(r => r.label === 'Session search failed');
       assert.match(row?.note || '', /refused/, q);
     }
-  } finally { if (rawText) FakeGH.prototype.rawText = rawText; else delete FakeGH.prototype.rawText; window.EstateSearch.reset(); }
+  } finally { FILES[index] = held; window.EstateSearch.reset(); }
 });
 
 test('an "All" row of a kind lane seeds its tab with the words typed', () => {

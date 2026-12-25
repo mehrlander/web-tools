@@ -17,6 +17,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -29,6 +30,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/alpineComponents/viewer.js',
 ]);
+await joinViewKits(window);
 
 // A module with no assets: prepare() short-circuits, so switchMode reaches
 // after() without touching a CDN.

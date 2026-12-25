@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, repoRoot, STATE_FILES } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const BRANCH = 'claude/some-branch';
@@ -40,7 +40,7 @@ window.GH = class {
 
 // The registries are CSV now, so the parse kit has to be in the window the same
 // way the pre-build puts it there.
-const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
 const data = await mapScope(window.document.getElementById('map'), Alpine, tick);
 await data.loadRoutes();

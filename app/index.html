@@ -151,6 +151,10 @@
   // reconciled against what a read hands back. Loaded before the crawls because
   // each one folds a read into a write.
   await gh.load('kits/last-write.js');
+  // The registry's three large caches, one copy of each for every view here,
+  // drawn from what this device kept of them (window.StateFiles).
+  await gh.load('kits/kept-files.js');
+  await gh.load('kits/state-files.js');
   // Config-aggregate builders for the private cache (state/configs.json).
   await gh.load('kits/repo-config-cache.js');
   // The pure scan math + shared fetch orchestrators behind the branches view
@@ -2117,6 +2121,12 @@ async function renderDoc(text, { repo, ref, path }){
   return box.innerHTML;
 }
 
+// The views that draw rows of their own from this device (kits/kept-files.js).
+const KEEPS_ROWS = ['inquiries', 'props', 'calls'];
+
+// A config -> what it declares, by Programs' name for it (declaredIn).
+const DECLARED = new WeakMap();
+
 // The shell: which repository and view are on screen.
 // A retired ?view=search address is rewritten before app() runs, since its fields seed
 // themselves from the address.
@@ -2374,6 +2384,8 @@ function app(){ searchViewRedirect(); return {
   newFabReady: false,
   async loadNew(){
     if (!await waitFor(() => typeof this._fabData()?.loadPages === 'function', 15000)) return;
+    // Behind the view's own rows, since this device may hold the files of both.
+    await this.sidebarRead;
     this.newFabReady = true;
     await this._fabData().loadPages();
   },
@@ -2437,15 +2449,14 @@ function app(){ searchViewRedirect(); return {
       // auth arriving adds is a token pasted since, and the check the open view needs,
       // which had no token to run with.
       if (s === 'auth') {
-        const sidebar = this._sidebarToken === window.TOKEN
-          ? this.appViewsReady
-          : (this.appViewsReady = window.GH.job('Load the sidebar', 'boot', () => this.loadEstateSidebar()), this._sidebarToken = window.TOKEN,
-             window.GH.job('Read reviewed material', 'boot', () => this.loadNew()), this.appViewsReady);
-        // The sidebar is built from the cache as it stood when the page opened, so it
-        // is read again where the check committed something.
-        Promise.resolve(sidebar)
+        if (this._sidebarToken !== window.TOKEN) {
+          this.appViewsReady = window.GH.job('Load the sidebar', 'boot', () => this.loadEstateSidebar());
+          this._sidebarToken = window.TOKEN;
+          window.GH.job('Read reviewed material', 'boot', () => this.loadNew());
+        }
+        // A check that commits something draws it (drawSaved).
+        Promise.resolve(this.appViewsReady)
           .then(() => afterShown('configs', () => window.GH.job('Check repo configs', 'boot', () => this.refreshConfigCache())))
-          .then(r => r?.committed ? window.GH.job('Load the sidebar', 'boot', () => this.loadEstateSidebar()) : null)
           .catch(() => {});
         // Only what the pane on screen reads (ensureFresh), once the address
         // has been routed: a deep link to ?view=sessions lands before auth
@@ -2695,130 +2706,143 @@ function app(){ searchViewRedirect(); return {
   checkIcon(r){ return r.ok === false ? 'ph-warning-circle' : 'ph-question'; },
 
   hasToken(){ return !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken'; },
-  // The estate's sidebar from one read of the registry's config cache
-  // (state/configs.json):
-  // estateRepos, every repository with estate:true, with its icon, group and order;
-  // appViews, every `pages` entry flagged appView:true.
+  // The estate's sidebar and app views, from the registry's config cache
+  // (state/configs.json): as this device last read it, and again whenever the page
+  // has another copy (kits/state-files.js). Resolves once something is drawn or
+  // nothing can be; `sidebarRead`, once what is drawn is as GitHub holds it.
   // Neither without a token, so no private repository or page is named.
+  sidebarRead: Promise.resolve(),
+  _sidebarWatch: null,
   async loadEstateSidebar(){
+    this._sidebarWatch?.();
     if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; this.estateReposErr = ''; return; }
-    try {
-      const reg = this.registry();
-      const views = [], repos = [], configs = {}, fullApps = [];
-      let names = [];
-      try {
-        const cache = JSON.parse((await reg.get('state/configs.json')).text);
-        const entries = cache.repos || {};
-        // Every repo the crawl covers, config or not: the satellites rule
-        // (satelliteClaims) reads names, and most satellites have no config.
-        names = Object.keys(entries);
-        // The hide list rides in on the same read: it is a field of the
-        // registry's OWN config, and the registry is one of the repos the
-        // crawl already covers, so honouring it costs no second fetch.
-        const hidden = this.resolveHidden(entries[this.REGISTRY_REPO]?.config);
-        for (const [repo, e] of Object.entries(entries)) {
-          const cfg = e?.config;
-          if (!cfg) continue;
-          // Keep the raw config beside the derived lists: it is already read
-          // and parsed, and menu-time questions (does this repo declare an
-          // outbox?) should not cost a second fetch.
-          configs[repo] = cfg;
-          // A hidden repository gives no row and no app view. Its config stays in the
-          // map above, for its menu's Show row, and opening it by address works.
-          if (hidden.has(repo)) continue;
-          if (cfg.estate === true) {
-            repos.push({
-              repo,
-              short: repo.split('/')[1] || repo,
-              icon: cfg.icon || 'ph-bookmark-simple',
-              // The rest of the mark (lib/kits/repo-mark.js): a drawn SVG, a
-              // tone, a glyph weight. repoMarkHtml draws them; the session
-              // brief reads them from this list rather than the manifest.
-              mark: cfg.mark || '', tone: cfg.tone || '', weight: cfg.weight || '',
-              // A string whatever the manifest holds: the sort below reads
-              // it, and one repo's slip would empty every repo's row.
-              group: String(cfg.group || ''),
-              order: Number.isFinite(cfg.order) ? cfg.order : 0,
-              // Filled by enrichSidebarPrivacy (the cache has no privacy); the
-              // key is present so the later set is reactive. null === unknown.
-              priv: null,
-            });
-          }
-          const pages = cfg.pages;
-          if (!Array.isArray(pages)) continue;
-          for (const pg of pages) {
-            // A FULL APP brings its own shell (docs/APP.md, "Product
-            // boundary"), so this app opens it at its own address rather than
-            // framing it. The flag marks the page at that path, whichever of
-            // its entries carries it, so route entries need not repeat it.
-            if (pg && pg.fullApp === true && pg.path) {
-              const f = resolveCatalogPath(pg.path, repo, '');
-              fullApps.push(f.repo + ':' + f.path);
-            }
-            if (pg && pg.appView === true && pg.path) {
-              // The render target may be a cross-repo page (owner/repo[@ref]:path):
-              // home promotes the news view whose renderer lives in web-tools.
-              const t = resolveCatalogPath(pg.path, repo, '');
-              views.push({
-                repo: t.repo, ref: t.ref, path: t.path,
-                // Whose manifest promotes it, which is not where the page lives: home
-                // promotes a page of the hub's.
-                declaredBy: repo,
-                label: String(pg.viewLabel || pg.title || t.path.split('/').pop()),
-                icon: pg.icon || 'ph-app-window',
-                order: Number.isFinite(pg.order) ? pg.order : 0,
-                // Its name, where the manifest declares one: ?app=<slug>.
-                slug: typeof pg.slug === 'string' ? pg.slug.trim() : '',
-                // What the page is to show: home and web-tools promote one page and
-                // differ in the payload it reads.
-                query: typeof pg.query === 'string' ? pg.query.replace(/^\?/, '') : '',
-                // Query is part of the identity: two repos may promote the same
-                // page and differ only in what they point it at, and a key that
-                // ignored the query would make them one entry.
-                key: t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path +
-                     (typeof pg.query === 'string' && pg.query ? '?' + pg.query.replace(/^\?/, '') : ''),
-              });
-            }
-          }
+    const reg = this.registry();
+    let last, built, seen = 0;
+    // A view whose own rows this device also keeps shows them first: they owe
+    // nothing to the sidebar, and working both out at once holds the rows back.
+    // Seen twice, so a frame has drawn them.
+    const rows = () => document.querySelector('main [data-part="item"]')?.checkVisibility?.() && ++seen > 1;
+    const build = async (cache, { kept }) => {
+      last = cache;
+      if (kept) await waitFor(() => !KEEPS_ROWS.includes(this.view) || rows(), 3000);
+      if (last === cache) this.buildSidebar(cache);
+    };
+    const settled = () => built;
+    await new Promise((drawn) => {
+      this._sidebarWatch = window.StateFiles.watch(reg, this.cachePath('configs'), (cache, how) => (built = build(cache, how)).then(drawn), ({ at, why, status }) => {
+        // No cache yet (404) is an estate nothing has crawled.
+        const none = status === 404 && !at;
+        if (none) this.buildSidebar(null);
+        this.estateReposErr = !why || none ? '' : (at ? 'Could not refresh the repositories, shown as of ' + window.GH.ago(at) : 'Could not read the repositories') + ': ' + why;
+      });
+      // The watch says why it failed.
+      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).then(settled, settled).then(drawn, drawn);
+    });
+  },
+  // estateRepos: every repository with estate:true, with its icon, group and order.
+  // appViews: every `pages` entry flagged appView:true.
+  buildSidebar(cache){
+    const views = [], repos = [], configs = {}, fullApps = [], known = new Map(this.estateRepos.map(r => [r.repo, r.priv]));
+    const entries = cache?.repos || {};
+    // The hide list rides in on the same read: it is a field of the
+    // registry's OWN config, and the registry is one of the repos the
+    // crawl already covers, so honouring it costs no second fetch.
+    const hidden = this.resolveHidden(entries[this.REGISTRY_REPO]?.config);
+    for (const [repo, e] of Object.entries(entries)) {
+      const cfg = e?.config;
+      if (!cfg) continue;
+      // Keep the raw config beside the derived lists: it is already read
+      // and parsed, and menu-time questions (does this repo declare an
+      // outbox?) should not cost a second fetch.
+      configs[repo] = cfg;
+      // A hidden repository gives no row and no app view. Its config stays in the
+      // map above, for its menu's Show row, and opening it by address works.
+      if (hidden.has(repo)) continue;
+      if (cfg.estate === true) {
+        repos.push({
+          repo,
+          short: repo.split('/')[1] || repo,
+          icon: cfg.icon || 'ph-bookmark-simple',
+          // The rest of the mark (lib/kits/repo-mark.js): a drawn SVG, a
+          // tone, a glyph weight. repoMarkHtml draws them; the session
+          // brief reads them from this list rather than the manifest.
+          mark: cfg.mark || '', tone: cfg.tone || '', weight: cfg.weight || '',
+          // A string whatever the manifest holds: the sort below reads
+          // it, and one repo's slip would empty every repo's row.
+          group: String(cfg.group || ''),
+          order: Number.isFinite(cfg.order) ? cfg.order : 0,
+          // Filled by enrichSidebarPrivacy (the cache has no privacy); the
+          // key is present so the later set is reactive. null === unknown.
+          priv: known.get(repo) ?? null,
+        });
+      }
+      const pages = cfg.pages;
+      if (!Array.isArray(pages)) continue;
+      for (const pg of pages) {
+        // A FULL APP brings its own shell (docs/APP.md, "Product
+        // boundary"), so this app opens it at its own address rather than
+        // framing it. The flag marks the page at that path, whichever of
+        // its entries carries it, so route entries need not repeat it.
+        if (pg && pg.fullApp === true && pg.path) {
+          const f = resolveCatalogPath(pg.path, repo, '');
+          fullApps.push(f.repo + ':' + f.path);
         }
-      // No cache yet (404) is an estate nothing has crawled. Any other failure
-      // goes to the outer catch, which says so and keeps the hints below from
-      // being stored empty.
-      } catch (e) { if (e?.status !== 404) throw e; }
-      views.sort((a, b) => (a.order - b.order) || a.label.localeCompare(b.label));
-      // Two views with one label look like one view listed twice, so a repeated label
-      // takes the promoting repository as a suffix. `declaredBy` and not `repo`, since
-      // two repositories may promote one page. `baseLabel` keeps the declared text.
-      const labelCount = views.reduce((m, v) => m.set(v.label, (m.get(v.label) || 0) + 1), new Map());
-      for (const v of views) {
-        v.baseLabel = v.label;
-        // Two views from ONE repo cannot be told apart this way. The suffix
-        // still points at the manifest to fix, which is the next question a
-        // reader has.
-        if (labelCount.get(v.label) > 1) {
-          const owner = v.declaredBy || v.repo;
-          v.label = v.label + ' · ' + (owner.split('/')[1] || owner);
+        if (pg && pg.appView === true && pg.path) {
+          // The render target may be a cross-repo page (owner/repo[@ref]:path):
+          // home promotes the news view whose renderer lives in web-tools.
+          const t = resolveCatalogPath(pg.path, repo, '');
+          views.push({
+            repo: t.repo, ref: t.ref, path: t.path,
+            // Whose manifest promotes it, which is not where the page lives: home
+            // promotes a page of the hub's.
+            declaredBy: repo,
+            label: String(pg.viewLabel || pg.title || t.path.split('/').pop()),
+            icon: pg.icon || 'ph-app-window',
+            order: Number.isFinite(pg.order) ? pg.order : 0,
+            // Its name, where the manifest declares one: ?app=<slug>.
+            slug: typeof pg.slug === 'string' ? pg.slug.trim() : '',
+            // What the page is to show: home and web-tools promote one page and
+            // differ in the payload it reads.
+            query: typeof pg.query === 'string' ? pg.query.replace(/^\?/, '') : '',
+            // Query is part of the identity: two repos may promote the same
+            // page and differ only in what they point it at, and a key that
+            // ignored the query would make them one entry.
+            key: t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path +
+                 (typeof pg.query === 'string' && pg.query ? '?' + pg.query.replace(/^\?/, '') : ''),
+          });
         }
       }
-      repos.sort((a, b) => a.group.localeCompare(b.group) || (a.order - b.order) || a.repo.localeCompare(b.repo));
-      for (const v of views) v.fullApp = fullApps.includes(v.repo + ':' + v.path);
-      this.fullAppKeys = fullApps;
-      this.appViews = views;
-      this.saveFullAppHint(views);
-      this.saveAppViewHint(views);
-      this.estateRepos = repos;
-      this.estateReposErr = '';
-      this.estateConfigs = configs;
-      this.accountRepoNames = names;
-      // Each its own job: started and not awaited, its calls are off the
-      // await chain of the sidebar's.
-      window.GH.job('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
-      window.GH.job('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
-    } catch (e) {
-      // What an earlier read listed stays, under the error.
-      this.estateReposErr = 'Could not read the repositories: ' + (e?.message || e);
-      window.__note?.(e, { where: 'app/index.html', why: 'The sidebar and the repo menu ' + (this.estateRepos.length ? 'show what they last read' : 'are without repositories and app views') });
     }
+    views.sort((a, b) => (a.order - b.order) || a.label.localeCompare(b.label));
+    // Two views with one label look like one view listed twice, so a repeated label
+    // takes the promoting repository as a suffix. `declaredBy` and not `repo`, since
+    // two repositories may promote one page. `baseLabel` keeps the declared text.
+    const labelCount = views.reduce((m, v) => m.set(v.label, (m.get(v.label) || 0) + 1), new Map());
+    for (const v of views) {
+      v.baseLabel = v.label;
+      // Two views from ONE repo cannot be told apart this way. The suffix
+      // still points at the manifest to fix, which is the next question a
+      // reader has.
+      if (labelCount.get(v.label) > 1) {
+        const owner = v.declaredBy || v.repo;
+        v.label = v.label + ' · ' + (owner.split('/')[1] || owner);
+      }
+    }
+    repos.sort((a, b) => a.group.localeCompare(b.group) || (a.order - b.order) || a.repo.localeCompare(b.repo));
+    for (const v of views) v.fullApp = fullApps.includes(v.repo + ':' + v.path);
+    this.fullAppKeys = fullApps;
+    this.appViews = views;
+    this.saveFullAppHint(views);
+    this.saveAppViewHint(views);
+    this.estateRepos = repos;
+    this.estateConfigs = configs;
+    // Every repo the crawl covers, config or not: the satellites rule
+    // (satelliteClaims) reads names, and most satellites have no config.
+    this.accountRepoNames = Object.keys(entries);
+    // Each its own job: started and not awaited, its calls are off the
+    // await chain of the sidebar's.
+    window.GH.job('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
+    window.GH.job('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
   },
 
   // The one resolver of who is hidden, for the sidebar and the Repos grid: the stored
@@ -2966,14 +2990,13 @@ function app(){ searchViewRedirect(); return {
     ]);
   },
 
-  // Read every manifest now, then the lists built from them, then tell the views.
+  // Read every manifest now, which draws what it saves, then tell the views.
   async refreshConfigs(){
     if (this.configRefreshing || !this.hasToken()) return;
     this.configRefreshing = true;
     this.openCrawl('configs', 'Reading configs', 'repos');
     try {
       this.noteCheck('configs', await window.GH.job('Refresh repo configs', 'tap', () => this.refreshConfigCache(true)));
-      await this.loadEstateSidebar();
       document.dispatchEvent(new CustomEvent('web-tools:configs-refreshed'));
     } finally { this.configRefreshing = false; this.closeCrawl('configs'); }
   },
@@ -3029,7 +3052,8 @@ function app(){ searchViewRedirect(); return {
 
     // Left alone: not pushed since the mark, with a stored entry to keep. A push
     // time the listing did not give is not one.
-    const kept = (await this.readForFold(reg, R.CACHE_PATH))?.doc?.repos || {}, marks = this._marks(this._configMarkKey);
+    const { doc: stored } = await window.GH.found(window.StateFiles.read(reg, R.CACHE_PATH, { fresh: force }), {});
+    const kept = stored?.repos || {}, marks = this._marks(this._configMarkKey);
     const due = repos.filter(r => force || !kept[r] || !pushedAt.get(r) || marks[r] !== pushedAt.get(r));
     let done = repos.length - due.length;
     const tick = () => this.tickCrawl('configs', { total: repos.length, done, active: [] });
@@ -3042,16 +3066,20 @@ function app(){ searchViewRedirect(); return {
     try { localStorage.setItem(this._configMarkKey, JSON.stringify(Object.fromEntries(repos.filter(r => marks[r]).map(r => [r, marks[r]])))); } catch {}
 
     // Folded onto the file as it is now, not as it was before the reads. Every
-    // repository it already holds is carried, seen by this token or not.
-    const base = await this.readForFold(reg, R.CACHE_PATH), prev = base?.doc || null;
-    const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));
+    // repository it already holds is carried, seen by this token or not. A pass
+    // that finds nothing new to the copy above has nothing to save.
+    let changed;
+    const fold = (prev) => {
+      const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));
+      changed = R.changedRepos(prev, next).length;
+      if (!changed) return null;
+      next.runs = this.runRecord(prev, t0, { checked: repos.length, changed, skipped: repos.length - due.length, failed: unread.length });
+      return next;
+    };
+    const saved = !!fold(stored || null) && (await this.saveFold(reg, R.CACHE_PATH, fold, 'Update config cache (state/configs.json)')).saved;
     this.stampCheck(this._cacheCheckKey);
-    const changed = R.changedRepos(prev, next);
-    if (changed.length) {
-      next.runs = this.runRecord(prev, t0, { checked: repos.length, changed: changed.length, skipped: repos.length - due.length, failed: unread.length });
-      await this.saveFold(reg, R.CACHE_PATH, next, 'Update config cache (state/configs.json)', base);
-    }
-    return { committed: changed.length > 0, changed: changed.length, checked: repos.length, failed: unread.length };
+    if (saved) await this.drawSaved('configs');
+    return { committed: saved, changed, checked: repos.length, failed: unread.length };
   },
   // One repository's manifest and its alignment grade. A file that is not there is
   // none; a read that failed, or a manifest that is not JSON, throws, and the
@@ -3094,7 +3122,7 @@ function app(){ searchViewRedirect(); return {
     const A = window.RepoActivityCache, reg = this.registry(), t0 = Date.now(), now = Date.now();
     // The estate, from the config cache, each with the manifest that declares its
     // checks. A repository hidden from the dashboard is not crawled.
-    const file = await window.GH.found(reg.get(window.RepoConfigCache.CACHE_PATH)), configs = file ? JSON.parse(file.text).repos || {} : {};
+    const configs = (await window.GH.found(window.StateFiles.read(reg, this.cachePath('configs')), {})).doc?.repos || {};
     const hidden = this.resolveHidden(configs[this.REGISTRY_REPO]?.config);
     const members = Object.keys(configs).filter(r => configs[r]?.config?.estate === true && !hidden.has(r));
     if (!members.length) return { skipped: true, reason: 'no estate members in the config cache yet' };
@@ -3102,7 +3130,7 @@ function app(){ searchViewRedirect(); return {
     // scanned and main is taken for the default.
     const metaOf = new Map((await new window.GH({ token: window.TOKEN }).repos()
       .catch(e => { window.__note?.(e, { where: 'app/index.html', why: 'The activity crawl takes main for every default branch' }); return []; })).map(r => [r.full_name, r]));
-    let base = await this.readForFold(reg, A.CACHE_PATH), prev = base?.doc || null;
+    let prev = (await this.readForFold(reg, A.CACHE_PATH))?.doc || null;
 
     const fetched = {}, failed = [], active = [], queue = [...members];
     let done = 0;
@@ -3126,15 +3154,17 @@ function app(){ searchViewRedirect(); return {
 
     // Folded onto the file as it is now, not as it was before the reads. One that
     // failed keeps its entry, since `members` says who is carried.
-    base = await this.readForFold(reg, A.CACHE_PATH); prev = base?.doc || null;
-    const next = A.buildCache(prev, fetched, new Date(now).toISOString(), A.COMMIT_CAP, members);
-    this.stampCheck(this._activityCheckKey);
-    const changed = A.changedRepos(prev, next);
-    let sha = base?.sha || '';
-    if (changed.length) {
+    let next, changed;
+    const { saved } = await this.saveFold(reg, A.CACHE_PATH, (held) => {
+      prev = held;
+      next = A.buildCache(prev, fetched, new Date(now).toISOString(), A.COMMIT_CAP, members);
+      changed = A.changedRepos(prev, next);
+      if (!changed.length) return null;
       next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, pass: 'scan' });
-      sha = (await this.saveFold(reg, A.CACHE_PATH, next, 'Update activity cache (state/activity.json)', base))?.content?.sha || sha;
-    }
+      return next;
+    }, 'Update activity cache (state/activity.json)');
+    this.stampCheck(this._activityCheckKey);
+    if (saved) await this.drawSaved('activity');
     // The file a repository, for a reader of one (RepoActivityCache.saveShards).
     try {
       if (!reg.commitFiles) await window.gh?.load?.('gh-transfer.js');
@@ -3142,7 +3172,7 @@ function app(){ searchViewRedirect(); return {
     } catch (e) { this.crawlMissed([], 'activity by repository', e); }
     // Changed or not: this index has a mark of its own, each repository's tip.
     await this._crawlFiles(members, next).catch(e => this.crawlMissed([], 'the file index', e));
-    return { total: members.length, changed, failed, committed: changed.length > 0, doc: next, sha };
+    return { total: members.length, changed, failed, committed: saved };
   },
 
   // ── File names: state/files.json (kits/file-index.js) ─────────────────────
@@ -3152,8 +3182,7 @@ function app(){ searchViewRedirect(); return {
     const F = window.FileIndex;
     if (!F || !members?.length) return null;
     const t0 = Date.now(), reg = this.registry();
-    let base = await this.readForFold(reg, F.CACHE_PATH);
-    const prev = base?.doc || null, fetched = {}, failed = [], queue = [...members];
+    const before = (await this.readForFold(reg, F.CACHE_PATH))?.doc || null, fetched = {}, failed = [], queue = [...members];
     let calls = 0;
     const worker = async () => {
       for (let repo; (repo = queue.shift());) {
@@ -3162,21 +3191,22 @@ function app(){ searchViewRedirect(); return {
         const commits = act?.repos?.[repo]?.recentCommits;
         const head = window.RepoActivityCache?.contentHead?.(commits) || commits?.[0]?.sha || '';
         try {
-          const e = await F.crawlRepo(repo, head, { makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }), prev: prev?.repos?.[repo] || null });
+          const e = await F.crawlRepo(repo, head, { makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }), prev: before?.repos?.[repo] || null });
           if (e) { fetched[repo] = e; calls += e.carried ? 0 : (e.calls || 0); }
         } catch (e) { this.crawlMissed(failed, repo, e); }
       }
     };
     await Promise.all(Array.from({ length: this.ACTIVITY_REPO_POOL }, worker));
-    const next = F.buildIndex(prev, fetched, members, new Date().toISOString()), changed = F.changedRepos(prev, next);
-    if (!changed.length) return { changed, failed, doc: prev };
-    next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, calls });
-    base = await this.readForFold(reg, F.CACHE_PATH);
-    // Saved as its own text, a line a folder, and remembered as the document.
-    const res = await reg.save(F.CACHE_PATH, F.serialize(next), 'Update file index (state/files.json)', { sha: base?.sha });
-    window.LastWrite?.note(this.REGISTRY_REPO, F.CACHE_PATH, next, res?.content?.sha);
-    window.EstateSearch?.setFileIndex?.(next);
-    return { changed, failed, doc: next };
+    let changed;
+    const { doc, saved } = await this.saveFold(reg, F.CACHE_PATH, (prev) => {
+      const next = F.buildIndex(prev, fetched, members, new Date().toISOString());
+      changed = F.changedRepos(prev, next);
+      if (!changed.length) return null;
+      next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, calls });
+      return next;
+    }, 'Update file index (state/files.json)', F.serialize);
+    if (saved) window.EstateSearch?.setFileIndex?.(doc);
+    return { changed, failed, doc };
   },
 
   // ── Sessions: state/sessions.json ─────────────────────────────────────────
@@ -3198,10 +3228,10 @@ function app(){ searchViewRedirect(); return {
     const listing = await C.listRecords(reg, S);
     if (!listing.length) return { skipped: true, reason: 'no session records in the registry' };
     this.stampCheck(this._sessionsCheckKey);
-    return await C.fold({
+    const r = await C.fold({
       reg, S, listing, runs: window.CrawlRuns,
       readFold: (path) => this.readForFold(reg, path),
-      saveFold: (path, doc, message, base) => this.saveFold(reg, path, doc, message, base),
+      saveFold: (path, make, message) => this.saveFold(reg, path, make, message),
       // The export store at the page's selection, where the link names one.
       readTitles: () => window.SessionsCrawl.readTitles(new window.GH({ token: window.TOKEN, repo: S.TITLES_REPO }), S),
       loadIndex: async () => {
@@ -3211,11 +3241,13 @@ function app(){ searchViewRedirect(); return {
       tick: (patch) => this.tickCrawl('sessions', patch),
       onFailure: ({ phase, error, path }) => window.__note?.(error, { where: 'the sessions crawl', why: (path || 'Its ' + phase) + ' waits for the next pass' }),
     });
+    if (r.committed) await this.drawSaved('sessions');
+    return r;
   },
 
   // ── Refresh: branches, sessions, or both ──────────────────────────────────
   // A crawl a tap asked for: its busy flag and progress bar while it runs, then the
-  // pill's record, the new document for the views that draw it, and one toast.
+  // pill's record, the word that it has run, and one toast.
   // Together, sessions go first: both commit to the registry's main, and two saves
   // at once refuse each other.
   CRAWLS: {
@@ -3242,15 +3274,9 @@ function app(){ searchViewRedirect(); return {
       try { got[key] = await window.GH.job(c.job, 'tap', () => this[c.run](true)); }
       finally { this[c.busy] = false; this.closeCrawl(key); }
       this.noteCheck(key, got[key]);
-      this.announceCrawl(key, got[key]);
+      document.dispatchEvent(new CustomEvent('web-tools:' + key + '-refreshed'));
     }
     this.reportRefresh(got);
-  },
-  // The finished document goes with the event, so no view reads it again: `sha` is
-  // main's for that copy, which a later confirmCache compares.
-  announceCrawl(key, r){
-    document.dispatchEvent(new CustomEvent('web-tools:' + key + '-refreshed',
-      { detail: r?.doc ? { cache: r.doc, sha: r.sha || '' } : null }));
   },
   // What a Refresh did, in one line. Both units are named where both ran: a failure
   // of one never hides behind the other, and a crawl that did not run is not one
@@ -3299,11 +3325,23 @@ function app(){ searchViewRedirect(); return {
     const r = await window.GH.found(reg.get(path, window.GH.FRESH)), read = r && { doc: JSON.parse(r.text), sha: r.sha };
     return window.LastWrite?.reconcile(this.REGISTRY_REPO, path, read) || read;
   },
-  async saveFold(reg, path, doc, message, base){
-    const res = await reg.save(path, doc, message, { sha: base?.sha });
-    window.LastWrite?.note(this.REGISTRY_REPO, path, doc, res?.content?.sha);
-    return res;
+  // Saves what `make` folds onto that file, null for nothing to save, and folds
+  // again onto a fresh read where another write got in first (gh-store.js, fold).
+  // A copy of this page's that GitHub refused is no longer read for the file.
+  // Gives { doc, sha, saved }, `doc` the file as it then stands.
+  async saveFold(reg, path, make, message, text = (d) => JSON.stringify(d, null, 2)){
+    let doc = null, tried = false;
+    const read = () => { if (tried) window.LastWrite?.forget(this.REGISTRY_REPO, path); tried = true; return this.readForFold(reg, path); };
+    const { held, text: saved, sha } = await reg.fold(path, read, (base) => {
+      doc = make(base?.doc ?? null);
+      return doc == null || typeof doc === 'string' ? doc : text(doc);
+    }, message);
+    if (saved != null) window.LastWrite?.note(this.REGISTRY_REPO, path, doc, sha);
+    return { doc: saved == null ? held?.doc ?? null : doc, sha, saved: saved != null };
   },
+  // What a crawl has just saved, drawn by every view that shows it. Where that read
+  // fails they say so, and the next check draws it.
+  drawSaved(key){ return this.confirmCache(key, { fresh: true }).catch(() => {}); },
   // A run's record rides the commit it was making anyway (kits/crawl-runs.js).
   runRecord(prev, t0, figures){
     return window.CrawlRuns?.push(prev?.runs, { at: new Date().toISOString(), ms: Date.now() - t0, ...figures }) ?? prev?.runs;
@@ -3344,9 +3382,8 @@ function app(){ searchViewRedirect(); return {
     const run = { at: new Date(slot.t0).toISOString(), ms: Date.now() - slot.t0, verb: slot.verb, unit: slot.unit,
       calls: rows.length + lost, rows, truncated: lost > 0,
       failed: rows.filter(r => r.s >= 400).length, rateLow: rates.length ? Math.min(...rates) : null };
-    const reg = this.registry(), base = await this.readForFold(reg, this.CALLS_PATH);
-    await this.saveFold(reg, this.CALLS_PATH, { generatedAt: new Date().toISOString(), runs: { ...(base?.doc?.runs || {}), [key]: run } },
-      'Log ' + key + ' crawl calls (state/calls.json)', base);
+    await this.saveFold(this.registry(), this.CALLS_PATH, (held) => ({ generatedAt: new Date().toISOString(), runs: { ...held?.runs, [key]: run } }),
+      'Log ' + key + ' crawl calls (state/calls.json)');
   },
 
   // The app's routes and the files each open pull request touches
@@ -4726,6 +4763,8 @@ function app(){ searchViewRedirect(); return {
     { key: 'app', when: u => !!(u.app || (u.appRepo && u.appPath)),
       async open(u){
         let v = await this.appViewFromUrl(u);
+        // The sidebar may stand on this device's last copy until GitHub's is in.
+        if (!v && u.app) { await this.sidebarRead; v = await this.appViewFromUrl(u); }
         // A slug the config cache does not know is most often a cache behind its
         // manifest, so a miss buys one forced refresh and one retry, at most once a
         // load.
@@ -5623,10 +5662,8 @@ function app(){ searchViewRedirect(); return {
   // The age is the trigger. Load, arrival, return and a timer set for the moment the
   // oldest reading on screen turns CHECK_MS old are when it is consulted, so a tab left
   // open and visible is checked too.
-  // A crawl that is skipped still answers: its cost guards compare the store with what
-  // this BROWSER last folded, which every tab shares, so a pass that hands back no
-  // document confirms by one listing of state/, and the estate reads again a file whose
-  // sha is not the one it shows.
+  // A crawl that is skipped still answers, by one listing of state/: a file that moved
+  // is read and drawn by every view that shows it (kits/state-files.js).
   CHECK_MS: 5 * 60 * 1000,
   // The caches each view's pills read. Sessions draws a branch tile under every
   // row, so it keeps both current; State reads all three.
@@ -5647,11 +5684,8 @@ function app(){ searchViewRedirect(); return {
                 sessions: this._sessionsCheckKey }[key];
     try { return +localStorage.getItem(k) || 0; } catch { return 0; }
   },
-  cachePath(key){
-    return key === 'configs' ? (window.RepoConfigCache?.CACHE_PATH || 'state/configs.json')
-         : key === 'activity' ? (window.RepoActivityCache?.CACHE_PATH || 'state/activity.json')
-         : (window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json');
-  },
+
+  cachePath(key){ return { configs: 'state/configs.json', activity: 'state/activity.json', sessions: 'state/sessions.json' }[key]; },
 
   // Consult the rule for the view on screen: check every cache it reads that
   // is due, then arm the timer for the next one. Safe to call on any event,
@@ -5684,10 +5718,8 @@ function app(){ searchViewRedirect(); return {
     window.__jobArm?.('fresh', 'Freshness check: ' + keys.map(k => this.CHECK_LABEL[k] || k).join(', '), at);
   },
 
-  // One check of one cache. A crawl that ran hands its document over; one that
-  // declined, or that never hands one (configs), confirms by sha. crawlChecking is what
-  // the pills and the State rows read while it runs. A second call joins one that is
-  // running.
+  // One check of one cache. crawlChecking is what the pills and the State rows read
+  // while it runs. A second call joins one that is running.
   _checks: {},
   // Each check is a job (gh-boot.js, the job ledger), named for the row State
   // gives the cache and stamped with why it ran, so the Traffic page can say
@@ -5706,17 +5738,11 @@ function app(){ searchViewRedirect(); return {
     this.cacheCheck = { ...this.cacheCheck, [key]: { ...this.cacheCheck[key], tried: Date.now() } };
     let r = null;
     try {
-      if (key === 'configs'){
-        r = await this.refreshConfigCache(false);
-        if (r?.committed) document.dispatchEvent(new CustomEvent('web-tools:configs-refreshed'));
-        else if (r && !r.error) await this.confirmCache(key);
-      } else {
-        r = await this[this.CRAWLS[key].run](false);
-        if (r?.doc) this.announceCrawl(key, r);
-        else if (r && !r.error) await this.confirmCache(key);
-      }
+      r = await (key === 'configs' ? this.refreshConfigCache(false) : this[this.CRAWLS[key].run](false));
+      if (r?.committed) document.dispatchEvent(new CustomEvent('web-tools:' + key + '-refreshed'));
+      else if (r && !r.error) await this.confirmCache(key);
     } catch(e){
-      r = { error: e?.message || String(e) };
+      r = { error: window.GH.why(e), at: e?.at };
       console.warn(key + ' check:', r.error);
     } finally {
       this.noteCheck(key, r);
@@ -5728,36 +5754,29 @@ function app(){ searchViewRedirect(); return {
   },
   // What a check came back with. It is a confirmation only when it ran without error
   // and this browser's stamp is inside the window: a crawl that declined for want of
-  // input looked at nothing. A failure keeps the last good `at`.
+  // input looked at nothing. A failure keeps the last good `at`, or the time the copy
+  // on screen was kept.
   noteCheck(key, r){
     const prior = this.cacheCheck[key] || {};
     const at = this.checkStamp(key);
     const ok = !!r && !r.error && Date.now() - at < this.CHECK_MS;
     this.cacheCheck = { ...this.cacheCheck, [key]: ok
       ? { at, tried: prior.tried || Date.now(), failed: '' }
-      : { at: prior.at || 0, tried: prior.tried || Date.now(),
+      : { at: prior.at || r?.at || 0, tried: prior.tried || Date.now(),
           failed: r?.error || r?.reason || 'the check did not run' } };
   },
   // The reader's own check of one cache: what is on main, with no crawl.
   async reread(key){
     try {
-      await window.GH.job('Re-read ' + this.CHECK_LABEL[key], 'tap', () => this.confirmCache(key));
+      await window.GH.job('Re-read ' + this.CHECK_LABEL[key], 'tap', () => this.confirmCache(key, { fresh: true, cause: 'tap' }));
       this.cacheCheck = { ...this.cacheCheck, [key]: { at: Date.now(), tried: Date.now(), failed: '' } };
     } catch (e) {
-      this.noteCheck(key, { error: window.GH.why(e) });
-      window.__note?.(e, { where: 'app/index.html', why: 'The ' + this.CHECK_LABEL[key] + ' cache was not read again' });
+      this.noteCheck(key, { error: window.GH.why(e), at: e?.at });
     }
   },
-  // Main's blob sha for one cache file, announced for the estate to compare with the
-  // copy it shows. A listing can lag a write this page just made, so the estate
-  // reconciles against LastWrite.
-  async confirmCache(key){
-    const path = this.cachePath(key);
-    const reg = this.registry();
-    const list = await reg.req('contents/' + path.replace(/\/[^/]+$/, '') + '?ref=main', window.GH.FRESH);
-    const sha = (Array.isArray(list) ? list : []).find(e => e.path === path)?.sha || '';
-    document.dispatchEvent(new CustomEvent('web-tools:cache-confirm', { detail: { key, path, sha } }));
-  },
+  // The page's copy of one cache made current, and drawn by every view that shows it
+  // where it moved (kits/state-files.js).
+  confirmCache(key, opts){ return window.StateFiles.read(this.registry(), this.cachePath(key), opts); },
 
   // Coming back. Safari on a phone keeps a page and restores it, so the return is the
   // arrival; a bfcache restore (`pageshow` with `persisted`) runs no boot either.
@@ -6862,17 +6881,15 @@ function app(){ searchViewRedirect(); return {
     return true;
   },
 
-  // One session among the estate's rows when they are loaded, else in the sessions
-  // cache, which then seeds the estate too. `why` says what kept it from being read.
+  // One session among the estate's rows, else in the sessions cache. `why` says what
+  // kept it from being read.
   async findSession(match){
-    const estate = dataOf('estate'), row = estate?.allSessionRows?.find(match);
-    if (row || estate?.allSessionRows?.length) return { row };
+    const row = dataOf('estate')?.allSessionRows?.find(match);
+    if (row) return { row };
     if (!this.hasToken()) return { why: 'The sessions cache needs a GitHub token to read' };
     try {
-      const file = await window.GH.job('Look up a session', 'tap', () => this.registry().get(this.cachePath('sessions')));
-      const cache = JSON.parse(file.text);
-      estate?.landCache?.('sessions', cache, file.sha);
-      return { row: (cache.rows || []).find(match) };
+      const { doc } = await window.GH.job('Look up a session', 'tap', () => window.StateFiles.read(this.registry(), this.cachePath('sessions')));
+      return { row: (doc?.rows || []).find(match) };
     } catch (e) {
       window.__note?.(e, { where: 'app/index.html', why: 'A session was not looked up' });
       return { why: 'The sessions cache could not be read: ' + window.GH.why(e) };
@@ -7420,20 +7437,18 @@ function app(){ searchViewRedirect(); return {
     this.goProgram(name, '', plot);
     if (!this.wideViewport) this.sidebarOpen = false;
   },
-  // The sidebar shares the program declarations with the Program view.
-  get sidebarPrograms(){
-    if (!window.Programs) return [];
-    const s = Alpine.store('browser'), home = window.Programs.HOME;
-    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
-    return window.Programs.rows(config ? [{ repo: home, ref: '', config }] : []);
-  },
-  // The standing sessions no program owns (web-tools-private's `standing`),
-  // read the same way, for the Sessions list's Other standing sessions group.
-  get sidebarStanding(){
-    if (!window.Programs?.standing) return [];
-    const s = Alpine.store('browser'), home = window.Programs.HOME;
-    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
-    return window.Programs.standing(config ? [{ repo: home, ref: '', config }] : []);
+  // The sidebar shares the program declarations with the Program view. The
+  // standing sessions no program owns (web-tools-private's `standing`) are read
+  // the same way, for the Sessions list's Other standing sessions group. Each is
+  // worked out once for a config, since a redraw of that list asks many times.
+  get sidebarPrograms(){ return this.declaredIn('rows'); },
+  get sidebarStanding(){ return this.declaredIn('standing'); },
+  declaredIn(kind){
+    const P = window.Programs, s = Alpine.store('browser');
+    const config = P && (this.estateConfigs?.[P.HOME] || (s.repo === P.HOME ? s.config : null));
+    if (!config || !P[kind]) return [];
+    const held = DECLARED.get(config) || DECLARED.set(config, {}).get(config);
+    return held[kind] ||= P[kind]([{ repo: P.HOME, ref: '', config }]);
   },
   // A program's own icon, an SVG drawn in its own colour like a project's.
   programIconSrc(p){ return window.Programs?.iconSrc(p) || ''; },
