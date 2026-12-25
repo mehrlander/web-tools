@@ -8,7 +8,7 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, mount, readerSees, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, readerSees, tick, until } from './bootstrap.mjs';
 import { fakeGH, blobSha } from './fake-gh.mjs';
 import { later } from './lists-github.mjs';
 
@@ -120,7 +120,7 @@ test('a folder or a search that answers after the next one was asked is not draw
   await until(() => gh.requests.some((r) => r.repo === 'me/a'), 'the first folder');
   await d.floorSearchOpen({ repo: 'me/b' });
   await until(() => hits().join() === 'of-b.md', 'the second folder');
-  folder.go(); await first;
+  folder.go(); await first; await tick(3);
   assert.deepEqual([hits(), d.floorSearchSpec.repo], [['of-b.md'], 'me/b']);
 
   gh.answers['contents/lists'] = 404;
@@ -129,7 +129,8 @@ test('a folder or a search that answers after the next one was asked is not draw
   const search = d.floorSearchOpen({ q: 'floor', group: 'lists' });
   await until(() => gh.reads.some((r) => r.endsWith('lists/snag.json')), 'the lists');
   await d.floorSearchOpen({ repo: 'me/b', group: 'files' });
-  go(); await search;
+  await until(() => hits().join() === 'of-b.md', 'the folder');
+  go(); await search; await tick(3);
   assert.deepEqual([hits(), d.floorSearchSpec.group], [['of-b.md'], 'files']);
 });
 
@@ -142,7 +143,9 @@ test('a staged file read after another was opened does not take its place', asyn
   d.showStaged([REF]);
   await until(() => gh.reads.length, 'the read');
   d.stageToggle(d.floorStaged.find((r) => r.key === 'local:1'));
+  await says('[data-fab-staged-text]', /^my note$/);
   go();
   await until(() => d.stageTexts['me/a:a.md'], 'the late text');
+  await tick(3);
   assert.equal(readerSees(host.querySelector('[data-fab-staged-text]')), 'my note');
 });
