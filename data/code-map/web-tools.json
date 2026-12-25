@@ -7867,8 +7867,8 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 65,
-   "bytes": 3708,
+   "lines": 66,
+   "bytes": 3791,
    "tests": 1,
    "invocation": "imported"
   },
@@ -7975,8 +7975,8 @@
    "path": "node/render/walkthrough-run.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 535,
-   "bytes": 29378,
+   "lines": 537,
+   "bytes": 29540,
    "tests": 1,
    "invocation": "imported"
   },

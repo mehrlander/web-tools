@@ -21,7 +21,9 @@
 // request that is not a GET is aborted, whatever its host. That includes
 // GraphQL, so a page that prefers it is seen on its REST path. The per-file
 // `token` GitHub puts in a private file's download_url is taken out. Reads are
-// answered only while the site's own page is open.
+// answered only while the site's own page is open. No budget guard runs, since
+// a refused read would fail a good stop; the last line says what was spent,
+// about 500 reads for a walkthrough that opens the app.
 //
 // /user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses
 // /user/repos, and an error on either sends the app to its This browser view,
