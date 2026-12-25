@@ -13,6 +13,7 @@ const window = { GH: { FRESH: { cache: 'no-store' } } };
 globalThis.window = window;
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))();
+new Function(readFileSync(path.join(repoRoot, 'lib/kits/kept-files.js'), 'utf8'))();
 const R = window.InquiryRecords, U = window.UserCalls;
 
 const fakeGh = (repo, files, { oldDir = false } = {}) => {
@@ -21,7 +22,7 @@ const fakeGh = (repo, files, { oldDir = false } = {}) => {
     repo, calls,
     async req(p) {
       calls.tree++;
-      if (oldDir && p === 'git/trees/main:inquiries') throw new Error('404 Not Found');
+      if (oldDir && p === 'git/trees/main:inquiries') throw Object.assign(new Error('404 Not Found'), { status: 404 });
       return { tree: Object.entries(files).map(([name, sha]) => ({ path: name, type: 'blob', sha })).concat([{ path: 'sub', type: 'tree', sha: 't' }]) };
     },
     async _blobBytes(sha) { calls.blob++; return new TextEncoder().encode('text of ' + sha); },

@@ -18,7 +18,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const win = { GH: { FRESH: { cache: 'no-store' } } };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/lists.js'), 'utf8'))(win);
+for (const kit of ['last-write', 'lists']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
 const L = win.Lists;
 
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
