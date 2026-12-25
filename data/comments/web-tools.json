@@ -36270,13 +36270,6 @@
 "subview reads for the README's own rows."
 ],[],[]],
 
-["comment",[
-"The search a body code owes, from codes.csv's `search` cell (inquiry",
-"view-search-9l12tr, question 1): a list-like body owes a filter when it",
-"can run longer than one screen, a document owes find in page, and the",
-"rest owe none. Read on the Patterns tab's meta line."
-],[],[]],
-
 ["comment","A body sketch in its frame, a phone sketch in a phone.",[],[]],
 
 ["comment",[
@@ -36310,12 +36303,14 @@
 
 ["comment",[
 "── UI / Patterns: the arrangements a unit's main region takes ──",
-"One item per body code of data/ui-units/codes.csv, most used",
+"One row per body code of data/ui-units/codes.csv, most used",
 "first: its sketch (BODY_SKETCH), its name and definition (gloss),",
-"a line counting its units, how many the markup check loaded that",
-"declare it, the kit that draws it and whether it names parts,",
-"and its units, which open as a deck of their cards at the one",
-"tapped. Reads what loadPatterns() reads (patLedger)."
+"and a square per page coded with it, all on one scale, so the",
+"row's length is its count. A code whose parts can be declared in",
+"markup colors the squares the markup check loaded, by whether",
+"they declare it. A square opens the deck of the pattern's page",
+"cards at its page, and the rest of the row at the first. Reads",
+"what loadPatterns() reads (patLedger)."
 ],[],[]],
 
 ["comment","Declared a List with named parts: each pattern an item.",[],[]],
@@ -36423,9 +36418,15 @@
 
 ["comment",[
 "── UI / Patterns ─────────────────────────────────────────────────────",
-"One row per body code, most used first: the units coded with it (in",
-"the Gallery's order), how many of those the markup check loaded and",
-"how many declare it, the kit that draws it, and whether it names parts."
+"One row per body code, most used first, with the units coded with it.",
+"Where the code's parts can be declared, the units the markup check",
+"loaded come first, those that declare it ahead of those that do not;",
+"the rest keep the Gallery's order."
+],[],[]],
+
+["comment",[
+"What the markup check found of a unit on its pattern's row: 0 declares",
+"the pattern, 1 loaded and does not, 2 nothing to say."
 ],[],[]],
 
 ["comment","A pattern's wireframe, the one the unit cards draw (bodySketch).",[],[]],
@@ -134623,6 +134624,11 @@
 
 ["comment","── The rows of a long list ─────────────────────────────────────────────────",[],[]],
 
+["comment",[
+"Every way a row could format a date, in the window's code and in a binding's,",
+"which Alpine runs in Node's realm."
+],[],[]],
+
 ["comment","Read again, the panel keeps as many; with no more than it shows, it offers none.",[],[]],
 
 ["comment","The row an address names is drawn, however far down it is.",[],[]]
@@ -134662,6 +134668,8 @@
 "binds to it and supplies what only it knows (its branch list, its viewing",
 "ref). It loads first here the way the page's gh.load chain arranges it."
 ],[],[]],
+
+["comment","Each case leaves the launcher and what it stood in for as it found them.",[],[]],
 
 ["comment","The branch list is what disambiguates a slashed ref from a path.",[],[]],
 
@@ -135842,7 +135850,7 @@
 "Each mount is a visit over what the last one kept."
 ],[],[]],
 
-["comment","The read over, and what x-show puts off by a timer drawn.",[],[]]
+["comment","The read over, and the frame x-show hides the age on.",[],[]]
 ]],
 ["node/test/fab-questions-page.test.mjs",[
 ["header",[
@@ -138062,6 +138070,8 @@
 
 ["comment","A second matter over the first replaces it: one Back is enough.",[],[]],
 
+["comment","The whole store, still being read when the matter is drawn from its own file.",[],[]],
+
 ["comment","An unknown id says so, with the docket still behind it.",[],[]]
 ]],
 ["node/test/floor-new-destinations.test.mjs",[
@@ -138125,7 +138135,9 @@
 "The Page tab's reads (kits/fab-page.js) when the page changes under them, when",
 "one fails and when a branch moves. Which branches it lists is",
 "fab-floor-branches.test.mjs's."
-],[],[]]
+],[],[]],
+
+["comment","What the page says in one of its parts, once it is open there.",[],[]]
 ]],
 ["node/test/floor-parts.test.mjs",[
 ["header",[
@@ -138137,8 +138149,9 @@
 ],[],[]],
 
 ["comment",[
-"The tab reads through kits/matter-docket.js: the placement CSV (none",
-"here, so the matter is unplaced) and then the held releases."
+"A store of matters and holds, for the tab to read through",
+"kits/matter-docket.js, whose placement CSV is empty here. Returns what takes",
+"it away."
 ],[],[]],
 
 ["comment",[
@@ -138152,6 +138165,8 @@
 "plain-text reference to the matter's held edits on the clipboard, and the",
 "tap neither shows the matter nor opens a tip."
 ],[],[]],
+
+["comment","The row is drawn before its held edits are read.",[],[]],
 
 ["comment",[
 "A group (matters whose edits sit in one hold) says what they share,",
@@ -138195,6 +138210,28 @@
 "A reload a New row caused (kits/fab-links.js _floorCarry) names the row it left",
 "from: handed to the launcher once, then taken out of the address."
 ],[],[]]
+]],
+["node/test/floor-tab-reads.test.mjs",[
+["header",[
+"The floor panel's tabs over a GitHub that fails or is slow: a read that",
+"fails is said on the page and not shown as an empty list, and an answer that",
+"comes after the reader has moved on leaves what is shown as it is. The page",
+"of a file and New have the same in floor-page-reads.test.mjs and",
+"floor-new-reads.test.mjs, the Prompts, Questions and Stage pages' failures",
+"are in their own files, and an unread list in a search in",
+"fab-search-page.test.mjs."
+],[],[]],
+
+["comment","The folder of lists, as a later read of one asks for it.",[],[]],
+
+["comment",[
+"The frame after a change: Alpine shows and hides a frame late, and jsdom would",
+"run a hide and a show due in one frame out of order."
+],[],[]],
+
+["comment","A file that answers when told to.",[],[]],
+
+["comment","so the list is read as on a first visit",[],[]]
 ]],
 ["node/test/format-id.test.mjs",[
 ["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
@@ -140290,6 +140327,8 @@
 ],[],[]],
 
 ["comment","A page inside the renderer's frame, as this window sees it.",[],[]],
+
+["comment","The trail's report has no page-report kit here to file it, and says so.",[],[]],
 
 ["comment","Its own notes only: the crash report of the trail taken above is filed late, and can land here.",[],[]],
 

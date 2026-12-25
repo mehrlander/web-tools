@@ -13211,6 +13211,9 @@
   .outline-\[var\(--color-primary\)\] {
     outline-color: var(--color-primary);
   }
+  .outline-primary {
+    outline-color: var(--color-primary);
+  }
   .outline-warning {
     outline-color: var(--color-warning);
   }
@@ -14930,6 +14933,13 @@
       .hover\:ring-\[var\(--program\)\]\/30:hover {
         --tw-ring-color: color-mix(in oklab, var(--program) 30%, transparent);
       }
+    }
+    .hover\:outline-2:hover {
+      outline-style: var(--tw-outline-style);
+      outline-width: 2px;
+    }
+    .hover\:outline-offset-1:hover {
+      outline-offset: 1px;
     }
     .hover\:brightness-90:hover {
       --tw-brightness: brightness(90%);
@@ -16890,6 +16900,9 @@
     .\@max-4xl\:bottom-0 {
       bottom: 0px;
     }
+    .\@max-4xl\:col-span-2 {
+      grid-column: span 2 / span 2;
+    }
     .\@max-4xl\:hidden {
       display: none;
     }
@@ -17855,6 +17868,9 @@
     }
     .\@4xl\:grid-cols-\[auto_minmax\(0\,1fr\)\] {
       grid-template-columns: auto minmax(0,1fr);
+    }
+    .\@4xl\:grid-cols-\[auto_minmax\(0\,24rem\)_minmax\(0\,1fr\)\] {
+      grid-template-columns: auto minmax(0,24rem) minmax(0,1fr);
     }
     .\@4xl\:grid-cols-\[minmax\(0\,1\.45fr\)_minmax\(18rem\,1fr\)\] {
       grid-template-columns: minmax(0,1.45fr) minmax(18rem,1fr);
