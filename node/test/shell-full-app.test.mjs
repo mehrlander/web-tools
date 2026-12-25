@@ -168,8 +168,8 @@ test('the header, sidebar and both frames stand aside for a full app, and a proj
   const chrome = ['header', 'aside', 'main'].map(tag => doc.querySelector('body ' + tag).cloneNode(false).outerHTML);
   shell.init = () => {};
   Object.defineProperty(shell, 'project', { value: { landing: 'me/home:' + APP } });
-  window.__shell = shell;
-  const { el, data, done } = await mount(window, `<div x-data="window.__shell">${chrome.join('')}${frames.map(t => t.outerHTML).join('')}</div>`);
+  window.__app = shell;
+  const { el, data, done } = await mount(window, `<div x-data="window.__app">${chrome.join('')}${frames.map(t => t.outerHTML).join('')}</div>`);
   const seen = async (state) => {
     Object.assign(data, { view: '', projectTab: '', appView: null, ...state });
     await window.Alpine.nextTick();

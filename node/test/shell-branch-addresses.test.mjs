@@ -57,10 +57,10 @@ test('the sidebar entry shows the ref an app view names', async () => {
   shell.appViews = [{ ...view, ref: '', key: 'main' }];
   shell.appView = { ...view, ref: BRANCH, key: 'branch' };
   shell.init = () => {};
-  window.__shell = shell;
+  window.__app = shell;
   const list = [...new window.DOMParser().parseFromString(page, 'text/html').querySelectorAll('template')]
     .find((t) => t.getAttribute('x-for')?.endsWith('in sidebarAppViews'));
-  const { el, done } = await mount(window, `<div x-data="window.__shell">${list.outerHTML}</div>`);
+  const { el, done } = await mount(window, `<div x-data="window.__app">${list.outerHTML}</div>`);
   const rows = [...el.querySelectorAll('button')].map((b) => ({ tip: b.dataset.titleTip,
     text: [...b.querySelectorAll('span')].filter((x) => x.style.display !== 'none').map((x) => x.textContent).join(' ') }));
   done();
