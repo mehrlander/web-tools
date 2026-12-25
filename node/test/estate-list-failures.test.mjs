@@ -180,11 +180,17 @@ test('a due date is saved when its field is left, once, whatever was typed on th
 });
 
 test('lists that could not be read are not called empty, and rows already shown stay', async () => {
-  const { data, el, done } = await lists({ [TODO]: 500, [REG + ':lists/jot.json']: 500, [REG + ':lists/pin.json']: 500, [REG + ':lists/snag.json']: 500 });
-  for (const [tab, empty] of [['to-do', /Nothing on the list/], ['jot', /Nothing in the pile/], ['pin', /Nothing pinned/], ['snag', /No snags yet/]]) {
+  const { data, el, done } = await lists({});
+  for (const [tab, load, file, empty] of [['to-do', 'loadTodos', 'lists/to-do.json', 'Nothing on the list'], ['jot', 'loadJots', 'lists/jot.json', 'Nothing in the pile'],
+    ['pin', 'loadPins', 'lists/pin.json', 'Nothing pinned'], ['snag', 'loadSnags', 'lists/snag.json', 'No snags yet'],
+    ['ping', 'loadPings', 'errands/requests', 'No pings yet'], ['note', 'loadNotes', 'notes/notes.jsonl', 'No notes yet']]) {
     window.__app.listsTab = tab;
-    await until(() => /Load failed: .*500/.test(readerSees(el)), 'the failure on ' + tab);
-    assert.doesNotMatch(readerSees(el), empty);
+    await until(() => readerSees(el).includes(empty), tab + ' to be called empty, while it is');
+    const key = tab === 'ping' ? file : REG + ':' + file, was = gh.files[key];
+    gh.files[key] = 500;
+    await data[load](...(tab === 'ping' ? [] : [data.regGH()]));
+    await until(() => /Load failed: .*500/.test(readerSees(el)) && !readerSees(el).includes(empty), 'the failure on ' + tab + ', in place of ' + empty);
+    if (was === undefined) delete gh.files[key]; else gh.files[key] = was;
   }
   gh.files[TODO] = { items: [item('a', 'here')] };
   await data.loadTodos(data.regGH());

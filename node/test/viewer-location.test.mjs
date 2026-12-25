@@ -53,7 +53,7 @@ test('the line draws the repository mark and folder while metadata retains the b
 test('a root file keeps its repository identity when no mark resolves', async () => {
   const d = show('asks', 'README.md', { repo: 'mehrlander/home', ref: 'main' });
   await until(() => d.repoMarks['mehrlander/home'] === '' && mark().textContent.trim() === 'home', 'the repository-name fallback');
-  assert.notEqual(row().style.display, 'none');
+  await until(() => row().style.display !== 'none', 'the row shown');
   assert.equal(mark().getAttribute('aria-label'), 'mehrlander/home');
   assert.equal(d.locationLine, '');
   assert.equal(row().lastElementChild.textContent, '');
