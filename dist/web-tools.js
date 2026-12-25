@@ -47307,19 +47307,19 @@ function registerMapOverview() {\n\
  \n\
  \n\
     const STRUCTURE_DETAIL = `\n\
-            <template x-for=\"d in [structureDetail].filter(Boolean)\">\n\
+            <template x-if=\"structureDetail\">\n\
               <div class=\"flex flex-col gap-3 min-w-0\">\n\
-                <div x-show=\"d.crumbs.length\" class=\"flex flex-wrap items-center gap-1 text-sm text-base-content/60\">\n\
-                  <template x-for=\"(c, i) in d.crumbs\" :key=\"c.key\">\n\
+                <div x-show=\"structureDetail.crumbs.length\" class=\"flex flex-wrap items-center gap-1 text-sm text-base-content/60\">\n\
+                  <template x-for=\"(c, i) in structureDetail.crumbs\" :key=\"c.key\">\n\
                     <span class=\"flex items-center gap-1\"><i class=\"ph ph-caret-right text-xs\" :class=\"i ? '' : 'hidden'\"></i><button type=\"button\" class=\"cursor-pointer hover:text-primary\" @click=\"figPick('structure', c.key)\" x-text=\"c.title\"></button></span>\n\
                   </template>\n\
                 </div>\n\
                 <div class=\"flex items-center gap-2 flex-wrap\">\n\
-                  <code x-show=\"d.sub\" class=\"font-mono text-sm text-base-content/60 break-all\" x-text=\"d.sub\"></code>\n\
-                  <span x-show=\"d.kind\" class=\"badge badge-sm badge-ghost\" x-text=\"d.kind\"></span>\n\
-                  <button x-show=\"d.addr\" type=\"button\" class=\"btn btn-primary btn-sm ml-auto cursor-pointer\" @click=\"goAddr(d.addr)\" data-at=\"structure-open\"><i class=\"ph ph-arrow-square-out text-base\"></i>Open</button>\n\
+                  <code x-show=\"structureDetail.sub\" class=\"font-mono text-sm text-base-content/60 break-all\" x-text=\"structureDetail.sub\"></code>\n\
+                  <span x-show=\"structureDetail.kind\" class=\"badge badge-sm badge-ghost\" x-text=\"structureDetail.kind\"></span>\n\
+                  <button x-show=\"structureDetail.addr\" type=\"button\" class=\"btn btn-primary btn-sm ml-auto cursor-pointer\" @click=\"goAddr(structureDetail.addr)\" data-at=\"structure-open\"><i class=\"ph ph-arrow-square-out text-base\"></i>Open</button>\n\
                 </div>\n\
-                <template x-for=\"s in d.sections\" :key=\"s.name\">\n\
+                <template x-for=\"s in structureDetail.sections\" :key=\"s.name\">\n\
                   <div class=\"flex flex-col gap-1\" :data-structure-section=\"s.name\">\n\
                     <div class=\"flex items-center gap-1.5 text-sm font-semibold text-base-content/70\"><i class=\"ph\" :class=\"s.icon\"></i><span x-text=\"s.name\"></span>\n\
                       <span class=\"font-normal tabular-nums text-base-content/50\" x-text=\"s.items.length\"></span></div>\n\
@@ -47350,9 +47350,9 @@ function registerMapOverview() {\n\
 \n\
 \n\
 \n\
-                <div x-show=\"d.what\" class=\"flex flex-col gap-1\" data-structure-section=\"About\">\n\
+                <div x-show=\"structureDetail.what\" class=\"flex flex-col gap-1\" data-structure-section=\"About\">\n\
                   <div class=\"flex items-center gap-1.5 text-sm font-semibold text-base-content/70\"><i class=\"ph ph-info\"></i><span>About</span></div>\n\
-                  <p class=\"text-base break-words\" x-html=\"structureWhat(d.what)\"></p>\n\
+                  <p class=\"text-base break-words\" x-html=\"structureWhat(structureDetail.what)\"></p>\n\
                 </div>\n\
               </div>\n\
             </template>`;\n\
@@ -59154,15 +59154,15 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const set = (name, px) => { if (root.style.getPropertyValue(name) !== px + 'px') root.style.setProperty(name, px + 'px'); };\n\
         const measure = () => {\n\
           frame = 0;\n\
-          const nodes = [...root.querySelectorAll('[data-map-sticky]')], now = new Set(nodes);\n\
-          for (const el of observed) if (!now.has(el)) { resize.unobserve(el); observed.delete(el); }\n\
+          const nodes = [...root.querySelectorAll('[data-map-sticky]')];\n\
+          for (const el of observed) if (!nodes.includes(el)) { resize.unobserve(el); observed.delete(el); }\n\
           for (const el of nodes) if (!observed.has(el)) { resize.observe(el); observed.add(el); }\n\
-\n\
-          const nav = nodes.find(n => n.dataset.mapSticky === 'nav' && this.mapPinned(n) && n.getClientRects().length);\n\
-          const total = nav ? Math.ceil(nav.getBoundingClientRect().height) : 0;\n\
+          const nav = nodes.find(n => n.dataset.mapSticky === 'nav' && n.getClientRects().length);\n\
+          const total = this.mapPinned(nav) ? Math.ceil(nav.getBoundingClientRect().height) : 0;\n\
           set('--map-stack-h', total);\n\
+          const groups = nodes.filter(n => n.dataset.mapSticky === 'group' && n.getClientRects().length);\n\
+          const groupH = Math.max(0, ...groups.map(n => n.getBoundingClientRect().height));\n\
  \n\
-          const groupH = total && pane ? Math.max(0, ...nodes.filter(n => n.dataset.mapSticky === 'group').map(n => n.getBoundingClientRect().height)) : 0;\n\
           if (pane) pane.style.scrollPaddingTop = total ? Math.ceil(total + groupH + 8) + 'px' : '';\n\
         };\n\
         const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };\n\
