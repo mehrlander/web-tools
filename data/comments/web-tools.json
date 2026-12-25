@@ -10855,7 +10855,9 @@
 ["comment",[
 "The open file's entry in the app's Map, when the host can name one",
 "(opts.mapLink; pages/toss-render.html asks kits/link-route.js)."
-],[],[]]
+],[],[]],
+
+["comment","'' reads the repository's own default branch, whatever its name",[],[]]
 ]],
 ["lib/alpineComponents/default-bundle.js",[
 ["header",[
@@ -140291,6 +140293,8 @@
 "The classes the flow relies on for its geometry, and nothing else: no",
 "Tailwind on this page, so the column is laid out by these five rules alone."
 ],[],[]],
+
+["comment","The kit loads pdf.js through this file's loadAsset.",[],[]],
 
 ["comment",[
 "Mount the flow on the fixture at `start`, wait for the size pass to run its",

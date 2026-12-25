@@ -1019,13 +1019,13 @@
    "path": "lib/alpineComponents/data-view.js",
    "layer": "component",
    "family": "alpineComponents/data-view",
-   "lines": 166,
-   "bytes": 9216,
+   "lines": 168,
+   "bytes": 9321,
    "tests": 2,
    "bundle": {
     "lib": {
-     "raw": 9716,
-     "gz": 3627
+     "raw": 9758,
+     "gz": 3642
     }
    }
   },
