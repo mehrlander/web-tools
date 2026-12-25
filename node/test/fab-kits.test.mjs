@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { FAB_KITS, FLOOR_PARTS, FRAME, KIT_FILES, PART_FILES } from './fab-source.mjs';
+import { FAB_KITS, FLOOR_PARTS, FRAME, FabParts, KIT_FILES, PART_FILES } from './fab-source.mjs';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { facts, ownObject, partObject, property, walk } from './part-facts.mjs';
@@ -59,7 +59,7 @@ test('the table and the files name the same kits', () => {
 test('a seat in the markup has a kit that draws it, and each kit\'s seats have a place', () => {
   const all = [core, ...Object.values(kitFacts)].map(f => f.src).join('\n');
   const placed = new Set([...all.matchAll(/FAB_SEAT\('(\w+)'/g), ...all.matchAll(/data-fab-seat="(\w+)"/g)].map(m => m[1]));
-  const drawn = Object.values(FAB_KITS).flatMap(kit => { const w = { FabParts: { footBtn: () => '', seat: () => '' } }; new Function('window', read('lib/' + kit.path))(w); return Object.keys(w[kit.ns].seats?.() || {}); });
+  const drawn = Object.values(FAB_KITS).flatMap(kit => { const w = { FabParts }; new Function('window', read('lib/' + kit.path))(w); return Object.keys(w[kit.ns].seats?.() || {}); });
   assert.deepEqual(drawn.slice().sort(), [...new Set(drawn)].sort(), 'two kits draw one seat');
   assert.deepEqual([...placed].sort(), drawn.sort());
 });
@@ -69,7 +69,7 @@ test('a seat in the markup has a kit that draws it, and each kit\'s seats have a
 test('a seat closes what it opens and nothing else', () => {
   const doc = makeWindow().window.document;
   for (const [key, kit] of Object.entries(FAB_KITS)) {
-    const w = { FabParts: { footBtn: () => '', seat: () => '' } }; new Function('window', read('lib/' + kit.path))(w);
+    const w = { FabParts }; new Function('window', read('lib/' + kit.path))(w);
     for (const [name, html] of Object.entries(w[kit.ns].seats?.() || {})) {
       const t = doc.createElement('template'); t.innerHTML = `<div><div data-in>${html}</div><i></i></div>`;
       const [box, after] = t.content.firstElementChild.children;

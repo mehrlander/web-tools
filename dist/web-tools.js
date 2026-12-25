@@ -24102,19 +24102,6 @@ const FLOOR_PILL = ({ key: tab, label, extra = '', attrs = '', face = '' }) => `
                       :class=\"${FOOTER_PILL} + (bottom === '${tab}' ? 'bg-blue-50 text-blue-900' : 'bg-blue-50/10 text-blue-100 hover:bg-blue-50/20 hover:text-blue-50') + (floorDock === '${tab}' ? ' ring-1 ring-inset ring-blue-200' : '')\">\n\
                 ${face || `<span>${label}</span>`}${extra}\n\
               </button>`;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-const FLOOR_TOOL = (tab, icon, label, click, extra = '', attrs = '') => `\n\
-            <button type=\"button\" role=\"tab\" @click=\"${click}\" :aria-selected=\"bottom === '${tab}' ? 'true' : 'false'\" aria-label=\"${label}\" data-title-tip=\"${label}\" ${attrs}\n\
-                    class=\"relative shrink-0 h-4 pointer-coarse:h-5 px-1.5 rounded-full flex items-center gap-1 text-xs font-semibold leading-none cursor-pointer transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-[2px] pointer-coarse:before:-inset-y-3 before:content-['']\"\n\
-                    :class=\"bottom === '${tab}' ? 'bg-primary/15 text-primary' : 'text-base-content/60 hover:bg-base-content/10 hover:text-base-content'\">\n\
-              <i class=\"ph ${icon} text-sm\"></i>${extra}\n\
-            </button>`;\n\
  \n\
  \n\
 \n\
@@ -24239,104 +24226,6 @@ const FLOOR_VIEWS = [\n\
   { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
   { key: 'traffic',  label: 'Traffic',  again: 'the activity cache', attrs: 'data-fab-bottom-traffic' },\n\
 ];\n\
-\n\
-const floorRow = (key) => FLOOR_LISTS.find(l => l.key === key) || FLOOR_VIEWS.find(v => v.key === key) || {};\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -24381,7 +24270,10 @@ const FAB_KITS = {\n\
     doors: ['openData'] },\n\
   text: { path: 'kits/fab-text.js', ns: 'FabText',\n\
     doors: ['textScan'] },\n\
-  notes: { path: 'kits/fab-notes.js', ns: 'FabNotes', needs: ['inspect'],\n\
+  floor: { path: 'kits/fab-floor.js', ns: 'FabFloor',\n\
+    doors: ['_bottomChanged', '_floorDraw', '_floorWhenDrawn', 'floorAddress', 'floorKey'],\n\
+    rests: ['scrollConsole'] },\n\
+  notes: { path: 'kits/fab-notes.js', ns: 'FabNotes', needs: ['inspect', 'floor'],\n\
     doors: [\n\
       'loadNoteItems', 'noteSelection', 'openAnnotate', 'notesHeard', 'noteCopyAll',\n\
     ],\n\
@@ -24389,10 +24281,10 @@ const FAB_KITS = {\n\
       'noteViewportFit', 'noteProxyInput', 'noteSync', '_noteReselect', '_noteRepend', '_annSync',\n\
     ],\n\
     opens: { openNotes: 'floor', noteSelection: 'floor', openAnnotate: 'floor' } },\n\
-  probe: { path: 'kits/fab-probe.js', ns: 'FabProbe', needs: ['token'],\n\
+  probe: { path: 'kits/fab-probe.js', ns: 'FabProbe', needs: ['token', 'floor'],\n\
     doors: ['openProbe', 'probeOff'],\n\
     opens: { openProbe: 'floor' } },\n\
-  peek: { path: 'kits/fab-peek.js', ns: 'FabPeek', needs: ['take'],\n\
+  peek: { path: 'kits/fab-peek.js', ns: 'FabPeek', needs: ['take', 'floor'],\n\
     doors: ['openPeek'],\n\
     opens: { openPeek: 'floor' } },\n\
   ring: { path: 'kits/fab-ring.js', ns: 'FabRing',\n\
@@ -24431,7 +24323,7 @@ const FAB_KITS = {\n\
     ],\n\
     rests: ['_floorAtApply'],\n\
     opens: { pushTipToggle: 'over' } },\n\
-  search: { path: 'kits/fab-search.js', ns: 'FabSearch', needs: ['links'],\n\
+  search: { path: 'kits/fab-search.js', ns: 'FabSearch', needs: ['links', 'floor'],\n\
     doors: ['floorSearchOpen', 'floorSearchShown', 'floorFilesOpen'],\n\
     opens: { floorSearchOpen: 'floor', floorFilesOpen: 'floor' } },\n\
   links: { path: 'kits/fab-links.js', ns: 'FabLinks' },\n\
@@ -24444,15 +24336,6 @@ const FLOOR_KIT = { branches: 'page', new: 'new', search: 'search', stage: 'stag
 \n\
 \n\
 const FAB_SEAT = (name, when = '') => `<template data-fab-seat=\"${name}\" x-effect=\"${when}_seat($el, '${name}')\"></template>`;\n\
- \n\
- \n\
-const FLOOR_TURN = (tab) => `floorDrawn.${tab} &amp;&amp; `;\n\
-\n\
-const FLOOR_KIT_WAIT = (tab) => `\n\
-                <div x-show=\"!kitIn.${FLOOR_KIT[tab]} &amp;&amp; (bottom === '${tab}' &amp;&amp; floorDrawn.${tab} || kitError.${FLOOR_KIT[tab]})\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-floor-part-loading>\n\
-                  <span x-show=\"!kitError.${FLOOR_KIT[tab]}\" class=\"loading loading-spinner loading-xs\"></span>\n\
-                  <span x-text=\"kitError.${FLOOR_KIT[tab]} || 'Loading…'\"></span>\n\
-                </div>`;\n\
 \n\
 const kitsOf = (key, out = []) => {\n\
   if (!out.includes(key)) { out.push(key); for (const k of FAB_KITS[key].needs || []) kitsOf(k, out); }\n\
@@ -24477,15 +24360,7 @@ const kitsLay = (own, keys, live) => {\n\
 \n\
  \n\
 const whenPainted = (fn) => { if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(fn)); else fn(); };\n\
-let WHEN = null, HOUR = null;\n\
- \n\
-\n\
-const renew = (was, now) => {\n\
-  if (!was || !now || typeof was !== 'object' || typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now) || window.Alpine.raw(was) === now) return now;\n\
-  if (Array.isArray(now) && was.length > now.length) was.length = now.length;\n\
-  for (const k of Object.keys(now)) { const v = renew(was[k], now[k]); if (window.Alpine.raw(v) !== window.Alpine.raw(was[k])) was[k] = v; }\n\
-  return was;\n\
-};\n\
+let HOUR = null;\n\
  \n\
 \n\
 let wide = window.innerWidth;\n\
@@ -24520,41 +24395,12 @@ const kitStubs = () => Object.fromEntries(Object.entries(FAB_KITS).flatMap(([key
 \n\
 const FLOOR_PARTS = {\n\
   finds: { file: 'alpineComponents/floor-finds.js', data: 'floorFindsTab', needs: 'finds', load: 'loadFloorFinds' },\n\
-  threads: { file: 'alpineComponents/floor-threads.js', data: 'floorThreadsTab', needs: 'links', load: 'loadFloorThreads' },\n\
+  threads: { file: 'alpineComponents/floor-threads.js', data: 'floorThreadsTab', needs: 'finds', load: 'loadFloorThreads' },\n\
   matters: { file: 'alpineComponents/floor-matters.js', data: 'floorMattersTab', needs: 'finds', load: 'loadMatters' },\n\
   questions: { file: 'alpineComponents/floor-questions.js', data: 'floorQuestionsTab', needs: 'finds', load: 'loadFloorQuestions' },\n\
   prompts: { file: 'alpineComponents/floor-prompts.js', data: 'floorPromptsTab', needs: 'finds', load: 'loadFloorPrompts' },\n\
   standing: { file: 'alpineComponents/floor-standing.js', data: 'floorStandingTab', needs: 'new', load: 'loadStanding' },\n\
 };\n\
-\n\
- \n\
-const FLOOR_PART_BODY = (key) => `\n\
-                <div x-show=\"!floorPartReady.${key} &amp;&amp; (floorShown === '${key}' || floorPartError.${key})\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-floor-part-loading>\n\
-                  <span x-show=\"!floorPartError.${key}\" class=\"loading loading-spinner loading-xs\"></span>\n\
-                  <span x-text=\"floorPartError.${key} || 'Loading…'\"></span>\n\
-                </div>\n\
-                <template x-if=\"floorPartReady.${key}\"><div class=\"contents\" x-data=\"${FLOOR_PARTS[key].data}\" data-fab-floor-part=\"${key}\"\n\
-                  x-init=\"floorDocked === '${key}' &amp;&amp; ${FLOOR_PARTS[key].load}(); $watch('floorDocked', v => v === '${key}' &amp;&amp; ${FLOOR_PARTS[key].load}())\"><div class=\"contents\" x-html=\"template\"></div></div></template>`;\n\
-const FLOOR_PART_PAGE = (key, cls, attrs = '', tail = '') => `\n\
-              <div :aria-hidden=\"bottom === '${key}' ? 'false' : 'true'\" data-fab-floor-page=\"${key}\" data-slide\n\
-                   class=\"${cls}\" ${attrs}>${FLOOR_PART_BODY(key)}${tail}\n\
-              </div>`;\n\
- \n\
- \n\
-const FLOOR_LISTS_PAGE = (tails = {}) => `\n\
-              <div :aria-hidden=\"bottom === 'prompts' ? 'false' : 'true'\" data-fab-floor-page=\"prompts\" data-slide\n\
-                   class=\"w-full shrink-0 h-full snap-start snap-always overflow-hidden flex flex-col\">\n\
-                <div class=\"flex flex-none flex-wrap items-center gap-x-2 px-2 pt-1.5 pb-1\">\n\
-                  <div class=\"flex flex-none items-center gap-1\" role=\"tablist\" aria-label=\"Prompts, finds or questions\" data-at=\"floor-lists\">${FLOOR_LISTS.map(l => `\n\
-                  <button type=\"button\" role=\"tab\" class=\"btn btn-xs h-7 min-h-7 gap-1 px-2\" :class=\"floorList === '${l.key}' ? 'btn-neutral' : 'btn-ghost'\"\n\
-                          :aria-selected=\"floorList === '${l.key}'\" @click=\"openFloor('${l.key}')\" data-fab-floor-list-pick=\"${l.key}\"><i class=\"ph ${l.icon} text-sm\"></i>${l.label}</button>`).join('')}\n\
-                  </div>\n\
-                  <span x-show=\"floorNote\" x-text=\"floorNote\" class=\"ml-auto min-w-0 px-1 text-xs text-base-content/50\" data-fab-floor-note></span>\n\
-                </div>${FLOOR_LISTS.map(l => `\n\
-                <div x-show=\"floorList === '${l.key}'\" role=\"tabpanel\" aria-label=\"${l.label}\" data-fab-${l.key} data-fab-floor-list=\"${l.key}\"\n\
-                     class=\"@container min-h-0 grow overflow-y-auto overscroll-y-contain px-2 pb-2\">${FLOOR_PART_BODY(l.key)}${tails[l.key] || ''}\n\
-                </div>`).join('')}\n\
-              </div>`;\n\
 const FLOOR_TOOLS = [\n\
   { key: 'console', label: 'Console', icon: 'ph-terminal-window', click: \"openFloor('console')\", extra: FLOOR_EXTRA.console, attrs: 'data-fab-bottom-console' },\n\
   { key: 'probe',   label: 'Probe',   icon: 'ph-pulse',           click: 'openProbe()',          extra: '',                  attrs: 'data-fab-bottom-probe' },\n\
@@ -24593,6 +24439,7 @@ window.FabParts = {\n\
   homes: FLOOR_HOMES, homeOf: floorHomeOf, pageIdent: floorPageIdent,\n\
   floorTools: FLOOR_TOOLS.map(({ key, label, icon }) => ({ key, label, icon })),\n\
   kits: Object.values(FAB_KITS).map(k => k.path), seat: FAB_SEAT, footBtn: () => FOOT_BTN,\n\
+  floor: { parts: FLOOR_PARTS, kits: FLOOR_KIT, views: FLOOR_VIEWS, lists: FLOOR_LISTS, tools: FLOOR_TOOLS }, whenPainted, whenIdle,\n\
 };\n\
 const FLOOR_BTN = \"relative shrink-0 size-5 pointer-coarse:size-6 grid place-items-center rounded-full cursor-pointer text-blue-100 hover:bg-blue-50/15 hover:text-blue-50 disabled:opacity-40 disabled:cursor-default before:absolute before:-inset-px pointer-coarse:before:-inset-2.5 before:content-['']\";\n\
 \n\
@@ -24609,8 +24456,7 @@ const registerFab = function() {\n\
  \n\
 \n\
  \n\
- \n\
-    const joined = new Set(), told = new Set(), asks = new Map(), turns = {}, parts = new Set();\n\
+    const joined = new Set(), told = new Set(), asks = new Map(), turns = {};\n\
     let missed = null, gone = false, noteT = 0;\n\
 \n\
     const off = new AbortController();\n\
@@ -24972,7 +24818,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <div x-init=\"floorDragAt($el)\" data-fab-bottom-head @pointerenter=\"floorPrebuild()\" @focusin=\"floorPrebuild()\" @pointerdown=\"floorPress($event)\"\n\
+          <div data-fab-bottom-head @pointerenter=\"floorPrebuild()\" @focusin=\"floorPrebuild()\" @pointerdown=\"floorPress($event)\" @click=\"floorTap($event)\"\n\
                class=\"relative z-10 shrink-0 flex items-stretch gap-1 pl-2 bg-blue-900 text-blue-50 select-none touch-pan-x cursor-ns-resize\"\n\
                :class=\"(!bottom &amp;&amp; footerOn ? 'h-6.5 pointer-coarse:h-7.5 text-sm ' : 'h-5.5 pointer-coarse:h-6.5 text-xs ') + (!bottom &amp;&amp; tuckNow ? 'pr-7' : 'pr-0.5')\">\n\
             <div role=\"separator\" tabindex=\"0\" aria-orientation=\"horizontal\" aria-label=\"Height of the floor panel\"\n\
@@ -24996,45 +24842,8 @@ const registerFab = function() {\n\
             </template>\n\
             <span class=\"shrink-0 flex items-center gap-1.5 font-mono tabular-nums whitespace-nowrap text-blue-200\" data-fab-panel-clock>\n\
               <span x-text=\"clockTime\" class=\"min-w-[8ch]\" data-title-tip=\"Local time\" data-fab-floor-time></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button type=\"button\" class=\"relative flex rounded-full cursor-pointer hover:bg-blue-50/15 disabled:cursor-default before:absolute before:-inset-1 pointer-coarse:before:-inset-2.5 before:content-['']\"\n\
-                      :class=\"FLOOR_SUBJECTS.includes(bottom) ? '' : 'invisible'\" data-fab-recent-ring data-fab-floor-refresh\n\
-                      @click=\"floorRefresh()\" :disabled=\"floorBusy\" :aria-label=\"floorRefreshTip\" :data-title-tip=\"floorRefreshTip\">\n\
-                <span class=\"relative flex\">\n\
-                  <span role=\"progressbar\" aria-label=\"Time to the next read\" :aria-valuenow=\"recentDue\"\n\
-                        class=\"radial-progress text-blue-200 bg-blue-50/15\" :class=\"floorBusy ? 'animate-pulse' : ''\"\n\
-                        :style=\"{ '--value': recentDue, '--size': '0.875rem', '--thickness': '2px' }\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span aria-hidden=\"true\" data-fab-recent-seconds\n\
-                        class=\"absolute inset-0 transition-transform duration-300 ease-out motion-reduce:transition-none\"\n\
-                        :style=\"'transform:rotate(' + clockSpin + 'deg)'\">\n\
-                    <span class=\"absolute left-1/2 -top-px -ml-[2px] size-1 rounded-full bg-blue-50 shadow-[0_0_3px_var(--color-blue-50,#eff6ff)]\"></span>\n\
-                  </span>\n\
-                </span>\n\
-              </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button type=\"button\" x-show=\"recentLatest\" class=\"max-sm:hidden relative flex items-center gap-0.5 rounded px-0.5 cursor-pointer hover:bg-blue-50/15 hover:text-blue-50 before:absolute before:-inset-y-1 before:inset-x-0 pointer-coarse:before:-inset-y-2.5 before:content-['']\"\n\
-                      :class=\"pushTip ? 'bg-blue-50/15 text-blue-50' : ''\"\n\
-                      @click=\"pushTipToggle($el)\" data-fab-push-age :aria-expanded=\"pushTip ? 'true' : 'false'\"\n\
-                      :aria-label=\"recentLatest ? 'The newest push, ' + clockAgo(recentLatest.updatedAt) + ': ' + recentLatest.title : ''\"\n\
-                      :data-title-tip=\"recentLatest &amp;&amp; !pushTip ? 'Newest push, ' + clockAgo(recentLatest.updatedAt) + ': ' + recentLatest.title + '. Tap for details.' : null\">\n\
-                <i class=\"ph ph-git-pull-request text-sm\"></i><span x-text=\"recentLatest ? clockAge(recentLatest.updatedAt) : ''\"></span>\n\
-              </button>\n\
+              <span class=\"flex min-w-3.5\">${FAB_SEAT('floorRing')}</span>\n\
+              ${FAB_SEAT('pushAge')}\n\
             </span>\n\
 \n\
 \n\
@@ -25066,158 +24875,11 @@ const registerFab = function() {\n\
               </button>\n\
             </div>\n\
           </div>\n\
-          <template x-if=\"bottomBuilt\">\n\
-            <div x-show=\"bottom !== 'notes'\" class=\"flex-1 min-h-0 flex flex-col\" :class=\"floorDock &amp;&amp; FLOOR_SUBJECTS.includes(bottom) ? 'sm:flex-row' : ''\">\n\
-              <div x-show=\"bottom === 'console'\" class=\"flex-1 min-h-0 flex flex-col\">\n\
-                  <div x-show=\"consolePanelReady\" class=\"flex-1 min-h-0 flex flex-col\">\n\
-                    <div x-ref=\"consoleHost\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-                  </div>\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-if=\"!consolePanelReady && consoleOpen\">\n\
-                  <div id=\"__fab-console-panel\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-contain p-1 flex flex-col gap-0.5\">\n\
-                    <div x-show=\"consoleLogs.length === 0\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">No console output captured.</div>\n\
-                    <template x-for=\"(entry, idx) in consoleLogs\" :key=\"idx\">\n\
-                      <div class=\"flex gap-1.5 items-baseline px-1.5 py-0.5 rounded border-l-2 font-mono text-[13px] text-base-content\"\n\
-                           :class=\"entry.level === 'error' ? 'border-error bg-error/10' :\n\
-                                   entry.level === 'warn'  ? 'border-warning bg-warning/10' :\n\
-                                                             'border-base-300 bg-base-100'\">\n\
-                        <span class=\"text-base-content/30 shrink-0 text-[12px]\" x-text=\"fmtTime(entry.time)\"></span>\n\
-                        <span class=\"shrink-0 w-8 text-[12px] uppercase font-bold\"\n\
-                              :class=\"entry.level === 'error' ? 'text-error' : entry.level === 'warn' ? 'text-warning' : 'text-base-content/40'\"\n\
-                              x-text=\"entry.level\"></span>\n\
-                        <span class=\"break-all whitespace-pre-wrap\" x-text=\"entry.msg\"></span>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
-                  </template>\n\
-              </div>\n\
-              <div x-show=\"bottom === 'peek'\" x-ref=\"peekHost\" data-fab-peek-host class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-              ${FAB_SEAT('probeNote')}\n\
-              <div x-show=\"bottom === 'probe'\" x-ref=\"probeHost\" data-fab-probe-host class=\"flex-1 min-h-0 flex flex-col overflow-hidden\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"FLOOR_SUBJECTS.includes(bottom)\" x-ref=\"floorTrack\" data-fab-floor-track data-no-swipe\n\
-                   @scroll.passive=\"floorTrackScroll()\"\n\
-                   class=\"flex-1 basis-0 min-h-0 min-w-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
-              <div :aria-hidden=\"bottom === 'branches' ? 'false' : 'true'\" data-fab-floor-page=\"branches\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-floor-branches>${FLOOR_KIT_WAIT('branches')}\n\
-                ${FAB_SEAT('page', FLOOR_TURN('branches'))}\n\
-              </div>\n\
-              <div :aria-hidden=\"bottom === 'new' ? 'false' : 'true'\" data-fab-floor-page=\"new\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-pages>${FLOOR_KIT_WAIT('new')}\n\
-                ${FAB_SEAT('new', FLOOR_TURN('new'))}\n\
-              </div>\n\
-              <div :aria-hidden=\"bottom === 'search' ? 'false' : 'true'\" data-fab-floor-page=\"search\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always flex flex-col min-h-0 overflow-hidden\" data-fab-search>${FLOOR_KIT_WAIT('search')}\n\
-                ${FAB_SEAT('search', FLOOR_TURN('search'))}\n\
-              </div>\n\
-\n\
-              ${FLOOR_PART_PAGE('threads', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-threads')}\n\
-\n\
-\n\
-\n\
-              ${FLOOR_PART_PAGE('matters', '@container w-full shrink-0 h-full snap-start snap-always overflow-hidden flex flex-col gap-1 p-2', 'data-fab-matters')}\n\
-\n\
-              ${FLOOR_PART_PAGE('standing', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-standing')}\n\
-\n\
-\n\
-              ${FLOOR_LISTS_PAGE({ finds: '\\n                ' + FAB_SEAT('findTip') })}\n\
-              <div :aria-hidden=\"bottom === 'stage' ? 'false' : 'true'\" data-fab-floor-page=\"stage\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2 pb-20\" data-fab-stage>${FLOOR_KIT_WAIT('stage')}\n\
-                ${FAB_SEAT('stage', FLOOR_TURN('stage'))}\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div :aria-hidden=\"bottom === 'traffic' ? 'false' : 'true'\" data-fab-floor-page=\"traffic\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-floor-traffic>\n\
-                <div x-show=\"(bottom === 'traffic' || floorDocked === 'traffic') &amp;&amp; floorDrawn.traffic &amp;&amp; !floorTrafficReady\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" data-fab-floor-traffic-loading>\n\
-                  <span x-show=\"!floorTrafficError\" class=\"loading loading-spinner loading-xs\"></span>\n\
-                  <span x-text=\"floorTrafficError || 'Loading…'\"></span>\n\
-                </div>\n\
-                <template x-if=\"(bottom === 'traffic' || floorDocked === 'traffic') &amp;&amp; floorTrafficReady\">\n\
-                  <div class=\"h-full px-1\" x-data=\"trafficView({ embedded: true, source: () => _floorTrafficSource() })\" data-fab-floor-traffic-view></div>\n\
-                </template>\n\
-              </div>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"floorDock &amp;&amp; FLOOR_SUBJECTS.includes(bottom)\" data-fab-floor-dock\n\
-                   class=\"flex-1 basis-0 min-h-0 min-w-0 flex flex-col border-base-300 max-sm:border-t sm:border-l\">\n\
-                <div class=\"shrink-0 flex items-center gap-1 h-5 pointer-coarse:h-6 pl-2 pr-0.5 bg-base-200 text-xs font-semibold text-base-content/70\">\n\
-                  <i class=\"ph ph-push-pin text-sm\"></i><span class=\"min-w-0 truncate\" x-text=\"floorDockLabel\" data-fab-floor-dock-label></span>\n\
-                  <button type=\"button\" @click=\"floorUndock()\" data-fab-floor-undock aria-label=\"Undock: put this page back on the track\" data-title-tip=\"Undock: put this page back on the track\"\n\
-                          class=\"${FOOT_BTN} ml-auto\"><i class=\"ph ph-push-pin-slash text-sm\"></i></button>\n\
-                </div>\n\
-                <div x-ref=\"floorDockHost\" data-fab-floor-dock-host class=\"flex-1 min-h-0 flex\"></div>\n\
-              </div>\n\
-            </div>\n\
-          </template>\n\
-\n\
-\n\
-\n\
-          <template x-if=\"floorDockDrag\">\n\
-            <div class=\"absolute inset-0 z-20 pointer-events-none\">\n\
-              <div class=\"absolute inset-x-2 bottom-2 top-8 rounded-box border-2 border-dashed grid place-items-center text-sm font-semibold\"\n\
-                   :class=\"floorDockDrag.over ? 'border-primary bg-primary/10 text-primary' : 'border-base-content/30 text-base-content/50'\" data-fab-floor-dock-zone>\n\
-                <span class=\"flex items-center gap-1\"><i class=\"ph ph-push-pin text-base\"></i><span x-text=\"floorDockDrag.label\"></span></span>\n\
-              </div>\n\
-              <span class=\"absolute -translate-x-1/2 -translate-y-1/2 h-5 px-2 rounded-full flex items-center bg-blue-900 text-blue-50 text-xs font-semibold shadow-lg\"\n\
-                    :style=\"{ left: floorDockDrag.x + 'px', top: floorDockDrag.y + 'px' }\" x-text=\"floorDockDrag.label\" data-fab-floor-dock-ghost></span>\n\
-            </div>\n\
-          </template>\n\
-          ${FAB_SEAT('notes')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div data-fab-floor-footer role=\"tablist\" aria-label=\"Floor panel tools\"\n\
-               class=\"relative z-10 mt-auto shrink-0 box-content h-5 pointer-coarse:h-6 pb-[env(safe-area-inset-bottom)] flex items-center gap-1 pl-2 pr-0.5 bg-base-200 text-base-content border-t border-base-300 select-none\">\n\
-            ${FLOOR_TOOLS.map(t => FLOOR_TOOL(t.key, t.icon, t.label, t.click, t.extra, t.attrs)).join('')}\n\
-            <div class=\"ml-auto flex items-center gap-0.5 pointer-coarse:gap-2\">\n\
-            ${FAB_SEAT('probeHold')}\n\
-            ${FAB_SEAT('bridge')}\n\
-            <button x-show=\"bottom === 'notes' &amp;&amp; annOn &amp;&amp; annDocked\" @click=\"notesView = notesView === 'card' ? 'compose' : 'card'\"\n\
-                    class=\"${FOOT_BTN}\" data-fab-notes-switch\n\
-                    :aria-label=\"notesView === 'card' ? 'Write a single note' : 'Show the annotation set'\"\n\
-                    :data-title-tip=\"notesView === 'card' ? 'Write a single note' : 'Show the annotation set'\">\n\
-              <i class=\"ph text-sm\" :class=\"notesView === 'card' ? 'ph-note-pencil' : 'ph-stack'\"></i>\n\
-            </button>\n\
-            <button x-show=\"bottom === 'console' &amp;&amp; consoleLogs.length\" @click=\"clearConsole()\"\n\
-                    class=\"${FOOT_BTN}\" data-title-tip=\"Clear console\" aria-label=\"Clear console\">\n\
-              <i class=\"ph ph-trash text-base\"></i>\n\
-            </button>\n\
-            </div>\n\
-          </div>\n\
+          <template x-if=\"bottom &amp;&amp; !kitIn.floor\"><div class=\"p-3 text-sm text-base-content/50\" x-text=\"kitError.floor || 'Loading…'\" data-fab-floor-wait></div></template>\n\
+          ${FAB_SEAT('floor', '(bottom || bottomBuilt || floorRise) &amp;&amp; ')}\n\
         </div>\n\
         </div>\n\
 \n\
@@ -25280,6 +24942,7 @@ const registerFab = function() {\n\
         clearTimeout(this._floorRiseT);\n\
         if (this.bottom || this.floorRise) return;\n\
         this._bottomRead();\n\
+        this._kitLoad('floor');\n\
         this.floorRise = true;\n\
       },\n\
 \n\
@@ -25627,56 +25290,16 @@ const registerFab = function() {\n\
  \n\
       notesView: 'compose',\n\
       annDocked: false,\n\
-\n\
-\n\
-      recentCards: [],\n\
  \n\
  \n\
       pagesBody: FAB_SEAT('new'),\n\
-\n\
- \n\
- \n\
-\n\
-      FLOOR_FINDS: 20, _floorFind: '',\n\
- \n\
- \n\
- \n\
-\n\
-      FLOOR_STEP: 8, floorReach: { new: 0, finds: 0, matters: 0 },\n\
-      _painted() { return new Promise(whenPainted); },\n\
-      _floorReachTo(tab, n) {\n\
-        if (this.floorReach[tab] >= n) return;\n\
-        this.floorReach[tab] += this.FLOOR_STEP;\n\
-        whenPainted(() => this._floorReachTo(tab, n));\n\
-      },\n\
-\n\
-\n\
-      _floorRenew(was, next) {\n\
-        const held = new Map(was.map(r => [r.id, r]));\n\
-        return next.map(r => renew(held.get(r.id), r));\n\
-      },\n\
-\n\
-\n\
-      floorWhen(at) { return at ? (WHEN ||= new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })).format(at) : ''; },\n\
-\n\
- \n\
-      floorTrafficReady: false, floorTrafficError: '',\n\
- \n\
- \n\
- \n\
- \n\
-      findTip: null, _findTimer: null, findHitState: {},\n\
  \n\
 \n\
       clockNow: Date.now(),\n\
-\n\
-\n\
-      clockDay: new Date().setHours(0, 0, 0, 0),\n\
       clockOn: false,\n\
       _clockFrom: 0,\n\
       pushTip: null,\n\
       recentLoading: false,\n\
-      recentError: '',\n\
       recentAt: 0,\n\
       recentOpened: '',\n\
  \n\
@@ -25688,7 +25311,6 @@ const registerFab = function() {\n\
         if (v) this.openFloor('console');\n\
         else if (this.bottom === 'console') this.bottom = this.peekHosted ? 'peek' : this.probeArmed ? 'probe' : '';\n\
       },\n\
-      consolePanelReady: false,\n\
  \n\
  \n\
       activeTab: 'render',\n\
@@ -25820,8 +25442,7 @@ const registerFab = function() {\n\
             }\n\
           }\n\
         });\n\
-        this.$watch('floorSettled', (tab) => { if (tab) this._floorNear(tab); });\n\
-        this.$watch('bottom', (now, was) => { if (now) this.floorRelease(); this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); });\n\
+        this.$watch('bottom', (now, was) => { if (now) { this.floorRelease(); this.bottomLast = now; } this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); });\n\
 \n\
 \n\
  \n\
@@ -26035,40 +25656,24 @@ const registerFab = function() {\n\
  \n\
 \n\
  \n\
-        const capLogs = () => {\n\
+        const cap = () => {\n\
           const over = this.consoleLogs.length - this.CONSOLE_CAP;\n\
-          if (over > 0) { this.consoleLogs.splice(0, over); this.consoleDropped = (this.consoleDropped || 0) + over; }\n\
+          if (over > 0) { this.consoleLogs.splice(0, over); this.consoleDropped += over; }\n\
         };\n\
+        const heard = ({ level, msg, time }) => { this.consoleLogs.push({ level, msg, time }); cap(); this.scrollConsole(); };\n\
         if (window.consoleKit) {\n\
           this._offConsole = console.subscribe(e => {\n\
-            if (e.clear) { this.consoleLogs = []; this.consoleDropped = 0; return; }\n\
-            this.consoleLogs.push({ level: e.level, msg: e.msg, time: e.time });\n\
-            capLogs();\n\
-            if (this.consoleOpen && !this.consolePanelReady) this.scrollConsole();\n\
+            if (e.clear) { this.consoleLogs = []; this.consoleDropped = 0; } else heard(e);\n\
           });\n\
         } else {\n\
-          this.consoleLogs = window.__consoleLogs ? [...window.__consoleLogs] : [];\n\
-          capLogs();\n\
-          on(window, 'consolelog', (e) => {\n\
-            this.consoleLogs.push(e.detail);\n\
-            capLogs();\n\
-            if (this.consoleOpen && !this.consolePanelReady) this.scrollConsole();\n\
-          });\n\
+          this.consoleLogs = [...(window.__consoleLogs || [])];\n\
+          cap();\n\
+          on(window, 'consolelog', (e) => heard(e.detail));\n\
         }\n\
  \n\
  \n\
         this.$watch('open', v => { if (v) this.opened = true; });\n\
         if (this.open) this.opened = true;\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-        this.$watch('consoleOpen', v => { if (v) this.$nextTick(() => this._mountConsolePanel()); });\n\
-        if (this.consoleOpen) this.$nextTick(() => this._mountConsolePanel());\n\
 \n\
         this._pageIdentWatch();\n\
  \n\
@@ -26558,18 +26163,13 @@ const registerFab = function() {\n\
  \n\
       get homeUrl() { return this.appBase; },\n\
       goHome() { this._go(this.homeUrl); },\n\
+ \n\
 \n\
-\n\
-      floorPartReady: {}, floorPartError: {}, floorParts: {},\n\
+      floorParts: {},\n\
+      floorPartHandle(key, h) { this.floorParts[key] = h; },\n\
  \n\
  \n\
       kitIn: {}, kitError: {}, kitSeats: {},\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      floorDrawn: {},\n\
 \n\
  \n\
       _kitJoin(key) {\n\
@@ -26651,48 +26251,12 @@ const registerFab = function() {\n\
 \n\
  \n\
       floorMatter: '',\n\
-      async _floorPartLoad(key) {\n\
-        const p = FLOOR_PARTS[key];\n\
-        if (!p || this.floorPartReady[key]) return;\n\
-        const ok = () => !!(window.__floorParts && window.__floorParts[key]);\n\
-        if (!ok() && window.gh?.load) {\n\
+\n\
  \n\
- \n\
- \n\
-          if (parts.has(key)) return;\n\
-          parts.add(key);\n\
-          try { await this._selfLoad(p.file, ok); } finally { parts.delete(key); }\n\
-        }\n\
-        const leans = ok() && await this._kitLoad(p.needs);\n\
-        if (leans) { this.floorPartReady[key] = true; this.floorPartError[key] = ''; }\n\
-        else this.floorPartError[key] = 'This tab could not be loaded on this page.';\n\
-      },\n\
+      _floorFind: '',\n\
 \n\
 \n\
       get stagedCount() { const s = Alpine.store('browser')?.stage; return window.StageIntake && Array.isArray(s) ? s.length : 0; },\n\
- \n\
-      floorPartHandle(key, h) { this.floorParts[key] = h; },\n\
-\n\
-\n\
- \n\
-\n\
-      async _floorTrafficLoad() {\n\
-        const ready = () => !!(window.Traffic && window.TrafficLog && window.__trafficViewRegistered);\n\
-        if (ready()) { this.floorTrafficReady = true; return; }\n\
-        if (this._floorTrafficLoading) return;\n\
-        this._floorTrafficLoading = true;\n\
-        this.floorTrafficError = '';\n\
-        try {\n\
-          if (window.gh?.load) {\n\
-            if (!window.Traffic) await this._selfLoad('kits/traffic.js', () => !!window.Traffic);\n\
-            if (!window.TrafficLog) await this._selfLoad('kits/traffic-log.js', () => !!window.TrafficLog);\n\
-            if (!window.BrowserPerf) await this._selfLoad('kits/browser-perf.js', () => !!window.BrowserPerf);\n\
-            if (!window.__trafficViewRegistered) await this._selfLoad('alpineComponents/traffic-view.js', () => !!window.__trafficViewRegistered);\n\
-          }\n\
-        } finally { this._floorTrafficLoading = false; }\n\
-        this.floorTrafficReady = ready();\n\
-        if (!this.floorTrafficReady) this.floorTrafficError = 'The Traffic view could not be loaded on this page.';\n\
-      },\n\
       _routeLabel(k) { return window.__app?.routeLabel ? window.__app.routeLabel(k) : (k || ''); },\n\
 \n\
 \n\
@@ -26766,12 +26330,6 @@ const registerFab = function() {\n\
         this.$watch('path', again);\n\
         this._pageIdentRead();\n\
         setTimeout(() => this._pageIdentRead(), 1500);\n\
-      },\n\
-\n\
- \n\
-      _floorTrafficSource() {\n\
-        const w = this._subjectWin();\n\
-        return w.__traffic ? w : window;\n\
       },\n\
       _requestBridgeRegistration() {\n\
         window.dispatchEvent(new Event('wt:bridge-registration-request'));\n\
@@ -27413,8 +26971,6 @@ const registerFab = function() {\n\
       },\n\
       get errorCount() { return this.consoleLogs.filter(e => e.level === 'error').length; },\n\
 \n\
-      fmtTime(ts) { return new Date(ts).toTimeString().slice(0, 8); },\n\
-\n\
 \n\
  \n\
 \n\
@@ -27440,10 +26996,6 @@ const registerFab = function() {\n\
  \n\
  \n\
       FLOOR_SUBJECTS: FLOOR_VIEWS.map(v => v.key),\n\
-      _subjectsDue: false,\n\
-\n\
- \n\
-      loadSubjects() { this.loadRecent(); },\n\
  \n\
  \n\
  \n\
@@ -27451,20 +27003,44 @@ const registerFab = function() {\n\
       FLOOR_HOME: 'branches',\n\
       FLOOR_TOOLS: FLOOR_TOOLS.map(t => t.key),\n\
       FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: 'threads', page: 'branches', files: 'search' },\n\
+\n\
+\n\
+      _floorFiles(tab) {\n\
+        tab = this.FLOOR_ALIAS[tab] || tab || this.FLOOR_HOME;\n\
+        if (tab === 'prompts') tab = this.floorList;\n\
+        const part = FLOOR_PARTS[tab], kit = part ? part.needs : FLOOR_KIT[tab];\n\
+        this._kitLoad('floor');\n\
+        if (kit) this._kitLoad(kit);\n\
+        if (part) this._selfLoad(part.file, () => !!window.__floorParts?.[tab]);\n\
+      },\n\
       floorPrebuild() {\n\
         if (this.bottomBuilt) return;\n\
         this.bottomBuilt = true;\n\
-        const kit = FLOOR_KIT[this.FLOOR_ALIAS[this.bottomLast] || this.bottomLast || this.FLOOR_HOME];\n\
-        if (kit) this._kitLoad(kit);\n\
+        this._floorFiles(this.bottomLast);\n\
       },\n\
 \n\
  \n\
+ \n\
 \n\
+      _floorHeld: null,\n\
       floorPress(e) {\n\
+        if (!this.kitIn.floor) {\n\
+          this._floorHeld = e;\n\
+          for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { this._floorHeld = null; }, { capture: true, once: true });\n\
+        }\n\
         const tab = e.target.closest?.('[data-fab-bottom-tabs] [data-floor-key]')?.dataset.floorKey;\n\
-        if (!tab || this.floorDrawn[tab]) return;\n\
+        if (!tab || this.floorDrawn?.[tab]) return;\n\
         this.bottomBuilt = true;\n\
         this._floorDraw(tab);\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+      floorTap(e) {\n\
+        if (e.defaultPrevented || e.target.closest('button, a, [role=\"separator\"]')) return;\n\
+        if (!this.bottom) { if (this.footerOn) this.openPanel(); return; }\n\
+        if (!e.target.closest('[data-fab-floor-time]')) this.closeFloor();\n\
       },\n\
  \n\
  \n\
@@ -27480,51 +27056,9 @@ const registerFab = function() {\n\
         if (!this.FLOOR_SUBJECTS.includes(tab) && !this.FLOOR_TOOLS.includes(tab)) tab = this.FLOOR_HOME;\n\
         if (!this.bottom) this._bottomRead();\n\
         this.bottomBuilt = true;\n\
+        this._floorFiles(tab);\n\
         this.bottom = tab;\n\
         if (this.open && this._narrow()) this.close();\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-      floorAddress({ tab = '', session = '', at = '', find = '', matter = '', search = null, files = null } = {}) {\n\
-        const changed = this._pagesFilter(session);\n\
-        tab = this.FLOOR_ALIAS[tab] || tab || (this.pagesSession ? 'new' : '');\n\
-        if (!tab) return;\n\
-\n\
- \n\
-\n\
- \n\
-        if (tab === 'matters') {\n\
-          if (matter && history.state?.wtFloorMatter !== matter) {\n\
-            try {\n\
-              const u = new URL(location.href), was = history.state || {};\n\
-              u.searchParams.delete('floor.matter');\n\
-              history.replaceState({ ...was, wtFloorMatter: '' }, '', u.pathname + u.search.replace(/%2F/gi, '/') + u.hash);\n\
-              u.searchParams.set('floor.matter', matter);\n\
-              history.pushState({ ...was, wtFloorMatter: matter }, '', u.pathname + u.search.replace(/%2F/gi, '/') + u.hash);\n\
-            } catch (e) {}\n\
-          }\n\
-          this.floorMatter = matter;\n\
-        } else this.floorMatter = '';\n\
- \n\
-\n\
-\n\
-        if (tab === 'search' && (search || files)) {\n\
-          search = search || { q: '', group: 'files', ...files };\n\
-          if (this.bottom !== 'search' || !this._kitJoin('search') || !this.floorSearchIs?.(search)) { this.floorSearchOpen(search); return; }\n\
-        }\n\
- \n\
-\n\
- \n\
-        if (tab === 'finds') { this._floorFind = find || ''; this.floorParts.finds?.apply(); }\n\
- \n\
-\n\
-        this._floorAt = at || '';\n\
-        this._floorAtApply();\n\
-        if (this.bottom === tab && changed && tab === 'new') this.loadPages();\n\
-        else this.openFloor(tab);\n\
       },\n\
 \n\
 \n\
@@ -27547,113 +27081,11 @@ const registerFab = function() {\n\
         if (this.peekHosted && window.Peek?.enabled) window.Peek.disable();\n\
         this.bottom = '';\n\
       },\n\
- \n\
-\n\
- \n\
-\n\
-      _bottomChanged(now, was) {\n\
-        if (now) this.bottomLast = now;\n\
-\n\
- \n\
-\n\
-        if (now) requestAnimationFrame(() => {\n\
-          if (this.bottom !== now) return;\n\
-          const pill = this.$root.querySelector('[data-fab-bottom-tabs] [aria-selected=\"true\"]');\n\
-          const strip = pill && pill.parentElement;\n\
-          if (!strip || !strip.getBoundingClientRect) return;\n\
-          const p = pill.getBoundingClientRect(), r = strip.getBoundingClientRect();\n\
-          if (p.left < r.left || p.right > r.right - 20) strip.scrollLeft += p.left - r.left - 8;\n\
-        });\n\
-        if (was === 'notes' && now !== 'notes') {\n\
-          const ta = this.$refs.noteTa;\n\
-          if (ta && ta.ownerDocument.activeElement === ta) ta.blur();\n\
-          this._noteReselect();\n\
-        }\n\
-        if (now === 'notes' && was !== 'notes' && this.noteTarget) this._noteRepend();\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-        if (was === 'probe' && now !== 'probe' && this.probeArmed && !this.probeHeld) this.probeOff();\n\
-        if (now === 'notes') this._annSync();\n\
-\n\
-\n\
- \n\
-        if (now && (this.floorDrawn[now] || FLOOR_PARTS[now])) this._floorDraw(now);\n\
-        else if (now) whenPainted(() => { if (this.bottom === now) this._floorDraw(now); });\n\
-        this._floorRead(now);\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-        if (!now) this._subjectsDue = false;\n\
-        else if (this._subjectsDue && now !== 'branches' && this.FLOOR_SUBJECTS.includes(now)) { this._subjectsDue = false; this.loadSubjects(); }\n\
-        if (this.FLOOR_SUBJECTS.includes(now)) {\n\
-          if (!this.FLOOR_SUBJECTS.includes(was)) {\n\
-            if (now === 'branches') this._subjectsDue = true; else this.loadSubjects();\n\
-            if (!this.floorDock) { try { this.floorDock = localStorage.getItem(this._floorDockKey) || ''; } catch (e) {} }\n\
-            if (!this.FLOOR_SUBJECTS.includes(this.floorDock) || this.floorDock === now) {\n\
-              this.floorDock = '';\n\
-              try { localStorage.removeItem(this._floorDockKey); } catch (e) {}\n\
-            }\n\
-            this.$nextTick(() => this._floorDockPlace());\n\
-          } else if (now === this.floorDock) this.floorUndock();\n\
-          this._floorTrackTo(now, this.FLOOR_SUBJECTS.includes(was));\n\
-        }\n\
-        if (!!now !== !!was) {\n\
-          if (!now) this.pushTip = null;\n\
-          this.panelClock(!!now || this.footerOn);\n\
-        }\n\
- \n\
- \n\
-        if (now === 'notes' || was === 'notes') this.noteViewportFit();\n\
-        this._floorTell();\n\
-      },\n\
 \n\
 \n\
       RECENT_EVERY: 120000,\n\
- \n\
-      get recentLatest() {\n\
-        return this.recentCards.reduce((a, c) => (!a || (c.updatedAt || '') > (a.updatedAt || '') ? c : a), null);\n\
-      },\n\
       get clockTime() { return (HOUR ||= new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })).format(this.clockNow); },\n\
- \n\
- \n\
- \n\
- \n\
-      clockAgo(iso) {\n\
-        const ms = this.clockNow - Date.parse(iso || '');\n\
-        if (!(ms >= 0)) return '';\n\
-        const s = Math.floor(ms / 1000), m = Math.floor(s / 60);\n\
-        return s < 60 ? s + ' s ago' : m < 5 ? m + ' min ' + (s % 60) + ' s ago'\n\
-          : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago';\n\
-      },\n\
-\n\
- \n\
-      get recentDue() {\n\
-        const left = this.RECENT_EVERY - (this.clockNow - this._recentBase());\n\
-        return Math.max(0, Math.min(100, Math.round(100 * left / this.RECENT_EVERY)));\n\
-      },\n\
-      get recentDueIn() {\n\
-        const s = Math.max(0, Math.ceil((this.RECENT_EVERY - (this.clockNow - this._recentBase())) / 1000));\n\
-        return s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s';\n\
-      },\n\
-\n\
- \n\
-      _recentTry: 0,\n\
-      _recentBase() { return Math.max(this.recentAt, this._recentTry) || this._clockFrom; },\n\
-      clockTick() {\n\
-        this.clockNow = Date.now();\n\
-        this._clockDaySet();\n\
-        if (!this.FLOOR_SUBJECTS.includes(this.bottom) || this.recentLoading) return;\n\
-        if (this.clockNow - this._recentBase() < this.RECENT_EVERY) return;\n\
-        this._recentTry = this.clockNow;\n\
-        this.loadRecent('timer');\n\
-        this.floorRefresh(true);\n\
-      },\n\
+      clockTick() { this.clockNow = Date.now(); this._kitsTell('ticked'); },\n\
  \n\
  \n\
  \n\
@@ -27673,14 +27105,9 @@ const registerFab = function() {\n\
         };\n\
         run();\n\
       },\n\
-      _clockDaySet() {\n\
-        const day = new Date(this.clockNow).setHours(0, 0, 0, 0);\n\
-        if (day !== this.clockDay) this.clockDay = day;\n\
-      },\n\
       panelClock(on) {\n\
-        if (on && !this.clockOn) { this.clockNow = this._clockFrom = Date.now(); this._clockDaySet(); }\n\
+        if (on && !this.clockOn) { this._clockFrom = Date.now(); this.clockTick(); }\n\
         this.clockOn = !!on;\n\
-        if (!on) this.pushTip = null;\n\
       },\n\
 \n\
 \n\
@@ -27720,21 +27147,6 @@ const registerFab = function() {\n\
         this.footerLift = this._footerBar() + (probe.offsetHeight || 0);\n\
         probe.remove();\n\
       },\n\
-\n\
- \n\
-      get clockSpin() {\n\
-        return Math.max(0, Math.round((this.clockNow - this._clockFrom) / 1000)) * 36;\n\
-      },\n\
- \n\
-\n\
- \n\
-      clockAge(iso) {\n\
-        const ms = this.clockNow - Date.parse(iso || '');\n\
-        if (!(ms >= 0)) return '';\n\
-        const s = Math.floor(ms / 1000), m = Math.floor(s / 60);\n\
-        return s < 60 ? s + 's' : m < 5 ? m + 'm ' + (s % 60) + 's'\n\
-          : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd';\n\
-      },\n\
       _floorAt: '',\n\
  \n\
  \n\
@@ -27750,289 +27162,10 @@ const registerFab = function() {\n\
         this.bottomPct = Number.isFinite(v) && v >= 15 && v <= 85 ? v : this.BOTTOM_DEFAULT[this._narrow() ? 'narrow' : 'wide'];\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      floorDragging: false,\n\
-      floorDragAt(head) {\n\
-        const box = () => head.closest('[data-fab-bottom-viewport]')?.getBoundingClientRect() || document.documentElement.getBoundingClientRect();\n\
-        const SLOP = 6, FLING = 0.8;\n\
-        let g = null, swallowUntil = 0;\n\
-        const save = () => { try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (e) {} };\n\
-\n\
-\n\
-\n\
-\n\
-        const pillKey = (t) => (t && t.closest && t.closest('[data-fab-bottom-tabs] [data-floor-key]')?.dataset.floorKey) || '';\n\
- \n\
-\n\
- \n\
-        const down = (e) => {\n\
-          if (e.button > 0 || (!this.bottom && !this.footerOn)) return;\n\
-          g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pct0: this.bottomPct, on: false, y: e.clientY, t: e.timeStamp, v: 0, pill: pillKey(e.target), shut: !this.bottom };\n\
-        };\n\
-        const move = (e) => {\n\
-          if (!g || e.pointerId !== g.id) return;\n\
-          const dx = e.clientX - g.x0, dy = e.clientY - g.y0;\n\
-          if (!g.on) {\n\
-            if (Math.abs(dy) < SLOP || Math.abs(dy) <= Math.abs(dx)) return;\n\
-            if (g.shut) {\n\
-              if (dy > 0) { g = null; return; }\n\
-              g.pill = '';\n\
-              g.pct0 = (head.getBoundingClientRect().height / (box().height || window.innerHeight || 1)) * 100;\n\
-              this.openPanel();\n\
-              this.bottomPct = g.pct0;\n\
-            }\n\
-            g.on = true;\n\
-            g.dock = g.pill && dy > 0 && this.FLOOR_SUBJECTS.includes(this.bottom) ? g.pill : '';\n\
-            if (!g.dock) this.floorDragging = true;\n\
-            try { head.setPointerCapture(e.pointerId); } catch (err) {}\n\
-          }\n\
-          e.preventDefault();\n\
-          if (g.dock) {\n\
-            const over = e.clientY > head.getBoundingClientRect().bottom + 8;\n\
-            const v = FLOOR_VIEWS.find(f => f.key === g.dock);\n\
-\n\
-            const r = (head.closest('[data-fab-bottom]') || head).getBoundingClientRect();\n\
-            this.floorDockDrag = { key: g.dock, label: v ? v.label : g.dock, x: e.clientX - r.left, y: e.clientY - r.top, over };\n\
-            return;\n\
-          }\n\
-          const h = box().height || window.innerHeight || 1;\n\
-          this.bottomPct = Math.max(5, Math.min(85, g.pct0 - (dy / h) * 100));\n\
-          const dt = e.timeStamp - g.t;\n\
-          if (dt > 0) { g.v = 0.7 * ((e.clientY - g.y) / dt) + 0.3 * g.v; g.y = e.clientY; g.t = e.timeStamp; }\n\
-        };\n\
-        const up = (e) => {\n\
-          if (!g || e.pointerId !== g.id) return;\n\
-          const was = g; g = null;\n\
-          if (!was.on) return;\n\
-          this.floorDragging = false;\n\
-          swallowUntil = e.timeStamp + 400;\n\
-          if (was.dock) {\n\
-            const drop = e.type === 'pointerup' && this.floorDockDrag?.over;\n\
-            this.floorDockDrag = null;\n\
-            if (drop) this.floorDockSet(was.dock);\n\
-            return;\n\
-          }\n\
-          const fling = e.type === 'pointerup' && e.timeStamp - was.t < 100 && was.v > FLING && e.clientY - was.y0 > 40;\n\
-          if (fling || this.bottomPct < 15) { this.closeFloor(); return; }\n\
-          this.bottomPct = Math.round(this.bottomPct);\n\
-          save();\n\
-        };\n\
-        head.addEventListener('pointerdown', down);\n\
-        head.addEventListener('pointermove', move);\n\
-        head.addEventListener('pointerup', up);\n\
-        head.addEventListener('pointercancel', up);\n\
-        head.addEventListener('click', (e) => {\n\
-          if (e.timeStamp < swallowUntil) { e.preventDefault(); e.stopPropagation(); swallowUntil = 0; }\n\
-        }, true);\n\
-        head.addEventListener('touchstart', (e) => {\n\
-          const t = e.touches[0]; if (t) head._t0 = { x: t.clientX, y: t.clientY };\n\
-        }, { passive: true });\n\
-        head.addEventListener('touchmove', (e) => {\n\
-          const t = e.touches[0], o = head._t0;\n\
-          if (this.floorDragging || (t && o && Math.abs(t.clientY - o.y) > Math.abs(t.clientX - o.x))) e.preventDefault();\n\
-        }, { passive: false });\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        head.addEventListener('click', (e) => {\n\
-          if (e.defaultPrevented) return;\n\
-          if (!this.bottom) {\n\
-            if (!this.footerOn || e.target.closest('button, a, [role=\"separator\"]')) return;\n\
-            this.openPanel();\n\
-            return;\n\
-          }\n\
-          if (e.target.closest('button, a, [role=\"separator\"], [data-fab-floor-time]')) return;\n\
-          this.closeFloor();\n\
-        });\n\
-      },\n\
- \n\
-\n\
-      floorKey(e) {\n\
-        const step = { ArrowUp: 2, ArrowDown: -2, PageUp: 10, PageDown: -10 }[e.key];\n\
-        const to = e.key === 'Home' ? 85 : e.key === 'End' ? 15 : step != null ? this.bottomPct + step : null;\n\
-        if (to == null) return;\n\
-        e.preventDefault();\n\
-        this.bottomPct = Math.max(15, Math.min(85, Math.round(to)));\n\
-        try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (err) {}\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      _floorStrip: null,\n\
-      async _floorDriver() {\n\
-        if (this._floorStrip) return this._floorStrip;\n\
-        await this._selfLoad('kits/swipe-deck.js', () => !!window.swipeDeck);\n\
-        if (!window.swipeDeck?.strip || this._floorStrip) return this._floorStrip;\n\
-        this._floorStrip = window.swipeDeck.strip({\n\
-          el: () => this.$refs.floorTrack,\n\
-          at: () => this._floorKeys().indexOf(this.bottom),\n\
-          onSlide: (i) => { const key = this._floorKeys()[i]; if (key && this.FLOOR_SUBJECTS.includes(this.bottom)) this.bottom = key; },\n\
-        });\n\
-        return this._floorStrip;\n\
-      },\n\
-      async _floorTrackTo(key, travel) {\n\
-        const d = await this._floorDriver();\n\
-        const i = this._floorKeys().indexOf(key);\n\
-        if (!d || i < 0 || this.bottom !== key) return;\n\
-\n\
-\n\
-        this.$nextTick(() => { if (travel) d.go(i, true); else d.jump(i); });\n\
-      },\n\
-      floorTrackScroll() {\n\
-        this._floorReveal();\n\
-        if (this._floorStrip) this._floorStrip.scrolled();\n\
-      },\n\
-\n\
-\n\
-      _floorRead(tab) {\n\
-\n\
- \n\
-        if (tab === 'new') this.loadPages();\n\
-        if (tab === 'standing') this.loadRecent();\n\
-        if (tab === 'search') this.floorSearchShown();\n\
- \n\
-\n\
-        if (tab === 'branches') this.loadFloorBranches();\n\
-      },\n\
-      _floorDraw(tab) {\n\
-        if (!this.floorDrawn[tab]) this.floorDrawn[tab] = true;\n\
-        if (FLOOR_KIT[tab]) this._kitLoad(FLOOR_KIT[tab]);\n\
-        else if (tab === 'traffic') this._floorTrafficLoad();\n\
-        else this._floorPartLoad(tab === 'prompts' ? this.floorList : tab);\n\
-      },\n\
-\n\
- \n\
-      _floorWhenDrawn(tab, fn) {\n\
-        if (this.floorDrawn[tab]) this.$nextTick(fn);\n\
-        else whenPainted(() => { if (this.bottom === tab) this._floorWhenDrawn(tab, fn); });\n\
-      },\n\
- \n\
-      get floorSettled() {\n\
-        const tab = this.bottom;\n\
-        if (!this.FLOOR_SUBJECTS.includes(tab)) return '';\n\
-        const drawn = FLOOR_KIT[tab] ? this.floorDrawn[tab] && this.kitIn[FLOOR_KIT[tab]]\n\
-          : FLOOR_PARTS[this.floorShown] ? this.floorPartReady[this.floorShown] : this.floorTrafficReady;\n\
-        return drawn && !this.floorLoading ? tab : '';\n\
-      },\n\
- \n\
-      _floorUndrawn(...at) {\n\
-        const keys = this._floorKeys();\n\
-        return at.map(i => keys[i]).filter(k => k && !this.floorDrawn[k]);\n\
-      },\n\
- \n\
-      _floorNear(tab) {\n\
-        const at = this._floorKeys().indexOf(tab);\n\
-        if (at < 0 || !this._floorUndrawn(at + 1, at - 1).length) return;\n\
-        whenIdle(() => {\n\
-          if (gone || this.floorSettled !== tab) return;\n\
-          const next = this._floorUndrawn(at + 1, at - 1)[0];\n\
-          if (next) { this._floorDraw(next); this._floorNear(tab); }\n\
-        });\n\
-      },\n\
-\n\
-      _floorReveal() {\n\
-        const at = this._floorKeys().indexOf(this.bottom);\n\
-        if (at < 0 || !this._floorStrip || !this._floorUndrawn(at - 1, at + 1).length) return;\n\
-        this._floorUndrawn(...this._floorStrip.inView()).forEach(k => this._floorDraw(k));\n\
-      },\n\
-\n\
-      _floorKeys() {\n\
-        const t = this.$refs.floorTrack;\n\
-        return t ? [...t.querySelectorAll(':scope > [data-fab-floor-page]')].map(k => k.dataset.fabFloorPage) : this.FLOOR_SUBJECTS.slice();\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
       floorDock: '',\n\
 \n\
  \n\
       get floorDocked() { return !this.FLOOR_SUBJECTS.includes(this.bottom) ? '' : this.floorDock === 'prompts' ? this.floorList : this.floorDock; },\n\
-      floorDockDrag: null,\n\
-      _floorDockKey: 'fab-floor-dock',\n\
-      floorDockSet(key) {\n\
-        if (!this.FLOOR_SUBJECTS.includes(key)) return;\n\
-        if (key === this.bottom) {\n\
-          const keys = this._floorKeys().filter(k => k !== key && k !== this.floorDock);\n\
-          const at = this.FLOOR_SUBJECTS.indexOf(key);\n\
-          const next = keys.find(k => this.FLOOR_SUBJECTS.indexOf(k) > at) || keys[keys.length - 1];\n\
-          if (!next) return;\n\
-          this.floorDock = key;\n\
-          this.bottom = next;\n\
-        } else this.floorDock = key;\n\
-        try { localStorage.setItem(this._floorDockKey, key); } catch (e) {}\n\
-        this._floorDockPlace();\n\
-      },\n\
-      floorUndock() {\n\
-        this.floorDock = '';\n\
-        try { localStorage.removeItem(this._floorDockKey); } catch (e) {}\n\
-        this._floorDockPlace();\n\
-        if (this.FLOOR_SUBJECTS.includes(this.bottom)) this._floorTrackTo(this.bottom, false);\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
-      _floorDockPlace() {\n\
-        const t = this.$refs.floorTrack, host = this.$refs.floorDockHost;\n\
-        if (!t || !host) return;\n\
-        const order = this.FLOOR_SUBJECTS;\n\
-        for (const el of [...host.querySelectorAll(':scope > [data-fab-floor-page]')]) {\n\
-          if (el.dataset.fabFloorPage === this.floorDock) continue;\n\
-          const at = order.indexOf(el.dataset.fabFloorPage);\n\
-          const after = [...t.querySelectorAll(':scope > [data-fab-floor-page]')].find(k => order.indexOf(k.dataset.fabFloorPage) > at);\n\
-          t.insertBefore(el, after || null);\n\
-        }\n\
-        const page = this.floorDock && t.querySelector(':scope > [data-fab-floor-page=\"' + this.floorDock + '\"]');\n\
-        if (page) host.appendChild(page);\n\
-        if (this.floorDock) {\n\
-          this._floorDraw(this.floorDock);\n\
-          this._floorRead(this.floorDock);\n\
-          this.$nextTick(() => this._floorDriver().then(d => d && d.jump()));\n\
-        }\n\
-      },\n\
-      get floorDockLabel() { return this.floorDock === 'branches' ? this.pageIdent.full : (FLOOR_VIEWS.find(v => v.key === this.floorDock) || {}).label || ''; },\n\
-\n\
- \n\
- \n\
-      floorRefresh(auto) {\n\
-        if (!auto) this.loadRecent(true);\n\
-        for (const key of new Set([this.floorShown, this.floorDocked]))\n\
-          if (!auto || floorRow(key).timed) this.floorParts[key]?.refresh(auto);\n\
-      },\n\
-      get floorLoading() {\n\
-        return !!this.floorParts[this.floorShown]?.busy() || false;\n\
-      },\n\
-      get floorNote() { return this.floorParts[this.floorShown]?.note?.() || ''; },\n\
-      get floorBusy() { return this.floorLoading || this.recentLoading; },\n\
-      get floorRefreshTip() {\n\
-        if (this.floorBusy) return 'Reading again…';\n\
-        const { again, timed } = floorRow(this.floorShown);\n\
-        return 'Read ' + again + ' again' + (timed && this.recentAt ? '. Next read in ' + this.recentDueIn : '');\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -28072,54 +27205,6 @@ const registerFab = function() {\n\
         if (!over) reads.set(key, p);\n\
         return p;\n\
       },\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-      _readList(s, k, { what, unsigned, key = what, every = 60000, force = false }, make) {\n\
-        const f = (x) => k ? k + x : x.toLowerCase();\n\
-        if (!force && s[f('At')] && Date.now() - s[f('At')] < every) return Promise.resolve();\n\
-        const token = this._savedToken();\n\
-        if (!token) { s[f('Error')] = unsigned; return Promise.resolve(); }\n\
-        return this._oneRead(key, async () => {\n\
-          s[f('Loading')] = true; s[f('Error')] = '';\n\
-          try {\n\
-            await window.GH.job('Floor: ' + what, force === true ? 'tap' : force || 'arrival', () => make(token));\n\
-            s[f('At')] = Date.now();\n\
-          } catch (e) {\n\
-            window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Could not read ' + what });\n\
-            s[f('Error')] = 'Could not ' + (e?.at ? 'refresh ' + what + ', shown as of ' + window.GH.ago(e.at) : 'read ' + what) + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
-          } finally { s[f('Loading')] = false; }\n\
-        });\n\
-      },\n\
-\n\
-      async _mountConsolePanel() {\n\
-        if (this.consolePanelReady) return;\n\
-        try {\n\
-          if (window.gh) {\n\
-            if (!window.consoleKit) await this._selfLoad('kits/console.js', () => !!window.consoleKit);\n\
-            if (!window.__debugConsoleRegistered) await this._selfLoad('alpineComponents/console.js', () => !!window.__debugConsoleRegistered);\n\
-          }\n\
-          if (!window.__debugConsoleRegistered || !window.Alpine) return;\n\
-          await this.$nextTick();\n\
-          const host = this.$refs.consoleHost;\n\
-          if (!host || host.getAttribute('x-data')) return;\n\
-          host.setAttribute('x-data', 'debugConsole');\n\
-          window.Alpine.initTree(host);\n\
-          this.consolePanelReady = true;\n\
-        } catch (e) {}\n\
-      },\n\
-\n\
-      clearConsole() {\n\
-        if (window.consoleKit) console.clear();\n\
-        else this.consoleLogs = [];\n\
-      },\n\
-\n\
-\n\
-      _age(at) { return window.GH.agoShort(at); },\n\
 \n\
 \n\
 \n\
@@ -28874,13 +27959,6 @@ const registerFab = function() {\n\
       noteRegistry() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
  \n\
       HUB: 'mehrlander/web-tools', SITE: 'https://mehrlander.github.io/web-tools/',\n\
-\n\
-      scrollConsole() {\n\
-        this.$nextTick(() => {\n\
-          const p = document.getElementById('__fab-console-panel');\n\
-          if (p) p.scrollTop = p.scrollHeight;\n\
-        });\n\
-      }\n\
     };\n\
     const here = Object.keys(FAB_KITS).filter(key => kitsOf(key).every(kitHere));\n\
     here.forEach(key => joined.add(key));\n\
@@ -117295,7 +116373,8 @@ window.FabDrop = {\n\
 ",
   "lib/kits/fab-finds.js": " \n\
 \n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -117381,10 +116460,76 @@ window.FabFinds = {\n\
   seats: () => ({ findTip: `\n\
 ${FIND_TIP}` }),\n\
   members() {\n\
-    let seatsKnown = null;\n\
+    const { whenPainted } = window.FabParts;\n\
+    let seatsKnown = null, when = null;\n\
 \n\
     let held = null;\n\
+ \n\
+\n\
+    const renew = (was, now) => {\n\
+      if (!was || !now || typeof was !== 'object' || typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now) || window.Alpine.raw(was) === now) return now;\n\
+      if (Array.isArray(now) && was.length > now.length) was.length = now.length;\n\
+      for (const k of Object.keys(now)) { const v = renew(was[k], now[k]); if (window.Alpine.raw(v) !== window.Alpine.raw(was[k])) was[k] = v; }\n\
+      return was;\n\
+    };\n\
     return {\n\
+\n\
+ \n\
+ \n\
+      FLOOR_FINDS: 20,\n\
+ \n\
+ \n\
+ \n\
+\n\
+      FLOOR_STEP: 8,\n\
+      floorReach: { new: 0, finds: 0, matters: 0 },\n\
+      _painted() { return new Promise(whenPainted); },\n\
+      _floorReachTo(tab, n) {\n\
+        if (this.floorReach[tab] >= n) return;\n\
+        this.floorReach[tab] += this.FLOOR_STEP;\n\
+        whenPainted(() => this._floorReachTo(tab, n));\n\
+      },\n\
+\n\
+\n\
+      _floorRenew(was, next) {\n\
+        const held = new Map(was.map(r => [r.id, r]));\n\
+        return next.map(r => renew(held.get(r.id), r));\n\
+      },\n\
+\n\
+\n\
+      floorWhen(at) { return at ? (when ||= new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })).format(at) : ''; },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      findTip: null,\n\
+      _findTimer: null,\n\
+      findHitState: {},\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      _readList(s, k, { what, unsigned, key = what, every = 60000, force = false }, make) {\n\
+        const f = (x) => k ? k + x : x.toLowerCase();\n\
+        if (!force && s[f('At')] && Date.now() - s[f('At')] < every) return Promise.resolve();\n\
+        const token = this._savedToken();\n\
+        if (!token) { s[f('Error')] = unsigned; return Promise.resolve(); }\n\
+        return this._oneRead(key, async () => {\n\
+          s[f('Loading')] = true; s[f('Error')] = '';\n\
+          try {\n\
+            await window.GH.job('Floor: ' + what, force === true ? 'tap' : force || 'arrival', () => make(token));\n\
+            s[f('At')] = Date.now();\n\
+          } catch (e) {\n\
+            window.__note?.(e, { where: 'kits/fab-finds.js', why: 'Could not read ' + what });\n\
+            s[f('Error')] = 'Could not ' + (e?.at ? 'refresh ' + what + ', shown as of ' + window.GH.ago(e.at) : 'read ' + what) + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
+          } finally { s[f('Loading')] = false; }\n\
+        });\n\
+      },\n\
+\n\
+      _age(at) { return window.GH.agoShort(at); },\n\
 \n\
 \n\
 \n\
@@ -117705,6 +116850,835 @@ ${FIND_TIP}` }),\n\
         clearTimeout(this._findTimer);\n\
         if (this.findTip) this.findTip = null;\n\
       },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/fab-floor.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+window.FabFloor = {\n\
+  seats() {\n\
+    const { parts: PARTS, kits: KITS, lists: LISTS, tools: TOOLS } = window.FabParts.floor, FAB_SEAT = window.FabParts.seat, BTN = window.FabParts.footBtn();\n\
+\n\
+    const WAIT = (when, error, mark = 'data-fab-floor-part-loading') => `\n\
+                <div x-show=\"${when}\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" ${mark}>\n\
+                  <span x-show=\"!${error}\" class=\"loading loading-spinner loading-xs\"></span>\n\
+                  <span x-text=\"${error} || 'Loading…'\"></span>\n\
+                </div>`;\n\
+ \n\
+\n\
+    const TURN = (tab) => `floorDrawn.${tab} &amp;&amp; `;\n\
+    const KIT_WAIT = (tab) => WAIT(`!kitIn.${KITS[tab]} &amp;&amp; (bottom === '${tab}' &amp;&amp; floorDrawn.${tab} || kitError.${KITS[tab]})`, 'kitError.' + KITS[tab]);\n\
+\n\
+ \n\
+    const PART_BODY = (key) => WAIT(`!floorPartReady.${key} &amp;&amp; (floorShown === '${key}' || floorPartError.${key})`, 'floorPartError.' + key) + `\n\
+                <template x-if=\"floorPartReady.${key}\"><div class=\"contents\" x-data=\"${PARTS[key].data}\" data-fab-floor-part=\"${key}\"\n\
+                  x-init=\"floorDocked === '${key}' &amp;&amp; ${PARTS[key].load}(); $watch('floorDocked', v => v === '${key}' &amp;&amp; ${PARTS[key].load}())\"><div class=\"contents\" x-html=\"template\"></div></div></template>`;\n\
+    const PART_PAGE = (key, cls, attrs) => `\n\
+              <div :aria-hidden=\"bottom === '${key}' ? 'false' : 'true'\" data-fab-floor-page=\"${key}\" data-slide\n\
+                   class=\"${cls}\" ${attrs}>${PART_BODY(key)}\n\
+              </div>`;\n\
+\n\
+ \n\
+    const LISTS_PAGE = (tails = {}) => `\n\
+              <div :aria-hidden=\"bottom === 'prompts' ? 'false' : 'true'\" data-fab-floor-page=\"prompts\" data-slide\n\
+                   class=\"w-full shrink-0 h-full snap-start snap-always overflow-hidden flex flex-col\">\n\
+                <div class=\"flex flex-none flex-wrap items-center gap-x-2 px-2 pt-1.5 pb-1\">\n\
+                  <div class=\"flex flex-none items-center gap-1\" role=\"tablist\" aria-label=\"Prompts, finds or questions\" data-at=\"floor-lists\">${LISTS.map(l => `\n\
+                      <button type=\"button\" role=\"tab\" class=\"btn btn-xs h-7 min-h-7 gap-1 px-2\" :class=\"floorList === '${l.key}' ? 'btn-neutral' : 'btn-ghost'\"\n\
+                              :aria-selected=\"floorList === '${l.key}'\" @click=\"openFloor('${l.key}')\" data-fab-floor-list-pick=\"${l.key}\"><i class=\"ph ${l.icon} text-sm\"></i>${l.label}</button>`).join('')}\n\
+                  </div>\n\
+                  <span x-show=\"floorNote\" x-text=\"floorNote\" class=\"ml-auto min-w-0 px-1 text-xs text-base-content/50\" data-fab-floor-note></span>\n\
+                </div>${LISTS.map(l => `\n\
+                    <div x-show=\"floorList === '${l.key}'\" role=\"tabpanel\" aria-label=\"${l.label}\" data-fab-${l.key} data-fab-floor-list=\"${l.key}\"\n\
+                         class=\"@container min-h-0 grow overflow-y-auto overscroll-y-contain px-2 pb-2\">${PART_BODY(l.key)}${tails[l.key] || ''}\n\
+                    </div>`).join('')}\n\
+              </div>`;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const TOOL = ({ key: tab, icon, label, click, extra = '', attrs = '' }) => `\n\
+            <button type=\"button\" role=\"tab\" @click=\"${click}\" :aria-selected=\"bottom === '${tab}' ? 'true' : 'false'\" aria-label=\"${label}\" data-title-tip=\"${label}\" ${attrs}\n\
+                    class=\"relative shrink-0 h-4 pointer-coarse:h-5 px-1.5 rounded-full flex items-center gap-1 text-xs font-semibold leading-none cursor-pointer transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-[2px] pointer-coarse:before:-inset-y-3 before:content-['']\"\n\
+                    :class=\"bottom === '${tab}' ? 'bg-primary/15 text-primary' : 'text-base-content/60 hover:bg-base-content/10 hover:text-base-content'\">\n\
+              <i class=\"ph ${icon} text-sm\"></i>${extra}\n\
+            </button>`;\n\
+    return {\n\
+      floorRing: `\n\
+\n\
+\n\
+\n\
+\n\
+              <button type=\"button\" class=\"relative flex rounded-full cursor-pointer hover:bg-blue-50/15 disabled:cursor-default before:absolute before:-inset-1 pointer-coarse:before:-inset-2.5 before:content-['']\"\n\
+                      :class=\"FLOOR_SUBJECTS.includes(bottom) ? '' : 'invisible'\" data-fab-recent-ring data-fab-floor-refresh\n\
+                      @click=\"floorRefresh()\" :disabled=\"floorBusy\" :aria-label=\"floorRefreshTip\" :data-title-tip=\"floorRefreshTip\">\n\
+                <span class=\"relative flex\">\n\
+                  <span role=\"progressbar\" aria-label=\"Time to the next read\" :aria-valuenow=\"recentDue\"\n\
+                        class=\"radial-progress text-blue-200 bg-blue-50/15\" :class=\"floorBusy ? 'animate-pulse' : ''\"\n\
+                        :style=\"{ '--value': recentDue, '--size': '0.875rem', '--thickness': '2px' }\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <span aria-hidden=\"true\" data-fab-recent-seconds\n\
+                        class=\"absolute inset-0 transition-transform duration-300 ease-out motion-reduce:transition-none\"\n\
+                        :style=\"'transform:rotate(' + clockSpin + 'deg)'\">\n\
+                    <span class=\"absolute left-1/2 -top-px -ml-[2px] size-1 rounded-full bg-blue-50 shadow-[0_0_3px_var(--color-blue-50,#eff6ff)]\"></span>\n\
+                  </span>\n\
+                </span>\n\
+              </button>`,\n\
+      floor: `\n\
+            <div x-show=\"bottom !== 'notes'\" class=\"flex-1 min-h-0 flex flex-col\" :class=\"floorDock &amp;&amp; FLOOR_SUBJECTS.includes(bottom) ? 'sm:flex-row' : ''\">\n\
+              <div x-show=\"bottom === 'console'\" class=\"flex-1 min-h-0 flex flex-col\">\n\
+                  <div x-show=\"consolePanelReady\" class=\"flex-1 min-h-0 flex flex-col\">\n\
+                    <div x-ref=\"consoleHost\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
+                  </div>\n\
+\n\
+\n\
+\n\
+\n\
+                  <template x-if=\"!consolePanelReady && consoleOpen\">\n\
+                  <div id=\"__fab-console-panel\" class=\"flex-1 min-h-0 overflow-y-auto overscroll-contain p-1 flex flex-col gap-0.5\">\n\
+                    <div x-show=\"consoleLogs.length === 0\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">No console output captured.</div>\n\
+                    <template x-for=\"(entry, idx) in consoleLogs\" :key=\"idx\">\n\
+                      <div class=\"flex gap-1.5 items-baseline px-1.5 py-0.5 rounded border-l-2 font-mono text-[13px] text-base-content\"\n\
+                           :class=\"entry.level === 'error' ? 'border-error bg-error/10' :\n\
+                                   entry.level === 'warn'  ? 'border-warning bg-warning/10' :\n\
+                                                             'border-base-300 bg-base-100'\">\n\
+                        <span class=\"text-base-content/30 shrink-0 text-[12px]\" x-text=\"fmtTime(entry.time)\"></span>\n\
+                        <span class=\"shrink-0 w-8 text-[12px] uppercase font-bold\"\n\
+                              :class=\"entry.level === 'error' ? 'text-error' : entry.level === 'warn' ? 'text-warning' : 'text-base-content/40'\"\n\
+                              x-text=\"entry.level\"></span>\n\
+                        <span class=\"break-all whitespace-pre-wrap\" x-text=\"entry.msg\"></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                  </template>\n\
+              </div>\n\
+              <div x-show=\"bottom === 'peek'\" x-ref=\"peekHost\" data-fab-peek-host class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
+              ${FAB_SEAT('probeNote')}\n\
+              <div x-show=\"bottom === 'probe'\" x-ref=\"probeHost\" data-fab-probe-host class=\"flex-1 min-h-0 flex flex-col overflow-hidden\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"FLOOR_SUBJECTS.includes(bottom)\" x-ref=\"floorTrack\" data-fab-floor-track data-no-swipe\n\
+                   @scroll.passive=\"floorTrackScroll()\"\n\
+                   class=\"flex-1 basis-0 min-h-0 min-w-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+              <div :aria-hidden=\"bottom === 'branches' ? 'false' : 'true'\" data-fab-floor-page=\"branches\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-floor-branches>${KIT_WAIT('branches')}\n\
+                ${FAB_SEAT('page', TURN('branches'))}\n\
+              </div>\n\
+              <div :aria-hidden=\"bottom === 'new' ? 'false' : 'true'\" data-fab-floor-page=\"new\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-pages>${KIT_WAIT('new')}\n\
+                ${FAB_SEAT('new', TURN('new'))}\n\
+              </div>\n\
+              <div :aria-hidden=\"bottom === 'search' ? 'false' : 'true'\" data-fab-floor-page=\"search\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always flex flex-col min-h-0 overflow-hidden\" data-fab-search>${KIT_WAIT('search')}\n\
+                ${FAB_SEAT('search', TURN('search'))}\n\
+              </div>\n\
+\n\
+              ${PART_PAGE('threads', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-threads')}\n\
+\n\
+\n\
+\n\
+              ${PART_PAGE('matters', '@container w-full shrink-0 h-full snap-start snap-always overflow-hidden flex flex-col gap-1 p-2', 'data-fab-matters')}\n\
+\n\
+              ${PART_PAGE('standing', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-standing')}\n\
+\n\
+\n\
+              ${LISTS_PAGE({ finds: '\\n                ' + FAB_SEAT('findTip') })}\n\
+              <div :aria-hidden=\"bottom === 'stage' ? 'false' : 'true'\" data-fab-floor-page=\"stage\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2 pb-20\" data-fab-stage>${KIT_WAIT('stage')}\n\
+                ${FAB_SEAT('stage', TURN('stage'))}\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div :aria-hidden=\"bottom === 'traffic' ? 'false' : 'true'\" data-fab-floor-page=\"traffic\" data-slide class=\"@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2\" data-fab-floor-traffic>\n\
+                ${WAIT(\"(bottom === 'traffic' || floorDocked === 'traffic') &amp;&amp; floorDrawn.traffic &amp;&amp; !floorTrafficReady\", 'floorTrafficError', 'data-fab-floor-traffic-loading')}\n\
+                <template x-if=\"(bottom === 'traffic' || floorDocked === 'traffic') &amp;&amp; floorTrafficReady\">\n\
+                  <div class=\"h-full px-1\" x-data=\"trafficView({ embedded: true, source: () => _floorTrafficSource() })\" data-fab-floor-traffic-view></div>\n\
+                </template>\n\
+              </div>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"floorDock &amp;&amp; FLOOR_SUBJECTS.includes(bottom)\" data-fab-floor-dock\n\
+                   class=\"flex-1 basis-0 min-h-0 min-w-0 flex flex-col border-base-300 max-sm:border-t sm:border-l\">\n\
+                <div class=\"shrink-0 flex items-center gap-1 h-5 pointer-coarse:h-6 pl-2 pr-0.5 bg-base-200 text-xs font-semibold text-base-content/70\">\n\
+                  <i class=\"ph ph-push-pin text-sm\"></i><span class=\"min-w-0 truncate\" x-text=\"floorDockLabel\" data-fab-floor-dock-label></span>\n\
+                  <button type=\"button\" @click=\"floorUndock()\" data-fab-floor-undock aria-label=\"Undock: put this page back on the track\" data-title-tip=\"Undock: put this page back on the track\"\n\
+                          class=\"${BTN} ml-auto\"><i class=\"ph ph-push-pin-slash text-sm\"></i></button>\n\
+                </div>\n\
+                <div x-ref=\"floorDockHost\" data-fab-floor-dock-host class=\"flex-1 min-h-0 flex\"></div>\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+          <template x-if=\"floorDockDrag\">\n\
+            <div class=\"absolute inset-0 z-20 pointer-events-none\">\n\
+              <div class=\"absolute inset-x-2 bottom-2 top-8 rounded-box border-2 border-dashed grid place-items-center text-sm font-semibold\"\n\
+                   :class=\"floorDockDrag.over ? 'border-primary bg-primary/10 text-primary' : 'border-base-content/30 text-base-content/50'\" data-fab-floor-dock-zone>\n\
+                <span class=\"flex items-center gap-1\"><i class=\"ph ph-push-pin text-base\"></i><span x-text=\"floorDockDrag.label\"></span></span>\n\
+              </div>\n\
+              <span class=\"absolute -translate-x-1/2 -translate-y-1/2 h-5 px-2 rounded-full flex items-center bg-blue-900 text-blue-50 text-xs font-semibold shadow-lg\"\n\
+                    :style=\"{ left: floorDockDrag.x + 'px', top: floorDockDrag.y + 'px' }\" x-text=\"floorDockDrag.label\" data-fab-floor-dock-ghost></span>\n\
+            </div>\n\
+          </template>\n\
+          ${FAB_SEAT('notes')}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div data-fab-floor-footer role=\"tablist\" aria-label=\"Floor panel tools\"\n\
+               class=\"relative z-10 mt-auto shrink-0 box-content h-5 pointer-coarse:h-6 pb-[env(safe-area-inset-bottom)] flex items-center gap-1 pl-2 pr-0.5 bg-base-200 text-base-content border-t border-base-300 select-none\">\n\
+            ${TOOLS.map(TOOL).join('')}\n\
+            <div class=\"ml-auto flex items-center gap-0.5 pointer-coarse:gap-2\">\n\
+            ${FAB_SEAT('probeHold')}\n\
+            ${FAB_SEAT('bridge')}\n\
+            <button x-show=\"bottom === 'notes' &amp;&amp; annOn &amp;&amp; annDocked\" @click=\"notesView = notesView === 'card' ? 'compose' : 'card'\"\n\
+                    class=\"${BTN}\" data-fab-notes-switch\n\
+                    :aria-label=\"notesView === 'card' ? 'Write a single note' : 'Show the annotation set'\"\n\
+                    :data-title-tip=\"notesView === 'card' ? 'Write a single note' : 'Show the annotation set'\">\n\
+              <i class=\"ph text-sm\" :class=\"notesView === 'card' ? 'ph-note-pencil' : 'ph-stack'\"></i>\n\
+            </button>\n\
+            <button x-show=\"bottom === 'console' &amp;&amp; consoleLogs.length\" @click=\"clearConsole()\"\n\
+                    class=\"${BTN}\" data-title-tip=\"Clear console\" aria-label=\"Clear console\">\n\
+              <i class=\"ph ph-trash text-base\"></i>\n\
+            </button>\n\
+            </div>\n\
+          </div>`,\n\
+    };\n\
+  },\n\
+  joined() {\n\
+    this.floorDragAt(this.$root.querySelector('[data-fab-bottom-head]'));\n\
+    this.$watch('floorSettled', (tab) => { if (tab) this._floorNear(tab); });\n\
+  },\n\
+\n\
+\n\
+  ticked() {\n\
+    if (!this.FLOOR_SUBJECTS.includes(this.bottom) || this.recentLoading) return;\n\
+    if (this.clockNow - this._recentBase() < this.RECENT_EVERY) return;\n\
+    this._recentTry = this.clockNow;\n\
+    this.loadRecent('timer');\n\
+    this.floorRefresh(true);\n\
+  },\n\
+  members() {\n\
+    const { parts: PARTS, kits: KITS, views: VIEWS, lists: LISTS } = window.FabParts.floor, { whenPainted, whenIdle } = window.FabParts;\n\
+\n\
+    const row = (key) => LISTS.find(l => l.key === key) || VIEWS.find(v => v.key === key) || {};\n\
+    const reading = new Set();\n\
+    return {\n\
+\n\
+ \n\
+      floorTrafficReady: false,\n\
+      floorTrafficError: '',\n\
+\n\
+ \n\
+      floorPartReady: {},\n\
+      floorPartError: {},\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      floorDrawn: {},\n\
+      async _floorPartLoad(key) {\n\
+        const p = PARTS[key];\n\
+        if (!p || this.floorPartReady[key]) return;\n\
+        const ok = () => !!(window.__floorParts && window.__floorParts[key]);\n\
+        if (!ok() && window.gh?.load) {\n\
+ \n\
+ \n\
+ \n\
+          if (reading.has(key)) return;\n\
+          reading.add(key);\n\
+          try { await this._selfLoad(p.file, ok); } finally { reading.delete(key); }\n\
+        }\n\
+        const leans = ok() && await this._kitLoad(p.needs);\n\
+        if (leans) { this.floorPartReady[key] = true; this.floorPartError[key] = ''; }\n\
+        else this.floorPartError[key] = 'This tab could not be loaded on this page.';\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+      _floorTrafficLoad() {\n\
+        const ready = () => !!(window.Traffic && window.TrafficLog && window.__trafficViewRegistered);\n\
+        if (ready()) { this.floorTrafficReady = true; return; }\n\
+        return this._oneRead('the Traffic view', async () => {\n\
+          this.floorTrafficError = '';\n\
+          if (window.gh?.load) {\n\
+            await this._selfLoad('kits/traffic.js', () => !!window.Traffic);\n\
+            await this._selfLoad('kits/traffic-log.js', () => !!window.TrafficLog);\n\
+            await this._selfLoad('kits/browser-perf.js', () => !!window.BrowserPerf);\n\
+            await this._selfLoad('alpineComponents/traffic-view.js', () => !!window.__trafficViewRegistered);\n\
+          }\n\
+          this.floorTrafficReady = ready();\n\
+          if (!this.floorTrafficReady) this.floorTrafficError = 'The Traffic view could not be loaded on this page.';\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+      _floorTrafficSource() {\n\
+        const w = this._subjectWin();\n\
+        return w.__traffic ? w : window;\n\
+      },\n\
+      _subjectsDue: false,\n\
+\n\
+ \n\
+      loadSubjects() { this.loadRecent(); },\n\
+ \n\
+\n\
+ \n\
+\n\
+      _bottomChanged(now, was) {\n\
+\n\
+ \n\
+\n\
+        if (now) requestAnimationFrame(() => {\n\
+          if (this.bottom !== now) return;\n\
+          const pill = this.$root.querySelector('[data-fab-bottom-tabs] [aria-selected=\"true\"]');\n\
+          const strip = pill && pill.parentElement;\n\
+          if (!strip || !strip.getBoundingClientRect) return;\n\
+          const p = pill.getBoundingClientRect(), r = strip.getBoundingClientRect();\n\
+          if (p.left < r.left || p.right > r.right - 20) strip.scrollLeft += p.left - r.left - 8;\n\
+        });\n\
+        if (was === 'notes' && now !== 'notes') {\n\
+          const ta = this.$refs.noteTa;\n\
+          if (ta && ta.ownerDocument.activeElement === ta) ta.blur();\n\
+          this._noteReselect();\n\
+        }\n\
+        if (now === 'notes' && was !== 'notes' && this.noteTarget) this._noteRepend();\n\
+\n\
+ \n\
+ \n\
+        if (was === 'probe' && now !== 'probe' && this.probeArmed && !this.probeHeld) this.probeOff();\n\
+        if (now === 'notes') this._annSync();\n\
+        if (now === 'console') this.$nextTick(() => this._mountConsolePanel());\n\
+\n\
+\n\
+ \n\
+        if (now && (this.floorDrawn[now] || PARTS[now])) this._floorDraw(now);\n\
+        else if (now) whenPainted(() => { if (this.bottom === now) this._floorDraw(now); });\n\
+        this._floorRead(now);\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+        if (!now) this._subjectsDue = false;\n\
+        else if (this._subjectsDue && now !== 'branches' && this.FLOOR_SUBJECTS.includes(now)) { this._subjectsDue = false; this.loadSubjects(); }\n\
+        if (this.FLOOR_SUBJECTS.includes(now)) {\n\
+          if (!this.FLOOR_SUBJECTS.includes(was)) {\n\
+            if (now === 'branches') this._subjectsDue = true; else this.loadSubjects();\n\
+            if (!this.floorDock) { try { this.floorDock = localStorage.getItem(this._floorDockKey) || ''; } catch (e) {} }\n\
+            if (!this.FLOOR_SUBJECTS.includes(this.floorDock) || this.floorDock === now) {\n\
+              this.floorDock = '';\n\
+              try { localStorage.removeItem(this._floorDockKey); } catch (e) {}\n\
+            }\n\
+            this.$nextTick(() => this._floorDockPlace());\n\
+          } else if (now === this.floorDock) this.floorUndock();\n\
+          this._floorTrackTo(now, this.FLOOR_SUBJECTS.includes(was));\n\
+        }\n\
+        if (!!now !== !!was) {\n\
+          if (!now) this.pushTip = null;\n\
+          this.panelClock(!!now || this.footerOn);\n\
+        }\n\
+ \n\
+ \n\
+        if (now === 'notes' || was === 'notes') this.noteViewportFit();\n\
+        this._floorTell();\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      _floorStrip: null,\n\
+      async _floorDriver() {\n\
+        if (this._floorStrip) return this._floorStrip;\n\
+        await this._selfLoad('kits/swipe-deck.js', () => !!window.swipeDeck);\n\
+        if (!window.swipeDeck?.strip || this._floorStrip) return this._floorStrip;\n\
+        this._floorStrip = window.swipeDeck.strip({\n\
+          el: () => this.$refs.floorTrack,\n\
+          at: () => this._floorKeys().indexOf(this.bottom),\n\
+          onSlide: (i) => { const key = this._floorKeys()[i]; if (key && this.FLOOR_SUBJECTS.includes(this.bottom)) this.bottom = key; },\n\
+        });\n\
+        return this._floorStrip;\n\
+      },\n\
+      async _floorTrackTo(key, travel) {\n\
+        const d = await this._floorDriver();\n\
+        const i = this._floorKeys().indexOf(key);\n\
+        if (!d || i < 0 || this.bottom !== key) return;\n\
+ \n\
+ \n\
+        this.$nextTick(() => { if (travel) d.go(i, true); else d.jump(i); });\n\
+      },\n\
+      floorTrackScroll() {\n\
+        this._floorReveal();\n\
+        if (this._floorStrip) this._floorStrip.scrolled();\n\
+      },\n\
+\n\
+\n\
+      _floorRead(tab) {\n\
+\n\
+ \n\
+        if (tab === 'new') this.loadPages();\n\
+        if (tab === 'standing') this.loadRecent();\n\
+        if (tab === 'search') this.floorSearchShown();\n\
+ \n\
+\n\
+        if (tab === 'branches') this.loadFloorBranches();\n\
+      },\n\
+      _floorDraw(tab) {\n\
+        if (!this.floorDrawn[tab]) this.floorDrawn[tab] = true;\n\
+        if (KITS[tab]) this._kitLoad(KITS[tab]);\n\
+        else if (tab === 'traffic') this._floorTrafficLoad();\n\
+        else this._floorPartLoad(tab === 'prompts' ? this.floorList : tab);\n\
+      },\n\
+\n\
+ \n\
+      _floorWhenDrawn(tab, fn) {\n\
+        if (this.floorDrawn[tab]) this.$nextTick(fn);\n\
+        else whenPainted(() => { if (this.bottom === tab) this._floorWhenDrawn(tab, fn); });\n\
+      },\n\
+ \n\
+      get floorSettled() {\n\
+        const tab = this.bottom;\n\
+        if (!this.FLOOR_SUBJECTS.includes(tab)) return '';\n\
+        const drawn = KITS[tab] ? this.floorDrawn[tab] && this.kitIn[KITS[tab]]\n\
+          : PARTS[this.floorShown] ? this.floorPartReady[this.floorShown] : this.floorTrafficReady;\n\
+        return drawn && !this.floorLoading ? tab : '';\n\
+      },\n\
+ \n\
+      _floorUndrawn(...at) {\n\
+        const keys = this._floorKeys();\n\
+        return at.map(i => keys[i]).filter(k => k && !this.floorDrawn[k]);\n\
+      },\n\
+ \n\
+      _floorNear(tab) {\n\
+        const at = this._floorKeys().indexOf(tab);\n\
+        if (at < 0 || !this._floorUndrawn(at + 1, at - 1).length) return;\n\
+        whenIdle(() => {\n\
+          if (this.floorSettled !== tab) return;\n\
+          const next = this._floorUndrawn(at + 1, at - 1)[0];\n\
+          if (next) { this._floorDraw(next); this._floorNear(tab); }\n\
+        });\n\
+      },\n\
+\n\
+      _floorReveal() {\n\
+        const at = this._floorKeys().indexOf(this.bottom);\n\
+        if (at < 0 || !this._floorStrip || !this._floorUndrawn(at - 1, at + 1).length) return;\n\
+        this._floorUndrawn(...this._floorStrip.inView()).forEach(k => this._floorDraw(k));\n\
+      },\n\
+\n\
+      _floorKeys() {\n\
+        const t = this.$refs.floorTrack;\n\
+        return t ? [...t.querySelectorAll(':scope > [data-fab-floor-page]')].map(k => k.dataset.fabFloorPage) : this.FLOOR_SUBJECTS.slice();\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      floorDockDrag: null,\n\
+      _floorDockKey: 'fab-floor-dock',\n\
+      floorDockSet(key) {\n\
+        if (!this.FLOOR_SUBJECTS.includes(key)) return;\n\
+        if (key === this.bottom) {\n\
+          const keys = this._floorKeys().filter(k => k !== key && k !== this.floorDock);\n\
+          const at = this.FLOOR_SUBJECTS.indexOf(key);\n\
+          const next = keys.find(k => this.FLOOR_SUBJECTS.indexOf(k) > at) || keys[keys.length - 1];\n\
+          if (!next) return;\n\
+          this.floorDock = key;\n\
+          this.bottom = next;\n\
+        } else this.floorDock = key;\n\
+        try { localStorage.setItem(this._floorDockKey, key); } catch (e) {}\n\
+        this._floorDockPlace();\n\
+      },\n\
+      floorUndock() {\n\
+        this.floorDock = '';\n\
+        try { localStorage.removeItem(this._floorDockKey); } catch (e) {}\n\
+        this._floorDockPlace();\n\
+        if (this.FLOOR_SUBJECTS.includes(this.bottom)) this._floorTrackTo(this.bottom, false);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      _floorDockPlace() {\n\
+        const t = this.$refs.floorTrack, host = this.$refs.floorDockHost;\n\
+        if (!t || !host) return;\n\
+        const order = this.FLOOR_SUBJECTS;\n\
+        for (const el of [...host.querySelectorAll(':scope > [data-fab-floor-page]')]) {\n\
+          if (el.dataset.fabFloorPage === this.floorDock) continue;\n\
+          const at = order.indexOf(el.dataset.fabFloorPage);\n\
+          const after = [...t.querySelectorAll(':scope > [data-fab-floor-page]')].find(k => order.indexOf(k.dataset.fabFloorPage) > at);\n\
+          t.insertBefore(el, after || null);\n\
+        }\n\
+        const page = this.floorDock && t.querySelector(':scope > [data-fab-floor-page=\"' + this.floorDock + '\"]');\n\
+        if (page) host.appendChild(page);\n\
+        if (this.floorDock) {\n\
+          this._floorDraw(this.floorDock);\n\
+          this._floorRead(this.floorDock);\n\
+          this.$nextTick(() => this._floorDriver().then(d => d && d.jump()));\n\
+        }\n\
+      },\n\
+      get floorDockLabel() { return this.floorDock === 'branches' ? this.pageIdent.full : (VIEWS.find(v => v.key === this.floorDock) || {}).label || ''; },\n\
+\n\
+ \n\
+      get recentDue() {\n\
+        const left = this.RECENT_EVERY - (this.clockNow - this._recentBase());\n\
+        return Math.max(0, Math.min(100, Math.round(100 * left / this.RECENT_EVERY)));\n\
+      },\n\
+      get recentDueIn() {\n\
+        const s = Math.max(0, Math.ceil((this.RECENT_EVERY - (this.clockNow - this._recentBase())) / 1000));\n\
+        return s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s';\n\
+      },\n\
+\n\
+ \n\
+      _recentTry: 0,\n\
+      _recentBase() { return Math.max(this.recentAt, this._recentTry) || this._clockFrom; },\n\
+\n\
+ \n\
+      get clockSpin() {\n\
+        return Math.max(0, Math.round((this.clockNow - this._clockFrom) / 1000)) * 36;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      floorRefresh(auto) {\n\
+        if (!auto) this.loadRecent(true);\n\
+        for (const key of new Set([this.floorShown, this.floorDocked]))\n\
+          if (!auto || row(key).timed) this.floorParts[key]?.refresh(auto);\n\
+      },\n\
+      get floorLoading() {\n\
+        return !!this.floorParts[this.floorShown]?.busy() || false;\n\
+      },\n\
+      get floorNote() { return this.floorParts[this.floorShown]?.note?.() || ''; },\n\
+      get floorBusy() { return this.floorLoading || this.recentLoading; },\n\
+      get floorRefreshTip() {\n\
+        if (this.floorBusy) return 'Reading again…';\n\
+        const { again, timed } = row(this.floorShown);\n\
+        return 'Read ' + again + ' again' + (timed && this.recentAt ? '. Next read in ' + this.recentDueIn : '');\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      floorDragging: false,\n\
+      floorDragAt(head) {\n\
+        if (!head) return;\n\
+        const box = () => head.closest('[data-fab-bottom-viewport]')?.getBoundingClientRect() || document.documentElement.getBoundingClientRect();\n\
+        const SLOP = 6, FLING = 0.8;\n\
+        let g = null, swallowUntil = 0;\n\
+        const save = () => { try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (e) {} };\n\
+\n\
+\n\
+\n\
+\n\
+        const pillKey = (t) => (t && t.closest && t.closest('[data-fab-bottom-tabs] [data-floor-key]')?.dataset.floorKey) || '';\n\
+ \n\
+\n\
+ \n\
+        const down = (e) => {\n\
+          if (e.button > 0 || (!this.bottom && !this.footerOn)) return;\n\
+          g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pct0: this.bottomPct, on: false, y: e.clientY, t: e.timeStamp, v: 0, pill: pillKey(e.target), shut: !this.bottom };\n\
+        };\n\
+        const move = (e) => {\n\
+          if (!g || e.pointerId !== g.id) return;\n\
+          const dx = e.clientX - g.x0, dy = e.clientY - g.y0;\n\
+          if (!g.on) {\n\
+            if (Math.abs(dy) < SLOP || Math.abs(dy) <= Math.abs(dx)) return;\n\
+            if (g.shut) {\n\
+              if (dy > 0) { g = null; return; }\n\
+              g.pill = '';\n\
+              g.pct0 = (head.getBoundingClientRect().height / (box().height || window.innerHeight || 1)) * 100;\n\
+              this.openPanel();\n\
+              this.bottomPct = g.pct0;\n\
+            }\n\
+            g.on = true;\n\
+            g.dock = g.pill && dy > 0 && this.FLOOR_SUBJECTS.includes(this.bottom) ? g.pill : '';\n\
+            if (!g.dock) this.floorDragging = true;\n\
+            try { head.setPointerCapture(e.pointerId); } catch (err) {}\n\
+          }\n\
+          e.preventDefault();\n\
+          if (g.dock) {\n\
+            const over = e.clientY > head.getBoundingClientRect().bottom + 8;\n\
+            const v = VIEWS.find(f => f.key === g.dock);\n\
+\n\
+            const r = (head.closest('[data-fab-bottom]') || head).getBoundingClientRect();\n\
+            this.floorDockDrag = { key: g.dock, label: v ? v.label : g.dock, x: e.clientX - r.left, y: e.clientY - r.top, over };\n\
+            return;\n\
+          }\n\
+          const h = box().height || window.innerHeight || 1;\n\
+          this.bottomPct = Math.max(5, Math.min(85, g.pct0 - (dy / h) * 100));\n\
+          const dt = e.timeStamp - g.t;\n\
+          if (dt > 0) { g.v = 0.7 * ((e.clientY - g.y) / dt) + 0.3 * g.v; g.y = e.clientY; g.t = e.timeStamp; }\n\
+        };\n\
+        const up = (e) => {\n\
+          if (!g || e.pointerId !== g.id) return;\n\
+          const was = g; g = null;\n\
+          if (!was.on) return;\n\
+          this.floorDragging = false;\n\
+          swallowUntil = e.timeStamp + 400;\n\
+          if (was.dock) {\n\
+            const drop = e.type === 'pointerup' && this.floorDockDrag?.over;\n\
+            this.floorDockDrag = null;\n\
+            if (drop) this.floorDockSet(was.dock);\n\
+            return;\n\
+          }\n\
+          const fling = e.type === 'pointerup' && e.timeStamp - was.t < 100 && was.v > FLING && e.clientY - was.y0 > 40;\n\
+          if (fling || this.bottomPct < 15) { this.closeFloor(); return; }\n\
+          this.bottomPct = Math.round(this.bottomPct);\n\
+          save();\n\
+        };\n\
+        head.addEventListener('pointerdown', down);\n\
+        if (this._floorHeld) down(this._floorHeld);\n\
+        head.addEventListener('pointermove', move);\n\
+        head.addEventListener('pointerup', up);\n\
+        head.addEventListener('pointercancel', up);\n\
+        head.addEventListener('click', (e) => {\n\
+          if (e.timeStamp < swallowUntil) { e.preventDefault(); e.stopPropagation(); swallowUntil = 0; }\n\
+        }, true);\n\
+        head.addEventListener('touchstart', (e) => {\n\
+          const t = e.touches[0]; if (t) head._t0 = { x: t.clientX, y: t.clientY };\n\
+        }, { passive: true });\n\
+        head.addEventListener('touchmove', (e) => {\n\
+          const t = e.touches[0], o = head._t0;\n\
+          if (this.floorDragging || (t && o && Math.abs(t.clientY - o.y) > Math.abs(t.clientX - o.x))) e.preventDefault();\n\
+        }, { passive: false });\n\
+      },\n\
+ \n\
+\n\
+      floorKey(e) {\n\
+        const step = { ArrowUp: 2, ArrowDown: -2, PageUp: 10, PageDown: -10 }[e.key];\n\
+        const to = e.key === 'Home' ? 85 : e.key === 'End' ? 15 : step != null ? this.bottomPct + step : null;\n\
+        if (to == null) return;\n\
+        e.preventDefault();\n\
+        this.bottomPct = Math.max(15, Math.min(85, Math.round(to)));\n\
+        try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (err) {}\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+      floorAddress({ tab = '', session = '', at = '', find = '', matter = '', search = null, files = null } = {}) {\n\
+        const changed = this._pagesFilter(session);\n\
+        tab = this.FLOOR_ALIAS[tab] || tab || (this.pagesSession ? 'new' : '');\n\
+        if (!tab) return;\n\
+\n\
+ \n\
+\n\
+ \n\
+        if (tab === 'matters') {\n\
+          if (matter && history.state?.wtFloorMatter !== matter) {\n\
+            try {\n\
+              const u = new URL(location.href), was = history.state || {};\n\
+              u.searchParams.delete('floor.matter');\n\
+              history.replaceState({ ...was, wtFloorMatter: '' }, '', u.pathname + u.search.replace(/%2F/gi, '/') + u.hash);\n\
+              u.searchParams.set('floor.matter', matter);\n\
+              history.pushState({ ...was, wtFloorMatter: matter }, '', u.pathname + u.search.replace(/%2F/gi, '/') + u.hash);\n\
+            } catch (e) {}\n\
+          }\n\
+          this.floorMatter = matter;\n\
+        } else this.floorMatter = '';\n\
+ \n\
+\n\
+\n\
+        if (tab === 'search' && (search || files)) {\n\
+          search = search || { q: '', group: 'files', ...files };\n\
+          if (this.bottom !== 'search' || !this._kitJoin('search') || !this.floorSearchIs?.(search)) { this.floorSearchOpen(search); return; }\n\
+        }\n\
+ \n\
+\n\
+ \n\
+        if (tab === 'finds') { this._floorFind = find || ''; this.floorParts.finds?.apply(); }\n\
+ \n\
+\n\
+        this._floorAt = at || '';\n\
+        this._floorAtApply();\n\
+        if (this.bottom === tab && changed && tab === 'new') this.loadPages();\n\
+        else this.openFloor(tab);\n\
+      },\n\
+      consolePanelReady: false,\n\
+\n\
+      fmtTime(ts) { return new Date(ts).toTimeString().slice(0, 8); },\n\
+\n\
+\n\
+ \n\
+      async _mountConsolePanel() {\n\
+        if (this.consolePanelReady) return;\n\
+        try {\n\
+          if (window.gh) {\n\
+            if (!window.consoleKit) await this._selfLoad('kits/console.js', () => !!window.consoleKit);\n\
+            if (!window.__debugConsoleRegistered) await this._selfLoad('alpineComponents/console.js', () => !!window.__debugConsoleRegistered);\n\
+          }\n\
+          if (!window.__debugConsoleRegistered || !window.Alpine) return;\n\
+          await this.$nextTick();\n\
+          const host = this.$refs.consoleHost;\n\
+          if (!host || host.getAttribute('x-data')) return;\n\
+          host.setAttribute('x-data', 'debugConsole');\n\
+          window.Alpine.initTree(host);\n\
+          this.consolePanelReady = true;\n\
+        } catch (e) {}\n\
+      },\n\
+\n\
+      clearConsole() {\n\
+        if (window.consoleKit) console.clear();\n\
+        else this.consoleLogs = [];\n\
+      },\n\
+\n\
+      scrollConsole() {\n\
+        if (!this.consoleOpen || this.consolePanelReady) return;\n\
+        this.$nextTick(() => {\n\
+          const p = document.getElementById('__fab-console-panel');\n\
+          if (p) p.scrollTop = p.scrollHeight;\n\
+        });\n\
+      }\n\
     };\n\
   },\n\
 };\n\
@@ -119974,7 +119948,20 @@ window.FabNew = {\n\
   left() {\n\
     if (this._pagesEffect) { try { window.Alpine?.release?.(this._pagesEffect); } catch (e) {} this._pagesEffect = null; }\n\
   },\n\
-  seats: () => ({ push: `\n\
+  ticked() { this._clockDaySet(); },\n\
+  seats: () => ({ pushAge: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <button type=\"button\" x-show=\"recentLatest\" class=\"max-sm:hidden relative flex items-center gap-0.5 rounded px-0.5 cursor-pointer hover:bg-blue-50/15 hover:text-blue-50 before:absolute before:-inset-y-1 before:inset-x-0 pointer-coarse:before:-inset-y-2.5 before:content-['']\"\n\
+                      :class=\"pushTip ? 'bg-blue-50/15 text-blue-50' : ''\"\n\
+                      @click=\"pushTipToggle($el)\" data-fab-push-age :aria-expanded=\"pushTip ? 'true' : 'false'\"\n\
+                      :aria-label=\"recentLatest ? 'The newest push, ' + clockAgo(recentLatest.updatedAt) + ': ' + recentLatest.title : ''\"\n\
+                      :data-title-tip=\"recentLatest &amp;&amp; !pushTip ? 'Newest push, ' + clockAgo(recentLatest.updatedAt) + ': ' + recentLatest.title + '. Tap for details.' : null\">\n\
+                <i class=\"ph ph-git-pull-request text-sm\"></i><span x-text=\"recentLatest ? clockAge(recentLatest.updatedAt) : ''\"></span>\n\
+              </button>`, push: `\n\
 \n\
 \n\
 \n\
@@ -120008,6 +119995,32 @@ window.FabNew = {\n\
   members() {\n\
     const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], older: 0 });\n\
     return {\n\
+\n\
+\n\
+      recentCards: [],\n\
+\n\
+\n\
+      clockDay: new Date().setHours(0, 0, 0, 0),\n\
+      recentError: '',\n\
+ \n\
+      get recentLatest() {\n\
+        return this.recentCards.reduce((a, c) => (!a || (c.updatedAt || '') > (a.updatedAt || '') ? c : a), null);\n\
+      },\n\
+      _clockDaySet() {\n\
+        const day = new Date(this.clockNow).setHours(0, 0, 0, 0);\n\
+        if (day !== this.clockDay) this.clockDay = day;\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+      clockAge(iso, units = ['s', 'm', 'h', 'd'], end = '') {\n\
+        const ms = this.clockNow - Date.parse(iso || ''), [us, um, uh, ud] = units;\n\
+        if (!(ms >= 0)) return '';\n\
+        const s = Math.floor(ms / 1000), m = Math.floor(s / 60);\n\
+        return (s < 60 ? s + us : m < 5 ? m + um + ' ' + (s % 60) + us : m < 60 ? m + um : m < 1440 ? Math.floor(m / 60) + uh : Math.floor(m / 1440) + ud) + end;\n\
+      },\n\
+      clockAgo(iso) { return this.clockAge(iso, [' s', ' min', ' h', ' d'], ' ago'); },\n\
       get pagesFilterLabel() { return this.pagesSession ? 'One session\\'s work, open and merged' : 'All work'; },\n\
 \n\
       pagesFilterClear() {\n\

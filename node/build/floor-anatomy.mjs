@@ -9,7 +9,7 @@
 // The source is FLOOR_ANATOMY, declared in the file that draws the tab, so the
 // session editing a tab sees the declaration it must keep: a kit fab.js names
 // in FLOOR_KIT (lib/kits/fab-*.js), a component in FLOOR_PARTS
-// (lib/alpineComponents/floor-*.js), or fab.js itself, which also says what an
+// (lib/alpineComponents/floor-*.js), or fab-floor.js, which also says what an
 // entry holds. Each is a plain object literal (strings, arrays and objects
 // only), read here by slicing it from `const FLOOR_ANATOMY = ` to the line
 // `}; // FLOOR_ANATOMY end` and evaluating that slice alone. The CSV keys each

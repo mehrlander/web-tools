@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { FAB_KITS } from './fab-source.mjs';
+import { FAB_KITS, FabParts } from './fab-source.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
 
@@ -55,7 +55,7 @@ test('every binding in the launcher parses as JavaScript', () => {
 test('every binding in each kit\'s markup parses as JavaScript', () => {
   let all = 0;
   for (const kit of Object.values(FAB_KITS)) {
-    const w = { FabParts: { footBtn: () => '', seat: () => '' } };
+    const w = { FabParts };
     new Function('window', readFileSync(path.join(repoRoot, 'lib', kit.path), 'utf8'))(w);
     for (const [seat, html] of Object.entries(w[kit.ns].seats?.() || {})) {
       const { n, bad } = badBindings(html);
