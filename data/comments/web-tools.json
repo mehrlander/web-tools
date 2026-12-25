@@ -178549,6 +178549,18 @@
 ["comment","Lit while a file drag is over the map (dropHot, below).",[],[]],
 
 ["comment",[
+"The phone's selection strip: what a tap picked, else the folder in view.",
+"Always here, so a tap does not resize the map under the finger."
+],[],[]],
+
+["comment",[
+"The first paint names what is coming: the wait for the shared code can be",
+"seconds, and an empty map says nothing. Same rule the boot uses to pick a mode."
+],[],[]],
+
+["comment","the app around it names the view",[],[]],
+
+["comment",[
 "── Categories ───────────────────────────────────────────────────────────────",
 "Taxonomy + kernels come from kits/treemap.js (window.treemap). Colors are",
 "this page's choice: the six light categorical slots of the dataviz reference",
@@ -178592,6 +178604,13 @@
 
 ["comment","category key under the pointer in the sidebar (paint-level preview)",[],[]],
 
+["comment","A node's figure in the measure the tiles are sized by.",[],[]],
+
+["comment",[
+"The folders holding the most files of their own: the list that answers",
+"\"largest\" when a tile's area is a file count, since every file counts one."
+],[],[]],
+
 ["comment","bounded insertion instead of collect-all + sort: one walk, k-length array",[],[]],
 
 ["comment",[
@@ -178620,7 +178639,19 @@
 "its chip stays inert."
 ],[],[]],
 
+["comment","At a repo's root the header already holds these figures.",[],[]],
+
+["comment",[
+"Each row names its folder on the page, muted, since a name alone (README.md)",
+"can be a dozen files."
+],["pages/README.md"],[]],
+
 ["comment","locate on hover: ride the hover ring the map already paints",[],[]],
+
+["comment",[
+"The selection has one panel: at the foot of the rail on a wide window, in the",
+"strip under the map on a phone, where the rail is folded away."
+],[],[]],
 
 ["comment",[
 "A drill is a history entry, so Back steps up a level (?path= carries the",
@@ -181692,6 +181723,8 @@
 "list the loudest thing in the coverage grid."
 ],[],[]],
 
+["comment","One icon per probe property, on the Group by strip, the rows and the card.",[],[]],
+
 ["comment",[
 "A filter is a labelled row of chips, as the Map view draws them",
 "(map.js mapChip, mapChipOn, mapChipOff): rounded, the chosen one",
@@ -181750,6 +181783,11 @@
 "A probe's card: the question as its headline, what was found, the",
 "badges, then the particulars, each named by a label beside its icon. Its run and that run's other probes close it,",
 "so the reader can step sideways without going back to the list."
+],[],[]],
+
+["comment",[
+"A badge filters the list, so it is drawn as the page's filter chips are,",
+"lit while its filter is on. A run card's plain chips do nothing."
 ],[],[]],
 
 ["comment",[
