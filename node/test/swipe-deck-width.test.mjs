@@ -26,27 +26,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { JSDOM } from 'jsdom';
-import { repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8');
-
-// Evaluated with the jsdom window as its GLOBAL scope, not injected as
-// parameters. swipe-deck.js reaches bare globals (`requestAnimationFrame`,
-// `addEventListener`, `history`), which a `new Function(...)` wrapper leaves
-// undefined however many of them get passed in by name.
-function mount() {
-  // A real `url` is required, not decoration: open() pushes a history entry so
-  // the phone back button dismisses the takeover, and jsdom's pushState throws
-  // on the default about:blank document.
-  const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
-    pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://example.com/',
-  });
-  dom.window.eval(src);
-  return dom.window;
-}
+const mount = () => runLib(makeWindow().window, 'lib/kits/swipe-deck.js');
 
 test('a slide is exactly one track wide, and its inner can shrink', () => {
   const window = mount();
