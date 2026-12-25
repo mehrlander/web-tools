@@ -167963,9 +167963,14 @@
 "and the trap never enters the fixture. That is what happened first."
 ],[],[]],
 
-["comment","Workbook order is deliberately not the order the parts will be named in.",[],[]],
+["comment","A merge; the text its slave cell holds is added to the part below.",[],[]],
 
-["comment","A merge whose text sits in the SLAVE cell, which Excel does not display.",[],[]],
+["comment",[
+"ExcelJS names the parts in workbook order; the first and last are swapped",
+"so that a reader going by part name gets the sheets wrong."
+],[],[]],
+
+["comment","Text under the merge, which Excel does not display.",[],[]],
 
 ["comment","Which part the writer gave each sheet, since it names them by internal id.",[],[]],
 
@@ -168029,6 +168034,11 @@
 "`out` is the same reader run over the result."
 ],[],[]],
 
+["comment",[
+"The text under Report's merge does not come through, so the count falls by",
+"one from what the kept sheets held."
+],[],[]],
+
 ["comment","The calc chain row is the declared drop, so it is never flagged short.",[],[]],
 
 ["comment","A workbook-scoped row has no honest per-sheet expectation.",[],[]],
@@ -168040,8 +168050,8 @@
 
 ["comment",[
 "The writer normalises a merge onto its top-left cell. The fixture's Report",
-"sheet has 'shown' at the top-left of A5:B5, so nothing is lost there; this",
-"asserts the classifier reports the category rather than a raw count."
+"sheet has 'shown' at the top-left of A5:B5 and 'under' beneath it in B5,",
+"which Excel does not display, so its loss is not a lost value."
 ],[],[]],
 
 ["comment",[
@@ -168084,6 +168094,8 @@
 "second apart differed in 31 of 34 zip entries with the content of all 34",
 "identical: JSZip stamps `new Date()` on every entry it is handed."
 ],[],[]],
+
+["comment","A minute apart: a zip entry's time has a two-second step.",[],[]],
 
 ["comment",[
 "The invariant the gold set bought. Every other rule in verify() checks the",
