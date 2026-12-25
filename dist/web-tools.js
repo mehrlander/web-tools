@@ -8567,7 +8567,9 @@ document.addEventListener('alpine:init', function () {\n\
     async fetchText(src) {\n\
       const spec = DataPayload.parseSpec(src) || { repo: 'mehrlander/web-tools', path: src.replace(/^\\//, ''), ref: '' };\n\
       const ref = spec.ref || opts.refFor?.(spec.repo, spec.path) || '';\n\
-      return (await job(spec.path, () => new window.GH({ token: opts.loader?.token, repo: spec.repo, ref }).get(spec.path))).text;\n\
+      const gh = new window.GH({ token: opts.loader?.token, repo: spec.repo });\n\
+      gh.ref = ref;\n\
+      return (await job(spec.path, () => gh.get(spec.path))).text;\n\
     },\n\
     async load() {\n\
       try {\n\
