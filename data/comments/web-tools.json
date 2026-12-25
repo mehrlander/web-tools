@@ -141656,7 +141656,9 @@
 "advance(ms) moves in steps and lets promises settle between them, so a timer",
 "started by what an earlier one fetched still fires in its turn. tick() and",
 "until() keep the real clock and go on working. A timer already running when",
-"the clock is faked is not moved by it."
+"the clock is faked is not moved by it. A given window's animation frames come",
+"from the faked clock as well: jsdom's own frame timer, once started under it,",
+"would never run again in the file."
 ],[],[]]
 ]],
 ["node/test/fake-gh.mjs",[

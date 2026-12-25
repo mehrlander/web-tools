@@ -77,14 +77,18 @@ export function fakeSpeech(window) {
 // advance(ms) moves in steps and lets promises settle between them, so a timer
 // started by what an earlier one fetched still fires in its turn. tick() and
 // until() keep the real clock and go on working. A timer already running when
-// the clock is faked is not moved by it.
+// the clock is faked is not moved by it. A given window's animation frames come
+// from the faked clock as well: jsdom's own frame timer, once started under it,
+// would never run again in the file.
 const realImmediate = setImmediate;
 export function fakeClock(t, ...windows) {
-  const names = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'];
+  const names = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], frames = ['requestAnimationFrame', 'cancelAnimationFrame'];
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   for (const w of windows) {
-    const own = names.map((k) => [k, w[k]]);
+    const own = [...names, ...frames].map((k) => [k, w[k]]);
     for (const k of names) w[k] = globalThis[k];
+    w.requestAnimationFrame = (fn) => setTimeout(() => fn(performance.now()), 16);
+    w.cancelAnimationFrame = (id) => clearTimeout(id);
     t.after(() => { for (const [k, v] of own) w[k] = v; });
   }
   const settle = () => new Promise((r) => realImmediate(r));
