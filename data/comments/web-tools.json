@@ -95297,72 +95297,30 @@
 ]],
 ["lib/kits/session-export.js",[
 ["header",[
-"session-export.js — a session as a list of exchanges, plus the pure function",
+"session-export.js: a session as a list of exchanges, plus the pure function",
 "that turns any part of one into markdown.",
 "",
-"── The picker that was here, and the button that briefly replaced it ──────",
-"",
-"Until 2026-09-06 this file ran a selection MODE over the list: a \"Pick all /",
-"Clear\" bar pinned above the rows, a pick control on every row, and an export",
-"bar carrying seven render toggles, an Options panel, a Preview panel, a size",
-"readout, Download and Copy. It went through three designs in a week and the",
-"reported objection never moved: it was hard to make sense of and it cost the",
-"top of the screen for something nobody reached for.",
-"",
-"It was replaced by one copy button per row, and that lasted a single commit.",
-"The same objection arrived one size smaller: a control on every line of a",
-"36-line list, offering an action whose payload is invisible until after the",
-"tap, for a thing a reader would not do from a list they came to read. Both",
-"removals are the same finding. The mode was too much machinery for the job;",
-"the button was too much presence for the job.",
-"",
-"So the list has no copy control at all. The two things a reader does from a",
-"row are open its panel and enter the deck, and those are its two controls.",
-"",
-"── What is left, and what has no caller ──────────────────────────────────",
-"",
-"`markdown()` is the pure half and it survives both removals: give it a record",
-"and a set of turn indices and it returns the excerpt, header block and all.",
-"Nothing in the estate calls it. `index()` is the kit's only entry point that",
-"anything reaches, from alpineComponents/session-brief.js.",
-"",
-"That is stated rather than left to be discovered. Whether the estate should",
-"be able to carry a session excerpt anywhere is a live question and a separate",
-"one from whether this list is the place to offer it; the answer to the second",
-"is no, and the first has not been asked. Deleting the pure half would also",
-"make this file's NAME wrong, since what would remain is the outline.",
-"",
-"Framework-free and DOM-rendering, loaded via gh.load after session-render.js",
-"(which it reads) and swipe-deck.js (whose `h` and overlay idiom it borrows).",
-"",
 "  sessionExport.model(record)               -> {cards, flat, cardOf, cardStart}",
+"  sessionExport.index(record, opts)         -> {el, measure, destroy}  the list",
 "  sessionExport.markdown(record, sel, opts) -> string     pure; sel = Set|array|null",
 "",
+"A row opens its line in a panel and its exchange in the deck; the list has no",
+"copy control. Nothing in the estate calls `markdown()`: whether a session",
+"excerpt should be carried anywhere is the owner's open question.",
+"",
+"Framework-free and DOM-rendering, loaded via gh.load after session-render.js,",
+"swipe-deck.js (whose `h` it borrows) and chat-render.js (its chip and roles).",
+"",
 "── What the output says about itself ─────────────────────────────────────",
+"A record is a capture, not a transcript: older schemas cut prompts, prose and",
+"result bodies to a cap, and from schema 16 media bytes and the harness's",
+"repeated copies are left out. An excerpt pasted into another session carries",
+"none of that, so the header block names the record, states the bound, and with",
+"`caveats` carries the record's own capture gaps.",
 "",
-"A record is a capture, not a transcript. Through schema 4 prompts and prose",
-"were cut to a cap, and through schema 15 result bodies were, with receipts",
-"and Reads dropped by policy; from schema 16 media bytes and the harness's",
-"repeated copies are left out. An excerpt pasted into another session",
-"carries none of that context, and a reader there has no way to tell a quiet",
-"turn from an elided one. So the header block is not decoration: it names the",
-"record, states the bound, and (with `caveats`, the default) carries the",
-"record's own capture gaps. Turning it off is available and is a choice the",
-"caller makes, not a default that quietly ships a partial record as a whole",
-"one.",
-"",
-"── Why detail is separate from selection ──────────────────────────────────",
-"",
-"Which turns to take and how much of each are different questions, and the",
-"second is where the size actually is: on the session that built this, tool",
-"result bodies were 78% of the bytes. The flags govern how much of each turn",
-"renders, which is why bodies default off and arguments default on: a Bash",
-"turn with no command in it says nothing at all. The split is not cosmetic,",
-"and it is the caller's to operate: emit() gives a tool turn a heading",
-"whatever the render flags say, falling back to \"(call only)\", so a card",
-"holding 34 Bash calls cannot be reduced to its ask by rendering alone.",
-"Something has to drop the turn, and that something is the SELECTION the",
-"caller passes."
+"Which turns to take is the selection's; the flags govern how much of each",
+"renders. Bodies default off, since they are most of the bytes, and arguments",
+"on, since a Bash turn with no command in it says nothing."
 ],[],[]],
 
 ["comment",[
@@ -95373,11 +95331,8 @@
 
 ["comment",[
 "── The list ───────────────────────────────────────────────────────────────",
-"Indices are positions in `flat`, which is the cards flattened. Deriving the",
-"flat list FROM the cards rather than from turns() directly is what keeps a",
-"turn index and a card index talking about the same sequence: groups() folds",
-"a leading meta note into the first card, so the two orders are equal today",
-"and there is no reason to depend on that."
+"Indices are positions in `flat`, which is the cards flattened, so a turn index",
+"and a card index talk about the same sequence."
 ],[],[]],
 
 ["comment",[
@@ -95403,26 +95358,16 @@
 ],[],[]],
 
 ["comment",[
-"A rule marks a GAP, not a card boundary. The reader on the other end",
-"needs to know where turns were dropped, so two consecutive turns run on",
-"even across a card break, and a jump gets a rule even inside one card.",
-"The earlier version ruled on every card change, which put a horizontal",
-"line between every pair of turns in an asks-and-prose excerpt: each of",
-"those turns starts its own card, so the mark that was supposed to mean",
-"\"something is missing here\" appeared where nothing was."
+"A rule marks a gap, not a card boundary: the reader on the other end needs to",
+"know where turns were dropped."
 ],[],[]],
 
 ["comment",[
 "── The overview ───────────────────────────────────────────────────────────",
-"One row per card, titled by sessionRender.outline, and the same rows are",
-"where an exchange is carried out. That is one surface doing two jobs on",
-"purpose: both are \"read the shape of this session as a list,\" and running",
-"them apart meant the reader chose turns from a list of previews with no",
-"titles while the titles lived nowhere at all.",
+"One row per card, titled by sessionRender's outline.",
 "",
-"Nothing is selected and nothing is copied, so there is no state to draw, no",
-"bar to appear and nothing to clear. The list reads as an outline, which is",
-"all it now is."
+"A title derived from tool calls rather than from prose is a weaker claim, so",
+"it is styled as one."
 ],[],[]],
 
 ["comment",[
@@ -95432,46 +95377,13 @@
 ],[],[]],
 
 ["comment",[
-"Role, said rather than colour-coded, and coloured only on the word itself.",
-"",
-"Three treatments were tried. A blue dot against a purple dot asked the",
-"reader to learn a legend printed nowhere. An accent border plus a tint on",
-"the user rows made the asks scannable and read as a stray outline down the",
-"left of the list, which is worse than the problem it solved: a border is",
-"chrome, and chrome has to earn its weight against a row it is not part of.",
-"",
-"What is left is the word, in Claude's own clay for Claude. That is the",
-"same #d97757 as the estate's session logomark, so the colour already means",
-"\"Claude\" everywhere else a reader has seen it and needs no key here. The",
-"ask keeps the primary, and its title carries a little more weight, which",
-"is enough to find the asks while scanning without drawing a single line."
+"Role, as a word, coloured only on the word itself: Claude's in its own clay.",
+"Nothing runs down the row's left edge."
 ],[],[]],
 
 ["comment",[
-"── What the left edge marks, and what it stopped marking ────────────────",
-"",
-"A guideline down each card keyed on `kind` until 2026-09-02: blue down the",
-"asks, clay down the replies, nothing beside the work. Three things made",
-"that wrong, and the row is two of them. Every row now shows a blue ask and",
-"a clay reply, so the rule marked a SUBSET of them in the same two colours",
-"for a different distinction; and the fact it encoded was `calls === 0`,",
-"which the row prints in words as the tool tally. The third is that its blue",
-"was a lie, since `ask` does not mean \"you asked\", it means the record kept",
-"a prompt with no reply beside it, which is a capture gap.",
-"",
-"Nothing runs down the edge now. The conventions' CLOSING STATE took its",
-"place and then left it, since a state is the reply's claim and belongs on",
-"the reply's line; it is a third row of the exchange, drawn in the card loop",
-"below, and that block carries the argument and the two readings tried",
-"before it."
-],[],[]],
-
-["comment",[
-"The row's gutter glyph, and it is chat-render's ROLES table read down one",
-"column: the same icon per role and the same two tints, primary for the ask",
-"and clay for the reply. The other roles stay neutral, which that kit",
-"measured rather than assumed: this theme's `warning` and `info` sit near",
-"88% lightness, fine as a 2px rail and unreadable as an 11px glyph on white."
+"The row's gutter glyph, by chat-render's ROLES: primary for the ask, clay for",
+"the reply, neutral for the rest."
 ],[],[]],
 
 ["comment",[
@@ -95481,26 +95393,16 @@
 
 ["comment",[
 "── One line of markdown, reduced for a row and still emphasised ──────────",
-"",
-"readAloud.speechText is the estate's one markdown-to-prose pass, and it",
-"takes `**` off along with the fences, the link targets and the emoji. That",
-"is right for a voice and wrong for a row: what an author set bold is the",
-"half a reader scans for, and both of this row's reduced lines open on one",
-"(\"Ready to continue.\", \"A term that names an intention instead of a",
-"form.\"). Reported from the phone on 2026-09-02, on the state line.",
-"",
-"So the runs are split on emphasis FIRST and reduced one at a time, which",
-"keeps every bold span rather than only a leading one. speechText trims, so",
-"the whitespace at each boundary is carried across by hand: without it",
-"\"Merged.\" and \"It shipped.\" arrive as one word. A run that reduces to",
-"nothing is dropped, so a line of pure emphasis cannot leave an empty span."
+"readAloud.speechText is the estate's one markdown-to-prose pass, and it takes",
+"`**` off too. What an author set bold is the half a reader scans for, so the",
+"runs are split on emphasis first and reduced one at a time. speechText trims,",
+"so the whitespace at each boundary is carried across by hand."
 ],[],[]],
 
 ["comment",[
-"EITHER SIDE OF THE BOUNDARY, because emphasis puts the space on the",
-"outside: `Yes. **A term…**` splits into a run ending in a space and a",
-"bold run whose raw text is the inner slice and starts with a letter.",
-"Testing only the incoming run gave \"Yes.A term that names\"."
+"Either side of the boundary, because emphasis puts the space on the outside:",
+"`Yes. **A term**` splits into a run ending in a space and one that starts with",
+"a letter."
 ],[],[]],
 
 ["comment",[
@@ -95510,19 +95412,13 @@
 
 ["comment",[
 "── Which stretch of the agenda each card belongs to ──────────────────────",
-"The agenda is the follow-up's (web-tools-private sessions/topics/): the",
-"session as stretches of user turns, each naming the topic it worked on,",
-"joined onto the host's row by RepoSessionsCache.topicStretches. A card is",
-"one exchange and opens on one user turn, so a card belongs to the last",
-"stretch that began at or before its ask.",
-"",
-"BY INSTANT FIRST, BY COUNT WHEN THERE IS NO INSTANT. A format 4 stretch",
-"carries `at`, the time its first turn was sent, which is the same string",
-"the record's prompt carries and so cannot drift from the card it names.",
-"A format 3 stretch has only a turn index; it is looked up in the record's",
-"prompts, and where even that is missing the card's own count of asks",
-"stands in. A card with no ask (the closing summary) stays with the stretch",
-"before it. Pure, and returns -1 for every card when there is no agenda."
+"The agenda (web-tools-private sessions/topics/) is the session as stretches of",
+"user turns, each naming its topic (RepoSessionsCache.topicStretches). A card",
+"opens on one user turn, so it belongs to the last stretch that began at or",
+"before its ask: by `at` where the stretch has one, else by the stretch's turn",
+"index looked up in the record's prompts, else by the card's own count of asks.",
+"A card with no ask stays with the stretch before it. Pure; -1 for every card",
+"when there is no agenda."
 ],[],[]],
 
 ["comment",[
@@ -95534,72 +95430,30 @@
 "  opts.notes       Gemini's turn summaries, { [ask.at]: {summary, headline} },",
 "                   drawn as one more line on each row they name; a list",
 "                   where turns share an instant, taken in row order",
-"  opts.flow        mounted in document flow: the rail's height is kept in",
-"                   --rail-h for what sticks below it",
-"Returns { el, measure, jumpTo, destroy }. A caller that unmounts it calls",
+"Returns { el, measure, destroy }. A caller that unmounts it calls",
 "destroy(), which drops the one listener hung on the window."
 ],[],[]],
 
 ["comment",[
-"── The peek panel, which replaced the expansion ──────────────────────",
-"",
-"The row expanded in place until 2026-09-02, and the expansion rendered",
-"every assistant turn whole. That is not what was asked for (\"expand the",
-"truncated part but not expand the whole thing\") and the overshoot is what",
-"the last two rounds were patching: a card opened to nine screens, so it",
-"grew a height cap, and the cap needed a ring to say which card it was.",
-"",
-"A panel under the line instead, and one per HALF: the ask has its own and",
-"the reply has its own, because they are separate things to want and the",
-"row now says so. Asked for as a tooltip; it cannot be one. kits/title-tip.js",
-"draws its panel `pointer-events:none` on purpose and its own contract",
-"draws the line here: the moment a tip's content needs a tap, which a",
-"reply's links and code spans do, it is a panel-tip. So this is a panel, with",
-"the reach a panel owes: focusable triggers, `aria-expanded`, Escape, and",
-"a close button.",
-"",
-"ONE PANEL, MOVED. It is appended into whichever card owns the open half,",
-"which is what lets `offsetTop` position it: the box is the positioned",
-"ancestor, so the panel hangs under the line that was tapped and scrolls",
-"with the list rather than needing a scroll listener to chase it."
+"── The peek panel ────────────────────────────────────────────────────────",
+"One panel, moved: appended into whichever card owns the open line, whose box",
+"is the positioned ancestor, so it hangs under that line and scrolls with the",
+"list. A panel and not a tip, since a reply's links need a tap: focusable",
+"triggers, `aria-expanded`, Escape, and a close button."
 ],[],[]],
 
 ["comment",[
-"A MEASURE, not the card's width. It spanned the whole card, so at 1280",
-"the panel ran 1,230px and its 13px prose crossed 150 characters a line,",
-"which is not what a popover is. 34rem is about 68 characters at that",
-"size. `left` and `right` are both still set, so a narrow screen keeps",
-"the full span and the cap simply does not bite; with both set and no",
-"auto margins the box is over-constrained and hugs the left, which is",
-"the card's own edge.",
-"26rem. It went to 14rem when the panel first held one comment instead of",
-"an exchange, and came back the same day the chip became its trigger:",
-"the reason to keep it short was that a panel could open on a hover",
-"anywhere along a line, so its height was a cost paid on every pass of",
-"the pointer. A chip is aimed at, so the height is only ever paid for",
-"deliberately, and the panel's job is to hold the rest of the comment."
+"A measure, not the card's width: 34rem is about 68 characters at this size.",
+"`left` and `right` are both set, so a narrow screen keeps the full span."
 ],[],[]],
 
 ["comment",[
-"── Hover on a fine pointer, tap on a coarse one ──────────────────────",
-"Asked for on 2026-09-02: a reader running a mouse down the list wants the",
-"half under it, not a click per row. The timings and the shape are",
-"kits/title-tip.js's, deliberately: a dwell before opening so a pointer",
-"crossing the row does not flash a panel at it, and a grace after leaving",
-"so a wobble does not.",
-"",
-"THE GRACE IS ALSO WHAT LETS THE PANEL BE ENTERED, which is the one place",
-"this parts from that kit. Its panel is `pointer-events:none`, so leaving",
-"the trigger is the whole rule; this one scrolls and carries a close",
-"button, so the rule is the full one from mechanics.md: close after",
-"leaving BOTH. The panel clears the timer on the way in and re-arms it on",
-"the way out, and the 220ms covers the gap between the two.",
-"",
-"Gated on `(hover: hover)` rather than on the pointer type of the event,",
-"because a touch screen synthesises a hover on tap: without the gate the",
-"dwell and the tap would both fire and the panel would open and toggle",
-"itself shut."
-],["skills/html-style/references/mechanics.md"],[]],
+"── Hover on a fine pointer, tap on a coarse one ──────────────────────────",
+"A dwell before opening, so a pointer crossing the row does not flash a panel",
+"at it, and a grace after leaving both the trigger and the panel, so the panel",
+"can be entered. Gated on `(hover: hover)`, since a touch screen synthesises a",
+"hover on tap and the panel would open and shut in one gesture."
+],[],[]],
 
 ["comment","hand it back to :hover",[],[]],
 
@@ -95608,71 +95462,35 @@
 "a toggle rather than a one-way door."
 ],[],[]],
 
+["comment",[
+"A body of its own, so a line that is still being drawn when the panel",
+"moves on draws into nothing."
+],[],[]],
+
 ["comment","and it stays lit while open",[],[]],
 
 ["comment",[
-"── GATED ON A POINTER THAT CAN HOVER, like the trigger's pair below ─────",
-"These two were not, and that is the whole of a reported defect: on a",
-"touch screen, tapping INSIDE the panel closed it. Lifting a finger fires",
-"pointerout with a null relatedTarget, `peek.contains(null)` is false, and",
-"the leave timer ran, so the panel vanished 220ms after being touched.",
-"Measured 2026-09-07 at 430x932 with hasTouch: open, still open at 50ms,",
-"gone by 500.",
-"",
-"The trigger's own hover handlers already carry this gate, for the",
-"adjacent reason stated there: a touch screen synthesises a hover on tap,",
-"so ungated they would open and toggle shut in one gesture. Same cause,",
-"two symptoms, and this half was missed.",
-"",
-"Dismissal on a coarse pointer is unaffected and is the whole set it ever",
-"had: the close button, Escape, an outside pointerdown, or a second tap on",
-"the row. None of those is a hover."
+"Gated like the trigger's pair below: lifting a finger fires pointerout with a",
+"null relatedTarget, which would shut the panel after a tap inside it."
 ],[],[]],
 
 ["comment",[
-"Dismissal, hung on the component root rather than on `document`: this",
-"index is mounted per swiper slide, so a document listener would outlive",
-"every copy of it. Capture phase, since a trigger stops propagation.",
-"",
-"── AND IT MUST NOT REACH THE OPEN PANEL'S OWN TRIGGER ───────────────────",
-"This ran BEFORE the click that toggles, so a second tap on the row that",
-"opened the panel shut it here, cleared `peekAt`, and then `showPeek` saw",
-"no open panel and opened it again. Shut and reopened inside one gesture",
-"reads as nothing happening, which is not what the toggle above promises.",
-"Measured 2026-09-07 with hasTouch: tapping row 7 correctly MOVED the",
-"panel there, and tapping row 2 twice left it on row 2 both times.",
-"",
-"It bites a mouse identically and is invisible there, because the hover",
-"that opened the panel is still holding it open.",
-"",
-"Excluding the owning trigger leaves every other route exactly as it was:",
-"another row shuts this panel and opens its own, and anywhere else in the",
-"list just shuts."
+"Dismissal, hung on the component root rather than on `document`: this list is",
+"mounted per swiper slide, so a document listener would outlive every copy.",
+"Capture phase, since a trigger stops propagation. The open panel's own trigger",
+"is left out, or this would shut the panel and the click after it reopen it."
+],[],[]],
+
+["comment","Taken, so a deck under the list does not close on the same key.",[],[]],
+
+["comment",[
+"`role` and a tabindex: the compaction line is a trigger too, and Safari sizes",
+"a button from its unclipped content."
 ],[],[]],
 
 ["comment",[
-"`role` and a tabindex rather than a real `button`. The reason was the",
-"trigger being a CLAMPED LINE: Safari sizes a button from its unclipped",
-"content, so the row stood at its full height with the text clipped inside",
-"it, which this branch shipped once (snags:",
-"safari-button-sizes-from-unclipped-content). The trigger is the chip now,",
-"which is not clamped, so that hazard no longer reaches it. The mechanism",
-"stayed because a chip wants exactly the same reach and a button buys",
-"nothing more here."
-],[],[]],
-
-["comment",[
-"NO OPEN-ON-FOCUS, which the title-tip kit does have. Focus lands before",
-"click, so a mouse tap would open on focus and then toggle itself shut",
-"on the click a moment later. Enter and Space above are what a keyboard",
-"uses, and they run the same toggle a finger does."
-],[],[]],
-
-["comment",[
-"chat-render's own chip, so the two surfaces cannot draw the same mark two",
-"ways. Resolved per call rather than held, the same shape SR() takes: the",
-"load order is the host's business, and a host that never loaded",
-"chat-render gets a row with no chip rather than a thrown list."
+"No open on focus: focus lands before click, so a tap would open on the focus",
+"and shut on the click."
 ],[],[]],
 
 ["comment","── the card list ──",[],[]],
@@ -95683,28 +95501,11 @@
 ],[],[]],
 
 ["comment",[
-"── The chip, and what it reports ────────────────────────────────────",
-"The row's two lines are clamped by CSS, not cut in the data, so unlike",
-"the transcript card there is no dropped count to print: it is measured",
-"off the rendered line (see measureChips below). The chip is chat-render's",
-"own, exported for this, since a reader meets both marks within two taps.",
-"",
-"INSIDE THE LINE, and the line is CUT to make room for it. The chip was",
-"placed absolutely in a reserved padding-right, which made it a column at",
-"the right margin and, worse, shortened EVERY line of a two-line ask to",
-"hold room for a chip that belongs on the last one. Reported 2026-09-08:",
-"\"it should be in line. It shouldn't block and act like its own column.\"",
-"",
-"So the text is truncated to what the clamp was going to show anyway, less",
-"a little for the chip, and the chip follows it as ordinary inline",
-"content. That also retires the circularity the gutter existed to break:",
-"the count is no longer \"what the clamp hides\", which moves when the chip",
-"takes space, but \"what this line is not showing\", which is exact by",
-"construction whatever the digits are.",
-"",
-"The original children are kept so a re-measure can put them back: a reply",
-"line carries bold runs from richLine, so the cut has to preserve",
-"structure rather than reset textContent."
+"── The chip, and what it reports ─────────────────────────────────────────",
+"The row's lines are clamped by CSS, so what a clamp hid is measured off the",
+"rendered line (measureChips below). The text is cut to what the clamp was",
+"going to show, less room for the chip, and the chip follows it inline. The",
+"original children are kept so a re-measure can put them back."
 ],[],[]],
 
 ["comment",[
@@ -95713,290 +95514,80 @@
 ],[],[]],
 
 ["comment",[
-"NO REPAINT PASS. There was one, an array of per-row closures run by",
-"sync(), because \"Pick all\" changed twenty rows at once and a row could",
-"not read the shared selection on its own schedule. With the selection",
-"gone every row owns everything it draws, and nothing on a row changes",
-"after its first paint."
+"── The agenda as sections, one per stretch, each under its own header ────",
+"The header sticks inside its section, so it leaves with its own cards and the",
+"next takes its place. It sticks under the host's chrome."
 ],[],[]],
 
 ["comment",[
-"── THE AGENDA AS SECTIONS, one per stretch, each under its own header ──",
-"Asked for on 2026-10-02: \"the topics are used to group the discussion",
-"turns as they are displayed, a header where it changes\", and the header",
-"sticks while its stretch is on screen. Sticky inside a SECTION rather than",
-"inside the list, so each header leaves with its own cards and the next",
-"one takes its place instead of stacking under it.",
-"",
-"It sticks under the rail. Framed, the rail sits outside the scroller and",
-"the host publishes no chrome, so both numbers are 0 and the header holds",
-"the top of the scroller. In flow the page scrolls, the rail is stuck",
-"under the host's chrome, and --rail-h (set below, flow only) puts the",
-"header under both."
+"The row is the ask's own words, clamped. A card with no ask (the capture note,",
+"the closing summary) keeps the titler's line."
 ],[],[]],
 
 ["comment",[
-"THE ROW IS THE ASK, clamped. It was `card.title`, one truncated line of",
-"a sentence the titler picked, and expanding replaced it with a whole",
-"rendered card: nothing on the surface, then everything. Asked for on",
-"2026-09-01, \"expand the truncated part but not expand the whole thing,",
-"so you see a little bit more on the surface.\"",
-"",
-"So the row carries the ask's own words at two lines closed and all of",
-"them open, and the replies arrive under it. A card with no ask (the",
-"capture note, the closing summary) keeps the titler's line, which is",
-"the only text it has."
+"One treatment for every ask. A card with no ask keeps the heavier line, since",
+"its sentence is the card's heading. No `block` beside `line-clamp-2`: both set",
+"`display`, and the clamp would not apply. `w-fit max-w-full` lets a short",
+"ask's fill hug it and a long one wrap."
 ],[],[]],
 
 ["comment",[
-"ONE TREATMENT FOR EVERY ASK, and it branches on whether the card HAS",
-"one rather than on `kind`. It read `kind === 'work'` until",
-"2026-09-02, quiet for an exchange that ran tools and `font-medium` a",
-"notch larger for one that did not, which put two of the reader's own",
-"prompts on one screen in two different weights for a reason that has",
-"nothing to do with either of them. Reported from the phone as the ask",
-"being bold \"for some reason\", which is exactly right: the reason was",
-"`calls === 0`, and the row prints that in words as the tool tally.",
-"",
-"It was the last mark of a distinction this file already retired",
-"once. The guideline down the edge encoded the same fact and went for",
-"the same reason; this survived because type is quieter than a rule",
-"and nobody looked at two rows side by side.",
-"",
-"A card with NO ask keeps the heavier line, and that is not the same",
-"rule wearing a disguise: the capture note and the closing summary",
-"have no prompt, so the titler's sentence IS the card's heading and",
-"has no blue fill to mark it.",
-"NO `block` HERE. It and `line-clamp-2` both set `display`, and `block`",
-"won, so the clamp emitted its -webkit-line-clamp against a display it",
-"does not apply to and every row rendered whole: measured 2026-09-01 at",
-"269px on the first row, with `display: block` and",
-"`-webkit-line-clamp: 2` sitting side by side in the computed style.",
-"The clamp utility supplies the display it needs.",
-"",
-"`w-fit max-w-full` is the fill's shape, and it is CSS doing what",
-"chat-render measures for. That kit pins the tint to the longest",
-"rendered line on the next frame, because a block-level fill under a",
-"three-word ask is a bar of colour running the whole card: the shape",
-"says panel where the content says sentence. Here the intrinsic width",
-"answers it: max-content is the unwrapped ask, so a short one hugs and",
-"a long one caps at the column and wraps. No measurement, no frame."
+"Blue is what the owner said. The row is a preview and cannot call chat-render,",
+"since markdown and a two-line clamp do not compose, so it carries that kit's",
+"marks itself: the same color-mix off the theme's primary, radius and padding.",
+"Inline rather than a class, so it tracks a theme change."
+],[],[]],
+
+["comment","A card with no ask takes its role's glyph.",[],[]],
+
+["comment",[
+"One clamped line of the reply, the last one: a work exchange usually opens",
+"with the sentence that introduces the work, and the last turn is the answer."
+],[],[]],
+
+["comment","A count, set like the clock beside it: a readout, with nothing to tap.",[],[]],
+
+["comment",[
+"Two cells, not a nested row: the mark rides the row's own gutter beside the",
+"ask's, so both texts start on one edge."
 ],[],[]],
 
 ["comment",[
-"BLUE IS FOR WHAT I SAID, and this row is the last surface that did not",
-"say so (asked for 2026-09-01). The deck's slide body and the Activity",
-"popover both render a turn through chatRender.message in dense mode,",
-"where the ask sits in a primary fill and the reply hangs under it in",
-"clay. The row is a preview and cannot call that renderer, since",
-"markdown and a two-line clamp do not compose, so it carries the two",
-"marks itself: the same color-mix off the theme's primary, the same 3px",
-"radius, the same tight padding.",
-"",
-"Inline rather than a `bg-primary/*` class, so it tracks a theme change",
-"the way chat-render's does and so the tests' open-row count does not",
-"find every ask. THE ROW'S OWN TINT IS NEUTRAL FOR THIS: it was",
-"bg-primary/10 and the two blues stacked, which put a blue block inside",
-"a blue row and made one colour carry two claims. Primary means one",
-"thing on this list now, and it is what I said."
+"── Where the exchange arrived, on the reply's own side ───────────────────",
+"One line per closing state, under the reply it closes. Deduped by key, last",
+"claim winning: two turns closing on one state are two versions of one offer,",
+"and the later is the live one."
 ],[],[]],
 
 ["comment",[
-"── ONE COLOUR FOR THE ASK, AND IT IS BLUE ─────────────────────────",
-"The row set it in `base-content/70`, a grey, while the panel showed",
-"the same words in chat-render's ask colour, a primary darkened to",
-"78%: two readings of one prompt, one above the other. Asked for on",
-"2026-09-02 as consistency, and blue is the one that already means",
-"\"what I said\" everywhere in this estate. Off the THEME's primary",
-"rather than a literal, so the text tracks a theme change the way its",
-"own fill does; kits/chat-render.js sets it the same way.",
-"",
-"AND DENSER WITH IT, 13px against the 14 it had. The ask was the",
-"largest thing on the row while being its context, and the reply",
-"preview under it runs 13; one size for both is what makes the pair",
-"read as one exchange rather than a heading and a note."
+"A disc in the state's colour, not the emoji, which competes with the",
+"sparkle above it. `mt-[10px]` centres it between the line box and the ink."
 ],[],[]],
 
 ["comment",[
-"An ask is a user turn whatever the card's own kind says, and a card",
-"with none takes its role's glyph: the capture note is a note and the",
-"closing summary is Claude speaking, which is what the reader needs the",
-"gutter to say where there is no blue block to say it."
+"Indented one step under the reply, whose passage it is. The bold lead stays,",
+"because the line has to survive without its colour."
 ],[],[]],
 
 ["comment",[
-"WHAT OPENS IS THE REST OF THE CONVERSATION, not the card. The ask is",
-"already above, unclamped; a run of tool calls is already summarised on",
-"the row as \"34× Bash\"; and the record's capture note is a meta turn the",
-"deck's first card carries and this list has no use for, said a third",
-"time under every open row. What is left is the prose that answers, and",
-"that is the thing a reader opened the row to see."
+"── What Gemini made of the exchange ──────────────────────────────────────",
+"Gemini summarises every turn (web-tools-private sessions/topics/, `turns`),",
+"and the host hands those in as `notes`, keyed by the ask's own `at`. One more",
+"clamped line, in grey and under Gemini's own mark, since it is a reading of",
+"the exchange and not part of it. Turns that share an instant arrive as a list,",
+"one per row in order."
 ],[],[]],
 
 ["comment",[
-"THE OTHER HALF, ON THE SURFACE. Every closed row said \"You\" and showed",
-"one side of a conversation, so the list read as half a story and what",
-"came back was a tap away (reported 2026-09-01). One clamped line of the",
-"reply answers it without doubling the row.",
-"",
-"The LAST reply, not the first. A work exchange usually opens with the",
-"sentence that introduces the work (\"Let me check where it stands rather",
-"than guess\"), which says nothing about how it turned out; the last turn",
-"is the answer. Same reading the brief's own closing-reply block takes",
-"for a whole session.",
-"",
-"Reduced through readAloud.speechText, which is this estate's one",
-"markdown-to-plain-prose pass: a preview line wants exactly what a spoken",
-"line wants, the link's label and not its URL, no fences, no emoji. Where",
-"the kit is not loaded the raw text still previews, markers and all,",
-"which is worse to look at and never wrong."
+"── Where the context was compacted ───────────────────────────────────────",
+"One quiet line per compaction inside this exchange. Its panel carries the",
+"summary whole. It sits above the reply when it came before it, and under the",
+"reply's closing lines otherwise."
 ],[],[]],
 
 ["comment",[
-"A READOUT, not a control, AND IT HAS TO LOOK LIKE ONE. It was a bordered",
-"pill with a caret, which is a dropdown everywhere else on this page, so",
-"a reader tapped it for a list of turns and got the row's own expand",
-"(reported 2026-09-01). The row IS the control and a second one inside",
-"it would be the duplication this list has already been through twice.",
-"So the box goes and the caret stays: a count and a state, set like the",
-"clock beside it, with nothing left to read as tappable.",
-"A COUNT, and nothing else now. It carried a caret while the row",
-"expanded; with the expansion gone the caret pointed at nothing, and a",
-"caret that opens nothing is the pill-that-looked-like-a-dropdown defect",
-"this row already fixed once."
-],[],[]],
-
-["comment",[
-"AIR, BUT NO SECOND LINE. The mark was glued under the ask, which read as",
-"a continuation of it, so `mt-2` opens the exchange and the ask now",
-"closes on its own fill. It got a `Claude` header for one commit and",
-"that was a line too many: on a list, a word repeated down every row is",
-"a column of the same fact, and the clay glyph already says it in the",
-"space the text was going to use. The deck's dense mode drops the word",
-"for the same reason and this file follows it.",
-"",
-"TWO CELLS, NOT A NESTED ROW. The mark rides the row's own gutter beside",
-"the ask's, so both texts start on one edge; see the grid below."
-],[],[]],
-
-["comment",[
-"── Where the exchange arrived, on the reply's own side ───────────────",
-"One line per closing state, under the reply it closes: the mark in the",
-"row's gutter and the closing block's own words beside it, clamped to",
-"one line like the reply above.",
-"",
-"IT WAS A DOT BESIDE THE ASK until 2026-09-02, hung in the box's left",
-"pad at the height of the first line, which put the ASSISTANT's claim",
-"about where the work arrived on the row that carries what the READER",
-"said. Reported the same day. Moving it under the reply also buys the",
-"thing a bare mark could never carry: the 🟢 lead reads \"Ready to",
-"continue\" on every row it appears, and the sentence after it names the",
-"work that was on offer, which is the whole content of the state.",
-"",
-"Deduped by key, last claim winning, and that is not the tidiness the",
-"old dot's dedupe was. Two assistant turns in one exchange each closing",
-"🟢 are two versions of one offer, and the later one is the live one; a",
-"🆚 followed by a 🟢 is two different claims and keeps both lines, in",
-"the order they were made."
-],[],[]],
-
-["comment",[
-"A DISC, NOT THE EMOJI, in the same gutter the role glyphs use. The",
-"marker drawn at 11px is a filled circle with the weight of an icon,",
-"so it competed with the sparkle directly above it; at 6px it reads",
-"as a mark on that line rather than a second role.",
-"",
-"No `data-title-tip`: the words are on the line beside it, so the disc",
-"is the scan colour and `aria-hidden`.",
-"",
-"`mt-[10px]` is the third reading of this one pixel, and the two it",
-"sits between are both defensible. At 6px the disc was 3.5px high and",
-"simply wrong. At 9px it was centred on the LINE BOX to within half a",
-"pixel and still read high, because the ink of a lowercase line sits",
-"in the x-band, which for 13px system text runs from 6.8px above the",
-"baseline and centres 1.6px lower than the box. At 11px it sat on that",
-"band and read low, since the line opens on a capital and the disc",
-"then hangs under it. So it splits them: 0.5px under the box centre,",
-"0.6px over the band. Every number here was probed on the rendered",
-"page with spans at `vertical-align: baseline` and `text-top`, not",
-"taken from font tables."
-],[],[]],
-
-["comment",[
-"INDENTED UNDER THE REPLY, not sitting beside it. It rode the row's",
-"own gutter until 2026-09-02, which put it in the column the user and",
-"sparkle glyphs occupy and made it read as a third turn. It is not",
-"one: a closing state is a passage INSIDE the reply above it, and",
-"drawing it as that reply's sibling says the exchange had three",
-"speakers. Reported as exactly that, a peer where the content is",
-"nested.",
-"",
-"One step in, and the step is the row's own: a nested 11px track plus",
-"the same gap makes 17px, which is chat-render's LEAD_INDENT and the",
-"measure the open body already hangs on. So the state text starts",
-"where a wrapped line of the reply would.",
-"THE BOLD LEAD STAYS, and it is not decoration. Dropped, the line runs",
-"\"A alone, A plus the two proposed tasks, or hold everything\", and the",
-"only thing saying that was a decision put to the reader is a pink",
-"dot; the row has to survive without its colour. It costs about a",
-"third of the line for `ready`, which is the price of that.",
-"And it is set bold, because it was bold where it was written; see",
-"richLine, which the reply preview above goes through for the same",
-"reason."
-],[],[]],
-
-["comment",[
-"── What Gemini made of the exchange ──────────────────────────────────",
-"The Lenovo daemon summarises every turn of a session (web-tools-private",
-"sessions/topics/, `turns`), and the host hands those in as `notes`,",
-"keyed by the instant the turn was sent, which is the ask's own `at`.",
-"One more clamped line under the reply and its closing states, in the",
-"row's own gutter and type, so the reader compares a summary with the",
-"exchange it summarises without leaving the row (asked for 2026-10-22,",
-"\"get a sense of the summary as compared with the session detail\").",
-"",
-"GREY, AND GEMINI'S OWN MARK. Blue is what the owner said and clay is",
-"Claude; a third speaker's colour would make the gutter a legend. The",
-"mark's shape names the author and the grey says it is a reading of the",
-"exchange rather than part of it.",
-"Turns that share an instant arrive as a list, one per row in order."
-],[],[]],
-
-["comment",[
-"── Where the context was compacted ───────────────────────────────────",
-"One quiet line per compaction inside this exchange, set like the clock",
-"and the tally rather than like prose, since what it names at rest is an",
-"event and a size. Its panel carries the summary whole; the deck shows",
-"the same summary as a fold among the turns. It sits above the reply",
-"preview when it came before that reply (164 of the 166 in the store on",
-"2026-10-30, and one more whose exchange has no reply), and under the",
-"reply's closing lines otherwise, so the row keeps the exchange's order."
-],[],[]],
-
-["comment",[
-"ONE CONTROL PER DESTINATION. Tapping the item opens it, which is the",
-"cheap move and the common one; the glyph goes to the deck. It was the",
-"other way round, with the title AND the glyph both entering the deck",
-"and a pill doing the expanding, so the row offered two doors to one",
-"place and hid the third behind a chip.",
-"",
-"A GRID, BECAUSE THE ALIGNMENT IS THE POINT. The row was a numbered",
-"gutter and one text column, with the reply's mark INSIDE that column:",
-"so the ask started at the column edge and the answer started a glyph",
-"and a gap further in, and the two halves of one exchange did not line",
-"up. Asked for on 2026-09-01, against the Activity popover, which is",
-"chatRender's dense mode: every glyph in one gutter, every text on one",
-"edge. A fixed first track is what makes that exact rather than close,",
-"and it is why this is a grid and not two nested flex rows.",
-"",
-"AND THE NUMBER IS GONE, which the same ask proposed. It was a mono",
-"column of digits the eye skipped to reach the sentence, and the gutter",
-"it occupied is worth more as the role. The index survives where it was",
-"doing work: `aria-label` here and the deck button's title, which is",
-"what both name a card by.",
-"NOT A BUTTON ANY MORE. It was one control for one destination while",
-"the whole row expanded; the row now holds two triggers and a pick, and",
-"a button cannot contain them. Its parts keep their own reach."
+"A grid, so every glyph is in one gutter and every text on one edge. Not a",
+"button: the row holds triggers of its own."
 ],[],[]],
 
 ["comment",[
@@ -96004,14 +95595,7 @@
 "itself: `aria-label=\"Open card N\"` went with the button."
 ],[],[]],
 
-["comment",[
-"11px + gap-x-1.5 is 17, which is chat-render's LEAD_INDENT exactly,",
-"and not by coincidence: 11px is that kit's icon box, ink inside about",
-"9 of it. Matching it is what lets the OPEN body line up under the",
-"closed row, since those turns are rendered by that kit and hang on",
-"that number. At 14px the two were 3px apart, which reads as a wobble",
-"rather than as an indent."
-],[],[]],
+["comment","11px and gap-x-1.5 make 17, which is chat-render's LEAD_INDENT.",[],[]],
 
 ["comment",[
 "Last of the chipped lines, so its chip is the last one pushed; the",
@@ -96019,102 +95603,30 @@
 ],[],[]],
 
 ["comment",[
-"No \"You\" beside the clock any more. With both halves on the row the",
-"ask is the lead and the clay mark names the answer, so a role word",
-"labelled the obvious half and then sat between them. It survives",
-"only where the card HAS no ask, a capture note or the closing",
-"summary, which is the one case the lead does not name itself."
+"A role word only where the card has no ask, which is the one case the lead",
+"does not name itself."
+],[],[]],
+
+["comment","No band behind the head: a tint washes the blue ask sitting on it.",[],[]],
+
+["comment",[
+"A hairline between items, and a strip at the card's own edge that lights on",
+"hover and stays lit while the panel is open. The step is /40: `/25` is not one",
+"Tailwind generates."
 ],[],[]],
 
 ["comment",[
-"── NOTHING COPIES FROM THIS ROW ─────────────────────────────────────",
-"A copy button sat in this rail for one commit, in the slot the pick",
-"circle held, and it copied that one exchange as markdown. Removed on",
-"the same day it landed, on the report that it read as a control per",
-"item for something a reader would not do here: \"I don't know what it",
-"copies, and I don't think we would want to copy from this view.\"",
-"",
-"That is the picker's own objection arriving one size smaller. The mode",
-"was too much machinery for the job; one button per row was still a",
-"control on every line of a 36-line list, offering an action whose",
-"payload is invisible until after the tap. A list of exchanges is for",
-"reading, and the two things a reader does from it are open the panel",
-"and enter the deck."
+"scroll-mt is what the rail's jump lands against: the top of the scroller is",
+"under the rail and, in document flow, under the host's chrome."
 ],[],[]],
 
 ["comment",[
-"NO BAND behind the head. At primary it put a blue wash behind a blue",
-"ask, and at neutral it still washed one (this theme's greys are cool,",
-"so any step off the page reads faintly blue under the fill). Reported",
-"twice, 2026-09-01."
-],[],[]],
-
-["comment",[
-"── The card as an ITEM ──────────────────────────────────────────────",
-"The rows ran together, which is what \"articulate each item\" names: with",
-"the guideline gone from the left edge there was nothing between one",
-"exchange and the next but 2px of margin. A hairline under each is the",
-"cheapest thing that reads as a list, and the objection this file used to",
-"carry against one (\"the left rule already segments the conversation\")",
-"went with the rule it named.",
+"── One panel per line, carrying that line whole ──────────────────────────",
+"The deck reads the exchange whole; the panel un-clamps one line of it.",
 "",
-"AND A SCOPE RULE, which does the job a band cannot. A tint behind the",
-"head washes the blue ask sitting on it, since this theme's greys are",
-"cool, and it was reported twice and removed for it. A 2px strip at the",
-"card's own edge is outside every text, so it can light on hover and",
-"stay lit while the panel is open without touching a colour.",
-"The step is `/20` and not `/25` because 25 is not one Tailwind",
-"generates: the class renders fully transparent and looks like a colour",
-"that did not arrive. `dead-opacity` is the gate for exactly that, and it",
-"named both the line and the nearest step that works.",
-"3px at /40, up from 2px at /20 on 2026-09-08. It was drawn to be the",
-"quiet answer to a fill and was quieter than that: at 2px and /20 it is",
-"about a fifth of a hairline against a cool grey page, and a reader",
-"asked for a hover effect on the row while this one was already there.",
-"Still a strip at the card's own edge rather than a wash, which is the",
-"part that must not change: a tint behind the head washes the blue ask",
-"sitting on it, reported twice on 2026-09-01 and removed twice."
-],[],[]],
-
-["comment",[
-"scroll-mt is what the rail's jump lands against: scrollIntoView puts",
-"the box at the top of the scroller, and the top of the scroller is",
-"under the rail and, in document flow, under the host's chrome too.",
-"Without it a tapped card arrives hidden behind both."
-],[],[]],
-
-["comment",[
-"── One panel per LINE, carrying that line whole ─────────────────────",
-"The row is two clamped lines, an ask and the reply that answered it,",
-"and the panel un-clamps the one under the pointer. It carried the whole",
-"exchange until 2026-09-08 and was reported awkward on a desktop, which",
-"it was for a reason the argument for it missed: hovering either line",
-"opened a panel holding BOTH, so a reader who wanted the rest of a",
-"sentence was handed a second copy of the line above it and a scroll.",
-"",
-"What settles it is that the exchange has a better home. The deck reads",
-"one card whole, with its tool calls, at reading size, and the glyph to",
-"its right is one tap away on every row. So the panel does the small job",
-"(this line, unclamped) and stops competing for the large one.",
-"",
-"THE LINE IS THE TRIGGER and the CARD is still the scope: the rule at",
-"the box's left edge lights on the row, and the panel hangs under the",
-"line that opened it, since `box` is the positioned ancestor and",
-"showPeek reads offsetTop against it.",
-"",
-"THE ASK IS RESTYLED AFTER IT IS DRAWN, and both halves of that are",
-"reported defects rather than taste. chat-render renders a prompt",
-"through `rawPre`, verbatim in a `<pre>`, because a prompt is typed text",
-"and not markdown; in DENSE mode it then drops it to 11px sans, so the",
-"ask reads under the reply it is context for. Here they are in one panel",
-"and the reply is 13px prose, so the shrink puts the ask two sizes down",
-"from what the row shows. And the verbatim whitespace shows every double",
-"space after a sentence, which the row directly above collapses: the",
-"same words, twice, differently.",
-"",
-"So: the reading size, and a squeeze of runs of spaces that do not START",
-"a line. Line-leading whitespace survives, which is the indentation of",
-"anything pasted, and so does every newline. The deck stays verbatim."
+"The ask is restyled after it is drawn: chat-render's dense mode sets a prompt",
+"at 11px in a `<pre>` with every double space shown. Here it takes the reading",
+"size, and runs of spaces that do not start a line are squeezed."
 ],[],[]],
 
 ["comment",[
@@ -96123,21 +95635,8 @@
 ],[],[]],
 
 ["comment",[
-"── THE CHIP IS THE TRIGGER, and the line is not ─────────────────────",
-"The line was, from 2026-09-08 morning, and a whole line is a large",
-"target for a panel: on a desktop the pointer crosses one on its way to",
-"anywhere, so the panel opened on the way past. Reported the same day.",
-"A chip is aimed at, so the panel only ever opens on purpose, and",
-"hovering the prose is left to say the two quiet things it should: which",
-"tick this row is, and that the row is under the pointer.",
-"",
-"It also gates itself on there being anything to show. A chip exists",
-"only where the clamp actually hid something, so a line that fits has no",
-"trigger at all, which is the honest shape: a panel repeating a line the",
-"reader can already see whole is the copy this row does not need.",
-"",
-"The TURN'S own clock labels it, not the card's, which is the card's",
-"first turn and so is wrong on the reply by however long the work took."
+"The chip is the trigger, so the panel opens only on purpose, and only where",
+"the clamp hid something. The turn's own clock labels it, not the card's."
 ],[],[]],
 
 ["comment",[
@@ -96148,23 +95647,6 @@
 ["comment",[
 "The panel carries the summary whole, under the headline Gemini gave",
 "the same turn, which is the one thing the row does not show."
-],[],[]],
-
-["comment",[
-"── NO PICKED STATE TO DRAW ──────────────────────────────────────────",
-"A repaint closure sat here and marked the picked row: the turn count in",
-"a heavier grey, the circle filled, and an INSET ring on the box, which",
-"was itself the third answer to that question. A tint behind the head",
-"came before it, through primary and then a neutral, and both washed the",
-"blue ask sitting on them, since this theme's greys are cool and any",
-"step off the page reads faintly blue under that fill. Reported twice on",
-"2026-09-01 and replaced by the ring; the ring is inset rather than a",
-"border so it takes no layout and cannot move the grid the row's",
-"alignment depends on.",
-"",
-"All three answered \"which rows are in the excerpt\", and nothing asks",
-"now. Kept in the record because the FILL is the part that must not come",
-"back: any future row state here is an edge, never a wash behind an ask."
 ],[],[]],
 
 ["comment",[
@@ -96179,23 +95661,11 @@
 ],["docs/ios-sheet-drags.md"],[]],
 
 ["comment",[
-"── THE SESSION'S OWN TIMELINE ────────────────────────────────────────",
-"One tick a card, placed by WHEN it happened across the session's span",
-"rather than evenly, so the rail draws the shape of the conversation: a",
-"burst reads as a cluster, an hour away as a gap, and a session that ran",
-"overnight reads as one. The vocabulary is the transcript card's, in the",
-"estate (estate.js, \"THE SESSION'S OWN TIMELINE\"), which is the surface",
-"this was asked to match; both descend from the State view's pulse rail.",
-"",
-"IT LIVES HERE, NOT IN THE HOST, because it needs two things the host does",
-"not have: the card boxes, to say which one the reader is standing on, and",
-"the lead instants that place the ticks. A host that mounted its own would",
-"be reading into this kit's DOM.",
-"",
-"AND IT IS A CONTROL. Tapping or dragging scrolls to the nearest card,",
-"which is the one gesture that crosses forty of them; that is why the",
-"whole strip carries the pointer and the height, rather than each 1px",
-"tick."
+"── The session's own timeline ────────────────────────────────────────────",
+"One tick a card, placed by when it happened across the session's span, so a",
+"burst reads as a cluster and an hour away as a gap. It lives here and not in",
+"the host because it needs the card boxes and the instants. It is a control:",
+"tapping or dragging scrolls to the nearest card."
 ],[],[]],
 
 ["comment","One element per card, kept so a row can light its own; see lightTick.",[],[]],
@@ -96205,48 +95675,19 @@
 "which card the rail is naming."
 ],[],[]],
 
+["comment","touch-none, or the drag belongs to the scroller behind it.",[],[]],
+
 ["comment",[
-"touch-none, or the drag belongs to the scroller behind it and the rail",
-"gets one frame before the page takes over. h-4 rather than the rail's",
-"own 12px, so the strip a finger has to find is the row and not the",
-"hairline."
+"Sticky at the height of the host's own chrome, which sessionBrief publishes as",
+"--chrome-h; a host with none gets 0."
 ],[],[]],
 
 ["comment",[
-"STICKY, and the offset is the host's to declare. Framed, this sits",
-"above a scroller as a plain flex item and never moves, so top-0 is",
-"inert; in document flow the whole pane scrolls and the rail has to",
-"clear the host's own sticky chrome, whose height sessionBrief publishes",
-"as --chrome-h. One class covers both, and a host that publishes nothing",
-"gets 0, which is the correct answer for a host with no chrome."
-],[],[]],
-
-["comment",[
-"── Placing the ticks ─────────────────────────────────────────────────",
-"The span is the RECORD'S, start to end, not the first card to the last:",
-"the last card's lead is said before the session's final write, and a rail",
-"that ended there would draw the tail as if nothing happened in it.",
-"",
-"PLACEMENT IS PER TICK, AND THE MIXED CASE IS THE NORM. A card with no",
-"instant falls back to its index, spaced evenly, while its dated",
-"neighbours are placed by time. That reads as a rare schema-3 path and is",
-"not one: every record in the store ends with the renderer's own summary",
-"card (\"What this session touched\"), which carries a sort sentinel rather",
-"than a time, so the fallback fires on all 345 of them (measured",
-"2026-09-08 over web-tools-private sessions/).",
-"",
-"It is correct because that card is LAST, where the fallback puts it at",
-"100%, which is the right end for a summary of the whole. session-render's",
-"turns() appends it positionally, and groups() folds a leading meta note",
-"into the first card rather than leaving it a card of its own, so an",
-"undated card in the MIDDLE is the shape that does not occur. It is also",
-"the shape this would get wrong: placed by index among neighbours placed",
-"by time, it would land wherever the count fell rather than where it",
-"happened. Held by node/test/session-export-open.test.mjs.",
-"",
-"Where NOTHING is dated the whole rail spaces evenly and drops its clock",
-"labels: even spacing claims nothing about time, which is honest, where a",
-"label over it would not be."
+"── Placing the ticks ─────────────────────────────────────────────────────",
+"The span is the record's, start to end. A card with no instant is placed by",
+"its index: the renderer's closing summary is the one such card a record has,",
+"and it is last. Where nothing is dated the rail spaces evenly and drops its",
+"clock labels."
 ],[],[]],
 
 ["comment",[
@@ -96262,16 +95703,10 @@
 ],[],[]],
 
 ["comment",[
-"── Where the reader is standing ──────────────────────────────────────",
-"The rail's own bottom edge is the reference line, and it is the right one",
-"in BOTH layouts without either being detected: framed it is the top of",
-"the scroller, and in flow the rail is stuck under the chrome, so it is the",
-"top of what can be seen. Measured in viewport coordinates for the same",
-"reason: `scrollTop` would need to know which box is doing the scrolling.",
-"",
-"The card the line falls INSIDE, not the last one that started above it.",
-"Those differ exactly at a boundary, which is where a list scrolled to its",
-"end sits."
+"── Where the reader is standing ──────────────────────────────────────────",
+"The rail's bottom edge is the reference line, in viewport coordinates, since",
+"which box scrolls differs by host. The card the line falls inside, not the",
+"last one that started above it."
 ],[],[]],
 
 ["comment",[
@@ -96280,41 +95715,16 @@
 ],[],[]],
 
 ["comment",[
-"CAPTURE ON THE WINDOW, which is the only listener that catches both",
-"layouts: a scroll event does not bubble, so a listener on `el` sees the",
-"inner scroller and never the page. It outlives this element, which is",
-"exactly the leak the panel handlers above are hung on `el` to avoid, so",
-"this one is handed back for the host to release."
+"Capture on the window catches both layouts, since a scroll event does not",
+"bubble. It outlives this element, so `destroy` releases it."
 ],[],[]],
 
 ["comment",[
-"Tap the rail, land on that card. The one control here that can move a",
-"reader a long way in one gesture. Held down it scrubs, and a tap is the",
-"same gesture with no movement in it, so there is one code path and no",
-"separate click handler: a click after a drag would jump a second time, to",
-"wherever the finger was lifted.",
-"",
-"scrollIntoView rather than arithmetic on a scrollTop, because it is the",
-"one call that finds the right scroller by itself. The cards carry",
-"scroll-mt for the sticky rail above them.",
-"── What the line is not showing, counted exactly ───────────────────",
-"The transcript card CARRIES its dropped count, because its text was cut",
-"in the data at 240 characters. These lines are cut by CSS at one line and",
-"two, which is responsive: the same reply hides 54 characters at 1280 and",
-"208 at 390. So the cut point is measured off the rendered line, the text",
-"is truncated there, and the count is what the truncation left behind.",
-"",
-"BINARY SEARCH ON A RANGE, not a walk. The question is where the clamp cut,",
-"and a Range's last client rect answers \"is offset k still on a visible",
-"line\" directly; halving gets there in about eight probes rather than one",
-"per character. Every probe is a READ and the pass writes nothing until it",
-"is done, so the whole thing is one reflow: measured 2026-09-08 at 19ms",
-"over 188 lines of a 47-card session, at both 1280 and 390.",
-"",
-"CHIP_ROOM is how much of the last line the chip needs, in characters of",
-"the text it follows. The chip is 9.5px mono where the line is 13px sans,",
-"so its widest form here is about a dozen of them; 16, with a snap back to",
-"the last word boundary, keeps it on the line without a visible gap."
+"── What the line is not showing, counted exactly ─────────────────────────",
+"Where the clamp cut is found by a binary search on a Range, whose last client",
+"rect says whether an offset is still on a visible line. Every probe is a read",
+"and the pass writes nothing until it is done, so it is one reflow. CHIP_ROOM",
+"is the room the chip needs, in characters of the text it follows."
 ],[],[]],
 
 ["comment","The offset the clamp cut at, or -1 where this browser cannot say.",[],[]],
@@ -96337,43 +95747,25 @@
 ],[],[]],
 
 ["comment",[
-"Truncate to `m.keep` and hang the chip off the end. Idempotent against an",
-"already-placed mark, which is what lets the correction below re-cut: the",
-"chip and its lead-in come off first, so the count is of the line's own",
-"text either way."
+"Cut to `m.keep` and hang the chip off the end. Safe to run again on a placed",
+"mark: the chip and its lead-in come off first."
 ],[],[]],
 
 ["comment",[
-"Restored first, on every pass. A previous pass CUT these lines, so asking a",
-"truncated line whether it overflows answers no on every resize after the",
-"first and the chips would never move again.",
-"",
-"ONLY THE LINES A PASS CUT. Restoring every line on the first pass, when",
-"none had been cut, rewrote all of them and made the read below lay the",
-"whole outline out again: one full layout of a 193-card outline spent for",
-"nothing (bb88ffa7, 2026-10-22)."
+"Restored first: a cut line asked whether it overflows answers no. Only the",
+"lines a pass cut, so the first pass rewrites none."
 ],[],[]],
 
 ["comment","One read pass, then one write pass, so the reflow is not paid per line.",[],[]],
 
 ["comment",[
-"A line whose VISIBLE part is no longer than the room the chip needs",
-"cannot be cut for one: there would be nothing left in front of it.",
-"Unreachable on a genuinely overflowing line, which by definition fills",
-"its clamp, and the guard is for the degenerate case rather than a",
-"measurement this trusts.",
+"Nothing would be left in front of the chip.",
 "nothing to cut, or no layout"
 ],[],[]],
 
 ["comment",[
-"── And a correction, because CHIP_ROOM is an estimate ───────────────",
-"How much of a line a chip needs is a width in characters of whatever",
-"font that line is set in, and the ask is a size larger than the reply.",
-"Estimated too tight, the chip wraps to a line the clamp then hides, so",
-"the row shows a truncated sentence and nothing saying it was truncated.",
-"Rather than pad the estimate until nothing wraps, which costs every",
-"line the width of the worst case, the pass ASKS: any line still",
-"overflowing gets another bite, twice."
+"CHIP_ROOM is an estimate, and a chip that wraps is hidden by the clamp, so any",
+"line still overflowing is cut again, twice at most."
 ],[],[]],
 
 ["comment",[
@@ -96383,39 +95775,16 @@
 ],[],[]],
 
 ["comment",[
-"The rail's height, for the topic headers to stick under. Flow only: framed,",
-"the rail is not in the scroller and the headers hold its top."
-],[],[]],
-
-["comment",[
 "Observed on the SCROLLER rather than on the window: this list is mounted",
 "inside a swiper slide and a deck panel as well as on a page, so its column",
 "changes width without the window doing anything."
 ],[],[]],
 
 ["comment",[
-"── Hovering a row lights its tick ───────────────────────────────────",
-"The join the list and the rail were missing: the rail said where the",
-"reader was SCROLLED to, and nothing said where the row under the pointer",
-"sat in the session. On a bursty rail that is the interesting question,",
-"since the row two lines down can be four hours later.",
-"",
-"INLINE STYLE, NOT A CLASS. The Tailwind browser build compiles what it",
-"finds in the document, so a utility first added by script may generate no",
-"rule at all; this file already carries that scar as the dead-opacity",
-"gate. The colours come off the theme's own custom properties, which is",
-"the same route the closing-state disc takes.",
-"",
-"DISTINCT FROM THE POSITION MARKER, deliberately. That one is primary,",
-"3px and rounded, and it answers \"where am I\"; this is a full-strength",
-"neutral at the tick's own width, and it answers \"where is that row\". Two",
-"primaries would have made the rail say one thing twice.",
-"",
-"enter and leave, NOT over and out: those bubble from the row's own",
-"children and would fire on every crossing inside it. And the panel is",
-"appended INTO the box, so a pointer that moves off the line and into the",
-"panel it opened has not left the row: the tick stays lit while the reader",
-"reads, which is the behaviour a lit tick is promising."
+"── Hovering a row lights its tick ────────────────────────────────────────",
+"Inline style, not a class: a utility first added by script may generate no",
+"rule. Neutral, where the position marker is primary. enter and leave, not over",
+"and out, which would fire on every crossing inside the row."
 ],[],[]],
 
 ["comment",[
@@ -96425,63 +95794,8 @@
 ],[],[]],
 
 ["comment",[
-"── THE EXPORT BAR, and what it took with it ──────────────────────────",
-"A bar sat under the list, hidden until something was picked, carrying a",
-"Preview pane, an Options pane of seven checkboxes (Asks, Replies, Tool",
-"calls, Tool results, Times, Header, Capture gaps), a live size readout in",
-"approximate tokens, Download and Copy. Removed 2026-09-06 with the",
-"selection that fed it.",
-"",
-"The size readout was the one piece doing work no button could: it moved",
-"as cards were picked, so a reader building an excerpt could see it",
-"getting too big before pasting. It is worth naming because it is the only",
-"part of the bar that answered a question the reader could not answer some",
-"other way, and it only had that question to answer because the bar let",
-"you build an arbitrary selection.",
-"",
-"Its flags are DEFAULTS at the top of this file: `args`, `bodies`,",
-"`stamps`, `head` and `caveats` still govern what `markdown` emits."
-],[],[]],
-
-["comment",[
-"`destroy` releases the one listener that is not hung on an element inside",
-"`el`: see the rail's own note. Everything else here dies with the tree.",
-"A host that never calls it leaks one scroll handler per mount, which on a",
-"swiper of sessions is a handler per slide visited."
-],[],[]],
-
-["comment",[
-"Re-run the chip pass by hand. The ResizeObserver above covers the",
-"normal case, which is the column changing width; this is for the two it",
-"cannot see, a web font landing after first paint and a host that mounts",
-"the list detached and attaches it later. jsdom has no layout at all, so",
-"it is also how the tests drive the pass."
-],[],[]],
-
-["comment",[
-"Scroll to the first stretch of the agenda numbered `k`, which is what",
-"the host's topic list does on a tap. False where there is no such",
-"stretch, so a host can tell a dead tap from a scroll."
-],[],[]],
-
-["comment",[
-"── There is no takeover, and there was never a reason for one ────────────",
-"",
-"`open()` mounted this same list over everything, and exactly one thing in",
-"the estate called it: the deck's own header button. So the route read",
-"list -> deck -> a second copy of the list, and a reader who went forward",
-"twice arrived back where they started, differently drawn. Reported three",
-"times across 2026-09-01, and each time this file answered by making the two",
-"copies look more alike, which only made the second one harder to explain.",
-"",
-"Its comment claimed a second caller, the app's Sessions pane. That was",
-"false: the pane mounts alpineComponents/session-brief.js, which mounts",
-"`index()` inline like every other host.",
-"",
-"The list has one mount per host and the deck no longer offers a route to",
-"another. Dismissing the deck is the way back to the list it was entered",
-"from. The deck keeps its own index sheet on the header mark, and that is",
-"not a third copy: it is a dropdown that jumps between slides."
+"Runs the chip pass by hand, for a web font landing after first paint or a",
+"host that mounts the list detached."
 ],[],[]]
 ]],
 ["lib/kits/session-index.js",[
@@ -97065,6 +96379,7 @@
 "  sessionRender.blocks(card)    -> [{turn}|{tools,…}|{steps,label}]  card layout",
 "  sessionRender.outline(record) -> [{i,title,source,kind,role,ts,ran,calls,turns,",
 "                                    compactions,exchange}]",
+"  sessionRender.cardOutline(cards) -> the same, from cards already grouped",
 "  sessionRender.find(record,q)  -> {terms,hits,total,occurrenceTotal,matchedTerms,allTerms}",
 "                                  hits carry card indices and prose snippets",
 "  sessionRender.findParts(text,terms) -> [{text,match}] literal excerpt spans",
@@ -97075,10 +96390,11 @@
 "  sessionRender.summaryRuns(text) -> [{text,kind}]  a summary's inline marks",
 "  sessionRender.compactionBody(text, o?) -> element  the summary, line for line",
 "  sessionRender.clockOf(at)     -> 'HH:MM:SS' in the reader's zone, or ''",
-"  sessionRender.isSend(call)    -> a message to another session (send_message)",
+"  sessionRender.isSend(call)    -> whether a call is a message to another session",
 "  await sessionRender.open(record, o?)  -> {el, close}   fullscreen takeover",
 "                                 o.parent drills from an open deck instead",
-"  await sessionRender.deck(record, o?)  -> element       inline deck",
+"  await sessionRender.card(turns, host, o?)  one card's turns, into host;",
+"                                 o.lump draws the Turns tab's card",
 "",
 "── Why the merge works, and why it is here rather than in the record ───────",
 "",
@@ -97101,24 +96417,7 @@
 "pixels\") is one STEP, and a run of adjacent steps collapses into ONE fold",
 "covering the whole of the preparation. So a card is the question, one line",
 "for everything done to answer it, and the reply. Opening that line lays the",
-"work out flat, sentence then calls, step after step. Measured over the 154",
-"schema-4 records in the store on 2026-08-26: 2,458 exchanges, median 10",
-"calls and 3 prose turns each, and 94% of the narrating turns fold. The tail",
-"is real and stays honest rather than being split: p90 is 44 calls, and the",
-"largest single exchange is 339, which is one line until someone opens it.",
-"",
-"This replaces the first grouping, which started a card at each ask AND at",
-"each assistant prose turn, with the calls attaching to the prose above them.",
-"That was the right call before the fold existed, since the alternative then",
-"was a slide carrying a hundred expanded tool entries. What it cost was the",
-"exchange: the same store came to 14,297 cards, so a question and its answer",
-"were five or six swipes apart and the pager clustered them with a margin.",
-"The fold buys the condensation the split was paying for, so the split is",
-"gone and the exchange is back.",
-"",
-"The prose turn still carries the reading: it is what a fold hangs under, and",
-"what titles a card when the ask says little. That remains the reason schema 4",
-"had to land before any of this."
+"work out flat, sentence then calls, step after step."
 ],[],["sessions/README.md"]],
 
 ["comment",[
@@ -97129,6 +96428,17 @@
 ["comment",[
 "The time a turn prints: the reader's own clock, as the outline's rail and",
 "the search passages print theirs. `at` stays beside it for placing a turn."
+],[],[]],
+
+["comment","The day of an instant on the reader's calendar: \"Nov 9\".",[],[]],
+
+["comment","A count and its noun: \"1 call\", \"1,204 calls\".",[],[]],
+
+["comment","Names in first-seen order with how often each came: \"2× Read, Bash\".",[],[]],
+
+["comment",[
+"A fence longer than any run of backticks inside, so a body holding a fence",
+"of its own (any Markdown file read in a session) stays one block."
 ],[],[]],
 
 ["comment",[
@@ -97147,44 +96457,27 @@
 ["comment",[
 "── One tool call as a turn ────────────────────────────────────────────────",
 "The arg is what ran; the body is what came back. When no body was kept, the",
-"entry still says how much there was, because `bytes` and `sha` ride every",
-"call whether or not its body survived, and \"4.2 KB not kept\" is a different",
-"statement from an empty result.",
-"`parts` splits the same string two ways rather than building it twice: the",
-"deck reads `md` and never looks at the halves, while session-export.js",
-"emits the argument without the result body (the usual way an excerpt stays",
-"small enough to paste). Keeping the split here rather than in the exporter",
-"means the fencing heuristics above have one owner; a second reader deriving",
-"its own would be a second answer to \"is this JSON\".",
-"── A dispatch shows the work, not the receipt (schema 8) ────────────────",
-"An `Agent` call's own result is a launch receipt: an id, and a sentence",
-"telling the main loop not to quote it. Rendering 124 of those renders",
-"nothing, which is what this deck did for a fan-out before schema 8.",
+"entry still says how much there was: \"4.2 KB not kept\" is a different statement",
+"from an empty result. `parts` holds the two halves, which session-export.js",
+"picks between; the deck reads `md`.",
 "",
-"The record now carries what each agent then DID, joined to its dispatch by",
-"`tool_use_id`, so the dispatch turn shows that instead. Both fan-out",
-"shapes are covered because they carry their work in different places: a",
-"judgment agent's is its `returned` prose, a structured agent's is the",
-"content of the files it wrote, and a run of 124 is legible only if the",
-"label names which agent each one was."
+"── A dispatch shows the work, not the receipt (schema 8) ────────────────",
+"An `Agent` call's own result is a launch receipt: an id, and a sentence telling",
+"the main loop not to quote it. The record joins what each agent then did to its",
+"dispatch by `tool_use_id`, so the turn shows that: a judgment agent's `returned`",
+"prose, or the content of the files a structured agent wrote."
 ],[],[]],
 
 ["comment",[
 "── How much of an agent to draw ────────────────────────────────────────",
-"A fan-out of three is READ; a fan-out of a hundred is SCANNED, and the",
-"difference is arithmetic rather than taste. Measured on the two largest",
-"records on file: 124 agents expand to 886 KB of markdown and 156 agents to",
-"8.0 MB, while the RETURNS, the part a reader opened the card for, are 12 KB",
-"and 129 KB. So 1.5% of what expansion delivers is what expansion was for.",
+"A fan-out of three is read; a fan-out of a hundred is scanned, and expanding",
+"its agents delivers mostly files where the returns were what a reader opened",
+"the card for.",
 "",
 "Above the threshold an agent draws its return and its shape, and its call",
-"list and the files it wrote stay in the record rather than in the card,",
-"reachable with `search.py --agents`. Below it nothing changes: a review",
-"panel's three agents still arrive whole, because there the authored file IS",
-"the answer and the return is only its receipt.",
-"",
-"Reported 2026-09-08 from a phone, on a card whose single fold held 126",
-"dispatches: \"if I try to expand it, it gets overloaded.\""
+"list and the files it wrote stay in the record, reachable with `search.py",
+"--agents`. Below it a review panel's three agents arrive whole, because there",
+"the authored file is the answer and the return is only its receipt."
 ],[],[]],
 
 ["comment","Only in the dense case, where it stands in for the list.",[],[]],
@@ -97240,12 +96533,7 @@
 
 ["comment",[
 "── The closing summary ───────────────────────────────────────────────────",
-"What the session touched, as the deck's last card. This is the content the",
-"Sessions pane used to carry in an inline expansion below the row, which",
-"meant two detail surfaces for one record: the pane's, and this. Two",
-"surfaces is what made the feature confusing to arrive at, so the expansion",
-"is gone and its one piece of unique content lives here, at the end of the",
-"reading rather than beside the list.",
+"What the session touched, as the deck's last card.",
 "",
 "`files` counts four file tools and nothing else. The caveat travels with",
 "the numbers rather than sitting in a doc, because without it the ranking",
@@ -97262,32 +96550,19 @@
 
 ["comment",[
 "── The merged sequence ───────────────────────────────────────────────────",
-"Sorted by `at`, then by a per-kind rank so that turns sharing a timestamp",
-"land in the order they happened rather than the order the lists were",
-"concatenated. The rank matters at one-second granularity: an assistant turn",
-"and the tool calls it issued carry the SAME `at`, since both are read from",
-"one transcript message, so without a rank the calls could sort above the",
-"sentence that introduced them.",
-"",
-"A compaction ranks between the ask and the answer. It is the harness",
-"writing in the user's role, and what follows it is the assistant carrying",
-"on from it, so at a shared second the summary leads the work it resumed.",
-"No compaction in the store shares a second with any other turn (166 on",
-"2026-10-30), so the rank settles a tie the data has not yet produced."
+"Sorted by `at`, then by a per-kind rank, since an assistant turn and the tool",
+"calls it issued carry the same `at`: without a rank the calls could sort above",
+"the sentence that introduced them. A compaction ranks between the ask and the",
+"answer, so at a shared second the summary leads the work it resumed."
 ],[],[]],
 
 ["comment",[
 "── Compaction summaries (record schema 14) ──────────────────────────────",
-"When a session runs out of context the harness replaces the conversation",
-"so far with a summary and carries on from it. The record keeps each one",
-"under `injected`, kind `compaction`: `at`, `chars`, and the summary whole",
-"in `body`. Each becomes a turn here, so the merge below places it by `at`",
-"and it lands inside the exchange it interrupted. Measured over the store on",
-"2026-10-30: all 166 fall mid-exchange, with work after them before the",
-"next ask, so a compaction is never a card of its own.",
-"",
-"`head` is the opening of the same text, and stands in only where a record",
-"kept no body; `chars` still says how long the whole was."
+"When a session runs out of context the harness replaces the conversation so",
+"far with a summary and carries on from it. The record keeps each one under",
+"`injected`, kind `compaction`: `at`, `chars`, and the summary whole in `body`.",
+"Each becomes a turn here, placed by `at` inside the exchange it interrupted.",
+"`head` stands in only where a record kept no body."
 ],[],[]],
 
 ["comment",[
@@ -97337,19 +96612,12 @@
 
 ["comment",[
 "── A card's layout ───────────────────────────────────────────────────────",
-"Consecutive tool calls become one block, everything else stays a turn of",
-"its own. The run is the unit because that is how the work arrives: a",
-"sentence, then the several calls it introduced, then the next sentence. So",
-"a fold per run keeps the prose sequence intact and hides only the",
-"machinery, where a fold per call would leave one collapsed line per call",
-"and condense nothing.",
+"Consecutive tool calls become one block, everything else stays a turn of its",
+"own, so the prose sequence is intact and only the machinery is hidden. Pure, so",
+"the layout can be asserted without a DOM.",
 "",
-"Pure, and separate from the rendering, so the layout can be asserted",
-"without a DOM.",
-"A run carries its own `label`, since that line is the only thing a reader",
-"sees on the way past a closed fold: the count, the tools in the order they",
-"ran, and any failures. Deriving it here rather than in the renderer keeps",
-"it assertable without a DOM."
+"A run carries its own `label`: the count, the tools in the order they ran, and",
+"any failures, which is all a reader sees of a closed fold."
 ],[],[]],
 
 ["comment",[
@@ -97367,29 +96635,15 @@
 ["comment","The models, since \"126× Agent\" is the one fact the count already gave.",[],[]],
 
 ["comment",[
-"Which models ran, in first-seen order with counts, the same shape",
-"ranSummary gives tool names. A fan-out's interesting axis is who did the",
-"work, not that every call was named Agent."
-],[],[]],
-
-["comment",[
 "── The step intro ────────────────────────────────────────────────────────",
-"\"Let me check the Sessions tab.\" \"Now I'll make the change.\" \"Now let me",
-"render it.\" A short assistant turn immediately followed by tool calls is",
-"not an answer, it is the sentence that introduces the work, and leaving it",
-"expanded put three or four of them between the question and the reply that",
-"actually answered it. So it folds WITH its calls and becomes the fold's",
-"lead line, which is a better label than the tool names alone: \"Now I'll",
-"make the merged-is-purple change\" places a run that \"3 calls · Read, 2×",
-"Edit\" only describes.",
+"A short assistant turn immediately followed by tool calls (\"Now I'll make the",
+"change\") is not an answer, it is the sentence that introduces the work. So it",
+"folds with its calls and becomes the fold's lead line.",
 "",
-"The cut is length, and the two populations barely overlap. Measured over",
-"the store on 2026-08-26: 9,739 assistant turns are followed by calls and",
-"run a median of 97 characters (p90 213); the 2,100 that are not run a",
-"median of 3,499 (p10 660). At 300 characters, 94% of the narrating turns",
-"fold. The rest are long enough to be saying something, so they stay",
-"expanded with their calls folded beneath them, which is the shape a turn",
-"that both reports and continues actually has."
+"The cut is length, and the two populations barely overlap: over the store on",
+"2026-08-26, turns followed by calls ran a median of 97 characters and the rest",
+"a median of 3,499. A longer turn followed by calls stays expanded, with its",
+"calls folded beneath it."
 ],[],[]],
 
 ["comment",[
@@ -97414,26 +96668,14 @@
 
 ["comment",[
 "── The sequence ──────────────────────────────────────────────────────────",
-"Steps run in a row: check, then edit, then render, then check again. One",
-"fold each still left seven or eight lines of preparation standing between",
-"the question and the reply, which is the same complaint one level up. So a",
-"RUN of adjacent steps collapses into one fold, and the per-step folds",
-"become its contents.",
+"A run of adjacent steps collapses into one fold. The steps stay in the data,",
+"since the label counts them and the render needs their order, but they are not",
+"a second layer of folds: opening the sequence lays every sentence and every",
+"call out in place. A lone step is not wrapped, so it keeps its own sentence as",
+"its label.",
 "",
-"The steps stay in the DATA, since the label counts them and the render",
-"needs their order, but they are not a second layer of folds: opening the",
-"sequence lays every sentence and every call out in place. Nesting was",
-"tried and it was a fold too many, a menu standing where the work should",
-"be. One fold to open, and what is behind it is the thing itself.",
-"",
-"A lone step is not wrapped, so it keeps its own sentence as its label",
-"rather than being counted as \"1 step\".",
-"A FAN-OUT IS NOT A STEP. blocks() gives a dispatch run its own block, and",
-"this pass would hand it straight back: adjacent tool blocks combine, so the",
-"fan-out would become one step inside a sequence fold with the shell work on",
-"either side of it, which is the fold the split exists to undo. So a",
-"dispatch block neither joins a sequence nor starts one, and keeps a fold of",
-"its own saying how many agents are behind it."
+"A fan-out is not a step: a dispatch block neither joins a sequence nor starts",
+"one, and keeps a fold of its own saying how many agents are behind it."
 ],[],[]],
 
 ["comment",[
@@ -97444,32 +96686,16 @@
 
 ["comment",[
 "── The outline ───────────────────────────────────────────────────────────",
-"One line per card, so a session can be read as a list before it is read as",
-"a conversation. Mechanical: a card's title is the first sentence of its",
-"lead turn. No model is involved, and measured over the 1,242 card leads in",
-"the store on 2026-08-09, that lands somewhere between half and 76% usable",
-"(a pattern classifier says 76%, reading a sample by hand says about half;",
-"the classifier can only catch failure shapes someone thought to write down).",
+"One line per card, so a session can be read as a list before it is read as a",
+"conversation. Mechanical: a card's title is the first sentence of its lead",
+"turn that is neither chrome (a branch anchor, a code span, a path) nor too",
+"short to say anything, and failing that, what the card ran. Between half and",
+"three quarters of the titles come out usable, so a row's `kind`, which is",
+"exact, carries the rest. Computed rather than committed, since it derives from",
+"data already in the record.",
 "",
-"The residue splits four ways and only ONE of them is a model's problem:",
-"",
-"  markdown noise (5.2%)  a lead beginning with a branch anchor, a code",
-"                         span, a heading, an upload path. An extraction",
-"                         bug. Skipped, and the next sentence tried.",
-"  too short (11.2%)      \"Done.\" carries nothing. Also extraction: fall",
-"                         through to the next sentence, and failing that,",
-"                         say what the card DID from its tool calls.",
-"  procedural ask (4.7%)  \"Please proceed with the identified work.\" There",
-"                         is nothing to summarize; a model would invent",
-"                         something. Left as it is, honestly.",
-"  result-only (3.3%)     \"All five merged.\" The substance is in the body.",
-"                         This one a model would genuinely improve.",
-"",
-"So this is the foundation and a label from a model is a later polish pass",
-"on a minority. It is computed rather than committed for the same reason:",
-"a deterministic derivation of data already in the record earns no second",
-"copy. That changes the day something writes labels a rerun cannot",
-"reproduce, which is when the index becomes a stored field with a `source`."
+"A lead that is chrome rather than content. The branch anchor is the common",
+"one: every file-modifying reply opens with it."
 ],[],[]],
 
 ["comment",[
@@ -97479,17 +96705,11 @@
 ],[],[]],
 
 ["comment",[
-"Candidate titles, in the order they would be tried. A BLANK LINE splits",
-"before a period does, and that ordering is the whole fix for the commonest",
-"failure: a reply opens with the branch anchor on its own line, which has no",
-"terminal punctuation, so collapsing whitespace first welds it to the",
-"sentence after it and the noise test then rejects the pair rather than the",
-"line. Splitting paragraphs first lets the anchor be skipped on its own.",
-"",
-"Within a paragraph, splitting on a period followed by a space over-splits",
-"on \"e.g.\" and on file names, which is what the minimum length is for: a",
-"fragment that short is rejected and the next candidate tried, so an",
-"over-split costs a retry rather than a wrong title."
+"Candidate titles, in the order they would be tried. A blank line splits before",
+"a period does, so a branch anchor on its own line, with no terminal",
+"punctuation, is skipped on its own and not welded to the sentence after it.",
+"A period followed by a space over-splits on \"e.g.\" and on file names; the",
+"minimum length rejects such a fragment and the next candidate is tried."
 ],[],[]],
 
 ["comment",[
@@ -97507,18 +96727,9 @@
 ],[],[]],
 
 ["comment",[
-"`exchange` is which ask a card belongs to. A card IS an exchange now, so",
-"it runs 1, 2, 3 down the conversation cards and reads as a number rather",
-"than as a grouping: it is what lets a caller say \"the fourth question\"",
-"about a deck whose slide numbers also count the meta cards.",
-"",
-"It used to be the pager's clustering key, back when several cards shared",
-"one exchange. Passing it to the labeler now would put a margin before",
-"every dot, which is a gap that separates nothing, so the deck no longer",
-"asks for a group at all.",
-"",
-"Cards before the first ask (a leading note) are exchange 0, so the count",
-"is of asks seen rather than of asks completed."
+"`exchange` is which ask a card belongs to, so a caller can say \"the fourth",
+"question\" about a deck whose slide numbers also count the meta cards. Cards",
+"before the first ask are exchange 0."
 ],[],[]],
 
 ["comment",[
@@ -97544,48 +96755,30 @@
 ],[],[]],
 
 ["comment",[
-"WHERE THIS EXCHANGE ARRIVED, as the conventions' own closing states.",
-"Read off the card's assistant turns rather than joined from the",
-"sessions cache: the cache keys states to the SESSION and carries the",
-"gap between them in prompts, which is the sequence view; a card wants",
-"its own, and the record already holds the text to find them in. Each",
-"entry is `{key, glyph, text}`, carrying the closing block itself, so a",
-"consumer can print what the exchange arrived at and not only that it",
-"arrived. Order and duplicates are kept, since an exchange that closed",
-"twice on one state did close twice; a consumer that wants one per key",
-"takes it.",
-"",
-"Empty for every card in a record older than the convention (late July),",
-"and for one whose reply the recorder dropped. Both are honest absences",
-"and neither is worth a placeholder."
+"Where this exchange arrived, as the conventions' own closing states, off the",
+"card's assistant turns: `{key, glyph, text}` each, in order, duplicates kept.",
+"Empty for a record older than the convention."
 ],[],[]],
 
 ["comment",[
-"`kind` says what the exchange WAS, which the title cannot be trusted",
-"to and no other field carries: `work` ran tools, `answer` was settled",
-"in prose alone, `ask` never got an answer on the record, `note` is the",
-"renderer's own card. Measured over the store on 2026-08-26, the 2,458",
-"conversation cards run about four in five `work`, which is the honest",
-"shape of a coding session and the reason the other three are worth a",
-"glyph: they are the rows a reader scanning for the discussion wants.",
-"",
-"The test is mechanical and exact, and it moved with the grouping. It",
-"used to read an ASSISTANT card's calls, since an assistant card with",
-"no calls was the formatted reply. A card now holds both halves, so it",
-"reads the whole exchange's calls instead."
+"`kind` says what the exchange was: `work` ran tools, `answer` was settled in",
+"prose alone, `ask` never got an answer on the record, `note` is the renderer's",
+"own card."
 ],[],[]],
 
 ["comment",[
-"`ts` is a clock with no date on it, which is enough to PRINT beside",
-"a row and not enough to place one: a session that ran past midnight",
-"(one on file spans 27 hours) cannot be ordered on it. So the instant",
-"rides along, off the same lead turn, and the two cannot disagree",
-"about which turn they describe. The outline's rail reads it."
+"`ts` is a clock with no date on it; `at` is the instant, off the",
+"same lead turn, which the outline's rail places the row by."
 ],[],[]],
 
 ["comment",[
 "A compaction is not counted as a turn: the harness wrote it, so the",
 "row's count stays the conversation's own."
+],[],[]],
+
+["comment",[
+"In a session that ran past a day, the first row of each day names it,",
+"since two asks two days apart print clocks an hour apart."
 ],[],[]],
 
 ["comment",[
@@ -97627,6 +96820,11 @@
 ["comment","Harness scaffolding keeps its place in the deck and answers no search.",[],[]],
 
 ["comment",[
+"An offset in the lowercased text as one in the text itself. Lowercasing can",
+"grow a character (İ is i and a combining dot). Asked in rising order."
+],[],[]],
+
+["comment",[
 "One literal span rule serves both the exact count and the highlighted",
 "excerpts. At a shared start the longest term wins; overlapping terms do",
 "not count the same captured characters twice. Keep only the next position",
@@ -97638,62 +96836,38 @@
 "expansion still refer to one captured character, and count only once."
 ],[],[]],
 
-["comment",[
-"Unicode lowercasing can grow a character (İ -> i + combining dot).",
-"Translate that rare offset back before cutting the captured wording."
-],[],[]],
-
 ["comment","Do not cut a supplementary character in half at either edge.",[],[]],
 
 ["comment",[
-"THE ATTACHMENTS COME OFF THE TITLE, for the reason they come off the",
-"row's ask one kit over: a prompt opening with three attached files opens",
-"with about 300 characters of machine-written upload path, so the header",
-"of a brief read as a UUID. The rule lives in repo-sessions-cache",
-"(askParts), which owns it because it owns the field, and is reached",
-"through the global rather than imported: this kit renders on pages that",
-"never load that one, and a title that keeps the paths is exactly the",
-"behaviour before this, so a miss costs nothing.",
-"",
-"A prompt that was ONLY attachments has no prose to title with, so the",
-"names stand in. That is a real case: 3 of the 7 such records on file",
-"2026-09-10 had their question past the row's cap, and one could yet be",
-"written with no question at all."
+"The attachments come off the title: a prompt opening with three attached",
+"files opens with about 300 characters of machine-written upload path. The",
+"rule is repo-sessions-cache's askParts, reached through the global since",
+"this kit renders on pages that never load that one, and there the title",
+"keeps the paths. A prompt that was only attachments is titled by their",
+"names."
 ],[],[]],
 
-["comment",[
-"Cut at a word boundary and say it was cut. The raw slice landed",
-"mid-sentence and mid-word, so a header read as though the ask simply",
-"ended somewhere odd (\"...our repository today? Registry\")."
-],[],[]],
+["comment","Cut at a word boundary, and said to be cut.",[],[]],
 
 ["comment",[
 "── What a card hands chat-render ────────────────────────────────────────",
 "`collapse: 0` turns off chat-render's height clamp, which by default cuts a",
-"message at 460px and offers \"Show full message\". That clamp is right in a",
-"chat, where turns are stacked in one scroll and one long message buries",
-"the rest. A deck is the opposite: a card is one message on its own slide,",
-"the slide scrolls by itself, and there is nothing below to protect. So the",
-"clamp bought nothing and cost a cut mid-sentence with the rest of the",
-"slide left blank underneath it.",
-"",
-"A card has no ceiling of its own: the record keeps prompts and prose whole",
-"from schema 5 and result bodies whole from schema 16. A caller can pass its",
-"own `collapse` to put the clamp back."
+"message at 460px and offers \"Show full message\": a card is one message on",
+"its own slide, which scrolls by itself. A caller can pass its own",
+"`collapse` to put the clamp back."
 ],[],[]],
 
 ["comment",[
 "── The fold ──────────────────────────────────────────────────────────────",
-"The work as a summary line that opens. This is what lets a whole exchange",
-"be a card: the median exchange in the store carries 10 calls, and expanded",
-"they bury the three sentences around them.",
-"",
-"Two things about it are load-bearing rather than decorative. The body is",
-"built on FIRST OPEN, not at render time, so a card holding 300 calls costs",
-"one line each until someone asks; chat-render's message() promotes fenced",
-"blocks to live code cards, which is not a cost to pay for output nobody",
-"looked at. And the summary line comes from blocks(), so what a closed fold",
-"says is settled where the layout is, not where the markup is."
+"The work as a summary line that opens, so a whole exchange can be a card. The",
+"body is built on first open, not at render time: a card holding 300 calls",
+"costs one line until someone asks, and chat-render's message() makes a live",
+"code card of every fenced block."
+],[],[]],
+
+["comment",[
+"A fold whose body is built on its first opening: a summary line of its",
+"caret and whatever `line` holds, and `build(body)` to fill it."
 ],[],[]],
 
 ["comment",[
@@ -97701,26 +96875,15 @@
 "under it. A sequence covers several and shows counts alone."
 ],[],[]],
 
-["comment",[
-"Flat: every step's sentence in full, then its calls, in order. The",
-"steps were folds of their own for one round and it was a fold too",
-"many. Opening the work should show the work, not a second menu; the",
-"sentences are what carries the sequence, and stacked in place they",
-"read as the narration they were, which is exactly what a reader who",
-"opened this wanted."
-],[],[]],
+["comment","Flat: every step's sentence in full, then its calls, in order.",[],[]],
 
 ["comment",[
 "── A compaction summary, read line for line ──────────────────────────────",
-"The summary is model-written markdown, and marked reads it badly: over the",
-"166 in the store on 2026-10-30 it ran 441 paragraphs of two or more lines",
-"into one line each (\"Current Work:\" welded to the sentence under it) and",
-"passed 274 spans through as raw HTML, a bare `<id>` among them, which the",
-"browser then draws as nothing. So the text is set as it",
-"was written, every line break and indent kept, and only the two inline",
-"marks that carry meaning are drawn: `**bold**` and `` `code` ``. A fenced",
-"block is kept whole, markers and all, with nothing inside it read as a",
-"mark. Pure, so the split is asserted without a DOM."
+"The summary is model-written Markdown, and marked reads it badly: it joins",
+"lines into one paragraph and passes a bare `<id>` through as HTML, which the",
+"browser draws as nothing. So the text is set as it was written, and only",
+"`**bold**` and `` `code` `` are drawn. A fenced block is kept whole, markers",
+"and all. Pure, so the split is asserted without a DOM."
 ],[],[]],
 
 ["comment",[
@@ -97730,9 +96893,7 @@
 
 ["comment",[
 "The fold in the deck: one line where the compaction fell among the turns,",
-"drawn like the work folds beside it, collapsed and quiet, on a grey rule",
-"where theirs is tinted. Its body is built on first open, as theirs is, since",
-"a summary runs up to 26,000 characters and most readers will pass it closed."
+"drawn like the work folds beside it, on a grey rule where theirs is tinted."
 ],[],[]],
 
 ["comment","The turns of a card that hold the search, and the mark each one wears.",[],[]],
@@ -97751,9 +96912,7 @@
 "── A turn, lumped ────────────────────────────────────────────────────────",
 "The Turns tab's card (o.lump): the ask and the final reply stand open,",
 "and everything the session did between them is ONE fold per stretch,",
-"\"14 tool calls · 3 notes\", opening onto the detail the deck shows. The",
-"owner, 2026-11-27: consecutive calls and the narration between them read",
-"as \"several expandables in a row\" and should be lumped together.",
+"\"14 tool calls · 3 notes\", opening onto the detail the deck shows.",
 "",
 "Two things break a stretch, because they are events rather than churn:",
 "a context compaction, drawn as a marker row across the card, and a",
@@ -97761,7 +96920,8 @@
 "outbound send_message calls), drawn with a from-session or to-session",
 "head. A spawn prompt, the first ask of a session another one started, is",
 "drawn the same way when the caller marks it (o.spawn).",
-"The session tool alone: a mail or chat connector has a send_message too."
+"The session tool alone: a mail or chat connector has a send_message too,",
+"and Antigravity one for its own agents, which names no session."
 ],[],[]],
 
 ["comment","The icon and the linked id say it is a session; the word says which way.",[],[]],
@@ -97796,11 +96956,18 @@
 "The caption drops its context figure (`816k`), which the head carries."
 ],[],[]],
 
+["comment",[
+"Bold, code and links. A code span is set aside first, so the marks in a",
+"path such as lib/**/*.js are read as nothing."
+],[],[]],
+
 ["comment","The lead's link, where the closing state carried one.",[],[]],
 
 ["comment",[
 "The ask is the owner's message, or on a launched session's first card",
-"the launch message, which leads the card as its own block, never lumped."
+"the launch message, which leads the card as its own block, never lumped.",
+"An owner's message that came before any work shares that card, and heads",
+"it too."
 ],[],[]],
 
 ["comment","A search hit lifts the stretch open, as the deck lifts a hit.",[],[]],
@@ -97811,58 +96978,25 @@
 
 ["comment",[
 "── One card, for anyone who is not the deck ──────────────────────────────",
-"",
-"The deck's own slide body, exported. session-export's picker was drawing",
-"its own version of a turn, a role word and a timestamp over plain text with",
-"a hand-rolled truncation, which is a SECOND representation of the thing",
-"this kit already knows how to draw. Reported 2026-09-01: \"I'm not sure why",
-"we need these two different representations ultimately.\" There is no",
-"reason, and this is the export that removes it.",
-"",
-"`collapse` is the one thing a caller reasonably differs on. A deck slide is",
-"the whole screen and clamps nothing (cardOpts); a list of cards wants a",
-"ceiling per turn, and chat-render's own clamp gives the fade and the \"Show",
-"full message\" button rather than a preview invented per surface."
+"The deck's own slide body. `collapse` is the one thing a caller reasonably",
+"differs on: a deck slide is the whole screen and clamps nothing (cardOpts);",
+"a list of cards wants a ceiling per turn."
 ],[],[]],
 
 ["comment",[
-"The takeover. `link` goes to the harness session when the record recovered",
-"one from its own commit trailers; a session that never committed has no",
-"such address, and an absent button is the honest rendering of that.",
+"The takeover. `link` goes to the harness session when the record recovered one",
+"from its own commit trailers, under the Claude logomark, the estate's mark for",
+"\"this goes to a session\".",
 "",
-"It carries the Claude logomark rather than the deck's default arrow, which",
-"is the estate's standard way to say \"this goes to a session\" and the same",
-"mark the Sessions rows, the branch rows and pages/session.html draw beside",
-"one. The deck is generic and the mark is not, so the mark is supplied here:",
-"a deck over a staged fileset gets the arrow, and this one names its exit.",
-"",
-"A mark per kind, so the list reads as a shape before it reads as text. The",
-"titles are mechanical and land somewhere between half and 76% usable (see",
-"the note over outline()), and the icon is the half that never misses: what",
-"a card IS comes from whether its lead was an ask and whether it issued",
-"calls, which is exact. So a row whose title came out badly still says \"this",
-"is where you asked something,\" and that is most of what a reader scanning",
-"thirty cards is looking for."
+"A mark per kind, so the list reads as a shape before it reads as text: a row",
+"whose title came out badly still says what the card is."
 ],[],[]],
 
 ["comment",[
-"READING IT ALOUD, which is the third way through a record beside the",
-"outline and the deck, and the only one that does not need the screen. It",
-"belongs in this header rather than on the brief for the reason the kit's",
-"`actions` slot exists at all: the deck is the only thing that knows which",
-"card the reader is on, and \"read aloud\" means \"from here\".",
-"",
-"One item per slide, so the voice and the deck share one index. A card is",
-"an exchange, and only its ask and its prose replies are spoken: the tool",
-"turns are the bulk of every session and are unlistenable by construction,",
-"a fenced diff and a path and a JSON body. The deck still shows them."
-],[],[]],
-
-["comment",[
-"NO COPY ACTION HERE. It opened session-export's takeover, which was this",
-"session's card list a second time, so the deck offered a way forward that",
-"led back to the surface the reader had just left. Copying belongs on the",
-"list, and the way to the list is the way out of the deck."
+"Reading it aloud. It belongs in this header because the deck is the only thing",
+"that knows which card the reader is on, and \"read aloud\" means \"from here\".",
+"One item per slide, so the voice and the deck share one index; only the ask and",
+"the prose replies are spoken."
 ],[],[]],
 
 ["comment",[
@@ -97890,13 +97024,8 @@
 ],[],[]],
 
 ["comment",[
-"THE CONTENTS, and it is the outline read at deck scale. The rows are",
-"not derived a second time: `outline` is computed from the same",
-"`groups(turns(record))` this deck counts, so row `i` IS slide `i` by",
-"construction rather than by a mapping that could drift.",
-"",
-"Pass the same cards to cardOutline() so large tool bodies are assembled",
-"only once. Labels stay eager; rendering a slide remains lazy."
+"The contents: the outline read at deck scale. `line` is computed from the same",
+"cards this deck counts, so row `i` is slide `i`."
 ],[],[]],
 
 ["comment",[
@@ -97925,11 +97054,6 @@
 "otherwise, and the brief's Listen button is exactly that caller: without",
 "it the reader taps once to open and again on the deck's own speaker,",
 "which is the friction the button exists to remove."
-],[],[]],
-
-["comment",[
-"Inline: the same slides in a fixed-height box, for a page that wants the",
-"conversation in place rather than over everything."
 ],[],[]]
 ]],
 ["lib/kits/session-usage.js",[
@@ -154602,6 +153726,11 @@
 "row from flashing a panel at it; the grace after leaving is what lets the",
 "panel be entered, which is the rule kits/title-tip.js can skip because its own",
 "panel is `pointer-events:none` and this one is not."
+],[],[]],
+
+["comment",[
+"A click inside the dwell opens the panel, and the dwell's own timer, which",
+"would shut it again, is dropped."
 ],[],[]],
 
 ["comment",[

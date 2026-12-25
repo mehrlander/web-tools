@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { repoRoot, withTraffic } from './bootstrap.mjs';
+import { repoRoot, withTraffic, withMarkdown } from './bootstrap.mjs';
 
 const { window: dom } = new JSDOM('<!doctype html><body></body>');
 const window = withTraffic({});
@@ -30,6 +30,8 @@ window.chatRender = {
     return n;
   },
 };
+window.document = dom.document;
+withMarkdown(window);
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8'))(window, dom.document);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/turn-views.js'), 'utf8'))(window);
 const { turns, card, isSend, clockOf } = window.sessionRender;
@@ -66,6 +68,28 @@ test('a message sent after the final reply keeps its To row', async () => {
   assert.match(host.querySelector('[data-peer=out]').textContent, /Done\./);
 });
 
+test("an owner's message before any work heads the card beside the launch message", async () => {
+  const launch = { at: at(-0), kind: 'harness', body: '<cross-session-message from-session="session_01Boss">Start on the table.</cross-session-message>' };
+  const r = record([call(5, 'Bash')], { injected: [launch], prompts: [{ at: at(3), text: 'Leave the totals alone' }] });
+  const host = await draw(r, { spawn: { peer: 'session_01Boss' } });
+  assert.deepEqual(shape(host), ['peer in', 'user', 'fold', 'assistant']);
+  assert.match(host.children[1].textContent, /Leave the totals alone/);
+});
+
+test("Antigravity's send_message names no session, so it is work like the rest", async () => {
+  const own = call(3, 'send_message', { Message: 'Take part two.', Recipient: 'worker-2' });
+  assert.equal(isSend(own), false);
+  assert.equal(isSend(call(3, 'send_message', { session_id: 'session_01Other' })), true);
+  assert.deepEqual(shape(await draw(record([own]))), ['user', 'fold', 'assistant']);
+});
+
+test('the footer sets code aside before it reads bold', async () => {
+  const footer = dom.document.createElement('div');
+  await draw(record([], { replies: [{ at: at(10), text: 'Done.\n\n`12/1 10:05` read `lib/**/a.js` and `node/**/b.js`' }] }), { footer });
+  assert.deepEqual([...footer.querySelectorAll('code')].map((n) => n.textContent), ['12/1 10:05', 'lib/**/a.js', 'node/**/b.js']);
+  assert.equal(footer.querySelector('strong'), null);
+});
+
 test('with a footer, the calls after the reply still follow it', async () => {
   const footer = dom.document.createElement('div');
   const host = await draw(record([call(12, 'Bash')]), { footer });
@@ -93,7 +117,6 @@ test('a sentence matched inside a stretch is marked in the open fold', async () 
 
 test('a mail send is an ordinary call, and a session message is not', async () => {
   assert.equal(isSend({ name: SEND }), true);
-  assert.equal(isSend({ name: 'send_message' }), true);
   for (const name of ['mcp__Gmail__send_message', 'mcp__Slack__send_message', 'SendMessage', '']) assert.equal(isSend({ name }), false, name);
   const r = record([call(2, 'mcp__Gmail__send_message', { to: ['a@example.com'] }), call(3, 'Bash')]);
   assert.deepEqual(shape(await draw(r)), ['user', 'fold', 'assistant']);

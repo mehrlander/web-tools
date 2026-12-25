@@ -6134,16 +6134,16 @@
    "path": "lib/kits/session-export.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 1600,
-   "bytes": 93000,
+   "lines": 940,
+   "bytes": 49000,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 36000,
+     "raw": 32000,
      "gz": 9900
     },
     "lib": {
-     "raw": 36000,
+     "raw": 32000,
      "gz": 9900
     }
    }
@@ -6210,8 +6210,8 @@
    "path": "lib/kits/session-render.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 1800,
-   "bytes": 95000,
+   "lines": 1500,
+   "bytes": 80000,
    "tests": 17,
    "bundle": {
     "app": {

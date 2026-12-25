@@ -79605,7 +79605,7 @@ document.addEventListener('alpine:init', function() {\n\
         const use = u ? kt(u.start) + (u.end !== u.start ? (u.end > u.start ? '+' : '\\u2212') + kt(Math.abs(u.end - u.start)) : '') : '';\n\
         const closing = tv?.closing;\n\
         const full = this.path && tv ? siteUrl('pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1)) : '';\n\
-        return window.linkedSwiper.head({ when: tight ? '' : at.slice(0, 5), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
+        return window.linkedSwiper.head({ when: tight ? '' : [this.turnInfo.rows[k]?.day, at.slice(0, 5)].filter(Boolean).join(' '), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
           + (full ? '<a href=\"' + esc(full) + '\" class=\"btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary\" data-turn-full'\n\
             + ' aria-label=\"This turn full screen\" data-title-tip=\"This turn full screen\"><i class=\"ph ph-arrows-out text-base\"></i></a>' : '');\n\
       },\n\
@@ -183551,32 +183551,11 @@ ${body.outerHTML}\n\
   "lib/kits/session-export.js": " \n\
  \n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -183585,34 +183564,13 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
  \n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 (() => {\n\
   const SR = () => {\n\
@@ -183638,11 +183596,8 @@ ${body.outerHTML}\n\
                      bodies: false, stamps: true, head: true, caveats: true };\n\
 \n\
  \n\
-\n\
  \n\
-\n\
  \n\
-\n\
   function model(record) {\n\
     if (record && Object.hasOwn(record, 'evidence_encoding'))\n\
       throw new Error('Open the complete session record before exporting its detailed activity.');\n\
@@ -183726,13 +183681,8 @@ ${body.outerHTML}\n\
 \n\
     const out = [];\n\
     if (o.head) out.push(headBlock(record, m, chosen, o));\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
- \n\
     let prev = -1;\n\
     for (const i of chosen) {\n\
       if (prev !== -1 && i !== prev + 1) out.push('---');\n\
@@ -183747,12 +183697,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -183765,37 +183710,9 @@ ${body.outerHTML}\n\
   };\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-  const CLAY = '#d97757';\n\
   const ROLE_WORD = { user: 'You', assistant: 'Claude', tool: 'Tool', meta: 'Note' };\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
   const ROLE_CLS = {\n\
     user: 'text-primary', assistant: '',\n\
     tool: 'text-base-content/40', meta: 'text-warning',\n\
@@ -183803,21 +183720,14 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-  const ROLE_ICON = {\n\
-    user: 'ph-user', assistant: 'ph-sparkle', system: 'ph-gear',\n\
-    tool: 'ph-wrench', meta: 'ph-note',\n\
-  };\n\
-  const ROLE_TINT = { user: 'var(--color-primary, currentColor)', assistant: CLAY };\n\
+  const roleOf = (role) => window.chatRender.ROLES[role] || window.chatRender.ROLES.meta;\n\
 \n\
  \n\
  \n\
   function leadIcon(role, mt) {\n\
-    const el = h('i', { class: 'ph ' + (ROLE_ICON[role] || ROLE_ICON.meta) + ' text-[11px] leading-none '\n\
-      + mt + (ROLE_TINT[role] ? ' opacity-80' : ' opacity-40') });\n\
-    if (ROLE_TINT[role]) el.style.color = ROLE_TINT[role];\n\
+    const { icon, tint } = roleOf(role);\n\
+    const el = h('i', { class: 'ph ' + icon + ' text-[11px] leading-none ' + mt + (tint ? ' opacity-80' : ' opacity-40') });\n\
+    if (tint) el.style.color = tint;\n\
     return el;\n\
   }\n\
 \n\
@@ -183826,15 +183736,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
   function richLine(md, cls) {\n\
     const el = h('span', { class: cls });\n\
     const reduce = (t) => (window.readAloud?.speechText?.(t) || t || '').replace(/\\s+/g, ' ').trim();\n\
@@ -183852,7 +183753,6 @@ ${body.outerHTML}\n\
     for (const r of runs) {\n\
       const t = reduce(r.raw);\n\
       if (!t) continue;\n\
-\n\
  \n\
  \n\
  \n\
@@ -183868,23 +183768,17 @@ ${body.outerHTML}\n\
   function roleTag(role, size = 'text-[13px]') {\n\
     const el = h('span', { class: size + ' font-medium ' + (ROLE_CLS[role] ?? ROLE_CLS.tool) },\n\
       ROLE_WORD[role] || ROLE_WORD.meta);\n\
-    if (role === 'assistant') el.style.color = CLAY;\n\
+    if (role === 'assistant') el.style.color = roleOf(role).tint;\n\
     return el;\n\
   }\n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
   function cardStretches(agenda, cards, record) {\n\
     if (!Array.isArray(agenda) || !agenda.length) return (cards || []).map(() => -1);\n\
@@ -183915,36 +183809,18 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
- \n\
- \n\
   function index(record, opts = {}) {\n\
     const m = model(record);\n\
-    const line = SR().outline(record);\n\
+    const line = SR().cardOutline(m.cards);\n\
     const o = { ...DEFAULTS, ...opts };\n\
 \n\
     const el = h('div', { class: 'flex h-full flex-col min-h-0' });\n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const peekBody = h('div', {});\n\
     const peekTitle = h('span', { class: 'text-[11px] uppercase tracking-wide text-base-content/50' });\n\
     const peekShut = h('button', {\n\
@@ -183952,17 +183828,6 @@ ${body.outerHTML}\n\
       'aria-label': 'Close', 'data-title-tip': 'Close',\n\
     }, h('i', { class: 'ph ph-x text-sm' }));\n\
     const peek = h('div', {\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
       class: 'hidden absolute left-2 right-2 z-30 max-w-[34rem] max-h-[min(60vh,26rem)] overflow-y-auto '\n\
@@ -183974,27 +183839,15 @@ ${body.outerHTML}\n\
       peekBody);\n\
  \n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const HOVER_MS = 140, LEAVE_MS = 220;\n\
     let hoverT = null, leaveT = null;\n\
     const canHover = () => !window.matchMedia || window.matchMedia('(hover: hover)').matches;\n\
     let peekAt = null;\n\
     const shutPeek = () => {\n\
+      clearTimeout(hoverT);\n\
       peek.classList.add('hidden');\n\
       if (peekAt) {\n\
         peekAt.trigger.setAttribute('aria-expanded', 'false');\n\
@@ -184008,11 +183861,19 @@ ${body.outerHTML}\n\
 \n\
     const showPeek = (key, trigger, host, label, fill) => {\n\
       clearTimeout(leaveT);\n\
+      clearTimeout(hoverT);\n\
       if (peekAt && peekAt.key === key) return shutPeek();\n\
       shutPeek();\n\
       peekTitle.textContent = label;\n\
-      peekBody.replaceChildren();\n\
-      fill(peekBody);\n\
+      peekAt = { key, trigger };\n\
+\n\
+ \n\
+      const body = h('div', {});\n\
+      (async () => fill(body))().catch((e) => {\n\
+        window.__note?.(e, { where: 'the session outline', why: 'A line did not open' });\n\
+        body.textContent = 'This line did not open: ' + (e?.message || e);\n\
+      });\n\
+      peekBody.replaceChildren(body);\n\
       host.append(peek);\n\
       peek.style.top = (trigger.offsetTop + trigger.offsetHeight + 6) + 'px';\n\
       peek.classList.remove('hidden');\n\
@@ -184020,61 +183881,29 @@ ${body.outerHTML}\n\
       trigger.setAttribute('aria-expanded', 'true');\n\
       const rule = host.querySelector(':scope > .pointer-events-none');\n\
       if (rule) rule.style.opacity = '1';\n\
-      peekAt = { key, trigger };\n\
     };\n\
     peekShut.addEventListener('click', (e) => { e.stopPropagation(); shutPeek(); });\n\
     const armLeave = () => { clearTimeout(leaveT); leaveT = setTimeout(shutPeek, LEAVE_MS); };\n\
 \n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
     peek.addEventListener('pointerover', () => { if (canHover()) clearTimeout(leaveT); });\n\
     peek.addEventListener('pointerout', (e) => {\n\
       if (!canHover()) return;\n\
       if (!peek.contains(e.relatedTarget)) armLeave();\n\
     });\n\
  \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
     el.addEventListener('pointerdown', (e) => {\n\
       if (peekAt && !peek.contains(e.target) && !peekAt.trigger.contains(e.target)) shutPeek();\n\
     }, true);\n\
-    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && peekAt) shutPeek(); });\n\
+    el.addEventListener('keydown', (e) => {\n\
 \n\
- \n\
+      if (e.key === 'Escape' && peekAt) { e.preventDefault(); shutPeek(); }\n\
+    });\n\
 \n\
- \n\
- \n\
- \n\
 \n\
- \n\
 \n\
     const asTrigger = (el, key, host, label, fill) => {\n\
       el.setAttribute('role', 'button');\n\
@@ -184098,22 +183927,10 @@ ${body.outerHTML}\n\
         clearTimeout(hoverT);\n\
         if (!el.contains(e.relatedTarget)) armLeave();\n\
       });\n\
- \n\
 \n\
 \n\
- \n\
       return el;\n\
     };\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-    const CR_CHIP = (n, tappable, title) => (window.chatRender?.moreChip\n\
-      ? window.chatRender.moreChip(n, tappable, title)\n\
-      : h('span', { class: 'inline whitespace-nowrap rounded px-1 bg-base-content/10'\n\
-                         + ' font-mono text-[9.5px] text-base-content/50 not-prose', title },\n\
-          '+' + n.toLocaleString() + ' chars'));\n\
 \n\
  \n\
     const list = h('div', { class: 'flex flex-col' });\n\
@@ -184122,29 +183939,12 @@ ${body.outerHTML}\n\
     const chips = [];\n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
     const withChip = (el) => {\n\
-      const chip = CR_CHIP(0, false, 'Read the rest of this line');\n\
+      const chip = window.chatRender.moreChip(0, false, 'Read the rest of this line');\n\
       chip.hidden = true;\n\
       chip.classList.add('not-prose');\n\
       chips.push({ el, chip, orig: [...el.childNodes].map(n => n.cloneNode(true)) });\n\
@@ -184154,26 +183954,12 @@ ${body.outerHTML}\n\
 \n\
     const boxes = [];\n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
     const agenda = Array.isArray(o.agenda) ? o.agenda.filter(x => x && x.topic) : [];\n\
     const stretchOf = cardStretches(agenda, m.cards, record);\n\
-    const STICK = 'calc(var(--chrome-h,0px) + var(--rail-h,0px))';\n\
+    const STICK = 'var(--chrome-h,0px)';\n\
     const sections = [];\n\
     let into = list;\n\
     const seenTopics = new Set();\n\
@@ -184190,7 +183976,7 @@ ${body.outerHTML}\n\
           + (st.minor ? 'py-1 text-[12px] text-base-content/50' : 'py-1.5 text-[13px] font-semibold text-base-content/85'),\n\
         style: 'top:' + STICK,\n\
         'data-topic-head': '1',\n\
-        ...(tip ? { title: tip } : {}),\n\
+        ...(tip ? { 'data-title-tip': tip } : {}),\n\
       },\n\
         again ? h('span', { class: 'shrink-0 font-normal text-base-content/45' }, '\\u21a9') : null,\n\
         h('span', { class: 'min-w-0 grow line-clamp-2' }, st.topic),\n\
@@ -184211,151 +183997,50 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
       const ask = turns.find(t => t.role === 'user');\n\
       const lead = (ask?.md || '').trim() || card.title;\n\
 \n\
       const title = h('div', {\n\
- \n\
-\n\
 \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
         class: (ask ? 'w-fit max-w-full ' : 'w-full ') + 'text-left leading-snug line-clamp-2 '\n\
           + (ask ? 'text-[13px] font-normal '\n\
                  : 'text-[15px] font-medium sm:text-sm ')\n\
           + (ask ? '' : (TITLE_CLS[card.source] || '')),\n\
       }, lead);\n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
       if (ask) {\n\
         title.style.background = 'color-mix(in oklch, var(--color-primary, currentColor) 11%, transparent)';\n\
         title.style.padding = '3px 5px';\n\
         title.style.borderRadius = '3px';\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
         title.style.color = 'color-mix(in oklch, var(--color-primary, currentColor) 78%, black)';\n\
       }\n\
 \n\
- \n\
- \n\
- \n\
       const leadMark = leadIcon(ask ? 'user' : card.role, ask ? 'mt-[7px]' : 'mt-[5px]');\n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
       const replies = turns.filter(t => t.role === 'assistant');\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
       const last = replies[replies.length - 1];\n\
       const answer = last && (window.readAloud?.speechText?.(last.md) || last.md || '')\n\
         .replace(/\\s+/g, ' ').trim();\n\
       const turnsWord = card.turns + (card.turns === 1 ? ' turn' : ' turns');\n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
       const expand = h('span', {\n\
         class: 'inline-flex shrink-0 items-center font-mono text-xs text-base-content/50',\n\
       }, turnsWord);\n\
 \n\
-\n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
       const replyMark = answer ? h('i', { class: 'ph ph-sparkle mt-[9px] text-[11px] leading-none',\n\
-                                          style: 'color:' + CLAY }) : null;\n\
+                                          style: 'color:' + roleOf('assistant').tint }) : null;\n\
       const replyText = answer\n\
         ? richLine(last.md, 'mt-1.5 line-clamp-1 text-[13px] leading-snug text-base-content/70')\n\
         : null;\n\
@@ -184364,20 +184049,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
       const closings = [];\n\
       for (const c of (card.states || [])) {\n\
         const at = closings.findIndex(x => x.key === c.key);\n\
@@ -184386,47 +184057,12 @@ ${body.outerHTML}\n\
       const CS = window.ClosingState;\n\
       const stateEls = [];\n\
       for (const c of closings) {\n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
         const mark = h('span', {\n\
           class: 'mt-[10px] block size-[6px] shrink-0 justify-self-center rounded-full',\n\
           'aria-hidden': 'true' });\n\
         mark.style.background = CS?.HUE?.[c.key] || 'transparent';\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -184437,19 +184073,11 @@ ${body.outerHTML}\n\
         }, mark, line));\n\
       }\n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
  \n\
  \n\
-\n\
 \n\
       let note = ask && o.notes ? o.notes[ask.at] : null;\n\
       if (Array.isArray(note)) note = note[(notesSeen[ask.at] = (notesSeen[ask.at] || 0) + 1) - 1] || null;\n\
@@ -184462,10 +184090,6 @@ ${body.outerHTML}\n\
         : null;\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -184480,38 +184104,12 @@ ${body.outerHTML}\n\
         .flatMap(x => [x.mark, x.line]);\n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
       const row = h('div', {\n\
 \n\
 \n\
         'data-card': String(ci + 1),\n\
         class: 'grid min-w-0 grow gap-x-1.5 text-left',\n\
- \n\
- \n\
-\n\
-\n\
- \n\
  \n\
         style: 'grid-template-columns:11px minmax(0,1fr)',\n\
       },\n\
@@ -184526,14 +184124,11 @@ ${body.outerHTML}\n\
 \n\
         noteMark || '',\n\
         noteLine ? withChip(noteLine) : '',\n\
-\n\
-\n\
  \n\
  \n\
-\n\
         h('div', { class: 'col-start-2 mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5' },\n\
           ask ? '' : roleTag(card.role),\n\
-          card.ts ? h('span', { class: 'font-mono text-xs text-base-content/50' }, card.ts) : '',\n\
+          card.ts ? h('span', { class: 'font-mono text-xs text-base-content/50' }, [card.day, card.ts].filter(Boolean).join(' ')) : '',\n\
           expand,\n\
           card.ran ? h('span', { class: 'font-mono text-xs text-base-content/50 truncate' }, card.ran) : ''));\n\
 \n\
@@ -184545,25 +184140,9 @@ ${body.outerHTML}\n\
       }, h('i', { class: 'ph ph-cards-three text-lg' })) : '';\n\
       if (opts.onOpen) go.addEventListener('click', () => opts.onOpen(ci));\n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
       const rail = h('div', { class: 'flex shrink-0 items-start' }, go);\n\
 \n\
  \n\
- \n\
-\n\
-\n\
       const head = h('div', {\n\
         class: 'grid items-start gap-2.5',\n\
         style: 'grid-template-columns:minmax(0,1fr) auto',\n\
@@ -184571,69 +184150,21 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
       const scope = h('div', {\n\
         class: 'pointer-events-none absolute inset-y-1 left-0 w-[3px] rounded-full '\n\
           + 'bg-base-content/40 opacity-0 transition-opacity group-hover:opacity-100' });\n\
       const box = h('div', {\n\
 \n\
  \n\
- \n\
-\n\
         class: 'group relative mb-0.5 border-b border-base-200 py-1 pl-3 pr-2.5 last:border-b-0 '\n\
           + 'scroll-mt-[calc(var(--chrome-h,0px)+2rem)]',\n\
       }, scope, head);\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
       const fillTurn = (t) => async (node) => {\n\
  \n\
  \n\
@@ -184644,21 +184175,8 @@ ${body.outerHTML}\n\
           pre.textContent = pre.textContent.replace(/(\\S)[ \\t]{2,}/g, '$1 ');\n\
         }\n\
       };\n\
- \n\
- \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
       const back = noteLine ? 1 : 0;\n\
       const askChip = ask ? chips[chips.length - back - (answer ? 2 : 1)] : null;\n\
       const repChip = answer ? chips[chips.length - back - 1] : null;\n\
@@ -184679,23 +184197,9 @@ ${body.outerHTML}\n\
       });\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      if (k >= 0) box.style.scrollMarginTop = 'calc(' + STICK + ' + 3.25rem)';\n\
+      if (k >= 0) box.style.scrollMarginTop = 'calc(var(--chrome-h,0px) + 3.25rem)';\n\
       into.append(box);\n\
       boxes.push(box);\n\
     });\n\
@@ -184708,20 +184212,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
-\n\
-\n\
     const railTicks = h('div', { class: 'absolute inset-0' });\n\
 \n\
     const tickEls = [];\n\
@@ -184732,11 +184224,8 @@ ${body.outerHTML}\n\
     });\n\
     const railStrip = h('div', {\n\
  \n\
-\n\
- \n\
- \n\
       class: 'relative h-4 flex-1 cursor-pointer touch-none',\n\
-      title: 'the session, start to end. Tap or drag to move through it.',\n\
+      'data-title-tip': 'The session, start to end. Tap or drag to move through it.',\n\
     },\n\
       h('div', { class: 'absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20' }),\n\
       railTicks, railHere);\n\
@@ -184745,39 +184234,15 @@ ${body.outerHTML}\n\
     const rail = h('div', {\n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
       class: 'sticky top-[var(--chrome-h,0px)] z-20 hidden shrink-0 items-center gap-1.5 '\n\
         + 'border-b border-base-200 bg-base-100 px-3 py-1.5',\n\
     }, railA, railStrip, railB);\n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
     const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
     const cardAt = line.map(c => ms(c.at));\n\
     const spanA = ms(record?.started) || cardAt.find(Boolean) || 0;\n\
@@ -184815,13 +184280,7 @@ ${body.outerHTML}\n\
     }\n\
 \n\
  \n\
-\n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
  \n\
     let hereFrame = 0;\n\
@@ -184842,41 +184301,16 @@ ${body.outerHTML}\n\
       if (hereFrame) return;\n\
       hereFrame = requestAnimationFrame(readHere);\n\
     };\n\
-\n\
- \n\
- \n\
  \n\
 \n\
     window.addEventListener('scroll', onScroll, true);\n\
     requestAnimationFrame(readHere);\n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
     const CHIP_ROOM = 16;\n\
     const overflows = (el) => el.scrollHeight > el.clientHeight + 1;\n\
     const textNodes = (el) => {\n\
@@ -184934,9 +184368,7 @@ ${body.outerHTML}\n\
       const space = text.lastIndexOf(' ', at);\n\
       return space > at - 24 ? space + 1 : at;\n\
     };\n\
-\n\
  \n\
-\n\
 \n\
     const place = (m) => {\n\
       m.c.chip.remove();\n\
@@ -184948,14 +184380,8 @@ ${body.outerHTML}\n\
     };\n\
     const measureChips = () => {\n\
       if (!el.isConnected || !chips.length) return;\n\
- \n\
- \n\
- \n\
 \n\
  \n\
- \n\
- \n\
-\n\
       for (const c of chips) {\n\
         if (!c.cut) continue;\n\
         c.el.replaceChildren(...c.orig.map(n => n.cloneNode(true)));\n\
@@ -184969,22 +184395,12 @@ ${body.outerHTML}\n\
       const placed = [];\n\
       for (const m of marks) {\n\
 \n\
-\n\
-\n\
-\n\
-\n\
         if (m.to <= CHIP_ROOM) continue;\n\
         m.keep = wordCut(m.c.el.textContent, m.to - CHIP_ROOM);\n\
         if (m.full - m.keep <= 0) continue;\n\
         place(m);\n\
         placed.push(m);\n\
       }\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
  \n\
       for (let round = 0; round < 2 && placed.length; round++) {\n\
@@ -185004,39 +184420,16 @@ ${body.outerHTML}\n\
       if (measureFrame) return;\n\
       measureFrame = requestAnimationFrame(() => { measureFrame = 0; measureChips(); });\n\
     };\n\
- \n\
- \n\
-    const railH = () => {\n\
-      if (o.flow && sections.length) el.style.setProperty('--rail-h', (rail.isConnected ? rail.offsetHeight : 0) + 'px');\n\
-    };\n\
-    requestAnimationFrame(() => { remeasure(); railH(); });\n\
+    requestAnimationFrame(remeasure);\n\
 \n\
 \n\
  \n\
     const sizeObs = typeof ResizeObserver === 'function'\n\
-      ? new ResizeObserver(() => { remeasure(); railH(); }) : null;\n\
+      ? new ResizeObserver(remeasure) : null;\n\
     sizeObs?.observe(scroll);\n\
 \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
  \n\
     const lightTick = (i, on) => {\n\
@@ -185078,45 +184471,13 @@ ${body.outerHTML}\n\
     railStrip.addEventListener('pointerup', railRelease);\n\
     railStrip.addEventListener('pointercancel', railRelease);\n\
 \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
     el.append(rail, scroll);\n\
- \n\
- \n\
-\n\
- \n\
     return {\n\
       el,\n\
 \n\
- \n\
 \n\
- \n\
- \n\
       measure: measureChips,\n\
-\n\
-\n\
-\n\
-      jumpTo: (k) => {\n\
-        const sec = sections.find(x => x.k === k);\n\
-        if (!sec) return false;\n\
-        sec.el.scrollIntoView?.({ block: 'start', behavior: 'auto' });\n\
-        return true;\n\
-      },\n\
       destroy: () => {\n\
         window.removeEventListener('scroll', onScroll, true);\n\
         sizeObs?.disconnect();\n\
@@ -185124,23 +184485,6 @@ ${body.outerHTML}\n\
       },\n\
     };\n\
   }\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
   window.sessionExport = { model, markdown, index, cardStretches, DEFAULTS };\n\
@@ -186159,28 +185503,22 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+\n\
  \n\
  \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
 \n\
 \n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -186191,26 +185529,17 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
+ \n\
+\n\
  \n\
 \n\
 (() => {\n\
@@ -186229,8 +185558,8 @@ ${body.outerHTML}\n\
   const promptText = (p, r) => {\n\
     const text = p.text || '';\n\
     if (!isLocal(r) || String(text).trim()) return text;\n\
-    const count = Array.isArray(p.attachments) ? p.attachments.length : 0;\n\
-    return count ? '*' + num(count) + (count === 1 ? ' attachment*' : ' attachments*')\n\
+    const attached = Array.isArray(p.attachments) ? p.attachments.length : 0;\n\
+    return attached ? '*' + count(attached, 'attachment') + '*'\n\
       : p.has_attachments ? '*Attachment input*' : text;\n\
   };\n\
 \n\
@@ -186246,7 +185575,32 @@ ${body.outerHTML}\n\
       : [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');\n\
   };\n\
 \n\
-  const fence = (lang, code) => '```' + (lang || '') + '\\n' + String(code ?? '') + '\\n```';\n\
+\n\
+  const dayOf = (at) => {\n\
+    const d = new Date(at || NaN);\n\
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+  };\n\
+\n\
+\n\
+  const count = (n, noun) => num(n) + ' ' + noun + (Number(n) === 1 ? '' : 's');\n\
+\n\
+\n\
+  function tally(names, limit) {\n\
+    const seen = new Map();\n\
+    for (const n of names) if (n) seen.set(n, (seen.get(n) || 0) + 1);\n\
+    const named = [...seen].map(([n, c]) => (c > 1 ? c + '× ' : '') + n);\n\
+    return limit && named.length > limit\n\
+      ? named.slice(0, limit).join(', ') + ', +' + (named.length - limit) + ' more'\n\
+      : named.join(', ');\n\
+  }\n\
+\n\
+\n\
+\n\
+  const fence = (lang, code) => {\n\
+    const text = String(code ?? '');\n\
+    const bar = '`'.repeat((text.match(/`{3,}/g) || []).reduce((n, run) => Math.max(n, run.length), 2) + 1);\n\
+    return bar + (lang || '') + '\\n' + text + '\\n' + bar;\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -186266,19 +185620,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
   const DISPATCH = new Set(['Agent', 'Task']);\n\
@@ -186308,17 +185651,11 @@ ${body.outerHTML}\n\
   };\n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -186334,7 +185671,7 @@ ${body.outerHTML}\n\
     const meta = [a.model, a.type && a.type !== 'general-purpose' ? a.type : '',\n\
                   spanOf(a.started, a.ended),\n\
                   a.tokens?.output ? num(a.tokens.output) + ' out' : '',\n\
-                  calls.length ? calls.length + (calls.length === 1 ? ' call' : ' calls') : '',\n\
+                  calls.length ? count(calls.length, 'call') : '',\n\
  \n\
                   dense && authored ? bytes(authored) + ' authored' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -186508,11 +185845,6 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
@@ -186545,6 +185877,8 @@ ${body.outerHTML}\n\
     if (tools.length) {\n\
       parts.push('**Tools**');\n\
       parts.push(tools.slice(0, TOOLS_SHOWN).map(([t, n]) => '- `' + t + '` — ' + num(n)).join('\\n'));\n\
+      if (tools.length > TOOLS_SHOWN)\n\
+        parts.push('*' + num(tools.length - TOOLS_SHOWN) + ' more not shown.*');\n\
     }\n\
 \n\
 \n\
@@ -186592,25 +185926,12 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
   const RANK = { user: 0, meta: 0.4, compaction: 0.5, assistant: 1, tool: 2 };\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
 \n\
 \n\
   function compactions(record) {\n\
@@ -186745,15 +186066,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -186769,42 +186083,19 @@ ${body.outerHTML}\n\
 \n\
 \n\
       return [\n\
-        ran + (ran === 1 ? ' agent' : ' agents'),\n\
+        count(ran, 'agent'),\n\
  \n\
-        modelsIn(list),\n\
+        tally(list.map(t => t.agent?.model)),\n\
         dispatches > ran ? (dispatches - ran) + ' refused' : '',\n\
       ].filter(Boolean).join('  ·  ');\n\
     }\n\
     return [\n\
-      list.length + (list.length === 1 ? ' call' : ' calls'),\n\
+      count(list.length, 'call'),\n\
       ranSummary(list),\n\
       failed ? failed + ' failed' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
   }\n\
 \n\
- \n\
- \n\
-\n\
-  function modelsIn(list) {\n\
-    const order = [], seen = new Map();\n\
-    for (const t of list) {\n\
-      const m = t.agent?.model;\n\
-      if (!m) continue;\n\
-      if (!seen.has(m)) { seen.set(m, 0); order.push(m); }\n\
-      seen.set(m, seen.get(m) + 1);\n\
-    }\n\
-    return order.map(m => (seen.get(m) > 1 ? seen.get(m) + '× ' : '') + m).join(', ');\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -186812,6 +186103,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
   const STEP_INTRO = 300;\n\
 \n\
@@ -186860,23 +186152,11 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
 \n\
 \n\
- \n\
   const isFanOut = b => !!(b.tools && b.tools.length && isDispatchTurn(b.tools[0]));\n\
 \n\
   function sequence(list) {\n\
@@ -186902,7 +186182,7 @@ ${body.outerHTML}\n\
     const failed = calls.filter(t => t.src?.ok === false).length;\n\
     return [\n\
       steps.length + ' steps',\n\
-      calls.length + (calls.length === 1 ? ' call' : ' calls'),\n\
+      count(calls.length, 'call'),\n\
       ranSummary(calls, SEQ_TOOLS),\n\
       failed ? failed + ' failed' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -186910,31 +186190,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
- \n\
+\n\
+\n\
 \n\
 \n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -186942,12 +186206,6 @@ ${body.outerHTML}\n\
   const NOISE_LEAD = /^\\s*(?:working branch\\b|[`*#>\\[]|@\"|https?:\\/\\/|\\/[a-z])/i;\n\
   const TITLE_CAP = 96;\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -186982,38 +186240,17 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  function ranSummary(card, limit) {\n\
-    const order = [], seen = new Map();\n\
-    for (const t of card) {\n\
-      if (t.role !== 'tool') continue;\n\
-      const n = (t.src?.name) || (t.label || '').split(' · ')[0];\n\
-      if (!n) continue;\n\
-      if (!seen.has(n)) { seen.set(n, 0); order.push(n); }\n\
-      seen.set(n, seen.get(n) + 1);\n\
-    }\n\
-    const named = order.map(n => (seen.get(n) > 1 ? seen.get(n) + '× ' : '') + n);\n\
-    return limit && named.length > limit\n\
-      ? named.slice(0, limit).join(', ') + ', +' + (named.length - limit) + ' more'\n\
-      : named.join(', ');\n\
-  }\n\
+  const ranSummary = (card, limit) => tally(card.filter(t => t.role === 'tool')\n\
+    .map(t => t.src?.name || (t.label || '').split(' · ')[0]), limit);\n\
 \n\
   const outline = record => cardOutline(groups(turns(record)));\n\
 \n\
   function cardOutline(cards) {\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-    let ex = 0;\n\
-    return cards.map((card, i) => {\n\
+    let ex = 0, day = '';\n\
+    const rows = cards.map((card, i) => {\n\
       const ask = card.find(t => t.role === 'user' && !t.technical);\n\
  \n\
  \n\
@@ -187045,36 +186282,16 @@ ${body.outerHTML}\n\
         else { title = '(no text captured)'; derived = 'none'; }\n\
       }\n\
       const calls = card.filter(t => t.role === 'tool').length;\n\
- \n\
- \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
       const states = window.ClosingState\n\
         ? card.filter(t => t.role === 'assistant')\n\
               .flatMap(t => window.ClosingState.closings(t.md))\n\
         : [];\n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
-\n\
       const kind = lead.role === 'meta' || lead.role === 'compaction' ? 'note'\n\
                  : calls ? 'work'\n\
                  : say ? 'answer'\n\
@@ -187085,10 +186302,7 @@ ${body.outerHTML}\n\
         role: lead.role || 'meta',\n\
         ts: lead.ts || '',\n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
         at: lead.at || '',\n\
         ran, calls,\n\
  \n\
@@ -187097,6 +186311,15 @@ ${body.outerHTML}\n\
         compactions: card.filter(t => t.role === 'compaction').length,\n\
       };\n\
     });\n\
+ \n\
+\n\
+    const days = rows.map(row => dayOf(row.at));\n\
+    const several = new Set(days.filter(Boolean)).size > 1;\n\
+    rows.forEach((row, i) => {\n\
+      row.day = several && days[i] && days[i] !== day ? days[i] : '';\n\
+      day = days[i] || day;\n\
+    });\n\
+    return rows;\n\
   }\n\
 \n\
 \n\
@@ -187144,15 +186367,11 @@ ${body.outerHTML}\n\
     return matchedTerms.length ? { text, lower, matchedTerms } : null;\n\
   }\n\
 \n\
-\n\
-\n\
  \n\
-\n\
-  function findSpans(text, lower, terms, visit) {\n\
-    terms = terms.filter(term => typeof term === 'string' && term.length);\n\
-    const next = terms.map(term => lower.indexOf(term));\n\
+ \n\
+  function offsetIn(text, lower) {\n\
     let source = 0, folded = 0;\n\
-    const offset = (at, end) => {\n\
+    return (at, end) => {\n\
       if (lower.length === text.length) return at;\n\
       while (source < text.length) {\n\
         const ch = String.fromCodePoint(text.codePointAt(source));\n\
@@ -187162,6 +186381,16 @@ ${body.outerHTML}\n\
       }\n\
       return text.length;\n\
     };\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  function findSpans(text, lower, terms, visit) {\n\
+    terms = terms.filter(term => typeof term === 'string' && term.length);\n\
+    const next = terms.map(term => lower.indexOf(term));\n\
+    const offset = offsetIn(text, lower);\n\
     let count = 0, pending = null;\n\
     for (;;) {\n\
       let pick = -1;\n\
@@ -187201,18 +186430,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   function findSnippet(text, lower, terms) {\n\
-    let at = Math.min(...terms.map(t => lower.indexOf(t)));\n\
- \n\
-\n\
-    if (lower.length !== text.length) {\n\
-      let source = 0, folded = 0;\n\
-      for (const ch of text) {\n\
-        const next = folded + ch.toLowerCase().length;\n\
-        if (next > at) break;\n\
-        folded = next; source += ch.length;\n\
-      }\n\
-      at = source;\n\
-    }\n\
+    const at = offsetIn(text, lower)(Math.min(...terms.map(t => lower.indexOf(t))), false);\n\
     let start = Math.max(0, at - 70);\n\
     let end = Math.min(text.length, start + FIND_CHARS);\n\
  \n\
@@ -187270,32 +186488,23 @@ ${body.outerHTML}\n\
       return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';\n\
     })();\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
     const opening = window.RepoSessionsCache?.askParts?.(r.opening_ask)\n\
                  || { ask: r.opening_ask || '', files: [] };\n\
     const asked = opening.ask.replace(/\\s+/g, ' ').trim() || opening.files.join(', ');\n\
     return {\n\
 \n\
-\n\
-\n\
       title: isLocal(r) && r.title ? r.title : asked ? cap(asked) : (r.short || 'Session'),\n\
       subtitle: [r.day, r.short, isLocal(r) && providerName(r),\n\
         isLocal(r) && ({ subagent: 'Subagent', guardian_review: 'Approval review', unknown: 'Unclassified thread' })[r.kind],\n\
         repos, mins,\n\
-        r.exchanges && `${num(r.exchanges)} asks`,\n\
-        r.calls_total && `${num(r.calls_total)} calls`,\n\
-        r.agents_total && `${num(r.agents_total)} agents`,\n\
+        r.exchanges && count(r.exchanges, 'ask'),\n\
+        r.calls_total && count(r.calls_total, 'call'),\n\
+        r.agents_total && count(r.agents_total, 'agent'),\n\
       ].filter(Boolean).join('  ·  '),\n\
     };\n\
   }\n\
@@ -187314,29 +186523,16 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
   const cardOpts = o => ({ collapse: 0, ...o });\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
+ \n\
   const el = (tag, cls, ...kids) => {\n\
     const n = document.createElement(tag);\n\
     if (cls) n.className = cls;\n\
@@ -187344,47 +186540,36 @@ ${body.outerHTML}\n\
     return n;\n\
   };\n\
 \n\
-  function fold(b, cr, mo) {\n\
-    const { label, lead } = b;\n\
-    const steps = b.steps || [b];\n\
-    const d = el('details', 'group border-l-2 border-info/40 pl-3.5 py-0.5');\n\
-    const cap = el('span', 'font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate');\n\
-    cap.textContent = label;\n\
-    const caret = el('i', 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90');\n\
-    const wrench = () => el('i', 'ph ph-wrench text-[12px] shrink-0 opacity-50');\n\
- \n\
-\n\
-    let sum;\n\
-    if (lead) {\n\
-      const line = el('span', 'truncate text-sm opacity-80');\n\
-      line.textContent = lead;\n\
-      sum = el('summary',\n\
-        'flex cursor-pointer select-none items-start gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-        el('span', 'flex items-center gap-1.5 pt-0.5', caret, wrench()),\n\
-        el('span', 'min-w-0 flex flex-col', line, cap));\n\
-    } else {\n\
-      sum = el('summary',\n\
-        'flex cursor-pointer select-none items-center gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-        caret, wrench(), cap);\n\
-    }\n\
-    const body = el('div', 'space-y-4 pt-2.5');\n\
-    d.append(sum, body);\n\
-    let built = false;\n\
-    d.addEventListener('toggle', () => {\n\
-      if (built || !d.open) return;\n\
-      built = true;\n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-      for (const st of steps) {\n\
-        if (st.intro) body.append(cr.message(st.intro, mo));\n\
-        for (const t of st.tools) body.append(cr.message(t, mo));\n\
-      }\n\
-    });\n\
+  const CARET = 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90';\n\
+  function lazyFold(frame, sumClass, line, bodyClass, build) {\n\
+    const body = el('div', bodyClass);\n\
+    const d = el('details', 'group ' + frame, el('summary',\n\
+      'flex cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden ' + sumClass, ...line), body);\n\
+    d.addEventListener('toggle', () => { if (d.open && !body.firstChild) build(body); });\n\
     return d;\n\
+  }\n\
+  const said = (cls, text) => { const n = el('span', cls); n.textContent = text; return n; };\n\
+\n\
+  function fold(b, cr, mo) {\n\
+    const steps = b.steps || [b];\n\
+    const caret = el('i', CARET), wrench = el('i', 'ph ph-wrench text-[12px] shrink-0 opacity-50');\n\
+    const cap = said('font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate', b.label);\n\
+ \n\
+\n\
+    const line = b.lead\n\
+      ? [el('span', 'flex items-center gap-1.5 pt-0.5', caret, wrench),\n\
+         el('span', 'min-w-0 flex flex-col', said('truncate text-sm opacity-80', b.lead), cap)]\n\
+      : [caret, wrench, cap];\n\
+    return lazyFold('border-l-2 border-info/40 pl-3.5 py-0.5', (b.lead ? 'items-start' : 'items-center') + ' gap-1.5', line,\n\
+      'space-y-4 pt-2.5', (body) => {\n\
+\n\
+        for (const st of steps) {\n\
+          if (st.intro) body.append(cr.message(st.intro, mo));\n\
+          for (const t of st.tools) body.append(cr.message(t, mo));\n\
+        }\n\
+      });\n\
   }\n\
 \n\
  \n\
@@ -187392,11 +186577,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
   function summaryRuns(text) {\n\
     const out = [];\n\
     const push = (t, kind) => {\n\
@@ -187445,24 +186626,15 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
- \n\
- \n\
 \n\
   function compactionFold(t) {\n\
-    const d = el('details', 'group border-l-2 border-base-300 pl-3.5 py-0.5');\n\
-    d.setAttribute(t.context ? 'data-session-context' : 'data-compaction', t.at || '');\n\
-    const cap = el('span', 'font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate');\n\
-    cap.textContent = t.context ? t.label + ' · ' + num(t.chars) + ' chars' : compactionLabel(t);\n\
-    const sum = el('summary',\n\
-      'flex cursor-pointer select-none items-center gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-      el('i', 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90'),\n\
+    const d = lazyFold('border-l-2 border-base-300 pl-3.5 py-0.5', 'items-center gap-1.5', [\n\
+      el('i', CARET),\n\
       el('i', 'ph ' + (t.context ? 'ph-info' : 'ph-arrows-in-line-vertical') + ' text-[12px] shrink-0 opacity-50'),\n\
-      cap);\n\
-    const body = el('div', 'pt-2.5');\n\
-    d.append(sum, body);\n\
-    d.addEventListener('toggle', () => {\n\
-      if (d.open && !body.firstChild) body.append(compactionBody(t.md));\n\
-    });\n\
+      said('font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate',\n\
+        t.context ? t.label + ' · ' + num(t.chars) + ' chars' : compactionLabel(t))],\n\
+      'pt-2.5', (body) => body.append(compactionBody(t.md)));\n\
+    d.setAttribute(t.context ? 'data-session-context' : 'data-compaction', t.at || '');\n\
     return d;\n\
   }\n\
 \n\
@@ -187496,19 +186668,18 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-  const SEND = /^(?:mcp__claude-code-remote__)?send_message$/;\n\
-  const isSend = call => SEND.test(String(call?.name || ''));\n\
+  const isSend = call => call?.name === 'mcp__claude-code-remote__send_message'\n\
+    || (call?.name === 'send_message' && !!call.input?.session_id);\n\
   const isSendTurn = t => t.role === 'tool' && isSend(t.src);\n\
   const shortOf = id => String(id || '').replace(/^session_/, '').slice(-6);\n\
 \n\
@@ -187569,18 +186740,13 @@ ${body.outerHTML}\n\
 \n\
 \n\
   function compactionMark(t) {\n\
-    const d = el('details', 'group rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-1.5');\n\
+    const d = lazyFold('rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-1.5', 'items-center gap-2', [\n\
+      el('i', 'ph ph-arrows-in-line-vertical text-base text-warning'),\n\
+      said('shrink-0 whitespace-nowrap text-sm font-semibold', 'Context compacted'),\n\
+      said('min-w-0 truncate font-mono text-xs opacity-60', num(t.chars ?? String(t.md || '').length) + ' chars' + (t.ts ? ' · ' + t.ts : '')),\n\
+      el('i', CARET + ' ml-auto')],\n\
+      'pt-2', (body) => body.append(compactionBody(t.md)));\n\
     d.setAttribute('data-compaction', t.at || '');\n\
-    const cap = el('span', 'shrink-0 whitespace-nowrap text-sm font-semibold');\n\
-    cap.textContent = 'Context compacted';\n\
-    const n = el('span', 'min-w-0 truncate font-mono text-xs opacity-60');\n\
-    n.textContent = num(t.chars ?? String(t.md || '').length) + ' chars' + (t.ts ? ' · ' + t.ts : '');\n\
-    d.append(el('summary', 'flex cursor-pointer select-none items-center gap-2 list-none [&::-webkit-details-marker]:hidden',\n\
-      el('i', 'ph ph-arrows-in-line-vertical text-base text-warning'), cap, n,\n\
-      el('i', 'ph ph-caret-right ml-auto text-[12px] opacity-50 transition-transform group-open:rotate-90')));\n\
-    const body = el('div', 'pt-2');\n\
-    d.append(body);\n\
-    d.addEventListener('toggle', () => { if (d.open && !body.firstChild) body.append(compactionBody(t.md)); });\n\
     return d;\n\
   }\n\
 \n\
@@ -187589,28 +186755,21 @@ ${body.outerHTML}\n\
     const calls = list.filter(t => t.role === 'tool');\n\
     const notes = list.filter(t => t.role === 'assistant');\n\
     const failed = calls.filter(t => t.src?.ok === false).length;\n\
-    const label = [calls.length ? calls.length + (calls.length === 1 ? ' tool call' : ' tool calls') : '',\n\
-                   notes.length ? notes.length + (notes.length === 1 ? ' note' : ' notes') : '',\n\
+    const label = [calls.length ? count(calls.length, 'tool call') : '',\n\
+                   notes.length ? count(notes.length, 'note') : '',\n\
                    ranSummary(calls, SEQ_TOOLS), failed ? failed + ' failed' : ''].filter(Boolean).join('  ·  ')\n\
       || list[0]?.label || '';\n\
-    const d = el('details', 'group border-l-2 border-info/40 pl-3.5 py-0.5');\n\
-    d.setAttribute('data-lump', String(list.length));\n\
-    const cap = el('span', 'truncate font-mono text-xs opacity-60');\n\
-    cap.textContent = label;\n\
-    d.append(el('summary', 'flex cursor-pointer select-none items-center gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-      el('i', 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90'),\n\
-      el('i', 'ph ph-stack text-[12px] shrink-0 opacity-50'), cap));\n\
-    const body = el('div', 'space-y-4 pt-2.5');\n\
-    d.append(body);\n\
-    d.addEventListener('toggle', () => {\n\
-      if (!d.open || body.firstChild) return;\n\
+    const d = lazyFold('border-l-2 border-info/40 pl-3.5 py-0.5', 'items-center gap-1.5',\n\
+      [el('i', CARET), el('i', 'ph ph-stack text-[12px] shrink-0 opacity-50'), said('truncate font-mono text-xs opacity-60', label)],\n\
+      'space-y-4 pt-2.5', (body) => {\n\
 \n\
-      for (const b of cardBlocks(list, t => matched.has(t))) {\n\
-        if (!b.turn) { body.append(fold(b, cr, mo)); continue; }\n\
-        const message = cr.message(b.turn, mo);\n\
-        body.append(matched.has(b.turn) ? markMatch(message) : message);\n\
-      }\n\
-    });\n\
+        for (const b of cardBlocks(list, t => matched.has(t))) {\n\
+          if (!b.turn) { body.append(fold(b, cr, mo)); continue; }\n\
+          const message = cr.message(b.turn, mo);\n\
+          body.append(matched.has(b.turn) ? markMatch(message) : message);\n\
+        }\n\
+      });\n\
+    d.setAttribute('data-lump', String(list.length));\n\
     return d;\n\
   }\n\
 \n\
@@ -187619,10 +186778,16 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const CAPTION = /^`\\d{1,2}\\/\\d{1,2} [^`]+`.*$/m;\n\
-  const inline = (s) => window.esc(String(s || ''))\n\
-    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a class=\"link\" href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>')\n\
-    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
-    .replace(/`([^`]+)`/g, '<code class=\"font-mono text-xs\">$1</code>');\n\
+ \n\
+ \n\
+  const inline = (s) => {\n\
+    const codes = [];\n\
+    return window.esc(String(s || ''))\n\
+      .replace(/`([^`]+)`/g, (_, c) => '\\u0000' + (codes.push(c) - 1) + '\\u0000')\n\
+      .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a class=\"link\" href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>')\n\
+      .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+      .replace(/\\u0000(\\d+)\\u0000/g, (_, i) => '<code class=\"font-mono text-xs\">' + codes[+i] + '</code>');\n\
+  };\n\
   function liftClose(md) {\n\
     let text = String(md || '');\n\
     const cap = text.match(CAPTION);\n\
@@ -187637,33 +186802,31 @@ ${body.outerHTML}\n\
     if (closing) text = paras.join('\\n\\n');\n\
     return { text: text.replace(/\\n{3,}/g, '\\n\\n').trim(), caption: cap ? cap[0].replace(/\\s*`\\d+k`/, '') : '', closing };\n\
   }\n\
-  function fillFooter(el, lifted) {\n\
-    if (!el) return;\n\
+  function fillFooter(footer, lifted) {\n\
+    if (!footer) return;\n\
     const { caption, closing } = lifted;\n\
-    el.replaceChildren();\n\
-    el.classList.toggle('hidden', !caption && !closing);\n\
+    footer.replaceChildren();\n\
+    footer.classList.toggle('hidden', !caption && !closing);\n\
     if (closing) {\n\
-      const row = el2('div', 'flex items-start gap-2 text-sm leading-6');\n\
+      const row = el('div', 'flex items-start gap-2 text-sm leading-6');\n\
       row.setAttribute('data-turn-closing', closing.key || '');\n\
-      const g = el2('span', 'shrink-0'); g.textContent = closing.glyph || '';\n\
-      const t = el2('span', 'min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]');\n\
+      const t = el('span', 'min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]');\n\
 \n\
       const url = (closing.para.match(/\\*\\*\\]\\((https?:[^)\\s]+)\\)/) || [])[1];\n\
       const bold = (closing.text.match(/^\\*\\*[^*]+\\*\\*/) || [''])[0];\n\
       t.innerHTML = url && bold\n\
         ? '<a class=\"link link-hover\" href=\"' + window.esc(url) + '\" target=\"_blank\" rel=\"noopener\">' + inline(bold) + '</a>' + inline(closing.text.slice(bold.length))\n\
         : inline(closing.text);\n\
-      row.append(g, t);\n\
-      el.append(row);\n\
+      row.append(said('shrink-0', closing.glyph || ''), t);\n\
+      footer.append(row);\n\
     }\n\
     if (caption) {\n\
-      const c = el2('div', 'truncate text-xs text-base-content/60');\n\
+      const c = el('div', 'truncate text-xs text-base-content/60');\n\
       c.setAttribute('data-turn-caption', '');\n\
       c.innerHTML = inline(caption);\n\
-      el.append(c);\n\
+      footer.append(c);\n\
     }\n\
   }\n\
-  const el2 = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };\n\
 \n\
   function lumpCard(card, host, cr, mo) {\n\
     const list = card || [];\n\
@@ -187671,14 +186834,18 @@ ${body.outerHTML}\n\
     const put = (t, node) => host.append(matched.has(t) ? markMatch(node) : node);\n\
  \n\
 \n\
-    const askAt = list.findIndex(t => t.role === 'user' || t.launch);\n\
+\n\
+\n\
+    const first = list.findIndex(t => t.role === 'user' || t.launch), ask = list.findIndex(t => t.role === 'user');\n\
+    const launched = !!list[first]?.launch;\n\
+    const askAt = ask > first && list.slice(first, ask).every(t => t.role === 'meta' || t.role === 'compaction') ? ask : first;\n\
     let replyAt = -1;\n\
     for (let i = list.length - 1; i > askAt; i--) if (list[i].role === 'assistant' && list[i].md) { replyAt = i; break; }\n\
     const head = list.slice(0, askAt + 1), mid = list.slice(askAt + 1, replyAt < 0 ? list.length : replyAt);\n\
     const reply = replyAt < 0 ? null : list[replyAt];\n\
     for (const t of head) {\n\
       if (t.launch) host.append(peerRow({ ...t, spawn: true }, 'in', { peer: t.session || '', short: t.short || '' }));\n\
-      else if (t.role === 'user' && mo.spawn) put(t, peerRow({ ...t, spawn: true }, 'in', mo.spawn));\n\
+      else if (t.role === 'user' && mo.spawn && !launched) put(t, peerRow({ ...t, spawn: true }, 'in', mo.spawn));\n\
       else if (t.role === 'compaction') host.append(compactionMark(t));\n\
       else put(t, cr.message(t, mo));\n\
     }\n\
@@ -187719,39 +186886,19 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
   async function card(turns, host, o = {}) {\n\
     await ready();\n\
     (o.lump ? lumpCard : renderCard)(turns || [], host, CR(), cardOpts(o));\n\
     return host;\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
 \n\
- \n\
- \n\
   const KIND = {\n\
     ask:    'ph-user',\n\
     work:   'ph-wrench',\n\
@@ -187770,15 +186917,9 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
  \n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-    const speaker = window.readAloud?.supported && o.speak !== false\n\
+    const speaker = window.readAloud?.supported\n\
       ? window.readAloud.deckAction({\n\
           items: g.map((card, i) => ({\n\
             key: i,\n\
@@ -187789,11 +186930,6 @@ ${body.outerHTML}\n\
         })\n\
       : null;\n\
     if (speaker) actions.push(speaker.action);\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -187817,17 +186953,12 @@ ${body.outerHTML}\n\
         }\n\
       },\n\
       innerClass: 'mx-auto space-y-4',\n\
-      title: o.title || d.title,\n\
-      subtitle: o.subtitle || d.subtitle,\n\
+      title: d.title,\n\
+      subtitle: d.subtitle,\n\
       icon: 'ph-terminal-window',\n\
 \n\
  \n\
       start: Number.isInteger(o.start) ? o.start : undefined,\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
       index: (i) => {\n\
@@ -187843,7 +186974,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-          subtitle: row.ran || row.ts || '',\n\
+          subtitle: [row.day, row.ran || row.ts].filter(Boolean).join('  ·  '),\n\
         };\n\
       },\n\
       actions,\n\
@@ -187875,49 +187006,7 @@ ${body.outerHTML}\n\
     return handle;\n\
   }\n\
 \n\
- \n\
- \n\
-  async function deck(record, o = {}) {\n\
-    await ready();\n\
-    const cr = CR();\n\
-    const g = groups(turns(record));\n\
-    const mo = cardOpts(o);\n\
-    const core = sd().core(g.length,\n\
-      (i, slide) => renderCard(g[i], slide, cr, mo),\n\
-      { innerClass: 'mx-auto space-y-4' });\n\
-    const wrap = document.createElement('div');\n\
-    if (o.fill) wrap.className = 'flex flex-col h-full min-h-0';\n\
-    const holder = document.createElement('div');\n\
-    holder.className = o.fill ? 'grow min-h-0' : '';\n\
-    if (!o.fill) holder.style.height = o.height || 'min(72vh, 640px)';\n\
-    holder.append(core.track);\n\
-    wrap.append(holder);\n\
-    if (core.count > 1) {\n\
-      const bar = document.createElement('div');\n\
-      bar.className = 'flex items-center justify-center gap-3 pt-2.5' + (o.fill ? ' pb-1 shrink-0' : '');\n\
-      const mk = (icon, fn) => {\n\
-        const b = document.createElement('button');\n\
-        b.className = 'btn btn-sm btn-circle btn-ghost border border-base-300';\n\
-        b.innerHTML = `<i class=\"ph ${icon} text-[15px]\"></i>`;\n\
-        b.addEventListener('click', fn);\n\
-        return b;\n\
-      };\n\
-      const prev = mk('ph-caret-left', () => core.go(core.active() - 1));\n\
-      const next = mk('ph-caret-right', () => core.go(core.active() + 1));\n\
-      const count = document.createElement('span');\n\
-      count.className = 'font-mono text-[11px] opacity-60 tabular-nums min-w-16 text-center';\n\
-      count.textContent = `1 / ${core.count}`;\n\
-      bar.append(prev, count, next);\n\
-      wrap.append(bar);\n\
-      core.onSlide(a => {\n\
-        count.textContent = `${a + 1} / ${core.count}`;\n\
-        prev.disabled = a <= 0; next.disabled = a >= core.count - 1;\n\
-      });\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
-  window.sessionRender = { ready, turns, groups, launchOf, blocks, outline, find, findParts, describe, card, open, deck, bytes,\n\
+  window.sessionRender = { ready, turns, groups, launchOf, blocks, outline, find, findParts, describe, cardOutline, card, open,\n\
                            compactions, compactionLabel, summaryRuns, compactionBody, clockOf, isSend, FIND_TECHNICAL };\n\
 })();\n\
 ",
