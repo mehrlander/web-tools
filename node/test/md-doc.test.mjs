@@ -166,8 +166,9 @@ test('an unlabelled fence gains no tag, and labelling twice mints one', () => {
   assert.equal(pre.querySelector('.md-fence-lang'), null,
     'nothing to say, so nothing is said');
   // contain() is re-entrant, as the table box test asserts for its own case.
+  mdDoc.render(host, '```sh\nls\n```\n', { addr: ADDR });
   mdDoc.contain(host);
-  assert.equal(host.querySelectorAll('.md-fence-lang').length, 0);
+  assert.equal(host.querySelectorAll('.md-fence-lang').length, 1);
 });
 
 test('a fence carrying diff marks gives up its language class, so the highlighter leaves it alone', () => {
