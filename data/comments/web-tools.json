@@ -137484,6 +137484,23 @@
 "are read as committed, so a writer or a question the page cannot draw fails here."
 ],["docs/writers.csv","docs/intents.csv"],[]]
 ]],
+["node/test/map-skills.test.mjs",[
+["header","The Map's Skills and Agents tabs over a small library: a card says how a skill is used and how its process runs, and a link on a card opens what it names.",[],[]],
+
+["comment","Days counted from this week's Monday, so a session's week does not hang on the day the case runs.",[],[]],
+
+["comment","Picks a row of the list and gives its card once it says `re`.",[],[]],
+
+["comment","Where the skill's page runs: its card in the strip, or the one full screen.",[],[]],
+
+["comment","A strip still taking its place scrolls, and a scroll closes the panel.",[],[]],
+
+["comment","A skill's line, from its name to its total, and the names in the order drawn.",[],[]],
+
+["comment","A cell takes the shade the key above gives its share of the week's sessions.",[],[]],
+
+["comment","Held down, Ctrl leaves the link to the browser, which would open it in a tab.",[],[]]
+]],
 ["node/test/map-source.mjs",[
 ["header",[
 "The Map's files, for a test: map.js, the frame, and the part files its",
@@ -137733,6 +137750,15 @@
 "The Types tab (lib/alpineComponents/map-types.js): what its search lists, what",
 "its numbers count, and what a near miss opens."
 ],[],[]]
+]],
+["node/test/map-ui-units.test.mjs",[
+["header","The Map's Gallery, Dimensions, Forms, Sources, Components and Model tabs over eight coded pages: a card, a square and a count open the deck of pages, and each slide says how its page is built.",[],[]],
+
+["comment","The slide the deck shows, and its words.",[],[]],
+
+["comment","Each page's phone, drawn as its own arrangement and named.",[],[]],
+
+["comment","The words on a pattern's drawing, and how many shapes stand on it besides its frame.",[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
