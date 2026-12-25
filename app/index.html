@@ -1462,9 +1462,9 @@ let CLAIMS = { from: [], map: {} };
 // waits for it; what the address says, and what another view reads before a part is open,
 // stays here. node/test/shell-parts.test.mjs holds the table to the files.
 const SHELL_PARTS = {
-  crawls: { path: 'kits/shell-crawls.js', ns: 'ShellCrawls', what: 'The refresh of the stored copies',
+  crawls: { path: 'kits/shell-crawls.js', ns: 'ShellCrawls', what: 'The code behind Refresh',
     doors: ['refreshConfigs', 'refreshConfigCache', 'refreshActivityCache', 'refreshSessionsCache', 'refreshActivity', 'refreshSessions', 'refreshActivityGroup'] },
-  intake: { path: 'kits/shell-intake.js', ns: 'ShellIntake', what: 'What takes a drop, a paste or a link',
+  intake: { path: 'kits/shell-intake.js', ns: 'ShellIntake', what: 'The code for drops, pastes and links',
     doors: ['takeAppDrop', 'takeDropped', 'takeHanded', 'pageLinkDrop', 'wireFrame', 'takePaste', 'takeClipboard',
       'takeCorrespondence', 'takeCorrespondenceFile', 'openLinkRoute', 'openBranchSpec'], rests: ['noteLinkDrag', 'endLinkDrag'] },
   dock: { path: 'kits/shell-dock.js', ns: 'ShellDock', what: 'The dock', needs: ['intake'],
@@ -3524,10 +3524,9 @@ function app(){
     } catch { return []; }
   },
   // The open view's tab, brought into sight when the row is wider than the
-  // window. The arguments are what the calling effect re-runs on. Measured in the
-  // frame that draws it, so the page is laid out once.
+  // window. The arguments are what the calling effect re-runs on.
   revealNav(){
-    requestAnimationFrame(() => {
+    this.$nextTick(() => {
       const row = this.$refs.topNav, tab = row?.querySelector('[aria-current=page]');
       if (!tab) return;
       const r = row.getBoundingClientRect(), t = tab.getBoundingClientRect();

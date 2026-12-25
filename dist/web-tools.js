@@ -31172,7 +31172,7 @@ document.addEventListener('alpine:init', () => {\n\
       resolve(){\n\
         this.$nextTick(() => {\n\
           tries.forEach(clearTimeout);\n\
-          tries = [0, 250, 1000, 2500, 5000].map(ms => setTimeout(() => requestAnimationFrame(() => this.find()), ms));\n\
+          tries = [0, 250, 1000, 2500, 5000].map(ms => setTimeout(() => this.find(), ms));\n\
         });\n\
       },\n\
  \n\
