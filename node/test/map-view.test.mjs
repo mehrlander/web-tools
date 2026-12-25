@@ -494,6 +494,12 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
   assert.match(md, /Links that show it[\s\S]*Toss/, 'a kind names the links that show it by their labels');
   assert.match(md, /data-show-go="link:toss"/, 'and each opens that link\'s card');
   assert.match(md, /md-doc\.js/, 'and links its kit');
+  const markOf = k => data.showGlyph(data.routes.showing.mechanisms.find(m => m.key === k));
+  assert.deepEqual(['hosted', 'toss', 'artifact'].map(markOf), ['🔷', '🥏', '📦']);
+  assert.match(markOf('none'), /ph-camera/, 'a screenshot has no marker of its own');
+  const kind = k => data.routes.kinds.find(r => r.kind === k), reader = data.routes.routes.find(r => r.path !== data.rendererPath);
+  assert.equal(data.showOpensAs(kind('markdown')), 'preview', 'the toss needs no naming, its link is in the row');
+  assert.equal(data.showOpensAs({ view: 'preview', route: reader.key }), 'preview, in ' + reader.path.split('/').pop());
   const field = data.routes.paste.find(p => !p.path);
   assert.ok(data.showCard('paste:' + field.surface).includes('routes-paste.csv'), 'a row with no file links its source alone');
   for (const r of data.showRows) assert.ok(data.showCard(r.id), r.id + ' has a card');
@@ -1737,6 +1743,11 @@ test('A peeve detail labels references without claiming resolution and escapes s
   assert.match(html, /data-peeve-ref="skills\/html-style\/SKILL.md"/);
   assert.match(html, /&lt;img/);
   assert.doesNotMatch(html, /<img|written in|aria-expanded|unaddressed/);
+  await data.loadPropsReg();
+  const alone = data.peevesReg.find(r => !r.merged_into && !data.peevesReg.some(x => x.merged_into === r.id));
+  const was = alone.detector, checked = by => { alone.detector = by; return data.peeveCard(alone).match(/Checked by<\/h3><div[^>]*>([^<]*)</)?.[1]; };
+  assert.deepEqual(['reader', 'hook', 'measure'].map(checked), [undefined, 'Hook', 'Measure'], 'a check that is no reader is named');
+  alone.detector = was;
 });
 
 test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', async () => {

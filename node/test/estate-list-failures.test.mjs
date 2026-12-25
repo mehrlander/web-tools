@@ -65,6 +65,24 @@ test('a save that lands and is not answered is one row, and is not called a fail
   done();
 });
 
+test('an open list takes what another page changed, and a closed one does not', async () => {
+  const { data, el, done } = await lists({ [TODO]: { items: [item('a', 'first')] } });
+  const changed = () => window.document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'));
+  gh.files[TODO] = { items: [item('a', 'first'), item('b', 'second')] };
+  changed();
+  await until(() => /second/.test(readerSees(el)), 'the new row');
+  window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: REG, notes: [{ id: 'n1' }] } }));
+  window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: 'me/other', notes: [] } }));
+  assert.deepEqual([...data.noteItems].map((n) => n.id), ['n1'], 'its own repository\'s notes alone');
+  done();
+  const next = await lists({ [TODO]: { items: [item('a', 'first')] } });
+  gh.files[TODO] = { items: [item('c', 'third')] };
+  changed();
+  await until(() => /third/.test(readerSees(next.el)), 'the row in the list that is open');
+  assert.deepEqual([...data.todoItems].map((x) => x.text), ['first', 'second'], 'the closed list is as it was');
+  next.done();
+});
+
 test('a save that meets a newer file keeps both', async () => {
   const { data, done } = await lists({ [TODO]: { items: [item('a', 'mine')] } });
   put = () => { put = undefined; gh.files[TODO] = { items: [item('a', 'mine'), item('b', 'from a session')] }; return 409; };

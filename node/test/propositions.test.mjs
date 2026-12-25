@@ -497,6 +497,16 @@ test('one() reads what the store\'s last read does not hold: a record filed sinc
   P.clear();
 });
 
+test('a proposition that moves changes the mark the lists are known by, and a read that finds nothing new keeps it', async () => {
+  load();
+  const marks = async () => { for (const k of ['Matters', 'DocReleases', 'Propositions']) window[k].clear(); return [(await P.read({})).rev, (await window.Matters.list({})).rev, (await window.DocReleases.list({})).rev]; };
+  const was = await marks();
+  assert.deepEqual(await marks(), was);
+  files.set('propositions/1.json', JSON.stringify({ ...JSON.parse(files.get('propositions/1.json')), why: 'Another reason.' }));
+  const now = await marks();
+  for (const i of [0, 1, 2]) assert.notEqual(now[i], was[i]);
+});
+
 test('before the conversion the kits read the old stores as they did', async () => {
   load(false);
   assert.deepEqual(Array.from(await window.Matters.list({}), (m) => m.id).sort(), ['m-filed-dddddd', 'm-old-cccccc', 'm-one-aaaaaa', 'm-two-bbbbbb']);
