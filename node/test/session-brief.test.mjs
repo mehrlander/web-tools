@@ -519,10 +519,7 @@ test('a clamped box is never a button, because Safari sizes one from its unclipp
   const { el } = sessionExport.index({ ...record, prompts: [{ at: record.started, text: 'A long ask. '.repeat(60) }] });
   const clamped = [...el.querySelectorAll('[class*="line-clamp"]')];
   assert.ok(clamped.length, 'a clamped title');
-  assert.ok(clamped.every(c => !c.closest('button')));
-  const triggers = [...el.querySelectorAll('[role="button"]')];
-  assert.ok(triggers.length, 'a line that opens');
-  for (const t of triggers) assert.deepEqual([t.tagName === 'BUTTON', t.getAttribute('tabindex')], [false, '0'], 'with a button\'s reach');
+  assert.ok(clamped.every(c => !c.closest('button')), 'the trigger beside it is session-export-open.test.mjs\'s');
 });
 
 test('a fact carries its definition on data-title-tip, not in a title', () => {

@@ -19,12 +19,12 @@
 // jsdom with no Alpine: this is a DOM-rendering kit and its element is the
 // whole product, so the assertions read the element rather than an internal.
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import createDOMPurify from 'dompurify';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { fakeClock, fakeLayout, makeWindow, runLib, tick, until } from './bootstrap.mjs';
+
+process.env.TZ = 'UTC';   // the panel and the rail say clocks and days
 
 // read-aloud is in the list because the row's reply preview reduces its
 // markdown through it, and because session-brief's `ready()` now loads it
@@ -58,7 +58,20 @@ const RECORD = {
 };
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener(){}, removeEventListener(){} }));
+// A coarse pointer unless a case says otherwise.
+const hoverable = (on) => {
+  window.matchMedia = (q) => ({ matches: on && /hover:\s*hover/.test(q), media: q,
+                                addEventListener() {}, removeEventListener() {} });
+};
+hoverable(false);
+afterEach(() => hoverable(false));
+// The clock under the test's hand, once the list's own frames have run, one of
+// which asks for another: under a faked clock jsdom could not stop their timer,
+// and the file would never end.
+const clock = async (t) => {
+  for (let i = 0; i < 3; i++) await new Promise(r => window.requestAnimationFrame(r));
+  return fakeClock(t, window);
+};
 
 // chat-render's ready() loads `marked` from a CDN, which never resolves here, so
 // an open card would sit empty forever and the last three tests would be
@@ -76,7 +89,7 @@ window.marked = globalThis.marked = {
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 window.esc = window.esc || (s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]));
 
-for (const f of KITS) new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
+runLib(window, ...KITS);
 const SE = window.sessionExport;
 
 // The estate's Claude colour, in the form jsdom normalizes the hex to.
@@ -214,12 +227,18 @@ test('nothing on the list writes to a clipboard', () => {
   // reported as a control per item for something a reader would not do from a
   // list they came to read. The kit's pure `markdown()` is untouched; what went
   // is any way to reach it from a row.
-  build();
+  build({ onOpen: () => {} });
+  layOut();
   assert.equal(window.document.querySelector('button[aria-label^="Copy card"]'), null);
   assert.equal(window.document.querySelector('.ph-clipboard-text'), null);
   assert.equal(window.document.querySelector('.ph-copy'), null);
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/session-export.js'), 'utf8');
-  assert.doesNotMatch(src, /navigator\.clipboard/, 'and no clipboard write survives in the kit');
+  const wrote = [];
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { wrote.push(t); }, write: async () => { wrote.push(''); } } });
+  const controls = [...trigs(1), ...trigs(2), ...window.document.querySelectorAll('button')];
+  assert.equal(controls.length, 5, 'three chips and two deck glyphs');
+  for (const c of controls) c.click();
+  delete window.navigator.clipboard;
+  assert.deepEqual(wrote, [], 'and no control writes one');
 });
 
 test('the pure markdown still takes an arbitrary selection, flags and all', () => {
@@ -262,9 +281,9 @@ test('the turn count is a readout and does not dress as a control', () => {
   assert.equal(readout.querySelector('.ph-caret-up'), null);
 });
 
-// The card body is built after chat-render's ready() resolves, so a mount that
-// only just opened has an empty box for a tick.
-const drawn = () => new Promise(r => setTimeout(r, 30));
+// The card body is built after chat-render's ready() resolves, so a panel that
+// only just opened is empty for a moment.
+const drawn = () => until(() => window.document.querySelector('.shadow-xl > :last-child').textContent.trim(), 'the line to be drawn in the panel');
 
 test('the panel is drawn by the deck\'s renderer, not by a second one here', async () => {
   // The whole point of the 2026-09-01 change: two drawings of one turn, met
@@ -284,11 +303,16 @@ test('the panel is drawn by the deck\'s renderer, not by a second one here', asy
 });
 
 test('nothing this file draws survives beside it', async () => {
-  build({ startCard: 0 });
-  await drawn();
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/session-export.js'), 'utf8');
-  assert.doesNotMatch(src, /function turnRow/, 'the second renderer is gone, not merely unused');
-  assert.match(src, /SR\(\)\.card\(/, 'and the card body comes from session-render');
+  build();
+  layOut();
+  const { card } = window.sessionRender;
+  window.sessionRender.card = async (turns, node) => { node.append('drawn by session-render: ' + turns[0].role); };
+  try {
+    trigReply(1).click();
+    await drawn();
+    await tick();
+  } finally { window.sessionRender.card = card; }
+  assert.equal(peekOf(1).lastElementChild.textContent, 'drawn by session-render: assistant', 'the card body is session-render\'s, whole');
 });
 
 test('no input of any kind survives in the list', () => {
@@ -300,20 +324,27 @@ test('no input of any kind survives in the list', () => {
   assert.deepEqual([...window.document.querySelectorAll('input, select, textarea')], []);
 });
 
-test('there is one list, and no route from the deck to a second copy of it', () => {
+test('there is one list, and no route from the deck to a second copy of it', async () => {
   // The loop: list -> deck -> a takeover holding the same list, so going
-  // forward twice landed the reader back where they started. Reported three
-  // times on 2026-09-01. `open()` had exactly one caller, the deck's own header
-  // button, and both are gone; this is what stops either coming back.
+  // forward twice lands the reader back where they started.
   assert.equal(SE.open, undefined, 'the takeover is not an export any more');
-  const exp = readFileSync(path.join(repoRoot, 'lib/kits/session-export.js'), 'utf8');
-  assert.doesNotMatch(exp, /^\s*function open\(record/m, 'nor a function waiting to be re-exported');
-
-  const render = readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8');
-  assert.doesNotMatch(render, /sessionExport\.open/, 'and the deck offers no door to one');
-
-  // The list itself is untouched: it is still what every host mounts.
-  assert.equal(typeof SE.index, 'function');
+  assert.equal(typeof SE.index, 'function', 'the list is still what every host mounts');
+  const own = ['getClientRects', 'getBoundingClientRect', 'scrollIntoView', 'animate', 'setPointerCapture', 'releasePointerCapture', 'scrollTo'].map(k => [k, Object.getOwnPropertyDescriptor(window.Element.prototype, k)]);
+  fakeLayout(window);
+  const { index } = SE;
+  let listed = 0;
+  SE.index = (...a) => { listed++; return index(...a); };
+  const deck = await window.sessionRender.open(RECORD);
+  try {
+    const controls = [...window.document.querySelectorAll('[data-deck] button, .swipe-deck button, dialog button, body > div button')];
+    assert.ok(controls.length, 'the deck has controls');
+    for (const c of controls) if (c.getAttribute('aria-label') !== 'Close') c.click();
+    assert.equal(listed, 0, 'and none draws the list');
+  } finally {
+    deck.close();
+    SE.index = index;
+    for (const [k, d] of own) d ? Object.defineProperty(window.Element.prototype, k, d) : delete window.Element.prototype[k];
+  }
 });
 
 test('one control per destination: the chip peeks, the glyph decks', () => {
@@ -500,9 +531,11 @@ test('the ask takes the blue, and nothing else on the row does', () => {
   // the rail's position marker is a bg-primary by design: a mark that says
   // which card the reader is standing on is exactly the one accent the list
   // itself must not spend.
-  const painted = [...window.document.querySelectorAll('.mb-0\\.5.py-1.pl-3 [class*="bg-"]')]
-    .filter(el => /\bbg-(primary|base-(200|300))\b|\bbg-\w+\/\d/.test(el.className));
-  assert.deepEqual(painted.map(el => el.className), [], 'no row carries a fill but the ask');
+  // The strip at the card's edge is the one other mark, lit on hover.
+  const painted = [...window.document.querySelectorAll('.mb-0\\.5.py-1.pl-3, .mb-0\\.5.py-1.pl-3 *')]
+    .filter(el => /(^|[\s:])bg-/.test(el.className) || el.style.background)
+    .filter(el => !el.matches('.pointer-events-none'));
+  assert.deepEqual(painted, [ask], 'no row carries a fill but the ask');
 });
 
 test('no row carries a state of its own, so nothing behind the ask can return', () => {
@@ -555,16 +588,15 @@ test('a tap on a DIFFERENT row moves the panel rather than stacking a second', (
   assert.equal(window.document.querySelectorAll('.shadow-xl').length, 1, 'one panel, moved');
 });
 
-test('a tap INSIDE the panel does not dismiss it on a coarse pointer', async () => {
+test('a tap INSIDE the panel does not dismiss it on a coarse pointer', async (t) => {
+  const time = await clock(t);
   // Reported 2026-09-07 from the phone: "I tap the popover and it disappears."
   // Lifting a finger fires pointerout with a NULL relatedTarget, so
   // `peek.contains(e.relatedTarget)` is false and the leave timer ran: the
   // panel vanished 220ms after being touched. The trigger's own hover handlers
   // were already gated on `(hover: hover)`; the panel's pair was not.
   //
-  // This harness stubs matchMedia to `matches: false`, so canHover() is false
-  // here and this file tests the coarse-pointer path by default, which is why
-  // the gate belongs on the panel rather than on the timer.
+
   buildWith(STATEFUL);
   layOut();
   trig(1).click();
@@ -572,7 +604,7 @@ test('a tap INSIDE the panel does not dismiss it on a coarse pointer', async () 
 
   const panel = peekOf(1);
   panel.dispatchEvent(new window.PointerEvent('pointerout', { bubbles: true }));
-  await new Promise(r => setTimeout(r, 350));      // past LEAVE_MS, which is 220
+  await time.advance(350);      // past LEAVE_MS, which is 220
   assert.ok(peekOf(1), 'and a touch that leaves the panel does not close it');
 
   // The routes that DO dismiss on a coarse pointer are unaffected, and they are
@@ -827,13 +859,14 @@ test('the state line is nested under the reply, not drawn as its sibling', () =>
   assert.equal(mark.style.opacity, '', 'and nothing is dimmed: the disc is small, not quiet');
 });
 
-test('the disc opens nothing, because it is inside the row\'s own button', () => {
-  // It carried `data-title-tip` while it was a bare dot in the box's pad, outside
-  // any control. Inside the button, the title-tip kit's capture-phase pointerdown
-  // does not stop propagation, so one tap would open a panel AND expand the
-  // card. The words beside it carry the gloss instead.
-  buildWith(STATEFUL);
+test('the disc opens nothing and carries no tooltip', () => {
+  // The words beside it carry the gloss.
+  const opened = [];
+  buildWith(STATEFUL, { onOpen: (i) => opened.push(i) });
+  layOut();
   const { mark } = statesOf(1)[0];
+  mark.click();
+  assert.deepEqual([opened, peekOf(1)], [[], null], 'a tap on it goes nowhere');
   assert.equal(mark.getAttribute('data-title-tip'), null);
   assert.equal(mark.getAttribute('title'), null, 'and it is not a tooltip either');
   assert.equal(mark.getAttribute('aria-hidden'), 'true', 'the line beside it says the same thing');
@@ -875,7 +908,7 @@ test('a line that fits gets no chip, so nothing offers to repeat a whole line', 
   window.document.body.replaceChildren(view.el);
   view.measure();          // no layout stub, so nothing overflows
   assert.deepEqual(trigs(1), [], 'no trigger on the row at all');
-  for (const c of chipsOf(1)) assert.equal(c.hidden, true, 'and the chips stay hidden');
+  assert.deepEqual(chipsOf(1), [], 'nor a chip in it');
 });
 
 test('the capture note has no closing state, and draws no line', () => {
@@ -931,6 +964,8 @@ test('the trigger reaches a keyboard, and is the chip inside the clamped line', 
   // that hazard no longer reaches it; the mechanism stayed because a chip needs
   // exactly the same reach and nothing about a button would buy more.
   buildWith(STATEFUL);
+  layOut();
+  assert.equal(trigs(1).length, 2);
   for (const t of trigs(1)) {
     assert.notEqual(t.tagName, 'BUTTON');
     assert.equal(t.getAttribute('tabindex'), '0');
@@ -943,11 +978,13 @@ test('the trigger reaches a keyboard, and is the chip inside the clamped line', 
 test('the panel is dismissed from inside the component, not from the document', () => {
   // This index is mounted per swiper slide, so a document listener would
   // outlive every copy of it.
+  const { document } = window, listened = [];
+  document.addEventListener = function (type, ...a) { listened.push(type); return window.EventTarget.prototype.addEventListener.call(this, type, ...a); };
   buildWith(STATEFUL);
   layOut();
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/session-export.js'), 'utf8');
-  assert.doesNotMatch(src, /document\.addEventListener/, 'no listener outlives the mount');
   trig(1).click();
+  delete document.addEventListener;
+  assert.deepEqual(listened, [], 'no listener outlives the mount');
   assert.ok(peekOf(1));
   boxOf(2).dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
   assert.equal(peekOf(1), null, 'a tap elsewhere in the list closes it');
@@ -955,13 +992,9 @@ test('the panel is dismissed from inside the component, not from the document', 
 
 // ── Hover, and the ask's own type ───────────────────────────────────────────
 
-const hoverable = (on) => {
-  window.matchMedia = (q) => ({ matches: on && /hover:\s*hover/.test(q), media: q,
-                                addListener() {}, removeListener() {} });
-};
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-test('a fine pointer opens on hover after a dwell, and closes after leaving both', async () => {
+test('a fine pointer opens on hover after a dwell, and closes after leaving both', async (ctx) => {
+  const time = await clock(ctx);
   // Asked for on 2026-09-02: a reader running a mouse down the list wants the
   // half under it, not a click per row. The dwell stops a pointer crossing the
   // row from flashing a panel at it; the grace after leaving is what lets the
@@ -972,34 +1005,37 @@ test('a fine pointer opens on hover after a dwell, and closes after leaving both
   layOut();
   const t = trig(1);
   t.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+  await time.advance(100);
   assert.equal(peekOf(1), null, 'not on arrival');
-  await wait(220);
+  await time.advance(60);
   assert.ok(peekOf(1), 'and open after the dwell');
 
   t.dispatchEvent(new window.Event('pointerout', { bubbles: true }));
+  await time.advance(200);
   assert.ok(peekOf(1), 'still there through the grace');
-  await wait(320);
+  await time.advance(40);
   assert.equal(peekOf(1), null, 'and gone after it');
 });
 
-test('entering the panel keeps it, which is why the grace exists', async () => {
+test('entering the panel keeps it, which is why the grace exists', async (ctx) => {
+  const time = await clock(ctx);
   hoverable(true);
   buildWith(STATEFUL);
   layOut();
   const t = trig(1);
   t.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
-  await wait(220);
+  await time.advance(220);
   const panel = peekOf(1);
   t.dispatchEvent(new window.Event('pointerout', { bubbles: true }));
   panel.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
-  await wait(320);
+  await time.advance(320);
   assert.ok(peekOf(1), 'the pointer is in the panel, so it stays');
 
   // A click inside the dwell opens the panel, and the dwell's own timer, which
   // would shut it again, is dropped.
   trig(2).dispatchEvent(new window.Event('pointerover', { bubbles: true }));
   trig(2).click();
-  await wait(220);
+  await time.advance(220);
   assert.ok(peekOf(2), 'still open once the dwell is over');
 });
 
@@ -1028,18 +1064,17 @@ test('a line that cannot be drawn says so in its panel', async () => {
   assert.match(peekOf(1).textContent, /This line did not open: marked did not load/);
 });
 
-test('a coarse pointer never hover-opens, because a tap synthesises one', async () => {
+test('a coarse pointer never hover-opens, because a tap synthesises one', async (ctx) => {
+  const time = await clock(ctx);
   // Without the gate the dwell and the tap both fire and the panel opens and
   // toggles itself shut.
-  hoverable(false);
   buildWith(STATEFUL);
   layOut();
   trig(1).dispatchEvent(new window.Event('pointerover', { bubbles: true }));
-  await wait(220);
+  await time.advance(220);
   assert.equal(peekOf(1), null);
   trig(1).click();
   assert.ok(peekOf(1), 'the tap is what opens it');
-  hoverable(true);
 });
 
 test('the ask reads at the panel\'s size, and its double spaces are squeezed', async () => {
@@ -1254,8 +1289,7 @@ test('the lit tick is not the position marker, so the rail says two things once'
   assert.ok(here, 'the position marker is its own element');
   boxOf(1).dispatchEvent(new window.PointerEvent('pointerenter'));
   const lit = [...railOf().querySelectorAll('.h-2')][0];
-  assert.notEqual(lit, here, 'and the lit tick is a different one');
-  assert.doesNotMatch(lit.className, /bg-primary/, 'drawn in the neutral, not the accent');
+  assert.doesNotMatch(lit.className + lit.style.background, /primary/, 'drawn in the neutral, not the accent');
 });
 
 // ── The agenda: the outline grouped by topic ─────────────────────────────────
