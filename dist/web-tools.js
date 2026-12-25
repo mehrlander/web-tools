@@ -35809,9 +35809,11 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     async loadSessions(fresh = false) {\n\
-      const { known, titles, addressed } = await window.InquiryRecords.sessions(this.registry(), { fresh });\n\
-      Object.assign(this, { known, titles, addressed });\n\
-      this.redraw();\n\
+      try {\n\
+        const { known, titles, addressed } = await window.InquiryRecords.sessions(this.registry(), { fresh });\n\
+        Object.assign(this, { known, titles, addressed });\n\
+        this.redraw();\n\
+      } catch (e) { window.__note?.(e, { where: WHERE, why: 'No row shows the sessions that worked it' }); }\n\
     },\n\
 \n\
 \n\
@@ -37371,8 +37373,8 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
     async loadSessions() {\n\
       if (!hasToken()) return;\n\
-      meta = await window.InquiryRecords.sessions(REGISTRY);\n\
-      this.metaRev++;\n\
+      try { meta = await window.InquiryRecords.sessions(REGISTRY); this.metaRev++; }\n\
+      catch (e) { window.__note?.(e, { where: WHERE, why: 'Sessions have no name' }); }\n\
     },\n\
     async loadPrs() {\n\
       const prs = this.rec.prs;\n\
@@ -77256,12 +77258,10 @@ document.addEventListener('alpine:init', function() {\n\
         const ans = this.answering;\n\
         if (!ans || ans.busy) return;\n\
         ans.busy = true; ans.err = '';\n\
- \n\
- \n\
-        const entry = ans.entry = { ...ans.entry, ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString() };\n\
+        const entry = { ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString() };\n\
         try {\n\
-          if (!window.UserCallForm) await window.gh.load('alpineComponents/user-call-form.js');\n\
-          await window.UserCallForm.postAnswer({ repo: this.repo || STORE, ref: this.nowRef, path: this.answersPath(), entry,\n\
+          if (!window.CallAnswer) await window.gh.load('kits/call-answer.js');\n\
+          await window.CallAnswer.postAnswer({ repo: this.repo || STORE, ref: this.nowRef, path: this.answersPath(), entry,\n\
             pr: ans.comment ? this.askPr(a) : null,\n\
             comment: '**Answer to `' + a.id + '`** (session ' + (this.shortId || '') + '): **' + ans.option + '**'\n\
               + (entry.note ? '\\n\\n> ' + entry.note : '') + '\\n\\n' + a.q + '\\n\\n_Sent from the session page._' });\n\
@@ -95325,9 +95325,7 @@ window.__trafficViewRegistered = true;\n\
     });\n\
   };\n\
 \n\
-\n\
-  window.UserCallForm = { linkOf, PR_TONE, changeOf, shipText, fillPeek, openBranchDeck, branchUrl,\n\
-    postAnswer: async (o) => (await answerKit()).postAnswer(o) };\n\
+  window.UserCallForm = { linkOf, PR_TONE, changeOf, shipText, fillPeek, openBranchDeck, branchUrl };\n\
   if (window.Alpine?.directive) register();\n\
   else document.addEventListener('alpine:init', register);\n\
 })();\n\
@@ -115060,7 +115058,8 @@ return (async () => {\n\
     }, () => 'answer: ' + path.split('/').pop() + ' = ' + (entries ? lines.length + (lines.length === 1 ? ' line' : ' lines') : lines[0].answer));\n\
     if (pr && comment) {\n\
       try {\n\
-        await new window.GH({ token, repo: pr.slug }).req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body: typeof comment === 'function' ? comment() : comment }) });\n\
+        const c = await new window.GH({ token, repo: pr.slug }).req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body: typeof comment === 'function' ? comment() : comment }) });\n\
+        lines[0].comment = c?.html_url || '';\n\
       } catch (e) {\n\
         const why = 'The answer is recorded, but its comment on ' + pr.label + ' was not posted';\n\
         window.__note?.(e, { where: WHERE, why });\n\
@@ -162770,12 +162769,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-  const PREFIX = /^(?:claude|codex|gemini|grok|cursor)\\/$/;\n\
   function fromUrl(url) {\n\
     const s = String(url || '');\n\
     const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/([^?#]+)/);\n\
     if (blob) {\n\
-      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && PREFIX.test(segs[0] + '/') ? 2 : 1).join('/');\n\
+      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && window.AssistantMark?.PREFIX_RE.test(segs[0] + '/') ? 2 : 1).join('/');\n\
       let plain = path;\n\
       try { plain = decodeURIComponent(path); } catch {   }\n\
       return path && blob[1] + ':' + plain.replace(/\\s/g, encodeURIComponent);\n\

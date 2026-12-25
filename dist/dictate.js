@@ -27777,12 +27777,11 @@ if (boot) {\n\
   // a blob URL a branch with an assistant's prefix takes two segments and any\n\
   // other ref one, as in kits/link-route.js. A space in the path stays %20,\n\
   // since a locator holds none; subject() gives it back.\n\
-  const PREFIX = /^(?:claude|codex|gemini|grok|cursor)\\/$/;\n\
   function fromUrl(url) {\n\
     const s = String(url || '');\n\
     const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/([^?#]+)/);\n\
     if (blob) {\n\
-      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && PREFIX.test(segs[0] + '/') ? 2 : 1).join('/');\n\
+      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && window.AssistantMark?.PREFIX_RE.test(segs[0] + '/') ? 2 : 1).join('/');\n\
       let plain = path;\n\
       try { plain = decodeURIComponent(path); } catch { /* a bare percent sign is part of the name */ }\n\
       return path && blob[1] + ':' + plain.replace(/\\s/g, encodeURIComponent);\n\

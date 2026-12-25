@@ -45,7 +45,7 @@ Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} }, cla
 const COMPONENT = 'lib/alpineComponents/session-brief.js';
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/assistant-mark.js', 'lib/kits/session-render.js',
   'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/kits/guide-render.js', 'lib/kits/user-calls.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/file-review.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/last-write.js']);
+  'lib/alpineComponents/file-review.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/last-write.js', 'lib/kits/call-answer.js']);
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 
 // The page over that GitHub, opened new as on a reload, and what it shows.
@@ -176,7 +176,7 @@ test('a thread closing on content to take is an ask; one the session will do is 
   try { assert.deepEqual(Array.from((await page()).d.work.asks, (a) => a.title), ['Paste this', 'Look']); } finally { ANSWERED.pulls = was; }
 });
 
-test('an answer sent again after a failed save names the comment it already posted', async () => {
+test('an answer that could not be saved posts no comment, and sent again posts one and links it', async () => {
   FILES[NOW].asks[0].links = [{ kind: 'pr', ref: 'me/widget#7' }];
   delete FILES[ANSWERS];
   const { d, el } = await page();
@@ -188,6 +188,7 @@ test('an answer sent again after a failed save names the comment it already post
   d.startAnswer(ask, 'Yes');
   await d.sendAnswer(ask);
   assert.match(d.answering.err, /Not sent/);
+  assert.equal(posts, 0, 'the pull request says nothing of an answer that is not recorded');
   // Escape puts the note away and leaves whatever holds the page alone.
   await tick(2);
   const key = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
@@ -200,7 +201,8 @@ test('an answer sent again after a failed save names the comment it already post
   await d.sendAnswer(ask);
   assert.equal(d.answering, null);
   assert.equal(posts, 1);
-  assert.match(gh.files[ANSWERS] || JSON.stringify(gh.writes), /issuecomment-1/);
+  assert.match(gh.writes.at(-1).text, /"answer":"Yes"/);
+  assert.match(d.answers.at(-1).comment, /issuecomment-1/);
   delete FILES[NOW].asks[0].links;
   FILES[ANSWERS] = '{"ask":"q1","answer":"Yes"}\n';
 });

@@ -13,7 +13,7 @@ import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const win = globalThis.window = { GH: RealGH };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-for (const kit of ['last-write', 'notes']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
+for (const kit of ['assistant-mark', 'last-write', 'notes']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
 const N = win.Notes;
 
 // A registry holding the notes file. `interfere` runs once, between the
