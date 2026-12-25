@@ -17,23 +17,8 @@
 
   const SECTIONS = [
     {
-      title: 'Files in',
-      intro: 'io needs a real user gesture, real downloads, and the real clipboard, so every block uses the host kind: pressing Run is the gesture that backs the file dialog or clipboard call. Edit the code, press Run, follow the prompt.',
-      examples: [
-        {
-          title: 'pick / pickText',
-          prose: `<code class="${c()}">io.pick()</code> opens a file dialog and resolves to an <code class="${c()}">ArrayBuffer</code>; <code class="${c()}">io.pickText()</code> resolves to a string. Cancelling the dialog rejects.`,
-          lang: 'js', kind: 'parent',
-          code:
-`// Press Run, then choose any file from the dialog.
-const buf = await io.pick();
-console.log('picked an ArrayBuffer of', buf.byteLength, 'bytes');`
-        },
-      ],
-    },
-    {
       title: 'Files out',
-      intro: 'Each of these triggers a download (or a popup) from the Run gesture.',
+      intro: 'io needs a real user gesture, real downloads, and the real clipboard, so every block uses the host kind: pressing Run is the gesture that backs the download or clipboard call. Edit the code, press Run, follow the prompt.',
       examples: [
         {
           title: 'save / saveJson',
@@ -49,7 +34,7 @@ console.log('downloaded note.txt and note.json');`
         },
         {
           title: 'saveZip',
-          prose: `Bundles several files into one archive, loading JSZip lazily on the first call. Each entry is <code class="${c()}">{ path, data }</code> (or <code class="${c()}">{ path, url }</code> to fetch).`,
+          prose: `Bundles several files into one archive, loading JSZip lazily on the first call. Each entry is <code class="${c()}">{ path, data }</code>.`,
           lang: 'js', kind: 'parent',
           code:
 `await io.saveZip([
@@ -58,20 +43,6 @@ console.log('downloaded note.txt and note.json');`
 ], 'bundle.zip');
 
 console.log('built and downloaded bundle.zip');`
-        },
-        {
-          title: 'show: a Blob in a popup',
-          prose: `<code class="${c()}">io.show</code> opens a Blob in a new window via <code class="${c()}">URL.createObjectURL</code>. Allow popups for this origin.`,
-          lang: 'js', kind: 'parent',
-          code:
-`const html = \`<!doctype html><meta charset=utf-8><title>io.show</title>
-<body style="font:14px system-ui;padding:2rem">
-<h1>io.show()</h1>
-<p>Opened from a Blob with window.open(URL.createObjectURL(blob)).</p>
-<p>\${new Date()}</p>\`;
-
-io.show(html, 'text/html');
-console.log('opened a popup window');`
         },
       ],
     },

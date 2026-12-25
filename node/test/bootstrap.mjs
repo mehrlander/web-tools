@@ -170,9 +170,9 @@ export function withTraffic(w) {
 }
 
 // window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
-// and window.esc, its one way to escape text, which every page has before its
-// first kit. Only those are given: a test that needs another of the bundle's
-// helpers runs the bundle. The bundle runs
+// window.esc, its one way to escape text, window.h, its element builder, and
+// window.copy, which every page has before its first kit. Only those are given:
+// a test that needs another of the bundle's helpers runs the bundle. The bundle runs
 // on a stand-in that reads through to `w`, so marked and DOMPurify are the
 // ones `w` has at call time.
 const VANILLA = path.join(repoRoot, 'lib', 'vanilla-bundle.js');
@@ -181,7 +181,7 @@ export function withMarkdown(w) {
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
   new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
   w.markdownHtml = own.markdownHtml;
-  w.esc ??= own.esc;
+  for (const k of ['esc', 'h', 'copy']) w[k] ??= own[k];
   return w;
 }
 

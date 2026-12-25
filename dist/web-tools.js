@@ -145100,8 +145100,12 @@ window.FabTraffic = {\n\
 })();\n\
 ",
   "lib/kits/io.js": " \n\
- \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -145109,17 +145113,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -145142,40 +145136,28 @@ window.FabTraffic = {\n\
     setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
   };\n\
 \n\
-  const pickFile = (accept) => new Promise((resolve, reject) => {\n\
-    const f = Object.assign(document.createElement('input'), { type: 'file', accept });\n\
-    f.onchange = () => f.files[0] ? resolve(f.files[0]) : reject(new Error('No file selected'));\n\
-    f.oncancel = () => reject(new Error('Cancelled'));\n\
-    f.click();\n\
-  });\n\
-\n\
-  const pendingClick = { copy: null, paste: null };\n\
-  const cancelClick = (kind) => {\n\
-    const pending = pendingClick[kind];\n\
+  let pendingClick = null;\n\
+  const cancelClick = () => {\n\
+    const pending = pendingClick;\n\
     if (!pending) return;\n\
-    pendingClick[kind] = null;\n\
+    pendingClick = null;\n\
     pending.controller.abort();\n\
-    if (kind === 'copy') pending.resolve(false);\n\
-    else pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
+    pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
   };\n\
 \n\
-  const afterClick = (kind, run) => new Promise((resolve, reject) => {\n\
+  const afterClick = (run) => new Promise((resolve, reject) => {\n\
     const controller = new AbortController();\n\
     const pending = { controller, resolve, reject };\n\
-    pendingClick[kind] = pending;\n\
+    pendingClick = pending;\n\
     document.addEventListener('click', () => {\n\
-      if (pendingClick[kind] !== pending) return;\n\
-      pendingClick[kind] = null;\n\
+      if (pendingClick !== pending) return;\n\
+      pendingClick = null;\n\
       controller.abort();\n\
  \n\
  \n\
       try { resolve(run()); } catch (err) { reject(err); }\n\
     }, { once: true, signal: controller.signal });\n\
   });\n\
-\n\
-\n\
- \n\
-  const fallbackCopy = (text) => window.copy.legacy(text);\n\
 \n\
  \n\
 \n\
@@ -145212,10 +145194,6 @@ window.FabTraffic = {\n\
   });\n\
 \n\
   const io = {\n\
-    pick: async (accept = '*/*') => (await pickFile(accept)).arrayBuffer(),\n\
-\n\
-    pickText: async (accept = '.txt,.json,.csv') => (await pickFile(accept)).text(),\n\
-\n\
     save: (data, filename = 'download.bin', type = 'application/octet-stream') => {\n\
       const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
       triggerDownload(blob, filename);\n\
@@ -145230,49 +145208,17 @@ window.FabTraffic = {\n\
       const JSZip = await loadZip();\n\
       const zip = new JSZip();\n\
 \n\
-      const resolved = await Promise.all(files.map(async ({ path, data, url }) => ({\n\
-        path,\n\
-        content: data ?? await fetch(url).then(r => r.blob())\n\
-      })));\n\
-      for (const { path, content } of resolved) zip.file(path, content);\n\
-\n\
+      for (const { path, data } of files) zip.file(path, data);\n\
       triggerDownload(await zip.generateAsync({ type: 'blob' }), filename);\n\
     },\n\
 \n\
-    show: (data, type = 'application/pdf') => {\n\
-      const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
-      window.open(URL.createObjectURL(blob), '_blank', 'width=1000,height=800,resizable');\n\
-    },\n\
-\n\
-    copy: async (text) => {\n\
-      cancelClick('copy');\n\
-      if (!document.hasFocus()) {\n\
-        console.log(\"%c🖱️ Click the page document to copy...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick('copy', () => io.copy(text));\n\
-      }\n\
-\n\
-      if (navigator.clipboard && window.isSecureContext) {\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          console.log(\"%c✅ Copied via Navigator API\", \"color: green; font-weight: bold;\");\n\
-          return true;\n\
-        } catch (err) {}\n\
-      }\n\
-\n\
-      if (fallbackCopy(text)) {\n\
-        console.log(\"%c✅ Copied via Legacy DOM\", \"color: green; font-weight: bold;\");\n\
-        return true;\n\
-      } else {\n\
-        console.error(\"❌ Copy failed.\");\n\
-        return false;\n\
-      }\n\
-    },\n\
+    copy: (text) => window.copy.text(text),\n\
 \n\
     paste: async () => {\n\
-      cancelClick('paste');\n\
+      cancelClick();\n\
       if (!document.hasFocus()) {\n\
         console.log(\"%c🖱️ Click the page document to paste...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick('paste', () => io.paste());\n\
+        return afterClick(() => io.paste());\n\
       }\n\
 \n\
       if (navigator.clipboard?.readText && window.isSecureContext) {\n\
@@ -145305,7 +145251,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
     pasteItems: async () => {\n\
-      cancelClick('paste');\n\
+      cancelClick();\n\
       if (navigator.clipboard?.read && window.isSecureContext) {\n\
         try {\n\
           const items = await navigator.clipboard.read();\n\
@@ -145366,65 +145312,14 @@ window.FabTraffic = {\n\
 \n\
  \n\
 (function () {\n\
- \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else if (k === 'html') el.innerHTML = v;\n\
-      else if (k === 'class') el.className = v;\n\
-      else if (k.startsWith('on') && typeof v === 'function') {\n\
-        el.addEventListener(k.slice(2).toLowerCase(), v);\n\
-      } else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat(Infinity)) {\n\
-      if (k != null && k !== false) el.append(k);\n\
-    }\n\
-    return el;\n\
-  };\n\
-\n\
- \n\
-\n\
-  const esc = (s) => window.esc(s);\n\
-\n\
- \n\
- \n\
- \n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
+  const { h } = window;\n\
 \n\
   const fmtBytes = (n) => window.Traffic.fmtBytes(n, '');\n\
 \n\
   const ISO_DATE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})$/;\n\
 \n\
-  const formatIsoDate = (str) => {\n\
-    if (!ISO_DATE_RE.test(str)) return null;\n\
-    const ms = Date.parse(str);\n\
-    if (isNaN(ms)) return null;\n\
-    const d = new Date(ms);\n\
-    const now = Date.now();\n\
-    const diff = now - ms;\n\
-    let rel = '';\n\
-    if (diff >= 0) {\n\
-      const s = Math.floor(diff / 1000);\n\
-      if (s < 60) rel = 'just now';\n\
-      else if (s < 3600) rel = `${Math.floor(s / 60)}m ago`;\n\
-      else if (s < 86400) rel = `${Math.floor(s / 3600)}h ago`;\n\
-      else rel = `${Math.floor(s / 86400)}d ago`;\n\
-    } else {\n\
-      const s = Math.floor(-diff / 1000);\n\
-      if (s < 60) rel = 'in a few seconds';\n\
-      else if (s < 3600) rel = `in ${Math.floor(s / 60)}m`;\n\
-      else rel = `in ${Math.floor(s / 3600)}h`;\n\
-    }\n\
-    const isoUtc = d.toISOString().replace('.000Z', 'Z').replace('T', ' ');\n\
-    return { rel, full: isoUtc };\n\
-  };\n\
+\n\
+  const agoOf = (s) => (ISO_DATE_RE.test(s) && Date.parse(s) <= Date.now() ? window.GH.ago(s) : '');\n\
 \n\
 \n\
   const JsonProfile = {\n\
@@ -145454,9 +145349,6 @@ window.FabTraffic = {\n\
       };\n\
 \n\
       walk(data, 0);\n\
-\n\
-      const jsonStr = typeof data === 'string' ? data : JSON.stringify(data, null, 2);\n\
-      const byteSize = new Blob([jsonStr]).size;\n\
 \n\
  \n\
       const rootEntries = [];\n\
@@ -145504,7 +145396,6 @@ window.FabTraffic = {\n\
       }\n\
 \n\
       return {\n\
-        byteSize,\n\
         nodeCount,\n\
         maxDepth,\n\
         typeCounts,\n\
@@ -145527,25 +145418,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
   const JsonExplorer = {\n\
     mount(container, options = {}) {\n\
       let rawData = options.data;\n\
@@ -145569,7 +145444,9 @@ window.FabTraffic = {\n\
       let searchTimer = 0;\n\
 \n\
  \n\
-      const openKeys = new Set();\n\
+\n\
+ \n\
+      const openKeys = new Set(), shutKeys = new Set();\n\
 \n\
 \n\
 \n\
@@ -145605,13 +145482,6 @@ window.FabTraffic = {\n\
           cur = cur[seg];\n\
         }\n\
         return cur;\n\
-      };\n\
-      const pathToProp = (path) => {\n\
-        if (!path.length) return 'root';\n\
-        return path.map((seg, i) => {\n\
-          if (typeof seg === 'number' || /^\\d+$/.test(seg)) return `[${seg}]`;\n\
-          return i === 0 ? seg : `.${seg}`;\n\
-        }).join('');\n\
       };\n\
       const isColl = (v) => v !== null && typeof v === 'object';\n\
       const entriesOf = (v) => (Array.isArray(v) ? v.map((x, i) => [i, x]) : Object.entries(v));\n\
@@ -145679,6 +145549,7 @@ window.FabTraffic = {\n\
 \n\
       const collapseBtn = iconBtn('ph-arrows-in-line-vertical', 'Collapse to the top level', () => {\n\
         openKeys.clear();\n\
+        shutKeys.clear();\n\
         shownCount.clear();\n\
         render();\n\
       });\n\
@@ -145686,27 +145557,22 @@ window.FabTraffic = {\n\
         const rows = getChunkData(focusedPath);\n\
         const title = name + (focusedPath.length ? ` › ${focusedPath.join(' › ')}` : '');\n\
         try {\n\
-          if (!window.recordDeck && window.gh?.load) await window.gh.load('kits/record-deck.js');\n\
-          window.recordDeck?.open?.({ rows, title });\n\
-        } catch (e) { console.warn(e); }\n\
+          if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js');\n\
+          if (!window.recordDeck) await window.gh.load('kits/record-deck.js');\n\
+          window.recordDeck.open({ rows, title });\n\
+        } catch (e) { flash(cardsBtn, false); window.__note?.(e, { where: 'kits/json-explorer.js', why: 'The records did not open as cards' }); }\n\
       });\n\
-      const flash = (btn, icon) => {\n\
-        const i = btn.querySelector('i');\n\
-        i.className = 'ph ph-check text-base text-success';\n\
-        setTimeout(() => { i.className = `ph ${icon} text-base`; }, 1200);\n\
+\n\
+      const flash = (btn, ok) => {\n\
+        const i = btn.querySelector('i'), was = i.dataset.icon ??= i.className;\n\
+        i.className = was.replace(/ph-\\S+/, ok ? 'ph-check' : 'ph-x') + (ok ? ' text-success' : ' text-error');\n\
+        setTimeout(() => { i.className = was; }, 1200);\n\
       };\n\
-      const copyBtn = iconBtn('ph-copy', 'Copy as JSON', async () => {\n\
-        await copyText(JSON.stringify(getChunkData(focusedPath), null, 2));\n\
-        flash(copyBtn, 'ph-copy');\n\
-      });\n\
-      const downloadBtn = iconBtn('ph-download-simple', `Download ${name}`, () => {\n\
-        const blob = new Blob([JSON.stringify(rawData, null, 2)], { type: 'application/json' });\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = document.createElement('a');\n\
-        a.href = url;\n\
-        a.download = name;\n\
-        a.click();\n\
-        URL.revokeObjectURL(url);\n\
+      const copyBtn = iconBtn('ph-copy', 'Copy as JSON', async () =>\n\
+        flash(copyBtn, await window.copy.text(JSON.stringify(getChunkData(focusedPath), null, 2))));\n\
+      const downloadBtn = iconBtn('ph-download-simple', `Download ${name}`, async () => {\n\
+        if (!window.io) await window.gh.load('kits/io.js');\n\
+        window.io.saveJson(rawData, name);\n\
       });\n\
       const tools = h('div', { class: 'order-2 ml-auto flex shrink-0 items-center sm:order-3 sm:ml-0' },\n\
         collapseBtn, cardsBtn, copyBtn, downloadBtn);\n\
@@ -145734,10 +145600,7 @@ window.FabTraffic = {\n\
           onClick: async () => {\n\
             const text = get();\n\
             if (text == null) return;\n\
-            const ok = await copyText(text);\n\
-            const i = b.querySelector('i');\n\
-            i.className = ok ? 'ph ph-check text-sm text-success' : 'ph ph-x text-sm text-error';\n\
-            setTimeout(() => { i.className = 'ph ph-copy text-sm'; }, 1200);\n\
+            flash(b, await window.copy.text(text));\n\
           },\n\
         }, h('i', { class: 'ph ph-copy text-sm' }));\n\
         return b;\n\
@@ -145811,7 +145674,7 @@ window.FabTraffic = {\n\
       };\n\
       if (docked) {\n\
         if (window.dragSplitter) queueMicrotask(attachSplit);\n\
-        else if (ghRef) ghRef.load('kits/drag-splitter.js').then(attachSplit).catch(() => {});\n\
+        else window.gh?.load('kits/drag-splitter.js').then(attachSplit).catch(() => {});\n\
       }\n\
       const frame = h('div', { class: 'flex min-h-0 min-w-0 flex-1 flex-col' }, body, handle, footer);\n\
 \n\
@@ -145825,6 +145688,7 @@ window.FabTraffic = {\n\
         searchQuery = (query || '').trim().toLowerCase();\n\
         searchMatches.clear();\n\
         searchAncestors.clear();\n\
+        shutKeys.clear();\n\
         if (searchQuery) {\n\
           const base = focusedPath.length;\n\
           const scan = (val, path) => {\n\
@@ -145832,8 +145696,8 @@ window.FabTraffic = {\n\
             let hit = key.toLowerCase().includes(searchQuery);\n\
             if (!hit && !isColl(val) && val !== null) hit = String(val).toLowerCase().includes(searchQuery);\n\
             if (hit && path.length > base) {\n\
-              searchMatches.add(pathToProp(path));\n\
-              for (let i = base; i < path.length; i++) searchAncestors.add(pathToProp(path.slice(0, i)));\n\
+              searchMatches.add(copyPathOf(path));\n\
+              for (let i = base; i < path.length; i++) searchAncestors.add(copyPathOf(path.slice(0, i)));\n\
             }\n\
             if (isColl(val)) for (const [k, v] of entriesOf(val)) scan(v, [...path, k]);\n\
           };\n\
@@ -145843,8 +145707,8 @@ window.FabTraffic = {\n\
         render();\n\
       };\n\
       const isOpen = (path) => {\n\
-        const pk = pathToProp(path);\n\
-        return openKeys.has(pk) || (!!searchQuery && searchAncestors.has(pk));\n\
+        const pk = copyPathOf(path);\n\
+        return openKeys.has(pk) || (!!searchQuery && searchAncestors.has(pk) && !shutKeys.has(pk));\n\
       };\n\
 \n\
 \n\
@@ -145858,11 +145722,8 @@ window.FabTraffic = {\n\
             onClick: (e) => e.stopPropagation(),\n\
           }, s);\n\
         }\n\
-        const date = formatIsoDate(s);\n\
-        if (date) {\n\
-          return h('span', { class: 'min-w-0 flex-1' }, s,\n\
-            h('span', { class: 'ml-2 font-sans text-xs text-base-content/45' }, date.rel));\n\
-        }\n\
+        const ago = agoOf(s);\n\
+        if (ago) return h('span', { class: 'min-w-0 flex-1' }, s, h('span', { class: 'ml-2 font-sans text-xs text-base-content/45' }, ago));\n\
  \n\
 \n\
         const long = s.length > 140 || s.includes('\\n');\n\
@@ -145944,10 +145805,10 @@ window.FabTraffic = {\n\
         if (typeof v === 'string' && /^https?:\\/\\/\\S+$/i.test(v)) {\n\
           return h('a', { href: v, target: '_blank', rel: 'noopener', class: 'link block px-2.5 py-1.5 text-sm [overflow-wrap:anywhere]' }, v);\n\
         }\n\
-        const date = typeof v === 'string' ? formatIsoDate(v) : null;\n\
+        const ago = typeof v === 'string' && agoOf(v);\n\
         return h('div', { class: 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere] text-sm leading-6' + (typeof v === 'string' ? '' : ' tabular-nums') },\n\
           v === null ? 'null' : String(v),\n\
-          date ? h('span', { class: 'ml-2 text-xs text-base-content/45' }, date.rel) : null);\n\
+          ago && h('span', { class: 'ml-2 text-xs text-base-content/45' }, ago));\n\
       };\n\
  \n\
       const panelTarget = () => selected\n\
@@ -145956,11 +145817,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const JSON_CAP = 200000;\n\
-      const jsonView = (v) => {\n\
+      const jsonView = (v, cls = 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere]') => {\n\
         const text = JSON.stringify(v, null, 2);\n\
         const cut = text.length > JSON_CAP;\n\
         return h('div', {},\n\
-          h('pre', { class: 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere] font-mono text-xs leading-5' }, cut ? text.slice(0, JSON_CAP) : text),\n\
+          h('pre', { class: cls + ' font-mono text-xs leading-5' }, cut ? text.slice(0, JSON_CAP) : text),\n\
           cut ? h('div', { class: 'px-2.5 pb-1.5 text-xs text-base-content/50' }, `The first ${fmtBytes(JSON_CAP)} of ${fmtBytes(text.length)}`) : null);\n\
       };\n\
       const syncFooter = () => {\n\
@@ -146012,14 +145873,14 @@ window.FabTraffic = {\n\
         return !!(sel && !sel.isCollapsed && rowEl.contains(sel.anchorNode));\n\
       };\n\
 \n\
-      let budget = 0;\n\
+      let rowCount = 0;\n\
  \n\
  \n\
  \n\
       const KEY_CAP = 20;\n\
       const keyWidth = (keys) => Math.min(KEY_CAP, Math.max(0, ...keys.map(k => String(k).length)));\n\
       const row = (key, val, path, depth, kw = 0) => {\n\
-        const pk = pathToProp(path);\n\
+        const pk = copyPathOf(path);\n\
         const coll = isColl(val);\n\
         const n = coll ? countOf(val) : 0;\n\
         const open = coll && n > 0 && isOpen(path);\n\
@@ -146066,7 +145927,8 @@ window.FabTraffic = {\n\
           el.setAttribute('tabindex', '0');\n\
           el.setAttribute('aria-expanded', open ? 'true' : 'false');\n\
           const toggle = () => {\n\
-            if (openKeys.has(pk)) openKeys.delete(pk); else openKeys.add(pk);\n\
+            openKeys.delete(pk); shutKeys.delete(pk);\n\
+            (open ? shutKeys : openKeys).add(pk);\n\
             selected = { path, pk, val };\n\
             render();\n\
           };\n\
@@ -146081,38 +145943,35 @@ window.FabTraffic = {\n\
         class: 'py-1 font-sans text-sm text-base-content/50',\n\
         style: `padding-left:${0.5 + depth * INDENT + 1.25}rem`,\n\
       }, text);\n\
-      const addChildren = (into, val, path, depth) => {\n\
+      const more = (limit, n, key, style) => h('button', {\n\
+        type: 'button', class: 'btn btn-ghost btn-xs my-0.5 font-sans font-normal text-base-content/60', style,\n\
+        onClick: () => { shownCount.set(key, limit + PAGE); render(); },\n\
+      }, `Show ${Math.min(PAGE, n - limit)} more of ${n.toLocaleString()}`);\n\
+ \n\
+ \n\
+      const addChildren = (into, val, path, depth, whole = false) => {\n\
         const all = entriesOf(val);\n\
-        const pk = pathToProp(path);\n\
+        const pk = copyPathOf(path);\n\
         const limit = searchQuery ? all.length : (shownCount.get(pk) || PAGE);\n\
         const kw = keyWidth(all.slice(0, limit).map(([k]) => k));\n\
         for (const [k, v] of all.slice(0, limit)) {\n\
-          if (budget >= ROW_CAP) return;\n\
           const p = [...path, k];\n\
-          const ck = pathToProp(p);\n\
-          if (searchQuery && !searchMatches.has(ck) && !searchAncestors.has(ck)) continue;\n\
-          budget++;\n\
-          into.append(row(k, v, p, depth, kw));\n\
-          if (isColl(v) && countOf(v) && isOpen(p)) addChildren(into, v, p, depth + 1);\n\
+          const ck = copyPathOf(p);\n\
+          if (searchQuery && !whole && !searchMatches.has(ck) && !searchAncestors.has(ck)) continue;\n\
+          if (++rowCount <= ROW_CAP) into.append(row(k, v, p, depth, kw));\n\
+          if (isColl(v) && countOf(v) && isOpen(p)) addChildren(into, v, p, depth + 1, whole || (searchMatches.has(ck) && openKeys.has(ck)));\n\
         }\n\
-        if (all.length > limit) {\n\
-          into.append(h('button', {\n\
-            type: 'button',\n\
-            class: 'btn btn-ghost btn-xs my-0.5 font-sans font-normal text-base-content/60',\n\
-            style: `margin-left:${0.5 + depth * INDENT + 1.25}rem`,\n\
-            onClick: () => { shownCount.set(pk, limit + PAGE); render(); },\n\
-          }, `Show ${Math.min(PAGE, all.length - limit)} more of ${all.length.toLocaleString()}`));\n\
-        }\n\
+        if (all.length > limit && rowCount <= ROW_CAP) into.append(more(limit, all.length, pk, `margin-left:${0.5 + depth * INDENT + 1.25}rem`));\n\
       };\n\
       const renderTree = () => {\n\
         const data = getChunkData(focusedPath);\n\
-        if (data === undefined) { body.append(quiet(`Nothing at ${pathToProp(focusedPath)}`)); return; }\n\
+        if (data === undefined) { body.append(quiet(`Nothing at ${copyPathOf(focusedPath)}`)); return; }\n\
         const list = h('div', { class: 'min-w-0 py-1 text-sm leading-5 select-text' });\n\
-        budget = 0;\n\
+        rowCount = 0;\n\
         if (isColl(data)) addChildren(list, data, focusedPath, 0);\n\
         else list.append(row(null, data, focusedPath, 0));\n\
         if (!list.childNodes.length) list.append(quiet(searchQuery ? 'No matches' : describe(data)));\n\
-        if (budget >= ROW_CAP) list.append(quiet(`The first ${ROW_CAP.toLocaleString()} rows`));\n\
+        if (rowCount > ROW_CAP) list.append(quiet(`The first ${ROW_CAP.toLocaleString()} of ${rowCount.toLocaleString()} rows`));\n\
         body.append(list);\n\
       };\n\
 \n\
@@ -146133,7 +145992,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
         if (wrapped && !p.collections.some(c => c.isRecordArray)) {\n\
-          wrap.append(h('pre', { class: 'whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-xs leading-5' }, JSON.stringify(val, null, 2)));\n\
+          wrap.append(jsonView(val, 'whitespace-pre-wrap [overflow-wrap:anywhere]'));\n\
         }\n\
         if (p.rootEntries.length && !wrapped) {\n\
           const tbody = h('tbody', {});\n\
@@ -146151,7 +146010,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-          const n = p.collections.length;\n\
           wrap.append(h('div', { class: 'flex flex-col gap-1' },\n\
             label('Fields'),\n\
             h('table', { class: 'table table-sm' },\n\
@@ -146160,10 +146018,10 @@ window.FabTraffic = {\n\
                 h('th', { class: 'text-right' }, 'Items'), h('th', { class: 'text-right' }, 'Size'))),\n\
               tbody,\n\
               h('tfoot', { 'data-schema-total': '' }, h('tr', { class: 'font-normal text-base-content/55' },\n\
-                h('td', { title: `${n} ${n === 1 ? 'collection' : 'collections'} at any depth` }, 'All'),\n\
+                h('td', {}, 'All'),\n\
                 h('td', { class: 'font-mono' }, `depth ${p.maxDepth}`),\n\
                 h('td', { class: 'text-right tabular-nums' }, `${p.nodeCount.toLocaleString()} nodes`),\n\
-                h('td', { class: 'text-right tabular-nums' }, fmtBytes(p.byteSize)))))));\n\
+                h('td', { class: 'text-right tabular-nums' }, fmtBytes(bytesOf(val))))))));\n\
         }\n\
 \n\
         const recordArrays = p.collections.filter(c => c.isRecordArray);\n\
@@ -146208,19 +146066,21 @@ window.FabTraffic = {\n\
         const colSet = new Set();\n\
         for (const r of data) if (isColl(r)) for (const k in r) colSet.add(k);\n\
         const cols = [...colSet];\n\
+        const cellText = (v) => (v === undefined ? '' : isColl(v) ? JSON.stringify(v) : String(v));\n\
         const shown = searchQuery\n\
-          ? data.filter(r => isColl(r) && cols.some(c => String(r[c] ?? '').toLowerCase().includes(searchQuery)))\n\
+          ? data.filter(r => isColl(r) && cols.some(c => cellText(r[c]).toLowerCase().includes(searchQuery)))\n\
           : data;\n\
+        const limit = shownCount.get('(table)') || PAGE;\n\
         const tbody = h('tbody', {});\n\
         if (!shown.length) {\n\
           tbody.append(h('tr', {}, h('td', { colspan: cols.length + 1, class: 'py-6 text-center text-base-content/50' }, 'No matches')));\n\
         }\n\
-        shown.forEach((r, i) => {\n\
+        shown.slice(0, limit).forEach((r, i) => {\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/40' },\n\
             h('td', { class: 'text-right tabular-nums text-base-content/40' }, String(i + 1)),\n\
             ...cols.map(c => {\n\
               const v = (r || {})[c];\n\
-              const text = v === undefined ? '' : isColl(v) ? JSON.stringify(v) : String(v);\n\
+              const text = cellText(v);\n\
               return h('td', {\n\
                 class: 'max-w-xs truncate font-mono ' + (v === null || isColl(v) ? 'text-base-content/50' : ''),\n\
                 'data-title-tip': text,\n\
@@ -146232,15 +146092,13 @@ window.FabTraffic = {\n\
             h('thead', {}, h('tr', { class: 'bg-base-100 text-base-content/55' },\n\
               h('th', { class: 'w-10' }, '#'),\n\
               ...cols.map(c => h('th', { class: 'font-mono font-medium' }, c)))),\n\
-            tbody)));\n\
+            tbody),\n\
+          shown.length > limit && more(limit, shown.length, '(table)')));\n\
       };\n\
 \n\
 \n\
       const renderRaw = () => {\n\
-        body.append(h('pre', {\n\
-          class: 'px-3 py-2 font-mono text-xs leading-5 select-text',\n\
-          text: JSON.stringify(getChunkData(focusedPath), null, 2),\n\
-        }));\n\
+        body.append(jsonView(getChunkData(focusedPath), 'px-3 py-2 select-text'));\n\
       };\n\
 \n\
 \n\
@@ -146327,12 +146185,13 @@ window.FabTraffic = {\n\
         if (typeof options.onView === 'function') options.onView(currentView);\n\
       };\n\
       const focusChunk = (path) => {\n\
+        const matched = searchMatches.has(copyPathOf(path || []));\n\
         focusedPath = Array.isArray(path) ? path : [];\n\
         if (selected && !focusedPath.every((seg, i) => selected.path[i] === seg)) selected = null;\n\
         openKeys.clear();\n\
         shownCount.clear();\n\
  \n\
-        if (searchQuery) updateSearch(searchQuery); else render();\n\
+        if (searchQuery) updateSearch(matched ? '' : searchQuery); else render();\n\
         body.scrollTop = 0;\n\
       };\n\
 \n\
@@ -146345,7 +146204,7 @@ window.FabTraffic = {\n\
         updateSearch,\n\
  \n\
  \n\
-        copy: () => copyText(JSON.stringify(getChunkData(focusedPath), null, 2)),\n\
+        copy: () => window.copy.text(JSON.stringify(getChunkData(focusedPath), null, 2)),\n\
         destroy: () => {\n\
           clearTimeout(searchTimer);\n\
           root.remove();\n\
@@ -179610,32 +179469,13 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+\n\
+\n\
  \n\
- \n\
- \n\
- \n\
+\n\
 (() => {\n\
-\n\
- \n\
- \n\
-\n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k) el.append(k);\n\
-    return el;\n\
-  };\n\
+  const { h } = window;\n\
+  const copyItem = (label, icon, text) => ({ icon, label, run: () => window.copy.text(text()).then(ok => ok ? 'Copied' : 'Copy failed') });\n\
 \n\
  \n\
  \n\
@@ -179653,6 +179493,11 @@ ${body.outerHTML}\n\
     ...rows.map(r => columns.map(c => cell(r[c.field]))),\n\
   ].map(r => r.join('\\t')).join('\\n');\n\
 \n\
+ \n\
+\n\
+  const titleOf = (c) => c.getElement?.()?.querySelector('.tabulator-col-title')?.textContent.trim()\n\
+    || String(c.getDefinition()?.title || c.getField() || '').replace(/<[^>]*>/g, '');\n\
+\n\
 \n\
  \n\
  \n\
@@ -179660,7 +179505,7 @@ ${body.outerHTML}\n\
     try {\n\
       return table.getColumns()\n\
         .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
-        .map(c => ({ field: c.getField(), title: (c.getDefinition() || {}).title || c.getField() }));\n\
+        .map(c => ({ field: c.getField(), title: titleOf(c) }));\n\
     } catch { return []; }\n\
   };\n\
   const activeRows = (table) => {\n\
@@ -179743,8 +179588,9 @@ ${body.outerHTML}\n\
              + ' flex w-full items-center gap-2 text-left ' + (dense ? 'max-sm:min-h-8' : 'max-sm:min-h-11') + ' hover:bg-base-200',\n\
       }, it.icon ? h('i', { class: 'ph ' + it.icon + ' shrink-0 text-base opacity-70' }) : null, label);\n\
       row.addEventListener('click', () => {\n\
+        const failed = (e) => { window.__note?.(e, { where: 'kits/row-menu.js', why: 'The menu item \"' + it.label + '\" failed' }); return 'Failed'; };\n\
         let said;\n\
-        try { said = it.run && it.run(); } catch (e) { said = 'Failed'; }\n\
+        try { said = it.run && it.run(); } catch (e) { said = failed(e); }\n\
         const settle = (t) => {\n\
           if (!t || live?.el !== el) return;\n\
           label.textContent = t;\n\
@@ -179752,7 +179598,7 @@ ${body.outerHTML}\n\
  \n\
           if (!it.keep) setTimeout(() => { if (live?.el === el) close(); }, 700);\n\
         };\n\
-        if (said && typeof said.then === 'function') said.then(settle, () => settle('Failed'));\n\
+        if (said && typeof said.then === 'function') said.catch(failed).then(settle);\n\
         else if (typeof said === 'string') settle(said);\n\
         else if (!it.keep) close();\n\
       });\n\
@@ -179790,7 +179636,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -179900,12 +179745,7 @@ ${body.outerHTML}\n\
         run: () => { window.recordDeck.fromGrid(table, { ...(opts.deck || {}), startRow: data }); },\n\
       });\n\
     }\n\
-    if (opts.copy !== false && cols.length) {\n\
-      items.push({\n\
-        icon: 'ph-copy', label: 'Copy this ' + noun,\n\
-        run: () => copyText(tsv(cols, [data])).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-      });\n\
-    }\n\
+    if (opts.copy !== false && cols.length) items.push(copyItem('Copy this ' + noun, 'ph-copy', () => tsv(cols, [data])));\n\
     for (const it of (opts.items || [])) {\n\
       items.push({ ...it, run: () => it.run && it.run({ row, data, table }) });\n\
     }\n\
@@ -179914,17 +179754,17 @@ ${body.outerHTML}\n\
 \n\
   function attach(table, opts = {}) {\n\
     if (!table || typeof table.on !== 'function') return () => {};\n\
+ \n\
     const onRow = (e, row) => {\n\
       if (e && e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;\n\
-      if (opts.skip && opts.skip(e)) return;\n\
 \n\
       if (opts.on !== 'context' && String(window.getSelection?.() || '')) return;\n\
       const items = rowItems(table, row, opts);\n\
       if (!items.length) return;\n\
       if (opts.on === 'context' && e && e.cancelable) e.preventDefault();\n\
       const el = row.getElement && row.getElement();\n\
-      swallowRelease(e);\n\
       open({ ...at(e, el), items, mark: el });\n\
+      return true;\n\
     };\n\
 \n\
  \n\
@@ -179942,7 +179782,7 @@ ${body.outerHTML}\n\
       if (!rowEl) return;\n\
       let row = null;\n\
       try { row = table.getRows('visible').find(r => r.getElement() === rowEl); } catch {   }\n\
-      if (row) onRow(e, row);\n\
+      if (row && onRow(e, row)) swallowRelease(e);\n\
     }) : () => {};\n\
     return () => {\n\
       close();\n\
@@ -179996,10 +179836,8 @@ ${body.outerHTML}\n\
   function copyTableItem(table) {\n\
     const n = activeRows(table).length;\n\
     if (!n || !copyColumns(table).length) return null;\n\
-    return {\n\
-      icon: 'ph-table', label: n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows',\n\
-      run: () => copyText(tsv(copyColumns(table), activeRows(table))).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-    };\n\
+    return copyItem(n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows', 'ph-table',\n\
+      () => tsv(copyColumns(table), activeRows(table)));\n\
   }\n\
 \n\
  \n\
@@ -180040,12 +179878,12 @@ ${body.outerHTML}\n\
     const shown = columnsOf(table);\n\
     const grouped = groupFields(table)\n\
       .filter(f => !shown.some(c => c.field === f))\n\
-      .map(f => ({ field: f, title: titleOf(table, f) }));\n\
+      .map(f => ({ field: f, title: nameOf(table, f) }));\n\
     return [...grouped, ...shown];\n\
   };\n\
-  const titleOf = (table, field) => {\n\
+  const nameOf = (table, field) => {\n\
     const c = table.getColumns().find(x => x.getField() === field);\n\
-    return String(c?.getDefinition()?.title || field).replace(/<[^>]*>/g, '');\n\
+    return c ? titleOf(c) : field;\n\
   };\n\
 \n\
 \n\
@@ -180056,27 +179894,25 @@ ${body.outerHTML}\n\
 \n\
   function headerItems(table, column, opts) {\n\
     const field = column.getField();\n\
-    const name = column.getElement()?.querySelector('.tabulator-col-title')?.textContent?.trim() || field || 'Column';\n\
+    const name = titleOf(column) || 'Column';\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const shown = cols.filter(c => c.isVisible());\n\
     const values = () => activeRows(table);\n\
     const items = [];\n\
-    const rest = tableItems(table, opts, column);\n\
-    if (rest.length) items.push({ heading: opts.tableHeading || 'Table' }, ...rest);\n\
+    const rest = tableItems(table, opts);\n\
+    if (rest.length) items.push({ heading: 'Table' }, ...rest);\n\
     const own = [];\n\
 \n\
     const by = groupFields(table);\n\
-    if (field && opts.group !== false && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
+    if (field && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
       own.push(by.length\n\
         ? { icon: 'ph-list-plus', label: 'Add to grouping', run: () => setGrouping(table, [...by, field]) }\n\
         : { icon: 'ph-list-dashes', label: 'Group by this column', run: () => setGrouping(table, [field]) });\n\
     }\n\
     if (field && opts.copy !== false) {\n\
       const n = values().length;\n\
-      if (n) own.push({\n\
-        icon: 'ph-copy', label: n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values',\n\
-        run: () => copyText(tsv([{ field, title: name }], values())).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-      });\n\
+      if (n) own.push(copyItem(n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values', 'ph-copy',\n\
+        () => tsv([{ field, title: name }], values())));\n\
     }\n\
     if (shown.length > 1) own.push({\n\
       icon: 'ph-eye-slash', label: 'Hide column',\n\
@@ -180088,16 +179924,15 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-  function tableItems(table, opts = {}, column = null) {\n\
+  function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
     const items = [];\n\
     const by = groupFields(table);\n\
     if (by.length) {\n\
-      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => titleOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
+      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => nameOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
       if (by.length > 1) for (const f of by) items.push({\n\
-        icon: 'ph-minus', label: 'Stop grouping by ' + titleOf(table, f),\n\
+        icon: 'ph-minus', label: 'Stop grouping by ' + nameOf(table, f),\n\
         run: () => setGrouping(table, by.filter(x => x !== f)),\n\
       });\n\
     }\n\
@@ -180118,7 +179953,6 @@ ${body.outerHTML}\n\
       const it = copyTableItem(table);\n\
       if (it) items.push(it);\n\
     }\n\
-    for (const it of (opts.tableItems || [])) items.push({ ...it, run: () => it.run && it.run({ table, column }) });\n\
     return items;\n\
   }\n\
 \n\
@@ -180167,9 +180001,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
+\n\
+\n\
   function grid(el, config = {}, opts = {}) {\n\
     const table = new window.Tabulator(el, {\n\
       ...config,\n\
@@ -196835,40 +196668,10 @@ ${body.outerHTML}\n\
 \n\
 \n\
 (() => {\n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const n = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (k === 'class') n.className = v;\n\
-      else if (k === 'html') n.innerHTML = v;\n\
-      else n.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids) n.append(k);\n\
-    return n;\n\
-  };\n\
+  const { h } = window;\n\
   const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };\n\
   const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;\n\
   const ser = a => { try { return a instanceof Error ? a.message : typeof a === 'object' ? JSON.stringify(a) : String(a); } catch { return String(a); } };\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
 \n\
   const settings = { size: 13, nums: false, wrap: true };\n\
   const editors = [];\n\
@@ -196883,7 +196686,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const sources = {};\n\
-  const injectFor = list => (list || []).map(s => s in sources ? { code: sources[s] } : s);\n\
+  let unread = [];\n\
+  const injectFor = list => (list || []).filter(s => !unread.some(u => u.id === s)).map(s => s in sources ? { code: sources[s] } : s);\n\
 \n\
   const PROOF_META = {\n\
     render:   { label: 'Render',           icon: 'ph-eye' },\n\
@@ -196903,10 +196707,10 @@ ${body.outerHTML}\n\
     return b;\n\
   };\n\
 \n\
-  const copyBtn = getText => iconBtn('ph-copy', 'Copy', async ({ ic, tx }) => {\n\
-    await copyText(getText());\n\
-    ic.className = 'ph ph-check text-[13px]'; tx.textContent = 'Copied';\n\
-    setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = 'Copy'; }, 1300);\n\
+  const copyBtn = (getText, label = 'Copy') => iconBtn('ph-copy', label, async ({ ic, tx }) => {\n\
+    const ok = await window.copy.text(getText());\n\
+    ic.className = `ph ${ok ? 'ph-check' : 'ph-x'} text-[13px]`; tx.textContent = ok ? 'Copied' : 'Copy failed';\n\
+    setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = label; }, 1300);\n\
   });\n\
 \n\
 \n\
@@ -197088,7 +196892,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
       const { out, line } = consoleOut();\n\
       out.append(h('div', { class: 'opacity-40' }, 'press Run to execute in this page'));\n\
 \n\
@@ -197147,9 +196950,15 @@ ${body.outerHTML}\n\
       wrap: settings.wrap, lineNumbers: settings.nums, fontSize: settings.size,\n\
       onChange: debounce(() => cfg._rebuild(), 260),\n\
       onRun: live ? undefined : () => cfg._run(),\n\
-    }).then(handle => { ed = handle; editors.push(handle); applyTo(handle); indicator.el.remove(); });\n\
+    }).then(handle => {\n\
+      ed = handle; editors.push(handle); applyTo(handle);\n\
 \n\
-    card.append(topBar, editorHost, proofZone);\n\
+      const view = editorHost.querySelector('.cm-editor');\n\
+      for (const el of [...editorHost.children]) if (!el.contains(view)) el.remove();\n\
+    });\n\
+\n\
+    const gone = unread.length && window.GH.leftOut(unread.filter(u => cfg.inject?.includes(u.id)), 'script');\n\
+    card.append(topBar, ...(gone ? [h('p', { class: 'px-2.5 py-1 text-sm text-error', 'data-title-tip': gone.tip }, gone.text)] : []), editorHost, proofZone);\n\
     return card;\n\
   }\n\
 \n\
@@ -197266,12 +197075,7 @@ ${body.outerHTML}\n\
       'The code editor couldn’t load its modules — usually a temporary hiccup fetching them. Refreshing the page normally fixes it.');\n\
     const reload = h('button', { class: 'btn btn-xs btn-warning' }, 'Reload');\n\
     reload.addEventListener('click', () => location.reload());\n\
-    const copy = iconBtn('ph-copy', 'Copy details', async ({ ic, tx }) => {\n\
-      await copyText(getPayload());\n\
-      ic.className = 'ph ph-check text-[13px]'; tx.textContent = 'Copied';\n\
-      setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = 'Copy details'; }, 1300);\n\
-    });\n\
-    wrap.append(head, msg, h('div', { class: 'mt-2 flex items-center gap-2' }, reload, copy));\n\
+    wrap.append(head, msg, h('div', { class: 'mt-2 flex items-center gap-2' }, reload, copyBtn(getPayload, 'Copy details')));\n\
     return wrap;\n\
   }\n\
 \n\
@@ -197345,7 +197149,8 @@ ${body.outerHTML}\n\
   async function mount({ sections, sectionsEl, displayEl, legendEl }) {\n\
     const rel = [...new Set(sections.flatMap(s => s.examples.flatMap(e => e.inject || [])))]\n\
       .filter(p => !/^https?:\\/\\//.test(p));\n\
-    await Promise.all(rel.map(async p => { sources[p] = (await gh.get(gh.loadBase + p, { run: true })).text; }));\n\
+    if (rel.length) ({ unread } = await window.__job('Demo scripts', { cause: 'open' }, () => window.GH.readEach(rel,\n\
+      async p => { sources[p] = (await gh.get(gh.loadBase + p, { run: true })).text; }, { where: 'kits/vanilla-demo.js', what: 'script' })));\n\
  \n\
 \n\
     (window.__frameScripts = window.__frameScripts || []).push(...rel.map(path => ({ path })));\n\
@@ -207918,6 +207723,24 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+window.h = (tag, attrs = {}, ...kids) => {\n\
+  const n = document.createElement(tag)\n\
+  for (const [k, v] of Object.entries(attrs)) {\n\
+    if (v == null || v === false) continue\n\
+    if (k === 'text') n.textContent = v\n\
+    else if (k === 'html') n.innerHTML = v\n\
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v)\n\
+    else n.setAttribute(k, v)\n\
+  }\n\
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
+  return n\n\
+}\n\
+\n\
  \n\
 \n\
  \n\
@@ -208074,9 +207897,6 @@ window.route = (root, type, routes) =>\n\
 \n\
  \n\
  \n\
-\n\
- \n\
- \n\
 const copyLegacy = (text) => {\n\
   const t = document.createElement('textarea')\n\
   t.value = text\n\
@@ -208113,6 +207933,31 @@ window.copy = (v) => {\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) {   }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
 };

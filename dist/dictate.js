@@ -12888,32 +12888,13 @@ return (async () => {\n\
 // a corner, clamped into the viewport, because on a phone the distance between\n\
 // what you touched and what answers is the whole of whether it feels connected.\n\
 //\n\
-// NO TABULATOR IMPORT. `attach` assumes three calls of a table: `on`,\n\
-// `getColumns` and `getRows`; `open` reads nothing and takes items, so a host\n\
-// with a different grid can raise the same menu. `grid` and the header menu\n\
-// are Tabulator's alone, and call the global the host already loaded.\n\
+// NO TABULATOR IMPORT. `attach` reads five members of a table: `on`, `off`,\n\
+// `element`, `getColumns` and `getRows`; `open` reads nothing and takes items,\n\
+// so a host with a different grid can raise the same menu. `grid` and the header\n\
+// menu are Tabulator's alone, and call the global the host already loaded.\n\
 (() => {\n\
-  // io.js FETCHED AT LOAD TIME, never inside the click. A clipboard write has to\n\
-  // run in the user gesture that asked for it, and an await before the write\n\
-  // spends the activation Safari counts. Same idiom, and the same reason, as\n\
-  // md-doc.js and the other three delegates the clipboard gate names.\n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k) el.append(k);\n\
-    return el;\n\
-  };\n\
+  const { h } = window;   // vanilla-bundle.js, as is copy.text\n\
+  const copyItem = (label, icon, text) => ({ icon, label, run: () => window.copy.text(text()).then(ok => ok ? 'Copied' : 'Copy failed') });\n\
 \n\
   // A CELL AS ONE FIELD OF ONE LINE. Tabs and newlines inside a value would\n\
   // otherwise become column and row breaks in the paste, so a single cell\n\
@@ -12931,6 +12912,11 @@ return (async () => {\n\
     ...rows.map(r => columns.map(c => cell(r[c.field]))),\n\
   ].map(r => r.join('\\t')).join('\\n');\n\
 \n\
+  // A column's title as its header reads. The definition holds markup, since\n\
+  // Tabulator draws titles as HTML, and hosts escape them for it.\n\
+  const titleOf = (c) => c.getElement?.()?.querySelector('.tabulator-col-title')?.textContent.trim()\n\
+    || String(c.getDefinition()?.title || c.getField() || '').replace(/<[^>]*>/g, '');\n\
+\n\
   // The visible, field-bearing columns, in the order the grid shows them. Same\n\
   // filter record-deck's fromGrid applies, so the copy and the card agree about\n\
   // what the row consists of.\n\
@@ -12938,7 +12924,7 @@ return (async () => {\n\
     try {\n\
       return table.getColumns()\n\
         .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
-        .map(c => ({ field: c.getField(), title: (c.getDefinition() || {}).title || c.getField() }));\n\
+        .map(c => ({ field: c.getField(), title: titleOf(c) }));\n\
     } catch { return []; }\n\
   };\n\
   const activeRows = (table) => {\n\
@@ -13021,8 +13007,9 @@ return (async () => {\n\
              + ' flex w-full items-center gap-2 text-left ' + (dense ? 'max-sm:min-h-8' : 'max-sm:min-h-11') + ' hover:bg-base-200',\n\
       }, it.icon ? h('i', { class: 'ph ' + it.icon + ' shrink-0 text-base opacity-70' }) : null, label);\n\
       row.addEventListener('click', () => {\n\
+        const failed = (e) => { window.__note?.(e, { where: 'kits/row-menu.js', why: 'The menu item \"' + it.label + '\" failed' }); return 'Failed'; };\n\
         let said;\n\
-        try { said = it.run && it.run(); } catch (e) { said = 'Failed'; }\n\
+        try { said = it.run && it.run(); } catch (e) { said = failed(e); }\n\
         const settle = (t) => {\n\
           if (!t || live?.el !== el) return;\n\
           label.textContent = t;\n\
@@ -13030,7 +13017,7 @@ return (async () => {\n\
           // second right-click, is not the one that reported.\n\
           if (!it.keep) setTimeout(() => { if (live?.el === el) close(); }, 700);\n\
         };\n\
-        if (said && typeof said.then === 'function') said.then(settle, () => settle('Failed'));\n\
+        if (said && typeof said.then === 'function') said.catch(failed).then(settle);\n\
         else if (typeof said === 'string') settle(said);\n\
         else if (!it.keep) close();\n\
       });\n\
@@ -13068,7 +13055,6 @@ return (async () => {\n\
   //             can simply not load the kit.\n\
   //   copy      false to leave both copy items out. Default on.\n\
   //   items     [{ label, icon, run(ctx) }] appended, ctx = { row, data, table }\n\
-  //   skip      (event) => boolean, extra suppression on top of the link rule\n\
   //   noun      what one row is, for the deck item's wording. Default 'record'.\n\
   //   on        'tap' (the default) opens on a click or tap of the row;\n\
   //             'context' opens on a right-click or a long press instead, for\n\
@@ -13178,12 +13164,7 @@ return (async () => {\n\
         run: () => { window.recordDeck.fromGrid(table, { ...(opts.deck || {}), startRow: data }); },\n\
       });\n\
     }\n\
-    if (opts.copy !== false && cols.length) {\n\
-      items.push({\n\
-        icon: 'ph-copy', label: 'Copy this ' + noun,\n\
-        run: () => copyText(tsv(cols, [data])).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-      });\n\
-    }\n\
+    if (opts.copy !== false && cols.length) items.push(copyItem('Copy this ' + noun, 'ph-copy', () => tsv(cols, [data])));\n\
     for (const it of (opts.items || [])) {\n\
       items.push({ ...it, run: () => it.run && it.run({ row, data, table }) });\n\
     }\n\
@@ -13192,17 +13173,17 @@ return (async () => {\n\
 \n\
   function attach(table, opts = {}) {\n\
     if (!table || typeof table.on !== 'function') return () => {};\n\
+    // Answers whether it opened a menu.\n\
     const onRow = (e, row) => {\n\
       if (e && e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;\n\
-      if (opts.skip && opts.skip(e)) return;\n\
       // A click that ends a drag across text is a selection, not a request.\n\
       if (opts.on !== 'context' && String(window.getSelection?.() || '')) return;\n\
       const items = rowItems(table, row, opts);\n\
       if (!items.length) return;\n\
       if (opts.on === 'context' && e && e.cancelable) e.preventDefault();\n\
       const el = row.getElement && row.getElement();\n\
-      swallowRelease(e);\n\
       open({ ...at(e, el), items, mark: el });\n\
+      return true;\n\
     };\n\
     // On a touch screen the hold below is the context gesture; a contextmenu\n\
     // Android raises from the same press is kept from opening a second menu\n\
@@ -13220,7 +13201,7 @@ return (async () => {\n\
       if (!rowEl) return;\n\
       let row = null;\n\
       try { row = table.getRows('visible').find(r => r.getElement() === rowEl); } catch { /* not built */ }\n\
-      if (row) onRow(e, row);\n\
+      if (row && onRow(e, row)) swallowRelease(e);\n\
     }) : () => {};\n\
     return () => {\n\
       close();\n\
@@ -13233,10 +13214,10 @@ return (async () => {\n\
 \n\
   // ── a column header, and what you can do with it ──────────────────────────\n\
   //\n\
-  // Opened by a right-click on the header, or a long press on a phone, which\n\
-  // Tabulator routes to the same option (headerContextMenu). The function\n\
-  // opens this menu and returns no items, so Tabulator's own popup never draws\n\
-  // and the two menus a grid can raise look alike.\n\
+  // Opened by a right-click on the header, which is Tabulator's\n\
+  // headerContextMenu, or by a long press, which is the hold in grid() below.\n\
+  // The function opens this menu and returns no items, so Tabulator's own popup\n\
+  // never draws and the two menus a grid can raise look alike.\n\
   //\n\
   // NO HEADER BUTTON. Tabulator's headerMenu draws a glyph in every column\n\
   // header, and on a narrow grid that glyph is a share of every column's\n\
@@ -13274,10 +13255,8 @@ return (async () => {\n\
   function copyTableItem(table) {\n\
     const n = activeRows(table).length;\n\
     if (!n || !copyColumns(table).length) return null;\n\
-    return {\n\
-      icon: 'ph-table', label: n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows',\n\
-      run: () => copyText(tsv(copyColumns(table), activeRows(table))).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-    };\n\
+    return copyItem(n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows', 'ph-table',\n\
+      () => tsv(copyColumns(table), activeRows(table)));\n\
   }\n\
 \n\
   // A column groups when its values are few enough to make groups of: under\n\
@@ -13318,12 +13297,12 @@ return (async () => {\n\
     const shown = columnsOf(table);\n\
     const grouped = groupFields(table)\n\
       .filter(f => !shown.some(c => c.field === f))\n\
-      .map(f => ({ field: f, title: titleOf(table, f) }));\n\
+      .map(f => ({ field: f, title: nameOf(table, f) }));\n\
     return [...grouped, ...shown];\n\
   };\n\
-  const titleOf = (table, field) => {\n\
+  const nameOf = (table, field) => {\n\
     const c = table.getColumns().find(x => x.getField() === field);\n\
-    return String(c?.getDefinition()?.title || field).replace(/<[^>]*>/g, '');\n\
+    return c ? titleOf(c) : field;\n\
   };\n\
 \n\
   // THE TABLE FIRST, then the column. What applies to the whole grid is the\n\
@@ -13334,27 +13313,25 @@ return (async () => {\n\
   // so a menu item for either only repeats the header (Marcus, 2026-10-24).\n\
   function headerItems(table, column, opts) {\n\
     const field = column.getField();\n\
-    const name = column.getElement()?.querySelector('.tabulator-col-title')?.textContent?.trim() || field || 'Column';\n\
+    const name = titleOf(column) || 'Column';\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const shown = cols.filter(c => c.isVisible());\n\
     const values = () => activeRows(table);\n\
     const items = [];\n\
-    const rest = tableItems(table, opts, column);\n\
-    if (rest.length) items.push({ heading: opts.tableHeading || 'Table' }, ...rest);\n\
+    const rest = tableItems(table, opts);\n\
+    if (rest.length) items.push({ heading: 'Table' }, ...rest);\n\
     const own = [];\n\
 \n\
     const by = groupFields(table);\n\
-    if (field && opts.group !== false && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
+    if (field && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
       own.push(by.length\n\
         ? { icon: 'ph-list-plus', label: 'Add to grouping', run: () => setGrouping(table, [...by, field]) }\n\
         : { icon: 'ph-list-dashes', label: 'Group by this column', run: () => setGrouping(table, [field]) });\n\
     }\n\
     if (field && opts.copy !== false) {\n\
       const n = values().length;\n\
-      if (n) own.push({\n\
-        icon: 'ph-copy', label: n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values',\n\
-        run: () => copyText(tsv([{ field, title: name }], values())).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-      });\n\
+      if (n) own.push(copyItem(n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values', 'ph-copy',\n\
+        () => tsv([{ field, title: name }], values())));\n\
     }\n\
     if (shown.length > 1) own.push({\n\
       icon: 'ph-eye-slash', label: 'Hide column',\n\
@@ -13366,16 +13343,15 @@ return (async () => {\n\
 \n\
   // THE TABLE'S OWN ACTIONS, the same list wherever it is offered: under the\n\
   // Table heading of every column menu, and from the table button below.\n\
-  // `column` is the column a menu was opened on, if any, for a host item.\n\
-  function tableItems(table, opts = {}, column = null) {\n\
+  function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
     const items = [];\n\
     const by = groupFields(table);\n\
     if (by.length) {\n\
-      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => titleOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
+      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => nameOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
       if (by.length > 1) for (const f of by) items.push({\n\
-        icon: 'ph-minus', label: 'Stop grouping by ' + titleOf(table, f),\n\
+        icon: 'ph-minus', label: 'Stop grouping by ' + nameOf(table, f),\n\
         run: () => setGrouping(table, by.filter(x => x !== f)),\n\
       });\n\
     }\n\
@@ -13396,7 +13372,6 @@ return (async () => {\n\
       const it = copyTableItem(table);\n\
       if (it) items.push(it);\n\
     }\n\
-    for (const it of (opts.tableItems || [])) items.push({ ...it, run: () => it.run && it.run({ table, column }) });\n\
     return items;\n\
   }\n\
 \n\
@@ -13445,9 +13420,8 @@ return (async () => {\n\
   //\n\
   // `new Tabulator(el, config)` with both menus, each opened by a right-click\n\
   // or a long press: the header menu on every column, and the row menu (opts.on\n\
-  // decides, as for attach). opts carries attach's options and the header\n\
-  // menu's own (filters, tableItems, tableHeading, `group: false`); `rows:\n\
-  // false` leaves the row menu off.\n\
+  // decides, as for attach). opts carries attach's options and `filters`;\n\
+  // `rows: false` leaves the row menu off.\n\
   function grid(el, config = {}, opts = {}) {\n\
     const table = new window.Tabulator(el, {\n\
       ...config,\n\
@@ -14497,6 +14471,24 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+// ── h: one element, its attributes and its children ──\n\
+//   h('button', { class: 'btn', onClick: go }, h('i', { class: 'ph ph-x' }), 'Close')\n\
+// `text` and `html` fill it, `on…` with a function listens, and any other name\n\
+// is an attribute, left out where the value is null or false. Children may be\n\
+// nested lists; null and false are left out, so `cond && h(…)` reads as it looks.\n\
+window.h = (tag, attrs = {}, ...kids) => {\n\
+  const n = document.createElement(tag)\n\
+  for (const [k, v] of Object.entries(attrs)) {\n\
+    if (v == null || v === false) continue\n\
+    if (k === 'text') n.textContent = v\n\
+    else if (k === 'html') n.innerHTML = v\n\
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v)\n\
+    else n.setAttribute(k, v)\n\
+  }\n\
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
+  return n\n\
+}\n\
+\n\
 // ── markdownHtml: Markdown on its way into markup ──\n\
 // The one route from Markdown to HTML on a page. marked passes inline HTML\n\
 // through, so an <img onerror> or a javascript: link in a repo file, a PR body\n\
@@ -14652,10 +14644,7 @@ window.route = (root, type, routes) =>\n\
 // ── clipboard ──\n\
 // The hidden-textarea write, for a context with no clipboard API or one that\n\
 // refused it, answering whether the browser reported the copy. The one copy\n\
-// of the recipe: window.copy below falls back to it, kits/io.js's io.copy does\n\
-// too, and so do the pages that write the clipboard themselves. It lives here\n\
-// because this file loads first on every page, ahead of io.js and of anything\n\
-// that copies (node/test/clipboard-one-owner.test.mjs).\n\
+// of the recipe (node/test/clipboard-one-owner.test.mjs).\n\
 const copyLegacy = (text) => {\n\
   const t = document.createElement('textarea')\n\
   t.value = text\n\
@@ -14692,6 +14681,31 @@ window.copy = (v) => {\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+// copy.text(text) → a promise of whether the text reached the clipboard, for a\n\
+// button that says so. Call it straight from the click: Safari counts an await\n\
+// before the write against the gesture. A page without focus waits for the next\n\
+// click on it, and a newer copy ends that wait with false.\n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) { /* refused: the older way */ }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
   "lib/gh-fetch.js": "(() => {\n\
@@ -24062,32 +24076,26 @@ if (boot) {\n\
   window.TextCollection = api;\n\
 })();\n\
 ",
-  "lib/kits/io.js": "// io.js — user data in and out of the page: file picker, file download, blob\n\
-// preview, and the clipboard. JSZip loads lazily, only when saveZip is called.\n\
-// Exposes window.io.\n\
+  "lib/kits/io.js": "// io.js — user data in and out of the page: file download and the clipboard.\n\
+// JSZip loads lazily, only when saveZip is called. Exposes window.io.\n\
 //\n\
-//   await io.pick(accept)                 // file picker → ArrayBuffer\n\
-//   await io.pickText(accept)             // file picker → string\n\
 //   io.save(data, filename, type)         // download a Blob or typed array\n\
 //   io.saveJson(data, filename, space)    // download as JSON\n\
-//   await io.saveZip([{ path, data | url }], filename)\n\
-//   io.show(data, type)                   // open a blob in a popup window\n\
-//   await io.copy(text)                   // clipboard write → boolean\n\
+//   await io.saveZip([{ path, data }], filename)\n\
+//   await io.copy(text)                   // window.copy.text, vanilla-bundle.js\n\
 //   await io.paste()                      // clipboard read → string\n\
 //   await io.pasteItems()                 // every clipboard flavor → items[]\n\
 //\n\
-// copy() and paste() try three branches in order. When the page lacks focus\n\
-// they wait for the next click on the page and retry. Next is\n\
-// navigator.clipboard in a secure context. Last is a hidden textarea with\n\
-// execCommand. paste() throws 'Paste unavailable in this context' when all\n\
-// three fail, as on Firefox desktop, where readText is gated and\n\
-// execCommand('paste') is blocked. pick and pickText reject when the dialog\n\
-// is cancelled.\n\
+// paste() tries three branches in order. When the page lacks focus it waits for\n\
+// the next click on the page and retries. Next is navigator.clipboard in a\n\
+// secure context. Last is a hidden textarea with execCommand. It throws 'Paste\n\
+// unavailable in this context' when all three fail, as on Firefox desktop,\n\
+// where readText is gated and execCommand('paste') is blocked.\n\
 // Call paste() directly from the click handler: wrapping it in setTimeout may\n\
 // break the user-gesture chain on iOS 16+.\n\
-// A newer request replaces an older focus wait of the same kind: the older\n\
-// copy resolves false, and the older paste rejects with AbortError. pasteItems\n\
-// shares the paste wait, including cancellation by a newer rich clipboard read.\n\
+// A newer request replaces an older focus wait: the older paste rejects with\n\
+// AbortError. pasteItems shares the wait, including cancellation by a newer\n\
+// rich clipboard read.\n\
 (() => {\n\
   let jszipMod;\n\
 \n\
@@ -24105,40 +24113,28 @@ if (boot) {\n\
     setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
   };\n\
 \n\
-  const pickFile = (accept) => new Promise((resolve, reject) => {\n\
-    const f = Object.assign(document.createElement('input'), { type: 'file', accept });\n\
-    f.onchange = () => f.files[0] ? resolve(f.files[0]) : reject(new Error('No file selected'));\n\
-    f.oncancel = () => reject(new Error('Cancelled'));\n\
-    f.click();\n\
-  });\n\
-\n\
-  const pendingClick = { copy: null, paste: null };\n\
-  const cancelClick = (kind) => {\n\
-    const pending = pendingClick[kind];\n\
+  let pendingClick = null;\n\
+  const cancelClick = () => {\n\
+    const pending = pendingClick;\n\
     if (!pending) return;\n\
-    pendingClick[kind] = null;\n\
+    pendingClick = null;\n\
     pending.controller.abort();\n\
-    if (kind === 'copy') pending.resolve(false);\n\
-    else pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
+    pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
   };\n\
 \n\
-  const afterClick = (kind, run) => new Promise((resolve, reject) => {\n\
+  const afterClick = (run) => new Promise((resolve, reject) => {\n\
     const controller = new AbortController();\n\
     const pending = { controller, resolve, reject };\n\
-    pendingClick[kind] = pending;\n\
+    pendingClick = pending;\n\
     document.addEventListener('click', () => {\n\
-      if (pendingClick[kind] !== pending) return;\n\
-      pendingClick[kind] = null;\n\
+      if (pendingClick !== pending) return;\n\
+      pendingClick = null;\n\
       controller.abort();\n\
       // Start the clipboard operation in the click's user activation. Resolve\n\
       // with its promise so a failed paste rejects the waiting caller too.\n\
       try { resolve(run()); } catch (err) { reject(err); }\n\
     }, { once: true, signal: controller.signal });\n\
   });\n\
-\n\
-  // The textarea write is vanilla-bundle.js's (window.copy.legacy), which\n\
-  // every page loads before this kit.\n\
-  const fallbackCopy = (text) => window.copy.legacy(text);\n\
 \n\
   // THE TEXTAREA PASTE, and the one rule it has to follow: READ THE VALUE, do\n\
   // not ask execCommand whether it worked. On iOS `execCommand('paste')`\n\
@@ -24175,10 +24171,6 @@ if (boot) {\n\
   });\n\
 \n\
   const io = {\n\
-    pick: async (accept = '*/*') => (await pickFile(accept)).arrayBuffer(),\n\
-\n\
-    pickText: async (accept = '.txt,.json,.csv') => (await pickFile(accept)).text(),\n\
-\n\
     save: (data, filename = 'download.bin', type = 'application/octet-stream') => {\n\
       const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
       triggerDownload(blob, filename);\n\
@@ -24193,49 +24185,17 @@ if (boot) {\n\
       const JSZip = await loadZip();\n\
       const zip = new JSZip();\n\
 \n\
-      const resolved = await Promise.all(files.map(async ({ path, data, url }) => ({\n\
-        path,\n\
-        content: data ?? await fetch(url).then(r => r.blob())\n\
-      })));\n\
-      for (const { path, content } of resolved) zip.file(path, content);\n\
-\n\
+      for (const { path, data } of files) zip.file(path, data);\n\
       triggerDownload(await zip.generateAsync({ type: 'blob' }), filename);\n\
     },\n\
 \n\
-    show: (data, type = 'application/pdf') => {\n\
-      const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
-      window.open(URL.createObjectURL(blob), '_blank', 'width=1000,height=800,resizable');\n\
-    },\n\
-\n\
-    copy: async (text) => {\n\
-      cancelClick('copy');\n\
-      if (!document.hasFocus()) {\n\
-        console.log(\"%c🖱️ Click the page document to copy...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick('copy', () => io.copy(text));\n\
-      }\n\
-\n\
-      if (navigator.clipboard && window.isSecureContext) {\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          console.log(\"%c✅ Copied via Navigator API\", \"color: green; font-weight: bold;\");\n\
-          return true;\n\
-        } catch (err) {}\n\
-      }\n\
-\n\
-      if (fallbackCopy(text)) {\n\
-        console.log(\"%c✅ Copied via Legacy DOM\", \"color: green; font-weight: bold;\");\n\
-        return true;\n\
-      } else {\n\
-        console.error(\"❌ Copy failed.\");\n\
-        return false;\n\
-      }\n\
-    },\n\
+    copy: (text) => window.copy.text(text),\n\
 \n\
     paste: async () => {\n\
-      cancelClick('paste');\n\
+      cancelClick();\n\
       if (!document.hasFocus()) {\n\
         console.log(\"%c🖱️ Click the page document to paste...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick('paste', () => io.paste());\n\
+        return afterClick(() => io.paste());\n\
       }\n\
 \n\
       if (navigator.clipboard?.readText && window.isSecureContext) {\n\
@@ -24268,7 +24228,7 @@ if (boot) {\n\
     // to a single text/plain entry wherever read() is unavailable or refused,\n\
     // so a caller never has to ask which path it got.\n\
     pasteItems: async () => {\n\
-      cancelClick('paste');\n\
+      cancelClick();\n\
       if (navigator.clipboard?.read && window.isSecureContext) {\n\
         try {\n\
           const items = await navigator.clipboard.read();\n\

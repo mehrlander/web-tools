@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/json-explorer.js'), 'utf8'))();
 
+window.GH = fakeGH({ files: {} }).GH;   // GH.ago
+const COPY = window.copy;
 const { JsonProfile, JsonExplorer } = window;
 
 // An explorer in an element of its own, gone when the case ends.
@@ -37,7 +40,6 @@ const sampleSession = {
 test('JsonProfile.analyze computes metrics, type counts, and collection schemas', () => {
   const profile = JsonProfile.analyze(sampleSession);
 
-  assert.ok(profile.byteSize > 100, 'byte size computed');
   const { nodeCount, maxDepth, typeCounts } = profile;
   assert.deepEqual({ nodeCount, maxDepth, ...typeCounts },
     { nodeCount: 29, maxDepth: 3, string: 17, number: 1, boolean: 2, null: 1, array: 2, object: 6 });
@@ -120,7 +122,7 @@ test('a docked tree keeps a panel: the schema of the opened field, or the select
   const copy = (what) => pane.querySelector(`[aria-label="Copy the ${what}"]`);
   const tick = () => new Promise(r => setTimeout(r, 0));
   let copied = null;
-  window.io = { copy: async (t) => { copied = t; return true; } };
+  window.copy = { text: async (t) => { copied = t; return true; } };
   try {
     assert.equal(container.querySelector('[data-view="schema"]'), null, 'a docked tree has no Schema tab');
     assert.ok(!pane.classList.contains('hidden'), 'with nothing selected the panel is up');
@@ -154,7 +156,7 @@ test('a docked tree keeps a panel: the schema of the opened field, or the select
     assert.equal(copied, 'web-tools');
 
     assert.ok(pane.querySelector('[role="tablist"]').classList.contains('hidden'), 'a plain value has no Value and Schema switch');
-    container.querySelector('[data-path="odd-key"]').click();
+    rowAt(container, '["odd-key"]').click();
     assert.ok(!container.querySelector('[data-path="repos[0].name"]').hasAttribute('data-selected'), 'one selection at a time');
     copy('path').click(); await tick();
     assert.equal(copied, '["odd-key"]', 'a key that is not an identifier is bracketed and quoted');
@@ -169,7 +171,7 @@ test('a docked tree keeps a panel: the schema of the opened field, or the select
     notes.click();
     assert.match(pane.textContent, /d\.json/, 'a second tap clears the selection, back to the opened file');
   } finally {
-    delete window.io;
+    window.copy = COPY;
   }
 });
 
@@ -278,4 +280,97 @@ test('JsonExplorer Raw view renders preformatted text', (t) => {
   const pre = container.querySelector('pre');
   assert.ok(pre, 'pre tag rendered');
   assert.ok(pre.textContent.includes('"schema": 4'));
+});
+
+const paths = (box) => [...box.querySelectorAll('[data-path]')].map((r) => r.dataset.path);
+const rowAt = (box, p) => [...box.querySelectorAll('[data-path]')].find((r) => r.dataset.path === p);
+const button = (box, label) => box.querySelector(`[aria-label="${label}"]`);
+
+test('a key with a dot in it is a row of its own, apart from the same words as a path', (t) => {
+  const { container } = mount(t, { data: { 'a.b': { x: 1 }, a: { b: { y: 2 } } } });
+  rowAt(container, 'a').click();
+  rowAt(container, 'a.b').click();
+  assert.deepEqual(paths(container), ['["a.b"]', 'a', 'a.b', 'a.b.y'], 'opening one leaves the other shut');
+});
+
+test('a field whose own name matched the filter opens onto everything it holds, and shuts again', (t) => {
+  const { container, explorer } = mount(t, { data: { flags: { active: true, depth: { n: 1 } }, note: 'x' } });
+  explorer.updateSearch('flags');
+  assert.deepEqual(paths(container), ['flags']);
+  rowAt(container, 'flags').click();
+  assert.deepEqual(paths(container), ['flags', 'flags.active', 'flags.depth']);
+  rowAt(container, 'flags.depth').click();
+  assert.deepEqual(paths(container), ['flags', 'flags.active', 'flags.depth', 'flags.depth.n']);
+  rowAt(container, 'flags').click();
+  assert.deepEqual(paths(container), ['flags']);
+  button(container, 'Open flags on its own').click();
+  assert.deepEqual(paths(container), ['flags.active', 'flags.depth'], 'the arrow into it clears the filter');
+  assert.equal(container.querySelector('input[type="search"]').value, '');
+});
+
+test('a tap shuts a row the filter opened', (t) => {
+  const { container, explorer } = mount(t, { data: sampleSession });
+  explorer.updateSearch('run_cmd');
+  rowAt(container, 'calls').click();
+  assert.deepEqual(paths(container), ['calls']);
+  explorer.updateSearch('git status');
+  assert.deepEqual(paths(container), ['calls', 'calls[2]', 'calls[2].cmd'], 'a new filter opens the way again');
+});
+
+test('the Table filter searches what a cell shows, and long tables and trees say how much is drawn', (t) => {
+  const data = Array.from({ length: 450 }, (_, i) => ({ n: i, tags: { word: 'w' + i } }));
+  const { container, explorer } = mount(t, { data, mode: 'table' });
+  const rows = () => container.querySelectorAll('tbody tr').length;
+  assert.equal(rows(), 200);
+  const more = () => [...container.querySelectorAll('button')].find((b) => /^Show \d+ more/.test(b.textContent));
+  assert.equal(more().textContent, 'Show 200 more of 450');
+  more().click(); more().click();
+  assert.equal(rows(), 450);
+  assert.equal(more(), undefined);
+  explorer.updateSearch('w449');
+  assert.equal(rows(), 1, 'an object cell is found by its own words');
+  explorer.updateSearch('object');
+  assert.match(container.textContent, /No matches/);
+
+  const tree = mount(t, { data: Object.fromEntries(Array.from({ length: 2300 }, (_, i) => ['k' + i, 1])), views: ['tree'] });
+  tree.explorer.updateSearch('k');
+  assert.equal(paths(tree.container).length, 2000);
+  assert.match(tree.container.textContent, /The first 2,000 of 2,300 rows/);
+});
+
+test('a refused copy shows a cross on the toolbar button', async (t) => {
+  const { container } = mount(t, { data: { a: 1 } });
+  window.copy = { text: async () => false };
+  t.after(() => { window.copy = COPY; });
+  const btn = button(container, 'Copy document.json as JSON');
+  btn.click();
+  await until(() => btn.querySelector('.ph-x'), 'the cross');
+  assert.equal(btn.querySelector('.ph-check'), null);
+});
+
+test('Browse as cards fetches the deck it stands on, and download goes through kits/io.js', async (t) => {
+  const { container } = mount(t, { data: [{ a: 1 }], name: 'r.json' });
+  const loads = [], opened = [];
+  window.gh = { load: async (p) => { loads.push(p); if (p === 'kits/swipe-deck.js') window.swipeDeck = {}; if (p === 'kits/record-deck.js') window.recordDeck = { open: (o) => opened.push(o.title) }; } };
+  t.after(() => { for (const k of ['gh', 'swipeDeck', 'recordDeck', 'io']) delete window[k]; });
+  button(container, 'Browse 1 record as cards').click();
+  await until(() => opened.length, 'the cards');
+  assert.deepEqual(loads, ['kits/swipe-deck.js', 'kits/record-deck.js']);
+  const saved = [];
+  window.io = { saveJson: (data, name) => saved.push([data, name]) };
+  button(container, 'Download r.json').click();
+  assert.deepEqual(saved, [[[{ a: 1 }], 'r.json']]);
+});
+
+test('ages are the estate\'s one wording, and a date to come has none', (t) => {
+  const day = 86400e3, iso = (ms) => new Date(Date.now() + ms).toISOString();
+  const { container } = mount(t, { data: { old: iso(-40 * day), next: iso(3 * day) } });
+  assert.match(rowAt(container, 'old').textContent, /1mo ago$/);
+  assert.match(rowAt(container, 'next').textContent, /Z$/);
+});
+
+test('the Schema foot is the size its rows add up to, not that of an indented print', (t) => {
+  const data = { a: 'x'.repeat(3000), b: { c: [1, 2, 3] } };
+  const { container } = mount(t, { data, mode: 'schema' });
+  assert.equal(container.querySelector('[data-schema-total] td:last-child').textContent, window.Traffic.fmtBytes(JSON.stringify(data).length, ''));
 });
