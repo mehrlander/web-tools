@@ -144,6 +144,7 @@ test('nothing to carry forward is never quiet', async () => {
   const h = configShell({ 'me/a': 't1' });
   await h.crawl();
   h.gh.files['state/configs.json'] = { generatedAt: '', repos: {} };
+  await h.shell.confirmCache('configs', { fresh: true });
   assert.deepEqual(await h.crawl(), ['me/a']);
 });
 
@@ -251,9 +252,10 @@ function stateShell() {
   h.shell.checkStamp = () => Date.now();
   const calls = [];
   h.shell.refreshConfigCache = async (force) => { calls.push(['configs', force]); return { committed: false }; };
-  h.shell.refreshActivityCache = async (force) => { calls.push(['activity', force]); return { doc: { repos: {} }, sha: 'a1' }; };
-  h.shell.refreshSessionsCache = async (force) => { calls.push(['sessions', force]); return { doc: { rows: [] }, sha: 's1' }; };
+  h.shell.refreshActivityCache = async (force) => { calls.push(['activity', force]); return { skipped: true }; };
+  h.shell.refreshSessionsCache = async (force) => { calls.push(['sessions', force]); return { skipped: true }; };
   h.shell.confirmCache = async () => {};
+  h.win.GH = fakeGH().GH;
   return { ...h, calls };
 }
 const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
@@ -299,12 +301,13 @@ test('goState announces each kick as it lands, and once when all settle', async 
   assert.equal(checked.at(-1).detail.settled, true, 'the settled pass comes last');
 });
 
-test('goState announces the activity and sessions documents it was handed', async () => {
-  const h = stateShell();
+test('goState has the page\'s copy of each cache confirmed, and announces no Refresh', async () => {
+  const h = stateShell(), confirmed = [];
+  h.shell.confirmCache = async (key) => { confirmed.push(key); };
   h.shell.goState();
   await drain();
-  assert.equal(h.events.filter(e => e.type === 'web-tools:activity-refreshed').length, 1);
-  assert.equal(h.events.filter(e => e.type === 'web-tools:sessions-refreshed').length, 1);
+  assert.deepEqual(confirmed.sort(), ['activity', 'configs', 'sessions']);
+  assert.deepEqual(h.events.filter(e => /-refreshed$/.test(e.type)), []);
 });
 
 // The view's own listeners, over a document of its own, counting its re-reads.
@@ -363,7 +366,7 @@ test('the arrival flag is separate from the buttons, and has to be', async () =>
   let during = null;
   h.shell.refreshSessionsCache = async () => {
     during = { checking: h.shell.crawlChecking.sessions, button: h.shell.sessionsRefreshing };
-    return { doc: { rows: [] }, sha: 's1' };
+    return { skipped: true };
   };
   h.shell.goState();
   await drain();

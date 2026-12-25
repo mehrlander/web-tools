@@ -758,8 +758,9 @@ class GH {
     try { return await read; }
     catch (e) { if (e?.status === 404) return none; throw e; }
   }
-  // A failed read's reason, in words.
+  // A failed read's reason, in words. One that has been given them keeps them.
   static why(e) {
+    if (e?.why) return e.why;
     const s = e?.status;
     if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
     if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
@@ -22383,8 +22384,9 @@ export default class GH {\n\
     try { return await read; }\n\
     catch (e) { if (e?.status === 404) return none; throw e; }\n\
   }\n\
-  // A failed read's reason, in words.\n\
+  // A failed read's reason, in words. One that has been given them keeps them.\n\
   static why(e) {\n\
+    if (e?.why) return e.why;\n\
     const s = e?.status;\n\
     if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';\n\
     if (e?.name === 'SyntaxError') return 'the answer could not be parsed';\n\

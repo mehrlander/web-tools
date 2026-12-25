@@ -378,11 +378,15 @@ test('the sidebar and the repo menu both say the read failed, and a good read ta
 // The app views the last good read stored are what a slug link opens before the
 // sidebar has read (seatAppView), so a failed read must not store none.
 test('a later read that fails keeps what the sidebar shows, under the error', async () => {
-  const { shell, win } = await sidebarAfter(() => ESTATE), shown = shell.estateRepos.map((r) => r.repo);
+  const { shell, win } = await buildSidebar(() => ESTATE), shown = shell.estateRepos.map((r) => r.repo);
+  await shell.sidebarRead;
   win.GH = fakeGH({ files: { 'me/registry:state/configs.json': 403 } }).GH;
-  await shell.loadEstateSidebar();
+  await shell.confirmCache('configs', { fresh: true }).catch(() => {});
   assert.deepEqual([shell.estateRepos.map((r) => r.repo), shell.appViews.length], [shown, 1]);
-  assert.match(shell.estateReposErr, /403/);
+  assert.match(shell.estateReposErr, /^Could not refresh the repositories, shown as of .*403/);
+  win.GH = fakeGH({ files: { 'me/registry:state/configs.json': ESTATE } }).GH;
+  await shell.confirmCache('configs', { fresh: true });
+  assert.equal(shell.estateReposErr, '', 'and the next read that works takes it away');
 });
 
 test('the count on Activity leaves out a hidden repository\'s calls, as Calls does', async () => {
@@ -398,9 +402,9 @@ test('the count on Activity leaves out a hidden repository\'s calls, as Calls do
 test('a failed read leaves the stored app views alone, and is noted', async () => {
   const stored = [], noted = [];
   const fails = async (read) => {
-    const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => noted.push([e.message, at.where]) } });
+    const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => { if (!/keeps no copy/.test(at.why)) noted.push(e.message); } } });
     win.TOKEN = 'tkn';
-    win.GH = fakeGH({ files: { 'state/configs.json': read } }).GH;
+    win.GH = fakeGH({ files: { 'state/configs.json': read, 'state/calls.json': {} } }).GH;
     shell.asJob = () => {};
     shell.saveAppViewHint = (v) => stored.push(v.length);
     shell.saveFullAppHint = (v) => stored.push(v.length);
@@ -409,8 +413,7 @@ test('a failed read leaves the stored app views alone, and is noted', async () =
   await fails(403);
   assert.deepEqual(stored, []);
   assert.equal(noted.length, 1);
-  assert.match(noted[0][0], /403/);
-  assert.equal(noted[0][1], 'app/index.html');
+  assert.match(noted[0], /403/);
   await fails(() => ESTATE);
   assert.deepEqual(stored, [1, 1]);
   await fails(404);

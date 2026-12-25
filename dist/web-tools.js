@@ -767,6 +767,7 @@ class GH {
   }
  
   static why(e) {
+    if (e?.why) return e.why;
     const s = e?.status;
     if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
     if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
@@ -11523,6 +11524,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     let branchRowsMemo = null;\n\
 \n\
+    const caches = {};\n\
+\n\
  \n\
     let findingsMemo = null;\n\
 \n\
@@ -11641,7 +11644,7 @@ document.addEventListener('alpine:init', function() {\n\
       catch (e) { window.__note?.(e, { where: WHERE, why: 'No panel opens on this view' }); }\n\
       return window.PanelTip || null;\n\
     };\n\
-\n\
+ \n\
 \n\
 \n\
     const CACHES = {\n\
@@ -11779,13 +11782,12 @@ document.addEventListener('alpine:init', function() {\n\
                 <span x-text=\"'Show ' + Math.min(LIST_PAGE, ${total} - ${shown}) + ' more · ' + ${shown} + ' of ' + ${total}\"></span></button>`;\n\
 \n\
  \n\
-\n\
-\n\
-    const readFailure = (field, what) => `\n\
-            <div x-show=\"authed && ${field}\" x-cloak role=\"alert\"\n\
+ \n\
+    const readFailure = (key, what) => `\n\
+            <div x-show=\"authed && ${key}ReadError\" x-cloak role=\"alert\"\n\
                  class=\"flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-4 mb-3\">\n\
               <i class=\"ph ph-warning-circle text-lg text-warning shrink-0 mt-0.5\"></i>\n\
-              <p class=\"text-base min-w-0 break-words\" x-text=\"'Could not read the ${what} cache: ' + ${field}\"></p>\n\
+              <p class=\"text-base min-w-0 break-words\" x-text=\"cacheFailure('${key}', '${what}')\"></p>\n\
             </div>`;\n\
 \n\
  \n\
@@ -12529,7 +12531,7 @@ ${panel ? '' : `\n\
                       @click=\"loadGemini(true)\" :disabled=\"!!gemini.loading\" aria-label=\"Read the summaries again\" data-title-tip=\"Read the summaries again\"\n\
                       class=\"btn btn-sm btn-ghost btn-square\"><i class=\"ph ph-arrow-clockwise text-lg\" :class=\"gemini.loading && 'animate-spin'\"></i></button>\n\
             </div>\n\
-            ${readFailure('sessionsReadError', 'sessions')}\n\
+            ${readFailure('sessions', 'sessions')}\n\
 \n\
 \n\
 \n\
@@ -12544,7 +12546,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && sessionTab === 'list' && !sessionsReadError && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
+            <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
                  class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
               <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
@@ -14350,7 +14352,7 @@ ${panel ? '' : `\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
 \n\
-            ${readFailure('activityReadError', 'branch')}\n\
+            ${readFailure('activity', 'branch')}\n\
             <div x-show=\"authed && !activityLoading && !activityReadError && !openBranches.length\"\n\
                  class=\"rounded-xl bg-base-200/40 p-4 text-base text-base-content/60 max-w-lg\">\n\
               <span x-text=\"'Nothing in ' + scopeMeta.label + '.'\"></span>\n\
@@ -14524,7 +14526,7 @@ ${panel ? '' : `\n\
                 <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
               </div>\n\
 \n\
-              ${readFailure('activityReadError', 'branch')}\n\
+              ${readFailure('activity', 'branch')}\n\
               <p x-show=\"!writeRows.length && !activityLoading && !activityReadError\" class=\"text-base text-base-content/60\">\n\
                 No commits cached yet. On Branches, “checked” opens the cache's State row, which has Refresh.\n\
               </p>\n\
@@ -15257,7 +15259,7 @@ ${panel ? '' : `\n\
         const self = this;\n\
         return {\n\
           rows: () => self.sessionLaunched ? self.allSessionRows.filter(r => self.passesLaunched(r)) : self.allSessionRows,\n\
-          state: () => self.sessionsLoading || !('sessions' in self.cacheSha_) ? 'reading' : self.sessionsReadError ? 'failed' : 'read',\n\
+          state: () => self.sessionsLoading ? 'reading' : self.sessionsReadError && !self.sessionRows_.length ? 'failed' : 'read',\n\
           key: () => [rowsRev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
                       (window.__app?.estateRepos || []).length, self.sessionLaunched].join(':'),\n\
           mark: (repo, o) => self.repoMarkHtml(repo, o),\n\
@@ -15675,13 +15677,6 @@ ${panel ? '' : `\n\
           this._loadedToken = window.TOKEN;\n\
           viewJob(undefined, 'repo configs', 'arrival', () => this.load());\n\
         });\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        document.addEventListener('web-tools:configs-refreshed', () => viewJob(undefined, 'repo configs', 'arrival', () => this.refreshCache('configs')));\n\
  \n\
 \n\
 \n\
@@ -15692,13 +15687,6 @@ ${panel ? '' : `\n\
           reposPane?.loadUnfiled(this.confMap_);\n\
           reposPane?.enrichMeta();\n\
         });\n\
-\n\
-\n\
-\n\
-        document.addEventListener('web-tools:activity-refreshed', (e) => this.refreshCache('activity', e?.detail?.cache, e?.detail?.sha));\n\
-        document.addEventListener('web-tools:sessions-refreshed',\n\
-          (e) => { this.railNow = Date.now(); this.refreshCache('sessions', e?.detail?.cache, e?.detail?.sha); });\n\
-        document.addEventListener('web-tools:cache-confirm', (e) => { if (e?.detail?.sha) this.refreshCache(e.detail.key, null, e.detail.sha); });\n\
 \n\
  \n\
  \n\
@@ -15930,6 +15918,13 @@ ${panel ? '' : `\n\
         this.readAdoption(cache);\n\
         this.applyMembership(this.confMap_ = Object.fromEntries(\n\
           Object.entries(cache.repos || {}).map(([name, e]) => [name, e?.config || null])));\n\
+        if (this.members(this.confMap_).length) this.showCards();\n\
+      },\n\
+ \n\
+ \n\
+      showCards(){\n\
+        this.loading = false;\n\
+        reposPane?.afterLoad(this.confMap_);\n\
       },\n\
       async liveScanConfigs(){\n\
         const GH = window.GH, at = (r) => new GH({ token: window.TOKEN, repo: r.full_name, ref: r.default_branch || 'main' });\n\
@@ -15966,23 +15961,18 @@ ${panel ? '' : `\n\
         this.loadFor();\n\
         return this.loadConfigs();\n\
       },\n\
-      async loadConfigs(opts){\n\
-        const failed = await this.readCache('configs', opts);\n\
-        const none = !Object.values(this.confMap_ || {}).some(c => c?.estate === true);\n\
+      async loadConfigs(){\n\
+        const failed = await this.readCache('configs');\n\
  \n\
 \n\
-        if (none && (!failed || failed.status === 404)){\n\
+        if (!this.members(this.confMap_).length && (!failed || failed.status === 404)){\n\
           this.configsReadError = '';\n\
           try {\n\
             this.applyMembership(this.confMap_ = await this.liveScanConfigs());\n\
             window.__app?.refreshConfigCache?.(true);\n\
           } catch (e) { this.configsReadError = window.GH.why(e); }\n\
         }\n\
-        this.loading = false;\n\
-\n\
-\n\
-\n\
-        await reposPane?.afterLoad(this.confMap_);\n\
+        if (this.loading) this.showCards();\n\
         if (this.configsReadError) return { error: this.configsReadError };\n\
       },\n\
 \n\
@@ -16043,13 +16033,13 @@ ${panel ? '' : `\n\
           meta: null, err: false, child: null,\n\
         };\n\
       },\n\
+      members(confMap){ return Object.keys(confMap || {}).filter(n => confMap[n]?.estate === true); },\n\
 \n\
 \n\
  \n\
       applyMembership(confMap){\n\
         const hidden = this.hiddenSet(confMap);\n\
-        const members = Object.keys(confMap).filter(n => confMap[n]?.estate === true);\n\
-        this.entries = members.filter(n => !hidden.has(n)).map(n => this.entryFor(n, confMap[n]));\n\
+        this.entries = this.members(confMap).filter(n => !hidden.has(n)).map(n => this.entryFor(n, confMap[n]));\n\
  \n\
 \n\
         for (const e of this.entries) this.markFor(e.repo);\n\
@@ -16072,19 +16062,22 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-      cacheSha_: { configs: '', activity: '', sessions: '' },\n\
-      landCache(key, doc, sha = ''){\n\
-        this._loaded[key] = true;\n\
-        this[key + 'ReadError'] = '';\n\
-        this.cacheSha_ = { ...this.cacheSha_, [key]: sha };\n\
-        this[CACHES[key].take](doc);\n\
-        this.cacheSettled(key);\n\
+      cacheAt: { configs: 0, activity: 0, sessions: 0 },\n\
+      drawCache(key){\n\
+        const { path, take, busy } = CACHES[key];\n\
+        caches[key]?.();\n\
+        caches[key] = window.StateFiles.watch(this.regGH(), path, (doc) => {\n\
+          if (busy) this[busy] = false;\n\
+          this[take](doc || {});\n\
+          this.cacheSettled(key);\n\
+        }, ({ at, why }) => {\n\
+          this[key + 'ReadError'] = why;\n\
+          this.cacheAt = { ...this.cacheAt, [key]: at };\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -16095,38 +16088,24 @@ ${panel ? '' : `\n\
         if (open) this.$nextTick(() => this[open]());\n\
       },\n\
  \n\
-\n\
-\n\
       async readCache(key, opts){\n\
         const { path, busy } = CACHES[key];\n\
         this._loaded[key] = true;\n\
         if (busy) this[busy] = true;\n\
         try {\n\
-          const r = await this.regGH().get(path, opts), read = { doc: JSON.parse(r.text), sha: r.sha || '' };\n\
- \n\
-\n\
-          const { doc, sha } = window.LastWrite?.reconcile?.(this.registry(), path, read) || read;\n\
-          this.landCache(key, doc, sha);\n\
+          if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+          this.drawCache(key);\n\
+          await window.StateFiles.read(this.regGH(), path, opts);\n\
         } catch (e) {\n\
-          this.cacheSha_ = { ...this.cacheSha_, [key]: '' };\n\
           this.cacheSettled(key);\n\
           return { error: this[key + 'ReadError'] = window.GH.why(e), status: e?.status };\n\
         } finally { if (busy) this[busy] = false; }\n\
       },\n\
 \n\
- \n\
- \n\
-      async refreshCache(key, doc, sha){\n\
-        if (!this.hasToken() || (!doc && !this._loaded[key]) || (sha && sha === this.cacheSha_[key] && this._loaded[key])) return;\n\
-        const was = this.cacheSha_[key];\n\
-        if (doc) this.landCache(key, doc, sha);\n\
-        else if (key === 'configs') await this.loadConfigs(window.GH.FRESH);\n\
-        else await this.readCache(key, window.GH.FRESH);\n\
 \n\
-        if (key === 'sessions' && (!sha || this.cacheSha_.sessions !== was)) {\n\
-          window.EstateSearch?.reset?.();\n\
-          this.refreshSessionDiscussion(true);\n\
-        }\n\
+      cacheFailure(key, what){\n\
+        const why = this[key + 'ReadError'], at = this.cacheAt[key];\n\
+        return !why ? '' : (at ? `Could not refresh the ${what} cache, shown as of ${this.agoOf(at)}: ` : `Could not read the ${what} cache: `) + why;\n\
       },\n\
 \n\
       takeActivity(cache){\n\
@@ -16148,9 +16127,14 @@ ${panel ? '' : `\n\
 \n\
  \n\
       takeSessions(cache){\n\
-        this.sessionRows_ = this.joinSessionTopics(cache.rows || []);\n\
+        const again = this.sessionRows_.length;\n\
+\n\
+        this.sessionRows_ = this.joinSessionTopics((cache.rows || []).map(r => ({ ...r })));\n\
         this.sessionAttention = cache.attention || [];\n\
+        this.railNow = Date.now();\n\
         viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
+ \n\
+        if (again) { window.EstateSearch?.reset?.(); this.refreshSessionDiscussion(true); }\n\
       },\n\
 \n\
 \n\
@@ -19699,8 +19683,8 @@ ${panel ? '' : `\n\
 \n\
  \n\
 \n\
-\n\
  \n\
+\n\
 \n\
  \n\
  \n\
@@ -23242,15 +23226,16 @@ ${panel ? '' : `\n\
  \n\
 \n\
 \n\
+\n\
         let hit = false;\n\
-        for (const pr of (e.openPRs || [])) if (pr.head === row.name) { Object.assign(pr, patch); hit = true; }\n\
-        for (const b of (e.scan?.branches || [])) if (b.name === row.name) { Object.assign(b, patch); hit = true; }\n\
+        const over = (list, key) => list?.map(x => x[key] === row.name ? (hit = true, { ...x, ...patch }) : x);\n\
+        const next = { ...e, openPRs: over(e.openPRs, 'head'), scan: e.scan && { ...e.scan, branches: over(e.scan.branches, 'name') } };\n\
 \n\
  \n\
  \n\
         if (hit) {\n\
           this.freshRows = { ...this.freshRows, [row.repo + '@' + row.name]: true };\n\
-          this._activityRev++;\n\
+          this.activity = { ...this.activity, [row.repo]: next };\n\
         }\n\
       },\n\
       freshRows: {},\n\
@@ -182520,6 +182505,90 @@ ${body.outerHTML}\n\
                       materialize,\n\
                       mapText, caretFrom, offsetAt, nodeAt, kindOf,\n\
                       adopt, emit, emitPatch };\n\
+})();\n\
+",
+  "lib/kits/state-files.js": "\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const RECENT = 60000;\n\
+  const files = new Map();\n\
+ \n\
+  window.addEventListener?.('web-tools:token-changed', () => files.clear());\n\
+\n\
+  function file(gh, path) {\n\
+    const id = [gh.repo, String(gh.headers?.Authorization || '').slice(-4), path].join(' ');\n\
+    return files.get(id) || files.set(id, { path, doc: undefined, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
+  }\n\
+ \n\
+  const show = async (f, draw) => {\n\
+    try { await draw(f.doc, { at: Math.max(f.at, f.feed?.at || 0), kept: f.kept }); }\n\
+    catch (e) { window.__note?.(e, { where: 'kits/state-files.js', why: 'A view did not draw ' + f.path }); }\n\
+  };\n\
+  const frozen = (doc) => { for (const part of [doc?.repos, doc?.rows, doc]) if (part) Object.freeze(part); return doc; };\n\
+\n\
+  function watch(gh, path, draw, say) {\n\
+    const f = file(gh, path);\n\
+    f.draws.add(draw);\n\
+    if (f.doc !== undefined) show(f, draw);\n\
+    if (say) { f.says.add(say); if (f.end) say(f.end); }\n\
+    return () => { f.draws.delete(draw); f.says.delete(say); };\n\
+  }\n\
+  const ended = (f, end) => { f.end = end; for (const say of [...f.says]) say(end); };\n\
+\n\
+  async function read(gh, path, { draw, fresh = false, cause } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const f = file(gh, path), stop = draw && watch(gh, path, draw);\n\
+    f.feed ||= window.KeptFiles.feed([path], (got, { at, kept }) => {\n\
+      if (!got.size) return;\n\
+      const text = got.get(path);\n\
+      Object.assign(f, { doc: text == null ? null : frozen(JSON.parse(text)), at, kept });\n\
+      for (const d of [...f.draws]) show(f, d);\n\
+    }, { job: 'Read ' + path.split('/').pop() });\n\
+    try {\n\
+      if (fresh || f.doc === undefined || f.kept || Date.now() - f.feed.at >= RECENT) {\n\
+        await f.feed.read(gh, { cause });\n\
+        f.kept = false;\n\
+        ended(f, { at: f.feed.at, why: '' });\n\
+      }\n\
+      return { doc: f.doc ?? null, at: f.feed.at };\n\
+    } catch (e) {\n\
+      ended(f, { at: f.doc === undefined ? 0 : f.feed.at, why: window.GH.why(e), status: e.status });\n\
+      throw Object.assign(e, { at: f.end.at });\n\
+    } finally { stop?.(); }\n\
+  }\n\
+\n\
+  window.StateFiles = { read, watch };\n\
 })();\n\
 ",
   "lib/kits/subject-channel.js": "\n\

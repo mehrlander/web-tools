@@ -100,5 +100,5 @@ test('a crawl that cannot begin says why', async () => {
   globalThis.localStorage ||= { getItem: () => null, setItem() {} };
   const got = await shell.refreshConfigCache(true);
   assert.equal(got.error, 'API rate limit exceeded');
-  assert.equal(notes.length, 1);
+  assert.equal(notes.at(-1), 'The config cache refresh stopped before it saved anything');
 });

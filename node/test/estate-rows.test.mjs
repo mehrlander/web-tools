@@ -9,7 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 
 // The config cache each load() reads (the registry's state/configs.json). Tests
 // swap it between loads via loadWith(); asCache wraps a flat name→config map in
@@ -49,7 +49,7 @@ window.__app = {
 };
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
+  'lib/alpine-bundle.js', ...STATE_FILES,
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
@@ -62,7 +62,7 @@ const repos = await until(() => Alpine.$data(window.document.querySelector('[x-d
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
 // [ [group, [repo, …]], … ] over the visible sections, nested cards dropped.
 const sections = () => plain_(repos.groupSections.map(s => [s.group, s.items.map(e => e.repo)]));
-const loadWith = async (map) => { CONFIGS = asCache(map); await data.load(); };
+const loadWith = async (map) => { CONFIGS = asCache(map); forgetFiles(window); await data.load(); };
 
 // Membership + fields as each repo's own config would carry them. me/skip opts
 // out (estate:false); me/tools-private rides inside me/tools by naming.
@@ -138,6 +138,7 @@ test('an ungrouped member forms the empty-name section', async () => {
 
 test('signed out: just the public default card, no registry membership', async () => {
   window.__app.hasToken = () => false;
+  forgetFiles(window);
   await data.load();
   assert.equal(data.authed, false);
   assert.deepEqual(plain_(data.entries.map(e => e.repo)), ['me/tools']);   // DEFAULT_REPO

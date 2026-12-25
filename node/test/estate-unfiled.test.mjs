@@ -21,7 +21,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 
 let CONFIGS = { repos: {} };
 const asCache = (map) => ({
@@ -83,7 +83,7 @@ window.__app = {
 const Alpine = await startAlpine(window, [
   'lib/kits/repo-config.js',
   'lib/vanilla-bundle.js',
-  'lib/alpine-bundle.js',
+  'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/surface.js',
   'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
@@ -119,6 +119,7 @@ const CONFIG_MAP = {
 const loadWith = async (map = CONFIG_MAP, account = ACCOUNT_FIXTURE) => {
   CONFIGS = asCache(map);
   ACCOUNT = account;
+  forgetFiles(window);
   await data.load();
   await repos.loadUnfiled(Object.fromEntries(Object.entries(map).map(([n, c]) => [n, c])));
 };
@@ -344,6 +345,7 @@ test('an account list that could not be read is no full estate', async () => {
 
 test('signed out there is no account to ask about', async () => {
   window.__app.hasToken = () => false;
+  forgetFiles(window);
   await data.load();
   assert.deepEqual(plain_(repos.unfiledRepos), []);
   assert.deepEqual(groups(), []);

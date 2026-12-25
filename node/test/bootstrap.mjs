@@ -88,12 +88,14 @@ const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  // gh-store.js's append and fold, over whatever reads and writes the test's client has.
+  // gh-store.js's append and fold, and gh-api.js's bytes and readRef, over
+  // whatever reads and writes the test's client has.
   const page = Object.create(w, { GH: { value: class {}, configurable: true } });
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
   const { append, fold } = page.GH.prototype;
   delete page.GH;
-  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) { gh.prototype.append ??= append; gh.prototype.fold ??= fold; } return gh; };
+  const bytesOf = async function (p, o) { const f = await this.get(p, o), bytes = new TextEncoder().encode(f.text); return { ...f, bytes, size: bytes.length }; };
+  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) for (const [k, fn] of Object.entries({ append, fold, bytes: bytesOf, readRef() { return this.ref || 'main'; } })) gh.prototype[k] ??= fn; return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
@@ -364,6 +366,12 @@ export function captureAlpineErrors(Alpine) {
 // repository's mark is window.RepoMark's, and every byte count a view shows is
 // window.Traffic.fmtBytes'.
 const STANDING = ['lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/repo-mark.js', 'lib/kits/traffic.js'];
+
+// The registry's three crawl caches as a page holds them (lib/kits/state-files.js),
+// for a test's list of files. forgetFiles drops the page's copies, so the next
+// read asks the test's GitHub again.
+export const STATE_FILES = ['lib/kits/last-write.js', 'lib/kits/kept-files.js', 'lib/kits/state-files.js'];
+export const forgetFiles = (window) => window.dispatchEvent(new window.Event('web-tools:token-changed'));
 
 // Import the real Alpine, register it on the window, run each component file
 // in the window realm (they hook 'alpine:init'), start Alpine, and let the
