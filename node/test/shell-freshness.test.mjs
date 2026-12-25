@@ -15,6 +15,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
 const MIN = 60 * 1000;
@@ -32,9 +33,10 @@ function stubbed({ view = 'sessions', mapTab, answers = {}, stamp = () => Date.n
   h.shell.syncUrl = () => {};
   h.shell.checkStamp = stamp;
   h.shell.refreshConfigCache = async () => { calls.push('configs'); return answers.configs ?? { committed: false }; };
-  h.shell.refreshActivityCache = async () => { calls.push('activity'); return answers.activity ?? { doc: { repos: {} }, sha: 'a1' }; };
-  h.shell.refreshSessionsCache = async () => { calls.push('sessions'); return answers.sessions ?? { doc: { rows: [] }, sha: 's1' }; };
+  h.shell.refreshActivityCache = async () => { calls.push('activity'); return answers.activity ?? { skipped: true }; };
+  h.shell.refreshSessionsCache = async () => { calls.push('sessions'); return answers.sessions ?? { skipped: true }; };
   h.shell.confirmCache = async (key) => { calls.push('confirm:' + key); };
+  h.win.GH = fakeGH().GH;
   return { ...h, calls };
 }
 const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
@@ -147,21 +149,7 @@ test('a signed-out shell checks nothing', async () => {
 
 // ── What each answer leads to ───────────────────────────────────────────────
 
-// A pass that committed nothing still hands its document over, and that changed
-// on purpose: its stamp says when the store was checked, and its sha says which
-// copy of main it matches. Going quiet on it left a tab showing an older copy
-// that the hourly Action, or a sibling tab, had already replaced.
-test('a crawl that hands back a document announces it with main\'s sha, committed or not', async () => {
-  const h = stubbed();
-  h.shell.ensureFresh(); await drain();
-  const s = named(h, 'web-tools:sessions-refreshed');
-  const a = named(h, 'web-tools:activity-refreshed');
-  assert.equal(s.length, 1); assert.equal(s[0].detail.sha, 's1');
-  assert.equal(a.length, 1); assert.equal(a[0].detail.sha, 'a1');
-  assert.ok(!h.calls.some(c => c.startsWith('confirm')), 'a document in hand needs no confirm');
-});
-
-test('a crawl that declines confirms by sha, and a gate that looked counts as checked', async () => {
+test('a crawl that declines has the page\'s copy confirmed, and a gate that looked counts as checked', async () => {
   const h = stubbed({ answers: { sessions: { skipped: true, reason: 'no session record has changed since the last crawl' } } });
   h.shell.ensureFresh(); await drain();
   assert.ok(h.calls.includes('confirm:sessions'));
@@ -221,32 +209,26 @@ test('a Refresh press records its outcome for the pill too', async () => {
   assert.equal(h.shell.cacheCheck.sessions.failed, '');
 });
 
-// The confirm itself: one FRESH listing of the directory, whose answer names
-// main's blob sha for the file. FRESH because a cached listing would confirm
-// the copy it was cached beside.
-test('confirmCache lists state/ fresh and announces main\'s sha for the file', async () => {
-  const h = makeShell();
-  const seen = [];
-  h.win.GH = class {
-    static FRESH = { cache: 'no-store' };
-    async req(path, opts) {
-      seen.push({ path, opts });
-      return [{ path: 'state/activity.json', sha: 'a9' }, { path: 'state/sessions.json', sha: 's9' }];
-    }
-  };
+// The confirm itself: one listing of state/, and the file where it moved, drawn by
+// whatever shows it. The copy on screen and its age stand where that fails.
+test('confirmCache asks for one listing, and draws the file again only where it moved', async () => {
+  const h = makeShell(), drew = [];
+  const gh = fakeGH({ files: { 'state/sessions.json': { rows: [{ id: 'a' }] } } });
+  Object.assign(h.win, { GH: gh.GH, TOKEN: 't' });
+  h.win.StateFiles.watch(h.shell.registry(), 'state/sessions.json', (doc) => drew.push(doc.rows[0].id));
   await h.shell.confirmCache('sessions');
-  assert.equal(seen[0].path, 'contents/state?ref=main');
-  assert.equal(seen[0].opts.cache, 'no-store');
-  const e = named(h, 'web-tools:cache-confirm');
-  assert.deepEqual(e[0].detail, { key: 'sessions', path: 'state/sessions.json', sha: 's9' });
+  gh.requests.length = 0;
+  await h.shell.confirmCache('sessions', { fresh: true });
+  assert.deepEqual([gh.requests.map((r) => [r.path, r.cache]), drew], [[['git/trees/main:state', 'no-store']], ['a']]);
+  gh.files['state/sessions.json'] = { rows: [{ id: 'b' }] };
+  await h.shell.confirmCache('sessions', { fresh: true });
+  assert.deepEqual(drew, ['a', 'b']);
 });
 
 // ── The reader's own re-read (Ctrl+R) ───────────────────────────────────────
 test('a declared re-read moves the age beside it, or says why it did not', async () => {
-  const h = stubbed(), declared = {}, notes = [];
+  const h = stubbed(), declared = {};
   h.win.ViewDeclarations = { declare: (id, entry) => { declared[id] = entry; } };
-  h.win.GH = {};
-  h.win.__note = (e, { why }) => notes.push(why);
   h.shell.wireViewRefresh();
   for (const id of Object.keys(declared)) if (declared[id].refresh) assert.ok(h.shell.VIEWS.some((r) => r.key === id), id + ' is a view the registry can ask for');
   const [reread] = declared.sessions.refresh;
@@ -256,5 +238,4 @@ test('a declared re-read moves the age beside it, or says why it did not', async
   h.shell.confirmCache = async () => { throw Object.assign(new Error('x'), { status: 403 }); };
   await reread.run();
   assert.match(h.shell.cacheCheck.sessions.failed, /403/);
-  assert.equal(notes.length, 2);
 });

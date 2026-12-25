@@ -195,23 +195,25 @@ async function main() {
     }
   }
   const written = [];
-  async function saveFold(p, doc, message, base) {
+  async function saveFold(p, make, message) {
     if (!CACHE_OUTPUT.test(p)) throw new Error('Unexpected sessions cache output path: ' + p);
-    if (dryRun) { written.push(p); return null; }
+    const base = await readFold(p), doc = make(base?.doc || null);
+    if (doc == null) return { sha: base?.sha || '', saved: false };
+    if (dryRun) { written.push(p); return { sha: base?.sha || '', saved: false }; }
     if (outDir) {
       const target = path.join(outDir, p);
       mkdirSync(path.dirname(target), { recursive: true });
       // A shard arrives as the compact text it is committed as.
       writeFileSync(target, typeof doc === 'string' ? doc : JSON.stringify(doc, null, 2) + '\n');
       written.push(p);
-      return { content: { sha: '' } };
+      return { sha: '', saved: true };
     }
     // A run's writes say so, since its token commits as the owner and its
     // subjects are the app's own (lib/kits/write-kinds.js, the subject contract).
     const via = process.env.GITHUB_ACTIONS === 'true' ? ' via Actions' : '';
     const res = await writer.save(p, doc, message + via, { sha: base?.sha });
     written.push(p);
-    return res;
+    return { sha: res?.content?.sha || '', saved: true };
   }
 
   const failedOutputs = new Set();

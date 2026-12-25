@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, mount, readerSees, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, startAlpine, tick, repoRoot, until, STATE_FILES } from './bootstrap.mjs';
 import { marked } from 'marked';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
@@ -14,7 +14,7 @@ const { window, problems } = makeWindow();
 const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
 const unexpected = () => problems.filter(p => !strayWarning(p));
 // program.js carries window.Programs, which reads a program declaration.
-const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', 'lib/kits/work-declarations.js',
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', ...STATE_FILES, 'lib/kits/work-declarations.js',
   'lib/alpineComponents/program.js', ...MAP_FILES]);
 window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });

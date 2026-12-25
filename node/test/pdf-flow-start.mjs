@@ -78,12 +78,14 @@ const html = `<!doctype html><html><head><style>
   #host{position:relative;width:800px;height:600px}
   .viewer-pdf-flow{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}
   .viewer-pdf-slot{position:relative;overflow:hidden;background:#fff}
-</style></head><body><div id="host"></div><script src="/kit.js"></script></body></html>`;
+</style></head><body><div id="host"></div><script src="/vanilla.js"></script><script src="/kit.js"></script></body></html>`;
 
 const server = http.createServer((req, res) => {
   const rel = req.url.split('?')[0];
   if (vendored[rel]) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(readFileSync(vendored[rel])); }
   if (rel === '/doc.pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end(fixture); }
+  // The kit loads pdf.js through this file's loadAsset.
+  if (rel === '/vanilla.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(readFileSync(path.join(root, 'lib/vanilla-bundle.js'))); }
   if (rel === '/kit.js') {
     const src = readFileSync(path.join(root, 'lib/kits/pdf.js'), 'utf8')
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@[\d.]+\/build\/pdf\.min\.js/, `${origin}/vendor/pdf.min.js`)

@@ -768,6 +768,7 @@ class GH {
   }
  
   static why(e) {
+    if (e?.why) return e.why;
     const s = e?.status;
     if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
     if (e?.name === 'SyntaxError') return 'the answer could not be parsed';

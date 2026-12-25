@@ -89,16 +89,33 @@ const READS = ['path', 'token', 'job', 'failure', 'found', 'why', 'readEach', 'l
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  // gh-store.js's append, over whatever reads and writes the test's client has.
+  // gh-store.js's append and fold, over whatever reads and writes the test's client has.
   const page = Object.create(w, { GH: { value: class {}, configurable: true } });
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
-  const { append } = page.GH.prototype;
+  // Its ages are gh-fetch.js's; the short one is made from whatever long one the test has.
+  AGES(page); new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
+  const { append, fold } = page.GH.prototype, { ago } = page.GH;
   delete page.GH;
-  // gh-fetch.js's ages; the short one is made from whatever long one the test has.
-  const fetched = Object.create(w, { GH: { value: class {} } });
-  AGES(fetched);
-  const { ago } = fetched.GH, agoShort = (d, now) => w.GH.ago(d, now).replace(' ago', '').replace('just now', 'now');
-  const give = (gh) => { if (gh) { gh.ago ??= ago; gh.agoShort ??= agoShort; for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
+  const agoShort = (d, now) => w.GH.ago(d, now).replace(' ago', '').replace('just now', 'now');
+  // A client that answers paths alone also gives a file's bytes, and the listing
+  // and the blobs of state/, whose files a page reads by sha once it has them
+  // (kits/state-files.js). The sha is the text, so it moves with it.
+  const encode = (t) => new TextEncoder().encode(t), shaOf = (t) => 'text ' + t, STATE = ['configs', 'activity', 'sessions'].map((k) => k + '.json');
+  const extra = { append, fold, readRef() { return this.ref || 'main'; },
+    async bytes(p, o) { const f = await this.get(p, o), bytes = encode(f.text); return { ...f, bytes, sha: shaOf(f.text), size: bytes.length }; } };
+  const byPath = (proto, req = async () => ({})) => {
+    proto._blobBytes = async (sha) => encode(sha.slice(5));
+    proto.req = async function (p, o) {
+      if (!/^git\/trees\/[^:]+:state$/.test(p)) return req.call(this, p, o);
+      const got = await Promise.all(STATE.map((f) => this.get('state/' + f, o).catch((e) => { if (e?.status === 404 || e?.code === 'ENOENT') return null; throw e; })));
+      return { tree: STATE.map((path, i) => ({ path, type: 'blob', sha: got[i] && shaOf(got[i].text) })).filter((e) => e.sha) };
+    };
+  };
+  const give = (gh) => {
+    if (gh) { gh.ago ??= ago; gh.agoShort ??= agoShort; for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; }
+    if (gh?.prototype) for (const [k, fn] of Object.entries(extra)) gh.prototype[k] ??= fn;
+    if (gh?.prototype?.get && !gh.prototype._blobBytes) byPath(gh.prototype, gh.prototype.req);
+    return gh;
+  };
   let gh = give(w.GH ?? {});   // every page has one before its first kit
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
@@ -392,6 +409,12 @@ export function captureAlpineErrors(Alpine) {
 // repository's mark is window.RepoMark's, and every byte count a view shows is
 // window.Traffic.fmtBytes'.
 const STANDING = ['lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/repo-mark.js', 'lib/kits/traffic.js'];
+
+// The registry's three crawl caches as a page holds them (lib/kits/state-files.js),
+// for a test's list of files. forgetFiles drops the page's copies, so the next
+// read asks the test's GitHub again.
+export const STATE_FILES = ['lib/kits/last-write.js', 'lib/kits/kept-files.js', 'lib/kits/state-files.js'];
+export const forgetFiles = (window) => window.dispatchEvent(new window.Event('web-tools:token-changed'));
 
 // Import the real Alpine, register it on the window, run each component file
 // in the window realm (they hook 'alpine:init'), start Alpine, and let the

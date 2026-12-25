@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
@@ -17,14 +17,17 @@ const CALL = { id: 'c0ffee02-mats', session: 'c0ffee02', kind: 'decision', quest
   materials: [{ kind: 'pr', ref: 'me/widget#12', label: 'The change' },
               { kind: 'branch', ref: 'me/widget@claude/try-it' },
               { kind: 'url', ref: 'https://example.com/notes', label: 'Notes elsewhere' },
-              { kind: 'file', ref: 'me/private@abc1234:inquiries/widget.md', label: 'The record' }] };
+              { kind: 'file', ref: 'me/private@abc1234:inquiries/widget.md', label: 'The record' },
+              { kind: 'file', ref: 'me/widget@main:run.log' }] };
 const gh = fakeGH({
-  files: { [STORE + ':user-calls/c0ffee02-mats.json']: CALL, 'me/private@abc1234:inquiries/widget.md': '---\nid: widget\ntitle: Widget\n---\n\n# Widget\n' },
+  files: { [STORE + ':user-calls/c0ffee02-mats.json']: CALL, 'me/private@abc1234:inquiries/widget.md': '---\nid: widget\ntitle: Widget\n---\n\n# Widget\n',
+    'me/widget:run.log': 500 },
   answers: { '/user': { login: 'owner' } },
 });
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
+fakeLayout(window);
 window.GH = gh.GH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
@@ -33,7 +36,7 @@ window.DOMPurify = { sanitize: (h) => h };
 window.__form = { src: STORE + ':user-calls/c0ffee02-mats.json' };
 
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/kits/call-answer.js', 'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/call-answer.js', 'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 await until(() => data().c && data().mats.length, 'the materials');
@@ -103,4 +106,40 @@ test('on its own page the call offers its note as one icon, which asks the FAB f
   window.addEventListener('web-tools:open-drawer', (e) => { asked = e.detail; }, { once: true });
   buttons[0].click();
   assert.equal(asked?.note, true);
+});
+
+// The deck below the card, as its head row says: the name of what is showing and its place.
+const pane = () => root().querySelector('[data-swipe-section]');
+const showing = (label, place) => until(() => readerSees(pane()).includes('\n' + label + '\n') && pane().querySelector('.tabular-nums').textContent === place, label);
+
+test('the materials are gone through by the arrows and the contents list, and a log that does not read says so', async () => {
+  data().go(0);
+  await showing('The change · #12', '1/5');
+  const [back, on] = ['ph-caret-left', 'ph-caret-right'].map((c) => pane().querySelector('.' + c).closest('button'));
+  assert.equal(back.disabled, true);
+  on.click();
+  await showing('widget @ try-it', '2/5');
+  back.click();
+  await showing('The change · #12', '1/5');
+  const contents = pane().querySelector('[data-mat-list-btn]');
+  contents.click();
+  const list = await until(() => { const p = pane().querySelector('.shadow-xl'); return p.style.display !== 'none' && p; }, 'the contents');
+  const rows = [...list.querySelectorAll('button')];
+  assert.deepEqual(rows.map((r) => r.textContent.replace(/\s+/g, ' ').trim()), ['1 The change · #12', '2 widget @ try-it', '3 Notes elsewhere', '4 The record', '5 run.log']);
+  rows[4].click();
+  await showing('run.log', '5/5');
+  await until(() => list.style.display === 'none', 'the contents to shut');
+  assert.equal(on.disabled, true);
+  await until(() => /run\.log could not be read/.test(readerSees(slideOf('file').parentElement)), 'why the log is not there');
+});
+
+test('full screen opens on the material showing, and the pane follows where the reader goes in it', async () => {
+  data().goKey('me/private@abc1234:inquiries/widget.md');
+  await showing('The record', '4/5');
+  pane().querySelector('[aria-label="' + data().deckDoor.title + '"]').click();
+  const deck = await until(() => window.swipeDeck.top(), 'the deck');
+  await until(() => /# Widget/.test(deck.el.textContent), 'the record in the deck');
+  deck.deck.go(0);
+  await showing('The change · #12', '1/5');
+  deck.close();
 });

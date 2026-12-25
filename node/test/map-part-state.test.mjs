@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, until, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, until, repoRoot, captureAlpineErrors, fakeLayout, runLib } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 // The address as the shell leaves it: a Context section is ?view=context.
@@ -213,4 +213,59 @@ test('Scheduled fills when a token lands after it opened', async () => {
   await until(() => !m.part('harness').schedLoading, 'its answer');
   assert.doesNotMatch(m.part('harness').schedErr, /only a token reads/);
   m.close(); [window.TOKEN, token] = held;
+});
+
+test('Comments draws the rows a reader has reached, and its counts, keys, picks and lookup still work on every file', async () => {
+  // The list's end, in view or out of it as the test says.
+  let near = null, watching = 0;
+  window.IntersectionObserver = class {
+    constructor(tell, o) { this.tell = tell; this.o = o; }
+    observe(end) { watching++; near = () => this.tell([{ isIntersecting: true, target: end }]); assert.equal(end.parentElement, this.o.root, 'the end sits in the list that scrolls'); }
+    disconnect() {}
+  };
+  fakeLayout(window, { width: 800 });
+  runLib(window, ...['swipe-deck', 'drag-splitter', 'linked-swiper', 'comment-view'].map(k => `lib/kits/${k}.js`));
+  const c = await mount("{ host: 'docs' }", { docsTab: 'comments' }), p = c.part('comments');
+  await until(() => p.cmtData, 'the payload');
+  // 200 files, a.js first, since each holds a comment more than the next.
+  const name = i => `lib/f${String(i).padStart(3, '0')}.js`;
+  p.cmtData = Object.assign(p.cmtIndex({ files: Array.from({ length: 200 }, (_, i) => [name(i), Array.from({ length: 200 - i }, (_, k) => ['comment', i % 2 && !k ? 'an odd word' : 'words', [], []])]) }, 'o/r', 'main'), { _key: 'two hundred' });
+  const list = c.el.querySelector('[data-comments-list]'), rows = () => [...list.querySelectorAll('[data-row]')];
+  const chosen = () => rows().filter(r => r.getAttribute('aria-selected') === 'true').map(r => r.dataset.row);
+  const drawn = n => until(() => rows().length === n, `${n} rows`);
+  const key = k => document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  await drawn(40);
+  await until(() => c.data.stripAt(c.el.querySelector('[data-comments-root]')) && chosen().length, 'the strip');
+  assert.deepEqual({ ...p.cmtTally }, { rows: 200, blocks: 20100 }, 'the counts are of every file');
+  const head = () => c.el.querySelector('[data-comments-root] [data-ls="head"]').textContent;
+  assert.match(head(), /1\/200/);
+
+  const before = watching;
+  near(); await drawn(80);
+  await until(() => watching > before, 'the end to be watched again');
+
+  rows()[78].click(); await tick(2);
+  key('ArrowDown'); await drawn(119);
+  key('ArrowDown'); await tick(2);
+  assert.deepEqual(chosen(), ['file:' + name(80)]);
+  assert.equal(document.activeElement.dataset.row, 'file:' + name(80), 'the keys go on past the rows first drawn');
+
+  // The cards full screen reach any file, and the list follows.
+  c.data.stripAt(c.el.querySelector('[data-comments-root]')).pick('file:' + name(170), 'deck');
+  await until(() => chosen()[0] === 'file:' + name(170), 'the row the cards went to');
+  assert.match(head(), /171\/200/);
+
+  p.cmtQ = 'odd'; await until(() => p.cmtTally.rows === 100, 'the lookup');
+  await until(() => rows().length === 40, 'a new list to start over');
+  assert.deepEqual(chosen(), ['file:' + name(1)], 'on its first file, where the one picked is not in it');
+  for (const n of [80, 120]) { near(); await drawn(Math.min(n, 100)); }
+  near(); await tick(2);
+  assert.equal(rows().length, 100, 'and end with the last');
+  c.close();
+  delete window.IntersectionObserver;
+
+  // Without the browser's word on what is in view, every row is drawn.
+  const all = await mount("{ host: 'docs' }", { docsTab: 'comments', mapCtx: { about: '' } });
+  await until(() => all.part('comments').cmtDrawn === Infinity, 'the whole list');
+  all.close();
 });

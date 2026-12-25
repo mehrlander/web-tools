@@ -6,7 +6,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeGH } from './fake-gh.mjs';
-import { until } from './bootstrap.mjs';
+import { runLib, until } from './bootstrap.mjs';
 import { page, makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, LANDING } from './shell-draw.mjs';
 
@@ -324,13 +324,15 @@ async function sidebarAfter(read) {
   mock.timers.enable({ apis: ['Date'], now: 0 });   // so two shells hold the same clock
   try { return await buildSidebar(read); } finally { mock.timers.reset(); }
 }
+// The jobs that follow (privacy, the rail) are not under test.
+const noSidebarJobs = (name, how, fn) => /^Sidebar: /.test(name) ? undefined : fn();
 async function buildSidebar(read) {
   const made = makeShell({ browserStore: { repo: '', ref: '', defaultRef: 'main' }, win: { matchMedia: () => ({ matches: false }) } });
   const { shell, win, toasts, events, winEvents } = made;
   win.TOKEN = 'tkn';
   win.GH = fakeGH({ files: { 'me/registry:state/configs.json': read } }).GH;
   shell.REGISTRY_REPO = 'me/registry';
-  win.__job = () => {};   // the follow-on jobs (privacy, the rail) are not under test
+  win.__job = noSidebarJobs;
   await shell.loadEstateSidebar();
   const state = {};
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(shell)))
@@ -378,11 +380,15 @@ test('the sidebar and the repo menu both say the read failed, and a good read ta
 // The app views the last good read stored are what a slug link opens before the
 // sidebar has read (seatAppView), so a failed read must not store none.
 test('a later read that fails keeps what the sidebar shows, under the error', async () => {
-  const { shell, win } = await sidebarAfter(() => ESTATE), shown = shell.estateRepos.map((r) => r.repo);
+  const { shell, win } = await buildSidebar(() => ESTATE), shown = shell.estateRepos.map((r) => r.repo);
+  await shell.sidebarRead;
   win.GH = fakeGH({ files: { 'me/registry:state/configs.json': 403 } }).GH;
-  await shell.loadEstateSidebar();
+  await shell.confirmCache('configs', { fresh: true }).catch(() => {});
   assert.deepEqual([shell.estateRepos.map((r) => r.repo), shell.appViews.length], [shown, 1]);
-  assert.match(shell.estateReposErr, /403/);
+  assert.match(shell.estateReposErr, /^Could not refresh the repositories, shown as of .*403/);
+  win.GH = fakeGH({ files: { 'me/registry:state/configs.json': ESTATE } }).GH;
+  await shell.confirmCache('configs', { fresh: true });
+  assert.equal(shell.estateReposErr, '', 'and the next read that works takes it away');
 });
 
 test('the count on Activity leaves out a hidden repository\'s calls, as Calls does', async () => {
@@ -398,10 +404,10 @@ test('the count on Activity leaves out a hidden repository\'s calls, as Calls do
 test('a failed read leaves the stored app views alone, and is noted', async () => {
   const stored = [], noted = [];
   const fails = async (read) => {
-    const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => noted.push([e.message, at.where]) } });
+    const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => { if (!/keeps no copy/.test(at.why)) noted.push(e.message); } } });
     win.TOKEN = 'tkn';
-    win.GH = fakeGH({ files: { 'state/configs.json': read } }).GH;
-    win.__job = () => {};
+    win.GH = fakeGH({ files: { 'state/configs.json': read, 'state/calls.json': {} } }).GH;
+    win.__job = noSidebarJobs;
     shell.saveAppViewHint = (v) => stored.push(v.length);
     shell.saveFullAppHint = (v) => stored.push(v.length);
     await shell.loadEstateSidebar();
@@ -409,8 +415,7 @@ test('a failed read leaves the stored app views alone, and is noted', async () =
   await fails(403);
   assert.deepEqual(stored, []);
   assert.equal(noted.length, 1);
-  assert.match(noted[0][0], /403/);
-  assert.equal(noted[0][1], 'app/index.html');
+  assert.match(noted[0], /403/);
   await fails(() => ESTATE);
   assert.deepEqual(stored, [1, 1]);
   await fails(404);
@@ -426,4 +431,124 @@ test('one malformed config does not pass for an estate with no repos', async () 
   const failed = await sidebarAfter(() => JSON.stringify(bad));
   assert.notDeepEqual(failed.said, none.said, 'the shell says exactly what it says when there are no repos');
   assert.deepEqual(failed.shell.estateRepos.map((r) => r.repo).sort(), ['me/one', 'me/registry', 'me/two'], 'and every repo keeps its row');
+});
+
+// ── What a reader does with a repository from the shell ──────────────────────
+// The shell with a repository open, its files on a fake GitHub, and the headless repo
+// component that opens another one standing in by its pickByName().
+function atHome({ config = null, files = {}, answers = {}, token = 'tkn' } = {}) {
+  const store = { repo: 'me/home', ref: 'main', defaultRef: 'main', config }, went = [];
+  const gh = fakeGH({ files, answers });
+  const made = makeShell({ browserStore: store, win: { matchMedia: () => ({ matches: false }), __note: () => {} } }), { shell, win, doc } = made;
+  Object.assign(win, { TOKEN: token, GH: gh.GH, RepoAddress: win.RepoAddress });
+  runLib(win, 'lib/kits/github-links.js', 'lib/kits/activity-crawl.js', 'lib/kits/repo-checks.js', 'lib/kits/format-id.js');
+  store.gh = new gh.GH({ repo: 'me/home', ref: 'main' });
+  shell._setup = true; shell.hasToken = () => !!token; shell.syncUrl = () => went.push(shell.view);
+  let refuse = null;
+  const el = { __repo: { pickByName: async (repo) => { if (refuse) throw refuse; Object.assign(store, { repo, config: null }); }, openDialog: (repo, o) => went.push(['dialog', repo, o.tab]) } };
+  doc.getElementById = (id) => (id === 'repo' ? el : null);
+  return { ...made, gh, store, went, refuse: (e) => { refuse = e; } };
+}
+
+test('a repository that does not open says why, and what to do about it with and without a token', async () => {
+  const status = (n) => Object.assign(new Error('GitHub Error ' + n), { status: n });
+  for (const [token, error, says] of [
+    ['', status(404), /^me\/shut is private or does not exist\..*Add one on the Repos dashboard/],
+    ['tkn', status(404), /^me\/shut was not found \(404\)/],
+    ['', status(403), /rate-limited this browser/],
+    ['tkn', status(403), /^GitHub returned 403 for me\/shut/],
+    ['tkn', new Error('Failed to fetch'), /^Could not open me\/shut: Failed to fetch$/],
+  ]) {
+    const { shell, store, toasts, refuse } = atHome({ token });
+    refuse(error);
+    await shell.ensureBrowser('me/shut');
+    assert.equal(toasts.length, 1);
+    assert.match(toasts[0].msg, says);
+    assert.equal(store.repo, 'me/home', 'the one that was open stays');
+  }
+});
+
+test('each row of the repo menu does what it says, and one inside a repository that does not open goes nowhere', async () => {
+  const { shell, store, win, went, toasts, refuse } = atHome();
+  shell.estateConfigs = { 'me/b': { estate: true, outbox: 'out' } };
+  const opened = [], copied = [], folders = [];
+  win.open = (url) => opened.push(url);
+  win.copy = { text: async (t) => { copied.push(t); return copied.length > 1; } };
+  shell.openFolder = (p) => folders.push([store.repo, p]);
+  shell.menuKind = 'actions'; shell.menuRepo = 'me/b';
+  assert.deepEqual(shell.repoMenuItems.map((r) => r.label).filter((l) => /Config|outbox|Copy|Hide/.test(l)),
+    ['Config', 'Open outbox', 'Copy browse link', 'Hide from the estate']);
+
+  await shell.runRepoMenu('copy');
+  await shell.runRepoMenu('copy');
+  assert.match(copied[0], /\?repo=me%2Fb$/);
+  assert.deepEqual(toasts.splice(0).map((t) => t.msg), ['Could not copy the link', 'Browse link copied']);
+
+  // Another repository's settings are a dialog, and the open one is left alone.
+  await shell.runRepoMenu('config');
+  assert.deepEqual([went.splice(0), store.repo], [[['dialog', 'me/b', 'settings']], 'me/home']);
+
+  refuse(new Error('Failed to fetch'));
+  await shell.runRepoMenu('outbox');
+  await shell.runRepoMenu('open');
+  assert.deepEqual([folders, went.splice(0), toasts.splice(0).length], [[], [], 2]);
+  refuse(null);
+  await shell.runRepoMenu('outbox');
+  assert.deepEqual(folders, [['me/b', 'out']]);
+  await shell.runRepoMenu('open');
+  assert.equal(shell.view, 'landing');
+  await shell.runRepoMenu('config');
+  assert.equal(shell.view, 'config', 'the open repository has a view for its settings');
+
+  shell.menuKind = 'github';
+  const row = shell.repoMenuItems.find((r) => /Pull requests/.test(r.label));
+  await shell.runRepoMenu(row.key);
+  assert.deepEqual(opened, ['https://github.com/me/b/pulls']);
+});
+
+test('the sidebar lists the checks that do not pass and the pinned files, and a tap opens each', async () => {
+  const checks = [{ kind: 'absent', path: '**/BRANCH-GUIDE.md', label: 'stray guide' }, { kind: 'dir-count', path: 'dump', staleOver: 9, label: 'dump' },
+    { kind: 'content-date', path: 'gone.md', pattern: '(x)', staleAfterDays: 1, label: 'sweep' }];
+  const made = atHome({ config: { checks, pins: ['docs/plan.md', 'data/'] }, files: { 'me/home:docs/BRANCH-GUIDE.md': 'x', 'me/home:dump/a.md': 'x' } });
+  const { shell } = made, opened = [];
+  shell._configKey = 'k';
+  await shell.runChecks('k');
+  shell.view = 'files';
+  shell.openFile = (p) => opened.push('file ' + p);
+  shell.openFolder = async (p) => opened.push('folder ' + p);
+  const side = await drawPart(SIDEBAR, made);
+  const row = (words) => side.seen('button').find((b) => b.textContent.includes(words));
+  assert.match(side.text(), /Needs attention/);
+  assert.ok(row('stray guide') && row('sweep'), 'one that fails, and one that could not be checked');
+  assert.notEqual(row('stray guide').querySelector('i').className, row('sweep').querySelector('i').className, 'told apart');
+  assert.equal(row('dump'), undefined, 'one that passes is not listed');
+  await side.press(row('docs/plan.md'));
+  await side.press(row('data/'));
+  await side.press(row('sweep'));
+  assert.deepEqual(opened, ['file docs/plan.md', 'folder data', 'file gone.md']);
+  // Checks that finish after another repository was opened are not shown on it.
+  shell.checkResults = [];
+  const late = shell.runChecks('k');
+  shell._configKey = 'other';
+  await late;
+  assert.deepEqual(shell.checkResults, []);
+  side.done();
+});
+
+test('the address of a file opens the app view it is, else the page that reads its format, else the file', async () => {
+  const { shell, store } = atHome({ files: {
+    'mehrlander/web-tools:docs/formats.csv': 'id,id_key,route,opens\napproval/1,profile,,pages/approve.html#src\n',
+    'me/b:x/ask.json': { profile: 'approval/1' }, 'me/b:x/other.json': { a: 1 }, 'me/b:x/cut.json': '{"profile":' } });
+  shell.appViewsReady = Promise.resolve();
+  shell.appViews = [{ key: 'me/b:app.html', repo: 'me/b', path: 'app.html' }];
+  const opened = [];
+  shell.goAppView = (v) => opened.push(['view', v.key, v.query]);
+  shell.openLinkRoute = async (r) => { opened.push(['page', JSON.stringify(r)]); return true; };
+  shell.openFile = (p) => opened.push(['file', store.repo, p]);
+  const go = async (path, query) => { opened.length = 0; const ok = await shell.openAddress({ repo: 'me/b', path, query }); return [ok, ...opened]; };
+  assert.deepEqual(await go('app.html', 'tab=1'), [true, ['view', 'me/b:app.html', 'tab=1']]);
+  const [ok, read] = await go('x/ask.json');
+  assert.equal(ok, true);
+  assert.match(read[1], /approve\.html/);
+  for (const path of ['x/other.json', 'x/cut.json', 'notes.md']) assert.deepEqual(await go(path), [true, ['file', 'me/b', path]]);
 });

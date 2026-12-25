@@ -125,9 +125,10 @@ test('a cache that moves under a live sidebar is re-read, not left stale', async
   await shell.loadEstateSidebar();
   assert.equal(shell.appViews.length, 3, 'the load opened on the stale cache');
 
-  // What the boot crawl does: the manifests are fixed and committed elsewhere.
+  // What the boot crawl does: the manifests are fixed and committed, and drawn.
+  await shell.sidebarRead;
   state.cache = RESOLVED;
-  await shell.loadEstateSidebar();
+  await shell.confirmCache('configs', { fresh: true });
   assert.deepEqual(shell.appViews.map(v => v.label), ['Links'],
     'a second read reflects the corrected cache');
 });
@@ -153,16 +154,14 @@ async function boot({ hidden = false, committed }) {
   return { ...h, calls };
 }
 
-test('boot re-reads the sidebar when the crawl commits, and only then', async () => {
-  assert.deepEqual((await boot({ committed: true })).calls, ['sidebar', 'crawl', 'sidebar'],
-    'a committed crawl re-reads the sidebar after it, so the nav shows what it fixed');
-  assert.deepEqual((await boot({ committed: false })).calls, ['sidebar', 'crawl'], 'nothing moved, nothing to read');
+test('boot draws the sidebar, then checks the configs, once the tab is shown', async () => {
+  assert.deepEqual((await boot({ committed: true })).calls, ['sidebar', 'crawl']);
   const { calls, doc, fire } = await boot({ committed: true, hidden: true });
   assert.deepEqual(calls, ['sidebar'], 'a hidden tab holds the crawl');
   doc.hidden = false;
   fire('document', 'visibilitychange');
   await tick();
-  assert.deepEqual(calls, ['sidebar', 'crawl', 'sidebar'], 'and runs it when it is first shown');
+  assert.deepEqual(calls, ['sidebar', 'crawl'], 'and runs it when it is first shown');
 });
 
 test('refreshConfigCache reports whether it committed, which is what the re-read reads', async (t) => {
