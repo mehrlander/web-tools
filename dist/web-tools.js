@@ -49307,16 +49307,15 @@ function registerMapReach() {\n\
                       <template x-for=\"c in reachTipBody.checks\" :key=\"c.label\">\n\
                         <span class=\"badge badge-sm gap-1\" :class=\"c.on ? 'badge-outline' : 'badge-ghost text-base-content/40'\">\n\
                           <i class=\"ph text-xs\" :class=\"c.on ? 'ph-check' : 'ph-x'\"></i><span x-text=\"c.label\"></span></span>\n\
-                          </div>\n\
-                      <code x-show=\"reachTipBody.install\" class=\"self-start font-mono text-xs bg-base-200 rounded px-2 py-1\" x-text=\"reachTipBody.install\"></code>\n\
-                      <div x-show=\"reachTipBody.facts.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
-                        <template x-for=\"f in reachTipBody.facts\" :key=\"f.icon\">\n\
-                          <span class=\"inline-flex items-center gap-1.5\"><i class=\"ph text-base\" :class=\"f.icon\"></i><span x-text=\"f.text\"></span></span>\n\
-                        </template>\n\
-                      </div>\n\
+                      </template>\n\
                     </div>\n\
-                  </template>\n\
-\n\
+                    <code x-show=\"reachTipBody.install\" class=\"self-start font-mono text-xs bg-base-200 rounded px-2 py-1\" x-text=\"reachTipBody.install\"></code>\n\
+                    <div x-show=\"reachTipBody.facts.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
+                      <template x-for=\"f in reachTipBody.facts\" :key=\"f.icon\">\n\
+                        <span class=\"inline-flex items-center gap-1.5\"><i class=\"ph text-base\" :class=\"f.icon\"></i><span x-text=\"f.text\"></span></span>\n\
+                      </template>\n\
+                    </div>\n\
+                  </div>\n\
                 </div>\n\
               </template>\n\
             </div>\n\

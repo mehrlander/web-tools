@@ -159,6 +159,7 @@ test('a repository pressed in Routes opens its panel, and a second press shuts i
   const panel = m.el.querySelector('[role="dialog"][x-ref="reachTipPanel"]');
   hub.click();
   await until(() => /The hub itself/.test(readerSees(panel)), 'its note in the panel');
+  assert.match(readerSees(panel), /source[\s\S]*\/plugin install[\s\S]*\d+ shipped/, 'its verdict, its install line and its counts');
   assert.equal(hub.getAttribute('aria-expanded'), 'true');
   hub.click();
   await until(() => m.part.reachTip === null, 'the panel shut');
