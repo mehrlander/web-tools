@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { RealGH, repoRoot } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/traffic.js'), 'utf8');
 const window = {};
@@ -183,9 +183,8 @@ test('a write is counted apart from a read, at both levels', () => {
   assert.equal(g.contents.writes, 2);
   assert.equal(g.commits.writes, 0);
 
-  // Case is not the caller's problem, and an absent method reads as a write:
-  // the ledger reports what it saw, and unknown is nearer to "look at this"
-  // than to "routine read".
+  // Case is not the caller's problem, and an absent method is fetch's own
+  // default, a GET.
   assert.equal(T.isWrite({ method: 'put' }), true);
   assert.equal(T.isWrite({ method: 'get' }), false);
   assert.equal(T.isWrite({ method: 'HEAD' }), false);
@@ -275,28 +274,29 @@ test('storageRows counts UTF-16 bytes for keys and values, biggest first', () =>
 // gh-boot is network-bound as a whole, so this runs it against a window stub
 // with every load stubbed out, then drives the wrappers it installed.
 
-async function bootWithStub({ fetchImpl, getImpl, extra } = {}) {
+async function bootWithStub({ fetchImpl, getImpl, loadImpl, document, extra, GH } = {}) {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-  const events = [];
+  const events = [], chain = [];
   class FakeGH {
-    async load() {}
+    async load(p) { return loadImpl?.(p); }
     async get(p) { return getImpl ? getImpl(p) : { text: 'x', sha: 'deadbeef', size: 1 }; }
     async read() {}
   }
   const win = {
-    gh: new FakeGH(),
+    gh: GH ? new GH({ repo: 'o/r' }) : new FakeGH(),
     fetch: fetchImpl || (async () => ({ status: 200, headers: { get: () => null } })),
     location: { hash: '' },
     addEventListener() {},
     dispatchEvent(e) { events.push(e.type); },
     ...extra,
   };
-  win.gh.load = async () => {};
+  win.gh.load = async (p) => { chain.push([p, !!win.__trafficWrapped]); };
+  if (GH) globalThis.window = win;   // the real client reads the page's globals
   // gh-boot is run by the loader as new Function('gh', src)(scopedGh), so the
   // scoped loader arrives as a bare identifier, not through window.
   const fn = new Function('gh', 'window', 'CustomEvent', 'performance', 'setTimeout', 'clearTimeout', 'document', 'console', boot);
-  await fn(win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, undefined, console);
-  return { win, events, proto: Object.getPrototypeOf(win.gh) };
+  await fn(win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, document, console);
+  return { win, events, chain, proto: Object.getPrototypeOf(win.gh) };
 }
 
 test('the fetch wrapper records a call without touching the body', async () => {
@@ -387,30 +387,17 @@ test('the ledger is capped but its totals are not', async () => {
   assert.ok(win.__trafficTotals.trimmed > 0, 'and the tab can say rows were dropped');
 });
 
-test('the via marker attributes the right fetch, even with gets interleaved', async () => {
+test('the via marker attributes the right fetch, even with gets interleaved', async (t) => {
   // The claim the whole mechanism rests on: between entering get() and the
   // fetch() call there is no await, so a synchronous marker cannot be captured
   // by a concurrent get. Reasoning like that stops holding the moment someone
-  // adds an await, so it is executed here rather than trusted.
-  //
-  // The stub reproduces gh-api's shape exactly: get calls req synchronously,
-  // req runs synchronously as far as fetch(url), and only then awaits.
-  const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
+  // adds an await, so gh-api.js's own get is run here rather than trusted. It
+  // reads the page's globals, and the subclass keeps the wrapper off RealGH.
   const resolvers = [];
-  const win = {
-    fetch: () => new Promise(res => resolvers.push(() => res({ status: 200, headers: { get: () => null } }))),
-    location: { hash: '' },
-    addEventListener() {}, dispatchEvent() {},
-  };
-  class StubGH {
-    async req(p) { return win.fetch('https://api.github.com/repos/o/r/' + p).then(() => ({ content: '', sha: 'x', size: 0 })); }
-    async get(p) { const d = await this.req('contents/' + p); return { text: '', sha: d.sha, size: 0 }; }
-    async load() {} async read() {}
-  }
-  win.gh = new StubGH();
-  win.gh.load = async () => {};
-  const fn = new Function('gh', 'window', 'CustomEvent', 'performance', 'setTimeout', 'clearTimeout', 'document', 'console', boot);
-  await fn(win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, undefined, console);
+  t.after(() => { delete globalThis.window; });
+  t.mock.method(globalThis, 'fetch', (...a) => globalThis.window.fetch(...a));
+  class GH extends RealGH { get(...a) { return super.get(...a); } load() {} read() {} }
+  const { win } = await bootWithStub({ GH, fetchImpl: () => new Promise(res => resolvers.push(() => res(Response.json({ content: 'eA==', sha: 'x', size: 1 })))) });
 
   // Three gets fired without awaiting between them: maximal interleaving.
   // Counted from what the boot itself left in flight (its BOOT prefetch).
@@ -444,14 +431,12 @@ test('the get wrapper tells an inlined module from a fetched one', async () => {
   assert.equal(win.__ghFiles['lib/fetched.js'].bytes, 6);
 });
 
-test('gh-boot loads traffic.js in the chain, so the readout is never waiting on it', () => {
-  const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-  assert.match(boot, /\{ path: 'kits\/traffic\.js' \}/, 'the BOOT manifest carries the traffic kit');
+test('gh-boot loads traffic.js in the chain, so the readout is never waiting on it', async () => {
+  const { chain } = await bootWithStub();
+  assert.ok(chain.some(([p]) => p === 'kits/traffic.js'), 'the BOOT manifest carries the traffic kit');
   // The wrappers must be installed before the chain pulls anything, or the
   // ledger opens with its own dependencies already missing from it.
-  const wrap = boot.indexOf('__trafficWrapped');
-  const chain = boot.indexOf('for (const step of BOOT)');
-  assert.ok(wrap !== -1 && chain !== -1 && wrap < chain, 'collection is installed before the chain runs');
+  assert.deepEqual(chain.filter(([, wrapped]) => !wrapped), [], 'collection is installed before the chain runs');
 });
 
 // ── Jobs: the why behind the calls ────────────────────────────────────────
@@ -490,6 +475,17 @@ test('two jobs in flight at once each claim their own calls, and a bare call goe
   assert.equal(one.cause, 'timer');
   assert.equal(one.state, 'done');
   assert.deepEqual(one.result, { committed: true }, 'only the primitives stay: the document is not held');
+});
+
+test('a call made beside the only job running is not credited to it, since the stack would have said so', async () => {
+  const { win } = await bootWithStub();
+  let finish;
+  const job = win.__job('Check branches', { cause: 'timer' }, () => new Promise(r => { finish = r; }));
+  await win.fetch('https://api.github.com/repos/o/r/bare');
+  finish();
+  await job;
+  assert.deepEqual([win.__traffic[0].job, win.__traffic[0].jobBy], [null, null]);
+  assert.equal(win.__jobs[0].calls, 0);
 });
 
 test('a job that throws, or reports an error, ends failed and still rejects or resolves as it did', async () => {
@@ -595,10 +591,39 @@ test('a row counts the bytes that went out hidden, for the dark part of its bar'
 });
 
 test('a job counts the bytes its hidden calls brought', async () => {
-  const { win } = await bootWithStub({ fetchImpl: async () => ({ status: 200, headers: { get: h => (h === 'content-length' ? '64' : null) } }) });
-  await win.__job('Poll', { cause: 'timer' }, async () => { await win.fetch('https://api.github.com/x'); });
-  assert.equal(win.__jobs[0].wire, 64);
-  assert.equal(win.__jobs[0].hiddenWire, 0, 'the stub page has no document, so nothing went out hidden');
+  const hidden = { hidden: true, addEventListener() {}, documentElement: { hasAttribute: () => true } };
+  for (const [document, bytes] of [[hidden, 64], [undefined, 0]]) {
+    const { win } = await bootWithStub({ document, fetchImpl: async () => ({ status: 200, headers: { get: h => (h === 'content-length' ? '64' : null) } }) });
+    await win.__job('Poll', { cause: 'timer' }, async () => { await win.fetch('https://api.github.com/x'); });
+    assert.equal(win.__jobs[0].wire, 64);
+    assert.equal(win.__jobs[0].hiddenWire, bytes, document ? 'the tab was hidden' : 'no document, so nothing went out hidden');
+  }
+});
+
+test('a call that goes out while the tab is hidden is marked, and its job counts it', async () => {
+  const document = { hidden: true, addEventListener() {}, documentElement: { hasAttribute: () => true } };
+  const { win } = await bootWithStub({ document, fetchImpl: async () => ({ status: 200, headers: { get: h => (h === 'content-length' ? '64' : null) } }) });
+  await win.__job('Poll', { cause: 'timer' }, async () => {
+    await win.fetch('https://api.github.com/x');
+    document.hidden = false;
+    await win.fetch('https://api.github.com/y');
+  });
+  assert.deepEqual(win.__traffic.map(e => e.hidden), [true, false]);
+  assert.deepEqual([win.__jobs[0].hidden, win.__jobs[0].hiddenCalls, win.__jobs[0].hiddenWire, win.__jobs[0].wire], [true, 1, 64, 128]);
+});
+
+// The drawer's Scripts list redraws on 'loadedscripts' (kits/fab-inspect.js).
+test('each load is announced as it starts and as it ends, and the loader\'s own two files are not fetched again', async () => {
+  const fetched = [], seen = [];
+  const { win, proto } = await bootWithStub({ loadImpl: (p) => { fetched.push(p); }, extra: {
+    dispatchEvent(e) { if (e.type === 'loadedscripts') seen.push(this.__loadedScripts.map(s => `${s.path} ${s.status}`).pop()); } } });
+  seen.length = 0;
+  await proto.load.call(win.gh, 'kits/a.js');
+  assert.deepEqual(seen, ['kits/a.js pending', 'kits/a.js ok']);
+  await proto.load.call(win.gh, 'gh-boot.js');
+  await proto.load.call(win.gh, 'gh-api.js');
+  assert.deepEqual(fetched, ['kits/a.js'], 'running gh-boot.js twice would wrap everything twice');
+  assert.equal(win.__loadedScripts.length, 3, 'one row each');
 });
 
 test('a 404 is counted as not found, apart from calls that failed', () => {

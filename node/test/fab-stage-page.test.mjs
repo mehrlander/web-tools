@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 // Objects made in the jsdom window, compared as plain data.
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
@@ -18,7 +19,9 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 const Alpine = await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/drag-splitter.js', 'lib/alpineComponents/drop-zone.js', 'lib/alpineComponents/stage.js',
 ]);
+const { StageIntake, StageLink } = window;
 if (!Alpine.store('browser')) Alpine.store('browser', { stage: [], gh: null });
 
 const keyOf = (it) => it.local ? 'local:' + it.id : it.repo + (it.ref ? '@' + it.ref : '') + ':' + it.path;
@@ -49,7 +52,8 @@ test('off the app the Stage page points at the app\'s Stage view', async () => {
 });
 
 test('in the app the Stage page lists the staged set, opens an item, removes and clears', async () => {
-  const clips = [], reads = [];
+  const clips = [], reads = [], toasts = [];
+  window.GH ||= fakeGH().GH;
   let staged = 0;
   window.StageIntake = { keyOf };
   window.StageLink = { fmtItem: keyOf, mintWithLocals: async (items, base) => base + '#stage=' + items.length };
@@ -93,7 +97,23 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     assert.deepEqual(plain(above[0]), { key: 'stage:mehrlander/web-tools:docs/fab.md', repo: 'mehrlander/web-tools', branch: '', path: 'docs/fab.md' });
     assert.equal(d.stageOpen, '', 'no preview of a file shown above');
     assert.deepEqual(reads, [], 'nothing read for it here');
-    await d._stageRead(d.floorStaged.find(r => r.key === 'mehrlander/web-tools:docs/fab.md'));
+    // A file that did not read has no text to copy: the reason is said, not
+    // copied as the file's own words, and the file is asked for again.
+    const staged1 = d.floorStaged.find(r => r.key === 'mehrlander/web-tools:docs/fab.md'), stageGh = d._stageGh, clipped = clips.length;
+    const refusing = fakeGH({ files: { 'docs/fab.md': 403 } });
+    d._stageGh = (repo) => new refusing.GH({ repo });
+    Alpine.store('toast', (icon, said) => toasts.push(said));
+    await d.stageCopy(staged1);
+    assert.equal(clips.length, clipped, 'nothing was copied');
+    assert.match(toasts.pop(), /^Could not read .*docs\/fab\.md: GitHub Error 403/);
+    await d.stageCopyAll();
+    assert.match(clips.pop(), /=== mehrlander\/web-tools:docs\/fab\.md ===\n\/\/ Could not read .*: GitHub Error 403[^\n]*$/, 'under its own header, as the Stage view writes it');
+    assert.deepEqual(toasts.splice(0), ['Copied 2 files as text', 'Could not be read: fab.md']);
+    d.stageToggle(staged1);
+    await until(() => /Could not read .*403/.test(preview().textContent), 'the reason in the preview');
+    d.stageToggle(staged1);
+    d._stageGh = stageGh;
+    await d._stageRead(staged1);
     assert.deepEqual(reads, [['mehrlander/web-tools', '', 'docs/fab.md']]);
     assert.match(rows[2].querySelector('[data-fab-staged-gh]').getAttribute('href'), /^https:\/\/github\.com\/mehrlander\/web-tools\/blob\/[^/]+\/docs\/fab\.md$/);
     assert.equal(rows[0].querySelector('[data-fab-staged-gh]').style.display, 'none', 'a local item has no GitHub home');
@@ -172,4 +192,30 @@ test('a note sits under the item it is about, as on the bench', async () => {
     Alpine.store('browser').stage = [];
     host.remove();
   }
+});
+
+test('the panel and the Stage view copy one set as the same block', async () => {
+  const clips = [];
+  Object.assign(window, { StageIntake, StageLink });
+  window.__app = { estateRepos: [], estateConfigs: {} };
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { clips.push(t); } } });
+  const { host, d } = await mount();
+  if (!Alpine.store('toast')) Alpine.store('toast', () => {});
+  const bench = doc.createElement('div');
+  bench.innerHTML = '<div x-data="stager()"></div>';
+  try {
+    Alpine.store('browser').stage = [NOTE, PIC, REF, { repo: 'a/b', ref: 'main', path: 'gone.md' }];
+    doc.body.appendChild(bench);
+    Alpine.initTree(bench);
+    const b = Alpine.$data(bench.firstElementChild);
+    const get = async (path) => { if (path === 'gone.md') throw new Error('404'); return { text: 'def f():\n    return 1' }; };
+    b.srcGh = d._stageGh = () => ({ get });
+    b._cache = {};
+    await b.ensureBundle();
+    await b.copyBundle();
+    await d.stageCopyAll();
+    assert.equal(clips.length, 2);
+    assert.equal(clips[0], clips[1]);
+    assert.match(clips[0], /\n    return 1/, 'with the file\'s own indentation');
+  } finally { bench.remove(); host.remove(); Alpine.store('browser').stage = []; delete window.__app; }
 });

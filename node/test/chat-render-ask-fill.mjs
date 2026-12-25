@@ -149,7 +149,7 @@ try {
     const r = resolveCdn(url, repoRoot, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await page.goto(`${origin}/`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__ready || window.__boot, null, { timeout: 30000 });

@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { RealGH, repoRoot } from './bootstrap.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const w0 = {};
@@ -163,11 +163,19 @@ test('__ghRateWait is the time to the reset while the counter reads 0, from this
   assert.equal(win.__ghRateWait(), 0);
 });
 
-test('gh-api names loaded files with a sourceURL, and an explicit caller lasts only for the fetch call', () => {
-  const src = read('lib/gh-api.js');
-  assert.match(src, /new Function\('gh', text \+ '\\n\/\/# sourceURL=' \+ sourceName\(/);
-  assert.equal((src.match(/sourceURL=/g) || []).length, 2, 'load() and read()');
-  assert.match(src, /window\.__ghCaller = caller;\s*try \{ return fetch\(url, \{ headers: this\.headers, \.\.\.init \}\); \} finally \{ window\.__ghCaller = was; \}/);
+test('gh-api names loaded files with a sourceURL, and an explicit caller lasts only for the fetch call', async (t) => {
+  const gh = new RealGH({ repo: 'o/r' });
+  gh.get = async () => ({ text: "throw new Error('inside')" });
+  for (const how of ['load', 'read']) {
+    await assert.rejects(gh[how]('lib/kits/a.js?v=3'), (e) => /\(lib\/kits\/a\.js:\d+:\d+\)/.test(e.stack), how);
+  }
+  const win = globalThis.window = { __ghCaller: 'outer' }, seen = [];
+  t.after(() => { delete globalThis.window; });
+  t.mock.method(globalThis, 'fetch', async (url, init) => { seen.push([win.__ghCaller, 'caller' in init]); return new Response('{}', { headers: { 'content-type': 'application/json' } }); });
+  const asked = gh.req('commits', { caller: 'kits/waiting.js' });
+  assert.deepEqual(seen, [['kits/waiting.js', false]]);
+  assert.equal(win.__ghCaller, 'outer', 'put back before the answer comes');
+  await asked;
 });
 
 // ── The log reports each tripwire once ───────────────────────────────────

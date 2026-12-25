@@ -4,51 +4,20 @@
 // glyph whose label names another member's action, a retired glyph whose label
 // names the action that retired it, the leaving-the-app glyph on a link that
 // stays in the app, and a member glyph on a status mark (an icon outside any
-// control that names itself by role="img", an aria-label or a title-tip). The findings below were present when the family was
-// declared; they are listed, not fixed, so a page changes in its own pull
-// request. A new finding fails, and so does a listed one that is gone: delete
-// its line when the control is fixed.
+// control that names itself by role="img", an aria-label or a title-tip).
+// KNOWN lists the findings let stand; it has been empty since 2026-12-24. A new
+// finding fails, and so does a listed one that is gone.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, parseCsvLine } from '../build/registries-load.mjs';
 import { scan, findings, loadFamily } from '../build/action-icons.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
-const KNOWN = [
-  ["app/index.html", "ph-arrow-square-out", "other-action", "Open in the viewer"],
-  ["lib/alpineComponents/fab.js", "ph-x", "other-action", "'Go to ' + (defaultBranch || 'main')"],
-  ["lib/alpineComponents/fab.js", "ph-link-simple", "retired", "Copy a link that points at this component"],
-  ["lib/alpineComponents/fab.js", "ph-arrow-clockwise", "retired", "Hard refresh"],
-  ["lib/alpineComponents/here-view.js", "ph-arrows-out-simple", "retired", "Swipe through these, full screen"],
-  ["lib/alpineComponents/idea-board.js", "ph-arrows-out", "other-action", "Expand"],
-  ["lib/alpineComponents/map.js", "ph-clipboard-text", "other-action", "Copy as Markdown"],
-  ["lib/alpineComponents/map.js", "ph-link-simple", "retired", "Copy GitHub link"],
-  ["lib/alpineComponents/map.js", "ph-clipboard-text", "other-action", "Copy contents"],
-  ["lib/alpineComponents/map.js", "ph-arrow-square-out", "other-action", "Open in the files view"],
-  ["lib/alpineComponents/powershell-file.js", "ph-arrows-out-simple", "retired", "Open full screen"],
-  ["lib/alpineComponents/powershell-file.js", "ph-clipboard-text", "other-action", "Copy draft text"],
-  ["lib/alpineComponents/powershell-outpost-view.js", "ph-cards-three", "other-action", "Open full screen"],
-  ["lib/alpineComponents/program.js", "ph-arrow-clockwise", "retired", "Read again"],
-  ["lib/alpineComponents/state-view.js", "ph-arrow-clockwise", "retired", "Reload"],
-  ["lib/alpineComponents/transform-workbench.js", "ph-download", "retired", "Download the result"],
-  ["lib/alpineComponents/transform-workbench.js", "ph-download", "retired", "Download the bundle"],
-  ["lib/alpineComponents/user-call-form.js", "ph-pencil-simple", "status-mark", "Changed before run ' + o.after + '"],
-  ["lib/alpineComponents/viewer.js", "ph-clipboard-text", "other-action", "Copy all"],
-  ["lib/alpineComponents/viewer.js", "ph-clipboard-text", "other-action", "Copy notes (${on.length})"],
-  ["pages/dictate.html", "ph-clipboard-text", "other-action", "Copy"],
-  ["pages/dictate.html", "ph-clipboard-text", "other-action", "Copy"],
-  ["pages/shortcut-edit.html", "ph-clipboard-text", "other-action", "1 · Copy the cards"],
-  ["pages/sidecar.html", "ph-arrow-clockwise", "retired", "Read again"],
-  ["pages/standing.html", "ph-arrow-clockwise", "retired", "Read again"],
-  ["pages/stories/bookmarklets-story.html", "ph-link-simple", "retired", "MD Link"],
-  ["pages/swarm.html", "ph-arrow-clockwise", "retired", "Reload"],
-  ["pages/turn.html", "ph-arrow-clockwise", "retired", "Reload"],
-];
+const KNOWN = [];
 
 const family = loadFamily(repoRoot);
 const key = f => JSON.stringify([f.file, f.glyph, f.kind, f.label]);
@@ -86,18 +55,17 @@ test('each finding fires on a synthetic use', () => {
   assert.deepEqual(kinds(use('ph-arrow-square-out', 'a', 'Open on GitHub')), []);
   assert.deepEqual(kinds(use('ph-arrow-square-out', 'a', 'Results', '#results')), ['in-app-link']);
   assert.deepEqual(kinds(use('ph-arrows-out-simple', 'button', 'Swipe through these')), ['retired']);
-  assert.deepEqual(kinds(use('ph-caret-down', 'button', "open ? 'Collapse' : 'Expand'")), [], 'a label that switches with state is not read');
+  assert.deepEqual(kinds(use('ph-x', 'button', "open ? 'Collapse' : 'Expand'")), [], 'a label that switches with state is not read');
   assert.deepEqual(kinds(use('ph-x', 'mark', 'Dismissed')), ['status-mark']);
   assert.deepEqual(kinds(use('ph-caret-down', 'mark', "shut ? 'Expand' : 'Collapse'")), [], 'a disclosure caret whose label switches is not a mark finding');
 });
 
 // The scan decides what a mark is from markup, so its shapes are tested on a
 // throwaway checkout: a labelled icon outside a control is a mark, on its own
-// tag or on a wrapper whose only child it is; anything tappable is not.
-test('the scan tells a status mark from a tappable icon', () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'action-icons-'));
-  mkdirSync(path.join(root, 'pages'));
-  writeFileSync(path.join(root, 'pages', 'x.html'), [
+// tag or on a wrapper whose only child it is; anything tappable is not. A
+// button, a link and an action object each give the glyph with their label.
+test('the scan reads a control with its label, and tells a status mark from a tappable icon', () => {
+  const { dir } = scratchRepo({ files: { 'pages/x.html': [
     '<i class="ph ph-x" role="img" aria-label="Rejected"></i>',
     '<span data-title-tip="Removed"><i class="ph ph-trash"></i></span>',
     '<i class="ph ph-copy"></i>',
@@ -105,9 +73,11 @@ test('the scan tells a status mark from a tappable icon', () => {
     '<label for="drawer" aria-label="Close sidebar"><i class="ph ph-x"></i></label>',
     '<span class="chip cursor-pointer" data-title-tip="Download"><i class="ph ph-download-simple"></i></span>',
     '<span data-title-tip="Copied">Done <i class="ph ph-copy"></i></span>',
-  ].join('\n'));
-  execFileSync('git', ['-C', root, 'init', '-q']);
-  execFileSync('git', ['-C', root, 'add', '.']);
-  const marks = scan(root, family, ['pages']).filter(u => u.via === 'mark').map(u => [u.line, u.glyph, u.label]);
-  assert.deepEqual(marks, [[1, 'ph-x', 'Rejected'], [2, 'ph-trash', 'Removed']]);
+    '<button aria-label="Copy link"><i class="ph ph-copy"></i></button>',
+    '<a href="#results"><i class="ph ph-arrow-square-out"></i> Results</a>',
+    "const act = { icon: 'ph-trash', label: 'Remove' };",
+  ].join('\n') } });
+  assert.deepEqual(scan(dir, family, ['pages']).map(u => [u.line, u.via, u.glyph, u.label, u.href]), [
+    [1, 'mark', 'ph-x', 'Rejected', ''], [2, 'mark', 'ph-trash', 'Removed', ''],
+    [8, 'button', 'ph-copy', 'Copy link', ''], [9, 'a', 'ph-arrow-square-out', 'Results', '#results'], [10, 'object', 'ph-trash', 'Remove', '']]);
 });

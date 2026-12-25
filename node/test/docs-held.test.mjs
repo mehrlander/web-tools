@@ -34,7 +34,7 @@ window.UserCallForm = { releaseCall: async (c) => {
   return { answer: '1 confirmed' };
 } };
 window.cfgAnswer = (id) => answered.push(id);
-window.GH = class { static FRESH = {}; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
+window.GH = class { static FRESH = {}; static ago = () => '2h ago'; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
 // Two matters: one covers c1 whole and c2's one edit, the other c4; the
 // rest name none.
@@ -98,7 +98,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
     const forms = data.groups.find((g) => g.matter === 'forms-wording-aaaaaa');
     const text = data.matterReference(forms).split('\n');
     assert.equal(text[0], 'Forms wording');
-    assert.equal(text[1], 'https://mehrlander.github.io/web-tools/pages/matter.html#id=forms-wording-aaaaaa');
+    assert.equal(text[1], 'https://mehrlander.github.io/web-tools/app/?view=inquiries&floor=matters&floor.matter=forms-wording-aaaaaa');
     assert.deepEqual(text.slice(2).sort(), [
       '- mehrlander/web-tools:docs/forms/README.md · c1 · page#c1',
       '- mehrlander/web-tools:docs/forms/kinds.md (new document) · c2 · page#c2',
@@ -170,7 +170,7 @@ test('a tap anywhere on a row selects it; its controls keep their own tap, and a
 test('an address naming a matter marks its group and keeps the list grouped by matter', async () => {
   data.setGroup('repo');
   await tick();
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-matter', { detail: { matter: 'skill-x-bbbbbb' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:props-matter', { detail: { matter: 'skill-x-bbbbbb' } }));
   await tick();
   assert.equal(data.group, 'matter,repo', 'matter put first');
   assert.equal(data.focusMatter, 'skill-x-bbbbbb');
@@ -191,12 +191,14 @@ test('by repo then folder, the folder heads leaving the repo to the head above',
   await tick();
 });
 
-test('by folder alone, until the reader picks branch', () => {
+test('by folder alone, until the reader picks branch', async () => {
+  data.setGroup('folder');
+  await tick();
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
   assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['matter', 'held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'the add menu offers the rest');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['matter', 'held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'a level\'s menu swaps it for another facet');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['matter', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'the add menu offers the rest');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['matter', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'a level\'s menu swaps it for another facet');
   assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
@@ -217,8 +219,8 @@ test('a call off its folder branch, or on two branches, carries no flag or branc
   const row = (id) => data.rows.find((r) => r.id === id);
   assert.equal(row('c2').off, true, 'off its folder branch, kept for the folder head');
   assert.equal(row('c4').off, true);
-  for (const r of data.rows) assert.ok(!r.flags.some((f) => f.key === 'offbranch' || f.key === 'double'), r.id + ' has no offbranch or double flag');
-  assert.equal(el.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no such flag drawn');
+  for (const r of data.rows) assert.deepEqual(Array.from(r.flags), [], r.id + ' has no flag');
+  assert.equal(el.querySelector('[data-docs-flag]'), null, 'none drawn');
   for (const a of el.querySelectorAll('[data-part="title"]')) assert.equal(a.textContent.trim(), a.querySelector('[data-docs-name]').textContent.trim(), 'the name alone, no branch beside it');
   assert.equal(el.querySelector('[data-docs-controls] .ph-flag'), null, 'flags show on rows, with no Flagged filter');
 });
@@ -297,9 +299,8 @@ test('two levels: branch then folder, inner heads indented, a third facet replac
 
 test('the filter rows are drawn from the facet declaration, narrow the list, and their labels group', async () => {
   const rows = data.filterRows;
-  assert.deepEqual(Array.from(rows, (f) => f.key), ['held', 'repo', 'author'], 'Author always shows; Program has one value, so none');
-  assert.equal(data.picks.held, 'held', 'Held is on while anything is held');
-  assert.deepEqual(Array.from(rows[1].options, (o) => o.label + ' ' + o.n), ['web-tools 7', 'other 1']);
+  assert.deepEqual(Array.from(rows, (f) => f.key), ['repo', 'author'], 'Author always shows; Program has one value, so none');
+  assert.deepEqual(Array.from(rows[0].options, (o) => o.label + ' ' + o.n), ['web-tools 7', 'other 1']);
   data.setPick('repo', 'acme/other');
   await tick();
   assert.deepEqual(Array.from(data.shown, (r) => r.id), ['c5']);
@@ -327,32 +328,32 @@ test('the filter rows are drawn from the facet declaration, narrow the list, and
   await tick();
 });
 
-test('the grouping rides in the Docs address, the browser\'s choice only the default', async () => {
+test('the grouping rides in the Props address, the browser\'s choice only the default', async () => {
   const synced = [];
-  window.__app = { view: 'docs', docsGroup: '', syncUrl: () => synced.push(window.__app.docsGroup) };
+  window.__app = { view: 'props', propsGroup: '', syncUrl: () => synced.push(window.__app.propsGroup) };
   data.setGroup('branch');
-  assert.equal(window.__app.docsGroup, 'branch', 'the toggle writes the address');
+  assert.equal(window.__app.propsGroup, 'branch', 'the toggle writes the address');
   assert.deepEqual(synced, ['branch'], 'and the shell restamps it');
   assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch', 'kept as the default too');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'folder' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:props-group', { detail: { group: 'folder' } }));
   assert.equal(data.group, 'folder', 'an address naming a grouping switches the mounted list');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'inquiry' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:props-group', { detail: { group: 'inquiry' } }));
   assert.equal(data.group, 'folder', 'the Calls view\'s own grouping leaves the list as it is');
   data.setGroup('branch,folder');
-  assert.equal(window.__app.docsGroup, 'branch,folder', 'two levels in the address, outer first');
+  assert.equal(window.__app.propsGroup, 'branch,folder', 'two levels in the address, outer first');
   data.setGroup('none');
-  assert.equal(window.__app.docsGroup, 'none', 'flat written as none');
+  assert.equal(window.__app.propsGroup, 'none', 'flat written as none');
   data.setGroup('branch');
   // A list mounted on an address that names one follows the address, not the browser.
   window.localStorage.setItem('web-tools:docs-held:group', 'folder');
-  window.__app.docsGroup = 'branch';
+  window.__app.propsGroup = 'branch';
   const two = window.document.createElement('div');
   two.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(two);
   Alpine.initTree(two);
   assert.equal(Alpine.$data(two).group, 'branch');
   // With none in the address, the browser's choice.
-  window.__app.docsGroup = '';
+  window.__app.propsGroup = '';
   const three = window.document.createElement('div');
   three.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(three);
@@ -485,14 +486,18 @@ test('direction, size and critic group the held rows from facts each row already
 });
 
 test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
+  CALLS[0].review = { runs: [{ verdict: 'fail' }, { verdict: 'fail' }] };
+  await data.load(true);
   data.setGroup('folder');
   await tick();
+  assert.equal(data.rows.find((r) => r.id === 'c1').verdict.text, '×2', 'the count the row leaves out');
   const row = el.querySelector('[data-docs-program]');
   assert.ok(row, 'a held row draws the program slot');
   assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
-  assert.equal(el.querySelectorAll('[data-docs-age]').length, 0, 'the filing age leaves the row');
+  for (const r of el.querySelectorAll('[data-docs-row]')) assert.doesNotMatch(r.textContent, /\b\d+\s?(d|w|mo|days?|weeks?)\b|2026-/, 'the filing age leaves the row');
   for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
   assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
+  delete CALLS[0].review;
   data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
   assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
   assert.match(data.programMark('content'), /data-title-tip="Content"/);
@@ -520,7 +525,6 @@ test('a matter row\'s edit excerpts read as text, not Markdown', () => {
 
 test('Docs facets support exclusion filtering, badges, and keeping filtered ungrouped facets visible', async () => {
   data.setPick('repo', '');
-  data.setPick('held', 'held');
   data.setBy(['folder']);
   await tick();
   data.excludeGroup('repo', 'acme/other');
@@ -533,4 +537,69 @@ test('Docs facets support exclusion filtering, badges, and keeping filtered ungr
   await tick();
   assert.equal(data.facetBadge('repo'), '');
   assert.ok(!data.filteredUngrouped().includes('repo'));
+});
+
+test('readLanded() flushes landed and spots in batches while keeping results and cache intact', async () => {
+  const extra = Array.from({ length: 6 }, (_, i) => call(`batch-${i}`, `mehrlander/web-tools:docs/batch-${i}.md`, {
+    edits: [{ from: `old-${i}`, to: `new-${i}` }],
+  }));
+  const origCalls = data.calls;
+  const origGH = window.GH;
+  const texts = Object.fromEntries(extra.map((_, i) => [`docs/batch-${i}.md`, `before old-${i} after`]));
+  window.GH = class {
+    static FRESH = {};
+    static ago = () => '2h ago';
+    async get(p) {
+      if (p === 'state/docs.json') return { text: JSON.stringify(INDEX) };
+      if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };
+      throw Object.assign(new Error('no'), { status: 404 });
+    }
+    async req() { throw new Error('no'); }
+  };
+  let INDEX, landedUpdates = 0, spotsUpdates = 0;
+  const stopLanded = Alpine.watch(() => data.landed, () => { landedUpdates++; });
+  const stopSpots = Alpine.watch(() => data.spots, () => { spotsUpdates++; });
+  try {
+    data.calls = extra;
+    data.landed = {};
+    data.spots = {};
+    INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
+    await data.readDocIndex(true);
+    window.localStorage.removeItem('web-tools:docs-held:landed');
+    // Reset update counters after clearing.
+    await tick(1);
+    landedUpdates = 0;
+    spotsUpdates = 0;
+
+    await data.readLanded(true);
+    await tick(1);
+
+    assert.equal(spotsUpdates, 1, 'six documents flushed spots once instead of six times');
+    assert.equal(landedUpdates, 0, 'unlanded edits left landed untouched');
+    for (let i = 0; i < 6; i++) {
+      assert.ok(Array.isArray(data.spots[`batch-${i}`]), `spots kept for batch-${i}`);
+    }
+
+    // Now simulate all 6 edits already landed on main.
+    for (let i = 0; i < 6; i++) texts[`docs/batch-${i}.md`] = `before new-${i} after`;
+    landedUpdates = 0;
+    spotsUpdates = 0;
+    await data.readLanded(true);
+    await tick(1);
+
+    assert.equal(landedUpdates, 1, 'six landed documents flushed landed once instead of six times');
+    assert.equal(spotsUpdates, 1, 'six landed documents flushed spots once instead of six times');
+    for (let i = 0; i < 6; i++) {
+      assert.deepEqual(Array.from(data.landed[`batch-${i}`]), [0], `landed index kept for batch-${i}`);
+    }
+    const kept = JSON.parse(window.localStorage.getItem('web-tools:docs-held:landed'));
+    assert.deepEqual(kept['mehrlander/web-tools:docs/batch-5.md'], { sha: 'sha5', calls: { 'batch-5': [0] }, spots: { 'batch-5': [] } });
+    assert.equal(Object.keys(kept).length, 6);
+  } finally {
+    stopLanded();
+    stopSpots();
+    data.calls = origCalls;
+    window.GH = origGH;
+    await data.load(true);
+  }
 });

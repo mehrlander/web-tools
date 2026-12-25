@@ -6,11 +6,15 @@
 // check. The first test drives skills/notes/note.py against a blobless clone
 // and looks for an untouched blob in the local object store; the second holds
 // every write-tree call in skills/ and python/ to the flag.
+//
+// The same scripts must store LF whatever machine runs them. The third test
+// runs each writer that starts from a Python string, with subprocess.run
+// standing in for a Windows text pipe, which writes CRLF for each LF.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -79,4 +83,48 @@ test('every write-tree in skills/ and python/ passes --missing-ok', () => {
     });
   }
   assert.deepEqual(bare, [], 'a bare write-tree fetches every missing blob in a blobless clone');
+});
+
+test('the store writers commit LF when a text pipe writes CRLF, as it does on Windows', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'store-lf-'));
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  git(tmp, 'clone', '-q', 'origin.git', 'store');
+  const store = path.join(tmp, 'store');
+  mkdirSync(path.join(store, 'lists'));
+  writeFileSync(path.join(store, '.web-tools.json'), '{\n  "a": 1\n}\n');
+  writeFileSync(path.join(store, 'lists', 'finds.json'), '{\n  "items": []\n}\n');
+  git(store, 'add', '.');
+  git(store, 'commit', '-qm', 'seed');
+  git(store, 'push', '-q', 'origin', 'main');
+
+  const r = spawnSync('python3', ['-c', `
+import importlib.util, subprocess, sys
+real = subprocess.run
+def windows(cmd, *a, **kw):
+    if not isinstance(kw.get('input'), str):
+        return real(cmd, *a, **kw)
+    kw = {k: v for k, v in kw.items() if k not in ('text', 'encoding')}
+    done = real(cmd, *a, **{**kw, 'input': kw['input'].replace('\\n', '\\r\\n').encode('utf-8')})
+    done.stdout, done.stderr = done.stdout.decode('utf-8'), done.stderr.decode('utf-8')
+    return done
+subprocess.run = windows
+root, store = sys.argv[1:]
+def load(rel):
+    spec = importlib.util.spec_from_file_location('m', root + '/' + rel)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+load('skills/notes/note.py').append(store, 'notes', {'about': 'owner/repo', 'text': 'é'})
+load('skills/find-session/finds.py').write(store, lambda doc: doc['items'].append({'id': 'f-é'}), 'find')
+load('skills/notes/board.py').commit(store, 'lists/board.json', lambda old: '{\\n  "é": 1\\n}\\n', 'board')
+load('python/look-link.py').push(store, 'looks/x.json', '{\\n  "é": 1\\n}\\n', 'look')
+load('skills/hooks/standing-pass.py').publish(store + '/../origin.git', {}, lambda text: text.replace('1', '2'), 'pass')
+`, repoRoot, store], { env: ENV, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+
+  git(store, 'fetch', '-q', 'origin');
+  const paths = git(store, 'ls-tree', '-r', '-z', '--name-only', 'origin/main').split('\0').filter(Boolean);
+  assert.deepEqual(paths, ['.web-tools.json', 'lists/board.json', 'lists/finds.json', 'looks/x.json', 'notes/notes.jsonl']);
+  assert.deepEqual(paths.filter((p) => git(store, 'show', `origin/main:${p}`).includes('\r')), [], 'stored with CRLF');
+  assert.equal(git(store, 'rev-list', '--count', 'origin/main').trim(), '6', 'each writer committed once');
 });

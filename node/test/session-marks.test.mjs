@@ -69,7 +69,19 @@ test("a program's standing session is named by its seat", () => {
 });
 
 test('the takeover and the Activity row both draw through the kit', () => {
-  assert.match(read('lib/alpineComponents/branch-brief.js'), /window\.sessionMarks\.html\(/);
-  assert.match(read('lib/alpineComponents/estate.js'), /window\.sessionMarks\?\.html\?\.\(/);
+  const w = load(), made = {};
+  w.Alpine = { data: (name, fn) => { made[name] = fn; }, store() {}, directive() {}, magic() {} };
+  for (const f of ['branch-brief', 'estate']) w.eval(read(`lib/alpineComponents/${f}.js`));
+  w.document.dispatchEvent(new w.Event('alpine:init'));
+  const brief = made.branchBrief({ repo: 'o/r', branch: 'b', sessionRows: () => ROWS });
+  brief.brief = { sessions: URLS, sessionsExact: true };
+  const row = made.estate({});
+  row.sessionRows_ = ROWS;
+  for (const out of [brief.sessionMarksHtml('btn', 'w-4'), row.branchSessionMarks({ sessions: URLS, sessionsExact: true })]) {
+    const box = w.document.createElement('div');
+    box.innerHTML = out;
+    assert.equal(box.querySelectorAll('details ul > li').length, 3, 'a menu of every session');
+    assert.match(box.textContent, /Newest <work>/, 'named from the host\'s rows');
+  }
   assert.ok(read('lib/gh-boot.js').includes("{ path: 'kits/session-marks.js' }"));
 });

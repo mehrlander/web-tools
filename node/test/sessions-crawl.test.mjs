@@ -36,7 +36,7 @@ const workflowSrc = read('.github', 'workflows', 'activity-cache.yml');
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const win = { GH };
 for (const f of ['lib/kits/csv.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-                 'lib/kits/session-index.js', 'lib/kits/crawl-runs.js', 'lib/kits/sessions-crawl.js'])
+                 'lib/kits/session-index.js', 'lib/kits/crawl-runs.js', 'lib/kits/session-record.js', 'lib/kits/sessions-crawl.js'])
   new Function('window', read(f))(win);
 const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = win;
 
@@ -60,6 +60,13 @@ test('the runner calls the kit, and the hourly Action runs the runner', () => {
   assert.match(workflowSrc, /npm run sessions-refresh/);
   // The hourly pass is a dispatch from the scheduled-tasks workflow (scheduled-tasks.yml).
   assert.match(workflowSrc, /github\.event_name == 'workflow_dispatch'/);
+});
+
+// Its own copy of the reader left a 2 s timer running after every --git pass.
+test('the runner reads git through the shared batch reader', () => {
+  const runner = readFileSync(path.join(repoRoot, 'node', 'sessions-crawl.mjs'), 'utf8');
+  assert.match(runner, /import \{[^}]*createGitBatch[^}]*\} from '\.\/git-gh\.mjs'/);
+  assert.doesNotMatch(runner, /function createGitBatch/);
 });
 
 test('the kit budget matches the constants the shell passes', () => {
@@ -133,7 +140,12 @@ function store(records) {
     });
     return { ...r, reads: reads.length, writes: [...writes], order };
   };
-  return { put, pass, files, tree, unavailable };
+  const reindex = async () => C.reindex({
+    reg, listing: await C.listRecords(reg, S), loadIndex: async () => X, warn: () => {},
+    readFold: async (p) => files[p] || null,
+    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) }; return {}; },
+  });
+  return { put, pass, reindex, files, tree, unavailable };
 }
 
 // ── The fold ───────────────────────────────────────────────────────────────
@@ -162,6 +174,43 @@ test('a Lenovo record, named by a 16-character id, reaches the search index', as
   assert.ok(shard, 'an index shard was written');
   const said = X.search([shard[1].doc], 'vermilion');
   assert.deepEqual([...said], ['991771759e3098e9']);
+});
+
+test('an Antigravity wrapper reaches neither the ask nor the index, nor stays on a carried ask', async () => {
+  // Without the wrapper is kits/session-record.js, requestText.
+  const ask = '<USER_REQUEST>\n' + 'Look at the vermilion page. '.repeat(20) + '\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nchartreuse\n</ADDITIONAL_METADATA>';
+  const s = store([record(1, { format: 'local-conversation/2', assistant: 'gemini', engine: 'antigravity',
+    short: '991771759e3098e9', session_id: '991771759e3098e9-x', opening_ask: ask, prompts: [{ text: ask }] })]);
+  await s.pass();
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'))[1].doc;
+  assert.deepEqual([...X.search([shard], 'vermilion')], ['991771759e3098e9']);
+  assert.deepEqual([...X.search([shard], 'chartreuse')], []);
+  const row = s.files[S.CACHE_PATH].doc.rows[0];
+  assert.match(row.ask, /^Look at the vermilion page\./);
+  row.ask = ask.slice(0, 240);   // as the summarizer cut it before the wrapper came off
+  const again = await s.pass();
+  assert.equal(again.reads, 0);
+  assert.match(again.doc.rows[0].ask, /^Look at the vermilion page\./);
+  assert.equal(again.committed, true);
+  assert.equal((await s.pass()).committed, false, 'settled after one pass');
+});
+
+test('a title one session listed names another, with no export read', async () => {
+  const id = 'session_01Listed';
+  const child = record(1, { agent_session: 'https://claude.ai/code/' + id });
+  const s = store([record(0, { calls: [{ name: 'mcp__claude-code-remote__list_sessions', at: '2026-12-24T01:00:00Z', ok: true,
+    body: '{"ccr":{"data":[{"id":"' + id + '", "title":"Bakery ledger"}, {"id":"session_01Elsewhere", "title":"No record here"}]}}' }] }), child]);
+  const r = await s.pass();
+  assert.equal(r.doc.rows.find(x => x.agent.endsWith(id)).title, 'Bakery ledger');
+  assert.equal(r.titlesAt, '2026-12-24');
+  assert.equal(r.doc.titlesFrom, S.SEEN_PATH);
+  assert.deepEqual(Object.keys(s.files[S.SEEN_PATH].doc.titles), ['session_01Elsewhere', id]);
+  // A later pass that reads only the named session still knows its title.
+  s.put({ ...child, ended: '2026-12-24T02:00:00Z' });
+  const again = await s.pass();
+  assert.equal(again.reads, 1);
+  assert.equal(again.doc.rows.find(x => x.agent.endsWith(id)).title, 'Bakery ledger');
+  assert.ok(!again.writes.includes(S.SEEN_PATH), 'nothing new to keep');
 });
 
 test('a packed record reaches prose search without retaining or inflating its evidence payload', async () => {
@@ -415,6 +464,71 @@ test('reindex merges two records that share a short id instead of keeping the la
   assert.deepEqual([...X.search([shard], 'amber')], ['00000000']);
   assert.deepEqual([...X.search([shard], 'indigo')], ['00000000']);
   assert.deepEqual(shard.n, [[2, 0, 10]], 'counts add up across the two records, opening asks included');
+});
+
+// ── Sessions archived out of main ──────────────────────────────────────────
+
+const SHARD_JUL = 'state/sessions-index/2026-07.json';
+const talk = (day, text) => ({ prompts: [{ at: `2026-07-0${day}T01:00:00Z`, text }] });
+
+test('a session archived out of main keeps its search entry, and one on main takes its current entry', async () => {
+  const s = store([record(0, talk(1, 'cobalt orchard')), record(1, talk(2, 'saffron lantern'))]);
+  await s.pass();
+  const was = s.files[SHARD_JUL].doc;
+  s.tree.splice(s.tree.findIndex(e => e.path === recordPath(record(0))), 1);
+  s.put(record(1, talk(2, 'viridian lantern')));
+  const r = await s.pass();
+  assert.equal(r.complete, true, 'only a complete pass prunes');
+  const now = s.files[SHARD_JUL].doc;
+  const [gone, here] = [record(0).short, record(1).short];
+  assert.deepEqual([...X.search([now], 'cobalt orchard')], [gone]);
+  assert.deepEqual(X.readCounts(now)[gone], X.readCounts(was)[gone], 'its counts stand too');
+  assert.deepEqual([...X.search([now], 'viridian')], [here]);
+  assert.deepEqual([...X.search([now], 'saffron')], [], 'the entry of a session on main is replaced');
+  assert.equal(s.files['state/search-reach.json'].doc.lanes.sessions.months['2026-07'].sessions, 2);
+  // Back on main with other words: the record wins over the kept entry.
+  s.put(record(0, talk(1, 'umber orchard')));
+  await s.pass();
+  assert.deepEqual([...X.search([s.files[SHARD_JUL].doc], 'cobalt')], []);
+  assert.deepEqual([...X.search([s.files[SHARD_JUL].doc], 'umber')], [gone]);
+});
+
+test('a session on main still leaves a month before it started', async () => {
+  const s = store([record(0, talk(1, 'cobalt'))]);
+  await s.pass();
+  const june = 'state/sessions-index/2026-06.json';
+  s.files[june] = { doc: X.buildShard({ [record(0).short]: new Set(['stray']), eeeeeeee: new Set(['kept']) },
+    { [record(0).short]: [1, 0, 1], eeeeeeee: [1, 0, 1] }), sha: 'x' };
+  s.put(record(2, { prompts: [{ at: '2026-06-30T23:59:00Z', text: 'early words' }] }));
+  await s.pass();
+  assert.deepEqual([...X.search([s.files[june].doc], 'kept')], ['eeeeeeee']);
+  assert.deepEqual([...X.search([s.files[june].doc], 'stray')], []);
+});
+
+test('reindex keeps what the shard holds for an archived session', async () => {
+  const s = store([record(0, talk(1, 'cobalt orchard')), record(1, talk(2, 'saffron lantern'))]);
+  await s.pass();
+  s.tree.splice(s.tree.findIndex(e => e.path === recordPath(record(0))), 1);
+  s.put(record(1, talk(2, 'viridian lantern')));
+  await s.reindex();
+  const now = s.files[SHARD_JUL].doc;
+  assert.deepEqual([...X.search([now], 'cobalt')], [record(0).short]);
+  assert.deepEqual([...X.search([now], 'saffron')], []);
+  assert.deepEqual([...X.search([now], 'viridian')], [record(1).short]);
+});
+
+test('the reach summary recounts a month whose shard was restored by hand', async () => {
+  const s = store([record(0, talk(1, 'cobalt'))]);
+  await s.pass();
+  const restored = X.buildShard({ ...X.readShard(s.files[SHARD_JUL].doc), eeeeeeee: new Set(['kept']) },
+    { ...X.readCounts(s.files[SHARD_JUL].doc), eeeeeeee: [1, 1, 5] });
+  s.files[SHARD_JUL] = { doc: restored, sha: 'x' };
+  s.tree.push({ path: SHARD_JUL, type: 'blob', sha: 'x', size: X.shardText(restored).length });
+  s.put(record(3, { prompts: [{ at: '2026-08-01T00:00:00Z', text: 'august words' }], opening_ask: '' }));
+  await s.pass();
+  assert.equal(s.files['state/search-reach.json'].doc.lanes.sessions.months['2026-07'].sessions,
+    s.files[SHARD_JUL].doc.docs.length);
+  assert.ok(s.files[SHARD_JUL].doc.docs.includes('eeeeeeee'));
 });
 
 test('the chats lane counts each month once and rereads only a month whose layers moved', async () => {

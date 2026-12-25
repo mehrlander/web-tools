@@ -29,8 +29,9 @@
 // docs/registries.csv gives each registry its key column. So the driver never
 // guesses which cells are safe to overwrite:
 //
-//   computed cell  -> take ours and move on. Whatever it says is wrong on both
-//                     sides after a merge anyway; the deriver restamps it, and
+//   computed cell  -> the side that changed it, and ours when both did. Where
+//                     both did, it is wrong on both sides after a merge
+//                     anyway; the deriver restamps it, and
 //                     node/test/derived-artifacts.test.mjs fails loudly until
 //                     someone runs it. A stale number is a red check; a
 //                     conflict is no check at all, and red beats silent.
@@ -114,12 +115,13 @@ if (!B || !O || !T) bail(`the declared key ${registry.key} is not unique in one 
 
 const conflicts = [];
 
-// One cell, three ways. `computed` short-circuits: the deriver owns it.
+// One cell, three ways. A computed one never conflicts: the deriver owns it.
+// It takes the side that changed it, as GitHub's merge does, since a stored
+// count (node/build/counts.mjs) keeps the value it is given when that is near.
 function mergeCell(col, key, b, o, t) {
   if (o === t) return o;
-  if (computed.has(col)) return o;
   if (b === o) return t;
-  if (b === t) return o;
+  if (b === t || computed.has(col)) return o;
   conflicts.push(`${key.replace(//g, '+')} / ${col}`);
   return o;
 }

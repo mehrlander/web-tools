@@ -1,0 +1,210 @@
+// bundle-defer.test.mjs: a bundle holds back the files that only register
+// (lib/build.js, `defer`), and nothing on the page can tell.
+//
+// Two halves. node/build/registrations.mjs says which files qualify by reading
+// them, so each file it passes is run here with the page taken away and what
+// appears is compared with what it said. Then a built bundle is imported and
+// asked for each kind of name it stood in for.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { bundleText } from '../build/bundle-text.mjs';
+import { registers, heldBack, manifest } from '../build/registrations.mjs';
+import { loadKit } from '../build/kit-shim.mjs';
+import { repoRoot } from '../repo-root.mjs';
+
+const lib = path.join(repoRoot, 'lib');
+const files = readdirSync(lib, { recursive: true }).map(f => String(f).split(path.sep).join('/')).filter(f => f.endsWith('.js')).sort();
+const text = (f) => bundleText(path.join(lib, f));
+const said = new Map(files.map(f => [f, registers(text(f))]));
+const WT = 'mehrlander/web-tools';
+const { buildKit } = loadKit(repoRoot, 'lib/build.js');
+
+test('what a file does at load is read from the code that runs there', () => {
+  const says = (src, want) => assert.deepEqual(registers(src), want, src);
+  const reg = (globals, data = [], part = false) => ({ globals, data, part });
+  says('(() => { const K = ["a"].map(x => x + 1); window.Kit = { K, at: () => location.href }; })();', reg(['Kit']));
+  says('document.addEventListener("alpine:init", () => { const esc = window.MapUi.esc; Alpine.data("one", () => ({ esc })); });', reg([], ['one']));
+  says('const go = () => { Alpine.data("two", () => ({})); };\nif (window.Alpine?.data) go(); else document.addEventListener("alpine:init", go);\n(window.__mapParts = window.__mapParts || {}).two = true;', reg([], ['two'], true));
+  says('(() => { if (window.Kit) return; window.Kit = {}; })();', reg(['Kit']));
+  for (const [src, why] of [
+    ['const at = location.search; window.Kit = { at };', /reads location/],
+    ['const q = (() => new URLSearchParams(location.search))(); window.Kit = { q };', /URLSearchParams/],
+    ['const read = () => localStorage.x; const x = read(); window.Kit = { x };', /reads localStorage/],
+    ['window.Kit = {}; setInterval(() => {}, 1);', /setInterval/],
+    ['window.Kit = {}; document.addEventListener("click", () => {});', /document/],
+    ['window.Kit = {}; window.Other.list.push(1);', /window\.Other\.list\.push/],
+    ['window.Kit = {}; window.Other.x = 1;', /changes window\.Other\.x/],
+    ['window.Kit = {}; gh.load("kits/x.js");', /gh\.load/],
+    ['document.addEventListener("alpine:init", () => { Alpine.data("a", () => ({})); Alpine.store("s", {}); });', /Alpine\.store/],
+    ['(() => { if (window.Other) return; window.Kit = {}; })();', /returns where window\.Other/],
+    ['window.Kit = window.Kit || {};\nif (window.x) window.y = 1;', /if statement|window\.x/],
+  ]) assert.match(registers(src).why || 'it passed', why, src);
+});
+
+// The page a file may not touch, and the names it may set.
+function runAlone(file) {
+  const set = new Set(), data = new Set(), inits = [];
+  const kits = new Map([...said].flatMap(([f, r]) => (r.globals || []).map(g => [g, f])));
+  const refuse = (name) => { throw new Error(file + ' reached ' + name + ' at load'); };
+  const box = { __proto__: null };
+  const wall = (name, allow = {}) => new Proxy(allow, { get: (t, k) => (k in t ? t[k] : refuse(name + '.' + String(k))), set: (t, k) => refuse(name + '.' + String(k)) });
+  for (const name of ['location', 'localStorage', 'sessionStorage', 'navigator', 'history', 'performance', 'console', 'Date', 'setTimeout', 'setInterval', 'fetch', 'gh', 'matchMedia', 'requestAnimationFrame'])
+    Object.defineProperty(box, name, { configurable: true, get: () => refuse(name) });
+  box.document = wall('document', { addEventListener: (type, fn) => (type === 'alpine:init' ? inits.push(fn) : refuse('document.addEventListener ' + type)) });
+  const inner = {};
+  let up = false;
+  const alone = vm.createContext(box);
+  alone.window = new Proxy(inner, {
+    get: (t, k) => {
+      if (typeof k !== 'string' || k in t) return t[k];
+      if (k === 'Alpine') return up ? alone.Alpine : undefined;
+      if (/^__\w+Parts$/.test(k)) return undefined;
+      // Another kit the file leans on while it registers: run it first, as its getter would.
+      if (kits.has(k) && kits.get(k) !== file) { vm.runInContext('(function (gh) {' + text(kits.get(k)) + '\n})', alone)(); return t[k]; }
+      return undefined;
+    },
+    set: (t, k, v) => { t[k] = v; set.add(k); return true; },
+  });
+  alone.Alpine = wall('Alpine', { data: (name) => data.add(name) });
+  vm.runInContext('(function (gh) {' + text(file) + '\n})', alone, { filename: file })();
+  up = true;
+  inits.forEach(fn => fn());
+  return { set: [...set], data: [...data] };
+}
+
+test('each file it passes runs with the page taken away, and registers what it said', () => {
+  const passed = files.filter(f => !said.get(f).why);
+  assert.ok(passed.length > 200, passed.length + ' files qualify');
+  for (const f of passed) {
+    const { globals, data, part } = said.get(f), got = runAlone(f);
+    for (const g of globals) assert.ok(got.set.includes(g), `${f} did not set window.${g}`);
+    assert.deepEqual(got.data.sort(), data, `${f}: the components it registers`);
+    const own = got.set.filter(g => !globals.includes(g) && !/^__\w+Parts$/.test(g));
+    for (const g of own) assert.ok([...said].some(([h, r]) => h !== f && r.globals?.includes(g)), `${f} also set window.${g}`);
+    assert.equal(part, got.set.some(g => /^__\w+Parts$/.test(g)), f + ' and its host marker');
+  }
+});
+
+test('the app holds back every file it loads at start that only registers, and says so in its bundle', () => {
+  const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  const rows = [...app.slice(app.indexOf('const __DEFER = {'), app.indexOf('let __alpineUp')).matchAll(/^  "lib\/([^"]+)": (\[.*\]),$/gm)];
+  assert.ok(rows.length > 60, rows.length + ' files held back');
+  for (const [, f, held] of rows) assert.deepEqual(JSON.parse(held), [said.get(f).globals, said.get(f).data], f);
+  const boots = [...app.matchAll(/window\.gh\.load\("([^"]+)"\)/g)].map(m => m[1]);
+  assert.ok(boots.length > 20, boots.length + ' files booted');
+  const due = heldBack([...new Set([...manifest(text('gh-boot.js')), ...boots])], said);
+  assert.deepEqual(Object.keys(due).filter(f => !rows.some(r => 'lib/' + r[1] === f)), []);
+  assert.ok(!/window\.gh\.load\("alpineComponents\/floor-prompts\.js"\)/.test(app), 'a part its host loads is not booted');
+});
+
+// ── A built bundle, imported ────────────────────────────────────────────────
+
+const FILES = {
+  'kits/tally.js': '(() => { window.__ran.push("tally"); window.Tally = { n: 1 }; })();',
+  'alpineComponents/card.js': 'document.addEventListener("alpine:init", () => { window.__ran.push("card"); Alpine.data("card", function (n) { return { n, me: this }; }); });',
+  'alpineComponents/early.js': 'window.__ran.push("early"); window.Early = { up: 1 }; document.addEventListener("alpine:init", () => { Alpine.data("early", () => ({ early: true })); });',
+};
+const DEFER = { 'lib/kits/tally.js': [['Tally'], []], 'lib/alpineComponents/card.js': [[], ['card']], 'lib/alpineComponents/early.js': [['Early'], ['early']] };
+
+async function page() {
+  const heard = [];
+  class Doc { addEventListener(type, fn, o) { heard.push({ type, fn, o }); } }
+  const datas = {};
+  globalThis.window = globalThis;
+  globalThis.document = new Doc();
+  globalThis.__ran = [];
+  globalThis.__consoleLogs = [];
+  const built = buildKit.emit({ ghApiSrc: readFileSync(path.join(lib, 'gh-api.js'), 'utf8'), repo: WT, defaultRef: 'main', bare: true, defer: DEFER,
+    cache: { 'lib/gh-boot.js': '', ...Object.fromEntries(Object.entries(FILES).map(([k, v]) => ['lib/' + k, v])) } });
+  globalThis.location = { search: '' };
+  const { default: GH } = await import('data:text/javascript;base64,' + Buffer.from(built + '\n//' + Math.random()).toString('base64'));
+  const gh = new GH({ repo: WT, loadBase: 'lib/' });
+  return {
+    GH, gh, datas, ran: () => globalThis.__ran,
+    startAlpine() {
+      globalThis.Alpine = { data: (n, f) => { datas[n] = f; } };
+      for (const h of heard.splice(0)) if (h.type === 'alpine:init') h.fn({ type: h.type });
+    },
+    close() { for (const k of ['window', 'document', 'location', '__ran', '__consoleLogs', 'Alpine', 'Tally', 'Early', 'GH', 'gh', '__bundleRef', '__builtOffline']) delete globalThis[k]; },
+  };
+}
+
+test('a held file runs at the first use of a name it sets, once', async () => {
+  const p = await page();
+  try {
+    await p.gh.load('kits/tally.js');
+    assert.deepEqual(p.ran(), [], 'loading it ran nothing');
+    assert.ok('Tally' in window, 'and the name is there');
+    assert.equal(window.Tally.n, 1);
+    assert.equal(Tally.n, 1, 'bare, too');
+    window.Tally.n = 2;
+    assert.equal(window.Tally.n, 2, 'a plain property from then on');
+    assert.deepEqual(p.ran(), ['tally']);
+  } finally { p.close(); }
+});
+
+test('a held name that is written first keeps what was written', async () => {
+  const p = await page();
+  try {
+    await p.gh.load('kits/tally.js');
+    window.Tally = 'mine';
+    assert.equal(window.Tally, 'mine');
+    assert.deepEqual(p.ran(), ['tally'], 'the file ran first, as it would have at load');
+  } finally { p.close(); }
+});
+
+test('a held component runs its file when an element asks for it', async () => {
+  const p = await page();
+  try {
+    await p.gh.load('alpineComponents/card.js');
+    p.startAlpine();
+    assert.deepEqual(p.ran(), []);
+    const stood = p.datas.card, magics = { $el: 1 };
+    const got = stood.call(magics, 7);
+    assert.equal(got.n, 7);
+    assert.equal(got.me, magics, 'called with the element\'s magics');
+    assert.notEqual(p.datas.card, stood, 'the real one is registered');
+    stood.call(magics, 8);
+    assert.deepEqual(p.ran(), ['card'], 'a second element runs nothing again');
+    assert.ok(!Object.hasOwn(document, 'addEventListener'), 'the page listens as before');
+  } finally { p.close(); }
+});
+
+test('a file run before Alpine starts registers for itself', async () => {
+  const p = await page();
+  try {
+    await p.gh.load('alpineComponents/early.js');
+    assert.equal(window.Early.up, 1);
+    p.startAlpine();
+    assert.deepEqual(p.datas.early(), { early: true });
+    assert.deepEqual(p.ran(), ['early']);
+  } finally { p.close(); }
+});
+
+test('a file loaded after Alpine has started is held back and registered too', async () => {
+  const p = await page();
+  try {
+    p.startAlpine();
+    await p.gh.load('alpineComponents/card.js');
+    assert.equal(p.datas.card.call({}, 3).n, 3);
+  } finally { p.close(); }
+});
+
+test('another ref\'s copy of a file is run as it always was', async () => {
+  const p = await page();
+  try {
+    p.gh.get = async () => ({ text: 'window.__ran.push("theirs");' });
+    await p.gh.load('kits/tally.js');
+    assert.deepEqual(p.ran(), ['theirs'], 'only the build\'s own text was read ahead of time');
+  } finally { p.close(); }
+});
+
+test('the manifest and the table are read off gh-boot.js and the answers', () => {
+  const boot = manifest(text('gh-boot.js'));
+  assert.ok(boot.includes('gh-auth.js') && boot.includes('kits/source-peek.js'), boot.join(' '));
+  const table = heldBack(['gh-auth.js', 'kits/source-peek.js'], said);
+  assert.deepEqual(table, { 'lib/kits/source-peek.js': [['SourcePeek'], []] }, 'gh-auth.js patches the loader, so it runs');
+});

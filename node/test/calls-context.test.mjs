@@ -1,4 +1,4 @@
-// Calls keep their selected kind when grouped, while Docs keeps its own
+// Calls keep their selected kind when grouped, while Props keeps its own
 // documentation items and global inquiry joins see both. Context derives from current
 // inquiry records and canonical programs, independently of read order.
 import test from 'node:test';
@@ -6,20 +6,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withReads } from './bootstrap.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const source = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 function fixture() {
   let factory;
-  const window = { __app: {} };
+  const window = withReads({ GH: {}, __app: {} });
   const ctx = { window, document: { addEventListener: (_, fn) => fn() },
     Alpine: { data: (_, fn) => { factory = fn; } } };
   for (const p of ['lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
     vm.runInNewContext(source(p), ctx);
   const data = factory();
   data.$nextTick = () => {};
-  return { window, data, docs: factory({ mode: 'docs' }), U: window.UserCalls };
+  return { window, data, docs: factory({ mode: 'props' }), U: window.UserCalls };
 }
 const programs = [{ name: 'content', label: 'Content', emoji: 'C' }, { name: 'sessions', label: 'Sessions' }];
 const RID = 'calls-shape-abc123';
@@ -48,7 +48,7 @@ test('grouping preserves kind, session, selection and global documentation joins
     ...Array.from({ length: 18 }, (_, i) => ({ id: 'decision-' + i, kind: 'decision', open: true, inquiry_record: RID, session: i ? 'other' : 'mine' })),
     ...Array.from({ length: 3 }, (_, i) => ({ id: 'pick-' + i, kind: 'pick', open: true, program: 'content' })),
   ];
-  // The Docs view's items are doc releases, which DocReleases labels kind
+  // Props' items are doc releases, which DocReleases labels kind
   // documentation; the Calls view reads user calls, which hold none.
   const releases = Array.from({ length: 38 }, (_, i) => ({ id: 'doc-' + i, kind: 'documentation', open: true, inquiry_record: RID, file: 'a/b@docs:x.md' }));
   const calls = [...userCalls, ...releases];
@@ -59,7 +59,7 @@ test('grouping preserves kind, session, selection and global documentation joins
   assert.equal(data.rows.length, 18);
   assert.equal(data.picked.inquiry, 'decision-0');
   assert.equal(window.__app.waitingCount, 21);
-  assert.equal(window.__app.docsCount, 38);
+  assert.equal(window.__app.propsCount, 38);
   data.tab = 'other'; data.ensurePick();
   assert.equal(data.inquiryCalls.length, 3);
   assert.equal(data.rows.length, 3);
@@ -202,4 +202,18 @@ test('loadInquiryTitles batches missing records with InquiryRecords.readAll, ded
   await fallbackInst.loadInquiryTitles();
   assert.equal(fbGets, 2, 'falls back to per-file InquiryRecords.get when readAll fails');
   assert.equal(fallbackInst.inqTitles['first-111111'], 'Fallback first-111111');
+});
+
+test('a row leaves out what its heading says, and names its recommendation apart from an answer', () => {
+  const { data } = fixture();
+  data.callPrograms = programs; data.inquiryContext = { [RID]: record };
+  const c = { id: 'a', kind: 'decision', open: true, recommend: 'Keep <it>', inquiry_record: RID + '#2', answers: [] };
+  assert.doesNotMatch(data.callContextHtml(c, 'program'), /data-call-program/);
+  assert.match(data.callContextHtml(c, 'program'), /data-call-inquiry/);
+  const under = data.callContextHtml(c, 'inquiry');
+  assert.doesNotMatch(under, /data-call-(program|inquiry)/);
+  assert.match(under, /Q2/);
+  assert.match(data.callContextHtml({ program: 'sessions' }, 'inquiry'), /data-call-program="sessions"/, 'no record: the program still shows');
+  assert.match(data.rowHtml(c), /Recommended.*Keep &lt;it&gt;/);
+  assert.match(data.rowHtml({ ...c, open: false, answers: [{ answer: 'Yes' }] }), /^Answered: Yes$/);
 });

@@ -19,32 +19,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const PAGE = 'pages/toss-render.html';
 const src = readFileSync(path.join(repoRoot, PAGE), 'utf8');
 
-// Lift a top-level function by its declaration, up to the closing brace at its
-// own indentation. A reformat past this reads back nothing and fails loudly.
-function lift(signature) {
-  const re = new RegExp('\\n {2}(?:async )?function ' + signature.replace(/[()]/g, '\\$&') +
-    ' \\{[\\s\\S]*?\\n {2}\\}\\n');
-  const m = src.match(re);
-  assert.ok(m, signature + ' not found in ' + PAGE);
-  return m[0];
-}
-
-const splitAddrSrc = lift('splitAddr(addr)');
+const splitAddrSrc = lift(src, 'splitAddr');
 // splitAddr reads the address, a pinned ref (@branch@commit) included, through
 // the grammar node/build/toss-inline.mjs writes into the page from
 // lib/kits/repo-address.js (ADDR_RE, parse, PIN_RE, splitPin).
 const splitPinSrc = (src.match(/\n {2}\/\/ <toss-inline:address from [^>]+>\n([\s\S]*?)\n {2}\/\/ <\/toss-inline:address>/) || [])[1];
 assert.ok(splitPinSrc, 'the address region not found in ' + PAGE);
-const showRouteSrc = lift('showRoute(key, raw)');
-const setSubjectSrc = lift('setSubject(s)');
+const showRouteSrc = lift(src, 'showRoute');
+const setSubjectSrc = lift(src, 'setSubject');
 // showRoute resolves the viewer page through the renderer's selection.
-const refForInSrc = lift('refForIn(E, I, repo, path, pathOnly)');
-const parseRefsSrc = (src.match(/const parseRefs = [\s\S]*?\n {2}\};\n/) || [''])[0];
-assert.ok(parseRefsSrc, 'parseRefs not found in ' + PAGE);
+const refForInSrc = lift(src, 'refForIn');
+const parseRefsSrc = lift(src, 'parseRefs');
 
 const splitAddr = new Function(splitPinSrc + splitAddrSrc + '\n  return splitAddr;')();
 

@@ -5,8 +5,8 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 17 are named by CLAUDE.md,
-31 by a skill, 46 by a page or component. The remaining 54 are
+3 arrive in every session's context, 19 are named by CLAUDE.md,
+37 by a skill, 43 by a page or component. The remaining 57 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -27,6 +27,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`column-primitives.md`](column-primitives.md) — the column primitives: which of four roles a column plays in its row (id, label, locator, value), the role axis and its crossing with position
 - [`components.csv`](components.csv) — the components registry: every Alpine component file, the names it registers, what it says it is, and what loads and mounts it
 - [`delivery.json`](delivery.json) *(measured)* — historical snapshots of the retired injection routes and an unshipped proposal; current content routes are in Map / Harness / Context
+- [`diagrams.md`](diagrams.md) *(orphan)* — the convention for a diagram the Web Tools app draws: where its data goes, what its code and its drawing must satisfy, and how a Map tab opens with one
 - [`doc-growth.md`](doc-growth.md) *(orphan)* — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column
@@ -87,13 +88,14 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`idea-board.md`](idea-board.md) — the idea board form: one design-sprint Crazy 8s board, its addresses, fields and sketch rules
 - [`house-policies.md`](house-policies.md) — the house policies: one entry per policy, each a preference with its h: name and what backs it
 - [`css-baseline.csv`](css-baseline.csv) *(measured)* — the CSS baseline: the most unexempt hand-written CSS declarations each file may carry, a ratchet on the house rule against vanilla CSS
+- [`dropped-reads.csv`](dropped-reads.csv) *(measured, orphan)* — the failed reads each file may still drop: a count per file, held by a test, which converting a file lowers
 - [`hook-events.csv`](hook-events.csv) — every event Claude Code accepts a hook on, with the summary its /hooks menu gives
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
 - [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
-- [`action-icons.csv`](action-icons.csv) *(orphan)* — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
+- [`action-icons.csv`](action-icons.csv) — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
 - [`fab-signals.csv`](fab-signals.csv) — what the FAB says: each tint, glyph and badge it shows, when it shows, what it means and what a tap does
 - [`tests-authored.csv`](tests-authored.csv) — whether each test checks behavior or is a gate, and what breaks if it is deleted
 - [`credentials.csv`](credentials.csv) — the credentials writers commit with, one row each: its kind, the venue that holds it and whose name its commits carry
@@ -102,12 +104,18 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`formats.csv`](formats.csv) — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
 - [`apps.csv`](apps.csv) — the owner's apps the app switcher lists, one row per app: its name, its mark and the address of its home
 - [`floor-anatomy.csv`](floor-anatomy.csv) — the floor anatomy registry: each FAB floor panel tab's parts, the fields they show and each field's binding
+- [`doc-versions.csv`](doc-versions.csv) — the version number of each document sessions work under: one row per version
+- [`view-models.csv`](view-models.csv) *(orphan)* — the view models registry: each app view's declared data model, what one row is, what identifies it and the sources the rows are built from
+- [`document-kinds.csv`](document-kinds.csv) — the kinds of document: the zone each sits in and the sentence that defines it
+- [`document-types.csv`](document-types.csv) — the types of document: each one's kind, the properties it carries, and the contract and check that state its form
+- [`WORKING-MANDATE.md`](WORKING-MANDATE.md) — the working mandate: what a session decides itself, the act-or-ask test, and the decisions reserved for the owner; a byte-matched copy ships in the plugin's default skill
 
 ## docs/envelopes/
 
 - [`README.md`](envelopes/README.md) *(orphan)* — the content-envelope family: members, shared grammar, and the sibling decision
 - [`chat-results.md`](envelopes/chat-results.md) — the chat-results envelope contract
 - [`data-view.md`](envelopes/data-view.md) *(orphan)* — the data-view envelope contract
+- [`proposition.md`](envelopes/proposition.md) — the proposition/1 contract: one numbered record of a proposed documentation change, its storage, its fields and its categories
 - [`shorter.md`](envelopes/shorter.md) — the shorter envelope contract: a document and a shortening to adjudicate
 - [`surface.md`](envelopes/surface.md) *(orphan)* — the surface format contract
 - [`workbook-extract.md`](envelopes/workbook-extract.md) *(orphan)* — the workbook-extract envelope contract: sheet readings and individual modeled objects
@@ -174,6 +182,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
 - [`traffic-ideas.json`](prototypes/traffic-ideas.json) *(record, orphan)* — the idea board for the Traffic page: eight concepts for trimming the floor panel's Traffic page to the questions it answers, and the selection the pills came from
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds
+- [`lenovo-jobs-ideas.json`](prototypes/lenovo-jobs-ideas.json) *(record, orphan)* — the idea board for the Lenovo tab's compact diagram: eight ways to make fifteen jobs legible on a phone, and the numbered line selected with four grafts
 - [`forms-tab-ideas.json`](prototypes/forms-tab-ideas.json) *(record, orphan)* — the idea board for the Map's Forms tab: eight ways to show the estate's forms with the pages that carry each, and the selection the tab builds
 - [`finds-recognition-ideas.json`](prototypes/finds-recognition-ideas.json) *(record, orphan)* — the idea board for reading the Finds list for recognition: eight ways to make each find a memory cue, and cue headlines selected with three grafts
 - [`finds-row-ideas.json`](prototypes/finds-row-ideas.json) *(record, orphan)* — the idea board for a row of the Finds list: eight ways to show where an ask was made, where its answer stands and what answered it, and the trace line selected with two grafts

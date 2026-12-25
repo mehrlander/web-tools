@@ -14,23 +14,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { fakeSpeech, makeWindow, loadKit } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 loadKit('dictate.js', { window });
 const D = window.Dictate;
 
-// Feed results the way the API does: a list of {t, final}.
-class FakeSR {
-  constructor() { FakeSR.last = this; this.started = 0; }
-  start() { this.started++; }
-  stop() { this.onend && this.onend(); }
-  say(parts) {
-    const results = parts.map(p => Object.assign([{ transcript: p.t }], { isFinal: !!p.final }));
-    results.resultIndex = 0;
-    this.onresult({ resultIndex: 0, results });
-  }
-}
+const FakeSR = fakeSpeech({});
 
 // A handle over a window carrying the stub, and over a fake clock. The kit
 // takes both rather than reaching for globals: the window is what lets the
@@ -83,11 +73,13 @@ test('spoken punctuation becomes words, tapped marks become punctuation', async 
 
   // A tapped mark rides the stop-restart cycle: parked, engine stopped, then
   // written by the end handler, which also restarts it.
+  const first = FakeSR.last;
   d.punct('.');
   assert.match(d.text, /simple period\. $/,
     'the tapped mark replaces the pause\'s rather than doubling it');
   await new Promise(r => setTimeout(r, 5));
-  assert.ok(FakeSR.last.started > 0, 'the engine is restarted after the mark');
+  assert.notEqual(FakeSR.last, first, 'the engine is restarted after the mark');
+  assert.equal(FakeSR.last.started, 1);
   d.stop();
 });
 
@@ -293,6 +285,12 @@ test('paragraphs() declines rather than guessing when the buffer has moved', () 
   clock.t = 4100; FakeSR.last.say([{ t: 'two', final: true }]);
   assert.equal(d.paragraphs(1500), 'one.\n\ntwo.');
 
+  // A recased word is still in the record as it was heard.
+  d.select(5, 9);
+  d.recase('upper');
+  assert.equal(d.segments.length, 2);
+  assert.equal(d.paragraphs(1500), 'one. TWO.');
+
   // An edit through the setter clears the record, since the offsets it holds
   // no longer describe this text. Returning the text unchanged is the honest
   // answer; placing a break by a stale offset is not.
@@ -399,8 +397,10 @@ test('putting the microphone down ends the sentence; the mark cycle does not', a
   d.text = '';
   d.start();
   FakeSR.last.say([{ t: 'before the mark', final: true }]);
+  const before = FakeSR.last;
   d.punct(',');
   await new Promise(r => setTimeout(r, 5));
+  assert.notEqual(FakeSR.last, before, 'the microphone is listening again after the mark');
   FakeSR.last.say([{ t: 'After the mark', final: true }]);
   assert.equal(d.text, 'before the mark, after the mark.',
     'the comma continued it, exactly as a tapped comma should');
@@ -1126,7 +1126,7 @@ test('offsetAt counts the parts before the one that was hit', () => {
     'still its own edge with a hypothesis painted between it and the text');
 });
 
-test('the suppression CSS is handed out rather than written down twice', () => {
+test('the suppression CSS refuses native selection and the iOS callout', () => {
   assert.match(D.SUPPRESS, /user-select:\s*none/);
   assert.match(D.SUPPRESS, /-webkit-touch-callout:\s*none/,
     'the iOS callout is the whole reason this exists');

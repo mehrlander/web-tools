@@ -1,16 +1,12 @@
-// kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom (same
-// pattern as compression.test.mjs); fixtures are minimal hand-built XML parts
+// kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom
+// (xlsx-parts.mjs); fixtures are minimal hand-built XML parts
 // so the pure analyze()/views/sheetRows logic is exercised without a real
-// .xlsx file or JSZip (readZip's lazy JSZip load is exercised on the browser
-// side only — see kits/demos/xlsx.html).
+// .xlsx file. The readZip cases build their zips with JSZip.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import jsdomPkg from 'jsdom';
 import { loadKit } from './bootstrap.mjs';
-
-const { JSDOM } = jsdomPkg;
-globalThis.DOMParser = new JSDOM('').window.DOMParser;
+import { withParts } from './xlsx-parts.mjs';
 
 const { xlsxKit } = loadKit('xlsx');
 
@@ -272,7 +268,7 @@ test('analyze: an inlineStr cell keeps its text instead of resolving empty', () 
   <c r="B1" t="inlineStr"><is><r><t>rich </t></r><r><t>runs</t></r></is></c>
   <c r="C1"><v>5</v></c>
 </row></sheetData></worksheet>`;
-  const parts = buildParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, INLINE] : [p, x]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': INLINE });
   const [row] = xlsxKit.sheetRows(xlsxKit.analyze(parts).xl.sheets.sheet1);
   assert.deepEqual(row, { Row: 1, A: 'plain', B: 'rich runs', C: '5' });
 });
@@ -306,7 +302,7 @@ test('summary: total/connected/unconnected add up', () => {
   const result = xlsxKit.analyze(buildParts());
   const s = xlsxKit.summary(result);
   assert.equal(s.total, Object.keys(result.el).length);
-  assert.equal(s.connected + s.unconnected, s.total);
+  assert.equal(s.unconnected, xlsxKit.views.unconnected(result).length);
   assert.equal(s.connected, result.connectedPaths.size);
 });
 
@@ -355,8 +351,7 @@ test('mashupPayload: trailing bytes past the declared length are cut off', async
 test('mashupPayload: an impossible declared length falls back to the rest', async () => {
   const xml = await makeMashupXml({ declaredLength: 10 ** 7 });
   const p = xlsxKit.mashupPayload(xml);
-  assert.ok(p.zip.length > 0);
-  assert.notEqual(p.zip.length, 10 ** 7);
+  assert.deepEqual(p.zip, xlsxKit.mashupPayload(await makeMashupXml()).zip);
 });
 
 test('mashupPayload: no DataMashup element, and junk, both return null', () => {
@@ -485,7 +480,7 @@ test('sheetRows: formats are applied only when the workbook is passed', () => {
   <c r="C1" s="5"><v>45000.5</v></c>
   <c r="D1"><v>45000</v></c>
 </row></sheetData></worksheet>`;
-  const parts = buildParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, DATED] : [p, x]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': DATED });
   const { xl } = xlsxKit.analyze(parts);
   assert.deepEqual(xlsxKit.sheetRows(xl.sheets.sheet1), // raw, the old behaviour
     [{ Row: 1, A: '45000', B: '0.125', C: '45000.5', D: '45000' }]);
@@ -510,7 +505,8 @@ test('formatValue: a non-numeric value under a date format is left alone', () =>
 
 test('analyze: malformed XML in one part is skipped, not fatal', () => {
   const parts = [...buildParts(), ['xl/broken.xml', '<not><valid'] ];
-  assert.doesNotThrow(() => xlsxKit.analyze(parts));
+  const { el } = xlsxKit.analyze(parts);
+  assert.deepEqual(Object.keys(el).filter(k => k.startsWith('xl/broken.xml')), []);
 });
 
 // ---------------------------------------------------------------------------
@@ -738,7 +734,7 @@ test('sheetLayout: an oversized sheet stops at the cap and says where', () => {
   const rows = Array.from({ length: 40 }, (_, i) =>
     `<row r="${i + 1}"><c r="A${i + 1}"><v>${i}</v></c><c r="B${i + 1}"><v>${i}</v></c></row>`).join('');
   const big = `<?xml version="1.0"?><worksheet xmlns="ws"><sheetData>${rows}</sheetData></worksheet>`;
-  const parts = formParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, big] : [p, x]);
+  const parts = withParts(formParts(), { 'xl/worksheets/sheet1.xml': big });
   const { xl } = xlsxKit.analyze(parts);
   const out = xlsxKit.sheetLayout(xl.sheets.sheet1, xl, { maxRows: 10 });
   assert.equal(out.rows.length, 10);
@@ -754,7 +750,7 @@ test('sheetLayout: an oversized sheet stops at the cap and says where', () => {
 
 test('sheetLayout: an empty sheet says so rather than drawing a grid of nothing', () => {
   const blank = `<?xml version="1.0"?><worksheet xmlns="ws"><sheetData/></worksheet>`;
-  const parts = formParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, blank] : [p, x]);
+  const parts = withParts(formParts(), { 'xl/worksheets/sheet1.xml': blank });
   const { xl } = xlsxKit.analyze(parts);
   const out = xlsxKit.sheetLayout(xl.sheets.sheet1, xl);
   assert.equal(out.empty, true);
@@ -777,7 +773,7 @@ const outlineSheet = (pr = '') => `<?xml version="1.0"?><worksheet xmlns="ws">${
   <row r="11" collapsed="1"><c r="A11"><v>11</v></c></row>
 </sheetData></worksheet>`;
 const outlineLayout = (pr) => {
-  const parts = formParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, outlineSheet(pr)] : [p, x]);
+  const parts = withParts(formParts(), { 'xl/worksheets/sheet1.xml': outlineSheet(pr) });
   const { xl } = xlsxKit.analyze(parts);
   return xlsxKit.sheetLayout(xl.sheets.sheet1, xl);
 };
@@ -878,8 +874,7 @@ test('shared strings: a rich or empty entry still holds its index', () => {
   <c r="C1" t="s"><v>2</v></c>
   <c r="D1" t="s"><v>3</v></c>
 </row></sheetData></worksheet>`;
-  const parts = buildParts().map(([p, x]) =>
-    p === 'xl/sharedStrings.xml' ? [p, SS] : p === 'xl/worksheets/sheet1.xml' ? [p, SHEET] : [p, x]);
+  const parts = withParts(buildParts(), { 'xl/sharedStrings.xml': SS, 'xl/worksheets/sheet1.xml': SHEET });
   const { xl } = xlsxKit.analyze(parts);
   assert.equal(xl.strings.length, 4, 'four <si> elements are four entries');
   assert.deepEqual(xlsxKit.sheetRows(xl.sheets.sheet1),
@@ -891,8 +886,7 @@ test('shared strings: a phonetic hint is not part of the value', () => {
 <sst xmlns="sst"><si><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></si></sst>`;
   const SHEET = `<?xml version="1.0"?>
 <worksheet xmlns="ws"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>`;
-  const parts = buildParts().map(([p, x]) =>
-    p === 'xl/sharedStrings.xml' ? [p, SS] : p === 'xl/worksheets/sheet1.xml' ? [p, SHEET] : [p, x]);
+  const parts = withParts(buildParts(), { 'xl/sharedStrings.xml': SS, 'xl/worksheets/sheet1.xml': SHEET });
   const { xl } = xlsxKit.analyze(parts);
   assert.deepEqual(xlsxKit.sheetRows(xl.sheets.sheet1), [{ Row: 1, A: '東京' }]);
 });
@@ -918,7 +912,7 @@ const CF_DV_STYLES = `<?xml version="1.0"?>
 </styleSheet>`;
 
 test('a dxf reads its fill from bgColor, and val="0" turns a font switch off', () => {
-  const parts = formParts().map(([p, x]) => p === 'xl/styles.xml' ? [p, CF_DV_STYLES] : [p, x]);
+  const parts = withParts(formParts(), { 'xl/styles.xml': CF_DV_STYLES });
   const { xl } = xlsxKit.analyze(parts);
   const red = xlsxKit.dxfStyle(xl, 0);
   assert.equal(red.fill, '#ff0000', 'a differential fill is bgColor, the opposite of a cell fill');
@@ -962,18 +956,18 @@ const cfSheet = (cf, cells) => `<?xml version="1.0"?>
 test('the highest-priority rule that fires wins, and skipped rules are counted once', () => {
   const cf = `<conditionalFormatting sqref="A1:C1">
       <cfRule type="expression" dxfId="1" priority="1"><formula>$A1&gt;0</formula></cfRule>
+      <cfRule type="cellIs" dxfId="1" priority="3" operator="lessThan"><formula>1</formula></cfRule>
       <cfRule type="cellIs" dxfId="0" priority="2" operator="lessThan"><formula>0</formula></cfRule>
     </conditionalFormatting>`;
-  const parts = formParts().map(([p, x]) =>
-    p === 'xl/styles.xml' ? [p, CF_DV_STYLES]
-      : p === 'xl/worksheets/sheet1.xml'
-        ? [p, cfSheet(cf, '<c r="A1"><v>-5</v></c><c r="B1"><v>5</v></c><c r="C1"><v>-1</v></c>')]
-        : [p, x]);
+  const parts = withParts(formParts(), {
+    'xl/styles.xml': CF_DV_STYLES,
+    'xl/worksheets/sheet1.xml': cfSheet(cf, '<c r="A1"><v>-5</v></c><c r="B1"><v>5</v></c><c r="C1"><v>-1</v></c>'),
+  });
   const { xl } = xlsxKit.analyze(parts);
   const out = xlsxKit.sheetLayout(xl.sheets.sheet1, xl);
   const [a, b, c] = out.rows[0].cells;
-  assert.equal(a.cf, 0, 'the expression above it is undecidable, so the cellIs rule decides');
-  assert.equal(b.cf, null, '5 is not less than 0');
+  assert.equal(a.cf, 0, 'the expression above it is undecidable, so the first cellIs rule that fires decides');
+  assert.equal(b.cf, null, '5 is below neither limit');
   assert.equal(c.cf, 0);
   assert.equal(out.cfSkipped, 1, 'one expression rule over three cells is one gap, not three');
 });
@@ -990,7 +984,7 @@ test('validation notes: an inline list, a range list, and an input message', () 
   <row r="2"><c r="D2" t="inlineStr"><is><t>Beta</t></is></c></row>
   <row r="3"><c r="D3" t="inlineStr"><is><t>Gamma</t></is></c></row>
 </sheetData>${dv}</worksheet>`;
-  const parts = formParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, sheet] : [p, x]);
+  const parts = withParts(formParts(), { 'xl/worksheets/sheet1.xml': sheet });
   const { xl } = xlsxKit.analyze(parts);
   const [a, b, c] = xlsxKit.sheetLayout(xl.sheets.sheet1, xl).rows[0].cells;
   assert.deepEqual(a.note.options, ['Bill', 'Budget', 'None']);
@@ -1005,7 +999,7 @@ test('a validation that says nothing leaves no note', () => {
   const dv = `<dataValidations><dataValidation type="textLength" operator="lessThan" sqref="A1"><formula1>50</formula1></dataValidation></dataValidations>`;
   const sheet = `<?xml version="1.0"?>
 <worksheet xmlns="ws"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row></sheetData>${dv}</worksheet>`;
-  const parts = formParts().map(([p, x]) => p === 'xl/worksheets/sheet1.xml' ? [p, sheet] : [p, x]);
+  const parts = withParts(formParts(), { 'xl/worksheets/sheet1.xml': sheet });
   const { xl } = xlsxKit.analyze(parts);
   assert.equal(xlsxKit.sheetLayout(xl.sheets.sheet1, xl).rows[0].cells[0].note, undefined);
 });
@@ -1226,6 +1220,12 @@ test('workbookNotes: sheets come in workbook order and cost nothing to ask for',
   // Read off the sheets, not off a layout, so a workbook past the draw cap
   // still reports every note it carries.
   assert.equal(xl.sheets.sheet1.rows.length, 2);
+
+  // Calc is first in the workbook and second among the part files.
+  const two = xlsxKit.analyze([...buildParts(), ['xl/comments3.xml', COMMENTS], ['xl/comments4.xml', COMMENTS],
+    ['xl/worksheets/_rels/sheet1.xml.rels', COMMENT_RELS],
+    ['xl/worksheets/_rels/sheet2.xml.rels', COMMENT_RELS.replace('comments3', 'comments4')]]).xl;
+  assert.deepEqual(xlsxKit.workbookNotes(two).map(n => n.sheet), ['Calc', 'Calc', 'Data', 'Data']);
 });
 
 test('a workbook with nothing annotated returns an empty list, not a header row', () => {
@@ -1239,7 +1239,9 @@ test('a threaded comment part is not read as a legacy one', () => {
   // list every comment twice.
   const threaded = ['xl/threadedComments/threadedComment1.xml',
     `<?xml version="1.0"?><ThreadedComments xmlns="tc"><threadedComment ref="B2" personId="{1}"><text>a reply</text></threadedComment></ThreadedComments>`];
-  const { xl } = xlsxKit.analyze(commentParts([threaded]));
+  const rel = '<Relationship Id="rIdT" Type=".../threadedComment" Target="../threadedComments/threadedComment1.xml"/>';
+  const { xl } = xlsxKit.analyze(commentParts([threaded]).map(([p, x]) =>
+    [p, x === COMMENT_RELS ? x.replace('<Relationship ', rel + '<Relationship ') : x]));
   assert.equal(xl.sheets.sheet1.comments.length, 2, 'the threaded part contributed nothing');
 });
 
@@ -1261,7 +1263,7 @@ const SHEET1_RELS = `<?xml version="1.0"?>
 </Relationships>`;
 
 test('a hyperlink resolves through the sheet rels and lands on the cells it covers', () => {
-  const parts = buildParts().map(([k, v]) => [k, k === 'xl/worksheets/sheet1.xml' ? SHEET1_LINKED : v]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': SHEET1_LINKED });
   parts.push(['xl/worksheets/_rels/sheet1.xml.rels', SHEET1_RELS]);
   const { xl } = xlsxKit.analyze(parts);
   const s = xl.sheets.sheet1;
@@ -1449,7 +1451,7 @@ const SHEET_HIDDEN = `<?xml version="1.0"?>
 </worksheet>`;
 
 test('hidden rows and columns are counted against the sheet\'s used width', () => {
-  const parts = buildParts().map(([k, v]) => [k, k === 'xl/worksheets/sheet1.xml' ? SHEET_HIDDEN : v]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': SHEET_HIDDEN });
   const result = xlsxKit.analyze(parts);
   const row = xlsxKit.views.connections(result).find(r => r.Sheet === 'sheet1');
   assert.equal(row['Hidden Rows'], 1);
@@ -1486,7 +1488,7 @@ const SHEET_TABLE = `<?xml version="1.0"?>
 </worksheet>`;
 
 function profileOf() {
-  const parts = buildParts().map(([k, v]) => [k, k === 'xl/worksheets/sheet1.xml' ? SHEET_TABLE : v]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': SHEET_TABLE });
   const { xl } = xlsxKit.analyze(parts);
   const cols = xlsxKit.profileColumns(xl.sheets.sheet1, xl);
   return Object.fromEntries(cols.map(c => [c.letter, c]));
@@ -1520,7 +1522,7 @@ test('profileColumns: a computed cell is counted apart from an entered one', () 
 });
 
 test('profileColumns: headerRow null profiles every row and names no header', () => {
-  const parts = buildParts().map(([k, v]) => [k, k === 'xl/worksheets/sheet1.xml' ? SHEET_TABLE : v]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': SHEET_TABLE });
   const { xl } = xlsxKit.analyze(parts);
   const [a] = xlsxKit.profileColumns(xl.sheets.sheet1, xl, { headerRow: null });
   assert.equal(a.header, '');
@@ -1547,7 +1549,7 @@ const SHEET_ROLES = `<?xml version="1.0"?>
 </worksheet>`;
 
 function rolesOf(opts) {
-  const parts = buildParts().map(([k, v]) => [k, k === 'xl/worksheets/sheet1.xml' ? SHEET_ROLES : v]);
+  const parts = withParts(buildParts(), { 'xl/worksheets/sheet1.xml': SHEET_ROLES });
   const { xl } = xlsxKit.analyze(parts);
   return Object.fromEntries(
     xlsxKit.profileColumns(xl.sheets.sheet1, xl, opts).map(c => [c.letter, c.role]));

@@ -6,15 +6,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { gzipSync } from 'node:zlib';
+import { loadKit, makeWindow, repoRoot, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { lift } from './lift.mjs';
 
-const win = {};
-// The address grammar first: parseSpec delegates to it (lib/kits/repo-address.js),
-// and this is the same load order pages/shorter.html keeps.
-for (const f of ['lib/kits/repo-address.js', 'lib/kits/shorter-payload.js']) {
-  new Function('window', readFileSync(path.join(repoRoot, f), 'utf8')).call(win, win);
-}
-const { read, isEnvelope, isReviewable, parseSpec, KIND } = win.ShorterPayload;
+const { read, isEnvelope, isReviewable, parseSpec, KIND } = loadKit('shorter-payload').ShorterPayload;
 
 test('plain prose is bare, verbatim, with the right column left empty', () => {
   const p = read('The quick brown fox jumped over the lazy dog.');
@@ -111,12 +108,28 @@ test('a missing ref is empty, not "main", so the default branch is honored', () 
   assert.equal(parseSpec('owner/repo:path.md').ref, '');
 });
 
-test('the page reads its inputs through the shared helpers and registers the route', () => {
+test('the page reads its inputs through the shared helpers and registers the route', async () => {
   const page = readFileSync(path.join(repoRoot, 'pages/shorter.html'), 'utf8');
-  assert.match(page, /gh\.load\('kits\/url-params\.js'\)/);
-  assert.match(page, /gh\.load\('kits\/shorter-payload\.js'\)/);
-  assert.match(page, /UrlParams\.get\('gz'\)/);
-  assert.match(page, /UrlParams\.get\('src'\)/);
+  const kits = [...page.matchAll(/gh\.load\('(kits\/[^']+)'\)/g)].map(m => 'lib/' + m[1]);
+  const script = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes('function shorter()'));
+  const gh = fakeGH({ files: { 'me/r@b:a.md': 'long text', 'me/r@b:e.json': JSON.stringify({ schema: KIND, original: 'long text', proposal: 'short' }) } });
+  // The page at an address, with the kits it loads: what it holds once its link is read.
+  const opened = async (address) => {
+    const { window } = makeWindow({ url: 'https://x.test/pages/shorter.html' + address });
+    window.GH = gh.GH;
+    runLib(window, 'lib/vanilla-bundle.js', ...kits);
+    const app = new window.Function(script + '\nreturn shorter();')();
+    let compared = false;
+    app.compare = async () => { compared = true; };
+    await app.init();
+    return [app.original, app.proposal, compared, app.linkError];
+  };
+  const gz = (text) => '#gz=' + gzipSync(text).toString('base64url');
+  assert.deepEqual(await opened(gz('long text')), ['long text', '', false, '']);
+  assert.deepEqual(await opened(gz(JSON.stringify({ schema: KIND, original: 'long text', proposal: 'short' }))), ['long text', 'short', true, ''],
+    'both sides present open in review');
+  assert.deepEqual(await opened('?src=me/r@b:a.md'), ['long text', '', false, '']);
+  assert.deepEqual(await opened('#src=me/r@b:e.json'), ['long text', 'short', true, '']);
   const toss = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
-  assert.match(toss, /'shorter':\s*\{[^}]*pages\/shorter\.html/, 'the route is registered');
+  assert.equal(new Function(lift(toss, 'TOSS_ROUTES') + '\nreturn TOSS_ROUTES;')().shorter?.path, 'pages/shorter.html', 'the route is registered');
 });

@@ -122,7 +122,7 @@ const worker = async () => {
       if (page === 'app/index.html' && !process.env.UI_WORKTREE) a.push('--ref', head);
       if (query) a.push('--query', query);
       if (size.touch) a.push('--touch');
-      const env = { ...process.env, SHOT_NO_LIVE_API: '1' };
+      const env = { ...process.env, SHOT_LIVE_API: '' };
       let res = await run(a, env);
       if (!existsSync(png)) res = await run(a, env);
       const read = evalFrom(res.out);

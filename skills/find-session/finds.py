@@ -117,8 +117,10 @@ def write(repo, change, message, attempts=5):
         doc = json.loads(git(repo, "show", f"{tip}:{LIST}").stdout)
         result = change(doc)
         body = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
-        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body,
-                              capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+        # Bytes, not text: a text pipe on Windows turns each LF into CRLF, and
+        # hash-object --stdin applies no .gitattributes conversion.
+        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
+                              capture_output=True, check=True).stdout.decode().strip()
         with tempfile.TemporaryDirectory() as tmp:
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
             git(repo, "read-tree", tip, env=env)
@@ -230,7 +232,7 @@ FIND_PATTERNS = [
 ]
 FIND_RE = re.compile("|".join(f"(?:{p})" for p in FIND_PATTERNS), re.I | re.S)
 TRIM = 300
-NOISE = re.compile(r"`?Stop hook|Quiet check-in|\*\*Recap\b", re.I)
+NOISE = re.compile(r"`?Stop hook|Quiet (?:idle prod|check-in)|\*\*Recap\b", re.I)
 ENDED = re.compile(r'"ended":\s*"([^"]+)"')
 
 
@@ -338,7 +340,7 @@ def records(repo, since):
 def answer(prompt, prompts, replies):
     """The session's reply to a prompt: of its replies before the owner's next
     prompt, the longest, since a turn's answer outweighs its progress lines and
-    the Stop-hook and check-in notes that can follow it."""
+    the Stop-hook and idle-prod notes that can follow it."""
     at = prompt["at"]
     nxt = min((p["at"] for p in prompts if p["at"] > at), default="\uffff")
     turn = [str(r.get("text") or "").strip() for r in replies if at < str(r.get("at") or "") < nxt]

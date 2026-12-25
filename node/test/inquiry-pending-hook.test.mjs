@@ -11,10 +11,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/inquiry-pending.py');
 
@@ -42,14 +42,14 @@ const checkout = (dir, recs) => {
   mkdirSync(path.join(dir, 'inquiries'), { recursive: true });
   for (const [id, status, program] of recs) writeFileSync(path.join(dir, 'inquiries', `${id}.md`), record(id, status, program));
 };
-const programs = path.join(mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-programs-')), 'programs.json');
+const programs = path.join(scratch('inquiry-pending-programs-'), 'programs.json');
 writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }, { name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }] }));
 const run = (root, remote, overrides = {}) => execFileSync('python3', [HOOK], {
   env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02', WEB_TOOLS_PROGRAMS: programs, ...overrides },
   encoding: 'utf8', input: '{"session_id":"0a1b2c3d-0000"}',
 }).replace(/\r\n/g, '\n').trim();
 
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-'));
+const tmp = scratch('inquiry-pending-');
 const root = path.join(tmp, 'work');
 checkout(path.join(root, 'web-tools'), [
   ['mine-aaaaaa', 'draft', 'lead'],
@@ -158,7 +158,54 @@ test('a store still on the older tracker/inquiries/ layout is read; a program\'s
   const lines = run(many, 'cse_04Prog').split('\n');
   assert.equal(lines.length, 6);
   assert.match(lines[0], /^Inquiry step naming you: tracker\/inquiries\/step0-aaaaaa\.md, .*Next: the Alpha standing session lands it\./);
-  assert.equal(lines[5], '+3 more; `inquiry_check.py pending cse_04Prog` lists them all.');
+  assert.equal(lines[5], '+3 more; `inquiry_check.py pending cse_04Prog --main` lists them all.');
+});
+
+// A checkout one push behind its origin/main: the checkout still gives the step
+// to the Lead standing session, and main has it waiting on the owner.
+const behind = (name) => {
+  const estate = path.join(tmp, name);
+  const id = 'done-aaaaaa', first = record(id, 'open', 'lead');
+  const { dir: store, origin, git, commit } = scratchRepo({ files: { [`inquiries/${id}.md`]: first }, origin: true, at: path.join(estate, 'web-tools-private') });
+  commit('two', { [`inquiries/${id}.md`]: `${first}- 2026-11-29: Built. Next: the owner answers the call.\n`, 'inquiries/new-bbbbbb.md': record('new-bbbbbb', 'open', 'lead') });
+  git('push', '-q', 'origin', 'main');
+  git('reset', '-q', '--hard', 'HEAD~1');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return { estate, store, origin, git };
+};
+
+test('the records are read from a freshly fetched origin/main, and the checkout is left as it was', () => {
+  const { estate, store, git } = behind('behind');
+  const edited = path.join(store, 'inquiries', 'draft-note.txt');
+  writeFileSync(edited, 'uncommitted');
+  const was = [git('rev-parse', 'HEAD'), git('status', '--porcelain')];
+  const output = run(estate, 'cse_01Lead');
+  assert.match(output, /new-bbbbbb/, 'a step only main has');
+  assert.doesNotMatch(output, /done-aaaaaa/, 'a step main has passed to the owner');
+  assert.deepEqual([git('rev-parse', 'HEAD'), git('status', '--porcelain')], was);
+  const pending = (...args) => JSON.parse(execFileSync('python3', [path.join(repoRoot, 'skills/inquiries/inquiry_check.py'), '--root', store, '--json', 'pending', 'cse_01Lead', ...args],
+    { encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: programs } })).next.map(row => row.id);
+  assert.deepEqual(pending('--main'), ['new-bbbbbb']);
+  assert.deepEqual(pending(), ['done-aaaaaa'], 'by hand, the working tree is still the default');
+});
+
+test('where the fetch fails the last fetched origin/main is read, and with none the working tree', () => {
+  const { estate, store, origin, git } = behind('offline');
+  git('fetch', '-q', 'origin');
+  rmSync(origin, { recursive: true });
+  const output = run(estate, 'cse_01Lead');
+  assert.match(output, /new-bbbbbb/);
+  assert.doesNotMatch(output, /done-aaaaaa/);
+  git('update-ref', '-d', 'refs/remotes/origin/main');
+  assert.match(run(estate, 'cse_01Lead'), /done-aaaaaa/);
+});
+
+test('a fetch that hangs is not waited for past the limit', () => {
+  const { estate, store, git } = behind('hangs');
+  git('config', 'remote.origin.uploadpack', 'sleep 30; git-upload-pack');
+  const from = Date.now();
+  assert.match(run(estate, 'cse_01Lead'), /done-aaaaaa/, 'origin/main as last fetched');
+  assert.ok(Date.now() - from < 5000, 'inside the 5 s hook timeout');
 });
 
 test('silent for another session, no cloud id, or no checkout', () => {

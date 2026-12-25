@@ -7,32 +7,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
-const HARNESS = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-out = []
-for fn, a in json.loads(sys.argv[2]):
-    try:
-        out.append(getattr(m, fn)(*a))
-    except ValueError as e:
-        out.append({"error": str(e)})
-print(json.dumps(out))`;
-const pyAt = (script, calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-};
-const pyMany = (calls) => pyAt(SCRIPT, calls);
-const py = (fn, ...args) => pyMany([[fn, args]])[0];
-
 // Five edits shaped like the first case, d0e921ea-conversation-links: edits 2
 // and 3 each carry a part of two matters, edit 5 needs part of edit 4, and
 // edit 4's caption part needs code on main.
@@ -72,8 +53,8 @@ test('a release holds needs and matters to their shape', () => {
     ['a matter covering nothing', (c) => { c.matters[0].covers = []; }, 'at least one edit'],
     ['a matter covering a missing edit', (c) => { c.matters[0].covers = [{ edit: 6 }]; }, 'past the call'],
   ];
-  const calls = rows.map(([, f]) => { const c = CALL(); f(c); return ['check', [c]]; });
-  pyAt(RELEASE_SCRIPT, calls).forEach((errs, i) => {
+  const calls = rows.map(([, f]) => { const c = CALL(); f(c); return ['check', c]; });
+  py(RELEASE_SCRIPT, calls).forEach((errs, i) => {
     const [what, , words] = rows[i];
     if (words === null) assert.deepEqual(errs, [], what);
     else assert.ok(errs.some((e) => e.includes(words)), `${what}: ${JSON.stringify(errs)}`);
@@ -81,7 +62,7 @@ test('a release holds needs and matters to their shape', () => {
 });
 
 test('closure: a part follows only the needs for that part, and a needed part stays a part', () => {
-  const [sign, lead, rule, four] = pyMany(['drop-sign', 'lead', 'rule', 'all-four'].map((m) => ['closure', [CALL(), m]]));
+  const [sign, lead, rule, four] = py(SCRIPT, ['drop-sign', 'lead', 'rule', 'all-four'].map((m) => ['closure', CALL(), m]));
   assert.deepEqual(brief(sign), ['2:sign line', '3:sign link'], 'the sign parts need nothing');
   assert.deepEqual(sign.code, []);
   assert.deepEqual(brief(lead), ['2:move in', '3:move out'], 'moving a block in needs its removal');
@@ -89,21 +70,24 @@ test('closure: a part follows only the needs for that part, and a needed part st
   assert.deepEqual(rule.code, [], "the caption's code need is not the rule part's");
   assert.deepEqual(brief(four), ['4:whole', '5:whole']);
   assert.deepEqual(four.code.map((x) => `${x.code} ${x.path} ${x.via}`), ['o/r#1773 hook.py edit 4']);
-  assert.match(py('closure', CALL(), 'nope').error, /no matter 'nope'.*drop-sign/);
+  assert.throws(() => py(SCRIPT, [['closure', CALL(), 'nope']]), /no matter 'nope'.*drop-sign/);
 });
 
 test('closure follows a need into another call, and names a call it cannot read', () => {
   const c = CALL();
   c.edits[0].needs = [{ call: 'a710e806-other', edit: 2 }];
   c.matters.push({ id: 'one', title: 'One', covers: [{ edit: 1 }] });
-  const r = py('closure', c, 'one');
+  const [r] = py(SCRIPT, [['closure', c, 'one']]);
   assert.deepEqual(r.edits.map((x) => [x.call, x.edit]), [[null, 1], ['a710e806-other', 2]]);
   assert.deepEqual(r.unread, ['a710e806-other']);
+  const other = { ...CALL(), id: 'a710e806-other' };
+  const read = py(SCRIPT, 'm.closure(args[0], "one", {"a710e806-other": args[1]}.get)', { args: [c, other] });
+  assert.deepEqual(read.edits.map((x) => [x.call, x.edit]).filter(([id]) => id), [2, 3].map((n) => ['a710e806-other', n]), "the other call's edit 2 brings the edit it needs");
+  assert.deepEqual(read.unread, []);
 });
 
 test('the closure command prints a draft matter, with the code that must be on main', () => {
-  const f = path.join(mkdtempSync(path.join(tmpdir(), 'closure-')), 'draft.json');
-  writeFileSync(f, JSON.stringify(CALL()));
+  const f = path.join(put(scratch('closure-'), { 'draft.json': CALL() }), 'draft.json');
   const r = spawnSync('python3', ['-B', SCRIPT, 'closure', f, 'all-four'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^matter all-four: Edit four whole\n {2}edit 4 \(whole\), from matter all-four\n {2}edit 5 \(whole\), from edit 4\n/);
@@ -118,19 +102,9 @@ test('a regeneration carries needs and matters onto the edits worked out again',
   // Edit 1 landed on main, so it drops out; the base moved under edit 2's
   // old text, so it is found by its unchanged `to`; the rest shift down one.
   const found = [{ from: 'b2', to: 'B' }, { from: 'c', to: 'C' }, { from: 'd', to: 'D' }, { from: 'e', to: 'E' }];
-  const code = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-spec = importlib.util.spec_from_file_location("doc_release", sys.argv[3])
-rel = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(rel)
-c, found = json.loads(sys.argv[2])
+  const [dropped, d, errs] = py(SCRIPT, `c, found = args
 dropped = m.refresh_edits(c, found)
-print(json.dumps([dropped, c, rel.check(c)]))`;
-  const r = spawnSync('python3', ['-B', '-c', code, SCRIPT, JSON.stringify([c, found]), RELEASE_SCRIPT], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  const [dropped, d, errs] = JSON.parse(r.stdout);
+[dropped, c, load("skills/documentation/doc-release.py").check(c)]`, { args: [c, found] });
   assert.deepEqual(dropped, []);
   assert.deepEqual(errs, [], 'the regenerated release still passes its check');
   assert.equal(d.edits[0].from, 'b2');

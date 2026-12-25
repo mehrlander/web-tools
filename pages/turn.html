@@ -97,14 +97,15 @@
 
   <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
 
-  <div x-show="busy" class="flex justify-center py-16">
+  <div x-show="busy" class="flex flex-col items-center gap-2 py-16">
     <span class="loading loading-spinner loading-lg text-primary"></span>
+    <span x-show="archiving" aria-live="polite" class="text-base text-base-content/60" x-text="archiving"></span>
   </div>
 
   <div x-show="pending" class="px-4 py-8 flex flex-col items-start gap-3" data-at="pending">
     <span class="text-base">This turn's record is not published yet</span>
     <div class="flex items-center gap-2">
-      <button type="button" class="btn btn-sm btn-primary gap-1" @click="location.reload()"><i class="ph ph-arrow-clockwise"></i>Reload</button>
+      <button type="button" class="btn btn-sm btn-primary gap-1" @click="location.reload()"><i class="ph ph-arrows-clockwise"></i>Reload</button>
       <a class="btn btn-sm btn-ghost gap-1" :href="sessionUrl"><i class="ph ph-chat-circle-text"></i>Session</a>
     </div>
   </div>
@@ -158,7 +159,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', want: null, busy: false, err: '', askOpen: false,
+      input: '', want: null, busy: false, archiving: '', err: '', askOpen: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -167,6 +168,22 @@
         // page reads its address once, so a new one is a fresh load.
         window.addEventListener('hashchange', () => location.reload());
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/turn', { model: /* view-model */ {
+          shape: 'record', row: "One turn of a recorded session, the one the page's address names: what the owner asked, how the reply closed, and the files the turn changed.",
+          key: 'the short session id and the turn number',
+          sources: [
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },
+            { source: 'mehrlander/session-histories:{folder}/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: 'the archive, read by blob id when the store no longer holds the record; the file may be gzipped' },
+            { source: 'mehrlander/web-tools-private:{shard path}', kind: 'file', role: 'joined', on: "the shard paths in the record's head", note: 'under sessions/shards/, only for a record stored in shards' },
+            { source: 'GET /repos/{owner}/{repo}/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: "the blob ids in the record's evidence_encoding", note: 'only for a record whose evidence is stored in chunks' },
+            { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'the commit the file stood at when the turn ended' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'read only to see that the file exists, when no commit in the turn touched it' },
+            { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: 'how its page links are built' },
+            { source: 'mehrlander/web-tools-private:notes/notes.jsonl', kind: 'file', role: 'joined', on: 'the repository, branch and path of a file the turn changed', note: 'notes already sent' },
+            { source: 'localStorage:turn-notes:{id}:{turn}', kind: 'browser', role: 'joined', on: 'short session id and turn number', note: 'notes not yet sent' },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id of the other session in a message', note: "read when a message between sessions is tapped, to link that session's page" },
+          ],
+        } /* /view-model */ });
         this.want = this.address();
         if (!this.want) return;
         this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
@@ -197,19 +214,29 @@
       // A caption link is often tapped in the seconds between the reply and
       // the Stop that publishes its turn: no record yet, or one whose last
       // Stop predates the ask. That reads as `pending`, with a reload.
+      //
+      // An older session's record may be in the archive instead, which no Stop
+      // will add to, so `pending` never describes one. A turn under a day old
+      // is asked of main alone: the archive holds settled sessions, and a
+      // reader who tapped too soon should not wait on its listing.
       async open() {
-        this.busy = true; this.err = ''; this.pending = false;
+        this.busy = true; this.err = ''; this.pending = false; this.archiving = '';
         try {
           const SR = window.SessionRecords;
           if (!SR) throw new Error('session-brief did not load, so no record reader is here');
-          this.path = await SR.pathOf(this.want.id, STORE);
+          const recent = Date.now() - Date.parse(this.want.at) < 86400000;
+          this.path = await SR.pathOf(this.want.id, STORE, '', { archive: !recent });
           if (!this.path) {
             if (this.want.at) { this.pending = true; return; }
-            throw new Error('No record for ' + this.want.id + ' in ' + STORE + '.');
+            throw new Error('No record for ' + this.want.id + ' in ' + STORE + ' or its archive.');
           }
+          this.archiving = SR.archiveLine(this.path, STORE);
           const rec = await SR.read(STORE, this.path);
           this.record = rec;
-          if (this.want.at && window.TurnViews.before(rec, this.want.at)) { this.pending = true; return; }
+          if (this.want.at && window.TurnViews.before(rec, this.want.at)) {
+            if (rec._archive) throw new Error('The record of ' + this.want.id + ' is archived, and it ends before this turn.');
+            this.pending = true; return;
+          }
           if (!this.want.n) this.want.n = window.TurnViews.at(rec, this.want.at);
           const t = window.TurnViews.of(rec, this.want.n);
           if (!t) throw new Error('Session ' + this.want.id + ' has ' + window.TurnViews.count(rec) + ' turns; there is no turn ' + this.want.n + '.');
@@ -220,7 +247,7 @@
           this.$nextTick(() => this.mountView());
         } catch (e) {
           this.err = e?.message || String(e);
-        } finally { this.busy = false; }
+        } finally { this.busy = false; this.archiving = ''; }
       },
 
       // Whole: a Codex or Antigravity short is sixteen characters, and a cut
@@ -228,9 +255,10 @@
       get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
       get owner() { return STORE.split('/')[0]; },
       get title() {
-        const r = this.record || {};
-        return (r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', ') + ' · ' + this.short
-          + (this.turn?.from ? ' · ' + this.turn.from.slice(5, 16).replace('T', ' ') : '');
+        const r = this.record || {}, from = new Date(this.turn?.from || NaN);
+        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '), this.short,
+          isNaN(from) ? '' : from.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })]
+          .filter(Boolean).join(' · ');
       },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.

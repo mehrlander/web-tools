@@ -106,7 +106,7 @@ captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 // repo-address.js is booted by every page; the component's GitHub links are
 // built by window.RepoAddress.github.
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js']) {
+for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/panel-tip.js', 'lib/kits/user-calls.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
 }
 for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']) {
@@ -301,4 +301,12 @@ test('a session whose turns cannot be timed keeps the order the calls were read 
     assert.equal(s.callsPlaced, false, 'a schema 4 record and a topics file with no turn instants place nothing');
     assert.deepEqual(Array.from(s.callOrder, (c) => c.id), ['d0c5e001-readme', 'd0c5e001-old']);
   } finally { s.topics = null; s.topicsState = ''; }
+});
+
+test('an open consultation links to comments without waiting for an owner decision', () => {
+  const s = data('slide');
+  const c = { id: 'c0ffee01-review', session: 'c0ffee01', kind: 'decision', purpose: 'consultation', status: 'open' };
+  assert.equal(s.callWaits(c), false);
+  assert.equal(s.callKindLabel(c), 'RfC');
+  assert.match(s.callHref(c), /tab=comment&item=c0ffee01-review/);
 });

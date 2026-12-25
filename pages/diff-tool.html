@@ -1254,34 +1254,45 @@ function diffApp() {
         : [{ text: '(the two sides are identical)', cls: '' }];
     },
 
+    // Inside a hunk's counts `--- ` is a removed line that began with `-- `,
+    // not a file name. The final newline is the source's unless a
+    // `\ No newline` marker says it changed.
     applyPatch(srcText, patchText) {
       const src = srcText.split('\n'), out = [];
       const lines = patchText.split('\n');
+      let endsInNewline = src[src.length - 1] === '';
+      if (endsInNewline) src.pop();
       let si = 0, li = 0, hunks = 0;
       while (li < lines.length) {
         if (!lines[li].startsWith('@@')) { li++; continue; }
         hunks++;
         const m = lines[li].match(/@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
         if (!m) throw new Error('Malformed hunk header on line ' + (li + 1));
-        const oldStart = parseInt(m[1], 10) - 1;
+        let oldLeft = m[2] === undefined ? 1 : parseInt(m[2], 10);
+        let newLeft = m[4] === undefined ? 1 : parseInt(m[4], 10);
+        // With no old lines, the header names the line the insertion follows.
+        const oldStart = parseInt(m[1], 10) - (oldLeft ? 1 : 0);
         if (oldStart < si) throw new Error('Hunks are out of order at line ' + (li + 1));
         while (si < oldStart && si < src.length) out.push(src[si++]);
         li++;
-        while (li < lines.length && !/^(@@|--- |\+\+\+ )/.test(lines[li])) {
+        let last = '';
+        while (li < lines.length && !lines[li].startsWith('@@')
+               && (oldLeft > 0 || newLeft > 0 || !/^(--- |\+\+\+ )/.test(lines[li]))) {
           const pl = lines[li];
           if (pl === '') { li++; continue; }
           const tag = pl[0], txt = pl.slice(1);
-          if (tag === ' ') out.push(src[si++]);
-          else if (tag === '-') si++;
-          else if (tag === '+') out.push(txt);
-          else if (tag === '\\') { /* "\ No newline at end of file" */ }
+          if (tag === ' ') { out.push(src[si++]); oldLeft--; newLeft--; }
+          else if (tag === '-') { si++; oldLeft--; }
+          else if (tag === '+') { out.push(txt); newLeft--; }
+          else if (tag === '\\') endsInNewline = last === '-';
           else throw new Error('Unexpected patch line: ' + pl.slice(0, 24));
+          last = tag;
           li++;
         }
       }
       if (!hunks) throw new Error('No hunks found in that patch.');
       while (si < src.length) out.push(src[si++]);
-      return out.join('\n');
+      return out.join('\n') + (endsInNewline && out.length ? '\n' : '');
     },
 
     doApply() {

@@ -106,8 +106,8 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   ta.value = 'Keep it.';
   ta.dispatchEvent(new window.Event('input'));
   assert.equal(H.draft(CALLS[0]).notes[0], 'Keep it.');
-  assert.equal(panel.querySelector('[data-act-deck]'), null, 'the panel offers no full form');
-  assert.doesNotMatch(panel.textContent, /Call page/);
+  assert.deepEqual([...panel.querySelectorAll('a, button, textarea')].map((x) => x.getAttribute('aria-label') || x.placeholder), ['Your note on edit 1', 'Close'],
+    'the panel offers a note and no full form');
   chip.querySelector('[data-act="call"]').click();
   assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
   H.forget(CALLS[0]);
@@ -122,7 +122,7 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     file: 'me/widget:docs/x.md', edits: [{ from: 'Two.', to: '2.' }],
   };
   window.DocReleases = {
-    list: async () => [rel],
+    list: async () => [],
     href: (c) => '?view=docs&item=' + c.id,
   };
   const box = render();
@@ -130,10 +130,58 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     const r = await H.mark(box, DOC, { file, call: 'rel-x', record: rel });
     assert.equal(r.count, 1);
     const head = box.querySelector('[data-held-edits-head]');
-    assert.match(head.textContent, /1 held edit.*in doc-releases\//);
+    assert.equal(head.querySelector('[data-held-count]').getAttribute('aria-label'), '1 held edit in doc-releases/');
     assert.equal(head.querySelector('a').getAttribute('href'), '?view=docs&item=rel-x');
   } finally {
     window.DocReleases = RELEASES;
     box.remove();
   }
+});
+
+test('a host with a slot in its header gets the head line there, and a later document clears it', async () => {
+  const host = window.document.createElement('div');
+  host.dataset.heldEditsHost = '';
+  host.innerHTML = '<div><span data-held-edits-slot></span></div>';
+  window.document.body.append(host);
+  const slot = host.querySelector('[data-held-edits-slot]');
+  const box = render();
+  host.append(box);
+  await H.mark(box, DOC, { file });
+  assert.ok(slot.querySelector('[data-held-edits-head]'), 'the head line is in the slot');
+  assert.equal(box.querySelector('[data-held-edits-head]'), null, 'and not on the document');
+  assert.equal(slot.querySelectorAll('[data-held-call]').length, 2, 'one cluster per call');
+  box.querySelector('[data-held-edit="c1-a:0"] [data-act="confirmed"]').click();
+  assert.equal(slot.querySelector('[data-held-call="c1-a"] [data-held-tally="confirmed"]').textContent, '1');
+  H.forget(CALLS[0]);
+  // The next document the host reads has no held edit: its mark clears the slot.
+  box.remove();
+  const next = render();
+  host.append(next);
+  await H.mark(next, DOC, { file: { ...file, path: 'docs/other.md' } });
+  assert.equal(slot.querySelector('[data-held-edits-head]'), null);
+  H.unmark(next);
+  host.remove();
+});
+
+test('slides that share one header each draw in the slot they name, and a neighbour does not clear it', async () => {
+  const strip = window.document.createElement('div');
+  strip.innerHTML = '<div data-slots></div>';
+  window.document.body.append(strip);
+  const slide = () => {
+    const el = window.document.createElement('div'), slot = window.document.createElement('span'), box = render();
+    slot.dataset.heldEditsSlot = '';
+    strip.querySelector('[data-slots]').append(slot);
+    el.dataset.heldEditsHost = '';
+    el.__heldSlot = slot;
+    el.append(box);
+    strip.append(el);
+    return { slot, box };
+  };
+  const a = slide(), b = slide();
+  await H.mark(a.box, DOC, { file });
+  await H.mark(b.box, DOC, { file: { ...file, path: 'docs/other.md' } });
+  assert.ok(a.slot.querySelector('[data-held-edits-head]'), 'the first slide keeps its line');
+  assert.equal(b.slot.querySelector('[data-held-edits-head]'), null, 'the second has no held edit');
+  assert.equal(a.box.querySelector('[data-held-edits-head]'), null);
+  strip.remove();
 });

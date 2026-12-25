@@ -92,6 +92,7 @@ const Alpine = await startAlpine(window, ['lib/alpineComponents/token-usage.js']
 const host = window.document.getElementById('host');
 const data = Alpine.$data(host);
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(2); };
+await until(() => !data.loading && data.r, 'the first reading');
 await settle();
 const $ = (sel) => host.querySelector(sel);
 const $$ = (sel) => [...host.querySelectorAll(sel)];
@@ -99,15 +100,19 @@ const text = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 const widths = (el) => [...el.querySelectorAll('[data-usage-part]')].map((x) => +x.style.width.replace('%', ''));
 const blobs = () => calls.filter((c) => c.startsWith('git/blobs/'));
 // The page shows an instant as a date in the reader's zone, so what it should
-// say for one is worked out here from the runner's own zone, not written down
-// as one zone's answer. A session's day is shown as its record writes it, in
-// any zone, so those stay written out below.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const localDay = (iso) => { const d = new Date(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate(); };
+// say for one is worked out here in the runner's own zone and language. A
+// session's day is shown as its record writes it, in any zone.
+const localDay = (iso, zone) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', ...zone });
+const dayOf = (day) => localDay(day, { timeZone: 'UTC' });
 const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The pane keeps a clock running for Continue; without this the file never ends.
 test.after(() => { data.destroy(); window.close(); });
-const show = async (key) => { $(`[data-at="usage-tab-${key}"]`).click(); await settle(); };
+const show = async (key) => {
+  $(`[data-at="usage-tab-${key}"]`).click();
+  // x-show reveals the pane an animation frame after the tab changes.
+  await until(() => $(`[data-at="usage-${key}"]`).style.display === '', `the ${key} pane`);
+  await settle();
+};
 // A link a click would follow: one on an `a[href]` that nothing prevented.
 // jsdom cannot follow a link, so the page takes the click once the pane has
 // had it.
@@ -142,7 +147,7 @@ test('the first visit lists the store by three levels and reads each file once, 
   assert.equal(data.error, '');
   assert.equal(keptRows.size, 5, 'each read file is kept in this browser under its sha');
   assert.equal(keptRows.get('2026-11-01-aaaa0001').sha, blobSha(store.get('2026-11-01-aaaa0001')));
-  assert.match(text($('[data-usage]')), new RegExp('5 sessions · Oct 20 → ' + localDay('2026-11-04T09:45:00.000Z')));
+  assert.match(text($('[data-usage]')), new RegExp('5 sessions · ' + rx(dayOf('2026-10-20') + ' → ' + localDay('2026-11-04T09:45:00.000Z'))));
   assert.equal(data.store, 'mehrlander/web-tools-private');
   assert.equal($('a[data-usage-source]').getAttribute('href'),
     'https://github.com/' + data.store + '/tree/main/sessions/usage', 'the view\'s jump-over to what it reads');
@@ -237,9 +242,9 @@ test('Spend: one bar of four named parts, then a one-line row per session with t
     ['2026-11-02-bbbb0002', '2026-11-01-aaaa0001', '2026-10-20-cccc0003', '2026-11-03-eeee0005'], 'dearest first; the unpriced session has no row');
   assert.ok(Math.abs(widths(rows[0]).reduce((a, b) => a + b, 0) - 100) < 0.05, 'the dearest session fills the scale');
   assert.ok(Math.abs(widths(rows[1]).reduce((a, b) => a + b, 0) - 100 * 11.104 / 26.28) < 0.05, 'the next is on the same scale');
-  assert.match(text(rows[1]), /^Nov 1 A titled session 3 prompts 1 re-load \$11\.10$/, 'named by the sessions index');
-  assert.match(text(rows[0]), /^Nov 2 A made-up session on the dearer model.* 2 prompts 2 re-loads \$26\.28$/, 'else by what it was first asked');
-  assert.match(text(rows[3]), /^Nov 3 eeee0005 0 prompts 1 re-load \$1\.50$/, 'else by its short id');
+  assert.match(text(rows[1]), new RegExp('^' + rx(dayOf('2026-11-01')) + ' A titled session 3 prompts 1 re-load \\$11\\.10$'), 'named by the sessions index');
+  assert.match(text(rows[0]), new RegExp('^' + rx(dayOf('2026-11-02')) + ' A made-up session on the dearer model.* 2 prompts 2 re-loads \\$26\\.28$'), 'else by what it was first asked');
+  assert.match(text(rows[3]), new RegExp('^' + rx(dayOf('2026-11-03')) + ' eeee0005 0 prompts 1 re-load \\$1\\.50$'), 'else by its short id');
   // One line: the bar is a cell of the row, between the name and the figure,
   // and the two counts are cells only a pane of 48rem shows.
   for (const row of rows) {
@@ -344,9 +349,6 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
 test('Calls: a one-line row per bin, the share of prompts over the share of calls on one scale', async () => {
   await show('calls');
   const pane = $('[data-at="usage-calls"]');
-  // x-show reveals the pane an animation frame after the tab changes (a jsdom
-  // timer), which settle()'s count of turns can beat. Wait for it.
-  await until(() => pane.style.display === '', 'the Calls pane');
   assert.equal(pane.style.display, '');
   assert.equal($('[data-at="usage-spend"]').style.display, 'none');
   assert.equal($('[data-at="usage-spend"] [data-usage-session]'), null, 'a closed pane keeps no rows on the page');
@@ -632,7 +634,7 @@ test('reading again fetches only what changed, and forgets a file the store drop
   const rows = $$('[data-at="usage-spend"] [data-usage-session]');
   assert.deepEqual(rows.map((a) => a.getAttribute('data-usage-session').slice(11)), ['bbbb0002', 'eeee0005', 'aaaa0001']);
   assert.match(text(rows[1]), /\$11\.50$/, 'ten dollars of output more');
-  assert.match(text($('[data-usage]')), new RegExp('4 sessions · Nov 1 → ' + localDay('2026-11-04T09:45:00.000Z')));
+  assert.match(text($('[data-usage]')), new RegExp('4 sessions · ' + rx(dayOf('2026-11-01') + ' → ' + localDay('2026-11-04T09:45:00.000Z'))));
 });
 
 test('a copy this browser kept under the listed sha is not read again', async () => {
@@ -700,7 +702,7 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   const file = path.join(repoRoot, 'lib/alpineComponents/token-usage.js');
   const script = `const w = {}; new Function('window', 'document', require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'))(w, { addEventListener() {} });`
     + `console.log(JSON.stringify(['2026-11-03', '2026-11-03T15:00:00.000Z', '2026-11-01T10:45:00.000Z'].map(w.TokenUsage.day)));`;
-  const days = (tz) => JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: tz }, encoding: 'utf8' }));
+  const days = (tz) => JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: tz, LC_ALL: 'en_US.UTF-8' }, encoding: 'utf8' }));
   assert.deepEqual(days('UTC'), ['Nov 3', 'Nov 3', 'Nov 1']);
   assert.deepEqual(days('Asia/Tokyo'), ['Nov 3', 'Nov 4', 'Nov 1'], 'nine hours ahead, the afternoon instant is already the next day');
   assert.deepEqual(days('Pacific/Pago_Pago'), ['Nov 3', 'Nov 3', 'Oct 31'], 'eleven hours behind, the morning instant is still the day before');

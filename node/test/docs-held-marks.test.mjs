@@ -27,9 +27,9 @@ const CALLS = [
   call('c2', 'mehrlander/web-tools@codex/layers-pass:docs/code-layers.md', '22222222', {
     edits: [{ from: 'Attachment decides, not portability or reach.', to: 'Attachment decides; portability does not.' }] }),
   // A cut: main still holds `from`, so a `to` that is only `from` shortened
-  // has not landed.
+  // has not landed, however long it is.
   call('c3', 'mehrlander/web-tools@docs/docs:docs/code-layers.md', '33333333', {
-    edits: [{ from: 'Attachment decides, not portability or reach.', to: 'Attachment decides' }] }),
+    edits: [{ from: 'Attachment decides, not portability or reach.', to: 'Attachment decides, not portability' }] }),
   call('c4', 'mehrlander/web-tools@docs/docs:docs/small.md', '11111111', { edits: [{ from: 'one', to: 'one two' }] }),
 ];
 const INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: { 'code-layers.md': [2000, 'aaaa11112222'], 'small.md': [500, 'bbbb11112222'] } } } } };
@@ -86,11 +86,11 @@ test('a row counts its landed edits, names them in the tip, and has no Stale fla
   const mark = rowEl('c1').querySelector('[data-docs-landed]');
   assert.equal(mark.textContent.trim(), '2');
   assert.equal(mark.getAttribute('data-title-tip-lead'), 'Already on main');
-  assert.ok(!data.rows.some((r) => r.flags.some((f) => f.key === 'stale')), 'the hourglass is gone');
+  assert.deepEqual(data.rows.flatMap((r) => Array.from(r.flags, (f) => f.key)), [], 'a landed or moved edit raises no flag');
 });
 
 test('a working branch\'s pull request state stays as detail in the sessions panel; a folder branch\'s does not', () => {
-  assert.equal(rowEl('c2').querySelector('[data-docs-flag]'), null, 'no branch flag on the row');
+  assert.equal(rowEl('c2').querySelector('[data-docs-flag]'), null, 'no flag on the row');
   const panel = row('c1').sessions.flatMap((s) => s.calls);
   assert.equal(panel.find((k) => k.id === 'c2').prNote, 'pull request #77 merged, none open');
   assert.equal(panel.find((k) => k.id === 'c1').prNote, '', 'docs/docs outlives its pull requests');
@@ -184,7 +184,7 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
     assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, 'one sessions mark a row');
     const t = r.querySelector('[data-part="title"]');
     assert.equal(t.textContent.trim(), t.querySelector('[data-docs-name]').textContent.trim(), 'no branch beside the name');
-    assert.equal(r.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no offbranch or double flag');
+    assert.equal(r.querySelector('[data-docs-flag]'), null, 'no flag for its branch or its second holder');
   }
   const c1 = el.querySelector('[data-docs-row="c1"]');
   assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', 'the landed count');
@@ -193,4 +193,18 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
   assert.equal(c1.querySelector('[data-docs-authors]').getAttribute('data-title-tip-lead'), 'File contributors', 'a tap on the cascade names them');
   assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
   assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
+});
+
+test('a held row marks what sets it apart: no size, no lone session, no critic pass; a repository where a group mixes them', () => {
+  const shown = (id, sel) => { const e = rowEl(id).querySelector(sel); return e.style.display !== 'none' && !e.classList.contains('invisible'); };
+  assert.equal(shown('c1', '[data-docs-size]'), false, 'the size of its change alone');
+  assert.equal(shown('c1', '[data-docs-sessions]'), true, 'three sessions hold it');
+  assert.equal(shown('c4', '[data-docs-sessions]'), false, 'one session does');
+  assert.equal(shown('c1', '[data-docs-verdict]'), !row('c1').verdict.pass, 'a mark only where the critic did not pass it');
+  assert.ok(!data.callFacts({ ...CALLS[0], review: null }).verdict.pass, 'no run recorded is marked');
+  const facts = (verdict) => data.callFacts({ ...CALLS[0], review: { runs: [{ verdict }] } }).verdict;
+  assert.equal(facts('pass').pass, true, 'a pass goes unmarked');
+  assert.ok(!facts('fail').pass);
+  assert.equal(shown('c1', '[data-docs-repo]'), false, 'one repository in the group');
+  assert.equal(data.spansRepos({ rows: [{ repo: 'a/x' }, { repo: 'a/y' }] }), true);
 });

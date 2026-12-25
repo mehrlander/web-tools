@@ -13,6 +13,7 @@ test('counts GitHub API 2xx/304/4xx/GraphQL responses, captures rate headers, an
   const dir = mkdtempSync(path.join(tmpdir(), 'gh-traffic-'));
   const etagCachePath = path.join(dir, 'etags.json');
   const tallyOutPath = path.join(dir, 'tallies.jsonl');
+  const summaryPath = path.join(dir, 'summary.md');   // by default, CI's own job summary
   const realFetch = globalThis.fetch;
   GH.memoClear();
   try {
@@ -45,7 +46,7 @@ test('counts GitHub API 2xx/304/4xx/GraphQL responses, captures rate headers, an
       };
     };
 
-    const m1 = installTrafficMeter({ caller: 'run-1', GH, etagCachePath, tallyOutPath });
+    const m1 = installTrafficMeter({ caller: 'run-1', GH, etagCachePath, tallyOutPath, summaryPath });
     const gh1 = new GH({ token: 'tok', repo: 'o/r' });
     assert.deepEqual(await gh1.req('pulls?state=open', GH.FRESH), { hello: 'world' });
     await assert.rejects(() => gh1.req('missing', GH.FRESH), /GitHub Error 404/);
@@ -58,7 +59,7 @@ test('counts GitHub API 2xx/304/4xx/GraphQL responses, captures rate headers, an
     assert.equal(s1.rate.graphql.used, 5);
 
     GH.memoClear();
-    const m2 = installTrafficMeter({ caller: 'run-2', GH, etagCachePath, tallyOutPath });
+    const m2 = installTrafficMeter({ caller: 'run-2', GH, etagCachePath, tallyOutPath, summaryPath });
     const gh2 = new GH({ token: 'tok', repo: 'o/r' });
     assert.deepEqual(await gh2.req('pulls?state=open', GH.FRESH), { hello: 'world' });
     const s2 = m2.finish();

@@ -16,7 +16,8 @@ const files = {
   '.web-tools.json': JSON.stringify({ projects: [{ path: 'projects/wps' }] }),
   '.gitattributes': 'docs/old.md edit=write-once\n',
   'README.md': 'See [the guide](docs/guide.md).\n',
-  'docs/guide.md': 'x',
+  'docs/guide.md': 'See [the old one](old.md).',
+  'docs/2026-01-04-note.md': 'x',
   'docs/old.md': 'x',
   'notes/2026-01-02-sweep/README.md': 'x',
   'data/source/2026-01-03-export/README.md': 'x',
@@ -48,6 +49,8 @@ const expected = {
   'README.md': ['readme', 'code', ''],
   'docs/guide.md': ['docs', 'code', ''],
   'docs/old.md': ['docs', 'code', 'record'],
+  // A dated file is not a run; a dated folder is.
+  'docs/2026-01-04-note.md': ['docs', 'code', ''],
   'notes/2026-01-02-sweep/README.md': ['readme', 'run', 'record'],
   'data/source/2026-01-03-export/README.md': ['readme', 'source', 'subject'],
   'projects/wps/README.md': ['readme', 'project', ''],
@@ -63,6 +66,7 @@ test('each documentation-slot file gets the position, folder kind and role its p
   assert.equal(byPath['docs/old.md'].edit, 'write-once');
   assert.equal(byPath['docs/guide.md'].links_in, '1', 'the README links the guide');
   assert.equal(byPath['README.md'].links_in, '0');
+  assert.equal(byPath['docs/old.md'].links_in, '1', 'a relative link resolves from the folder of the file holding it');
   assert.match(err, /repo x folder_kind/, 'the summary follows the rows');
 });
 

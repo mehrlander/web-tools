@@ -3,8 +3,7 @@
 // config (estate:true, group, order), read from the registry's crawled config
 // cache (state/configs.json); the view is one section per group (groupSections),
 // groups and members ordered by each repo's `order`. A `-private` companion
-// folds into its parent's card (applyNesting) and the globe toggle flips face()
-// between the two. Driven over a fake GH and a stubbed shell; no network, no
+// follows its parent's card in its parent's group (applyNesting). Driven over a fake GH and a stubbed shell; no network, no
 // pixels. (The estate moved to this shape after PR #236; this suite tracks it,
 // closing the estate-rows-tests-stale task.)
 
@@ -86,7 +85,7 @@ test('mounts with no startup warnings or errors', () => {
 test('groupSections: a section per group, groups and members ordered by each repo order', async () => {
   await loadWith(CONFIG_MAP);
   assert.deepEqual(sections(), [
-    ['core',     ['me/home', 'me/tools']],           // -private companion nested away
+    ['core',     ['me/home', 'me/tools', 'me/tools-private']],   // the -private companion follows its parent
     ['archives', ['me/archive']],
     ['data',     ['me/data-b', 'me/data-a']],        // order 4 before 5
     ['tools',    ['me/gadgets']],
@@ -107,26 +106,24 @@ test('estate:false opts a repo out entirely', async () => {
   assert.ok(!data.entries.some(e => e.repo === 'me/skip'));
 });
 
-test('a -private companion nests into its parent card and leaves the sections', async () => {
-  await loadWith(CONFIG_MAP);
-  const parent = data.entries.find(e => e.repo === 'me/tools');
-  assert.equal(parent.child?.repo, 'me/tools-private');
-  assert.ok(!sections().some(([, repos]) => repos.includes('me/tools-private')),
-    'the companion holds no card of its own');
+test('a -private companion holds a card of its own, after its parent, in its group', async () => {
+  await loadWith({ ...CONFIG_MAP, 'me/tools-private': { estate: true, group: 'other', order: 9 } });
+  assert.deepEqual(sections()[0], ['core', ['me/home', 'me/tools', 'me/tools-private']]);
+  assert.equal(repos.groupSections.reduce((n, g) => n + g.items.length, 0), repos.paneTabs[0].count, 'the groups add up to the tab\'s count');
 });
 
-test('face(): the visibility toggle flips a nested card between parent and companion', async () => {
-  await loadWith(CONFIG_MAP);
-  const parent = data.entries.find(e => e.repo === 'me/tools');
-  assert.equal(repos.face(parent).repo, 'me/tools');
-  parent.showChild = true;
-  assert.equal(repos.face(parent).repo, 'me/tools-private');
-  parent.showChild = false;
-  assert.equal(repos.face(parent).repo, 'me/tools');
-  // A card with no companion never flips, whatever the flag says.
-  const lone = data.entries.find(e => e.repo === 'me/archive');
-  lone.showChild = true;
-  assert.equal(repos.face(lone).repo, 'me/archive');
+test('a card says what each count is, and a capped branch count is a floor', () => {
+  data.activity = { 'me/home': { counts: { branches: 500 }, scan: { listCapped: true } }, 'me/tools': { counts: { branches: 1 }, scan: {} } };
+  assert.equal(repos.branchCount('me/home'), '500+ branches');
+  assert.equal(repos.branchCount('me/tools'), '1 branch');
+  assert.equal(repos.checkText({ ok: false, kind: 'newer-than', label: 'reading', detail: '49d behind a.mjs, b.mjs' }), 'reading: 49d behind its sources');
+  assert.equal(repos.checkText({ ok: false, kind: 'content-date', label: 'sweep', detail: '160d since 2026-07-18, over 30d' }), 'sweep: 160d since 2026-07-18');
+  const go = data.goSub; data.goSub = () => {};
+  repos.openRepoBranches('me/home', 'stranded');
+  assert.deepEqual([data.branchScope, data.openRepoFilter], ['stranded', 'me/home']);
+  repos.openRepoBranches('me/home');
+  assert.equal(data.branchScope, 'all', 'the branch count opens every branch it counts');
+  data.goSub = go; data.openRepoFilter = ''; data.branchScope = 'active'; data.activity = {};
 });
 
 test('an ungrouped member forms the empty-name section', async () => {

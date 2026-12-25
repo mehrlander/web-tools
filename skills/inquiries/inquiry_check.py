@@ -35,7 +35,9 @@ section, and prints records with a score above 0, highest first.
              list by id
 --offline skips the pr and branch checks. After the open records, `state`
 lists each draft record with its program and the date and age of its last log
-entry.
+entry, then each seed, an idea logged before it is a question for an inquiry,
+with the same two. A seed is checked for nothing and names no next step, so
+`queue` and `pending` pass over it.
 
 A record's program: names a program in .web-tools.json; that program's
 `session`, its standing session, keeps the record. `pending` takes a session id
@@ -44,6 +46,14 @@ record whose program's standing session is that session, then one per open
 record whose current Next: names it: by id, or as "the <Program> standing
 session" for the program whose `session` it is. The inquiry-pending SessionStart
 hook prints the same set. Exit status is 0 whatever it finds.
+
+Every command reads the working tree, so a record being edited is read as it
+stands. A long-lived session's checkout can be days behind, and its records
+then name steps already taken; `pending --main` reads the records on
+origin/main instead, as main_records() does for the hooks: fetched first where
+that takes under MAIN_WAIT seconds, else as last fetched, else the working
+tree. It moves refs/remotes/origin/main and leaves the branch, the index and
+the working tree alone.
 """
 import argparse
 import json
@@ -53,6 +63,7 @@ import secrets
 import string
 import subprocess
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -66,6 +77,8 @@ STATE = re.compile(r"\b(merged|closed|open draft|open|draft)\b", re.I)
 REL = re.compile(r"\]\(([\w.-]+-[0-9a-z]{6})\.md\)")
 PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/\s)]+/([^\s)#]+)")
 DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
+MAIN_WAIT = 2.0  # seconds main_records() may take in all; the hooks that call it are stopped at 5
+READ_SHARE = 0.5 # of those, the seconds the fetch leaves for reading the records
 
 
 def inquiry_dir(root):
@@ -130,7 +143,10 @@ def root_dir(given):
 
 
 def parse(path):
-    text = path.read_text(encoding="utf-8")
+    return parse_text(path.read_text(encoding="utf-8"), path.name)
+
+
+def parse_text(text, name):
     m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
     front = {}
     if m:
@@ -149,7 +165,7 @@ def parse(path):
             sections.setdefault(current, []).append(line)
     goal = next((l[l.index("Goal:"):] for l in sections.get("_intro", []) if "Goal:" in l), "")
     log = [l for l in sections.get("Progress log", []) if l.startswith("- ")]
-    return {"id": front.get("id", path.stem), "file": path.name, "front": front, "text": text,
+    return {"id": front.get("id", Path(name).stem), "file": name, "front": front, "text": text,
             "title": front.get("title", ""), "goal": goal, "order": order,
             "sections": {k: "\n".join(v) for k, v in sections.items()}, "log": log}
 
@@ -174,6 +190,52 @@ def open_calls(root):
 def records(root):
     d = inquiry_dir(root)
     return [parse(p) for p in sorted(d.glob("*.md"))]
+
+
+def main_records(root, deadline=None):
+    """The records on the store's origin/main, or records(root) where that cannot
+    be read by `deadline` (time.monotonic(); default MAIN_WAIT seconds from now).
+    A fetch that outlasts its share is left to finish in the background, for the
+    next call to read, since stopping it could leave a partial pack behind."""
+    root = Path(root)
+    deadline = time.monotonic() + MAIN_WAIT if deadline is None else deadline
+    if not (root / ".git").exists():
+        return records(root)
+    # A caller's own GIT_DIR and the like would point these commands elsewhere.
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY")}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    git = ["git", "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-C", str(root)]
+
+    def read(*args, data=None):
+        return subprocess.run([*git, *args], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              env=env, check=True, timeout=max(0.1, deadline - time.monotonic())).stdout
+
+    left = deadline - time.monotonic() - READ_SHARE
+    if left > 0:
+        try:
+            subprocess.Popen(["timeout", "90", *git, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin",
+                              "+refs/heads/main:refs/remotes/origin/main"], env=env, start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait(left)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        # One commit for both reads, as a fetch may still be moving the ref.
+        tip = read("rev-parse", "-q", "--verify", "refs/remotes/origin/main^{commit}").decode().strip()
+        listed = [p for p in read("ls-tree", "-z", "--name-only", tip, "inquiries/", "tracker/inquiries/")
+                  .decode("utf-8", "replace").split("\0") if p.endswith(".md")]
+        listed = [p for p in listed if p.startswith("inquiries/")] or listed
+        out = read("cat-file", "--batch", data="".join(f"{tip}:{p}\n" for p in listed).encode())
+        recs, at = [], 0
+        for p in listed:
+            end = out.index(b"\n", at)
+            size = int(out[at:end].split()[2])
+            body = out[end + 1:end + 1 + size].decode("utf-8", "replace").replace("\r\n", "\n")
+            recs.append(parse_text(body, p.rsplit("/", 1)[-1]))
+            at = end + size + 2
+        return recs or records(root)
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return records(root)
 
 
 def prs_in(text):
@@ -310,12 +372,12 @@ def keeper(r, progs):
     return ""
 
 
-def drafts(recs, today, session=None, progs=None):
-    """Draft records, the longest unlogged first; with session, only those its program's
+def drafts(recs, today, session=None, progs=None, status="draft"):
+    """Draft records, or those at another `status`, the longest unlogged first; with session, only those its program's
     standing session keeps."""
     rows = []
     for r in recs:
-        if r["front"].get("status") != "draft":
+        if r["front"].get("status") != status:
             continue
         if session is not None:
             who = keeper(r, progs)
@@ -536,10 +598,11 @@ def main():
     s.add_argument("--offline", action="store_true"); s.add_argument("--today")
     s = sub.add_parser("mint"); s.add_argument("slug")
     s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today")
+    s.add_argument("--main", action="store_true", help="read origin/main, freshly fetched, not the working tree")
     sub.add_parser("queue")
     a = ap.parse_args()
     root = root_dir(a.root)
-    recs = records(root)
+    recs = main_records(root) if getattr(a, "main", False) else records(root)
 
     if a.cmd == "mint":
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", a.slug):
@@ -580,8 +643,9 @@ def main():
         return
     rep = state(recs, a.days, a.offline, today, open_calls(root))
     drafted = drafts(recs, today)
+    seeds = drafts(recs, today, status="seed")
     if a.json:
-        print(json.dumps({"problems": rep, "drafts": drafted}, indent=1)); return
+        print(json.dumps({"problems": rep, "drafts": drafted, "seeds": seeds}, indent=1)); return
     open_n = sum(r["front"].get("status") == "open" for r in recs)
     print(f"{open_n} open records, {len(rep)} with problems" + (" (offline: no pr or branch checks)" if a.offline else ""))
     for rid, probs in rep.items():
@@ -591,6 +655,10 @@ def main():
     print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
     for row in drafted:
         print(row["id"])
+        print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
+    print(f"{len(seeds)} seed{'' if len(seeds) == 1 else 's'}, ideas not yet inquiries")
+    for row in seeds:
+        print(f"{row['id']}: {row['title']}")
         print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
 
 

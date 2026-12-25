@@ -466,6 +466,8 @@ test('text typed in a snag note box while its note is being saved is kept, and i
 
 test('a reply whose save is refused stays in its draft', async () => {
   await open('note', 'n3');
+  // A form drawn before the reader has opened any reply takes no focus.
+  assert.doesNotThrow(() => data.replyReady({ id: 'n3' }, { focus: () => assert.fail('no focus') }));
   const before = FILES[NOTES];
   data.replyDrafts.n3 = 'my reply';
   const req = FakeGH.prototype.req;

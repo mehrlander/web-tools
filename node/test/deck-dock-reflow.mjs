@@ -64,7 +64,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 
 try {
@@ -93,17 +93,22 @@ try {
                           // deck-split-drag.mjs, which loads the kit itself
                           // before it drives anything.
                           kit: typeof window.dragSplitter,
-                          splitters: document.querySelectorAll('.drag-splitter').length });
+                          // The deck's own handle, by its accessible name: the app
+                          // keeps another for its docked view (3456369e9).
+                          splitters: document.querySelectorAll('.drag-splitter[aria-label="Resize the docked pane"]').length });
     const out = {};
     out.before = snap();
     const d = window.swipeDeck.open({ count: 1, start: 0, render: (i, el) => {
       el.innerHTML = '<main class="h-full w-full"><div class="w-full">slide</div></main>';
     } });
     await wait(100); out.open = snap();
+    // main's padding is a transition, so each step waits for the state it is
+    // about, then settles; a state that never comes is read after two seconds.
+    const until = async (done, ms) => { for (let t = 0; t < 2000 && !done(); t += 50) await wait(50); await wait(ms); };
     window.__deckPane('dock');
-    await wait(300); out.docked = snap();
+    await until(() => snap().pad > 0, 300); out.docked = snap();
     d.close();
-    await wait(450); out.closed = snap();
+    await until(() => !snap().open && snap().pad === 0, 200); out.closed = snap();
     return out;
   });
 

@@ -11,9 +11,11 @@
 // right edge.
 
 import path from 'node:path';
+import { fabParts } from '../fab-parts.mjs';
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
+  await fabParts(page);
   const dir = process.env.FAB_CLEAR_SHOTS || '';
   const shot = async (name) => { if (dir) await page.screenshot({ path: path.join(dir, name) }); };
   const pad = (sel) => page.evaluate((sel) => {

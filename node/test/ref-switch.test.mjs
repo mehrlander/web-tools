@@ -83,7 +83,7 @@ test('newest picks the most recent non-default branch, and declines when there i
   assert.equal(newestBranch(BRANCHES, 'main').name, 'claude/newest-thing');
   // Order in the array is not trusted: the pick is by date.
   assert.equal(newestBranch([...BRANCHES].reverse(), 'main').name, 'claude/newest-thing');
-  // The default branch IS the newest: nothing to jump to.
+  // Only the default branch: nothing to jump to.
   assert.equal(newestBranch([{ name: 'main', date: '2026-08-01T00:00:00Z' }], 'main'), null);
   assert.equal(newestBranch([], 'main'), null);
   // Undated rows (the token-free REST list) are not evidence about newest.
@@ -203,7 +203,7 @@ test('loading classifies rows against the default branch and filters by substrin
   assert.equal(data.rows, before);
 });
 
-test('going somewhere leaves the top document, and the default branch means going home', async () => {
+test('going somewhere carries the page query, and the default branch means going home', async () => {
   setSearch('?use=claude/thing');
   stubGH();
   try {
@@ -236,7 +236,7 @@ test('going somewhere leaves the top document, and the default branch means goin
   } finally { setSearch(''); }
 });
 
-test('when the newest branch is the default one, the button retires itself', async () => {
+test('with no branch but the default one, the newest button retires itself', async () => {
   stubGH([{ name: 'main', date: '2026-08-01T00:00:00Z', ago: '1h', fileOid: 'd0' }]);
   const { data } = await mount();
 

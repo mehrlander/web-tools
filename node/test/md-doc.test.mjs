@@ -20,15 +20,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, until } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
 window.marked = marked;
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
 // src-doc first: md-doc declares THROUGH kits/src-doc.js, which owns the
 // attribute, the property and the announcement for every kind that declares.
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8'))(window, window.document);
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8'))(window, window.document);
+// The page's timers, so closing the window ends a pending flash.
+new Function('window', 'document', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8'))(window, window.document, window.setTimeout.bind(window));
 const mdDoc = window.mdDoc;
 
 const DOC = [
@@ -162,8 +166,9 @@ test('an unlabelled fence gains no tag, and labelling twice mints one', () => {
   assert.equal(pre.querySelector('.md-fence-lang'), null,
     'nothing to say, so nothing is said');
   // contain() is re-entrant, as the table box test asserts for its own case.
+  mdDoc.render(host, '```sh\nls\n```\n', { addr: ADDR });
   mdDoc.contain(host);
-  assert.equal(host.querySelectorAll('.md-fence-lang').length, 0);
+  assert.equal(host.querySelectorAll('.md-fence-lang').length, 1);
 });
 
 test('a fence carrying diff marks gives up its language class, so the highlighter leaves it alone', () => {
@@ -285,13 +290,18 @@ const act = (host, i, name) => host.querySelectorAll('[data-md-section]')[i]
 test('the copy control copies its own section, with the address', async () => {
   const host = window.document.createElement('div');
   const copied = [];
-  window.io = { copy: async (t) => { copied.push(t); } };
+  window.io = { copy: async (t) => { copied.push(t); return true; } };
   mdDoc.render(host, DOC, { addr: ADDR });
   act(host, 1, 'copy').click();
-  await new Promise(r => setTimeout(r, 0));
+  await until(() => act(host, 1, 'copy').querySelector('.ph-check'));
   assert.equal(copied.length, 1);
   assert.match(copied[0], /^From mehrlander\/web-tools@main:docs\/APP\.md lines /);
   assert.match(copied[0], /\n## First\n/);
+  window.io = { copy: async () => false };
+  act(host, 2, 'copy').click();
+  const icon = () => act(host, 2, 'copy').querySelector('i').className;
+  await until(() => !/ph-copy/.test(icon()));
+  assert.match(icon(), /ph-warning/, 'a refused copy is not marked as done');
   delete window.io;
 });
 

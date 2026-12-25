@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The real shared session reader: find a passage, read its exchange, and
-// reopen its copied address. Synthetic records only; no token or network.
+// reopen its address. Synthetic records only; no token or network.
+// The compact reader's passages, with their copy link, are read in
+// activity-session-search-browser.mjs, the view that shows them.
 // Run: node node/test/session-find-browser.mjs
 // Browser checks stay outside npm test. Screenshots: node/.preview/.
 import http from 'node:http';
@@ -73,8 +75,7 @@ try {
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   for (const width of [1280, 390, 320]) {
     console.log(`\n${width}px`);
-    const context = await browser.newContext({ viewport: { width, height: 900 },
-      permissions: ['clipboard-read', 'clipboard-write'] });
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
     page.on('pageerror', error => runtimeErrors.push(`${width}: ${error.message}`));
     await page.route('**/*', route => {
@@ -88,129 +89,135 @@ try {
       }
       const resolved = resolveCdn(url, root, null);
       if (resolved.kind === 'continue') return route.abort();
-      return route.fulfill({ status: 200, contentType: resolved.contentType,
+      return route.fulfill({ status: resolved.status || 200, contentType: resolved.contentType,
         body: resolved.kind === 'empty' ? '' : resolved.body });
     });
     const url = `${origin}/pages/session.html#gz=${gz}&find=cobalt%20orchard`;
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('[data-session-match]').length === 3,
-      { timeout: 30000 });
-    const input = page.getByRole('searchbox', { name: 'Find in conversation', exact: true });
-    const state = () => page.evaluate(() => {
-      const el = document.querySelector('#mount > div');
-      const data = window.Alpine.$data(el);
-      return { query: data.findQuery, at: data.findAt, hits: data.findResult.hits.map(h => h.card),
-        total: data.findResult.total, pane: data.pane };
-    });
+    // The matches are the Turns tab's list, filtered (ccd11bba3).
+    const rows = () => page.locator('[data-turn-list] [data-turn]').evaluateAll(els => els.map(el => +el.dataset.turn));
+    const listed = (n, query) => page.waitForFunction(({ n, query }) =>
+      document.querySelectorAll('[data-turn-list] [data-turn]').length === n
+        && window.Alpine.$data(document.querySelector('#mount [x-data^="sessionBrief"], .sd-track [x-data^="sessionBrief"]')).findQuery === query, { n, query }, { timeout: 30000 });
+    // Whether the list has that row picked and the card in view says the text;
+    // `marked` asks for the text inside a passage marked as the match.
+    const showing = (row, text, marked = false) => page.waitForFunction(({ row, text, marked }) => {
+      const strip = document.querySelector('[data-turn-strip]').getBoundingClientRect();
+      if (document.querySelector('[data-turn-list] [aria-selected="true"]')?.dataset.turn !== String(row)) return false;
+      return [...document.querySelectorAll('[data-turn-strip] ' + (marked ? '[data-session-prose-match="true"]' : 'p, pre, .prose, [class*="whitespace-pre"]'))]
+        .some(el => { const r = el.getBoundingClientRect();
+          return el.textContent.includes(text) && r.height > 0 && r.left >= strip.left - 1 && r.right <= strip.right + 1
+            && r.bottom > strip.top && r.top < strip.bottom; });
+    }, { row, text, marked }, { timeout: 5000 }).then(() => true, () => false);
+    const picked = () => page.locator('[data-turn-list] [aria-selected="true"]').getAttribute('data-turn');
+    await listed(3, 'cobalt orchard');
+    const input = page.locator('.sd-header [data-conversation-find]');
+    const query = () => page.evaluate(() => window.Alpine.$data(document.querySelector('#mount [x-data^="sessionBrief"], .sd-track [x-data^="sessionBrief"]')).findQuery);
     const overflow = () => page.evaluate(() => ({ width: innerWidth,
       document: document.documentElement.scrollWidth,
-      results: document.querySelector('[data-session-find]')?.scrollWidth,
-      resultBox: Math.round(document.querySelector('[data-session-find]')?.getBoundingClientRect().width || 0) }));
-    const initial = await state();
-    ok('address query finds the three source exchanges', JSON.stringify(initial.hits) === '[2,5,8]');
-    ok('distributed terms stay labelled on their own exchanges',
-      await page.locator('[data-session-match="2"]').innerText().then(t => t.includes('Matches:') && t.includes('cobalt'))
-      && await page.locator('[data-session-match="5"]').innerText().then(t => t.includes('Assistant') && t.includes('orchard')));
-    await input.scrollIntoViewIfNeeded();
+      turns: document.querySelector('[data-session-turns]').scrollWidth,
+      box: Math.round(document.querySelector('[data-session-turns]').getBoundingClientRect().width) }));
+    ok('address query finds the three source exchanges', JSON.stringify(await rows()) === '[2,5,8]', JSON.stringify(await rows()));
+    ok('and the header holds the query and counts them', await input.inputValue() === 'cobalt orchard'
+      && (await page.locator('[data-find-count]').textContent()) === '3 turns');
+    ok('the card opens on the first match', await showing(2, 'cobalt'), `row ${await picked()}`);
+    ok('with the matching passage marked in it', await showing(2, 'cobalt', true));
     await page.screenshot({ path: path.join(shots, `session-find-${width}.png`), fullPage: true });
     const before = await overflow();
-    ok('search fits the viewport', before.document <= width + 1 && before.results <= before.resultBox + 1,
+    ok('search fits the viewport', before.document <= width + 1 && before.turns <= before.box + 1,
       JSON.stringify(before));
 
+    // Enter and Shift+Enter are the field's own keys for the next match and the
+    // one before (session-brief's buildHead).
     await input.press('Enter');
-    await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#mount > div')).findAt === 1);
+    ok('Enter moves to the next matching exchange', await showing(5, 'orchard'), `row ${await picked()}`);
     await input.press('Shift+Enter');
-    ok('Enter and Shift+Enter move between matches', (await state()).at === 0);
-    await page.getByRole('button', { name: 'Previous matching exchange', exact: true }).click();
-    ok('previous wraps to the last matching exchange', (await state()).at === 2);
-    await page.getByRole('button', { name: 'Next matching exchange', exact: true }).click();
-    ok('next wraps back to the first matching exchange', (await state()).at === 0);
+    ok('Shift+Enter moves back to the first', await showing(2, 'cobalt'), `row ${await picked()}`);
 
-    await page.getByRole('button', { name: 'Read exchange 6', exact: true }).click();
-    await page.waitForFunction(() => {
+    await page.locator('[data-turn-list] [data-turn="5"]').click();
+    ok('a row brings its own exchange', await showing(5, 'The orchard example belongs'), `row ${await picked()}`);
+    ok('with the matching reply marked in it', await showing(5, 'orchard', true));
+    ok('and the tool details folded', await page.locator('[data-turn-strip] details[open]').count() === 0);
+
+    // The full deck. A wide card's head has a door that opens it at that card; a
+    // narrow one leaves the door to the tab row, which opens it at the start.
+    const deckAt = () => page.waitForFunction(() => {
       const deck = window.swipeDeck?.top?.()?.deck;
-      return deck && Math.round(deck.track.scrollLeft / deck.track.clientWidth) === 5;
-    });
-    ok('a result opens its actual exchange card', true);
-    const revealed = await page.evaluate(() => {
-      const track = window.swipeDeck.top().deck.track;
-      const slide = track.children[5];
-      const prose = slide.querySelector('[data-session-prose-match="true"]');
-      const bounds = prose?.getBoundingClientRect();
-      return { shown: !!bounds && bounds.height > 0 && bounds.bottom > 0 && bounds.top < innerHeight,
-        text: prose?.textContent || '',
-        repeats: (slide.textContent.match(/The orchard example belongs/g) || []).length,
-        openTools: slide.querySelectorAll('details[open]').length };
-    });
-    ok('matching assistant prose is revealed once with tool details folded',
-      revealed.shown && revealed.text.includes('orchard') && revealed.repeats === 1 && revealed.openTools === 0,
-      JSON.stringify(revealed));
+      return deck?.track.children.length >= 12 && Math.round(deck.track.scrollLeft / deck.track.clientWidth) === 5;
+    }, null, { timeout: 10000 }).then(() => true, () => false);
+    const door = page.locator('[data-turn-strip] [data-swipe-cards]');
+    if (width > 640) {
+      await door.nth(await door.evaluateAll(els => els.findIndex(e => {
+        const r = e.getBoundingClientRect(), strip = e.closest('[data-turn-strip]').getBoundingClientRect();
+        return r.width > 0 && r.left >= strip.left && r.right <= strip.right;
+      }))).click();
+      ok('the card opens the full deck at its own exchange', await deckAt());
+    } else {
+      await page.locator('[data-at="cards"]').click();
+      await page.waitForFunction(() => window.swipeDeck?.top?.()?.deck.track.children.length >= 12);
+      await page.evaluate(() => window.swipeDeck.top().deck.go(5));
+      ok('the full deck opens from the tab row and reaches the exchange', await deckAt());
+    }
+    ok('where the matching prose is marked too', await page.waitForFunction(() => {
+      const track = window.swipeDeck.top().deck.track, prose = track.children[5].querySelector('[data-session-prose-match="true"]');
+      const r = prose?.getBoundingClientRect();
+      return !!r && r.height > 0 && r.bottom > 0 && r.top < innerHeight && prose.textContent.includes('orchard');
+    }, null, { timeout: 8000 }).then(() => true, () => false));
     await page.goBack();
-    await page.waitForFunction(() => !window.swipeDeck?.top?.());
-    ok('browser Back returns to the same query and selected result',
-      (await state()).query === 'cobalt orchard' && (await state()).at === 1);
+    await page.waitForFunction(() => (window.swipeDeck?.top?.()?.deck.track.children.length || 0) < 12);
+    ok('browser Back returns to the same query and selected turn',
+      await query() === 'cobalt orchard' && await picked() === '5', `row ${await picked()}`);
 
-    await page.getByRole('button', { name: 'Copy link to exchange 6', exact: true }).click();
-    await page.getByRole('button', { name: 'Exchange link copied', exact: true }).waitFor();
-    const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-    const params = new URLSearchParams(copied.hash.slice(1));
-    ok('copied link preserves gz, card, and find',
-      params.get('gz') === gz && params.get('card') === '5' && params.get('find') === 'cobalt orchard');
-    copied.protocol = 'http:'; copied.host = new URL(origin).host;
-    copied.pathname = copied.pathname.replace(/^\/web-tools\//, '/');
-    await page.goto(copied.href, { waitUntil: 'domcontentloaded' });
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => {
+    // The address the page keeps, with the card named: what a shared link says.
+    const kept = new URL(page.url()), params = new URLSearchParams(kept.hash.slice(1));
+    ok('the address keeps the record and the query', params.get('gz') === gz && params.get('find') === 'cobalt orchard');
+    params.set('card', '5');
+    kept.hash = params.toString();
+    // Through a blank page: a change of fragment alone is not a fresh open.
+    await page.goto('about:blank');
+    await page.goto(kept.href, { waitUntil: 'domcontentloaded' });
+    ok('an address naming a card opens that exchange', await page.waitForFunction(() => {
       const d = window.swipeDeck?.top?.()?.deck;
       return d && Math.round(d.track.scrollLeft / d.track.clientWidth) === 5;
-    }).catch(async error => {
-      console.log('Copied address diagnostic:', await page.evaluate(() => ({
-        path: location.pathname,
-        card: new URLSearchParams(location.hash.slice(1)).get('card'),
-        body: document.body.innerText.slice(-900),
-        deck: !!window.swipeDeck?.top?.(),
-        source: document.querySelector('#mount > div')?.getAttribute('x-data'),
-      })));
-      await page.screenshot({ path: path.join(shots, 'session-find-reopen-failure.png'), fullPage: true });
-      throw error;
-    });
-    ok('copied address reopens the exact sixth exchange', true);
-    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
-    await page.waitForFunction(() => !window.swipeDeck?.top?.());
+    }, null, { timeout: 30000 }).then(() => true, () => false));
+    await page.goto('about:blank');
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await listed(3, 'cobalt orchard');
 
-    for (const pane of ['Files', 'Raw', 'Outline']) {
-      await page.getByRole('tab', { name: new RegExp('^' + pane) }).click();
-      await page.waitForFunction(p => window.Alpine.$data(document.querySelector('#mount > div')).pane === p,
-        pane.toLowerCase());
+    for (const pane of ['files', 'record', 'turns']) {
+      await page.locator(`[data-at="tabs"] [data-at="${pane}"]`).click();
+      await page.waitForFunction(p => window.Alpine.$data(document.querySelector('#mount [x-data^="sessionBrief"], .sd-track [x-data^="sessionBrief"]')).pane === p, pane);
     }
-    // Alpine redraws x-show a frame after the pane changes, so wait for the
-    // field rather than reading it at once.
-    ok('Files and Raw return to the preserved conversation search',
-      (await state()).query === 'cobalt orchard'
-        && await input.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false));
+    ok('Files and Record return to the preserved conversation search',
+      await query() === 'cobalt orchard' && await input.isVisible() && JSON.stringify(await rows()) === '[2,5,8]');
     await input.fill('toolonlysignal');
-    await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#mount > div')).findQuery === 'toolonlysignal');
+    await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#mount [x-data^="sessionBrief"], .sd-track [x-data^="sessionBrief"]')).findQuery === 'toolonlysignal');
     ok('tool-only text does not become a conversation hit',
-      (await state()).hits.length === 0 && await page.getByText('No matching captured exchanges', { exact: true }).isVisible());
+      await page.locator('[data-find-count]').textContent() === '0 turns'
+        && await page.getByText('No matching turns', { exact: true }).isVisible());
     await input.fill('harmless-markup');
-    await page.waitForFunction(() => document.querySelectorAll('[data-session-match]').length === 1);
-    const safe = await page.locator('[data-session-find]').evaluate(el => ({
+    await listed(1, 'harmless-markup');
+    await showing(11, 'harmless-markup');
+    const markup = () => page.locator('[data-session-turns]').evaluate(el => ({
       text: el.textContent, images: el.querySelectorAll('img').length,
       executed: window.__sessionFindInjected || 0 }));
-    ok('source HTML remains literal text', safe.text.includes('<img src=x') && !safe.images && !safe.executed);
-    await input.fill('<img');
-    await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#mount > div')).findQuery === '<img');
-    ok('HTML-like query highlights text without creating elements',
-      await page.locator('[data-session-find]').evaluate(el =>
-        el.textContent.includes('<img') && !el.querySelector('img') && !window.__sessionFindInjected));
+    const safe = await markup();
+    ok('source HTML remains literal text', safe.text.includes('<img src=x') && !safe.images && !safe.executed,
+      JSON.stringify({ ...safe, text: safe.text.length }));
     const narrow = await overflow();
     ok('long source text wraps without horizontal overflow',
-      narrow.document <= width + 1 && narrow.results <= narrow.resultBox + 1, JSON.stringify(narrow));
+      narrow.document <= width + 1 && narrow.turns <= narrow.box + 1, JSON.stringify(narrow));
+    await input.fill('<img');
+    await listed(1, '<img');
+    await showing(11, '<img');
+    const literal = await markup();
+    ok('HTML-like query highlights text without creating elements',
+      literal.text.includes('<img') && !literal.images && !literal.executed);
     await input.press('Escape');
-    await page.waitForFunction(() => !window.Alpine.$data(document.querySelector('#mount > div')).findQuery);
-    ok('Escape clears search, closes the field and restores the outline',
-      await page.locator('[x-ref="outline"]').isVisible() && !(await input.isVisible())
-        && await page.locator('[role="search"] input').inputValue() === '');
+    await page.waitForFunction(() => !window.Alpine.$data(document.querySelector('#mount [x-data^="sessionBrief"], .sd-track [x-data^="sessionBrief"]')).findQuery);
+    await page.waitForFunction(() => document.querySelectorAll('[data-turn-list] [data-turn]').length >= 12);
+    ok('Escape clears search, closes the field and restores every turn',
+      !(await input.isVisible()) && await page.locator('.sd-header [data-at="find"]').isVisible());
     await context.close();
   }
   ok('no uncaught browser errors', runtimeErrors.length === 0, runtimeErrors.join(' | '));

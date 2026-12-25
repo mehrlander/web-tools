@@ -106,7 +106,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 const thrown = [];
 page.on('pageerror', e => { thrown.push(e.message); console.log(`  [pageerror] ${e.message}`); });
@@ -124,6 +124,7 @@ const state = () => page.evaluate(() => {
   const pill = document.querySelector('.viewer-pdf-zoom');
   return {
     z: flow ? Math.round(flow.zoom() * 1000) / 1000 : 0,
+    percent: flow ? flow.percent() : 0,
     active: at,
     pane: box ? Math.round(box.clientWidth) : 0,
     slotW: slot ? Math.round(slot.getBoundingClientRect().width) : 0,
@@ -215,7 +216,10 @@ try {
   await page.evaluate(() => document.querySelector('[data-pdf="root"]').__pdfFlow.setZoom(0.01));
   await page.waitForTimeout(500);
   s = await state();
-  ok('the floor clamps at 0.5', s.z === 0.5, `z=${s.z}`);
+  // Half of fit, or 50% of actual size where that is smaller, so the menu's 50%
+  // is always reachable (6547e4e0d). On this pane it is the smaller one.
+  ok('the floor clamps at 50% of actual size', s.percent === 50 && s.z <= 0.5 && s.z > 0.4,
+     `z=${s.z} percent=${s.percent}`);
   ok('and a column narrower than the pane keeps the axis for the deck',
      s.scrollsX === false && s.overflowX === 'hidden', JSON.stringify(s));
 
@@ -266,7 +270,7 @@ try {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await phone.goto(`${origin}/pages/data-view.html?src=${encodeURIComponent(`${REPO}@main:${SIX}`)}`,
                    { waitUntil: 'domcontentloaded' });

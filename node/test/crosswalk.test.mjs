@@ -44,7 +44,7 @@ test('a mark compares the program path with the session/1 path', () => {
   assert.equal(m('injected[].text', 'codex'), 'same');
   assert.equal(m('injected[].text', 'claude_code'), 'renamed');
   assert.equal(m('prompts[].src', 'codex'), 'renamed');
-  assert.equal(m('source.items', 'codex'), 'renamed');
+  assert.equal(m('source.items', 'codex'), 'moved', 'the same path joined with an underscore is not a rename');
   assert.equal(m('usage.tokens', 'claude_code'), 'moved');
   assert.equal(m('program', 'codex'), 'renamed');
   assert.equal(m('program', 'claude_code'), 'gap');
@@ -59,6 +59,11 @@ test('each row gets its part, depth, cover and renamed flag', () => {
   assert.equal(by['session_id'].renamed, false);
   assert.equal(by['counts.exchanges'].renamed, false);
   assert.equal(by['injected[].text'].renamed, true);
+});
+
+test('a relation is a comparison only where two programs keep the field', () => {
+  assert.deepEqual(rows.filter(r => !r.compared).map(r => r.unified), ['usage.tokens', 'results']);
+  assert.ok(by['source.items'].compared && by.session_id.compared);
 });
 
 test('a cover reads as the programs that keep the field', () => {

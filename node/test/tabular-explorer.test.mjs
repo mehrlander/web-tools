@@ -79,9 +79,9 @@ test('DataProfile.analyze profiles empty, numeric, categorical, and text columns
     { package: 'Portals',  amount: '0.00',    emptyCol: '', year: '2029', desc: 'Fourth description for testing.' },
   ];
 
-  const profile = DataProfile.analyze(sample);
+  const profile = DataProfile.analyze(sample.map((r, i) => ({ ...r, when: `2028-01-0${i + 1}`, note: `${i} `.padEnd(61, 'x') })));
   assert.equal(profile.rowCount, 4);
-  assert.equal(profile.colCount, 5);
+  assert.equal(profile.colCount, 7);
   assert.equal(profile.typeCounts.empty, 1);
   assert.equal(profile.typeCounts.numeric, 1);
 
@@ -104,6 +104,8 @@ test('DataProfile.analyze profiles empty, numeric, categorical, and text columns
   assert.equal(pkgCol.distinctCount, 2);
   assert.equal(pkgCol.topValues.length, 2);
   assert.equal(pkgCol.topValues[0].count, 2);
+
+  assert.deepEqual(['when', 'note'].map(n => profile.columns.find(c => c.name === n).type), ['temporal', 'text']);
 
   const emptyCol = profile.columns.find(c => c.name === 'emptyCol');
   assert.equal(emptyCol.type, 'empty');
@@ -130,10 +132,10 @@ test('TabularExplorer.mount builds navigation, columns schema matrix, and pivot 
   assert.ok(container.querySelector('[role=tab] i.ph-columns'));
   assert.ok(container.querySelector('button i.ph-square-split-horizontal'));
 
-  // Card button is icon-only (no text label)
+  // The card button carries the row count, the set it browses
   const cardBtn = container.querySelector('button i.ph-cards-three')?.parentElement;
   assert.ok(cardBtn);
-  assert.equal(cardBtn.querySelectorAll('span').length, 0);
+  assert.equal(cardBtn.textContent.trim(), '3 rows');
 
   // Three-dot menu exists for options
   assert.ok(container.querySelector('details summary i.ph-dots-three-vertical'));
@@ -148,8 +150,9 @@ test('TabularExplorer.mount builds navigation, columns schema matrix, and pivot 
 
   // Switch to pivot
   explorer.setView('pivot');
-  const pivotTable = container.querySelector('table');
-  assert.ok(pivotTable);
+  const pivotTable = [...container.querySelectorAll('table')].filter(t => !t.closest('.hidden'));
+  assert.equal(pivotTable.length, 1);
+  assert.equal(pivotTable[0].querySelector('thead th').textContent, 'program');
 
   explorer.destroy();
   assert.equal(container.children.length, 0);

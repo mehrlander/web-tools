@@ -96,7 +96,7 @@ const mapTabs = csv('web-tools', 'docs/map-tabs.csv');
 // by its key ("Map: patterns"). A subview is named under its tab; a tab's own
 // key is its first subview's, so it is named by that subview.
 const mapSrc = read('web-tools', 'lib/alpineComponents/map.js');
-const optionsIn = (block) => [...(block || '').matchAll(/\{ k: '([a-z]+)', n: '([^']+)'/g)].map(m => ({ k: m[1], n: m[2] }));
+const optionsIn = (block) => [...(block || '').matchAll(/\{ k: '([a-z-]+)', n: '([^']+)'/g)].map(m => ({ k: m[1], n: m[2] }));
 const mapTabNames = new Map(optionsIn(mapSrc.match(/\n\s*TABS:\s*\[([\s\S]*?)\n\s*\],/)?.[1]).map(o => [o.k, o.n]));
 const subBlock = mapSrc.match(/SUBVIEWS:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*SUBVIEW_PARENT:/)?.[1] || '';
 const mapSubviews = new Map();
@@ -355,7 +355,7 @@ for (const [k, by] of listed) {
 // fund balance's standalone page), and a page no commit holds is no address.
 const walk = (repo, dir) => {
   let out = [];
-  try { out = execFileSync('git', ['-C', checkout(repo), 'ls-files', '--', dir]).toString().split('\n'); }
+  try { out = execFileSync('git', ['-C', checkout(repo), 'ls-files', '-z', '--', dir]).toString().split('\0'); }
   catch { return []; }
   return out.filter(p => p.endsWith('.html') && !/node_modules|thumbs|renditions|source-docs|\/data\/source/.test(p));
 };

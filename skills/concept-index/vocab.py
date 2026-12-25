@@ -73,10 +73,10 @@ def repo_files(root: Path):
     """Tracked files if this is a git checkout, else a walk. Used for both the
     prose corpus and the path list the check command resolves against."""
     try:
-        out = subprocess.run(["git", "-C", str(root), "ls-files"],
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
                              capture_output=True, text=True, timeout=30)
         if out.returncode == 0 and out.stdout.strip():
-            return [p for p in out.stdout.splitlines() if p]
+            return [p for p in out.stdout.split("\0") if p]
     except Exception:
         pass
     return [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
@@ -222,7 +222,9 @@ def build_index(root: Path, hubs, exclude=()):
             continue
         bare = sum(1 for r, s, e in occ
                    if referential_at(texts[r], s) and not has_handle(texts[r], s, term))
-        gloss = next((g for _, c, g in sites if c in ("definition", "bold") and g), "")
+        # A hub's definition is the governing one, wherever its file sorts.
+        glossed = [s for s in sites if s[0] in in_hub] or sites
+        gloss = next((g for _, c, g in glossed if c in ("definition", "bold") and g), "")
         rows.append({
             "term": term, "tier": tier, "uses": len(occ), "files": df,
             "share": round(share, 3),

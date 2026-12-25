@@ -2,25 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { makeWindow, withBase64 } from './bootstrap.mjs';
+import { makeWindow, tick, until, withBase64 } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 
-const source = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
-const lift = name => {
-  const found = source.match(new RegExp('\\n  (?:async )?function ' + name + '\\([^]*?\\n  \\}\\n'));
-  assert.ok(found, name);
-  return found[0];
-};
+const SRC = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
 function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'abc1234', branch: 'feature/docs', path: 'docs/readme.md' } }) {
   const dom = new JSDOM('<body><iframe id="frame"></iframe><div id="empty"></div><main id="toss-data"></main></body>', { url: 'https://example.test/pages/toss-render.html?lib=viewer-code' });
   const win = dom.window, doc = win.document;
-  const calls = [], framed = [];
+  // `order` is what a reader would see happen, `asked` the refs the viewer's code was loaded at.
+  const calls = [], framed = [], order = [], asked = [];
   const host = { mount(root, opts) {
     calls.push(opts);
     root.innerHTML = '<article>File</article>';
     opts.onItem(item, item.spec?.ref || '');
-    return { state: { error: '' }, ready: Promise.resolve(), destroy() { root.replaceChildren(); } };
+    return { state: { error: '' }, ready: tick().then(() => { order.push('file'); }), destroy() { root.replaceChildren(); } };
   } };
-  const run = new Function('window', 'document', 'location', 'history', 'CustomEvent', 'URLSearchParams', 'runtime', 'framed',
+  const run = new Function('window', 'document', 'location', 'history', 'CustomEvent', 'URLSearchParams', 'dataRuntime', 'framed', 'order',
     `const frame=document.getElementById('frame'),empty=document.getElementById('empty'),dataRoot=document.getElementById('toss-data');
      let dataHost=null,dataSequence=0,dataRequest=null,tossLinkFn=null,forcedWidth=0,dataLookOff=null;
      const SELECTED={'mehrlander/web-tools':'viewer-code'}, DATA_VIEWER_REPO='mehrlander/web-tools';
@@ -29,14 +26,14 @@ function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'a
      const refForIn=(E,I,repo)=>E[repo]||'',dataViewerRef=()=> 'main';
      const splitFrag=v=>{const i=v.indexOf('#');return i<0?[v,'']:[v.slice(0,i),v.slice(i+1)]};
      const showAddress=async addr=>{framed.push(addr);window.__tossSurface=null;};
-     const applyDataLook=async()=>{};
-     const dataRuntime=async()=>runtime,absUrl=frag=>'https://example.test/pages/toss-render.html?lib=viewer-code'+frag;
+     const applyDataLook=async()=>{order.push('markers');};
+     const absUrl=frag=>'https://example.test/pages/toss-render.html?lib=viewer-code'+frag;
      const gzipB64=async text=>'encoded-payload',showEmpty=message=>{throw Error(message)};
-     ${lift('clearDataView')}${lift('setSubject')}${lift('showFile')}${lift('showData')}
+     ${lift(SRC, 'clearDataView')}${lift(SRC, 'setSubject')}${lift(SRC, 'showFile')}${lift(SRC, 'showData')}
      return {showFile,showData,clearDataView,setWidth:v=>{forcedWidth=v;},request:()=>dataRequest,link:()=>tossLinkFn()};`);
   win.UrlParams = { withKey: (p,k,v) => { const q=new URLSearchParams(p);q.set(k,v);return q.toString(); } };
-  const runtime = { loader: { ref: 'viewer-code' }, host };
-  return { win, doc, calls, framed, ...run(win, doc, win.location, win.history, win.CustomEvent, URLSearchParams, runtime, framed) };
+  const dataRuntime = async ref => { asked.push(ref); return { loader: { ref }, host }; };
+  return { win, doc, calls, framed, order, asked, ...run(win, doc, win.location, win.history, win.CustomEvent, URLSearchParams, dataRuntime, framed, order) };
 }
 
 test('Toss mounts files into its own surface and keeps code and content refs distinct', async () => {
@@ -46,6 +43,7 @@ test('Toss mounts files into its own surface and keeps code and content refs dis
   assert.equal(h.win.__tossSurface.win, h.win);
   assert.equal(h.win.__tossSurface.root.id, 'toss-data');
   assert.equal(h.win.__tossSurface.gh.ref, 'viewer-code');
+  assert.deepEqual(h.asked, ['viewer-code'], 'the viewer\'s code is loaded at the selected version');
   assert.equal(h.win.__tossSubject.ref, 'abc1234');
   assert.equal(h.win.__tossSubject.branch, 'feature/docs');
   assert.equal(h.win.__tossSubject.via.path, 'pages/toss-render.html');
@@ -70,11 +68,17 @@ test('an inline envelope item remains local and pasted links stay distinct from 
 });
 
 test('the data route invokes the direct viewer and specialized routes retain their dispatch', async () => {
-  const log = [];
-  const fn = new Function('showFile', 'showEmpty', 'TOSS_ROUTES', 'splitFrag', lift('showRoute') + ';return showRoute');
-  const show = fn((src,opts)=>log.push({src,opts}),()=>{}, {data:{}}, v=>v.split('#'));
+  const log = [], framed = [];
+  const fn = new Function('showFile', 'showAddress', 'TOSS_ROUTES', 'splitFrag',
+    `const showEmpty=()=>{},window={},SELECTED={},refForIn=()=>'',history={replaceState(){}},location={pathname:'',search:''},absUrl=v=>v;
+     let tossLinkFn; ${lift(SRC, 'showRoute')} return showRoute`);
+  const show = fn((src,opts)=>log.push({src,opts}), async addr=>framed.push(addr),
+    {data:{}, inspection:{repo:'mehrlander/web-tools', ref:'main', path:'pages/inspection.html'}}, v=>v.split('#'));
   await show('data', 'other/repo:rows.csv#item=2');
+  assert.deepEqual(framed, []);
+  await show('inspection', 'other/repo:notes.md#item=2');
   assert.deepEqual(log, [{src:'other/repo:rows.csv',opts:{fragment:'item=2'}}]);
+  assert.deepEqual(framed, ['mehrlander/web-tools@main:pages/inspection.html?src=other%2Frepo%3Anotes.md#item=2'], 'a route with a page of its own opens that page');
 });
 
 test('legacy Data View URLs forward payload, item, comparison, and viewer selection', () => {
@@ -115,8 +119,8 @@ test('revealing a frame reapplies the requested width after a direct file surfac
   win.__tossSurface = { root: doc.getElementById('toss-data') };
   const run = new Function('window', 'document', `
     const frame=document.getElementById('frame'), empty=document.getElementById('empty'), dataRoot=document.getElementById('toss-data');
-    const forcedWidth=390, focusFrame=()=>{}, clearDataView=()=>{window.__tossSurface=null;};
-    ${lift('applyWidth')}${lift('reveal')}
+    const forcedWidth=390, focusFrame=()=>{}, refocusFrame=()=>{}, clearDataView=()=>{window.__tossSurface=null;};
+    ${lift(SRC, 'applyWidth')}${lift(SRC, 'reveal')}
     reveal();`);
   run(win, doc);
   assert.equal(doc.getElementById('frame').style.width, '390px');
@@ -139,7 +143,7 @@ test('pasted file remounts reuse one canonical gz payload', async () => {
 });
 
 test('legacy addressed reader queries use fragment-first item and comparison inputs', () => {
-  const parse = new Function('URLSearchParams', lift('legacyFileOptions') + ';return legacyFileOptions;')(URLSearchParams);
+  const parse = new Function('URLSearchParams', lift(SRC, 'legacyFileOptions') + ';return legacyFileOptions;')(URLSearchParams);
   const result = parse('src=query/repo:rows.csv&item=1&base=main&gz=query-payload&use=viewer', 'src=hash/repo:rows.csv&item=second.md&base=branch', '');
   assert.equal(result.src, 'hash/repo:rows.csv');
   const params = new URLSearchParams(result.options.fragment);
@@ -151,13 +155,16 @@ test('legacy addressed reader queries use fragment-first item and comparison inp
 });
 
 test('direct look markers load after the content and write stops inside the route fragment', async () => {
+  const file = harness();
+  await file.showFile('other/repo:docs/readme.md');
+  assert.deepEqual(file.order, ['file', 'markers']);
   const dom = new JSDOM('<body><article id="target">Read me</article></body>');
   const win = dom.window, loaded = [], writes = [], starts = [];
   win.Look = {
     fromHash: hash => { assert.match(hash, /^#show=target/);return [{at:'target'}]; },
     start: (steps, opts) => { starts.push({steps,opts});win.dispatchEvent(new win.CustomEvent('look:step', {detail:{i:1}})); },
   };
-  const build = new Function('window','URLSearchParams', 'let dataSequence=3,dataLookOff=null;' + lift('applyDataLook') + ';return {applyDataLook,off:()=>dataLookOff()};');
+  const build = new Function('window','URLSearchParams', 'let dataSequence=3,dataLookOff=null;' + lift(SRC, 'applyDataLook') + ';return {applyDataLook,off:()=>dataLookOff()};');
   const h = build(win, URLSearchParams);
   await h.applyDataLook('show=target&stop=2', {load:async path=>loaded.push(path)}, 3, (key,value)=>writes.push({key,value}));
   assert.deepEqual(loaded, ['kits/land.js','kits/look.js']);
@@ -172,7 +179,7 @@ test('direct look markers load after the content and write stops inside the rout
 });
 
 test('direct Inspect links merge nested keys without losing payload or item state', () => {
-  const build = new Function('URLSearchParams', 'dataRequest', 'absUrl', lift('dataLink') + ';return dataLink;');
+  const build = new Function('URLSearchParams', 'dataRequest', 'absUrl', lift(SRC, 'dataLink') + ';return dataLink;');
   const base = fragment => 'https://example.test/pages/toss-render.html?lib=viewer-code' + fragment;
   const request = { src: '', options: { fragment: 'gz=payload_-&item=rows%26totals.csv&base=main&neighbor=a%25b' } };
   const link = build(URLSearchParams, request, base)({ show: 'component:viewer' });
@@ -212,23 +219,25 @@ function storedFileLook({missing=false, delayed=false}={}) {
   GH.prototype.load=async()=>{};
   win.GH=withBase64(GH);win.TOKEN='fixture';
   win.eval(readFileSync(new URL('../../lib/kits/look.js',import.meta.url),'utf8'));
-  const build=new Function('window','document','URLSearchParams',`let dataSequence=3,dataLookOff=null;const dataRoot=document.getElementById('toss-data');${lift('applyDataLook')};return {applyDataLook,setSequence:n=>{dataSequence=n;},off:()=>dataLookOff?.()};`);
+  const build=new Function('window','document','URLSearchParams',`let dataSequence=3,dataLookOff=null;const dataRoot=document.getElementById('toss-data');${lift(SRC, 'applyDataLook')};return {applyDataLook,setSequence:n=>{dataSequence=n;},off:()=>dataLookOff?.()};`);
   const h=build(win,win.document,URLSearchParams);
   return {win,id,path,reads,writes,loads,...h,loader:{load:async p=>loads.push(p)},release:()=>release?.(),close(){h.off();win.Look.stop();win.close();}};
 }
 const pause=()=>new Promise(resolve=>setTimeout(resolve,20));
+// Waits for the walkthrough's dock to say `text`.
+const says=(h,text)=>until(()=>h.win.document.querySelector('[data-look="dock"]')?.textContent.includes(text),'the dock to say '+text);
 
 test('saved file walkthroughs resolve the private record and retain intro, source and nested route ownership',async()=>{
   const h=storedFileLook(),before=h.win.location.hash;
   try{
     const starts=[],start=h.win.Look.start;h.win.Look.start=(steps,opts)=>{starts.push(opts);return start(steps,opts)};
     await h.applyDataLook('look='+h.id,h.loader,3,(key,value)=>h.writes.push({key,value}));
-    await pause();
+    await says(h,'Saved file review');
     assert.equal(h.reads.filter(r=>r.path===h.path).length,1);
     assert.deepEqual(h.reads[0],{path:h.path,repo:'mehrlander/web-tools-private',ref:'main',cache:'no-store'});
     assert.equal(h.win.document.querySelector('[data-look="dock"] [data-say]').textContent,'Saved file review');
     assert.equal(starts[0].source.short,'abcdef12');assert.equal(starts[0].look,h.id);assert.equal(starts[0].link,false);
-    h.win.Look.go(1);await pause();
+    h.win.Look.go(1);await says(h,'Read this section.');
     assert.equal(h.win.document.querySelector('[data-look="dock"] [data-say]').textContent,'Read this section.');
     assert.equal(h.win.location.hash,before,'the file route remains the owner of its source and nested keys');
     assert.ok(h.writes.some(w=>w.key==='stop'&&w.value==='2'));
@@ -237,8 +246,8 @@ test('saved file walkthroughs resolve the private record and retain intro, sourc
 
 test('a missing saved file walkthrough reports the failed lookup in the visible dock',async()=>{
   const h=storedFileLook({missing:true});
-  try{await h.applyDataLook('look='+h.id,h.loader,3,()=>{});await pause();
-    assert.match(h.win.document.querySelector('[data-look="dock"]').textContent,/This walkthrough could not be loaded/);
+  try{await h.applyDataLook('look='+h.id,h.loader,3,()=>{});
+    await says(h,'This walkthrough could not be loaded');
     assert.ok(h.win.document.querySelector('#toss-data h2'),'the file stays rendered');
   }finally{h.close();}
 });
@@ -247,8 +256,7 @@ test('a late saved walkthrough response cannot start over a replacement file',as
   const h=storedFileLook({delayed:true});
   try{
     const pending=h.applyDataLook('look='+h.id,h.loader,3,(key,value)=>h.writes.push({key,value}));
-    for(let i=0;i<50&&!h.reads.some(r=>r.path===h.path);i++)await pause();
-    assert.ok(h.reads.some(r=>r.path===h.path));
+    await until(()=>h.reads.some(r=>r.path===h.path),'the record to be asked for');
     h.setSequence(4);h.release();await pending;await pause();
     assert.equal(h.win.document.querySelector('[data-look="dock"]'),null);assert.deepEqual(h.writes,[]);
   }finally{h.close();}
@@ -256,7 +264,7 @@ test('a late saved walkthrough response cannot start over a replacement file',as
 
 test('carried file steps still resolve synchronously authored anchors without reading a saved record',async()=>{
   const h=storedFileLook();
-  try{await h.applyDataLook('steps='+h.win.Look.encode([{at:'text:File heading',say:'Carried review'}]),h.loader,3,()=>{});await pause();
+  try{await h.applyDataLook('steps='+h.win.Look.encode([{at:'text:File heading',say:'Carried review'}]),h.loader,3,()=>{});await says(h,'Carried review');
     assert.equal(h.win.document.querySelector('[data-look="dock"] [data-say]').textContent,'Carried review');
     assert.equal(h.reads.filter(r=>r.path===h.path).length,0);
   }finally{h.close();}

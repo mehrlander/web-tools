@@ -94,6 +94,8 @@ const { window, problems } = makeWindow({
 });
 window.GH = FakeGH;
 window.TOKEN = 'tkn';
+// Where a record is, which gh.load would fetch and this file's stub does not.
+new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
 // The loader, as a log. `ready()` is the component's only use of it, and the
 // last test in this file is about WHEN that runs.
 const loads = [];
@@ -336,6 +338,8 @@ test('the record overwrites what the row lent', () => {
   const d = lent();
   assert.equal(d.record.short, 'b8fae678');
   assert.equal(d.head.title, 'described b8fae678', 'describe owns the name once the record is here');
+  assert.equal(window.document.querySelector('#lent [data-at="cards"]').getAttribute('data-title-tip'),
+    'Read 2 cards one at a time', 'one card per exchange, counted on the button');
 });
 
 // The closing reply, and the fidelity label that said whether it was the whole
@@ -839,8 +843,9 @@ test('a Markdown view born with an empty html is read, once', async () => {
   // Views are created with html '', and a fill that waited for html to be
   // undefined read none of them: every document in the strip rendered blank.
   const d = lent();
-  const was = window.marked;
+  const was = window.marked, wasPurify = window.DOMPurify;
   window.marked = { parse: (t) => '<p>' + t.length + '</p>' };
+  window.DOMPurify = { sanitize: (h) => h };   // what it strips is markdown-sanitize.test.mjs's
   try {
     const views = [{ kind: 'md', slug: STORE, branch: 'main', path: PATH, html: '' },
                    { kind: 'html', slug: STORE, branch: 'main', path: 'x.html', html: '' }];
@@ -850,7 +855,7 @@ test('a Markdown view born with an empty html is read, once', async () => {
     assert.equal(views[1].html, '', 'a page is left to its frame');
     await d.fillMarkdown(views);
     assert.equal(gets().length, before + 1, 'and a second ask reads nothing again');
-  } finally { window.marked = was; }
+  } finally { window.marked = was; window.DOMPurify = wasPurify; }
 });
 
 test('one container: the views are a tab and the calls are the Calls tab\'s alone', () => {

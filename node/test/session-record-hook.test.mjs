@@ -45,6 +45,7 @@ function run(root, { env = {}, payload = PAYLOAD, receipt } = {}) {
   });
   return {
     status: res.status,
+    stdout: res.stdout,
     delegated: receipt ? existsSync(receipt) : false,
     received: receipt && existsSync(receipt) ? readFileSync(receipt, 'utf8') : null,
   };
@@ -138,6 +139,7 @@ test('does nothing when no checkout declares a store', () => {
     manifest(join(dir, 'public'), '{"icon": "ph-wrench", "inbox": "inbox"}');
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -146,6 +148,7 @@ test('does nothing when there is no manifest anywhere', () => {
     mkdirSync(join(dir, 'plain'), { recursive: true });
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -155,9 +158,13 @@ test('declines a declared store whose runner is missing', () => {
   scratch((dir) => {
     const repo = manifest(join(dir, 'private'), '{"sessions": "sessions"}');
     mkdirSync(join(repo, 'sessions'), { recursive: true });
-    const out = run(dir, { receipt: join(repo, 'sessions', 'received.json') });
+    assert.deepEqual([run(dir).status, run(dir).stdout], [0, '']);
+    // The search goes on to a later checkout that has one.
+    const later = manifest(join(dir, 'z-private'), '{"sessions": "sessions"}');
+    store(join(later, 'sessions'));
+    const out = run(dir, { receipt: join(later, 'sessions', 'received.json') });
     assert.equal(out.status, 0);
-    assert.equal(out.delegated, false);
+    assert.ok(out.delegated);
   });
 });
 
@@ -166,6 +173,7 @@ test('survives a malformed manifest that mentions the field', () => {
     manifest(join(dir, 'broken'), '{"sessions": ');
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -174,6 +182,7 @@ test('ignores a sessions field of the wrong type', () => {
     manifest(join(dir, 'wrong'), '{"sessions": true}');
     const out = run(dir);
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -183,6 +192,7 @@ test('empty stdin is not an error', () => {
     store(join(repo, 'sessions'));
     const out = run(dir, { payload: '' });
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 
@@ -205,6 +215,7 @@ test('SESSIONS_STORE pointing nowhere is not an error', () => {
   scratch((dir) => {
     const out = run(dir, { env: { SESSIONS_STORE: join(dir, 'absent') } });
     assert.equal(out.status, 0);
+    assert.equal(out.stdout, '');
   });
 });
 

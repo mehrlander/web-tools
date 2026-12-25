@@ -6,30 +6,24 @@
 // geometry is stubbed the way the swipe-deck tests stub it, and the layout
 // thresholds are read through the width option.
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib, fakeLayout, fakeClock } from './bootstrap.mjs';
 
-const kit = name => readFileSync(path.join(repoRoot, 'lib', name), 'utf8');
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 20));
+// Frames and timers run on a clock the case moves, 20 ms to a tick.
+let time;
+beforeEach((t) => { time = fakeClock(t); });
+const tick = (n = 1) => time.advance(n * 20);
 
 function page({ swipe = true, split = false } = {}) {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-  new window.Function(kit('vanilla-bundle.js'))();
-  if (swipe) new window.Function(kit('kits/swipe-deck.js'))();
-  if (split) new window.Function(kit('kits/drag-splitter.js'))();
-  new window.Function(kit('kits/linked-swiper.js'))();
-  Object.defineProperty(window.Element.prototype, 'clientWidth', { value: 400, configurable: true });
-  window.Element.prototype.scrollTo = function ({ left }) {
-    Object.defineProperty(this, 'scrollLeft', { value: left, configurable: true, writable: true });
-    this.dispatchEvent(new window.Event('scroll'));
-  };
-  window.Element.prototype.getBoundingClientRect = function () {
-    return { left: 0, right: 400, top: 0, bottom: 300, width: 400, height: 300 };
-  };
-  return window;
+  window.setTimeout = setTimeout;
+  window.clearTimeout = clearTimeout;
+  window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);
+  window.cancelAnimationFrame = clearTimeout;
+  fakeLayout(window, { width: 400 });
+  return runLib(window, 'lib/vanilla-bundle.js', ...(swipe ? ['lib/kits/swipe-deck.js'] : []),
+    ...(split ? ['lib/kits/drag-splitter.js'] : []), 'lib/kits/linked-swiper.js');
 }
 
 function mountList(window, ids, o = {}) {
@@ -656,4 +650,36 @@ test('a card\'s chrome shows only while it is the shown card', async () => {
   s.handle.pick('a');
   await tick(5);
   assert.equal(s.card.querySelector('[data-ls-note]'), null);
+});
+
+test('a pick made while the strip still has a scroll to report stands', async () => {
+  const w = page();
+  let picked = false, s;
+  s = mountList(w, ['a', 'b', 'c'], { extra: {
+    // The neighbour is drawn just after the strip scrolls to its first card,
+    // and that scroll is reported on the next frame: pick between the two.
+    body: (id, el) => {
+      el.innerHTML = `<p>body ${id}</p>`;
+      if (id === 'b' && !picked) { picked = true; queueMicrotask(() => s.handle.pick('b')); }
+    },
+  } });
+  await tick(10);
+  assert.ok(picked, 'the neighbour card was drawn');
+  assert.deepEqual(s.picks, [['b', 'api']], 'the old card\'s scroll did not pick it back');
+  assert.deepEqual(selected(s.list), ['b']);
+});
+
+test('a card holding a swiper of its own: its arrows and door move only the inner one', async () => {
+  const window = page();
+  const decks = [];
+  const outer = mountList(window, ['s1', 's2'], { extra: { deck: () => decks.push('outer') } });
+  const inner = mountList(window, ['t1', 't2'], { extra: { deck: () => decks.push('inner') } });
+  await tick(2);
+  outer.card.append(inner.root);
+  inner.card.querySelector('[data-swipe-step="1"]').click();
+  await tick(2);
+  assert.equal(inner.sel(), 't2');
+  assert.equal(outer.sel(), 's1', 'the outer list stays on its row');
+  inner.card.querySelector('[data-swipe-cards]').click();
+  assert.deepEqual(decks, ['inner'], 'one deck opens, the inner one');
 });

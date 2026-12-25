@@ -31,11 +31,13 @@ function harness() {
     }
   }
   window.GH = FakeGH;
+  const deleted = [];
+  window.indexedDB = { deleteDatabase(name) { deleted.push(name); } };
   window.TextCollection = { clear() { textClears++; } };
   const events = [];
   window.addEventListener('web-tools:token-changed', event => events.push(event));
   window.eval(SRC);
-  return { window, events, memoClears: () => memoClears, textClears: () => textClears, reloads, failWith: f => { fail = f; } };
+  return { window, events, deleted, memoClears: () => memoClears, textClears: () => textClears, reloads, failWith: f => { fail = f; } };
 }
 
 test('save updates the shared token, clears request state, and emits no credential', () => {
@@ -51,7 +53,10 @@ test('save updates the shared token, clears request state, and emits no credenti
 test('clear removes the saved and shared token through the same boundary', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
+  assert.deepEqual(h.deleted, [], 'a new token leaves the kept private texts');
   h.window.ghAuth.clear();
+  // The whole list is held in kept-files.test.mjs.
+  for (const n of ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs']) assert.ok(h.deleted.includes('web-tools-' + n), n);
   assert.equal(h.window.localStorage.getItem('ghToken'), null);
   assert.equal(h.window.TOKEN, '');
   assert.equal(h.memoClears(), 2);
@@ -207,4 +212,23 @@ test('looksLikeToken accepts GitHub token shapes and refuses the rest', () => {
   assert.ok(ok('a'.repeat(40)));
   assert.ok(!ok('not-a-token'));
   assert.ok(!ok('ghp_short'));
+});
+
+// ── The boot-failure screen ─────────────────────────────────────────────────
+
+// A script in the head can fail before the parser reaches <body>.
+test('a boot failure before the page has a body does not use up the screen for the next one', () => {
+  const h = harness();
+  const doc = h.window.document;
+  assert.equal(doc.readyState, 'loading', 'the screen is only for a page still loading');
+  const reject = message => h.window.dispatchEvent(
+    Object.assign(new h.window.Event('unhandledrejection'), { reason: new Error(message) }));
+  const body = doc.body;
+  body.remove();
+  reject('too early');
+  doc.documentElement.append(body);
+  reject('kit <x> did not load');
+  assert.match(body.textContent, /Boot failed\s+kit <x> did not load/);
+  reject('a later one');
+  assert.doesNotMatch(body.textContent, /a later one/, 'the first failure shown stays');
 });

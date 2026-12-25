@@ -7,7 +7,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
 
 const { window, setMedia, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -24,6 +26,13 @@ const host = window.document.getElementById('host');
 const data = Alpine.$data(host);
 const panel = () => host.querySelector('.sheet-modal-panel');
 const H = window.innerHeight; // jsdom default 768
+// The state a case starts from, whatever the one before it left.
+const be = async ({ desktop = false, shown = false }) => {
+  setMedia(desktop);
+  await tick();
+  data[shown ? 'open' : 'close']();
+  await tick();
+};
 
 test('mounts with zero startup warnings/errors despite the eager slot binding', () => {
   assert.deepEqual(problems, []);
@@ -35,11 +44,14 @@ test('chrome is assembled around the slot: scrim, panel, header, body', () => {
   assert.equal(panel().querySelector('h2').textContent, 'Editor');
   assert.ok(host.querySelector('[data-sheet-body] #slot-content'),
     'slot content lives inside the scrollable body');
-  assert.ok(window.document.getElementById('sheet-modal-css'), 'style tag injected once');
+  new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/sheet-modal.js'), 'utf8'))();
+  assert.equal(window.document.querySelectorAll('#sheet-modal-css').length, 1, 'style tag injected once, however often the file loads');
 });
 
 test('slot nodes are MOVED, not rebuilt — node identity survives init()', () => {
-  assert.equal(window.document.getElementById('slot-content'), slotBefore);
+  // Compared outside assert.equal: on a mismatch it formats both jsdom nodes
+  // for the diff and runs the process out of memory before a test is named.
+  assert.ok(window.document.getElementById('slot-content') === slotBefore, 'the node in the panel is the one the page wrote');
 });
 
 test('slot bindings resolve against component scope', () => {
@@ -57,6 +69,7 @@ test('mobile: starts parked offscreen; open() snaps to the first snap point', as
 });
 
 test('mobile: close() animates fully offscreen', async () => {
+  await be({ shown: true });
   data.close();
   await tick();
   assert.equal(data.shown, false);
@@ -64,20 +77,21 @@ test('mobile: close() animates fully offscreen', async () => {
 });
 
 test('the openOn window event opens it', async () => {
+  await be({});
   window.dispatchEvent(new window.CustomEvent('open-editor'));
   await tick();
   assert.equal(data.shown, true);
 });
 
 test('a slotted @click can reach close()', async () => {
+  await be({ shown: true });
   window.document.getElementById('closer').click();
   await tick();
   assert.equal(data.shown, false);
 });
 
 test('breakpoint flip to desktop re-presents in place', async () => {
-  data.open();
-  await tick();
+  await be({ shown: true });
   setMedia(true); // cross 640px while open
   await tick();
   assert.equal(data.isDesktop, true);
@@ -86,6 +100,7 @@ test('breakpoint flip to desktop re-presents in place', async () => {
 });
 
 test('desktop: scrim + panel ride the shown class branches', async () => {
+  await be({ desktop: true, shown: true });
   const scrim = host.querySelector('.sheet-modal-scrim');
   assert.ok(data.shown);
   assert.ok(!scrim.className.includes('pointer-events-none'));
@@ -97,6 +112,7 @@ test('desktop: scrim + panel ride the shown class branches', async () => {
 });
 
 test('flip back to mobile while closed parks the panel offscreen again', async () => {
+  await be({ desktop: true });
   setMedia(false);
   await tick();
   assert.equal(data.isDesktop, false);
@@ -104,8 +120,7 @@ test('flip back to mobile while closed parks the panel offscreen again', async (
 });
 
 test('mobile: a breakpoint flip away and back while open keeps the remembered snap', async () => {
-  data.open();
-  await tick();
+  await be({ shown: true });
   data.snapTo(1);
   setMedia(true);
   setMedia(false); // back to a sheet, still shown
@@ -119,11 +134,13 @@ test('mobile: a breakpoint flip away and back while open keeps the remembered sn
 });
 
 test('Escape closes only while shown', async () => {
-  data.open();
-  await tick();
-  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  await tick();
+  await be({ shown: true });
+  const escape = async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' })); await tick(); };
+  await escape();
   assert.equal(data.shown, false);
+  panel().style.transform = 'translateY(1px)';
+  await escape();
+  assert.equal(panel().style.transform, 'translateY(1px)', 'a closed sheet is not animated shut again');
 });
 
 test('no warnings or errors accumulated across the whole run', () => {

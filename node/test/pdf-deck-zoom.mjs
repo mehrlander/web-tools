@@ -85,7 +85,7 @@ const run = async (innerClass) => {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await page.goto(`${origin}/app/index.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.gh?.load, { timeout: 30000 });

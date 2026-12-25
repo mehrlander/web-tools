@@ -58,12 +58,14 @@ passed.append("a complete artifact chain validates")
 
 wrong = copy.deepcopy(base)
 wrong["actions"][2]["target"] = "m1"
-assert not run(wrong)["valid"]
+wrong["actions"][2]["inputs"] = ["m1"]
+wrong["artifacts"][2]["parents"] = ["s1", "m1"]
+assert run(wrong)["errors"] == ["a3: wrong target kind"], run(wrong)["errors"]
 passed.append("a build action rejects a model target in place of a sketch")
 
 over = copy.deepcopy(base)
 over["allowance"]["worker_jobs"] = 2
-assert not run(over)["valid"]
+assert run(over)["errors"] == ["run allowance exceeded by used or reserved worker jobs"], run(over)["errors"]
 passed.append("effort usage exceeding the run allowance is rejected")
 
 exact = copy.deepcopy(base)
@@ -73,7 +75,7 @@ passed.append("effort usage exactly at the run allowance is accepted")
 
 unaccounted = copy.deepcopy(base)
 unaccounted["actions"][0]["used"]["worker_jobs"] = 0
-assert not run(unaccounted)["valid"]
+assert run(unaccounted)["errors"] == ["a1: completed creator assignment must account for a worker job"], run(unaccounted)["errors"]
 passed.append("a completed creator assignment must account for a worker job")
 
 revised = copy.deepcopy(base)
@@ -86,7 +88,7 @@ passed.append("model revision flags directly and transitively dependent views")
 
 unreported = copy.deepcopy(revised)
 unreported["state"] = "ready_for_review"
-assert not run(unreported)["valid"]
+assert run(unreported)["errors"] == ["handoff: unresolved findings require a reason and visible unresolved list"], run(unreported)["errors"]
 passed.append("a handoff cannot silently present an unchecked older dependency")
 
 fixed = copy.deepcopy(revised)
@@ -129,7 +131,7 @@ passed.append("park followed by resume validates against the final branch state"
 
 fake_review = copy.deepcopy(base)
 fake_review["brief"]["criteria"][0]["procedure"] = "person_review"
-assert not run(fake_review)["valid"]
+assert run(fake_review)["errors"] == ["person_review: a pass requires the person's response"], run(fake_review)["errors"]
 passed.append("a bot cannot record a passing person review")
 
 cycle = copy.deepcopy(base)

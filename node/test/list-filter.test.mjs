@@ -8,7 +8,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -64,6 +67,18 @@ test('a short list owes no filter; a long one gets a hidden stand-in box before 
   long.root.remove();
 });
 
+test("the find pill takes a long list's box where the view has none of its own", () => {
+  const findPill = new window.Function(lift(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'), 'findPill') + 'return findPill;')();
+  const { root } = list(LF.LONG), short = list(LF.LONG - 1), pill = findPill();
+  pill.find();
+  assert.equal(pill.has, true);
+  assert.equal(pill.placeholder, LF.boxFor(root).placeholder);
+  root.remove();
+  pill.find();
+  assert.equal(pill.has, false, 'a short list owes none');
+  short.root.remove();
+});
+
 test('typing hides the rows that lack a word, and the groups left empty; reset shows all', async () => {
   const { root, l, g1, g2 } = list(10, { groups: true });
   const box = LF.boxFor(root);
@@ -91,5 +106,20 @@ test('typing hides the rows that lack a word, and the groups left empty; reset s
   assert.equal(empty.hidden, true);
   assert.equal(shown(l), 11);
   assert.equal(g1.hidden, false);
+  root.remove();
+});
+
+test('rows drawn after the box arrives are in its count, with no query typed', async () => {
+  // The Map's Events tab draws nine rows and then the rest; the pill kept 9.
+  const { root, l } = list(LF.LONG);
+  const box = LF.boxFor(root);
+  assert.equal(box.dataset.findCount, String(LF.LONG));
+  for (let i = 0; i < 5; i++) {
+    const it = doc.createElement('div');
+    it.setAttribute('data-part', 'item');
+    l.append(it);
+  }
+  await new Promise(r => setTimeout(r));
+  assert.equal(box.dataset.findCount, String(LF.LONG + 5));
   root.remove();
 });

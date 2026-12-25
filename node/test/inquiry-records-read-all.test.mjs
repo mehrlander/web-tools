@@ -5,14 +5,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { runLib, withReads } from './bootstrap.mjs';
 
-const window = { GH: { FRESH: { cache: 'no-store' } } };
+const window = withReads({ GH: { FRESH: { cache: 'no-store' } } });
 globalThis.window = window;
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))();
+runLib(window, 'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js');
 const R = window.InquiryRecords, U = window.UserCalls;
 
 const fakeGh = (repo, files, { oldDir = false } = {}) => {
@@ -21,7 +18,7 @@ const fakeGh = (repo, files, { oldDir = false } = {}) => {
     repo, calls,
     async req(p) {
       calls.tree++;
-      if (oldDir && p === 'git/trees/main:inquiries') throw new Error('404 Not Found');
+      if (oldDir && p === 'git/trees/main:inquiries') throw Object.assign(new Error('404 Not Found'), { status: 404 });
       return { tree: Object.entries(files).map(([name, sha]) => ({ path: name, type: 'blob', sha })).concat([{ path: 'sub', type: 'tree', sha: 't' }]) };
     },
     async _blobBytes(sha) { calls.blob++; return new TextEncoder().encode('text of ' + sha); },

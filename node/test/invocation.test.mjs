@@ -1,18 +1,27 @@
 // skills/hooks/invocation.py: the UserPromptSubmit hook that adds an
 // invocation's entry, and its skill's text, to the session's context when the
 // owner's prompt says it. Driven as a subprocess over a scratch session root
-// holding a web-tools-private checkout with an Invocations list; the skills
-// it reads are this repository's own, beside the hook.
-import { test } from 'node:test';
+// holding a web-tools-private checkout with an Invocations list; the hook
+// runs from a scratch plugin whose two skills are one short enough to add whole
+// and one too long.
+import { test, after } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { repoRoot } from '../repo-root.mjs';
 
-const HOOK = path.join(repoRoot, 'skills/hooks/invocation.py');
+const PLUGIN = mkdtempSync(path.join(tmpdir(), 'invocation-plugin-'));
+after(() => rmSync(PLUGIN, { recursive: true, force: true }));
+const HOOK = path.join(PLUGIN, 'hooks/invocation.py');
+const SPRINT = '# Writing sprint\n\nPunch up the text.';
+for (const [dir, body] of [['hooks', ''], ['writing-sprint', SPRINT], ['tend', 'Tend the workspace.\n'.repeat(500)]]) {
+  mkdirSync(path.join(PLUGIN, dir));
+  if (body) writeFileSync(path.join(PLUGIN, dir, 'SKILL.md'), `---\nname: ${dir}\n---\n\n${body}\n`);
+}
+copyFileSync(path.join(repoRoot, 'skills/hooks/invocation.py'), HOOK);
 const HOOKS_JSON = JSON.parse(
   readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
 
@@ -25,6 +34,8 @@ const LIST = { title: 'Invocations', items: [
   { id: 'f', text: 'writing sprint', note: 'Punch it up.', skill: 'writing-sprint' },
   { id: 'g', text: 'tend', note: 'Tend.', skill: 'tend', match: ['^\\W*tend\\b'] },
   { id: 'h', text: 'SNO', note: 'Exact by choice.', case: 'exact', skill: 'no-such-skill' },
+  { id: 'i', text: 'relay', note: 'Lowercase, exact by choice.', case: 'exact' },
+  { id: 'j', text: 'LOUD', note: 'Capitals, any case by choice.', case: 'any' },
 ] };
 
 function root(list = LIST, file = 'invocations.json') {
@@ -94,6 +105,12 @@ test('an ordinary word matches in any case, by its patterns, once per session', 
   assert.match(context(run(dir, { prompt: 'a TOUR', session_id: exact })), /TOUR/, 'an exact name fires every time');
 }));
 
+test('an entry\'s case key overrides what its capitals say', () => within(dir => {
+  assert.match(context(run(dir, { prompt: 'a relay' })), /relay: Lowercase/);
+  assert.equal(run(dir, { prompt: 'a Relay' }), '');
+  assert.match(context(run(dir, { prompt: 'not so loud' })), /LOUD: Capitals/);
+}));
+
 test('a pattern narrows an ordinary word: tend only at the start', () => within(dir => {
   assert.equal(run(dir, { prompt: 'sessions tend to drift' }), '');
   assert.match(context(run(dir, { prompt: 'tend the workspace' })), /tend: Tend\./);
@@ -101,9 +118,7 @@ test('a pattern narrows an ordinary word: tend only at the start', () => within(
 
 test('a named skill adds its SKILL.md text without frontmatter', () => within(dir => {
   const msg = context(run(dir, { prompt: 'a writing sprint on this' }));
-  const body = readFileSync(path.join(repoRoot, 'skills/writing-sprint/SKILL.md'), 'utf8')
-    .replace(/^---\n[\s\S]*?\n---\n/, '').trim();
-  assert.ok(msg.includes('The writing-sprint skill governs writing sprint. Its text:\n\n' + body));
+  assert.ok(msg.includes('The writing-sprint skill governs writing sprint. Its text:\n\n' + SPRINT));
   assert.doesNotMatch(msg, /^name: writing-sprint/m);
 }));
 

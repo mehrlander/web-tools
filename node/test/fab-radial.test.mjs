@@ -10,11 +10,11 @@
 // above the launcher, with an X in the pad's place that ends the walkthrough.
 // A drag against the bottom or right edge opens nothing: the doink retired
 // with the standing footer (inquiry floor-footer-xquzyv). The corners keep
-// their meanings. fab.js, openRadial, radialItems and tap.
+// their meanings. kits/fab-ring.js, openRadial, radialItems and tap.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -22,13 +22,12 @@ const Alpine = await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
-async function mountFab() {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+// The hold and the glide home are cut short; the case on the threshold itself
+// reads the launcher's own value.
+async function mountFab({ hold = 20 } = {}) {
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  if (hold) d.LONG_PRESS = hold;
+  d.RADIAL_RETURN_MS = 60;
   // jsdom lays nothing out, so the disc's box is the one the launcher's
   // translate puts it at: 56px, 62px in from the bottom-right corner at home.
   host.querySelector('[data-fab-wrap]').getBoundingClientRect = () => {
@@ -45,10 +44,9 @@ const tapAt = (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); d.on
 const disc = (host) => host.querySelector('[data-fab-wrap] > [role=button]');
 const count = (d, name) => { const was = d[name]; const c = { n: 0 }; d[name] = function (...a) { c.n++; return was.apply(this, a); }; c.restore = () => { d[name] = was; }; return c; };
 
-const fab = (await import('node:fs')).readFileSync(new URL('../../lib/alpineComponents/fab.js', import.meta.url), 'utf8');
+const hold = async (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); await until(() => d._lpFired, 'the long press to fire'); await tick(2); };
 const longPress = async (d, x = 970, y = 710) => {
-  d.onDown(ev('pointerdown', x, y));
-  await wait(d.LONG_PRESS + 40);
+  await hold(d, x, y);
   d.onUp(ev('pointerup', x, y));
   await tick(2);
 };
@@ -92,7 +90,7 @@ test('the meanings that come before the sidebar run at once: the pad, the floor 
 });
 
 test('a long press opens the ring, the press cue closing in as it waits, and the release is not a tap', async () => {
-  const { d, host } = await mountFab();
+  const { d, host } = await mountFab({ hold: 0 });
   try {
     d.onDown(ev('pointerdown', 970, 710)); await tick(2);
     const cue = host.querySelector('[data-fab-press-cue]');
@@ -100,10 +98,10 @@ test('a long press opens the ring, the press cue closing in as it waits, and the
     assert.equal(d.lpCue, true);
     assert.match(cue.className, /opacity-100/, 'and shown while the press is held');
     assert.equal(d.radial, false, 'the ring waits for the hold');
-    await wait(d.LONG_PRESS + 40); await tick(2);
-    assert.equal(d.radial, true, 'the hold opens the ring');
+    await until(() => d.radial, 'the hold to open the ring'); await tick(2);
     assert.equal(d.lpCue, false);
     assert.match(cue.className, /opacity-0/, 'and the cue goes as the ring comes');
+    d._radialAt = 0;   // held on, long after the ring opened
     d.onUp(ev('pointerup', 970, 710)); await tick(2);
     assert.equal(d.radial, true, 'the release leaves the ring up');
     assert.equal(d.open, false, 'and opens no sidebar');
@@ -112,17 +110,17 @@ test('a long press opens the ring, the press cue closing in as it waits, and the
   } finally { d.closeRadial(); host.remove(); }
 });
 
-test('LONG_PRESS clears the slowest measured tap, and the press cue lands as it fires', () => {
+test('LONG_PRESS clears the slowest measured tap, and the press cue lands as it fires', async () => {
   // Taps measured on the owner's phone ran 59 to 732ms from press to release.
-  const d = { LONG_PRESS: 0 };
-  const m = fab.match(/LONG_PRESS: (\d+),/);
-  d.LONG_PRESS = Number(m[1]);
+  const { d, host } = await mountFab({ hold: 0 });
   assert.ok(d.LONG_PRESS > 732, 'above the slowest measured tap');
-  const cue = fab.slice(fab.indexOf('data-fab-press-cue'), fab.indexOf('</span>', fab.indexOf('data-fab-press-cue')));
+  d.lpCue = true; await tick(2);
+  const cue = host.querySelector('[data-fab-press-cue]').className;
   const delay = Number(cue.match(/delay-\[(\d+)ms\]/)[1]), dur = Number(cue.match(/duration-\[(\d+)ms\]/)[1]);
   assert.equal(delay + dur, d.LONG_PRESS, 'the cue\'s delay and duration sum to the threshold');
   assert.ok(delay >= 150, 'and an ordinary quick tap never shows it');
-  assert.match(fab, /select-none \[-webkit-touch-callout:none\]/, 'a held press selects no text and raises no callout');
+  assert.match(disc(host).className, /select-none \[-webkit-touch-callout:none\]/, 'a held press selects nothing and raises no callout');
+  host.remove();
 });
 
 test('a drag cancels the long press, and opens nothing', async () => {
@@ -217,6 +215,39 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
   } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
 });
 
+// The standing footer and the open floor panel stand along the window's foot
+// (launchLift); the ring at home keeps its circles above them, stepping the
+// launcher up as it opens and back as it closes (2026-12-20, web-tools#2283:
+// at home the lowest circle covered the footer's tab pills).
+test('at home over the footer or the open floor panel, the ring steps up clear of it and back', async () => {
+  const { d, host } = await mountFab();
+  // The disc where the lift really puts it (HOME in from the corner, raised
+  // by --fab-bottom), and a page that
+  // declares a header switch, whose circle is the ring's lowest.
+  host.querySelector('[data-fab-wrap]').getBoundingClientRect = () => {
+    const left = window.innerWidth - d.HOME - 56 + d.x, top = window.innerHeight - d.HOME - 56 - d.launchLift + d.yShown;
+    return { left, top, width: 56, height: 56, right: left + 56, bottom: top + 56 };
+  };
+  d._headerToggle = () => ({ key: 'header', on: true, set() {} });
+  const lowest = () => {
+    const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect();
+    return r.top + 28 + Math.max(...d.radialItems.map(c => c.dy)) + d.RADIAL_HALF;
+  };
+  try {
+    window.innerWidth = 390; window.innerHeight = 844;
+    for (const [label, set] of [['the standing footer', () => { d.footerLift = 30; }], ['the open floor panel', () => { d.bottom = 'matters'; d.bottomPct = 38; }]]) {
+      d.x = 0; d.y = 0; set();
+      const edge = window.innerHeight - d.launchLift;
+      d.openRadial(); await tick(2);
+      assert.ok(lowest() <= edge - 6, `${label}: the lowest circle ends ${Math.round(lowest())}px down, above its edge at ${edge}px`);
+      assert.ok(d.y < 0, `${label}: the launcher stepped up to make room`);
+      d.closeRadial(); await tick(2);
+      assert.deepEqual([d.x, d.y], [0, 0], `${label}: it steps back to its home on closing`);
+      d.footerLift = 0; d.bottom = '';
+    }
+  } finally { window.innerWidth = 1024; window.innerHeight = 768; d.footerLift = 0; d.bottom = ''; host.remove(); }
+});
+
 test('a drag that begins with the ring up puts it away and keeps its place', async () => {
   const { d, host } = await mountFab();
   try {
@@ -298,11 +329,11 @@ test('the keyboard reaches both: Enter or Space is the tap, Shift+F10 the ring, 
     disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await tick(2);
     assert.equal(d.radial, false);
-    await wait(420);
+    d._radialAt = 0;   // well after it opened
     disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }));
     await tick(2);
     assert.equal(d.radial, true, 'and so does the context-menu key');
-    await wait(420);
+    d._radialAt = 0;   // well after it opened
     disc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }));
     await tick(2);
     assert.equal(d.radial, false, 'which puts it away again, as a second right-click does');
@@ -436,7 +467,7 @@ test('a hosted view announced from a frame, or a frame that loads, is read at on
 // THE RING RECEDES FOR A LINK DRAG (the owner, 2026-12-08 20:50Z): the
 // circles fold in when a drag sends the launcher to the centre, so only the
 // drop ears show, and come back once the drag ends and the launcher is home,
-// unless the drop opened something. fab.js, _radialRecede and _radialReturn.
+// unless the drop opened something. kits/fab-ring.js, _radialRecede and _radialReturn.
 test('a link drag folds the open ring in, and the ring comes back when the drag ends', async () => {
   const { d, host } = await mountFab();
   const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
@@ -495,7 +526,7 @@ test('a drop that opens something keeps the ring away', async () => {
 // ── THE RING GROWS UNDER A HELD DRAG (the owner, 2026-12-20) ─────────────
 // After the long press fires, travel up from the press grows the circles and
 // travel down shrinks them; past 44px each circle carries its label in a
-// column beside the disc, the largest at the top of the travel. fab.js,
+// column beside the disc, the largest at the top of the travel. kits/fab-ring.js,
 // ringGrow, ringRate, ringArc, ringColumn, _ringDrag.
 
 const R = window.FabRing;
@@ -519,13 +550,10 @@ test('ringGrow: two stages, circles from 30px to 56px, linear and never smaller'
   }
 });
 
-test('ringRate: 320px for the whole range, about 2.5 times the old 160px per stage, shortened to the window', () => {
+test('ringRate: 320px for the whole range, half of it to each stage, shortened to the window', () => {
   assert.equal(R.RING_TRAVEL, 320);
   assert.deepEqual([...R.RING_STAGES], [0.5]);
   assert.ok(R.RING_SLACK > 3 && R.RING_SLACK <= 4, 'jitter of 3px is slack, little more');
-  // Each stage: before, 0.4 and 0.4 of 160px (64px each); now 0.5 of 320px.
-  assert.equal(R.RING_STAGES[0] * R.RING_TRAVEL / (0.4 * 160), 2.5);
-  assert.equal((1 - R.RING_STAGES[0]) * R.RING_TRAVEL / (0.4 * 160), 2.5);
   assert.deepEqual({ ...R.ringRate(790, 0, 844) }, { up: 320, down: 320 }, 'room for the whole travel');
   const near = R.ringRate(100, 0, 844);
   assert.equal(100 - near.up, R.RING_EDGE, 'near the top the largest ring is reached at RING_EDGE from the window\'s top');
@@ -565,7 +593,6 @@ test('ringColumn: labelled circles keep apart and clear of the disc, on either s
   }
 });
 
-const hold = async (d, x = 970, y = 710) => { d.onDown(ev('pointerdown', x, y)); await wait(d.LONG_PRESS + 40); await tick(2); };
 const store = () => window.localStorage.getItem('fab:ring');
 
 test('a held drag up grows the ring through its stages; down shrinks it; the release keeps it and remembers it', async () => {

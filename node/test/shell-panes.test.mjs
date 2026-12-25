@@ -76,34 +76,32 @@ test('a repo view is not a carousel stop', () => {
 const pillKeys = () => new Set(
   [...estateSrc.matchAll(/goSub\('([a-z][a-z-]*)'\)/g)].map(m => m[1]));
 
-// The arms, read out of goSub's own body so a `goSub('x')` written elsewhere
-// in the component cannot pass for one.
-const goSubArms = () => {
-  const m = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/);
-  assert.ok(m, "goSub's body was not found");
-  return new Map([...m[0].matchAll(/key === '([a-z][a-z-]*)'\) s\.(\w+)\(\)/g)]
-    .map(a => [a[1], a[2]]));
+// The estate component as Alpine would make it, beside this window.
+const estate = (win) => {
+  let make;
+  const document = { addEventListener: (type, fn) => { if (type === 'alpine:init') fn(); } };
+  new Function('window', 'document', 'Alpine', estateSrc)(win, document, { data: (name, fn) => { if (name === 'estate') make = fn; } });
+  return make();
 };
 
-test('every pill tap has an arm in goSub naming a method the shell defines', () => {
-  const { shell } = makeShell();
-  const arms = goSubArms();
+test('every pill tap calls a method the shell defines', () => {
+  const { shell, win } = makeShell(), tap = estate(win);
+  assert.ok(pillKeys().size >= 10, 'the pills are found');
   for (const key of pillKeys()) {
-    const method = arms.get(key);
-    assert.ok(method, `goSub('${key}') has no arm: the pill renders and does nothing`);
-    assert.equal(typeof shell[method], 'function',
-      `goSub('${key}') calls shell.${method}(), which the shell does not define`);
+    let called = '';
+    win.__app = new Proxy(shell, { get: (s, method) => { called = method; assert.equal(typeof s[method], 'function', `goSub('${key}') calls shell.${method}(), which the shell does not define`); return () => {}; } });
+    tap.goSub(key);
+    assert.ok(called, `goSub('${key}') has no arm: the pill renders and does nothing`);
   }
 });
 
 test('every pill tap lands on its own pane, not merely on a method that exists', () => {
-  const body = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/)[0];
   for (const key of pillKeys()) {
     const { shell, win } = makeShell();
     shell.view = 'repos';
     shell.syncUrl = () => {}; shell.checkCache = () => {}; shell.hasToken = () => false;
     win.__app = shell;
-    new Function('window', 'return function ' + body.replace(/,\s*$/, ''))(win)(key);
+    estate(win).goSub(key);
     assert.equal(shell.view, key, `goSub('${key}') did not open the ${key} pane`);
   }
 });
@@ -126,14 +124,10 @@ test('no pane is declared that the nav cannot reach', () => {
 });
 
 // ── The Activity group's front door ──────────────────────────────────────
-// The group opened on Branches because Branches was the pane that existed
-// first. The front door answers "what have I been doing", which is the
-// session's question, and the Sessions pane nests the Branches row itself
-// under the session that made it, so nothing is lost by arriving there.
-//
-// Every deep link into the Branches pane (a branch-detail event, a repo's
-// abandoned set, the branch-count badge) still goes there.
-test('the Activity nav and the signed-in front door both open Sessions', () => {
+// The group opens on Inquiries. Every deep link into the Branches pane (a
+// branch-detail event, a repo's abandoned set, the branch-count badge) still
+// goes there.
+test('the Activity nav and the signed-in front door both open Inquiries', () => {
   const { shell } = makeShell();
   const activity = shell.estateNav.find(v => v.label === 'Activity');
   assert.ok(activity, 'the Activity stop is still in the nav');
@@ -167,5 +161,26 @@ test('arriving at Sessions checks both caches it renders', () => {
   shell.syncUrl = () => {};
   shell.checkCache = (key) => { called.push(key); return Promise.resolve(null); };
   shell.goSessions();
+  assert.equal(shell.view, 'sessions');
   assert.deepEqual(called.sort(), ['activity', 'sessions']);
+});
+
+// ── The Activity entry's badge ───────────────────────────────────────────
+test('the badge of open calls is not zero when they did not read', async () => {
+  const { shell, win } = makeShell();
+  shell.hasToken = () => true;
+  win.GH = {};
+  const open = [{ id: 'a', open: true }, { id: 'b', open: false }];
+  const kit = { window: { GH: { FRESH: {} } } };
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))(kit.window);
+  const badge = async (list) => {
+    win.UserCalls = { ...kit.window.UserCalls, list };
+    await shell.loadWaitingCount();
+    const v = shell.estateNav.find((x) => x.label === 'Activity');
+    return [v.badge, v.badgeTip];
+  };
+  assert.deepEqual(await badge(async () => open), [1, '']);
+  assert.deepEqual(await badge(async () => Object.assign([...open], { unread: [{ id: 'c' }] })), ['1+', 'Not every user call could be read']);
+  assert.deepEqual(await badge(async () => { throw new Error('403'); }), ['?', 'Not every user call could be read']);
+  assert.deepEqual(await badge(async () => []), [0, '']);
 });

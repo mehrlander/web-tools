@@ -6,51 +6,30 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = join(repoRoot, 'skills/documentation/doc-hold.py');
 const ALIAS = join(repoRoot, 'skills/documentation/doc-release.py');
-const ENV = {
-  ...process.env,
-  DOC_DRAFTS_LOCAL: '1',
-  GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t',
-  GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
-  GIT_CONFIG_GLOBAL: '/dev/null',
-};
+const ENV = { ...GIT_ENV, DOC_DRAFTS_LOCAL: '1' };
 
 function git(cwd, ...args) {
   return execFileSync('git', ['-c', 'gc.auto=0', '-C', cwd, ...args], { env: ENV, encoding: 'utf8' });
 }
 
-function initRepo(box, name, files) {
-  const origin = join(box, name + '.git');
-  const work = join(box, name);
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(box, 'clone', '-q', origin, work);
-  git(work, 'checkout', '-q', '-b', 'main');
-  for (const [p, body] of Object.entries(files)) {
-    mkdirSync(join(work, dirname(p)), { recursive: true });
-    writeFileSync(join(work, p), body);
-  }
-  git(work, 'add', '-A');
-  git(work, 'commit', '-qm', 'seed');
-  git(work, 'push', '-q', 'origin', 'main');
-  git(work, 'fetch', '-q', 'origin');
-  return { origin, work };
-}
+// A checkout of main with a bare origin beside it, <at>.git.
+const initRepo = (at, files) => scratchRepo({ files, origin: true, at }).dir;
 
 function sandbox() {
   const box = mkdtempSync(join(tmpdir(), 'doc-release-'));
   const owner = join(box, 'acme');
-  mkdirSync(owner, { recursive: true });
-  const { work: store } = initRepo(owner, 'store', {
+  const store = initRepo(join(owner, 'store'), {
     '.web-tools.json': JSON.stringify({ 'doc-releases': 'doc-releases', 'user-calls': 'user-calls' }),
   });
   const storeDir = join(store, 'doc-releases');
   mkdirSync(storeDir, { recursive: true });
-  const { work: repo } = initRepo(owner, 'widget', {
+  const repo = initRepo(join(owner, 'widget'), {
     'docs/guide.md': '# Guide\n\nFirst sentence.\n\nSecond sentence.\n',
   });
   const run = (cwd, args, extraEnv = {}, script = SCRIPT) => spawnSync('python3', [script, ...args], {
@@ -71,7 +50,13 @@ function sandbox() {
     const rec = run(repo, ['review', draftPath, filePath, reportPath]);
     assert.equal(rec.status, 0, rec.stderr || rec.stdout);
   };
-  return { box, owner, store, storeDir, repo, run, passReport, done: () => rmSync(box, { recursive: true, force: true }) };
+  // A decision line as the Props view writes it, committed to the store's main.
+  const ownerDecides = (rid, row) => {
+    git(store, 'pull', '--rebase', '-q', 'origin', 'main');
+    writeFileSync(join(store, `doc-releases/${rid}.decisions.jsonl`), JSON.stringify(row) + '\n');
+    git(store, 'add', '-A'); git(store, 'commit', '-qm', 'owner decision'); git(store, 'push', '-q', 'origin', 'main');
+  };
+  return { box, owner, store, storeDir, repo, run, passReport, ownerDecides, done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
 // Every hold names a matter; these tests start one each time.
@@ -112,7 +97,7 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(h1.status, 0, h1.stderr);
     assert.match(h1.stdout, /doc-releases\/abcd1234-guide-wording\.json/);
-    assert.match(h1.stdout, /\?view=docs&item=abcd1234-guide-wording/);
+    assert.match(h1.stdout, /\?view=props&item=abcd1234-guide-wording/);
 
     const listed = JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout);
     assert.equal(listed.length, 1);
@@ -128,7 +113,7 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     s.passReport(draft2, guide);
     const dup = s.run(s.repo, ['hold', draft2, '--store', s.storeDir, ...M]);
     assert.equal(dup.status, 1);
-    assert.match(dup.stderr, /abcd1234-guide-wording already holds acme\/widget:docs\/guide\.md/);
+    assert.match(dup.stderr, /abcd1234-guide-wording \(edit 1 here, 1 there; edit 2 here, 2 there\) already holds acme\/widget:docs\/guide\.md/);
 
     const h2 = s.run(s.repo, ['hold', draft2, '--replaces', 'abcd1234-guide-wording', '--store', s.storeDir, ...M]);
     assert.equal(h2.status, 0, h2.stderr);
@@ -206,6 +191,10 @@ test('draft --new holds full file content without base edits and apply recreates
     assert.equal(s.run(s.repo, ['hold', draftPath, '--store', s.storeDir, ...M]).status, 0);
 
     rmSync(fresh);
+    const early = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
+    assert.equal(early.status, 1);
+    assert.match(early.stderr, /has no decision to apply/);
+    s.ownerDecides('11223344-brand-new', { at: '2026-12-12T11:00:00Z', answer: 'approved', decisions: [] });
     const ap = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
     assert.equal(ap.status, 0, ap.stderr);
     assert.match(ap.stdout, /Applied new document docs\/brand-new\.md/);
@@ -213,16 +202,19 @@ test('draft --new holds full file content without base edits and apply recreates
   } finally { s.done(); }
 });
 
-// A hold drafted, critic-passed and held, as SKILL.md's Review runs it.
-function holdOne(s, { session, slug, about, holdArgs = [], script } = {}) {
+// A hold drafted, critic-passed and held, as SKILL.md's Review runs it, with a
+// line on each edit where there are several.
+function holdOne(s, { session, slug, about, script, text = '# Guide\n\nClear first sentence.\n\nSecond sentence.\n' }) {
   const guide = join(s.repo, 'docs/guide.md');
-  writeFileSync(guide, '# Guide\n\nClear first sentence.\n\nSecond sentence.\n');
+  writeFileSync(guide, text);
   const draft = join(s.box, slug + '.json');
   const dr = s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug,
     '--summary', 'Clarify the first sentence', ...(about ? ['--about', about] : []), '-o', draft]);
   assert.equal(dr.status, 0, dr.stderr);
   s.passReport(draft, guide);
-  const h = s.run(s.repo, ['hold', draft, ...holdArgs, '--store', s.storeDir, ...M], {}, script);
+  const n = JSON.parse(readFileSync(draft, 'utf8')).edits.length;
+  for (let i = 1; n > 1 && i <= n; i++) assert.equal(s.run(s.repo, ['why', draft, String(i), 'Said plainly.']).status, 0);
+  const h = s.run(s.repo, ['hold', draft, '--store', s.storeDir, ...M], {}, script);
   git(s.repo, 'checkout', '--', 'docs/guide.md');
   return { draft, h };
 }
@@ -339,6 +331,18 @@ test('a --filter=blob:none store clone lists and holds without fetching blobs ou
     assert.ok(files.includes('doc-releases/11aa22bb-seed.json'));
     assert.ok(files.includes('.web-tools.json'));
   } finally { s.done(); }
+});
+
+test('stats reads an edit to a list entry as its text and note', () => {
+  const box = mkdtempSync(join(tmpdir(), 'doc-hold-entry-'));
+  try {
+    const p = join(box, 'r.json');
+    writeFileSync(p, JSON.stringify({ schema: 'doc-release/1', id: 'aaaa0000-entry', status: 'held', file: 'acme/widget:lists/peeves.json',
+      edits: [{ item: 'P39', from: { text: 'Check-ins', note: 'Timed ones.' }, to: { text: 'Check-ins', note: 'None.' } }] }));
+    const r = spawnSync('python3', [SCRIPT, 'stats', p], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /\| E1 None\..*\| 2 \| 1 \| -1 \|/);
+  } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
 test('stats counts words removed, added and net per edit, by matter, with the document length', () => {
@@ -480,4 +484,134 @@ q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_lin
   const [py, got] = JSON.parse(out.stdout);
   assert.deepEqual(py, names, 'doc-hold.py and public-github-links.test.mjs name the same public repositories');
   assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
+
+  // The hold itself, on a checkout whose origin is web-tools.
+  const s = sandbox();
+  try {
+    const work = initRepo(join(s.box, 'mehr' + 'lander/web-tools'), { 'docs/x.md': '# X\n\nSee it.\n' });
+    const file = join(work, 'docs/x.md'), draft = join(s.box, 'x.json');
+    writeFileSync(file, `# X\n\nSee [it](${at}secret-repo/blob/main/a.md).\n`);
+    assert.equal(s.run(work, ['draft', file, '--session', 'dddd1111', '--slug', 'x-link', '--summary', 'Link it', '-o', draft]).status, 0);
+    s.passReport(draft, file);
+    const h = s.run(work, ['hold', draft, '--store', s.storeDir, ...M]);
+    assert.equal(h.status, 1);
+    assert.match(h.stderr, /doc-hold: edit\(s\) 1: .*Name the path in backticks, without a link/);
+    assert.deepEqual(JSON.parse(s.run(work, ['list', '--json', '--store', s.storeDir]).stdout), []);
+  } finally { s.done(); }
+});
+
+test('apply lands only what was decided: a grant binds its delegate, an open edit waits, and the owner can be quoted', () => {
+  const s = sandbox();
+  try {
+    const guide = join(s.repo, 'docs/guide.md'), base = readFileSync(guide, 'utf8');
+    const at = (args) => s.run(s.repo, [...args, '--store', s.storeDir]);
+    const reset = () => git(s.repo, 'checkout', '--', 'docs/guide.md');
+    const hold = (session, slug, text) => {
+      const { h } = holdOne(s, { session, slug, text });
+      assert.equal(h.status, 0, h.stderr);
+      return `${session}-${slug}`;
+    };
+    const both = '# Guide\n\nPlain first.\n\nPlain second.\n';
+    const rid = hold('aaaa1111', 'guide-grant', both);
+    const apply = (...more) => { reset(); return at(['apply', rid, '--repo-dir', s.repo, ...more]); };
+
+    assert.match(apply().stderr, /has no decision to apply/);
+    assert.match(apply('--all-edits').stderr, /has no decision to apply/, 'the old flag approves nothing');
+    assert.match(apply('--owner-words', 'Fine.').stderr, /--said names where and when/);
+    const quoted = apply('--owner-words', 'Ship "both"', '--said', 'chat, 01:00Z');
+    assert.equal(quoted.status, 0, quoted.stderr);
+    assert.match(quoted.stdout, /Doc-change-approved: "Ship 'both' \(chat, 01:00Z\)" -> docs\/guide\.md/);
+    assert.equal(readFileSync(guide, 'utf8'), both);
+
+    // The owner confirms one edit and leaves the other: only the first lands.
+    s.ownerDecides(rid, { at: '2026-12-12T10:00:00Z', answer: '1 confirmed, 1 open', by: 'owner', decisions: [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'open' }] });
+    const part = apply();
+    assert.equal(part.status, 0, part.stderr);
+    assert.match(part.stderr, /edit\(s\) 2 undecided and not applied/);
+    assert.match(part.stdout, /approved aaaa1111-guide-grant in the Props view 2026-12-12T10:00:00Z/);
+    assert.equal(readFileSync(guide, 'utf8'), base.replace(/^(# Guide\n\n)[^\n]+/, '$1Plain first.'));
+
+    // A grant.
+    const mk = (...more) => at(['grant', '--to', 'gemini:g1', '--ids', rid, '--words', 'Release the "guide" edit', '--said', 'chat', ...more]).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    const decide = (gid, act, by, ...more) => at(['decide', rid, act, '--grant', gid, '--by', by, ...more]);
+    assert.match(at(['grant', '--to', 'gemini:g1', '--ids', 'nope-missing', '--words', 'w', '--said', 's']).stderr, /no hold nope-missing/);
+    const other = hold('bbbb2222', 'guide-other', base.replace('# Guide', '# The guide'));
+    const elsewhere = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.match(decide(elsewhere, 'released', 'gemini:g1').stderr, /does not list aaaa1111-guide-grant/);
+    const g1 = mk('--allow', 'released');
+    assert.deepEqual(JSON.parse(at(['grant', 'show', g1]).stdout).holds, [rid]);
+    assert.match(decide(g1, 'released', 'codex:c1').stderr, /is to gemini:g1, not codex:c1/);
+    assert.match(decide(g1, 'discarded', 'gemini:g1', '--note', 'x').stderr, /allows released, not discarded/);
+    assert.match(decide('g-000000-000000', 'released', 'gemini:g1').stderr, /no such grant/);
+    assert.match(decide(mk('--hours', '-1'), 'released', 'gemini:g1').stderr, /expired/);
+    assert.equal(decide(g1, 'released', 'gemini:g1').status, 0);
+    const ap = apply();
+    assert.equal(ap.status, 0, ap.stderr);
+    assert.match(ap.stdout, new RegExp(`Doc-change-approved: "'Release the 'guide' edit' \\(chat\\); grant ${g1}, released by gemini:g1 `));
+    assert.equal(readFileSync(guide, 'utf8'), both);
+
+    // Revoking ends decisions already made under it; a discard needs a reason and does not apply.
+    assert.match(at(['grant', 'revoke', g1]).stderr, /--by AGENT/);
+    assert.equal(at(['grant', 'revoke', g1, '--by', 'claude:w']).status, 0);
+    assert.match(apply().stderr, /was revoked/);
+    const g2 = mk();
+    assert.match(decide(g2, 'discarded', 'gemini:g1').stderr, /needs --note/);
+    assert.equal(decide(g2, 'discarded', 'gemini:g1', '--note', 'duplicate').status, 0);
+    assert.match(apply().stderr, /was discarded under grant/);
+    assert.equal(at(['close', rid, 'discarded', 'duplicate', '--by', 'gemini:g1']).status, 0);
+    assert.match(decide(g2, 'released', 'gemini:g1').stderr, /is closed, not held/);
+  } finally { s.done(); }
+});
+
+test('two holds stand on one document when their edits touch different text, and each applies after the other', () => {
+  const s = sandbox();
+  try {
+    const guide = join(s.repo, 'docs/guide.md'), base = readFileSync(guide, 'utf8');
+    const hold = (session, slug, text) => holdOne(s, { session, slug, text }).h;
+    const paras = base.split('\n\n').map((x) => x.trim());
+    const swap = (k, t) => paras.map((x, i) => (i === k ? t : x)).join('\n\n') + '\n';
+    const one = hold('aaaa0001', 'first-para', swap(1, 'A plain first sentence.'));
+    assert.equal(one.status, 0, one.stderr);
+    const two = hold('bbbb0002', 'second-para', swap(2, 'A plain second sentence.'));
+    assert.equal(two.status, 0, two.stderr);
+    assert.match(two.stderr, /also held on docs\/guide\.md, on other text: aaaa0001-first-para/);
+    const three = hold('cccc0003', 'first-again', swap(1, 'Another first sentence.'));
+    assert.equal(three.status, 1);
+    assert.match(three.stderr, /aaaa0001-first-para \(edit 1 here, 1 there\) already holds .*--replaces aaaa0001-first-para,/);
+    assert.doesNotMatch(three.stderr, /bbbb0002/);
+    for (const id of ['bbbb0002-second-para', 'aaaa0001-first-para']) {
+      const ap = s.run(s.repo, ['apply', id, '--owner-words', 'Fine.', '--said', 'chat', '--repo-dir', s.repo, '--store', s.storeDir]);
+      assert.equal(ap.status, 0, ap.stderr);
+    }
+    const now = readFileSync(guide, 'utf8');
+    assert.match(now, /A plain first sentence\./);
+    assert.match(now, /A plain second sentence\./);
+  } finally { s.done(); }
+});
+
+test('touching: a line both change or hang on touches; lines an edit leaves, rules, short scraps and other entries do not', () => {
+  const E = (...from) => ({ edits: from.map((x) => ({ from: x, to: 'z' })) });
+  const list = (x) => x.replace(/\w+/g, '- Item $& here.').replace(/ (?=- )/g, '\n'), G = (from, to) => ({ edits: [{ from: list(from), to: list(to) }] });
+  const L = (...item) => ({ file: 'o/r:lists/x.json', edits: item.map((x) => ({ item: x, from: { text: 'a' }, to: { text: 'b' } })) });
+  const asks = {
+    apart: [E('One line of text.'), E('Another line of text.')],
+    line: [E('Intro.', 'Shared line here.\nMore.'), E('Shared line here.')],
+    inside: [E('- **Lead:** the rule is stated here.'), E('the rule is stated here')],
+    scraps: [E('One.\n\n---\n\n```'), E('Two.\n\n---\n\n```')],
+    fresh: [{ new: true, content: 'x' }, E('One line of text.')],
+    entries: [L('a', 'b'), L('c')],
+    entry: [L('a', 'b'), L('b')],
+    // One list of three, by the lines each changes.
+    left: [G('a1 a2 a3', 'a1 z a3'), G('a1 a2 a3', 'a1 a2 z')],
+    same: [G('a1 a2 a3', 'a1 z a3'), G('a1 a2 a3', 'a1 y a3')],
+    after: [G('a1 a2 a3', 'a1 a2 z a3'), G('a1 a2 a3', 'a1 y a3')],
+    before: [G('a1 a2 a3', 'a1 a2 z a3'), G('a1 a2 a3', 'a1 a2 y')],
+    added: [G('a1 a2 a3', 'a1 a2 z a3'), G('a1 a2 a3', 'a1 a2 y a3')],
+  };
+  const out = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
+s=importlib.util.spec_from_file_location('dh',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+print(json.dumps({k:m.touching(*v) for k,v in json.load(sys.stdin).items()}))`, SCRIPT], { encoding: 'utf8', input: JSON.stringify(asks) });
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(JSON.parse(out.stdout), { apart: [], line: [[2, 1]], inside: [[1, 1]], scraps: [], fresh: [[0, 0]], entries: [], entry: [[2, 1]],
+    left: [], same: [[1, 1]], after: [[1, 1]], before: [], added: [[1, 1]] });
 });

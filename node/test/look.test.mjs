@@ -10,52 +10,20 @@
 // that a message from a URL never becomes markup, and that a fragment is read
 // the same way whether a page declared the walkthrough or the link carried it.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { TextEncoder, TextDecoder } from 'node:util';
-import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+import { withBase64 } from './bootstrap.mjs';
+import { lookPage, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-// One realm per test, since the kit holds a single run per page. jsdom has no
-// layout, so getClientRects answers empty for everything; here an element
-// shows unless it or an ancestor carries `hidden`, which is the only hiding
-// these fixtures use. jsdom also has no Web Animations and no scrolling, and
-// the kit calls both unguarded, as a browser would answer them.
-// A running marker re-places itself every frame, and jsdom's frames keep the
-// process alive, so every realm is stopped and closed after its test.
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
-
-function realm(body, hash = '', at = 'https://localhost/test/', { gh = true, before } = {}) {
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
-    url: at + (hash ? '#' + hash : ''),
-  });
-  window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  window.Element.prototype.animate = function () { return { cancel() {} }; };
-  window.scrollTo = () => {};
-  // Nor pseudo-elements, which the kit reads to tell whether the page already
-  // draws Phosphor. Answered as "no icon font", which is what a bare page
-  // gets, so the kit adds Phosphor's stylesheets.
-  const style = window.getComputedStyle.bind(window);
-  window.getComputedStyle = (el) => style(el);
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  // The steps ride as base64url through gh-api.js's GH, which every page boots.
-  if (gh) window.GH = withBase64({});
-  if (before) before(window);
-  new window.Function(KIT)();
-  open.push(window);
-  return window;
-}
-
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
-const loaded = (w) => new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', () => r()));
+// Pseudo-elements read as "no icon font", which is what a bare page gets, so
+// the kit adds Phosphor's stylesheets. jsdom has none and says so on each read.
+const realm = (body, hash = '', at, { gh = true, before } = {}) => lookPage(body, { hash, at, kit: false, before(w) {
+  const style = w.getComputedStyle.bind(w);
+  w.getComputedStyle = (el) => style(el);
+  if (gh) w.GH = withBase64({});
+  before?.(w);
+  new w.Function(KIT)();
+} });
 
 test('a link that says something lands, and the message stays text', async () => {
   // The message arrives from a URL. Set as HTML, `say=<img onerror=…>` would
@@ -447,7 +415,11 @@ test('the hand carries a label: the step\'s own, else one for the pointer', asyn
   assert.equal(act(w), 'Tap to open the tab');
   w.Look.start([{ at: 'b', tap: true, say: 'Press B' }]);
   await wait(30);
-  assert.match(act(w), /^(Tap|Click) here$/);
+  assert.equal(act(w), 'Click here', 'a mouse clicks');
+  const v = realm('<button data-at="b">B</button>', '', undefined, { before(w) { w.matchMedia = (q) => ({ matches: /pointer: coarse/.test(q) }); } });
+  v.Look.start([{ at: 'b', tap: true, say: 'Press B' }]);
+  await wait(30);
+  assert.equal(act(v), 'Tap here', 'a finger taps');
 });
 
 test('a tap that opens another page says in the hand\'s label that Back returns here', async () => {
@@ -760,11 +732,15 @@ test('a missing target after a tap that was done names the target, not the tap',
   assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the gone\.$/);
 });
 
-test('the mark is a fixed highlighter yellow, not the theme\'s warning colour', () => {
+test('the mark is a fixed highlighter yellow, not the theme\'s warning colour', async () => {
   // daisyUI's light theme makes --color-warning an amber, which tinted to 30%
   // read as peach on the app (2026-10-16).
-  assert.match(KIT, /const WARN = '#[0-9a-f]{6}';/);
-  assert.match(KIT, /color-mix\(in oklab, #[0-9a-f]{6} \$\{pct\}%, transparent\)/);
+  const w = realm('<p data-at="a">a</p>');
+  w.Look.start([{ at: 'a', say: 'here' }]);
+  await wait(30);
+  const { border, backgroundColor } = w.document.querySelector('[data-look="halo"]').style;
+  assert.equal(border, '3px solid rgb(250, 204, 21)');
+  assert.equal(backgroundColor, 'color-mix(in oklab, rgb(253, 224, 71) 30%, transparent)');
 });
 
 test('Escape takes the marker down', async () => {
@@ -987,12 +963,14 @@ test('an anchor is a data-at name first, then an id, then words or a selector', 
     '<p id="dup">by id</p><p data-at="dup">by name</p>' +
     '<p hidden data-at="twice">hidden copy</p><p data-at="twice">shown copy</p>' +
     '<div class="bar"><span>Ignore</span><button>Export</button></div>' +
-    '<p>Mixed Case Words</p>');
+    '<p>Mixed Case Words</p>' +
+    '<p>save all</p><div><button>Save all</button></div>');
   const { find } = w.Look;
   assert.equal(find('dup').textContent, 'by name', 'data-at wins over an id of the same name');
   assert.equal(find('twice').textContent, 'shown copy', 'a visible match is preferred');
   assert.equal(find('text:Export').tagName, 'BUTTON', 'the smallest element with exactly those words');
   assert.equal(find('text:mixed case words').tagName, 'P', 'case is a fallback, not the first try');
+  assert.equal(find('text:Save all').tagName, 'BUTTON', 'the words as written before a match in another case, and the button before the box that holds only it');
   assert.equal(find('css:.bar button').textContent, 'Export');
   assert.equal(find('css:[[nonsense'), null, 'a bad selector is a miss, not a throw');
   assert.equal(find(''), null);
@@ -1182,16 +1160,27 @@ test('a page without Phosphor is given its stylesheets once; a page that links t
     '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css"><p data-at="a">a</p>');
   w.Look.start([{ at: 'a', say: 'x' }]);
   assert.equal(links(w).length, 2, 'nothing added beside the page\'s own');
+  // A baked page carries Phosphor's rules inline, so no link says so; the
+  // glyph its ::before draws does.
+  w = realm('<p data-at="a">a</p>', '', undefined, { before(w) {
+    const style = w.getComputedStyle;
+    w.getComputedStyle = (el, pseudo) => pseudo === '::before' ? { content: '"\ue4f6"' } : style(el);
+  } });
+  w.Look.start([{ at: 'a', say: 'x' }]);
+  assert.deepEqual(links(w), [], 'nor beside rules the page carries inline');
 });
 
 test('the layer clips nothing, and a mark at the right edge stays inside the page', async () => {
   // A zero-height layer that clipped sideways drew nothing on an iPhone: the
   // tint and the step's number were gone and only the fixed dock showed. With
   // no clip, the page's width is kept by clamping each mark to it instead.
-  const w = realm('<button data-at="edge">Edge</button>');
+  // The hand is 30 px wide and its label brings it to 90.
+  const w = realm('<button data-at="edge">Edge</button>', '', undefined, { before(w) {
+    Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', { get() { return this.dataset.look === 'pointer' ? 90 : 30; } });
+  } });
   const vw = w.innerWidth;
   w.document.querySelector('[data-at="edge"]').getBoundingClientRect =
-    () => ({ top: 100, bottom: 130, left: vw - 60, right: vw, width: 60, height: 30 });
+    () => ({ top: 100, bottom: 130, left: vw - 5, right: vw, width: 5, height: 30 });
   w.Look.start([{ at: 'edge', tap: true, say: 'here' }, { at: 'edge', say: 'again' }]);
   await wait(60);
   const q = (k) => w.document.querySelector(`[data-look="${k}"]`);
@@ -1200,7 +1189,8 @@ test('the layer clips nothing, and a mark at the right edge stays inside the pag
   const right = (el) => parseFloat(el.style.left) + parseFloat(el.style.width || el.offsetWidth || 0);
   assert.ok(right(q('halo')) <= vw, `halo ends at ${right(q('halo'))}, inside ${vw}`);
   assert.ok(parseFloat(q('num').style.left) + 24 <= vw, 'the number too');
-  assert.ok(parseFloat(q('pointer').style.left) >= 0, 'and the hand');
+  assert.equal(parseFloat(q('pointer').style.left), vw - 90, 'and the hand');
+  assert.equal(q('pointer').style.flexDirection, 'row-reverse', 'its label on the left, where there is room');
 });
 
 test('skipping a do step passes over what its tap would have made, and so does Back', async () => {
@@ -1637,4 +1627,347 @@ test('legacy file identity does not equate different refs, paths or extra view o
     w.Look.start([{at:'pages/data-view.html?src='+wanted+'!text:File heading',say:'Other file'}],{link:false});await wait(30);
     assert.ok(card(w).querySelector('[data-go-page]'),wanted+' remains a distinct address');
   }
+});
+
+test('a toss address names one page by #gh= and by the #data= the renderer rewrites it to',async()=>{
+  const at=(k,src)=>'pages/toss-render.html#'+k+'='+src+'!text:File heading';
+  const w=realm('<h2>File heading</h2>','','https://localhost/pages/toss-render.html#data=o/r@main:docs/a.md#look=261224-plefzc');await loaded(w);
+  w.Look.start([{at:at('gh','o/r@main:docs/a.md'),say:'Here'}],{link:false});await wait(30);
+  assert.equal(card(w).querySelector('[data-go-page]'),null);
+  w.Look.start([{at:at('gh','o/r@main:docs/b.md'),say:'There'}],{link:false});await wait(30);
+  assert.ok(card(w).querySelector('[data-go-page]'));
+});
+
+test('a tap step follows a click an ancestor received inside the control, and no other click there',async()=>{
+  const w=realm('<div id="wrap"><button data-at="go">Go</button></div><p data-at="after">After</p>');await loaded(w);
+  const go=w.document.querySelector('[data-at="go"]'),wrap=w.document.getElementById('wrap');
+  go.getBoundingClientRect=()=>({left:10,right:50,top:10,bottom:50,width:40,height:40,x:10,y:10});
+  w.Look.start([{at:'go',tap:true,say:'tap it'},{at:'after',say:'and here'}]);await wait(30);
+  const click=(x,y,detail=1)=>wrap.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:x,clientY:y,detail}));
+  const next=()=>card(w).querySelector('[aria-label="Next"]');
+  click(90,20);await wait(30);assert.equal(next(),null,'beside the control');
+  click(20,20,0);await wait(30);assert.equal(next(),null,'a click by script or key on the ancestor');
+  click(20,20);await wait(250);assert.ok(next(),'inside the control');
+});
+
+test('place() separates geometry reads from style writes and skips redundant writes on steady frames', async () => {
+  const w = realm('<button data-at="tap-me">Tap</button>');
+  // Use a controllable rAF so we can observe exact frames without waiting on timers.
+  const rafs = [];
+  w.requestAnimationFrame = (cb) => { rafs.push(cb); return rafs.length; };
+  w.cancelAnimationFrame = () => {};
+  w.Element.prototype.getBoundingClientRect = function () {
+    return { left: 100, top: 120, right: 180, bottom: 150, width: 80, height: 30 };
+  };
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', { configurable: true, get() { return 60; } });
+  Object.defineProperty(w, 'innerWidth', { configurable: true, value: 1024 });
+  Object.defineProperty(w, 'innerHeight', { configurable: true, value: 768 });
+
+  w.Look.start([{ at: 'tap-me', tap: true, say: 'Tap it' }], { wait: 0 });
+  await wait(30);
+  assert.ok(rafs.length > 0, 'place scheduled an animation frame');
+
+  // Run one settling frame so initial styles are written.
+  rafs.shift()(16);
+
+  // Instrument reads and writes on the overlay elements and target.
+  const halo = w.document.querySelector('[data-look="halo"]');
+  const pointer = w.document.querySelector('[data-look="pointer"]');
+  const num = w.document.querySelector('[data-look="num"]');
+  const target = w.document.querySelector('[data-at="tap-me"]');
+  const ops = [];
+  let writes = 0;
+
+  for (const el of [halo, pointer, num]) {
+    const style = el.style;
+    const origSet = style.setProperty.bind(style);
+    const vals = new Map();
+    for (const prop of ['left', 'top', 'width', 'height', 'visibility', 'zIndex', 'flexDirection']) {
+      const cssName = prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+      vals.set(prop, style[prop]);
+      Object.defineProperty(style, prop, {
+        configurable: true,
+        get() { return vals.get(prop); },
+        set(v) { writes++; ops.push('write:' + prop); vals.set(prop, v); origSet(cssName, v); },
+      });
+    }
+  }
+  const origRect = w.Element.prototype.getBoundingClientRect;
+  w.Element.prototype.getBoundingClientRect = function () {
+    ops.push('read:rect');
+    return origRect.call(this);
+  };
+  const origOW = Object.getOwnPropertyDescriptor(w.HTMLElement.prototype, 'offsetWidth').get;
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get() { ops.push('read:offsetWidth'); return origOW.call(this); },
+  });
+
+  // Steady frame with unchanged geometry: zero redundant writes.
+  rafs.shift()(32);
+  assert.equal(writes, 0, 'steady frame rewrote no overlay styles');
+
+  // Moved frame: every read occurs before the first write.
+  ops.length = 0;
+  w.Element.prototype.getBoundingClientRect = function () {
+    ops.push('read:rect');
+    if (this === target) return { left: 200, top: 220, right: 280, bottom: 250, width: 80, height: 30 };
+    return origRect.call(this);
+  };
+  rafs.shift()(48);
+  const firstWrite = ops.findIndex((o) => o.startsWith('write:'));
+  const lastRead = ops.findLastIndex((o) => o.startsWith('read:'));
+  assert.ok(firstWrite > -1, 'moved frame wrote overlay styles');
+  assert.equal(halo.style.left, '96px', 'halo moved with the target (200 - PAD - layer.left 100)');
+  assert.ok(lastRead < firstWrite, `reads (${lastRead}) must all finish before first write (${firstWrite}): ${ops.join(', ')}`);
+});
+
+test('an opener is not clicked while the page says it is still starting', async () => {
+  // The app's shell puts its sidebar away as its boot route lands, so an
+  // opener clicked before that was undone, and the target ringed off-screen.
+  const w = realm('<main aria-busy="true"><button data-at="open">Open</button><section hidden data-at-open="open"><p data-at="x">x</p></section></main>');
+  let clicks = 0;
+  w.document.querySelector('[data-at="open"]').addEventListener('click', () => { clicks++; w.document.querySelector('section').hidden = false; });
+  w.Look.start([{ at: 'x', say: 'here' }], { wait: 60 });
+  await wait(250);
+  assert.equal(clicks, 0, 'left alone while the page is busy');
+  w.document.querySelector('main').setAttribute('aria-busy', 'false');
+  await wait(300);
+  assert.equal(clicks, 1, 'then opened, once');
+  assert.equal(said(w), 'here');
+});
+
+// Which parts of the marker are set moving for good, and how the page scrolls.
+const motion = (w) => {
+  const seen = { moving: [], scrolls: [] };
+  w.Element.prototype.animate = function (_frames, o) {
+    if (o.iterations === Infinity) seen.moving.push(this.getAttribute('data-look') || (this.closest('[data-look="dock"]') ? 'dock hand' : 'page hand'));
+    else seen.moving.push('once');
+    return { cancel() {} };
+  };
+  w.Element.prototype.scrollIntoView = (o) => { seen.scrolls.push(o.behavior); };
+  return seen;
+};
+
+test('a do step\'s glow and both hands keep moving; a reader who asks for less motion gets none, and no smooth scroll', async () => {
+  const steps = [{ at: 'go', tap: true, say: 'Press' }, { at: 'b', say: 'then' }];
+  const body = '<button data-at="go">Go</button><p data-at="b">b</p>';
+  let seen;
+  let w = realm(body, '', undefined, { before(w) { seen = motion(w); } });
+  w.Look.start(steps);
+  await wait(30);
+  assert.deepEqual(seen.moving.filter(k => k !== 'once').sort(), ['dock hand', 'page hand', 'pulse']);
+  assert.deepEqual(seen.scrolls, ['smooth']);
+  w = realm(body, '', undefined, { before(w) {
+    seen = motion(w);
+    w.matchMedia = (q) => ({ matches: /prefers-reduced-motion: reduce/.test(q) });
+  } });
+  w.Look.start(steps);
+  await wait(30);
+  w.Look.go(1);
+  await wait(400);   // past the ping a landed look step sends
+  assert.equal(said(w), 'then');
+  assert.deepEqual(seen.moving, [], 'nothing moves');
+  assert.deepEqual([...new Set(seen.scrolls)], ['instant'], 'and the page does not glide');
+});
+
+test('moving on before a landing\'s flash is over takes the flash off, so it does not wash out the next control', async () => {
+  const w = realm('<p data-at="a">a</p><button data-at="go">Go</button>');
+  const flashes = [];
+  w.Element.prototype.animate = function (frames) {
+    const a = { on: true, cancel() { this.on = false; } };
+    if (this.getAttribute('data-look') === 'halo' && frames[0].backgroundColor) flashes.push(a);
+    return a;
+  };
+  w.Look.start([{ at: 'a', say: 'look' }, { at: 'go', tap: true, say: 'press' }]);
+  await wait(30);
+  assert.deepEqual(flashes.map(a => a.on), [true], 'the landing flashes its tint');
+  card(w).querySelector('[aria-label="Next"]').click();
+  await wait(30);
+  assert.equal(said(w), 'press');
+  assert.deepEqual(flashes.map(a => a.on), [false]);
+});
+
+test('drafts belong to the walkthrough they were written on, and removing one leaves the others', async () => {
+  const w = realm(threeBody);
+  const add = (text) => { card(w).querySelector('[data-draft]').value = text; card(w).querySelector('[data-add]').click(); };
+  const shown = () => [...card(w).querySelectorAll('[data-drop]')].map(b => b.parentElement.textContent);
+  w.Look.start(three);
+  await wait(30);
+  add('Keep me'); add('Drop me');
+  assert.deepEqual(shown(), ['Keep me', 'Drop me']);
+  w.Look.start([{ at: 'a', say: 'Another' }, { at: 'b', say: 'walkthrough' }, { at: 'c', say: 'as long' }]);
+  await wait(30);
+  assert.deepEqual(shown(), [], 'another walkthrough of the same length shows none of them');
+  w.Look.start(three);
+  await wait(30);
+  card(w).querySelectorAll('[data-drop]')[1].click();
+  assert.deepEqual(shown(), ['Keep me']);
+});
+
+test('a note added while others are being sent is kept for the next Send', async () => {
+  const w = realm(threeBody);
+  let land;
+  const sent = [];
+  w.TOKEN = 't0ken';
+  w.GH = function GH() {};
+  w.RepoAddress = {};
+  w.Notes = { author: async () => 'reader', make: (n) => n,
+    append: (_reg, list) => new Promise(r => { sent.push(...list.map(n => n.text.split('\n')[0])); land = r; }) };
+  w.Look.start(three);
+  await wait(30);
+  const add = (text) => { card(w).querySelector('[data-draft]').value = text; card(w).querySelector('[data-add]').click(); };
+  add('Sent now');
+  card(w).querySelector('[data-send]').click();
+  await wait(20);
+  add('Written meanwhile');
+  land();
+  await wait(20);
+  assert.deepEqual(sent, ['Sent now']);
+  assert.deepEqual([...card(w).querySelectorAll('[data-drop]')].map(b => b.parentElement.textContent), ['Written meanwhile']);
+  assert.match(card(w).querySelector('[data-send]').textContent, /Send 1/);
+});
+
+test('the dock shows one tooltip at a time', async () => {
+  const w = realm('<button data-at="go">Go</button><p data-at="b">b</p>');
+  w.Look.start([{ at: 'go', tap: true, say: 'Press' }, { at: 'b', say: 'then' }]);
+  await wait(30);
+  const tips = () => [...card(w).querySelectorAll('[data-look="tip"],[data-look="spec"]')].map(t => t.getAttribute('data-look'));
+  card(w).querySelector('[data-json]').click();
+  assert.deepEqual(tips(), ['spec']);
+  card(w).querySelector('[data-where]').click();
+  assert.deepEqual(tips(), ['tip'], 'the hand\'s answer takes the JSON\'s place');
+  card(w).querySelector('[data-where]').click();
+  assert.deepEqual(tips(), ['tip'], 'a second try does not stack a second answer');
+});
+
+test('what the dock opens goes above it at the screen\'s foot and below it at the top, and stays inside the window', async () => {
+  const w = realm(threeBody);
+  let top = 636;
+  const right = 1284;   // where the list would end, in a window 1024 wide
+  w.Element.prototype.getBoundingClientRect = function () {
+    const k = this.getAttribute('data-look');
+    const [l, t, wd, h] = k === 'dock' ? [560, top, 448, 120] : k === 'steps' ? [560, 100, right - 560, 200] : [0, 0, 0, 0];
+    return { left: l, top: t, right: l + wd, bottom: t + h, width: wd, height: h };
+  };
+  w.Look.start(three);
+  await wait(30);
+  const list = () => w.document.querySelector('[data-look="steps"]');
+  card(w).querySelector('[data-list]').click();
+  assert.match(list().style.bottom, /100%/, 'above a dock at the foot');
+  assert.equal(list().style.left, `${1024 - 8 - right}px`, 'pulled back in from the right edge');
+  card(w).querySelector('[data-list]').click();
+  top = 8;
+  card(w).querySelector('[data-list]').click();
+  assert.match(list().style.top, /100%/, 'below a dock the reader moved to the top');
+  assert.equal(list().style.bottom, 'auto');
+});
+
+test('Back over a tap\'s route takes a walkthrough started by the page back too, with nothing in the address to say so', async () => {
+  const w = realm('<button data-at="go">Tab</button><p data-at="b">b</p>');
+  await loaded(w);
+  w.document.querySelector('[data-at="go"]').addEventListener('click', () => w.history.pushState(null, '', '/test/?tab=b'));
+  w.Look.start([{ at: 'go', tap: true, say: 'Open the tab' }, { at: 'b', say: 'In the tab' }]);
+  await wait(30);
+  w.document.querySelector('[data-at="go"]').click();
+  await wait(80);
+  assert.equal(said(w), 'In the tab');
+  assert.equal(w.location.hash, '');
+  w.history.back();
+  await wait(120);
+  assert.equal(said(w), 'Open the tab');
+});
+
+test('a folded dock opened for a note stays open under a press on it, and folds once the press is over', async () => {
+  // The press blurs the field before its click lands; folding at the blur
+  // moved the button out from under the finger.
+  const w = realm(threeBody);
+  w.Look.start(three, { folded: true });
+  await wait(30);
+  const field = card(w).querySelector('[data-draft]');
+  field.focus();
+  const button = card(w).querySelector('[data-json]');
+  button.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  field.blur();
+  await wait(30);
+  assert.ok(!folded(w), 'open while the press is held');
+  button.dispatchEvent(new w.Event('pointerup', { bubbles: true }));
+  await wait(300);
+  assert.ok(folded(w), 'folded after it, the field being empty');
+  field.focus();
+  field.blur();
+  await wait(30);
+  assert.ok(folded(w), 'and the press is not remembered');
+});
+
+test('a target a late layout pushes away is brought back, unless the reader has taken the page over', async () => {
+  // The contents above the app's Map entry arrived after the walkthrough had
+  // centred it (2026-10-16).
+  const run = async (hands) => {
+    const w = realm('<p data-at="a">a</p>');
+    const scrolls = [];
+    w.Element.prototype.scrollIntoView = function () { scrolls.push(this.getAttribute('data-at')); };
+    const a = w.document.querySelector('[data-at="a"]');
+    const at = (top) => { a.getBoundingClientRect = () => ({ top, bottom: top + 20, left: 0, right: 100, width: 100, height: 20 }); };
+    at(300);
+    w.Look.start([{ at: 'a', say: 'here' }]);
+    await wait(800);   // past the landing's own scroll
+    assert.deepEqual(scrolls, ['a'], 'the landing');
+    if (hands) w.document.body.dispatchEvent(new w.Event('wheel', { bubbles: true }));
+    at(3000);
+    await wait(350);
+    return scrolls.length - 1;
+  };
+  assert.ok(await run(false) > 0, 'brought back');
+  assert.equal(await run(true), 0, 'a reader who is scrolling is not pulled back');
+});
+
+test('a walkthrough that replaced another is the only one the keys reach', async () => {
+  const w = realm(threeBody);
+  w.Look.start(three);
+  await wait(30);
+  w.Look.start([{ at: 'b', say: 'New first' }, { at: 'c', say: 'New second' }]);
+  await wait(30);
+  card(w).querySelector('[data-list]').click();
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(w.document.querySelector('[data-look="steps"]'), null, 'Escape closes the open list');
+  assert.equal(said(w), 'New first', 'and only that');
+});
+
+test('a missed target that only a stylesheet shows, which no observer reports, is still landed on', async () => {
+  let styled = false;
+  const w = realm('<p data-at="x">x</p>', '', undefined, { before(w) {
+    w.Element.prototype.getClientRects = function () { return this.matches('[data-at="x"]') && !styled ? [] : [{}]; };
+  } });
+  w.Look.start([{ at: 'x', say: 'here' }], { wait: 60 });
+  await wait(250);
+  assert.notEqual(said(w), 'here');
+  styled = true;
+  await wait(500);
+  assert.equal(said(w), 'here');
+});
+
+test('the look for a missed target ends after a minute, and says so once', async () => {
+  const w = realm('<main></main>');
+  const lines = lookLines(w);
+  w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60, search: 0 });
+  await wait(150);
+  await wait(62_000);
+  assert.equal(lines.filter(l => /stopped looking/.test(l)).length, 1, lines.join('\n'));
+  w.document.querySelector('main').innerHTML = '<p data-at="nowhere">here</p>';
+  await wait(400);
+  assert.notEqual(said(w), 'unused', 'and a target drawn later still is not jumped to');
+});
+
+test('a link pressed after its walkthrough was closed goes where it says', async () => {
+  const w = realm('<a data-at="go" href="/pages/other.html">Other</a>');
+  await loaded(w);
+  w.Look.start([{ at: 'go', tap: true, say: 'Open it' }, { at: 'x', say: 'Arrived' }]);
+  await wait(30);
+  card(w).querySelector('[data-stop]').click();
+  const a = w.document.querySelector('[data-at="go"]');
+  let seen = '';
+  a.addEventListener('click', (e) => { seen = a.getAttribute('href'); e.preventDefault(); });
+  a.click();
+  assert.equal(seen, '/pages/other.html', 'no walkthrough rides along');
 });

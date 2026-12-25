@@ -6,7 +6,7 @@
 // row's icon and name columns must exist in that CSV and give the family at
 // least one member, a folder must hold SVG files, one SVG must exist, and any
 // other row must have its own entry in ICON_READERS in
-// lib/alpineComponents/map.js. The reader set is held in both directions, so a
+// lib/alpineComponents/map-icons.js. The reader set is held in both directions, so a
 // reader cannot outlive its row. A row's doc is held to the passage it names.
 
 import test from 'node:test';
@@ -16,15 +16,19 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, parseCsvLine } from '../build/registries-load.mjs';
+import { makeWindow } from './bootstrap.mjs';
+import { mountMap } from './map-fixture.mjs';
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'icon-families.csv'), 'utf8'));
-const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
-const readersBlock = src.match(/ICON_READERS:\s*\{([\s\S]*?)\r?\n {6}\},\r?\n/)?.[1] || '';
-const READERS = [...readersBlock.matchAll(/^ {8}'?([a-z-]+)'?\(\)\{/gm)].map(m => m[1]);
+const { window } = makeWindow({ html: '<!doctype html><html><body><div id="map" x-data="map()"></div></body></html>' });
+const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
+window.Alpine = Alpine;
+const { data: map } = await mountMap(window, Alpine);
+const READERS = Object.keys(map.ICON_READERS);
 const at = p => path.join(repoRoot, p);
 
 test('every family is read by the Map, from a source that exists', () => {
-  assert.ok(READERS.length, 'the ICON_READERS block was found');
+  assert.ok(READERS.length, 'the Map holds readers');
   const coded = [];
   for (const f of rows) {
     assert.ok(existsSync(at(f.source)), `${f.family}: ${f.source} exists`);

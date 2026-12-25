@@ -146,9 +146,10 @@ TOP_LEVEL = [
     (r"\btop\.location", "top.location"),
 ]
 
-# The FAB's own code. A frame shows the renderer's FAB, so a change here puts
-# the toss in ?top as a TOP_LEVEL hit does.
-FAB_CODE = ("lib/alpineComponents/fab.js",)
+# The FAB's own code: fab.js and the kits it loads (its FAB_KITS). A frame shows
+# the renderer's FAB, so a change here puts the toss in ?top as a TOP_LEVEL hit
+# does.
+FAB_CODE = re.compile(r"^lib/(?:alpineComponents/fab|kits/fab-[\w-]+)\.js$")
 
 
 class GitFailed(RuntimeError):
@@ -227,8 +228,8 @@ def hosted_ok():
 # ---- what changed --------------------------------------------------------
 
 def changed(base, ref):
-    out = sh("git", "diff", "--name-only", f"{base}...{ref}", check=True)
-    return [p for p in out.splitlines() if p]
+    out = sh("git", "diff", "--name-only", "-z", f"{base}...{ref}", check=True)
+    return [p for p in out.split("\0") if p]
 
 
 def diff_remedy(exc, base, ref):
@@ -262,16 +263,16 @@ def uncommitted():
     script's own second outing: `npm run showing` ran between `git add -A` and
     `git commit`, said no link, and the session passed that on.
     """
-    # Parsed by pattern rather than by column, because sh() strips the whole
-    # output and porcelain's status field is two characters wide with a leading
-    # space in the common case: the strip eats it, and a fixed l[3:] then bites
-    # the first character off the first filename and nothing else's.
-    out = sh("git", "status", "--porcelain")
+    # --branch puts a line of its own first. sh() strips the whole output, and
+    # without that line the strip takes the leading space off the first file's
+    # two-character status, which moves the columns read below.
+    fields = iter(sh("git", "status", "--porcelain", "-z", "--branch").split("\0")[1:])
     hits = []
-    for line in out.splitlines():
-        m = re.match(r"\s*\S{1,2}\s+(.*)", line)
-        if m:
-            hits.append(m.group(1).strip('"').split(" -> ")[-1])
+    for f in fields:
+        if f:
+            hits.append(f[3:])
+            if f[0] in "RC":
+                next(fields)            # a rename's old path follows its new one
     return hits
 
 
@@ -523,9 +524,10 @@ def overlay_plan(base, sha, paths, use_git, lag=None, removed=None, behind=None)
     if use_git:
         base_sha = sh("git", "rev-parse", base)
         mb = sh("git", "merge-base", base, sha)
-        main_changed = set(sh("git", "diff", "--name-only", f"{mb}..{base}").splitlines()) if mb else set()
-        status = sh("git", "diff", "--name-status", "-M", f"{mb}..{sha}").splitlines() if mb else []
-        gone = [l.split("\t")[1] for l in status if l[:1] in ("D", "R") and "\t" in l]
+        main_changed = set(sh("git", "diff", "--name-only", "-z", f"{mb}..{base}").split("\0")) if mb else set()
+        # Without -M a rename reads as its old path removed and its new one added.
+        gone = [p for p in sh("git", "diff", "--name-only", "--no-renames", "--diff-filter=D", "-z",
+                              f"{mb}..{sha}").split("\0") if p] if mb else []
         n_behind = int(sh("git", "rev-list", "--count", f"{sha}..{base}") or 0)
         known = bool(mb)
     else:
@@ -621,7 +623,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
         # design, so a change to the FAB's code shows in neither renderer.
         # The inner page as the tab boots its own FAB at the branch: a second
         # link, since the first still shows the renderer's change.
-        fab = [p for p in b["lib"] if p in FAB_CODE]
+        fab = [p for p in b["lib"] if FAB_CODE.match(p)]
         if fab:
             head, sep, frag = address("page", inner, sha, slug, None, at, query, None, "", "").partition("#")
             d["links"].append({"page": inner, "view": None, "via": "FAB",
@@ -737,7 +739,7 @@ def pick(paths, base, ref, use_git=True, diff=None, at="", query="", overlay=Non
         # to the FAB's own code is invisible in a frame; with ?top the page is
         # the tab and boots its own FAB at the branch (docs/showing-consolidation.md,
         # "Closing the gap to a direct ?use= link").
-        fab = [p for p in b["lib"] if p in FAB_CODE]
+        fab = [p for p in b["lib"] if FAB_CODE.match(p)]
         if fab:
             d["why"].append("The change is the FAB's own code (" + ", ".join(fab) + "), and a framed page "
                             "shows the renderer's FAB, so the toss carries ?top and the page boots its own.")
@@ -1031,8 +1033,8 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
 # literal is the fallback for a copy of this script fetched alone.
 DATA_EXT_FALLBACK = ("md", "markdown", "csv", "tsv", "json", "txt", "log", "yml", "yaml")
 DOC_CAP = 6
-# Tracker boards are generated wherever a tracker lives (docs/TRACKER.md), so
-# a board is never the document a branch is about.
+# Tracker boards, archived since tracker tasks were retired, are never the
+# document a branch is about.
 BOARD_FILES = ("board.md", "board.csv", "board-tags.csv")
 
 
@@ -1354,21 +1356,6 @@ def named(paths, ref, at="", query=""):
     if docs:
         return decision("data", [(p, None) for p in docs], sha, slug, True, why, warn, facts, at, query)
     return decision("none-needed", [], sha, slug, True, ["no named file is a page or a document."], warn, facts)
-
-
-# ?w=: THE WIDTH THE PAGE RENDERS AT, on the renderer's own query, such as 390
-# for a phone. It keeps the page in a frame (toss-render reads ?top only when
-# no ?w= is present), so it outranks ?top, and this says so rather than letting
-# one flag cancel the other unseen.
-    for l in d.get("links", []) + d.get("documents", []):
-        head, sep, frag = l["url"].partition("#")
-        if "pages/toss-render.html" in head:
-            l["url"] = head + ("&" if "?" in head else "?") + f"w={px}" + sep + frag
-    if d.get("top"):
-        d.setdefault("warnings", []).append(
-            f"?w={px} keeps the page in a frame, so the renderer ignores ?top: the link shows the page "
-            "at that width, not what it does to the tab.")
-    return d
 
 
 # THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.md,

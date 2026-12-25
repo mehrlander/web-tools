@@ -29,10 +29,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const hooks = path.join(repoRoot, 'skills', 'hooks');
 const script = path.join(hooks, 'reading-column.py');
@@ -48,12 +48,12 @@ function run(args) {
   }
 }
 
-function withFile(body, fn, ext = '.html') {
-  const dir = mkdtempSync(path.join(tmpdir(), 'reading-column-'));
-  const f = path.join(dir, 'page' + ext);
-  writeFileSync(f, body);
-  try { return fn(f); } finally { rmSync(dir, { recursive: true, force: true }); }
-}
+const page = (body) => path.join(put(scratch('reading-column-'), { 'page.html': body }), 'page.html');
+
+// What the scanner reports in a page, by class. A page of many lines costs one
+// start of Python.
+const found = (...lines) => [...run([page(lines.join('\n'))]).out.matchAll(/^.*page\.html:\d+: (.*)$/gm)].map((m) => m[1]);
+const el = (cls) => `<div class="mx-auto ${cls}">x</div>`;
 
 // The guard's stdin contract. Returns the deny reason, or '' when it allows.
 function ask(payload) {
@@ -62,31 +62,19 @@ function ask(payload) {
   return JSON.parse(out).hookSpecificOutput.permissionDecisionReason;
 }
 
+const SIZES = ['max-w-prose', 'max-w-2xl', 'max-w-3xl', 'max-w-4xl'];
 test('every size rule 3 names is reported', () => {
-  for (const cls of ['max-w-prose', 'max-w-2xl', 'max-w-3xl', 'max-w-4xl']) {
-    withFile(`<p class="text-base ${cls}">x</p>`, f => {
-      assert.match(run([f]).out, new RegExp(cls), cls);
-    });
-  }
-  withFile('<div class="container mx-auto">x</div>', f => {
-    assert.match(run([f]).out, /container mx-auto/);
-  });
+  assert.deepEqual(found(...SIZES.map(el), '<div class="container mx-auto">x</div>'), [...SIZES, 'container mx-auto']);
 });
 
 // The sizes that are page shells and components, not reading measures. A scan
 // that flags these sends someone to "fix" working layout.
 test('wider shells and smaller component widths are never reported', () => {
-  for (const cls of ['max-w-5xl', 'max-w-6xl', 'max-w-7xl', 'max-w-xl', 'max-w-md', 'max-w-sm', 'max-w-xs', 'max-w-full']) {
-    withFile(`<div class="mx-auto ${cls}">x</div>`, f => {
-      assert.match(run([f]).out, /reading-column: none/, cls);
-    });
-  }
+  assert.deepEqual(found(...['max-w-5xl', 'max-w-6xl', 'max-w-7xl', 'max-w-xl', 'max-w-lg', 'max-w-md', 'max-w-sm', 'max-w-xs', 'max-w-full'].map(el)), []);
 });
 
 test('!max-w-none is the prose UNDO and is never reported', () => {
-  withFile('<div class="prose prose-sm !max-w-none">x</div>', f => {
-    assert.match(run([f]).out, /reading-column: none/);
-  });
+  assert.deepEqual(found(el('prose prose-sm !max-w-none')), []);
 });
 
 test('the PLAIN max-w-none is reported, because it loses to the cascade', () => {
@@ -96,45 +84,34 @@ test('the PLAIN max-w-none is reported, because it loses to the cascade', () => 
   // source order. So the plain utility reads as the undo and is not one. This
   // scanner taught the plain form until 2026-09-02, and four files carried it
   // while four others already carried the bang.
-  withFile('<div class="prose prose-sm max-w-none">x</div>', f => {
-    assert.match(run([f]).out, /: prose$/m);
-  });
+  assert.deepEqual(found(el('prose prose-sm max-w-none')), ['prose']);
 });
 
 test('a prose run with no undo at all is reported: same 65ch cap, no max-w-* to grep', () => {
-  withFile('<div class="prose prose-sm mx-auto px-6">x</div>', f => {
-    assert.match(run([f]).out, /: prose$/m);
-  });
+  assert.deepEqual(found(el('prose prose-sm px-6')), ['prose']);
 });
 
 // Both findings name themselves in English. This is the 161-false-positive case.
 test('the class named in a comment is not a finding', () => {
-  withFile('<!-- the list carried max-w-3xl while the right rail did not -->\n'
-         + '// this doc is the prose around that\n', f => {
-    assert.match(run([f]).out, /reading-column: none/);
-  });
+  assert.deepEqual(found('<!-- the list carried max-w-3xl while the right rail did not -->', '// this doc is the prose around that'), []);
 });
 
 test('modal-box sizing is exempt', () => {
-  withFile('<div class="modal-box max-w-2xl p-0">x</div>', f => {
-    assert.match(run([f]).out, /reading-column: none/);
-  });
+  assert.deepEqual(found(el('modal-box max-w-2xl p-0')), []);
 });
 
 test('reading-column-ok suppresses the line, and the line above it', () => {
-  withFile('<p class="max-w-2xl">x</p> <!-- reading-column-ok -->', f => {
-    assert.match(run([f]).out, /reading-column: none/);
-  });
+  assert.deepEqual(found(el('max-w-2xl') + ' <!-- reading-column-ok -->'), []);
   // The line above is what a finding inside a template literal needs: the line
   // itself can carry neither a JS comment nor anything but markup.
-  withFile('<!-- reading-column-ok -->\n<p class="max-w-2xl">x</p>', f => {
-    assert.match(run([f]).out, /reading-column: none/);
-  });
+  assert.deepEqual(found('<!-- reading-column-ok -->', el('max-w-2xl')), []);
 });
 
 test('--check exits non-zero on a finding and zero on a clean tree', () => {
-  withFile('<p class="max-w-3xl">x</p>', f => assert.equal(run(['--check', f]).code, 1));
-  withFile('<p class="text-base">x</p>', f => assert.equal(run(['--check', f]).code, 0));
+  assert.equal(run(['--check', page(el('max-w-3xl'))]).code, 1);
+  assert.equal(run([page(el('max-w-3xl'))]).code, 0, 'advisory without --check');
+  const clean = run(['--check', page(el('text-base'))]);
+  assert.deepEqual([clean.code, clean.out], [0, 'reading-column: none; no text is narrowed to a reading column\n']);
 });
 
 test('the guard refuses a Write that introduces one, and passes a clean one', () => {
@@ -145,15 +122,14 @@ test('the guard refuses a Write that introduces one, and passes a clean one', ()
 
 // The property the scanner does not have: it judges the result, not the payload.
 test('the guard refuses an unrelated edit to a file that still carries one, and allows the fix', () => {
-  withFile('<p class="text-base max-w-3xl">hi</p>', f => {
-    assert.match(ask({ tool_name: 'Edit', tool_input: { file_path: f, old_string: 'hi', new_string: 'hello' } }),
-      /would still narrow text to a reading column/);
-    assert.equal(ask({ tool_name: 'Edit', tool_input: { file_path: f, old_string: 'text-base max-w-3xl', new_string: 'text-base' } }), '');
-  });
+  const f = page('<p class="text-base max-w-3xl">hi</p>');
+  assert.match(ask({ tool_name: 'Edit', tool_input: { file_path: f, old_string: 'hi', new_string: 'hello' } }),
+    /would still narrow text to a reading column/);
+  assert.equal(ask({ tool_name: 'Edit', tool_input: { file_path: f, old_string: 'text-base max-w-3xl', new_string: 'text-base' } }), '');
 });
 
-test('the guard ignores a file type that has no classes, such as a doc naming the class', () => {
-  assert.equal(ask({ tool_name: 'Write', tool_input: { file_path: '/tmp/x.md', content: 'do not use max-w-3xl' } }), '');
+test('the guard ignores a file type that has no classes, such as a doc quoting the markup', () => {
+  assert.equal(ask({ tool_name: 'Write', tool_input: { file_path: '/tmp/x.md', content: 'do not use `class="max-w-3xl"`' } }), '');
 });
 
 // Cleanliness. Reported with the list, since a bare exit code sends someone
@@ -168,11 +144,11 @@ test('the repo narrows no text to a reading column', () => {
 test('the skill names exactly the sizes the scanner enforces', () => {
   const skill = readFileSync(path.join(repoRoot, 'skills', 'html-style', 'SKILL.md'), 'utf8');
   const rule = skill.split('**3. ')[1].split('**4.')[0];
-  for (const cls of ['max-w-prose', 'max-w-2xl', 'max-w-3xl', 'max-w-4xl', 'container mx-auto', 'max-w-none']) {
+  for (const cls of [...SIZES, 'container mx-auto', 'max-w-none']) {
     assert.ok(rule.includes(cls), `rule 3 does not name ${cls}`);
   }
-  const sizes = readFileSync(script, 'utf8').match(/COLUMN_SIZES = \[(.+?)\]/)[1];
-  assert.equal(sizes, "'prose', '2xl', '3xl', '4xl'", 'scanner sizes moved; rule 3 has to move with them');
+  // The two cases at the top run the scanner on every size Tailwind names, so
+  // one added to it or dropped from it fails there.
 });
 
 // ── the arbitrary form ──────────────────────────────────────────────────────
@@ -183,43 +159,25 @@ test('the skill names exactly the sizes the scanner enforces', () => {
 // cover, so a 9rem menu below it and a 92rem page shell above it stay clean.
 
 test('a ch cap is a reading column whatever the number', () => {
-  for (const cls of ['max-w-[64ch]', 'max-w-[68ch]', 'max-w-[30ch]', 'max-w-[120ch]']) {
-    withFile(`<p class="leading-relaxed ${cls}">copy</p>`, f => {
-      const { out } = run([f]);
-      assert.match(out, /max-w-\[\d+ch\]/, cls);
-    });
-  }
+  const caps = ['max-w-[64ch]', 'max-w-[68ch]', 'max-w-[30ch]', 'max-w-[120ch]'];
+  assert.deepEqual(found(...caps.map(el)), caps);
 });
 
 test('an absolute cap is the rule only inside the band the named sizes cover', () => {
   // 920px is the one that started this: above max-w-4xl (896) and below the
   // 5xl the docstring calls a page shell, so neither list reached it.
-  for (const cls of ['max-w-[920px]', 'max-w-[860px]', 'max-w-[42rem]', 'max-w-[60rem]']) {
-    withFile(`<div class="mx-auto ${cls}">shell</div>`, f => {
-      assert.equal(run([f]).code, 0, 'advisory mode still exits 0');
-      assert.match(run([f]).out, /max-w-\[/, cls);
-    });
-  }
+  const caps = ['max-w-[920px]', 'max-w-[860px]', 'max-w-[42rem]', 'max-w-[60rem]', 'max-w-[63.9rem]'];
+  assert.deepEqual(found(...caps.map(el)), caps);
   // A component below the band and a page shell above it are both fine.
-  for (const cls of ['max-w-[9rem]', 'max-w-[110px]', 'max-w-[34rem]', 'max-w-[64rem]', 'max-w-[92rem]']) {
-    withFile(`<div class="mx-auto ${cls}">not text</div>`, f => {
-      assert.match(run([f]).out, /reading-column: none/, cls);
-    });
-  }
+  assert.deepEqual(found(...['max-w-[9rem]', 'max-w-[110px]', 'max-w-[34rem]', 'max-w-[41.9rem]', 'max-w-[64rem]', 'max-w-[92rem]'].map(el)), []);
 });
 
 test('a relative or computed cap is not a fixed measure and is left alone', () => {
-  for (const cls of ['max-w-[92vw]', 'max-w-[45%]', 'max-w-[calc(100vw-2rem)]', 'max-w-[min(20rem,calc(100vw-7rem))]']) {
-    withFile(`<div class="${cls}">scales with the page</div>`, f => {
-      assert.match(run([f]).out, /reading-column: none/, cls);
-    });
-  }
+  assert.deepEqual(found(...['max-w-[92vw]', 'max-w-[45%]', 'max-w-[calc(100vw-2rem)]', 'max-w-[min(20rem,calc(100vw-7rem))]'].map(el)), []);
 });
 
 test('the arbitrary form takes the same opt-out as the named one', () => {
-  withFile('<p class="max-w-[64ch]">copy</p> <!-- reading-column-ok -->', f => {
-    assert.match(run([f]).out, /reading-column: none/);
-  });
+  assert.deepEqual(found(el('max-w-[64ch]') + ' <!-- reading-column-ok -->'), []);
 });
 
 test('rule 3 names the arbitrary form, since the gate now refuses it', () => {
@@ -228,9 +186,6 @@ test('rule 3 names the arbitrary form, since the gate now refuses it', () => {
   for (const cls of ['max-w-[64ch]', 'max-w-[920px]']) {
     assert.ok(rule.includes(cls), `rule 3 does not name ${cls}`);
   }
-  const band = readFileSync(script, 'utf8').match(/BAND_MIN, BAND_MAX = ([\d.]+), ([\d.]+)/);
-  assert.deepEqual([band[1], band[2]], ['672.0', '1024.0'],
-    'the band moved; rule 3 states it in rem and has to move with it');
   assert.ok(rule.includes('42rem') && rule.includes('64rem'),
-    'rule 3 has to state the band the scanner enforces');
+    'rule 3 has to state the band the case above holds the scanner to');
 });

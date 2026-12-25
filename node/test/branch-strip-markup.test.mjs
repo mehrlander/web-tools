@@ -62,7 +62,7 @@ test('estate.js branchRowBody renders frisbee dropdown button and omits staging 
     'signpost icon carries standard data-title-tip'
   );
   assert.ok(
-    body.includes(':data-title-tip="rt.label + (rt.url ? \', on this branch: \' : \', on main (no tip crawled): \')') &&
+    body.includes(':data-title-tip="rt.label + (rt.url ? \', on this branch: \' : rt.main ? \', on main (no tip crawled): \' : \': \')') &&
     body.includes('+ rt.hits.join(\', \')"'),
     'route chips use :data-title-tip instead of :title'
   );
@@ -98,7 +98,7 @@ test('branch-brief.js Look row aligns toss render pages and uses data-title-tip 
     'page chips in branch-brief use :data-title-tip'
   );
   assert.ok(
-    !branchBriefSrc.includes('x-text="t.mark"'),
+    !/\bt\.mark\b/.test(branchBriefSrc),
     'no t.mark repeated in branch-brief page chips'
   );
 });
@@ -123,7 +123,7 @@ test('session-brief.js page strip aligns toss render pages with leading frisbee 
     'page chips in session-brief use :data-title-tip'
   );
   assert.ok(
-    !sessionBriefSrc.includes('x-text="t.mark"'),
+    !/\bt\.mark\b/.test(sessionBriefSrc),
     'no t.mark repeated in session-brief page chips'
   );
 });

@@ -14,17 +14,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const decl = SRC.match(/const LOOK_BOOT = \[[^\]]*\];/);
-assert.ok(decl, 'LOOK_BOOT is declared in gh-boot.js');
-const start = SRC.indexOf('function lookOnDemand(');
-let depth = 0, end = -1;
-for (let j = SRC.indexOf('{', SRC.indexOf(')', start)); j < SRC.length; j++) {
-  if (SRC[j] === '{') depth++;
-  else if (SRC[j] === '}' && --depth === 0) { end = j + 1; break; }
-}
-const lookOnDemand = new Function(`${decl[0]}\n${SRC.slice(start, end)}\nreturn lookOnDemand;`)();
+const lookOnDemand = new Function(lift(SRC, 'LOOK_BOOT', 'lookOnDemand') + 'return lookOnDemand;')();
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 

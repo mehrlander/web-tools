@@ -62,6 +62,10 @@ Alpine.data('branchBrief', (opts) => ({
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+// A pane mounts on its first visit. The shell here is a plain object, so setting
+// its view wakes no watcher; the list panes are opened by hand.
+Object.assign(data.openedPanes, { sessions: true, branches: true });
+await tick(4);
 const until = async (ok, what) => {
   for (let n = 0; n < 200 && !ok(); n++) await tick(1);
   assert.ok(ok(), what);
@@ -277,6 +281,12 @@ test('the guide peek reads the PR body and shows its guide section alone', async
   assert.match(data.branchTip.guide.html, /target="_blank"/, 'its links open in a new tab');
   const peek = doc.querySelector('[data-guide-peek]');
   assert.ok(peek && /Open guide/.test(peek.textContent), 'with a way through to the Guide pane');
+  data.closeBranchTip();
+  // A refused lookup is not a pull request without a guide.
+  window.BranchBrief = { readGuide: async () => { throw new Error('GitHub Error 502'); } };
+  data.showBranchTip(row, [], el, true, 'guide');
+  await until(() => /could not be read/.test(doc.querySelector('[data-guide-peek]')?.textContent), 'the reason');
+  assert.match(doc.querySelector('[data-guide-peek]').textContent, /The pull request could not be read: GitHub Error 502/);
   data.closeBranchTip();
   el.remove();
   window.BranchBrief = saved.BB;

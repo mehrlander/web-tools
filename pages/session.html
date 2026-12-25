@@ -85,7 +85,7 @@
     if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
     const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
     const to = new URL('../app/', location.href);
-    to.search = new URLSearchParams({ view: 'docs', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
+    to.search = new URLSearchParams({ view: 'props', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
     location.replace(to.href);
   })();
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
@@ -240,6 +240,30 @@
         // Before anything reads window.sessionRender: Alpine booted inside the
         // pre-build's import, so this page's own chain has not run yet.
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/session', { model: /* view-model */ {
+          shape: 'record', row: "One recorded session, the one the page's address names, with its exchanges, topics, calls, branches and files.",
+          key: 'the short session id, which with the day names the record file',
+          sources: [
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: "an address with no day is resolved over a listing of the store's main branch" },
+            { source: 'mehrlander/session-histories:{folder}/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'base', note: 'the archive, read by blob id when the store no longer holds the record; the file may be gzipped' },
+            { source: 'mehrlander/web-tools-private:{shard path}', kind: 'file', role: 'joined', on: "the shard paths in the record's head", note: 'under sessions/shards/, only for a record stored in shards' },
+            { source: 'GET /repos/{owner}/{repo}/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: "the blob ids in the record's evidence_encoding", note: 'only for a record whose evidence is stored in chunks' },
+            { source: 'mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: "read at the background branch: Gemini's topics, agenda and summary" },
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.now.json', kind: 'file', role: 'joined', on: 'session day and short id', note: 'the action message, where the session wrote one' },
+            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.now.answers.jsonl', kind: 'file', role: 'joined', on: 'session day and short id, then the ask id' },
+            { source: '{owner}/{repo}:user-calls/{id}.json', kind: 'file', role: 'joined', on: 'the short session id that begins the call id', note: 'the store and each repository the session touched' },
+            { source: '{owner}/{repo}:user-calls/closed/{id}.json', kind: 'file', role: 'joined', on: 'the short session id that begins the call id' },
+            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id', note: 'beside the call file, in closed/ for a closed call' },
+            { source: 'GET /repos/{owner}/{repo}/compare/{base}...{branch}', kind: 'endpoint', role: 'joined', on: 'each repository and branch in the record', note: "the branch's changed files, against main" },
+            { source: 'GET /repos/{owner}/{repo}/pulls', kind: 'endpoint', role: 'joined', on: 'each repository and branch in the record', note: "the branch's pull requests, and the open threads in the newest one's body" },
+            { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'branch and file path', note: 'dates each changed page and document on the Views tab' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each Markdown file a branch changed', note: 'read at the branch and drawn on the Views tab' },
+            { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: "the repository's icon and mark, and how its page links are built" },
+            { source: "{owner}/{repo}:{mark file named in that repository's config}", kind: 'file', role: 'joined', on: 'repository' },
+            { source: 'mehrlander/web-tools:docs/favicons/repos/{repo}.svg', kind: 'file', role: 'joined', on: 'repository', note: 'the mark drawn for a repository whose config names none' },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id of the other session in a message', note: "read when a message between sessions is tapped, to link that session's page" },
+          ],
+        } /* /view-model */ });
         const t = this.resolve();
         if (!t) return;
         this.input = t.label || '';

@@ -4,8 +4,8 @@
 //   node node/test/session-chrome-flow.mjs
 //
 // session-brief is boxed: its shell is the viewport's height below the page's
-// address bar, and the pane under the tabs scrolls inside it, so the head and
-// the tab row stay put. The page has had its scroll shape wrong before: on
+// header, and the pane under the tabs scrolls inside it, so the header and the
+// tab row stay put. The page has had its scroll shape wrong before: on
 // 2026-09-02 a record taller than the viewport was clipped with nothing to
 // scroll, and at 390x844 under document scroll Raw laid 243 KB out as a single
 // 40,528px block. What is asserted here is where a box LANDS after a pane is
@@ -38,7 +38,8 @@ const ok = (name, cond, detail = '') => {
 
 // A record carried IN the address, so this needs no token and no store: #gz= is
 // the page's own fallback for a reader who has neither. Twelve exchanges is
-// what makes the outline taller than a phone; a shorter one would scroll
+// what makes the list of turns taller than its share of a phone, and the first
+// reply what makes a card taller than its own; shorter ones would scroll
 // nowhere and assert nothing.
 const at = (m) => new Date(Date.UTC(2026, 8, 4, 13, m)).toISOString().replace(/\.\d+Z$/, 'Z');
 const record = {
@@ -51,7 +52,7 @@ const record = {
   prompts: Array.from({ length: 12 }, (_, i) => ({ at: at(i * 10), text:
     `Ask ${i + 1}: a prompt long enough that its row wraps to more than one line on a phone.` })),
   replies: Array.from({ length: 12 }, (_, i) => ({ at: at(i * 10 + 5), text:
-    `Reply ${i + 1}. Several sentences, so the card row has a body to summarise. `.repeat(4) })),
+    `Reply ${i + 1}. Several sentences, so the card has a body to read. `.repeat(i ? 4 : 40) })),
   calls: [],
 };
 const gz = zlib.gzipSync(Buffer.from(JSON.stringify(record)))
@@ -79,11 +80,9 @@ const geometry = () => page.evaluate(() => {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height),
-      w: Math.round(r.width) };
+      w: Math.round(r.width), left: Math.round(r.left) };
   };
-  const shell = document.querySelector('[x-data^="sessionBrief"] > div');
-  const chrome = shell?.querySelector('[x-ref="chrome"]');
-  const rail = shell?.querySelector('[title^="the session, start to end."]')?.parentElement;
+  const shown = (sel) => [...document.querySelectorAll(sel)].find(el => el.checkVisibility());
   const scrolling = [...document.querySelectorAll('*')]
     .filter(el => el.getBoundingClientRect().height > 0 && el.scrollHeight - el.clientHeight > 4 &&
       /auto|scroll/.test(getComputedStyle(el).overflowY));
@@ -91,26 +90,24 @@ const geometry = () => page.evaluate(() => {
     view: { h: innerHeight, w: innerWidth },
     doc: { h: document.documentElement.scrollHeight, y: Math.round(scrollY),
       w: document.documentElement.scrollWidth },
-    // The takeover's header names the session top-level; inline, the view's own line does.
-    title: box(document.querySelector('.sd-header') || shell?.querySelector('.font-medium.leading-snug')),
-    chrome: box(chrome),
-    tabs: box(chrome?.querySelector('[role="tablist"]')),
-    search: box(chrome?.querySelector('[role="search"]')),
-    rail: box(rail),
-    raw: box(shell?.querySelector('[x-ref="raw"] .json-explorer')),
+    title: box(document.querySelector('.sd-header')),
+    tabs: box(shown('[role="tablist"][data-at="tabs"]')),
+    find: box(shown('.sd-header input[type="search"], .sd-header input[aria-label="Find in conversation"]')),
     scrollers: scrolling.map(el => ({ cls: (el.className || '').toString().slice(0, 40), ...box(el),
       y: Math.round(el.scrollTop), max: el.scrollHeight - el.clientHeight })),
   };
 });
-// Scroll every scrolling region below the chrome to its end, as a reader would.
+// Scroll every scrolling region below the tab row to its end, as a reader would.
 const toEnd = () => page.evaluate(() => {
-  const chrome = document.querySelector('[x-ref="chrome"]').getBoundingClientRect();
+  const tabs = document.querySelector('[role="tablist"][data-at="tabs"]').getBoundingClientRect();
   for (const el of document.querySelectorAll('*')) {
     if (el.scrollHeight - el.clientHeight > 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)
-        && el.getBoundingClientRect().top >= chrome.bottom - 1) el.scrollTop = el.scrollHeight;
+        && el.getBoundingClientRect().top >= tabs.bottom - 1) el.scrollTop = el.scrollHeight;
   }
 });
-const below = (g) => g.scrollers.filter(s => s.top >= g.chrome.bottom - 1);
+// The regions on the reader's own screen: the next card waits off to the side.
+const below = (g) => g.scrollers.filter(s => s.top >= g.tabs.bottom - 1 && s.left >= 0 && s.left < g.view.w);
+const same = (a, b) => !!a && !!b && a.h > 0 && b.top >= 0 && Math.abs(a.top - b.top) <= 1 && Math.abs(a.h - b.h) <= 1;
 
 try {
   browser = await launchChromium({ args: ['--no-sandbox', '--ignore-certificate-errors'],
@@ -129,90 +126,87 @@ try {
     }
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.abort();
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.kind === 'empty' ? '' : r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.kind === 'empty' ? '' : r.body });
   });
   await page.goto(`${origin}/pages/session.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
-  // The top region opens on the Overview; the outline is a tab away.
-  await page.locator('[data-at="tabs"]').getByRole('tab', { name: /^Outline/ }).click({ timeout: 30000 });
-  await page.locator('[x-ref="outline"] [data-card="12"]').waitFor({ timeout: 30000 });
-  // The head finishes after the first card, from reads and kits that arrive
-  // later. Read nothing until the network is idle and the chrome has held its
+  // The page opens on the Overview; the turns are a tab away, a list over the
+  // card of the turn picked in it (ccd11bba3).
+  await page.locator('[data-at="turns"]').click({ timeout: 30000 });
+  await page.locator('[data-turn-list] [data-turn="11"]').waitFor({ timeout: 30000 });
+  await page.locator('[data-turn-strip]').getByText('Reply 1.').first().waitFor({ timeout: 30000 });
+  // The header finishes after the first card, from reads and kits that arrive
+  // later. Read nothing until the network is idle and the tab row has held its
   // place.
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(() => {
-    const t = Math.round(document.querySelector('[x-ref="chrome"]').getBoundingClientRect().top);
-    const still = window.__chromeTop === t;
-    window.__chromeTop = t;
+    const t = Math.round(document.querySelector('[role="tablist"][data-at="tabs"]').getBoundingClientRect().top);
+    const still = window.__tabsTop === t;
+    window.__tabsTop = t;
     return still;
   }, null, { polling: 500, timeout: 10000 });
-  const input = page.getByRole('searchbox', { name: 'Find in conversation', exact: true });
 
   const top = await geometry();
   ok('the document does not scroll: the shell fits the viewport',
      top.doc.h <= top.view.h + 1, `doc ${top.doc.h} vs view ${top.view.h}`);
   ok('the phone page has no horizontal overflow', top.doc.w <= top.view.w + 1,
      `${top.doc.w} vs ${top.view.w}`);
-  const turns = below(top);
-  ok('the turns scroll in one region below the chrome, with a scroll to test',
-     turns.length === 1 && turns[0].max > 200, JSON.stringify(top.scrollers));
-  ok('the turns keep a share of the screen', turns[0]?.h >= top.view.h * 0.25,
-     `${turns[0]?.h} of ${top.view.h}`);
+  const panes = below(top);
+  ok('the list and the card scroll, each in its own box, with a scroll to test',
+     panes.length === 2 && panes.every(p => p.max > 200), JSON.stringify(top.scrollers));
+  ok('each keeps a share of the screen', panes.length === 2 && panes.every(p => p.h >= top.view.h * 0.25),
+     `${panes.map(p => p.h)} of ${top.view.h}`);
+  ok('neither runs past the foot of the screen', panes.every(p => p.bottom <= top.view.h),
+     `${panes.map(p => p.bottom)} of ${top.view.h}`);
 
   await toEnd();
   await page.waitForTimeout(400);
   const bottom = await geometry();
-  ok('scrolled to the end, the turns moved and the chrome did not',
-     below(bottom)[0]?.y > 200 && Math.abs(bottom.chrome.top - top.chrome.top) <= 1,
-     `turns at ${below(bottom)[0]?.y}, chrome ${top.chrome.top} then ${bottom.chrome.top}`);
-  ok('the head is still on screen', bottom.title?.h > 0 && bottom.title.top >= 0,
-     JSON.stringify(bottom.title));
-  ok('the timeline rail stays at the top of the pane',
-     bottom.rail?.h > 0 && Math.abs(bottom.rail.top - top.rail.top) <= 1,
-     `rail ${top.rail?.top} then ${bottom.rail?.top}`);
-  await page.screenshot({ path: path.join(shots, 'session-chrome-outline.png') });
+  ok('scrolled to the end, both moved and the tab row did not',
+     below(bottom).length === 2 && below(bottom).every(p => p.y > 200) && same(top.tabs, bottom.tabs),
+     `panes at ${below(bottom).map(p => p.y)}, tabs ${top.tabs?.top} then ${bottom.tabs?.top}`);
+  ok('the header is still on screen, where it was', same(top.title, bottom.title), JSON.stringify(bottom.title));
+  await page.screenshot({ path: path.join(shots, 'session-chrome-turns.png') });
 
   // Search, keeping enough hits that the results still have a real scroll. The
-  // field is closed behind the search icon until it is asked for.
-  ok('the find field waits behind its icon', !(await input.isVisible()));
-  await page.getByRole('button', { name: 'Find in conversation', exact: true }).click();
-  await input.fill('Reply');
-  await page.waitForFunction(() => document.querySelectorAll('[data-session-match]').length === 12);
+  // field is closed behind the search icon until it is asked for, and opens in
+  // the header in place of the title.
+  ok('the find field waits behind its icon', !bottom.find);
+  await page.locator('.sd-header').getByRole('button', { name: 'Find in conversation', exact: true }).click();
+  await page.keyboard.type('Reply');
+  await page.waitForFunction(() => document.querySelector('[data-find-count]')?.textContent === '12 turns');
   await toEnd();
   await page.waitForTimeout(300);
   const searched = await geometry();
-  ok('search results scroll in their own pane and the controls stay put',
-     searched.doc.h <= searched.view.h + 1 && Math.abs(searched.chrome.top - top.chrome.top) <= 1
-       && searched.search.h > 0 && searched.search.bottom <= searched.view.h
-       && below(searched)[0]?.y > 0,
-     JSON.stringify({ chrome: searched.chrome, search: searched.search, scrollers: searched.scrollers }));
+  ok('search results scroll in their own pane and the header and tabs stay put',
+     searched.doc.h <= searched.view.h + 1 && same(top.tabs, searched.tabs) && same(top.title, searched.title)
+       && searched.find?.h > 0 && searched.find.bottom <= searched.title.bottom && below(searched)[0]?.y > 0,
+     JSON.stringify({ title: searched.title, tabs: searched.tabs, find: searched.find, scrollers: searched.scrollers }));
   await page.screenshot({ path: path.join(shots, 'session-chrome-search.png') });
-  await page.getByRole('button', { name: 'Clear conversation search', exact: true }).click();
+  await page.locator('.sd-header').getByRole('button', { name: 'Close the search', exact: true }).click();
   await page.waitForFunction(() => !window.Alpine.$data(document.querySelector('[x-data^="sessionBrief"] > div')).findQuery);
   await page.waitForTimeout(300);
   const cleared = await geometry();
-  ok('clear restores the outline and its rail',
-     await page.locator('[x-ref="outline"]').isVisible() && cleared.rail?.h > 0,
-     JSON.stringify({ rail: cleared.rail }));
+  ok('closing the search restores the title and the list',
+     !cleared.find && same(top.title, cleared.title) && await page.locator('[data-turn-list]').isVisible()
+       && await page.locator('[data-turn-list] [data-turn]').count() >= 12, JSON.stringify(cleared.title));
 
-  // Log is the record's tree and Schema its profile, one explorer under two
-  // of the view's own tabs, with the explorer's view buttons and filter hidden.
-  await page.locator('[x-ref="chrome"]').getByRole('tab', { name: /^Log/ }).click();
-  await page.locator('[x-ref="raw"] .json-explorer').waitFor();
-  await page.screenshot({ path: path.join(shots, 'session-chrome-log.png') });
-  await page.locator('[x-ref="chrome"]').getByRole('tab', { name: /^Schema/ }).click({ timeout: 5000 })
-    .catch(async error => {
-      console.log('Schema diagnostic:', await page.locator('[x-ref="raw"]').ariaSnapshot());
-      console.log('Browser errors:', errors);
-      throw error;
-    });
-  await page.locator('[x-ref="raw"] table').first().waitFor();
-  await page.waitForTimeout(400);
-  const raw = await geometry();
-  ok('Log and Schema clamp the record instead of laying it out as one long page',
-     raw.doc.h <= raw.view.h + 1, `doc ${raw.doc.h} (the regression: 40,528)`);
-  ok('Schema scrolls inside its own box, under the chrome',
-     below(raw).length === 1, JSON.stringify(raw.scrollers));
-  await page.screenshot({ path: path.join(shots, 'session-chrome-schema.png') });
+  // The Record tab is the record's tree and its schema, one explorer under two
+  // views (8b159dd96).
+  await page.locator('[data-at="tabs"] [data-at="record"]').click();
+  for (const view of ['tree', 'schema']) {
+    await page.locator(`[data-record-view="${view}"]`).click({ timeout: 5000 });
+    if (view === 'tree') await page.locator('[x-ref="raw"] .json-explorer').waitFor();
+    else await page.locator('[x-ref="raw"] table').first().waitFor();
+    await page.waitForTimeout(400);
+    const raw = await geometry();
+    ok(`the record's ${view} is clamped instead of laid out as one long page`,
+       raw.doc.h <= raw.view.h + 1, `doc ${raw.doc.h} (the regression: 40,528)`);
+    ok(`and it leaves the header and the tab row where they were`,
+       same(top.title, raw.title) && same(top.tabs, raw.tabs), JSON.stringify({ title: raw.title, tabs: raw.tabs }));
+    if (view === 'schema') ok('the schema scrolls inside its own box, under the tabs',
+       below(raw).length === 1, JSON.stringify(raw.scrollers));
+    await page.screenshot({ path: path.join(shots, `session-chrome-${view}.png`) });
+  }
   ok('no uncaught browser errors', errors.length === 0, errors.join(' | '));
 } finally {
   await browser?.close();

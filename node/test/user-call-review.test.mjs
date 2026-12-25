@@ -5,32 +5,24 @@
 // report in neither form kept whole with no verdict, the edits given to the
 // critic as line ranges, the changes between runs worked out from the texts
 // the critic read with a rewrap counted apart as reflow, a quote held to the
-// text it quotes, each change linked to the trips it answers, and `add`
-// refusing a call whose wording the last run never read, a finding no one
-// answered, or an existing web-tools document held off its folder branch, and
-// mapping each run's edits onto the call's.
+// text it quotes, each change linked to the trips it answers, and
+// doc-release.py's `hold` refusing a release whose wording the last run never
+// read or whose document another release holds, and mapping each run's edits
+// onto the release's.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py as python } from './python.mjs';
+import { GIT_ENV, git, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
-const ENV = { ...process.env, DOC_DRAFTS_LOCAL: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-const HARNESS = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyAt = (script, calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-};
+const ENV = { ...GIT_ENV, DOC_DRAFTS_LOCAL: '1' };
+const pyAt = (script, calls) => python(script, calls.map(([fn, a]) => [fn, ...a]));
 const pyMany = (calls) => pyAt(SCRIPT, calls);
 // A review is a doc release's now, held to its record by doc-release.py's
 // check through this script's review_errors.
@@ -158,12 +150,15 @@ test('a review is held to its report and every trip is answered', () => {
   assert.ok(onDecision.some((e) => e.includes('not on a user call')), `a review on a decision: ${JSON.stringify(onDecision)}`);
 });
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
+// A store whose main holds `held` in doc-releases/.
+const releases = (held = {}) => scratchRepo({ origin: true, at: path.join(scratch('review-store-'), 'store'), files: {
+  '.web-tools.json': { 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }, 'doc-releases/.keep': '',
+  ...Object.fromEntries(Object.entries(held).map(([id, c]) => [`doc-releases/${id}.json`, c])) } }).dir;
 const run = (args, input, extra = []) => spawnSync('python3', ['-B', SCRIPT, ...args, ...extra], { env: ENV, encoding: 'utf8', input });
 const runRelease = (args, input, extra = []) => spawnSync('python3', ['-B', RELEASE_SCRIPT, ...args, ...extra], { env: ENV, encoding: 'utf8', input });
 
 test('review adds a run per report, works out the changes before the next, and records a kept trip and a note', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'review-'));
+  const dir = scratch('review-');
   const draft = path.join(dir, 'call.json'), doc = path.join(dir, 'doc.md');
   writeFileSync(doc, 'Intro.\n\nwith no `#base=`, the default branch takes its place.\n');
   let r = run(['review', draft, doc], FAILED);
@@ -189,14 +184,7 @@ test('review adds a run per report, works out the changes before the next, and r
 });
 
 test('hold refuses edits the last run did not read, and drops the texts the draft kept', () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
-  mkdirSync(path.join(dir, 'doc-releases'));
-  writeFileSync(path.join(dir, 'doc-releases', '.keep'), '');
-  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
+  const dir = releases();
   const store = ['--store', path.join(dir, 'doc-releases')];
   const call = { ...CALL({ runs: [{ ...PASS, text: 'Intro.\n\nThe edit as the critic read it.\n' }] }), summary: 'Tighten.', edits: [{ from: 'a', to: 'The edit as filed later.' }] };
   let r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify({ ...call, review: undefined }), store);
@@ -213,25 +201,17 @@ test('hold refuses edits the last run did not read, and drops the texts the draf
   assert.equal('text' in filed.review.runs[0], false, 'the kept text is not filed');
 });
 
-test('hold keeps one active release per document: refused, folded with --replaces, or another path', () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  const dir = path.join(tmp, 'store');
-  const seed = (id, o) => JSON.stringify({ schema: 'doc-release/1', ...CALL({ runs: [PASS] }), summary: 'Tighten.', id, status: 'held', ...o });
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
-  mkdirSync(path.join(dir, 'doc-releases'));
+test('hold refuses text another hold edits: refused, folded with --replaces, or another path', () => {
+  const seed = (id, o) => ({ [id]: { schema: 'doc-release/1', ...CALL({ runs: [PASS] }), summary: 'Tighten.', id, status: 'held', ...o } });
   // An active held release on the same document, and a closed one, which holds nothing.
-  writeFileSync(path.join(dir, 'doc-releases', 'b0b0b0b0-first.json'), seed('b0b0b0b0-first', { file: 'o/r@docs/docs:docs/x.md' }));
-  writeFileSync(path.join(dir, 'doc-releases', 'c0c0c0c0-done.json'), seed('c0c0c0c0-done', { status: 'closed' }));
-  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
+  const dir = releases({ ...seed('b0b0b0b0-first', { file: 'o/r@docs/docs:docs/x.md' }), ...seed('c0c0c0c0-done', { status: 'closed' }) });
   const store = ['--store', path.join(dir, 'doc-releases')];
   const shown = (id) => JSON.parse(git(dir, 'show', `origin/main:doc-releases/${id}.json`));
   const call = { ...CALL({ runs: [PASS] }), summary: 'Tighten.' };
 
   let r = runRelease(['hold', '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'], JSON.stringify(call), store);
   assert.equal(r.status, 1, 'a second held release on docs/x.md');
-  assert.match(r.stderr, /b0b0b0b0-first already holds o\/r:docs\/x\.md/);
+  assert.match(r.stderr, /b0b0b0b0-first \(edit [^)]*\) already holds o\/r:docs\/x\.md/);
   assert.match(r.stderr, /--replaces b0b0b0b0-first/);
   assert.equal(r.stderr.includes('c0c0c0c0-done'), false, 'a closed release holds nothing');
 
@@ -391,13 +371,8 @@ test('the record holds each tag to its report and its spans, each change\'s answ
 });
 
 test('review gives the critic the spans, takes its tagged trips, links a change to what it answers, and add maps every run\'s spans onto the call\'s edits', () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'review-spans-'));
-  const repo = path.join(tmp, 'repo');
-  mkdirSync(repo);
-  git(repo, 'init', '-q', '-b', 'main');
+  const repo = scratchRepo({ files: { 'doc.md': BASE } }).dir, tmp = path.dirname(repo);
   const doc = path.join(repo, 'doc.md'), draft = path.join(tmp, 'call.json');
-  writeFileSync(doc, BASE);
-  git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'base');
   writeFileSync(doc, V1);
   writeFileSync(draft, JSON.stringify({ session: 'a710e806', slug: 'spans', kind: 'documentation', question: 'Apply 2 edits to doc.md?', brief: 'Tidy.',
     file: 'o/r@b:doc.md', base: 'main', edits: [{ from: 'The end.', to: 'The end, now.', why: 'ends it' }] }));
@@ -433,13 +408,7 @@ test('review gives the critic the spans, takes its tagged trips, links a change 
   assert.deepEqual(one.edits.map((s) => s.lines), [[6, 6], [11, 11]]);
   assert.deepEqual(two.edits.map((s) => s.lines), [[6, 12]], 'the rewrap joined the two edits into one');
 
-  const store = path.join(tmp, 'store');
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  writeFileSync(path.join(store, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
-  mkdirSync(path.join(store, 'doc-releases'));
-  writeFileSync(path.join(store, 'doc-releases', '.keep'), '');
-  git(store, 'add', '.'); git(store, 'commit', '-qm', 'init'); git(store, 'push', '-q', 'origin', 'main');
+  const store = releases();
   const draftObj = JSON.parse(readFileSync(draft, 'utf8'));
   draftObj.summary = draftObj.brief;
   writeFileSync(draft, JSON.stringify(draftObj, null, 2));
@@ -470,16 +439,9 @@ test('add follows an edit whose wording moved to another paragraph to the edit i
 });
 
 test('hold accepts branch-free web-tools documents (edited or new with content) without requiring docs/* branches', () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
-  mkdirSync(path.join(dir, 'doc-releases'));
-  writeFileSync(path.join(dir, 'doc-releases', '.keep'), '');
-  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
+  const dir = releases();
   const hold = (slug, file, extra = {}) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(dir, 'doc-releases'), '--new-matter', 'Tighten', '--matter-why', 'The test holds a release.'],
-    { env: { ...ENV, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8', input: JSON.stringify({ ...CALL({ runs: [PASS] }), summary: 'Tighten.', slug, file, ...extra }) });
+    { env: { ...ENV, CLAUDE_PROJECT_DIR: path.dirname(dir) }, encoding: 'utf8', input: JSON.stringify({ ...CALL({ runs: [PASS] }), summary: 'Tighten.', slug, file, ...extra }) });
   const filed = (slug) => git(dir, 'ls-tree', '--name-only', 'origin/main', 'doc-releases/').includes(`a710e806-${slug}.json`);
 
   let r = hold('edited', 'mehrlander/web-tools:docs/forms/x.md');
