@@ -69,12 +69,8 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/surface.js',
   'lib/kits/chat-archive.js',
-<<<<<<< HEAD
-  ...ESTATE_FILES,
-=======
   'lib/kits/assistant-mark.js',
-  'lib/alpineComponents/estate.js',
->>>>>>> origin/main
+  ...ESTATE_FILES,
   'lib/alpineComponents/chats-view.js',
 ]);
 const estate = Alpine.$data(window.document.getElementById('es'));
