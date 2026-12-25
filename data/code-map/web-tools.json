@@ -1066,17 +1066,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 250,
-   "bytes": 16000,
+   "lines": 320,
+   "bytes": 20000,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 14000,
-     "gz": 4600
+     "raw": 17000,
+     "gz": 5400
     },
     "lib": {
-     "raw": 14000,
-     "gz": 4600
+     "raw": 17000,
+     "gz": 5400
     }
    },
    "reads": [
@@ -2332,6 +2332,7 @@
     "programs/background/README.md",
     "programs/background/gemini-edges.csv",
     "programs/background/gemini-jobs.csv",
+    "programs/background/session-diagrams.json",
     "programs/background/session-flow-edges.csv",
     "programs/background/session-flow.csv",
     "sessions/unified/README.md",
@@ -3723,6 +3724,24 @@
     "lib": {
      "raw": 8200,
      "gz": 2600
+    }
+   }
+  },
+  {
+   "path": "lib/kits/diagram-series.js",
+   "layer": "kit",
+   "family": "alpineComponents/diagram-map",
+   "lines": 350,
+   "bytes": 30000,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 26000,
+     "gz": 8000
+    },
+    "lib": {
+     "raw": 26000,
+     "gz": 8000
     }
    }
   },
@@ -9270,6 +9289,7 @@
    "layer": "component",
    "files": [
     "lib/alpineComponents/diagram-map.js",
+    "lib/kits/diagram-series.js",
     "lib/kits/figure-lanes.js"
    ],
    "head": "lib/alpineComponents/diagram-map.js"
@@ -11685,6 +11705,11 @@
   {
    "from": "lib/alpineComponents/diagram-map.js",
    "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/diagram-series.js",
    "kind": "loads"
   },
   {
