@@ -339,7 +339,9 @@ test('the set announces its changes, for anyone outside the card who wants to kn
   A.update(it.id, 'first, revised');
   A.select(it.id, { scroll: false });
   A.remove(it.id);
-  assert.deepEqual(seen, [1, 1, 1, 0], 'add, update, select and remove each announce');
+  A.add({ type: 'page' }, 'second');
+  A.clear();
+  assert.deepEqual(seen, [1, 1, 1, 0, 1, 0], 'add, update, select, remove and clear each announce');
   window.removeEventListener('annotate:change', onChange);
   assert.equal(typeof A.review, 'undefined', 'and Review is gone with the tab it asked for');
   A.clear();
