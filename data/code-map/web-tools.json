@@ -1797,17 +1797,17 @@
    "path": "lib/alpineComponents/map-icons.js",
    "layer": "component",
    "family": "alpineComponents/map-icons",
-   "lines": 538,
-   "bytes": 39603,
+   "lines": 547,
+   "bytes": 40044,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 34513,
-     "gz": 9078
+     "raw": 34770,
+     "gz": 9159
     },
     "lib": {
-     "raw": 34513,
-     "gz": 9078
+     "raw": 34770,
+     "gz": 9159
     }
    },
    "reads": [
@@ -2242,17 +2242,17 @@
    "path": "lib/alpineComponents/map-watch.js",
    "layer": "component",
    "family": "alpineComponents/map-watch",
-   "lines": 424,
-   "bytes": 34024,
+   "lines": 432,
+   "bytes": 34828,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 32197,
-     "gz": 8250
+     "raw": 32889,
+     "gz": 8429
     },
     "lib": {
-     "raw": 32197,
-     "gz": 8250
+     "raw": 32889,
+     "gz": 8429
     }
    },
    "reads": [
@@ -6939,17 +6939,17 @@
    "path": "lib/kits/viewer-structure.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 1192,
-   "bytes": 73531,
+   "lines": 1198,
+   "bytes": 73861,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 58896,
-     "gz": 14602
+     "raw": 59168,
+     "gz": 14637
     },
     "lib": {
-     "raw": 58896,
-     "gz": 14602
+     "raw": 59168,
+     "gz": 14637
     }
    }
   },

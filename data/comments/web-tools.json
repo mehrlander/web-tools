@@ -29605,6 +29605,12 @@
 "an <i>; anything else as text. An SVG not yet read draws a blank tile."
 ],[],[]],
 
+["comment",[
+"Every family with its members as drawn. The section's x-effect makes it",
+"again when anything iconEvery reads changes, so the page's many readers",
+"share one. Frozen, so Alpine reads it as it is."
+],[],[]],
+
 ["comment","Until a family's read is in, its count is pending, not zero.",[],[]],
 
 ["comment","How many members use each glyph, for the badge on each of them.",[],[]],
@@ -33146,6 +33152,8 @@
 
 ["comment","The table's columns: who, arrow, way in, arrow, worst case, response.",[],[]],
 
+["comment","A tab's list is drawn from its first opening, not while another is read.",[],[]],
+
 ["comment","── Watch: Ways in, one row per path by which someone else's code reaches a machine ──",[],[]],
 
 ["comment","Every way in as a route across one table.",[],[]],
@@ -33169,6 +33177,8 @@
 "needs, narrowed, or kept on purpose. A row with none has no decision,",
 "and says so."
 ],[],[]],
+
+["comment","so Alpine reads its thousands of rows as they are",[],[]],
 
 ["comment",[
 "One group per machine, in docs/machines.csv's order and under its",
@@ -96741,6 +96751,8 @@
 "the check did not run, so silence here always means \"checked,",
 "none\"."
 ],[],[]],
+
+["comment","Where the extract would be staged; one ticked sheet names the file.",[],[]],
 
 ["comment",[
 "No sentence about what is left behind or what Send carries:",
