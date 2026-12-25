@@ -92052,12 +92052,14 @@ const plainTip = (e, cell) => {\n\
  \n\
 const VIEW_KITS = {\n\
   pdf: { path: 'kits/viewer-pdf.js', ns: 'ViewerPdf' },\n\
+  docx: { path: 'kits/viewer-docx.js', ns: 'ViewerDocx' },\n\
+  pptx: { path: 'kits/viewer-pptx.js', ns: 'ViewerPptx' },\n\
 };\n\
 const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
 \n\
-  _jseMod: null, _deckPainter: null, _measure: undefined,\n\
+  _jseMod: null,\n\
   loadAsset(url) {\n\
     if (url === MARKDOWN[0]) return window.markdownHtml.load();\n\
     const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader : url === TABULATOR[1] ? window.Tabulator : null;\n\
@@ -94497,349 +94499,12 @@ const ViewRegistry = {\n\
       }\n\
     },\n\
     {\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      id: 'page', label: 'Page', icon: 'ph-microsoft-word-logo',\n\
+      id: 'page', label: 'Page', icon: 'ph-microsoft-word-logo', kits: ['docx'],\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isDocument(f.ext),\n\
-      render: () => `<div data-page=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-page=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
-          <div data-page=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-page=\"root\"]');\n\
-        if (!root) return;\n\
-        const stage = root.querySelector('[data-page=\"stage\"]');\n\
-        const msg = root.querySelector('[data-page=\"msg\"]');\n\
-        if (!stage || !msg) return;\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-\n\
-        try {\n\
-          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-          const { painter, kit } = await ViewRegistry.openDocument();\n\
-          if (stale()) return;\n\
-\n\
-          let prepared;\n\
-          try {\n\
-            prepared = await kit.prepare(bytes);\n\
-          } catch (e) {\n\
-            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
-          }\n\
-          if (stale()) return;\n\
-\n\
- \n\
- \n\
-          const uid = 'wd' + Math.random().toString(36).slice(2, 8);\n\
-          const pane = document.createElement('div');\n\
-          pane.className = 'absolute inset-0 overflow-auto';\n\
-          const styles = document.createElement('div');\n\
-\n\
- \n\
-\n\
- \n\
-          const shell = document.createElement('div');\n\
-          const body = document.createElement('div');\n\
-          shell.append(body);\n\
-          pane.append(styles, shell);\n\
-\n\
-          await painter.renderAsync(prepared.bytes, body, styles, {\n\
-            className: uid,\n\
-            inWrapper: true,\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-            renderAltChunks: false,\n\
-            ignoreLastRenderedPageBreak: true,\n\
-            renderHeaders: true, renderFooters: true,\n\
-            renderFootnotes: true, renderEndnotes: true,\n\
- \n\
- \n\
-            experimental: true,\n\
-          });\n\
-          if (stale()) return;\n\
-\n\
-          ViewRegistry.scrubLinks(body);\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-          const extra = document.createElement('style');\n\
-          extra.textContent = ViewRegistry.pageCss(uid);\n\
-          styles.append(extra);\n\
-          body.style.width = 'max-content';\n\
-          msg.remove();\n\
-          stage.replaceChildren(pane);\n\
-          ViewRegistry.paginate(body, uid);\n\
- \n\
- \n\
- \n\
-          const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
-          if (kit.PAGE_FIELD) {\n\
-            const marks = new RegExp(`${kit.PAGE_FIELD}|${kit.NUMPAGES_FIELD}`, 'g');\n\
-            sections.forEach((sec, i) => {\n\
-              const walk = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);\n\
-              for (let t = walk.nextNode(); t; t = walk.nextNode()) {\n\
-                if (t.nodeValue.includes('\\uE000')) {\n\
-                  t.nodeValue = t.nodeValue.replace(marks, m => m === kit.PAGE_FIELD ? String(i + 1) : String(sections.length));\n\
-                }\n\
-              }\n\
-            });\n\
-          }\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-          const MINZ = 0.5, MAXZ = 4;\n\
-          body.style.transformOrigin = '0 0';\n\
-          const nat = body.getBoundingClientRect();\n\
-          const natW = nat.width || 1, natH = nat.height || 1;\n\
-          shell.style.margin = '0 auto';\n\
-          let fitScale = 1, z = 1;\n\
-          const scale = () => fitScale * z;\n\
-          const apply = () => {\n\
-            const k = scale();\n\
-            body.style.transform = `scale(${k})`;\n\
-            shell.style.width = (natW * k) + 'px';\n\
-            shell.style.height = (natH * k) + 'px';\n\
-          };\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-          let lastAvail = null;\n\
-          const refit = () => {\n\
-            if (!pane.isConnected) return;\n\
-            const avail = pane.clientWidth - 16;\n\
-            if (avail === lastAvail) return;\n\
-            lastAvail = avail;\n\
-            fitScale = avail > 0 && natW > avail ? avail / natW : 1;\n\
-            apply();\n\
-          };\n\
-          refit();\n\
-          if (typeof ResizeObserver !== 'undefined') {\n\
-            const ro = new ResizeObserver(() => { if (pane.isConnected) refit(); else ro.disconnect(); });\n\
-            ro.observe(pane);\n\
-          }\n\
-\n\
- \n\
-          pane.style.touchAction = 'pan-x pan-y';\n\
-\n\
-\n\
- \n\
- \n\
-          const zoomPill = document.createElement('div');\n\
-          zoomPill.className = 'viewer-page-zoom hidden absolute bottom-3 left-3 z-20';\n\
-          zoomPill.innerHTML = `\n\
-            <button data-page=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
-                    class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
-                           font-mono tabular-nums shadow-lg backdrop-blur\">\n\
-              <i class=\"ph ph-arrows-in-simple\"></i><span data-page=\"zoomlevel\">100%</span>\n\
-            </button>`;\n\
-          stage.append(zoomPill);\n\
-          const zoomLevel = zoomPill.querySelector('[data-page=\"zoomlevel\"]');\n\
-          const showZoom = () => {\n\
-            zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
-            zoomLevel.textContent = Math.round(z * 100) + '%';\n\
-          };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-          const clamp = (nz) => Math.max(MINZ, Math.min(MAXZ, nz));\n\
-          const paneXY = (cx, cy) => {\n\
-            const r = pane.getBoundingClientRect();\n\
-            return { x: cx == null ? r.width / 2 : cx - r.left, y: cy == null ? r.height / 2 : cy - r.top };\n\
-          };\n\
-          const contentAt = (to) => ({ x: (pane.scrollLeft + to.x) / scale(), y: (pane.scrollTop + to.y) / scale() });\n\
-          const zoomTo = (nz, to, at) => {\n\
-            const want = clamp(nz);\n\
-            if (!(want > 0)) return;\n\
-            z = want;\n\
-            apply();\n\
-            const k = scale();\n\
-            pane.scrollLeft = Math.max(0, at.x * k - to.x);\n\
-            pane.scrollTop = Math.max(0, at.y * k - to.y);\n\
-            showZoom();\n\
-          };\n\
-          const applyZoom = (nz, cx, cy) => {\n\
-            const to = paneXY(cx, cy);\n\
-            zoomTo(nz, to, contentAt(to));\n\
-          };\n\
-          zoomPill.querySelector('[data-page=\"zoomreset\"]').addEventListener('click', () => applyZoom(1));\n\
-\n\
- \n\
-          let pending = null, frame = 0;\n\
-          const schedule = (fn) => {\n\
-            pending = fn;\n\
-            if (frame) return;\n\
-            frame = requestAnimationFrame(() => { frame = 0; const f = pending; pending = null; f && f(); });\n\
-          };\n\
-\n\
-\n\
-\n\
-\n\
-          pane.addEventListener('wheel', (e) => {\n\
-            if (!e.ctrlKey && !e.metaKey) return;\n\
-            e.preventDefault();\n\
-            const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;\n\
-            const nz = z * Math.exp(-dy * 0.01), cx = e.clientX, cy = e.clientY;\n\
-            schedule(() => applyZoom(nz, cx, cy));\n\
-          }, { passive: false });\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          let pinch = null;\n\
-          const mid = (t) => {\n\
-            const [a, b] = [t[0], t[1]];\n\
-            return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,\n\
-                     x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };\n\
-          };\n\
-          pane.addEventListener('touchstart', (e) => {\n\
-            if (e.touches.length !== 2) return;\n\
-            e.preventDefault();\n\
-            const m = mid(e.touches);\n\
-            const to = paneXY(m.x, m.y);\n\
-            pinch = { d: m.d, z, at: contentAt(to) };\n\
- \n\
- \n\
-\n\
-            body.style.willChange = 'transform';\n\
-          }, { passive: false });\n\
-          pane.addEventListener('touchmove', (e) => {\n\
-            if (!pinch || e.touches.length < 2) return;\n\
-            if (e.cancelable) e.preventDefault();\n\
-            const m = mid(e.touches);\n\
-            const nz = pinch.z * (m.d / pinch.d), to = paneXY(m.x, m.y), at = pinch.at;\n\
-            schedule(() => zoomTo(nz, to, at));\n\
-          }, { passive: false });\n\
-          const endPinch = (e) => {\n\
-            if (!pinch || e.touches.length >= 2) return;\n\
-            pinch = null;\n\
-            body.style.willChange = '';\n\
-          };\n\
-          pane.addEventListener('touchend', endPinch);\n\
-          pane.addEventListener('touchcancel', endPinch);\n\
-\n\
-          const pages = body.querySelectorAll(`section.${uid}`).length;\n\
-          const survey = prepared.report.survey;\n\
-          const controls = survey?.controls?.length || 0;\n\
-          host?.report([\n\
-            window.plural(pages, 'page'),\n\
-            controls ? window.plural(controls, 'control') : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-          const locate = async (address) => {\n\
-            if (stale()) return null;\n\
-            const text = typeof address === 'string' ? address : address?.text;\n\
-            const needle = ViewRegistry.normText(text);\n\
-            if (!needle) return null;\n\
-            let el = null;\n\
-            for (const n of body.querySelectorAll('p, td, th, h1, h2, h3, h4, h5, h6')) {\n\
-              if (!ViewRegistry.normText(n.textContent).includes(needle)) continue;\n\
-              if (!el || n.textContent.length < el.textContent.length) el = n;\n\
-            }\n\
-            if (!el) return null;\n\
-            ViewRegistry.landOnCell(pane, el);\n\
-            const at = [...body.querySelectorAll(`section.${uid}`)].findIndex(s => s.contains(el));\n\
-            return { text, page: at < 0 ? null : at + 1 };\n\
-          };\n\
-          host.root.__doc = { pages, survey, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      id: 'docx', label: 'Document', icon: 'ph-file-doc',\n\
+      id: 'docx', label: 'Document', icon: 'ph-file-doc', kits: ['docx'],\n\
  \n\
  \n\
 \n\
@@ -94851,177 +94516,11 @@ const ViewRegistry = {\n\
         'https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'\n\
       ],\n\
       test: (f) => f.ext === 'docx',\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      render: () => `<div data-docx=\"root\" class=\"h-full w-full overflow-auto bg-base-100\">\n\
-        <style>\n\
-          [data-docx=\"body\"] { font-size: 13px; line-height: 1.55; }\n\
-          [data-docx=\"body\"] p { margin: .6em 0; }\n\
-          [data-docx=\"body\"] h1, [data-docx=\"body\"] h2, [data-docx=\"body\"] h3 { font-weight: 600; margin: 1.1em 0 .4em; }\n\
-          [data-docx=\"body\"] h1 { font-size: 1.25em; }\n\
-          [data-docx=\"body\"] h2 { font-size: 1.1em; }\n\
-          [data-docx=\"body\"] ul, [data-docx=\"body\"] ol { margin: .6em 0; padding-left: 1.4em; }\n\
-          [data-docx=\"body\"] ul { list-style: disc; }\n\
-          [data-docx=\"body\"] ol { list-style: decimal; }\n\
-          [data-docx=\"body\"] a { color: var(--color-primary); text-decoration: underline; }\n\
-          [data-docx=\"body\"] table { border-collapse: collapse; margin: .8em 0; font-variant-numeric: tabular-nums; }\n\
-          [data-docx=\"body\"] td, [data-docx=\"body\"] th { border: 1px solid var(--color-base-300); padding: .25em .5em; vertical-align: top; }\n\
-          /* A WORD TABLE CELL HOLDS A SENTENCE, so it wraps, and the table is\n\
-             held to the pane rather than growing to its widest cell. This is\n\
-             the one place a document table and a SPREADSHEET table want\n\
-             opposite rules: a sheet cell holds a value and must NOT wrap,\n\
-             since a wrapped figure breaks its column. The case that settled\n\
-             it is an IT budget addendum whose every question table is prose,\n\
-             which without this ran off the side of the pane. */\n\
-          [data-docx=\"body\"] table { width: 100%; table-layout: fixed; }\n\
-          [data-docx=\"body\"] td { overflow-wrap: anywhere; }\n\
-          [data-docx=\"body\"] img { max-width: 100%; height: auto; }\n\
-        </style>\n\
-        <div data-docx=\"msg\" class=\"grid h-full place-items-center text-sm text-base-content/50\">\n\
-          <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
-        </div>\n\
-        <div data-docx=\"body\" class=\"hidden px-4 py-3\"></div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-docx=\"root\"]');\n\
-        if (!root) return;\n\
-        const msg = root.querySelector('[data-docx=\"msg\"]');\n\
-        const body = root.querySelector('[data-docx=\"body\"]');\n\
-        if (!msg || !body) return;\n\
-\n\
-\n\
- \n\
-\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        try {\n\
-          const { bytes } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-\n\
-          const lib = window.mammoth;\n\
-          if (!lib) return fail('The Word reader loaded but exported nothing.');\n\
-\n\
-          let value;\n\
-          try {\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-            const DRAWABLE = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];\n\
-            ({ value } = await lib.convertToHtml({ arrayBuffer: bytes.buffer }, {\n\
-              convertImage: lib.images.imgElement(image =>\n\
-                image.read('base64').then(data => (\n\
-                  DRAWABLE.includes(image.contentType)\n\
-                    ? { src: 'data:' + image.contentType + ';base64,' + data }\n\
-                    : {}))),\n\
-            }));\n\
-          } catch (e) {\n\
-            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
-          }\n\
-          if (stale()) return;\n\
-\n\
-          body.innerHTML = window.DOMPurify ? DOMPurify.sanitize(value) : '';\n\
-          if (!window.DOMPurify) return fail('The sanitizer did not load, so the document was not rendered.');\n\
-          msg.classList.add('hidden');\n\
-          body.classList.remove('hidden');\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      id: 'slides', label: 'Slides', icon: 'ph-microsoft-powerpoint-logo',\n\
+      id: 'slides', label: 'Slides', icon: 'ph-microsoft-powerpoint-logo', kits: ['pptx'],\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isDeck(f.ext),\n\
-      render: () => `<div data-slides=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-slides=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
-          <div data-slides=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the deck…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-slides=\"root\"]');\n\
-        if (!root) return;\n\
-        const stage = root.querySelector('[data-slides=\"stage\"]');\n\
-        const msg = root.querySelector('[data-slides=\"msg\"]');\n\
-        if (!stage || !msg) return;\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        try {\n\
-          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-          const painter = await ViewRegistry.openDeck();\n\
-          if (stale()) return;\n\
- \n\
- \n\
-\n\
-          const pane = document.createElement('div');\n\
-          pane.className = 'absolute inset-0 overflow-auto p-3';\n\
-          const list = document.createElement('div');\n\
-          pane.append(list);\n\
-          stage.prepend(pane);\n\
-          let viewer;\n\
-          try {\n\
-            viewer = await painter.PptxViewer.open(bytes, list, {\n\
-              zipLimits: painter.RECOMMENDED_ZIP_LIMITS,\n\
-              fitMode: 'contain',\n\
-              scrollContainer: pane,\n\
-              fontFaces: ViewRegistry.deckFonts(),\n\
-              listOptions: { windowed: true },\n\
-            });\n\
-          } catch (e) {\n\
-            pane.remove();\n\
-            return fail('That file did not open as a deck. A .pptx is a ZIP, so a truncated or renamed file fails here.');\n\
-          }\n\
-\n\
-\n\
-\n\
-          if (typeof ResizeObserver !== 'undefined') {\n\
-            const ro = new ResizeObserver(() => {\n\
-              if (pane.isConnected) return;\n\
-              ro.disconnect();\n\
-              viewer.destroy();\n\
-            });\n\
-            ro.observe(pane);\n\
-          }\n\
-          if (stale()) { viewer.destroy(); return; }\n\
-          msg.remove();\n\
-          const slides = viewer.slideCount;\n\
-          host?.report([\n\
-            window.plural(slides, 'slide'),\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].join(' · '));\n\
-          host.root.__deck = { slides, goTo: (i) => viewer.goToSlide(i), viewer };\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the deck: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
       id: 'codepen', label: 'CodePen', icon: 'ph-codepen-logo',\n\
@@ -95284,167 +94783,6 @@ const ViewRegistry = {\n\
 \n\
 \n\
     return { xl, sheets, size, result };\n\
-  },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-  JSZIP_UMD: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',\n\
-  DOCX_PREVIEW: 'https://cdn.jsdelivr.net/npm/docx-preview@0.4.0/dist/docx-preview.min.js',\n\
-  async openDocument() {\n\
-    if (typeof JSZip === 'undefined') await this.loadAsset(this.JSZIP_UMD);\n\
-    if (!window.docx?.renderAsync) await this.loadAsset(this.DOCX_PREVIEW);\n\
-    if (!window.docxKit) await this.loadLib('kits/docx.js');\n\
-    if (!window.docx?.renderAsync) throw Object.assign(new Error('The Word painter loaded but exported nothing.'), { reader: true });\n\
-    return { painter: window.docx, kit: window.docxKit };\n\
-  },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  PPTX_RENDERER: 'https://cdn.jsdelivr.net/npm/@aiden0z/pptx-renderer@1.3.0/dist/aiden0z-pptx-renderer.browser.es.js',\n\
-  CARLITO: 'https://cdn.jsdelivr.net/npm/@fontsource/carlito@5.3.0/files/carlito-latin-',\n\
-  async openDeck() {\n\
-    if (!this._deckPainter) {\n\
-      this._deckPainter = import(this.PPTX_RENDERER).catch((e) => {\n\
-        this._deckPainter = null;\n\
-        throw Object.assign(new Error('The slide painter did not load: ' + (e?.message || e)), { reader: true });\n\
-      });\n\
-    }\n\
-    const painter = await this._deckPainter;\n\
-    if (!painter?.PptxViewer) throw Object.assign(new Error('The slide painter loaded but exported nothing.'), { reader: true });\n\
-    return painter;\n\
-  },\n\
- \n\
- \n\
- \n\
-  deckFonts() {\n\
-    const face = (family, local, w) => ({\n\
-      family, source: `local('${local}'), url(${this.CARLITO}${w}-normal.woff2) format('woff2')`,\n\
-      descriptors: { weight: String(w) },\n\
-    });\n\
-    return [face('Calibri', 'Calibri', 400), face('Calibri', 'Calibri Bold', 700),\n\
-            face('Calibri Light', 'Calibri Light', 400)];\n\
-  },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  scrubLinks(rootEl) {\n\
-    for (const a of rootEl.querySelectorAll('a[href]')) {\n\
-      const href = (a.getAttribute('href') || '').trim();\n\
-      if (/^(https?:|mailto:)/i.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }\n\
-      else if (!href.startsWith('#')) a.removeAttribute('href');\n\
-    }\n\
-  },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-  paginate(body, uid) {\n\
-    const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
-    let count = 0;\n\
-    for (const sec of sections) {\n\
-      let cur = sec;\n\
-      count++;\n\
-\n\
-      for (let guard = 0; guard < 1000; guard++) {\n\
-        const next = this.splitPage(cur);\n\
-        if (!next) break;\n\
-        cur.after(next);\n\
-        cur = next;\n\
-        count++;\n\
-      }\n\
-    }\n\
-    return count;\n\
-  },\n\
-\n\
-\n\
-  splitPage(sec) {\n\
-    const article = sec.querySelector(':scope > article');\n\
-    if (!article) return null;\n\
-    const cs = getComputedStyle(sec);\n\
-    const pageH = parseFloat(cs.minHeight) || 0;\n\
-    if (!pageH) return null;\n\
-    const secTop = sec.getBoundingClientRect().top;\n\
-    const artRect = article.getBoundingClientRect();\n\
-    const footer = sec.querySelector(':scope > footer');\n\
-    let footBand = 0;\n\
-    if (footer) {\n\
-      const f = getComputedStyle(footer);\n\
-      footBand = Math.max(0, footer.offsetHeight + (parseFloat(f.marginBottom) || 0));\n\
-    }\n\
- \n\
- \n\
-    const limit = pageH - (artRect.top - secTop) - (parseFloat(cs.paddingBottom) || 0) - footBand;\n\
-    if (artRect.height <= limit + 1) return null;\n\
-\n\
-    const blocks = [...article.children];\n\
-    const over = (el) => el.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(el).marginBottom) || 0) - artRect.top > limit + 0.5;\n\
-    const idx = blocks.findIndex(over);\n\
-    if (idx < 0) return null;\n\
-\n\
-    let carry;\n\
-    const b = blocks[idx];\n\
-    if (b.tagName === 'TABLE') {\n\
-      const rows = [...b.querySelectorAll(':scope > tbody > tr, :scope > tr')];\n\
-      const cut = rows.findIndex(over);\n\
-      if (cut > 0) {\n\
-        const shell = b.cloneNode(false);\n\
-        for (const c of b.children) if (c.tagName !== 'TBODY' && c.tagName !== 'TR') shell.appendChild(c.cloneNode(true));\n\
-        const from = rows[cut].parentElement;\n\
-        const into = from.tagName === 'TBODY' ? from.cloneNode(false) : shell;\n\
-        if (into !== shell) shell.appendChild(into);\n\
-        rows.slice(cut).forEach(tr => into.appendChild(tr));\n\
-        carry = [shell, ...blocks.slice(idx + 1)];\n\
-      } else if (idx === 0) {\n\
-\n\
-        carry = blocks.slice(1);\n\
-      } else {\n\
-        carry = blocks.slice(idx);\n\
-      }\n\
-    } else if (idx === 0) {\n\
-      carry = blocks.slice(1);\n\
-    } else {\n\
-      carry = blocks.slice(idx);\n\
-    }\n\
-    if (!carry.length) return null;\n\
-\n\
-    const page = sec.cloneNode(false);\n\
-    const header = sec.querySelector(':scope > header');\n\
-    if (header) page.appendChild(header.cloneNode(true));\n\
-    const art = article.cloneNode(false);\n\
-    carry.forEach(el => art.appendChild(el));\n\
-    page.appendChild(art);\n\
-    if (footer) page.appendChild(footer.cloneNode(true));\n\
-    return page;\n\
-  },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  pageCss(uid) {\n\
-\n\
-\n\
- \n\
-    return `.${uid}-wrapper{background:transparent;padding:12px 8px 0}` +\n\
-      `.${uid}-wrapper img{max-width:none}` +\n\
-      `.${uid}-wrapper>section.${uid}{box-shadow:0 1px 6px rgba(0,0,0,.35);margin-bottom:16px}` +\n\
-      `.${uid}-wrapper .landed{outline:2px solid #c2410c;outline-offset:-2px;` +\n\
-        `box-shadow:inset 0 0 0 9999px rgba(253,224,71,.38)}`;\n\
   },\n\
 \n\
  \n\
@@ -176497,6 +175835,571 @@ ${body.outerHTML}\n\
   if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n\
 })();\n\
 ",
+  "lib/kits/viewer-docx.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+window.ViewerDocx = (ViewRegistry) => ({\n\
+  modes: {\n\
+    page: {\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      render: () => `<div data-page=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-page=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
+          <div data-page=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-page=\"root\"]');\n\
+        if (!root) return;\n\
+        const stage = root.querySelector('[data-page=\"stage\"]');\n\
+        const msg = root.querySelector('[data-page=\"msg\"]');\n\
+        if (!stage || !msg) return;\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+\n\
+        try {\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+          const { painter, kit } = await ViewRegistry.openDocument();\n\
+          if (stale()) return;\n\
+\n\
+          let prepared;\n\
+          try {\n\
+            prepared = await kit.prepare(bytes);\n\
+          } catch (e) {\n\
+            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
+          }\n\
+          if (stale()) return;\n\
+\n\
+ \n\
+ \n\
+          const uid = 'wd' + Math.random().toString(36).slice(2, 8);\n\
+          const pane = document.createElement('div');\n\
+          pane.className = 'absolute inset-0 overflow-auto';\n\
+          const styles = document.createElement('div');\n\
+\n\
+ \n\
+\n\
+ \n\
+          const shell = document.createElement('div');\n\
+          const body = document.createElement('div');\n\
+          shell.append(body);\n\
+          pane.append(styles, shell);\n\
+\n\
+          await painter.renderAsync(prepared.bytes, body, styles, {\n\
+            className: uid,\n\
+            inWrapper: true,\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+            renderAltChunks: false,\n\
+            ignoreLastRenderedPageBreak: true,\n\
+            renderHeaders: true, renderFooters: true,\n\
+            renderFootnotes: true, renderEndnotes: true,\n\
+ \n\
+ \n\
+            experimental: true,\n\
+          });\n\
+          if (stale()) return;\n\
+\n\
+          ViewRegistry.scrubLinks(body);\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+          const extra = document.createElement('style');\n\
+          extra.textContent = ViewRegistry.pageCss(uid);\n\
+          styles.append(extra);\n\
+          body.style.width = 'max-content';\n\
+          msg.remove();\n\
+          stage.replaceChildren(pane);\n\
+          ViewRegistry.paginate(body, uid);\n\
+ \n\
+ \n\
+ \n\
+          const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
+          if (kit.PAGE_FIELD) {\n\
+            const marks = new RegExp(`${kit.PAGE_FIELD}|${kit.NUMPAGES_FIELD}`, 'g');\n\
+            sections.forEach((sec, i) => {\n\
+              const walk = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);\n\
+              for (let t = walk.nextNode(); t; t = walk.nextNode()) {\n\
+                if (t.nodeValue.includes('\\uE000')) {\n\
+                  t.nodeValue = t.nodeValue.replace(marks, m => m === kit.PAGE_FIELD ? String(i + 1) : String(sections.length));\n\
+                }\n\
+              }\n\
+            });\n\
+          }\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+          const MINZ = 0.5, MAXZ = 4;\n\
+          body.style.transformOrigin = '0 0';\n\
+          const nat = body.getBoundingClientRect();\n\
+          const natW = nat.width || 1, natH = nat.height || 1;\n\
+          shell.style.margin = '0 auto';\n\
+          let fitScale = 1, z = 1;\n\
+          const scale = () => fitScale * z;\n\
+          const apply = () => {\n\
+            const k = scale();\n\
+            body.style.transform = `scale(${k})`;\n\
+            shell.style.width = (natW * k) + 'px';\n\
+            shell.style.height = (natH * k) + 'px';\n\
+          };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+          let lastAvail = null;\n\
+          const refit = () => {\n\
+            if (!pane.isConnected) return;\n\
+            const avail = pane.clientWidth - 16;\n\
+            if (avail === lastAvail) return;\n\
+            lastAvail = avail;\n\
+            fitScale = avail > 0 && natW > avail ? avail / natW : 1;\n\
+            apply();\n\
+          };\n\
+          refit();\n\
+          if (typeof ResizeObserver !== 'undefined') {\n\
+            const ro = new ResizeObserver(() => { if (pane.isConnected) refit(); else ro.disconnect(); });\n\
+            ro.observe(pane);\n\
+          }\n\
+\n\
+ \n\
+          pane.style.touchAction = 'pan-x pan-y';\n\
+\n\
+\n\
+ \n\
+ \n\
+          const zoomPill = document.createElement('div');\n\
+          zoomPill.className = 'viewer-page-zoom hidden absolute bottom-3 left-3 z-20';\n\
+          zoomPill.innerHTML = `\n\
+            <button data-page=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
+                    class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
+                           font-mono tabular-nums shadow-lg backdrop-blur\">\n\
+              <i class=\"ph ph-arrows-in-simple\"></i><span data-page=\"zoomlevel\">100%</span>\n\
+            </button>`;\n\
+          stage.append(zoomPill);\n\
+          const zoomLevel = zoomPill.querySelector('[data-page=\"zoomlevel\"]');\n\
+          const showZoom = () => {\n\
+            zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
+            zoomLevel.textContent = Math.round(z * 100) + '%';\n\
+          };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+          const clamp = (nz) => Math.max(MINZ, Math.min(MAXZ, nz));\n\
+          const paneXY = (cx, cy) => {\n\
+            const r = pane.getBoundingClientRect();\n\
+            return { x: cx == null ? r.width / 2 : cx - r.left, y: cy == null ? r.height / 2 : cy - r.top };\n\
+          };\n\
+          const contentAt = (to) => ({ x: (pane.scrollLeft + to.x) / scale(), y: (pane.scrollTop + to.y) / scale() });\n\
+          const zoomTo = (nz, to, at) => {\n\
+            const want = clamp(nz);\n\
+            if (!(want > 0)) return;\n\
+            z = want;\n\
+            apply();\n\
+            const k = scale();\n\
+            pane.scrollLeft = Math.max(0, at.x * k - to.x);\n\
+            pane.scrollTop = Math.max(0, at.y * k - to.y);\n\
+            showZoom();\n\
+          };\n\
+          const applyZoom = (nz, cx, cy) => {\n\
+            const to = paneXY(cx, cy);\n\
+            zoomTo(nz, to, contentAt(to));\n\
+          };\n\
+          zoomPill.querySelector('[data-page=\"zoomreset\"]').addEventListener('click', () => applyZoom(1));\n\
+\n\
+ \n\
+          let pending = null, frame = 0;\n\
+          const schedule = (fn) => {\n\
+            pending = fn;\n\
+            if (frame) return;\n\
+            frame = requestAnimationFrame(() => { frame = 0; const f = pending; pending = null; f && f(); });\n\
+          };\n\
+\n\
+\n\
+\n\
+\n\
+          pane.addEventListener('wheel', (e) => {\n\
+            if (!e.ctrlKey && !e.metaKey) return;\n\
+            e.preventDefault();\n\
+            const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;\n\
+            const nz = z * Math.exp(-dy * 0.01), cx = e.clientX, cy = e.clientY;\n\
+            schedule(() => applyZoom(nz, cx, cy));\n\
+          }, { passive: false });\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+          let pinch = null;\n\
+          const mid = (t) => {\n\
+            const [a, b] = [t[0], t[1]];\n\
+            return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,\n\
+                     x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };\n\
+          };\n\
+          pane.addEventListener('touchstart', (e) => {\n\
+            if (e.touches.length !== 2) return;\n\
+            e.preventDefault();\n\
+            const m = mid(e.touches);\n\
+            const to = paneXY(m.x, m.y);\n\
+            pinch = { d: m.d, z, at: contentAt(to) };\n\
+ \n\
+ \n\
+\n\
+            body.style.willChange = 'transform';\n\
+          }, { passive: false });\n\
+          pane.addEventListener('touchmove', (e) => {\n\
+            if (!pinch || e.touches.length < 2) return;\n\
+            if (e.cancelable) e.preventDefault();\n\
+            const m = mid(e.touches);\n\
+            const nz = pinch.z * (m.d / pinch.d), to = paneXY(m.x, m.y), at = pinch.at;\n\
+            schedule(() => zoomTo(nz, to, at));\n\
+          }, { passive: false });\n\
+          const endPinch = (e) => {\n\
+            if (!pinch || e.touches.length >= 2) return;\n\
+            pinch = null;\n\
+            body.style.willChange = '';\n\
+          };\n\
+          pane.addEventListener('touchend', endPinch);\n\
+          pane.addEventListener('touchcancel', endPinch);\n\
+\n\
+          const pages = body.querySelectorAll(`section.${uid}`).length;\n\
+          const survey = prepared.report.survey;\n\
+          const controls = survey?.controls?.length || 0;\n\
+          host?.report([\n\
+            window.plural(pages, 'page'),\n\
+            controls ? window.plural(controls, 'control') : null,\n\
+            `${window.Traffic.fmtBytes(size)}`,\n\
+          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+          const locate = async (address) => {\n\
+            if (stale()) return null;\n\
+            const text = typeof address === 'string' ? address : address?.text;\n\
+            const needle = ViewRegistry.normText(text);\n\
+            if (!needle) return null;\n\
+            let el = null;\n\
+            for (const n of body.querySelectorAll('p, td, th, h1, h2, h3, h4, h5, h6')) {\n\
+              if (!ViewRegistry.normText(n.textContent).includes(needle)) continue;\n\
+              if (!el || n.textContent.length < el.textContent.length) el = n;\n\
+            }\n\
+            if (!el) return null;\n\
+            ViewRegistry.landOnCell(pane, el);\n\
+            const at = [...body.querySelectorAll(`section.${uid}`)].findIndex(s => s.contains(el));\n\
+            return { text, page: at < 0 ? null : at + 1 };\n\
+          };\n\
+          host.root.__doc = { pages, survey, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+    docx: {\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      render: () => `<div data-docx=\"root\" class=\"h-full w-full overflow-auto bg-base-100\">\n\
+        <style>\n\
+          [data-docx=\"body\"] { font-size: 13px; line-height: 1.55; }\n\
+          [data-docx=\"body\"] p { margin: .6em 0; }\n\
+          [data-docx=\"body\"] h1, [data-docx=\"body\"] h2, [data-docx=\"body\"] h3 { font-weight: 600; margin: 1.1em 0 .4em; }\n\
+          [data-docx=\"body\"] h1 { font-size: 1.25em; }\n\
+          [data-docx=\"body\"] h2 { font-size: 1.1em; }\n\
+          [data-docx=\"body\"] ul, [data-docx=\"body\"] ol { margin: .6em 0; padding-left: 1.4em; }\n\
+          [data-docx=\"body\"] ul { list-style: disc; }\n\
+          [data-docx=\"body\"] ol { list-style: decimal; }\n\
+          [data-docx=\"body\"] a { color: var(--color-primary); text-decoration: underline; }\n\
+          [data-docx=\"body\"] table { border-collapse: collapse; margin: .8em 0; font-variant-numeric: tabular-nums; }\n\
+          [data-docx=\"body\"] td, [data-docx=\"body\"] th { border: 1px solid var(--color-base-300); padding: .25em .5em; vertical-align: top; }\n\
+          /* A WORD TABLE CELL HOLDS A SENTENCE, so it wraps, and the table is\n\
+             held to the pane rather than growing to its widest cell. This is\n\
+             the one place a document table and a SPREADSHEET table want\n\
+             opposite rules: a sheet cell holds a value and must NOT wrap,\n\
+             since a wrapped figure breaks its column. The case that settled\n\
+             it is an IT budget addendum whose every question table is prose,\n\
+             which without this ran off the side of the pane. */\n\
+          [data-docx=\"body\"] table { width: 100%; table-layout: fixed; }\n\
+          [data-docx=\"body\"] td { overflow-wrap: anywhere; }\n\
+          [data-docx=\"body\"] img { max-width: 100%; height: auto; }\n\
+        </style>\n\
+        <div data-docx=\"msg\" class=\"grid h-full place-items-center text-sm text-base-content/50\">\n\
+          <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
+        </div>\n\
+        <div data-docx=\"body\" class=\"hidden px-4 py-3\"></div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-docx=\"root\"]');\n\
+        if (!root) return;\n\
+        const msg = root.querySelector('[data-docx=\"msg\"]');\n\
+        const body = root.querySelector('[data-docx=\"body\"]');\n\
+        if (!msg || !body) return;\n\
+\n\
+\n\
+ \n\
+\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+        try {\n\
+          const { bytes } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+\n\
+          const lib = window.mammoth;\n\
+          if (!lib) return fail('The Word reader loaded but exported nothing.');\n\
+\n\
+          let value;\n\
+          try {\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+            const DRAWABLE = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];\n\
+            ({ value } = await lib.convertToHtml({ arrayBuffer: bytes.buffer }, {\n\
+              convertImage: lib.images.imgElement(image =>\n\
+                image.read('base64').then(data => (\n\
+                  DRAWABLE.includes(image.contentType)\n\
+                    ? { src: 'data:' + image.contentType + ';base64,' + data }\n\
+                    : {}))),\n\
+            }));\n\
+          } catch (e) {\n\
+            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
+          }\n\
+          if (stale()) return;\n\
+\n\
+          body.innerHTML = window.DOMPurify ? DOMPurify.sanitize(value) : '';\n\
+          if (!window.DOMPurify) return fail('The sanitizer did not load, so the document was not rendered.');\n\
+          msg.classList.add('hidden');\n\
+          body.classList.remove('hidden');\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  JSZIP_UMD: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',\n\
+  DOCX_PREVIEW: 'https://cdn.jsdelivr.net/npm/docx-preview@0.4.0/dist/docx-preview.min.js',\n\
+  async openDocument() {\n\
+    if (typeof JSZip === 'undefined') await this.loadAsset(this.JSZIP_UMD);\n\
+    if (!window.docx?.renderAsync) await this.loadAsset(this.DOCX_PREVIEW);\n\
+    if (!window.docxKit) await this.loadLib('kits/docx.js');\n\
+    if (!window.docx?.renderAsync) throw Object.assign(new Error('The Word painter loaded but exported nothing.'), { reader: true });\n\
+    return { painter: window.docx, kit: window.docxKit };\n\
+  },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  scrubLinks(rootEl) {\n\
+    for (const a of rootEl.querySelectorAll('a[href]')) {\n\
+      const href = (a.getAttribute('href') || '').trim();\n\
+      if (/^(https?:|mailto:)/i.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }\n\
+      else if (!href.startsWith('#')) a.removeAttribute('href');\n\
+    }\n\
+  },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+  paginate(body, uid) {\n\
+    const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
+    let count = 0;\n\
+    for (const sec of sections) {\n\
+      let cur = sec;\n\
+      count++;\n\
+\n\
+      for (let guard = 0; guard < 1000; guard++) {\n\
+        const next = this.splitPage(cur);\n\
+        if (!next) break;\n\
+        cur.after(next);\n\
+        cur = next;\n\
+        count++;\n\
+      }\n\
+    }\n\
+    return count;\n\
+  },\n\
+\n\
+\n\
+  splitPage(sec) {\n\
+    const article = sec.querySelector(':scope > article');\n\
+    if (!article) return null;\n\
+    const cs = getComputedStyle(sec);\n\
+    const pageH = parseFloat(cs.minHeight) || 0;\n\
+    if (!pageH) return null;\n\
+    const secTop = sec.getBoundingClientRect().top;\n\
+    const artRect = article.getBoundingClientRect();\n\
+    const footer = sec.querySelector(':scope > footer');\n\
+    let footBand = 0;\n\
+    if (footer) {\n\
+      const f = getComputedStyle(footer);\n\
+      footBand = Math.max(0, footer.offsetHeight + (parseFloat(f.marginBottom) || 0));\n\
+    }\n\
+ \n\
+ \n\
+    const limit = pageH - (artRect.top - secTop) - (parseFloat(cs.paddingBottom) || 0) - footBand;\n\
+    if (artRect.height <= limit + 1) return null;\n\
+\n\
+    const blocks = [...article.children];\n\
+    const over = (el) => el.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(el).marginBottom) || 0) - artRect.top > limit + 0.5;\n\
+    const idx = blocks.findIndex(over);\n\
+    if (idx < 0) return null;\n\
+\n\
+    let carry;\n\
+    const b = blocks[idx];\n\
+    if (b.tagName === 'TABLE') {\n\
+      const rows = [...b.querySelectorAll(':scope > tbody > tr, :scope > tr')];\n\
+      const cut = rows.findIndex(over);\n\
+      if (cut > 0) {\n\
+        const shell = b.cloneNode(false);\n\
+        for (const c of b.children) if (c.tagName !== 'TBODY' && c.tagName !== 'TR') shell.appendChild(c.cloneNode(true));\n\
+        const from = rows[cut].parentElement;\n\
+        const into = from.tagName === 'TBODY' ? from.cloneNode(false) : shell;\n\
+        if (into !== shell) shell.appendChild(into);\n\
+        rows.slice(cut).forEach(tr => into.appendChild(tr));\n\
+        carry = [shell, ...blocks.slice(idx + 1)];\n\
+      } else if (idx === 0) {\n\
+\n\
+        carry = blocks.slice(1);\n\
+      } else {\n\
+        carry = blocks.slice(idx);\n\
+      }\n\
+    } else if (idx === 0) {\n\
+      carry = blocks.slice(1);\n\
+    } else {\n\
+      carry = blocks.slice(idx);\n\
+    }\n\
+    if (!carry.length) return null;\n\
+\n\
+    const page = sec.cloneNode(false);\n\
+    const header = sec.querySelector(':scope > header');\n\
+    if (header) page.appendChild(header.cloneNode(true));\n\
+    const art = article.cloneNode(false);\n\
+    carry.forEach(el => art.appendChild(el));\n\
+    page.appendChild(art);\n\
+    if (footer) page.appendChild(footer.cloneNode(true));\n\
+    return page;\n\
+  },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  pageCss(uid) {\n\
+\n\
+\n\
+ \n\
+    return `.${uid}-wrapper{background:transparent;padding:12px 8px 0}` +\n\
+      `.${uid}-wrapper img{max-width:none}` +\n\
+      `.${uid}-wrapper>section.${uid}{box-shadow:0 1px 6px rgba(0,0,0,.35);margin-bottom:16px}` +\n\
+      `.${uid}-wrapper .landed{outline:2px solid #c2410c;outline-offset:-2px;` +\n\
+        `box-shadow:inset 0 0 0 9999px rgba(253,224,71,.38)}`;\n\
+  },\n\
+});\n\
+",
   "lib/kits/viewer-pdf.js": " \n\
 \n\
  \n\
@@ -177002,6 +176905,131 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
         }\n\
       }\n\
     },\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-pptx.js": "\n\
+ \n\
+\n\
+\n\
+ \n\
+window.ViewerPptx = (ViewRegistry) => ({\n\
+  modes: {\n\
+    slides: {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      render: () => `<div data-slides=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-slides=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
+          <div data-slides=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the deck…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-slides=\"root\"]');\n\
+        if (!root) return;\n\
+        const stage = root.querySelector('[data-slides=\"stage\"]');\n\
+        const msg = root.querySelector('[data-slides=\"msg\"]');\n\
+        if (!stage || !msg) return;\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+        try {\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+          const painter = await ViewRegistry.openDeck();\n\
+          if (stale()) return;\n\
+ \n\
+ \n\
+\n\
+          const pane = document.createElement('div');\n\
+          pane.className = 'absolute inset-0 overflow-auto p-3';\n\
+          const list = document.createElement('div');\n\
+          pane.append(list);\n\
+          stage.prepend(pane);\n\
+          let viewer;\n\
+          try {\n\
+            viewer = await painter.PptxViewer.open(bytes, list, {\n\
+              zipLimits: painter.RECOMMENDED_ZIP_LIMITS,\n\
+              fitMode: 'contain',\n\
+              scrollContainer: pane,\n\
+              fontFaces: ViewRegistry.deckFonts(),\n\
+              listOptions: { windowed: true },\n\
+            });\n\
+          } catch (e) {\n\
+            pane.remove();\n\
+            return fail('That file did not open as a deck. A .pptx is a ZIP, so a truncated or renamed file fails here.');\n\
+          }\n\
+\n\
+\n\
+\n\
+          if (typeof ResizeObserver !== 'undefined') {\n\
+            const ro = new ResizeObserver(() => {\n\
+              if (pane.isConnected) return;\n\
+              ro.disconnect();\n\
+              viewer.destroy();\n\
+            });\n\
+            ro.observe(pane);\n\
+          }\n\
+          if (stale()) { viewer.destroy(); return; }\n\
+          msg.remove();\n\
+          const slides = viewer.slideCount;\n\
+          host?.report([\n\
+            window.plural(slides, 'slide'),\n\
+            `${window.Traffic.fmtBytes(size)}`,\n\
+          ].join(' · '));\n\
+          host.root.__deck = { slides, goTo: (i) => viewer.goToSlide(i), viewer };\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the deck: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  PPTX_RENDERER: 'https://cdn.jsdelivr.net/npm/@aiden0z/pptx-renderer@1.3.0/dist/aiden0z-pptx-renderer.browser.es.js',\n\
+  CARLITO: 'https://cdn.jsdelivr.net/npm/@fontsource/carlito@5.3.0/files/carlito-latin-',\n\
+  async openDeck() {\n\
+    if (!this._deckPainter) {\n\
+      this._deckPainter = import(this.PPTX_RENDERER).catch((e) => {\n\
+        this._deckPainter = null;\n\
+        throw Object.assign(new Error('The slide painter did not load: ' + (e?.message || e)), { reader: true });\n\
+      });\n\
+    }\n\
+    const painter = await this._deckPainter;\n\
+    if (!painter?.PptxViewer) throw Object.assign(new Error('The slide painter loaded but exported nothing.'), { reader: true });\n\
+    return painter;\n\
+  },\n\
+ \n\
+ \n\
+ \n\
+  deckFonts() {\n\
+    const face = (family, local, w) => ({\n\
+      family, source: `local('${local}'), url(${this.CARLITO}${w}-normal.woff2) format('woff2')`,\n\
+      descriptors: { weight: String(w) },\n\
+    });\n\
+    return [face('Calibri', 'Calibri', 400), face('Calibri', 'Calibri Bold', 700),\n\
+            face('Calibri Light', 'Calibri Light', 400)];\n\
   },\n\
 });\n\
 ",
