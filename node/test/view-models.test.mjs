@@ -237,9 +237,9 @@ test('dist/view-models.json is the declarations, and the bundles carry no litera
 });
 
 // The kit in a window of its own, on the page at `pathname`.
-function boot(gh, pathname = '/') {
+function boot(gh, pathname = '/', more = {}) {
   const { window } = makeWindow({ url: 'https://localhost' + pathname });
-  window.gh = gh;
+  Object.assign(window, { gh }, more);
   return runLib(window, 'lib/kits/view-declarations.js').ViewDeclarations;
 }
 const SRC = (source, kind, role, more = {}) => ({ source, kind, role, ...more });
@@ -315,12 +315,16 @@ test('a failed read of the built file is not made again until asked', async () =
 // so that read is an optional one and has to say so.
 test('the loader\'s read of the built file is quiet, so a refusal leaves the reader on their view', async () => {
   const seen = [];
-  const D = boot({ get: async (p, opts) => { seen.push({ p, quiet: opts?.quiet }); throw Object.assign(new Error('HTTP 401'), { status: 401 }); } });
+  const jobs = [], notes = [];
+  const D = boot({ get: async (p, opts) => { seen.push({ p, quiet: opts?.quiet }); throw Object.assign(new Error('HTTP 401'), { status: 401 }); } }, '/',
+    { __job: (name, opts, fn) => { jobs.push(name); return fn(); }, __note: (e, o) => notes.push(o.why) });
   assert.equal(await D.loadModels(), false);
   assert.equal(D.modelsFailed(), true);
   assert.equal(seen.length, 1);
   assert.equal(seen[0].p, JSON_OUT);
   assert.equal(seen[0].quiet, true, 'window.gh.get was called without { quiet: true }');
+  assert.deepEqual(jobs, ['View models'], 'the read is a named job');
+  assert.deepEqual(notes, ['the view models did not load'], 'and its failure is noted');
 });
 
 test('fetched() marks each declared source fetched, none, untold or browser', () => {

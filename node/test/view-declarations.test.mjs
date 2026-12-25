@@ -79,13 +79,12 @@ test('the app table declared before the registry loads is queued, not lost', () 
 });
 
 test('a second declare merges search and refresh; a second load keeps both', () => {
-  const window = boot('lib/kits/view-declarations.js'), { document, CustomEvent } = window;
+  const window = boot('lib/kits/view-declarations.js');
   const D = window.ViewDeclarations;
   window.ViewDeclarations.declare('calls', { search: { kind: 'filter', prefix: ['Call'] } });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 1 }] });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 2 }] });
-  document.dispatchEvent(new CustomEvent('web-tools:declare-view',
-    { detail: { id: 'calls', entry: { refresh: [{ label: 'Crawl', kind: 'crawl', run: () => 3 }] } } }));
+  D.declare('calls', { refresh: [{ label: 'Crawl', kind: 'crawl', run: () => 3 }] });
   runLib(window, 'lib/kits/view-declarations.js');
   const e = window.ViewDeclarations.get('calls');
   assert.deepEqual([...e.search.prefix], ['call']);
@@ -161,12 +160,12 @@ for (const [file, name, id, method] of [
 // declares a re-read takes Ctrl or Cmd+R with no wiring of its own, and the
 // app no longer adds a second listener.
 test('the kit takes Ctrl or Cmd+R on any page that declares a re-read, and leaves it under a deck', async () => {
-  const { window } = makeWindow(), { document, CustomEvent } = window, keyListeners = [];
+  const { window } = makeWindow(), keyListeners = [];
   window.addEventListener = (t, f) => { if (t === 'keydown') keyListeners.push(f); };
   runLib(window, 'lib/kits/view-declarations.js', 'lib/kits/view-declarations.js');
   assert.equal(keyListeners.length, 1, 'one listener, however often the file loads');
   let runs = 0;
-  document.dispatchEvent(new CustomEvent('web-tools:declare-view', { detail: { id: 'page', entry: { refresh: [{ label: 'Read again', kind: 're-read', run: () => { runs++; } }] } } }));
+  window.ViewDeclarations.declare('page', { refresh: [{ label: 'Read again', kind: 're-read', run: () => { runs++; } }] });
   const press = (o = {}) => { const e = { key: 'r', ctrlKey: true, defaultPrevented: false, prevented: false, preventDefault() { this.prevented = true; }, ...o }; keyListeners[0](e); return e; };
   assert.equal(press().prevented, true);
   await Promise.resolve();
@@ -223,4 +222,13 @@ test('no code file calls the app a shell on window', () => {
   const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html', '*.py', ':!dist'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
   assert.ok(files.length > 100, 'the file list is empty or cut');
   assert.deepEqual(files.filter(f => src(f).includes(name)), []);
+});
+
+test('a refresh that fails is said, and the control is free again', async () => {
+  const window = boot('lib/kits/view-declarations.js'), notes = [];
+  window.__note = (e, o) => notes.push([e.message, o.why]);
+  const r = { label: 'Read again', kind: 're-read', run: async () => { throw new Error('HTTP 500'); } };
+  await window.ViewDeclarations.run(r);
+  assert.deepEqual(notes, [['HTTP 500', 'the refresh "Read again" failed']]);
+  assert.equal(r.busy, false);
 });

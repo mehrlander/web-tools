@@ -173373,16 +173373,15 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
+ \n\
 \n\
+ \n\
 \n\
  \n\
- \n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -173408,199 +173407,195 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
 \n\
- \n\
   const DISTINCT_CAP = 2000;\n\
-  const DataProfile = {\n\
-    parseNum,\n\
-    analyze(rows, opts = {}) {\n\
-      const N = rows.length;\n\
+  function profile(rows, opts = {}) {\n\
+    const N = rows.length;\n\
 \n\
 \n\
-      const titles = new Map((opts.columns || []).map(c => [c.field, String(c.title ?? c.field)]));\n\
-      const colSet = new Set(titles.keys());\n\
-      for (const r of rows) for (const k in r) colSet.add(k);\n\
-      const colNames = [...colSet];\n\
+    const titles = new Map((opts.columns || []).map(c => [c.field, String(c.title ?? c.field)]));\n\
+    const colSet = new Set(titles.keys());\n\
+    for (const r of rows) for (const k in r) colSet.add(k);\n\
+    const colNames = [...colSet];\n\
 \n\
-      let totalFilledCells = 0;\n\
-      const typeCounts = { numeric: 0, categorical: 0, text: 0, temporal: 0, empty: 0 };\n\
+    let totalFilledCells = 0;\n\
+    const typeCounts = { numeric: 0, categorical: 0, text: 0, temporal: 0, empty: 0 };\n\
 \n\
-      const columns = colNames.map((name, colIdx) => {\n\
-        let nulls = 0;\n\
-        let numParsed = 0;\n\
-        let numSum = 0;\n\
-        let numMin = Infinity;\n\
-        let numMax = -Infinity;\n\
-        let numZeros = 0;\n\
-        let numNegs = 0;\n\
-        const numVals = [];\n\
+    const columns = colNames.map((name, colIdx) => {\n\
+      let nulls = 0;\n\
+      let numParsed = 0;\n\
+      let numSum = 0;\n\
+      let numMin = Infinity;\n\
+      let numMax = -Infinity;\n\
+      let numZeros = 0;\n\
+      let numNegs = 0;\n\
+      const numVals = [];\n\
 \n\
-        let temporalMatches = 0;\n\
-        let textLenSum = 0;\n\
-        const valCounts = new Map();\n\
+      let temporalMatches = 0;\n\
+      let textLenSum = 0;\n\
+      const valCounts = new Map();\n\
 \n\
-        for (let i = 0; i < N; i++) {\n\
-          const val = rows[i][name];\n\
-          if (val == null || val === '' || (typeof val === 'string' && val.trim() === '')) {\n\
-            nulls++;\n\
-            continue;\n\
-          }\n\
-\n\
-          totalFilledCells++;\n\
-          const strVal = String(val).trim();\n\
-          textLenSum += strVal.length;\n\
-\n\
- \n\
-          if (valCounts.size < DISTINCT_CAP || valCounts.has(strVal)) {\n\
-            valCounts.set(strVal, (valCounts.get(strVal) || 0) + 1);\n\
-          }\n\
-\n\
-\n\
-          const num = parseNum(val);\n\
-          if (num !== null) {\n\
-            numParsed++;\n\
-            numSum += num;\n\
-            if (num < numMin) numMin = num;\n\
-            if (num > numMax) numMax = num;\n\
-            if (num === 0) numZeros++;\n\
-            if (num < 0) numNegs++;\n\
-            numVals.push(num);\n\
-          }\n\
-\n\
- \n\
-          if (/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(strVal)) {\n\
-            temporalMatches++;\n\
-          }\n\
+      for (let i = 0; i < N; i++) {\n\
+        const val = rows[i][name];\n\
+        if (val == null || val === '' || (typeof val === 'string' && val.trim() === '')) {\n\
+          nulls++;\n\
+          continue;\n\
         }\n\
 \n\
-        const filled = N - nulls;\n\
-        const fillRate = N > 0 ? filled / N : 0;\n\
-        const distinctCount = valCounts.size;\n\
-\n\
-\n\
-        let type = 'categorical';\n\
-        let icon = 'ph-tag';\n\
-        let color = 'text-primary';\n\
-\n\
-        if (filled === 0) {\n\
-          type = 'empty';\n\
-          icon = 'ph-prohibit';\n\
-          color = 'text-base-content/30';\n\
-          typeCounts.empty++;\n\
-        } else if (numParsed === filled && filled > 0 && !(temporalMatches === filled && numMin >= 1900 && numMax <= 2100)) {\n\
-          type = 'numeric';\n\
-          icon = 'ph-hash';\n\
-          color = 'text-success';\n\
-          typeCounts.numeric++;\n\
-        } else if (temporalMatches >= filled * 0.9 && filled > 0) {\n\
-          type = 'temporal';\n\
-          icon = 'ph-calendar';\n\
-          color = 'text-secondary';\n\
-          typeCounts.temporal++;\n\
-        } else if (textLenSum / filled > 60 || (distinctCount > 50 && distinctCount >= filled * 0.85)) {\n\
-          type = 'text';\n\
-          icon = 'ph-article';\n\
-          color = 'text-accent';\n\
-          typeCounts.text++;\n\
-        } else {\n\
-          type = 'categorical';\n\
-          icon = 'ph-tag';\n\
-          color = 'text-primary';\n\
-          typeCounts.categorical++;\n\
-        }\n\
+        totalFilledCells++;\n\
+        const strVal = String(val).trim();\n\
+        textLenSum += strVal.length;\n\
 \n\
  \n\
-        let numStats = null;\n\
-        if (type === 'numeric' && numVals.length) {\n\
-          numVals.sort((a, b) => a - b);\n\
-          const p25 = numVals[Math.floor(numVals.length * 0.25)];\n\
-          const median = numVals[Math.floor(numVals.length * 0.5)];\n\
-          const p75 = numVals[Math.floor(numVals.length * 0.75)];\n\
-          const mean = numSum / numVals.length;\n\
-\n\
- \n\
-          const bins = [];\n\
-          const binCount = 10;\n\
-          const range = numMax - numMin;\n\
-          const step = range > 0 ? range / binCount : 1;\n\
-          for (let b = 0; b < binCount; b++) {\n\
-            bins.push({\n\
-              from: numMin + b * step,\n\
-              to: numMin + (b + 1) * step,\n\
-              count: 0,\n\
-            });\n\
-          }\n\
-          for (const v of numVals) {\n\
-            let idx = range > 0 ? Math.floor((v - numMin) / step) : 0;\n\
-            if (idx >= binCount) idx = binCount - 1;\n\
-            bins[idx].count++;\n\
-          }\n\
-          const maxBin = Math.max(1, ...bins.map(b => b.count));\n\
-          for (const b of bins) b.pct = b.count / maxBin;\n\
-\n\
-          numStats = {\n\
-            min: numMin, max: numMax, sum: numSum, mean, median, p25, p75,\n\
-            zeros: numZeros, negatives: numNegs, bins,\n\
-          };\n\
+        if (valCounts.size < DISTINCT_CAP || valCounts.has(strVal)) {\n\
+          valCounts.set(strVal, (valCounts.get(strVal) || 0) + 1);\n\
         }\n\
 \n\
 \n\
-        const topValues = [];\n\
-        if (valCounts.size > 0 && type !== 'empty') {\n\
-          const sorted = [...valCounts.entries()].sort((a, b) => b[1] - a[1]);\n\
-          for (let i = 0; i < Math.min(6, sorted.length); i++) {\n\
-            const [val, cnt] = sorted[i];\n\
-            topValues.push({\n\
-              value: val,\n\
-              count: cnt,\n\
-              pct: cnt / filled,\n\
-            });\n\
-          }\n\
+        const num = parseNum(val);\n\
+        if (num !== null) {\n\
+          numParsed++;\n\
+          numSum += num;\n\
+          if (num < numMin) numMin = num;\n\
+          if (num > numMax) numMax = num;\n\
+          if (num === 0) numZeros++;\n\
+          if (num < 0) numNegs++;\n\
+          numVals.push(num);\n\
         }\n\
 \n\
-        return {\n\
-          index: colIdx,\n\
-          name,\n\
-          title: titles.get(name) ?? name,\n\
-          type,\n\
-          icon,\n\
-          color,\n\
-          nulls,\n\
-          filled,\n\
-          fillRate,\n\
-          distinctCount,\n\
  \n\
+        if (/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(strVal)) {\n\
+          temporalMatches++;\n\
+        }\n\
+      }\n\
 \n\
-          distinctCapped: distinctCount >= DISTINCT_CAP,\n\
-          numStats,\n\
-          topValues,\n\
-          avgLen: filled > 0 ? Math.round(textLenSum / filled) : 0,\n\
+      const filled = N - nulls;\n\
+      const fillRate = N > 0 ? filled / N : 0;\n\
+      const distinctCount = valCounts.size;\n\
+\n\
+\n\
+      let type = 'categorical';\n\
+      let icon = 'ph-tag';\n\
+      let color = 'text-primary';\n\
+\n\
+      if (filled === 0) {\n\
+        type = 'empty';\n\
+        icon = 'ph-prohibit';\n\
+        color = 'text-base-content/30';\n\
+        typeCounts.empty++;\n\
+      } else if (numParsed === filled && filled > 0 && !(temporalMatches === filled && numMin >= 1900 && numMax <= 2100)) {\n\
+        type = 'numeric';\n\
+        icon = 'ph-hash';\n\
+        color = 'text-success';\n\
+        typeCounts.numeric++;\n\
+      } else if (temporalMatches >= filled * 0.9 && filled > 0) {\n\
+        type = 'temporal';\n\
+        icon = 'ph-calendar';\n\
+        color = 'text-secondary';\n\
+        typeCounts.temporal++;\n\
+      } else if (textLenSum / filled > 60 || (distinctCount > 50 && distinctCount >= filled * 0.85)) {\n\
+        type = 'text';\n\
+        icon = 'ph-article';\n\
+        color = 'text-accent';\n\
+        typeCounts.text++;\n\
+      } else {\n\
+        type = 'categorical';\n\
+        icon = 'ph-tag';\n\
+        color = 'text-primary';\n\
+        typeCounts.categorical++;\n\
+      }\n\
+\n\
+ \n\
+      let numStats = null;\n\
+      if (type === 'numeric' && numVals.length) {\n\
+        numVals.sort((a, b) => a - b);\n\
+        const p25 = numVals[Math.floor(numVals.length * 0.25)];\n\
+\n\
+        const mid = numVals.length >> 1;\n\
+        const median = numVals.length % 2 ? numVals[mid] : (numVals[mid - 1] + numVals[mid]) / 2;\n\
+        const p75 = numVals[Math.floor(numVals.length * 0.75)];\n\
+        const mean = numSum / numVals.length;\n\
+\n\
+ \n\
+        const bins = [];\n\
+        const binCount = 10;\n\
+        const range = numMax - numMin;\n\
+        const step = range > 0 ? range / binCount : 1;\n\
+        for (let b = 0; b < binCount; b++) {\n\
+          bins.push({\n\
+            from: numMin + b * step,\n\
+            to: numMin + (b + 1) * step,\n\
+            count: 0,\n\
+          });\n\
+        }\n\
+        for (const v of numVals) {\n\
+          let idx = range > 0 ? Math.floor((v - numMin) / step) : 0;\n\
+          if (idx >= binCount) idx = binCount - 1;\n\
+          bins[idx].count++;\n\
+        }\n\
+        const maxBin = Math.max(1, ...bins.map(b => b.count));\n\
+        for (const b of bins) b.pct = b.count / maxBin;\n\
+\n\
+        numStats = {\n\
+          min: numMin, max: numMax, sum: numSum, mean, median, p25, p75,\n\
+          zeros: numZeros, negatives: numNegs, bins,\n\
         };\n\
-      });\n\
+      }\n\
 \n\
-      const cellCount = N * colNames.length;\n\
-      const overallFillRate = cellCount > 0 ? totalFilledCells / cellCount : 0;\n\
+\n\
+      const topValues = [];\n\
+      if (valCounts.size > 0 && type !== 'empty') {\n\
+        const sorted = [...valCounts.entries()].sort((a, b) => b[1] - a[1]);\n\
+        for (let i = 0; i < Math.min(6, sorted.length); i++) {\n\
+          const [val, cnt] = sorted[i];\n\
+          topValues.push({\n\
+            value: val,\n\
+            count: cnt,\n\
+            pct: cnt / filled,\n\
+          });\n\
+        }\n\
+      }\n\
 \n\
       return {\n\
-        rowCount: N,\n\
-        colCount: colNames.length,\n\
-        cellCount,\n\
-        fillRate: overallFillRate,\n\
-        typeCounts,\n\
-        columns,\n\
+        index: colIdx,\n\
+        name,\n\
+        title: titles.get(name) ?? name,\n\
+        type,\n\
+        icon,\n\
+        color,\n\
+        nulls,\n\
+        filled,\n\
+        fillRate,\n\
+        distinctCount,\n\
+ \n\
+\n\
+        distinctCapped: distinctCount >= DISTINCT_CAP,\n\
+        numStats,\n\
+        topValues,\n\
+        avgLen: filled > 0 ? Math.round(textLenSum / filled) : 0,\n\
       };\n\
-    },\n\
-  };\n\
+    });\n\
+\n\
+    const cellCount = N * colNames.length;\n\
+    const overallFillRate = cellCount > 0 ? totalFilledCells / cellCount : 0;\n\
+\n\
+    return {\n\
+      rowCount: N,\n\
+      colCount: colNames.length,\n\
+      cellCount,\n\
+      fillRate: overallFillRate,\n\
+      typeCounts,\n\
+      columns,\n\
+    };\n\
+  }\n\
 \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
   const blank = (x) => x == null || x === '' ? '(blank)' : String(x);\n\
 \n\
@@ -173617,7 +173612,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
   function scan(rows) {\n\
-    const cols = [...new Set(rows.slice(0, 500).flatMap(r => Object.keys(r)))];\n\
+    const seenCols = new Set();\n\
+    for (const r of rows) for (const k in r) seenCols.add(k);\n\
+    const cols = [...seenCols];\n\
     const distinct = {}, isNum = {}, dec = {};\n\
     for (const c of cols) {\n\
       const seen = new Set();\n\
@@ -173751,35 +173748,42 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+  function names(res, cfg) {\n\
+    const keys = res.colKeys || [];\n\
+    const taken = new Set(cfg.rows || []);\n\
+    const free = (n) => { while (taken.has(n)) n = 'pivot ' + n; taken.add(n); return n; };\n\
+    return { cells: keys.map(free), level: free('level'), rows: free('rows'), value: free(keys.length ? 'total' : label(cfg)) };\n\
+  }\n\
+\n\
+ \n\
+\n\
  \n\
   function flat(res, cfg) {\n\
     const dims = cfg.rows || [], keys = res.colKeys || [];\n\
-    const mcol = label(cfg);\n\
+    const n = names(res, cfg);\n\
     const out = [];\n\
     const walk = (node, path) => {\n\
-      const row = { level: path.length };\n\
+      const row = { [n.level]: path.length };\n\
       dims.forEach((d, i) => { row[d] = i < path.length ? path[i] : ''; });\n\
-      row.rows = node.n;\n\
+      row[n.rows] = node.n;\n\
  \n\
 \n\
-      for (const k of keys) row[k] = k in node.cells ? node.cells[k] : '';\n\
-      row[keys.length ? 'total' : mcol] = node.value;\n\
+      keys.forEach((k, i) => { row[n.cells[i]] = k in node.cells ? node.cells[k] : ''; });\n\
+      row[n.value] = node.value;\n\
       out.push(row);\n\
-      for (const k of node.children) walk(k, [...path, k.label]);\n\
+      for (const kid of node.children) walk(kid, [...path, kid.label]);\n\
     };\n\
     walk(res.tree, []);\n\
     return out;\n\
   }\n\
 \n\
-  const TableStats = {\n\
+  window.TableStats = {\n\
     parseNum,\n\
-    profile: (rows, opts) => DataProfile.analyze(rows, opts),\n\
-    pivot: { scan, defaults, tree, flat, label, round, decFor },\n\
+    profile,\n\
+    pivot: { scan, defaults, tree, flat, names, label, round, decFor },\n\
   };\n\
-  window.TableStats = TableStats;\n\
-\n\
- \n\
-  window.DataProfile = DataProfile;\n\
 })();\n\
 ",
   "lib/kits/tabular-explorer.js": " \n\
@@ -174747,10 +174751,9 @@ ${body.outerHTML}\n\
 \n\
       async function copyPivotOf(out) {\n\
         if (!out) return false;\n\
-        const { cfg, flat } = out;\n\
+        const { cfg, flat, names } = out;\n\
         const cols = [...cfg.rows.map(d => ({ field: d, title: columnTitle(d) })),\n\
-          { field: 'rows', title: 'rows' },\n\
-          ...Object.keys(flat[0] || {}).filter(k => k !== 'level' && k !== 'rows' && !cfg.rows.includes(k)).map(k => ({ field: k, title: k }))];\n\
+          ...[names.rows, ...names.cells, names.value].map(k => ({ field: k, title: k }))];\n\
         const clean = (v) => v == null ? '' : String(v).replace(/[\\t\\r\\n]+/g, ' ');\n\
         const text = [cols.map(c => clean(c.title)), ...flat.map(r => cols.map(c => clean(r[c.field])))]\n\
           .map(r => r.join('\\t')).join('\\n');\n\
@@ -174763,11 +174766,11 @@ ${body.outerHTML}\n\
       function pivotTable(rowsIn, cfg) {\n\
         const res = P().tree(rowsIn, cfg);\n\
         const flat = P().flat(res, cfg);\n\
-        const keys = res.colKeys;\n\
-        const valueCol = keys.length ? 'total' : P().label(cfg);\n\
+        const keys = res.colKeys, names = P().names(res, cfg);\n\
+        const valueCol = names.value;\n\
         const counting = cfg.agg === 'count';\n\
         const head = counting ? 'Rows' : `${cfg.agg.toUpperCase()} of ${columnTitle(cfg.measure)}`;\n\
-        const leaves = flat.filter(r => r.level === cfg.rows.length);\n\
+        const leaves = flat.filter(r => r[names.level] === cfg.rows.length);\n\
         const total = flat[0];\n\
         const maxAbs = Math.max(1, ...leaves.map(r => Math.abs(r[valueCol] || 0)));\n\
 \n\
@@ -174788,8 +174791,8 @@ ${body.outerHTML}\n\
           const pct = Math.min(100, Math.round((Math.abs(v) / maxAbs) * 100));\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/50 transition-colors' },\n\
             ...cfg.rows.map((d, i) => h('td', { class: i ? 'text-base-content/70' : 'font-medium', text: r[d] })),\n\
-            counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r.rows.toLocaleString() }),\n\
-            ...keys.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: r[k] === '' ? '' : fmtNum(r[k]) })),\n\
+            counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r[names.rows].toLocaleString() }),\n\
+            ...names.cells.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: r[k] === '' ? '' : fmtNum(r[k]) })),\n\
             h('td', { class: 'text-right font-mono tabular-nums relative p-0 overflow-hidden' },\n\
               h('div', { class: 'absolute inset-y-0 right-0 bg-primary/15 rounded-l', style: `width: ${pct}%` }),\n\
               h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fmtNum(v) })\n\
@@ -174801,12 +174804,12 @@ ${body.outerHTML}\n\
           h('tr', { class: 'bg-base-200/80 font-bold border-t-2 border-base-300 text-xs' },\n\
             h('td', { text: 'Grand Total' }),\n\
             ...cfg.rows.slice(1).map((_, i) => h('td', { class: 'font-normal text-base-content/60', text: i === 0 ? note : '' })),\n\
-            counting ? null : h('td', { class: 'text-right font-mono', text: total.rows.toLocaleString() }),\n\
-            ...keys.map(k => h('td', { class: 'text-right font-mono', text: total[k] === '' ? '' : fmtNum(total[k]) })),\n\
+            counting ? null : h('td', { class: 'text-right font-mono', text: total[names.rows].toLocaleString() }),\n\
+            ...names.cells.map(k => h('td', { class: 'text-right font-mono', text: total[k] === '' ? '' : fmtNum(total[k]) })),\n\
             h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fmtNum(total[valueCol]) })\n\
           )\n\
         ));\n\
-        return { node: table, flat, cfg, skipped: res.skipped, note };\n\
+        return { node: table, flat, names, cfg, skipped: res.skipped, note };\n\
       }\n\
 \n\
  \n\
@@ -180971,10 +180974,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
 \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -181245,14 +181245,20 @@ ${body.outerHTML}\n\
     loadModels(read, { retry = false } = {}) {\n\
       if (built || (failed && !retry)) return Promise.resolve(false);\n\
       if (loading) return loading;\n\
-      read = read || ((p) => window.gh.get(p, { quiet: true }).then(r => r.text));\n\
+      read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
-      return (loading = Promise.resolve().then(() => read(MODELS)).then((text) => {\n\
+      const fetchText = async () => await read(MODELS);\n\
+      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
         built = out; loading = null; emit();\n\
         return true;\n\
-      }).catch(() => { loading = null; failed = true; return false; }));\n\
+      }).catch((e) => {\n\
+        window.__note?.(e, { where: 'view-declarations', why: 'the view models did not load' });\n\
+        loading = null; failed = true;\n\
+        return false;\n\
+      }));\n\
     },\n\
     fetchOf, sourceTest, told,\n\
 \n\
@@ -181269,7 +181275,10 @@ ${body.outerHTML}\n\
     async run(r) {\n\
       if (!r) return;\n\
       r.busy = true; emit();\n\
+\n\
+\n\
       try { return await r.run(); }\n\
+      catch (e) { window.__note?.(e, { where: 'view-declarations', why: 'the refresh \"' + (r.label || 'Read again') + '\" failed' }); }\n\
       finally { r.busy = false; r.lastRun = Date.now(); emit(); }\n\
     },\n\
 \n\
@@ -181295,12 +181304,6 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   window.ViewDeclarations = api;\n\
-  try {\n\
-    document.addEventListener('web-tools:declare-view', (e) => {\n\
-      const d = e.detail || {};\n\
-      api.declare(d.id, d.entry || {});\n\
-    });\n\
-  } catch {}\n\
  \n\
  \n\
 \n\
@@ -181804,29 +181807,26 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
-  const CRAWL = /^(Update (config|activity|sessions) cache \\(state\\/[a-z]+\\.json\\)|Update activity cache \\(state\\/activity\\/\\)|Update session menu index \\(state\\/session-menu\\.json\\)|Update reply prints \\(state\\/reply-prints\\.json\\)|Update search reach \\(state\\/search-reach\\.json\\)|Update session search index \\(state\\/sessions-index\\/[\\w.-]+\\.json\\)|Update (file|doc) index \\(state\\/[a-z]+\\.json\\)|Update content index \\(state\\/content-index(\\.json|\\/[\\w.-]+\\.json)\\)|Log .+ crawl calls \\(state\\/calls\\.json\\)|Log tab traffic \\(logs\\/traffic\\)|Store traffic \\(logs\\/traffic-store\\))/;\n\
+  const CRAWL = /^(Update|Log|Store) .+ \\((state|logs)\\/[\\w./-]*\\)( via show-repo)?$/;\n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
   const RUN = / via Actions$/;\n\
 \n\
 \n\
 \n\
  \n\
 \n\
-  const DAEMON = / via Gemini daemon$/;\n\
+\n\
+\n\
+  const DAEMON = / via Gemini daemon$|^(Capture|Backfill) local (conversations|session evidence)$/;\n\
  \n\
  \n\
  \n\
@@ -181852,7 +181852,7 @@ ${body.outerHTML}\n\
     { key: 'workflow', label: 'Workflow', icon: 'ph-gear-six',         state: true,  sure: true,\n\
       what: \"a GitHub Actions run writing with the owner's token: the hourly cache pass, the scheduled-tasks workflow's state and findings\" },\n\
     { key: 'daemon',   label: 'Daemon',   icon: 'ph-laptop',           state: true,  sure: true,\n\
-      what: 'the Gemini daemon on the Lenovo: on main, the sessions cache, call-check notes and scheduled runs; its topic summaries and errand records are on the background branch' },\n\
+      what: 'the Gemini daemon on the Lenovo: on main, the sessions cache, call-check notes and scheduled runs; its topic summaries and errand records are on the background branch. Also the capture of local conversations there' },\n\
     { key: 'session',  label: 'Session',  icon: 'ph-terminal-window',  state: false, sure: true,\n\
       what: 'a Claude session, by the author the platform sets' },\n\
     { key: 'merge',    label: 'Merge',    icon: 'ph-git-merge',        state: false, sure: true,\n\

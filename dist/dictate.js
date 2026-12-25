@@ -18711,12 +18711,9 @@ window.copy.text = (text) => {\n\
 // the browser. A second press within RELOAD_MS, or Shift with it, is also left\n\
 // to the browser, so a real reload is always one more press away.\n\
 //\n\
-// A page outside the app registers the same way, or by an event, which needs\n\
-// no reference to this file:\n\
-//   document.dispatchEvent(new CustomEvent('web-tools:declare-view',\n\
-//     { detail: { id: 'page', entry: { refresh: [...] } } }));\n\
-// A page that declares before this file has loaded can push [id, entry] pairs\n\
-// onto window.__viewDeclarationQueue; they are declared on load.\n\
+// A page outside the app registers the same way. A page that declares before\n\
+// this file has loaded can push [id, entry] pairs onto\n\
+// window.__viewDeclarationQueue; they are declared on load.\n\
 //\n\
 // Loaded as standing equipment (gh-boot.js BOOT), since the FAB that lists the\n\
 // refreshes is on every page. No import/export; the one global is the API.\n\
@@ -18986,14 +18983,20 @@ window.copy.text = (text) => {\n\
     loadModels(read, { retry = false } = {}) {\n\
       if (built || (failed && !retry)) return Promise.resolve(false);\n\
       if (loading) return loading;\n\
-      read = read || ((p) => window.gh.get(p, { quiet: true }).then(r => r.text));\n\
+      read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
-      return (loading = Promise.resolve().then(() => read(MODELS)).then((text) => {\n\
+      const fetchText = async () => await read(MODELS);\n\
+      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
         built = out; loading = null; emit();\n\
         return true;\n\
-      }).catch(() => { loading = null; failed = true; return false; }));\n\
+      }).catch((e) => {\n\
+        window.__note?.(e, { where: 'view-declarations', why: 'the view models did not load' });\n\
+        loading = null; failed = true;\n\
+        return false;\n\
+      }));\n\
     },\n\
     fetchOf, sourceTest, told,\n\
     // What the page fetched of a view's declared model, read once from the\n\
@@ -19010,7 +19013,10 @@ window.copy.text = (text) => {\n\
     async run(r) {\n\
       if (!r) return;\n\
       r.busy = true; emit();\n\
+      // The key and the panel's button both call this and wait for nothing, so\n\
+      // a refresh that rejects is said here.\n\
       try { return await r.run(); }\n\
+      catch (e) { window.__note?.(e, { where: 'view-declarations', why: 'the refresh \"' + (r.label || 'Read again') + '\" failed' }); }\n\
       finally { r.busy = false; r.lastRun = Date.now(); emit(); }\n\
     },\n\
 \n\
@@ -19036,12 +19042,6 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.ViewDeclarations = api;\n\
-  try {\n\
-    document.addEventListener('web-tools:declare-view', (e) => {\n\
-      const d = e.detail || {};\n\
-      api.declare(d.id, d.entry || {});\n\
-    });\n\
-  } catch {}\n\
   // THE KEY, on every page that loads this file: the app (gh-boot's BOOT and\n\
   // the app's own chain) and a page outside it alike, so a page that declares\n\
   // a re-read takes Ctrl or Cmd+R with no wiring of its own. One listener per\n\

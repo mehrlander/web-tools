@@ -9,11 +9,11 @@ new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), '
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/table-stats.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/tabular-explorer.js'), 'utf8'))();
 
-const { DataProfile, TabularExplorer } = window;
+const { TableStats, TabularExplorer } = window;
 
 test('declared columns survive empty datasets and retain source labels', () => {
   const columns = [{ field: 'first', title: ' a ' }, { field: 'second', title: '' }, { field: 'third', title: ' a ' }];
-  const profile = DataProfile.analyze([], { columns });
+  const profile = TableStats.profile([], { columns });
   assert.equal(profile.rowCount, 0);
   assert.equal(profile.colCount, 3);
   assert.equal(profile.typeCounts.empty, 3);
@@ -58,20 +58,20 @@ test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and 
   explorer.destroy();
 });
 
-test('DataProfile.parseNum parses numbers, currencies, and accounting negatives', () => {
-  assert.equal(DataProfile.parseNum(42), 42);
-  assert.equal(DataProfile.parseNum('42'), 42);
-  assert.equal(DataProfile.parseNum('  1,234.50  '), 1234.5);
-  assert.equal(DataProfile.parseNum('$1,234.50'), 1234.5);
-  assert.equal(DataProfile.parseNum('(23.00)'), -23);
-  assert.equal(DataProfile.parseNum('($23.50)'), -23.5);
-  assert.equal(DataProfile.parseNum('0.00 '), 0);
-  assert.equal(DataProfile.parseNum(''), null);
-  assert.equal(DataProfile.parseNum(null), null);
-  assert.equal(DataProfile.parseNum('NotANumber'), null);
+test('parseNum parses numbers, currencies, and accounting negatives', () => {
+  assert.equal(TableStats.parseNum(42), 42);
+  assert.equal(TableStats.parseNum('42'), 42);
+  assert.equal(TableStats.parseNum('  1,234.50  '), 1234.5);
+  assert.equal(TableStats.parseNum('$1,234.50'), 1234.5);
+  assert.equal(TableStats.parseNum('(23.00)'), -23);
+  assert.equal(TableStats.parseNum('($23.50)'), -23.5);
+  assert.equal(TableStats.parseNum('0.00 '), 0);
+  assert.equal(TableStats.parseNum(''), null);
+  assert.equal(TableStats.parseNum(null), null);
+  assert.equal(TableStats.parseNum('NotANumber'), null);
 });
 
-test('DataProfile.analyze profiles empty, numeric, categorical, and text columns', () => {
+test('the profile types empty, numeric, categorical, and text columns', () => {
   const sample = [
     { package: 'CORE PAM', amount: '(23.00)', emptyCol: '', year: '2028', desc: 'A long description of the budget request...' },
     { package: 'CORE PAM', amount: '100.00',  emptyCol: '', year: '2029', desc: 'Second description with some details.' },
@@ -79,7 +79,7 @@ test('DataProfile.analyze profiles empty, numeric, categorical, and text columns
     { package: 'Portals',  amount: '0.00',    emptyCol: '', year: '2029', desc: 'Fourth description for testing.' },
   ];
 
-  const profile = DataProfile.analyze(sample.map((r, i) => ({ ...r, when: `2028-01-0${i + 1}`, note: `${i} `.padEnd(61, 'x') })));
+  const profile = TableStats.profile(sample.map((r, i) => ({ ...r, when: `2028-01-0${i + 1}`, note: `${i} `.padEnd(61, 'x') })));
   assert.equal(profile.rowCount, 4);
   assert.equal(profile.colCount, 7);
   assert.equal(profile.typeCounts.empty, 1);
@@ -94,7 +94,7 @@ test('DataProfile.analyze profiles empty, numeric, categorical, and text columns
   assert.equal(amountCol.numStats.zeros, 1);
   assert.equal(amountCol.numStats.bins.length, 10);
   assert.equal(amountCol.numStats.p25, 0);
-  assert.equal(amountCol.numStats.median, 50);
+  assert.equal(amountCol.numStats.median, 25, 'the mean of the two middle values, 0 and 50');
   assert.equal(amountCol.numStats.p75, 100);
   assert.equal(amountCol.numStats.mean, 31.75);
   assert.deepEqual(Array.from(amountCol.numStats.bins, b => b.count), [1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
