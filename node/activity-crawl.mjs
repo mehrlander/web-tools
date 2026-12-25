@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// activity-crawl.mjs — refresh state/activity.json from outside a browser, so a
-// merge to main updates the Activity view instead of the cache waiting for
-// whoever opens the app next.
+// activity-crawl.mjs — repository, code, document, and search indexer across
+// the estate (state/activity.json, per-repo state/activity/*.json,
+// state/files.json, state/docs.json, and state/content-index*.json in
+// mehrlander/web-tools-private). Conversation/session indexing lives separately
+// in node/sessions-crawl.mjs (.github/workflows/sessions-cache.yml).
 //
 //   npm run activity-refresh -- --repo mehrlander/home [--repo …] [--git-repo owner/repo=path] [--dry-run]
 //   npm run activity-refresh -- --all [--dry-run]

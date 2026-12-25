@@ -150,6 +150,10 @@ jobs:
           echo "Running: npm run activity-refresh -- ${ARGS[*]}"
           npm run activity-refresh -- "${ARGS[@]}"
 
+      # Transitional fallback: kept here until sessions-cache.yml has its row in
+      # web-tools-private:data/design/scheduled-tasks.csv, so overnight phone
+      # back-tap menus do not go stale while the Lenovo daemon sleeps. Remove
+      # this step once that scheduled-tasks row is live.
       # The session records, folded by the same kit the app runs
       # (lib/kits/sessions-crawl.js). On a dispatch only, the scheduled-tasks
       # workflow's hourly one or a manual one:

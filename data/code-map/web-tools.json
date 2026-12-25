@@ -7066,9 +7066,9 @@
    "path": ".github/workflows/activity-cache.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 172,
-   "bytes": 8536,
-   "tests": 3,
+   "lines": 176,
+   "bytes": 8830,
+   "tests": 2,
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
   {
@@ -7158,8 +7158,17 @@
    "family": "scripts:.github/workflows",
    "lines": 89,
    "bytes": 3742,
-   "tests": 4,
+   "tests": 3,
    "invocation": "ci:schedule+workflow_dispatch"
+  },
+  {
+   "path": ".github/workflows/sessions-cache.yml",
+   "layer": "script",
+   "family": "scripts:.github/workflows",
+   "lines": 68,
+   "bytes": 2481,
+   "tests": 1,
+   "invocation": "ci:workflow_dispatch"
   },
   {
    "path": ".github/workflows/test.yml",
@@ -7192,8 +7201,8 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 431,
-   "bytes": 21442,
+   "lines": 433,
+   "bytes": 21622,
    "tests": 2,
    "invocation": "npm:activity-refresh"
   },
@@ -7984,8 +7993,8 @@
    "path": "node/sessions-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 388,
-   "bytes": 16419,
+   "lines": 390,
+   "bytes": 16577,
    "tests": 1,
    "invocation": "npm:sessions-refresh"
   },
@@ -10771,6 +10780,7 @@
     ".github/workflows/progress-digest.yml",
     ".github/workflows/refresh-derived.yml",
     ".github/workflows/scheduled-tasks.yml",
+    ".github/workflows/sessions-cache.yml",
     ".github/workflows/test.yml",
     ".github/workflows/walkthrough.yml",
     ".github/workflows/wsl-fetch.yml"
@@ -16406,6 +16416,11 @@
   {
    "from": ".github/workflows/scheduled-tasks.yml",
    "to": "python/scheduled-tasks.py",
+   "kind": "calls"
+  },
+  {
+   "from": ".github/workflows/sessions-cache.yml",
+   "to": "node/sessions-crawl.mjs",
    "kind": "calls"
   },
   {
