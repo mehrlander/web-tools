@@ -56385,7 +56385,7 @@ function registerMapUnits() {\n\
             <div x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></div>\n\
             <template x-if=\"patReg\">\n\
               <div class=\"flex flex-col gap-3\">\n\
-                <p x-show=\"patNote\" class=\"text-sm text-warning/80\" x-text=\"patNote\"></p>\n\
+                <p x-show=\"patNote\" class=\"flex items-baseline gap-1.5 text-sm\"><i class=\"ph ph-warning text-warning\"></i><span x-text=\"patNote\"></span></p>\n\
                 <div class=\"flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-base-content/70\">\n\
                   <template x-for=\"k in patKey\" :key=\"k.label\">\n\
                     <span class=\"flex items-center gap-1.5\"><i class=\"size-3 rounded-[2px]\" :class=\"k.tone\"></i><span x-text=\"k.label\"></span></span>\n\
@@ -57156,7 +57156,7 @@ function registerMapUnits() {\n\
       patState(r, u){ return !r.parts || !u.inst ? 2 : u.inst.declared === r.code ? 0 : 1; },\n\
       patTone(r, u){ return this.patKey[this.patState(r, u)].tone; },\n\
       patKey: [\n\
-        { label: 'names its pattern in its markup', tone: 'bg-primary' },\n\
+        { label: 'page that names its pattern in its markup', tone: 'bg-primary' },\n\
         { label: 'does not', tone: 'bg-warning' },\n\
         { label: 'not checked', tone: 'bg-base-content/25' },\n\
       ],\n\
