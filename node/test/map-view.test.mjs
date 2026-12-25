@@ -1842,8 +1842,9 @@ test('Peeves presents the reviewed list and resolves merged IDs through their re
   try {
     data.peeveQ = '';
     assert.equal(data.peeveRows.length, 36);
-    const names = Array.from(data.peeveRows, p => p.name);
-    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'all active entries share one alphabetical list');
+    const groups = data.peeveGroups;
+    assert.deepEqual(Array.from(groups.flatMap(g => g.rows), p => p.id), Array.from(data.peeveRows, p => p.id), 'the areas hold every row once, in the list\'s order');
+    for (const g of groups) assert.deepEqual(Array.from(g.rows, p => p.n), Array.from(g.rows, p => p.n).sort((a, b) => b - a), 'most sessions first in ' + g.area);
     assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
     assert.equal(data.peeveRows.find(p => p.id === 'P23').name, 'Missing links');
     assert.equal(data.peeveRows.find(p => p.id === 'P22').name, 'Raw options');
