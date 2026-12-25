@@ -34299,7 +34299,11 @@
 "to Skills or Automation for the canonical description."
 ],["docs/portable.csv"],[]],
 
-["comment","A route: its name, what it carries, and who is recorded as taking it.",[],[]],
+["comment",[
+"A route: its name, what it carries, and who is recorded as taking it. In",
+"a narrow pane a route no repository is recorded as taking is one row, so",
+"the drawing ends within a phone's first screen (docs/diagrams.md)."
+],["docs/diagrams.md"],[]],
 
 ["comment",[
 "The locators, in the order the comparison runs: what should be there,",
@@ -36253,7 +36257,7 @@
 
 ["comment",[
 "Beside each other the two panes fill what the window leaves, each with",
-"its own scroll; on a phone they run at their own length."
+"its own scroll; on a phone the markup runs them at their own length."
 ],[],[]],
 
 ["comment","The deck runs through every file of the documents listed, in their order.",[],[]]
@@ -181970,8 +181974,8 @@
 "web-tools-private, home and budget-drs; this script indexes the two tiers the record's",
 "Content position names, and nothing else:",
 "",
-"  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related, a user",
-"          call's inquiry_record and materials, a note's about and finding.subjects, a find's",
+"  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related and its",
+"          program, a user call's inquiry_record and materials, a note's about and finding.subjects, a find's",
 "          session and hits, the web-tools code map, the budget-drs lineage pipeline, and the",
 "          path columns of the registries in web-tools docs/registries.csv",
 "  tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and",
@@ -181982,7 +181986,7 @@
 "",
 "Left out, as the record says: tier 3 (text-similarity rows, code-span paths), links in",
 "generated files, a question's links to its own session, and tracker tags. Fields the",
-"record assigns to no tier (front matter keys, a user call's session and pr, Markdown",
+"record assigns to no tier (other front matter keys, a user call's session and pr, Markdown",
 "images) are left out too.",
 "",
 "Each edge keeps its field, so a view can filter by it, and its resolution: `direct` (the",
@@ -182021,6 +182025,8 @@
 ["docstring","(target id, target kind, resolution) for a link, or None to skip it.",[],[]],
 
 ["comment","---------- generated Markdown, by the survey's rule ----------",[],[]],
+
+["comment","The program an inquiry belongs to, by the program's charter.",[],[]],
 
 ["comment",[
 "A short introduction belongs to its thread. Do not infer",
