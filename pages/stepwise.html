@@ -103,7 +103,7 @@
   try {
     await gh.load('kits/gz-payload.js');    // the #gz= codec
     await gh.load('kits/swipe-deck.js');    // the track
-    await gh.load('kits/dock-split.js');    // the seams between list and detail
+    await gh.load('kits/drag-splitter.js');    // the seams between list and detail
     await gh.load('kits/linked-swiper.js'); // the list over the detail
     await gh.load('kits/guide-render.js');  // Markdown to HTML
     await gh.load('kits/md-diff.js');       // the redline
@@ -332,7 +332,7 @@ document.addEventListener('alpine:init', () => {
       this.rowSeam();
       requestAnimationFrame(() => requestAnimationFrame(() => this.enter(this.step)));
     },
-    // THE SEAM BETWEEN THE STACKED LIST AND THE DETAIL, kits/dock-split.js as
+    // THE SEAM BETWEEN THE STACKED LIST AND THE DETAIL, kits/drag-splitter.js as
     // lib/alpineComponents/user-call-form.js places its seam under the list of
     // edits: the kit owns the gesture and the list's height is ours. A drag
     // runs from the list's top to the foot of the page, so the pointer's place
@@ -342,9 +342,9 @@ document.addEventListener('alpine:init', () => {
     // It shows only while the list is stacked (the kit's data-ls-stacked).
     rowSeam() {
       const root = this.$refs.root, list = this.$refs.list, el = this.$refs.seam;
-      if (!window.dockSplit || !el || this._seam) return;
+      if (!window.dragSplitter || !el || this._seam) return;
       const KEY = 'wt-stepwise-list-h', ROW = 40, KEEP = 160;
-      // Shown only while stacked. Inline, because dock-split's stylesheet is
+      // Shown only while stacked. Inline, because drag-splitter's stylesheet is
       // unlayered and outranks the `hidden` utility, as linked-swiper notes
       // for its own seam.
       const show = () => { el.style.display = root.hasAttribute('data-ls-stacked') ? '' : 'none'; };
@@ -363,7 +363,7 @@ document.addEventListener('alpine:init', () => {
         return { top, bottom: b.bottom, height: Math.max(1, b.bottom - top), left: b.left, right: b.right, width: b.width };
       };
       const pct = px => px / span().height * 100;
-      this._seam = window.dockSplit.attach(el, {
+      this._seam = window.dragSplitter.attach(el, {
         axis: 'row', from: 'start', label: 'Height of the list of steps',
         bounds: span,
         value: () => pct(list.getBoundingClientRect().height),

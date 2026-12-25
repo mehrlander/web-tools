@@ -60,7 +60,7 @@
   await gh.load('kits/panel-tip.js');
   await gh.load('kits/guide-render.js');
   await gh.load('kits/linked-swiper.js');
-  await gh.load('alpineComponents/user-call-form.js');
+  await gh.load('kits/call-answer.js');
 
   const esc = window.esc;
   const $ = id => document.getElementById(id);
@@ -1030,7 +1030,7 @@
         const [run, output] = k.split('|'), s = cur.get(k);
         return { at: s.at || at, run, output, verdict: s.verdict || null, note: (s.note || '').trim() };
       });
-      await window.UserCallForm.postAnswer({ repo: S.target.repo, ref: S.target.ref || 'main', path: S.target.path, entries });
+      await window.CallAnswer.postAnswer({ repo: S.target.repo, ref: S.target.ref || 'main', path: S.target.path, entries });
       for (const k of keys) saved.set(k, { verdict: cur.get(k).verdict || '', note: (cur.get(k).note || '').trim() });
       S.savedAt = Date.now(); S.savedN = keys.length;
       keepDraft();

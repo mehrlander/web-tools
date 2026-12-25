@@ -7,15 +7,16 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot, withReads } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const source = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 function fixture() {
   let factory;
   const window = withReads({ GH: {}, __app: {} });
-  const ctx = { window, document: { addEventListener: (_, fn) => fn() },
-    Alpine: { data: (_, fn) => { factory = fn; } } };
-  for (const p of ['lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
+  const ctx = { window, TextDecoder, document: { addEventListener: (_, fn) => fn() },
+    Alpine: { raw: (x) => x, data: (_, fn) => { factory = fn; } } };
+  for (const p of ['lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
     vm.runInNewContext(source(p), ctx);
   const data = factory();
   data.$nextTick = () => {};
@@ -123,85 +124,55 @@ test('context links are independent of row selection and safely name incomplete 
   assert.equal(data.picked.decision, 'kept-call');
 });
 
+// The two folders the context is read from, one read of each held open.
+const TEXT = (id, title, more = '') => `---\nid: ${id}\ntitle: ${title}\n${more}---\n# ${title}\n\n## Questions\n1. One?\n2. Two?\n`;
+const reading = (files, held = {}) => {
+  const f = fixture(), gh = fakeGH({ files, answers: { 'git/trees/main:inquiries': async () => { await held.inquiries;
+    return typeof files === 'function' ? files() : { tree: Object.entries(gh.files).filter(([k]) => k.startsWith('inquiries/')).map(([k, v]) => ({ path: k.slice(10), type: 'blob', sha: blobSha(v) })) }; },
+    'contents/.web-tools.json': async () => { await held.programs; } } });
+  Object.assign(f.window, { GH: gh.GH, addEventListener() {} });
+  const notes = [];
+  f.window.__note = (e, w) => { if (w.where === 'alpineComponents/waiting.js') notes.push(w.why); };
+  return { ...f, gh, notes };
+};
+
 test('program and inquiry reads update context whichever arrives first, from the private canonical source', async () => {
   for (const programFirst of [true, false]) {
-    const { data, window } = fixture();
-    const pending = new Map(), reads = [];
-    window.GH = class {
-      constructor(o) { assert.equal(o.repo, 'mehrlander/web-tools-private'); assert.equal(o.ref, 'main'); }
-      get(p) { reads.push(p); return new Promise((resolve) => pending.set(p, resolve)); }
-    };
+    let program, inquiry;
+    const { data, gh } = reading({ '.web-tools.json': { programs }, [`inquiries/${RID}.md`]: TEXT(RID, 'Current inquiry', 'program: content\n') },
+      { programs: new Promise((r) => { program = r; }), inquiries: new Promise((r) => { inquiry = r; }) });
     const c = { id: 'linked', kind: 'decision', inquiry_record: RID + '#2' };
     data.calls = [c];
     const p = data.loadCallPrograms(), r = data.loadInquiryTitles();
-    const program = () => pending.get('.web-tools.json')({ text: JSON.stringify({ programs }) });
-    const inquiry = () => pending.get('inquiries/' + RID + '.md')({ text: `---\nid: ${RID}\ntitle: Current inquiry\nprogram: content\n---\n# Current inquiry\n\n## Questions\n1. One?\n2. Two?\n` });
     if (programFirst) { program(); await p; assert.match(data.callContextHtml(c), /Loading inquiry/); inquiry(); await r; }
     else { inquiry(); await r; assert.match(data.callContextHtml(c), /Program context unavailable/); program(); await p; }
     assert.equal(data.callContext(c).issue, '');
     assert.match(data.callContextHtml(c), /Current inquiry · Q2/);
     assert.match(data.callContextHtml(c), /data-call-program="content"/);
-    assert.equal(reads.length, 2);
+    assert.deepEqual([...new Set(gh.requests.map((x) => x.repo + '@' + (x.query.ref || 'main')))], ['mehrlander/web-tools-private@main']);
   }
 });
 
-test('loadInquiryTitles batches missing records with InquiryRecords.readAll, deduplicates concurrent callers, and falls back to per-file reads', async () => {
-  const makeInst = (recordsImpl, getImpl) => {
-    const { data, window } = fixture();
-    window.TOKEN = 'tok';
-    window.GH = class {
-      constructor(opts) { this.opts = opts; }
-      async req() { return {}; }
-      async _blobBytes() { return new Uint8Array(); }
-    };
-    window.GH.FRESH = { cache: 'no-store' };
-    window.UserCalls = { inquiryRecord: (c) => ({ id: c.inqId }) };
-    window.InquiryRecords = {
-      readAll: recordsImpl,
-      get: getImpl,
-      read: (text) => {
-        const id = /id: (\S+)/.exec(text)?.[1] || '';
-        const title = /title: (.+)/.exec(text)?.[1] || '';
-        return { id, title };
-      },
-      parse: (_n, text) => window.InquiryRecords.read(text),
-    };
-    data.calls = [
-      { kind: 'decision', inqId: 'first-111111' },
-      { kind: 'decision', inqId: 'second-222222' },
-    ];
-    return data;
-  };
-
-  let readAllCalls = 0, getCalls = 0;
-  const inst = makeInst(
-    async () => {
-      readAllCalls++;
-      await new Promise((r) => setTimeout(r, 10));
-      return {
-        dir: 'inquiries',
-        records: [
-          { name: 'first-111111.md', text: '---\nid: first-111111\ntitle: First Title\n---\n' },
-          { name: 'second-222222.md', text: '---\nid: second-222222\ntitle: Second Title\n---\n' },
-        ],
-      };
-    },
-    async () => { getCalls++; throw new Error('should not call get'); },
-  );
-  await Promise.all([inst.loadInquiryTitles(), inst.loadInquiryTitles()]);
-  assert.equal(readAllCalls, 1, 'overlapping batch calls share one InquiryRecords.readAll request');
-  assert.equal(getCalls, 0);
-  assert.equal(inst.inqTitles['first-111111'], 'First Title');
-  assert.equal(inst.inqTitles['second-222222'], 'Second Title');
-
-  let fbGets = 0;
-  const fallbackInst = makeInst(
-    async () => { throw new Error('tree failed'); },
-    async (_g, id) => { fbGets++; return { text: `---\nid: ${id}\ntitle: Fallback ${id}\n---\n` }; },
-  );
-  await fallbackInst.loadInquiryTitles();
-  assert.equal(fbGets, 2, 'falls back to per-file InquiryRecords.get when readAll fails');
-  assert.equal(fallbackInst.inqTitles['first-111111'], 'Fallback first-111111');
+test('the inquiries the calls name are read once for all who ask; one that is gone, or did not read, says so and is asked for again', async () => {
+  const FIRST = 'first-111111', SECOND = 'second-222222', GONE = 'gone-333333';
+  let refuse = 0;
+  const { data, gh, notes } = reading({ [`inquiries/${FIRST}.md`]: TEXT(FIRST, 'First Title'), [`inquiries/${SECOND}.md`]: TEXT(SECOND, 'Second Title') });
+  const real = gh.answers['git/trees/main:inquiries'];
+  gh.answers['git/trees/main:inquiries'] = () => refuse || real();
+  data.calls = [FIRST, SECOND, GONE].map((id) => ({ kind: 'decision', inquiry_record: id }));
+  refuse = 500;
+  await data.loadInquiryTitles();
+  assert.match(data.callContextHtml(data.calls[0]), /Inquiry unavailable/);
+  assert.deepEqual(notes, ['The inquiries the calls name are shown as last read']);
+  refuse = 0;
+  const before = gh.requests.length;
+  await Promise.all([data.loadInquiryTitles(), data.loadInquiryTitles()]);
+  assert.equal(gh.requests.slice(before).filter((r) => r.path.startsWith('git/trees/')).length, 1);
+  assert.deepEqual([data.inqTitles[FIRST], data.inqTitles[SECOND], data.inqTitles[GONE]], ['First Title', 'Second Title', '']);
+  // A later refusal keeps what was read.
+  refuse = 500;
+  await data.loadInquiryTitles(true);
+  assert.equal(data.inqTitles[FIRST], 'First Title');
 });
 
 test('a row leaves out what its heading says, and names its recommendation apart from an answer', () => {

@@ -10,7 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, runLib } from './bootstrap.mjs';
+import { fakeClock, makeWindow, runLib, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -324,6 +324,59 @@ test('a disabled control ignores the tap, so its title-tip takes it', () => {
   tap(l.lastChild, 'touch');
   assert.equal(isShown(), true, 'the reason a control is off reaches a phone');
   TitleTip.close(); l.remove();
+});
+
+// The panel takes the pointer on a phone, and lets it through the moment it
+// closes, so the click after the press lands on what the tip covered.
+test('the tap that shuts a tip does not press what lies under it, and the next one does', () => {
+  const under = window.document.body.appendChild(window.document.createElement('button'));
+  let pressed = 0;
+  under.addEventListener('click', () => pressed++);
+  TitleTip.open('#a');
+  tap(window.document.getElementById('wt-title-tip').firstChild, 'touch');
+  assert.equal(isShown(), false);
+  under.click();
+  assert.equal(pressed, 0, 'the click of the tap that closed the tip');
+  tap(under, 'touch');
+  under.click();
+  assert.equal(pressed, 1);
+  under.remove();
+});
+
+test('a pointer back on its trigger inside the grace keeps the tip', async (ctx) => {
+  const { advance } = fakeClock(ctx, window), a = $('#a'), was = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  ctx.after(() => { window.matchMedia = was; });
+  const go = (type) => a.dispatchEvent(new window.MouseEvent(type, { bubbles: true, relatedTarget: window.document.body }));
+  go('pointerover');
+  await advance(200);
+  assert.equal(isShown(), true);
+  go('pointerout');
+  await advance(100);
+  go('pointerover');
+  await advance(500);
+  assert.equal(isShown(), true, 'the close was called off');
+  go('pointerout');
+  await advance(500);
+  assert.equal(isShown(), false);
+});
+
+test('a tip closes when its trigger is redrawn away', async () => {
+  const s = window.document.body.appendChild(window.document.createElement('span'));
+  s.setAttribute('data-title-tip', 'gone soon');
+  TitleTip.open(s);
+  s.remove();
+  await until(() => !isShown(), 'the close');
+});
+
+test('a tip filled in after the element is drawn gives it a tab stop', async () => {
+  const s = window.document.body.appendChild(window.document.createElement('span'));
+  s.setAttribute('data-title-tip', '');
+  TitleTip.refresh();
+  assert.equal(s.hasAttribute('tabindex'), false);
+  s.setAttribute('data-title-tip', 'filled');
+  await until(() => s.getAttribute('tabindex') === '0', 'the tab stop');
+  s.remove();
 });
 
 test('a control keeps its look, and stays the only tab stop for what it holds', () => {

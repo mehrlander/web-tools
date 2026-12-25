@@ -41,11 +41,7 @@ const marked = {
 // chat-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
-// A fenced block goes through the escape vanilla-bundle.js puts on the window;
-// this harness loads neither, so it supplies the one function the module reaches.
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-window.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
-const cr = runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
+const cr = runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/claude-mark.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
 
 const dense = m => cr.message(m, { dense: true, collapse: 0 });
 // The head is a standalone row only when it could not fold into the text. It is

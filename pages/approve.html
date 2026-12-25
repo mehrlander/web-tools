@@ -139,7 +139,7 @@
 document.addEventListener('alpine:init', () => {
   Alpine.data('approveApp', () => ({
     env: null, items: [], notes: [], _deck: null,
-    loading: true, error: '', sending: false, sent: '', sentPath: '', decision: '',
+    loading: true, error: '', sending: false, sent: '', sentPath: '', savedSha: '', decision: '',
     // THE TOKEN, THE WAY EVERY OTHER WRITER HERE GETS IT. The global a shell
     // sets, else this origin's store, and a write that finds neither fails at
     // the write. It is kits/annotate.js's three lines for a jot, and a verdict
@@ -349,10 +349,12 @@ document.addEventListener('alpine:init', () => {
           decided_at: new Date().toISOString(),
           paths: this.items.map(it => this.pathOf(it)),
           notes: (window.Annotate?.items || []).map(n => ({
-            anchor: n.quote || n.address || '', note: n.note || '',
+            anchor: n.target?.quote?.exact || (n.target && window.Annotate._addressText(n.target)) || '', note: n.note || '',
           })),
         };
-        const res = await gh2.save(path, body, `Approval ${decision}: ${this.ctx.id}`);
+        // A verdict given elsewhere is not saved over; this page's own is its to change.
+        const res = await gh2.save(path, body, `Approval ${decision}: ${this.ctx.id}`, { sha: this.savedSha || undefined, strict: true });
+        this.savedSha = res.content.sha;
         this.decision = decision;
         this.sentPath = path;
         this.sent = res?.content?.html_url || window.RepoAddress.github.blob(repo, 'HEAD', path);
@@ -361,7 +363,7 @@ document.addEventListener('alpine:init', () => {
         // has not applied yet at this line.
         this.$nextTick(() => this._deck && this._deck.setSubheader(this.$refs.sent));
       } catch (e) {
-        this.error = e.message;
+        this.error = 'Not recorded: ' + (e.status === 409 || e.status === 422 ? 'a verdict given elsewhere is already there.' : e.message);
       }
       this.sending = false;
     },

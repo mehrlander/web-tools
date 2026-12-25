@@ -147,14 +147,11 @@
     } else {
       await import('../dist/web-tools.js');
     }
-    // proof.js backs chat-render's sandboxed Render frames; swipe-deck owns the
-    // track and the takeover; chat-render renders a turn. session-render sits on
-    // all three, and session-export reads session-render, so the chain is strictly
-    // ordered from the bottom up. kits/claude-mark.js is the fourth and is not
-    // listed: gh-boot carries it as standing equipment, so it is already here.
+    // swipe-deck owns the track and the takeover; chat-render renders a turn;
+    // session-render sits on both, and session-export reads session-render, so
+    // the chain is strictly ordered from the bottom up.
     try {
       await gh.load('kits/gz-payload.js');   // the #gz= codec
-      await gh.load('kits/proof.js');
       await gh.load('kits/swipe-deck.js');
       await gh.load('kits/chat-render.js');
       await gh.load('kits/session-render.js');
@@ -358,29 +355,8 @@
           } else if (t.kind === 'id') {
             opts = { id: t.id, repo: STORE };
           } else {
-            // ── THE ADDRESS GRAMMAR THIS PAGE DOCUMENTS, ACTUALLY PARSED ──────
-            // The header above promises `#gh=owner/repo[@ref]:path` and this
-            // line could not deliver it: `parseSpec` lives in kits/data-payload.js
-            // and NOTHING on this page ever loaded that kit, so the optional
-            // chaining swallowed the miss and the whole "owner/repo:path" string
-            // became the path, which 404s against the default store. Silent by
-            // construction, and it shipped that way (found 2026-09-06).
-            //
-            // Loaded HERE rather than in the boot chain above, and only for an
-            // address that could be one: parseSpec returns null for a bare path,
-            // so `#gh=sessions/2026/…json` needs no parser and pays nothing.
-            // repo-address.js first, since data-payload throws without it.
-            if (String(t.spec).includes(':') && !window.DataPayload) {
-              try {
-                await gh.load('kits/repo-address.js');
-                await gh.load('kits/data-payload.js');
-              } catch { /* fall through to the bare-path reading below */ }
-            }
-            // `|| {}` still stands, and it is the bare-path case rather than a
-            // guard against the kit being absent: parseSpec REPORTS null for a
-            // string that is not an address, so a caller can read it as a path
-            // in the default store, which is what this does.
-            const spec = window.DataPayload?.parseSpec?.(t.spec) || {};
+            // `#gh=owner/repo[@ref]:path`, or a bare path in the default store.
+            const spec = window.RepoAddress.parse(t.spec) || {};
             opts = { repo: spec.repo || STORE, path: spec.path || t.spec };
           }
           // `framed: false` for the inline mount: the brief's `framed` says a

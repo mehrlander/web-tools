@@ -1939,3 +1939,124 @@ test('a split at an indented or quoted continuation is not offered', () => {
   assert.equal(doc('- a\n\n  more words\n').canSplit(8), false, 'mid-line in a continuation paragraph');
   assert.equal(doc('Plain a b.\n').canSplit(7), true, 'prose still splits');
 });
+
+// ── Nothing heard is written twice, and nothing heard is lost ─────────────
+
+test('words flushed while the engine is on are not written again by its own final result', () => {
+  const d = engine();
+  d.start();
+  FakeSR.last.say([{ t: 'pick up the', final: false }]);
+  assert.equal(d.flush(), 'pick up the.');
+  FakeSR.last.say([{ t: 'pick up the parcel', final: false }]);
+  assert.equal(d.flush(), 'pick up the. parcel.', 'a second flush takes only what is new');
+  FakeSR.last.say([{ t: 'Pick up the parcel', final: true }]);
+  assert.equal(d.text, 'pick up the. parcel.');
+  FakeSR.last.say([{ t: 'before noon', final: true }]);
+  assert.equal(d.text, 'pick up the. parcel. before noon.', 'the next phrase is a result of its own');
+});
+
+test('words spoken after a flush, in the same result, are kept', () => {
+  const d = engine();
+  d.start();
+  FakeSR.last.say([{ t: 'call the', final: false }]);
+  d.flush();
+  FakeSR.last.say([{ t: 'call the garage today', final: true }]);
+  assert.equal(d.text, 'call the. garage today.');
+  // A new engine numbers its results from the start again.
+  FakeSR.last.onend();
+  d.stop(); d.start();
+  FakeSR.last.say([{ t: 'and the bank', final: true }]);
+  assert.equal(d.text, 'call the. garage today. and the bank.');
+});
+
+test('an engine that ends without finalizing keeps the words on screen', () => {
+  const d = engine();
+  d.start();
+  FakeSR.last.say([{ t: 'the last thing said', final: false }]);
+  d.stop();
+  assert.equal(d.text, 'the last thing said.');
+});
+
+test('every mark tapped before the engine ends is written, in order', () => {
+  const d = engine();
+  d.start();
+  FakeSR.last.say([{ t: 'is that so', final: true }]);
+  // A real engine takes a moment to stop.
+  const r = FakeSR.last;
+  r.stop = () => {};
+  d.punct('?');
+  d.punct('¶');
+  r.onend();
+  assert.equal(d.text, 'is that so?\n\n');
+});
+
+// ── Whether the next words continue the sentence is read from the text ────
+
+test('an undone backspace, a new text and typed words each decide the next capital', () => {
+  const d = engine();
+  d.start();
+  const say = (t) => FakeSR.last.say([{ t, final: true }]);
+  say('We stopped');
+  d.backWord();
+  d.undo();
+  say('Then we left');
+  assert.equal(d.text, 'We stopped. Then we left.', 'the full stop is back, so the capital stands');
+
+  d.punct(',');
+  d.text = 'Another note.';
+  say('Its second line');
+  assert.equal(d.text, 'Another note. Its second line.');
+
+  d.punct(',');
+  d.type(' and that was all.');
+  say('Next');
+  assert.match(d.text, /all\. Next\.$/);
+
+  d.punct(',');
+  d.punct('¶');
+  say('A paragraph');
+  assert.match(d.text, /\n\nA paragraph\.$/);
+});
+
+test('a mark put in mid-text lowers what is spoken after it', () => {
+  const d = withText('one two');
+  d.start();
+  d.caretAt(3);
+  d.punct(',');
+  FakeSR.last.say([{ t: 'Then', final: true }]);
+  assert.equal(d.text, 'one, then two');
+});
+
+// ── Undo ──────────────────────────────────────────────────────────────────
+
+test('a delete with nothing to take is no undo step and keeps what can be redone', () => {
+  const d = engine();
+  d.type('word');
+  d.undo();
+  d.erase(); d.backWord();
+  assert.equal(d.canUndo, false);
+  d.redo();
+  assert.equal(d.text, 'word');
+  d.caretAt(0);
+  d.undo(); d.redo();
+  d.caretAt(0);
+  d.erase(); d.backWord();
+  assert.equal(d.text, 'word');
+  d.undo();
+  assert.equal(d.text, '', 'one step back is the typing');
+});
+
+test('stepping back to a break ends a run of typing', () => {
+  const d = withText('One. Two');
+  d.type('a');
+  d.jumpBack();
+  d.type('b');
+  d.undo();
+  assert.equal(d.text, 'One. Twoa');
+});
+
+test('the delete key takes a single line break at the end', () => {
+  const d = withText('a line\n');
+  d.backWord();
+  assert.equal(d.text, 'a line');
+});

@@ -51,7 +51,7 @@ for (const name of Object.keys(window.GH.queries || {})) {
     const gh = Object.create(window.GH.prototype), sent = [];
     Object.assign(gh, { repo: 'o/r', readRef: () => 'main', graphql: async (doc, vars) => { sent.push([doc, vars]); return {}; } });
     // One query is read by a method of another name, which refuses an empty answer.
-    const [method, ...args] = { folderTexts: ['folderFiles', 'docs'], mergedFiles: [name, ['PR_1']], branchesForPath: [name, 'docs/a.md'] }[name] || [name];
+    const [method, ...args] = { folderTexts: ['folderFiles', 'docs'], mergedFiles: [name, ['PR_1']], branchesForPath: [name, 'docs/a.md'], lastCommits: [name, ['docs/a.md'], 'main'] }[name] || [name];
     await gh[method](...args).catch(() => {});
     assert.equal(sent[0]?.[0], QUERIES[name]);
     const declared = parse(sent[0][0]).definitions[0].variableDefinitions;

@@ -450,7 +450,7 @@ function reviewApp() { return {
       window.dispatchEvent(new CustomEvent('web-tools:compare-ref', { detail: comparison }));
       this.files = [{
         repo: this.repo, ref: this.head, base: this.base, baseName: this.base,
-        path: this.path, open: true, read: true, hosted: true, stats: true,
+        path: this.path, open: true, read: true, hosted: true,
         openOn: /\.(md|markdown)$/i.test(this.path) ? 'mddiff' : /\.html?$/i.test(this.path) ? '' : 'diff',
         onChrome: () => { this._chromeTick++; },
       }];

@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web,npm/tabulator-tables@6.5/dist/js/tabulator.min.js"></script>
 <script type="module">
   // The chain boot, so the FAB arrives and the kit is fetched at the ref under
-  // preview. row-menu pulls kits/io.js itself, at load time, for the clipboard.
+  // preview.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('kits/row-menu.js');
   // The deck item is in the menu only where record-deck is already loaded, so a
@@ -67,7 +67,7 @@
   });
 
   const say = (btn, word) => { const was = btn.textContent; btn.textContent = word; setTimeout(() => { btn.textContent = was; }, 900); };
-  const copy = (text) => (window.io ? io.copy(text) : navigator.clipboard.writeText(text).then(() => true, () => false));
+  const copy = (text) => window.copy.text(text);
   document.getElementById('copy-all').addEventListener('click', (e) => {
     const cols = rowMenu.columnsOf(table);
     const rows = table.getRows('active').map(r => r.getData());

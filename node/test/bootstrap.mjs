@@ -86,8 +86,14 @@ export const withBase64 = (fake) => {
 // and the real code reads it. A note goes to `w.__note`.
 const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
 export function withReads(w) {
+  w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } return gh; };
+  // gh-store.js's append, over whatever reads and writes the test's client has.
+  const page = Object.create(w, { GH: { value: class {}, configurable: true } });
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
+  const { append } = page.GH.prototype;
+  delete page.GH;
+  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
@@ -170,9 +176,9 @@ export function withTraffic(w) {
 }
 
 // window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
-// and window.esc, its one way to escape text, which every page has before its
-// first kit. Only those are given: a test that needs another of the bundle's
-// helpers runs the bundle. The bundle runs
+// window.esc, its one way to escape text, window.h, its element builder, and
+// window.copy, which every page has before its first kit. Only those are given:
+// a test that needs another of the bundle's helpers runs the bundle. The bundle runs
 // on a stand-in that reads through to `w`, so marked and DOMPurify are the
 // ones `w` has at call time.
 const VANILLA = path.join(repoRoot, 'lib', 'vanilla-bundle.js');
@@ -181,7 +187,7 @@ export function withMarkdown(w) {
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
   new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
   w.markdownHtml = own.markdownHtml;
-  w.esc ??= own.esc;
+  for (const k of ['esc', 'h', 'copy']) w[k] ??= own[k];
   return w;
 }
 
@@ -444,6 +450,14 @@ export async function until(read, what, ms = 8000) {
     if (v) return v;
     await new Promise((r) => realTimeout(r, 10));
   }
+}
+
+// Taps the newest toast that offers an undo, and waits for the save it makes:
+// `saves` is the test's own list of them.
+export async function tapUndo(Alpine, saves) {
+  const n = saves.length;
+  [...Alpine.store('toasts')].filter((t) => t.action?.label === 'Undo').at(-1).action.run();
+  await until(() => saves.length > n, 'the undo to be saved');
 }
 
 // What a reader can see of a mounted element, for a test that asks whether two

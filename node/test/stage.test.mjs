@@ -4216,6 +4216,8 @@ test('noteSubject survives a stage that no longer holds the subject', () => {
 
 // ── Git Change Handoff Tests ────────────────────────────────────────────────
 
+// git-change.js unpacks with the page's pako where there is one.
+window.pako = (await import('pako-git')).default;
 // One package for each branch and draft setting, built once, with GitHub
 // answering from the repository it was cut from.
 const packages = new Map();

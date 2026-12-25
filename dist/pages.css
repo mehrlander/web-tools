@@ -10834,9 +10834,6 @@
   .fill-none {
     fill: none;
   }
-  .fill-primary {
-    fill: var(--color-primary);
-  }
   .fill-teal-100 {
     fill: var(--color-teal-100);
   }
@@ -13770,9 +13767,6 @@
     :is(:where(.group):hover .group-hover\:block) {
       display: block;
     }
-    :is(:where(.group):hover .group-hover\:inline-flex) {
-      display: inline-flex;
-    }
     :is(:where(.group):hover .group-hover\:border-\[var\(--program\)\]) {
       border-color: var(--program);
     }
@@ -14764,14 +14758,6 @@
     .hover\:bg-slate-300:hover {
       background-color: var(--color-slate-300);
     }
-    .hover\:bg-success\/20:hover {
-      background-color: var(--color-success);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-success\/20:hover {
-        background-color: color-mix(in oklab, var(--color-success) 20%, transparent);
-      }
-    }
     .hover\:bg-violet-500\/20:hover {
       background-color: color-mix(in srgb, oklch(60.6% 0.25 292.717) 20%, transparent);
     }
@@ -14979,9 +14965,6 @@
       content: var(--tw-content);
       color: var(--color-primary);
     }
-  }
-  .focus\:inline-flex:focus {
-    display: inline-flex;
   }
   .focus\:border-primary:focus {
     border-color: var(--color-primary);
@@ -15991,11 +15974,6 @@
     .max-sm\:after\:-inset-y-3::after {
       content: var(--tw-content);
       inset-block: calc(var(--spacing) * -3);
-    }
-  }
-  @media (width < 22rem) {
-    .max-\[22rem\]\:hidden {
-      display: none;
     }
   }
   @media (width >= 40rem) {
@@ -18452,6 +18430,11 @@
         --tab-p: 0.5rem;
         --tab-radius-min: calc(0.5rem - var(--border));
       }
+    }
+    .pointer-coarse\:opacity-60 {
+      opacity: 60%;
+    }
+    @layer daisyui.l1.l2 {
       .pointer-coarse\:input-sm {
         --in-size-mul: 8;
         --font-size-min: 0.75rem;

@@ -165,7 +165,7 @@ async function shown(tab, id) {
 async function load() {
   SAVES = [];
   FILES = { 'lists/snag.json': JSON.stringify({ items: SNAGS }), 'lists/jot.json': JSON.stringify({ items: JOTS }), [NOTES]: NOTE_LINES.map(line).join('') };
-  data.snagDraft = ''; data.editId = null; data.undoOffer = null; data.replyTo = null; data.replyDrafts = {}; data.snagNoteDrafts = {}; data.itemNoteDrafts = {};
+  data.snagDraft = ''; data.editId = null; data.replyTo = null; data.replyDrafts = {}; data.itemNoteDrafts = {}; data.itemNoteDrafts = {};
   data.noteAbout = ''; data.noteKind = ''; data.listNamesDoc = null;
   await data.loadSnags(reg());
   await data.loadJots(reg());
@@ -416,7 +416,7 @@ test('a note about a snag is written in its card, under its notes, and a card wi
   assert.equal(lastNote().about, REGISTRY + ':lists/snag.json#a-count-off-by-one', "the snag's own address in its list");
   assert.equal(lastNote().author, 'me');
   await until(() => /Twice more this week\. me /.test(text(card)), 'the note among the notes in the card');
-  await until(() => box.value === '' && !('a-count-off-by-one' in data.snagNoteDrafts), 'the box to empty once the note is saved');
+  await until(() => box.value === '' && !Object.keys(data.itemNoteDrafts).length, 'the box to empty once the note is saved');
   assert.ok(card.isConnected && noteBox(card) === box, 'in the card it was typed in');
   assert.equal(window.__app.listsTab, 'snag', 'and the reader is still on the Snag tab');
   const rows = [...snagRoot().querySelectorAll('[data-snag]')];
@@ -440,27 +440,27 @@ test('what is typed in a note box stays with its snag across cards, and through 
     if (opts?.method === 'PUT') throw Object.assign(new Error('500'), { status: 500 });
     return req.call(this, path, opts);
   };
-  await data.addSnagNote(data.snagItems.find(x => x.id === 'a-count-off-by-one'));
+  await data.addItemNote(data.SNAG_PATH, data.snagItems.find(x => x.id === 'a-count-off-by-one'));
   FakeGH.prototype.req = req;
   assert.equal(FILES[NOTES], lines, 'nothing was written');
   assert.equal(noteBox(card()).value, 'not saved yet', 'and the text is still in the box');
-  assert.equal(data.snagNoteBusy, false, 'which can be sent again');
+  assert.equal(data.itemNoteBusy, false, 'which can be sent again');
 });
 
 test('text typed in a snag note box while its note is being saved is kept, and is not saved with it', async () => {
   await open('snag', 'a-count-off-by-one');
   const card = () => cardOf('snag', 'a-count-off-by-one');
   await until(() => noteBox(card()), 'the note box');
-  const id = 'a-count-off-by-one';
-  data.snagNoteDrafts[id] = 'first';
+  const id = 'a-count-off-by-one', about = REGISTRY + ':lists/snag.json#' + id;
+  data.itemNoteDrafts[about] = 'first';
   const req = FakeGH.prototype.req;
   FakeGH.prototype.req = async function (path, opts) {
-    if (opts?.method === 'PUT') data.snagNoteDrafts[id] = 'first and more';
+    if (opts?.method === 'PUT') data.itemNoteDrafts[about] = 'first and more';
     return req.call(this, path, opts);
   };
-  try { await data.addSnagNote(data.snagItems.find(x => x.id === id)); } finally { FakeGH.prototype.req = req; }
+  try { await data.addItemNote(data.SNAG_PATH, data.snagItems.find(x => x.id === id)); } finally { FakeGH.prototype.req = req; }
   assert.equal(lastNote().text, 'first', 'only what was sent is saved');
-  assert.equal(data.snagNoteDrafts[id], 'first and more', 'the text typed during the save is still the draft');
+  assert.equal(data.itemNoteDrafts[about], 'first and more', 'the text typed during the save is still the draft');
   await until(() => noteBox(card()).value === 'first and more', 'the box to keep it');
 });
 
