@@ -11951,6 +11951,9 @@
   .\[--k\:var\(--color-warning\)\] {
     --k: var(--color-warning);
   }
+  .\[--ls-list\:42\%\] {
+    --ls-list: 42%;
+  }
   .\[--rl-wash\:10\%\] {
     --rl-wash: 10%;
   }
@@ -13448,6 +13451,9 @@
     }
     .max-sm\:basis-full {
       flex-basis: 100%;
+    }
+    .max-sm\:scroll-mr-6 {
+      scroll-margin-right: calc(var(--spacing) * 6);
     }
     .max-sm\:grid-cols-1 {
       grid-template-columns: repeat(1, minmax(0, 1fr));
