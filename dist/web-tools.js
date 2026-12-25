@@ -63312,9 +63312,13 @@ ${DIFF_ROWS}\n\
           try {\n\
             const rows = await W.loadDrafts(scope);\n\
             draftRecords.clear();\n\
-            const held = Object.values(this.unsaved).map(u => u.copy).filter(c => c.repo === scope.repo && c.ref === scope.ref);\n\
+\n\
+ \n\
+            const held = W.recoveryDrafts(scope);\n\
             for (const d of [...rows, ...held]) this.keepDraft(d);\n\
             this.draftsError = '';\n\
+            for (const d of held) if (!this.unsaved[d.path])\n\
+              (W.changed(d) ? W.saveDraft(d) : W.removeDraft(d)).then(() => this.draftSaved(d), e => this.draftSaved(d, e));\n\
           } catch (e) { this.draftsError = e?.message || String(e); note(e, 'the drafts saved in this browser are not shown'); }\n\
           this.listDrafts();\n\
         })();\n\
@@ -149255,18 +149259,8 @@ window.PageStorage = {\n\
   window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
 })();\n\
 ",
-  "lib/kits/pdf.js": " \n\
-\n\
-\n\
+  "lib/kits/pdf-tables.js": "\n\
  \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -149276,22 +149270,17 @@ window.PageStorage = {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
 \n\
 \n\
  \n\
 \n\
- \n\
-\n\
 \n\
  \n\
+\n\
 \n\
 \n\
 \n\
@@ -149302,17 +149291,13 @@ window.PageStorage = {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
  \n\
+\n\
+\n\
 \n\
 (() => {\n\
-\n\
-  const CDN = {\n\
-    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.min.js',\n\
-    worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.worker.min.js',\n\
-    pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',\n\
-  };\n\
+  if (!window.pdf) throw new Error('pdf-tables.js requires window.pdf (load pdf.js first)');\n\
+  const { find, glyphBoxes, loadPdfjs } = window.pdf;\n\
 \n\
 \n\
  \n\
@@ -149473,9 +149458,8 @@ window.PageStorage = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -149568,10 +149552,9 @@ window.PageStorage = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
 \n\
@@ -149656,7 +149639,6 @@ window.PageStorage = {\n\
 \n\
 \n\
 \n\
- \n\
  \n\
 \n\
  \n\
@@ -150171,17 +150153,15 @@ window.PageStorage = {\n\
   const lattice = { junctions, cells, cluster, anchorGrid, assign, toMatrix, close, mark, project, grids };\n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
-\n\
  \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -150279,7 +150259,327 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const toHex = rgb => '#' + Array.from(rgb)\n\
+    .map(c => Math.min(255, Math.max(0, Math.round(c))).toString(16).padStart(2, '0')).join('');\n\
+\n\
+  const mul = ([a, b, c, d, e, f], [A, B, C, D, E, F]) =>\n\
+    [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f];\n\
+\n\
+  const apply = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const extractPaths = (opList, pageNum, opsReverse) => {\n\
+    const h = [], v = [];\n\
+\n\
+    let gs = { m: [1, 0, 0, 1, 0, 0], stroke: '#000000', fill: '#000000', lineWidth: 1 };\n\
+    const saved = [];\n\
+    let path = [], id = 0;\n\
+\n\
+    const addLine = (x1, y1, x2, y2, origin) =>\n\
+      path.push({ a: apply(gs.m, x1, y1), b: apply(gs.m, x2, y2), origin });\n\
+\n\
+\n\
+\n\
+\n\
+    const addRect = (x, y, w, hh) => {\n\
+      const thinW = Math.abs(w) <= 1, thinH = Math.abs(hh) <= 1;\n\
+      if (thinW && !thinH) addLine(x + w / 2, y, x + w / 2, y + hh, 'sliver');\n\
+      else if (thinH && !thinW) addLine(x, y + hh / 2, x + w, y + hh / 2, 'sliver');\n\
+      else if (!thinW && !thinH) {\n\
+        addLine(x, y, x + w, y, 'rect'); addLine(x, y + hh, x + w, y + hh, 'rect');\n\
+        addLine(x, y, x, y + hh, 'rect'); addLine(x + w, y, x + w, y + hh, 'rect');\n\
+      }\n\
+    };\n\
+\n\
+    const paint = (color) => {\n\
+      for (const { a: [ax, ay], b: [bx, by], origin } of path) {\n\
+        const dx = Math.abs(ax - bx), dy = Math.abs(ay - by);\n\
+        const base = { id, page: pageNum, origin, color, width: gs.lineWidth };\n\
+        if (dy < 0.5 && dx > 0.5) h.push({ ...base, y: num(ay), x1: num(Math.min(ax, bx)), x2: num(Math.max(ax, bx)) });\n\
+        else if (dx < 0.5 && dy > 0.5) v.push({ ...base, x: num(ax), y1: num(Math.min(ay, by)), y2: num(Math.max(ay, by)) });\n\
+        else continue;\n\
+        id++;\n\
+      }\n\
+      path = [];\n\
+    };\n\
+\n\
+    let at = [0, 0], from = [0, 0];\n\
+    const close = () => { if (at[0] !== from[0] || at[1] !== from[1]) addLine(...at, ...from, 'path'); at = from; };\n\
+    const gray = (g) => toHex([g * 255, g * 255, g * 255]);\n\
+    const save = () => saved.push({ ...gs }), restore = () => { gs = saved.pop() ?? gs; };\n\
+\n\
+    opList.fnArray.forEach((code, i) => {\n\
+      const op = opsReverse[code] ?? code, args = opList.argsArray[i];\n\
+      if (op === 'save') save();\n\
+      else if (op === 'restore' || op === 'paintFormXObjectEnd') restore();\n\
+      else if (op === 'transform') gs.m = mul(gs.m, args);\n\
+ \n\
+      else if (op === 'paintFormXObjectBegin') { save(); if (args?.[0]) gs.m = mul(gs.m, args[0]); }\n\
+      else if (op === 'setLineWidth') gs.lineWidth = args[0];\n\
+      else if (op === 'setStrokeRGBColor' || op === 'setStrokeColorRGB') gs.stroke = toHex(args);\n\
+      else if (op === 'setFillRGBColor' || op === 'setFillColorRGB') gs.fill = toHex(args);\n\
+      else if (op === 'setStrokeGray') gs.stroke = gray(args[0]);\n\
+      else if (op === 'setFillGray') gs.fill = gray(args[0]);\n\
+      else if (op === 'rectangle') addRect(...args);\n\
+      else if (op === 'constructPath') {\n\
+        const [pathOps, coords] = args;\n\
+        let ci = 0;\n\
+        for (const p of pathOps) {\n\
+          const n = opsReverse[p];\n\
+          if (n === 'moveTo') at = from = [coords[ci++], coords[ci++]];\n\
+          else if (n === 'lineTo') {\n\
+            const to = [coords[ci++], coords[ci++]];\n\
+            addLine(...at, ...to, 'path'); at = to;\n\
+          } else if (n === 'rectangle') {\n\
+            const r = coords.slice(ci, ci += 4);\n\
+            addRect(...r); at = from = [r[0], r[1]];\n\
+          } else if (n === 'closePath') close();\n\
+          else if (n === 'curveTo') { ci += 6; at = [coords[ci - 2], coords[ci - 1]]; }\n\
+          else if (n === 'curveTo2' || n === 'curveTo3') { ci += 4; at = [coords[ci - 2], coords[ci - 1]]; }\n\
+        }\n\
+      } else if (op === 'endPath') path = [];\n\
+      else if (/^close.*Stroke$/.test(op)) { close(); paint(gs.stroke); }\n\
+      else if (/stroke$/i.test(op)) paint(gs.stroke);\n\
+      else if (op === 'fill' || op === 'eoFill') paint(gs.fill);\n\
+    });\n\
+    return { h, v };\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const decorate = (item, pageH) => {\n\
+    const { base, fontSize } = item, strikeY = base + fontSize * 0.3;\n\
+\n\
+    const below = pageH.filter(l => base - l.y > 0 && base - l.y < 3).toSorted((a, b) => b.y - a.y);\n\
+    const through = pageH.filter(l => Math.abs(l.y - strikeY) < 2)\n\
+      .toSorted((a, b) => Math.abs(a.y - strikeY) - Math.abs(b.y - strikeY));\n\
+    for (const g of item.glyphs) {\n\
+      const spans = l => l.x1 <= g.x2 + 0.5 && l.x2 >= g.x1 - 0.5;\n\
+      const under = below.find(spans), strike = under ? null : through.find(spans);\n\
+      g.underline = !!under; g.strikethrough = !!strike;\n\
+      if (under) under.role ??= 'underline';\n\
+      if (strike) strike.role ??= 'strikethrough';\n\
+    }\n\
+    item.underline = item.glyphs.some(g => g.underline);\n\
+    item.strikethrough = item.glyphs.some(g => g.strikethrough);\n\
+\n\
+    item.decoration = item.glyphs\n\
+      .map((g, i) => ({ i, u: g.underline, s: g.strikethrough }))\n\
+      .filter(g => g.u || g.s)\n\
+      .map(g => ({ at: g.i, kind: g.u ? 'underline' : 'strikethrough' }));\n\
+  };\n\
+\n\
+  class PdfDocument {\n\
+    constructor(opts = {}) {\n\
+\n\
+      this.opts = { measure: 'canvas', ...opts };\n\
+      this.pdfDoc = null;\n\
+      this.pages = [];\n\
+      this.items = [];\n\
+      this.paths = { h: [], v: [] };\n\
+      this.fonts = {};\n\
+      this.bytes = null;\n\
+    }\n\
+\n\
+    get numPages() { return this.pdfDoc?.numPages ?? 0; }\n\
+\n\
+    async loadBytes(buf) {\n\
+      await loadPdfjs();\n\
+\n\
+ \n\
+      this.bytes = new Uint8Array(buf.slice(0));\n\
+      this.pdfDoc = await window.pdfjsLib.getDocument({ data: this.bytes.slice(0) }).promise;\n\
+      this.pages = await Promise.all(Array.from({ length: this.pdfDoc.numPages },\n\
+        (_, i) => this.pdfDoc.getPage(i + 1)));\n\
+\n\
+      const [texts, ops] = await Promise.all([\n\
+        Promise.all(this.pages.map(p => p.getTextContent())),\n\
+        Promise.all(this.pages.map(p => p.getOperatorList())),\n\
+      ]);\n\
+\n\
+      const OPS = window.pdfjsLib.OPS;\n\
+      const opsReverse = Object.fromEntries(Object.entries(OPS).map(([k, val]) => [val, k]));\n\
+\n\
+      this.paths = { h: [], v: [] };\n\
+      for (let i = 0; i < this.pages.length; i++) {\n\
+        const { h, v } = extractPaths(ops[i], i + 1, opsReverse);\n\
+        this.paths.h.push(...geom.dedupe(h, 'h'));\n\
+        this.paths.v.push(...geom.dedupe(v, 'v'));\n\
+      }\n\
+\n\
+      this.fonts = {};\n\
+      for (let i = 0; i < this.pages.length; i++) {\n\
+        const co = this.pages[i].commonObjs;\n\
+        const keys = uniq(texts[i].items.map(t => t.fontName).filter(Boolean));\n\
+        await Promise.all(keys.filter(k => !this.fonts[k]).map(k => new Promise(res => {\n\
+          try {\n\
+            co.get(k, val => {\n\
+              const name = (val?.name ?? '').replace(/^[A-Z]+\\+/, '');\n\
+              this.fonts[k] = { name, bold: /bold|black|heavy/i.test(name), italic: /italic|oblique/i.test(name) };\n\
+              res();\n\
+            });\n\
+          } catch { this.fonts[k] = { name: '', bold: false, italic: false }; res(); }\n\
+        })));\n\
+        for (const [k, s] of Object.entries(texts[i].styles ?? {}))\n\
+          if (this.fonts[k]) this.fonts[k].fontFamily = s.fontFamily ?? null;\n\
+      }\n\
+\n\
+      const raw = texts.flatMap((t, i) => t.items\n\
+        .filter(it => it.str !== undefined)\n\
+        .map(it => ({ ...it, page: i + 1 })));\n\
+\n\
+      const hByPage = Map.groupBy(this.paths.h, l => l.page);\n\
+\n\
+      this.items = raw.map((it, i) => {\n\
+        const [fontSize, , , , rx, ry] = it.transform;\n\
+        const font = this.fonts[it.fontName] ?? {};\n\
+        const x1 = num(rx), w = num(it.width), h = num(it.height);\n\
+        const glyphs = glyphBoxes(it.str, x1, w, font.fontFamily, this.opts.measure)\n\
+          .map(g => ({ char: g.char, x1: num(g.x1), x2: num(g.x2), underline: false, strikethrough: false }));\n\
+        const item = {\n\
+          i, page: it.page, str: it.str,\n\
+          x1, x2: num(x1 + w), y1: num(ry), y2: num(ry + h), base: num(ry),\n\
+          w, h, fontSize: num(fontSize),\n\
+          fontName: font.name ?? null, fontFamily: font.fontFamily ?? null,\n\
+          bold: !!font.bold, italic: !!font.italic,\n\
+          glyphs,\n\
+        };\n\
+        decorate(item, hByPage.get(it.page) ?? []);\n\
+        return item;\n\
+      });\n\
+\n\
+      return this;\n\
+    }\n\
+\n\
+    async load(url) {\n\
+      const res = await fetch(url);\n\
+      if (!res.ok) throw new Error(`${res.status} fetching ${url}`);\n\
+      return this.loadBytes(await res.arrayBuffer());\n\
+    }\n\
+\n\
+    async loadFile(file) { return this.loadBytes(await file.arrayBuffer()); }\n\
+\n\
+ \n\
+ \n\
+    page(n) { return this.items.filter(i => i.page === n); }\n\
+    rows(n, o) { return stream.rows(n ? this.page(n) : this.items, o); }\n\
+    chunks(n, o) { return stream.chunks(n ? this.page(n) : this.items, o); }\n\
+    columns(n, o) { return stream.columns(n ? this.page(n) : this.items, o); }\n\
+    gutters(n, o) { return stream.gutters(n ? this.page(n) : this.items, o); }\n\
+\n\
+\n\
+ \n\
+\n\
+    viewOf(n = 1, { scale = 1, rotation } = {}) {\n\
+      const page = this.pages[n - 1];\n\
+      if (!page) throw new Error(`viewOf(): no page ${n}`);\n\
+      return view(page.getViewport(rotation == null ? { scale } : { scale, rotation }));\n\
+    }\n\
+\n\
+    linesOn(n) {\n\
+      return { h: this.paths.h.filter(l => l.page === n), v: this.paths.v.filter(l => l.page === n) };\n\
+    }\n\
+\n\
+\n\
+    grids(n, o) {\n\
+      if (!n) return this.pages.flatMap((_, i) => this.grids(i + 1, o));\n\
+      return lattice.grids(this.linesOn(n), this.page(n), { ...this.opts, ...o });\n\
+    }\n\
+\n\
+    text(delim = '\\n') {\n\
+      return this.rows().map(r => r.str).join(delim);\n\
+    }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    search(query, o) {\n\
+      return find.search(this.items, query, o);\n\
+    }\n\
+  }\n\
+\n\
+  const open = async (src, opts = {}) => {\n\
+    const d = new PdfDocument(opts);\n\
+    if (typeof src === 'string') await d.load(src);\n\
+    else if (src instanceof ArrayBuffer || src instanceof Uint8Array) await d.loadBytes(src);\n\
+    else if (src instanceof Blob) await d.loadFile(src);\n\
+    else if (src) throw new Error('open(): pass a url, a Blob/File, or bytes');\n\
+    return d;\n\
+  };\n\
+\n\
+\n\
+  const pick = async (opts = {}) => {\n\
+    const input = Object.assign(document.createElement('input'),\n\
+      { type: 'file', accept: '.pdf' });\n\
+    const file = await new Promise(res => { input.onchange = () => res(input.files[0]); input.click(); });\n\
+    return file ? open(file, opts) : null;\n\
+  };\n\
+\n\
+  window.pdfTables = { open, pick, geom, stream, lattice, view, config, PdfDocument };\n\
+  Object.assign(window.pdf, window.pdfTables);\n\
+})();\n\
+",
+  "lib/kits/pdf.js": " \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+(() => {\n\
+\n\
+  const CDN = {\n\
+    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.min.js',\n\
+    worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.worker.min.js',\n\
+    pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',\n\
+  };\n\
+\n\
+  const sum = a => a.reduce((s, v) => s + v, 0);\n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
@@ -150447,9 +150747,7 @@ window.PageStorage = {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
+\n\
  \n\
 \n\
   const kept = (load) => {\n\
@@ -150503,275 +150801,16 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-  const toHex = rgb => '#' + Array.from(rgb)\n\
-    .map(c => Math.min(255, Math.max(0, Math.round(c))).toString(16).padStart(2, '0')).join('');\n\
-\n\
-  const mul = ([a, b, c, d, e, f], [A, B, C, D, E, F]) =>\n\
-    [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f];\n\
-\n\
-  const apply = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];\n\
-\n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const extractPaths = (opList, pageNum, opsReverse) => {\n\
-    const h = [], v = [];\n\
-\n\
-    let gs = { m: [1, 0, 0, 1, 0, 0], stroke: '#000000', fill: '#000000', lineWidth: 1 };\n\
-    const saved = [];\n\
-    let path = [], id = 0;\n\
-\n\
-    const addLine = (x1, y1, x2, y2, origin) =>\n\
-      path.push({ a: apply(gs.m, x1, y1), b: apply(gs.m, x2, y2), origin });\n\
-\n\
-\n\
-\n\
-\n\
-    const addRect = (x, y, w, hh) => {\n\
-      const thinW = Math.abs(w) <= 1, thinH = Math.abs(hh) <= 1;\n\
-      if (thinW && !thinH) addLine(x + w / 2, y, x + w / 2, y + hh, 'sliver');\n\
-      else if (thinH && !thinW) addLine(x, y + hh / 2, x + w, y + hh / 2, 'sliver');\n\
-      else if (!thinW && !thinH) {\n\
-        addLine(x, y, x + w, y, 'rect'); addLine(x, y + hh, x + w, y + hh, 'rect');\n\
-        addLine(x, y, x, y + hh, 'rect'); addLine(x + w, y, x + w, y + hh, 'rect');\n\
-      }\n\
-    };\n\
-\n\
-    const paint = (color) => {\n\
-      for (const { a: [ax, ay], b: [bx, by], origin } of path) {\n\
-        const dx = Math.abs(ax - bx), dy = Math.abs(ay - by);\n\
-        const base = { id, page: pageNum, origin, color, width: gs.lineWidth };\n\
-        if (dy < 0.5 && dx > 0.5) h.push({ ...base, y: num(ay), x1: num(Math.min(ax, bx)), x2: num(Math.max(ax, bx)) });\n\
-        else if (dx < 0.5 && dy > 0.5) v.push({ ...base, x: num(ax), y1: num(Math.min(ay, by)), y2: num(Math.max(ay, by)) });\n\
-        else continue;\n\
-        id++;\n\
-      }\n\
-      path = [];\n\
-    };\n\
-\n\
-    let at = [0, 0], from = [0, 0];\n\
-    const close = () => { if (at[0] !== from[0] || at[1] !== from[1]) addLine(...at, ...from, 'path'); at = from; };\n\
-    const gray = (g) => toHex([g * 255, g * 255, g * 255]);\n\
-    const save = () => saved.push({ ...gs }), restore = () => { gs = saved.pop() ?? gs; };\n\
-\n\
-    opList.fnArray.forEach((code, i) => {\n\
-      const op = opsReverse[code] ?? code, args = opList.argsArray[i];\n\
-      if (op === 'save') save();\n\
-      else if (op === 'restore' || op === 'paintFormXObjectEnd') restore();\n\
-      else if (op === 'transform') gs.m = mul(gs.m, args);\n\
- \n\
-      else if (op === 'paintFormXObjectBegin') { save(); if (args?.[0]) gs.m = mul(gs.m, args[0]); }\n\
-      else if (op === 'setLineWidth') gs.lineWidth = args[0];\n\
-      else if (op === 'setStrokeRGBColor' || op === 'setStrokeColorRGB') gs.stroke = toHex(args);\n\
-      else if (op === 'setFillRGBColor' || op === 'setFillColorRGB') gs.fill = toHex(args);\n\
-      else if (op === 'setStrokeGray') gs.stroke = gray(args[0]);\n\
-      else if (op === 'setFillGray') gs.fill = gray(args[0]);\n\
-      else if (op === 'rectangle') addRect(...args);\n\
-      else if (op === 'constructPath') {\n\
-        const [pathOps, coords] = args;\n\
-        let ci = 0;\n\
-        for (const p of pathOps) {\n\
-          const n = opsReverse[p];\n\
-          if (n === 'moveTo') at = from = [coords[ci++], coords[ci++]];\n\
-          else if (n === 'lineTo') {\n\
-            const to = [coords[ci++], coords[ci++]];\n\
-            addLine(...at, ...to, 'path'); at = to;\n\
-          } else if (n === 'rectangle') {\n\
-            const r = coords.slice(ci, ci += 4);\n\
-            addRect(...r); at = from = [r[0], r[1]];\n\
-          } else if (n === 'closePath') close();\n\
-          else if (n === 'curveTo') { ci += 6; at = [coords[ci - 2], coords[ci - 1]]; }\n\
-          else if (n === 'curveTo2' || n === 'curveTo3') { ci += 4; at = [coords[ci - 2], coords[ci - 1]]; }\n\
-        }\n\
-      } else if (op === 'endPath') path = [];\n\
-      else if (/^close.*Stroke$/.test(op)) { close(); paint(gs.stroke); }\n\
-      else if (/stroke$/i.test(op)) paint(gs.stroke);\n\
-      else if (op === 'fill' || op === 'eoFill') paint(gs.fill);\n\
-    });\n\
-    return { h, v };\n\
-  };\n\
 \n\
  \n\
  \n\
  \n\
- \n\
-  const decorate = (item, pageH) => {\n\
-    const { base, fontSize } = item, strikeY = base + fontSize * 0.3;\n\
-\n\
-    const below = pageH.filter(l => base - l.y > 0 && base - l.y < 3).toSorted((a, b) => b.y - a.y);\n\
-    const through = pageH.filter(l => Math.abs(l.y - strikeY) < 2)\n\
-      .toSorted((a, b) => Math.abs(a.y - strikeY) - Math.abs(b.y - strikeY));\n\
-    for (const g of item.glyphs) {\n\
-      const spans = l => l.x1 <= g.x2 + 0.5 && l.x2 >= g.x1 - 0.5;\n\
-      const under = below.find(spans), strike = under ? null : through.find(spans);\n\
-      g.underline = !!under; g.strikethrough = !!strike;\n\
-      if (under) under.role ??= 'underline';\n\
-      if (strike) strike.role ??= 'strikethrough';\n\
-    }\n\
-    item.underline = item.glyphs.some(g => g.underline);\n\
-    item.strikethrough = item.glyphs.some(g => g.strikethrough);\n\
-\n\
-    item.decoration = item.glyphs\n\
-      .map((g, i) => ({ i, u: g.underline, s: g.strikethrough }))\n\
-      .filter(g => g.u || g.s)\n\
-      .map(g => ({ at: g.i, kind: g.u ? 'underline' : 'strikethrough' }));\n\
-  };\n\
-\n\
-  class PdfDocument {\n\
-    constructor(opts = {}) {\n\
-\n\
-      this.opts = { measure: 'canvas', ...opts };\n\
-      this.pdfDoc = null;\n\
-      this.pages = [];\n\
-      this.items = [];\n\
-      this.paths = { h: [], v: [] };\n\
-      this.fonts = {};\n\
-      this.bytes = null;\n\
-    }\n\
-\n\
-    get numPages() { return this.pdfDoc?.numPages ?? 0; }\n\
-\n\
-    async loadBytes(buf) {\n\
-      await loadPdfjs();\n\
-\n\
- \n\
-      this.bytes = new Uint8Array(buf.slice(0));\n\
-      this.pdfDoc = await window.pdfjsLib.getDocument({ data: this.bytes.slice(0) }).promise;\n\
-      this.pages = await Promise.all(Array.from({ length: this.pdfDoc.numPages },\n\
-        (_, i) => this.pdfDoc.getPage(i + 1)));\n\
-\n\
-      const [texts, ops] = await Promise.all([\n\
-        Promise.all(this.pages.map(p => p.getTextContent())),\n\
-        Promise.all(this.pages.map(p => p.getOperatorList())),\n\
-      ]);\n\
-\n\
-      const OPS = window.pdfjsLib.OPS;\n\
-      const opsReverse = Object.fromEntries(Object.entries(OPS).map(([k, val]) => [val, k]));\n\
-\n\
-      this.paths = { h: [], v: [] };\n\
-      for (let i = 0; i < this.pages.length; i++) {\n\
-        const { h, v } = extractPaths(ops[i], i + 1, opsReverse);\n\
-        this.paths.h.push(...geom.dedupe(h, 'h'));\n\
-        this.paths.v.push(...geom.dedupe(v, 'v'));\n\
-      }\n\
-\n\
-      this.fonts = {};\n\
-      for (let i = 0; i < this.pages.length; i++) {\n\
-        const co = this.pages[i].commonObjs;\n\
-        const keys = uniq(texts[i].items.map(t => t.fontName).filter(Boolean));\n\
-        await Promise.all(keys.filter(k => !this.fonts[k]).map(k => new Promise(res => {\n\
-          try {\n\
-            co.get(k, val => {\n\
-              const name = (val?.name ?? '').replace(/^[A-Z]+\\+/, '');\n\
-              this.fonts[k] = { name, bold: /bold|black|heavy/i.test(name), italic: /italic|oblique/i.test(name) };\n\
-              res();\n\
-            });\n\
-          } catch { this.fonts[k] = { name: '', bold: false, italic: false }; res(); }\n\
-        })));\n\
-        for (const [k, s] of Object.entries(texts[i].styles ?? {}))\n\
-          if (this.fonts[k]) this.fonts[k].fontFamily = s.fontFamily ?? null;\n\
-      }\n\
-\n\
-      const raw = texts.flatMap((t, i) => t.items\n\
-        .filter(it => it.str !== undefined)\n\
-        .map(it => ({ ...it, page: i + 1 })));\n\
-\n\
-      const hByPage = Map.groupBy(this.paths.h, l => l.page);\n\
-\n\
-      this.items = raw.map((it, i) => {\n\
-        const [fontSize, , , , rx, ry] = it.transform;\n\
-        const font = this.fonts[it.fontName] ?? {};\n\
-        const x1 = num(rx), w = num(it.width), h = num(it.height);\n\
-        const glyphs = glyphBoxes(it.str, x1, w, font.fontFamily, this.opts.measure)\n\
-          .map(g => ({ char: g.char, x1: num(g.x1), x2: num(g.x2), underline: false, strikethrough: false }));\n\
-        const item = {\n\
-          i, page: it.page, str: it.str,\n\
-          x1, x2: num(x1 + w), y1: num(ry), y2: num(ry + h), base: num(ry),\n\
-          w, h, fontSize: num(fontSize),\n\
-          fontName: font.name ?? null, fontFamily: font.fontFamily ?? null,\n\
-          bold: !!font.bold, italic: !!font.italic,\n\
-          glyphs,\n\
-        };\n\
-        decorate(item, hByPage.get(it.page) ?? []);\n\
-        return item;\n\
-      });\n\
-\n\
-      return this;\n\
-    }\n\
-\n\
-    async load(url) {\n\
-      const res = await fetch(url);\n\
-      if (!res.ok) throw new Error(`${res.status} fetching ${url}`);\n\
-      return this.loadBytes(await res.arrayBuffer());\n\
-    }\n\
-\n\
-    async loadFile(file) { return this.loadBytes(await file.arrayBuffer()); }\n\
-\n\
- \n\
- \n\
-    page(n) { return this.items.filter(i => i.page === n); }\n\
-    rows(n, o) { return stream.rows(n ? this.page(n) : this.items, o); }\n\
-    chunks(n, o) { return stream.chunks(n ? this.page(n) : this.items, o); }\n\
-    columns(n, o) { return stream.columns(n ? this.page(n) : this.items, o); }\n\
-    gutters(n, o) { return stream.gutters(n ? this.page(n) : this.items, o); }\n\
-\n\
-\n\
- \n\
-\n\
-    viewOf(n = 1, { scale = 1, rotation } = {}) {\n\
-      const page = this.pages[n - 1];\n\
-      if (!page) throw new Error(`viewOf(): no page ${n}`);\n\
-      return view(page.getViewport(rotation == null ? { scale } : { scale, rotation }));\n\
-    }\n\
-\n\
-    linesOn(n) {\n\
-      return { h: this.paths.h.filter(l => l.page === n), v: this.paths.v.filter(l => l.page === n) };\n\
-    }\n\
-\n\
-\n\
-    grids(n, o) {\n\
-      if (!n) return this.pages.flatMap((_, i) => this.grids(i + 1, o));\n\
-      return lattice.grids(this.linesOn(n), this.page(n), { ...this.opts, ...o });\n\
-    }\n\
-\n\
-    text(delim = '\\n') {\n\
-      return this.rows().map(r => r.str).join(delim);\n\
-    }\n\
 \n\
  \n\
 \n\
  \n\
- \n\
-    search(query, o) {\n\
-      return find.search(this.items, query, o);\n\
-    }\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -150854,9 +150893,6 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -150864,6 +150900,7 @@ window.PageStorage = {\n\
  \n\
 \n\
  \n\
+\n\
 \n\
 \n\
 \n\
@@ -150899,8 +150936,6 @@ window.PageStorage = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -151604,7 +151639,7 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
   const asBytes = src =>\n\
@@ -151633,24 +151668,13 @@ window.PageStorage = {\n\
 \n\
  \n\
 \n\
-  const open = async (src, opts = {}) => {\n\
-    const d = new PdfDocument(opts);\n\
-    if (typeof src === 'string') await d.load(src);\n\
-    else if (src instanceof ArrayBuffer || src instanceof Uint8Array) await d.loadBytes(src);\n\
-    else if (src instanceof Blob) await d.loadFile(src);\n\
-    else if (src) throw new Error('open(): pass a url, a Blob/File, or bytes');\n\
-    return d;\n\
+ \n\
+  const apart = (name) => async (...args) => {\n\
+    await window.gh.load('kits/pdf-tables.js', { retry: true });\n\
+    return window.pdf[name](...args);\n\
   };\n\
 \n\
-\n\
-  const pick = async (opts = {}) => {\n\
-    const input = Object.assign(document.createElement('input'),\n\
-      { type: 'file', accept: '.pdf' });\n\
-    const file = await new Promise(res => { input.onchange = () => res(input.files[0]); input.click(); });\n\
-    return file ? open(file, opts) : null;\n\
-  };\n\
-\n\
-  window.pdf = { open, pick, firstLook, lookAt, flow, zoomControl, geom, stream, lattice, view, find, doc: docOps, config, PdfDocument, CDN,\n\
+  window.pdf = { open: apart('open'), pick: apart('pick'), firstLook, lookAt, flow, zoomControl, find, doc: docOps, glyphBoxes, CDN,\n\
                  loadLibs, loadPdfjs, loadPdfLib };\n\
 \n\
 })();\n\

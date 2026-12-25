@@ -35411,6 +35411,11 @@
 ],[],[]],
 
 ["comment",[
+"The edits this page still holds, newer than what was stored: a save",
+"that failed, or one under way when the view was last closed."
+],[],[]],
+
+["comment",[
 "How a save of the file component's draft ended. The list takes the copy",
 "again, unless a later edit is in it, since a read of the saved drafts may",
 "have replaced it meanwhile."
@@ -76751,45 +76756,30 @@
 "same four as an inline style string."
 ],[],[]]
 ]],
-["lib/kits/pdf.js",[
+["lib/kits/pdf-tables.js",[
 ["header",[
-"kits/pdf.js — browser PDF extraction: text, geometry, and table structure.",
+"kits/pdf-tables.js: a PDF taken apart: its text, the rules drawn on its pages, and",
+"the tables both give (window.pdfTables, which joins window.pdf; kits/pdf.js makes",
+"that and loads first).",
 "",
-"  window.pdf = {",
-"    open, pick, firstLook, lookAt, flow, zoomControl, geom, stream, lattice, view, find,",
-"    doc, config, PdfDocument, CDN, loadLibs, loadPdfjs, loadPdfLib",
-"  }",
+"  window.pdf gains { open, pick, geom, stream, lattice, view, config, PdfDocument }",
 "",
-"Three layers, deliberately separated:",
+"`geom`, `stream`, `lattice` and `view` are PURE. They take plain arrays of plain",
+"objects and return the same. No pdf.js, no DOM, no browser. Every structural",
+"decision lives there, which is why the whole table-detection surface is testable",
+"under node with synthetic fixtures. `open()` alone loads pdf.js: it turns a PDF",
+"into the plain arrays the others take, `items` (text) and `paths` (rules).",
 "",
-"  1. `geom`, `stream`, `lattice` are PURE. They take plain arrays of plain",
-"     objects and return the same. No pdf.js, no DOM, no browser. Every",
-"     structural decision this kit makes lives here, which is why the whole",
-"     table-detection surface is testable under node with synthetic fixtures.",
-"  2. `open()` and `firstLook()` are the only things that load pdf.js. `open()`",
-"     turns a PDF into the plain arrays layer 1 consumes: `items` (text) and",
-"     `paths` (rules).",
-"  3. `doc` is the only thing that needs pdf-lib. Page slicing and merging,",
-"     which touch bytes and never touch geometry.",
-"",
-"COORDINATES. Everything is PDF user space: origin bottom-left, y increases",
-"UPWARD. Boxes are `{x1, y1, x2, y2}` with y1 the bottom edge and y2 the top,",
-"so `y1 < y2` always. Text items also carry `base`, the baseline y, which is",
-"what pdf.js actually reports and what decoration detection keys on. Nothing",
-"here flips to screen space; do that at the render boundary.",
+"COORDINATES. Everything is PDF user space, as kits/pdf.js has it: origin",
+"bottom-left, y upward, boxes `{x1, y1, x2, y2}` with y1 the bottom edge. Text",
+"items also carry `base`, the baseline y, which is what pdf.js actually reports and",
+"what decoration detection keys on.",
 "",
 "TABLES, TWO WAYS. `stream` infers structure from where the text sits.",
 "`lattice` infers it from the rules drawn on the page. They answer the same",
 "question from unrelated evidence, so running both and comparing is the point,",
 "not a fallback: agreement is a real control, and disagreement is a finding.",
 "See docs/pdf-structure.md.",
-"",
-"TWO LOADERS. pdf.js reads and pdf-lib writes, so they load apart:",
-"`loadPdfjs()` for reading, `loadPdfLib()` for everything under `doc`,",
-"`loadLibs()` for both. A viewer should not call `open()`: it parses every",
-"page's text and operator list up front, which suits extraction and wastes a",
-"first page. Show a document through `firstLook(src)`, or `lookAt(pdfjsDoc)`",
-"for one already open, and `flow()` for a scrolling column.",
 "",
 "SHAPES. After `const d = await pdf.open(src)`:",
 "  d.items   text: {x1,y1,x2,y2,base,str,fontSize,bold,italic,glyphs,…}",
@@ -76800,9 +76790,9 @@
 "  d.text(delim), d.bytes",
 "stream: rows, chunks, columns, gutters, split(items, boundaries),",
 "recurring(items), trim(items, region). lattice.grids(paths, items, opts) is",
-"the ruled-table pipeline. doc: slice(src, start, end), download(bytes, name).",
-"`view(viewport)` is pure and returns point/unpoint, box/unbox, items, lines,",
-"cells, at (hit test) and select (drag selection): PDF space to screen and back."
+"the ruled-table pipeline. `view(viewport)` returns point/unpoint, box/unbox,",
+"items, lines, cells, at (hit test) and select (drag selection): PDF space to",
+"screen and back."
 ],["docs/pdf-structure.md"],[]],
 
 ["comment",[
@@ -76873,11 +76863,10 @@
 "sometimes the only mark a column break leaves behind. But they must not vote",
 "on structure, and they do unless excluded here.",
 "",
-"Found by looking rather than by reasoning. On a three-column ruled table the",
-"separator spaces sit at their own recurring x, so `columns` reported six",
-"candidates where the lattice found three, and the duplicate filter could not",
-"help: the blanks form a set disjoint from the text's, so they read as a",
-"genuine fourth, fifth, and sixth column. `gutters` has the same exposure",
+"On a three-column ruled table the separator spaces sit at their own recurring",
+"x, so with them `columns` reports six candidates where the lattice finds three,",
+"and the duplicate filter cannot help: the blanks form a set disjoint from the",
+"text's, so they read as a genuine fourth, fifth, and sixth column. `gutters` has the same exposure",
 "from the other side, since a blank occupies width and closes a gap that is",
 "visually empty.",
 "",
@@ -76919,11 +76908,10 @@
 "labels align left, money aligns right. So histogram BOTH edges, keep every",
 "coordinate that recurs, and let each column declare the edge it was found on.",
 "",
-"The recovered Oct-2025 version picked one edge for the whole page, by",
-"whichever scored higher overall. That loses the ordinary case of a table",
-"with left-aligned labels and right-aligned amounts, where both signals are",
-"real and describe different columns. Keeping both raises the opposite",
-"problem, a column detected twice (once by each of its own edges), and the",
+"One edge for the whole page, whichever scores higher, would lose the ordinary",
+"case of a table with left-aligned labels and right-aligned amounts, where both",
+"signals are real and describe different columns. Keeping both raises the",
+"opposite problem, a column detected twice (once by each of its own edges), and the",
 "containment filter below is what resolves it: a candidate supported by a",
 "subset of another candidate's items is the same column seen twice, so drop it.",
 "",
@@ -76947,8 +76935,7 @@
 ["comment",[
 "Turn a set of x boundaries into a table by assigning each chunk to the",
 "last boundary it starts at or after. Start position, not centre: a value",
-"that overruns into the next column still belongs to the one it began in,",
-"which is the rule the 2026-05 splitter session arrived at by hand.",
+"that overruns into the next column still belongs to the one it began in.",
 "",
 "Each row also carries `parts`, the chunks per column, whose `items` are the",
 "source items. An overlay that colours from `parts` shows exactly the",
@@ -77138,14 +77125,12 @@
 ],[],[]],
 
 ["comment",[
-"The bridge every overlay needs and every previous attempt rewrote inline.",
-"",
 "A page's viewport carries an affine transform that folds together scale,",
 "rotation, and the y-flip from PDF's bottom-left origin to the screen's",
-"top-left. Two mistakes follow from not having this in one place, and the",
-"2026-05 splitter hit both: mouse pixels converted back to PDF units by",
-"dividing by the scale, which ignores the translation and drifts; and",
-"splitters stored in one space while text was compared in the other.",
+"top-left. Two mistakes follow from not having this in one place: mouse pixels",
+"converted back to PDF units by dividing by the scale, which ignores the",
+"translation and drifts; and splitters stored in one space while text is",
+"compared in the other.",
 "",
 "`view` takes a pdf.js viewport, or any `{width, height, transform}`, so it",
 "is testable with a hand-written matrix and no pdf.js in the room. Decide",
@@ -77175,8 +77160,111 @@
 ],[],[]],
 
 ["comment",[
+"`Array.from` first, and not for tidiness: pdf.js hands colour operands over",
+"as a Uint8ClampedArray, whose `.map` returns another Uint8ClampedArray and",
+"coerces each hex string back to a number. Mapping in place therefore turns",
+"every colour into #000 silently, white included, which defeats the",
+"white-stroke filter without producing an error anywhere."
+],[],[]],
+
+["comment",[
+"Walk one page's operator list and return every horizontal and vertical",
+"stroke in page space.",
+"",
+"PDF draws each path in whatever space the enclosing transform established,",
+"so a rule's raw coordinates say nothing about where it lands relative to",
+"the text: every point goes through the current matrix as it is read. And a",
+"path is only a shape until an operator paints it, so its segments wait for",
+"that operator: a stroke gives them the stroke colour, a fill alone the fill",
+"colour, and a path used only to clip gives no rule at all."
+],[],[]],
+
+["comment","What save and restore keep: the matrix, the colours and the line width.",[],[]],
+
+["comment",[
+"A \"line\" in a PDF is very often a filled rectangle a fraction of a point",
+"thick, not a stroke. Collapse those slivers to their centreline or the",
+"lattice never sees the rule at all."
+],[],[]],
+
+["comment","A form is drawn in its own space, inside a save and restore of its own.",[],[]],
+
+["comment",[
+"Mark glyphs whose x-extent is covered by a horizontal rule at the right",
+"offset from the baseline. Doing this per glyph rather than per item is what",
+"makes partial decoration expressible: half an underlined phrase inside one",
+"text item."
+],[],[]],
+
+["comment","The page's rules, narrowed once to those this line could wear.",[],[]],
+
+["comment","A range, not a flag, so a caller can see which characters carry it.",[],[]],
+
+["comment","Per-instance, in the constructor: two documents must not share an array.",[],[]],
+
+["comment",[
+"Clone before handing to the worker: pdf.js transfers the buffer, and a",
+"shared source array leaves the previous document holding a detached one."
+],[],[]],
+
+["comment",[
+"Convenience views. Each is a fresh derivation over `items`, so a caller",
+"can pass its own tolerances without disturbing anything cached."
+],[],[]],
+
+["comment",[
+"A projection bound to one page's viewport. `scale` matches what you pass",
+"to page.render(), so the overlay and the canvas share a space by",
+"construction rather than by two callers agreeing."
+],[],[]],
+
+["comment","Without a page, every page's grids, each found on its own page.",[],[]],
+
+["comment",[
+"Find a query across the whole document, over the glyph-boxed `items` this",
+"instance already holds. The glyphs make each match's rectangle tight to",
+"the characters rather than to the whole text run. `flow` hosts that only",
+"opened `firstLook` reach the same search lazily through `lookAt().find`."
+],[],[]],
+
+["comment","Pick a local PDF without building a UI for it. Console ergonomics.",[],[]]
+]],
+["lib/kits/pdf.js",[
+["header",[
+"kits/pdf.js: a PDF shown and searched in the browser (window.pdf).",
+"",
+"  window.pdf = {",
+"    firstLook, lookAt, flow, zoomControl, find, doc, glyphBoxes,",
+"    loadLibs, loadPdfjs, loadPdfLib, CDN, open, pick",
+"  }",
+"",
+"Show a document through `firstLook(src)`, or `lookAt(pdfjsDoc)` for one already",
+"open, and `flow()` for a scrolling column, with `zoomControl` beside it. `find`",
+"searches text items and is pure. `doc` slices and saves a file's pages:",
+"slice(src, start, end), download(bytes, name).",
+"",
+"TAKING A DOCUMENT APART IS ANOTHER FILE, kits/pdf-tables.js: its text items, the",
+"rules drawn on its pages, and the tables both give, with the projection an overlay",
+"is drawn through (`geom`, `stream`, `lattice`, `view`, `config`, `PdfDocument`).",
+"It joins this namespace. `open` and `pick` stand here until it is in, and load it",
+"at the first call, so a page that calls either has the rest once it answers; a",
+"page that uses a layer with no document of its own loads the file itself. A viewer",
+"should not call `open()`: it parses every page's text and operator list up front,",
+"which suits extraction and wastes a first page.",
+"",
+"COORDINATES. Everything is PDF user space: origin bottom-left, y increases",
+"UPWARD. Boxes are `{x1, y1, x2, y2}` with y1 the bottom edge and y2 the top,",
+"so `y1 < y2` always. Nothing here flips to screen space; do that at the",
+"render boundary.",
+"",
+"TWO LOADERS. pdf.js reads and pdf-lib writes, so they load apart:",
+"`loadPdfjs()` for reading, `loadPdfLib()` for everything under `doc`,",
+"`loadLibs()` for both."
+],[],[]],
+
+["comment",[
 "==========================================================================",
-"3c. find — text search over extracted items. Pure.",
+"1. find: text search over a page's items. Pure.",
 "==========================================================================",
 "",
 "\"Ctrl+F for a PDF drawn to a canvas.\" The reading column rasterises each",
@@ -77258,11 +77346,9 @@
 "TWO LOADERS, because the two libraries answer to different callers and one",
 "of them is much the larger. pdf.js READS a document (parse, text, operator",
 "lists, render); pdf-lib WRITES one (slice, merge), and nothing under `doc`",
-"is reachable without asking for it by name. A viewer showing page 1 of a",
-"report was paying for the editor anyway, roughly a megabyte it would never",
-"call, on a phone, before the first pixel. So `loadPdfjs` is the reading",
-"half and `loadPdfLib` the writing half; `loadLibs` still means both and is",
-"still what a caller reaches for when unsure.",
+"is reachable without asking for it by name. So `loadPdfjs` is the reading",
+"half and `loadPdfLib` the writing half, which is roughly a megabyte a viewer",
+"never calls; `loadLibs` is both, for a caller that is unsure.",
 "A load that fails is forgotten, so the next document asks again."
 ],[],[]],
 
@@ -77289,85 +77375,13 @@
 ["comment","A run's characters as boxes along the line, from its start and full width.",[],[]],
 
 ["comment",[
-"`Array.from` first, and not for tidiness: pdf.js hands colour operands over",
-"as a Uint8ClampedArray, whose `.map` returns another Uint8ClampedArray and",
-"coerces each hex string back to a number. Mapping in place therefore turns",
-"every colour into #000 silently, white included, which defeats the",
-"white-stroke filter without producing an error anywhere."
-],[],[]],
-
-["comment",[
-"Walk one page's operator list and return every horizontal and vertical",
-"stroke in page space.",
+"For a surface that shows a document: the viewer's pdf mode, the file-review",
+"card's presentation pane, other repositories' pages. The device-pixel",
+"oversample and the 2x ceiling are part of the answer rather than each caller's",
+"business, since getting either wrong is invisible until someone reads 9pt type",
+"on a phone.",
 "",
-"PDF draws each path in whatever space the enclosing transform established,",
-"so a rule's raw coordinates say nothing about where it lands relative to",
-"the text: every point goes through the current matrix as it is read. And a",
-"path is only a shape until an operator paints it, so its segments wait for",
-"that operator: a stroke gives them the stroke colour, a fill alone the fill",
-"colour, and a path used only to clip gives no rule at all."
-],[],[]],
-
-["comment","What save and restore keep: the matrix, the colours and the line width.",[],[]],
-
-["comment",[
-"A \"line\" in a PDF is very often a filled rectangle a fraction of a point",
-"thick, not a stroke. Collapse those slivers to their centreline or the",
-"lattice never sees the rule at all."
-],[],[]],
-
-["comment","A form is drawn in its own space, inside a save and restore of its own.",[],[]],
-
-["comment",[
-"Mark glyphs whose x-extent is covered by a horizontal rule at the right",
-"offset from the baseline. Doing this per glyph rather than per item is what",
-"makes partial decoration expressible: half an underlined phrase inside one",
-"text item was previously unrepresentable, so the whole item got flagged."
-],[],[]],
-
-["comment","The page's rules, narrowed once to those this line could wear.",[],[]],
-
-["comment","A range, not a flag, so a caller can see which characters carry it.",[],[]],
-
-["comment","Per-instance, in the constructor: two documents must not share an array.",[],[]],
-
-["comment",[
-"Clone before handing to the worker: pdf.js transfers the buffer, and a",
-"shared source array leaves the previous document holding a detached one."
-],[],[]],
-
-["comment",[
-"Convenience views. Each is a fresh derivation over `items`, so a caller",
-"can pass its own tolerances without disturbing anything cached."
-],[],[]],
-
-["comment",[
-"A projection bound to one page's viewport. `scale` matches what you pass",
-"to page.render(), so the overlay and the canvas share a space by",
-"construction rather than by two callers agreeing."
-],[],[]],
-
-["comment","Without a page, every page's grids, each found on its own page.",[],[]],
-
-["comment",[
-"Find a query across the whole document, over the glyph-boxed `items` this",
-"instance already holds. The glyphs make each match's rectangle tight to",
-"the characters rather than to the whole text run. `flow` hosts that only",
-"opened `firstLook` reach the same search lazily through `lookAt().find`."
-],[],[]],
-
-["comment",[
-"The READING half, for a surface that wants to show a document rather than",
-"take one apart. `open()` is the wrong entry point for that: it parses every",
-"page's text content and operator list up front, which is exactly right",
-"before a table read and wasted before a first page.",
-"",
-"It exists as a kit function because three surfaces now want the same",
-"fifteen lines: the viewer's pdf mode, the file-review card's presentation",
-"pane, and anything that follows. The device-pixel oversample and the 2x",
-"ceiling are part of the answer rather than each caller's business, since",
-"getting either wrong is invisible until someone reads 9pt type on a phone.",
-"Wrap a pdf.js document that is ALREADY OPEN. `firstLook` is the common",
+"`lookAt` wraps a pdf.js document that is ALREADY OPEN. `firstLook` is the common",
 "case, bytes in and a reader out, but a host that already holds a document",
 "(because it also searches the text, or locates a paragraph on a page) must",
 "not be made to open a second copy of it: a pdf.js document is a worker plus",
@@ -77414,16 +77428,14 @@
 
 ["comment",[
 "==========================================================================",
-"4c. flow — a PDF as a CONTINUOUS COLUMN, which is the reading model itself.",
+"3b. flow: a PDF as a CONTINUOUS COLUMN, which is the reading model itself.",
 "==========================================================================",
 "",
 "Pages run down the screen the way any long document does, with zoom, a",
 "lazy render window, and reserved page-shaped holes so the scrollbar never",
 "lies. It lives here rather than inside one component because it is not",
-"chrome: it is the answer to \"what does a gesture mean over a PDF\", and the",
-"estate now has more than one surface asking. `firstLook.draw` was moved",
-"here for exactly this reason once a third caller appeared, and the reading",
-"model is the larger version of the same argument.",
+"chrome: it is the answer to \"what does a gesture mean over a PDF\", which more",
+"than one surface asks.",
 "",
 "What it deliberately does NOT own: the pager pill, the page-jump list, and",
 "any link out to another tool. Those are chrome, they differ per surface,",
@@ -77458,9 +77470,7 @@
 "for up front and its ratio is assumed for the rest, then the real",
 "answers arrive in the background and correct any page that differs.",
 "The assumption is right far more often than not, because a PDF",
-"usually inherits one MediaBox for the whole document: all eight",
-"documents of the DRS 2019-21 R1 submittal that this was built",
-"against are internally uniform, and none is landscape.",
+"usually inherits one MediaBox for the whole document.",
 "The oversample ceiling `firstLook.draw` applies, named here because",
 "the reservation has to agree with it. `draw` fits a page to the",
 "width it is given but never magnifies past `max` times the page's",
@@ -77886,7 +77896,7 @@
 "how a reader counts pages rather than how an array indexes."
 ],[],[]],
 
-["comment","Pick a local PDF without building a UI for it. Console ergonomics.",[],[]]
+["comment","Until kits/pdf-tables.js puts its own in their place.",[],[]]
 ]],
 ["lib/kits/peek.js",[
 ["header",[
@@ -141153,11 +141163,11 @@
 ]],
 ["node/test/pdf-kit.test.mjs",[
 ["header",[
-"kits/pdf.js — the pure layers, under node with synthetic fixtures.",
+"kits/pdf-tables.js: the pure layers, under node with synthetic fixtures, and how",
+"the file joins kits/pdf.js.",
 "",
-"The kit is split so that everything structural (geom, stream, lattice) takes",
-"plain arrays and returns plain arrays, with no pdf.js and no DOM. That is",
-"what this file exercises. The pdf.js boundary (`open`) and the pdf-lib",
+"Everything structural (geom, stream, lattice) takes plain arrays and returns",
+"plain arrays, with no pdf.js and no DOM. That is what this file exercises. The pdf.js boundary (`open`) and the pdf-lib",
 "boundary (`doc`) need a real browser and are covered by",
 "node/test/pdf-kit-browser.mjs against a generated PDF.",
 "",
@@ -142204,6 +142214,8 @@
 ["comment","Two dropped files are refused in Changes, which opens on the message.",[],[]],
 
 ["comment","A record that fails after the reader opened another file.",[],[]],
+
+["comment","The view closed and opened again on the same page: a new component.",[],[]],
 
 ["comment","Drafts that cannot be read: the list stays, and nothing is typed over them.",[],[]],
 
