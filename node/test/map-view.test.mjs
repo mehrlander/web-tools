@@ -1744,8 +1744,10 @@ test('A peeve detail labels references without claiming resolution and escapes s
   assert.match(html, /&lt;img/);
   assert.doesNotMatch(html, /<img|written in|aria-expanded|unaddressed/);
   await data.loadPropsReg();
-  const checked = by => data.peeveCard(data.peevesReg.find(r => r.detector === by && !data.peevesReg.some(x => x.merged_into === r.id))).match(/Checked by<\/h3><div[^>]*>([^<]*)</)?.[1];
+  const alone = data.peevesReg.find(r => !r.merged_into && !data.peevesReg.some(x => x.merged_into === r.id));
+  const was = alone.detector, checked = by => { alone.detector = by; return data.peeveCard(alone).match(/Checked by<\/h3><div[^>]*>([^<]*)</)?.[1]; };
   assert.deepEqual(['reader', 'hook', 'measure'].map(checked), [undefined, 'Hook', 'Measure'], 'a check that is no reader is named');
+  alone.detector = was;
 });
 
 test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', async () => {
