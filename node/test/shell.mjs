@@ -17,6 +17,13 @@ export const SHELL_PARTS = () => new Function('return ' + /^const SHELL_PARTS = 
 
 // The views with a file of their own that the shell mounts in its scope.
 export const SHELL_VIEWS = ['alpineComponents/repo-front.js', 'alpineComponents/project-view.js'];
+// The markup of each, by its component's name.
+export const viewTemplates = () => {
+  const out = {}, win = runLib({}, 'lib/kits/repo-doc.js');
+  for (const f of SHELL_VIEWS) new Function('window', 'document', 'Alpine', readFileSync(path.join(repoRoot, 'lib', f), 'utf8'))(
+    win, { addEventListener: (_, start) => start() }, { data: (name, make) => { out[name] = make().template; } });
+  return out;
+};
 
 // What a drop or a paste carried, out of its event (kits/stage-intake.js), for a stand-in
 // of the rest of that kit.

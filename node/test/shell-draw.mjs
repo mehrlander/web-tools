@@ -12,8 +12,8 @@
 // browser store, or the page keeps its old reading.
 
 import assert from 'node:assert/strict';
-import { makeWindow, runLib, startAlpine, tick, readerSees } from './bootstrap.mjs';
-import { page, SHELL_VIEWS } from './shell.mjs';
+import { makeWindow, startAlpine, tick, readerSees } from './bootstrap.mjs';
+import { page, viewTemplates } from './shell.mjs';
 
 export const SIDEBAR = 'aside.fixed';
 export const LANDING = `[x-show="view==='landing'"]`;
@@ -23,15 +23,7 @@ const { window } = makeWindow();
 const Alpine = await startAlpine(window);
 const source = new window.DOMParser().parseFromString(page, 'text/html');
 let args = {};
-// The markup of each of the shell's views, by its component's name.
-const VIEWS = {};
-{
-  const make = Alpine.data;
-  Alpine.data = (name, view) => { VIEWS[name] = view().template; };
-  runLib(window, 'lib/kits/repo-doc.js', ...SHELL_VIEWS.map((f) => 'lib/' + f));
-  window.document.dispatchEvent(new window.Event('alpine:init'));
-  Alpine.data = make;
-}
+const VIEWS = viewTemplates();
 
 // Every element under `root`, inside its templates as well.
 const within = (root) => [...root.querySelectorAll('*')]

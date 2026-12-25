@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, mount, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { makeShell, page } from './shell.mjs';
+import { makeShell, page, viewTemplates } from './shell.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
 const APP = 'projects/budget/app.html';
@@ -173,7 +173,9 @@ test('the header, sidebar and both frames stand aside for a full app, and a proj
   const { window } = makeWindow();
   await startAlpine(window);
   const doc = new window.DOMParser().parseFromString(page, 'text/html');
-  const frames = [...doc.querySelectorAll('template')].filter(t => t.content.firstElementChild?.matches('iframe[data-pattern="host"]'));
+  const pane = doc.createElement('div');
+  pane.innerHTML = viewTemplates().projectView;
+  const frames = [...doc.querySelectorAll('template'), ...pane.querySelectorAll('template')].filter(t => t.content.firstElementChild?.matches('iframe[data-pattern="host"]'));
   assert.equal(frames.length, 2, 'the app view and the project pane each frame a page');
   const chrome = ['header', 'aside', 'main'].map(tag => doc.querySelector('body ' + tag).cloneNode(false).outerHTML);
   shell.init = () => {};

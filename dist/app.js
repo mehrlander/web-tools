@@ -159494,6 +159494,121 @@ window.ShellIntake = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/shell-mark.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+window.ShellMark = {\n\
+  members() {\n\
+    return {\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      APP_ICON_PX: 180,\n\
+      _appIconKey: '',\n\
+      _baseIcon: '',\n\
+      _baseTouchIcon: '',\n\
+\n\
+ \n\
+ \n\
+\n\
+      baseIcon(){\n\
+        if (!this._baseIcon) {\n\
+          const el = document.querySelector('link[rel~=\"icon\"]');\n\
+          this._baseIcon = (el && el.getAttribute('href')) || '';\n\
+        }\n\
+        return this._baseIcon;\n\
+      },\n\
+\n\
+      baseTouchIcon(){\n\
+        if (!this._baseTouchIcon) {\n\
+          const el = document.querySelector('link[rel~=\"apple-touch-icon\"]');\n\
+          this._baseTouchIcon = (el && el.getAttribute('href')) || '';\n\
+        }\n\
+        return this._baseTouchIcon;\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      setFavicon(href, rel){\n\
+        document.querySelectorAll(`link[rel~=\"${rel}\"]`).forEach(el => el.remove());\n\
+        if (!href) return;\n\
+        const link = document.createElement('link');\n\
+        link.rel = rel;\n\
+        link.href = href;\n\
+        if (rel === 'apple-touch-icon')\n\
+          link.setAttribute('sizes', `${this.APP_ICON_PX}x${this.APP_ICON_PX}`);\n\
+        document.head.appendChild(link);\n\
+      },\n\
+\n\
+      resetAppIcon(){\n\
+        if (!this._appIconKey) return;\n\
+        this._appIconKey = '';\n\
+        this.setFavicon(this.baseIcon(), 'icon');\n\
+        this.setFavicon(this.baseTouchIcon(), 'apple-touch-icon');\n\
+      },\n\
+\n\
+ \n\
+\n\
+      onSubjectMark(){\n\
+        const mark = window.__tossSubjectMark || null;\n\
+        if (!mark) {\n\
+          this._appTitle = '';\n\
+          this.resetAppIcon();\n\
+          this.stampTitle();\n\
+          return;\n\
+        }\n\
+        if (this.view !== 'app' || !this.appView) return;\n\
+        this._appTitle = mark.title || '';\n\
+        this.stampTitle();\n\
+        if (mark.icon) this.applyAppIcon(this.appView.key, mark.icon);\n\
+      },\n\
+\n\
+\n\
+\n\
+      async applyAppIcon(key, src){\n\
+        this.baseIcon();\n\
+        this.baseTouchIcon();\n\
+        const png = await this.iconPng(src);\n\
+\n\
+        if (this.view !== 'app' || !this.appView || this.appView.key !== key) return;\n\
+        this._appIconKey = key;\n\
+        this.setFavicon(png || src, 'icon');\n\
+        if (png) this.setFavicon(png, 'apple-touch-icon');\n\
+      },\n\
+\n\
+      iconPng(src){\n\
+        return new Promise(resolve => {\n\
+          try {\n\
+            const img = new window.Image();\n\
+            img.onload = () => {\n\
+              try {\n\
+                const px = this.APP_ICON_PX;\n\
+                const c = document.createElement('canvas');\n\
+                c.width = c.height = px;\n\
+                const ctx = c.getContext('2d');\n\
+\n\
+ \n\
+                const iw = img.naturalWidth || px, ih = img.naturalHeight || px;\n\
+                const s = Math.min(px / iw, px / ih);\n\
+                const w = iw * s, h = ih * s;\n\
+                ctx.drawImage(img, (px - w) / 2, (px - h) / 2, w, h);\n\
+                resolve(c.toDataURL('image/png'));\n\
+              } catch (e) { resolve(null); }\n\
+            };\n\
+            img.onerror = () => resolve(null);\n\
+            img.src = src;\n\
+          } catch (e) { resolve(null); }\n\
+        });\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/shell-menu.js": "\n\
 \n\
  \n\
@@ -159729,6 +159844,136 @@ window.ShellMenu = {\n\
         }\n\
         if (key === 'config') this.goConfig();\n\
         else if (key === 'open') this.goLanding();\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/shell-swipe.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+window.ShellSwipe = {\n\
+  members() {\n\
+    return {\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      _pX: 0, _pY: 0, _pLock: null, _pPane: null, _pW: 0, _pBusy: false,\n\
+      DRAG_MIN: 8,\n\
+      COMMIT_FRAC: 0.22,\n\
+      COMMIT_MAX: 90,\n\
+\n\
+\n\
+\n\
+ \n\
+      get _paneKey(){ return this.isEstate ? 'estate' : this.view; },\n\
+      _activePane(){\n\
+        return document.querySelector('main [data-pane=\"' + this._paneKey + '\"]');\n\
+      },\n\
+\n\
+ \n\
+      _inHScroll(el){\n\
+        for (; el && el !== document.body; el = el.parentElement){\n\
+          if (el.scrollWidth - el.clientWidth > 8){\n\
+            const ox = getComputedStyle(el).overflowX;\n\
+            if (ox === 'auto' || ox === 'scroll') return true;\n\
+          }\n\
+        }\n\
+        return false;\n\
+      },\n\
+\n\
+ \n\
+      _optedOut(el){\n\
+        for (; el && el !== document.body; el = el.parentElement)\n\
+          if (el.hasAttribute && el.hasAttribute('data-no-swipe')) return true;\n\
+        return false;\n\
+      },\n\
+\n\
+\n\
+      _run(fn){ let done = false; return () => { if (done) return; done = true; fn(); }; },\n\
+\n\
+      onSwipeStart(e){\n\
+        if (this._pBusy || this.sidebarOpen || !e.touches || e.touches.length !== 1){ this._pPane = null; return; }\n\
+        const pane = this._activePane();\n\
+        if (!pane || this._inHScroll(e.target) || this._optedOut(e.target)){ this._pPane = null; return; }\n\
+        this._pX = e.touches[0].clientX; this._pY = e.touches[0].clientY;\n\
+        this._pLock = null; this._pPane = pane; this._pW = pane.clientWidth || window.innerWidth;\n\
+        pane.style.transition = '';\n\
+      },\n\
+      onSwipeMove(e){\n\
+        const pane = this._pPane;\n\
+        if (!pane || !e.touches || e.touches.length !== 1) return;\n\
+        const dx = e.touches[0].clientX - this._pX, dy = e.touches[0].clientY - this._pY;\n\
+        if (this._pLock === null){\n\
+          if (Math.abs(dx) < this.DRAG_MIN && Math.abs(dy) < this.DRAG_MIN) return;\n\
+          this._pLock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';\n\
+        }\n\
+        if (this._pLock !== 'h') return;\n\
+        e.preventDefault();\n\
+        const nav = this.swipeStops, i = nav.findIndex(v => this.navActive(v));\n\
+ \n\
+\n\
+        const atEdge = (dx > 0 && i <= 0) || (dx < 0 && i >= nav.length - 1);\n\
+        pane.style.transform = 'translateX(' + (atEdge ? dx * 0.3 : dx) + 'px)';\n\
+      },\n\
+ \n\
+      get swipeStops(){ return this.estateNav.filter(v => v.view !== 'stage'); },\n\
+      onSwipeCancel(){ const p = this._pPane; this._pPane = null; if (p && this._pLock === 'h') this._settle(p); },\n\
+      onSwipeEnd(e){\n\
+        const pane = this._pPane; this._pPane = null;\n\
+        if (!pane || this._pLock !== 'h') return;\n\
+        const end = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : this._pX;\n\
+        const dx = end - this._pX;\n\
+        const nav = this.swipeStops, i = nav.findIndex(v => this.navActive(v));\n\
+        const j = i + (dx < 0 ? 1 : -1);\n\
+        const w = this._pW || pane.clientWidth || window.innerWidth;\n\
+        const committed = Math.abs(dx) > Math.min(this.COMMIT_MAX, w * this.COMMIT_FRAC) && j >= 0 && j < nav.length;\n\
+        if (committed) this._commit(pane, nav[j], dx < 0 ? 1 : -1, w);\n\
+        else this._settle(pane);\n\
+      },\n\
+ \n\
+      _settle(pane){\n\
+        pane.style.transition = 'transform .18s ease-out';\n\
+        pane.style.transform = 'translateX(0)';\n\
+        const done = this._run(() => { pane.style.transition = ''; pane.style.transform = ''; pane.removeEventListener('transitionend', clr); });\n\
+        const clr = (ev) => { if (ev && ev.target !== pane) return; done(); };\n\
+        pane.addEventListener('transitionend', clr);\n\
+        setTimeout(done, 240);\n\
+      },\n\
+\n\
+\n\
+      _commit(outPane, dest, dir, w){\n\
+        this._pBusy = true;\n\
+        outPane.style.transition = 'transform .18s ease-out';\n\
+        outPane.style.transform = 'translateX(' + (dir === 1 ? -w : w) + 'px)';\n\
+        const after = this._run(() => {\n\
+          outPane.removeEventListener('transitionend', onOut);\n\
+          outPane.style.transition = '';\n\
+          dest.go();\n\
+          requestAnimationFrame(() => {\n\
+            const inPane = this._activePane() || outPane;\n\
+            if (inPane !== outPane) outPane.style.transform = '';\n\
+            inPane.style.transition = '';\n\
+            inPane.style.transform = 'translateX(' + (dir === 1 ? w : -w) + 'px)';\n\
+            requestAnimationFrame(() => {\n\
+              inPane.style.transition = 'transform .2s ease-out';\n\
+              inPane.style.transform = 'translateX(0)';\n\
+              const fin = this._run(() => { inPane.style.transition = ''; inPane.style.transform = ''; inPane.removeEventListener('transitionend', onIn); this._pBusy = false; });\n\
+              const onIn = (ev) => { if (ev && ev.target !== inPane) return; fin(); };\n\
+              inPane.addEventListener('transitionend', onIn);\n\
+              setTimeout(fin, 280);\n\
+            });\n\
+          });\n\
+        });\n\
+        const onOut = (ev) => { if (ev && ev.target !== outPane) return; after(); };\n\
+        outPane.addEventListener('transitionend', onOut);\n\
+        setTimeout(after, 240);\n\
       },\n\
     };\n\
   },\n\
