@@ -14332,7 +14332,7 @@ ${opts.nested ? '' : `\n\
               </div>\n\
 \n\
 \n\
-              <div x-show=\"!activityLoading\" data-slot=\"frame:count-chips\"\n\
+              <div x-show=\"!activityLoading\" data-slot=\"frame:count-chips\" data-at=\"branch-scopes\"\n\
                    class=\"flex items-center gap-1.5 min-w-0 -mx-1 px-1 pb-0.5 overflow-x-auto max-sm:order-last max-sm:w-full\">\n\
                 <template x-for=\"g in branchScopeGroups\" :key=\"g.key\">\n\
 \n\
@@ -14371,7 +14371,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && branchScope === 'active'\" data-slot=\"frame:filter-switch\"\n\
+            <div x-show=\"authed && branchScope === 'active'\" data-slot=\"frame:filter-switch\" data-at=\"branch-window\"\n\
                  class=\"flex items-center gap-1.5 mb-2 text-sm\">\n\
               <span class=\"text-base-content/50 shrink-0 sm:w-16\">within</span>\n\
               <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\

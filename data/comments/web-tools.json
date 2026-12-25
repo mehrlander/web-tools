@@ -17412,7 +17412,7 @@
 ["comment",[
 "── The window, on Recent only ────────────────────────────────",
 "Recent is the one scope that asks a question about TIME, so it",
-"is the one that gets a window. Open is a state (an open PR, or",
+"is the one that gets a window. In flight is a state (an open PR, or",
 "content found nowhere on the default branch), and an open PR",
 "from three months ago is still open work, so narrowing it by",
 "age would hide the rows it exists to show.",
