@@ -119,6 +119,7 @@ export const NOT_A_TEST = new Set([
   'map-page.mjs',
   'map-source.mjs',
   'one-home.mjs',
+  'part-facts.mjs',
   'python.mjs',
   'runtime-command.cjs',
   'scratch-git.mjs',

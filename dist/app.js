@@ -179771,6 +179771,63 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.viewParts = (own, where, table, shared) => {\n\
+  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+  const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
+  const open = async (key) => {\n\
+    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+    live().partErr[key] = ''\n\
+    for (const p of ahead) file(p).catch(() => {})\n\
+    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
+    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
+    const part = window[ns]\n\
+    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
+      live()[name] = d.value\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    if (part.seats) {\n\
+      Object.assign(live().partSeats, part.seats())\n\
+      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    }\n\
+    return true\n\
+  }\n\
+  own.partSeats = {}\n\
+  own.partErr = {}\n\
+  own.openPart = (key) => {\n\
+    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
+      asks.delete(key)\n\
+      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
+      window.__note?.(e, { where, why: what + ' did not load' })\n\
+      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+      return false\n\
+    }))\n\
+    return asks.get(key)\n\
+  }\n\
+  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+    for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
+    for (const name of rests) own[name] = () => {}\n\
+  }\n\
+  return own\n\
+}\n\
+\n\
 \n\
  \n\
 \n\
