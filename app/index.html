@@ -2121,6 +2121,9 @@ async function renderDoc(text, { repo, ref, path }){
   return box.innerHTML;
 }
 
+// A config -> what it declares, by Programs' name for it (declaredIn).
+const DECLARED = new WeakMap();
+
 // The shell: which repository and view are on screen.
 // A retired ?view=search address is rewritten before app() runs, since its fields seed
 // themselves from the address.
@@ -7424,20 +7427,18 @@ function app(){ searchViewRedirect(); return {
     this.goProgram(name, '', plot);
     if (!this.wideViewport) this.sidebarOpen = false;
   },
-  // The sidebar shares the program declarations with the Program view.
-  get sidebarPrograms(){
-    if (!window.Programs) return [];
-    const s = Alpine.store('browser'), home = window.Programs.HOME;
-    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
-    return window.Programs.rows(config ? [{ repo: home, ref: '', config }] : []);
-  },
-  // The standing sessions no program owns (web-tools-private's `standing`),
-  // read the same way, for the Sessions list's Other standing sessions group.
-  get sidebarStanding(){
-    if (!window.Programs?.standing) return [];
-    const s = Alpine.store('browser'), home = window.Programs.HOME;
-    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
-    return window.Programs.standing(config ? [{ repo: home, ref: '', config }] : []);
+  // The sidebar shares the program declarations with the Program view. The
+  // standing sessions no program owns (web-tools-private's `standing`) are read
+  // the same way, for the Sessions list's Other standing sessions group. Each is
+  // worked out once for a config, since a redraw of that list asks many times.
+  get sidebarPrograms(){ return this.declaredIn('rows'); },
+  get sidebarStanding(){ return this.declaredIn('standing'); },
+  declaredIn(kind){
+    const P = window.Programs, s = Alpine.store('browser');
+    const config = P && (this.estateConfigs?.[P.HOME] || (s.repo === P.HOME ? s.config : null));
+    if (!config || !P[kind]) return [];
+    const held = DECLARED.get(config) || DECLARED.set(config, {}).get(config);
+    return held[kind] ||= P[kind]([{ repo: P.HOME, ref: '', config }]);
   },
   // A program's own icon, an SVG drawn in its own colour like a project's.
   programIconSrc(p){ return window.Programs?.iconSrc(p) || ''; },
