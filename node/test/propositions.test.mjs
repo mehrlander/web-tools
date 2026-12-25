@@ -35,7 +35,7 @@ const ed = (w, extra = {}) => ({ from: w + ' line here.', to: w + ' line, plainl
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 window.gh = { load: async () => {} };
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/kits/propositions.js', 'lib/kits/call-answer.js'])
+for (const k of ['lib/kits/repo-address.js', 'lib/kits/kept-files.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/kits/propositions.js', 'lib/kits/call-answer.js'])
   new window.Function('window', readFileSync(at(k), 'utf8'))(window);
 const P = window.Propositions;
 

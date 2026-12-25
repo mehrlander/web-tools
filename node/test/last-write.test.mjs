@@ -8,9 +8,10 @@
 // twice in a row; the second pass read the first pass's leftovers and its PUT
 // failed `409 does not match <sha>` against a sha the API kept handing back.
 //
-// So the assertions here are about one judgment, made on the documents' own
-// stamps rather than the clock: is what I was just handed older than what I put
-// there? No network, no DOM.
+// So the assertions here are about one judgment: is what I was just handed
+// older than what I put there? A stamped document is judged by its own stamp
+// (reconcile), any other file by the blob shas this page's writes replaced
+// (ours, and tree for a folder). No network, no DOM.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,4 +88,52 @@ test('the stamp field is nameable, for a store that dates itself differently', (
   LW.note(REPO, 'state/x.json', { at: '2026-08-16T10:05:00Z' }, 'mine', 'at');
   const stale = { doc: { at: '2026-08-16T10:00:00Z' }, sha: 'old' };
   assert.equal(LW.reconcile(REPO, 'state/x.json', stale, { stampField: 'at' }).ours, true);
+});
+
+// ── By the blob sha a read gave ─────────────────────────────────────────────
+const LOG = 'calls/a.answers.jsonl';
+
+test('a read that gives a sha this page replaced gets the page\'s own copy, through every write since', () => {
+  const LW = load();
+  assert.equal(LW.ours(REPO, LOG, 's0'), null, 'nothing written here');
+  LW.wrote(REPO, LOG, { was: null, sha: 's1', text: 'one' });
+  assert.deepEqual(LW.ours(REPO, LOG, null), { sha: 's1', text: 'one' }, 'the file is new, and the read says there is none');
+  LW.wrote(REPO, LOG, { was: 's1', sha: 's2', text: 'two' });
+  for (const old of [null, 's1']) assert.deepEqual(LW.ours(REPO, LOG, old), { sha: 's2', text: 'two' }, String(old));
+  assert.equal(LW.ours(REPO, LOG, 's2'), null, 'the read caught up');
+  assert.equal(LW.ours(REPO, LOG, 'other'), null, 'a write from elsewhere stands');
+  assert.equal(LW.ours(REPO, LOG, 's1', 'claude/x'), null, 'another branch is another file');
+  assert.equal(LW.text('s2'), 'two');
+  assert.equal(LW.text('s1'), null);
+});
+
+test('text put back as it was is current, and past the lag any read is believed', (t) => {
+  const LW = load(), from = Date.now();
+  LW.wrote(REPO, LOG, { was: 's1', sha: 's2', text: 'two' });
+  LW.wrote(REPO, LOG, { was: 's2', sha: 's1', text: 'one' });
+  assert.equal(LW.ours(REPO, LOG, 's1'), null);
+  assert.equal(LW.ours(REPO, LOG, 's2').sha, 's1');
+  t.mock.method(Date, 'now', () => from + 11 * 60000);
+  assert.equal(LW.ours(REPO, LOG, 's2'), null, 'someone may have put it back');
+});
+
+test('a folder\'s tree takes what this page wrote, what it added and what it deleted, in that folder alone', () => {
+  const LW = load(), blob = (path, sha) => ({ path, type: 'blob', sha });
+  LW.wrote(REPO, 'calls/a.json', { was: 'a1', sha: 'a2', text: 'x' });
+  LW.wrote(REPO, 'calls/new.json', { was: null, sha: 'n1', text: 'y' });
+  LW.wrote(REPO, 'calls/gone.json', { was: 'g1' });
+  LW.wrote(REPO, 'calls/closed/b.json', { was: null, sha: 'b1' });
+  LW.wrote(REPO, 'calls/moved.json', { was: 'm1', sha: 'm2' });
+  const got = LW.tree(REPO, 'calls', [blob('a.json', 'a1'), blob('gone.json', 'g1'), blob('moved.json', 'm3'), { path: 'closed', type: 'tree', sha: 't' }]);
+  assert.deepEqual(got.map((e) => e.path + ':' + e.sha), ['a.json:a2', 'moved.json:m3', 'closed:t', 'new.json:n1']);
+  assert.deepEqual(LW.tree('me/other', 'calls', [blob('a.json', 'a1')]), [blob('a.json', 'a1')]);
+});
+
+test('a stamped note and a save of the same file are one record', () => {
+  const LW = load(), mine = doc('2026-08-16T10:05:00Z');
+  LW.wrote(REPO, PATH, { was: 'p1', sha: 'p2', text: '{}' });
+  assert.equal(LW.reconcile(REPO, PATH, null), null, 'no document to give');
+  LW.note(REPO, PATH, mine, 'p2');
+  assert.equal(LW.reconcile(REPO, PATH, { doc: doc('2026-08-16T10:00:00Z'), sha: 'p1' }).doc, mine);
+  assert.equal(LW.ours(REPO, PATH, 'p1').sha, 'p2');
 });

@@ -744,7 +744,8 @@ class GH {
   //   const count = GH.atLeast(got.length, unread); // 3, '3+', or '?' where none did
   //
   // `got` is what was found, in the order of `ids`. `unread` is [{ id, error }],
-  // each one also noted (gh-boot.js, __note) as "The user call x is left out".
+  // `error` the reason in words, GH.why(e). Each is also noted (gh-boot.js,
+  // __note) as "The user call x is left out", unless no `where` is given.
   // Where the ids are not strings, `id: (x) => x.path` names them. leftOut takes
   // several `unread` as one list and names each id once.
   // node/test/dropped-reads.test.mjs refuses a catch that drops a failed read.
@@ -752,13 +753,25 @@ class GH {
     try { return await read; }
     catch (e) { if (e?.status === 404) return none; throw e; }
   }
+  // A failed read's reason, in words.
+  static why(e) {
+    const s = e?.status;
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
+    if (s === 0) return 'GitHub did not answer';
+    if (s === 401) return 'GitHub refused the token (401)';
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
+    if (s === 403) return 'GitHub refused the read (403)';
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    return String(e?.message || e);
+  }
   static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
     const unread = [];
     const all = await Promise.all(ids.map(async (x, i) => {
       try { return await read(x); }
       catch (e) {
-        unread[i] = { id: id(x), error: e?.message || String(e) };
-        globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        unread[i] = { id: id(x), error: GH.why(e) };
+        if (where) globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
@@ -1577,13 +1590,13 @@ return (async () => {\n\
     // itself: gh-api's _send puts an explicit `caller` option, and any code\n\
     // may set window.__ghCaller around a fetch. Otherwise it is read off the\n\
     // stack: the first frame in a lib/ file or a page, skipping the library's\n\
-    // own plumbing (the loader, this file, auth, GraphQL, the store) and the\n\
-    // pre-build's module body (dist/). Loaded files carry a sourceURL\n\
+    // own plumbing (the loader, this file, auth, GraphQL, the store, the kept\n\
+    // files) and the pre-build's module body (dist/). Loaded files carry a sourceURL\n\
     // (gh-api.js, load()), which is what gives their frames a name; where a\n\
     // browser does not honour it the frames are anonymous, nothing matches,\n\
     // and the call is filed by its job or view instead (Traffic.callerOf).\n\
     // Each frame line is parsed once.\n\
-    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;\n\
+    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
     const frameName = (line) => {\n\
       let v = frameMemo.get(line);\n\
@@ -2205,12 +2218,31 @@ return (async () => {\n\
       localStorage.removeItem(KEPT);\n\
     } catch {}\n\
   };\n\
-  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}\n\
-  // Signing out also deletes the private texts and images the older stores\n\
-  // keep by git sha (UserCalls.shaStore's databases, the app's thumbnails). A\n\
-  // new token leaves them: they are read again by the names it can see.\n\
-  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);\n\
-  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };\n\
+  // Signing out also deletes every other store of private text and images, each\n\
+  // a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),\n\
+  // and the two below that are not. A new token leaves them: they are read again\n\
+  // by the names it can see. The names here go at once, and are all there is\n\
+  // where a browser does not list its databases. The page is often reloaded\n\
+  // before the list answers, so OWED says until the end that the next load is to\n\
+  // do it again.\n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+  const OWED = 'wt:signedOut';\n\
+  const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
+  const dropPrivate = async () => {\n\
+    const first = PRIVATE.map(gone);\n\
+    try {\n\
+      localStorage.setItem(OWED, '1');\n\
+      const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
+      await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
+      localStorage.removeItem(OWED);\n\
+    } catch {}\n\
+  };\n\
+  try {\n\
+    const token = readSaved().trim(), kept = localStorage.getItem(KEPT);\n\
+    if (kept !== tailOf(token)) dropKept();\n\
+    if ((kept && !token) || localStorage.getItem(OWED)) dropPrivate();\n\
+  } catch {}\n\
   const readMeta = () => {\n\
     const token = readSaved();\n\
     if (!token) return null;\n\
@@ -2456,6 +2488,7 @@ return (async () => {\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
+  const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
@@ -2467,9 +2500,10 @@ return (async () => {\n\
     // An explicit sha wins over anything cached: the caller passing one is\n\
     // telling this function the answer a read would only guess at.\n\
     if (opts.sha) gh._shas[path] = opts.sha;\n\
+    let was = null;\n\
     const put = () => {\n\
       const body = { message: msg, content };\n\
-      if (gh._shas[path]) body.sha = gh._shas[path];\n\
+      if (was = gh._shas[path] || null) body.sha = was;\n\
       if (gh.ref) body.branch = gh.ref;\n\
       return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
@@ -2477,6 +2511,7 @@ return (async () => {\n\
       try {\n\
         const res = await put();\n\
         gh._shas[path] = res.content.sha;\n\
+        window.LastWrite?.wrote(gh.repo, path, { was, sha: res.content.sha, text: opts.text }, gh.ref);\n\
         return res;\n\
       } catch (e) {\n\
         // 409 = write race (stale SHA, or the branch advanced mid-commit).\n\
@@ -2508,7 +2543,7 @@ return (async () => {\n\
   // rather than a retry over the newer version (see putContent).\n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
-    return putContent(this, path, utf8ToBase64(text), message, opts);\n\
+    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
   };\n\
 \n\
   // Raw bytes (Uint8Array/ArrayBuffer): the binary-safe sibling of save(), for\n\
@@ -2545,6 +2580,7 @@ return (async () => {\n\
     if (this.ref) body.branch = this.ref;\n\
     await this.req('contents/' + path, { method: 'DELETE', body: JSON.stringify(body) });\n\
     if (this._shas) delete this._shas[path];\n\
+    window.LastWrite?.wrote(this.repo, path, { was: sha }, this.ref);\n\
     return { deleted: true };\n\
   };\n\
 })();\n\
@@ -2584,14 +2620,12 @@ return (async () => {\n\
 // holding only the newest jot.\n\
 //\n\
 // ONE WRITE AT A TIME PER FILE, AND A LAGGING READ IS NOT BELIEVED. GitHub's\n\
-// contents API is read-after-write eventual (kits/last-write.js has the\n\
-// measurement), so two quick gestures on one list could each read before the\n\
-// other's commit showed and the second save would drop the first. Writes from\n\
-// this page to one file therefore queue behind each other, and the page keeps\n\
-// the blob sha each write replaced beside the copy it wrote: a read that\n\
-// answers with the replaced sha (or a 404 for a file this page just created)\n\
-// is a replica that has not caught up, and the page's own copy stands in for\n\
-// it. Any other sha is a newer write from elsewhere, and it is the one used.\n\
+// contents API is read-after-write eventual (kits/last-write.js), so two quick\n\
+// gestures on one list could each read before the other's commit showed and the\n\
+// second save would drop the first. Writes from this page to one file therefore\n\
+// queue behind each other, and a read that answers with a sha one of them\n\
+// replaced (or a 404 for a file this page just created) gives way to the page's\n\
+// own copy (LastWrite.ours).\n\
 //\n\
 // Attaches window.Lists, loaded via gh.load('kits/lists.js').\n\
 (() => {\n\
@@ -2884,23 +2918,28 @@ return (async () => {\n\
              icon: icon(header.icon || (b && b.icon)), capabilities: caps, builtIn: !!b };\n\
   }\n\
 \n\
-  // The write in flight to each file, and what this page's last write to it\n\
-  // replaced and produced. Keyed by repo as well, since the pane can switch\n\
-  // registries without reloading.\n\
+  // The write in flight to each file. Keyed by repo as well, since the pane can\n\
+  // switch registries without reloading.\n\
   const inFlight = new Map();\n\
-  const wrote = new Map();\n\
   const key = (reg, path) => (reg.repo || '') + ':' + path;\n\
+  const last = async () => {\n\
+    if (!window.LastWrite && window.gh && window.gh.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    return window.LastWrite;\n\
+  };\n\
 \n\
+  // The file as it stands, null for none, with this page's own copy in place\n\
+  // of an answer that lags behind it.\n\
   async function fetchFile(reg, path) {\n\
-    try { const r = await reg.get(path, FRESH()); return { text: r.text, sha: r.sha }; }\n\
-    catch (e) { if (e && e.status === 404) return null; throw e; }\n\
+    let got = null;\n\
+    try { const r = await reg.get(path, FRESH()); got = { text: r.text, sha: r.sha }; }\n\
+    catch (e) { if (!e || e.status !== 404) throw e; }\n\
+    const mine = (await last())?.ours(reg.repo, path, got && got.sha, reg.ref);\n\
+    return !mine ? got : !mine.sha ? null : mine.text != null ? mine : got;\n\
   }\n\
 \n\
   // `sha` is the file's blob sha, null when the file does not exist.\n\
   async function read(reg, path) {\n\
-    let got = await fetchFile(reg, path);\n\
-    const mine = wrote.get(key(reg, path));\n\
-    if (mine && (got ? got.sha : null) === mine.was) got = { text: mine.text, sha: mine.sha };\n\
+    const got = await fetchFile(reg, path);\n\
     if (!got) return { header: {}, items: [], text: '', sha: null };\n\
     return { ...split(JSON.parse(got.text)), text: got.text, sha: got.sha };\n\
   }\n\
@@ -2921,7 +2960,6 @@ return (async () => {\n\
   };\n\
 \n\
   // `was` is the blob sha the write replaces at `path`, null for a new file.\n\
-  // A save that reports no sha leaves nothing to compare a later read with.\n\
   //\n\
   // STRICT, UNDER THE SHA THE READ RETURNED. Without a sha, gh-store's save\n\
   // answered a conflict by fetching the newer sha and putting again, so a\n\
@@ -2932,8 +2970,7 @@ return (async () => {\n\
     if (typeof reg.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
     const res = await reg.save(path, value, message, { sha: was || undefined, strict: true });\n\
     const sha = res && res.content && res.content.sha;\n\
-    if (sha) wrote.set(key(reg, path), { was, sha, text: JSON.stringify(value, null, 2) });\n\
-    else wrote.delete(key(reg, path));\n\
+    if (sha) (await last())?.wrote(reg.repo, path, { was, sha, text: JSON.stringify(value, null, 2) }, reg.ref);\n\
   }\n\
 \n\
   // `change(items, header)` returns the new items, or { items, header } when\n\
@@ -3024,7 +3061,7 @@ return (async () => {\n\
       const res = apply(cur, change);\n\
       await store(reg, to, null, res.value, message);\n\
       await reg.del(path, message);\n\
-      wrote.delete(key(reg, path));\n\
+      (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
       return { path: to, ...res };\n\
     });\n\
   }\n\
@@ -3036,8 +3073,9 @@ return (async () => {\n\
     const cur = await read(reg, path);\n\
     if (cur.items.length) throw new Error('only an empty list can be deleted');\n\
     if (typeof reg.del !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-    wrote.delete(key(reg, path));\n\
-    return reg.del(path, message);\n\
+    const gone = await reg.del(path, message);\n\
+    (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
+    return gone;\n\
   }\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
@@ -23185,7 +23223,8 @@ export default class GH {\n\
   //   const count = GH.atLeast(got.length, unread); // 3, '3+', or '?' where none did\n\
   //\n\
   // `got` is what was found, in the order of `ids`. `unread` is [{ id, error }],\n\
-  // each one also noted (gh-boot.js, __note) as \"The user call x is left out\".\n\
+  // `error` the reason in words, GH.why(e). Each is also noted (gh-boot.js,\n\
+  // __note) as \"The user call x is left out\", unless no `where` is given.\n\
   // Where the ids are not strings, `id: (x) => x.path` names them. leftOut takes\n\
   // several `unread` as one list and names each id once.\n\
   // node/test/dropped-reads.test.mjs refuses a catch that drops a failed read.\n\
@@ -23193,13 +23232,25 @@ export default class GH {\n\
     try { return await read; }\n\
     catch (e) { if (e?.status === 404) return none; throw e; }\n\
   }\n\
+  // A failed read's reason, in words.\n\
+  static why(e) {\n\
+    const s = e?.status;\n\
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';\n\
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';\n\
+    if (s === 0) return 'GitHub did not answer';\n\
+    if (s === 401) return 'GitHub refused the token (401)';\n\
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return \"GitHub's hourly limit is used up (\" + s + ')';\n\
+    if (s === 403) return 'GitHub refused the read (403)';\n\
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';\n\
+    return String(e?.message || e);\n\
+  }\n\
   static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {\n\
     const unread = [];\n\
     const all = await Promise.all(ids.map(async (x, i) => {\n\
       try { return await read(x); }\n\
       catch (e) {\n\
-        unread[i] = { id: id(x), error: e?.message || String(e) };\n\
-        globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
+        unread[i] = { id: id(x), error: GH.why(e) };\n\
+        if (where) globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
         return null;\n\
       }\n\
     }));\n\
@@ -23349,6 +23400,123 @@ if (boot) {\n\
   window.__bundleRef = boot.ref;\n\
   await window.gh.load('gh-boot.js');\n\
 }\n\
+",
+  "lib/kits/last-write.js": "// ── last-write: the copy this page just committed, kept for the next read of that file.\n\
+//\n\
+// A crawl reads a committed JSON file, folds new facts into it, and writes it\n\
+// back. That is safe exactly as long as the read answers with the current file.\n\
+// It does not always: **GitHub's contents API is read-after-write eventual**, so\n\
+// a read seconds after a commit can still be served the version that commit\n\
+// replaced, blob sha and all. Measured 2026-08-16 in the estate's split activity\n\
+// refresh, which commits twice in a row: the scan pass read the copy the quick\n\
+// pass had just written over, and its PUT failed `409 does not match <sha>` four\n\
+// times against a sha the API kept handing back. The browser's own 60-second\n\
+// cache was ruled out first (`GH.FRESH` on every read that feeds a write); this\n\
+// is the layer under that one, and no cache header reaches it.\n\
+//\n\
+// The 409 is the guardrail, not the bug, and that is the whole reason this kit\n\
+// is small: had the stale read carried a matching sha, the second pass would\n\
+// have folded onto the first pass's base and silently reverted it. What is\n\
+// needed is not a longer retry but a better answer to \"what is the current\n\
+// document\", and this page already holds it: the bytes it just wrote, and the\n\
+// sha the write returned.\n\
+//\n\
+// So: note what you write, and reconcile what you read against it. Newest\n\
+// stamp wins, and the stamp is the document's own (`generatedAt` by default),\n\
+// never the clock, so two writers cannot disagree about whose copy is later\n\
+// for any reason but the documents themselves.\n\
+//\n\
+// TWO ANSWERS, by what the caller knows. A fold over a stamped document asks\n\
+// `reconcile`, which compares the two stamps. A reader of files (a list, an\n\
+// answer log, a folder's tree) asks `ours`, with the blob sha the read gave: a\n\
+// sha this page replaced is a replica that has not caught up, and any other is\n\
+// a write from elsewhere, which stands. A lag lasts seconds, so past LAG the\n\
+// read is believed, whatever it says: someone may have put the old text back.\n\
+//\n\
+// WHAT THIS IS NOT. It is not a cache: nothing here is read to save a request,\n\
+// and a reader that never writes never sees it. It is not a merge either. It\n\
+// answers one question, for one file, from one page's own history: is the copy\n\
+// I was just handed older than the one I put there?\n\
+(function () {\n\
+  const LAG = 10 * 60000;\n\
+  const KEY = (repo, path, ref) => repo + '@' + (ref || 'main') + ':' + path;\n\
+  // file -> what this page last wrote to it: { sha, text, was, at }, `was` the\n\
+  // blob shas its writes replaced (null for no file), and { doc, stamp }.\n\
+  const by = new Map();\n\
+  let writes = 0;\n\
+  const lags = (own, sha) => !!own?.was?.has(sha || null) && Date.now() - own.at < LAG;\n\
+\n\
+  window.LastWrite = {\n\
+    // After a save: the blob sha it replaced, null for a new file, and what it\n\
+    // left, a null `sha` for a delete. gh-store.js says this of every save and\n\
+    // delete made through it; a writer with a PUT of its own says it itself.\n\
+    // `text` may be left out, and is then read by its sha.\n\
+    wrote(repo, path, { was = null, sha = null, text = null }, ref) {\n\
+      const k = KEY(repo, path, ref), own = by.get(k), replaced = own?.was && own.sha === was ? own.was : new Set();\n\
+      replaced.add(was); replaced.delete(sha);\n\
+      by.set(k, { was: replaced, sha, text, at: Date.now(), n: ++writes });\n\
+      return this;\n\
+    },\n\
+    // A number that rises with each write this page makes under a folder.\n\
+    count(repo, dir, ref) {\n\
+      const pre = KEY(repo, dir + '/', ref);\n\
+      return Math.max(0, ...[...by].map(([k, own]) => (k.startsWith(pre) && own.n) || 0));\n\
+    },\n\
+    // What this page wrote, { sha, text }, where `sha`, a read's (null for no\n\
+    // such file), is one it replaced. Null where the read stands.\n\
+    ours(repo, path, sha, ref) {\n\
+      const own = by.get(KEY(repo, path, ref));\n\
+      return lags(own, sha) ? { sha: own.sha, text: own.text } : null;\n\
+    },\n\
+    // A folder's tree entries, with what this page wrote in place of each file\n\
+    // the tree names as it was before.\n\
+    tree(repo, dir, entries, ref) {\n\
+      const at = new Map((entries || []).map((e) => [e.path, e])), pre = KEY(repo, dir + '/', ref);\n\
+      for (const [k, own] of by) {\n\
+        const name = k.startsWith(pre) ? k.slice(pre.length) : '';\n\
+        if (!name || name.includes('/') || !lags(own, at.get(name)?.sha)) continue;\n\
+        if (own.sha) at.set(name, { path: name, type: 'blob', sha: own.sha }); else at.delete(name);\n\
+      }\n\
+      return [...at.values()];\n\
+    },\n\
+    // The text of a blob this page wrote, null for any other.\n\
+    text(sha) { for (const own of by.values()) if (own.sha === sha && own.text != null) return own.text; return null; },\n\
+\n\
+    // After a successful save of a stamped document. `sha` is the blob sha the\n\
+    // PUT returned, which is the one fact a lagging read cannot supply and the\n\
+    // next write needs.\n\
+    note(repo, path, doc, sha, stampField = 'generatedAt') {\n\
+      const k = KEY(repo, path);\n\
+      by.set(k, { ...by.get(k), doc, sha, stamp: doc?.[stampField] || '' });\n\
+      return this;\n\
+    },\n\
+\n\
+    // What the caller should fold onto, given what the read returned.\n\
+    // `read` is `{ doc, sha }` or null for a 404. Returns the same shape plus\n\
+    // `ours: true` when this page's copy is the newer one, so a caller can say\n\
+    // so rather than silently substituting.\n\
+    //\n\
+    // Strictly newer, not newer-or-equal: an equal stamp means the read caught\n\
+    // up, and preferring ours there would keep a superseded copy alive after\n\
+    // another writer legitimately replaced it with one stamped the same second.\n\
+    reconcile(repo, path, read, opts = {}) {\n\
+      const mine = by.get(KEY(repo, path));\n\
+      if (!mine?.doc) return read;\n\
+      const stamp = opts.stampField || 'generatedAt';\n\
+      const theirs = read?.doc?.[stamp] || '';\n\
+      if (read && theirs && mine.stamp && theirs >= mine.stamp) return read;\n\
+      // A 404 after a write is the same lag wearing a different hat: the file\n\
+      // exists, the replica has not seen it. Ours is the honest answer there too.\n\
+      if (read && !mine.stamp) return read;\n\
+      return { doc: mine.doc, sha: mine.sha, ours: true };\n\
+    },\n\
+\n\
+    // Drop what is known about a path. For a caller that has learned its copy\n\
+    // is no longer relevant (a different branch, a signed-out client), since a\n\
+    // stale note would otherwise outlive its usefulness for the page's life.\n\
+    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
+  };\n\
+})();\n\
 ",
   "lib/kits/text-collection.js": "// kits/text-collection.js: the shared Text collection, read in the browser.\n\
 //\n\
@@ -27385,10 +27553,8 @@ if (boot) {\n\
 // is overwritten. So append() re-reads the file and re-appends on every\n\
 // conflict, and each PUT carries the sha of the exact bytes it extended.\n\
 //\n\
-// A read seconds after a write can be served the version that write replaced\n\
-// (lib/kits/last-write.js has the measurement). append() remembers the blob it\n\
-// wrote and the one it replaced, and treats a read that returns the replaced\n\
-// one as the one it wrote.\n\
+// A read seconds after a write can be served the version that write replaced,\n\
+// and kits/last-write.js then gives the one append() wrote.\n\
 //\n\
 // Attaches window.Notes, loaded via gh.load('kits/notes.js').\n\
 (() => {\n\
@@ -27509,7 +27675,10 @@ if (boot) {\n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
-  const last = new Map();   // repo -> { replaced, sha, text }\n\
+  const last = async () => {\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    return window.LastWrite;\n\
+  };\n\
 \n\
   const parse = (text) => String(text || '').split('\\n').flatMap(l => {\n\
     if (!l.trim()) return [];\n\
@@ -27569,15 +27738,11 @@ if (boot) {\n\
   }\n\
 \n\
   async function read(gh) {\n\
-    try {\n\
-      const f = await gh.get(PATH, FRESH());\n\
-      const mine = last.get(gh.repo);\n\
-      if (mine && f.sha === mine.replaced) return { text: mine.text, sha: mine.sha };\n\
-      return { text: f.text, sha: f.sha };\n\
-    } catch (e) {\n\
-      if (e && e.status === 404) return { text: '', sha: null };\n\
-      throw e;\n\
-    }\n\
+    let got = { text: '', sha: null };\n\
+    try { const f = await gh.get(PATH, FRESH()); got = { text: f.text, sha: f.sha }; }\n\
+    catch (e) { if (!e || e.status !== 404) throw e; }\n\
+    const mine = (await last())?.ours(gh.repo, PATH, got.sha, gh.ref);\n\
+    return mine?.text != null ? mine : got;\n\
   }\n\
 \n\
   // Every read and write is announced, so each view on the page holding this\n\
@@ -27607,7 +27772,7 @@ if (boot) {\n\
       if (gh.ref) body.branch = gh.ref;\n\
       try {\n\
         const res = await gh.req('contents/' + PATH, { method: 'PUT', body: JSON.stringify(body) });\n\
-        last.set(gh.repo, { replaced: cur.sha, sha: res.content.sha, text });\n\
+        (await last())?.wrote(gh.repo, PATH, { was: cur.sha, sha: res.content.sha, text }, gh.ref);\n\
         return publish(gh, parse(text));\n\
       } catch (e) {\n\
         if ((e.status !== 409 && e.status !== 422) || attempt >= TRIES) throw e;\n\

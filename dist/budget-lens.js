@@ -742,6 +742,7 @@ class GH {
 
 
  
+
  
 
  
@@ -749,13 +750,25 @@ class GH {
     try { return await read; }
     catch (e) { if (e?.status === 404) return none; throw e; }
   }
+ 
+  static why(e) {
+    const s = e?.status;
+    if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
+    if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
+    if (s === 0) return 'GitHub did not answer';
+    if (s === 401) return 'GitHub refused the token (401)';
+    if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
+    if (s === 403) return 'GitHub refused the read (403)';
+    if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    return String(e?.message || e);
+  }
   static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
     const unread = [];
     const all = await Promise.all(ids.map(async (x, i) => {
       try { return await read(x); }
       catch (e) {
-        unread[i] = { id: id(x), error: e?.message || String(e) };
-        globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        unread[i] = { id: id(x), error: GH.why(e) };
+        if (where) globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
@@ -1574,13 +1587,13 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;\n\
+    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
     const frameName = (line) => {\n\
       let v = frameMemo.get(line);\n\
@@ -2457,12 +2470,31 @@ window.copy.legacy = copyLegacy\n\
       localStorage.removeItem(KEPT);\n\
     } catch {}\n\
   };\n\
-  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}\n\
- \n\
- \n\
 \n\
-  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);\n\
-  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+  const OWED = 'wt:signedOut';\n\
+  const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
+  const dropPrivate = async () => {\n\
+    const first = PRIVATE.map(gone);\n\
+    try {\n\
+      localStorage.setItem(OWED, '1');\n\
+      const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
+      await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
+      localStorage.removeItem(OWED);\n\
+    } catch {}\n\
+  };\n\
+  try {\n\
+    const token = readSaved().trim(), kept = localStorage.getItem(KEPT);\n\
+    if (kept !== tailOf(token)) dropKept();\n\
+    if ((kept && !token) || localStorage.getItem(OWED)) dropPrivate();\n\
+  } catch {}\n\
   const readMeta = () => {\n\
     const token = readSaved();\n\
     if (!token) return null;\n\
