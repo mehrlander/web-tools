@@ -55,7 +55,7 @@ docs/hook-events.csv,33,6,3000,"[""event"",""phase"",""summary"",""version"",""r
 docs/hop-addresses.csv,11,7,3500,"[""id"",""address"",""provenance"",""redirect"",""expect_loads"",""expect_final"",""note""]"
 docs/icon-families.csv,18,7,1700,"[""family"",""group"",""label"",""source"",""icon_column"",""name_column"",""doc""]"
 docs/intents.csv,10,6,1700,"[""intent"",""label"",""path"",""caveat"",""caveat_at"",""doc""]"
-docs/kits.csv,230,9,55000,"[""path"",""namespace"",""gloss"",""lines"",""boot"",""demo"",""users"",""used_by"",""tested""]"
+docs/kits.csv,230,9,63000,"[""path"",""namespace"",""gloss"",""lines"",""boot"",""demo"",""users"",""used_by"",""tested""]"
 docs/machines.csv,6,6,1300,"[""machine"",""label"",""icon"",""gloss"",""reaches"",""runners""]"
 docs/manifest-fields.csv,160,6,37000,"[""key"",""type"",""consumer"",""status"",""required"",""summary""]"
 docs/map-tabs.csv,56,5,38000,"[""tab"",""gloss"",""refs"",""narrative"",""opener""]"
