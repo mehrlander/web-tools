@@ -50,6 +50,7 @@ test('faked with a frame waiting', async (t) => {
   await time.advance(10);
   if (!drawn) throw new Error('the frame never came');
 });
+test('a later frame, on the real clock', () => new Promise((ok) => window.requestAnimationFrame(ok)));
 `);
   assert.equal(r.status, 0, r.error ? 'the frame timer held the process: ' + r.error.message : r.stdout + r.stderr);
 });
