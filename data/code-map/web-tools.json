@@ -163,7 +163,7 @@
    "family": "pages:prebuild",
    "lines": 468,
    "bytes": 26516,
-   "tests": 39,
+   "tests": 40,
    "boot": "prebuild"
   },
   {
@@ -229,7 +229,7 @@
    "family": "pages:standalone",
    "lines": 33,
    "bytes": 1242,
-   "tests": 17,
+   "tests": 18,
    "boot": "standalone"
   },
   {
@@ -655,8 +655,8 @@
    "path": "pages/text-lab.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1656,
-   "bytes": 91373,
+   "lines": 1674,
+   "bytes": 92483,
    "tests": 3,
    "boot": "loader"
   },
@@ -666,7 +666,7 @@
    "family": "pages:loader",
    "lines": 2205,
    "bytes": 122874,
-   "tests": 59,
+   "tests": 60,
    "boot": "loader",
    "routes": [
     "app"
@@ -695,7 +695,7 @@
    "family": "pages:prebuild",
    "lines": 375,
    "bytes": 22109,
-   "tests": 12,
+   "tests": 13,
    "boot": "prebuild"
   },
   {
@@ -3026,7 +3026,7 @@
    "family": "loader",
    "lines": 841,
    "bytes": 41874,
-   "tests": 48
+   "tests": 49
   },
   {
    "path": "lib/gh-auth.js",
@@ -3159,7 +3159,7 @@
    "family": "kits/app-*",
    "lines": 222,
    "bytes": 10944,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 7086,
@@ -4167,7 +4167,7 @@
    "family": "alpineComponents/fab",
    "lines": 699,
    "bytes": 39238,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 31846,
@@ -4996,7 +4996,7 @@
    "family": "shared:both",
    "lines": 2961,
    "bytes": 159614,
-   "tests": 19,
+   "tests": 20,
    "bundle": {
     "app": {
      "raw": 100260,
@@ -5491,7 +5491,7 @@
    "family": "shared:both",
    "lines": 823,
    "bytes": 41190,
-   "tests": 24,
+   "tests": 25,
    "bundle": {
     "app": {
      "raw": 24407,
@@ -5671,7 +5671,7 @@
    "family": "shared:both",
    "lines": 992,
    "bytes": 50591,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 26833,
@@ -6301,7 +6301,7 @@
    "family": "shared:both",
    "lines": 755,
    "bytes": 40676,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 50,
@@ -7876,8 +7876,8 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 65,
-   "bytes": 3708,
+   "lines": 66,
+   "bytes": 3791,
    "tests": 1,
    "invocation": "imported"
   },
@@ -7981,12 +7981,21 @@
    "invocation": "npm:shot"
   },
   {
+   "path": "node/render/walkthrough-run.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 540,
+   "bytes": 29760,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/repo-root.mjs",
    "layer": "script",
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 312,
+   "tests": 313,
    "invocation": "imported"
   },
   {
@@ -8085,7 +8094,7 @@
    "family": "scripts:node/testing",
    "lines": 262,
    "bytes": 14494,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:test:observe"
   },
   {
@@ -8443,9 +8452,9 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 784,
-   "bytes": 36671,
-   "tests": 7,
+   "lines": 859,
+   "bytes": 40834,
+   "tests": 8,
    "invocation": "imported"
   },
   {
@@ -10902,7 +10911,8 @@
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
     "node/render/route-audit.mjs",
-    "node/render/screenshot.mjs"
+    "node/render/screenshot.mjs",
+    "node/render/walkthrough-run.mjs"
    ]
   },
   {
@@ -17469,6 +17479,26 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/live-proxy.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/sessions-crawl.mjs",
    "to": "node/gh-traffic.mjs",
    "kind": "calls"
@@ -17686,6 +17716,11 @@
   {
    "from": "python/glossary-stats.py",
    "to": "python/duplicated-claims.py",
+   "kind": "calls"
+  },
+  {
+   "from": "python/look-link.py",
+   "to": "node/checkout-setup.mjs",
    "kind": "calls"
   },
   {
