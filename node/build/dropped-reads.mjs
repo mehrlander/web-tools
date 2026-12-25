@@ -113,7 +113,7 @@ export function dropped(src, file = 'x.js') {
   return found;
 }
 
-const files = () => execFileSync('git', ['-C', repoRoot, 'ls-files', 'lib', 'app', 'pages'], { encoding: 'utf8' }).split('\n')
+const files = () => execFileSync('git', ['-C', repoRoot, 'ls-files', '-z', 'lib', 'app', 'pages'], { encoding: 'utf8' }).split('\0')
   .filter((f) => /\.(js|mjs|html)$/.test(f) && !/\/demos\//.test(f) && existsSync(path.join(repoRoot, f)));
 // path -> its dropped reads, for each file that has any.
 export const all = (of = files()) => new Map(of.map((f) => [f, dropped(readFileSync(path.join(repoRoot, f), 'utf8'), f)]).filter(([, d]) => d.length));

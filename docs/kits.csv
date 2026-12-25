@@ -56,7 +56,7 @@ lib/kits/fab-dock.js,FabDock,the launcher standing in a walkthrough's dock (wind
 lib/kits/fab-drawer.js,FabDrawer,the sidebar a tap on the launcher opens (window.FabDrawer).,456,no,no,2,lib/alpineComponents/fab.js;lib/kits/authored-tip.js,yes
 lib/kits/fab-drop.js,FabDrop,what a link dropped on the launcher meets (window.FabDrop).,441,no,no,3,app/index.html;lib/alpineComponents/fab.js;lib/kits/link-referent.js,yes
 lib/kits/fab-finds.js,FabFinds,"what the floor panel's Prompts, Finds, Questions and Standing tabs share (window.FabFinds).",349,no,no,3,lib/alpineComponents/fab.js;lib/alpineComponents/floor-matters.js;lib/alpineComponents/floor-questions.js,no
-lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",887,no,no,2,lib/alpineComponents/fab.js;lib/kits/view-declarations.js,yes
+lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",892,no,no,2,lib/alpineComponents/fab.js;lib/kits/view-declarations.js,yes
 lib/kits/fab-inspect.js,FabInspect,"the sidebar's Inspect tab, the components and scripts a page loaded (window.FabInspect).",699,no,no,4,lib/alpineComponents/fab.js;lib/alpineComponents/map.js;lib/alpineComponents/program.js;lib/alpineComponents/session-brief.js,yes
 lib/kits/fab-links.js,FabLinks,where a row of the floor panel leads (window.FabLinks).,450,no,no,2,app/index.html;lib/alpineComponents/fab.js,yes
 lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",1039,no,no,4,app/index.html;lib/alpineComponents/fab.js;lib/kits/new-material.js;lib/kits/recent-renders.js,yes

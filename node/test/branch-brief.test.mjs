@@ -350,15 +350,19 @@ test('a 404 compare is a finding, not a failure', async () => {
   assert.equal(r.noBase, true);
 });
 
-test('a failed PR lookup leaves the page otherwise intact', async () => {
+test('a failed PR lookup leaves the rest of the page, is named, and is asked again', async () => {
+  let refused = true;
   const gh = {
     compare: async () => compare(),
-    req: async () => { throw new Error('403'); },
+    req: async () => { if (refused) throw new Error('403'); return [{ number: 9 }]; },
   };
   const r = await brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
   assert.equal(r.pull, null);
   assert.ok(r.compare, 'the derived layer survives');
   assert.deepEqual(r.unread, [{ id: 'pull requests', error: '403' }], 'and says it is not a branch without one');
+  refused = false;
+  const next = await BB.readBrief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
+  assert.deepEqual([next.pull, next.unread], [{ number: 9 }, []], 'the failure was not kept for the minute');
   await assert.rejects(BB.readGuide({ req: async () => { throw refusing(0); } }, { repo: 'acme/w', branch: 'g' }), (e) => e.status === 0);
   assert.deepEqual((await BB.readGuide({ req: async () => [{ number: 3 }] }, { repo: 'acme/w', branch: 'g' })).pull, { number: 3 }, 'the failure was not kept');
 });
@@ -412,7 +416,7 @@ test('each side keeps its own failure rule when they run together', async () => 
   };
   const r = await brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
   assert.equal(r.noBase, true, 'a 404 compare is still a finding');
-  assert.deepEqual(r.pulls, [], 'a failed PR lookup still costs only the guide');
+  assert.deepEqual(r.unread.map((u) => u.id), ['pull requests'], 'a failed PR lookup costs only the guide, and is not a branch without one');
 });
 
 // ── the read-through cache ──────────────────────────────────────────────────

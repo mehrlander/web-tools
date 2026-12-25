@@ -1144,7 +1144,7 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 13504,
-   "bytes": 873214,
+   "bytes": 873237,
    "tests": 55,
    "bundle": {
     "app": {
@@ -2689,8 +2689,8 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4132,
-   "bytes": 256350,
+   "lines": 4134,
+   "bytes": 256496,
    "tests": 20,
    "bundle": {
     "app": {
@@ -4143,17 +4143,17 @@
    "path": "lib/kits/fab-guide.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 887,
-   "bytes": 61826,
+   "lines": 892,
+   "bytes": 62127,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 44721,
-     "gz": 9696
+     "raw": 45025,
+     "gz": 9790
     },
     "lib": {
-     "raw": 44721,
-     "gz": 9696
+     "raw": 45025,
+     "gz": 9790
     }
    },
    "reads": [
@@ -7373,7 +7373,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 136,
-   "bytes": 7972,
+   "bytes": 7978,
    "tests": 1,
    "invocation": "npm:dropped-reads"
   },

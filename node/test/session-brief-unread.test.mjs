@@ -94,6 +94,12 @@ for (const [what, re, said] of [
   assert.match(sees, /rate limit/, 'and why');
 });
 
+test('a branch whose pull requests did not read is not a branch without one', async () => {
+  const line = (d) => Array.from(d.scopeRows[0].branches, (b) => [b.pr, b.word]);
+  assert.deepEqual(line((await page()).d), [[7, 'pushed']]);
+  assert.deepEqual(line((await page((x) => / pulls\?/.test(x))).d), [[0, 'pull requests not read']]);
+});
+
 test('a slide of the app names the call it lacks too', async () => {
   assert.doesNotMatch((await page(undefined, { lent: true })).sees, /could not be read/i);
   assert.match((await page((x) => /c0ffee01-two\.json$/.test(x), { lent: true })).sees, /could not be read: c0ffee01-two\.json/i);

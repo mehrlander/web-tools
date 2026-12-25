@@ -5,7 +5,7 @@ lib/alpineComponents/compactions.js,2
 lib/alpineComponents/config.js,1
 lib/alpineComponents/connections-map.js,1
 lib/alpineComponents/docs-held.js,8
-lib/alpineComponents/estate.js,16
+lib/alpineComponents/estate.js,15
 lib/alpineComponents/fab.js,2
 lib/alpineComponents/file-review.js,2
 lib/alpineComponents/floor-finds.js,1
@@ -65,7 +65,7 @@ lib/kits/doc-index.js,1
 lib/kits/estate-search.js,7
 lib/kits/fab-drawer.js,1
 lib/kits/fab-finds.js,4
-lib/kits/fab-guide.js,4
+lib/kits/fab-guide.js,3
 lib/kits/fab-inspect.js,1
 lib/kits/fab-links.js,4
 lib/kits/fab-new.js,13
