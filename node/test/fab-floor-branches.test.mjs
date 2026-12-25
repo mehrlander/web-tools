@@ -7,6 +7,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, runLib, startAlpine, tick, until, mount } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 await startAlpine(window, [
@@ -234,16 +235,12 @@ test('the scan leaves sessions and ahead/behind to the ref menu, and one compare
 test('the ref menu marks which copy of a document is live and which is held, and folds the rest', async () => {
   const { host, d } = await mountFab();
   const prev = window.GH, NAMES = ['main', 'claude/held', 'claude/old'];
-  window.GH = class {
-    constructor(o) { this.repo = o.repo; }
-    async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-    async branches() { return []; }
-    async branchesForPath() { return { defaultBranch: 'main', defaultOid: 'o0', branches: NAMES.map((name, i) => ({ name, fileOid: 'o' + i, date: iso(i), sha: 's' + i })) }; }
-    async pulls() { return []; }
-    async branchesDatedSessions() { return { sessions: {} }; }
-    async compare() { return { ahead_by: 0, behind_by: 0, files: [] }; }
-    async req() { return []; }
-  };
+  const tip = (i) => ({ oid: 's' + i, committedDate: iso(i), messageHeadline: '', file: { oid: 'o' + i }, history: { nodes: [] } });
+  window.GH = fakeGH({ answers: {
+    'POST /graphql': { data: { repository: { defaultBranchRef: { name: 'main', target: tip(0) },
+      refs: { pageInfo: { hasNextPage: false }, nodes: NAMES.map((name, i) => ({ name, target: tip(i) })) } } } },
+    'compare/**': { ahead_by: 0, behind_by: 0, files: [] }, pulls: [], '': { default_branch: 'main' },
+  } }).GH;
   runLib(window, 'lib/kits/doc-copies.js');
   window.DocReleases = { list: async () => [{ id: 'h1', open: true, status: 'held', file: 'o/r@claude/held:docs/guide.md' }] };
   try {

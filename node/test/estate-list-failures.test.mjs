@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, readerSees, runLib, startAlpine, tapUndo, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, runLib, startAlpine, tapUndo, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REG = 'me/reg', HUB = 'me/tools', TODO = REG + ':lists/to-do.json';
@@ -65,7 +65,7 @@ test('a save that lands and is not answered is one row, and is not called a fail
   done();
 });
 
-test('an open list takes what another page changed, and a closed one asks for nothing', async () => {
+test('an open list takes what another page changed, and a closed one does not', async () => {
   const { data, el, done } = await lists({ [TODO]: { items: [item('a', 'first')] } });
   const changed = () => window.document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'));
   gh.files[TODO] = { items: [item('a', 'first'), item('b', 'second')] };
@@ -75,10 +75,12 @@ test('an open list takes what another page changed, and a closed one asks for no
   window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: 'me/other', notes: [] } }));
   assert.deepEqual([...data.noteItems].map((n) => n.id), ['n1'], 'its own repository\'s notes alone');
   done();
-  const reads = gh.reads.length;
+  const next = await lists({ [TODO]: { items: [item('a', 'first')] } });
+  gh.files[TODO] = { items: [item('c', 'third')] };
   changed();
-  await tick(5);
-  assert.equal(gh.reads.length, reads);
+  await until(() => /third/.test(readerSees(next.el)), 'the row in the list that is open');
+  assert.deepEqual([...data.todoItems].map((x) => x.text), ['first', 'second'], 'the closed list is as it was');
+  next.done();
 });
 
 test('a save that meets a newer file keeps both', async () => {

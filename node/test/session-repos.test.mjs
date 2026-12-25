@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, startAlpine, until } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, repoRoot, startAlpine, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 window.Alpine = { data: () => {} };
@@ -94,7 +94,7 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   const { window: w } = makeWindow({ html: '<!doctype html><body x-data="{}"><div id="host"></div></body>' });
   w.gh = { load: async () => {} };
   const A = await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/session-repos.js']);
-  w.Element.prototype.scrollTo ??= () => {};
+  deckGeometry(w);
   let rows = ROWS, state = 'read';
   w.cfg = { rows: () => rows, key: () => rows.length, state: () => state, mark: () => '', openSessions() {} };
   const host = w.document.getElementById('host');

@@ -453,7 +453,7 @@ test('a drag off the app fetches the link reader once, and not when it is there'
   const { host, c } = await mountOff(), was = window.gh, reader = window.LinkRoute, asked = [];
   delete window.LinkRoute;
   window.gh = { ...was, load: async (p) => { asked.push(p); window.LinkRoute = {}; } };
-  const drag = async () => { doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a')); await tick(5); c._recvEnd(); await tick(2); };
+  const drag = async () => { doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a')); await tick(2); c._recvEnd(); await tick(2); };
   try {
     await drag(); await drag();
     assert.deepEqual(asked, ['kits/link-route.js']);
