@@ -186,6 +186,17 @@ test('a standing session no program owns keeps its own emoji too', async () => {
   assert.match(a.dataset.titleTip, /^Bach standing session\nSaved Dec [89], 2026/);
 });
 
+test('a mark that cannot be worked out leaves the line up and says why in the console', async () => {
+  const rec = { ...base, session: 'session_01Ug8CXB2xMHRLg67AMvi4ic' };
+  const w = realm({ [PATH]: rec, [MENU]: { recent: [null] } });
+  const lines = [];
+  w.console.info = (t) => lines.push(t);
+  await loaded(w);
+  await wait(80);
+  assert.ok(line(w).querySelector('[data-source-session]'));
+  assert.match(lines.join('\n'), /no mark for its session: /);
+});
+
 test('a walkthrough saved without a session draws no source line', async () => {
   const w = realm({ [PATH]: { ...base, session: '' } });
   await loaded(w);
