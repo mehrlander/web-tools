@@ -94,7 +94,7 @@ const ROWS = await until(() => data.openRows.length === 3 && [...data.openRows],
 test('opening stamps the branch, stepping follows it, closing clears it', async () => {
   stamped.length = 0;
   data.openBranchDetail(ROWS[1]);
-  await until(() => data._deck, 'the deck');
+  await until(() => data.decks.branches, 'the deck');
   assert.equal(stamped.at(-1), 'me/tools@claude/feat-b');
 
   // The deck owns the position now; the shell follows it. Driving the deck is
@@ -102,33 +102,33 @@ test('opening stamps the branch, stepping follows it, closing clears it', async 
   // The deck owns the position and the shell follows it; onDeckSlide is that
   // following, and it is what the deck's own listener calls. The scroll that
   // triggers it is the browser's, and is proven in node/render/scenarios.
-  data.onDeckSlide(2);
+  data.onDeckSlide('branches', 2);
   assert.equal(stamped.at(-1), 'me/tools@claude/feat-c', 'the address follows the swipe');
 
-  data.closeDetail();
+  data.closeItem('branches');
   await until(() => stamped.at(-1) !== 'me/tools@claude/feat-c', 'the close stamps');
   assert.equal(stamped.at(-1), '', 'and empties on close, so Back leaves the takeover');
 });
 
 test('a link into the swiper opens it, and lands on the branch it names', () => {
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/feat-c');
 
-  data.openDetailFromUrl();
-  assert.equal(data.detail.rows.length, 3, 'the whole list is the sequence');
-  assert.equal(data.detail.i, 2);
-  assert.equal(data.detailRow.name, 'claude/feat-c');
+  data.openItemFromUrl('branches');
+  assert.equal(data.items.branches.rows.length, 3, 'the whole list is the sequence');
+  assert.equal(data.items.branches.i, 2);
+  assert.equal(data.itemRow('branches').name, 'claude/feat-c');
 });
 
 test('a branch the list no longer holds still opens, as a list of one', () => {
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/long-merged');
 
-  data.openDetailFromUrl();
-  assert.equal(data.detail.rows.length, 1, 'nowhere to swipe, but somewhere to land');
-  assert.equal(data.detailRow.name, 'claude/long-merged');
+  data.openItemFromUrl('branches');
+  assert.equal(data.items.branches.rows.length, 1, 'nowhere to swipe, but somewhere to land');
+  assert.equal(data.itemRow('branches').name, 'claude/long-merged');
 });
 
 // ── a link is not a claim about the current filter ──────────────────────────
@@ -156,17 +156,17 @@ const slideKeys = () => [...window.document.querySelectorAll('[x-data]')]
 const freshSlide = (before) => until(() => window[slideKeys().find(x => !before.includes(x))], 'a slide mounted since');
 
 test('a link opens a branch the window hides, and it arrives carrying its row', async () => {
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   window.__app.branchWindow = 1;                // the shell's own default
   try {
     assert.equal(data.openRows.length, 0, 'the fixture really is outside the window');
     const before = slideKeys();
     window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/feat-b');
-    data.openDetailFromUrl();
-    assert.equal(data.detailRow.name, 'claude/feat-b');
-    assert.equal(data.detailRow.def, 'main', 'the cached row, not a name pulled out of the address');
-    assert.deepEqual(data.detailRow.sessions, [SESS], 'so the session comes with it');
+    data.openItemFromUrl('branches');
+    assert.equal(data.itemRow('branches').name, 'claude/feat-b');
+    assert.equal(data.itemRow('branches').def, 'main', 'the cached row, not a name pulled out of the address');
+    assert.deepEqual(data.itemRow('branches').sessions, [SESS], 'so the session comes with it');
     const opts = await freshSlide(before);
       assert.equal(opts.base, 'main', 'and the slide has something to compare against');
     assert.deepEqual(opts.facts.sessions, [SESS]);
@@ -178,54 +178,54 @@ test('a link opens a branch the window hides, and it arrives carrying its row', 
 test('a branch no row exists for still gets a base', async () => {
   // The other half: nothing in the cache carries this branch, so the bare
   // fallback is right. It still may not be handed an empty base.
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   const before = slideKeys();
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/never-crawled');
-  data.openDetailFromUrl();
-  assert.equal(data.detailRow.name, 'claude/never-crawled');
+  data.openItemFromUrl('branches');
+  assert.equal(data.itemRow('branches').name, 'claude/never-crawled');
   const opts = await freshSlide(before);
   assert.equal(opts.base, 'main', "the repo's default branch, off the same cache");
 });
 
 test('the address survives a slashed branch name and refuses a malformed one', () => {
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   window.history.replaceState(null, '', '/?view=branches&detail=not-a-spec');
-  data.openDetailFromUrl();
-  assert.equal(data.detail, null, 'a spec with no repo@branch opens nothing');
+  data.openItemFromUrl('branches');
+  assert.equal(data.items.branches, null, 'a spec with no repo@branch opens nothing');
 
-  data._detailFromUrl = false;
+  data._fromUrl.branches = false;
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/a/b/c');
-  data.openDetailFromUrl();
-  assert.equal(data.detailRow.name, 'claude/a/b/c', 'slashes belong to the branch, not the split');
+  data.openItemFromUrl('branches');
+  assert.equal(data.itemRow('branches').name, 'claude/a/b/c', 'slashes belong to the branch, not the split');
 });
 
 test('the copyable link names the view and the branch', () => {
-  data.closeDetail();
+  data.closeItem('branches');
   data.openBranchDetail(ROWS[0]);
-  const url = data.detailLink();
+  const url = data.itemLink('branches');
   assert.match(url, /view=branches/);
   assert.match(url, /[?&]item=me%2Ftools%40claude%2Ffeat-a/);
   assert.doesNotMatch(url, /[?&]detail=/);
   // And it opens what it was copied from.
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   const { pathname, search } = new URL(url);
   window.history.replaceState(null, '', pathname + search);
-  data.openDetailFromUrl();
-  assert.equal(data.detailRow?.name, 'claude/feat-a');
+  data.openItemFromUrl('branches');
+  assert.equal(data.itemRow('branches')?.name, 'claude/feat-a');
 });
 
 test('a deep link opens even when the branch list could not be read at all', async () => {
   // The registry is unreachable here (the fake has no file), which is the state
   // a viewer hits on a rate limit or a bad token. The link still has to land.
-  data.closeDetail();
-  data._detailFromUrl = false;
+  data.closeItem('branches');
+  data._fromUrl.branches = false;
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/feat-b');
   await data.readCache('activity');
-  await until(() => data.detail, 'the takeover');
-  assert.equal(data.detailRow.name, 'claude/feat-b');
+  await until(() => data.items.branches, 'the takeover');
+  assert.equal(data.itemRow('branches').name, 'claude/feat-b');
 });
 
 // ── &pane= and &file=, the two keys a branch link points at files with ──────
@@ -244,9 +244,9 @@ test('a deep link opens even when the branch list could not be read at all', asy
 // to the deck that is OPEN; without that, a lookup by branch finds the same
 // branch's slide from a previous test and reads it as a feature that did not
 // take.
-const allOpts = () => [...(data._deck?.deck.track
+const allOpts = () => [...(data.decks.branches?.deck.track
   .querySelectorAll('[x-data^="branchBrief"]') || [])].map(el => Alpine.$data(el).opts);
-const slideOpts = (branch = data.detailRow?.name) =>
+const slideOpts = (branch = data.itemRow('branches')?.name) =>
   allOpts().find(o => o.branch === branch) || {};
 
 // Torn down with drop(), not closeDetail(). Close leaves through HISTORY and
@@ -256,13 +256,13 @@ const slideOpts = (branch = data.detailRow?.name) =>
 // drop() is the app's own move for exactly this (openBranchDetail drops an open
 // takeover rather than closing it) and touches no history at all.
 const openAddress = async (qs) => {
-  if (data._deck) { const d = data._deck; data._deck = null; d.drop(); }
-  data.detail = null;
+  if (data.decks.branches) { const d = data.decks.branches; data.decks.branches = null; d.drop(); }
+  data.items.branches = null;
   data.activity = makeActivity();      // see makeActivity: an earlier test empties it
-  data._detailFromUrl = false;
+  data._fromUrl.branches = false;
   data._openFiles = null;
   window.history.replaceState(null, '', qs);
-  data.openDetailFromUrl();
+  data.openItemFromUrl('branches');
   // Slides are built by the deck's own rAF, which jsdom runs at most once per
   // document, so only the first deck of the file mounted anything and every
   // later case read an empty track as a feature that had not taken. Driving
@@ -272,14 +272,14 @@ const openAddress = async (qs) => {
   // waits are for the thing itself, the deck and then the named slide, since
   // a count of ticks that held on this file alone failed under `npm test`
   // (snag tick-count-guesses-a-chain).
-  const d = await until(() => data._deck?.deck, 'the takeover\'s deck'), i = data.detail?.i ?? 0;
+  const d = await until(() => data.decks.branches?.deck, 'the takeover\'s deck'), i = data.items.branches?.i ?? 0;
   d.build(i - 1); d.build(i); d.build(i + 1);
   await until(() => slideOpts(), 'the slide for the branch the address names');
 };
 
 test('&pane=files hands the slide the pane, so a link lands on the files', async () => {
   await openAddress('/?view=branches&detail=me/tools@claude/feat-b&pane=files');
-  assert.equal(data.detailRow.name, 'claude/feat-b');
+  assert.equal(data.itemRow('branches').name, 'claude/feat-b');
   assert.equal(slideOpts().pane, 'files');
   assert.equal(slideOpts().file, undefined, 'a pane link names no file');
 });
@@ -321,19 +321,19 @@ test('only the slide the address named gets the pane', async () => {
 test('the copied link carries the pane the slide reported, and never the file', async () => {
   await openAddress('/?view=branches&detail=me/tools@claude/feat-b&file=lib/kits/file-deck.js');
   // The stub slide reports nothing, so the link carries no pane until one does.
-  assert.doesNotMatch(data.detailLink(), /pane=/);
-  data.onSlideMeta(data.detail.i, { repo: 'me/tools', branch: 'claude/feat-b', pane: 'files' });
-  assert.match(data.detailLink(), /pane=files/);
-  assert.doesNotMatch(data.detailLink(), /file=/,
+  assert.doesNotMatch(data.itemLink('branches'), /pane=/);
+  data.onSlideMeta('branches', data.items.branches.i, { repo: 'me/tools', branch: 'claude/feat-b', pane: 'files' });
+  assert.match(data.itemLink('branches'), /pane=files/);
+  assert.doesNotMatch(data.itemLink('branches'), /file=/,
     'the deck is a level below the address this button names');
 });
 
 test('a step drops the pane rather than carrying it to the next branch', async () => {
   await openAddress('/?view=branches&detail=me/tools@claude/feat-b&pane=files');
-  data.onSlideMeta(data.detail.i, { repo: 'me/tools', branch: 'claude/feat-b', pane: 'files' });
-  assert.match(data.detailLink(), /pane=files/);
-  data.onDeckSlide(2);
-  assert.doesNotMatch(data.detailLink(), /pane=/,
+  data.onSlideMeta('branches', data.items.branches.i, { repo: 'me/tools', branch: 'claude/feat-b', pane: 'files' });
+  assert.match(data.itemLink('branches'), /pane=files/);
+  data.onDeckSlide('branches', 2);
+  assert.doesNotMatch(data.itemLink('branches'), /pane=/,
     'the next branch reports its own; a carried pane would claim one it never chose');
 });
 
@@ -342,25 +342,25 @@ test('mounting is quiet', () => {
 });
 
 test('an open compaction is not taken for a session, on a reload or a shared link', async () => {
-  const opened = [], real = data.openSessionDetail;
-  data.openSessionDetail = (row) => opened.push(row.id);
+  const opened = [], real = data.openItem;
+  data.openItem = (kind, row) => opened.push(row.id);
   try {
-    data._sessionFromUrl = false;
+    data._fromUrl.sessions = false;
     window.history.replaceState(null, '', '/?view=sessions&tab=compactions&item=2026-12-01-abcd1234-20261201T000000Z');
-    data.openSessionFromUrl();
+    data.openItemFromUrl('sessions');
     assert.deepEqual(opened, []);
     window.history.replaceState(null, '', '/?view=sessions&tab=compactions&item=x&session=aaaa1111');
-    data.openSessionFromUrl();
+    data.openItemFromUrl('sessions');
     assert.deepEqual(opened, ['aaaa1111'], 'a session open over that tab keeps its own key');
-  } finally { data.openSessionDetail = real; }
+  } finally { data.openItem = real; }
 });
 
 test('a copied link holds what it opens, and nothing of the view it was copied from', () => {
   const here = '/?view=sessions&tab=table&grain=edge&item=aaaa1111&itemtab=turns&at=3&aq=deck&use=claude/x', q = (url) => Object.fromEntries(new URL(url).searchParams);
   window.history.replaceState(null, '', here);
-  data.detail = { rows: [{ repo: 'me/tools', name: 'claude/feat-a' }], i: 0, pane: 'files' };
-  assert.deepEqual(q(data.detailLink()), { view: 'branches', item: 'me/tools@claude/feat-a', pane: 'files', use: 'claude/x' });
-  data.detail = null;
+  data.items.branches = { rows: [{ repo: 'me/tools', name: 'claude/feat-a' }], i: 0, pane: 'files' };
+  assert.deepEqual(q(data.itemLink('branches')), { view: 'branches', item: 'me/tools@claude/feat-a', pane: 'files', use: 'claude/x' });
+  data.items.branches = null;
   window.__app.sessionListSpec = 'aaaa1111,bbbb2222';
   assert.deepEqual(q(data.sessionListLink()), { view: 'sessions', list: 'aaaa1111,bbbb2222', use: 'claude/x' }, 'the list, not the session open beside it');
   delete window.__app.sessionListSpec;

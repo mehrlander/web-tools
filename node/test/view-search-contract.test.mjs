@@ -48,8 +48,8 @@ const ACTIVITY_BOX = ['lib/alpineComponents/estate.js', 'x-model.debounce.150ms=
 const MAP = FRAME;
 const mapTab = (tab) => ({ file: MAP, at: `<section x-show="mapTab==='${tab}'` });
 const REGION = {
-  'view/sessions/list': { file: 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip"`, box: ACTIVITY_BOX },
-  'view/branches': { file: 'lib/kits/estate-branches.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table' && !branchStrip"`, box: ACTIVITY_BOX },
+  'view/sessions/list': { file: 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length && !strips.sessions"`, box: ACTIVITY_BOX },
+  'view/branches': { file: 'lib/kits/estate-branches.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table' && !strips.branches"`, box: ACTIVITY_BOX },
   'view/writes': { file: 'lib/kits/estate-writes.js', at: `<div x-show="authed"`, box: ACTIVITY_BOX },
   'view/chats': { file: 'lib/alpineComponents/estate.js', mount: `x-data="chatsView()"`, box: ACTIVITY_BOX },
   'view/sessions/local': { file: 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
@@ -59,7 +59,7 @@ const REGION = {
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/exploration': { file: MAP, at: `<section x-show="mapTab==='research' || mapTab==='exploration'"` },
-  'view/sessions/table': { file: 'lib/kits/estate-table.js', at: `<div x-show="authed && sessionTab === 'table' && !sessionStrip"` },
+  'view/sessions/table': { file: 'lib/kits/estate-table.js', at: `<div x-show="authed && sessionTab === 'table' && !strips.sessions"` },
   ...Object.fromEntries(['compactions', 'repos', 'programs', 'gemini', 'counts']
     .map(t => [`view/sessions/${t}`, { file: ['gemini', 'counts'].includes(t) ? `lib/kits/estate-${t}.js` : 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),
   // Areas and Topics are drawn wherever sessionPane names them: their own

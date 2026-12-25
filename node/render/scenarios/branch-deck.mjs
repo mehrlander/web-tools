@@ -61,7 +61,7 @@ export default async function (page, ctx) {
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     const rows = es.openRows.length;
     es.openBranchDetail(es.openRows[0]);
-    for (let i = 0; i < 120 && !es._deck; i++) await new Promise(r => setTimeout(r, 50));
+    for (let i = 0; i < 120 && !es.decks.branches; i++) await new Promise(r => setTimeout(r, 50));
     await new Promise(r => setTimeout(r, 1500));
 
     const deck = () => window.swipeDeck.top();
