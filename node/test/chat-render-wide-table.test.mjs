@@ -18,10 +18,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import createDOMPurify from 'dompurify';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { runLib, makeWindow } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // A marked stub that emits one real table, so the wrapper has something to
@@ -32,12 +30,8 @@ const TABLE = '<p>before</p><table><thead><tr><th>a</th></tr></thead>'
 const marked = { lexer: md => [{ type: 'paragraph', text: md }], parser: () => TABLE, parse: () => TABLE };
 // chat-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
-globalThis.marked = window.marked = marked;
-for (const k of ['addEventListener', 'removeEventListener', 'history', 'location'])
-  globalThis[k] = typeof window[k] === 'function' ? window[k].bind(window) : window[k];
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))(window, window.document);
-globalThis.swipeDeck = window.swipeDeck;
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/chat-render.js'), 'utf8'))(window, window.document);
+window.marked = marked;
+runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
 const cr = window.chatRender;
 
 test('a table is wrapped in its own horizontal scroll box', () => {

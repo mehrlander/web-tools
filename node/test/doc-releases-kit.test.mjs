@@ -1,16 +1,14 @@
-// kits/doc-releases.js: tree parsing, sha caching, legacy fallback, and href/decisionsPath helpers.
+// kits/doc-releases.js: releases read from the trees of doc-holds/ and
+// doc-releases/ alone, sha caching, and the href and decisionsPath helpers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 window.GH = function GH(opts) { this.opts = opts; };
 window.GH.FRESH = {};
 window.TOKEN = 'tkn';
-window.eval(readFileSync(new URL('../../lib/kits/user-calls.js', import.meta.url), 'utf8'));
-window.eval(readFileSync(new URL('../../lib/kits/kept-files.js', import.meta.url), 'utf8'));
-window.eval(readFileSync(new URL('../../lib/kits/doc-releases.js', import.meta.url), 'utf8'));
+runLib(window, 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/doc-releases.js');
 const R = window.DocReleases;
 const memStore = window.UserCalls.memStore;
 
@@ -89,6 +87,7 @@ test('list reads doc-holds/ and doc-releases/, doc-holds/ winning on a shared id
     h1: rec('s3-moved', { schema: 'doc-hold/1', summary: 'Moved', about: '  The doc-hold rename ' }),
     h1d: JSON.stringify({ answer: 'keep' }) + '\n',
     r1: rec('s3-moved', { summary: 'Stale copy' }),
+    r3: rec('s6-new', { created: '2026-12-15T00:00:00Z', summary: 'Newest, old folder' }),
     r2: rec('s4-old', { created: '2026-12-13T00:00:00Z', summary: 'Old folder' }),
   };
   const asked = [];
@@ -97,7 +96,8 @@ test('list reads doc-holds/ and doc-releases/, doc-holds/ winning on a shared id
       asked.push(p);
       if (p.endsWith(':doc-holds')) return { tree: [{ type: 'blob', path: 's3-moved.json', sha: 'h1' },
                                                     { type: 'blob', path: 's3-moved.decisions.jsonl', sha: 'h1d' }] };
-      return { tree: [{ type: 'blob', path: 's3-moved.json', sha: 'r1' }, { type: 'blob', path: 's4-old.json', sha: 'r2' }] };
+      return { tree: [{ type: 'blob', path: 's3-moved.json', sha: 'r1' }, { type: 'blob', path: 's4-old.json', sha: 'r2' },
+        { type: 'blob', path: 's6-new.json', sha: 'r3' }] };
     };
     this._blobBytes = async (sha) => new TextEncoder().encode(blobs[sha]);
   };
@@ -105,12 +105,14 @@ test('list reads doc-holds/ and doc-releases/, doc-holds/ winning on a shared id
   const all = await R.list({ fresh: true });
   assert.deepEqual(asked.sort(), ['git/trees/main:doc-holds', 'git/trees/main:doc-releases']);
   assert.deepEqual(Array.from(all, (x) => [x.id, x._path, x.summary]), [
+    ['s6-new', 'doc-releases/s6-new.json', 'Newest, old folder'],
     ['s3-moved', 'doc-holds/s3-moved.json', 'Moved'],
     ['s4-old', 'doc-releases/s4-old.json', 'Old folder'],
-  ]);
-  assert.equal(all[0].decisions.length, 1, 'the decision log beside the doc-holds/ record');
-  assert.equal(R.decisionsPath(all[0]), 'doc-holds/s3-moved.decisions.jsonl');
-  assert.equal(R.about(all[0]), 'The doc-hold rename');
+  ], 'newest first, across the two folders');
+  const moved = all[1];
+  assert.equal(moved.decisions.length, 1, 'the decision log beside the doc-holds/ record');
+  assert.equal(R.decisionsPath(moved), 'doc-holds/s3-moved.decisions.jsonl');
+  assert.equal(R.about(moved), 'The doc-hold rename');
   assert.equal(R.about('s3-moved'), 'The doc-hold rename', 'an id resolves against the last list');
   assert.equal(R.about('s4-old'), '');
   assert.equal(R.isHold({ _path: 'doc-holds/x.json' }), true);

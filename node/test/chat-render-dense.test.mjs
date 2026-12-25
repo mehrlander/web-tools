@@ -13,10 +13,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import createDOMPurify from 'dompurify';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { runLib, makeWindow } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // A real-enough marked: dense mode is about WHERE things land in the rendered
@@ -42,16 +40,12 @@ const marked = {
 };
 // chat-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
-globalThis.marked = window.marked = marked;
+window.marked = marked;
 // A fenced block goes through the escape vanilla-bundle.js puts on the window;
 // this harness loads neither, so it supplies the one function the module reaches.
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 window.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
-for (const k of ['addEventListener', 'removeEventListener', 'history', 'location'])
-  globalThis[k] = typeof window[k] === 'function' ? window[k].bind(window) : window[k];
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))(window, window.document);
-globalThis.swipeDeck = window.swipeDeck;
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/chat-render.js'), 'utf8'))(window, window.document);
+runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
 const cr = window.chatRender;
 
 const dense = m => cr.message(m, { dense: true, collapse: 0 });

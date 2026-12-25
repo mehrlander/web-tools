@@ -129437,7 +129437,8 @@
 "Mount one, the way a deck slide does: imperative, options by reference",
 "through a keyed global, because inside an x-data EXPRESSION Alpine puts",
 "every registered component name in scope and a bare `repo` would resolve to",
-"the repo data provider rather than to this string."
+"the repo data provider rather than to this string.",
+"It resolves once the mount has read all it reads unasked."
 ],[],[]],
 
 ["comment",[
@@ -129472,8 +129473,8 @@
 ],[],[]],
 
 ["comment",[
-"The warm runs at the end of load(), before Files was opened, so this one is",
-"the reader's own compare. Re-warming is what carries the neighbours."
+"The warm at the end of load() ran before Files was opened, so it is the",
+"reader's own compare that brings the neighbours'."
 ],[],[]],
 
 ["comment",[
@@ -129520,7 +129521,7 @@
 
 ["comment","── The load, under a host that swaps branches ──────────────────────────────",[],[]],
 
-["comment","a different mount finishes first",[],[]],
+["comment","the same view steps on",[],[]],
 
 ["comment",[
 "The deck is the primary route to the files, which means it cannot require",
@@ -129532,11 +129533,6 @@
 ["comment","no parent: this is the standalone shape",[],[]],
 
 ["comment",[
-"The compare landing re-renders the pane and re-warms; let both settle",
-"inside this test rather than under the next mount's teardown."
-],[],[]],
-
-["comment",[
 "The other side of the switch, and the reason it is the switch. A cold",
 "pages/branch.html has no row to lend from, so the compare is the only thing",
 "that can say whether the branch is live, how far ahead it is, or how long it",
@@ -129544,7 +129540,7 @@
 "on a page whose standing claim is that its facts are read at open time."
 ],[],[]],
 
-["comment","no facts: the standalone page",[],[]],
+["comment","the standalone page",[],[]],
 
 ["comment",[
 "AND IT MEASURES WHAT IT READ. A host lends `scan` so its slide draws the",
@@ -129814,7 +129810,10 @@
 "crawl reads each open PR through the same compareFields this page uses."
 ],[],[]],
 
-["comment","Read, and the lent numbers are gone rather than merged: compare() is 2/1.",[],[]],
+["comment",[
+"Read, and the lent facts are gone rather than merged: this compare is 2/1,",
+"and its commits name no session."
+],[],[]],
 
 ["comment",[
 "── every PR the branch has had ─────────────────────────────────────────────",
@@ -130855,15 +130854,8 @@
 ],[],[]],
 
 ["comment",[
-"chat-render dereferences `marked` bare, so the stub goes on the global the",
-"module body actually reaches. It records what it was handed: these tests",
+"The stub records what it was handed: these tests",
 "assert which turns reach markdown, not what marked does with them."
-],[],[]],
-
-["comment",[
-"openTranscript dereferences addEventListener/removeEventListener/history bare",
-"too (it locks background scroll and pushes a history entry so the phone back",
-"button dismisses it). Point them at the jsdom realm."
 ],[],[]],
 
 ["comment",[
@@ -134828,7 +134820,10 @@
 ["comment","The next run recounts what the store holds, so the unknown is resolved.",[],[]]
 ]],
 ["node/test/doc-releases-kit.test.mjs",[
-["header","kits/doc-releases.js: tree parsing, sha caching, legacy fallback, and href/decisionsPath helpers.",[],[]],
+["header",[
+"kits/doc-releases.js: releases read from the trees of doc-holds/ and",
+"doc-releases/ alone, sha caching, and the href and decisionsPath helpers."
+],[],[]],
 
 ["comment","Second parse hits memStore for unchanged shas and evicts dropped shas.",[],[]]
 ]],
@@ -143255,10 +143250,11 @@
 ]],
 ["node/test/gh-api.test.mjs",[
 ["header",[
-"gh-api.test.mjs — unit tests for GH.recentFiles(): the batched-parallel",
-"walk that feeds the app's sidebar Recent panel. gh-api.js is a plain ES",
-"module whose window-only paths (console capture, jsDelivr bootstrap) are",
-"guarded, so Node imports it directly; req() is stubbed with canned data."
+"The GitHub client, lib/gh-api.js: recentFiles, and the walk that feeds the",
+"app's Recent panel; req and its retries, its minute memo and its ETags; file",
+"and blob reads; and what a read that failed is called. gh-api.js is a plain",
+"ES module whose window-only paths are guarded, so Node imports it directly.",
+"No case reaches the network: req or fetch is replaced."
 ],[],[]],
 
 ["comment",[
@@ -145614,6 +145610,8 @@
 
 ["comment","The key is FNV-1a over UTF-8; web-tools-private's sessions/tools/test-list-names.py holds the same three values.",[],[]],
 
+["comment","fab-finds-page.test.mjs has the page itself.",[],[]],
+
 ["comment",[
 "A find's hits (finds.py writes them): each drawn by kind, the way the",
 "floor panel's Finds page and finds.py's chat block both draw them."
@@ -147562,7 +147560,12 @@
 "releases from in-memory trees, and nothing is written."
 ],[],[]],
 
-["comment","Mount the view for `id` over the given store files and read what it offers.",[],[]]
+["comment",[
+"Mount the view for `id` over the given store files and read what it offers,",
+"or what `act` gives."
+],[],[]],
+
+["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]]
 ]],
 ["node/test/matter-docket.test.mjs",[
 ["header",[
