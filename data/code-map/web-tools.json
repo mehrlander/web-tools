@@ -665,7 +665,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 2196,
-   "bytes": 122008,
+   "bytes": 122176,
    "tests": 59,
    "boot": "loader",
    "routes": [
@@ -2690,8 +2690,8 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4155,
-   "bytes": 255307,
+   "lines": 4163,
+   "bytes": 255702,
    "tests": 19,
    "bundle": {
     "app": {
@@ -4861,17 +4861,17 @@
    "path": "lib/kits/linked-swiper.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 644,
-   "bytes": 34068,
+   "lines": 646,
+   "bytes": 34200,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 21050,
-     "gz": 6713
+     "raw": 21091,
+     "gz": 6719
     },
     "lib": {
-     "raw": 21050,
-     "gz": 6713
+     "raw": 21091,
+     "gz": 6719
     }
    }
   },
@@ -6177,17 +6177,17 @@
    "path": "lib/kits/session-render.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 1764,
-   "bytes": 94024,
+   "lines": 1770,
+   "bytes": 94383,
    "tests": 16,
    "bundle": {
     "app": {
-     "raw": 51633,
-     "gz": 15069
+     "raw": 51850,
+     "gz": 15104
     },
     "lib": {
-     "raw": 51633,
-     "gz": 15069
+     "raw": 51850,
+     "gz": 15104
     }
    }
   },

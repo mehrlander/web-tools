@@ -52,7 +52,7 @@ test('gh-boot loads the FAB only behind that answer', () => {
 });
 
 // The toolbox script, run against a stub window with its import and gh stubbed.
-async function toolbox({ framed, top = false }) {
+async function toolbox({ framed, top = false, hosted = false }) {
   const script = [...TOSS.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].pop()[1];
   assert.match(script, /FAB toolbox/, 'the last module script is the toolbox');
   const mount = TOSS.match(/<div x-data="fab\(\)"[^>]*><\/div>/)[0];
@@ -60,6 +60,7 @@ async function toolbox({ framed, top = false }) {
   const window = { __tossTopMode: top };
   window.self = window;
   window.top = framed ? {} : window;
+  if (hosted) window.__fabHosted = true;
   const loaded = [];
   const body = script.replace(/import\((['"][^'"]+['"])\)/, 'load($1)');
   assert.notEqual(body, script, 'the loader import moved');
@@ -82,4 +83,11 @@ test('toss-render in a frame boots the loader and leaves no FAB mount behind', a
 
 test('top mode still loads none of it', async () => {
   assert.deepEqual((await toolbox({ framed: false, top: true })).loaded, []);
+});
+
+test('toss-render tossed by another renderer also starts Alpine, which its Link action is read through', async () => {
+  // The outer renderer stamps __fabHosted into what it renders; an app view's
+  // frame carries no stamp and keeps the shorter boot above.
+  assert.deepEqual(await toolbox({ framed: true, hosted: true }),
+    { loaded: ['entry.js?ref=main', 'alpine-bundle.js'], mounts: 0 });
 });
