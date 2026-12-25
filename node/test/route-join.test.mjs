@@ -41,11 +41,11 @@ const MANIFEST = {
   routes: [
     { key: 'landing', address: '?repo=owner/name', label: 'Landing', group: 'estate',
       what: 'a repo front door', files: [], note: 'inline in the shell' },
-    { key: 'map', address: '?view=map', label: 'Map', group: 'estate', what: 'the coordination layer',
-      files: ['lib/alpineComponents/map.js'] },
     { key: 'sessions', address: '?view=sessions', label: 'Sessions', group: 'estate',
       what: 'the work that made the branches',
       files: ['app/index.html', 'lib/alpineComponents/estate.js', 'lib/kits/repo-sessions-cache.js'] },
+    { key: 'map', address: '?view=map', label: 'Map', group: 'estate', what: 'the coordination layer',
+      files: ['lib/alpineComponents/map.js'] },
   ],
 };
 
@@ -159,6 +159,7 @@ test('a file with no commits leaves its route undated rather than throwing', () 
   // estate.js answered empty; repo-sessions-cache.js dated the row.
   assert.equal(sessions.lastTouch.sha, 'bbbbbbb2');
   assert.equal(sessions.files.find(f => f.path === 'lib/alpineComponents/estate.js').touch, null);
+  assert.equal(view.viewRows.find(r => r.key === 'landing').lastTouch, null, 'a route with no file has no date');
 });
 
 test('the shell dates its own row and no route', () => {

@@ -46,6 +46,7 @@ const CASES = [
   ['o/r', 'lib', false, 'repo-br', 'a folder entry does not cover the folder name without its slash'],
   ['o/r', '/lib/kits/x.js', false, 'file-br', 'a leading slash is ignored'],
   ['o/r', 'pages/a.html', false, 'page-br', 'a file entry'],
+  ['o/r', 'pages/a.html.bak', false, 'repo-br', 'a file entry does not cover a longer name'],
   ['o/r', 'pages/b.html', false, 'repo-br', 'the repository entry for the rest'],
   ['o/r', '', false, 'repo-br', 'no path: the repository entry'],
   ['o/r', undefined, false, 'repo-br', 'an absent path reads as none'],

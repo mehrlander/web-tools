@@ -58,6 +58,7 @@ test('lines flatten with their week and key, group by program in the declared or
   const groups = H.byProgram(list);
   assert.deepEqual(groups.map(g => g.program), ['content', 'sessions', 'zeta']);
   assert.equal(groups[0].label, 'Content');
+  assert.equal(H.byProgram([{ id: 'x' }])[0].program, 'other', 'a line that names no program');
   assert.deepEqual(groups[0].rows.map(h => h.id), ['docs-view', 'dock'], 'newest first within a program');
   const open = H.open(list, { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' });
   assert.deepEqual(open.map(h => h.id), ['docs-view', 'digest', 'wiki']);
@@ -275,6 +276,10 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     // browser, not from search's own rate limit.
     d.mergedAt = 0; await d.loadPages(true);
     assert.equal(searched.length, 2, 'the search is kept for a few minutes');
+    assert.equal(d.pagesUnreviewed.length, d.pageRows.length - 1, 'the row acknowledged is no longer counted as new');
+    d._newsStore.add = async () => { throw new Error('offline'); };
+    await d.newsAck([{ key: 'k' }]);
+    assert.equal(d.newsError, 'Not saved as acknowledged: offline');
   } finally { host.remove(); delete window.__app; }
 });
 

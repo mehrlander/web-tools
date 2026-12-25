@@ -43,6 +43,12 @@ test('a look key at boot loads Land, then Look', async () => {
   const { loaded } = run('#tab=x&tap=btn-export&say=here');
   await tick(); await tick();
   assert.deepEqual(loaded, ['kits/land.js', 'kits/look.js']);
+  // The whole boot asks for them too.
+  const all = [], win = Object.assign(new EventTarget(), { location: { hash: '#show=row', search: '' } });
+  win.gh = new (class { async load(p) { all.push(p); } async get() {} async read() {} })();
+  await new Function('gh', 'window', 'document', 'console', SRC)(win.gh, win, undefined, { log() {}, warn() {} });
+  await tick(); await tick();
+  assert.deepEqual(all.filter(p => loaded.includes(p)), loaded);
 });
 
 test('a look key arriving later loads them then, once', async () => {

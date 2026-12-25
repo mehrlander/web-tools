@@ -110,6 +110,8 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
     'the panel offers a note and no full form');
   chip.querySelector('[data-act="call"]').click();
   assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
+  chip.querySelector('[data-act="call"]').click();
+  assert.equal(box.querySelector('[data-held-edit-panel] textarea').value, 'Keep it.', 'and a third shows the kept note');
   H.forget(CALLS[0]);
   delete CALLS[0].edits[0].why;
   box.remove();

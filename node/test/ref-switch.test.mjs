@@ -209,6 +209,10 @@ test('going somewhere carries the page query, and the default branch means going
   try {
     const { data } = await mount(`, query: () => 'view=stage'`);
 
+    // Inside a toss the component runs in a frame, and the page moves, not the frame.
+    const top = { location: {} }, frame = {};
+    new Function('window', 'location', `return ({ ${data._go} })._go`)({ top }, frame)('there');
+    assert.deepEqual([top.location.href, frame.href], ['there', undefined]);
     const went = [];
     data._go = (u) => went.push(u);
 

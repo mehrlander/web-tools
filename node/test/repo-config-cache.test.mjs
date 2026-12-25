@@ -13,6 +13,7 @@ test('hashConfig is stable, order-preserving, and separates null', () => {
   assert.equal(C.hashConfig({ a: 1, b: 2 }), C.hashConfig({ a: 1, b: 2 }));
   assert.notEqual(C.hashConfig({ a: 1 }), C.hashConfig({ a: 2 }));
   assert.notEqual(C.hashConfig(null), C.hashConfig({}));
+  assert.equal(C.hashConfig(undefined), C.hashConfig(null), 'an absent config is none');
   assert.notEqual(C.hashConfig({ a: 1, b: 2 }), C.hashConfig({ b: 2, a: 1 }));
   assert.notEqual(C.hashConfig({ s: { x: 1 } }), C.hashConfig({ s: { x: 2 } }));
 });

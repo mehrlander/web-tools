@@ -190,6 +190,8 @@ test('groups collapse secondary worktrees by default, and expand on toggle or fi
   assert.ok(host.querySelector('a[href="https://github.com/fixture/alpha/pull/42"]'), 'valid PR URL renders as link');
   assert.equal(host.querySelector('a[href^="javascript:"]'), null, 'invalid PR URL is rejected');
 
+  assert.equal(browser.LocalWork.groups([{ path: 'a' }, { path: 'b' }]).length, 2, 'checkouts of no repository are not one group');
+
   const toggle = host.querySelector('button[aria-expanded]');
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
   toggle.click();
