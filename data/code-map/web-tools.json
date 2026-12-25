@@ -1264,8 +1264,8 @@
    "path": "lib/alpineComponents/floor-anatomy.js",
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
-   "lines": 262,
-   "bytes": 16304,
+   "lines": 235,
+   "bytes": 14976,
    "tests": 0,
    "bundle": {
     "app": {
@@ -1635,17 +1635,17 @@
    "path": "lib/alpineComponents/map-aims.js",
    "layer": "component",
    "family": "alpineComponents/map-aims",
-   "lines": 154,
-   "bytes": 8237,
+   "lines": 195,
+   "bytes": 11497,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 7496,
-     "gz": 2142
+     "raw": 10395,
+     "gz": 3035
     },
     "lib": {
-     "raw": 7496,
-     "gz": 2142
+     "raw": 10395,
+     "gz": 3035
     }
    },
    "reads": [
@@ -1659,17 +1659,17 @@
    "path": "lib/alpineComponents/map-attributes.js",
    "layer": "component",
    "family": "alpineComponents/map-attributes",
-   "lines": 206,
-   "bytes": 13954,
+   "lines": 260,
+   "bytes": 19204,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 12164,
-     "gz": 3922
+     "raw": 16645,
+     "gz": 4969
     },
     "lib": {
-     "raw": 12164,
-     "gz": 3922
+     "raw": 16645,
+     "gz": 4969
     }
    }
   },
@@ -1896,16 +1896,16 @@
    "layer": "component",
    "family": "alpineComponents/map-overview",
    "lines": 744,
-   "bytes": 55067,
+   "bytes": 54893,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 45959,
-     "gz": 12524
+     "raw": 45852,
+     "gz": 12555
     },
     "lib": {
-     "raw": 45959,
-     "gz": 12524
+     "raw": 45852,
+     "gz": 12555
     }
    },
    "reads": [
@@ -2009,17 +2009,17 @@
    "path": "lib/alpineComponents/map-registries.js",
    "layer": "component",
    "family": "alpineComponents/map-registries",
-   "lines": 1106,
-   "bytes": 77063,
+   "lines": 1147,
+   "bytes": 81218,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 65921,
-     "gz": 15662
+     "raw": 69562,
+     "gz": 16383
     },
     "lib": {
-     "raw": 65921,
-     "gz": 15662
+     "raw": 69562,
+     "gz": 16383
     }
    },
    "reads": [
@@ -2035,17 +2035,17 @@
    "path": "lib/alpineComponents/map-relations.js",
    "layer": "component",
    "family": "alpineComponents/map-relations",
-   "lines": 216,
-   "bytes": 16559,
+   "lines": 207,
+   "bytes": 16222,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 12727,
-     "gz": 4259
+     "raw": 13354,
+     "gz": 4359
     },
     "lib": {
-     "raw": 12727,
-     "gz": 4259
+     "raw": 13354,
+     "gz": 4359
     }
    }
   },
@@ -2219,17 +2219,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1552,
-   "bytes": 115302,
+   "lines": 1548,
+   "bytes": 114822,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 93600,
-     "gz": 22082
+     "raw": 92431,
+     "gz": 22112
     },
     "lib": {
-     "raw": 93600,
-     "gz": 22082
+     "raw": 92431,
+     "gz": 22112
     }
    },
    "reads": [
@@ -3726,17 +3726,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 588,
-   "bytes": 37703,
+   "lines": 590,
+   "bytes": 37876,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 27052,
-     "gz": 7554
+     "raw": 27071,
+     "gz": 7560
     },
     "lib": {
-     "raw": 27052,
-     "gz": 7554
+     "raw": 27071,
+     "gz": 7560
     }
    }
   },
@@ -5035,7 +5035,7 @@
    "layer": "kit",
    "family": "kits/map-*",
    "lines": 204,
-   "bytes": 11697,
+   "bytes": 11694,
    "tests": 0,
    "bundle": {
     "app": {
@@ -5052,8 +5052,8 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 681,
-   "bytes": 47281,
+   "lines": 682,
+   "bytes": 47467,
    "tests": 3,
    "bundle": {
     "app": {
@@ -7336,8 +7336,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 185,
-   "bytes": 12089,
+   "lines": 189,
+   "bytes": 12337,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },
@@ -12551,6 +12551,11 @@
   {
    "from": "lib/alpineComponents/looks.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-aims.js",
+   "to": "lib/kits/inquiry-records.js",
    "kind": "loads"
   },
   {

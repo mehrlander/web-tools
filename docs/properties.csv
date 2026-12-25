@@ -469,7 +469,7 @@ view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,
 document-kinds,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this kind
 document-kinds,title,recorded,,value,column,yes,,,value,the kind as a reader sees it
 document-kinds,gloss,recorded,,value,column,yes,,,value,the sentence that defines the kind
-document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
+document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,document-kinds,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
 document-types,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the type has no kind to take it from"
 document-types,title,recorded,,value,column,yes,,,value,the type as a reader sees it
 document-types,gloss,recorded,,value,column,yes,,,value,"what one document of this type is, in a sentence"
