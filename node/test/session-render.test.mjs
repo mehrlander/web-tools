@@ -29,7 +29,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { loadKit, repoRoot, withTraffic } from './bootstrap.mjs';
+import { loadKit, repoRoot, withMarkdown, withTraffic } from './bootstrap.mjs';
 
 const window = loadKit('session-render.js');
 const { turns, groups, blocks, outline, find, describe, launchOf } = window.sessionRender;

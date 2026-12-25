@@ -26,7 +26,7 @@ window.chatRender = {
     return n;
   },
 };
-runLib(window, 'lib/kits/closing-state.js', 'lib/kits/session-render.js', 'lib/kits/turn-views.js');
+runLib(window, 'lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js', 'lib/kits/turn-views.js');
 const { turns, card, isSend, clockOf } = window.sessionRender;
 
 const at = (s) => `2026-12-01T18:05:${String(s).padStart(2, '0')}Z`;
