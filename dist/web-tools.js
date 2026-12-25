@@ -136829,7 +136829,7 @@ window.FabNew = {\n\
             if (some.length) await this._targetsFill(land, some, token, shows);\n\
             const urls = rows().map(r => r.walk).filter(u => u && !tried.has(u));\n\
             urls.forEach(u => tried.add(u));\n\
-            await Promise.all([this._labelsFill(token, rows()).then(() => this._recentPlan(rows())), this._walkShapesFill(token, urls, shows)]);\n\
+            await Promise.all([this._labelsFill(token, rows()).then(() => this._recentPlan(rows())), this._walkShapesFill(token, urls)]);\n\
             more = some.length + urls.length > 0;\n\
           }\n\
         })).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'Rows of New show no pages' }));\n\
@@ -136894,7 +136894,7 @@ window.FabNew = {\n\
  \n\
  \n\
  \n\
-      async _walkShapesFill(token, urls, alone = true) {\n\
+      async _walkShapesFill(token, urls) {\n\
         const R = window.RecentRenders, shapes = {}, stored = [];\n\
         for (const url of new Set(urls)) {\n\
           const ref = url in this.walkShapes ? null : R.walkRef(url) || {};\n\
@@ -136905,7 +136905,7 @@ window.FabNew = {\n\
         if (stored.length) {\n\
           const K = await this._need('kits/kept-files.js', 'KeptFiles'), reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
           const kept = await K.recall(reg, stored.map(s => s.name)), fresh = [];\n\
-          await window.GH.readEach(stored.filter(s => alone || kept.has(s.name)), async (s) => {\n\
+          await window.GH.readEach(stored, async (s) => {\n\
             if (kept.has(s.name)) { shapes[s.url] = kept.get(s.name); return; }\n\
             const file = await window.GH.found(reg.get(R.walkPath(s.id))), rec = file && JSON.parse(file.text);\n\
             shapes[s.url] = rec ? R.walkShape(rec.steps, rec.page || s.page) : { error: 'no such walkthrough' };\n\

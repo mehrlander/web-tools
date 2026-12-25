@@ -120718,7 +120718,7 @@
 "shot of the header with Front selected.",
 "",
 "RECENT_SEEN=<n,n> marks those PR numbers as already rendered, so the shot",
-"shows seen cards and up next moving on. RECENT_TAP=<n> renders card n's first",
+"shows seen cards. RECENT_TAP=<n> renders card n's first",
 "file and prints where the tap went: `recent-tap: <address>`."
 ],[],[]]
 ]],
@@ -120745,9 +120745,7 @@
 "A tap that died mid-toggle, stamped where it happened. The stamp is the",
 "point: a matrix is run link by link, so the page that FILES a trail is",
 "the next one opened, never the one that crashed."
-],[],[]],
-
-["comment","A clean load files nothing at all.",[],[]]
+],[],[]]
 ]],
 ["node/render/scenarios/fab-ring-grow.mjs",[
 ["header",[
@@ -144215,6 +144213,13 @@
 ["comment","A page inside the renderer's frame, as this window sees it.",[],[]],
 
 ["comment","── The Text tab's match with the registries ─────────────────────────────",[],[]]
+]],
+["node/test/launcher-habits.test.mjs",[
+["header",[
+"Three habits the launcher and its floor panel keep, read from the source: a",
+"file of the library asked for again after a dropped read, a pull request's",
+"files read in one place, and a panel tab the header's ring can read again."
+],[],[]]
 ]],
 ["node/test/lenovo-map-kit.test.mjs",[
 ["header",[
