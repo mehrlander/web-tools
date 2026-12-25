@@ -74,7 +74,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
-import { keepCount } from './counts.mjs';
+import { keepCount, TENTH, QUARTER } from './counts.mjs';
 
 const MANY_CALLERS = 40;
 
@@ -414,7 +414,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 
   for (const t of rows) {
     const d = derived.get(t.path);
-    const ordered = { path: t.path, role: t.role || '', ...d, lines: keepCount(t.lines, d.lines) };
+    const ordered = { path: t.path, role: t.role || '', ...d, lines: keepCount(t.lines, d.lines, checkOnly ? QUARTER : TENTH) };
     for (const k of Object.keys(t)) delete t[k];
     Object.assign(t, ordered);
   }

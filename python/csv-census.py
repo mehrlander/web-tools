@@ -9,8 +9,9 @@ itself a tracked CSV, so its own byte count is solved as a fixed point.
 `rows` and `bytes` are rounded to two significant figures, and each keeps the
 value the inventory holds until the true one is more than a tenth away from it.
 Most commits change some CSV, so exact figures would put two branches' numbers
-on one line, which Git cannot merge. node/build/counts.mjs is the same rule in
-JavaScript.
+on one line, which Git cannot merge. --check allows a quarter, since two
+branches that each stay within a tenth can add up to more once merged.
+node/build/counts.mjs is the same rule in JavaScript.
 """
 import argparse
 import csv
@@ -28,9 +29,12 @@ def about(n):
     return (n + k // 2) // k * k
 
 
-def keep_count(stored, n):
+TENTH, QUARTER = 10, 4  # how far off a count may be, as one over this
+
+
+def keep_count(stored, n, within=TENTH):
     """The value to store for n, given the one stored now (None for none)."""
-    if stored is not None and about(stored) == stored and abs(stored - n) * 10 <= n:
+    if stored is not None and about(stored) == stored and abs(stored - n) * within <= n:
         return stored
     return about(n)
 
@@ -127,7 +131,7 @@ def emit(rows):
     return stream.getvalue().encode("utf-8")
 
 
-def expected(root, output, paths, stored):
+def expected(root, output, paths, stored, within=TENTH):
     sources = [(rel, oid) for rel, oid in paths.items() if rel != output]
     rows = []
     if sources:
@@ -141,16 +145,16 @@ def expected(root, output, paths, stored):
                 raise subprocess.CalledProcessError(status, command)
     for row in rows:
         was = stored.get(row[0], (None, None))
-        row[1], row[3] = keep_count(was[0], row[1]), keep_count(was[1], row[3])
+        row[1], row[3] = keep_count(was[0], row[1], within), keep_count(was[1], row[3], within)
     if output in paths:
         was = stored.get(output, (None, None))
-        own = [output, keep_count(was[0], len(paths)), len(FIELDS), 0,
+        own = [output, keep_count(was[0], len(paths), within), len(FIELDS), 0,
                json.dumps(list(FIELDS), separators=(",", ":"))]
         rows.append(own)
         rows.sort(key=lambda r: r[0])
         for _ in range(20):
             content = emit(rows)
-            size = keep_count(was[1], len(content))
+            size = keep_count(was[1], len(content), within)
             if own[3] == size:
                 return content
             own[3] = size
@@ -175,7 +179,7 @@ def main():
     # Before the first git add, include the prospective output; after that, the
     # exact tracked set is used. Check mode never makes this allowance.
     paths.setdefault(output, None)
-    content = expected(root, output, paths, stored_counts(target))
+    content = expected(root, output, paths, stored_counts(target), QUARTER if args.check else TENTH)
     if args.check:
         if not target.is_file() or target.read_bytes() != content:
             raise ValueError(f"{output} differs from the tracked CSV census; regenerate it")

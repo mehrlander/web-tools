@@ -18,7 +18,7 @@ import { parse } from 'acorn';
 import { repoRoot } from '../repo-root.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { bundleText, bundleEntries, stripComments } from '../build/bundle-text.mjs';
-import { about, keepCount, keepCounts } from '../build/counts.mjs';
+import { about, keepCount, keepCounts, QUARTER } from '../build/counts.mjs';
 import { parseCsv, writeCsv } from '../build/registries-load.mjs';
 
 const { buildKit } = loadKit(repoRoot, 'lib/build.js');
@@ -151,6 +151,7 @@ test('a stored count is rounded, and stays until the true one is more than a ten
   assert.equal(keepCount('5251', 5251), 5300, 'an exact count is replaced');
   assert.equal(keepCount('0', 1), 1, 'none is never kept for some');
   assert.equal(keepCount('1', 0), 0, 'nor some for none');
+  assert.deepEqual([keepCount('5300', 6200, QUARTER), keepCount('5300', 7200, QUARTER)], [5300, 7200], 'a check allows a quarter');
 });
 
 test('python/csv-census.py stores a count as node/build/counts.mjs does', () => {
@@ -161,11 +162,11 @@ test('python/csv-census.py stores a count as node/build/counts.mjs does', () => 
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('census', 'python/csv-census.py')
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(json.dumps([m.keep_count(s, n) for s, n in json.load(sys.stdin)]))
+print(json.dumps([[m.keep_count(s, n), m.keep_count(s, n, m.QUARTER)] for s, n in json.load(sys.stdin)]))
 `;
   const r = spawnSync('python3', ['-X', 'utf8', '-c', program], { cwd: repoRoot, encoding: 'utf8', input: JSON.stringify(cases) });
   assert.equal(r.status, 0, r.stderr || r.error?.message);
-  assert.deepEqual(JSON.parse(r.stdout), cases.map(([s, n]) => keepCount(s, n)));
+  assert.deepEqual(JSON.parse(r.stdout), cases.map(([s, n]) => [keepCount(s, n), keepCount(s, n, QUARTER)]));
 });
 
 test('two edits to one file leave a registry\'s row as it was, and two rows that do move merge', (t) => {

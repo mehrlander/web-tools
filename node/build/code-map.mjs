@@ -80,7 +80,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { stripModels } from './view-models.mjs';
-import { keepCount } from './counts.mjs';
+import { keepCount, TENTH, QUARTER } from './counts.mjs';
 import { bundleEntries } from './bundle-text.mjs';
 
 const OUT = 'data/code-map/web-tools.json';
@@ -290,11 +290,11 @@ const payload = {
 const cur = existsSync(path.join(repoRoot, OUT)) ? readFileSync(path.join(repoRoot, OUT), 'utf8') : '';
 let held = {};
 try { held = JSON.parse(cur); } catch { /* absent, or a merge left it unreadable: every count is new */ }
-const heldFiles = new Map((held.files || []).map(f => [f.path, f]));
+const heldFiles = new Map((held.files || []).map(f => [f.path, f])), within = process.argv.includes('--check') ? QUARTER : TENTH;
 for (const f of payload.files) {
   const was = heldFiles.get(f.path);
-  for (const k of ['lines', 'bytes', 'tests']) f[k] = keepCount(was?.[k], f[k]);
-  for (const [b, size] of Object.entries(f.bundle || {})) for (const k of ['raw', 'gz']) size[k] = keepCount(was?.bundle?.[b]?.[k], size[k]);
+  for (const k of ['lines', 'bytes', 'tests']) f[k] = keepCount(was?.[k], f[k], within);
+  for (const [b, size] of Object.entries(f.bundle || {})) for (const k of ['raw', 'gz']) size[k] = keepCount(was?.bundle?.[b]?.[k], size[k], within);
 }
 const out = JSON.stringify(payload, null, 1) + '\n';
 

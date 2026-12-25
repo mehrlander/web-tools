@@ -110824,8 +110824,14 @@
 "The value depends on the one already committed, which a generator passes in.",
 "A second run changes nothing, and neither does a run after a merge that left",
 "the count within a tenth.",
+"",
+"--check allows a quarter. Two branches, each within a tenth, can add",
+"up to more once merged, and that must not fail the pull request: the next run,",
+"or refresh-derived.yml on main, corrects the count.",
 "python/csv-census.py has the same rule in Python."
 ],[],[]],
+
+["comment","How far off a count may be, as one over this: a tenth, and a quarter.",[],[]],
 
 ["comment","The value to store for `n`, given the one stored now ('' or undefined for none).",[],[]],
 
@@ -133704,7 +133710,7 @@
 "mass sits in a handful of reachable documents.",
 "",
 "The count is stored as node/build/counts.mjs stores one, so a declared value",
-"is right while it is within a tenth."
+"passes while it is within a quarter."
 ],[],[]],
 
 ["comment",[
@@ -185016,9 +185022,12 @@
 "`rows` and `bytes` are rounded to two significant figures, and each keeps the",
 "value the inventory holds until the true one is more than a tenth away from it.",
 "Most commits change some CSV, so exact figures would put two branches' numbers",
-"on one line, which Git cannot merge. node/build/counts.mjs is the same rule in",
-"JavaScript."
+"on one line, which Git cannot merge. --check allows a quarter, since two",
+"branches that each stay within a tenth can add up to more once merged.",
+"node/build/counts.mjs is the same rule in JavaScript."
 ],[],[]],
+
+["comment","how far off a count may be, as one over this",[],[]],
 
 ["docstring","The value to store for n, given the one stored now (None for none).",[],[]],
 

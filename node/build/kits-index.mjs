@@ -37,7 +37,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from './registries-load.mjs';
-import { keepCounts } from './counts.mjs';
+import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { matcher } from './needles.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -166,7 +166,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const checkOnly = process.argv.includes('--check');
   let current = '';
   try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-  const rows = keepCounts(deriveKits(repoRoot), parseCsv(current), ['lines']);
+  const rows = keepCounts(deriveKits(repoRoot), parseCsv(current), ['lines'], checkOnly ? QUARTER : TENTH);
   const bytes = writeCsv(rows, KITS_COLS);
   if (checkOnly) {
     if (current !== bytes) {

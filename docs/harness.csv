@@ -35,7 +35,7 @@ node/build/commit-times.mjs,,node/build,230,npm:commit-times,node/test/;node/tes
 node/build/component-shots.mjs,,node/build,140,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,430,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
-node/build/counts.mjs,"how a generated file stores a count most commits change: rounded, and moved only when more than a tenth off, so two branches do not write two numbers on one line",node/build,28,imported,node/build/docs-reach.mjs;node/build/tools-index.mjs;node/test/,no,no,yes
+node/build/counts.mjs,"how a generated file stores a count most commits change: rounded, and moved only when more than a tenth off, so two branches do not write two numbers on one line",node/build,35,imported,node/build/docs-reach.mjs;node/build/tools-index.mjs;node/test/,no,no,yes
 node/build/diagram-shots.mjs,,node/build,190,npm:diagram-shots,,yes,yes,yes
 node/build/doc-versions.mjs,,node/build,110,npm:doc-versions,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,360,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes

@@ -84,7 +84,7 @@ import { fileURLToPath } from 'node:url';
 import { writeCsv, parseCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
-import { keepCounts } from './counts.mjs';
+import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -417,7 +417,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const checkOnly = process.argv.includes('--check');
   let current = '';
   try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-  const rows = keepCounts(deriveComponents(repoRoot), parseCsv(current), ['lines', 'loads']);
+  const rows = keepCounts(deriveComponents(repoRoot), parseCsv(current), ['lines', 'loads'], checkOnly ? QUARTER : TENTH);
   const bytes = writeCsv(rows, COMPONENTS_COLS);
   if (checkOnly) {
     if (current !== bytes) {

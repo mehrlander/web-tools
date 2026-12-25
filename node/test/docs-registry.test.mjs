@@ -16,7 +16,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { deriveReach, deriveWords, CHANNELS, stripComments } from '../build/docs-reach.mjs';
-import { keepCount } from '../build/counts.mjs';
+import { keepCount, QUARTER } from '../build/counts.mjs';
 
 const registry = { documents: parseCsv(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8'))
   .map(d => ({ ...d, words: +d.words })) };
@@ -88,11 +88,11 @@ test('the declared reach of every document matches the derivation', () => {
 // mass sits in a handful of reachable documents.
 //
 // The count is stored as node/build/counts.mjs stores one, so a declared value
-// is right while it is within a tenth.
+// passes while it is within a quarter.
 test('the declared words of every document matches the derivation', () => {
   const derived = deriveWords(repoRoot, registry.documents.map(d => d.path));
   for (const d of registry.documents) {
-    assert.equal(d.words, keepCount(d.words, derived.get(d.path)),
+    assert.equal(d.words, keepCount(d.words, derived.get(d.path), QUARTER),
       `${d.path}: declared ${d.words} words but the file has ${derived.get(d.path)}` +
       '; restamp with: npm run docs-reach');
   }

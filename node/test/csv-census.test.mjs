@@ -162,7 +162,7 @@ test('the committed hub census is the repeatable tracked-CSV population', () => 
   assert.deepEqual(inventory.map(r => r.path).sort(), tracked);
   const own = inventory.find(r => r.path === output);
   assert.ok(own, 'the census accounts for itself');
-  const near = (stored, n, what) => assert.ok(Math.abs(stored - n) * 10 <= n, `${what}: the census says ${stored}, and it is ${n}`);
+  const near = (stored, n, what) => assert.ok(Math.abs(stored - n) * 4 <= n, `${what}: the census says ${stored}, and it is ${n}`);
   near(Number(own.rows), tracked.length, 'its rows');
   near(Number(own.bytes), readFileSync(path.join(repoRoot, output)).length, 'its bytes');
 });
@@ -235,9 +235,11 @@ test('a size keeps its value until the table is more than a tenth larger or smal
   generate(root);
   assert.deepEqual(size(), [1200, 11000]);
   write(1400);
-  assert.notEqual(run(root, '--check').status, 0);
+  assert.equal(run(root, '--check').status, 0, 'a check allows a quarter, for what two branches add up to');
   generate(root);
   assert.deepEqual(size(), [1400, 13000]);
+  write(2000);
+  assert.notEqual(run(root, '--check').status, 0);
 });
 
 test('measurements follow staged source bytes while check verifies the working inventory', t => {

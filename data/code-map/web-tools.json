@@ -7336,8 +7336,8 @@
    "path": "node/build/counts.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 28,
-   "bytes": 1400,
+   "lines": 35,
+   "bytes": 1700,
    "tests": 2,
    "invocation": "imported"
   },
