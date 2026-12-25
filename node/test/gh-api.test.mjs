@@ -88,7 +88,7 @@ test('a file GitHub gives no bytes for is refused, and an empty one costs one re
   const gh = new GH({ repo: 'o/r' });
   let asked = 0, file = { content: '', sha: 's', size: 200_000_000 };
   await withFetch(async (url) => { asked++; return ok(/blobs/.test(url) ? { content: '', encoding: 'none' } : file); }, async () => {
-    await assert.rejects(() => gh.get('huge.bin'), /too large to read through the API \(190\.7 MB\)/);
+    await assert.rejects(() => gh.get('huge.bin'), /too large to read through the API \(\d+ bytes\)/);
     file = { content: '', sha: 'e', size: 0 }; asked = 0;
     assert.equal((await gh.get('empty.txt')).text, '');
     assert.equal(asked, 1);

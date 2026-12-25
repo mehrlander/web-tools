@@ -2078,7 +2078,7 @@ const fragmentFor = query => {
 const FULL_APPS = 'wt:fullApps';
 const namesFullApp = ({ app, appRepo, appPath }) => {
   const at = app && window.RepoAddress?.parse(app);
-  const key = app ? (at ? at.repo + ':' + at.path : app.split('@')[0]) : appRepo && appPath ? appRepo + ':' + appPath : '';
+  const key = app ? (at ? at.repo + ':' + at.path : /^[^@]*/.exec(app)[0]) : appRepo && appPath ? appRepo + ':' + appPath : '';
   try { return !!key && JSON.parse(localStorage.getItem(FULL_APPS) || '[]').includes(key); } catch { return false; }
 };
 // A field the reader types in, whose keys and paste are its own.
@@ -2405,9 +2405,9 @@ function app(){ searchViewRedirect(); return {
     // Another repository opens on its overview, unless an address being restored names
     // the view.
     this.$watch(() => Alpine.store('browser').repo, () => {
-      if (this._restoring) return;   // the address being restored names the view
       this.landingTab = 'overview';
       this.landingAppRoute = '';
+      if (this._restoring) return;   // the address being restored names the view
       this.view = 'landing';
       this.syncUrl();
     });
@@ -5201,6 +5201,7 @@ function app(){ searchViewRedirect(); return {
   // missing/expired token won't hijack the page).
   async ensureBrowser(repo, ref){
     repo = repo || this.DEFAULT_REPO;
+    const ask = this._browserAsk = {};   // of two asked for at once, the later one opens
     const gh = Alpine.store('browser').gh;
     const repoEl = document.getElementById('repo');
     if (!await waitFor(() => repoEl.__repo)) { notify('Repo component never mounted.'); return; }
@@ -5215,7 +5216,7 @@ function app(){ searchViewRedirect(); return {
       rc.setup(gh, { quiet: true }).then(syncAuth).catch(e => console.warn('repo setup:', e?.message || e));
     }
     if (Alpine.store('browser').repo !== repo || (ref && Alpine.store('browser').ref !== ref)){
-      try { await repoEl.__repo.pickByName(repo, ref ? { ref } : {}); }
+      try { await repoEl.__repo.pickByName(repo, { ...(ref && { ref }), still: () => this._browserAsk === ask }); }
       catch(e){ notify(this.openRepoError(repo, e)); }
     }
   },

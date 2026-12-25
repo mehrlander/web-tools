@@ -612,7 +612,7 @@ class GH {
     const { cache, ...blobOpts } = opts;
     let bytes = GH.decodeBytes(data.content);
     if (!bytes.length && data.size !== 0) {
-      const size = (data.size / 1048576).toFixed(1) + ' MB';
+      const size = data.size + ' bytes';
       if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);
       bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
       // Past about 100 MB GitHub gives no bytes. Handed on, they would read, and
@@ -22751,7 +22751,7 @@ export default class GH {\n\
     const { cache, ...blobOpts } = opts;\n\
     let bytes = GH.decodeBytes(data.content);\n\
     if (!bytes.length && data.size !== 0) {\n\
-      const size = (data.size / 1048576).toFixed(1) + ' MB';\n\
+      const size = data.size + ' bytes';\n\
       if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);\n\
       bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);\n\
       // Past about 100 MB GitHub gives no bytes. Handed on, they would read, and\n\

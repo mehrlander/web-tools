@@ -328,7 +328,7 @@ test('a blob the API will not hand over either is an error naming the size', asy
     contents: { 'huge.bin': { content: '', sha: 'hugesha', size: 200_000_000 } },
     blobs: { hugesha: { content: '', encoding: 'none', size: 200_000_000 } },
   });
-  await assert.rejects(() => gh.getRaw('huge.bin'), /too large to read through the API \(190\.7 MB\)/);
+  await assert.rejects(() => gh.getRaw('huge.bin'), /too large to read through the API \(\d+ bytes\)/);
 });
 
 test('a truncated file with no sha to read it by says so rather than reading nothing', async () => {

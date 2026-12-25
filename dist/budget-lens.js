@@ -609,7 +609,7 @@ class GH {
     const { cache, ...blobOpts } = opts;
     let bytes = GH.decodeBytes(data.content);
     if (!bytes.length && data.size !== 0) {
-      const size = (data.size / 1048576).toFixed(1) + ' MB';
+      const size = data.size + ' bytes';
       if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);
       bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
  
