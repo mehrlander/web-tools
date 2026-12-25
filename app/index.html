@@ -2583,8 +2583,8 @@ function app(){
     // Overview in their place until the workspace is seen to declare them.
     this.projectTab = ['pages', 'docs', 'files', 'app', 'outpost'].includes(tab) ? tab : 'overview';
     // A deep link may name what the tab is about: the outpost view reads its
-    // file at mount and stamps it back as it moves, Docs opens its document,
-    // and App opens the app at its route, a page query. The App tab with no
+    // file at mount and stamps it back as it moves, Docs opens its document (the
+    // folder alone closes it), and App opens the app at its route, a page query. The App tab with no
     // item is the app's own front.
     if (typeof item === 'string' && item) {
       if (this.projectTab === 'outpost') { this.powershellOutpostItem = item; this.powershellOutpostTab = itemtab || ''; }

@@ -56115,10 +56115,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
-    openProjectApp(route){\n\
-      this.projectAppRoute = String(route || '').replace(/^\\?/, '');\n\
-      this.goProjectTab('app');\n\
-    },\n\
+    openProjectApp(route){ this.goProject(this.projectPath, 'app', route); },\n\
  \n\
  \n\
     followProjectRoute(ev, route){\n\
@@ -56297,13 +56294,8 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     toggleProjectDocsDir(dir, open){ this.projectDocsOpen = { ...this.projectDocsOpen, [dir]: !open }; },\n\
  \n\
-    openProjectDoc(rel){\n\
-      if (!this.projectPath || !rel) return;\n\
-      this.projectDocSel = rel;\n\
-      this.syncUrl();\n\
-      this.loadProjectDoc();\n\
-    },\n\
-    closeProjectDoc(){ this.projectDocSel = ''; this.syncUrl(); },\n\
+    openProjectDoc(rel){ if (rel) this.goProject(this.projectPath, 'docs', this.projectPath + '/' + rel); },\n\
+    closeProjectDoc(){ this.goProject(this.projectPath, 'docs', this.projectPath + '/'); },\n\
 \n\
     init(){\n\
       window.mountTemplate(this);\n\
@@ -59207,7 +59199,7 @@ document.addEventListener('alpine:init', () => {\n\
           </button>\n\
           <h1 class=\"text-xl font-bold tracking-tight font-mono truncate\" x-text=\"$store.browser.repo\"></h1>\n\
           <template x-if=\"repoLanding\">\n\
-            <button @click=\"openRepoApp('')\" :aria-pressed=\"landingPane==='app'\" data-repo-app\n\
+            <button @click=\"goLanding('app')\" :aria-pressed=\"landingPane==='app'\" data-repo-app\n\
                     :data-title-tip=\"'Open ' + ($store.browser.repo.split('/')[1] || $store.browser.repo) + '\\\\'s app'\"\n\
                     :aria-label=\"'Open ' + ($store.browser.repo.split('/')[1] || $store.browser.repo) + '\\\\'s app'\"\n\
                     class=\"shrink-0 rounded p-0.5 transition-colors\"\n\
@@ -59348,10 +59340,6 @@ document.addEventListener('alpine:init', () => {\n\
       const s = Alpine.store('browser');\n\
       const p = s.repoObj?.pushed_at;\n\
       return s.gh ? window.GH.ago(p) : '';\n\
-    },\n\
-    openRepoApp(route){\n\
-      this.landingAppRoute = String(route || '').replace(/^\\?/, '');\n\
-      this.goLandingTab('app');\n\
     },\n\
 \n\
     init(){\n\

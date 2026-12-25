@@ -258,6 +258,7 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   assert.deepEqual({ ...args.fileBrowser }, { repo: 'mehrlander/home', ref: 'claude/x', dir: '' });
 
   // 4. The README has !max-w-none (reading column house style).
+  // own way: the reading column is a style, and nothing else says it
   assert.match($('article').className, /^prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200/);
 });
 

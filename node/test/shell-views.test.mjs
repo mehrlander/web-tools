@@ -24,6 +24,7 @@ for (const name of ['gallery', 'fileBrowser']) Alpine.data(name, () => ({}));
 const store = Alpine.store('browser', { repo: 'me/home', ref: 'main', defaultRef: 'main', repoObj: null, gh: new gh.GH({ repo: 'me/home', ref: 'main' }),
   config: { projects: [{ path: 'projects/a', label: 'Alpha' }, { path: 'projects/b', label: 'Beta' }] } }) ?? Alpine.store('browser');
 Alpine.store('toast', () => {});
+// own way: the page's own script, which is no file of lib/
 const app = new window.Function(shellScript() + '\n;return app;')();
 const read = (re) => gh.reads.filter((r) => re.test(r)).length;
 async function open(view, set) {
@@ -33,6 +34,7 @@ async function open(view, set) {
   const el = window.document.createElement('div'), root = Alpine.addScopeToNode(el, shell);
   el.innerHTML = `<div x-data="${view === 'project' ? 'projectView' : 'repoFront'}()"></div>`;
   window.document.body.append(el);
+  // own way: a view in the scope of the shell the case made
   Alpine.initTree(el);
   const data = Alpine.$data(el.firstElementChild);
   return { shell, data, sees: () => readerSees(el), done() { root(); Alpine.destroyTree(el); el.remove(); } };

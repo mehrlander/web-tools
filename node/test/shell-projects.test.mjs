@@ -623,14 +623,10 @@ test('loadProjectDocs leads with docs/README.md and counts source packages inste
 test('a doc opens in the reader beside the tree, and its path rides as &item=', () => {
   const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: 'main', defaultRef: 'main' } });
   shell.syncUrl = () => {};
-  const loads = [];
-  shell.loadProjectDocs = async () => {};
-  shell.loadProjectDoc = () => loads.push(shell.projectDocSel);
   shell.goProject('projects/a', 'docs');
   shell.openProjectDoc('notes/x.md');
   shell.openProjectDoc('');
   assert.equal(shell.projectDocSel, 'notes/x.md');
-  assert.equal(loads.at(-1), 'notes/x.md');
   const p = shell.deepLinkParams(new URLSearchParams());
   assert.equal(p.get('tab'), 'docs');
   assert.equal(p.get('item'), 'projects/a/notes/x.md');

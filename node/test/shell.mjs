@@ -101,15 +101,6 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   const run = (file) => new Function('window', 'document', 'Alpine', 'location', 'history', readFileSync(path.join(repoRoot, 'lib', file), 'utf8'))(
     win, { ...doc, addEventListener: (type, fn) => (type === 'alpine:init' ? fn() : doc.addEventListener(type, fn)) },
     { ...alpine, data: (name, make) => { views[name] = make; } }, loc, hist);
-  // The shell's parts, open from the start: each one's members laid on the shell as
-  // window.viewParts lays them. How a part opens is shell-parts.test.mjs's.
-  win.viewParts = (own, where, table, shared) => {
-    for (const { path: file, ns } of Object.values(table)) {
-      run(file);
-      Object.defineProperties(own, Object.getOwnPropertyDescriptors(win[ns].members(shared)));
-    }
-    return Object.assign(own, { partSeats: {}, partErr: {}, openPart: async () => true });
-  };
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
     shellScript(page) + '\n;__exports.app = app;__exports.readAhead = readAhead;')(
     win, doc, alpine, loc, hist, exports);
@@ -120,10 +111,21 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // suite can stage rather than something only a phone can produce.
   const fire = (target, type, ev = {}) =>
     (listeners[target][type] || []).forEach(fn => fn({ type, ...ev }));
+  // The shell's parts, open from the start: each one's members laid on the shell as
+  // window.viewParts lays them. How a part opens is shell-parts.test.mjs's.
+  const { viewParts } = win, texts = {};
+  win.viewParts = (own, where, table, shared) => {
+    for (const { path: file, ns } of Object.values(table)) {
+      run(file);
+      Object.defineProperties(own, Object.getOwnPropertyDescriptors(win[ns].members(shared)));
+    }
+    return Object.assign(own, { partSeats: {}, partErr: {}, openPart: async () => true });
+  };
+  const shell = exports.app();
+  win.viewParts = viewParts;
   // A project and a repository's front page are components the shell mounts in its own
   // scope. Their members are laid on the shell here, so a test asks one object; what each
   // one starts by itself is shell-views.test.mjs's.
-  const shell = exports.app(), texts = {};
   for (const name of ['repoFront', 'projectView']) {
     const { template, description, init, texts: own, ...members } = Object.getOwnPropertyDescriptors(views[name]());
     Object.assign(texts, own.value);

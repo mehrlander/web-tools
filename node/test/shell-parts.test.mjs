@@ -33,8 +33,10 @@ const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILE
 Alpine.store('toast', (icon, text) => { said.push(text); });
 Alpine.store('browser', { repo: HUB, ref: 'main', defaultRef: 'main', stage: [], config: null });
 window.__note = (e, at) => noted.push(at.why);
+// own way: the page's own script, which is no file of lib/
 const app = new window.Function(shellScript() + '\n;return app;')();
 window.TOKEN = 't';
+// own way: Alpine's own tick, after which a gesture's handlers have run
 const settled = () => new Promise((r) => Alpine.nextTick(r));
 // A shell with no part's file in the window, and `loader` to bring one. `fire` hands an
 // event to what its wire* methods listen for.
@@ -66,6 +68,7 @@ function seat(s, name) {
   Alpine.addScopeToNode(el, s);
   el.innerHTML = `<div class="contents" x-effect="drawPart($el, partSeats.${name})"></div>`;
   document.body.append(el);
+  // own way: one place of the page, in the scope of a shell the case made
   Alpine.initTree(el);
   return { el, done() { Alpine.destroyTree(el); el.remove(); } };
 }

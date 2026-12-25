@@ -322,7 +322,7 @@ function stateListener() {
   document.dispatchEvent(new Event('alpine:init'));
   const view = make();
   let loads = 0;
-  Object.assign(view, { $el: {}, $refs: {}, $nextTick() {}, load: async () => { loads++; }, loadRouteReads: async () => {}, aim: () => {} });
+  Object.assign(view, { $el: { style: {} }, $refs: {}, $nextTick() {}, load: async () => { loads++; }, loadRouteReads: async () => {}, aim: () => {} });
   view.init();
   loads = 0;
   return { view, send: (type, detail) => { document.dispatchEvent(new CustomEvent('web-tools:' + type, { detail })); return loads; } };
