@@ -2159,7 +2159,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
             <template x-for="s in [...docsLead.map(docsSectionTab), { k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.filter(k => !docsLead.includes(k)).map(docsSectionTab)]" :key="s.k">
+              <!-- A tab opened from an address can sit past the strip's edge: scroll the strip alone. -->
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
+                      x-effect="view === 'docs' && docsTab === s.k && $nextTick(() => { const a = $el.getBoundingClientRect(), p = $el.parentElement, b = p.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) p.scrollLeft += a.left < b.left ? a.left - b.left - 8 : a.right - b.right + 8; })"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
                 <i class="ph text-base" :class="s.i"></i><span x-text="s.n"></span></button>
