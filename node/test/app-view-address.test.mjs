@@ -101,7 +101,7 @@ test('a slug waits for the crawl it can only be resolved against', async () => {
   assert.equal(await slug, DRS, 'the slug resolves against the list the crawl filled in');
   assert.equal((await app.appViewFromUrl({ app: 'drs@claude/x' })).ref, 'claude/x', 'a ref after the slug pins it');
   // init() is too large to run here; it has to keep the promise it waits on.
-  assert.match(shell, /this\.appViewsReady = this\.asJob\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
+  assert.match(shell, /this\.appViewsReady = window\.GH\.job\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
     'loadEstateSidebar must be held as appViewsReady');
 });
 

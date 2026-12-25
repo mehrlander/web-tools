@@ -413,9 +413,13 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
-  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and
-  // as it is where it keeps none.
-  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
+  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), so
+  // the Traffic page can say which calls it made and why, and as it is where it
+  // keeps none: GH.job('Lists: read', 'arrival', () => …). The middle one is the
+  // cause (boot, arrival, return, timer, tap), and may be left out.
+  static job(name, cause, fn = cause) {
+    return typeof window !== 'undefined' && window.__job ? window.__job(name, typeof cause === 'string' ? { cause } : cause, fn) : fn();
+  }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
   static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
@@ -7061,7 +7065,7 @@ return (async () => {\n\
     const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
     const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
     let tree;\n\
-    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    try { tree = await window.GH.job('Document: find its links', 'arrival', read); }\n\
     catch (e) { kept(e); return 0; }\n\
     if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
     const paths = new Set(tree.tree.map((t) => t.path));\n\
@@ -16051,7 +16055,7 @@ window.copy.text = (text) => {\n\
       }\n\
     };\n\
     // A failed read is not kept, so the next hover asks again.\n\
-    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+    const p = Promise.resolve(window.GH.job('Peek at a file', 'hover', load))\n\
       .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
@@ -18329,7 +18333,7 @@ window.copy.text = (text) => {\n\
       read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
       const fetchText = async () => await read(MODELS);\n\
-      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      const text = window.GH.job('View models', 'the Data tab opened', fetchText);\n\
       return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
@@ -22034,9 +22038,13 @@ export default class GH {\n\
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)\n\
       && !/\\/(status|statuses|check-runs|check-suites|pulls)\\b/.test(path);\n\
   }\n\
-  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and\n\
-  // as it is where it keeps none.\n\
-  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }\n\
+  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), so\n\
+  // the Traffic page can say which calls it made and why, and as it is where it\n\
+  // keeps none: GH.job('Lists: read', 'arrival', () => …). The middle one is the\n\
+  // cause (boot, arrival, return, timer, tap), and may be left out.\n\
+  static job(name, cause, fn = cause) {\n\
+    return typeof window !== 'undefined' && window.__job ? window.__job(name, typeof cause === 'string' ? { cause } : cause, fn) : fn();\n\
+  }\n\
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }\n\
   static _forgetRepo(url) {\n\
     const match = /\\/repos\\/([^/]+\\/[^/]+)\\//.exec(String(url || ''));\n\
@@ -23096,7 +23104,7 @@ if (boot) {\n\
       for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
       return index;\n\
     };\n\
-    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+    const promise = window.GH.job('Text collection', 'arrival', run);\n\
     // A fresh read takes the held copy's place once it has answered, so one that\n\
     // fails leaves the copy in hand.\n\
     const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
@@ -23565,7 +23573,7 @@ if (boot) {\n\
     drop(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } },\n\
   };\n\
 \n\
-  const job = (name, fn, cause = 'tap') => (window.__job ? window.__job(name, { cause }, fn) : fn());\n\
+  const job = (name, fn, cause = 'tap') => window.GH.job(name, cause, fn);\n\
 \n\
   // Per repo@ref: the repository's metadata and its commit rules, read once for\n\
   // a token. A read that failed is not kept: `unread` says why, and the next\n\
@@ -28945,7 +28953,7 @@ if (boot) {\n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
 \n\
   // Runs an exported search in a job of its own, which Traffic names.\n\
-  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+  const inJob = (what, fn) => (o) => window.GH.job('Search: ' + what, () => fn(o));\n\
 \n\
   // ONE FILE KEPT in `box`, its read shared while it runs. A failure answers\n\
   // null, with its reason in `box.error`, and is kept for TREE_RETRY_MS, so a\n\
@@ -29815,7 +29823,7 @@ if (boot) {\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
+  const asJob = (what, fn) => window.GH.job('Session: ' + what, fn);\n\
 \n\
   // Thrown whole, with no status of its own: a 404 here is about the archive,\n\
   // never about the session.\n\

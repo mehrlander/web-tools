@@ -420,9 +420,13 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
+
+
  
- 
-  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
+
+  static job(name, cause, fn = cause) {
+    return typeof window !== 'undefined' && window.__job ? window.__job(name, typeof cause === 'string' ? { cause } : cause, fn) : fn();
+  }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
   static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
@@ -1400,7 +1404,7 @@ document.addEventListener('alpine:init', function () {\n\
     }));\n\
     return rows;\n\
   };\n\
-  const readApps = () => window.GH.once(reads, PATH, () => window.__job ? window.__job('The app switcher\\'s list', load) : load());\n\
+  const readApps = () => window.GH.once(reads, PATH, () => window.GH.job('The app switcher\\'s list', load));\n\
 \n\
  \n\
 \n\
@@ -1557,7 +1561,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
   const NOTES = new Map();\n\
-  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'arrival' }, fn) : fn());\n\
+  const job = (name, fn) => window.GH.job(name, 'arrival', fn);\n\
 \n\
  \n\
  \n\
@@ -3557,11 +3561,9 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
   const CHATS_REPO = 'mehrlander/chat-histories';\n\
- \n\
 \n\
  \n\
 \n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const IN_JOB = Symbol('in a job');\n\
  \n\
 \n\
@@ -3916,7 +3918,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       async loadChats(job){\n\
         if (!this.authed || this.chatsBusy || this.chatsTried) return;\n\
-        if (job !== IN_JOB) return asJob('Chats: archive', job || 'arrival', () => this.loadChats(IN_JOB));\n\
+        if (job !== IN_JOB) return window.GH.job('Chats: archive', job || 'arrival', () => this.loadChats(IN_JOB));\n\
  \n\
  \n\
  \n\
@@ -3946,7 +3948,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       async loadMoreChats(job){\n\
         if (this.chatsBusy || !this.chatMoreAvailable) return;\n\
-        if (job !== IN_JOB) return asJob('Chats: earlier month', 'tap', () => this.loadMoreChats(IN_JOB));\n\
+        if (job !== IN_JOB) return window.GH.job('Chats: earlier month', 'tap', () => this.loadMoreChats(IN_JOB));\n\
         this.chatsBusy = true;\n\
         this.chatsErr = '';\n\
         window.chatArchive?.forget?.();\n\
@@ -3998,9 +4000,6 @@ document.addEventListener('alpine:init', () => {\n\
     try { return window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use') || 'main'; }\n\
     catch { return 'main'; }\n\
   };\n\
-\n\
- \n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const KIND_ICON = { household: 'ph-house-line', pages: 'ph-browser', route: 'ph-squares-four', stem: 'ph-git-fork', audience: 'ph-users-three', loader: 'ph-gear-six', entry: 'ph-door-open', folder: 'ph-terminal-window' };\n\
   const base = p => p.split('/').pop().replace(/\\.(js|html)$/, '');\n\
  \n\
@@ -4242,7 +4241,7 @@ document.addEventListener('alpine:init', () => {\n\
       life.signal.addEventListener('abort', () => wire?.detach());\n\
       try {\n\
         const gh = new window.GH({ token: window.TOKEN, repo: HUB(), ref: useRef() });\n\
-        this.data = withTotals(JSON.parse((await asJob((this.host === 'view' ? 'Code' : 'Map') + ': code map', 'arrival', () => gh.get(PAYLOAD))).text));\n\
+        this.data = withTotals(JSON.parse((await window.GH.job((this.host === 'view' ? 'Code' : 'Map') + ': code map', 'arrival', () => gh.get(PAYLOAD))).text));\n\
         const missing = [!window.treemap?.view && 'kits/treemap.js', !window.Diagram && 'kits/diagram.js'].filter(Boolean);\n\
         if (missing.length) this.err = 'Not every form can be drawn: ' + missing.join(' and ') + ' did not load.';\n\
       } catch (e) { this.err = 'Code map load failed: ' + window.GH.why(e); window.__note?.(e, { where: 'code-map.js', why: 'The Code tab is empty' }); }\n\
@@ -5120,9 +5119,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
   window.Compactions = { parseDoc, blocks, PLAIN, TECH, recordName, usagePath, USAGE };\n\
 \n\
- \n\
-\n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/compactions.js', why });\n\
   document.addEventListener('alpine:init', () => Alpine.data('compactions', (cfg = null) => ({\n\
     description: 'Compactions: the sessions whose context was compacted, newest first, one opened beside or under the list: a tab per compaction, the session\\'s context chart, and the open summary with every section open, the plain-language ones first and the technical ones last.',\n\
@@ -5165,7 +5161,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
     init() {\n\
       window.mountTemplate(this);\n\
-      asJob(this.cfg ? 'Sessions: compactions' : 'Compactions: summaries', 'arrival', () => this.start());\n\
+      window.GH.job(this.cfg ? 'Sessions: compactions' : 'Compactions: summaries', 'arrival', () => this.start());\n\
  \n\
  \n\
 \n\
@@ -5507,7 +5503,7 @@ document.addEventListener('alpine:init', () => {\n\
       const r = this.byId(id);\n\
       if (!r || DOCS.has(id) || READING.has(id)) return;\n\
       READING.set(id, (async () => {\n\
-        try { DOCS.set(id, parseDoc((await asJob('Compactions: a summary', id === this.sel ? 'tap' : 'read-ahead', () => this.gh.get(r.path))).text)); }\n\
+        try { DOCS.set(id, parseDoc((await window.GH.job('Compactions: a summary', id === this.sel ? 'tap' : 'read-ahead', () => this.gh.get(r.path))).text)); }\n\
         catch (e) { DOCS.set(id, { error: e?.message || String(e) }); note(e, 'the summary ' + id + ' is not shown'); }\n\
         READING.delete(id);\n\
         this.repaint(recordName(id));\n\
@@ -5525,7 +5521,7 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
           if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
           if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
-          const file = await asJob('Compactions: a cost chart', recordName(this.sel) === name ? 'tap' : 'read-ahead', () => window.GH.found(this.gh.get(usagePath(r))));\n\
+          const file = await window.GH.job('Compactions: a cost chart', recordName(this.sel) === name ? 'tap' : 'read-ahead', () => window.GH.found(this.gh.get(usagePath(r))));\n\
           const raw = file && JSON.parse(file.text), u = raw && window.SessionUsage.fromExtract(raw);\n\
           if (raw?.opening_ask) ASKS.set(name, String(raw.opening_ask));\n\
           USAGE.set(name, u?.prompts.length ? u : null);\n\
@@ -5760,7 +5756,7 @@ document.addEventListener('alpine:init', () => {\n\
     const FIELDS_CSV = 'docs/manifest-fields.csv';\n\
     const HUB = 'mehrlander/web-tools';\n\
     const RC = () => window.RepoConfig;\n\
-    const job = (what, fn) => window.__job ? window.__job('Config: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('Config: ' + what, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/config.js', why });\n\
     const textLines = (v) => String(v) ? String(v).split('\\n') : null;\n\
  \n\
@@ -7187,7 +7183,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.query = was.query;\n\
         this.$nextTick(() => { this.refresh(was.page); this.$nextTick(() => { scroller(this.$el).scrollTop = was.top; }); });\n\
       },\n\
-      load() { return window.__job ? window.__job('Map: connections index', { cause: 'arrival' }, () => this.readIndex()) : this.readIndex(); },\n\
+      load() { return window.GH.job('Map: connections index', 'arrival', () => this.readIndex()); },\n\
       async readIndex() {\n\
         this.busy = true; this.error = ''; this.denied = false;\n\
         let step = 'read';\n\
@@ -8131,7 +8127,7 @@ document.addEventListener('alpine:init', function () {\n\
       box.innerHTML = '<span class=\"loading loading-dots loading-sm opacity-30\"></span>';\n\
       try {\n\
         const read = () => window.SourcePeek.read(HUB + '@' + this.ref + ':' + path);\n\
-        const out = await (window.__job ? window.__job('Default bundle: ' + path.split('/').pop(), read) : read());\n\
+        const out = await window.GH.job('Default bundle: ' + path.split('/').pop(), read);\n\
         if (out.err) throw new Error(out.err);\n\
         if (!live() || !box.isConnected) return;\n\
         const view = document.createElement('div');\n\
@@ -8280,7 +8276,7 @@ document.addEventListener('alpine:init', () => {\n\
       async load() {\n\
         if (!SET && !this.authed) return;\n\
         try {\n\
-          this.set = SET || await (LOADING ||= window.__job ? window.__job('Map: diagram rows', { cause: 'arrival' }, read) : read());\n\
+          this.set = SET || await (LOADING ||= window.GH.job('Map: diagram rows', 'arrival', read));\n\
           if (this.set.diagrams.some(d => d.err || d.seriesErr)) LOADING = null; else SET = this.set;\n\
           await this.loadKit();\n\
           this.land(this.asked);\n\
@@ -8579,9 +8575,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 (() => {\n\
   const FOLDER = 'docs/';\n\
- \n\
-\n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const folderPrefix = (ref) => (ref.startsWith(FOLDER) ? FOLDER : undefined);\n\
  \n\
   const STAGED = new Set(['mehrlander/web-tools']);\n\
@@ -9405,8 +9398,8 @@ ${ROWS('h')}\n\
  \n\
  });\n\
       window.ViewDeclarations?.declare?.(L0.view, { refresh: [{\n\
-        label: PROPS ? 'Read the held edits again' : 'Read the documents again', kind: 're-read', run: () => asJob(PROPS ? 'Props: held docs' : 'Context: documents', 'tap', () => this.load(true)) }] });\n\
-      asJob(PROPS ? 'Props: held docs' : 'Context: documents', 'arrival', () => this.load());\n\
+        label: PROPS ? 'Read the held edits again' : 'Read the documents again', kind: 're-read', run: () => window.GH.job(PROPS ? 'Props: held docs' : 'Context: documents', 'tap', () => this.load(true)) }] });\n\
+      window.GH.job(PROPS ? 'Props: held docs' : 'Context: documents', 'arrival', () => this.load());\n\
     },\n\
 \n\
 \n\
@@ -9661,7 +9654,7 @@ ${ROWS('h')}\n\
       if (!asked.has(k)) {\n\
         asked.add(k);\n\
         this.reading('which files a branch adds', async () => {\n\
-          const got = await window.GH.once(ADDED, k, () => asJob('Props: branch comparison', 'draw', async () => {\n\
+          const got = await window.GH.once(ADDED, k, () => window.GH.job('Props: branch comparison', 'draw', async () => {\n\
             const c = await new window.GH({ token: this.token, repo }).req('compare/main...' + (window.RepoAddress?.github?.enc || encodeURIComponent)(ref), { quiet: true });\n\
             return (c.files || []).filter((x) => x.status === 'added' || x.status === 'renamed').map((x) => x.filename);\n\
           }));\n\
@@ -9763,7 +9756,7 @@ ${ROWS('h')}\n\
  \n\
     async readChecks({ repo, head }) {\n\
       let got = 'error';\n\
-      try { got = await asJob('Props: check runs', 'tap', () => window.CallAnswer.checksOf(new window.GH({ token: this.token, repo }), head, window.GH.FRESH)); }\n\
+      try { got = await window.GH.job('Props: check runs', 'tap', () => window.CallAnswer.checksOf(new window.GH({ token: this.token, repo }), head, window.GH.FRESH)); }\n\
       catch (e) { window.__note?.(e, { where: WHERE, why: 'The checks on ' + head }); }\n\
       this.checks = { ...this.checks, [repo + '@' + head]: got };\n\
     },\n\
@@ -10782,14 +10775,11 @@ document.addEventListener('alpine:init', function () {\n\
     const SESSION_TABS = ['list', 'table', 'repos', 'counts', 'gemini', 'compactions', 'local'];\n\
  \n\
     const GEMINI_ORDERS = ['latest', 'area', 'topic'];\n\
- \n\
 \n\
  \n\
-\n\
-    const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
     const VIEW_NAMES = { 'token-usage': 'Token usage' };\n\
     const viewName = (v = window.__app?.view) => VIEW_NAMES[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Repos');\n\
-    const viewJob = (v, what, cause, fn) => asJob(viewName(v) + ': ' + what, cause, fn);\n\
+    const viewJob = (v, what, cause, fn) => window.GH.job(viewName(v) + ': ' + what, cause, fn);\n\
 \n\
  \n\
     const IN_JOB = Symbol('in a job');\n\
@@ -15014,7 +15004,7 @@ ${panel ? '' : `\n\
  \n\
       async loadDeepWrites(job){\n\
         if (this.writesDeepBusy) return;\n\
-        if (job !== IN_JOB) return asJob('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
+        if (job !== IN_JOB) return window.GH.job('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
         this.writesDeepBusy = true;\n\
         try {\n\
           const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) =>\n\
@@ -27353,9 +27343,6 @@ const registerFab = function() {\n\
         if (!over) reads.set(key, p);\n\
         return p;\n\
       },\n\
-\n\
-\n\
-      _job(name, cause, make) { return window.__job ? window.__job(name, { cause }, make) : make(); },\n\
  \n\
 \n\
  \n\
@@ -27371,7 +27358,7 @@ const registerFab = function() {\n\
         return this._oneRead(key, async () => {\n\
           s[f('Loading')] = true; s[f('Error')] = '';\n\
           try {\n\
-            await this._job('Floor: ' + what, force === true ? 'tap' : force || 'arrival', () => make(token));\n\
+            await window.GH.job('Floor: ' + what, force === true ? 'tap' : force || 'arrival', () => make(token));\n\
             s[f('At')] = Date.now();\n\
           } catch (e) {\n\
             window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Could not read ' + what });\n\
@@ -27815,7 +27802,7 @@ const registerFab = function() {\n\
         if (this._newerBusy === key || (fresh && Date.now() - this._newerAt < 30000)) return;\n\
         this._newerBusy = key;\n\
         try {\n\
-          await this._job('Launcher: newer versions', fresh ? 'timer' : 'arrival', async () => {\n\
+          await window.GH.job('Launcher: newer versions', fresh ? 'timer' : 'arrival', async () => {\n\
             const gh = new window.GH({ repo, token: this._savedToken() });\n\
             const opts = Object.assign({ quiet: true }, fresh ? window.GH.FRESH : {});\n\
             let branch = this.subjectBranch || this._pageBranch();\n\
@@ -27938,7 +27925,7 @@ const registerFab = function() {\n\
         this._lineBusy = key;\n\
         try {\n\
           const gh = new window.GH({ repo, token: this._savedToken() }), { enc } = window.RepoAddress.github;\n\
-          const c = await this._job('Launcher: where the branch stands', 'arrival', () => gh.req('compare/' + enc(base) + '...' + enc(ref), { quiet: true }));\n\
+          const c = await window.GH.job('Launcher: where the branch stands', 'arrival', () => gh.req('compare/' + enc(base) + '...' + enc(ref), { quiet: true }));\n\
           if (this._lineKey === key) this.line = { ahead: (c && c.ahead_by) || 0, behind: (c && c.behind_by) || 0 };\n\
         } catch (e) { window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'How far ' + ref + ' has moved from ' + base + ' is not shown' }); }\n\
         finally { if (this._lineBusy === key) this._lineBusy = ''; }\n\
@@ -28464,7 +28451,7 @@ const registerFileBrowser = function() {\n\
             const gh = new window.GH({ token: window.TOKEN, repo });\n\
             gh.ref = ref;\n\
             const read = () => gh.get(path);\n\
-            const res = await (window.__job ? window.__job('Files: open ' + short(path), read) : read());\n\
+            const res = await window.GH.job('Files: open ' + short(path), read);\n\
             if (el.isConnected) await el.__viewer?.show(path, res.text, { repo, ref });\n\
           } catch (e) {\n\
             window.__note?.(e, { where: 'alpineComponents/file-browser.js', why: repo + ':' + path + ' is not shown' });\n\
@@ -28726,7 +28713,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
     const b64 = (bytes) => window.GH.toBase64(bytes);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/file-review.js', why });\n\
-    const job = (what, fn) => window.__job ? window.__job('File card: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('File card: ' + what, fn);\n\
 \n\
     return {\n\
       description: 'Per-file review dossier: content at a ref, CM6 diff vs a base, links',\n\
@@ -30398,7 +30385,7 @@ document.addEventListener('alpine:init', () => {\n\
           if (!rows.length) throw new Error('no rows');\n\
           return rows;\n\
         };\n\
-        LOADING ||= window.__job ? window.__job('Map: what the panel reads', { cause: 'arrival' }, read) : read();\n\
+        LOADING ||= window.GH.job('Map: what the panel reads', 'arrival', read);\n\
         ROWS = await LOADING;\n\
         this.rows = ROWS;\n\
       } catch (e) {\n\
@@ -32942,7 +32929,7 @@ document.addEventListener('alpine:init', function () {\n\
           const headers = { Accept: 'application/vnd.github+json' };\n\
           if (this.saved) headers.Authorization = 'Bearer ' + this.saved.trim();\n\
           const ask = () => fetch('https://api.github.com/' + (this.saved ? 'user' : 'rate_limit'), { headers, cache: 'no-store' });\n\
-          const res = await (window.__job ? window.__job('This browser: token check', { cause: 'arrival' }, ask) : ask());\n\
+          const res = await window.GH.job('This browser: token check', 'arrival', ask);\n\
           const num = (h) => { const v = res.headers.get(h); return v == null || v === '' ? null : Number(v); };\n\
           c.rateRem = num('x-ratelimit-remaining');\n\
           c.rateLimit = num('x-ratelimit-limit');\n\
@@ -33919,7 +33906,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-  const asJob = (what, cause, fn) => window.__job ? window.__job('Inquiries: ' + what, { cause }, fn) : fn();\n\
+  const asJob = (what, cause, fn) => window.GH.job('Inquiries: ' + what, cause, fn);\n\
   const IN_JOB = Symbol('in a job');\n\
 \n\
   const TEXT = new Map();\n\
@@ -36367,10 +36354,6 @@ document.addEventListener('alpine:init', function() {\n\
   const MARKS_ASKED = new Set();\n\
   let SAT_MEMO = null;\n\
  \n\
-\n\
-\n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
- \n\
  \n\
  \n\
  \n\
@@ -37959,7 +37942,7 @@ document.addEventListener('alpine:init', function() {\n\
           return;\n\
         }\n\
         const reg = this.regGH();\n\
-        const job = (what, fn) => asJob('Lists: ' + what, cause, fn);\n\
+        const job = (what, fn) => window.GH.job('Lists: ' + what, cause, fn);\n\
         job('to-do', () => this.loadTodos(reg)); job('jot', () => this.loadJots(reg)); job('pin', () => this.loadPins(reg));\n\
         job('snag', () => this.loadSnags(reg)); job('created lists', () => this.loadCreatedLists(reg));\n\
         job('list names', () => this.loadListNames());\n\
@@ -38034,7 +38017,7 @@ document.addEventListener('alpine:init', function() {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!MARKS_ASKED.has(key)) {\n\
           MARKS_ASKED.add(key);\n\
-          queueMicrotask(() => asJob('Repository mark', 'draw', () => M.load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => M.load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -39142,7 +39125,7 @@ document.addEventListener('alpine:init', function() {\n\
           window.__jobDisarm?.('ping');\n\
           if (Date.now() > this.pingUntil) { this.pingUntil = 0; return; }\n\
           if (window.__ghRateWait?.() > 0) return this.armPingPoll();\n\
-          if (this.hasToken()) await asJob('Poll Gemini pings', 'timer', () => this.loadPings({ quiet: true }));\n\
+          if (this.hasToken()) await window.GH.job('Poll Gemini pings', 'timer', () => this.loadPings({ quiet: true }));\n\
         }, wait);\n\
         window.__jobArm?.('ping', 'Poll Gemini pings', Date.now() + wait);\n\
       },\n\
@@ -39247,7 +39230,7 @@ document.addEventListener('alpine:init', function() {\n\
         this.daemonTimer = setTimeout(async () => {\n\
           this.daemonTimer = null;\n\
           window.__jobDisarm?.('daemon');\n\
-          if (this.hasToken() && !(window.__ghRateWait?.() > 0)) await asJob('Poll daemon check', 'timer', () => this.readCheck());\n\
+          if (this.hasToken() && !(window.__ghRateWait?.() > 0)) await window.GH.job('Poll daemon check', 'timer', () => this.readCheck());\n\
           this.armDaemonPoll();\n\
         }, wait);\n\
         window.__jobArm?.('daemon', 'Poll daemon check', Date.now() + wait);\n\
@@ -39402,7 +39385,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!key) return '';\n\
         if (this.boardTitles[key] !== undefined) return this.boardTitles[key];\n\
         this.boardTitles[key] = '';\n\
-        asJob('Lists: session title', 'draw', async () => {\n\
+        window.GH.job('Lists: session title', 'draw', async () => {\n\
           if (!window.EstateSearch && window.gh?.load) await window.gh.load('kits/estate-search.js');\n\
           const rows = await window.EstateSearch.sessionsById({ id: key, registry: this.registry(), token: window.TOKEN, cap: 1 });\n\
           const t = rows[0]?.title || '';\n\
@@ -39437,7 +39420,7 @@ document.addEventListener('alpine:init', function() {\n\
       boardImage(path){\n\
         if (this.boardImages[path] !== undefined) return this.boardImages[path];\n\
         this.boardImages[path] = '';\n\
-        asJob('Lists: board image', 'draw', () => this.regGH().bytes(path)).then(r => {\n\
+        window.GH.job('Lists: board image', 'draw', () => this.regGH().bytes(path)).then(r => {\n\
           const type = /\\.png$/i.test(path) ? 'image/png' : /\\.gif$/i.test(path) ? 'image/gif' : /\\.webp$/i.test(path) ? 'image/webp' : /\\.svg$/i.test(path) ? 'image/svg+xml' : 'image/jpeg';\n\
           this.boardImages = { ...this.boardImages, [path]: URL.createObjectURL(new Blob([r.bytes], { type })) };\n\
         }).catch(e => {\n\
@@ -39766,7 +39749,7 @@ document.addEventListener('alpine:init', function() {\n\
         const gh = this.pinPickerGh();\n\
         if (gh && typeof gh.repos === 'function'){\n\
           try {\n\
-            const list = await asJob('Lists: repositories to pin from', 'open', () => gh.repos('', { quiet: true }));\n\
+            const list = await window.GH.job('Lists: repositories to pin from', 'open', () => gh.repos('', { quiet: true }));\n\
             for (const r of (list || [])){\n\
               const n = r.full_name;\n\
               if (n && !members.includes(n)) roots.push({ repo: n, ref: '', label: short(n) });\n\
@@ -40087,7 +40070,7 @@ document.addEventListener('alpine:init', function() {\n\
         return new window.GH({ token: window.TOKEN, repo: this.store, ref: 'background' }).get(FILE, window.GH.FRESH);\n\
       };\n\
       try {\n\
-        const value = JSON.parse((await (window.__job ? window.__job('Local work: latest observation', { cause }, read) : read())).text);\n\
+        const value = JSON.parse((await window.GH.job('Local work: latest observation', cause, read)).text);\n\
         if (value.schema !== 1 || !Array.isArray(value.checkouts)) throw new Error('its format is one this page does not know');\n\
         this.snapshot = value;\n\
       } catch (e) {\n\
@@ -40241,9 +40224,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   window.Looks = { ROOT, pageLink, shortLink, sessionHref, title, order, row, targetId, targetLabel, targetHref, pinnedHref, pageRows, cardHtml, rowHtml };\n\
 \n\
- \n\
-\n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   document.addEventListener('alpine:init', () => Alpine.data('looks', () => ({\n\
     description: 'Rendered: each page or app view with the merged pull requests that reached it, its own files apart from shared ones, and the walkthroughs that open on it; the stored walkthroughs as a second tab.',\n\
     loading: true, error: '', rows: [], left: null,\n\
@@ -40350,8 +40330,8 @@ document.addEventListener('alpine:init', function() {\n\
  });\n\
       window.mountTemplate(this);\n\
       this.pane = window.__app?.renderedTab === 'walkthroughs' ? 'walkthroughs' : 'pages';\n\
-      this.started = asJob('Rendered: walkthroughs', 'arrival', () => this.start());\n\
-      if (this.pane === 'pages') asJob('Rendered: pages', 'arrival', () => this.readPages());\n\
+      this.started = window.GH.job('Rendered: walkthroughs', 'arrival', () => this.start());\n\
+      if (this.pane === 'pages') window.GH.job('Rendered: pages', 'arrival', () => this.readPages());\n\
       if (window.__app) {\n\
  \n\
         this.$watch(() => window.__app.renderedTab, (t) => this.setPane(t === 'walkthroughs' ? 'walkthroughs' : 'pages', true));\n\
@@ -40366,7 +40346,7 @@ document.addEventListener('alpine:init', function() {\n\
       this.pane = k;\n\
       if (!fromAddress) window.__app?.setRendered?.({ tab: k === 'walkthroughs' ? 'walkthroughs' : '', item: k === 'pages' ? this.sel : '' });\n\
       if (k !== 'pages') return;\n\
-      if (!this.pageRows.length && !this.pagesBusy) asJob('Rendered: pages', 'gesture', () => this.readPages());\n\
+      if (!this.pageRows.length && !this.pagesBusy) window.GH.job('Rendered: pages', 'gesture', () => this.readPages());\n\
       else this.$nextTick(() => this.mount());\n\
     },\n\
     byId(id) { return this.pageRows.find((r) => r.id === id); },\n\
@@ -57672,10 +57652,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
   Alpine.data('map', function(opts = {}) {\n\
-\n\
-\n\
- \n\
-    const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
  \n\
 \n\
     const parts = new Map(), opening = new Map(), seated = new Map();\n\
@@ -58072,7 +58048,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (!window.TitleTip) window.gh?.load?.('kits/title-tip.js').catch(e => this.noteOf(e, 'The Map\\'s legends show no tips'));\n\
         this.load();\n\
         this.declareReread();\n\
-        asJob(this.jobView() + ': tab ledes', 'arrival', () => this.loadTabLedes());\n\
+        window.GH.job(this.jobView() + ': tab ledes', 'arrival', () => this.loadTabLedes());\n\
         if (!this.host && arrivedTab && arrivedTab !== this.mapTab && this.drawsTab(arrivedTab) && !DOCS_KEYS.includes(arrivedTab)) this.mapTab = arrivedTab;\n\
  \n\
  \n\
@@ -58227,7 +58203,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       loadTab(tab, cause = 'arrival'){\n\
         if (opened.has(tab)) return this.tabLoads(tab);\n\
         opened.add(tab);\n\
-        return asJob(this.jobView() + ': ' + tab + ' tab', cause, () => this.tabLoads(tab));\n\
+        return window.GH.job(this.jobView() + ': ' + tab + ' tab', cause, () => this.tabLoads(tab));\n\
       },\n\
 \n\
 \n\
@@ -58344,7 +58320,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         } finally { if (now()) this[stem + 'Loading'] = false; }\n\
       },\n\
 \n\
-      tapJob(what, read){ return asJob(this.jobView() + ': ' + what, 'tap', read); },\n\
+      tapJob(what, read){ return window.GH.job(this.jobView() + ': ' + what, 'tap', read); },\n\
  \n\
 \n\
       async reposDeclaring(key){\n\
@@ -58531,7 +58507,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       peek(path){ return path ? (window.SourcePeek?.addr(this.hub(), useRef(), path) || null) : null; },\n\
 \n\
       load(cause = 'arrival'){\n\
-        return asJob(this.jobView() + ': manifests', cause, () => this.loads());\n\
+        return window.GH.job(this.jobView() + ': manifests', cause, () => this.loads());\n\
       },\n\
 \n\
  \n\
@@ -59541,7 +59517,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 const registerPathPicker = function() {\n\
   Alpine.data('pathPicker', function(opts) {\n\
     const cfg = opts || {};\n\
-    const job = (what, fn) => window.__job ? window.__job('Paths: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('Paths: ' + what, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/path-picker.js', why });\n\
     return {\n\
       mode: cfg.mode === 'dir' ? 'dir' : 'file',\n\
@@ -60341,7 +60317,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     const unmarked = text => text.replace(/^\\uFEFF/, '');\n\
-    const job = (what, fn) => window.__job ? window.__job('Outpost: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('Outpost: ' + what, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/powershell-outpost-view.js', why });\n\
     const toast = (ok, text) => window.Alpine.store('toast')?.(ok ? 'check' : 'warning', text, ok ? 'alert-success' : 'alert-error', ok ? 5000 : 8000);\n\
  \n\
@@ -66742,7 +66718,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
     let listing = 0, opening = 0;\n\
-    const job = (what, fn) => window.__job ? window.__job('Public browse: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('Public browse: ' + what, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/public-browse.js', why });\n\
 \n\
     return {\n\
@@ -67266,7 +67242,7 @@ document.addEventListener('alpine:init', function () {\n\
     let memo = null;\n\
 \n\
 \n\
-    const job = (what, fn, cause = 'tap') => window.__job ? window.__job('Find: ' + what, { cause }, fn) : fn();\n\
+    const job = (what, fn, cause = 'tap') => window.GH.job('Find: ' + what, cause, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: WHERE, why });\n\
     const RETRY_MS = 60000;\n\
     let deck = null, refreshed = null, typing = 0;\n\
@@ -68587,7 +68563,7 @@ document.addEventListener('alpine:init', () => {\n\
           if (!window.Crosswalk) await window.gh.load('kits/crosswalk.js');\n\
           return window.Crosswalk.rows((await new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' }).get(SOURCE)).text);\n\
         };\n\
-        ROWS = await (LOADING ||= window.__job ? window.__job('Map: records crosswalk', { cause: 'arrival' }, read) : read());\n\
+        ROWS = await (LOADING ||= window.GH.job('Map: records crosswalk', 'arrival', read));\n\
         this.rows = ROWS;\n\
         this.reveal();\n\
       } catch (e) {\n\
@@ -69118,7 +69094,7 @@ document.addEventListener('alpine:init', () => {\n\
         load(cause = 'tap') {\n\
           if (this.loaded) return Promise.resolve();\n\
           const name = 'Branches of this page';\n\
-          return reading ||= (window.__job ? window.__job(name, { cause }, () => this.read()) : this.read()).finally(() => { reading = null; });\n\
+          return reading ||= window.GH.job(name, cause, () => this.read()).finally(() => { reading = null; });\n\
         },\n\
         async read() {\n\
           if (!window.GH) { this.error = 'window.GH not available on this page'; return; }\n\
@@ -69271,7 +69247,7 @@ document.addEventListener('alpine:init', () => {\n\
   const SIZE = 560, RING = 78, TERM_R = 3 * RING + 34;\n\
   const HUB = 'mehrlander/web-tools';\n\
   const GLOSSARY = 'docs/glossary/senses.csv';\n\
-  const job = (what, fn) => window.__job ? window.__job('Folders: ' + what, fn) : fn();\n\
+  const job = (what, fn) => window.GH.job('Folders: ' + what, fn);\n\
   const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repo-folders.js', why });\n\
 \n\
 \n\
@@ -69721,7 +69697,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
     const RC = () => window.RepoConfig;\n\
-    const job = (what, fn) => window.__job ? window.__job('Repository: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('Repository: ' + what, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repo.js', why });\n\
     let opened = 0;\n\
 \n\
@@ -70303,7 +70279,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
     const est = () => Alpine.store('estate')?.scope || null;\n\
-    const job = (what, fn) => window.__job ? window.__job('Repos: ' + what, fn) : fn();\n\
+    const job = (what, fn) => window.GH.job('Repos: ' + what, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repos-view.js', why });\n\
     let mounted = false, counting = null;\n\
 \n\
@@ -75196,7 +75172,7 @@ document.addEventListener('alpine:init', function() {\n\
     for (const [name, what] of Object.entries({ load: 'open', loadTopics: 'topics', loadNow: 'action message', loadCalls: 'user calls',\n\
       loadWork: 'branches', orderViews: 'dates of the views', fillView: 'a document', loadDiffs: 'changed files', sendAnswer: 'send an answer' })) {\n\
       const run = view[name];\n\
-      view[name] = function (...a) { return window.__job ? window.__job('Session: ' + what, () => run.apply(this, a)) : run.apply(this, a); };\n\
+      view[name] = function (...a) { return window.GH.job('Session: ' + what, () => run.apply(this, a)); };\n\
     }\n\
     return view;\n\
   });\n\
@@ -76830,7 +76806,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     const onScreen = (name, text) => window.ViewRegistry.KIND({ name, ext: extOf(name), content: text }) === 'code'\n\
       ? text.replace(/ {4}/g, '  ') : text;\n\
-    const asJob = (name, cause, fn) => window.__job ? window.__job('Stage: ' + name, { cause }, fn) : fn();\n\
+    const asJob = (name, cause, fn) => window.GH.job('Stage: ' + name, cause, fn);\n\
     const joinDir = (dir, name) => dir ? dir.replace(/\\/+$/, '') + '/' + name : name;\n\
 \n\
 \n\
@@ -82635,10 +82611,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         </div>\n\
       </template>`;\n\
 \n\
- \n\
-\n\
     const AGES = 'Re-read the ages';\n\
-    const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
     return {\n\
       description: 'State view: each file the estate derives and keeps in the private registry, and each cache this browser holds, with when it was last checked, when it last changed and what builds it.',\n\
 \n\
@@ -82978,7 +82951,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         window.ViewDeclarations?.declare?.('state', { refresh: [{\n\
           label: AGES, kind: 're-read', default: true, run: () => this.load({}, 'tap') }] });\n\
         this.load();\n\
-        asJob('State: route reads', 'arrival', () => this.loadRouteReads());\n\
+        window.GH.job('State: route reads', 'arrival', () => this.loadRouteReads());\n\
  \n\
 \n\
  \n\
@@ -83195,7 +83168,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         const here = () => this.open === r.key;\n\
         this[kind + 'Err'] = ''; this[kind + 'Busy'] = r.key;\n\
         try {\n\
-          const got = await asJob('State: ' + { peek: 'contents', hist: 'history', calls: 'calls' }[kind] + ' of ' + r.file, 'tap', () => read(this.registry()));\n\
+          const got = await window.GH.job('State: ' + { peek: 'contents', hist: 'history', calls: 'calls' }[kind] + ' of ' + r.file, 'tap', () => read(this.registry()));\n\
           return here() ? got : undefined;\n\
         } catch (e) { if (here()) this[kind + 'Err'] = window.GH.why(e); }\n\
         finally { if (this[kind + 'Busy'] === r.key) this[kind + 'Busy'] = ''; }\n\
@@ -83281,7 +83254,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         const rows = this.histRows, put = (d) => { if (this.histRows === rows) this.histDiff = { ...this.histDiff, [i]: d }; };\n\
         put({ busy: true, line: 'reading ' + r.file + ' at both commits…' });\n\
         try {\n\
-          const [next, prev] = await asJob('State: a change to ' + r.file, 'tap', () => Promise.all([\n\
+          const [next, prev] = await window.GH.job('State: a change to ' + r.file, 'tap', () => Promise.all([\n\
             this.version(rows[i].sha, r.file), this.version(rows[i + 1].sha, r.file)]));\n\
           const records = this.changedRecords(r, prev, next);\n\
           const total = Object.keys(this.recordsOf(next, r)).length;\n\
@@ -83459,7 +83432,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         if (this.graphQLErr) return;\n\
         const repos = (target === 'all' ? this.graphQLReposList.slice(1) : [target]).filter(r => force || !window.__graphQLByRepo?.[r]);\n\
         this.graphQLLoading = true;\n\
-        const { unread } = await asJob('State: discovery', 'tap', () => window.GH.readEach(repos,\n\
+        const { unread } = await window.GH.job('State: discovery', 'tap', () => window.GH.readEach(repos,\n\
           (repo) => new window.GH({ token: window.TOKEN, repo }).branchesDatedSessions(25, 25, 8), { where: WHERE, what: 'branches of' }));\n\
         this.graphQLErr = window.GH.leftOut(unread, 'repo')?.tip || '';\n\
         this.graphQLLoading = false;\n\
@@ -83838,7 +83811,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  \n\
-      load(seed = {}, cause = 'arrival') { return asJob('State: ages', cause, () => this.readAges(seed)); },\n\
+      load(seed = {}, cause = 'arrival') { return window.GH.job('State: ages', cause, () => this.readAges(seed)); },\n\
       async readAges(seed) {\n\
  \n\
         const was = new Map([...this.rows, this.offline, this.scheduled].filter(Boolean).map(r => [r.key, r]));\n\
@@ -83865,7 +83838,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           this.offline = stamp(OFFLINE);\n\
           this.offline.stale = !!this.offline.builtAt && Date.now() - +new Date(this.offline.builtAt) > 30 * 86400 * 1000;\n\
           this.scheduled = { ...stamp(SCHEDULED), ...tasks };\n\
-          await asJob('State: source strips', 'arrival', () => this.loadPulse(seed));\n\
+          await window.GH.job('State: source strips', 'arrival', () => this.loadPulse(seed));\n\
         } catch (e) {\n\
           this.err = window.GH.why(e);\n\
         } finally { this.loading = false; }\n\
@@ -84467,9 +84440,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
   window.TokenUsage = { scatter, day: dayOf, PANES, EXTRACTS, PLOT, HOLD };\n\
 \n\
- \n\
-\n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/token-usage.js', why });\n\
   document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => {\n\
  \n\
@@ -84688,7 +84658,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  });\n\
       window.ViewDeclarations?.declare?.('token-usage', { refresh: [{\n\
         label: 'Read the usage files again', kind: 're-read', run: () => this.refresh() }] });\n\
-      asJob('Token usage: usage records', 'arrival', () => this.start());\n\
+      window.GH.job('Token usage: usage records', 'arrival', () => this.start());\n\
     },\n\
     destroy() {\n\
       window.ViewDeclarations?.forget('token-usage', 'Read the usage files again');\n\
@@ -84722,7 +84692,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     async refresh(cause = 'tap') {\n\
       if (this.loading) return;\n\
       this.loading = true; this.error = '';\n\
-      await asJob('Token usage: usage records', cause, () => this.start());\n\
+      await window.GH.job('Token usage: usage records', cause, () => this.start());\n\
     },\n\
 \n\
 \n\
@@ -85160,9 +85130,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       return 'domain';\n\
     };\n\
 \n\
- \n\
-\n\
-    const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
     const WHERE = 'alpineComponents/tools.js';\n\
  \n\
     let utilities = null, catalog = null;\n\
@@ -85322,7 +85289,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
  });\n\
         window.mountTemplate(this);\n\
-        asJob('Content: pages', 'arrival', () => this.load());\n\
+        window.GH.job('Content: pages', 'arrival', () => this.load());\n\
  \n\
         this.$watch(() => window.__app?.estateConfigs, () => this.build());\n\
       },\n\
@@ -85489,7 +85456,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           }\n\
         };\n\
         this.unscanned = null;\n\
-        await asJob('Content: undeclared pages', 'tap', () => Promise.all(Array.from({ length: 4 }, async () => {\n\
+        await window.GH.job('Content: undeclared pages', 'tap', () => Promise.all(Array.from({ length: 4 }, async () => {\n\
           for (let g; (g = queue.shift());) await scan(g);\n\
         })));\n\
         this.undeclared = found;\n\
@@ -98698,7 +98665,7 @@ function registerViewer() {\n\
  \n\
  \n\
 \n\
-        const asJob = async (fn) => window.__job ? window.__job('View ' + this.namePart + ' as ' + mod.label, { cause: 'tap' }, fn) : fn();\n\
+        const asJob = async (fn) => window.GH.job('View ' + this.namePart + ' as ' + mod.label, 'tap', fn);\n\
         const mounting = mod?.after && asJob(() => mod.after(this.fileContext, {\n\
           report: (m) => { if (current()) this.meta = m || null; },\n\
           links: (list) => { if (current()) this.modeLinks = Array.isArray(list) ? list : []; },\n\
@@ -98757,7 +98724,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
       : { view: 'calls', call: 'waitingCall', group: 'waitingGroup', session: 'waitingSession', tab: 'waitingTab', ev: 'web-tools:waiting-' };\n\
  \n\
  \n\
-    const asJob = (what, fn, cause = 'arrival') => window.__job((PROPS ? 'Props: ' : DOCS ? 'Context: ' : 'Calls: ') + what, { cause }, fn);\n\
+    const asJob = (what, fn, cause = 'arrival') => window.GH.job((PROPS ? 'Props: ' : DOCS ? 'Context: ' : 'Calls: ') + what, cause, fn);\n\
     const WHERE = 'alpineComponents/waiting.js';\n\
 \n\
 \n\
@@ -111304,7 +111271,7 @@ return (async () => {\n\
       if (calls.unread) throw new Error(window.GH.leftOut(calls.unread, 'doc hold').text);\n\
       return { doc, holders: holders({ repo, path, calls, rows, openHeads: open.map((p) => p.head) }) };\n\
     };\n\
-    try { return await (window.__job ? window.__job('Branches: which copy is held', { cause: 'gesture' }, run) : run()); }\n\
+    try { return await window.GH.job('Branches: which copy is held', 'gesture', run); }\n\
     catch (e) {\n\
       window.__note?.(e, { where: WHERE, why: 'No copy of ' + path + ' is folded as unsanctioned' });\n\
       return { doc: null, holders: {} };\n\
@@ -113418,7 +113385,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
  \n\
-  const fulfill = (e, o) => (window.__job ? window.__job('Errand: ' + e.id, { cause: 'tap' }, () => read(e, o)) : read(e, o));\n\
+  const fulfill = (e, o) => window.GH.job('Errand: ' + e.id, 'tap', () => read(e, o));\n\
   async function read(e, { GH, token, now }) {\n\
  \n\
     const ref = e.ref || 'main';\n\
@@ -113716,7 +113683,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
 \n\
 \n\
-  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+  const inJob = (what, fn) => (o) => window.GH.job('Search: ' + what, () => fn(o));\n\
 \n\
 \n\
  \n\
@@ -116154,7 +116121,7 @@ ${FIND_TIP}` }),\n\
             this.findHitState = rest;\n\
           }\n\
         }));\n\
-        await (window.__job ? window.__job('Floor: finds\\' states', { cause: 'arrival' }, run) : run());\n\
+        await window.GH.job('Floor: finds\\' states', 'arrival', run);\n\
       },\n\
 \n\
 \n\
@@ -116847,7 +116814,7 @@ window.FabGuide = {\n\
             const gh = new window.GH({ repo, ref, token: this._savedToken() });\n\
  \n\
  \n\
-            const list = await this._job('Launcher: version', force ? 'tap' : 'arrival', () => gh.req('commits?sha=' + encodeURIComponent(ref) + '&per_page=30', { quiet: true }));\n\
+            const list = await window.GH.job('Launcher: version', force ? 'tap' : 'arrival', () => gh.req('commits?sha=' + encodeURIComponent(ref) + '&per_page=30', { quiet: true }));\n\
             if (this._verFor !== key) return;\n\
             const tip = list[0], lines = (c) => c.commit.message.split('\\n').map(l => l.trim()).filter(Boolean);\n\
             const mergeIdx = list.findIndex(c => /^Merge pull request #\\d+/.test(c.commit.message)), merge = list[mergeIdx];\n\
@@ -116921,7 +116888,7 @@ window.FabGuide = {\n\
  \n\
       loadGuide() {\n\
         if (this.subjectLocal || !window.GH) return;\n\
-        this._job('Launcher: guide', 'arrival', () => Promise.all([this.loadRepoFacts(), this.loadBranchPrs(), this.loadPageLast(), this.loadPageChanges()]));\n\
+        window.GH.job('Launcher: guide', 'arrival', () => Promise.all([this.loadRepoFacts(), this.loadBranchPrs(), this.loadPageLast(), this.loadPageChanges()]));\n\
       },\n\
 \n\
       guideRefresh() {\n\
@@ -117622,7 +117589,7 @@ window.FabInspect = {\n\
           const C = await this._need('kits/csv.js', 'Csv');\n\
           const ref = this.shellRef || 'main';\n\
           const hub = new window.GH({ repo: this.HUB, ref, token: this._savedToken() });\n\
-          const res = await this._job('Launcher: component registry', 'arrival', () => hub.get('docs/components.csv'));\n\
+          const res = await window.GH.job('Launcher: component registry', 'arrival', () => hub.get('docs/components.csv'));\n\
           const rows = C.rows(res?.text || '');\n\
           const list = s => C.list(s || '');\n\
           const byName = Object.create(null), byFile = Object.create(null);\n\
@@ -118723,7 +118690,7 @@ window.FabNew = {\n\
       _pagesFill() {\n\
         const token = this._savedToken(), shows = this._newShows();\n\
         if (!token) return Promise.resolve();\n\
-        return this._oneRead('rows of New ' + shows, () => this._job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
+        return this._oneRead('rows of New ' + shows, () => window.GH.job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
           const land = this.landedNow, tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
           for (let more = true; more;) {\n\
             const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !tried.has(m.pr));\n\
@@ -119245,7 +119212,7 @@ window.FabNotes = {\n\
         const epoch = this.noteEpoch;\n\
         this.noteLoading = true;\n\
         try {\n\
-          const items = await this._job('Notes: read', 'arrival', async () => window.Notes.load(await this._noteStore()));\n\
+          const items = await window.GH.job('Notes: read', 'arrival', async () => window.Notes.load(await this._noteStore()));\n\
           if (epoch !== this.noteEpoch) return;\n\
           this.noteItems = items;\n\
           this.noteLoaded = true;\n\
@@ -119404,7 +119371,7 @@ window.FabNotes = {\n\
         this.noteRemember();\n\
         try {\n\
           const vote = this.noteOnCall && this.noteVote ? this.noteVote : undefined;\n\
-          const { note, items } = await this._job('Notes: save', 'tap', async () => {\n\
+          const { note, items } = await window.GH.job('Notes: save', 'tap', async () => {\n\
             const reg = await this._noteStore();\n\
             const note = window.Notes.make({ about: subject.about, text, anchor: t?.quote, vote, author: await window.Notes.author(reg) });\n\
             return { note, items: await window.Notes.append(reg, note) };\n\
@@ -119903,7 +119870,7 @@ window.FabPage = {\n\
         return this._oneRead('older branches ' + key, async () => {\n\
           this.floorScanBusy = true; this.floorScanError = '';\n\
           try {\n\
-            await this._job('Floor: older branches', force ? 'tap' : 'arrival', async () => {\n\
+            await window.GH.job('Floor: older branches', force ? 'tap' : 'arrival', async () => {\n\
               await this.loadPageBranches(force);\n\
               if (token) await this._floorTouchRead(force, repo, path, token);\n\
             });\n\
@@ -119974,7 +119941,7 @@ window.FabPage = {\n\
         return this._oneRead('page ' + key, async () => {\n\
           this.floorFirstLoading = true;\n\
           try {\n\
-            await this._job('Floor: the page\\'s branches', force ? 'tap' : 'arrival', async () => {\n\
+            await window.GH.job('Floor: the page\\'s branches', force ? 'tap' : 'arrival', async () => {\n\
               const gh = new window.GH({ repo, token });\n\
               let pulls = [];\n\
               const { unread } = await window.GH.readEach([\n\
@@ -120069,7 +120036,7 @@ window.FabPage = {\n\
         if (!force && !want && this.floorLandedFor === key) return Promise.resolve();\n\
         return this._oneRead('landed ' + key, async () => {\n\
           this.floorLandedBusy = true;\n\
-          try { await this._job('Floor: what landed on the page', force ? 'tap' : 'arrival', () => this._floorLandedNow(force, repo, path, token, want || this.FLOOR_LANDED + 1)); }\n\
+          try { await window.GH.job('Floor: what landed on the page', force ? 'tap' : 'arrival', () => this._floorLandedNow(force, repo, path, token, want || this.FLOOR_LANDED + 1)); }\n\
           catch (e) {\n\
             window.__note?.(e, { where: 'kits/fab-page.js', why: 'What landed on ' + path + ' is not shown' });\n\
             if (this._pageKey() === key) this.floorLandedError = 'Could not read what landed: ' + window.GH.why(e);\n\
@@ -121245,7 +121212,7 @@ window.FabRefs = {\n\
         return this._oneRead('branches ' + key, async () => {\n\
           this.pageBranchesLoading = key;\n\
           this.frameError = ''; this.branchNote = '';\n\
-          try { await this._job('Launcher: branches of the page', force ? 'tap' : 'arrival', () => this._loadPageBranches(key)); }\n\
+          try { await window.GH.job('Launcher: branches of the page', force ? 'tap' : 'arrival', () => this._loadPageBranches(key)); }\n\
           catch (e) {\n\
             window.__note?.(e, { where: 'kits/fab-refs.js', why: 'The branch menu is empty' });\n\
             if (this._pageKey() === key) this.frameError = 'Branches: ' + window.GH.why(e);\n\
@@ -121331,7 +121298,7 @@ window.FabRefs = {\n\
           ? this.pageBranches.filter(b => names.includes(b.name))\n\
           : this.visibleBranches\n\
         ).filter(b => b.status !== 'baseline' && !b.div && !b.divBusy).slice(0, 12);\n\
-        await this._job('Launcher: how far each branch stands', 'arrival', async () => {\n\
+        await window.GH.job('Launcher: how far each branch stands', 'arrival', async () => {\n\
           for (const row of want) {\n\
             row.div = this._div[this._pairKey(repo, base, row)] || null;\n\
             if (row.div) continue;\n\
@@ -121500,7 +121467,7 @@ window.FabRefs = {\n\
         this.branchCommitsBusy = true;\n\
         try {\n\
           const gh = new window.GH({ repo, token: this._savedToken() });\n\
-          const list = await this._job('Launcher: latest commits', 'tap', () => gh.req('commits?sha=' + encodeURIComponent(line) + '&per_page=20', { quiet: true }));\n\
+          const list = await window.GH.job('Launcher: latest commits', 'tap', () => gh.req('commits?sha=' + encodeURIComponent(line) + '&per_page=20', { quiet: true }));\n\
           if (this._commitsFor !== key) return;\n\
           this.branchCommits = (Array.isArray(list) ? list : []).map(c => {\n\
             const date = c.commit?.committer?.date || c.commit?.author?.date || '';\n\
@@ -123125,7 +123092,7 @@ window.FabSearch = {\n\
           await this._need('kits/estate-search.js', 'EstateSearch');\n\
           const run = browse ? this._fsBrowse : ({ files: this._fsFiles, sessions: this._fsSessions, chats: this._fsChats,\n\
                                                   policies: this._fsPolicies, lists: this._fsLists, prs: this._fsPrs })[group];\n\
-          const res = await this._job('Search: ' + (browse ? 'a folder' : group), 'tap', () => run.call(this, q, cap, token, current));\n\
+          const res = await window.GH.job('Search: ' + (browse ? 'a folder' : group), 'tap', () => run.call(this, q, cap, token, current));\n\
           if (!current()) return;\n\
           this.floorSearchAll = res.rows; this.floorSearchTotal = res.total;\n\
           this.floorSearchNote = res.note || ''; this.floorSearchNoteTip = res.noteTip || ''; this.floorSearchCover = res.cover || '';\n\
@@ -123874,7 +123841,7 @@ window.FabStage = {\n\
           const join = (dir, name) => dir ? dir.replace(/\\/+$/, '') + '/' + name : name;\n\
           const files = [], failed = [];\n\
           let sha = '';\n\
-          await this._job('Stage: send', 'tap', async () => {\n\
+          await window.GH.job('Stage: send', 'tap', async () => {\n\
             for (const r of rows) {\n\
               const to = join(dest.dir, r.local ? r.it.name : r.it.path);\n\
               try {\n\
@@ -123961,7 +123928,7 @@ window.FabStage = {\n\
       async _stageRead(r) {\n\
         if (r.local) return r.binary ? null : String(r.it.text || '');\n\
         if (this.stageTexts[r.key] == null) {\n\
-          const { text } = await this._job('Stage: read a file', 'tap', () => this._stageGh(r.it.repo, r.it.ref).get(r.it.path));\n\
+          const { text } = await window.GH.job('Stage: read a file', 'tap', () => this._stageGh(r.it.repo, r.it.ref).get(r.it.path));\n\
           this.stageTexts = { ...this.stageTexts, [r.key]: text };\n\
         }\n\
         return this.stageTexts[r.key];\n\
@@ -125041,7 +125008,7 @@ window.FabText = {\n\
         if (!body) { this.textPriorState = 'idle'; return; }\n\
         this.textPriorState = 'loading';\n\
         try {\n\
-          const index = await this._job('Launcher: known texts', 'arrival', () => this._textPriorLoad());\n\
+          const index = await window.GH.job('Launcher: known texts', 'arrival', () => this._textPriorLoad());\n\
           const result = await Promise.resolve(window.TextCollection.lookup(index, body));\n\
           if (epoch !== this._textPriorEpoch) return;\n\
           this.textPrior = result;\n\
@@ -125344,7 +125311,7 @@ window.FabText = {\n\
           if (other.length) {\n\
             try {\n\
               const S = await this._need('kits/estate-search.js', 'EstateSearch');\n\
-              const tree = await this._job('Launcher: paths the text names', 'arrival', () => S.tree(repo, ref, window.TOKEN || ''));\n\
+              const tree = await window.GH.job('Launcher: paths the text names', 'arrival', () => S.tree(repo, ref, window.TOKEN || ''));\n\
               const set = new Set(tree.paths);\n\
               truncated = !!tree.truncated;\n\
               for (const o of other) o.exists = set.has(o.path);\n\
@@ -125380,7 +125347,7 @@ window.FabText = {\n\
         if (this._regCache[ck]) return this._regCache[ck];\n\
         const known = new Map(), failed = [];\n\
         const gh = new window.GH({ token: window.TOKEN || '', repo, ref }), C = await this._need('kits/csv.js', 'Csv');\n\
-        await this._job('Launcher: registered files', 'arrival', () => Promise.all(this.MATCH_REGISTRIES.map(async (r) => {\n\
+        await window.GH.job('Launcher: registered files', 'arrival', () => Promise.all(this.MATCH_REGISTRIES.map(async (r) => {\n\
           try {\n\
             const rows = C.rows((await gh.get(r.path)).text);\n\
             for (const row of rows) {\n\
@@ -126972,7 +126939,7 @@ window.FabTraffic = {\n\
     e.pendingSaved = pendingSaved;\n\
     return e;\n\
   };\n\
-  const open = (opts) => window.__job ? window.__job('file comparison', { cause: 'tap' }, () => compare(opts)) : compare(opts);\n\
+  const open = (opts) => window.GH.job('file comparison', 'tap', () => compare(opts));\n\
   const compare = async ({ target, text, name = '', source = 'paste', record = true,\n\
     revision = '', pendingRecord = null }) => {\n\
     if (!applies(target)) throw new Error('Choose a repository PowerShell or XAML file first.');\n\
@@ -132684,7 +132651,7 @@ window.FabTraffic = {\n\
  \n\
   const resolve = (uri, reading, env = {}) => {\n\
     const run = () => read(uri, reading, env);\n\
-    return window.__job ? window.__job('dropped link', { cause: 'drop' }, run) : run();\n\
+    return window.GH.job('dropped link', 'drop', run);\n\
   };\n\
   async function read(uri, reading, env) {\n\
     const r = reading || { kind: 'other' }, k = r.kind || 'other';\n\
@@ -143593,7 +143560,7 @@ window.FabTraffic = {\n\
     const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
     const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
     let tree;\n\
-    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    try { tree = await window.GH.job('Document: find its links', 'arrival', read); }\n\
     catch (e) { kept(e); return 0; }\n\
     if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
     const paths = new Set(tree.tree.map((t) => t.path));\n\
@@ -145645,7 +145612,7 @@ window.FabTraffic = {\n\
     drop(k) { try { localStorage.removeItem(k); } catch {   } },\n\
   };\n\
 \n\
-  const job = (name, fn, cause = 'tap') => (window.__job ? window.__job(name, { cause }, fn) : fn());\n\
+  const job = (name, fn, cause = 'tap') => window.GH.job(name, cause, fn);\n\
 \n\
  \n\
  \n\
@@ -152683,7 +152650,7 @@ ${body.outerHTML}\n\
     await Parser.init({ locateFile: file => RUNTIME + file });\n\
     const p = new Parser(); p.setLanguage(await Language.load('https://cdn.jsdelivr.net/npm/' + GRAMMAR + '/tree-sitter-powershell.wasm')); return p;\n\
   };\n\
-  const parser = () => loading || (loading = Promise.resolve(window.__job ? window.__job('Load the PowerShell parser', fetched) : fetched()).catch(e => { loading = null; throw new Error('The PowerShell parser could not load: ' + e.message); }));\n\
+  const parser = () => loading || (loading = Promise.resolve(window.GH.job('Load the PowerShell parser', fetched)).catch(e => { loading = null; throw new Error('The PowerShell parser could not load: ' + e.message); }));\n\
   const descendants = (node, type, topOnly = false) => {\n\
     const out = [];\n\
     const walk = n => {\n\
@@ -153848,7 +153815,7 @@ ${body.outerHTML}\n\
     winAsked = true;\n\
     const read = () => window.gh.get('pages/probe-window.html');\n\
     try {\n\
-      const f = await (window.__job ? window.__job('Probe window page', { cause: 'arm' }, read) : read());\n\
+      const f = await window.GH.job('Probe window page', 'arm', read);\n\
       winSrc = URL.createObjectURL(new Blob([f.text], { type: 'text/html;charset=utf-8' }));\n\
     } catch (err) { winAsked = false; window.__note?.(err, { where: 'kits/probe.js', why: 'The probe window has no page to open' }); }\n\
   };\n\
@@ -163110,7 +163077,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
+  const asJob = (what, fn) => window.GH.job('Session: ' + what, fn);\n\
 \n\
  \n\
 \n\
@@ -165930,7 +165897,7 @@ ${body.outerHTML}\n\
       }\n\
     };\n\
 \n\
-    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+    const p = Promise.resolve(window.GH.job('Peek at a file', 'hover', load))\n\
       .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
@@ -171872,7 +171839,7 @@ ${body.outerHTML}\n\
       for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
       return index;\n\
     };\n\
-    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+    const promise = window.GH.job('Text collection', 'arrival', run);\n\
 \n\
  \n\
     const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
@@ -172839,7 +172806,6 @@ ${body.outerHTML}\n\
   const off = () => get(OFF_KEY) === '1' || /[?&]report=off\\b/.test(location.search);\n\
   const tab = Math.random().toString(36).slice(2, 8);\n\
   const note = (e, why) => window.__note?.(e, { where: 'kits/traffic-log.js', why });\n\
-  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
 \n\
   const reader = () => { let at; return () => (at = window.Traffic.settled(window.__traffic, at, Date.now())).rows; };\n\
 \n\
@@ -172937,7 +172903,7 @@ ${body.outerHTML}\n\
           offset: tz(), ...d,\n\
         };\n\
         const path = `${TIMING.dir}/${d.day}/${doc.browserId}.json`;\n\
-        await job('Load timing log', 'timer', () => gh.save(path, doc, 'Log load timing (logs/load-timing)'));\n\
+        await GH.job('Load timing log', 'timer', () => gh.save(path, doc, 'Log load timing (logs/load-timing)'));\n\
         paths.push(path);\n\
       }\n\
       return { ok: true, paths, at: now };\n\
@@ -172972,7 +172938,7 @@ ${body.outerHTML}\n\
         const gh = new GH({ repo: CFG.repo, ref: '' });\n\
         if (token(gh)) {\n\
           try {\n\
-            const c = (await job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+            const c = (await GH.job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
             sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
           } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
@@ -173138,7 +173104,7 @@ ${body.outerHTML}\n\
       const doc = S.encode(rows, mins, { browser: browserName(), browserKind: window.BrowserKind ? window.BrowserKind.kind() : null, now: Date.now() });\n\
       const body = S.text(doc);\n\
       const path = STORE.dir + '/' + S.fileName(doc);\n\
-      await job('Traffic store', 'tap', () => gh.save(path, body, 'Store traffic (logs/traffic-store)'));\n\
+      await GH.job('Traffic store', 'tap', () => gh.save(path, body, 'Store traffic (logs/traffic-store)'));\n\
       const entry = {\n\
         at: new Date().toISOString(), from: doc.from, to: doc.to, path,\n\
         seq: rows.length ? rows[rows.length - 1].seq : (last ? Math.min(last.seq, maxSeq) : maxSeq),\n\
@@ -173185,7 +173151,7 @@ ${body.outerHTML}\n\
     const gh = new GH({ repo: CFG.repo, ref: 'main' });\n\
     if (!token(gh)) return { ok: false, why: 'no token', files: [] };\n\
     try {\n\
-      const tree = await job('Traffic: list stored', 'arrival', () => gh.req('git/trees/main:' + STORE.dir, GH.FRESH));\n\
+      const tree = await GH.job('Traffic: list stored', 'arrival', () => gh.req('git/trees/main:' + STORE.dir, GH.FRESH));\n\
       const files = S.files(tree && tree.tree, STORE.dir);\n\
 \n\
       if (window.UserCalls) Promise.resolve(window.UserCalls.shaStore(READ.cache).keep(new Set(files.map(f => f.sha)))).catch(e => note(e, 'Old stored files stay in this browser'));\n\
@@ -173204,7 +173170,7 @@ ${body.outerHTML}\n\
     if (cache && f.sha) { try { text = (await cache.getMany([f.sha])).get(f.sha); } catch (e) {} }\n\
     if (typeof text !== 'string') {\n\
       const gh = new GH({ repo: CFG.repo, ref: 'main' });\n\
-      text = await job('Traffic: read stored', 'tap', async () => f.sha\n\
+      text = await GH.job('Traffic: read stored', 'tap', async () => f.sha\n\
         ? new TextDecoder().decode(await gh._blobBytes(f.sha))\n\
         : (await gh.get(f.path)).text);\n\
       if (cache && f.sha) { try { await cache.putMany([[f.sha, text]]); } catch (e) {} }\n\
@@ -175196,7 +175162,7 @@ ${body.outerHTML}\n\
   const tail = (p) => p.split('/').slice(-2).join('/');\n\
   const iconOf = (v) => (v.kind === 'page' ? 'ph-browser' : 'ph-file-text');\n\
 \n\
-  const job = (what, run) => (window.__job ? window.__job('Turn: ' + what, { cause: 'tap' }, run) : run());\n\
+  const job = (what, run) => window.GH.job('Turn: ' + what, 'tap', run);\n\
   const WHERE = 'the files of a turn';\n\
 \n\
  \n\
@@ -177335,7 +177301,7 @@ ${body.outerHTML}\n\
       read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
       const fetchText = async () => await read(MODELS);\n\
-      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      const text = window.GH.job('View models', 'the Data tab opened', fetchText);\n\
       return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
@@ -179799,7 +179765,7 @@ ${body.outerHTML}\n\
       if (!r.ok) throw new Error(`name lists: HTTP ${r.status} for ${p}`);\n\
       return r.json();\n\
     })))));\n\
-  const loadLists = () => listsP ??= (window.__job ? window.__job('Load the name lists', { cause: 'tap' }, readLists) : readLists())\n\
+  const loadLists = () => listsP ??= window.GH.job('Load the name lists', 'tap', readLists)\n\
     .then(([first, surnames, words]) => makeLists(first.flat(), surnames.flat(), words.flat()))\n\
     .catch(e => { listsP = null; throw e; });\n\
 \n\

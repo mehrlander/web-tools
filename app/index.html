@@ -2439,13 +2439,13 @@ function app(){ searchViewRedirect(); return {
       if (s === 'auth') {
         const sidebar = this._sidebarToken === window.TOKEN
           ? this.appViewsReady
-          : (this.appViewsReady = this.asJob('Load the sidebar', 'boot', () => this.loadEstateSidebar()), this._sidebarToken = window.TOKEN,
-             this.asJob('Read reviewed material', 'boot', () => this.loadNew()), this.appViewsReady);
+          : (this.appViewsReady = window.GH.job('Load the sidebar', 'boot', () => this.loadEstateSidebar()), this._sidebarToken = window.TOKEN,
+             window.GH.job('Read reviewed material', 'boot', () => this.loadNew()), this.appViewsReady);
         // The sidebar is built from the cache as it stood when the page opened, so it
         // is read again where the check committed something.
         Promise.resolve(sidebar)
-          .then(() => afterShown('configs', () => this.asJob('Check repo configs', 'boot', () => this.refreshConfigCache())))
-          .then(r => r?.committed ? this.asJob('Load the sidebar', 'boot', () => this.loadEstateSidebar()) : null)
+          .then(() => afterShown('configs', () => window.GH.job('Check repo configs', 'boot', () => this.refreshConfigCache())))
+          .then(r => r?.committed ? window.GH.job('Load the sidebar', 'boot', () => this.loadEstateSidebar()) : null)
           .catch(() => {});
         // Only what the pane on screen reads (ensureFresh), once the address
         // has been routed: a deep link to ?view=sessions lands before auth
@@ -2454,7 +2454,7 @@ function app(){ searchViewRedirect(); return {
         this._routed.then(() => this.ensureFresh('boot'));
         if (this._inboxToken !== window.TOKEN) {
           this._inboxToken = window.TOKEN;
-          afterShown('waiting', () => this.asJob('Count open calls', 'boot', () => this.loadWaitingCount()));
+          afterShown('waiting', () => window.GH.job('Count open calls', 'boot', () => this.loadWaitingCount()));
         }
       }
       // Announced for views that mount before auth resolves and would otherwise
@@ -2480,15 +2480,15 @@ function app(){ searchViewRedirect(); return {
     // Held rather than dropped, because ?app=<slug> resolves against what this
     // fills in and nothing else can tell it where the page is. Everything else
     // still routes without waiting; see appViewFromUrl.
-    this.appViewsReady = this.asJob('Load the sidebar', 'boot', () => this.loadEstateSidebar());
+    this.appViewsReady = window.GH.job('Load the sidebar', 'boot', () => this.loadEstateSidebar());
     // The token these ran with, so the auth watcher above can tell "already
     // read" from "a token arrived". The crawls are the watcher's: they need
     // auth to have RESOLVED, not merely a token to be stored, and running them
     // from both places was the double-fire the watcher's note describes.
     this._sidebarToken = this.hasToken() ? window.TOKEN : '';
     this._inboxToken = this._sidebarToken;
-    afterShown('waiting', () => this.asJob('Count open calls', 'boot', () => this.loadWaitingCount()));
-    this.asJob('Read reviewed material', 'boot', () => this.loadNew());
+    afterShown('waiting', () => window.GH.job('Count open calls', 'boot', () => this.loadWaitingCount()));
+    window.GH.job('Read reviewed material', 'boot', () => this.loadNew());
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
     // Files view, where the picker was; the browsed ref is now read by the
@@ -2620,7 +2620,7 @@ function app(){ searchViewRedirect(); return {
     this.recentLoading = true; this.recent = []; this.recentErr = '';
     let files = [], err = '';
     try {
-      files = await this.asJob('Sidebar: recent files', 'arrival', async () => {
+      files = await window.GH.job('Sidebar: recent files', 'arrival', async () => {
         // What this repository's commit hook writes is not recent work.
         const hub = s.repo === this.DEFAULT_REPO;
         if (hub && !window.RecentRenders) await window.gh.load('kits/recent-renders.js', { retry: true });
@@ -2654,7 +2654,7 @@ function app(){ searchViewRedirect(); return {
     this.configErr = this.configAt = '';
     let cfg = null, err = '';
     try {
-      const file = await this.asJob('Read the repository manifest', 'arrival', () => window.GH.found(s.gh.get('.web-tools.json')));
+      const file = await window.GH.job('Read the repository manifest', 'arrival', () => window.GH.found(s.gh.get('.web-tools.json')));
       const parsed = file && JSON.parse(file.text);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) cfg = parsed;
     } catch (e) {
@@ -2665,7 +2665,7 @@ function app(){ searchViewRedirect(); return {
     if (err) this._configKey = '';   // asked again on the next visit
     s.config = cfg; s.configName = cfg && '.web-tools.json';
     this.configErr = err; this.configAt = key;
-    if (cfg) afterShown('checks', () => this.asJob('Repo checks', 'arrival', () => this.runChecks(key)));
+    if (cfg) afterShown('checks', () => window.GH.job('Repo checks', 'arrival', () => this.runChecks(key)));
     else this.checkResults = [];
   },
 
@@ -2812,8 +2812,8 @@ function app(){ searchViewRedirect(); return {
       this.accountRepoNames = names;
       // Each its own job: started and not awaited, its calls are off the
       // await chain of the sidebar's.
-      this.asJob('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
-      this.asJob('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
+      window.GH.job('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
+      window.GH.job('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
     } catch (e) {
       // What an earlier read listed stays, under the error.
       this.estateReposErr = 'Could not read the repositories: ' + (e?.message || e);
@@ -2972,7 +2972,7 @@ function app(){ searchViewRedirect(); return {
     this.configRefreshing = true;
     this.openCrawl('configs', 'Reading configs', 'repos');
     try {
-      this.noteCheck('configs', await this.asJob('Refresh repo configs', 'tap', () => this.refreshConfigCache(true)));
+      this.noteCheck('configs', await window.GH.job('Refresh repo configs', 'tap', () => this.refreshConfigCache(true)));
       await this.loadEstateSidebar();
       document.dispatchEvent(new CustomEvent('web-tools:configs-refreshed'));
     } finally { this.configRefreshing = false; this.closeCrawl('configs'); }
@@ -3239,7 +3239,7 @@ function app(){ searchViewRedirect(); return {
       if (this[c.busy]) continue;
       this[c.busy] = true;
       this.openCrawl(key, c.verb, c.unit);
-      try { got[key] = await this.asJob(c.job, 'tap', () => this[c.run](true)); }
+      try { got[key] = await window.GH.job(c.job, 'tap', () => this[c.run](true)); }
       finally { this[c.busy] = false; this.closeCrawl(key); }
       this.noteCheck(key, got[key]);
       this.announceCrawl(key, got[key]);
@@ -3588,7 +3588,7 @@ function app(){ searchViewRedirect(); return {
     this.texts[slot] = { key, loading: true, html: '', error: '' };
     let html = '', error = '';
     try {
-      await this.asJob('Read ' + paths[0].split('/').pop(), 'arrival', async () => {
+      await window.GH.job('Read ' + paths[0].split('/').pop(), 'arrival', async () => {
         for (const path of paths) {
           const file = await window.GH.found(gh.get(path));
           if (file) { html = this.dropRepeatedTitle(await renderDoc(file.text, { repo, ref, path }), title); return; }
@@ -3795,7 +3795,7 @@ function app(){ searchViewRedirect(); return {
     try {
       const gh = s.gh && repo === s.repo && ref === (s.ref || '') ? s.gh
         : new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo, ...(ref ? { ref } : {}) });
-      const file = await this.asJob('Icons and marks', 'arrival', () => gh.get(path));
+      const file = await window.GH.job('Icons and marks', 'arrival', () => gh.get(path));
       into[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(file.text);
     } catch (e) { if (e?.status !== 404) window.__note?.(e, { where: 'app/index.html', why: 'The mark ' + path + ' of ' + repo + ' is drawn as a glyph' }); }
   },
@@ -3862,7 +3862,7 @@ function app(){ searchViewRedirect(); return {
     if (!want.length || !this.hasToken() || !window.GH) return;
     for (const pg of want) {
       this.projectPageThumbs[pg.thumb] = '';
-      this.asJob('Page screenshots', 'arrival', () => ThumbCache.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })
+      window.GH.job('Page screenshots', 'arrival', () => ThumbCache.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })
         .catch(e => window.__note?.(e, { where: 'app/index.html', why: 'A page card has no screenshot' }));
     }
   },
@@ -3878,7 +3878,7 @@ function app(){ searchViewRedirect(); return {
     const prefix = this.projectPath + '/';
     let all = null, cut = false, err = '';
     try {
-      const t = await this.asJob('Project: list its documents', 'arrival', () => s.gh.req('git/trees/' + encodeURIComponent(s.ref || 'HEAD') + '?recursive=1'));
+      const t = await window.GH.job('Project: list its documents', 'arrival', () => s.gh.req('git/trees/' + encodeURIComponent(s.ref || 'HEAD') + '?recursive=1'));
       cut = !!t.truncated;
       all = (t.tree || [])
         .filter(n => n.type === 'blob' && n.path.startsWith(prefix) && /\.(md|markdown)$/i.test(n.path))
@@ -5690,12 +5690,6 @@ function app(){ searchViewRedirect(); return {
   // the pills and the State rows read while it runs. A second call joins one that is
   // running.
   _checks: {},
-  // Work the page starts on its own, run as a job (gh-boot.js, the job ledger)
-  // so the Traffic page can name it. `cause` is why it ran: boot, arrival,
-  // return, timer or tap. A page whose boot predates the ledger runs it bare.
-  asJob(name, cause, fn){
-    return window.__job ? window.__job(name, { cause }, fn) : fn();
-  },
   // Each check is a job (gh-boot.js, the job ledger), named for the row State
   // gives the cache and stamped with why it ran, so the Traffic page can say
   // which calls a check made and what started it.
@@ -5703,7 +5697,7 @@ function app(){ searchViewRedirect(); return {
   checkCache(key, opts){
     if (!this.hasToken()) return Promise.resolve(null);
     if (this._checks[key]) return this._checks[key];
-    const run = this.asJob('Check ' + (this.CHECK_LABEL[key] || key), opts?.cause || 'arrival',
+    const run = window.GH.job('Check ' + (this.CHECK_LABEL[key] || key), opts?.cause || 'arrival',
                            () => this._checkCache(key));
     this._checks = { ...this._checks, [key]: run };
     return run.finally(() => { this._checks = { ...this._checks, [key]: null }; });
@@ -5748,7 +5742,7 @@ function app(){ searchViewRedirect(); return {
   // The reader's own check of one cache: what is on main, with no crawl.
   async reread(key){
     try {
-      await this.asJob('Re-read ' + this.CHECK_LABEL[key], 'tap', () => this.confirmCache(key));
+      await window.GH.job('Re-read ' + this.CHECK_LABEL[key], 'tap', () => this.confirmCache(key));
       this.cacheCheck = { ...this.cacheCheck, [key]: { at: Date.now(), tried: Date.now(), failed: '' } };
     } catch (e) {
       this.noteCheck(key, { error: window.GH.why(e) });
@@ -6514,7 +6508,7 @@ function app(){ searchViewRedirect(); return {
   // is loaded, else the file itself from the hub's main.
   async dropRoutes(){
     if (this.routeManifest?.routes) return this.routeManifest.routes;
-    if (!this._dropRoutes) this._dropRoutes = this.asJob('Names of the views', 'tap', async () => {
+    if (!this._dropRoutes) this._dropRoutes = window.GH.job('Names of the views', 'tap', async () => {
       const gh = new window.GH({ token: window.TOKEN || '', repo: this.ROUTES_REPO, ref: 'main' });
       return window.Csv.rows((await gh.get('docs/app-routes.csv')).text);
     }).catch(e => {
@@ -6876,7 +6870,7 @@ function app(){ searchViewRedirect(); return {
     if (row || estate?.allSessionRows?.length) return { row };
     if (!this.hasToken()) return { why: 'The sessions cache needs a GitHub token to read' };
     try {
-      const file = await this.asJob('Look up a session', 'tap', () => this.registry().get(this.cachePath('sessions')));
+      const file = await window.GH.job('Look up a session', 'tap', () => this.registry().get(this.cachePath('sessions')));
       const cache = JSON.parse(file.text);
       estate?.landCache?.('sessions', cache, file.sha);
       return { row: (cache.rows || []).find(match) };
@@ -6930,7 +6924,7 @@ function app(){ searchViewRedirect(); return {
       if (!window.FormatId) await window.gh.load('kits/format-id.js');
       const use = new URLSearchParams(location.search).get('use') || 'main';
       const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);
-      const [text, registry] = await this.asJob('The page for a document', 'tap', () => Promise.all([
+      const [text, registry] = await window.GH.job('The page for a document', 'tap', () => Promise.all([
         read(addr.repo, addr.ref || 'main', addr.path),
         read(this.DEFAULT_REPO, use, 'docs/formats.csv'),
       ]));
@@ -8201,7 +8195,7 @@ function gallery({ framed = true } = {}){
       if (repo === DEFAULT_REPO){
         let rows;
         try {
-          rows = await window.__app.asJob('Pages: the catalog', 'arrival', async () => {
+          rows = await window.GH.job('Pages: the catalog', 'arrival', async () => {
             const r = await fetch('../pages/pages.csv');
             if (!r.ok) throw new Error('pages.csv answered ' + r.status);
             return window.Csv.rows(await r.text());
@@ -8274,7 +8268,7 @@ function gallery({ framed = true } = {}){
       if (!shell?.hasToken?.() || !window.GH) { for (const it of items) it.shotWhy = 'token'; return; }
       // Read once this gallery is on screen (ThumbCache.whenShown), and through
       // the shared cache: one tree read, then only the images not yet stored.
-      ThumbCache.whenShown(this.$el, () => shell.asJob('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {
+      ThumbCache.whenShown(this.$el, () => window.GH.job('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {
         try {
           const url = await ThumbCache.src(it.shot || catalogThumbPath(it.repo, it.path, it.query));
           if (!url) { it.shotWhy = 'none'; return; }
@@ -8340,7 +8334,7 @@ function gallery({ framed = true } = {}){
       if (v !== 'html' || p.sourceRead) return;
       p.source = 'Loading…';
       try {
-        p.source = await window.__app.asJob('Page source', 'tap', async () => {
+        p.source = await window.GH.job('Page source', 'tap', async () => {
           // A declared page through the client, with the token; the hub's own from
           // this site.
           if (p.path) {

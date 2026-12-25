@@ -515,7 +515,7 @@ function syncApp() {
             const mode = this.view.mode, run = () => this.fetchMode(mode);
             this.syncing = true;
             try {
-                await (window.__job ? window.__job('Sync ' + mode, { cause: 'tap' }, run) : run());
+                await window.GH.job('Sync ' + mode, 'tap', run);
             } catch (e) {
                 window.__note?.(e, { where: 'wsl-sync.html', why: mode + ' did not sync' });
                 alert(`${e.message}\n\nIf this is a CORS error, enable "Paste mode" in the header to use the manual-fetch fallback.`);

@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
-const appStub = (over) => ({ configErr: '', hasToken: () => false, repoProjects: () => [], asJob: (name, cause, fn) => fn(), ...over });
+const appStub = (over) => ({ configErr: '', hasToken: () => false, repoProjects: () => [], ...over });
 
 // Drive the declared-catalog branch of gallery.load() with no token, so the
 // thumb cache short-circuits and nothing reaches the network.
