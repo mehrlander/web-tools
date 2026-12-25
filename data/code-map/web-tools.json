@@ -1143,17 +1143,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13503,
-   "bytes": 872998,
+   "lines": 13504,
+   "bytes": 873214,
    "tests": 55,
    "bundle": {
     "app": {
-     "raw": 875299,
-     "gz": 249535
+     "raw": 875516,
+     "gz": 249593
     },
     "lib": {
-     "raw": 875299,
-     "gz": 249535
+     "raw": 875516,
+     "gz": 249593
     }
    },
    "reads": [
