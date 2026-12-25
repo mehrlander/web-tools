@@ -1633,8 +1633,21 @@ test('the clock is the reader\'s, and names the date only across one', () => {
 });
 
 test('a turn with no instant still prints something rather than nothing', () => {
-  assert.equal(data.localClock(0, '13:51:08'), '13:51:08', 'the row\'s own string is the floor');
+  assert.equal(data.localClock(0, '13:51:08'), '13:51:08 UTC', 'the row\'s own string is the floor, and says its zone');
   assert.equal(data.localClock(0, ''), '');
+});
+
+test('the time in a turn\'s tip is the reader\'s clock, not a UTC one with nothing to say so', () => {
+  const tz = process.env.TZ, had = window.chatRender, drawn = [];
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  window.chatRender = { message: (m) => { drawn.push(m.ts); return window.document.createElement('div'); } };
+  try {
+    data.drawCardTurn({ role: 'user', md: 'hello', ts: '15:02:11', atMs: Date.parse('2026-08-05T15:02:11Z'), at: ['turn', 0] });
+    data.drawCardTurn({ role: 'user', md: 'hello', ts: '15:02:11', atMs: 0, at: ['turn', 0] });
+    data.drawCardTurn({ role: 'user', md: 'hello', ts: '', atMs: 0, at: ['turn', 0] });
+  } finally { window.chatRender = had; if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+  assert.match(drawn[0], /^8:02\sAM$/);
+  assert.deepEqual(drawn.slice(1), ['15:02:11 UTC', '']);
 });
 
 // ── A tap opens the session's deck, at the exchange that was tapped ────────

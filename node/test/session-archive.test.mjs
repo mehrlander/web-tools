@@ -195,6 +195,18 @@ test('turn.html opens an archived turn by its instant, and never calls one pendi
   assert.match(late.err, /archived, and it ends before this turn/);
 });
 
+test('turn.html heads a turn with the time on the reader\'s clock', () => {
+  const tz = process.env.TZ, p = make();
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  try {
+    p.record = { short: 'abc12345' };
+    p.turn = { from: '2026-11-02T02:05:09Z' };
+    assert.match(p.title, /abc12345 · Nov 1, 7:05\sPM$/);
+    p.turn = {};
+    assert.match(p.title, /abc12345$/);
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
 test('turn.html still offers a reload for a turn just asked, without reading the archive', async () => {
   fresh(404);
   const p = await turn({ id: 'ffff1111', at: new Date().toISOString() });

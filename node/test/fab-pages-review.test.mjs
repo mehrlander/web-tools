@@ -79,6 +79,21 @@ test('a New page row, one per pull request, is marked reviewed in the store, cou
     await d.pagesReview(d.pagesUnreviewed);
     assert.equal(d.pagesUnreviewed.length, 2, 'a mark that was not saved does not show as saved');
     assert.match(d.newsError, /offline/);
+    // Two reviews at once: whichever write ends first, both marks stay, and a
+    // write that fails takes back its own alone.
+    const ends = {};
+    d._newsStore = { kind: 'shared', add: ([k]) => new Promise((ok, no) => { ends[k] = { ok: () => ok({ [k]: 't' }), no }; }) };
+    d.newsReviewed = {};
+    const both = [d.newsAck([{ key: 'a' }]), d.newsAck([{ key: 'b' }])];
+    ends.b.ok(); await tick(2); ends.a.ok();
+    await Promise.all(both);
+    assert.deepEqual(Object.keys(d.newsReviewed).sort(), ['a', 'b']);
+    d.newsReviewed = {};
+    const one = [d.newsAck([{ key: 'a' }]), d.newsAck([{ key: 'b' }])];
+    ends.b.ok(); await tick(2); ends.a.no(new Error('offline'));
+    await Promise.all(one);
+    assert.deepEqual(Object.keys(d.newsReviewed), ['b']);
+    d.newsReviewed = {};
     d._newsStore = kept;
     await tick(2);
 
