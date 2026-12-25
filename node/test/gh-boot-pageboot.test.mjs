@@ -3,26 +3,41 @@
 // hit live (shorter.html on a phone through a #gh= toss: the chain's four
 // sequential API round trips outran the 1500ms timer, and gh-boot's Alpine
 // initialized the page's inline x-data against helpers that had not loaded).
-// gh-boot itself is network-bound, so like the pre-build boot-order test this
-// pins the source contract rather than driving the timer live.
+// gh-boot itself is network-bound, so its mount block is cut out and run on a
+// clock the test moves.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
 
 const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
 const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
 
-test('gh-boot awaits window.__pageBoot before its Alpine fallback', () => {
-  const guard = boot.indexOf('await window.__pageBoot');
-  const fallback = boot.indexOf('gh.load(FAB_BOOT.alpine)');
-  assert.ok(guard !== -1, 'the guard exists');
-  assert.ok(fallback !== -1, 'the Alpine fallback exists');
-  assert.ok(guard < fallback, 'the guard runs before gh-boot can start its own Alpine');
-  assert.match(boot, /try\s*\{\s*if\s*\(window\.__pageBoot\)\s*await window\.__pageBoot;?\s*\}\s*catch\s*(\(\s*\w*\s*\))?\s*\{\s*\}/,
-    'a failed page chain must not block the FAB mount');
+// The mount block, run in a window holding `props`: each file it loads, with
+// the clock's reading. A wait passes at once and moves the clock by its length.
+const mountBlock = boot.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*/)[0];
+const FAB_BOOT = { fab: 'fab', picker: 'picker', alpine: 'alpine' };
+function runMount(props) {
+  const win = Object.assign(new JSDOM('').window, props), loads = [];
+  let now = 0;
+  new Function('window', 'document', 'wantsFab', 'FAB_BOOT', 'gh', 'setTimeout', 'Date', mountBlock)(
+    win, win.document, () => true, FAB_BOOT, { load: async f => { loads.push([f, now]); } },
+    (fn, ms) => setImmediate(() => { now += ms; fn(); }), { now: () => now });
+  return loads;
+}
+const spin = async () => { for (let i = 0; i < 400; i++) await new Promise(setImmediate); };
+
+test('gh-boot awaits window.__pageBoot before its Alpine fallback', async () => {
+  let fail;
+  const loads = runMount({ __pageBoot: new Promise((_, reject) => { fail = reject; }) });
+  await spin();
+  assert.deepEqual(loads, [], 'nothing loads while the page chain runs');
+  fail(new Error('a file did not load'));
+  await spin();
+  assert.deepEqual(loads.map(([f]) => f), ['fab', 'picker', 'alpine'], 'a failed page chain must not block the FAB mount');
 });
 
 test('the canonical boot block publishes window.__pageBoot', () => {
@@ -32,16 +47,14 @@ test('the canonical boot block publishes window.__pageBoot', () => {
   assert.match(readme, /await window\.__pageBoot/);
 });
 
-test('gh-boot also waits for loader quiescence, so unguarded pages are covered', () => {
+test('gh-boot also waits for loader quiescence, so unguarded pages are covered', async () => {
   // The second layer: pages that publish no __pageBoot (all of them, today)
   // are protected by the in-flight tally gh-api.js keeps on the GH class.
-  // The wait must sit between the __pageBoot await and the Alpine fallback.
-  const guard = boot.indexOf('await window.__pageBoot');
-  const tally = boot.indexOf('_loadQuietAt');
-  const fallback = boot.indexOf('gh.load(FAB_BOOT.alpine)');
-  assert.ok(tally !== -1, 'the quiescence wait exists');
-  assert.ok(guard < tally && tally < fallback, 'ordered: __pageBoot, quiescence, fallback');
-  assert.match(boot, /_loading > 0/, 'reads the in-flight count');
+  const loading = runMount({ GH: { _loading: 1, _loadQuietAt: 0 } });
+  const justQuiet = runMount({ GH: { _loading: 0, _loadQuietAt: 1400 } });
+  await spin();
+  assert.deepEqual(loading[0], ['fab', 13500], 'waits out its whole allowance while files are in flight');
+  assert.deepEqual(justQuiet[0], ['fab', 1800], 'and 400ms past the last one');
   const api = readFileSync(path.join(repoRoot, 'lib/gh-api.js'), 'utf8');
   assert.match(api, /C\._loading = \(C\._loading \|\| 0\) \+ 1/, 'the loader counts up');
   assert.match(api, /finally \{\s*C\._loading -= 1;\s*C\._loadQuietAt = Date\.now\(\);/, 'and down, with the quiet stamp, on every exit');

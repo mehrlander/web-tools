@@ -48,10 +48,16 @@ const DOC = [
 const ADDR = { repo: 'mehrlander/web-tools', ref: 'main', path: 'docs/APP.md',
                url: 'https://github.com/mehrlander/web-tools/blob/main/docs/APP.md' };
 
-const render = () => {
+const render = (md = DOC, addr = ADDR) => {
   const host = doc.createElement('div');
   doc.body.append(host);
-  mdDoc.render(host, DOC, { addr: ADDR });
+  mdDoc.render(host, md, { addr });
+  return host;
+};
+// A render whose kind names a glyph the annotator has no default for.
+const renderFlask = () => {
+  const host = render(), box = host.firstElementChild;
+  window.srcDoc.declare(box, { ...box.__srcDoc, kind: { ...mdDoc.KIND, aimIcon: 'ph-flask' } });
   return host;
 };
 const headingNamed = (host, title) =>
@@ -111,15 +117,14 @@ test('Element and Region are unconditional', () => {
 
 test('the declared kind supplies the Section row its label, hint and glyph', () => {
   A.enable({ doc });
-  const host = render();
+  const host = renderFlask();
   const item = A._state.modeChips.section;
   assert.equal(item._label.textContent, 'Markdown section');
   assert.equal(item._hint.textContent, 'tap a heading: the note is about its source');
   // docs/routes-kinds.csv owns all three; kits/md-doc.js carries them onto the
   // declaration. Hardcoding the glyph here is what sent an alignment control
   // out to describe a markdown document until 2026-09-06.
-  assert.match(item._glyph.className, /\bph-file-md\b/);
-  assert.doesNotMatch(item._glyph.className, /text-align-left/);
+  assert.equal(item._glyph.className, 'ph ph-flask');
   host.remove();
   A.disable();
 });
@@ -128,16 +133,16 @@ test('the aim button shows the glyph of the aim in force, and names it in full',
   A.enable({ doc });
   const S = A._state;
   // Resting: Page, the aim that needs nothing on the page to hit.
-  assert.match(S.aimGlyph.className, /\bph-file\b/);
+  assert.equal(S.aimGlyph.className, 'ph ph-file');
   assert.equal(S.aimBtn.dataset.titleTip, 'What the next note is about: Page');
   assert.equal(S.aimBtn.getAttribute('aria-label'), S.aimBtn.dataset.titleTip);
   // No visible word at all: the header carries five controls once the card is
   // expanded and the row does not fit a phone with a word on this button.
   assert.equal(S.aimBtn.textContent.trim(), '');
 
-  const host = render();
+  const host = renderFlask();
   A.startPick({ aim: 'section' });
-  assert.match(S.aimGlyph.className, /\bph-file-md\b/);
+  assert.equal(S.aimGlyph.className, 'ph ph-flask');
   // The DECLARED label, not the generic one. The button read `Section` while
   // the menu row beside it read `Markdown section`, in plain sight.
   assert.equal(S.aimBtn.dataset.titleTip, 'What the next note is about: Markdown section');
@@ -172,25 +177,14 @@ test('a pick resolves inside whichever render it lands in', () => {
   // locate() walks up from the tapped node, so the second render was fully
   // pickable while nothing on screen said it was markdown. The rules were drawn
   // from declaredIn until 2026-09-06, so they marked one document of two.
-  const a = render(), b = render();
+  const a = render(), b = render(DOC.replace('A paragraph.', 'Another file.'), { ...ADDR, path: 'docs/other.md' });
   A.enable({ doc });
   assert.equal(A.noteSection(headingNamed(b, 'First')), true);
   assert.equal(A._state.draft.target.type, 'section');
-  assert.match(A._state.draft.target.excerpt, /^## First/);
+  assert.match(A._state.draft.target.excerpt, /^## First\s+Another file\./);
+  assert.match(A._state.draft.target.source, /^docs\/other\.md § First/);
   A.disable();
   a.remove(); b.remove();
-});
-
-test('the structure paint reads every render', () => {
-  // jsdom computes no rects, so the rules themselves are real-browser behavior
-  // (verified headless, like the pick engine above). What is checkable here is
-  // the reading the paint is built on, which is the half that was wrong.
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/annotate.js'), 'utf8');
-  const paint = src.match(/const paintStructure = \(\) => \{[\s\S]*?\n {4}\};/);
-  assert.ok(paint, 'paintStructure is gone from kits/annotate.js');
-  assert.match(paint[0], /srcDoc\.declaredAll\(/,
-    'the section rules are drawn from one render again');
-  assert.doesNotMatch(paint[0], /declaredIn\(/);
 });
 
 // ── The target ──────────────────────────────────────────────────────────────
@@ -287,6 +281,15 @@ test('arming the section aim draws one rule per section, indented by rank', () =
       `depth ${depths[i]} must sit right of depth ${depths[i - 1]}`);
   }
   A.disable(); host.remove();
+});
+
+test('the structure paint reads every render', () => {
+  const a = render(), b = render();
+  A.enable();
+  stubLayout();
+  A.startPick({ aim: 'section' });
+  assert.equal(ruleMarks().length, 2 * a.firstElementChild.__srcDoc.sections.length);
+  A.disable(); a.remove(); b.remove();
 });
 
 test('the rules belong to the section aim, not to the annotator', () => {

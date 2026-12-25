@@ -6,11 +6,9 @@ activity-crawl.test.mjs
 activity-watermark-gate.test.mjs
   github 1, load 3, source 16
 alpine-load.test.mjs
-  source 2
+  source 1
 anchors.test.mjs
   repo 4, temp 2
-annotate-section.test.mjs
-  source 2, style 1
 annotate.test.mjs
   github 2, layout 6, source 4, wait 15
 app-dock.test.mjs
@@ -18,21 +16,17 @@ app-dock.test.mjs
 app-look-address.test.mjs
   load 1
 app-new-count.test.mjs
-  source 2
+  source 1
 app-routes.test.mjs
   load 1, source 1
-app-typeahead.test.mjs
-  source 2
 app-view-address.test.mjs
-  source 25
+  github 1, source 1
 app-view-inherit.test.mjs
   lift 2, load 2, source 3
-apps.test.mjs
-  source 1
 assistant-mark.test.mjs
   load 4, source 2
 bake-injection.test.mjs
-  load 1
+  load 1, temp 1
 blank-icons.test.mjs
   temp 3
 blobless-store-writes.test.mjs
@@ -81,6 +75,8 @@ calls-context.test.mjs
   github 2, wait 1
 cdn-esm-mirror.test.mjs
   temp 1
+cdn-raw-ref.test.mjs
+  repo 1, temp 1
 cdn-ref-newest.test.mjs
   repo 1, temp 1
 chat-archive.test.mjs
@@ -113,8 +109,6 @@ compactions-store.test.mjs
   github 1, load 3, style 2, wait 1
 compactions-usage-chart.test.mjs
   github 1, load 2, wait 2
-component-descriptions.test.mjs
-  source 2
 concept-index.test.mjs
   repo 1, temp 1
 config-form.test.mjs
@@ -162,7 +156,7 @@ deck-find.test.mjs
 deck-host.test.mjs
   source 3
 default-bundle.test.mjs
-  source 4
+  source 3
 default-files-hint.test.mjs
   temp 1
 derived-csv-merge.test.mjs
@@ -349,6 +343,8 @@ fab-search-page.test.mjs
   alpine 1, github 3, wait 2
 fab-select.test.mjs
   alpine 2, github 1, layout 1, style 1, wait 7
+fab-signals.test.mjs
+  style 1, wait 1
 fab-stage-page.test.mjs
   alpine 2, github 3, wait 1
 fab-subject-actions.test.mjs
@@ -408,7 +404,7 @@ gh-boot-look.test.mjs
 gh-boot-page-loads.test.mjs
   github 1, load 1, source 2
 gh-boot-pageboot.test.mjs
-  source 4
+  load 1, source 2
 gh-graphql-partial.test.mjs
   github 1, load 1
 gh-store.test.mjs
@@ -423,6 +419,8 @@ git-change.test.mjs
   temp 1
 git-gh.test.mjs
   load 1, repo 4, temp 6
+git-reads.test.mjs
+  repo 1, temp 1
 gitattributes.test.mjs
   repo 1, temp 1
 github-links.test.mjs
@@ -430,6 +428,8 @@ github-links.test.mjs
 graphql-schema.test.mjs
   load 1, source 1
 guide-render.test.mjs
+  load 1
+harness-features.test.mjs
   load 1
 headlines.test.mjs
   alpine 1, github 4, load 3, style 1, wait 7
@@ -464,7 +464,7 @@ inquiry-records-read-all.test.mjs
 inquiry-records.test.mjs
   github 1, load 1
 invocation.test.mjs
-  temp 1
+  temp 2
 invoke-default.test.mjs
   temp 1
 invoke-session-logging.test.mjs
@@ -484,9 +484,7 @@ land.test.mjs
 last-write.test.mjs
   load 1
 lenovo-map-kit.test.mjs
-  alpine 1, github 1, load 1, wait 3
-lifetimes.test.mjs
-  source 2
+  alpine 2, github 2, layout 1, load 3, wait 13
 link-referent.test.mjs
   load 1
 link-route.test.mjs
@@ -499,16 +497,18 @@ list-filter.test.mjs
   layout 1
 lists-kit.test.mjs
   load 1, python 1
+live-reads-kept.test.mjs
+  temp 1
 load-timing.test.mjs
   load 3
 local-merge-refresh.test.mjs
   repo 1, temp 1
 local-work.test.mjs
-  github 5, load 1, wait 5
+  github 6, load 1, wait 7
 look-covered-target.test.mjs
   layout 3, load 1, wait 1
 look-dock-floor.test.mjs
-  source 13
+  alpine 1, layout 2, load 1, wait 1
 look-framed.test.mjs
   layout 3, load 4, wait 1
 look-link.test.mjs
@@ -526,7 +526,7 @@ look.test.mjs
 machine-paths.test.mjs
   repo 2, temp 2
 machines.test.mjs
-  source 2
+  github 1
 map-configs-share.test.mjs
   alpine 1, github 1, load 1, wait 2
 map-context.test.mjs
@@ -540,7 +540,7 @@ map-part-state.test.mjs
 map-research.test.mjs
   alpine 1, github 1, load 1, wait 2
 map-tabs.test.mjs
-  source 12
+  source 2, wait 2
 map-test-execution.test.mjs
   alpine 1, github 1, load 1, wait 4
 map-test-lenovo-jobs.test.mjs
@@ -708,7 +708,7 @@ route-audit.test.mjs
 route-join.test.mjs
   wait 1
 routes-manifest.test.mjs
-  source 4
+  source 1
 row-menu.test.mjs
   style 6
 run-methods.test.mjs
@@ -754,7 +754,7 @@ session-index.test.mjs
 session-lump-card.test.mjs
   load 2
 session-marks.test.mjs
-  source 3
+  source 1
 session-overflow-search.test.mjs
   load 2
 session-place.test.mjs
@@ -782,7 +782,7 @@ sessions-crawl.test.mjs
 sessions-refresh-and-graphql.test.mjs
   github 2, load 1, source 2
 sheet-modal.test.mjs
-  style 2
+  load 1, style 2
 shell-app-view-identity.test.mjs
   github 1, source 6
 shell-app-view-mark.test.mjs
@@ -790,7 +790,7 @@ shell-app-view-mark.test.mjs
 shell-branch-addresses.test.mjs
   github 1, load 1, source 2
 shell-errands.test.mjs
-  source 5
+  source 2
 shell-freshness.test.mjs
   github 1
 shell-full-app.test.mjs
@@ -816,8 +816,9 @@ shell-satellites.test.mjs
 shortcut-evidence.test.mjs
   load 1
 shorter-payload.test.mjs
+shot-git-evidence.test.mjs
 shot-store.test.mjs
-  load 1, source 2
+  load 1
 showing-pick.test.mjs
   repo 2, temp 3
 sibling-checkout.test.mjs
@@ -844,8 +845,6 @@ standoff-kit.test.mjs
 standoff-map.test.mjs
 stat-cards.test.mjs
   temp 1
-state-feeds.test.mjs
-  source 1
 state-history.test.mjs
   github 1
 state-pulse.test.mjs
@@ -914,7 +913,7 @@ text-lab-variants.test.mjs
 text-vocabulary-conformance.test.mjs
   repo 1, temp 1
 theme-registration.test.mjs
-  source 5
+  load 1
 title-tip-kit.test.mjs
   load 2, wait 1
 token-usage-view.test.mjs
@@ -942,7 +941,7 @@ toss-look.test.mjs
 toss-ref-channels.test.mjs
   lift 1
 toss-top-launcher.test.mjs
-  load 1, source 2
+  load 2
 toss-top-mode.test.mjs
   lift 1, load 1, source 3, wait 1
 traffic-callers.test.mjs
@@ -954,7 +953,7 @@ ui-units-budget-drs.test.mjs
 url-params.test.mjs
   load 2, source 1
 usage-readings.test.mjs
-  source 4
+  source 1
 use-boot-block.test.mjs
   load 1, source 5
 user-call-answered.test.mjs
@@ -998,7 +997,7 @@ vanilla-demo.test.mjs
 vba-project.test.mjs
   python 1, temp 1
 view-declarations.test.mjs
-  source 11
+  repo 1, source 3
 view-jobs.test.mjs
   github 1, load 2, wait 2
 view-models.test.mjs
@@ -1025,6 +1024,8 @@ warn-governing-docs.test.mjs
   repo 2, temp 2
 watch-feed.test.mjs
   load 2
+word-counts.test.mjs
+  python 1
 workbench-storage.test.mjs
   load 1
 workspace-paths.test.mjs

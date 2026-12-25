@@ -1821,7 +1821,7 @@
    "family": "alpineComponents/map-icons",
    "lines": 560,
    "bytes": 44000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 38000,
@@ -7388,7 +7388,7 @@
    "family": "scripts:node/build",
    "lines": 360,
    "bytes": 19000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:docs-reach"
   },
   {
@@ -8198,7 +8198,7 @@
    "family": "scripts:node",
    "lines": 480,
    "bytes": 28000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:ui-units"
   },
   {
@@ -8666,7 +8666,7 @@
    "family": "scripts:python",
    "lines": 110,
    "bytes": 4000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:sunset"
   },
   {

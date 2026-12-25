@@ -46,7 +46,8 @@ const html = await readFile(path.join(repoRoot, 'pages', 'diff-tool.html'), 'utf
 const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const src = blocks.find(b => b.includes('function diffApp()'));
 assert.ok(src, 'diffApp() factory not found in pages/diff-tool.html');
-const app = new Function(src + '\nreturn diffApp();')();
+const freshApp = new Function(src + '\nreturn diffApp();');
+const app = freshApp();
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -204,6 +205,9 @@ test('two unrelated large texts degrade to a replacement, and say so', () => {
 });
 
 test('the warning clears on the next clean diff', () => {
+  const unrelated = word => Array.from({ length: 3000 }, (_, i) => word + i);
+  app.diffLines(unrelated('alpha'), unrelated('beta'));
+  assert.notEqual(textDiff.lastWarning, '', 'the case needs a warning to clear');
   app.diffLines(['x'], ['y']);
   assert.equal(textDiff.lastWarning, '', 'a small diff should leave no warning behind');
   assert.equal(app._diffWarn, '', 'the page mirrors the kit rather than keeping its own');
@@ -389,9 +393,7 @@ test('script and style content does not survive the strip', () => {
 });
 
 test('normalization is off by default and leaves text alone', () => {
-  app.stripHtml = false;
-  app.rules = [];
-  assert.equal(app.normalize('  <b>as is</b>  '), '<b>as is</b>');
+  assert.equal(freshApp().normalize('  <b>as is</b>  '), '<b>as is</b>');
 });
 
 // ── state round trip ───────────────────────────────────────────────────────
@@ -432,10 +434,13 @@ test('an unknown state version is refused', () => {
 // ── the kit's own surface, which the stage's Diff lens uses ─────────────────
 
 test('the page and the kit are the same engine, not two copies', () => {
-  const a = ['x', 'y', 'z'], b = ['x', 'Y', 'z'];
-  assert.deepEqual(app.diffLines(a, b), textDiff.lines(a, b));
-  assert.deepEqual(app.wordDiff('a b', 'a c'), textDiff.words('a b', 'a c'));
-  assert.equal(app.esc('<x>'), textDiff.esc('<x>'));
+  const { lines, words, esc } = textDiff;
+  Object.assign(textDiff, { lines: () => 'kit lines', words: () => 'kit words', esc: () => 'kit esc' });
+  try {
+    assert.equal(app.diffLines(['x'], ['y']), 'kit lines');
+    assert.equal(app.wordDiff('a b', 'a c'), 'kit words');
+    assert.equal(app.esc('<x>'), 'kit esc');
+  } finally { Object.assign(textDiff, { lines, words, esc }); }
 });
 
 test('rows() flattens ops to the stage lens shape, with full context', () => {
