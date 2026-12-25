@@ -36,12 +36,11 @@ Alpine.data('shellThing', () => ({
   actions: [{ label: 'Link', group: 'Copy', desc: 'Shell link.', run: () => 'shell ran' }],
 }));
 
-let subjectRuns = 0;
 Alpine.data('subjectThing', () => ({
   description: 'the page being viewed',
   actions: [
-    { label: 'Link', group: 'Copy', desc: 'Subject link.', run: () => { subjectRuns++; return 'subject ran'; } },
-    { label: 'Out', group: 'Open', desc: 'Bust out.', run: () => ({ nav: 'https://example.test/out' }) },
+    { label: 'Link', group: 'Copy', desc: 'Subject link.', run: () => { did.push('run'); return 'subject ran'; } },
+    { label: 'Out', group: 'Open', desc: 'Bust out.', run: () => ({ nav: '#out', msg: 'going' }) },
     { label: 'Boom', desc: 'Throws.', run: () => { throw new Error('subject exploded'); } },
   ],
 }));
@@ -53,8 +52,9 @@ const frame = doc.getElementById('frame');
 const subjectDoc = frame.contentDocument;
 subjectDoc.body.innerHTML = '<div x-data="subjectThing" id="subj"></div>';
 frame.contentWindow.Alpine = Alpine;
-let focusCalls = 0;
-frame.contentWindow.focus = () => { focusCalls++; };
+// What a run did, in order: 'focus' for the frame's window, 'run' for the action.
+const did = [];
+frame.contentWindow.focus = () => { did.push('focus'); };
 window.__tossFrame = frame;
 Alpine.initTree(subjectDoc.body);
 
@@ -117,20 +117,19 @@ test('the page-action row carries side through, so the template can mark the odd
 });
 
 test('running a subject action focuses its window first', async () => {
-  const before = focusCalls;
+  did.length = 0;
   const a = fab.pageActionRow.find(i => i.side === 'subject');
   await fab.runAction(a);
-  assert.equal(focusCalls, before + 1, 'frame focused before invoking (clipboard needs it)');
-  assert.equal(subjectRuns, 1, 'the subject closure actually ran');
+  assert.deepEqual(did, ['focus', 'run'], 'frame focused before invoking (clipboard needs it)');
   assert.equal(fab.outMsg, 'subject ran');
   assert.equal(fab.outError, '');
 });
 
 test('running a shell action does not touch the frame', async () => {
-  const before = focusCalls;
+  did.length = 0;
   const a = fab.pageActionRow.find(i => i.side === 'shell');
   await fab.runAction(a);
-  assert.equal(focusCalls, before, 'no focus steal for an action already in this window');
+  assert.deepEqual(did, [], 'no focus steal for an action already in this window');
   assert.equal(fab.outMsg, 'shell ran');
 });
 
@@ -141,14 +140,14 @@ test('a subject throw is reported as the subject\'s, not the drawer\'s', async (
   assert.match(fab.outError, /subject exploded/);
 });
 
-test('a { nav } return is not flashed as a message', async () => {
-  // The navigation itself is a real-browser fact (jsdom has no navigation);
-  // what is pinned here is that the FAB recognises the intent instead of
-  // treating the object as feedback, which is what let the app's bust-out
-  // stop navigating its own frame.
+test('a { nav } return moves the page and is not flashed as a message', async () => {
+  // jsdom follows a fragment and no other address. The launcher does the
+  // moving, in its own window: an action that did it would move its frame.
   fab.outMsg = ''; fab.outError = '';
   const a = fab.pageActionRow.find(i => i.label === 'Out');
   assert.ok(a, 'the nav action reached the page-action row');
   await fab.runAction(a);
+  assert.equal(window.location.hash, '#out', 'the page goes where nav says');
+  assert.equal(subjectDoc.defaultView.location.hash, '', 'and the frame stays');
   assert.equal(fab.outMsg, '', 'nav intent consumed, not shown as text');
 });

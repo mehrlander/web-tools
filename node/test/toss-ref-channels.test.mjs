@@ -22,43 +22,19 @@
 // combined rule keeps its point while telling every page the one ref it should
 // load, under every name it might read it by.
 //
-// The function lives in the page's inline script, so it is lifted out by brace
-// matching, the same tactic as toss-inline-deps.test.mjs.
+// The function lives in the page's inline script, so lift.mjs takes it out.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
 
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  if (SRC.slice(start - 6, start) === 'async ') start -= 6;
-  const open = SRC.indexOf('(', start);
-  let depth = 0, afterParams = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { afterParams = j + 1; break; }
-  }
-  assert.notEqual(afterParams, -1, `unbalanced parens lifting ${name}`);
-  depth = 0;
-  for (let j = SRC.indexOf('{', afterParams); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error(`unbalanced braces lifting ${name}`);
-}
-
-
-// addressHtml stamps the renderer's selection (SELECTED) and the resolver's
-// source (refForSource), both module-level in the page: declared here from
-// the shipped source, so the prelude under test is the real one.
-const SELECTION_SCOPE = 'let SELECTED = {};\n' + lift('refForIn') + '\n' +
-  (SRC.match(/const refForSource = [\s\S]*?;\n/) || [''])[0];
-const { addressHtml, libRef } = new Function(SELECTION_SCOPE +
-  lift('fetchShim') + '\n' + lift('hashNavigationShim') + '\n' + lift('libRef') + '\n' + lift('addressHtml') +
-  '\nreturn { addressHtml, libRef };')();
+// addressHtml and what it stamps, as the page ships them: the renderer's
+// selection (SELECTED) and the resolver's source (refForSource).
+const { addressHtml, libRef } = new Function('let SELECTED = {};\n' +
+  lift(SRC, 'refForIn', 'refForSource', 'fetchShim', 'hashNavigationShim', 'libRef', 'addressHtml') + 'return { addressHtml, libRef };')();
 
 // What showAddress does: resolve the explicit ask, then the effective ref.
 const render = (o, hostLib = '') => {
@@ -106,12 +82,18 @@ test('an asked-for version reaches use and __lib, for any subject', () => {
   const page = render({ owner: 'mehrlander', name: 'home', ref: 'feature-b', path: 'p.html', pageQuery: 'lib=old' });
   assert.equal(stamp(page, '__lib'), 'old');
   assert.equal(stamp(render({ owner: 'mehrlander', name: 'home', ref: 'feature-b', path: 'p.html', pageQuery: 'lib=old' }, 'new'), '__lib'), 'new');
-  // entry.js's order: ?ref= on the import, then __lib, then ?use=, then main.
-  const src = fs.readFileSync(new URL('../../lib/entry.js', import.meta.url), 'utf8');
-  const entry = src.slice(src.indexOf('const ref ='));
-  const order = entry.indexOf("searchParams.get('ref')") < entry.indexOf('window.__lib')
-    && entry.indexOf('window.__lib') < entry.indexOf("get('use')");
-  assert.ok(order, 'entry.js must read ?ref=, then window.__lib, then ?use=');
+  // entry.js's order: ?ref= on the import, then __lib, the selection's entry
+  // for Web Tools, ?use=, and main. Its own expression is run.
+  const [, expr] = fs.readFileSync(new URL('../../lib/entry.js', import.meta.url), 'utf8').match(/const ref = ([\s\S]*?);\n/) || [];
+  assert.ok(expr, 'entry.js declares `const ref = …;`');
+  const read = new Function('url', 'window', 'sel', 'q', "const repo = 'mehrlander/web-tools'; return " + expr.replaceAll('import.meta.url', 'url'));
+  const channels = [['ref', 'pin'], ['lib', 'asked'], ['sel', 'chosen'], ['use', 'handed']];
+  for (let i = 0; i <= channels.length; i++) {
+    const c = Object.fromEntries(channels.slice(i));
+    const got = read('https://x.test/entry.js' + (c.ref ? '?ref=' + c.ref : ''), { __lib: c.lib },
+      c.sel ? { 'mehrlander/web-tools': c.sel } : {}, new URLSearchParams(c.use ? { use: c.use } : {}));
+    assert.equal(got, channels[i]?.[1] || 'main', 'with ' + (Object.keys(c).join(', ') || 'none') + ' set');
+  }
 });
 
 test('a web-tools page with no ref: nothing stamped, nothing injected, so it reads its own defaults', () => {

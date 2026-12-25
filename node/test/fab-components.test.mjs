@@ -5,11 +5,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
-const csvText = readFileSync(path.join(repoRoot, 'docs/components.csv'), 'utf8');
+// docs/components.csv in small: a library file whose component has another
+// name, one that leads a view, and `app` in both the shell and a page.
+const csvText = `path,names,source,leads,mounted_by,pages
+app/index.html#app,app,shell,,app/index.html,web-tools:view/shell
+lib/alpineComponents/map.js,map,library,map,app/index.html,web-tools:map/agents;web-tools:map/aims
+lib/alpineComponents/quick-find.js,quickFind,library,,app/index.html,web-tools:view/landing
+pages/chat-results.html,app,page,,pages/chat-results.html,web-tools:pages/chat-results.html
+pages/dictate.html,dictate,page,,pages/dictate.html,web-tools:pages/dictate.html
+`;
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -112,4 +118,5 @@ test('About fallback list renders descriptive header and sorts visible groups fi
   );
   const head = el.querySelector('[data-fab-about-components-head]');
   assert.ok(head && /Components loaded on this page/.test(head.textContent));
+  await until(() => head.style.display !== 'none', 'the header to show');
 });
