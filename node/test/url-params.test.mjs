@@ -109,6 +109,7 @@ test('withKey round-trips a value through get(), escaping included', () => {
 
 test('the chat renderer draws the results its address carries: a packed payload before a file, a fragment before a query', async () => {
   const page = readFileSync(path.join(repoRoot, 'pages/chat-results.html'), 'utf8');
+  // own way: the page's boot needs a network, so its load line is read as text
   assert.match(page, /gh\.load\('kits\/url-params\.js'\)/, 'the page loads the helper');
   const chatRender = { ready() {} };
   const drawn = async (hash, search) => {

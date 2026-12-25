@@ -164349,6 +164349,8 @@
 "since a registry that lost both would still match its own builder."
 ],["docs/harness.csv"],[]],
 
+["comment","own way: this is a fixture's text, a loader the index has to see",[],[]],
+
 ["comment",[
 "the hooks' plugin_script",
 "npm run in a commit rule",
@@ -165765,6 +165767,8 @@
 "Its slash and padding are what a round trip would escape."
 ],[],[]],
 
+["comment","own way: the page's boot needs a network, so its load line is read as text",[],[]],
+
 ["comment",[
 "── subject(): which half of an address belongs to the page being framed ────",
 "",
@@ -166027,6 +166031,8 @@
 "The pane at 100, the edit at 300: scrolled from 0, the edit's top lands",
 "8px below the pane's, where its overhanging label stays in sight."
 ],[],[]],
+
+["comment","own way: the owner's decision is about the bar itself, which jsdom shows only as a class",[],[]],
 
 ["comment","x-show applies on the next frame, so each check waits for it.",[],[]],
 

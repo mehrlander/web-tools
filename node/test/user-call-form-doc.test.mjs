@@ -195,6 +195,7 @@ test('the edits are listed at the top, each with its summary, and a tap scrolls 
   assert.equal(walked.length, 0, 'and only the pane: nothing walks the ancestors, so a deck around the call stays on it (owner, 2026-11-14)');
   assert.equal(data().docActive, 1);
   assert.match(rows[1].className, /bg-primary\/10/, 'and its row is marked by its background (owner, 2026-11-14)');
+  // own way: the owner's decision is about the bar itself, which jsdom shows only as a class
   assert.doesNotMatch(rows[1].className, /(^|[\s:])(border-(l|s)|inset-shadow|inset-ring|shadow|ring)\b/, 'with no bar at its edge');
   assert.ok(box(2).hasAttribute('data-md-diff-here'), 'its container is selected in md-diff, so the tap shows even with the edit in view');
   assert.equal(root().querySelectorAll('[data-md-diff-here]').length, 1, 'and only it');

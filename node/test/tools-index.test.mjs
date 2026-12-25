@@ -66,6 +66,7 @@ test('callers are what runs a file, never a mention of it', () => {
     '.claude/hooks/session-start.sh': 'npm run setup\n',
     '.github/workflows/tasks.yml': 'on:\n  push:\njobs:\n  t:\n    steps:\n      - run: python3 python/tasks.py\n',
     'skills/hooks/consent.py': '', 'python/tasks.py': '', 'python/links.py': '', 'python/look-link.py': '',
+    // own way: this is a fixture's text, a loader the index has to see
     'python/showing.py': "importlib.util.spec_from_file_location('look', HERE + 'look-link.py')\n",
     'node/build/build-app.mjs': '', 'node/build/commit-rules.mjs': '', 'node/setup.mjs': '', 'node/render/cdn.mjs': 'export const a = 1;\n',
     'node/argv.mjs': '#!/usr/bin/env node\n// node node/argv.mjs <branch>\nconsole.log(process.argv[2]);\n',
