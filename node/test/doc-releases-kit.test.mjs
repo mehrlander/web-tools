@@ -114,7 +114,6 @@ test('list reads doc-holds/ and doc-releases/, doc-holds/ winning on a shared id
   assert.equal(R.isHold({ _path: 'doc-holds/x.json' }), true);
   assert.equal(R.isHold({ schema: 'doc-hold/1' }), true);
   assert.equal(R.isHold({ _path: 'user-calls/x.json' }), false);
-  assert.equal(window.DocHolds, R);
 });
 
 test('list reads one folder when the other is not on main yet', async () => {

@@ -124830,9 +124830,10 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+  const SPENT = 'authorship budget';\n\
   async function refresh(gh, head, previous, { refs = {}, budget = 20 } = {}) {\n\
     let calls = 0;\n\
-    const request = async p => { if (calls >= budget) throw new Error('authorship budget'); calls++; return gh.req(p, { quiet: true }); };\n\
+    const request = async p => { if (calls >= budget) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
     const detail = async (c, pending, ceiling = budget) => {\n\
       if ((c.parents || []).length > 1) return { done: { ...c, files: [] } };\n\
       const scan = pending || { sha: c.sha, next: 1, files: [], message: '', parents: c.parents || [] };\n\
@@ -124888,7 +124889,13 @@ return (async () => {\n\
             break;\n\
           }\n\
         }\n\
-      } catch {   }\n\
+        delete a.main.stopped;\n\
+      } catch (e) {\n\
+ \n\
+ \n\
+        const why = e?.message || String(e);\n\
+        if (why !== a.main.stopped?.why && why !== SPENT) a.main.stopped = { why, since: new Date().toISOString() };\n\
+      }\n\
     }\n\
  \n\
 \n\
@@ -125397,7 +125404,6 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
 \n\
  \n\
@@ -125413,32 +125419,17 @@ return (async () => {\n\
  \n\
 (() => {\n\
   const CACHE_PATH = 'state/docs.json';\n\
-  const FOLDER_CAP = 2000;\n\
   const FETCH_CAP = 300;\n\
 \n\
   const isDoc = (p) => /\\.(md|markdown)$/i.test(p || '');\n\
   const countWords = (text) => String(text || '').split(/\\s+/).filter(Boolean).length;\n\
 \n\
 \n\
-\n\
-  function decode(j) {\n\
-    return window.GH.decode(j?.content || '');\n\
-  }\n\
-\n\
-\n\
-  function encode(docs, cap = FOLDER_CAP) {\n\
-    const by = new Map();\n\
-    for (const d of docs) {\n\
-      const i = d.path.lastIndexOf('/');\n\
-      const dir = i < 0 ? '' : d.path.slice(0, i);\n\
-      if (!by.has(dir)) by.set(dir, []);\n\
-      by.get(dir).push(d);\n\
-    }\n\
-    const dirs = {};\n\
-    let count = 0, words = 0, pending = 0, collapsed = 0;\n\
+  function encode(docs) {\n\
+    const by = window.FileIndex.byFolder(docs, (d) => d.path), dirs = {};\n\
+    let count = 0, words = 0, pending = 0;\n\
     for (const dir of [...by.keys()].sort()) {\n\
       const list = by.get(dir).sort((a, b) => a.path.localeCompare(b.path));\n\
-      if (list.length > cap) { dirs[dir] = list.length; collapsed++; continue; }\n\
       const files = {};\n\
       for (const d of list) {\n\
         files[d.path.slice(d.path.lastIndexOf('/') + 1)] = [d.words, String(d.blob || '').slice(0, 12)];\n\
@@ -125447,14 +125438,13 @@ return (async () => {\n\
       }\n\
       dirs[dir] = files;\n\
     }\n\
-    return { docs: count, words, pending, collapsed, dirs };\n\
+    return { docs: count, words, pending, dirs };\n\
   }\n\
 \n\
 \n\
   function rows(entry) {\n\
     const out = [];\n\
     for (const [dir, v] of Object.entries(entry?.dirs || {})) {\n\
-      if (!v || typeof v !== 'object') continue;\n\
       for (const [name, [words, blob]] of Object.entries(v))\n\
         out.push({ path: dir ? dir + '/' + name : name, words, blob });\n\
     }\n\
@@ -125463,7 +125453,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, cap = FOLDER_CAP, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     const gh = makeGH(repo);\n\
     const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget }) : null;\n\
@@ -125473,6 +125463,7 @@ return (async () => {\n\
     let list, calls = authored?.calls || 0, truncated = false;\n\
     if (prev?.sha === headSha) {\n\
       list = rows(prev);\n\
+      truncated = !!prev.truncated;\n\
     } else {\n\
       const t = await window.FileIndex.readTree(gh, headSha, { blobs: isDoc });\n\
       list = t.blobs.map(b => ({ path: b.path, blob: b.sha }));\n\
@@ -125481,34 +125472,24 @@ return (async () => {\n\
     }\n\
     const old = new Map(rows(prev).map(r => [r.path, r]));\n\
     const docs = [];\n\
-    let fetched = 0;\n\
+    let fetched = 0, unread = 0, why = '';\n\
     for (const d of list) {\n\
       const b12 = String(d.blob || '').slice(0, 12);\n\
       const o = old.get(d.path);\n\
       if (o && o.blob === b12 && o.words != null) { docs.push({ path: d.path, blob: b12, words: o.words }); continue; }\n\
       if (fetched >= fetchCap) { docs.push({ path: d.path, blob: b12, words: null }); continue; }\n\
       fetched++; calls++;\n\
-      const path = d.path.split('/').map(encodeURIComponent).join('/');\n\
-      const words = await gh.req('contents/' + path + '?ref=' + headSha)\n\
-        .then(j => countWords(decode(j)))\n\
-        .catch(() => null);\n\
+      let words = null;\n\
+      try { words = countWords((await gh.get(d.path, { ref: headSha })).text); }\n\
+      catch (e) { unread++; why ||= d.path + ': ' + (e?.message || e); }\n\
       docs.push({ path: d.path, blob: b12, words });\n\
     }\n\
-    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs, cap), ...(authorship ? { authorship } : {}) };\n\
+    if (unread) console.warn(`Doc index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
+    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
   }\n\
 \n\
  \n\
- \n\
-  function buildIndex(prev, fetched, members, nowISO) {\n\
-    const repos = {};\n\
-    for (const repo of members) {\n\
-      const e = fetched[repo] || prev?.repos?.[repo];\n\
-      if (!e) continue;\n\
-      const { carried, calls, ...keep } = e;\n\
-      repos[repo] = keep;\n\
-    }\n\
-    return { generatedAt: nowISO, folderCap: FOLDER_CAP, repos };\n\
-  }\n\
+  const buildIndex = (...a) => { const { generatedAt, repos } = window.FileIndex.buildIndex(...a); return { generatedAt, repos }; };\n\
 \n\
 \n\
  \n\
@@ -125520,7 +125501,7 @@ return (async () => {\n\
         || JSON.stringify(a[r]?.authorship) !== JSON.stringify(b[r]?.authorship));\n\
   }\n\
 \n\
-  window.DocIndex = { CACHE_PATH, FOLDER_CAP, FETCH_CAP, isDoc, countWords, decode, encode, rows, crawlRepo, buildIndex, changedRepos,\n\
+  window.DocIndex = { CACHE_PATH, FETCH_CAP, isDoc, countWords, encode, rows, crawlRepo, buildIndex, changedRepos,\n\
 \n\
     serialize: (doc) => window.FileIndex.serialize(doc) };\n\
 })();\n\
@@ -125528,10 +125509,6 @@ return (async () => {\n\
   "lib/kits/doc-kinds.js": "\n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -125622,7 +125599,7 @@ return (async () => {\n\
 })();\n\
 ",
   "lib/kits/doc-releases.js": " \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -125868,7 +125845,7 @@ return (async () => {\n\
 \n\
   const decisionsPath = (r, p = r?._path) => String(p || '').replace(/\\.json$/, '.decisions.jsonl');\n\
 \n\
-  window.DocReleases = window.DocHolds = { undecided, DECIDED,\n\
+  window.DocReleases = { undecided, DECIDED,\n\
     STORE, DIR, DIRS, list, kept, some, canon, fromTree, href, decisionsPath, about, isHold,\n\
     clear() { cache.clear(); made.clear(); last = new Map(); },\n\
   };\n\
@@ -141465,19 +141442,24 @@ window.FabTraffic = {\n\
   const WALK_MAX = 200;\n\
 \n\
 \n\
+  function byFolder(list, pathOf = (x) => x) {\n\
+    const by = new Map();\n\
+    for (const x of list) {\n\
+      const p = pathOf(x), dir = p.slice(0, Math.max(0, p.lastIndexOf('/')));\n\
+      if (!by.has(dir)) by.set(dir, []);\n\
+      by.get(dir).push(x);\n\
+    }\n\
+    return by;\n\
+  }\n\
+\n\
+\n\
 \n\
   function encode(paths, cap = FOLDER_CAP) {\n\
-    const by = new Map();\n\
-    for (const p of paths) {\n\
-      const i = p.lastIndexOf('/');\n\
-      const dir = i < 0 ? '' : p.slice(0, i);\n\
-      if (!by.has(dir)) by.set(dir, []);\n\
-      by.get(dir).push(i < 0 ? p : p.slice(i + 1));\n\
-    }\n\
+    const by = byFolder(paths);\n\
     const dirs = {};\n\
     let files = 0, collapsed = 0;\n\
     for (const dir of [...by.keys()].sort()) {\n\
-      const names = by.get(dir);\n\
+      const names = by.get(dir).map((p) => p.slice(p.lastIndexOf('/') + 1));\n\
       if (names.length > cap) { dirs[dir] = names.length; collapsed++; }\n\
       else { dirs[dir] = names.sort(); files += names.length; }\n\
     }\n\
@@ -141618,7 +141600,7 @@ window.FabTraffic = {\n\
     return top + (Object.keys(head).length ? ',' : '') + '\"repos\":{\\n' + lines.join('\\n') + '\\n}}\\n';\n\
   }\n\
 \n\
-  window.FileIndex = { CACHE_PATH, FOLDER_CAP, encode, paths, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
+  window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, paths, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
 })();\n\
 ",
   "lib/kits/findings.js": "\n\
@@ -162936,20 +162918,21 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
 \n\
  \n\
 \n\
+\n\
+\n\
  \n\
+\n\
+ \n\
+\n\
  \n\
  \n\
 \n\
@@ -162962,7 +162945,7 @@ window.FabTraffic = {\n\
   const RULE = /^ {0,3}([-*_])(\\s*\\1){2,}\\s*$/;\n\
   const SETEXT = /^ {0,3}(=+|-+)\\s*$/;\n\
   const QUOTE = /^ {0,3}>/;\n\
-  const LIST = /^\\s*([-*+]|\\d{1,9}[.)])(\\s+|$)/;\n\
+  const LIST = /^ *([-*+]|\\d{1,9}[.)])( +|$)/;\n\
   const HTML = /^ {0,3}<(\\/?[A-Za-z][\\w-]*[\\s>/]|\\/?[A-Za-z][\\w-]*$|!--)/;\n\
   const REFDEF = /^ {0,3}\\[[^\\]]+\\]:/;\n\
   const DELIM = /^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$/;\n\
@@ -162972,6 +162955,8 @@ window.FabTraffic = {\n\
     for (const c of s) { if (c === ' ') n++; else if (c === '\\t') n += 4 - (n % 4); else break; }\n\
     return n;\n\
   };\n\
+ \n\
+  const inside = (s, col) => (col ? ' '.repeat(Math.max(0, indentOf(s) - col)) + s.trimStart() : s);\n\
 \n\
   const unwrap = (input) => {\n\
     const src = String(input ?? '');\n\
@@ -162992,10 +162977,12 @@ window.FabTraffic = {\n\
     let openHard = false;\n\
     let fence = null;\n\
     let html = null;\n\
-    let list = false;\n\
+    let cols = [];\n\
+    let at = 0;\n\
     let ticks = 0;\n\
     let joined = 0;\n\
-    const keep = (line) => { out.push(line); open = -1; };\n\
+ \n\
+    const keep = (line, ind) => { out.push(line); open = -1; cols = cols.filter((c) => c <= ind); };\n\
     const tickCount = (l) => (l.replace(/\\\\`/g, '').match(/`/g) || []).length;\n\
 \n\
     let i = 0;\n\
@@ -163008,12 +162995,14 @@ window.FabTraffic = {\n\
       const line = lines[i];\n\
       const blank = !line.trim();\n\
 \n\
-      if (fence) {\n\
+      const ind = indentOf(line);\n\
+      if (fence && (blank || ind >= at)) {\n\
         out.push(line);\n\
-        const m = FENCE.exec(line);\n\
-        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.slice(m[0].length).trim()) fence = null;\n\
+        const s = inside(line, at), m = FENCE.exec(s);\n\
+        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !s.slice(m[0].length).trim()) fence = null;\n\
         continue;\n\
       }\n\
+      fence = null;\n\
       if (html) {\n\
         out.push(line);\n\
         if (html === 'comment' ? line.includes('-->') : blank) html = null;\n\
@@ -163024,33 +163013,41 @@ window.FabTraffic = {\n\
         continue;\n\
       }\n\
 \n\
-      const m = FENCE.exec(line);\n\
-      if (m) { keep(line); fence = m[1]; continue; }\n\
-      if (HTML.test(line)) {\n\
-        keep(line);\n\
-        if (/^ {0,3}<!--/.test(line)) { if (!line.includes('-->')) html = 'comment'; }\n\
+      at = cols.filter((c) => c <= ind).pop() || 0;\n\
+      let s = inside(line, at);\n\
+      if (open < 0 ? indentOf(s) >= 4 : SETEXT.test(s)) { keep(line, ind); continue; }\n\
+      if (open < 0) cols = cols.filter((c) => c <= ind);\n\
+ \n\
+ \n\
+      let marked = false;\n\
+      while (!RULE.test(s)) {\n\
+        const m = LIST.exec(s);\n\
+        if (!m) break;\n\
+        if (!marked) cols = cols.filter((c) => c <= ind);\n\
+        marked = true;\n\
+        const gap = m[2].length > 4 ? 1 : m[2].length || 1;\n\
+        at += m[0].length - m[2].length + gap;\n\
+        cols.push(at);\n\
+        s = s.slice(m[0].length - m[2].length + gap);\n\
+      }\n\
+\n\
+      const m = FENCE.exec(s);\n\
+      if (m) { keep(line, at); fence = m[1]; continue; }\n\
+      if (HTML.test(s)) {\n\
+        keep(line, at);\n\
+        if (/^ {0,3}<!--/.test(s)) { if (!s.includes('-->')) html = 'comment'; }\n\
         else html = 'blank';\n\
         continue;\n\
       }\n\
-      if (table.has(i) || HEADING.test(line) || QUOTE.test(line) || REFDEF.test(line)) { keep(line); list = false; continue; }\n\
-      if (open >= 0 && SETEXT.test(line)) { keep(line); continue; }\n\
-      if (RULE.test(line)) { keep(line); list = false; continue; }\n\
-      if (LIST.test(line)) {\n\
-        out.push(line); open = out.length - 1; openHard = HARD.test(line); list = true;\n\
-        ticks = tickCount(line);\n\
-        continue;\n\
-      }\n\
+      if (table.has(i) || HEADING.test(s) || QUOTE.test(s) || REFDEF.test(s) || RULE.test(s)\n\
+          || marked && indentOf(s) >= 4) { keep(line, at); continue; }\n\
 \n\
-      const ind = indentOf(line);\n\
-      if (open < 0 && ind >= 4 && !list) { keep(line); continue; }\n\
-      if (ind === 0) list = false;\n\
-\n\
-      if (open >= 0 && !openHard && ticks % 2 === 0) {\n\
+      if (!marked && open >= 0 && !openHard && ticks % 2 === 0) {\n\
 \n\
         out[open] = out[open].replace(/\\s+$/, '') + ' ' + line.replace(/^\\s+/, '');\n\
         joined++;\n\
       } else {\n\
-        if (open < 0) ticks = 0;\n\
+        if (marked || open < 0) ticks = 0;\n\
         out.push(line); open = out.length - 1;\n\
       }\n\
       openHard = HARD.test(line);\n\
@@ -163371,17 +163368,10 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  const tokenOf = (token) => {\n\
-    const saved = token ?? (window.ghAuth?.resolve?.() || '');\n\
-    const embedded = window.TOKEN && !String(window.TOKEN).includes('🎟') ? window.TOKEN : '';\n\
-    return saved || embedded;\n\
-  };\n\
   async function index({ token, fresh = false, quiet = true } = {}) {\n\
-    if (!window.TextCollection) await load('kits/text-collection.js');\n\
-    if (!window.TextCollection) throw new Error('the collection kit is unavailable');\n\
-    if (typeof window.GH !== 'function') throw new Error('no GH client on this page');\n\
-    const gh = new window.GH({ token: tokenOf(token), repo: HOME.repo });\n\
-    return window.TextCollection.load(gh, { fresh, quiet });\n\
+    if (!window.TextCollection) await window.gh.load('kits/text-collection.js');\n\
+ \n\
+    return window.TextCollection.load(new window.GH({ token: token ?? window.TOKEN, repo: HOME.repo }), { fresh, quiet });\n\
   }\n\
 \n\
  \n\
@@ -185456,10 +185446,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -185479,19 +185469,13 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
- \n\
-  const toB64 = (bytes) => window.GH.toBase64(bytes);\n\
-  const fromB64 = (s) => window.GH.decodeBytes(s);\n\
-\n\
- \n\
- \n\
 \n\
   const pack = async (fl) => {\n\
     if (!fl || !fl.type) return null;\n\
     if (fl.kind === 'blob' && fl.blob) {\n\
       const buf = await fl.blob.arrayBuffer();\n\
       return { kind: 'blob', type: fl.type, size: fl.size || buf.byteLength,\n\
-               b64: toB64(new Uint8Array(buf)) };\n\
+               b64: window.GH.toBase64(new Uint8Array(buf)) };\n\
     }\n\
     if (typeof fl.text === 'string') return { kind: 'text', type: fl.type, text: fl.text };\n\
     return null;\n\
@@ -185535,7 +185519,7 @@ ${body.outerHTML}\n\
       if (Date.now() - o.at > TTL_MS) return [];\n\
       return o.items.map(it => it.kind === 'blob' && it.b64\n\
         ? { kind: 'blob', type: it.type, size: it.size,\n\
-            blob: new Blob([fromB64(it.b64)], { type: it.type }) }\n\
+            blob: new Blob([window.GH.decodeBytes(it.b64)], { type: it.type }) }\n\
         : (typeof it.text === 'string'\n\
             ? { kind: 'text', type: it.type || 'text/plain', text: it.text }\n\
             : null)).filter(Boolean);\n\

@@ -5402,7 +5402,7 @@ return (async () => {\n\
 // Kept exactly, and never joined to or from:\n\
 //   frontmatter            a leading --- block\n\
 //   fenced code            ``` or ~~~, to the matching fence\n\
-//   indented code          4+ spaces or a tab after a blank line, outside a list\n\
+//   indented code          4+ spaces or a tab after a blank line\n\
 //   HTML blocks            a line opening with a tag or <!--, to the next blank\n\
 //                          line (or to --> for a comment)\n\
 //   headings               # lines, and a setext underline (=== or ---)\n\
@@ -5416,7 +5416,8 @@ return (async () => {\n\
 // strips a space from each end of the span, so a join there can move one.\n\
 //\n\
 // A list marker line starts a new item, and an indented line under it joins\n\
-// that item. A line ending in two spaces or a backslash is a HARD break: the\n\
+// that item. Every kind above is looked for inside an item too, counted from\n\
+// the column its text starts in. A line ending in two spaces or a backslash is a HARD break: the\n\
 // next line is not joined to it, though lines after that may join the next.\n\
 //\n\
 // Exposed as window.mdUnwrap.unwrap(text) -> { text, joined }, joined being the\n\
@@ -5428,7 +5429,7 @@ return (async () => {\n\
   const RULE = /^ {0,3}([-*_])(\\s*\\1){2,}\\s*$/;\n\
   const SETEXT = /^ {0,3}(=+|-+)\\s*$/;\n\
   const QUOTE = /^ {0,3}>/;\n\
-  const LIST = /^\\s*([-*+]|\\d{1,9}[.)])(\\s+|$)/;\n\
+  const LIST = /^ *([-*+]|\\d{1,9}[.)])( +|$)/;\n\
   const HTML = /^ {0,3}<(\\/?[A-Za-z][\\w-]*[\\s>/]|\\/?[A-Za-z][\\w-]*$|!--)/;\n\
   const REFDEF = /^ {0,3}\\[[^\\]]+\\]:/;\n\
   const DELIM = /^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$/;\n\
@@ -5438,6 +5439,8 @@ return (async () => {\n\
     for (const c of s) { if (c === ' ') n++; else if (c === '\\t') n += 4 - (n % 4); else break; }\n\
     return n;\n\
   };\n\
+  // The line less `col` columns of its indentation.\n\
+  const inside = (s, col) => (col ? ' '.repeat(Math.max(0, indentOf(s) - col)) + s.trimStart() : s);\n\
 \n\
   const unwrap = (input) => {\n\
     const src = String(input ?? '');\n\
@@ -5458,10 +5461,12 @@ return (async () => {\n\
     let openHard = false;   // that line ends in a hard break\n\
     let fence = null;       // the opening fence run while inside one\n\
     let html = null;        // 'blank' or 'comment' while inside an HTML block\n\
-    let list = false;       // an indented line after a blank continues a list\n\
+    let cols = [];          // the column each open item's text starts in, outermost first\n\
+    let at = 0;             // the one the line being read, or the fence, stands in\n\
     let ticks = 0;          // backticks so far in the open paragraph\n\
     let joined = 0;\n\
-    const keep = (line) => { out.push(line); open = -1; };\n\
+    // A line kept as written ends the items it stands left of.\n\
+    const keep = (line, ind) => { out.push(line); open = -1; cols = cols.filter((c) => c <= ind); };\n\
     const tickCount = (l) => (l.replace(/\\\\`/g, '').match(/`/g) || []).length;\n\
 \n\
     let i = 0;\n\
@@ -5474,12 +5479,14 @@ return (async () => {\n\
       const line = lines[i];\n\
       const blank = !line.trim();\n\
 \n\
-      if (fence) {\n\
+      const ind = indentOf(line);\n\
+      if (fence && (blank || ind >= at)) {\n\
         out.push(line);\n\
-        const m = FENCE.exec(line);\n\
-        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.slice(m[0].length).trim()) fence = null;\n\
+        const s = inside(line, at), m = FENCE.exec(s);\n\
+        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !s.slice(m[0].length).trim()) fence = null;\n\
         continue;\n\
       }\n\
+      fence = null;         // its item ended, and the fence with it\n\
       if (html) {\n\
         out.push(line);\n\
         if (html === 'comment' ? line.includes('-->') : blank) html = null;\n\
@@ -5490,33 +5497,41 @@ return (async () => {\n\
         continue;\n\
       }\n\
 \n\
-      const m = FENCE.exec(line);\n\
-      if (m) { keep(line); fence = m[1]; continue; }\n\
-      if (HTML.test(line)) {\n\
-        keep(line);\n\
-        if (/^ {0,3}<!--/.test(line)) { if (!line.includes('-->')) html = 'comment'; }\n\
+      at = cols.filter((c) => c <= ind).pop() || 0;\n\
+      let s = inside(line, at);\n\
+      if (open < 0 ? indentOf(s) >= 4 : SETEXT.test(s)) { keep(line, ind); continue; }   // indented code, or an underline\n\
+      if (open < 0) cols = cols.filter((c) => c <= ind);\n\
+      // Each marker on the line opens an item. What follows the last is read as\n\
+      // a line of its own, and kept with it.\n\
+      let marked = false;\n\
+      while (!RULE.test(s)) {\n\
+        const m = LIST.exec(s);\n\
+        if (!m) break;\n\
+        if (!marked) cols = cols.filter((c) => c <= ind);\n\
+        marked = true;\n\
+        const gap = m[2].length > 4 ? 1 : m[2].length || 1;          // five spaces in is code\n\
+        at += m[0].length - m[2].length + gap;\n\
+        cols.push(at);\n\
+        s = s.slice(m[0].length - m[2].length + gap);\n\
+      }\n\
+\n\
+      const m = FENCE.exec(s);\n\
+      if (m) { keep(line, at); fence = m[1]; continue; }\n\
+      if (HTML.test(s)) {\n\
+        keep(line, at);\n\
+        if (/^ {0,3}<!--/.test(s)) { if (!s.includes('-->')) html = 'comment'; }\n\
         else html = 'blank';\n\
         continue;\n\
       }\n\
-      if (table.has(i) || HEADING.test(line) || QUOTE.test(line) || REFDEF.test(line)) { keep(line); list = false; continue; }\n\
-      if (open >= 0 && SETEXT.test(line)) { keep(line); continue; }\n\
-      if (RULE.test(line)) { keep(line); list = false; continue; }\n\
-      if (LIST.test(line)) {\n\
-        out.push(line); open = out.length - 1; openHard = HARD.test(line); list = true;\n\
-        ticks = tickCount(line);\n\
-        continue;\n\
-      }\n\
+      if (table.has(i) || HEADING.test(s) || QUOTE.test(s) || REFDEF.test(s) || RULE.test(s)\n\
+          || marked && indentOf(s) >= 4) { keep(line, at); continue; }\n\
 \n\
-      const ind = indentOf(line);\n\
-      if (open < 0 && ind >= 4 && !list) { keep(line); continue; }   // indented code\n\
-      if (ind === 0) list = false;\n\
-\n\
-      if (open >= 0 && !openHard && ticks % 2 === 0) {\n\
+      if (!marked && open >= 0 && !openHard && ticks % 2 === 0) {\n\
         // Left-trimmed only: trailing spaces on this line may be a hard break.\n\
         out[open] = out[open].replace(/\\s+$/, '') + ' ' + line.replace(/^\\s+/, '');\n\
         joined++;\n\
       } else {\n\
-        if (open < 0) ticks = 0;\n\
+        if (marked || open < 0) ticks = 0;\n\
         out.push(line); open = out.length - 1;\n\
       }\n\
       openHard = HARD.test(line);\n\
@@ -6679,17 +6694,10 @@ return (async () => {\n\
   // The same read the FAB's Text tab makes, resolved at the moment of the call\n\
   // so an account switch is honoured. Home is private, so a reader without a\n\
   // token gets the kit's own \"unavailable\" error and the host says so.\n\
-  const tokenOf = (token) => {\n\
-    const saved = token ?? (window.ghAuth?.resolve?.() || '');\n\
-    const embedded = window.TOKEN && !String(window.TOKEN).includes('🎟') ? window.TOKEN : '';\n\
-    return saved || embedded;\n\
-  };\n\
   async function index({ token, fresh = false, quiet = true } = {}) {\n\
-    if (!window.TextCollection) await load('kits/text-collection.js');\n\
-    if (!window.TextCollection) throw new Error('the collection kit is unavailable');\n\
-    if (typeof window.GH !== 'function') throw new Error('no GH client on this page');\n\
-    const gh = new window.GH({ token: tokenOf(token), repo: HOME.repo });\n\
-    return window.TextCollection.load(gh, { fresh, quiet });\n\
+    if (!window.TextCollection) await window.gh.load('kits/text-collection.js');\n\
+    // gh-auth.js puts the saved token where this one is missing or a stand-in.\n\
+    return window.TextCollection.load(new window.GH({ token: token ?? window.TOKEN, repo: HOME.repo }), { fresh, quiet });\n\
   }\n\
 \n\
   // TWO KINDS OF PROPOSAL, by what the variant's purpose does to the text.\n\
@@ -15478,11 +15486,7 @@ window.copy.legacy = copyLegacy\n\
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
 //\n\
 // A repository file's path often says what the file is: skills/x/SKILL.md is a\n\
-// skill, skills/agents/x.md an agent, inquiries/x.md an inquiry. Three\n\
-// surfaces asked that question separately: the sidebar finder's file kinds\n\
-// (alpineComponents/quick-find.js), the text label the watch feed and the Calls\n\
-// view gave a file (RepoAddress.label, retired here), and the Calls view's Docs\n\
-// list, which marks each held document by its kind. They read this table.\n\
+// skill, skills/agents/x.md an agent, inquiries/x.md an inquiry.\n\
 //\n\
 // A kind is { id, title, one, icon, tone, test, name, word? }:\n\
 //   id     the kind's key, also the finder's section id\n\
