@@ -23,7 +23,7 @@ if (typeof window !== 'undefined' && !window.__consoleLogs) {
     window.__consoleLogs.push(entry);
     window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
   });
-
+ 
 
   window.addEventListener('unhandledrejection', e => {
     const r = e.reason;
@@ -34,24 +34,24 @@ if (typeof window !== 'undefined' && !window.__consoleLogs) {
 }
 
 
+ 
+
+ 
+ 
+ 
+
+ 
 
 
 
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 if (typeof window !== 'undefined' && !window.__refFor) {
   if (!window.__refs) {
@@ -84,13 +84,13 @@ if (typeof window !== 'undefined' && !window.__refFor) {
   };
 }
 
-
-
+ 
+ 
 const sourceName = (p) => String(p || '').replace(/[\s?#][\s\S]*$/, '');
 
-
-
-
+ 
+ 
+ 
 const authScopes = new Map();
 let nextAuthScope = 1;
 const authScope = (authorization) => {
@@ -99,10 +99,10 @@ const authScope = (authorization) => {
   return authScopes.get(authorization);
 };
 const memoHeaderIdentity = (base, override) => {
-
-
-
-
+ 
+ 
+ 
+ 
   const source = override || base || {};
   const entries = [];
   const HeaderBag = globalThis.Headers;
@@ -161,12 +161,12 @@ class GH {
 
 
 
+ 
 
 
 
 
-
-
+ 
 
 
   static FRESH = { cache: 'no-store' };
@@ -175,33 +175,33 @@ class GH {
     this.token = conf.token || '';
     this.repo = conf.repo || '';
 
+ 
+ 
+ 
 
 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
     this._ref = conf.ref || 'main';
     this._pinned = conf.ref != null && !conf.follow;
     this._pathsOnly = conf.ref != null && !!conf.follow;
 
 
-
+ 
     this.loadBase = conf.loadBase || '';
   }
 
   async load(path) {
+ 
 
 
 
-
-
+ 
 
 
     const C = this.constructor;
@@ -233,15 +233,15 @@ class GH {
     }
   }
 
-
+ 
 
 
   run(path, text) {
+ 
+ 
+ 
 
-
-
-
-
+ 
 
     const scopedGh = new Proxy(this, {
       get: (target, prop) => {
@@ -252,40 +252,40 @@ class GH {
       }
     });
 
+ 
 
-
-
+ 
     return new Function('gh', text + '\n//# sourceURL=' + sourceName(path.startsWith('http') ? path : this.loadBase + path))(scopedGh);
   }
 
 
+ 
 
 
 
+ 
+
+ 
+ 
+ 
+ 
+ 
+
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
   async read(path) {
     const local = await this._local(path);
     if (local !== undefined) return local;
 
     const text = (await this.get(path)).text;
-
+ 
     return await new Function('gh', text + '\n//# sourceURL=' + sourceName(path))(this);
   }
 
@@ -319,11 +319,11 @@ class GH {
       ? path
       : `${base}/${path.replace(/^\//, '')}`;
 
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
 
 
     const method0 = String(opts.method || 'GET').toUpperCase();
@@ -331,25 +331,25 @@ class GH {
 
 
 
+ 
+ 
 
+ 
 
-
-
-
-
-
+ 
+ 
 
 
     const method = String(opts.method || 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
+ 
 
 
 
@@ -396,11 +396,11 @@ class GH {
   static BLOB_CACHE_CAP = 32;
   static BLOB_CACHE_MAX_BYTES = 4 * 1024 * 1024;
   static MEMO_MS = 60_000;
-
+ 
   static ETAG_CAP = 200;
 
 
-
+ 
   static _immutable(path) {
     const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
@@ -425,7 +425,7 @@ class GH {
     }
   }
 
-
+ 
   static exportEtags() {
     const out = {};
     for (const [k, v] of GH._etags) {
@@ -466,22 +466,22 @@ class GH {
     }
 
 
+ 
+ 
+ 
+ 
 
 
 
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
     const bypassed = opts.cache === 'reload' || opts.cache === 'no-store';
     if (res.ok && idempotent && !bypassed && GH._otherShape(res)) {
       res = await this._send(url, path, method, { ...opts, cache: 'reload' }, idempotent);
@@ -495,17 +495,17 @@ class GH {
 
       let detail = '';
       try { detail = (await res.json())?.message || ''; } catch {}
+ 
 
+ 
+ 
 
-
-
-
-
+ 
       try { window.__noteApiError?.(url, res.status, detail); } catch {}
       const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);
       err.status = res.status;
 
-
+ 
       err.detail = detail;
       err.rateRemaining = limit == null ? null : Number(limit);
       throw err;
@@ -514,7 +514,7 @@ class GH {
 
     const shape = GH._otherShape(res);
     if (shape) throw new Error(`GitHub answered ${method} ${path} as ${shape}, not JSON`);
-
+ 
     const bodyText = typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json());
     if (etagAllowed) {
       const etag = res.headers?.get?.('etag');
@@ -556,31 +556,31 @@ class GH {
   }
 
 
+ 
 
-
-
+ 
   static _otherShape(res) {
     const type = String(res.headers?.get?.('content-type') || '').split(';')[0].trim();
     return /^application\/vnd\.github\.(v3\.)?(raw|html)\b/i.test(type) ? type : '';
   }
 
+ 
 
+ 
+ 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
+ 
 
   get ref() { return this._ref; }
   set ref(v) { this._ref = v; this._pinned = true; this._pathsOnly = false; }
 
 
 
-
+ 
 
 
   readRef(path) {
@@ -601,16 +601,16 @@ class GH {
     const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
+ 
+ 
 
 
 
+ 
+ 
 
 
-
-
-
-
-
+ 
     const { cache, ...blobOpts } = opts;
     const bytes = data.content
       ? GH.decodeBytes(data.content)
@@ -623,28 +623,28 @@ class GH {
     };
   }
 
+ 
+ 
 
 
 
 
+ 
+ 
+
+
+ 
+ 
+ 
+
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 
@@ -688,16 +688,16 @@ class GH {
     return bytes;
   }
 
+ 
+
+ 
+ 
+ 
 
 
 
 
-
-
-
-
-
-
+ 
 
   async rawText(path, opts = {}) {
     const { ref: at, ...rest } = opts;
@@ -728,23 +728,23 @@ class GH {
 
 
 
+ 
+
+ 
 
 
 
 
 
 
+ 
+ 
 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
+ 
   static async found(read, none = null) {
     try { return await read; }
     catch (e) { if (e?.status === 404) return none; throw e; }
@@ -772,7 +772,7 @@ class GH {
   static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
 
 
-
+ 
 
 
 
@@ -794,13 +794,13 @@ class GH {
 
 
 
+ 
 
+ 
 
-
-
-
+ 
   async recentFiles(n = 8) {
-
+ 
 
     const at = `/repos/${this.repo}/`;
     const commits = await this.req(`${at}commits?sha=${encodeURIComponent(this.readRef())}&per_page=${n * 2}`);
@@ -823,8 +823,8 @@ class GH {
   }
 
 
-
-
+ 
+ 
 
 
 
@@ -846,22 +846,22 @@ class GH {
 
 
 
+ 
+ 
+ 
+ 
 
 
+ 
 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   static decodeBytes(str) {
     const s = String(str == null ? '' : str);
     if (typeof Uint8Array.fromBase64 === 'function') {
@@ -876,7 +876,7 @@ class GH {
   static decode(str) { return new TextDecoder().decode(GH.decodeBytes(str)); }
   decode(str) { return GH.decode(str); }
 
-
+ 
   static toBase64(input) {
     const bytes = typeof input === 'string' ? new TextEncoder().encode(input)
       : input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -884,7 +884,7 @@ class GH {
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-
+ 
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
@@ -896,32 +896,14028 @@ const __DEFAULT_REF = "main";
 // path -> source for every own-repo file the page can reach. Keyed by what
 // GH.prototype.get receives (loadBase 'lib/' + the gh.load path).
 const __CACHE = {
-  "lib/gh-boot.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst BOOT = [\n\n\n\n\n\n\n\n\n\n\n\n  { path: 'vanilla-bundle.js' },\n\n  { path: 'gh-auth.js' },\n  { path: 'gh-fetch.js' },\n\n\n\n\n  { path: 'kits/repo-address.js' },\n\n\n  { path: 'kits/doc-kinds.js' },\n\n\n  { path: 'kits/link-route.js' },\n\n\n\n\n\n\n  { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },\n\n\n\n  { path: 'kits/traffic.js' },\n\n\n\n\n\n\n\n\n\n\n\n\n  { path: 'kits/claude-mark.js' },\n\n\n\n  { path: 'kits/session-marks.js' },\n\n  { path: 'kits/assistant-mark.js' },\n\n\n\n\n  { path: 'kits/repo-mark.js' },\n\n\n  { path: 'kits/console.js' },\n\n\n\n  { path: 'kits/view-declarations.js' },\n];\nconst FAB_BOOT = {\n  fab: 'alpineComponents/fab.js',\n  picker: 'alpineComponents/path-picker.js',\n  alpine: 'alpine-bundle.js',\n};\n\n\n\n\n\n\n\nfunction wantsFab(win) {\n  const doc = win.document;\n  if (!doc || win.__fabHosted === true) return false;\n  if (doc.documentElement.hasAttribute('data-no-fab') || doc.body?.hasAttribute('data-no-fab')) return false;\n  try { return win.self === win.top; } catch (e) { return false; }\n}\n\n\n\n\n\n\n\n\n\nconst LOOK_BOOT = [{ path: 'kits/land.js' }, { path: 'kits/look.js' }];\n\n\n\n\n\n\n\nfunction pageLoads(doc) {\n  const out = [];\n  for (const s of (doc && doc.scripts) || []) {\n    const text = s.type === 'module' && !s.src ? s.textContent : '';\n    const at = /^([ \\t]*)await import\\([^\\n]*\\/entry\\.js\\b/m.exec(text);\n    if (!at) continue;\n    for (const m of text.slice(at.index).matchAll(/^([ \\t]*)await gh\\.load\\((['\"])([\\w./-]+)\\2\\)/gm))\n      if (m[1] === at[1] && !out.includes(m[3])) out.push(m[3]);\n  }\n  return out;\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };\nfunction pageChain(win) {\n  const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;\n  const TOKENISH = /\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;\n  const cut = (v) => (v.length > 60 ? v.slice(0, 40) + '\\u2026(' + v.length + ')' : v);\n  const tidy = (s) => s.split('&').map((kv) => {\n    const i = kv.indexOf('=');\n    if (i < 0) return cut(kv);\n    const k = kv.slice(0, i);\n    return SECRET.test(k) ? k + '=\\u2039redacted\\u203a' : k + '=' + cut(kv.slice(i + 1));\n  }).join('&');\n  const here = win.location;\n  function scrub(href) {\n    let u = null;\n    try { u = new URL(href, here.href); } catch (e) { return ''; }\n    const base = u.origin === here.origin ? u.pathname : u.origin + u.pathname;\n    const q = u.search ? '?' + tidy(u.search.slice(1)) : '';\n    const h = u.hash ? '#' + tidy(u.hash.slice(1)) : '';\n    return (base + q + h).replace(TOKENISH, '\\u2039token\\u203a');\n  }\n  const store = () => { try { return win.sessionStorage || null; } catch (e) { return null; } };\n  function read() {\n    try { const a = JSON.parse(store()?.getItem(PAGE_CHAIN.key) || '[]'); return Array.isArray(a) ? a : []; }\n    catch (e) { return []; }\n  }\n  const write = (a) => { try { store()?.setItem(PAGE_CHAIN.key, JSON.stringify(a.slice(-PAGE_CHAIN.max))); } catch (e) {} };\n  const newId = () => Math.random().toString(36).slice(2, 8);\n  const bare = (s) => String(s || '').split('#')[0];\n  let mine = null;\n\n  let top = false;\n  try { top = win === win.top; } catch (e) {}\n  if (top) {\n    const chain = read();\n    const prev = chain[chain.length - 1] || null;\n    let type = '';\n    try { type = (win.performance.getEntriesByType('navigation')[0] || {}).type || ''; } catch (e) {}\n    const ref = (win.document && win.document.referrer) || '';\n    let refOrigin = '';\n    try { refOrigin = ref ? new URL(ref).origin : ''; } catch (e) {}\n    const e = { id: newId(), at: new Date().toISOString(), url: scrub(here.href), ref: ref ? scrub(ref) : '', type };\n    if (!ref) e.start = 'no referrer';\n    else if (refOrigin !== here.origin) e.start = 'from ' + refOrigin.replace(/^https?:\\/\\//, '');\n    else if (prev && bare(prev.url) === bare(e.ref)) e.via = prev.exit || 'navigation';\n    else if (type !== 'reload' && type !== 'back_forward') {\n      chain.push({ id: newId(), at: e.at, url: e.ref, inferred: true });\n      e.via = 'redirect before boot';\n    } else e.via = type;\n    mine = e.id;\n    chain.push(e);\n    write(chain);\n  }\n\n  return {\n    key: PAGE_CHAIN.key,\n    read,\n    scrub,\n\n\n    leaving(href, how) {\n      if (!mine) return;\n      const chain = read();\n      const e = chain.find((x) => x.id === mine);\n      if (!e) return;\n      e.exit = how || 'replace';\n      e.to = scrub(href);\n      try { e.goneMs = Math.round(win.performance.now()); } catch (x) {}\n      try {\n        const b = win.Traffic && win.Traffic.readBoot();\n        if (b) { e.loads = b.count; e.wire = b.wire; }\n        const t = win.__trafficTotals;\n        if (t) e.calls = t.calls;\n      } catch (x) {}\n      write(chain);\n    },\n  };\n}\n\n\n\n\n\n\n\n\n\nfunction lookOnDemand(gh, win) {\n  const asked = () => {\n    const p = new URLSearchParams(win.location.hash.slice(1).split('#')[0]);\n    return ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(k => p.has(k));\n  };\n  let done = false, later = 0;\n  const bring = async () => {\n    try {\n      if (done || !asked()) return;\n      done = true;\n      win.removeEventListener('hashchange', bring);\n      win.removeEventListener('popstate', soon);\n      for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) {   } }\n    } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n  };\n\n\n\n  const soon = () => { if (!done) { clearTimeout(later); later = setTimeout(bring, 0); } };\n  const h = win.history;\n  for (const m of ['pushState', 'replaceState']) {\n    const was = h && h[m];\n    if (typeof was !== 'function') continue;\n    h[m] = function () { const out = was.apply(this, arguments); soon(); return out; };\n  }\n  win.addEventListener('hashchange', bring);\n  win.addEventListener('popstate', soon);\n  bring();\n}\n\n\n\n\n\n\n\n\n\n\n\n\nfunction prebuiltCss(gh, win) {\n  const doc = win.document;\n  const el = doc && doc.querySelector('[data-app-css]');\n  const vocab = el && el.getAttribute('data-app-css');\n  if (!vocab) return;\n  (async () => {\n    let sheet = el, vocabUrl = vocab;\n    const ref = (win.__refs || {})['mehrlander/web-tools'];\n    const file = el.tagName === 'LINK' && ((el.getAttribute('href') || '').match(/(?:^|\\/)dist\\/([\\w-]+\\.css)$/) || [])[1];\n    if (ref && file) {\n      const raw = `https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/`;\n      try {\n        const r = await fetch(raw + file, { cache: 'no-store' });\n        if (r.ok) {\n          const style = doc.createElement('style');\n          for (const a of el.attributes) if (a.name !== 'href' && a.name !== 'rel') style.setAttribute(a.name, a.value);\n          style.textContent = await r.text();\n          el.replaceWith(style);\n          sheet = style;\n          vocabUrl = raw + vocab.split('/').pop();\n        }\n      } catch (e) {   }\n    }\n    await gh.load('kits/app-css-probe.js');\n    win.AppCssProbe && win.AppCssProbe.start({ link: sheet, vocabUrl });\n  })().catch((e) => console.warn('gh-boot: prebuilt css failed:', e));\n}\n\nreturn (async () => {\n  if (!window.gh) throw new Error('gh-boot.js requires window.gh');\n\n\n  try { window.__pageChain = pageChain(window); } catch (e) {}\n\n  const now = Date.now();\n  window.__loadedScripts = [\n    { path: 'gh-api.js',  t: now, endT: now, status: 'ok', auto: true, by: new Set() },\n    { path: 'gh-boot.js', t: now, endT: now, status: 'ok', auto: true, by: new Set() }\n  ];\n  const fire = () => window.dispatchEvent(new CustomEvent('loadedscripts'));\n  fire();\n\n  const loadCache = new Map();\n  window.__loadedScripts.forEach(e => loadCache.set(e.path, { entry: e }));\n\n\n\n\n  let trafficPending = null;\n  const fireTraffic = () => {\n    if (trafficPending) return;\n    trafficPending = setTimeout(() => {\n      trafficPending = null;\n      window.dispatchEvent(new CustomEvent('traffic'));\n    }, 250);\n  };\n  const hiddenNow = () => { try { return typeof document !== 'undefined' && !!document && !!document.hidden; } catch (e) { return false; } };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const ledgerHost = () => {\n    if (window.__ledgerHost) return null;\n    let w = window;\n    for (let i = 0; i < 8; i++) {\n      try {\n        const p = w.parent;\n        if (!p || p === w) return null;\n        if (p.__ledgerHost) return p;\n        w = p;\n      } catch (e) { return null; }\n    }\n    return null;\n  };\n\n\n  const frameName = () => {\n    try {\n      const s = window.parent && window.parent !== window && window.parent.__tossSubject;\n      if (s && s.repo) return String(s.repo).split('/').pop() + ':' + (s.path || '');\n    } catch (e) {}\n    try { return String(location.pathname || '').split('/').pop() || 'frame'; } catch (e) { return 'frame'; }\n  };\n  const upTo = (kind, row) => {\n    const host = ledgerHost();\n    if (!host) return;\n    try { host[kind] && host[kind](row, frameName()); } catch (e) {}\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  if (!window.__loadTiming) {\n    const LOAD_CAP = 200;\n    const LT = window.__loadTiming = { paint: {}, views: [], asked: {}, hidden: null, lastHidden: null, n: 0 };\n    const clock = () => { try { return performance.now(); } catch (e) { return 0; } };\n    if (hiddenNow()) LT.hidden = LT.lastHidden = 0;\n    try {\n      document.addEventListener('visibilitychange', () => {\n        if (!document.hidden) return;\n        LT.lastHidden = Math.round(clock());\n        if (LT.hidden == null) LT.hidden = LT.lastHidden;\n      });\n    } catch (e) {}\n    const watch = (type, take) => {\n      try { new PerformanceObserver((list) => list.getEntries().forEach(take)).observe({ type, buffered: true }); } catch (e) {}\n    };\n    const origin = () => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } };\n    watch('paint', (e) => {\n      if (LT.paint[e.name] != null) return;\n      LT.paint[e.name] = Math.round(e.startTime);\n      if (e.name !== 'first-contentful-paint') return;\n      setTimeout(() => {\n        const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n        upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n                                hidden: LT.hidden != null && LT.hidden <= (lcp ?? fcp) });\n      }, 3000);\n    });\n    watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n    window.__loadReady = (view, kind = 'drawn') => {\n      if (!view) return null;\n      const ask = LT.asked[view] ?? 0;\n      if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n      const at = clock();\n      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n                    ms: Math.round(at - ask), cold: ask === 0,\n                    hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n      LT.views.push(row);\n      if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n      upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n      return row;\n    };\n\n\n    window.__adoptTiming = (row, from) => {\n      if (!row) return;\n      LT.views.push({ ...row, n: ++LT.n, frame: String(from || 'frame') });\n      if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  if (!window.__job) {\n    const JOBS_CAP = 200;\n    window.__jobs = window.__jobs || [];\n    window.__jobArmed = window.__jobArmed || {};\n\n\n    window.__visibility = window.__visibility || [{ t: Date.now(), hidden: hiddenNow() }];\n    try {\n      document.addEventListener('visibilitychange', () => {\n        window.__visibility.push({ t: Date.now(), hidden: hiddenNow() });\n        if (window.__visibility.length > 200) window.__visibility.splice(1, window.__visibility.length - 200);\n        fireTraffic();\n      });\n    } catch (e) {   }\n    const running = new Map();\n    let seq = 0;\n    let asyncStacks = false;\n    (async function __jobProbe() {\n      await (async () => { await null; asyncStacks = /__jobProbe/.test(String(new Error().stack || '')); })();\n    })().catch(() => {});\n\n\n\n    const outcome = (v) => {\n      if (!v || typeof v !== 'object') return null;\n      const o = {};\n      for (const k of ['committed', 'changed', 'skipped', 'reason', 'error']) {\n        const x = v[k];\n        if (x == null || typeof x === 'object') continue;\n        o[k] = typeof x === 'string' ? x.slice(0, 200) : x;\n      }\n      return Object.keys(o).length ? o : null;\n    };\n\n    window.__job = function (name, opts, fn) {\n      if (typeof opts === 'function') { fn = opts; opts = {}; }\n      opts = opts || {};\n      const id = ++seq;\n      const job = { id, name: String(name || 'job'), cause: String(opts.cause || ''), t: Date.now(), end: 0,\n                    state: 'running', error: null, result: null, hidden: hiddenNow(),\n                    calls: 0, wire: 0, unknown: 0, errors: 0, writes: 0, hiddenCalls: 0, hiddenWire: 0 };\n      window.__jobs.push(job);\n      if (window.__jobs.length > JOBS_CAP) window.__jobs.splice(0, window.__jobs.length - JOBS_CAP);\n      running.set(id, job);\n      fireTraffic();\n      const mark = '__job_' + id;\n      const run = { async [mark]() { return await fn(); } }[mark];\n      const settle = (state) => { job.end = Date.now(); job.state = state; running.delete(id); fireTraffic(); };\n      return run().then((v) => {\n        job.result = outcome(v);\n        settle(job.result && job.result.error ? 'failed' : 'done');\n        return v;\n      }, (e) => {\n        job.error = String((e && e.message) || e).slice(0, 300);\n        settle('failed');\n        throw e;\n      });\n    };\n\n\n\n    window.__jobOf = function () {\n      if (!running.size) return null;\n      let st = '';\n      const limit = Error.stackTraceLimit;\n      try { Error.stackTraceLimit = 100; st = String(new Error().stack || ''); }\n      catch (e) {} finally { try { Error.stackTraceLimit = limit; } catch (e) {} }\n      const m = st.match(/__job_(\\d+)/);\n      if (m) return { id: +m[1], job: running.get(+m[1]) || null, by: 'stack' };\n      if (!asyncStacks && running.size === 1) {\n        const job = running.values().next().value;\n        return { id: job.id, job, by: 'time' };\n      }\n      return null;\n    };\n\n    window.__jobArm = function (key, name, at) {\n      window.__jobArmed[key] = { name: String(name), at: +at || 0 };\n      fireTraffic();\n    };\n    window.__jobDisarm = function (key) {\n      if (!(key in window.__jobArmed)) return;\n      delete window.__jobArmed[key];\n      fireTraffic();\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  if (!window.__note) {\n    const NOTES_CAP = 60;\n    window.__notes = window.__notes || [];\n    let noted = 0;\n\n\n    const plain = (e) => {\n      let s = String((e && e.message) || e || 'no reason given');\n      if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n      if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n      return s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)')\n        .replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n        .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n        .replace(/\\s+/g, ' ').trim().slice(0, 200);\n    };\n    window.__note = function (error, about) {\n      try {\n        const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n        const message = plain(error), now = Date.now(), list = window.__notes;\n        const owner = window.__jobOf ? window.__jobOf() : null, job = (owner && owner.job && owner.job.name) || '';\n        const key = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n        const at = list.findIndex((n) => key(n) === key({ where, why, message }));\n        const was = at < 0 ? null : list.splice(at, 1)[0];\n        list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n                      : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n        if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n        fireTraffic();\n      } catch (e) {   }\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  if (!window.__trafficWrapped && typeof window.fetch === 'function') {\n    window.__trafficWrapped = true;\n    window.__traffic = window.__traffic || [];\n\n\n\n    window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n    const CAP = 400;\n    let rate = null;\n    let rateAt = 0;\n\n\n\n\n\n    window.__noteApiError = (url, status, message) => {\n      if (!message) return;\n      for (let i = window.__traffic.length - 1; i >= 0; i--) {\n        const e = window.__traffic[i];\n        if (e.url === url && e.status === status) { e.msg = message; return; }\n      }\n    };\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;\n    const frameMemo = new Map();\n    const frameName = (line) => {\n      let v = frameMemo.get(line);\n      if (v !== undefined) return v;\n      v = '';\n      const m = /([^\\s()@]+?)(?::\\d+){1,2}\\)?\\s*$/.exec(line);\n      if (m) {\n        const file = m[1].replace(/[?#].*$/, '');\n        const lib = /(?:^|\\/)lib\\/(.+\\.js)$/.exec(file);\n        if (lib) v = CALLER_SKIP.test(lib[1]) ? '' : lib[1];\n        else {\n          const page = /(?:^|\\/)((?:pages|app)\\/.+\\.html)$/.exec(file);\n          if (page) v = page[1];\n        }\n      }\n      if (frameMemo.size > 2000) frameMemo.clear();\n      frameMemo.set(line, v);\n      return v;\n    };\n    const callerOf = (stack) => {\n      const lines = String(stack || '').split('\\n');\n      for (let i = 0; i < lines.length; i++) { const v = frameName(lines[i]); if (v) return v; }\n      return '';\n    };\n    window.__trafficCallerOf = callerOf;\n\n\n\n\n\n\n\n\n    window.__ghRateWait = () => {\n      const now = Date.now();\n      const r = (window.__trafficRates || {}).core;\n      if (r && r.remaining === 0 && r.reset > now) return r.reset - now + 1000;\n      try {\n        const c = JSON.parse(localStorage.getItem('traffic:counter') || '{}') || {};\n        const k = Object.keys(c).filter(k => typeof c[k].used === 'number').sort().pop();\n        const s = k && c[k];\n        if (s && s.limit && s.used >= s.limit && s.reset * 1000 > now && (!r || r.at < s.at)) return s.reset * 1000 - now + 1000;\n      } catch (e) {}\n      return 0;\n    };\n\n    const origFetch = window.fetch;\n    window.fetch = function (input, init) {\n      let url = '', method = 'GET';\n      try { url = typeof input === 'string' ? input : (input && input.url) || String(input); } catch (e) {}\n\n\n\n\n\n      try { method = (init && init.method) || (input && input.method) || 'GET'; } catch (e) {}\n\n\n\n\n\n\n\n\n      let owner = null;\n      try { owner = window.__jobOf ? window.__jobOf() : null; } catch (e) {}\n      let where = '';\n      try { where = typeof window.__trafficWhere === 'function' ? String(window.__trafficWhere() || '') : ''; } catch (e) {}\n      const entry = { url, method: String(method).toUpperCase(), via: window.__ghGetPath || null,\n                      t: Date.now(), ms: 0, status: 0, wire: null, error: null, rate: null,\n                      hidden: hiddenNow(), job: owner ? owner.id : null, jobBy: owner ? owner.by : null, where,\n                      sent: null, op: null, caller: null };\n      try { entry.caller = window.__ghCaller || callerOf(new Error().stack) || null; } catch (e) {}\n\n\n\n\n\n      try {\n        const body = init && init.body;\n        if (typeof body === 'string') entry.sent = new TextEncoder().encode(body).length;\n        else if (body && typeof body.byteLength === 'number') entry.sent = body.byteLength;\n        else if (body && typeof body.size === 'number') entry.sent = body.size;\n        if (typeof body === 'string' && /\\/graphql(?:$|\\?)/.test(url)) {\n          const q = JSON.parse(body), name = /\\b(?:query|mutation)\\s+([A-Za-z_]\\w*)/.exec(q.query || '');\n          const vars = JSON.stringify(q.variables || {});\n          let h = 5381;\n          for (let i = 0; i < vars.length; i++) h = ((h << 5) + h + vars.charCodeAt(i)) >>> 0;\n          entry.op = (name ? name[1] : 'anonymous') + '#' + h.toString(36);\n        }\n      } catch (e) {}\n      const job = owner && owner.job;\n      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n      const T = window.__traffic;\n      T.push(entry);\n      if (T.length > CAP) { T.splice(0, T.length - CAP); window.__trafficTotals.trimmed++; }\n      const totals = window.__trafficTotals;\n      totals.calls++;\n\n      entry.n = totals.calls;\n      if (entry.method !== 'GET' && entry.method !== 'HEAD') totals.writes++;\n      if (typeof entry.sent === 'number') totals.sent = (totals.sent || 0) + entry.sent;\n      if (job) {\n        job.calls++;\n        if (entry.hidden) job.hiddenCalls++;\n        if (entry.method !== 'GET' && entry.method !== 'HEAD') job.writes++;\n      }\n\n      const settle = () => {\n        entry.ms = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n        totals.ms += entry.ms;\n        fireTraffic();\n\n\n        upTo('__adoptTraffic', { ...entry, jobName: job ? job.name : null });\n      };\n\n      let res;\n      try { res = origFetch.apply(this, arguments); } catch (e) {\n        entry.error = (e && e.message) || String(e);\n        totals.errors++;\n        if (job) job.errors++;\n        settle();\n        throw e;\n      }\n      return Promise.resolve(res).then(r => {\n        try {\n          entry.status = r.status;\n          const cl = r.headers && r.headers.get('content-length');\n          if (cl != null && cl !== '') {\n            entry.wire = Number(cl); totals.wire += entry.wire;\n            if (job) { job.wire += entry.wire; if (entry.hidden) job.hiddenWire += entry.wire; }\n          }\n          else { totals.unknown++; if (job) job.unknown++; }\n\n\n\n          const rem = r.headers && r.headers.get('x-ratelimit-remaining');\n          const used = r.headers && r.headers.get('x-ratelimit-used');\n          const resName = r.headers && r.headers.get('x-ratelimit-resource');\n          const reset = r.headers && r.headers.get('x-ratelimit-reset');\n\n\n\n          if (rem != null && rem !== '') entry.rate = Number(rem);\n          if (used != null && used !== '') entry.rateUsed = Number(used);\n          if (resName) entry.rateResource = resName;\n\n\n\n\n          if (entry.rate !== undefined) {\n            const k = resName || 'core';\n            const rates = (window.__trafficRates ||= {});\n            rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n                         reset: reset != null && reset !== '' ? Number(reset) * 1000 : null, at: Date.now() };\n            if (k === 'core') {\n              rate = entry.rate; rateAt = rates[k].at;\n              if (entry.rateUsed !== undefined) window.__trafficRateUsed = entry.rateUsed;\n              window.__trafficRateResource = k;\n              if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n            }\n          }\n          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n        } catch (e) {}\n        window.__trafficRate = rate;\n        window.__trafficRateAt = rateAt;\n        settle();\n        return r;\n      }, e => {\n        entry.error = (e && e.message) || String(e);\n        totals.errors++;\n        if (job) job.errors++;\n        settle();\n        throw e;\n      });\n    };\n\n\n\n\n    window.__adoptTraffic = (e, from) => {\n      if (!e) return;\n      const frame = String(from || 'frame');\n      const row = { ...e, job: null, jobBy: null, where: 'frame ' + frame, frame };\n      const T = window.__traffic, totals = window.__trafficTotals;\n      T.push(row);\n      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n      totals.calls++;\n      row.n = totals.calls;\n      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n      if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n      if (row.error || row.status >= 400) totals.errors++;\n      totals.ms += row.ms || 0;\n      fireTraffic();\n    };\n\n\n\n\n    for (const e of (window.__preTraffic || []).splice(0)) {\n      const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };\n      const T = window.__traffic, totals = window.__trafficTotals;\n      T.push(row);\n      totals.calls++;\n      row.n = totals.calls;\n      if (row.error || row.status >= 400) totals.errors++;\n      if (row.wire == null && !row.error) totals.unknown++;\n      totals.ms += row.ms || 0;\n    }\n\n\n\n\n    try { performance.setResourceTimingBufferSize(600); } catch (e) {}\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  try {\n    if (typeof document !== 'undefined' && document.head &&\n        !document.getElementById('gh-daisy-theme')) {\n      const NAMES = ['primary', 'secondary', 'accent', 'neutral',\n                     'base-100', 'base-200', 'base-300', 'base-content',\n                     'info', 'success', 'warning', 'error',\n                     'primary-content', 'secondary-content', 'accent-content',\n                     'neutral-content', 'info-content', 'success-content',\n                     'warning-content', 'error-content'];\n      const style = document.createElement('style');\n      style.id = 'gh-daisy-theme';\n      style.setAttribute('type', 'text/tailwindcss');\n      style.textContent = '@theme inline {\\n'\n        + NAMES.map((n) => '  --color-' + n + ': var(--color-' + n + ');').join('\\n')\n        + '\\n}';\n      document.head.appendChild(style);\n    }\n  } catch (e) {   }\n\n\n\n  try {\n    if (typeof document !== 'undefined' && document.head &&\n        !document.querySelector('link[rel~=\"icon\"]')) {\n      const svg = '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"4.5 4.5 23 23\">'\n        + '<mask id=\"s\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"32\" height=\"32\">'\n        + '<rect width=\"32\" height=\"32\" fill=\"#fff\"/>'\n        + '<rect x=\"14.6\" y=\"4\" width=\"2.8\" height=\"24\" fill=\"#000\"/>'\n        + '<circle cx=\"16\" cy=\"16\" r=\"4.5\" fill=\"#000\"/></mask>'\n        + '<path fill=\"#2563eb\" mask=\"url(#s)\" d=\"M10.5 6.474 21.5 6.474 27 16 21.5 25.526 10.5 25.526 5 16Z\"/></svg>';\n      const link = document.createElement('link');\n      link.rel = 'icon';\n      link.type = 'image/svg+xml';\n      link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);\n      document.head.appendChild(link);\n    }\n  } catch (e) {   }\n\n\n\n\n\n\n\n  const STALL_MS = 15000;\n  const proto = window.gh.constructor.prototype;\n  const origLoad = proto.load;\n  proto.load = async function(path, opts) {\n\n\n\n\n\n\n    const requester = opts?.by || '(direct)';\n    let cached = loadCache.get(path);\n\n\n    const again = !!opts?.retry && cached?.entry.status === 'error';\n    if (cached && !again) {\n      cached.entry.by.add(requester);\n      fire();\n      return cached.promise;\n    }\n\n    const entry = cached?.entry || { path, auto: requester === 'gh-boot.js', by: new Set() };\n    Object.assign(entry, { t: Date.now(), status: 'pending', error: null });\n    entry.by.add(requester);\n    if (!cached) window.__loadedScripts.push(entry);\n    loadCache.set(path, { entry });\n    fire();\n\n    const promise = (async () => {\n      const stallTimer = setTimeout(() => {\n        if (entry.status !== 'pending') return;\n        entry.status = 'error';\n        entry.error = `stalled: no response in ${STALL_MS}ms`;\n        entry.endT = Date.now();\n        fire();\n      }, STALL_MS);\n      try {\n        const r = await origLoad.call(this, path);\n        clearTimeout(stallTimer);\n        entry.status = 'ok';\n        entry.error = null;\n        entry.endT = Date.now();\n        fire();\n        return r;\n      } catch (e) {\n        clearTimeout(stallTimer);\n        entry.status = 'error';\n        entry.error = (e && e.message) || String(e);\n        entry.endT = Date.now();\n        fire();\n        throw e;\n      }\n    })();\n\n    loadCache.set(path, { entry, promise });\n    return promise;\n  };\n\n\n\n\n\n\n  if (!proto.__readWrapped) {\n    proto.__readWrapped = true;\n    window.__reads = window.__reads || [];\n    const fireReads = () => window.dispatchEvent(new CustomEvent('reads'));\n    const origRead = proto.read;\n    proto.read = async function(path) {\n      const value = await origRead.call(this, path);\n      const entry = { path, value, t: Date.now() };\n      const i = window.__reads.findIndex(e => e.path === path);\n      if (i >= 0) window.__reads[i] = entry; else window.__reads.push(entry);\n      fireReads();\n      return value;\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n  if (!proto.__getWrapped) {\n    proto.__getWrapped = true;\n    window.__ghFiles = window.__ghFiles || {};\n    const origGet = proto.get;\n    proto.get = async function (p, opts) {\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n      let pending;\n      window.__ghGetPath = p;\n\n\n\n\n      try { pending = origGet.call(this, p, opts); }\n      finally { window.__ghGetPath = null; }\n      const res = await pending;\n      try {\n        const sha = String((res && res.sha) || '');\n\n\n        if (window.__ghFiles[p]?.inlined && !(opts && opts.run) && !sha.startsWith('build:')) return res;\n        window.__ghFiles[p] = {\n          path: p,\n          bytes: (res && typeof res.size === 'number') ? res.size : ((res && res.text) || '').length,\n          inlined: sha.startsWith('build:'),\n          sha,\n          t: Date.now(),\n        };\n        window.dispatchEvent(new CustomEvent('ghfiles'));\n      } catch (e) {}\n      return res;\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n  try {\n    if (typeof document !== 'undefined' && wantsFab(window)) {\n\n\n      let alpineStarted = false;\n      document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\n\n\n\n\n\n\n\n      (async () => {\n        const sleep = ms => new Promise(r => setTimeout(r, ms));\n        if (document.readyState === 'loading')\n          await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));\n        await sleep(1500);\n\n\n\n\n\n\n\n\n\n\n\n\n        try { if (window.__pageBoot) await window.__pageBoot; } catch (e) {}\n        const GHC = window.GH;\n        for (let t = 0; t < 12000; t += 100) {\n          if (!GHC || (!(GHC._loading > 0) && Date.now() - (GHC._loadQuietAt || 0) >= 400)) break;\n          await sleep(100);\n        }\n        if (document.querySelector('[x-data^=\"fab\"]')) return;\n\n\n        try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }\n        try { await gh.load(FAB_BOOT.picker); } catch (e) {}\n\n\n        if (!window.Alpine) { try { await gh.load(FAB_BOOT.alpine); } catch (e) {} }\n        for (let t = 0; t < 10000 && !alpineStarted; t += 100) await sleep(100);\n        if (!window.Alpine || document.querySelector('[x-data^=\"fab\"]')) return;\n        const mount = document.createElement('div');\n        mount.setAttribute('x-data', 'fab()');\n        document.body.appendChild(mount);\n        if (alpineStarted) window.Alpine.initTree(mount);\n      })();\n    }\n  } catch (e) { console.warn('gh-boot: use-mode extras failed:', e); }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  for (const step of BOOT) {\n    await gh.load(step.path);\n    if (step.init) step.init();\n    if (step.path === 'gh-auth.js') {\n      const next = BOOT.slice(BOOT.indexOf(step) + 1).map((s) => s.path);\n      let own = [];\n      try { own = pageLoads(document).filter((p) => !BOOT.some((s) => s.path === p)); } catch (e) {}\n      for (const p of [...next, ...own]) gh.get(gh.loadBase + p, { run: true }).catch(() => {});\n    }\n  }\n\n  try { lookOnDemand(gh, window); } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n  try { prebuiltCss(gh, window); } catch (e) { console.warn('gh-boot: prebuilt css failed:', e); }\n})();\n",
-  "lib/vanilla-bundle.js": "\n\nif (!window.__vanilla_bundle_loaded) {\n  window.__vanilla_bundle_loaded = true\n\n\nwindow.ea = (sel, cb = el => el) =>\n  [...document.querySelectorAll(sel)].map(cb)\n\nwindow.el = new Proxy({}, { get: (_, k) => node => node[k] })\n\n\nconst dash  = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase())\nconst camel = s => s.replace(/-+(.)/g, (_, c) => c.toUpperCase())\n\n\n\nwindow.ids = new Proxy({}, {\n  get: (_, k) => typeof k === 'string' && k !== 'then'\n    ? document.getElementById(dash(k))\n    : undefined\n})\n\n\n\nwindow.ui = (root = document) => new Proxy({}, {\n  get: (_, k) => typeof k === 'string' && k !== 'then'\n    ? root.querySelector(`[data-ui=\"${CSS.escape(dash(k))}\"]`)\n    : undefined\n})\n\n\nwindow.grab = (root = document) => Object.fromEntries(\n  [...root.querySelectorAll('[id]')].map(el => [camel(el.id), el]))\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\nwindow.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\n\n\n\n\n\n\nconst HTML = Symbol('webtools.html')\nwindow.html = markup => {\n  const h = new String(markup)\n  h[HTML] = true\n  return h\n}\n\n\n\n\n\n\n\n\n\n\nconst sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\nconst pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\nconst gap = mods => ['gap-0', 'gap-1', 'gap-2', 'gap-3', 'gap-4'].find(g => mods.includes(g)) || 'gap-0'\n\nconst txt = mods => [\n  sz(mods) && `text-${sz(mods)}`,\n  ['left', 'center', 'right'].find(a => mods.includes(a)) && `text-${['left', 'center', 'right'].find(a => mods.includes(a))}`,\n  mods.includes('bold')     && 'font-bold',\n  mods.includes('semibold') && 'font-semibold',\n  mods.includes('italic')   && 'italic',\n  mods.includes('mono')     && 'font-mono',\n  mods.includes('muted')    && 'opacity-60'\n].filter(Boolean).join(' ')\n\n\nwindow.html.btn = (mods, label) => {\n  const variant = ['primary','secondary','accent','info','success','warning','error',\n    'ghost','outline','soft','neutral'].find(v => mods.includes(v))\n  const classes = ['btn', sz(mods) && `btn-${sz(mods)}`, variant && `btn-${variant}`]\n    .filter(Boolean).join(' ')\n  return window.html(`<button class=\"${classes}\">${label}</button>`)\n}\n\n\n\n\n\n\n\n\n\n\nwindow.html.lines = (mods, arr) => {\n  const cls = ['flex flex-col', gap(mods), txt(mods)].filter(Boolean).join(' ')\n  return window.html(`<div class=\"${cls}\">${arr.map(s => `<div>${s}</div>`).join('')}</div>`)\n}\n\n\nwindow.html.toolbar = (mods, ...items) =>\n  window.html(`<div class=\"flex gap-2 items-center justify-between mb-2\">${items.join('')}</div>`)\n\n\nwindow.html.modal = (inner) => window.html(`\n  <dialog class=\"modal\">\n    <div class=\"modal-box w-full max-w-[95%] h-[80vh] p-0 shadow-lg flex flex-col overflow-hidden rounded-lg\">\n      ${inner}\n    </div>\n    <form method=\"dialog\" class=\"modal-backdrop\"><button>close</button></form>\n  </dialog>`)\n\n\n\n\nwindow.fill = (root, spec) =>\n  Object.entries(spec).forEach(([sel, v]) =>\n    root.querySelectorAll(sel).forEach(\n      typeof v === 'function' ? v\n      : Array.isArray(v)      ? el => v.forEach(f => f(el))\n      : v?.[HTML]             ? el => el.replaceChildren(node('' + v))\n      : typeof v === 'object' ? el => Object.assign(el, v)\n      : el => el.textContent = v))\n\n\nwindow.attr   = (k, v)  => el => (el.setAttribute(k, v), el)\nwindow.cls    = (k, on) => el => (el.classList.toggle(k, on), el)\nwindow.listen = (ev, f) => el => (el.addEventListener(ev, f), el)\nwindow.data   = obj     => el => (Object.assign(el.dataset, obj), el)\n\n\n\n\n\n\n\n\nconst node = h => {\n  const t = document.createElement('template')\n  t.innerHTML = h\n  return t.content\n}\nconst build = (strings, ...fns) => rows =>\n  rows.map(row => strings.reduce((s, seg, i) =>\n    s + seg + (typeof fns[i] === 'function' ? fns[i](row) : fns[i] ?? ''), '')).join('')\n\nconst verb = method => (...a) => rows => el => el[method](node(build(...a)(rows)))\nwindow.tpl = verb('replaceChildren')\nwindow.tpl.append  = verb('append')\nwindow.tpl.prepend = verb('prepend')\n\n\nwindow.on = (root, type, fn) =>\n  (root.addEventListener(type, fn), root)\n\nwindow.route = (root, type, routes) =>\n  on(root, type, e => {\n    for (const [sel, fn] of Object.entries(routes)) {\n      const match = e.target.closest(sel)\n      if (match) return fn(e, match)\n    }\n  })\n\n\n\n\n\n\n\n\nconst copyLegacy = (text) => {\n  const t = document.createElement('textarea')\n  t.value = text\n  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'\n  document.body.appendChild(t)\n  t.select()\n  let ok = false\n  try { ok = document.execCommand('copy') } catch (e) {}\n  t.remove()\n  return ok\n}\n\n\n\n\nwindow.copy = (v) => {\n  const text = typeof v === 'string' ? v : JSON.stringify(v, null, 2)\n  const fallback = () => copyLegacy(text)\n  if (navigator.clipboard?.writeText) {\n    navigator.clipboard.writeText(text)\n      .then(() => { console.log(text); return text })\n      .catch(e => {\n        if (e.name === 'NotAllowedError') {\n          window.addEventListener('focus', () => {\n            navigator.clipboard.writeText(text).catch(() => {})\n          }, { once: true })\n        }\n        fallback()\n      })\n  } else {\n    fallback()\n  }\n  console.log(text)\n  return text\n}\nwindow.copy.legacy = copyLegacy\n}\n",
-  "lib/gh-auth.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  if (!window.GH) {\n    throw new Error('gh-auth.js requires window.GH (load gh-api.js first)');\n  }\n\n  const proto = window.GH.prototype;\n  const desc  = Object.getOwnPropertyDescriptor(proto, 'headers');\n  const orig  = desc && desc.get;\n  if (!orig) {\n    throw new Error('gh-auth.js could not find GH.prototype.headers getter');\n  }\n\n  const readSaved = () => {\n    try { return localStorage.getItem('ghToken') || ''; } catch { return ''; }\n  };\n\n\n\n  const announceToken = (token) => {\n    window.TOKEN = token;\n    window.GH.memoClear?.();\n    window.TextCollection?.clear?.();\n    dropKept();\n    if (!token) dropPrivate();\n    window.dispatchEvent(new CustomEvent('web-tools:token-changed'));\n  };\n\n\n\n  const META_KEY = 'wt:tokenMeta';\n  const tailOf = (t) => String(t || '').slice(-4);\n\n\n\n  const KEPT = 'wt:kept';\n  const dropKept = () => {\n    try {\n      if (localStorage.getItem(KEPT) == null) return;\n      indexedDB.deleteDatabase('web-tools-kept-files');\n      localStorage.removeItem(KEPT);\n    } catch {}\n  };\n  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}\n\n\n\n  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);\n  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };\n  const readMeta = () => {\n    const token = readSaved();\n    if (!token) return null;\n    try {\n      const m = JSON.parse(localStorage.getItem(META_KEY) || 'null');\n      return m && m.tail === tailOf(token) ? m : null;\n    } catch { return null; }\n  };\n  const writeMeta = (m) => {\n    try {\n      if (m) localStorage.setItem(META_KEY, JSON.stringify(m));\n      else localStorage.removeItem(META_KEY);\n    } catch {}\n  };\n\n  const writeSaved = (value) => {\n    const token = String(value || '').trim();\n    try {\n      if (token) localStorage.setItem('ghToken', token);\n      else localStorage.removeItem('ghToken');\n    } catch {}\n    writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n    announceToken(token);\n    return token;\n  };\n\n  Object.defineProperty(proto, 'headers', {\n    configurable: true,\n    get() {\n      if (!this.token || this.token.includes('🎟')) {\n        const saved = readSaved();\n        if (saved) this.token = saved;\n      }\n      return orig.call(this);\n    }\n  });\n\n  let promptShown = false;\n  let failHandler = null;\n  let handedOff = false;\n  let lastFail = null;\n  const showPrompt = (msg, info) => {\n    lastFail = info || { message: String(msg || ''), at: Date.now() };\n    if (failHandler) {\n      let taken = false;\n      try { taken = !!failHandler(lastFail); }\n      catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n      if (taken) { handedOff = true; return; }\n    }\n    if (promptShown || typeof document === 'undefined' || !document.body) return;\n    promptShown = true;\n\n\n\n\n\n\n\n    const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n    document.body.innerHTML = `\n      <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n        <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n        <p class=\"text-sm opacity-70 mb-4 break-words\">${safe}</p>\n        <div class=\"flex flex-wrap gap-2 mb-2\">\n          <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n            class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n            autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\">\n          <button class=\"btn btn-sm\">Save &amp; retry</button>\n        </div>\n        <div class=\"flex items-center gap-3\">\n          <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n             target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n            <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n          <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n        </div>\n      </form>\n    `;\n    const f = document.getElementById('__ghAuthForm');\n    f.onsubmit = (e) => {\n      e.preventDefault();\n      const clear = e.submitter?.name === 'clear';\n      const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n      writeSaved(t);\n      location.reload();\n    };\n  };\n\n\n\n\n\n\n\n\n  const origReq = proto.req;\n  proto.req = async function (path, opts = {}) {\n    try {\n      return await origReq.call(this, path, opts);\n    } catch (e) {\n      if (e && (e.status === 401 || e.status === 403) && !opts.quiet) {\n        let hadToken = false;\n        try { hadToken = !!this.headers.Authorization; } catch {}\n        showPrompt(e.message, {\n          status: e.status, message: e.message, detail: e.detail || '',\n          rateRemaining: e.rateRemaining ?? null,\n          method: String(opts.method || 'GET').toUpperCase(),\n          path: String(path || ''), repo: this.repo || '', hadToken, at: Date.now(),\n        });\n      }\n      throw e;\n    }\n  };\n\n  let bootFailedShown = false;\n  let bootDoneCalled  = false;\n  const showBootFailed = (reason) => {\n    if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n    bootFailedShown = true;\n    const msg = reason && reason.message ? reason.message : String(reason || '');\n\n\n    const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n    document.body.innerHTML = `\n      <div class=\"mx-auto p-4 font-mono text-sm\">\n        <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n        <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n      </div>\n    `;\n  };\n\n  window.addEventListener('unhandledrejection', (ev) => {\n    if (bootDoneCalled) return;\n    if (promptShown)    return;\n    if (handedOff)      return;\n    if (typeof document !== 'undefined' && document.readyState !== 'loading') return;\n    showBootFailed(ev.reason);\n  });\n\n\n\n\n\n\n\n  window.addEventListener('storage', (e) => {\n    if (e.key !== null && e.key !== 'ghToken') return;\n    announceToken(readSaved());\n    location.reload();\n  });\n\n  window.ghAuth = {\n    resolve()   { return readSaved(); },\n    save(t)     { return writeSaved(t); },\n    clear()     { return writeSaved(''); },\n    prompt(msg) { showPrompt(msg); },\n    bootDone()  { bootDoneCalled = true; },\n\n\n    looksLikeToken(t) {\n      return /^(gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}$/.test(t) || /^[a-f0-9]{40}$/.test(t);\n    },\n\n    onFail(fn)  { failHandler = typeof fn === 'function' ? fn : null; },\n    get lastFail() { return lastFail; },\n\n\n    meta()      { return readMeta(); },\n\n\n\n\n    noteAccepted(login, auth) {\n      const token = readSaved();\n      if (!token || (auth != null && auth !== `Bearer ${token.trim()}`)) return;\n      writeMeta({ ...(readMeta() || { tail: tailOf(token), savedAt: null }), okAt: Date.now(), login: String(login || '') });\n    }\n  };\n})();\n",
-  "lib/gh-fetch.js": "(() => {\n  if (!window.GH) {\n    throw new Error('gh-fetch.js requires window.GH (load gh-api.js first)');\n  }\n\n  const proto = window.GH.prototype;\n\n\n\n\n\n\n\n  const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n  const sessionIn = text => (String(text || '').match(SESSION_RE) || [''])[0];\n  window.GH.sessionIn = sessionIn;\n\n\n\n\n\n\n\n\n\n  const lineSession = target => {\n    const nodes = (target && target.history && target.history.nodes) || [];\n    const byOid = new Map(nodes.filter(c => c && c.oid).map(c => [c.oid, c]));\n    const firstParent = c => {\n      const p = c.parents && c.parents.nodes && c.parents.nodes[0];\n      return p && p.oid ? byOid.get(p.oid) : undefined;\n    };\n    for (let c = nodes[0]; c; c = firstParent(c)) {\n      const s = sessionIn(c.messageBody);\n      if (s) return s;\n    }\n    return '';\n  };\n\n\n\n\n\n\n\n\n\n\n  const QUERIES = {\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {\n          repository(owner:$owner, name:$name) {\n            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n              pageInfo { hasNextPage endCursor }\n              nodes { name target { ... on Commit { oid committedDate messageHeadline } } }\n            }\n          }\n        }`,\n    branchesForPath: `query BranchesForPath($owner:String!, $name:String!, $path:String!, $per:Int!, $cursor:String) {\n          repository(owner:$owner, name:$name) {\n            defaultBranchRef { name target { ... on Commit { file(path:$path) { oid } } } }\n            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n              pageInfo { hasNextPage endCursor }\n              nodes { name target { ... on Commit {\n                oid committedDate messageHeadline file(path:$path) { oid } } } }\n            }\n          }\n        }`,\n\n\n\n\n\n\n\n\n\n    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {\n          repository(owner:$owner, name:$name) {\n            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n              pageInfo { hasNextPage endCursor }\n              nodes { name target { ... on Commit {\n                oid committedDate messageHeadline\n                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n            }\n          }\n        }`,\n    branchSessions: `query BranchSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n          repository(owner:$owner, name:$name) {\n            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor) {\n              pageInfo { hasNextPage endCursor }\n              nodes { name target { ... on Commit {\n                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n            }\n          }\n        }`,\n    mergedFiles: `query MergedFiles($ids:[ID!]!) {\n      nodes(ids:$ids) { ... on PullRequest {\n        number repository { nameWithOwner }\n        files(first:100) { totalCount pageInfo { hasNextPage } nodes { path changeType } }\n      } }\n    }`,\n    folderTexts: `query FolderTexts($owner:String!, $name:String!, $at:String!) {\n      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Tree {\n        entries { name oid object { ... on Blob { text isTruncated } } }\n      } } }\n    }`,\n  };\n  window.GH.queries = QUERIES;\n\n\n\n  proto.mergedFiles = async function(ids) {\n    const data = await this.graphql(QUERIES.mergedFiles, { ids });\n    const paths = new Map();\n    for (const pr of data?.nodes || []) {\n      const files = pr?.files;\n      if (!pr?.repository?.nameWithOwner || !pr.number || files?.pageInfo?.hasNextPage !== false ||\n          !Array.isArray(files.nodes) || files.nodes.length !== files.totalCount ||\n          files.nodes.some(f => !f?.path || !f.changeType)) continue;\n      paths.set(pr.repository.nameWithOwner + '#' + pr.number,\n        files.nodes.filter(f => f.changeType !== 'DELETED').map(f => f.path));\n    }\n    return paths;\n  };\n\n\n\n\n  proto.folderFiles = async function(path) {\n    const [owner, name] = this.repo.split('/');\n    const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n    const entries = data?.repository?.object?.entries;\n    if (!entries) throw new Error('Folder not found: ' + path);\n    return entries.filter(e => typeof e.object?.text === 'string' && !e.object.isTruncated)\n      .map(e => ({ name: e.name, text: e.object.text }));\n  };\n\n\n\n\n\n\n\n  const FOLDER_MANY = 8;\n  let folderRefused = false;\n  proto.folderTexts = async function(dir, shas, ref = 'main') {\n    const texts = new Map(), want = new Set(shas);\n    if (want.size < FOLDER_MANY || folderRefused) return texts;\n    const [owner, name] = this.repo.split('/');\n    try {\n      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n      for (const e of data?.repository?.object?.entries || [])\n        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n    } catch (e) { folderRefused = true; }\n    return texts;\n  };\n\n  proto.repos = async function(user = 'anthropics', opts = {}) {\n    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`;\n    return this.req(`${endpoint}?sort=updated&per_page=100`, opts);\n  };\n\n\n\n  proto.ls = async function(path = '', opts = {}) {\n    const { ref: at, ...rest } = opts;\n    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n    if (!Array.isArray(data)) throw new Error('Path is not a directory');\n    return data.sort((a, b) => {\n      if (a.type === b.type) return a.name.localeCompare(b.name);\n      return a.type === 'dir' ? -1 : 1;\n    });\n  };\n\n  proto.branches = async function(per = 100) {\n    return this.req(`branches?per_page=${per}`);\n  };\n\n\n\n\n  const opOf = q => (String(q).match(/query\\s+(\\w+)/) || [])[1] || 'unnamed query';\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const EXPECTED = {\n    missingFile: e =>\n      (Array.isArray(e && e.path) && e.path[e.path.length - 1] === 'file') ||\n      /could not resolve file for path/i.test((e && e.message) || ''),\n  };\n  window.GH.expectedErrors = EXPECTED;\n\n\n\n\n\n  proto.graphql = async function(query, variables = {}, opts = {}) {\n    try {\n\n\n\n\n\n      let res;\n      for (let attempt = 1; ; attempt++) {\n        try {\n          const fn = typeof window !== 'undefined' && window.fetch ? window.fetch : fetch;\n          res = await fn('https://api.github.com/graphql', {\n            method: 'POST',\n            headers: { ...this.headers, 'Content-Type': 'application/json' },\n            body: JSON.stringify({ query, variables })\n          });\n          break;\n        } catch (e) {\n          if (attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }\n          const err = new Error(`Network error on ${opOf(query)}: ${e?.message || e}`);\n          err.status = 0;\n          err.cause = e;\n          throw err;\n        }\n      }\n      if (!res.ok) {\n        const err = new Error(`GitHub GraphQL Error ${res.status}`);\n        err.status = res.status;\n        throw err;\n      }\n      const json = await res.json();\n\n\n\n\n\n\n\n\n\n\n\n      if (json.errors && json.data != null) {\n        const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;\n        if (unexpected.length) {\n          try { console.warn(`gh-fetch: GraphQL ${opOf(query)} returned partial data (${unexpected.length} unexpected field error(s); first: ${unexpected[0]?.message})`); } catch {}\n        }\n        try {\n          if (typeof window !== 'undefined') {\n            window.__lastGraphQLCall = {\n              query,\n              variables,\n              operation: opOf(query),\n              at: new Date().toISOString(),\n              status: res.status,\n              data: json.data,\n              errors: json.errors || null,\n            };\n          }\n        } catch {}\n        return json.data;\n      }\n      if (json.errors) throw new Error(json.errors.map(e => e.message).join('; '));\n      try {\n        if (typeof window !== 'undefined') {\n          window.__lastGraphQLCall = {\n            query,\n            variables,\n            operation: opOf(query),\n            at: new Date().toISOString(),\n            status: res.status,\n            data: json.data,\n            errors: null,\n          };\n        }\n      } catch {}\n      return json.data;\n    } catch (e) {\n\n\n\n\n\n\n\n      try { console.warn(`gh-fetch: GraphQL ${opOf(query)} rejected: ${e?.message || e}`); } catch {}\n      try {\n        if (typeof window !== 'undefined') {\n          window.__lastGraphQLCall = {\n            query,\n            variables,\n            operation: opOf(query),\n            at: new Date().toISOString(),\n            status: e?.status || 0,\n            error: e?.message || String(e),\n          };\n        }\n      } catch {}\n      throw e;\n    }\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };\n  proto.orderedRefs = async function(query, vars) {\n    const GHc = this.constructor;\n    if (GHc._refOrder === null) {\n      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n    }\n    try {\n      const data = await this.graphql(query, { ...vars, order: REF_ORDER });\n      GHc._refOrder = REF_ORDER;\n      return { data, ordered: true };\n    } catch (e) {\n\n\n      if (GHc._refOrder) throw e;\n      GHc._refOrder = null;\n      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n    }\n  };\n\n  proto.branchesDated = async function(per = 100, max = 500) {\n    const [owner, name] = (this.repo || '').split('/');\n    const out = [];\n    let cursor = null;\n    while (out.length < max) {\n      const { data } = await this.orderedRefs(\n        QUERIES.branchesDated,\n        { owner, name, per: Math.min(per, max - out.length), cursor }\n      );\n      const refs = (data && data.repository && data.repository.refs) || {};\n      out.push(...(refs.nodes || []));\n      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n      cursor = refs.pageInfo.endCursor;\n    }\n    return out\n      .map(n => {\n        const t = n.target || {};\n        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n                 sha: t.oid || '', subject: t.messageHeadline || '' };\n      })\n      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n  proto.branchesDatedSessions = async function(per = 100, max = 500, depth = 8) {\n    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n    const [owner, name] = (this.repo || '').split('/');\n    const out = [];\n    const sessions = {};\n    let cursor = null, ordered = false, lastData = null;\n    while (out.length < max) {\n      const page = await this.orderedRefs(\n        QUERIES.branchesDatedSessions,\n        { owner, name, per: Math.min(per, max - out.length), depth, cursor }\n      );\n      const data = page.data;\n      lastData = data;\n      ordered = page.ordered;\n      const refs = (data && data.repository && data.repository.refs) || {};\n      for (const n of (refs.nodes || [])) {\n        out.push(n);\n        const s = lineSession(n.target);\n        if (s) sessions[n.name] = s;\n      }\n      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n      cursor = refs.pageInfo.endCursor;\n    }\n    const branches = out\n      .map(n => {\n        const t = n.target || {};\n        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n                 sha: t.oid || '', subject: t.messageHeadline || '' };\n      })\n      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\n\n\n\n    const res = { branches, sessions, ordered, capped: out.length >= max };\n    try {\n      if (typeof window !== 'undefined') {\n        const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n        window.__graphQLByRepo = window.__graphQLByRepo || {};\n        const lastErrors = (window.__lastGraphQLCall?.operation === 'BranchesDatedSessions') ? window.__lastGraphQLCall.errors : null;\n        const rawPayload = lastErrors && lastData ? { ...lastData, _errors: lastErrors } : lastData;\n        const snapshot = {\n          repo: this.repo || (owner + '/' + name),\n          at: new Date().toISOString(),\n          duration,\n          query: QUERIES.branchesDatedSessions,\n          variables: { owner, name, per: Math.min(per, max), depth, order: ordered ? REF_ORDER : null },\n          raw: rawPayload,\n          errors: lastErrors || null,\n          branches,\n          sessions,\n          ordered,\n          capped: res.capped,\n        };\n        window.__graphQLByRepo[snapshot.repo] = snapshot;\n        window.__lastActivityGraphQL = snapshot;\n      }\n    } catch {}\n    return res;\n  };\n\n\n\n\n\n\n\n\n\n\n\n  proto.branchesForPath = async function(path, per = 100, max = 500) {\n    const [owner, name] = (this.repo || '').split('/');\n    const out = [];\n    let defaultBranch = '', defaultOid = null, cursor = null;\n    while (out.length < max) {\n      const data = await this.graphql(\n        QUERIES.branchesForPath,\n        { owner, name, path, per: Math.min(per, max - out.length), cursor },\n\n        { expected: EXPECTED.missingFile }\n      );\n      const repo = (data && data.repository) || {};\n      const dbr = repo.defaultBranchRef;\n      if (dbr) {\n        defaultBranch = dbr.name || '';\n        defaultOid = (dbr.target && dbr.target.file && dbr.target.file.oid) || null;\n      }\n      const refs = repo.refs || {};\n      out.push(...(refs.nodes || []));\n      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n      cursor = refs.pageInfo.endCursor;\n    }\n    const branches = out\n      .map(n => {\n        const t = n.target || {};\n        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n                 sha: t.oid || '', subject: t.messageHeadline || '',\n                 fileOid: (t.file && t.file.oid) || null };\n      })\n      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n    return { defaultBranch, defaultOid, branches };\n  };\n\n  proto.tags = async function(per = 100) {\n    return this.req(`tags?per_page=${per}`);\n  };\n\n  proto.commit = async function(sha) {\n    return this.req(`commits/${sha}`);\n  };\n\n  proto.compare = async function(base, head) {\n    return this.req(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);\n  };\n\n\n\n\n\n  proto.commits = async function(limit = 20, sha) {\n    const q = sha\n      ? `commits?sha=${encodeURIComponent(sha)}&per_page=${limit}`\n      : `commits?per_page=${limit}`;\n    const data = await this.req(q);\n    return (data || []).map(c => ({\n      sha: c.sha,\n      msg: (c.commit?.message || '').split('\\n')[0].slice(0, 100),\n      date: c.commit?.committer?.date || c.commit?.author?.date || '',\n      author: c.commit?.author?.name || c.author?.login || '',\n    }));\n  };\n\n\n\n  proto.pulls = async function(state = 'open', per = 30) {\n    const data = await this.req(`pulls?state=${state}&per_page=${per}`);\n    return (data || []).map(p => ({\n      number: p.number,\n      title: p.title || '',\n      head: p.head?.ref || '',\n\n\n      headSha: p.head?.sha || '',\n      draft: !!p.draft,\n      updatedAt: p.updated_at || '',\n\n\n\n\n      session: sessionIn(p.body),\n\n\n\n\n      body: p.body || '',\n    }));\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  proto.branchPulls = async function(per = 100) {\n    const data = await this.req(`pulls?state=all&sort=updated&direction=desc&per_page=${per}`);\n    const list = data || [];\n    const byHead = new Map();\n    for (const p of list) {\n      const head = p.head?.ref || '';\n      if (!head) continue;\n      const prev = byHead.get(head);\n      const row = {\n        head,\n        number: p.number,\n        title: p.title || '',\n\n\n\n        state: p.merged_at ? 'merged' : (p.state === 'open' ? 'open' : 'closed'),\n        draft: !!p.draft,\n        updatedAt: p.updated_at || '',\n        count: (prev?.count || 0) + 1,\n      };\n\n\n      byHead.set(head, (prev && prev.number > row.number) ? { ...prev, count: row.count } : row);\n    }\n    const reach = list.length >= per ? (list[list.length - 1]?.updated_at || '') : '';\n    return { rows: [...byHead.values()], reach };\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  proto.prWatermark = async function(){\n    const data = await this.req('pulls?state=all&sort=updated&direction=desc&per_page=1');\n    const p = (data || [])[0];\n    return { updatedAt: p?.updated_at || '', number: p?.number || 0 };\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  proto.branchSessions = async function(per = 100, max = 500, depth = 8) {\n    const [owner, name] = (this.repo || '').split('/');\n    const out = {};\n    let cursor = null, seen = 0;\n    while (seen < max) {\n      const data = await this.graphql(\n        QUERIES.branchSessions,\n        { owner, name, per: Math.min(per, max - seen), depth, cursor }\n      );\n      const refs = (data && data.repository && data.repository.refs) || {};\n      for (const n of (refs.nodes || [])) {\n        seen++;\n        const s = lineSession(n.target);\n        if (s) out[n.name] = s;\n      }\n      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n      cursor = refs.pageInfo.endCursor;\n    }\n    return out;\n  };\n\n  proto.history = async function(path, limit = 20) {\n    const data = await this.req(`commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(this.readRef(path))}&per_page=${limit}`);\n    return data.map(c => ({\n      sha: c.sha,\n      msg: c.commit.message.split('\\n')[0].slice(0, 80),\n      date: c.commit.committer.date,\n      ago: this.ago(c.commit.committer.date),\n      author: c.commit.author.name\n    }));\n  };\n\n\n\n\n\n\n\n  window.GH.ago = function(date) {\n    const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);\n    if (date == null || date === '' || !Number.isFinite(t)) return '';\n    const s = (Date.now() - t) / 1000;\n    for (const [unit, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) {\n      if (s >= v) return `${Math.floor(s / v)}${unit} ago`;\n    }\n    return 'just now';\n  };\n  proto.ago = function(date) { return window.GH.ago(date); };\n\n  proto.parseUrl = function(url) {\n    const m = url.match(/github\\.com\\/([^\\/]+)\\/([^\\/]+)(?:\\/(?:tree|blob)\\/([^\\/]+))?(?:\\/(.+))?/);\n    if (!m) return null;\n    return {\n      repo: `${m[1]}/${m[2]}`,\n\n\n      ref: m[3] || '',\n      path: (m[4] || '').replace(/\\/$/, '')\n    };\n  };\n})();\n",
-  "lib/kits/repo-address.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n\n\n  const ADDR_RE = /^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?:(.+)$/;\n\n\n\n\n  function parse(spec) {\n    const m = String(spec == null ? '' : spec).trim().match(ADDR_RE);\n    return m ? { repo: m[1], ...splitPin(m[2]), path: m[3] } : null;\n  }\n\n\n\n\n  const PIN_RE = /^(.+)@([0-9a-f]{7,40})$/;\n  function splitPin(ref) {\n    const m = PIN_RE.exec(ref || '');\n    return m ? { ref: m[2], branch: m[1] } : { ref: ref || '' };\n  }\n\n\n\n\n\n  const REPO_RE = /^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?$/;\n  function parseRepo(spec) {\n    const m = String(spec == null ? '' : spec).trim().match(REPO_RE);\n    return m ? { repo: m[1], ...splitPin(m[2]) } : null;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function watchEntries(decl) {\n    const raw = decl && typeof decl === 'object' ? ('watches' in decl ? decl.watches : decl.governs) : null;\n    return Array.isArray(raw) ? raw.filter((e) => typeof e === 'string' && e) : [];\n  }\n  function watches(decl, repo) {\n    const home = decl && typeof decl.repo === 'string' && /^[\\w.-]+\\/[\\w.-]+$/.test(decl.repo) ? decl.repo : repo;\n    return watchEntries(decl).map((e) => {\n      const a = parse(e);\n      return a ? { repo: a.repo, path: a.path } : { repo: home, path: e };\n    });\n  }\n  function watching(pairs, repo, path) {\n    let best = null;\n    for (const w of pairs || []) {\n      if (w.repo !== repo) continue;\n      if (!(path === w.path.replace(/\\/$/, '') || (w.path.endsWith('/') && path.startsWith(w.path)))) continue;\n      if (!best || w.path.length > best.path.length) best = w;\n    }\n    return best;\n  }\n\n\n\n\n  function ref(addr, fallback) {\n    return (addr && addr.ref) || fallback || '';\n  }\n\n  function fmt(addr) {\n    if (!addr || !addr.repo || !addr.path) return '';\n    const at = addr.ref ? '@' + (addr.branch ? addr.branch + '@' : '') + addr.ref : '';\n    return addr.repo + at + ':' + addr.path;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function fromPaste(text) {\n    const s = String(text == null ? '' : text).trim();\n\n\n    if (!s || /[\\r\\n]/.test(s)) return null;\n    let addr = parse(s);\n    if (!addr && /^https?:\\/\\//i.test(s)) {\n      let u; try { u = new URL(s); } catch (e) { return null; }\n      if (!/\\/toss-render\\.html$/.test(u.pathname)) return null;\n      const seg = u.hash.replace(/^#/, '').split('&')[0];\n      const at = seg.indexOf('=');\n      if (at < 1) return null;\n      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n    }\n    if (!addr) return null;\n    const q = addr.path.indexOf('?');\n    const rest = q < 0 ? '' : addr.path.slice(q + 1);\n    return {\n      repo: addr.repo,\n      ref: addr.ref,\n      ...(addr.branch ? { branch: addr.branch } : {}),\n      path: (q < 0 ? addr.path : addr.path.slice(0, q)).replace(/#.*$/, ''),\n      query: rest.replace(/#.*$/, ''),\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function parseBox(spec, selfRepo) {\n    const s = String(spec == null ? '' : spec).trim();\n    if (!s) return null;\n    const full = parse(s);\n    if (full) return { repo: full.repo, ref: full.ref, dir: trimDir(full.path) };\n    const m = s.match(/^@([^:]+):(.*)$/);\n    if (m) return { repo: selfRepo || '', ref: m[1], dir: trimDir(m[2]) };\n    return { repo: selfRepo || '', ref: '', dir: trimDir(s) };\n  }\n\n  const trimDir = (d) => String(d || '').replace(/^\\/+|\\/+$/g, '');\n\n\n\n\n  function box(config, which, selfRepo) {\n    return parseBox(config && config[which], selfRepo);\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const GITHUB = 'https://github.com/';\n  const enc = (s) => String(s == null ? '' : s).split('/').map(encodeURIComponent).join('/');\n  const at = (ref) => (ref ? enc(ref) : 'HEAD');\n  const tail = (path) => {\n    const p = String(path == null ? '' : path).replace(/^\\/+/, '');\n    return p ? '/' + enc(p) : '';\n  };\n  const github = {\n    BASE: GITHUB,\n    enc,\n\n\n    repo: (repo, page) => GITHUB + repo + (page ? '/' + page : ''),\n\n    blob: (repo, ref, path, line) => GITHUB + repo + '/blob/' + at(ref) + tail(path)\n      + (line ? '#L' + String(line).replace(/^#?L?/, '').replace(/-L?/, '-L') : ''),\n\n    tree: (repo, ref, path) => GITHUB + repo + '/tree/' + at(ref) + tail(path),\n\n    commits: (repo, ref, path) => GITHUB + repo + '/commits/' + at(ref) + tail(path),\n    commit: (repo, sha) => GITHUB + repo + '/commit/' + sha,\n    compare: (repo, base, head) => GITHUB + repo + '/compare/' + enc(base) + '...' + enc(head),\n    pull: (repo, n) => GITHUB + repo + '/pull/' + n,\n    issue: (repo, n) => GITHUB + repo + '/issues/' + n,\n\n    newFile: (repo, ref, path) => {\n      const p = String(path == null ? '' : path).replace(/^\\/+/, '');\n      const cut = p.lastIndexOf('/');\n      return GITHUB + repo + '/new/' + at(ref) + (cut > 0 ? '/' + enc(p.slice(0, cut)) : '')\n        + '?filename=' + encodeURIComponent(p.slice(cut + 1));\n    },\n\n    of: (addr, line) => (addr && addr.repo ? github.blob(addr.repo, addr.ref, addr.path, line) : ''),\n  };\n\n  window.RepoAddress = { parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n})();\n",
-  "lib/kits/doc-kinds.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const KINDS = [\n    { id: 'agents', title: 'Agents', one: 'agent', icon: 'ph-robot', tone: 'secondary',\n      test: /(?:^|\\/)agents\\/(?!readme\\.md$)([^/]+)\\.md$/i, name: m => m[1] },\n    { id: 'skills', title: 'Skills', one: 'skill', icon: 'ph-sparkle', tone: 'primary', byDir: true, word: 'skill',\n      test: /(?:^|\\/)([^/]+)\\/SKILL\\.md$/i, name: m => m[1] },\n    { id: 'inquiries', title: 'Inquiries', one: 'inquiry', icon: 'ph-seal-question', tone: 'warning',\n      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/, name: m => m[1] },\n    { id: 'tasks', title: 'Tasks', one: 'task', icon: 'ph-check-square', tone: 'success',\n      test: /(?:^|\\/)tracker\\/tasks\\/([^/]+)\\.md$/, name: m => m[1] },\n    { id: 'calls', title: 'User calls', one: 'user call', icon: 'ph-scales', tone: 'error',\n      test: /^user-calls\\/(?:closed\\/)?([^/]+)\\.json$/, name: m => m[1] },\n    { id: 'programs', title: 'Program charters', one: 'program charter', icon: 'ph-flag-banner', tone: 'accent', byDir: true, word: 'README',\n      test: /^programs\\/([^/]+)\\/README\\.md$/i, name: m => m[1] },\n    { id: 'envelopes', title: 'Envelope contracts', one: 'envelope contract', icon: 'ph-envelope-simple', tone: 'info',\n      test: /(?:^|\\/)envelopes\\/(?!readme\\.md$)([^/]+)\\.md$/i, name: m => m[1] },\n    { id: 'instructions', title: 'Agent instructions', one: 'agent instructions', icon: 'ph-terminal-window', tone: 'secondary',\n      test: /(?:^|\\/)((?:CLAUDE|AGENTS|GEMINI)\\.md)$/, name: m => m[1] },\n    { id: 'readmes', title: 'READMEs', one: 'README', icon: 'ph-book-open', tone: 'neutral', byDir: true, word: 'README',\n      test: /(?:^|\\/)([^/]+)\\/README\\.md$/i, name: m => m[1] },\n    { id: 'data', title: 'Data files', one: 'data file', icon: 'ph-table', tone: 'neutral',\n      test: /(?:^|\\/)([^/]+\\.(?:csv|tsv|json|jsonl|ya?ml))$/i, name: m => m[1] },\n    { id: 'docs', title: 'Documents', one: 'document', icon: 'ph-file-text', tone: 'neutral',\n      test: /(?:^|\\/)([^/]+)\\.(?:md|markdown)$/i, name: m => m[1] },\n  ];\n\n\n\n\n  const CLS = {\n    primary: { ink: 'text-primary' },\n    secondary: { ink: 'text-secondary' },\n    accent: { ink: 'text-accent' },\n    info: { ink: 'text-info' },\n    success: { ink: 'text-success' },\n    warning: { ink: 'text-warning' },\n    error: { ink: 'text-error' },\n    neutral: { ink: 'text-base-content/80' },\n  };\n\n  const byId = id => KINDS.find(k => k.id === id) || null;\n\n  function of(path) {\n    const p = String(path || '');\n    for (const kind of KINDS) {\n      const m = p.match(kind.test);\n      if (m) return { kind, name: kind.name(m) };\n    }\n    return null;\n  }\n\n\n\n\n\n\n  function label(path) {\n    const k = of(path), base = String(path || '').split('/').pop();\n    return k && k.kind.word ? k.name + ' ' + k.kind.word : base;\n  }\n\n\n  const cls = tone => CLS[tone] || CLS.neutral;\n\n  window.DocKinds = { KINDS, byId, of, label, cls };\n})();\n",
-  "lib/kits/link-route.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n\n\n\n\n\n  const RULES = [\n    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n  ];\n\n\n  function firstUri(list) {\n    return String(list || '').split(/\\r?\\n/).map(l => l.trim()).find(l => l && !l.startsWith('#')) || '';\n  }\n\n  const pin = (q) => new URLSearchParams(q).get('use') || '';\n\n\n  const bare = (p) => p.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/%40/gi, '@');\n\n\n\n  function dirs(loc) {\n    const appDir = String(loc.pathname || '').replace(/[^/]*$/, '');\n    const pagesDir = /\\/app\\/$/.test(appDir) ? appDir.replace(/app\\/$/, 'pages/') : '';\n    return { appDir, pagesDir };\n  }\n\n  function urlOf(text, loc) {\n    try { return new URL(text, loc.href); } catch (e) { return null; }\n  }\n  function originOf(loc) {\n    try { const o = new URL(loc.href).origin; return o === 'null' ? '' : o; } catch (e) { return ''; }\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const SCRIPT_DIR = /^(?:python|node|\\.githooks|\\.github\\/workflows|\\.claude\\/hooks)\\//;\n  const SCRIPT_FILE = /(?:^|\\/)[^./]+$|\\.(?:py|mjs|cjs|js|sh|ya?ml|ps1)$/;\n  const PLACES = [\n    { tab: 'agents', label: 'Agents', key: 'agent', of: p => (p.match(/^(?:skills\\/agents|\\.claude\\/agents)\\/([^/]+)\\.md$/) || [])[1] },\n    { tab: 'skills', label: 'Skills', key: 'skill', of: p => (p.match(/^skills\\/([^/.]+)(?:\\/|$)/) || [])[1] },\n    { tab: 'skills', label: 'Skills', of: p => /^skills(?:\\/[^/]+)?$/.test(p) },\n    { tab: 'harness', label: 'Automation', key: 'tool',\n      of: p => (p === '.claude/environment-setup.sh' || (SCRIPT_DIR.test(p) && !p.startsWith('node/test/') && SCRIPT_FILE.test(p))) && p },\n    { tab: 'docs', label: 'Docs', key: 'doc', of: p => /^docs\\/./.test(p) && p },\n  ];\n\n  function place(path) {\n    const p = String(path || '').replace(/^\\/+|\\/+$/g, '');\n    for (const r of PLACES) {\n      const v = r.of(p);\n      if (v) return { tab: r.tab, label: r.label, key: v === true ? '' : r.key, value: v === true ? '' : v };\n    }\n    return null;\n  }\n\n\n\n\n  function mapSearch(repo, path, hub = 'mehrlander/web-tools') {\n    const at = repo === hub ? place(path) : null;\n    if (!at) return '';\n    const q = at.tab === 'docs' ? new URLSearchParams({ view: 'docs' })\n      : new URLSearchParams({ view: 'map', tab: at.tab });\n    if (at.key) q.set(at.key, at.value);\n    return '?' + bare(q);\n  }\n\n\n\n\n\n\n\n\n\n\n  function addrOf(s) {\n    let t = String(s || '');\n    try { t = decodeURIComponent(t); } catch (e) {}\n    const a = window.RepoAddress?.parse(t);\n    return a ? { repo: a.repo, ref: a.ref || '', path: a.path.replace(/[?#].*$/, '') } : null;\n  }\n  function tossDoc(hash) {\n    const f = String(hash || '').replace(/^#/, '');\n    const m = f.match(/^(data|gh)=([^#&]+)/);\n    const a = m && addrOf(m[2]);\n    return a && !(m[1] === 'gh' && /\\.html?$/i.test(a.path)) ? a : null;\n  }\n  function srcDoc(u, hub) {\n    const src = new URLSearchParams(u.hash.replace(/^#/, '')).get('src') || u.searchParams.get('src') || '';\n    if (!src) return null;\n    return addrOf(src) || { repo: hub, ref: '', path: src.replace(/^\\//, '') };\n  }\n\n  function pageDoc(page, u, hub) {\n    if (page === 'pages/toss-render.html') return tossDoc(u.hash);\n    if (page === 'pages/data-view.html') return srcDoc(u, hub);\n    return null;\n  }\n  function docOf(u, loc, ctx) {\n    const gf = githubFile(u, ctx);\n    if (gf) return gf;\n    if (u.origin !== originOf(loc)) return /\\/toss-render\\.html$/.test(u.pathname) ? tossDoc(u.hash) : null;\n    const { appDir } = dirs(loc);\n    if (u.pathname === appDir || u.pathname === appDir + 'index.html') {\n      const q = u.searchParams;\n      const app = q.get('app') ? addrOf(q.get('app')) : q.get('appPath')\n        ? { repo: q.get('appRepo') || ctx.hub, ref: q.get('appRef') || '', path: q.get('appPath') } : null;\n      return app && app.repo === ctx.hub ? pageDoc(app.path, u, ctx.hub) : null;\n    }\n    const page = pageOf(u, loc);\n    return page ? pageDoc(page, u, ctx.hub) : null;\n  }\n  function documentLink(u, loc, ctx) {\n    const doc = docOf(u, loc, ctx);\n    if (!doc || (doc.ref && doc.ref !== 'main')) return null;\n    const search = mapSearch(doc.repo, doc.path, ctx.hub);\n    if (!search) return null;\n\n    const use = pin(loc.search);\n    const href = dirs(loc).appDir + search + (use ? '&use=' + encodeURIComponent(use) : '');\n    return { kind: 'app', href, here: true };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const OWNER = 'mehrlander';\n\n\n\n\n  function splitRef(segs, names) {\n    const dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };\n    const known = new Set(names || []);\n    let n = 0;\n    if (known.size) for (let k = segs.length; k >= 1 && !n; k--) if (known.has(dec(segs.slice(0, k).join('/')))) n = k;\n    if (!n) {\n      const PREFIX_RE = window.AssistantMark?.PREFIX_RE;\n      n = segs.length > 2 && PREFIX_RE && PREFIX_RE.test(segs[0] + '/') ? 2 : 1;\n    }\n    const ref = dec(segs.slice(0, n).join('/'));\n    return { ref: ref === 'main' ? '' : ref, path: dec(segs.slice(n).join('/')), known: n > 0 && known.has(ref) };\n  }\n\n  function githubFile(u, ctx = {}) {\n    const segs = u.pathname.split('/').filter(Boolean);\n    const names = (ctx.branches || {})[segs[0] + '/' + segs[1]];\n    const file = (rest) => { const { ref, path } = splitRef(rest, names); return { repo: segs[0] + '/' + segs[1], ref, path }; };\n    if (u.host === 'raw.githubusercontent.com' && segs.length > 3)\n      return file(segs[2] === 'refs' && segs[3] === 'heads' ? segs.slice(4) : segs.slice(2));\n    if (u.host === 'github.com' && segs[2] === 'blob' && segs.length > 4) return file(segs.slice(3));\n    return null;\n  }\n  function github(u, loc, ctx) {\n    if (u.host !== 'github.com' && u.host !== 'raw.githubusercontent.com') return null;\n    const segs = u.pathname.split('/').filter(Boolean);\n    if (segs.length < 2) return null;\n    const repo = segs[0] + '/' + segs[1];\n    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n    const appHref = (q, frag = '') => {\n      const search = '?' + bare(new URLSearchParams(q));\n      return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n    };\n    const page = (frag) => appHref({ app: ctx.hub + ':pages/branch.html' }, frag);\n    const file = githubFile(u, ctx);\n    if (file) return file.path ? { kind: 'address', addr: { ...file, query: '' } } : null;\n    if (u.host !== 'github.com') return null;\n    const [, , kind, ...rest] = segs;\n    if (!kind) return appHref({ repo });\n\n\n\n\n    if (kind === 'tree' && rest.length > 1) {\n      const at = splitRef(rest, (ctx.branches || {})[repo]);\n      const guessed = !at.known && window.AssistantMark?.PREFIX_RE?.test(rest[0] + '/');\n      if (at.path && !guessed) return appHref({ repo, ...(at.ref ? { ref: at.ref } : {}), view: 'files', path: at.path });\n      return null;\n    }\n    if (kind === 'pull' && /^\\d+$/.test(rest[0] || ''))\n      return page('gh=' + repo + '&pr=' + rest[0] + (rest[1] === 'files' ? '&pane=files' : ''));\n    if (kind === 'compare' && rest.length) {\n      let spec = rest.join('/');\n      try { spec = decodeURIComponent(spec); } catch (e) {}\n      const m = spec.match(/^(.+?)\\.\\.\\.?(.+)$/);\n      return m ? page('gh=' + repo + '@' + m[2] + '&base=' + m[1]) : null;\n    }\n    if (kind === 'commits' && rest.length) {\n      let name = rest.join('/');\n      try { name = decodeURIComponent(name); } catch (e) {}\n      return { kind: 'branch', repo, name };\n    }\n    return null;\n  }\n\n\n\n\n\n\n\n  function appAddress(u, loc, ctx) {\n    const { appDir } = dirs(loc);\n    if (u.pathname !== appDir && u.pathname !== appDir + 'index.html') return null;\n    if (ctx.gesture === 'drop' && new URLSearchParams(u.hash.replace(/^#/, '')).has('stage')) return null;\n\n\n    const q = new URLSearchParams(u.search);\n    const viewed = q.get('appPath') && (q.get('appRepo') || ctx.hub) === ctx.hub && !q.get('appRef') ? q.get('appPath')\n      : (q.get('app') || '').startsWith(ctx.hub + ':') ? q.get('app').slice(ctx.hub.length + 1) : '';\n    const fw = viewed && forwarded(viewed, new URLSearchParams(u.hash.replace(/^#/, '')), q.get('use') || '', loc);\n    if (fw) return fw;\n    return { kind: 'app', href: u.pathname + u.search + u.hash, here: pin(u.search) === pin(loc.search) };\n  }\n\n\n\n\n\n\n\n\n  const PAGE_FORWARDS = {\n    'pages/session.html': (p) => {\n      const sid = String(p.get('id') || '').toLowerCase();\n      const want = p.get('user-call') || p.get('call');\n      if (!/^[0-9a-f]{8}$/.test(sid) || !want) return null;\n      return { view: 'props', item: want.startsWith(sid + '-') ? want : sid + '-' + want, session: sid };\n    },\n  };\n  function forwarded(page, params, use, loc) {\n    const f = PAGE_FORWARDS[page] && PAGE_FORWARDS[page](params);\n    if (!f) return null;\n    const q = new URLSearchParams(f);\n    if (use) q.set('use', use);\n    const search = '?' + bare(q);\n    return { kind: 'app', href: dirs(loc).appDir + search, here: pin(search) === pin(loc.search) };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n  function framedPage(u, loc, ctx, page) {\n    const { appDir } = dirs(loc);\n    const q = new URLSearchParams(u.search), use = q.get('use') || '';\n    q.delete('use');\n    const sub = [q.toString(), u.hash.replace(/^#/, '')].filter(Boolean).join('&');\n    const app = new URLSearchParams({ app: ctx.hub + ':' + page });\n    if (use) app.set('use', use);\n    const search = '?' + bare(app);\n    return { kind: 'app', href: appDir + search + (sub ? '#' + sub : ''), here: pin(search) === pin(loc.search) };\n  }\n  function pageOf(u, loc) {\n    const { pagesDir } = dirs(loc);\n    if (!pagesDir || !u.pathname.startsWith(pagesDir) || !/\\.html$/.test(u.pathname)) return '';\n    return 'pages/' + u.pathname.slice(pagesDir.length);\n  }\n\n\n\n\n\n  const SESSION_PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];\n  function sessionsAt(loc, id, tab, at) {\n    const q = new URLSearchParams({ view: 'sessions', item: id.toLowerCase() });\n    if (tab) q.set('itemtab', tab);\n    if (at) q.set('at', at);\n    const search = '?' + bare(q);\n    return { kind: 'app', href: dirs(loc).appDir + search, here: pin(search) === pin(loc.search) };\n  }\n  function repoPage(u, loc, ctx) {\n    const page = pageOf(u, loc);\n    if (!page || page === 'pages/toss-render.html') return null;\n    const fw = forwarded(page, new URLSearchParams([u.search.slice(1), u.hash.slice(1)].filter(Boolean).join('&')),\n      new URLSearchParams(u.search).get('use') || '', loc);\n    if (fw) return fw;\n    const framed = framedPage(u, loc, ctx, page);\n    const f = new URLSearchParams(u.hash.replace(/^#/, ''));\n    const id = f.get('id') || '', only = (...ks) => [...f.keys()].every(k => ks.includes(k));\n    if (u.search || !/^[0-9a-f]{8}$/i.test(id)) return framed;\n    if (page === 'pages/session.html') {\n      if (only('id', 'branch'))\n        return { kind: 'session-short', id: id.toLowerCase(), report: false, fallback: framed };\n      if (only('id', 'branch', 'pane') && SESSION_PANES.includes(f.get('pane'))) return sessionsAt(loc, id, f.get('pane'), '');\n    }\n    if (page === 'pages/turn.html' && only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n    return framed;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function namedPage(u, loc, ctx) {\n    const m = u.hash.match(/^#gh=([\\s\\S]+)$/);\n    const RA = window.RepoAddress;\n    if (!m || !RA) return null;\n    let gh = m[1];\n    try { gh = decodeURIComponent(gh); } catch (e) {}\n    if (gh.includes('#')) return null;\n    const qAt = gh.indexOf('?');\n    const addr = RA.parse(qAt < 0 ? gh : gh.slice(0, qAt));\n    const query = qAt < 0 ? '' : gh.slice(qAt + 1);\n    if (!addr) return null;\n    const tq = new URLSearchParams(u.search);\n    if ([...tq.keys()].some(k => k !== 'lib' && k !== 'use')) return null;\n    const use = tq.get('use') || tq.get('lib') || '';\n    const view = !addr.ref && (ctx.appViews || []).find(v =>\n      v.slug && !v.ref && !v.query && v.repo === addr.repo && v.path === addr.path);\n    const app = new URLSearchParams({ app: view ? view.slug : RA.fmt(addr) });\n    if (use) app.set('use', use);\n    const search = '?' + bare(app);\n    return { kind: 'app', href: dirs(loc).appDir + search + (query ? '#' + query : ''), here: pin(search) === pin(loc.search) };\n  }\n  function tossLink(u, loc, ctx, text) {\n    if (!/\\/toss-render\\.html$/.test(u.pathname)) return null;\n    if (u.origin === originOf(loc) && pageOf(u, loc) === 'pages/toss-render.html')\n      return namedPage(u, loc, ctx) || framedPage(u, loc, ctx, 'pages/toss-render.html');\n    const addr = window.RepoAddress?.fromPaste(text);\n    return addr ? { kind: 'address', addr } : null;\n  }\n\n\n\n  function repoAddress(text) {\n    if (/^https?:\\/\\//i.test(text)) return null;\n    const addr = window.RepoAddress?.fromPaste(text);\n    return addr ? { kind: 'address', addr } : null;\n  }\n\n\n\n\n\n\n\n  function session(text) {\n    const sm = text.match(/^(?:https?:\\/\\/claude\\.ai\\/code\\/)?(session_[A-Za-z0-9]+)(?:[?#].*)?$/i);\n    if (sm) return { kind: 'session', agent: sm[1] };\n    const link = text.match(/\\/pages\\/session\\.html#(?:[^#]*&)?id=([0-9a-f]{8})(?:&|$)/i);\n    if (link) return { kind: 'session-short', id: link[1].toLowerCase(), report: true };\n    const tag = text.match(/\\[([0-9a-f]{8})\\](?:\\(\\))?$/i);\n    return tag ? { kind: 'session-short', id: tag[1].toLowerCase(), report: true } : null;\n  }\n\n\n\n\n\n  function branch(text) {\n    const s = String(text || '').trim();\n    if (!s || /[\\r\\n]/.test(s)) return null;\n    const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n    const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n    if (em) {\n      const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n      return name ? { kind: 'branch', repo: em[1], name } : null;\n    }\n    const PREFIX_RE = window.AssistantMark?.PREFIX_RE;\n    if (PREFIX_RE && PREFIX_RE.test(s) && /^[^/]+\\/[A-Za-z0-9_.-]+$/.test(s)) return { kind: 'branch', repo: '', name: s };\n    return null;\n  }\n\n\n\n\n\n  function shortId(text) {\n    return /^[0-9a-f]{8}$/i.test(text) ? { kind: 'session-short', id: text.toLowerCase(), report: false } : null;\n  }\n\n  function resolve(raw, ctx = {}) {\n    const text = String(raw == null ? '' : raw).trim();\n\n    if (!text || /[\\r\\n]/.test(text)) return null;\n    const loc = ctx.loc || { href: '', pathname: '', search: '' };\n    const c = { hub: 'mehrlander/web-tools', appViews: [], gesture: 'paste', ...ctx };\n    const isUrl = /^https?:\\/\\//i.test(text);\n    const u = isUrl ? urlOf(text, loc) : null;\n    const same = !!u && !!originOf(loc) && u.origin === originOf(loc);\n    const read = {\n      'document': () => u ? documentLink(u, loc, c) : null,\n      'app-address': () => same ? appAddress(u, loc, c) : null,\n      'repo-page': () => same ? repoPage(u, loc, c) : null,\n      'toss-link': () => u ? tossLink(u, loc, c, text) : null,\n      'repo-address': () => repoAddress(text),\n      'github': () => u ? github(u, loc, c) : null,\n      'session': () => session(text),\n      'branch': () => branch(text),\n      'short-id': () => shortId(text),\n    };\n    for (const r of RULES) {\n      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n      const got = read[r.id]();\n      if (got) return { rule: r.id, ...got };\n    }\n    return null;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\n  const VIEW_NAMES = {\n    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n    here: 'This browser', public: 'Public', files: 'Files',\n  };\n  const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\n\n\n\n  function whereOf(href, loc, hub) {\n    const h = urlOf(href, loc);\n    if (!h) return { where: '', view: '' };\n    const q = h.searchParams, f = new URLSearchParams(h.hash.replace(/^#/, ''));\n    const say = (view, ...subject) => {\n      const s = subject.filter(Boolean).join(', ');\n      return { where: view + (s ? ', ' + s : ''), view: view.replace(/ view$/, '') };\n    };\n    const app = q.get('app') || (q.get('appPath') ? (q.get('appRepo') || hub) + ':' + q.get('appPath') : '');\n    if (app) {\n      const page = app.startsWith(hub + ':') ? app.slice(hub.length + 1) : app.includes(':') ? '' : app;\n      const name = page ? cap(page.replace(/^.*\\//, '').replace(/\\.html?$/i, '').replace(/[-_]+/g, ' ')) : '';\n      if (!name) return say('Page in the app', app);\n      if (page === 'pages/branch.html' && f.get('pr')) return say(name + ' page', (f.get('gh') || '') + ' pull request #' + f.get('pr'));\n      if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n      return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n    }\n    const v = q.get('view') || '';\n    if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n    const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n    if (v === 'program') return say(name, cap(q.get('program')));\n    if (v === 'files') return say(name, [q.get('repo'), q.get('path')].filter(Boolean).join(':'));\n    if (v === 'map') {\n      const at = PLACES.find(p => p.tab === q.get('tab'));\n      const val = at?.key ? q.get(at.key) : '';\n      return say(name, [at ? at.label : cap(q.get('tab')), val].filter(Boolean).join(': '));\n    }\n    return say(name, q.get('doc') || q.get('item') || q.get('program') || q.get('tab') || '');\n  }\n  function describe(raw, route, ctx = {}) {\n    const text = String(raw == null ? '' : raw).trim();\n    const loc = ctx.loc || { href: '', pathname: '', search: '' };\n    const c = { hub: 'mehrlander/web-tools', ...ctx };\n    const u = /^https?:\\/\\//i.test(text) ? urlOf(text, loc) : null;\n    const out = { kind: 'other', repo: '', ref: '', path: '', pr: '', opens: 'the Stage', where: '', view: '' };\n    const set = (o) => Object.assign(out, Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => k in out && v != null && v !== '')));\n\n    const segs = u && /^(github\\.com|raw\\.githubusercontent\\.com)$/.test(u.host) ? u.pathname.split('/').filter(Boolean) : [];\n    if (segs.length >= 2) {\n      const file = githubFile(u, c);\n      set({ repo: segs[0] + '/' + segs[1] });\n      if (file) set({ kind: 'repository file', ...file });\n      else if (segs[2] === 'pull' && /^\\d+$/.test(segs[3] || '')) set({ kind: 'pull request', pr: segs[3] });\n      else if (segs[2] === 'compare' || segs[2] === 'commits') set({ kind: 'branch' });\n      else if (!segs[2] || segs[2] === 'tree') {\n        const at = segs[2] ? splitRef(segs.slice(3), (c.branches || {})[out.repo]) : { ref: '', path: '' };\n        set({ kind: 'repository', ref: at.ref, path: at.path });\n      }\n    }\n    const r = route;\n    if (!r) return out;\n    if (r.kind === 'session' || r.kind === 'session-short') {\n      set({ kind: 'session', opens: 'its deck in Sessions (' + (r.agent || r.id) + ')', where: 'Sessions view, ' + (r.agent || r.id), view: 'Sessions' });\n      return out;\n    }\n    if (r.kind === 'branch') {\n      const at = (r.repo ? r.repo + '@' : '') + r.name;\n      set({ kind: 'branch', repo: r.repo, ref: r.name, opens: 'the branch deck (' + at + ')', where: 'Branches view, ' + at, view: 'Branches' });\n      return out;\n    }\n    if (r.kind === 'address') {\n      if (out.kind === 'other') out.kind = 'repository file';\n      const named = window.RepoAddress?.fmt(r.addr) || r.addr.path;\n      set({ ...r.addr, opens: named + ' in Repos, or its app view', where: 'Repos, ' + named, view: 'Repos' });\n      return out;\n    }\n    if (r.kind !== 'app') return out;\n    out.opens = r.href + (r.here ? '' : ' (in the build it names)');\n    Object.assign(out, whereOf(r.href, loc, c.hub));\n    if (r.rule === 'github') return out;\n    if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];\n    if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }\n\n    const h = urlOf(r.href, loc);\n    const q = h ? h.searchParams : new URLSearchParams();\n    if (q.get('view') === 'sessions' && q.get('item')) out.kind = 'session';\n    const framed = q.get('app') ? (window.RepoAddress?.parse(q.get('app')) || null)\n      : q.get('appPath') ? { repo: q.get('appRepo') || c.hub, ref: q.get('appRef') || '', path: q.get('appPath') }\n      : q.get('repo') ? { repo: q.get('repo'), ref: q.get('ref') || '', path: q.get('path') || '' } : null;\n    set(framed);\n    const pr = new URLSearchParams((h ? h.hash : '').replace(/^#/, '')).get('pr');\n    if (pr && /pages\\/branch\\.html$/.test(out.path)) {\n      set({ kind: 'pull request', pr, repo: new URLSearchParams(h.hash.slice(1)).get('gh') || '' });\n      out.path = '';\n    }\n    return out;\n  }\n\n  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, describe, firstUri, branch, place, mapSearch };\n})();\n",
-  "lib/kits/source-peek.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n\n\n  const LINES = 28;\n  const OPEN_MS = 320;\n  const CLOSE_MS = 140;\n\n\n\n\n\n\n\n  const BIG_JSON = 512 * 1024;\n\n\n\n  const cache = new Map();\n\n\n\n\n\n\n\n\n  function kindOf(path) {\n    const ext = (String(path || '').match(/\\.([A-Za-z0-9]+)$/) || ['', ''])[1].toLowerCase();\n    if (ext === 'md' || ext === 'markdown') return 'markdown';\n    if (ext === 'json') return 'json';\n    if (ext === 'csv' || ext === 'tsv') return 'table';\n    return 'source';\n  }\n\n\n\n  function cellsOf(path, text) {\n    const tsv = /\\.tsv$/i.test(String(path || ''));\n    if (!tsv && !window.Csv?.parseLine) return null;\n    return String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n').filter(l => l.trim())\n      .map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n  }\n\n\n\n\n\n  function gridOf(rows) {\n    const [head = [], ...body] = rows || [];\n    const seen = new Set();\n    const columns = head.map((h, i) => {\n      let field = String(h).trim();\n      if (!field || seen.has(field)) field = 'col' + (i + 1);\n      while (seen.has(field)) field += '_';\n      seen.add(field);\n      return { field, title: esc(h) };\n    });\n    return { columns, data: body.map(r => Object.fromEntries(columns.map((c, i) => [c.field, r[i] ?? '']))) };\n  }\n\n\n  function sizeText(rows, cols) {\n    return rows.toLocaleString() + 'r · ' + cols.toLocaleString() + 'c';\n  }\n\n\n\n\n  function colsHtml(columns) {\n    return '<div data-peek-cols class=\"flex flex-wrap items-center gap-1 px-3 py-1 border-b border-base-200 max-h-20 overflow-y-auto scrollbar-thin\">'\n      + columns.map(c => '<button type=\"button\" data-peek-col=\"' + esc(c.field) + '\" class=\"shrink-0 rounded bg-base-200 px-1.5 font-mono text-[10px] leading-4 text-base-content/70 hover:bg-primary hover:text-primary-content\">'\n        + c.title + '</button>').join('')\n      + '</div>';\n  }\n\n\n\n  function excerpt(text, lines = LINES) {\n    const all = String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n');\n    while (all.length && all[all.length - 1] === '') all.pop();\n    const shown = all.slice(0, lines);\n    return { text: shown.join('\\n'), shown: shown.length, total: all.length,\n             truncated: all.length > shown.length };\n  }\n\n\n\n  function shape(text) {\n    let v;\n    try { v = JSON.parse(text); } catch { return 'not valid JSON'; }\n    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');\n    if (v && typeof v === 'object') {\n      const k = Object.keys(v);\n      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');\n    }\n    return typeof v;\n  }\n\n\n\n  function jsonText(text) {\n    const s = String(text == null ? '' : text);\n    if (s.length > BIG_JSON) return s;\n    try { return JSON.stringify(JSON.parse(s), null, 2); }\n    catch { return s; }\n  }\n\n\n\n\n\n\n\n\n\n\n  function fenceFrontmatter(text) {\n    return String(text == null ? '' : text)\n      .replace(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---[ \\t]*\\r?\\n?/, (m, y) => '```\\n' + y + '\\n```\\n');\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function splitFrontmatter(text) {\n    const s = String(text == null ? '' : text);\n    const m = /^---\\r?\\n([\\s\\S]*?)\\r?\\n---[ \\t]*\\r?\\n?/.exec(s);\n    if (!m) return { raw: '', fields: [], body: s };\n    const raw = m[1];\n    const body = s.slice(m[0].length);\n    const fields = [];\n    const lines = raw.split(/\\r?\\n/);\n    for (let i = 0; i < lines.length; i++) {\n      const top = /^([A-Za-z0-9_.-]+):[ \\t]*(.*)$/.exec(lines[i]);\n      if (!top) continue;\n      const key = top[1];\n      let val = top[2].trim();\n\n      if (/^[>|][-+]?$/.test(val)) {\n        const parts = [];\n        while (i + 1 < lines.length && /^(\\s+\\S|\\s*$)/.test(lines[i + 1])) {\n          parts.push(lines[++i].trim());\n        }\n        val = parts.join(' ').replace(/\\s+/g, ' ').trim();\n      } else if (!val) {\n\n        const keys = [];\n        while (i + 1 < lines.length && /^\\s+\\S/.test(lines[i + 1])) {\n          const sub = /^\\s+-?\\s*([A-Za-z0-9_.-]+):/.exec(lines[++i]);\n          if (sub) keys.push(sub[1]);\n        }\n        val = keys.length ? keys.join(', ') : '';\n      }\n      if (val) fields.push({ key, value: val.replace(/^[\"']|[\"']$/g, '') });\n    }\n    return { raw, fields, body };\n  }\n\n\n\n\n\n\n\n\n  function metaHtml(fields, { clamp = 0 } = {}) {\n    const rows = (fields || []).map((f) =>\n      '<dt class=\"font-mono text-xs opacity-60 pt-1\">' + esc(f.key) + '</dt>' +\n      '<dd class=\"min-w-0 m-0' +\n      (clamp && f.value.length > clamp ? ' line-clamp-4' : '') + '\">' + esc(f.value) + '</dd>'\n    ).join('');\n    return '<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 mb-4 ' +\n           'border-l-2 border-base-300 pl-3\">' + rows + '</dl>';\n  }\n\n\n\n\n\n\n  function body(path, text, as) {\n    const kind = as || kindOf(path);\n    let fields = [];\n    let src;\n    if (kind === 'json') src = jsonText(text);\n    else if (kind === 'markdown') {\n      const fm = splitFrontmatter(text);\n      fields = fm.fields;\n      src = fields.length ? fm.body : fenceFrontmatter(text);\n    } else src = String(text == null ? '' : text);\n    const ex = excerpt(src);\n\n\n\n\n    const rows = kind === 'table' ? cellsOf(path, ex.text) : null;\n    const notes = [];\n    if (kind === 'json') notes.push(shape(text));\n    if (ex.truncated) notes.push('first ' + ex.shown + ' of ' + ex.total + ' lines');\n    else notes.push(ex.total + (ex.total === 1 ? ' line' : ' lines'));\n    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields,\n             note: notes.join(' · '), truncated: ex.truncated };\n  }\n\n\n  const esc = s => window.esc(s);\n\n\n\n\n\n\n\n\n\n\n  function seed(addr, text, kind) {\n    if (addr && typeof text === 'string') cache.set(addr, kind ? { text, kind } : { text });\n    return text;\n  }\n  function cached(addr) {\n    const hit = cache.get(addr);\n    return hit && typeof hit.text === 'string' ? hit.text : null;\n  }\n\n\n  function addrOf(repo, ref, path) {\n    if (!repo || !path) return '';\n    return repo + (ref ? '@' + ref : '') + ':' + path;\n  }\n\n  async function read(addr) {\n    const hit = cache.get(addr);\n    if (hit) return hit instanceof Promise ? hit : hit;\n    const parsed = window.RepoAddress?.parse(addr);\n    if (!parsed) return { err: 'not an address: ' + addr };\n    const p = (async () => {\n      try {\n\n        const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n        const res = await gh.get(parsed.path);\n        if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n        return { text: res.text };\n      } catch (e) {\n        return { err: (e && e.message) || String(e) };\n      }\n    })().then(out => { cache.set(addr, out); return out; });\n    cache.set(addr, p);\n    return p;\n  }\n\n\n\n\n\n\n  function markdownHtml(text) {\n    if (!window.DOMPurify) throw new Error('DOMPurify is not loaded');\n    return window.DOMPurify.sanitize(window.marked.parse(text));\n  }\n\n\n\n\n  let markedP = null;\n  const script = (src) => new Promise((res, rej) => {\n    const s = document.createElement('script');\n    s.src = src;\n    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n    document.head.appendChild(s);\n  });\n  const needMarked = () => markedP ||= Promise.all([\n    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n  ]);\n\n\n\n\n\n  const TABULATOR = ['https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n                     'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n  let gridP = null;\n  const needGrid = () => gridP ||= (async () => {\n    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n      const css = url.endsWith('.css');\n      const el = document.createElement(css ? 'link' : 'script');\n      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n      document.head.appendChild(el);\n    })));\n    if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n    if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n    if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n  })().catch(e => { gridP = null; throw e; });\n\n\n  let card = null, target = null, openTimer = 0, closeTimer = 0, token = 0, grid = null;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const CARD_CLS = 'fixed z-[85] w-[30rem] max-w-[92vw] rounded-lg border border-base-300 ' +\n                   'bg-base-100 text-base-content shadow-lg overflow-hidden';\n\n\n\n  const HEAD_CLS = 'px-3 py-1.5 bg-base-200/60 border-b border-base-300 font-mono text-xs';\n\n\n\n\n  const HEAD_LINK_CLS = 'shrink-0 text-base-content/40 hover:text-primary';\n\n\n\n\n\n\n\n  const BODY_CODE = 'm-0 px-3 py-2 font-mono text-xs leading-snug max-h-[24rem] ' +\n                    'overflow-auto scrollbar-thin whitespace-pre';\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const BODY_SCROLL = 'max-h-[24rem] overflow-auto scrollbar-thin';\n\n\n\n\n\n  const BODY_MD = 'px-3 py-2 prose prose-sm !text-[0.8rem] leading-snug !max-w-none';\n  const BODY_NOTE = 'px-3 py-2 text-sm italic';\n\n\n  const TABLE = 'font-mono text-xs leading-snug border-collapse';\n  const TH = 'sticky top-0 bg-base-200 text-left font-semibold px-2 py-1 whitespace-nowrap';\n  const TD = 'px-2 py-0.5 whitespace-nowrap max-w-[16rem] truncate border-t border-base-200';\n  function tableHtml(rows) {\n    const [head = [], ...body] = rows || [];\n    return '<table class=\"' + TABLE + '\"><thead><tr>'\n      + head.map(h => '<th class=\"' + TH + '\">' + esc(h) + '</th>').join('') + '</tr></thead><tbody>'\n      + body.map(r => '<tr>' + head.map((_, i) => '<td class=\"' + TD + '\" data-title-tip=\"' + esc(r[i] ?? '') + '\">'\n        + esc(r[i] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table>';\n  }\n  const CARD_ID = 'wt-source-peek';\n\n  function ensureCard() {\n    if (card) return card;\n    card = document.createElement('div');\n    card.id = CARD_ID;\n    card.className = CARD_CLS;\n    card.setAttribute('role', 'tooltip');\n    card.style.display = 'none';\n\n\n    card.addEventListener('pointerenter', () => clearTimeout(closeTimer));\n    card.addEventListener('pointerleave', () => hide(CLOSE_MS));\n    document.body.appendChild(card);\n    return card;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function paint(el, html) {\n    dropGrid();\n    card.style.visibility = 'hidden';\n    card.innerHTML = html;\n    card.style.display = '';\n    place(el);\n    requestAnimationFrame(() => {\n      if (target !== el) return;\n      place(el);\n      card.style.visibility = '';\n    });\n  }\n\n  function dropGrid() {\n    try { grid?.destroy(); } catch {}\n    grid = null;\n  }\n\n  function place(el) {\n    const r = el.getBoundingClientRect();\n    const c = card.getBoundingClientRect();\n    const pad = 6;\n\n\n    const below = r.bottom + pad + c.height <= innerHeight;\n    const top = below ? r.bottom + pad : Math.max(pad, r.top - pad - c.height);\n\n\n\n\n    let left = r.left;\n    left = Math.min(Math.max(pad, left), Math.max(pad, innerWidth - c.width - pad));\n    card.style.top = Math.round(top) + 'px';\n    card.style.left = Math.round(left) + 'px';\n  }\n\n\n\n\n\n\n\n\n\n\n  function blobUrl(parsed) {\n    if (!parsed || !parsed.repo || !parsed.path) return '';\n    return window.RepoAddress.github.blob(parsed.repo,\n      parsed.ref || window.GH?.refFor?.(parsed.repo, parsed.path) || 'HEAD', parsed.path);\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function frame(addr, inner, meta = '') {\n    const parsed = window.RepoAddress?.parse(addr) || { repo: '', ref: '', path: addr };\n    const url = blobUrl(parsed);\n    const link = url\n      ? '<a href=\"' + esc(url) + '\" target=\"_blank\" rel=\"noopener\" class=\"' + HEAD_LINK_CLS +\n        '\" data-title-tip=\"Open ' + esc(parsed.path) + ' on GitHub\"><i class=\"ph ph-github-logo\"></i></a>'\n      : '';\n    return '<div class=\"' + HEAD_CLS + '\">' +\n             '<div class=\"flex items-center gap-2\">' +\n               '<div class=\"truncate font-medium\">' + esc(parsed.path) + '</div>' + link +\n               (meta ? '<span data-peek-size class=\"ml-auto shrink-0 text-base-content/50 tabular-nums\">' + esc(meta) + '</span>' : '') +\n             '</div>' +\n             '<div class=\"truncate text-base-content/40\">' +\n               esc(parsed.repo + (parsed.ref ? '@' + parsed.ref : '')) + '</div>' +\n           '</div>' + inner;\n  }\n\n\n\n\n\n\n  function imagesBeside(html, addr) {\n    const at = window.RepoAddress?.parse(addr);\n    if (!at?.repo || !window.GH || !/<img\\b/i.test(html)) return html;\n    const dir = String(at.path || '').split('#')[0].replace(/[^/]*$/, '');\n    const base = new window.GH({ repo: at.repo }).rawUrl(dir, at.ref || 'HEAD');\n    const t = document.createElement('template');\n    t.innerHTML = html;\n    for (const img of t.content.querySelectorAll('img[src]')) {\n      const src = img.getAttribute('src');\n      if (/^(?:[a-z][\\w+.-]*:|\\/|#)/i.test(src)) continue;\n      try { img.setAttribute('src', new URL(src, base.endsWith('/') ? base : base + '/').href); } catch {}\n    }\n    return t.innerHTML;\n  }\n\n\n\n  const BODY_IMG = 'p-2 bg-base-200/40';\n  const IMG = 'block mx-auto max-w-full max-h-[24rem]';\n  function imageHtml(src) {\n    return '<div class=\"' + BODY_IMG + '\"><img src=\"' + esc(src) + '\" alt=\"\" class=\"' + IMG + '\"></div>';\n  }\n\n  async function show(el) {\n    const addr = el.getAttribute('data-peek');\n    if (!addr) return;\n    const mine = ++token;\n    ensureCard();\n    target = el;\n    el.setAttribute('aria-describedby', CARD_ID);\n\n    if (!cached(addr))\n      paint(el, frame(addr, '<div class=\"' + BODY_NOTE + ' text-base-content/50\">Loading…</div>'));\n    const out = await read(addr);\n    if (mine !== token) return;\n    if (out.err) {\n      paint(el, frame(addr, '<div class=\"' + BODY_NOTE + ' text-error\">' + esc(out.err) + '</div>'));\n      return;\n    }\n    if (out.kind === 'image') {\n      paint(el, frame(addr, imageHtml(out.text)));\n\n\n      card.querySelector('img')?.addEventListener('load', () => { if (target === el) place(el); }, { once: true });\n      return;\n    }\n    const b = body(window.RepoAddress?.parse(addr)?.path || addr, out.text, out.kind);\n    let html;\n    if (b.kind === 'markdown') {\n      try {\n        await needMarked();\n        if (mine !== token) return;\n\n\n        const meta = b.fields.length\n          ? '<div class=\"px-3 pt-2 text-[0.8rem] leading-snug\">' + metaHtml(b.fields) + '</div>' : '';\n        html = '<div class=\"' + BODY_SCROLL + '\">' + meta + '<div class=\"' + BODY_MD + '\">'\n             + imagesBeside(markdownHtml(b.text), addr) + '</div></div>';\n      } catch {\n        html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n      }\n    } else if (b.kind === 'table') {\n\n\n      try {\n        if (!window.Tabulator) paint(el, frame(addr, '<div class=\"' + BODY_NOTE + ' text-base-content/50\">Loading…</div>'));\n        await needGrid();\n        if (mine !== token) return;\n        const { columns, data } = gridOf(cellsOf(window.RepoAddress?.parse(addr)?.path || addr, out.text));\n        paint(el, frame(addr, colsHtml(columns) + '<div data-peek-grid class=\"h-[22rem] w-full\"></div>', sizeText(data.length, columns.length)));\n        const config = { data, columns, nestedFieldSeparator: false, layout: 'fitData', height: '100%' };\n        const box = card.querySelector('[data-peek-grid]');\n        const g = grid = window.rowMenu?.grid ? window.rowMenu.grid(box, config, { noun: 'row' }) : new window.Tabulator(box, config);\n\n\n\n\n\n        card.querySelector('[data-peek-cols]')?.addEventListener('click', e => {\n          const field = e.target.closest('[data-peek-col]')?.dataset.peekCol;\n          if (field == null) return;\n\n\n\n\n\n          const col0 = g.getColumn?.(field), holder = box.querySelector('.tabulator-tableholder');\n          if (col0 && holder) {\n            const r = col0.getElement().getBoundingClientRect(), h = holder.getBoundingClientRect();\n            const left = holder.scrollLeft + (r.left - h.left) + r.width / 2 - holder.clientWidth / 2;\n            const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;\n            holder.scrollTo({ left: Math.max(0, left), behavior: still ? 'instant' : 'smooth' });\n          }\n          requestAnimationFrame(() => {\n            const col = g.getColumn?.(field);\n            if (!col || !window.Land?.mark) return;\n            const cells = (g.getRows?.('visible') || []).map(r => r.getCell?.(field)?.getElement?.());\n\n\n\n            const head = col.getElement();\n            const top = head?.querySelector?.('.tabulator-col-content') || head;\n\n\n            for (const el of [top, ...cells]) if (el?.isConnected) window.Land.mark(el, { scroll: false, dwell: 2000 });\n          });\n        });\n        return;\n      } catch {\n        if (mine !== token) return;\n        html = '<div class=\"' + BODY_SCROLL + '\">' + tableHtml(b.rows) + '</div>';\n      }\n    } else {\n      html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n    }\n\n\n\n\n\n    paint(el, frame(addr, html));\n  }\n\n  function hide(delay = 0) {\n    clearTimeout(openTimer);\n    clearTimeout(closeTimer);\n    token++;\n    const go = () => {\n      dropGrid();\n      if (card) card.style.display = 'none';\n      target?.removeAttribute('aria-describedby');\n      target = null;\n    };\n    if (delay) closeTimer = setTimeout(go, delay);\n    else go();\n  }\n\n\n\n  const canHover = () => {\n    try { return matchMedia('(hover:hover) and (pointer:fine)').matches; }\n    catch { return false; }\n  };\n\n  const peekEl = e => e.target?.closest?.('[data-peek]') || null;\n\n  function install() {\n    if (install.done) return;\n    install.done = true;\n    ensureCard();\n    document.addEventListener('pointerover', e => {\n      const el = peekEl(e);\n      if (!el || el === target || !canHover()) return;\n      clearTimeout(openTimer);\n      clearTimeout(closeTimer);\n      openTimer = setTimeout(() => show(el), OPEN_MS);\n    });\n    document.addEventListener('pointerout', e => {\n      const el = peekEl(e);\n      if (!el) return;\n      if (e.relatedTarget && card?.contains(e.relatedTarget)) return;\n      hide(CLOSE_MS);\n    });\n\n\n\n\n\n\n\n    document.addEventListener('focusin', e => {\n      const el = peekEl(e);\n      if (el) show(el);\n      else if (target && !card?.contains(e.target)) hide();\n    });\n    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) hide(); });\n\n\n\n    addEventListener('scroll', e => {\n      if (!target) return;\n      if (e.target instanceof Node && card?.contains(e.target)) return;\n      hide();\n    }, true);\n    addEventListener('resize', () => { if (target) hide(); });\n  }\n\n  window.SourcePeek = {\n    install, seed, cached, addr: addrOf, read,\n\n\n    kindOf, excerpt, shape, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n    _cache: cache,\n  };\n\n\n\n\n\n})();\n",
-  "lib/kits/traffic.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(function () {\n  const KB = 1024;\n\n\n\n\n\n\n\n\n\n  function fmtBytes(n, missing = '?') {\n    if (n == null || !isFinite(n) || n < 0) return missing;\n    if (n < KB) return n + ' B';\n    const kb = n / KB, mb = kb / KB;\n    if (kb < 9.95) return kb.toFixed(1) + ' KB';\n    if (kb < 1023.5) return Math.round(kb) + ' KB';\n    if (mb < 1023.95) return mb.toFixed(1) + ' MB';\n    return (mb / KB).toFixed(1) + ' GB';\n  }\n\n  function fmtMs(ms) {\n    if (ms == null || !isFinite(ms)) return '';\n    if (ms < 1000) return Math.round(ms) + 'ms';\n    return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';\n  }\n\n  function fmtCount(n) {\n    if (n == null || !isFinite(n)) return '?';\n    if (n < 1000) return String(n);\n    if (n < 100000) return (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k';\n    return Math.round(n / 1000) + 'k';\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const API_SHAPES = [\n    [/\\/graphql\\b/, 'graphql', 'GraphQL'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/(contents|readme)\\b/, 'contents', 'file contents'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/git\\/blobs\\b/, 'contents', 'file contents'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/git\\/trees\\b/, 'trees', 'file trees'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/commits\\b/, 'commits', 'commits'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/(branches|git\\/refs|git\\/matching-refs)\\b/, 'branches', 'branches'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/(pulls|issues)\\b/, 'pulls', 'pulls & issues'],\n    [/\\/repos\\/[^/]+\\/[^/]+\\/(compare|contributors|languages|topics)\\b/, 'repometa', 'repo metadata'],\n    [/\\/search\\//, 'search', 'search'],\n    [/\\/rate_limit\\b/, 'meta', 'rate limit'],\n    [/\\/(user|users)\\b/, 'meta', 'user'],\n  ];\n\n  const HOSTS = [\n    ['api.github.com', 'api', 'GitHub API'],\n    ['raw.githubusercontent.com', 'raw', 'raw.githubusercontent'],\n    ['cdn.jsdelivr.net', 'cdn', 'jsDelivr'],\n    ['unpkg.com', 'cdn', 'unpkg'],\n    ['esm.sh', 'cdn', 'esm.sh'],\n  ];\n\n  function hostOf(url) {\n    const s = String(url || '');\n    const m = s.match(/^[a-z]+:\\/\\/([^/?#]+)/i);\n    return m ? m[1].toLowerCase() : '';\n  }\n\n\n\n\n\n\n\n\n\n  function repoOf(url) {\n    const s = String(url || '');\n    let m = s.match(/api\\.github\\.com\\/repos\\/([^/?#]+)\\/([^/?#]+)/);\n    if (m) return m[1] + '/' + m[2];\n    m = s.match(/raw\\.githubusercontent\\.com\\/([^/?#]+)\\/([^/?#]+)/);\n    if (m) return m[1] + '/' + m[2];\n    m = s.match(/\\/\\/([^./?#]+)\\.github\\.io\\/([^/?#]+)/);\n    if (m) return m[1] + '/' + m[2];\n    return null;\n  }\n\n  function classify(url, entry) {\n\n\n\n\n\n    if (entry && entry.via) return { host: 'api.github.com', group: 'load', label: 'code & data loads' };\n    const s = String(url || '');\n    const host = hostOf(s);\n    if (host === 'api.github.com') {\n      for (const [re, group, label] of API_SHAPES) if (re.test(s)) return { host, group, label };\n      return { host, group: 'api', label: 'GitHub API' };\n    }\n    for (const [h, group, label] of HOSTS) if (host === h) return { host, group, label };\n    if (!host) return { host: '', group: 'page', label: 'this page' };\n    return { host, group: host, label: host };\n  }\n\n\n\n\n  function label(url) {\n    const s = String(url || '');\n    try {\n      const u = new URL(s, 'https://x.invalid');\n      if (/\\/combine\\//.test(u.pathname)) {\n        const parts = u.pathname.replace(/^\\/combine\\//, '').split(',');\n        const first = (parts[0] || '').replace(/^npm\\//, '').replace(/^gh\\//, '');\n        return parts.length > 1 ? first + ' +' + (parts.length - 1) : first;\n      }\n      const segs = u.pathname.split('/').filter(Boolean);\n      if (!segs.length) return u.hostname || s;\n      const last = segs[segs.length - 1];\n\n\n\n\n      if (segs.length > 1 && /^(index|main|style|styles|bundle)\\.[a-z]+$/i.test(last)) return segs.slice(-2).join('/');\n      return last;\n    } catch (e) { return s; }\n  }\n\n\n\n\n\n\n\n\n\n  function bootRow(e) {\n    const wire = num(e.transferSize);\n    const enc = num(e.encodedBodySize);\n    const dec = num(e.decodedBodySize);\n    const undisclosed = wire === 0 && enc === 0 && dec === 0;\n    const cached = !undisclosed && wire === 0 && dec > 0;\n    const c = classify(e.name);\n    return {\n      name: String(e.name || ''),\n      short: label(e.name),\n      group: e.entryType === 'navigation' ? 'document' : bootGroup(e, c),\n      host: c.host,\n      kind: e.initiatorType || e.entryType || '',\n      wire: undisclosed ? null : wire,\n      decoded: undisclosed ? null : dec,\n      ms: num(e.duration),\n      start: num(e.startTime),\n      state: undisclosed ? 'undisclosed' : (cached ? 'cached' : 'network'),\n    };\n  }\n\n\n\n\n  function bootGroup(e, c) {\n    const n = String(e.name || '');\n    if (/\\.(woff2?|ttf|otf|eot)(\\?|$)/i.test(n)) return 'font';\n    if (c.group === 'cdn') return 'cdn';\n    if (c.group === 'api' || c.group === 'raw') return 'api';\n    if (/\\.(png|jpe?g|gif|svg|webp|avif)(\\?|$)/i.test(n)) return 'image';\n    if (/\\.css(\\?|$)/i.test(n)) return 'css';\n    if (/\\.(m?js)(\\?|$)/i.test(n) || e.initiatorType === 'script') return 'code';\n    return 'other';\n  }\n\n  const GROUP_LABEL = {\n    document: 'document', code: 'own code', css: 'stylesheet', cdn: 'CDN library',\n    font: 'font', image: 'image', api: 'API', other: 'other',\n  };\n\n  function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }\n\n\n\n\n  function boot(entries, navEntry) {\n    const src = [];\n    if (navEntry) src.push({ ...navEntry, entryType: 'navigation', name: navEntry.name || 'document' });\n    for (const e of entries || []) src.push(e);\n    const rows = src.map(bootRow);\n    const known = rows.filter(r => r.state !== 'undisclosed');\n    return {\n      rows: rows.sort((a, b) => (b.wire ?? -1) - (a.wire ?? -1)),\n      wire: known.reduce((s, r) => s + (r.wire || 0), 0),\n      decoded: known.reduce((s, r) => s + (r.decoded || 0), 0),\n      ms: rows.reduce((m, r) => Math.max(m, r.start + r.ms), 0),\n      count: rows.length,\n      cached: rows.filter(r => r.state === 'cached').length,\n      undisclosed: rows.filter(r => r.state === 'undisclosed').length,\n    };\n  }\n\n\n  function bootGroups(rows) {\n    const by = new Map();\n    for (const r of rows || []) {\n      const g = by.get(r.group) || { group: r.group, label: GROUP_LABEL[r.group] || r.group, count: 0, wire: 0, decoded: 0, undisclosed: 0 };\n      g.count++;\n      if (r.state === 'undisclosed') g.undisclosed++;\n      else { g.wire += r.wire || 0; g.decoded += r.decoded || 0; }\n      by.set(r.group, g);\n    }\n    return [...by.values()].sort((a, b) => b.wire - a.wire);\n  }\n\n\n\n\n\n\n\n\n\n\n\n  function isWrite(e) {\n    const m = String((e && e.method) || 'GET').toUpperCase();\n    return m !== 'GET' && m !== 'HEAD';\n  }\n\n  function apiGroups(entries) {\n    const by = new Map();\n    for (const e of entries || []) {\n      const c = classify(e.url, e);\n      const g = by.get(c.group) || { group: c.group, label: c.label, host: c.host, calls: 0, wire: 0, unknown: 0, ms: 0, errors: 0, cached: 0, writes: 0 };\n      g.calls++;\n      if (isWrite(e)) g.writes++;\n      g.ms += num(e.ms);\n      if (e.error || (e.status && e.status >= 400)) g.errors++;\n      if (e.status === 304) g.cached++;\n      if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n      by.set(c.group, g);\n    }\n    return [...by.values()].sort((a, b) => b.calls - a.calls);\n  }\n\n\n\n\n\n  function repoGroups(entries) {\n    const by = new Map();\n    for (const e of entries || []) {\n      const repo = repoOf(e.url);\n      const key = repo || '(no repo in the URL)';\n      const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n      g.calls++;\n      if (isWrite(e)) g.writes++;\n      if (e.error || (e.status && e.status >= 400)) g.errors++;\n      if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n      by.set(key, g);\n    }\n\n\n    return [...by.values()].sort((a, b) =>\n      (a.named === b.named) ? b.calls - a.calls : (a.named ? -1 : 1));\n  }\n\n  function apiTotals(entries) {\n    const list = entries || [];\n    const known = list.filter(e => typeof e.wire === 'number');\n    return {\n      calls: list.length,\n      wire: known.reduce((s, e) => s + e.wire, 0),\n      unknown: list.length - known.length,\n      ms: list.reduce((s, e) => s + num(e.ms), 0),\n      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n      writes: list.filter(isWrite).length,\n      slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n    };\n  }\n\n\n\n\n\n  function summary({ boot: b, api: a, rate }) {\n    const bits = [];\n\n\n\n    if (b && b.count && b.undisclosed === b.count) bits.push('size undisclosed');\n    else if (b && b.count) bits.push(fmtBytes(b.wire));\n    if (a && a.calls) bits.push(a.calls + (a.calls === 1 ? ' call' : ' calls'));\n    if (rate != null) bits.push(fmtCount(rate) + ' left');\n    return bits.join(' · ');\n  }\n\n\n\n\n\n  function storageRows(storage, name) {\n    if (!storage) return null;\n    let bytes = 0, keys = 0;\n    const top = [];\n    try {\n      for (let i = 0; i < storage.length; i++) {\n        const k = storage.key(i);\n        const v = storage.getItem(k) || '';\n        const b = (k.length + v.length) * 2;\n        bytes += b; keys++;\n        top.push({ key: k, bytes: b });\n      }\n    } catch (e) { return null; }\n    top.sort((x, y) => y.bytes - x.bytes);\n    return { name, keys, bytes, top: top.slice(0, 6) };\n  }\n\n\n\n\n\n\n\n\n\n  function jobOutcome(j) {\n    if (!j) return '';\n    if (j.state === 'running') return 'running';\n    if (j.error) return 'failed: ' + j.error;\n    const r = j.result || {};\n    if (r.error) return 'failed: ' + r.error;\n    if (r.skipped) return r.reason ? 'skipped: ' + r.reason : 'skipped';\n    if (r.committed === true) return 'committed';\n    if (r.committed === false) return 'no change';\n    return 'done';\n  }\n\n  function addCall(g, e) {\n    g.calls++;\n    if (isWrite(e)) g.writes++;\n    if (e.hidden) g.hiddenCalls++;\n    if (e.error || (e.status && e.status >= 400)) g.errors++;\n    if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n  }\n\n\n\n\n\n  function pageFiles(entries, navEntry) {\n    const own = (entries || []).filter(e => e.initiatorType !== 'fetch' && e.initiatorType !== 'xmlhttprequest');\n    return boot(own, navEntry);\n  }\n\n\n\n\n\n\n\n\n\n  function jobRows(jobs, entries, now) {\n    const at = now || Date.now();\n    const list = (jobs || []).map(j => ({\n      key: 'job:' + j.id, kind: 'job', id: j.id, name: j.name, cause: j.cause || '',\n      t: j.t, last: j.end || at, ms: (j.end || at) - j.t,\n      running: j.state === 'running', failed: j.state === 'failed', outcome: jobOutcome(j),\n      hidden: !!j.hidden, calls: j.calls || 0, wire: j.wire || 0, unknown: j.unknown || 0,\n      errors: j.errors || 0, writes: j.writes || 0, hiddenCalls: j.hiddenCalls || 0, hiddenWire: j.hiddenWire || 0,\n    })).sort((a, b) => (b.t - a.t) || (b.id - a.id));\n    const by = new Map();\n    for (const e of entries || []) {\n      if (e.job != null) continue;\n      const where = e.where || '';\n      let g = by.get(where);\n      if (!g) {\n        g = { key: 'free:' + where, kind: 'free', where, t: e.t, last: e.t,\n              calls: 0, wire: 0, unknown: 0, errors: 0, writes: 0, hiddenCalls: 0, hiddenWire: 0 };\n        by.set(where, g);\n      }\n      g.t = Math.min(g.t, e.t);\n      g.last = Math.max(g.last, e.t);\n      addCall(g, e);\n    }\n    return { jobs: list, free: [...by.values()].sort((a, b) => b.t - a.t) };\n  }\n\n\n\n\n\n\n\n\n  function fileCalls(files, origin) {\n    return ((files && files.rows) || []).map((r, i) => ({\n      n: 'file:' + i, file: true, url: r.name, method: 'GET', kind: r.group,\n      t: (origin || 0) + (r.start || 0), ms: Math.round(r.ms || 0),\n      wire: r.state === 'undisclosed' ? null : r.wire, cached: r.state === 'cached',\n      status: 0, error: null, job: null, where: '', hidden: false,\n    }));\n  }\n  function loadRow(files, entries, origin) {\n    const f = files || {};\n    const g = { key: 'load', kind: 'load', name: 'Page load', t: origin || 0, last: origin || 0,\n                ms: f.ms || 0, files: f.count || 0, cached: f.cached || 0,\n                calls: 0, wire: 0, unknown: 0, errors: 0, writes: 0, hiddenCalls: 0, hiddenWire: 0 };\n    const early = (entries || []).filter(e => e.job == null && !e.where);\n    for (const e of fileCalls(f, origin).concat(early)) {\n      addCall(g, e);\n      g.last = Math.max(g.last, e.t || 0);\n    }\n    return g;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const MIN = 60000;\n  const RANGES = [\n    { key: 'day', label: '24 hours', store: 'quarters', step: 15, span: 15, n: 96 },\n    { key: 'week', label: '7 days', store: 'hours', step: 60, span: 120, n: 84 },\n  ];\n\n  const keepFor = (store) => RANGES.filter(r => r.store === store)\n    .reduce((m, r) => Math.max(m, (r.n + 1) * r.span * MIN), 0);\n  const floorTo = (t, mins, offset = 0) => {\n    const s = mins * MIN, off = offset * MIN;\n    return Math.floor((t - off) / s) * s + off;\n  };\n  const binKey = (t, step = 60, offset = 0) =>\n    new Date(floorTo(t, step, offset) - offset * MIN).toISOString().slice(0, step < 60 ? 16 : 13);\n\n  const binStart = (key, offset = 0) => Date.parse(key + (key.length > 13 ? 'Z' : ':00Z')) + offset * MIN;\n  const emptyBin = () => ({ calls: 0, hidden: 0, wire: 0, errors: 0, by: {} });\n\n\n\n\n  const CALLER_CAP = 16;\n  const isApi = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e && e.url || ''));\n\n\n\n  const defaultOwner = (e) => e.job != null ? 'job ' + e.job : e.where ? 'view ' + e.where : 'page load';\n  const callerOf = (e, owner = defaultOwner) => e.caller || '(' + owner(e) + ')';\n  function addBins(bins, rows, o = {}) {\n    const owner = o.owner || defaultOwner;\n    for (const e of rows || []) {\n      const b = bins[binKey(e.t, o.step, o.offset)] ||= emptyBin();\n      b.calls++;\n      if (e.hidden) b.hidden++;\n      if (typeof e.wire === 'number') b.wire += e.wire;\n      if (isFailed(e)) b.errors++;\n      const who = owner(e);\n      b.by[who] = (b.by[who] || 0) + 1;\n      if (o.callers !== false && isApi(e)) {\n        const c = b.callers ||= {};\n        let k = callerOf(e, owner);\n        if (!c[k] && Object.keys(c).filter(x => x !== 'other').length >= CALLER_CAP) k = 'other';\n        const v = c[k] ||= [0, 0, 0];\n        v[0]++;\n        if (e.status === 304) v[1]++;\n        if (isFailed(e)) v[2]++;\n      }\n    }\n    return bins;\n  }\n\n\n\n  function pruneBins(bins, now, o = {}) {\n    const oldest = binKey(now - o.keep, o.step, o.offset);\n    for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n    if (o.callersKeep) {\n      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n    }\n    return bins;\n  }\n\n\n\n  const CALLER_RANGES = [\n    { key: 'day', label: '24 hours', store: 'quarters', step: 15, minutes: 24 * 60 },\n    { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n    { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n  ];\n  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\n  function callerRows(bins, now, rangeKey, offset = 0) {\n    const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n    const from = binKey(now - r.minutes * MIN, r.step, offset);\n    const sum = {};\n    for (const [k, b] of Object.entries(bins || {})) {\n      if (k <= from || !b.callers) continue;\n      for (const [who, v] of Object.entries(b.callers)) {\n        const s = sum[who] ||= { who, calls: 0, n304: 0, failed: 0 };\n        s.calls += v[0] || 0; s.n304 += v[1] || 0; s.failed += v[2] || 0;\n      }\n    }\n    return Object.values(sum).sort((a, b) => b.calls - a.calls || a.who.localeCompare(b.who));\n  }\n\n\n\n\n\n\n\n\n  const TRIPWIRES = {\n    repeat: { n: 10, ms: MIN, label: 'same URL 10+ times in a minute' },\n    failing: { n: 5, label: '5+ GitHub failures in a row (403, 429, 5xx, no answer)' },\n    burst: { n: 100, times: 4, ms: MIN, label: '100+ calls in a minute, and 4× the last hour\\'s rate' },\n  };\n  const isHardFail = (e) => !!e.error || e.status === 403 || e.status === 429 || e.status >= 500;\n  function tripwires(rows, now, o = {}) {\n    const api = (rows || []).filter(isApi);\n    const own = o.owner || defaultOwner, who = (e) => callerOf(e, own);\n    const out = [];\n    const recent = api.filter(e => now - e.t <= MIN && e.t <= now);\n    const byUrl = {};\n    for (const e of recent) {\n      const k = (e.method || 'GET') + ' ' + e.url + (e.op ? ' ' + e.op : '');\n      (byUrl[k] ||= []).push(e);\n    }\n    for (const [k, list] of Object.entries(byUrl)) {\n      if (list.length < TRIPWIRES.repeat.n) continue;\n      out.push({ kind: 'repeat', key: 'repeat ' + k, n: list.length, caller: who(list[list.length - 1]),\n        detail: list.length + '× ' + k.replace(/^GET /, '').replace('https://api.github.com/', '') + ' in a minute' });\n    }\n    const settled = api.filter(e => e.status || e.error);\n    let streak = 0;\n    for (let i = settled.length - 1; i >= 0 && isHardFail(settled[i]); i--) streak++;\n    if (streak >= TRIPWIRES.failing.n) {\n      const last = settled[settled.length - 1], first = settled[settled.length - streak];\n      const callers = [...new Set(settled.slice(-streak).map(who))];\n      out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n        detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n    }\n    const base = o.baseline || 0;\n    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n      const tally = {};\n      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n      const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n          top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n    }\n    return out;\n  }\n\n\n  function counterBaseline(store, now) {\n    const from = counterKey(now - 61 * MIN), to = counterKey(now - MIN);\n    let n = 0;\n    for (const [k, v] of Object.entries(store || {})) if (k >= from && k < to) n += v.mine || 0;\n    return n / 60;\n  }\n\n\n\n  function lastBins(bins, now, range, offset = 0) {\n    const { step, span, n } = range;\n    const current = floorTo(now, span, offset);\n    return Array.from({ length: n }, (_, i) => {\n      const t0 = current - (n - 1 - i) * span * MIN;\n      const bar = { t0, t1: t0 + span * MIN, key: binKey(t0, span, offset), ...emptyBin() };\n      for (let t = t0; t < bar.t1; t += step * MIN) {\n        const b = (bins || {})[binKey(t, step, offset)];\n        if (!b) continue;\n        bar.calls += b.calls || 0; bar.hidden += b.hidden || 0;\n        bar.wire += b.wire || 0; bar.errors += b.errors || 0;\n        for (const [who, c] of Object.entries(b.by || {})) bar.by[who] = (bar.by[who] || 0) + c;\n      }\n      return bar;\n    });\n  }\n\n\n\n\n  function dayBaseline(hours, now, offset = 0) {\n    const DAY = 24 * 60 * MIN, end = floorTo(now, 60, offset) - 23 * 60 * MIN;\n    const start = recordStart(hours, offset);\n    if (start == null) return null;\n    const days = Math.min(7, Math.floor((end - start) / DAY));\n    if (days < 1) return null;\n    const from = binKey(end - days * DAY, 60, offset), to = binKey(end, 60, offset);\n    let n = 0;\n    for (const [k, b] of Object.entries(hours || {})) if (k >= from && k < to) n += b.calls || 0;\n    return { mean: n / days, days };\n  }\n\n  function recordStart(bins, offset = 0) {\n    const keys = Object.keys(bins || {}).sort();\n    return keys.length ? binStart(keys[0], offset) : null;\n  }\n\n  function niceMax(v) {\n    if (!(v > 0)) return 0;\n    const p = Math.pow(10, Math.floor(Math.log10(v)));\n    return [1, 2, 5, 10].map(m => m * p).find(m => m >= v);\n  }\n\n\n\n\n  function axisMarks(bars, range, every = 3) {\n    const marks = [];\n    bars.forEach((b, i) => {\n      const d = new Date(b.t0), h = d.getHours(), m = d.getMinutes();\n      const midnight = h === 0 && m === 0;\n      if (range.key === 'day') {\n        if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n      } else if (range.key === 'week') {\n        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n      } else if (midnight && d.getDay() === 1) {\n        marks.push({ i, t: b.t0, line: true, label: 'date' });\n      }\n    });\n    return marks;\n  }\n\n\n  function rowCalls(entries, row) {\n    if (!row) return [];\n    const mine = row.kind === 'job'\n      ? (e => e.job === row.id)\n      : (e => e.job == null && (e.where || '') === row.where);\n    return (entries || []).filter(mine).sort((a, b) => b.t - a.t);\n  }\n\n\n\n\n\n\n\n\n  function isNotFound(e) { return !e.error && e.status === 404; }\n  function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n  function tabTotals(totals, entries, jobs) {\n    const t = totals || {};\n    const rows = entries || [];\n    return {\n      calls: t.calls || 0, wire: t.wire || 0, unknown: t.unknown || 0, errors: t.errors || 0,\n      writes: t.writes || 0, trimmed: t.trimmed || 0,\n      held: rows.length,\n      notFound: rows.filter(isNotFound).length,\n      failed: rows.filter(isFailed).length,\n      hidden: rows.filter(e => e.hidden).length,\n      claimed: rows.filter(e => e.job != null).length,\n      jobs: (jobs || []).length,\n      running: (jobs || []).filter(j => j.state === 'running').length,\n    };\n  }\n\n\n\n\n  function readLive(fold) {\n    try {\n      const nav = performance.getEntriesByType('navigation')[0];\n      const res = performance.getEntriesByType('resource');\n      return fold(res, nav ? {\n        name: nav.name, transferSize: nav.transferSize, encodedBodySize: nav.encodedBodySize,\n        decodedBodySize: nav.decodedBodySize, duration: nav.duration, startTime: 0,\n        initiatorType: 'navigation',\n      } : null);\n    } catch (e) { return fold([], null); }\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const counterKey = (t) => new Date(Math.floor(t / MIN) * MIN).toISOString().slice(0, 16);\n  const isCoreCall = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e.url || ''))\n    && !/\\/(graphql|rate_limit)(?:$|[/?])/.test(e.url) && e.status !== 304;\n  function counterBins(store, now, minutes = 60, step = 1) {\n    const at = (k, s) => s.at || Date.parse(k + 'Z') + MIN / 2;\n    const samples = Object.keys(store || {}).sort()\n      .filter(k => typeof store[k].used === 'number').map(k => ({ ...store[k], at: at(k, store[k]) }));\n    const spent = {};\n    for (let i = 1; i < samples.length; i++) {\n      const p = samples[i - 1], s = samples[i];\n      const k = counterKey((p.at + s.at) / 2), o = (spent[k] ||= { spent: 0, gap: false });\n      o.spent += p.reset === s.reset ? Math.max(0, s.used - p.used) : s.used;\n      o.gap = o.gap || s.at - p.at > 2 * MIN;\n    }\n    const end = Math.floor(now / MIN) * MIN, out = [];\n    for (let i = minutes / step - 1; i >= 0; i--) {\n      const t0 = end - (i * step + step - 1) * MIN;\n      const b = { t: t0, key: counterKey(t0), spent: null, mine: 0, gap: false };\n      for (let j = 0; j < step; j++) {\n        const k = counterKey(t0 + j * MIN), sp = spent[k];\n        b.mine += store?.[k]?.mine || 0;\n        if (sp) { b.spent = (b.spent || 0) + sp.spent; b.gap = b.gap || sp.gap; }\n      }\n      out.push(b);\n    }\n    return out;\n  }\n\n  function counterLatest(store) {\n    const k = Object.keys(store || {}).filter(k => typeof store[k].used === 'number').sort().pop();\n    return k ? { key: k, ...store[k] } : null;\n  }\n\n\n\n  const COUNTER_RANGES = [\n    { key: 'hour', label: '1 hour', minutes: 60, step: 1 },\n    { key: 'six', label: '6 hours', minutes: 360, step: 5 },\n  ];\n  function counterStrip(store, now, rangeKey) {\n    const r = COUNTER_RANGES.find(x => x.key === rangeKey) || COUNTER_RANGES[0];\n    const bins = counterBins(store, now, r.minutes, r.step);\n    const top = bins.reduce((m, b) => Math.max(m, b.spent || 0, b.mine), 0);\n    return {\n      range: r.key, step: r.step, bins, latest: counterLatest(store),\n      max: top ? niceMax(top) : 0,\n      spent: bins.reduce((n, b) => n + (b.spent || 0), 0),\n      sampled: bins.some(b => b.spent != null),\n      mine: bins.reduce((n, b) => n + b.mine, 0),\n    };\n  }\n\n\n  const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n  function counterFig(c) {\n    const l = c && c.latest;\n    if (!l) return 'not sampled yet';\n    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n    return [\n      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n      'resets ' + clock(l.reset * 1000),\n      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n      c.mine.toLocaleString() + ' sent from this browser',\n    ].join(' · ');\n  }\n  function counterTip(b, step = 1) {\n    const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n    const sent = b.mine + ' sent from this browser';\n    if (b.spent == null) return at + ': not measured, ' + sent;\n    return at + ': ' + b.spent + ' charged' + (b.gap ? ' (read across a gap in sampling)' : '') + ', ' + sent;\n  }\n\n  const COUNTER_SOURCE = {\n    head: \"GitHub's core rate counter for your account, read from api.github.com/rate_limit about two seconds into each minute by an open app tab and kept in this browser's localStorage. Every browser, Action and daemon that uses your token adds to it.\",\n    charged: \"The rise in GitHub's counter across the minute: everything your account was charged, from anywhere.\",\n    sent: \"Calls to api.github.com that this browser's app tabs sent, from each tab's call ledger. A reply the browser's cache revalidated is counted here but not charged.\",\n  };\n\n  window.Traffic = {\n    fmtBytes, fmtMs, fmtCount,\n    classify, label, hostOf, isWrite, repoOf, repoGroups,\n    boot, bootGroups, bootRow, GROUP_LABEL,\n    apiGroups, apiTotals,\n    summary, storageRows,\n    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n    RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n    TRIPWIRES, tripwires, counterBaseline,\n    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\n\n    readBoot() { return readLive(boot); },\n    readFiles() { return readLive(pageFiles); },\n  };\n})();\n",
-  "lib/kits/claude-mark.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const CLAY = '#d97757';\n\n\n\n  const PATH = 'M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 '\n    + 'M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 '\n    + 'M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 '\n    + 'M12,12 L2.54,7.68 M12,12 L6.38,3.25';\n\n\n\n\n  const svg = ({ cls = 'w-6 h-6 shrink-0', color = CLAY } = {}) =>\n    `<svg viewBox=\"0 0 24 24\" class=\"${cls}\" style=\"stroke:${color}\" stroke-width=\"2.2\"`\n    + ` stroke-linecap=\"round\" fill=\"none\" aria-hidden=\"true\"><path d=\"${PATH}\"/></svg>`;\n\n\n\n  const el = (o) => {\n    const box = document.createElement('div');\n    box.innerHTML = svg(o);\n    return box.firstElementChild;\n  };\n\n  window.claudeMark = { CLAY, PATH, svg, el };\n})();\n",
-  "lib/kits/session-marks.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n  const esc = (s) => window.esc(s);\n  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n  const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\n  function entries(urls, o = {}) {\n    const list = (urls || []).filter(Boolean);\n    const rows = new Map();\n    for (const r of o.rows || []) { const k = keyOf(r?.agent); if (k && !rows.has(k)) rows.set(k, r); }\n    const seats = new Map();\n    for (const p of o.programs || window.__app?.sidebarPrograms || []) {\n      const k = keyOf(p?.session); if (k) seats.set(k, p.label || p.name || '');\n    }\n    return list.map((url, i) => {\n      const k = keyOf(url), r = rows.get(k), seat = seats.get(k);\n      const label = seat ? seat + ' standing session'\n                  : (r?.title || r?.topicTitle || r?.ask || '').trim()\n                  || 'Session ' + (i + 1) + ' of ' + list.length;\n      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n    });\n  }\n\n  function html(urls, o = {}) {\n    const es = entries(urls, o);\n    if (!es.length) return '';\n    const markCls = o.mark || 'w-4 h-4 shrink-0';\n    const btn = o.btn || 'btn btn-sm btn-ghost';\n    if (es.length === 1) {\n      const t = esc(o.title || 'Open the session that authored this branch');\n      return `<a href=\"${esc(es[0].url)}\" target=\"_blank\" rel=\"noopener\" class=\"${btn}\"`\n        + ` data-title-tip=\"${t}\" aria-label=\"${t}\">${mark(markCls)}</a>`;\n    }\n    const t = esc('Worked across ' + es.length + ' sessions: choose one' + (o.note ? ' ' + o.note : ''));\n    const close = `onclick=\"this.closest('details').open=false\"`;\n    const items = es.map((e) => `<li class=\"flex-row flex-nowrap items-center\">`\n      + `<a href=\"${esc(e.url)}\" target=\"_blank\" rel=\"noopener\" ${close} class=\"grow min-w-0 gap-2 flex-nowrap\"`\n      + ` data-title-tip=\"Open this session on claude.ai\">`\n      + mark('w-3.5 h-3.5 shrink-0')\n      + `<span class=\"line-clamp-2 min-w-0 leading-snug\">${esc(e.label)}</span>`\n      + `<span class=\"grow\"></span>`\n      + `<span class=\"font-mono text-xs opacity-50 shrink-0\">${esc(e.day)}</span></a>`\n      + (e.page ? `<a href=\"${esc(e.page)}\" target=\"_blank\" rel=\"noopener\" ${close} class=\"shrink-0 px-2\"`\n        + ` data-title-tip=\"This session's record page\" aria-label=\"This session's record page\">`\n        + `<i class=\"ph ph-chat-text text-base opacity-60\"></i></a>` : '')\n      + `</li>`).join('');\n    return `<details class=\"dropdown ${o.start ? 'dropdown-start' : 'dropdown-end'}\" data-session-marks>`\n      + `<summary class=\"${btn} gap-0.5 flex-nowrap cursor-pointer list-none [&::-webkit-details-marker]:hidden\"`\n      + ` data-title-tip=\"${t}\" aria-label=\"${t}\">${mark(markCls)}`\n      + `<span class=\"font-mono text-xs leading-none text-[#d97757]\">${es.length}</span></summary>`\n      + `<ul class=\"dropdown-content menu menu-sm z-30 mt-1 w-96 max-w-[calc(100vw-1rem)] rounded-box border border-base-200 bg-base-100 p-1 shadow-lg\">`\n      + items + `</ul></details>`;\n  }\n\n  function el(urls, o) {\n    const box = document.createElement('div');\n    box.innerHTML = html(urls, o);\n    return box.firstElementChild;\n  }\n\n\n\n  document.addEventListener('click', (e) => {\n    for (const d of document.querySelectorAll('details[data-session-marks][open]')) {\n      if (!d.contains(e.target)) d.open = false;\n    }\n  });\n\n\n\n  document.addEventListener('toggle', (e) => {\n    const d = e.target;\n    if (!d?.matches?.('details[data-session-marks]') || !d.open) return;\n    const ul = d.querySelector('ul');\n    if (!ul) return;\n    ul.style.translate = '';\n    const r = ul.getBoundingClientRect(), vw = document.documentElement.clientWidth, pad = 8;\n    const dx = r.left < pad ? pad - r.left : r.right > vw - pad ? vw - pad - r.right : 0;\n    if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n  }, true);\n\n  window.sessionMarks = { entries, html, el };\n})();\n",
-  "lib/kits/assistant-mark.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const COLOR = {\n    claude: '#d97757',\n    gemini: '#1a73e8',\n    antigravity: '#4f46e5',\n    codex: '#10a37f',\n    grok: '#52525b',\n    human: '#64748b',\n    unknown: '#94a3b8',\n    copilot: '#6e40c9',\n  };\n\n  const LABEL = {\n    claude: 'Claude Code',\n    gemini: 'Gemini',\n    codex: 'ChatGPT',\n    grok: 'Grok',\n    human: 'Human',\n    unknown: 'Unclassified',\n    copilot: 'Copilot',\n  };\n\n\n\n\n\n\n  function codexBlossomPath({\n    h = 3.146,\n    d = 6.523,\n    R = 5.273,\n    yT = -5.930,\n    scale = 0.87,\n    rotDeg = 0,\n    cx = 12,\n    cy = 12,\n  } = {}) {\n    const rot = ([x, y], deg) => {\n      const rad = (deg * Math.PI) / 180;\n      const c = Math.cos(rad);\n      const s = Math.sin(rad);\n      return [x * c - y * s, x * s + y * c];\n    };\n    const s3 = Math.sqrt(3);\n    const C0 = [-d + R, yT];\n    const C1 = rot(C0, 60);\n    const dx = C1[0] - C0[0];\n    const dy = C1[1] - C0[1];\n    const dist = Math.hypot(dx, dy);\n    const mx = (C0[0] + C1[0]) / 2;\n    const my = (C0[1] + C1[1]) / 2;\n    const hPerp = Math.sqrt(Math.max(0, R * R - (dist / 2) ** 2));\n    const candA = [mx + hPerp * (dy / dist), my - hPerp * (dx / dist)];\n    const candB = [mx - hPerp * (dy / dist), my + hPerp * (dx / dist)];\n    const P0 = Math.hypot(...candA) >= Math.hypot(...candB) ? candA : candB;\n\n    const T0 = [-d, yT];\n    const B0 = [-d, (h - 0.5 * d) / (s3 / 2)];\n    const V0 = [0, (2 * h) / s3];\n\n    let ccw = Math.atan2(P0[1] - C0[1], P0[0] - C0[0]) - Math.atan2(T0[1] - C0[1], T0[0] - C0[0]);\n    while (ccw < 0) ccw += Math.PI * 2;\n    const largeArc = ccw > Math.PI ? 1 : 0;\n\n    const Rs = R * scale;\n    const toAbs = (pt, deg) => {\n      const [rx, ry] = rot(pt, deg);\n      return [cx + rx * scale, cy + ry * scale];\n    };\n    const fmt = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;\n\n    const arms = [];\n    for (let k = 0; k < 6; k++) {\n      const deg = rotDeg + k * 60;\n      const Pk = toAbs(P0, deg);\n      const Tk = toAbs(T0, deg);\n      const Bk = toAbs(B0, deg);\n      const Vk = toAbs(V0, deg);\n      arms.push(`M${fmt(Pk)} A${Rs.toFixed(2)},${Rs.toFixed(2)} 0 ${largeArc},0 ${fmt(Tk)} L${fmt(Bk)} L${fmt(Vk)}`);\n    }\n    return arms.join(' ');\n  }\n\n\n\n  const PATH = {\n\n    gemini: 'M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z',\n\n    antigravity: 'M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5',\n\n    codex: codexBlossomPath(),\n\n    grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',\n\n    human: 'M12,11 A3.5,3.5 0 1,0 12,4 A3.5,3.5 0 1,0 12,11 Z M6,20 C6,16.5 8.7,14.5 12,14.5 C15.3,14.5 18,16.5 18,20',\n\n    unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',\n  };\n\n\n\n\n\n  const DECLARED = new Map();\n  function declare(rows) {\n    DECLARED.clear();\n    for (const r of rows || []) {\n      const branch = (r.branch || '').trim(), who = (r.assistant || '').trim();\n      if (!branch || !who) continue;\n      const repo = (r.repo || '').trim();\n      if (repo) DECLARED.set(repo + '@' + branch, who);\n      if (!DECLARED.has(branch)) DECLARED.set(branch, who);\n    }\n    return DECLARED.size;\n  }\n  function declared(name, repo) {\n    if (!name) return '';\n    return (repo && DECLARED.get(repo + '@' + name)) || DECLARED.get(name) || '';\n  }\n\n  const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\n\n\n  function contributors(item) {\n    const text = typeof item === 'string' ? item : [item?.trailer, item?.message].filter(Boolean).join('\\n');\n    const found = new Set();\n    for (const line of String(text || '').split(/\\r?\\n/)) {\n      if (/^Claude-Session:\\s*\\S/i.test(line) || /^Co-Authored-By:\\s*Claude\\b/i.test(line)) found.add('claude');\n      if (/^Codex-Session:\\s*\\S/i.test(line) || /^Co-Authored-By:\\s*(?:Codex|ChatGPT)\\b/i.test(line)) found.add('codex');\n      if (/^Co-Authored-By:\\s*Gemini\\b/i.test(line)) found.add('gemini');\n      if (/^(?:Signed:\\s*Chief of Staff \\(Grok\\)|Co-Authored-By:\\s*Grok\\b)/i.test(line)) found.add('grok');\n      if (/^Co-Authored-By:\\s*(?:GitHub\\s+)?Copilot\\b/i.test(line)) found.add('copilot');\n    }\n    return [...found].sort();\n  }\n\n\n\n\n  function classify(item) {\n    if (!item) return 'unknown';\n    const name = typeof item === 'string' ? item : (item.name || item.head || '');\n    const repo = typeof item === 'object' ? (item.repo || '') : '';\n    const session = typeof item === 'object' ? (item.session || '') : '';\n    const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';\n    const trailer = typeof item === 'object' ? (item.trailer || '') : '';\n\n\n    const row = declared(name, repo);\n    if (row) return row;\n\n\n\n\n    if (name.startsWith('gemini/') || name.startsWith('antigravity/')\n        || trailer.includes('Co-Authored-By: Gemini')\n        || trailer.includes('Gemini')) {\n      return 'gemini';\n    }\n    if (name.startsWith('codex/') || name.startsWith('chatgpt/')) {\n      return 'codex';\n    }\n    if (name.startsWith('grok/') || name.endsWith('-grok') || subject.includes('Grok') || trailer.includes('Grok')) {\n      return 'grok';\n    }\n    if (name.startsWith('copilot/')) {\n      return 'copilot';\n    }\n    if (name.startsWith('claude/') || SESSION_RE.test(session) || trailer.includes('Claude-Session')) {\n      return 'claude';\n    }\n    if (contributors(trailer).includes('codex')) return 'codex';\n    return 'unknown';\n  }\n\n  function svg(assistant, { cls = 'w-4 h-4 shrink-0', color, showHuman = false } = {}) {\n    const key = assistant || 'human';\n    if (key === 'claude') {\n      if (window.claudeMark?.svg) {\n        return window.claudeMark.svg({ cls, color: color || COLOR.claude });\n      }\n    }\n    if ((key === 'human' || key === 'unknown') && !showHuman) return '';\n\n    const strokeColor = color || COLOR[key] || COLOR.human;\n    const pathD = PATH[key] || PATH.human;\n    const width = key === 'codex' ? '1.55' : '2.2';\n    return `<svg viewBox=\"0 0 24 24\" class=\"${cls}\" style=\"stroke:${strokeColor}\" stroke-width=\"${width}\"`\n      + ` stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" aria-hidden=\"true\"><path d=\"${pathD}\"/></svg>`;\n  }\n\n  function el(assistant, opts) {\n    const markup = svg(assistant, opts);\n    if (!markup) return null;\n    const box = document.createElement('div');\n    box.innerHTML = markup;\n    return box.firstElementChild;\n  }\n\n\n\n\n\n\n\n  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n  function shortBranch(name) {\n    const s = String(name || '');\n    return s.replace(PREFIX_RE, '').replace(/-grok$/i, '') || s;\n  }\n\n  const api = {\n    COLOR,\n    LABEL,\n    PATH,\n    PREFIX_RE,\n    codexBlossomPath,\n    classify,\n    contributors,\n    shortBranch,\n    declare,\n    declared,\n    svg,\n    el,\n    label: key => LABEL[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : ''),\n    color: key => COLOR[key] || COLOR.human,\n  };\n\n  window.assistantMark = api;\n  window.AssistantMark = api;\n})();\n",
-  "lib/kits/repo-mark.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const TONES = {\n    red: 'text-red-600', orange: 'text-orange-600', amber: 'text-amber-500',\n    yellow: 'text-yellow-500', lime: 'text-lime-500', green: 'text-green-600',\n    emerald: 'text-emerald-600', teal: 'text-teal-600', cyan: 'text-cyan-600',\n    sky: 'text-sky-600', blue: 'text-blue-600', indigo: 'text-indigo-600',\n    violet: 'text-violet-600', purple: 'text-purple-600', fuchsia: 'text-fuchsia-600',\n    pink: 'text-pink-600', rose: 'text-rose-600', slate: 'text-slate-600',\n  };\n  const WEIGHTS = { regular: 'ph', bold: 'ph-bold', fill: 'ph-fill', duotone: 'ph-duotone' };\n  const NEUTRAL = 'ph-bookmark-simple';\n\n\n  const hub = () => window.__app?.DEFAULT_REPO || 'mehrlander/web-tools';\n  const GLYPH_RE = /^ph-[a-z0-9-]+$/;\n\n\n  const MAX_BYTES = 64 * 1024;\n\n\n\n\n  function markRef(v, repo) {\n    if (typeof v !== 'string' || !/\\.svg$/i.test(v.trim())) return null;\n    const s = v.trim();\n    const a = window.RepoAddress?.parse(s);\n    if (a) return { repo: a.repo, ref: a.ref, path: a.path.replace(/^\\/+/, '') };\n    return repo ? { repo, ref: '', path: s.replace(/^\\/+/, '') } : null;\n  }\n\n\n\n\n\n  function drawnRef(repo) {\n    const [owner, name] = String(repo || '').split('/');\n    const h = hub();\n    if (!name || owner !== h.split('/')[0]) return null;\n    return { repo: h, ref: '', path: repo === h ? 'lib/favicon.svg' : 'docs/favicons/repos/' + name + '.svg', drawn: true };\n  }\n\n\n\n  function spec(cfg, repo = '') {\n    const c = cfg && typeof cfg === 'object' ? cfg : {};\n    const glyph = typeof c.icon === 'string' && GLYPH_RE.test(c.icon.trim()) ? c.icon.trim() : '';\n    const tone = typeof c.tone === 'string' && TONES[c.tone] ? c.tone : '';\n    const weight = typeof c.weight === 'string' && WEIGHTS[c.weight] ? c.weight : (tone ? 'duotone' : 'regular');\n    const own = markRef(c.mark, repo);\n    return { repo, glyph: glyph || NEUTRAL, declared: !!(glyph || own), weight, tone, mark: own || drawnRef(repo) };\n  }\n\n\n\n  const FILES = new Map();\n  function readSvg(ref) {\n    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n    if (!FILES.has(key)) {\n      FILES.set(key, (async () => {\n        try {\n          if (!window.GH) return null;\n\n\n\n          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n          return drawable((await g.get(ref.path)).text);\n        } catch { return null; }\n      })());\n    }\n    return FILES.get(key);\n  }\n\n\n  function drawable(text) {\n    const t = String(text || '');\n    if (!t || t.length > MAX_BYTES || typeof window.DOMParser !== 'function') return null;\n    const doc = new window.DOMParser().parseFromString(t, 'image/svg+xml');\n    const root = doc.documentElement;\n    if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;\n    return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t), ink: /currentColor/i.test(t) };\n  }\n\n  async function load(s) {\n    if (!s || !s.mark) return s;\n    return { ...s, svg: await readSvg(s.mark) };\n  }\n\n\n\n\n\n\n  const MANIFESTS = new Map(), CONFIGS = new Map();\n\n  function manifest(repo) {\n    if (!CONFIGS.has(repo)) {\n      CONFIGS.set(repo, (async () => {\n        try {\n          const g = new window.GH({ token: window.TOKEN || '', repo });\n          return JSON.parse((await g.get('.web-tools.json')).text);\n        } catch { return null; }\n      })());\n    }\n    return CONFIGS.get(repo);\n  }\n  function of(repo) {\n    if (!MANIFESTS.has(repo)) {\n      MANIFESTS.set(repo, (async () => {\n        const cfg = await manifest(repo);\n        const l = await load(spec(cfg, repo));\n        return l.declared || l.svg ? l : null;\n      })());\n    }\n    return MANIFESTS.get(repo);\n  }\n\n  function html(s, o = {}) {\n\n\n    const esc = window.esc;\n    const sp = s || spec(null);\n    const cls = o.cls || 'text-base';\n    const ink = o.tint || TONES[sp.tone] || o.color || '';\n\n    if (sp.mark && sp.svg === undefined && o.pending !== 'glyph') {\n      return `<span class=\"inline-block size-[1em] shrink-0 ${esc(cls)}\" aria-hidden=\"true\"></span>`;\n    }\n\n\n    if (sp.svg && (sp.svg.ink || o.tint)) {\n      return `<span class=\"inline-block size-[1em] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat] ${esc(cls + ' ' + ink)}\"`\n        + ` style=\"--mark:url(&quot;${esc(sp.svg.src)}&quot;)\" aria-hidden=\"true\"></span>`;\n    }\n    if (sp.svg) {\n      return `<img src=\"${esc(sp.svg.src)}\" alt=\"\" class=\"inline-block size-[1em] shrink-0 ${esc(cls)}\" aria-hidden=\"true\">`;\n    }\n    return `<i class=\"${WEIGHTS[sp.weight]} ${esc(sp.glyph)} shrink-0 leading-none ${esc(cls + ' ' + ink)}\" aria-hidden=\"true\"></i>`;\n  }\n\n  window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n})();\n",
-  "lib/kits/console.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  if (window.consoleKit) return;\n\n  const CAP = 1000;\n  const history = [];\n  const subs = new Set();\n  let truncated = 0;\n\n  const snapshot = args => {\n    try { return structuredClone(args); }\n    catch (e) {\n      try { return JSON.parse(JSON.stringify(args)); }\n      catch (e2) { return null; }\n    }\n  };\n\n  const stringify = args => args.map(a => {\n    try { return (a !== null && typeof a === 'object') ? JSON.stringify(a) : String(a); }\n    catch (e) { return String(a); }\n  }).join(' ');\n\n  const emit = entry => { for (const fn of [...subs]) { try { fn(entry); } catch (e) {} } };\n\n  const record = (level, args, extra) => {\n    const entry = { level, args: snapshot(args), msg: stringify(args), time: Date.now(), ...extra };\n    history.push(entry);\n    if (history.length > CAP) { history.shift(); truncated++; }\n    emit(entry);\n    return entry;\n  };\n\n\n\n\n  ['log', 'info', 'warn', 'error', 'debug'].forEach(level => {\n    const downstream = console[level] || console.log;\n    console[level] = (...args) => { record(level, args); return downstream.apply(console, args); };\n  });\n\n  const downstreamTable = console.table || console.log;\n  console.table = (data, columns) => {\n    const args = columns === undefined ? [data] : [data, columns];\n    record('table', args, { kind: 'table', table: { data, columns } });\n    return downstreamTable.apply(console, args);\n  };\n\n\n\n\n\n  window.addEventListener('error', e => {\n    const m = e.message || String(e);\n    record(/^ResizeObserver loop /.test(m) ? 'warn' : 'error', [m], { uncaught: true });\n  });\n  window.addEventListener('unhandledrejection', e => {\n    const r = e.reason;\n    record('error', ['Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r))], { uncaught: true });\n  });\n\n  const origClear = console.clear ? console.clear.bind(console) : null;\n  console.clear = () => {\n    history.length = 0;\n    truncated = 0;\n    emit({ clear: true });\n    if (origClear) origClear();\n  };\n\n  console.subscribe = fn => {\n    if (typeof fn !== 'function') throw new Error('console.subscribe(fn) requires a function');\n    for (const e of history) { try { fn(e); } catch (err) {} }\n    subs.add(fn);\n    return () => subs.delete(fn);\n  };\n\n  console.filter = ({ level, text } = {}) => {\n    const t = text ? text.toLowerCase() : '';\n    return history.filter(e =>\n      (!level || e.level === level) &&\n      (!t || (e.msg || '').toLowerCase().includes(t)));\n  };\n\n  Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\n  window.consoleKit = {\n    history,\n    subscribe: console.subscribe,\n    filter: console.filter,\n    cap: CAP,\n    get truncated() { return truncated; }\n  };\n})();\n",
-  "lib/kits/view-declarations.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(function () {\n\n\n  if (window.ViewDeclarations) return;\n  const KINDS = ['re-read', 'crawl', 'reload', 'recompute', 'retry'];\n  const SEARCH_KINDS = ['filter', 'find', 'query', 'none'];\n  const MODEL_SHAPES = ['collection', 'record', 'summary', 'mixed', 'tool'];\n  const MODEL_KINDS = ['file', 'endpoint', 'browser'];\n  const MODEL_ROLES = ['base', 'joined'];\n  const MODELS = 'dist/view-models.json';\n  const RELOAD_MS = 1500;\n  const views = new Map(), fills = new Map();\n\n\n  let built = null, loading = null, failed = false;\n  let order = 0;\n  let lastPress = 0;\n\n  const emit = () => {\n    try { document.dispatchEvent(new CustomEvent('web-tools:views-declared')); } catch {}\n  };\n\n  const normSearch = (s) => {\n    if (!s) return null;\n    const prefix = [].concat(s.prefix || []).map(p => String(p).toLowerCase());\n    return { ...s, kind: SEARCH_KINDS.includes(s.kind) ? s.kind : 'filter', prefix };\n  };\n\n\n\n  const normModel = (m) => {\n    if (!m || typeof m !== 'object') return null;\n    const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n      tab: String(t?.tab || ''), label: String(t?.label || ''),\n      shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n      sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n        source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n        role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n        on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n      })),\n    })).filter(t => t.row && t.sources.length);\n    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n  };\n  const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const fetchOf = (e) => {\n    const url = String(e?.url || ''), method = String(e?.method || 'GET').toUpperCase();\n    let api = url;\n    try { api = decodeURIComponent(new URL(url, 'https://x.invalid/').pathname); } catch {}\n    const at = api.indexOf('/repos/');\n    if (at > 0) api = api.slice(at);\n    const out = { method, repo: '', path: e?.via ? String(e.via).replace(/^\\/+/, '') : '', api, op: String(e?.op || '').split('#')[0] };\n    let m;\n    if ((m = api.match(/^\\/repos\\/([^/]+\\/[^/]+)\\/contents\\/?(.*)$/))) { out.repo = m[1]; out.path = out.path || m[2]; }\n    else if ((m = api.match(/^\\/repos\\/([^/]+\\/[^/]+)\\/git\\/trees\\/[^:/]+:(.+)$/))) { out.repo = m[1]; out.path = m[2] + '/'; }\n    else if ((m = api.match(/^\\/repos\\/([^/]+\\/[^/]+)\\//))) out.repo = m[1];\n    else if (/raw\\.githubusercontent\\.com/.test(url) && (m = api.match(/^\\/([^/]+\\/[^/]+)\\/[^/]+\\/(.+)$/))) { out.repo = m[1]; out.path = out.path || m[2]; }\n    else if (!out.path && /\\.[a-z0-9]{2,5}$/i.test(api)) out.path = api.replace(/^\\/+/, '');\n    return out;\n  };\n  const rx = (s) => s.replace(/[.+?^$()|[\\]\\\\]/g, '\\\\$&').replace(/\\{[^}]*\\}/g, '[^?#]+').replace(/\\*/g, '[^?#]*');\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const endpointOf = (src) => {\n    const m = String(src).match(/^([A-Z]+)\\s+(.*?)(?:\\s+\\(([^{}()]+)\\))?$/) || [];\n    return { method: m[1] || '', path: String(m[2] || '').split('?')[0], op: m[3] || '' };\n  };\n  const told = (s) => {\n    const src = String(s?.source || '');\n    if (s?.kind === 'endpoint') {\n      const e = endpointOf(src);\n      return !!e.op || !/\\/(contents|blobs)\\/\\{[^}]*\\}$/.test(e.path);\n    }\n    if (s?.kind !== 'file') return false;\n    return /[a-z0-9]{3}/i.test(src.slice(src.indexOf(':') + 1).replace(/\\.[a-z0-9]+$/i, '').replace(/\\{[^}]*\\}/g, ' '));\n  };\n  const sourceTest = (s) => {\n    if (!told(s)) return () => false;\n    const src = String(s?.source || '');\n    if (s?.kind === 'endpoint') {\n      const e = endpointOf(src);\n      if (e.op) return (f) => f.op === e.op;\n      const re = new RegExp('^' + rx(e.path) + '$');\n      return (f) => f.method === e.method && re.test(f.api.split('?')[0]);\n    }\n    if (s?.kind !== 'file') return () => false;\n    const i = src.indexOf(':'), repo = i < 0 ? '' : src.slice(0, i), p = src.slice(i + 1).replace(/^\\/+/, '');\n    const dir = p.replace(/\\/\\*?[^/]*$/, '/');\n    const folder = /[/*]$/.test(p) || /\\*/.test(p.split('/').pop());\n    const re = new RegExp('(^|/)' + rx(p) + (/\\/$/.test(p) ? '.*' : '') + '$');\n    const reDir = folder ? new RegExp('(^|/)' + rx(dir) + '$') : null;\n    return (f) => !!f.path && (!repo || repo.includes('{') || !f.repo || f.repo === repo)\n      && (re.test(f.path) || !!(reDir && reDir.test(f.path.replace(/\\/?$/, '/'))));\n  };\n\n\n\n\n\n\n\n\n\n  const SLOT = /\\{([^{}]+)\\}/g;\n  const filledIn = (src, fill) => {\n    if (fill && src in fill) return [].concat(fill[src] ?? []).map(String).filter(Boolean).map(v => v.replace(/@[^:]*(?=:)/, ''));\n    const slots = [...src.matchAll(SLOT)].map(m => m[1]);\n    if (!fill || !slots.some(k => k in fill)) return null;\n    let out = [src];\n    for (const k of slots) {\n      if (!(k in fill)) continue;\n      const vals = [].concat(fill[k] ?? []).map(String).filter(Boolean);\n      if (!vals.length) return [];\n      out = out.flatMap(o => vals.map(v => /^[^:/\\s]+\\/[^:/\\s]+:./.test(v) ? v.replace(/@[^:]*(?=:)/, '') : o.split('{' + k + '}').join(v)));\n    }\n    return [...new Set(out)];\n  };\n  const repoOf = (s) => { const i = s.indexOf(':'); return i > 0 && !/^[A-Z]+ /.test(s) ? s.slice(0, i) : ''; };\n  const shortName = (s) => { const i = s.indexOf(':'); return i > 0 && !/^[A-Z]+ /.test(s) ? s.slice(i + 1) : s; };\n  const fetched = (entry, { traffic = [], files = {} } = {}, fill = null) => {\n    const reqs = traffic.map(fetchOf);\n    const got = Object.values(files || {}).map(x => ({ method: 'GET', repo: '', path: String(x.path || '').replace(/^\\/+/, ''), api: '', op: '' }));\n    const sources = (entry?.sources || []).map(s => {\n      const real = s.kind === 'browser' ? null : filledIn(s.source, fill);\n      if (real && !real.length) return { ...s, state: 'absent', calls: 0, names: [] };\n      if (real && !real.some(x => /\\{/.test(x))) {\n        const hits = real.map(x => { const t = sourceTest({ ...s, source: x }); return reqs.filter(t).length || (got.some(t) ? 1 : 0); });\n        const n = hits.filter(Boolean).length;\n        return { ...s, state: n === real.length ? 'fetched' : n ? 'some' : 'none', calls: hits.reduce((a, b) => a + b, 0), names: real.map(shortName), repo: [...new Set(real.map(repoOf))].filter(Boolean).join(', '), said: true };\n      }\n      if (s.kind === 'browser') return { ...s, state: 'browser', calls: 0 };\n      if (!told(s)) return { ...s, state: 'untold', calls: 0 };\n      const test = sourceTest(s);\n      const hit = reqs.filter(test), calls = hit.length, had = got.filter(test);\n      const names = /\\{|\\*/.test(s.source) ? [...new Set([...hit, ...had].map(f => (s.kind === 'file' ? f.path : f.method + ' ' + f.api)).filter(x => x && !/\\/$/.test(x)))] : [];\n      return { ...s, state: calls || had.length ? 'fetched' : 'none', calls, names };\n    });\n    return { sources };\n  };\n  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\n  const api = {\n    KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\n    declare(id, entry = {}) {\n      id = String(id || 'page');\n      const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n      if (entry.search !== undefined) held.search = normSearch(entry.search);\n      if (entry.model !== undefined) held.model = normModel(entry.model);\n      for (const r of [].concat(entry.refresh || [])) {\n        if (!r || !r.label || typeof r.run !== 'function') continue;\n        const n = normRefresh(r);\n        const i = held.refresh.findIndex(x => x.label === n.label);\n        if (i >= 0) held.refresh[i] = { ...n, lastRun: held.refresh[i].lastRun };\n        else held.refresh.push(n);\n      }\n      held.at = ++order;\n      views.set(id, held);\n      emit();\n      return held;\n    },\n\n    forget(id, label) {\n      const held = views.get(String(id));\n      if (!held) return;\n      if (label == null) views.delete(String(id));\n      else held.refresh = held.refresh.filter(r => r.label !== label);\n      emit();\n    },\n    get(id) { return views.get(String(id)) || null; },\n    all() { return [...views.values()]; },\n\n\n    prefixed() { return api.all().filter(v => v.search && v.search.prefix.length); },\n    byPrefix(p) {\n      p = String(p || '').toLowerCase();\n      return api.prefixed().find(v => v.search.prefix.includes(p)) || null;\n    },\n\n\n\n    current: null,\n    currentId() {\n      if (typeof api.current === 'function') { try { return api.current(); } catch { return null; } }\n      const withRefresh = api.all().filter(v => v.refresh.length).sort((a, b) => b.at - a.at);\n      return withRefresh[0]?.id || null;\n    },\n\n\n    modelId() {\n      if (typeof api.current === 'function') return api.currentId();\n      const page = String(window.location?.pathname || '').match(/\\/pages\\/(?:.*\\/)?([\\w-]+)\\.html$/);\n      return page ? 'page/' + page[1] : api.currentId();\n    },\n    refreshes(id = api.currentId()) { return id == null ? [] : (api.get(id)?.refresh || []); },\n    defaultRefresh(id = api.currentId()) {\n      const rs = api.refreshes(id).filter(r => r.kind === 're-read');\n      return rs.find(r => r.default) || rs[0] || null;\n    },\n\n\n\n\n\n\n\n    model(id = api.modelId()) { return held(id)?.tabs || []; },\n    modelFor(id = api.modelId(), tab = '') {\n      const m = held(id);\n      if (!m) return null;\n      if (m.tabs.length === 1 && !m.tabs[0].tab) return m.tabs[0];\n      const want = String(tab || '');\n      const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n      if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n      return m.default == null ? m.tabs[0] : exact(m.default);\n    },\n\n    fill(id, values) {\n      const at = fills.get(String(id)) || {};\n      fills.set(String(id), { ...at, ...Object.fromEntries(Object.entries(values || {}).filter(([, v]) => v !== undefined)) });\n      emit();\n    },\n\n\n    modelFile(id = api.modelId()) {\n      const page = String(id || '').match(/^page\\/(.+)$/);\n      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n    },\n\n\n\n\n\n\n\n\n\n\n    modelsLoaded() { return !!built; },\n    modelsFailed() { return failed; },\n    loadModels(read, { retry = false } = {}) {\n      if (built || (failed && !retry)) return Promise.resolve(false);\n      if (loading) return loading;\n      read = read || ((p) => window.gh.get(p, { quiet: true }).then(r => r.text));\n      failed = false;\n      return (loading = Promise.resolve().then(() => read(MODELS)).then((text) => {\n        const all = JSON.parse(text), out = {};\n        for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n        built = out; loading = null; emit();\n        return true;\n      }).catch(() => { loading = null; failed = true; return false; }));\n    },\n    fetchOf, sourceTest, told,\n\n\n    fetched(entry, records, id = api.modelId()) {\n      return fetched(entry, records || { traffic: window.__traffic || [], files: window.__ghFiles || {} }, fills.get(String(id)));\n    },\n\n\n    lastAt(r) {\n      try { const v = typeof r.last === 'function' ? r.last() : r.last; if (v) return +new Date(v) || 0; } catch {}\n      return r.lastRun || 0;\n    },\n    async run(r) {\n      if (!r) return;\n      r.busy = true; emit();\n      try { return await r.run(); }\n      finally { r.busy = false; r.lastRun = Date.now(); emit(); }\n    },\n\n\n    onKey(e, now = Date.now()) {\n      if (!(e.metaKey || e.ctrlKey) || e.altKey || !(e.key === 'r' || e.key === 'R')) return false;\n      if (e.shiftKey) return false;\n      const r = api.defaultRefresh();\n      if (!r) return false;\n      if (now - lastPress < RELOAD_MS) { lastPress = 0; return false; }\n      lastPress = now;\n      e.preventDefault();\n      api.run(r);\n      return true;\n    },\n\n\n\n    skip() {\n      try { return !!(window.swipeDeck?.stack?.length || document.querySelector?.('dialog[open]')); } catch { return false; }\n    },\n    _reset() { views.clear(); order = 0; lastPress = 0; api.current = null; built = null; loading = null; failed = false; },\n  };\n\n  window.ViewDeclarations = api;\n  try {\n    document.addEventListener('web-tools:declare-view', (e) => {\n      const d = e.detail || {};\n      api.declare(d.id, d.entry || {});\n    });\n  } catch {}\n\n\n\n\n\n\n  try {\n    if (typeof window.addEventListener === 'function') {\n      window.addEventListener('keydown', (e) => {\n        if (e.defaultPrevented) return;\n        let skip = false;\n        try { skip = api.skip(e); } catch {}\n        if (!skip) api.onKey(e);\n      });\n    }\n  } catch {}\n  const queued = window.__viewDeclarationQueue;\n  if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n})();\n",
-  "lib/kits/dock-split.js": "\n\n\n\n\nreturn (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js'))\n  .then(() => {\n    window.dockSplit = window.dragSplitter;\n  });\n",
-  "lib/kits/drag-splitter.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const CSS = `\n/* exempt-all(kit): the drag-splitter draws inside whatever host lays out the split, with or without Tailwind, and the host owns only the grid track */\n.drag-splitter{position:relative;touch-action:none;\n  display:flex;align-items:center;justify-content:center;\n  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;\n  --drag-splitter-line:var(--color-base-300)}\n.drag-splitter.is-col{cursor:col-resize;background:linear-gradient(to right,transparent calc(50% - .5px),\n  var(--drag-splitter-line) calc(50% - .5px),var(--drag-splitter-line) calc(50% + .5px),transparent calc(50% + .5px))}\n.drag-splitter.is-row{cursor:row-resize;background:linear-gradient(to bottom,transparent calc(50% - .5px),\n  var(--drag-splitter-line) calc(50% - .5px),var(--drag-splitter-line) calc(50% + .5px),transparent calc(50% + .5px))}\n.drag-splitter:hover,.drag-splitter:focus-visible{--drag-splitter-line:var(--color-primary)}\n.drag-splitter:hover::before,.drag-splitter:focus-visible::before{border-color:var(--color-primary)}\n.drag-splitter:focus-visible{outline:none}\n/* The grip. A hairline is not something a finger believes it can take hold of,\n   so the line carries a pill at its middle: small, rounded, and the only part\n   that looks like a physical control. It grows while dragging.\n   base-100 fill so the line does not show through it, and a shadow so it sits ON\n   the rule rather than reading as a thickening OF it. Its border is base-content\n   at 22% rather than the line's own base-300, and that is not a preference: a 1px\n   base-300 capsule on a base-300 rule is invisible, and the handle is the whole\n   reason the rule is allowed to be 1px. The first port of this kit used\n   var(--drag-splitter-line) for the border and lost the grip at rest, which is the one\n   defect a screenshot of a mid-drag state cannot show. */\n.drag-splitter::before{content:\"\";flex:none;border-radius:999px;\n  background:var(--color-base-100);\n  border:1px solid color-mix(in srgb,var(--color-base-content) 22%,transparent);\n  box-shadow:0 1px 3px rgb(15 23 42 / .14);\n  transition:border-color .12s,background-color .12s,width .12s,height .12s}\n.drag-splitter.is-col::before{width:8px;height:40px}\n.drag-splitter.is-row::before{height:8px;width:40px}\n/* The hit area, which is the difference between a control and a target you\n   miss. Bigger than the track in the axis that matters, and invisible. */\n.drag-splitter::after{content:\"\";position:absolute;top:0;left:0;right:0;bottom:0}\n.drag-splitter.is-col::after{left:-15px;right:-15px}\n.drag-splitter.is-row::after{top:-15px;bottom:-15px}\n.drag-splitter.is-dragging{--drag-splitter-line:var(--color-primary);z-index:30}\n.drag-splitter.is-dragging::before{background:var(--color-primary);border-color:var(--color-primary)}\n.drag-splitter.is-col.is-dragging::before{width:8px;height:60px}\n.drag-splitter.is-row.is-dragging::before{height:8px;width:60px}\n/* The readout floats out of the track over the panes, which is why the handle\n   raises its z-index while dragging. A pill with a lifted shadow, matching the\n   grip it belongs to, rather than a plain rounded box. */\n.drag-splitter-readout{position:absolute;pointer-events:none;white-space:nowrap;\n  font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;\n  padding:2px 7px;border-radius:999px;\n  background:var(--color-primary);color:var(--color-primary-content);\n  box-shadow:0 6px 18px -4px rgb(15 23 42 / .45);\n  opacity:0;transition:opacity .1s}\n.drag-splitter.is-dragging .drag-splitter-readout{opacity:1}\n.drag-splitter.is-col .drag-splitter-readout{left:50%;transform:translateX(-50%);top:calc(50% - 96px)}\n.drag-splitter.is-row .drag-splitter-readout{top:50%;transform:translateY(-50%);left:calc(50% - 108px)}\n/* Centred on the line is the default. The after option remains for a caller\n   whose own frame cannot let the readout straddle its edge; swipe-deck no longer\n   needs it because its drag-splitter is a sibling of the clipping overlay. (No backticks\n   in here: this comment lives INSIDE a template literal, and a stray pair ends\n   the string and turns the rest of the stylesheet into JavaScript.) */\n.drag-splitter.is-col .drag-splitter-readout.at-after{left:10px;transform:none}\n.drag-splitter.is-row .drag-splitter-readout.at-after{top:10px;transform:none;left:calc(50% - 108px)}\n/* Document-wide while a drag is live: the pointer routinely leaves the track,\n   and without these it flickers back to a text caret and starts selecting the\n   page it is dragging over. */\nhtml.drag-splitter-dragging *{user-select:none !important;-webkit-user-select:none !important}\nhtml.drag-splitter-dragging-col *{cursor:col-resize !important}\nhtml.drag-splitter-dragging-row *{cursor:row-resize !important}\n`;\n\n  let styled = false;\n  function ensureCss() {\n    if (styled || document.getElementById('drag-splitter-css')) { styled = true; return; }\n    const el = document.createElement('style');\n    el.id = 'drag-splitter-css';\n    el.textContent = CSS;\n    document.head.appendChild(el);\n    styled = true;\n  }\n\n\n\n\n  const LEGACY = 'dk-split';\n\n  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));\n\n  function attach(handle, o = {}) {\n    if (!handle) throw new Error('drag-splitter: no handle');\n    ensureCss();\n    const axis = o.axis === 'row' ? 'row' : 'col';\n    const vert = axis === 'col';\n\n\n\n\n\n\n\n\n\n\n    const bound = (v, dflt) => {\n      const f = typeof v === 'function' ? v : () => v;\n      return () => { const n = Number(f()); return Number.isFinite(n) ? n : dflt; };\n    };\n    const minOf = bound(o.min, 20), maxOf = bound(o.max, 80);\n    const step = Number.isFinite(o.step) ? o.step : 2;\n    const from = o.from === 'start' ? 'start' : 'end';\n    const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\n    handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n    handle.setAttribute('role', 'separator');\n    handle.setAttribute('aria-orientation', vert ? 'vertical' : 'horizontal');\n    if (!handle.hasAttribute('tabindex')) handle.setAttribute('tabindex', '0');\n    if (o.label && !handle.getAttribute('aria-label')) handle.setAttribute('aria-label', o.label);\n\n    const readout = document.createElement('span');\n    readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');\n    handle.appendChild(readout);\n\n\n\n\n    const show = (pct) => {\n      readout.textContent = Math.round(pct) + '%';\n      handle.setAttribute('aria-valuenow', String(Math.round(pct)));\n      handle.setAttribute('aria-valuemin', String(Math.round(minOf())));\n      handle.setAttribute('aria-valuemax', String(Math.round(maxOf())));\n    };\n    show(read());\n\n\n\n\n\n    let raf = 0;\n    const apply = (pct) => {\n      show(pct);\n      o.onChange?.(pct);\n      if (!raf) raf = requestAnimationFrame(() => {\n        raf = 0;\n        window.dispatchEvent(new Event('resize'));\n      });\n    };\n\n    function onPointerDown(ev) {\n      if (ev.button != null && ev.button !== 0) return;\n\n\n\n\n\n\n      try { handle.setPointerCapture(ev.pointerId); } catch {}\n      ev.preventDefault();\n      handle.classList.add('is-dragging');\n      document.documentElement.classList.add('drag-splitter-dragging', 'dk-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n      let last = read();\n      const move = (e) => {\n        const r = o.bounds ? o.bounds() : document.documentElement.getBoundingClientRect();\n        const span = vert ? r.width : r.height;\n        if (!span) return;\n        const away = vert\n          ? (from === 'end' ? r.right - e.clientX : e.clientX - r.left)\n          : (from === 'end' ? r.bottom - e.clientY : e.clientY - r.top);\n        last = clamp(Math.round(away / span * 100), minOf(), maxOf());\n        apply(last);\n      };\n      const up = () => {\n        window.removeEventListener('pointermove', move);\n        window.removeEventListener('pointerup', up);\n        window.removeEventListener('pointercancel', up);\n        handle.classList.remove('is-dragging');\n        document.documentElement.classList.remove('drag-splitter-dragging', 'dk-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n        o.onCommit?.(last);\n      };\n      window.addEventListener('pointermove', move);\n      window.addEventListener('pointerup', up);\n      window.addEventListener('pointercancel', up);\n    }\n\n\n\n\n    function onKeyDown(ev) {\n      const grow = from === 'end' ? -1 : 1;\n      let next = null;\n      const k = ev.key;\n      if (k === (vert ? 'ArrowLeft' : 'ArrowUp')) next = read() - step * grow;\n      else if (k === (vert ? 'ArrowRight' : 'ArrowDown')) next = read() + step * grow;\n      else if (k === 'PageUp') next = read() - step * 5 * grow;\n      else if (k === 'PageDown') next = read() + step * 5 * grow;\n      else if (k === 'Home') next = from === 'end' ? maxOf() : minOf();\n      else if (k === 'End') next = from === 'end' ? minOf() : maxOf();\n      if (next == null) return;\n      ev.preventDefault();\n      const pct = clamp(Math.round(next), minOf(), maxOf());\n      apply(pct);\n      o.onCommit?.(pct);\n    }\n\n    handle.addEventListener('pointerdown', onPointerDown);\n    handle.addEventListener('keydown', onKeyDown);\n\n\n\n    const swallow = (e) => e.preventDefault();\n    handle.addEventListener('touchstart', swallow, { passive: false });\n    handle.addEventListener('touchmove', swallow, { passive: false });\n\n    return {\n      refresh(){ show(read()); },\n      destroy(){\n        handle.removeEventListener('pointerdown', onPointerDown);\n        handle.removeEventListener('keydown', onKeyDown);\n        handle.removeEventListener('touchstart', swallow);\n        handle.removeEventListener('touchmove', swallow);\n        readout.remove();\n        handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n      },\n    };\n  }\n\n  window.dragSplitter = { attach, CSS };\n})();\n",
-  "lib/kits/swipe-deck.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n\n  const marksEl = (list) => {\n    if (!Array.isArray(list) || !list.length) return null;\n    const box = document.createElement('span');\n    box.className = 'mt-0.5 flex shrink-0 items-center gap-1.5';\n    for (const m of list) {\n      const s = document.createElement('span');\n      s.className = 'flex items-center gap-0.5 ' + (m.tone || 'text-base-content/60');\n      if (m.tip) { s.setAttribute('aria-label', m.tip); s.setAttribute('data-title-tip', m.tip); }\n      const i = document.createElement('i');\n      i.className = 'ph ' + m.icon + ' text-sm';\n      s.append(i);\n      if (m.n > 1) { const n = document.createElement('span'); n.className = 'font-mono text-xs tabular-nums'; n.textContent = String(m.n); s.append(n); }\n      box.append(s);\n    }\n    return box;\n  };\n  const h = (tag, attrs = {}, ...kids) => {\n    const el = document.createElement(tag);\n    for (const [k, v] of Object.entries(attrs)) {\n      if (v === '' && k !== 'class') continue;\n      if (k === 'html') el.innerHTML = v;\n      else el.setAttribute(k, v);\n    }\n    for (const k of kids.flat()) if (k) el.append(k);\n    return el;\n  };\n\n  let styled = false;\n  const ensureStyle = () => {\n    if (styled) return; styled = true;\n    const s = document.createElement('style');\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    s.textContent = '.sd-track::-webkit-scrollbar{display:none}'\n      + '.sd-slide{scrollbar-width:thin}'\n      + '@media (min-width:640px){.sd-slide.overflow-y-auto{scrollbar-gutter:stable both-edges}}'\n\n      + '.sd-track[data-sd-steps],.sd-track[data-sd-steps] *{touch-action:pan-y}'\n\n\n\n\n      + '@keyframes sd-placed{from{--sd-placed:0}to{--sd-placed:1}}.sd-track{animation:sd-placed 1ms}';\n    document.head.append(s);\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const KEYED = new Map();\n  let keyedListening = false;\n  const typingIn = t => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));\n  const onScreen = el => {\n    const r = el.getBoundingClientRect();\n    return r.width > 0 && r.right > 0 && r.left < (window.innerWidth || Infinity);\n  };\n  function onKeyedKey(e) {\n    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n    if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n    if (typingIn(e.target)) return;\n    const top = STACK[STACK.length - 1];\n    let hit = null;\n    for (const [host, k] of KEYED) {\n      if (!host.isConnected) { KEYED.delete(host); continue; }\n      if (k.count() < 2 || !onScreen(host)) continue;\n      if (top && !top.el.contains(host)) continue;\n      if (!host.matches(':hover') && !host.contains(document.activeElement)) continue;\n      if (!hit || hit.host.contains(host)) hit = { host, step: k.step };\n    }\n    if (!hit) return;\n\n\n\n\n    for (const el of hit.host.querySelectorAll('[data-owns-arrows]')) {\n      if (onScreen(el) && (el.matches(':hover') || el.contains(document.activeElement))) return;\n    }\n    e.preventDefault();\n    e.stopPropagation();\n    e.stopImmediatePropagation();\n    hit.step(d);\n  }\n  function keys(host, step, count) {\n    if (!host || typeof step !== 'function') return () => {};\n    if (!host.hasAttribute('tabindex')) host.setAttribute('tabindex', '-1');\n    const entry = { step, count: typeof count === 'function' ? count : () => Number(count) || 0 };\n    KEYED.set(host, entry);\n    if (!keyedListening) { keyedListening = true; window.addEventListener('keydown', onKeyedKey, true); }\n    return () => { if (KEYED.get(host) === entry) KEYED.delete(host); };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function strip(o = {}) {\n    const el = typeof o.el === 'function' ? o.el : () => o.el;\n    const slides = o.slides || (s => [...s.querySelectorAll(':scope > [data-slide]')]);\n    let mine = 0, aim = -1, aimT = 0, raf = 0, ro = null, watched = null, width = 0, gone = false;\n    const cur = () => (o.at ? o.at() : mine);\n    const sized = s => !!s && !!s.getBoundingClientRect().width;\n    const watch = s => {\n      if (!s || s === watched || typeof ResizeObserver === 'undefined') return;\n      if (ro) ro.disconnect();\n      watched = s; width = s.clientWidth;\n      ro = new ResizeObserver(() => {\n        const w = s.clientWidth;\n        if (w && w !== width) { width = w; api.jump(); }\n      });\n      ro.observe(s);\n    };\n    const nearest = () => {\n      const s = el();\n      if (!sized(s)) return -1;\n      const x0 = s.getBoundingClientRect().left;\n      let best = -1, near = Infinity;\n      slides(s).forEach((k, i) => {\n        const d = Math.abs(k.getBoundingClientRect().left - x0);\n        if (d < near) { near = d; best = i; }\n      });\n      return best;\n    };\n    const inView = () => {\n      const s = el();\n      if (!sized(s)) return [];\n      const a = s.getBoundingClientRect();\n      return slides(s).flatMap((k, i) => { const b = k.getBoundingClientRect(); return b.right > a.left + 1 && b.left < a.right - 1 ? [i] : []; });\n    };\n    const land = () => { aim = -1; clearTimeout(aimT); };\n    const read = () => {\n      if (gone) return;\n\n      watch(el());\n      const best = nearest();\n      if (best < 0) return;\n      if (aim >= 0) {\n        if (best !== aim) return;\n        land();\n        if (o.onArrive) o.onArrive(best);\n      }\n      if (best !== cur()) { mine = best; if (o.onSlide) o.onSlide(best); }\n    };\n    const api = {\n      read,\n      scrolled() {\n        if (raf || gone) return;\n        raf = requestAnimationFrame(() => { raf = 0; read(); });\n      },\n      nearest,\n      inView,\n      get at() { return cur(); },\n      set at(i) { mine = i; },\n      go(i, instant = false) {\n        mine = i;\n\n\n        const s = el();\n        if (!s) return false;\n        watch(s);\n        const k = slides(s)[i];\n        if (!k) return false;\n        const x = k.getBoundingClientRect().left - s.getBoundingClientRect().left + s.scrollLeft;\n        const there = () => Math.abs(s.scrollLeft - x) < 2;\n        if (there()) { land(); if (o.onArrive) o.onArrive(i); return true; }\n        aim = i; clearTimeout(aimT);\n        aimT = setTimeout(() => { aim = -1; read(); if (o.onArrive) o.onArrive(cur()); }, 900);\n        if (s.scrollTo) s.scrollTo({ left: x, behavior: instant ? 'instant' : 'smooth' });\n        else s.scrollLeft = x;\n        if (there()) { land(); if (o.onArrive) o.onArrive(i); }\n        return true;\n      },\n      jump(i = cur(), tries = 6) {\n        mine = i;\n        requestAnimationFrame(() => {\n          if (gone) return;\n          if (!sized(el()) && tries > 0) return setTimeout(() => api.jump(cur(), tries - 1), 50);\n          api.go(cur(), true);\n        });\n      },\n      destroy() { gone = true; land(); if (ro) ro.disconnect(); if (raf) cancelAnimationFrame(raf); },\n    };\n    return api;\n  }\n\n\n\n\n\n  function core(count, render, o = {}) {\n    if (o.card) return places(count, render, o);\n    ensureStyle();\n\n\n\n\n\n\n\n    const track = h('div', {\n      class: 'sd-track flex h-full w-full min-w-0 min-h-0 snap-x snap-mandatory overflow-x-auto scroll-smooth overscroll-x-contain',\n      style: 'scrollbar-width:none',\n    });\n    const slides = [];\n    const built = new Array(count).fill(false);\n    let gone = false;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const scrolls = o.slideScroll !== false;\n    for (let i = 0; i < count; i++) {\n      const inner = h('div', {\n        class: (scrolls ? 'w-full min-w-0 ' : 'h-full w-full min-w-0 ')\n          + (o.innerClass || 'mx-auto max-w-2xl'),\n      });\n      slides.push(inner);\n      const section = h('section', {\n        class: 'sd-slide h-full w-full shrink-0 snap-center '\n          + (scrolls ? 'overflow-y-auto ' + (o.slidePad || 'px-4 py-5 sm:px-8 sm:py-8') + ' '\n                     : 'overflow-hidden ')\n          + (o.slideClass || ''),\n      }, inner);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n      if (o.snapStop) section.style.scrollSnapStop = 'always';\n      track.append(section);\n    }\n    const build = i => {\n      if (gone || i < 0 || i >= count || built[i]) return;\n      built[i] = true;\n      render(i, slides[i]);\n    };\n\n\n\n\n\n\n\n\n\n\n\n\n    const KEEP = Number.isFinite(o.keep) ? o.keep : 2;\n    const PRELOAD = Number.isFinite(o.preload) ? Math.max(0, Math.floor(o.preload)) : 1;\n    const buildAround = c => {\n      build(c);\n      for (let d = 1; d <= PRELOAD; d++) { build(c - d); build(c + d); }\n    };\n    const drop = i => {\n      if (i < 0 || i >= count || !built[i]) return;\n      try { if (o.release) o.release(i, slides[i]); } catch {}\n      slides[i].replaceChildren();\n      built[i] = false;\n    };\n    const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n    const width = () => track.clientWidth || 1;\n    const active = () => Math.round(track.scrollLeft / width());\n\n\n\n\n\n\n\n\n\n\n\n\n\n    let aim = null, quiet = 0;\n\n\n\n\n\n\n\n\n\n\n\n\n    let want = Math.max(0, Math.min(count - 1, o.start || 0)), seenW = -1, ro = null;\n    const go = (i, b) => {\n      if (gone) return;\n      const to = Math.max(0, Math.min(count - 1, i));\n      want = to;\n      aim = to === active() ? null : to;\n      track.scrollTo({ left: to * width(), behavior: b || o.behavior || 'smooth' });\n    };\n    const blind = () => !!ro && !track.clientWidth;\n    const place = () => {\n      const w = track.clientWidth;\n      if (w && Math.abs(track.scrollLeft - want * w) >= 1) {\n        aim = null;\n        track.scrollTo({ left: want * w, behavior: 'instant' });\n      }\n    };\n    if (typeof ResizeObserver === 'function') {\n      ro = new ResizeObserver(() => {\n        if (gone) return;\n        const w = track.clientWidth;\n        if (w === seenW) return;\n        seenW = w;\n        place();\n      });\n      ro.observe(track);\n    }\n\n\n\n\n\n\n\n\n\n\n\n\n    const onMoved = (e) => { if (!gone && e.target === track) place(); };\n    track.addEventListener('animationstart', onMoved);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const listeners = [];\n    let raf = 0;\n    const onScroll = () => {\n      if (gone) return;\n      clearTimeout(quiet);\n      quiet = setTimeout(() => { aim = null; }, 160);\n      if (raf) return;\n      raf = requestAnimationFrame(() => {\n        raf = 0;\n        if (gone || blind()) return;\n        const a = active();\n        if (aim == null) want = a;\n        buildAround(a);\n        prune(a);\n        listeners.forEach(cb => cb(a));\n      });\n    };\n    track.addEventListener('scroll', onScroll);\n    let initial = requestAnimationFrame(() => {\n      initial = 0;\n      if (gone) return;\n      const start = Math.max(0, Math.min(count - 1, o.start || 0));\n      buildAround(start);\n    });\n    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, d => go((aim ?? active()) + d), () => count) : null;\n    const destroy = () => {\n      if (gone) return;\n      gone = true;\n      if (initial) cancelAnimationFrame(initial);\n      if (raf) cancelAnimationFrame(raf);\n      initial = raf = 0;\n      clearTimeout(quiet);\n      quiet = 0; aim = null;\n      ro?.disconnect(); ro = null;\n      offKeys?.();\n      track.removeEventListener('scroll', onScroll);\n      track.removeEventListener('animationstart', onMoved);\n      listeners.length = 0;\n      for (let i = 0; i < count; i++) drop(i);\n      track.replaceChildren();\n      slides.length = 0;\n      track.remove();\n    };\n    return { track, go, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n             get builtCount(){ return built.filter(Boolean).length; } };\n  }\n\n\n\n\n\n  function places(count, render, o) {\n    const of = [], first = [], last = [];\n    for (let i = 0; i < count; i++) {\n      if (!i || o.card(i) !== o.card(i - 1)) first.push(i);\n      of.push(first.length - 1);\n      last[first.length - 1] = i;\n    }\n    const clamp = i => Math.max(0, Math.min(count - 1, i));\n    let at = clamp(o.start || 0), aim = null, gone = false;\n    const shown = new Map(), listeners = [];\n    const want = k => aim != null && of[aim] === k ? aim : k === of[at] ? at : k < of[at] ? last[k] : first[k];\n    const inner = core(first.length, (k, el) => { shown.set(k, want(k)); render(shown.get(k), el); }, {\n      ...o, card: null, keys: null, start: of[at],\n      release: (k, el) => { const i = shown.get(k); shown.delete(k); if (o.release) o.release(i, el); },\n    });\n    const track = inner.track;\n    const host = o.keys && o.keys !== true ? o.keys : track;\n\n    const redraw = k => {\n      if (gone) return;\n      const i = want(k), el = track.children[k] && track.children[k].firstElementChild;\n      if (!el || !shown.has(k) || shown.get(k) === i) return;\n      const had = el.contains(document.activeElement);\n      if (o.release) o.release(shown.get(k), el);\n      shown.set(k, i);\n      render(i, el);\n      if (had && !el.contains(document.activeElement) && host.focus) host.focus({ preventScroll: true });\n    };\n    const hold = () => track.toggleAttribute('data-sd-steps', first[of[at]] < last[of[at]]);\n    const land = (t, report) => {\n      if (gone) return;\n      const moved = t !== at;\n      at = t;\n      for (const k of [...shown.keys()]) redraw(k);\n      hold();\n      if (moved || report) listeners.forEach(cb => cb(at));\n    };\n    inner.onSlide(k => {\n      const t = aim != null && of[aim] === k ? aim : k === of[at] ? at : k > of[at] ? first[k] : last[k];\n      if (t === aim) aim = null;\n      land(t, true);\n    });\n\n    let quiet = 0;\n    const onScroll = () => {\n      if (gone) return;\n      clearTimeout(quiet);\n      quiet = setTimeout(() => { if (aim != null) { aim = null; land(at); } }, 160);\n    };\n    track.addEventListener('scroll', onScroll);\n    const go = (i, b) => {\n      if (gone) return;\n      const to = clamp(i), k = of[to];\n      if (aim == null && k === of[at]) { inner.go(k, 'instant'); land(to); return; }\n      aim = to;\n      redraw(k);\n      inner.go(k, b);\n      if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }\n    };\n\n    let x0 = null, y0 = 0;\n    const onTouchStart = e => {\n      if (gone) return;\n      const t = e.touches[0];\n      x0 = e.touches.length === 1 && track.hasAttribute('data-sd-steps') && !typingIn(e.target) ? t.clientX : null;\n      y0 = t.clientY;\n      side = null;\n    };\n    track.addEventListener('touchstart', onTouchStart, { passive: true });\n\n\n\n\n\n\n\n\n\n\n    let side = null;\n    const onTouchMove = e => {\n      if (gone || x0 == null) return;\n      const t = e.touches[0], dx = Math.abs(t.clientX - x0), dy = Math.abs(t.clientY - y0);\n      if (side == null && dx + dy > 3) side = dx > dy;\n      if (side && e.cancelable) e.preventDefault();\n    };\n    track.addEventListener('touchmove', onTouchMove, { passive: false });\n    const onTouchEnd = e => {\n      if (gone) return;\n      side = null;\n      if (x0 == null) return;\n      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;\n      x0 = null;\n      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) go((aim ?? at) + (dx < 0 ? 1 : -1));\n    };\n    track.addEventListener('touchend', onTouchEnd, { passive: true });\n    hold();\n    const offKeys = o.keys ? keys(host, d => go((aim ?? at) + d), () => count) : null;\n    const destroy = () => {\n      if (gone) return;\n      gone = true;\n      clearTimeout(quiet);\n      quiet = 0; aim = x0 = side = null;\n      offKeys?.();\n      track.removeEventListener('scroll', onScroll);\n      track.removeEventListener('touchstart', onTouchStart);\n      track.removeEventListener('touchmove', onTouchMove);\n      track.removeEventListener('touchend', onTouchEnd);\n      listeners.length = 0;\n      inner.destroy();\n      shown.clear();\n    };\n    const inRange = f => i => { if (!gone && i >= 0 && i < count) f(of[i]); };\n    return { track, go, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n             build: inRange(inner.build), drop: inRange(inner.drop),\n             get builtCount(){ return inner.builtCount; } };\n  }\n\n\n\n\n  const STACK = [];\n\n\n\n\n\n\n  const syncDeckOpen = () => {\n    const root = document.documentElement;\n    if (STACK.length) root.dataset.deckOpen = '';\n    else delete root.dataset.deckOpen;\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function headerMenu(under, btn, rows, o2 = {}) {\n    document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());\n    if (!rows || !rows.length) return;\n\n\n\n    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n                               + (o2.width || 'w-52')\n                               + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n    for (const r of rows) {\n      if (r.options && r.options.length) {\n        const opts = r.options.map(o => {\n          const b = h('button', { class: 'btn btn-ghost btn-xs', 'data-title-tip': o.title || '' }, o.label || '');\n          b.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); if (o.onClick) o.onClick(); });\n          return b;\n        });\n        box.append(h('li', {}, h('div', { class: 'flex items-center gap-2' },\n          h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''),\n          h('span', { class: 'ml-auto flex gap-0.5' }, ...opts))));\n        continue;\n      }\n      const a = h(r.href ? 'a' : 'button', { class: r.active ? 'menu-active active' : '' },\n        h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''));\n      if (r.href) { a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; }\n      a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });\n      box.append(h('li', {}, a));\n    }\n\n\n\n\n\n    let host = btn.parentElement, dx = 0;\n    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n      host = host.parentElement;\n      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n    }\n    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n    (host || btn).append(box);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const place = () => {\n      if (!box.isConnected) return;\n      const anchor = (host || btn).getBoundingClientRect();\n\n\n\n\n\n      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n      box.style.left = dx + 'px';\n      const r = box.getBoundingClientRect();\n      const over = r.right - (window.innerWidth - 8);\n      if (over > 0) {\n\n\n\n        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n      }\n    };\n    place();\n    requestAnimationFrame(place);\n    setTimeout(() => {\n      const away = (e) => {\n        if (box.contains(e.target) || btn.contains(e.target)) return;\n        box.remove(); document.removeEventListener('click', away, true);\n      };\n      document.addEventListener('click', away, true);\n    }, 0);\n  }\n\n\n\n  function open(o = {}) {\n    const total = o.count || 0;\n\n\n\n    const chrome = [];\n    let paintChrome = () => {};\n    const render = (i, slide) => o.render(i, slide, {\n      setChrome: (c) => { chrome[i] = c || null; paintChrome(); },\n    });\n    const release = (i, slide) => {\n      chrome[i] = null; paintChrome();\n      if (o.release) o.release(i, slide);\n    };\n\n    const deck = core(total, render, { ...o, release, keys: null });\n    let handle;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const prevOverflow = document.documentElement.style.overflow;\n    const paneOf = () => document.documentElement.dataset.deckPane || 'full';\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const claimHolds = (fn) => {\n      if (typeof fn !== 'function') return false;\n      const w = fn.when;\n      if (typeof w === 'function') { try { return !!w(); } catch { return false; } }\n      if (typeof w === 'string') { try { return matchMedia(w).matches; } catch { return true; } }\n      return true;\n    };\n    const dockAllowed = () => claimHolds(window.__deckPane);\n    const canDock = dockAllowed;\n    const applyLock = () => {\n      document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';\n    };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const overlay = h('div', { class: 'sd-overlay fixed right-0 bottom-[var(--deck-bottom,0px)] top-[var(--deck-top,0px)] left-[var(--deck-left,0px)] z-[70] overflow-hidden' });\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const panel = h('div', { class: 'relative grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr_auto] overflow-hidden bg-base-100 border-base-300 [border-left-width:var(--deck-border,0px)]' });\n\n\n\n    const closeBtn = h('button', {\n      class: 'btn btn-ghost btn-sm btn-circle shrink-0',\n      'aria-label': o.back ? 'Back' : 'Close',\n      'data-title-tip': o.back ? 'Back' : 'Close',\n    }, h('i', { class: o.back ? 'ph ph-caret-left text-xl' : 'ph ph-x text-lg' }));\n    const curEl = h('span', {}, '1');\n\n\n\n\n\n\n\n\n    const pill = h('div', { 'data-sd-count': '1', class: (total > 1 ? 'block' : 'hidden')\n      + ' shrink-0 rounded-full border border-base-300 bg-base-200 px-3 py-1 font-mono text-xs tabular-nums text-base-content/60' },\n      curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total)));\n\n\n\n\n    const linkIcon = h('i', { class: 'ph ph-arrow-square-out text-base' });\n    const linkBtn = h('a', {\n      class: 'btn btn-ghost btn-sm btn-circle shrink-0', target: '_blank', rel: 'noopener',\n    }, linkIcon);\n    const setLink = (l) => {\n      if (l && l.href) {\n        linkBtn.href = l.href;\n        linkBtn.dataset.titleTip = l.title || 'Open';\n        linkBtn.setAttribute('aria-label', l.title || 'Open');\n\n\n\n        if (l.svg) linkBtn.innerHTML = l.svg;\n        else {\n          linkIcon.className = `ph ${l.icon || 'ph-arrow-square-out'} text-base`;\n          linkBtn.replaceChildren(linkIcon);\n        }\n        linkBtn.style.display = '';\n      } else linkBtn.style.display = 'none';\n    };\n    setLink(o.link);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    let dlSrc = null, dlBusy = false;\n    const dlIcon = h('i', { class: 'ph ph-download-simple text-base' });\n    const dlBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, dlIcon);\n    const dlTitle = (s) => typeof s === 'function' ? 'Download'\n      : s.title || (s.name ? `Download ${s.name}` : 'Download');\n    const setDownload = (s) => {\n      dlSrc = s && (typeof s === 'function' || s.bytes != null || s.href) ? s : null;\n      if (!dlSrc) { dlBtn.style.display = 'none'; return; }\n      dlBtn.dataset.titleTip = dlTitle(dlSrc);\n      dlBtn.setAttribute('aria-label', dlBtn.dataset.titleTip);\n      dlBtn.style.display = '';\n    };\n\n\n\n    const save = (href, name, bytes) => {\n      const a = h('a', { href });\n      a.setAttribute('download', name || '');\n      if (!bytes) { a.target = '_blank'; a.rel = 'noopener'; }\n      document.body.append(a);\n      a.click();\n      a.remove();\n    };\n    const saveBytes = (bytes, name, type) => {\n      const blob = bytes instanceof Blob ? bytes\n        : new Blob([bytes], { type: type || 'application/octet-stream' });\n      const url = URL.createObjectURL(blob);\n      save(url, name || 'download', true);\n      setTimeout(() => URL.revokeObjectURL(url), 60000);\n    };\n    dlBtn.addEventListener('click', async () => {\n      if (dlBusy || !dlSrc) return;\n      const src = dlSrc;\n      dlBusy = true;\n      dlIcon.className = 'loading loading-spinner loading-xs';\n      try {\n        const s = typeof src === 'function' ? await src(deck) : src;\n        if (s) {\n          let bytes = typeof s.bytes === 'function' ? s.bytes(deck) : s.bytes;\n          bytes = await bytes;\n          if (bytes != null) saveBytes(bytes, s.name, s.type);\n          else if (s.href) save(s.href, s.name, null);\n        }\n        dlIcon.className = 'ph ph-download-simple text-base';\n      } catch (e) {\n\n\n        dlIcon.className = 'ph ph-warning-circle text-base text-error';\n        dlBtn.dataset.titleTip = `Download failed: ${(e && e.message) || e}`;\n        setTimeout(() => {\n          dlIcon.className = 'ph ph-download-simple text-base';\n          if (dlSrc === src) dlBtn.dataset.titleTip = dlTitle(src);\n        }, 4000);\n      } finally { dlBusy = false; }\n    });\n    setDownload(o.download);\n    const actionBtn = (a) => {\n      const b = h('button', {\n        class: 'btn btn-ghost btn-sm btn-circle shrink-0',\n        'data-title-tip': a.title || '', 'aria-label': a.title || 'Action',\n      }, h('i', { class: `ph ${a.icon || 'ph-dots-three'} text-base` }));\n      b.addEventListener('click', () => a.onClick(deck, b));\n      return b;\n    };\n\n\n\n\n\n\n    const buildActions = (list) =>\n      (list || []).filter(a => a instanceof Element || (a && typeof a.onClick === 'function'))\n                  .map(a => a instanceof Element ? a : actionBtn(a));\n\n\n\n\n\n\n    const actionWrap = h('span', { class: 'contents' }, ...buildActions(o.actions));\n    const slideActs = h('span', { class: 'contents' });\n\n\n\n\n\n    const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });\n    const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);\n    const syncPane = () => {\n      if (!canDock()) { paneBtn.style.display = 'none'; return; }\n      const docked = paneOf() === 'dock';\n      paneBtn.style.display = '';\n      paneBtn.dataset.titleTip = docked ? 'Fill the pane' : 'Dock beside the list';\n      paneBtn.setAttribute('aria-label', paneBtn.dataset.titleTip);\n      paneBtn.setAttribute('aria-pressed', String(docked));\n      paneIcon.className = 'ph ' + (docked ? 'ph-arrows-out' : 'ph-square-split-horizontal') + ' text-base';\n    };\n    paneBtn.addEventListener('click', () => {\n      window.__deckPane?.(paneOf() === 'dock' ? 'pane' : 'dock');\n      syncPane();\n      applyLock();\n      syncSplitter();\n    });\n    syncPane();\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const dockWatch = [];\n    const onWidth = () => { syncPane(); applyLock(); syncSplitter(); };\n    for (const w of new Set([window.__deckPane, window.__deckWidth].map(fn => fn && fn.when))) {\n      if (typeof w === 'string') {\n        try {\n          const mq = matchMedia(w);\n          mq.addEventListener('change', onWidth);\n          dockWatch.push(() => mq.removeEventListener('change', onWidth));\n        } catch {   }\n      } else if (typeof w === 'function') {\n        addEventListener('resize', onWidth);\n        dockWatch.push(() => removeEventListener('resize', onWidth));\n      }\n    }\n\n\n    const subText = h('span', {}, o.subtitle || '');\n    const slideNote = h('span', { class: 'contents' });\n    const subEl = h('p', { class: 'truncate text-xs text-base-content/50' }, slideNote, subText);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const titleText = h('span', { class: 'truncate min-w-0' }, o.title || '');\n    const titleSlot = h('span', { class: 'shrink-0 empty:hidden leading-none' });\n    const titleEl = h('h1', { class: 'flex items-center gap-1.5 min-w-0 text-sm font-semibold sm:text-base' },\n      titleText, titleSlot);\n    const iconEl = h('i', {});\n\n\n\n\n\n\n\n\n\n\n\n\n    const indexOf = typeof o.index === 'function' ? o.index : null;\n    const MARK = 'grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary';\n    const mark = indexOf\n      ? h('button', { class: MARK + ' transition-colors hover:bg-primary/20',\n                      'aria-haspopup': 'true' }, iconEl)\n      : h('div', { class: MARK }, iconEl);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const headSlot = h('div', { class: 'min-w-0', style: 'display:none' });\n    const header = h('div', { class: 'sd-header row-start-1 relative z-10 flex items-center gap-3 border-b border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur sm:px-6' },\n      closeBtn, mark,\n      h('div', { class: 'min-w-0 flex-1' }, titleEl, subEl, headSlot),\n      h('div', { class: 'flex shrink-0 items-center gap-1' }, paneBtn, slideActs, actionWrap, dlBtn, linkBtn, pill));\n\n\n\n\n    paintChrome = () => {\n      const c = chrome[deck.active()] || null;\n      const el = (k) => (c && c[k] instanceof Element ? c[k] : null);\n      const note = el('note'), sub = el('sub'), head = el('head');\n      const sep = note && subText.textContent ? [h('span', { class: 'opacity-60' }, ' · ')] : [];\n      slideNote.replaceChildren(...(note ? [note, ...sep] : []));\n\n\n      if (sub) { if (subEl.firstChild !== sub || subEl.childNodes.length !== 1) subEl.replaceChildren(sub); }\n      else if (subEl.firstChild !== slideNote || subEl.lastChild !== subText) subEl.replaceChildren(slideNote, subText);\n      if (head ? headSlot.firstChild !== head : headSlot.firstChild) headSlot.replaceChildren(...(head ? [head] : []));\n      headSlot.style.display = head ? '' : 'none';\n      titleEl.style.display = subEl.style.display = head ? 'none' : '';\n      slideActs.replaceChildren(...buildActions(c && c.actions));\n    };\n    deck.onSlide(() => paintChrome());\n    paintChrome();\n\n    const menu = (btn, rows, o2) => headerMenu(header, btn, rows, o2);\n\n\n    deck.menu = menu;\n\n    const circle = (icon, onClick) => {\n      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': icon },\n        h('i', { class: `ph ${icon} text-base` }));\n      b.addEventListener('click', onClick);\n      return b;\n    };\n    const prevB = circle('ph-arrow-left', () => deck.go(deck.active() - 1));\n    const nextB = circle('ph-arrow-right', () => deck.go(deck.active() + 1));\n    const center = h('div', { class: 'flex items-center justify-center gap-2' });\n    const useDots = total <= 25;\n    const dots = [];\n    let barFill = null;\n    if (useDots) {\n\n\n\n\n\n\n\n\n\n      const groups = [];\n      for (let i = 0; i < total && indexOf; i++) {\n        let g;\n        try { const l = indexOf(i); g = l && typeof l === 'object' ? l.group : undefined; } catch { g = undefined; }\n        groups.push(g);\n      }\n      for (let i = 0; i < total; i++) {\n        const d = h('button', { class: 'h-1.5 rounded-full transition-all duration-200', 'aria-label': `Go to ${i + 1}` });\n        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) d.style.marginLeft = '0.75rem';\n        d.addEventListener('click', () => deck.go(i));\n        dots.push(d); center.append(d);\n      }\n    } else {\n      barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n      center.append(h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill));\n    }\n    const footer = h('div', { class: 'row-start-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:px-6' },\n      prevB, center, nextB);\n\n\n\n\n\n\n\n\n\n\n\n    if (total <= 1) footer.classList.add('hidden');\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const subWrap = h('div', { class: 'sd-subheader row-start-2 empty:hidden flex shrink-0 flex-wrap items-center gap-1 border-b border-base-300 bg-base-100 px-4 py-1.5 sm:px-6' });\n\n\n    const fillSub = (v) => {\n      const el = typeof v === 'function' ? v(deck) : v;\n      if (el) subWrap.replaceChildren(el); else subWrap.replaceChildren();\n    };\n    fillSub(o.subheader);\n\n\n\n\n    deck.track.classList.add('row-start-3');\n    panel.append(header, subWrap, deck.track, footer);\n    overlay.append(panel);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    if (o.immersive) {\n      const hidden0 = new WeakMap();\n      let hidden = false;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n      const pager = total > 1 ? [footer] : [];\n      const chromeNow = () => [header, ...pager, ...panel.querySelectorAll('[data-sd-chrome]')];\n      const setHidden = (v) => {\n        if (v === hidden) return;\n        hidden = v;\n\n\n\n\n\n        for (const el of chromeNow()) el.classList.toggle('hidden', v);\n      };\n\n\n\n\n\n\n\n\n\n\n      const SURFACE = '[data-sd-surface]';\n      const OWN_TAPS = '[data-sd-surface],[data-sd-taps]';\n      const onScroll = (e) => {\n        const el = e.target;\n        if (!(el instanceof Element) || el === deck.track || !panel.contains(el)) return;\n        if (el.closest(SURFACE)) return;\n\n\n        if (el.scrollHeight <= el.clientHeight + 4) return;\n        const y = el.scrollTop;\n\n\n\n\n\n\n        const was = hidden0.get(el) ?? 0;\n        hidden0.set(el, y);\n\n\n        if (y < 4) return setHidden(false);\n        const d = y - was;\n        if (Math.abs(d) < 8) return;\n        setHidden(d > 0);\n      };\n      panel.addEventListener('scroll', onScroll, true);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n      const CONTROL = 'a,button,summary,details,input,select,textarea,label,[role=\"button\"]';\n      panel.addEventListener('click', (e) => {\n        const t = e.target;\n        if (!(t instanceof Element)) return;\n        if (header.contains(t) || footer.contains(t)) return;\n        if (t.closest(CONTROL) || t.closest(OWN_TAPS)) return;\n        setHidden(!hidden);\n      }, true);\n\n\n\n\n      deck.onSlide(() => setHidden(false));\n\n\n\n\n\n      const dressSlides = new MutationObserver(() => {\n        if (!hidden) return;\n        for (const el of panel.querySelectorAll('[data-sd-chrome]:not(.hidden)')) el.classList.add('hidden');\n      });\n      dressSlides.observe(deck.track, { childList: true, subtree: true });\n\n\n      dockWatch.push(() => dressSlides.disconnect());\n    }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    let indexOpen = false, indexPop = 0;\n    let restIcon = o.icon || ENTRY_ICON;\n\n\n\n\n\n\n    const paintMark = () => {\n      iconEl.className = 'ph ' + (indexOpen ? 'ph-caret-up' : restIcon) + ' text-xl';\n      if (!indexOf) return;\n      mark.dataset.titleTip = indexOpen ? 'Back to the slide' : 'Contents';\n      mark.setAttribute('aria-label', mark.dataset.titleTip);\n      mark.setAttribute('aria-expanded', String(indexOpen));\n    };\n    paintMark();\n\n\n\n\n\n\n\n\n    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n      + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n      + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\n\n\n    let rowEls = [];\n    const buildIndex = () => {\n      const cur = deck.active();\n      const rows = [];\n      rowEls = [];\n      let lastSection;\n      for (let i = 0; i < total; i++) {\n        let label;\n\n\n        try { label = indexOf(i); } catch { label = null; }\n        if (typeof label === 'string') label = { title: label };\n        label = label || {};\n        const here = i === cur;\n\n\n\n\n\n\n\n\n\n\n        const bare = !label.title && !label.subtitle && !label.icon;\n        const row = h('button', {\n          class: 'flex w-full items-start gap-2.5 border-b border-base-200 px-3 py-2.5 text-left transition-colors last:border-b-0 '\n            + (here ? 'bg-primary/10' : 'hover:bg-base-200/60'),\n          'aria-current': here ? 'true' : '',\n        },\n          bare ? null : h('span', { class: 'mt-0.5 w-6 shrink-0 text-right font-mono text-xs tabular-nums '\n              + (here ? 'text-primary' : 'text-base-content/40') }, String(i + 1)),\n          label.icon ? h('i', { class: `ph ${label.icon} mt-0.5 shrink-0 text-base text-base-content/40` }) : null,\n          h('div', { class: 'min-w-0 flex-1' },\n            h('div', { class: 'truncate text-sm ' + (here ? 'font-semibold text-primary' : '')\n                + (bare ? ' font-mono tabular-nums' : '') },\n              label.title || String(i + 1)),\n            label.subtitle\n              ? h('div', { class: 'mt-0.5 line-clamp-2 text-xs leading-snug text-base-content/50' }, label.subtitle)\n              : null),\n          marksEl(label.marks));\n        row.addEventListener('click', () => { closeIndex(); deck.go(i); });\n        if (label.section && label.section !== lastSection) {\n          rows.push(h('div', { class: 'sd-index-section sticky top-0 z-10 bg-base-200/90 px-3 py-1 text-xs font-medium '\n            + 'text-base-content/60 border-b border-base-200' }, label.section));\n        }\n        lastSection = label.section;\n        rows.push(row);\n        rowEls.push(row);\n      }\n      sheet.replaceChildren(...rows);\n      return cur;\n    };\n\n\n    const awayFromIndex = (e) => {\n      if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n      closeIndex();\n    };\n    const openIndex = () => {\n      if (indexOpen || !indexOf) return;\n      indexOpen = true;\n      const cur = buildIndex();\n      panel.append(sheet);\n\n\n\n\n      const box = overlay.getBoundingClientRect();\n      const r = mark.getBoundingClientRect();\n      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\n\n      try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n      paintMark();\n      history.pushState({ __sdIndex: 1 }, '', location.href);\n\n      requestAnimationFrame(() => document.addEventListener('pointerdown', awayFromIndex, true));\n    };\n    const closeIndex = (pop = true) => {\n      if (!indexOpen) return;\n      indexOpen = false;\n      document.removeEventListener('pointerdown', awayFromIndex, true);\n      sheet.remove();\n      paintMark();\n      if (!pop) return;\n      indexPop++;\n      const mine = indexPop;\n      history.back();\n\n\n\n      setTimeout(() => { if (indexPop === mine) indexPop = 0; }, 500);\n    };\n    if (indexOf) mark.addEventListener('click', () => indexOpen ? closeIndex() : openIndex());\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const canSize = () => !!window.dragSplitter && claimHolds(window.__deckWidth);\n    let splitter = null;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const splitEl = h('div');\n    Object.assign(splitEl.style, {\n      position: 'fixed', left: 'var(--deck-left,0px)',\n      top: 'var(--deck-top,0px)', bottom: 'var(--deck-bottom,0px)',\n      width: '6px', transform: 'translateX(-50%)', zIndex: '75',\n    });\n    const syncSplitter = () => {\n      const want = paneOf() === 'dock' && canSize();\n      if (want && !splitter) {\n        document.body.appendChild(splitEl);\n        splitter = window.dragSplitter.attach(splitEl, {\n          axis: 'col', from: 'end',\n          label: 'Resize the docked pane',\n\n\n\n          bounds: () => ({ right: window.innerWidth, left: 0, width: window.innerWidth,\n                           top: 0, bottom: window.innerHeight, height: window.innerHeight }),\n          value: () => window.__deckWidth(),\n          onChange: pct => window.__deckWidth(pct),\n          onCommit: pct => window.__deckWidth(pct, true),\n          min: window.__deckWidth.min, max: window.__deckWidth.max,\n        });\n\n\n\n\n        requestAnimationFrame(() => splitter && splitter.refresh());\n      } else if (!want && splitter) {\n        splitter.destroy(); splitter = null; splitEl.remove();\n      } else if (splitter) splitter.refresh();\n    };\n\n\n\n\n\n\n\n\n    const paneWatch = new MutationObserver(() => { applyLock(); syncPane(); syncSplitter(); });\n    paneWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-deck-pane'] });\n\n    const sync = cur => {\n      curEl.textContent = cur + 1;\n      prevB.classList.toggle('invisible', cur <= 0);\n      nextB.classList.toggle('invisible', cur >= total - 1);\n      if (useDots) dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n        + (i === cur ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20 hover:bg-base-content/30'));\n      else barFill.style.width = ((cur + 1) / total * 100) + '%';\n      if (o.onSlide) o.onSlide(cur);\n    };\n    deck.onSlide(sync);\n    sync(0);\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    let closed = false;\n    const onTop = () => STACK[STACK.length - 1] === handle;\n    const cleanup = () => {\n      if (closed) return; closed = true;\n      closeIndex(false);\n      const at = STACK.indexOf(handle);\n      if (at >= 0) STACK.splice(at, 1);\n      syncDeckOpen();\n      removeEventListener('keydown', onKey);\n      removeEventListener('popstate', onPop);\n      document.documentElement.style.overflow = prevOverflow;\n      paneWatch.disconnect();\n      if (splitter) { splitter.destroy(); splitter = null; }\n      deck.destroy();\n\n\n\n      if (o.back && overlay.isConnected) {\n        overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';\n        overlay.style.transform = 'translateX(100%)';\n        setTimeout(() => overlay.remove(), 240);\n      } else overlay.remove();\n      dockWatch.splice(0).forEach(off => { try { off(); } catch {} });\n      if (o.onClose) o.onClose();\n    };\n\n\n\n\n\n\n\n    const dismiss = () => {\n      if (closed) return;\n      const at = STACK.indexOf(handle);\n      if (at < 0) return;\n      const above = STACK.length - 1 - at;\n\n\n\n      let extra = 0;\n      for (let i = STACK.length - 1; i >= at; i--) extra += STACK[i].extraEntries || 0;\n      for (let i = STACK.length - 1; i > at; i--) STACK[i].drop();\n      if (indexOpen) closeIndex(false);\n      history.go(-(above + extra + 1));\n    };\n\n\n    const onPop = () => {\n      if (!onTop()) return;\n      if (indexPop) { indexPop = 0; return; }\n      if (indexOpen) { closeIndex(false); return; }\n      cleanup();\n    };\n    const onKey = e => {\n      if (e.defaultPrevented || !onTop()) return;\n\n\n\n      if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }\n      if (e.key === 'Escape') { dismiss(); return; }\n      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\n\n\n\n      if (!d || typingIn(e.target)) return;\n      e.preventDefault();\n      deck.go(deck.active() + d);\n    };\n    closeBtn.addEventListener('click', dismiss);\n\n\n\n\n\n\n    overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });\n    addEventListener('popstate', onPop);\n    addEventListener('keydown', onKey);\n\n\n\n\n\n    history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);\n    applyLock();\n    document.body.append(overlay);\n\n\n\n\n\n\n\n\n    if (o.back) {\n      overlay.style.transform = 'translateX(100%)';\n      requestAnimationFrame(() => {\n        overlay.style.transition = 'transform .22s cubic-bezier(.32,.72,0,1)';\n        overlay.style.transform = 'translateX(0)';\n        setTimeout(() => { overlay.style.transition = ''; overlay.style.transform = ''; }, 280);\n      });\n    }\n\n\n\n    if (o.start) requestAnimationFrame(() => deck.go(o.start, 'instant'));\n    handle = {\n      el: overlay, close: dismiss, deck,\n      get title(){ return titleText.textContent; },\n      setSubtitle: t => { subText.textContent = t; paintChrome(); },\n      setTitle: t => { titleText.textContent = t; },\n\n\n\n      setTitleMark: el => { if (el) titleSlot.replaceChildren(el); else titleSlot.replaceChildren(); },\n      setIcon: c => { restIcon = c || ENTRY_ICON; paintMark(); },\n\n\n      get extraEntries(){ return indexOpen ? 1 : 0; },\n\n\n\n      setActions: list => { actionWrap.replaceChildren(...buildActions(list)); },\n      menu,\n\n\n\n\n\n      setSubheader: fillSub,\n      setLink,\n      setDownload,\n      get depth(){ return STACK.indexOf(handle); },\n      get onTop(){ return onTop(); },\n\n\n      drop: cleanup,\n    };\n    STACK.push(handle);\n    syncDeckOpen();\n\n\n    syncSplitter();\n    return handle;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const ENTRY_ICON = 'ph-cards-three';\n\n\n\n\n\n\n  const entryCls = (tone = 'primary', size = 'sm') =>\n    'btn btn-square '\n    + (size === 'md' ? '' : size === 'tight' ? 'btn-sm ' : 'btn-sm max-sm:h-11 max-sm:w-11 ')\n    + (tone === 'ghost' ? 'btn-ghost hover:text-primary' : 'btn-ghost text-primary');\n  const entryTitle = (count, noun = 'item') => {\n\n\n    const plural = /s$/.test(noun) ? noun : /[^aeiou]y$/.test(noun) ? noun.slice(0, -1) + 'ies'\n      : /(x|z|ch|sh)$/.test(noun) ? noun + 'es' : noun + 's';\n    return count ? `Read ${count.toLocaleString()} ${count === 1 ? noun : plural} one at a time`\n                 : `Read ${plural} one at a time`;\n  };\n  const entry = (o = {}) => {\n    const b = h('button', {\n      type: 'button', class: entryCls(o.tone, o.size),\n      'data-title-tip': entryTitle(o.count, o.noun),\n      'aria-label': entryTitle(o.count, o.noun),\n    }, h('i', { class: `ph ${o.icon || ENTRY_ICON} text-lg`\n                 + (o.size === 'md' ? '' : ' max-sm:text-xl') }));\n    if (o.onOpen) b.addEventListener('click', o.onOpen);\n    return b;\n  };\n  entry.icon = ENTRY_ICON;\n  entry.cls = entryCls;\n  entry.title = entryTitle;\n\n\n  function drill(parent, o = {}) {\n    const crumb = [parent && parent.title, o.subtitle].filter(Boolean).join(' · ');\n    return open({ ...o, back: true, subtitle: crumb });\n  }\n\n  window.swipeDeck = { core, strip, open, drill, entry, keys, h, marks: marksEl, stack: STACK, headerMenu,\n                       top: () => STACK[STACK.length - 1] || null };\n})();\n",
-  "lib/kits/linked-swiper.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n\n  const esc = s => window.esc(s);\n  const cls = (el, list, on) => { if (el && list) for (const c of list.split(/\\s+/)) if (c) el.classList.toggle(c, on); };\n\n  const C = {\n    root: 'grid min-h-0 flex-auto',\n    gap: 'gap-2.5',\n    wide: 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]',\n\n\n    wideSplit: 'grid-cols-[minmax(0,min(var(--ls-list,340px),calc(100%_-_394px)))_14px_minmax(0,1fr)] gap-x-0',\n    stacked: 'grid-cols-1 grid-rows-[auto_minmax(0,1fr)]',\n    stackedSplit: 'grid-cols-1 grid-rows-[auto_14px_minmax(0,1fr)] gap-y-0',\n\n\n    box: 'rounded-lg border border-base-300',\n    list: 'min-h-0 overflow-y-auto bg-base-100',\n    card: 'flex min-h-0 flex-col overflow-hidden bg-base-100',\n    head: 'flex flex-none items-center gap-1 border-b border-base-200 bg-base-100 py-1 pr-1.5 pl-3.5',\n    body: 'min-h-0 flex-auto overflow-y-auto px-3.5 py-3',\n    bodySwiping: 'min-h-0 flex-auto overflow-hidden',\n    pad: 'px-3.5 py-3',\n\n\n    tabs: 'tabs tabs-box tabs-xs max-w-[7.5rem] flex-none flex-nowrap overflow-x-auto p-0.5 [scrollbar-width:none]',\n    tab: 'tab min-w-5 flex-none px-1 font-mono text-[0.8125rem] font-medium tabular-nums text-base-content/80 aria-selected:bg-primary aria-selected:text-primary-content',\n  };\n  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);\n\n  function head(name, i, n, noun = 'item', o = {}) {\n    name = name || {};\n    const full = [name.when, name.code, name.title, name.pill].filter(x => x != null && x !== '').join(' ');\n    const arrow = (d, icon, t) => `<button type=\"button\" class=\"btn btn-xs btn-ghost btn-square${o.tight ? ' hidden' : ''}\"`\n      + ` data-swipe-step=\"${d}\" data-title-tip=\"${esc(t)}\" aria-label=\"${esc(t)}\"`\n      + `${(d < 0 ? i <= 0 : i >= n - 1) ? ' disabled' : ''}><i class=\"ph ${icon}\"></i></button>`;\n    const E = window.swipeDeck && window.swipeDeck.entry;\n    const door = n && o.deck && E\n      ? `<button type=\"button\" class=\"${E.cls('ghost')} ${o.slim ? '-my-3' : '-my-1.5'}\" data-swipe-cards data-title-tip=\"${esc(E.title(n, noun))}\"`\n        + ` aria-label=\"${esc(E.title(n, noun))}\"><i class=\"ph ${E.icon} text-lg max-sm:text-xl\"></i></button>`\n      : '';\n    const lead = [name.when, name.code].filter(Boolean)\n      .map(t => `<span class=\"mr-1.5 flex-none font-mono text-xs font-normal text-base-content/60\">${esc(t)}</span>`).join('');\n\n\n    const pill = name.pill != null && name.pill !== '';\n    return `<h2 class=\"m-0 min-w-0 flex-1 text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n      + lead\n      + (pill\n        ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n          + `<span data-ls-pill class=\"badge badge-primary badge-sm flex-none px-1.5 font-mono font-medium tabular-nums\">${esc(name.pill)}</span>`\n        : esc(name.title))\n      + `</h2>`\n      + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${i + 1}/${n}</span>`\n        + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n      + door;\n  }\n\n\n\n\n  function mark(list, key, id, sub) {\n    let on = null, tab = null;\n    const hits = [];\n    for (const r of list.querySelectorAll(`[data-${key}]`)) {\n      const hit = r.getAttribute('data-' + key) === String(id);\n      r.setAttribute('aria-selected', String(hit));\n      let t = null;\n      for (const x of r.querySelectorAll('[data-ls-sub]')) {\n        const open = hit && x.getAttribute('data-ls-sub') === String(sub);\n        x.setAttribute('aria-selected', String(open));\n        x.tabIndex = -1;\n        if (open) t = x;\n      }\n      if (r.hasAttribute('tabindex')) { r.tabIndex = hit && !t ? 0 : -1; if (t) t.tabIndex = 0; }\n\n\n\n\n      r.style.outlineOffset = '-2px';\n      if (hit) hits.push({ r, t });\n    }\n    if (!hits.length || !list.getBoundingClientRect) return;\n\n\n    const box = list.getBoundingClientRect(), lead = 24;\n    const seen = h => { const b = h.r.getBoundingClientRect(); return b.top >= box.top && b.bottom <= box.bottom; };\n    ({ r: on, t: tab } = hits.find(seen) || hits[0]);\n    const row = on.getBoundingClientRect();\n    if (row.top < box.top + lead) list.scrollTop -= box.top + lead - row.top;\n    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;\n    const strip = tab && tab.parentElement;\n    if (strip && strip.scrollWidth > strip.clientWidth)\n      strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2;\n  }\n\n  function attach(o = {}) {\n    const { root, list, key } = o;\n    const detail = o.detail || o.card;\n    if (!detail) throw new Error('linked-swiper: no detail');\n    const store = (list && root && window.dragSplitter && (o.dragSplitter || o.seam)) || null;\n    const kit = window.swipeDeck && window.swipeDeck.core ? window.swipeDeck : null;\n    const noun = o.noun || 'item';\n    const stackBelow = o.stackBelow ?? 980, tightBelow = o.tightBelow ?? 680;\n    const listMax = o.listMax ?? 'max-h-[38vh]';\n\n    const headEl = document.createElement('div'), bodyEl = document.createElement('div');\n\n\n    headEl.className = C.head + (o.slim ? ' relative z-10' : ''); headEl.dataset.ls = 'head';\n    bodyEl.dataset.ls = 'body';\n    detail.replaceChildren(headEl, bodyEl);\n    cls(detail, C.card, true);\n    if (list) cls(list, C.list, true);\n    if (!store) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\n\n    let core = null, cards = [], at = 0, w = 0, stacked = null, tight = false, splitEl = null, split = null;\n    const preload = Number.isFinite(o.preload) ? Math.max(0, Math.floor(o.preload)) : 1;\n    const offs = [];\n    const subNoun = o.subNoun || 'part';\n    const cardsOf = () => o.ids().flatMap(id => {\n      const subs = (o.subs && o.subs(id)) || [];\n      return subs.length ? subs.map((sub, j) => ({ id, sub, j, n: subs.length })) : [{ id, sub: undefined, j: 0, n: 0 }];\n    });\n    const tabOf = c => ({ label: c.j + 1, aria: `${cap(subNoun)} ${c.j + 1} of ${c.n}`, ...(o.tab && o.tab(c.id, c.sub, c.j, c.n)) });\n\n\n\n\n    const chrome = new Map();\n    const draw = (c, el) => {\n      const k = keyOf(c);\n      const setChrome = x => { if (x) chrome.set(k, x); else chrome.delete(k); if (cards[at] && keyOf(cards[at]) === k) paint(); };\n      const html = o.body(c.id, el, c.sub, { setChrome });\n      if (typeof html === 'string') el.innerHTML = html;\n      if (o.drawn) o.drawn(el);\n    };\n    const paint = () => {\n      const n = cards.length, c = cards[at];\n      let name = n && o.name ? o.name(c.id, c.sub) : null;\n      if (name && c.n > 1 && (name.pill == null || name.pill === '')) name = { ...name, pill: tabOf(c).label };\n      headEl.innerHTML = o.head ? o.head({ i: at, n, tight, id: c && c.id, sub: c && c.sub })\n        : head(name, at, n, noun, { deck: !!o.deck, tight, slim: !!o.slim });\n\n\n      cls(headEl, 'flex-wrap', tight);\n      dress(c && chrome.get(keyOf(c)));\n    };\n\n\n    const menu = (btn, rows, mo) => window.swipeDeck && window.swipeDeck.headerMenu\n      ? window.swipeDeck.headerMenu(headEl, btn, rows, mo) : undefined;\n    const handle = { menu, active: () => at };\n    const actBtn = a => {\n      const b = document.createElement('button');\n      b.type = 'button';\n      b.className = 'btn btn-ghost btn-sm btn-circle flex-none';\n      b.dataset.titleTip = a.title || '';\n      b.setAttribute('aria-label', a.title || 'Action');\n      b.innerHTML = `<i class=\"ph ${esc(a.icon || 'ph-dots-three')} text-base\"></i>`;\n      b.addEventListener('click', () => a.onClick(handle, b));\n      return b;\n    };\n\n\n    function dress(ch) {\n      if (!ch) return;\n      const el = k => (ch[k] instanceof Element ? ch[k] : null);\n      const title = headEl.querySelector('h2');\n      const top = el('head'), note = el('sub') || el('note');\n      if (top && title) title.replaceWith(top);\n      const at0 = top || title;\n\n\n\n      if (note && !top) {\n        const box = document.createElement('span');\n        box.dataset.lsNote = '';\n        box.className = tight ? 'order-last min-w-0 basis-full truncate pb-0.5 text-xs'\n          : 'min-w-0 max-w-[45%] flex-none truncate text-xs';\n        box.append(note);\n        if (at0) at0.after(box); else headEl.prepend(box);\n      }\n      const acts = (ch.actions || []).filter(a => a instanceof Element || (a && typeof a.onClick === 'function'))\n        .map(a => (a instanceof Element ? a : actBtn(a)));\n      if (acts.length) {\n        const box = document.createElement('span');\n        box.dataset.lsActs = '';\n        box.className = 'flex flex-none items-center gap-0.5';\n        box.append(...acts);\n        const after = headEl.querySelector('[data-ls-note]') || at0;\n        if (after) after.after(box); else headEl.prepend(box);\n      }\n    }\n    const still = () => {\n      bodyEl.className = C.body;\n      chrome.clear();\n      if (cards.length) draw(cards[at], bodyEl); else bodyEl.innerHTML = o.empty || '';\n    };\n    const markAt = () => { if (list && key && cards[at]) mark(list, key, cards[at].id, cards[at].sub); };\n\n\n\n    function drawTabs(only) {\n      if (!list || !key || !o.subs) return;\n      for (const r of list.querySelectorAll(`[data-${key}]`)) {\n        const id = r.getAttribute('data-' + key);\n        if (only != null && id !== String(only)) continue;\n        const mine = cards.filter(c => String(c.id) === id && c.n > 1);\n        const box = document.createElement('span');\n        box.dataset.lsTabs = '';\n        if (mine.length) {\n          box.className = C.tabs;\n          box.setAttribute('role', 'tablist');\n          box.setAttribute('aria-label', cap(subNoun) + 's');\n          box.innerHTML = mine.map(c => {\n            const t = tabOf(c);\n            return `<button type=\"button\" role=\"tab\" tabindex=\"-1\" data-ls-sub=\"${esc(String(c.sub))}\" aria-selected=\"false\"`\n              + ` class=\"${C.tab}${t.cls ? ' ' + esc(t.cls) : ''}\" aria-label=\"${esc(t.aria)}\">${esc(String(t.label))}</button>`;\n          }).join('');\n        } else box.hidden = true;\n        const old = r.querySelector('[data-ls-tabs]');\n        if (old) old.replaceWith(box); else r.append(box);\n      }\n    }\n\n\n\n\n    let jumps = 0;\n    const jump = () => {\n      jumps++;\n      requestAnimationFrame(() => {\n        jumps--;\n        if (!core) return;\n        core.go(at, 'instant');\n        core.build(at);\n        for (let d = 1; d <= preload; d++) { core.build(at - d); core.build(at + d); }\n      });\n    };\n\n\n\n\n    const indexOf = (id, sub) => {\n      let first = -1;\n      for (let i = 0; i < cards.length; i++) {\n        if (String(cards[i].id) !== String(id)) continue;\n        if (sub == null || String(cards[i].sub) === String(sub)) return i;\n        if (first < 0) first = i;\n      }\n      return first;\n    };\n\n    function pick(id, via = 'api', sub) {\n      const i = indexOf(id, sub);\n      if (i < 0) return;\n      at = i;\n      const c = cards[i];\n      if (o.onPick) o.onPick(c.id, via, c.sub);\n      markAt();\n      paint();\n      if (via === 'swipe') return;\n      if (core) jump(); else still();\n    }\n\n\n\n\n\n\n\n\n    const keyOf = c => String(c.id) + '\\u0000' + String(c.sub);\n    function harvest() {\n      const m = new Map();\n      if (!core) return m;\n      [...core.track.children].forEach((section, i) => {\n        const slide = section.firstElementChild;\n        if (cards[i] && slide && slide.childNodes.length) m.set(keyOf(cards[i]), { slide, i });\n      });\n      return m;\n    }\n\n    function mount() {\n      const prev = o.keepDrawn ? harvest() : null;\n      cards = cardsOf();\n      at = Math.max(0, indexOf(o.sel(), o.selSub && o.selSub()));\n      drawTabs();\n      paint();\n      markAt();\n      if (!kit || !cards.length) { core = null; still(); return; }\n      core = kit.core(cards.length, (i, slide) => {\n        const was = prev && prev.get(keyOf(cards[i]));\n        if (!was) return draw(cards[i], slide);\n        prev.delete(keyOf(cards[i]));\n        slide.append(...was.slide.childNodes);\n      }, {\n        innerClass: o.innerClass || 'w-full', slidePad: o.slidePad || C.pad, keys: detail,\n        release: (i, el) => {\n          if (cards[i] && chrome.delete(keyOf(cards[i])) && i === at) paint();\n          if (o.release) o.release(i, el);\n        },\n        slideScroll: o.slideScroll,\n\n\n\n\n        start: at,\n        preload,\n        ...(o.places && o.subs ? { card: i => String(cards[i].id) } : {}),\n      });\n\n\n      core.onSlide(i => {\n        if (i === at || jumps) return;\n        if (w && bodyEl.clientWidth !== w) { jump(); return; }\n        pick(cards[i].id, 'swipe', cards[i].sub);\n      });\n\n\n      if (prev) {\n        for (let d = -preload; d <= preload; d++) {\n          const i = at + d;\n          if (cards[i] && prev.has(keyOf(cards[i]))) core.build(i);\n        }\n      }\n      bodyEl.className = C.bodySwiping;\n      bodyEl.replaceChildren(core.track);\n\n\n      if (prev) {\n        for (const [k, { slide, i }] of prev) { chrome.delete(k); try { if (o.release) o.release(i, slide); } catch {} slide.replaceChildren(); }\n        prev.clear();\n      }\n      jump();\n    }\n\n\n\n    function show(id, sub) {\n      const i = indexOf(id, sub);\n      if (i < 0) return;\n      at = i;\n      markAt();\n      paint();\n      if (core) jump(); else still();\n    }\n\n    function step(d) {\n      const to = Math.max(0, Math.min(cards.length - 1, at + d));\n      if (core) { core.go(to, 'smooth'); return; }\n      if (to !== at) pick(cards[to].id, 'step', cards[to].sub);\n    }\n\n    const layout = () => {\n      const width = o.width ? o.width() : root && root.clientWidth;\n      if (!width) return;\n      const s = width < stackBelow, t = width < tightBelow;\n      if (s === stacked && t === tight) return;\n      const turned = s !== stacked;\n      stacked = s; tight = t;\n      if (root) {\n        cls(root, splitEl ? C.wideSplit : (o.wide || C.wide), !s);\n        cls(root, splitEl ? C.stackedSplit : C.stacked, s);\n        root.toggleAttribute('data-ls-stacked', s);\n      }\n      if (list) cls(list, listMax, s);\n\n\n      if (splitEl && turned) {\n        if (s) { setW(0); setH(kept(store + ':h')); } else { setH(0); setW(kept(store)); }\n        splitAt(s ? 'row' : 'col');\n      }\n      paint();\n    };\n\n\n\n\n\n\n    const setW = px => px ? root.style.setProperty('--ls-list', px + 'px') : root.style.removeProperty('--ls-list');\n    const setH = px => { list.style.maxHeight = px ? px + 'px' : ''; };\n    const kept = k => { try { const v = +localStorage.getItem(k); return v > 0 ? v : 0; } catch (e) { return 0; } };\n    const keep = (k, v) => { try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k); } catch (e) {} };\n    const rect = () => root.getBoundingClientRect();\n    const splitAt = axis => {\n      if (split) split.destroy();\n      const col = axis === 'col';\n\n\n      const span = () => {\n        const r = rect(), l = list.getBoundingClientRect();\n        return col ? r : { top: l.top, bottom: r.bottom, height: Math.max(1, r.bottom - l.top), left: r.left, right: r.right, width: r.width };\n      };\n      const ext = () => { const r = span(); return col ? r.width : r.height; };\n      const pct = px => { const e = ext(); return e ? px / e * 100 : 0; };\n      const colPx = p => { const r = ext(); return Math.round(Math.max(240, Math.min(r - 380, r * p / 100))); };\n      split = window.dragSplitter.attach(splitEl, col\n        ? {\n          axis: 'col', from: 'start', min: 5, max: 95, label: 'Resize the list',\n          bounds: span,\n          value: () => pct(list.getBoundingClientRect().width),\n          onChange: p => { setW(colPx(p)); split.refresh(); },\n          onCommit: p => { const px = colPx(p); setW(px); keep(store, px); },\n        }\n        : {\n          axis: 'row', from: 'start', label: 'Resize the list',\n          bounds: span,\n          value: () => pct(list.getBoundingClientRect().height),\n          min: () => pct(44),\n          max: () => Math.max(pct(44), pct(Math.min(list.scrollHeight, ext() - 120))),\n          onChange: p => { setH(Math.round(p * ext() / 100)); split.refresh(); },\n          onCommit: p => { const px = Math.round(p * ext() / 100); setH(px); keep(store + ':h', px); },\n        });\n    };\n\n    if (root) {\n      cls(root, C.root, true);\n      cls(root, C.gap, !store);\n      if (store) {\n        splitEl = document.createElement('div');\n        splitEl.dataset.ls = 'drag-splitter';\n        detail.before(splitEl);\n        const forget = () => {\n          if (stacked) { setH(0); keep(store + ':h', 0); } else { setW(0); keep(store, 0); }\n          split && split.refresh();\n        };\n        splitEl.addEventListener('dblclick', forget);\n      }\n    }\n\n    const onCard = e => {\n\n      if (e.defaultPrevented) return;\n      const st = e.target.closest('[data-swipe-step]');\n      if (st) { e.preventDefault(); step(Number(st.dataset.swipeStep)); return; }\n      if (o.deck && e.target.closest('[data-swipe-cards]')) { e.preventDefault(); o.deck(); }\n    };\n    detail.addEventListener('click', onCard);\n    offs.push(() => detail.removeEventListener('click', onCard));\n\n    if (list && key) {\n      const rowOf = e => { const r = e.target.closest && e.target.closest(`[data-${key}]`); return r && list.contains(r) ? r : null; };\n\n\n      const focusable = el => !!el && (el.tabIndex >= 0 || /^(A|BUTTON)$/.test(el.tagName));\n      const first = list.querySelector(`[data-${key}]`);\n      if (!list.hasAttribute('tabindex') && !(first && (first.hasAttribute('tabindex') || /^(A|BUTTON)$/.test(first.tagName)))) list.tabIndex = 0;\n      list.style.outlineOffset = '-2px';\n      const rowFor = id => [...list.querySelectorAll(`[data-${key}]`)].find(r => r.getAttribute('data-' + key) === String(id));\n\n\n\n      const take = r => {\n        const el = (r && r.querySelector('[data-ls-sub][aria-selected=\"true\"]')) || r;\n        const t = focusable(el) ? el : list;\n        if (focusable(t) && t.focus) t.focus({ preventScroll: true });\n      };\n      const subAt = (e, r) => { const t = e.target.closest && e.target.closest('[data-ls-sub]'); return t && r.contains(t) ? t.getAttribute('data-ls-sub') : undefined; };\n      const onClick = e => {\n        if (e.defaultPrevented) return;\n        const r = rowOf(e);\n        if (r) { pick(r.getAttribute('data-' + key), 'list', subAt(e, r)); take(r); }\n      };\n      const onKey = e => {\n        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;\n        if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;\n        const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;\n        if (d) {\n          e.preventDefault();\n          const to = Math.max(0, Math.min(cards.length - 1, at + d));\n          if (!cards.length || to === at) return;\n          const onRow = !!rowOf(e), c = cards[to];\n          pick(c.id, 'list', c.sub);\n          if (onRow) take(rowFor(c.id));\n          return;\n        }\n        if (e.key !== 'Enter' && e.key !== ' ') return;\n        const r = rowOf(e); if (!r) return;\n        e.preventDefault(); pick(r.getAttribute('data-' + key), 'list', subAt(e, r));\n      };\n      list.addEventListener('click', onClick);\n      list.addEventListener('keydown', onKey);\n      offs.push(() => { list.removeEventListener('click', onClick); list.removeEventListener('keydown', onKey); });\n    }\n\n    if (window.ResizeObserver) {\n      const ro = new ResizeObserver(() => {\n        layout();\n        const nw = bodyEl.clientWidth;\n        if (core && nw && nw !== w) { w = nw; jump(); }\n      });\n      if (root) ro.observe(root);\n      ro.observe(bodyEl);\n      offs.push(() => ro.disconnect());\n    }\n\n    mount();\n    layout();\n\n\n\n    if (list && key && document.fonts) document.fonts.ready.then(markAt);\n\n    return {\n      pick: (id, via = 'api', sub) => pick(id, via, sub),\n      show,\n      mount,\n      paint,\n      step,\n      tabs(id) { drawTabs(id); markAt(); },\n      slides: () => cards.map(c => ({ ...c })),\n      destroy() {\n        offs.forEach(f => f());\n        if (split) split.destroy();\n        if (splitEl) splitEl.remove();\n      },\n    };\n  }\n\n  window.linkedSwiper = { attach, head, mark };\n})();\n",
-  "lib/kits/title-tip.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(function titleTipKit() {\n\n\n  if (window.TitleTip) return;\n  const OPEN_MS  = 140;\n  const CLOSE_MS = 220;\n  const GAP      = 8;\n  const LINES    = 6;\n\n  const CONTROL = 'a[href],button,summary,label,select,input,textarea,[role=\"button\"],[role=\"tab\"],[role=\"menuitem\"]';\n\n\n  const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n    || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\n  const CSS = `\n/* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n   bound title-tip whose expression resolved to '', which keeps the attribute\n   and opens nothing. */\n[data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n  outline-offset:2px}\n/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n:is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\n/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n   notes card at 2147482600, and a title-tip under them opened unseen. */\n#wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n     and the box must never sit between the pointer and the control. */\n  pointer-events:none;\n  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n     takes the pointer is a panel-tip; see the header. */\n  max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n  padding:7px 10px;border-radius:7px;\n  font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n  text-transform:none;letter-spacing:normal;\n  /* pre-line, not normal: a caller that wrote a blank line between two\n     parts of a title-tip (who left a comment, then what the cell stores) meant\n     the break. Runs of spaces still collapse and the text still wraps. */\n  white-space:pre-line;\n  /* A hash, a path or a URL has no break point, and the box clips rather than\n     scrolls, so an unbroken run longer than 34ch lost its tail. */\n  overflow-wrap:anywhere;\n  background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n  border:1px solid var(--color-base-300,#d9dee3);\n  box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n  opacity:0;transition:opacity 90ms ease}\n#wt-title-tip[data-open]{opacity:1}\n/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n   so dismissing never depends on finding a tap-safe spot around it. */\n@media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n/* The plain look: the browser's own tooltip, redrawn so it survives a\n   screenshot and keeps the theme. For a few words. */\n#wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n  font-size:11px;line-height:1.35;\n  border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n/* The lead line sits on its own row above the title-tip; a title-tip with none is\n   unchanged, since the element is not created at all. */\n#wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n/* A pill lead sits in the line, and the text runs on after it. */\n#wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n  padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n/* A repository's mark, in the line before the path it owns. */\n#wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n#wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n#wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n  line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n@media (prefers-reduced-motion:reduce){#wt-title-tip{transition:none}}\n`;\n\n\n\n\n  const FINE = () => matchMedia('(hover: hover) and (pointer: fine)').matches;\n  const NO_TAP = '[data-title-tip-tap=\"none\"]';\n\n  let panel = null, current = null, openT = 0, closeT = 0;\n\n  function ensure() {\n    if (panel) return panel;\n    if (!document.getElementById('wt-title-tip-css')) {\n      const st = document.createElement('style');\n      st.id = 'wt-title-tip-css';\n      st.textContent = CSS;\n      document.head.appendChild(st);\n    }\n    panel = document.createElement('div');\n    panel.id = 'wt-title-tip';\n    panel.role = 'tooltip';\n    document.body.appendChild(panel);\n    return panel;\n  }\n\n  const focusVisible = (t) => { try { return t.matches(':focus-visible'); } catch { return true; } };\n  const trigger = (t) => (t instanceof Element ? t.closest('[data-title-tip]') : null);\n  const text = (el) => (el && el.getAttribute ? el.getAttribute('data-title-tip') : null) || null;\n  const attr = (el, name) => (el && el.getAttribute ? el.getAttribute(name) : null) || '';\n\n\n\n\n\n  const isOpen = (el) => !!panel && panel.hasAttribute('data-open') && current === el;\n\n\n  let px = null, py = null;\n\n  function place(el) {\n    const r = el.getBoundingClientRect();\n    const p = panel.getBoundingClientRect();\n    let top = r.top - p.height - GAP;\n    if (top < 4) top = r.bottom + GAP;\n\n\n\n\n\n\n    const on = px != null && px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;\n    const at = on && r.width > p.width ? px : r.left + r.width / 2;\n    let left = at - p.width / 2;\n    left = Math.max(4, Math.min(left, innerWidth - p.width - 4));\n    panel.style.top = `${Math.round(top)}px`;\n    panel.style.left = `${Math.round(left)}px`;\n  }\n\n  function open(elOrSel) {\n    const el = typeof elOrSel === 'string' ? document.querySelector(elOrSel) : elOrSel;\n    const t = text(el);\n    if (!t) return;\n    clearTimeout(openT); clearTimeout(closeT);\n    ensure();\n    if (current && current !== el) current.removeAttribute('aria-describedby');\n    current = el;\n\n\n\n\n\n    const lead = attr(el, 'data-title-tip-lead');\n    panel.textContent = '';\n    if (lead) {\n      const h = document.createElement('b');\n      h.className = 'wt-title-tip-lead';\n      const icon = attr(el, 'data-title-tip-lead-icon');\n      if (icon) {\n        const i = document.createElement('i');\n        i.className = icon;\n        h.dataset.pill = '';\n        h.append(i);\n      }\n      h.append(lead);\n      panel.append(h);\n    }\n    const pills = (attr(el, 'data-title-tip-pills') || '').split('|').map(p => p.trim()).filter(Boolean);\n    const body = document.createElement('span');\n    if (pills.length) {\n      body.className = 'wt-title-tip-pills';\n      for (const p of pills) { const s = document.createElement('span'); s.textContent = p; body.append(s); }\n    } else body.textContent = t;\n    panel.append(body);\n    const repo = attr(el, 'data-title-tip-repo');\n\n    const mark = repo && window.TitleTip.repoMark ? window.TitleTip.repoMark(repo) : '';\n    if (mark) {\n      const m = document.createElement('span');\n      m.className = 'wt-title-tip-repo';\n      m.dataset.repo = repo;\n      m.innerHTML = mark;\n      panel.firstChild.prepend(m);\n    }\n\n\n\n    const look = lookOf(el);\n    if (look) panel.setAttribute('data-look', look);\n    else panel.removeAttribute('data-look');\n\n\n    panel.style.top = '-9999px'; panel.style.left = '0px';\n    panel.setAttribute('data-open', '');\n    place(el);\n    el.setAttribute('aria-describedby', 'wt-title-tip');\n\n\n    if (!fits(el) && !warned.has(el)) {\n      warned.add(el);\n      console.warn('[title-tip] this title-tip overflows ' + LINES + ' lines and is clipped; '\n        + 'content this long belongs in a panel-tip (html-style mechanics.md, \"Title-tips and panel-tips\")', el);\n    }\n  }\n\n  const lookOf = (el) => {\n    const host = el && el.closest ? el.closest('[data-title-tip-look]') : null;\n    return host ? host.getAttribute('data-title-tip-look') || '' : '';\n  };\n  const warned = new WeakSet();\n\n\n\n\n\n\n  const fits = (el) => !(panel && current === el && panel.scrollHeight - panel.clientHeight > 6);\n\n  function close() {\n    clearTimeout(openT); clearTimeout(closeT);\n    if (current) current.removeAttribute('aria-describedby');\n    current = null;\n    if (panel) panel.removeAttribute('data-open');\n  }\n\n\n\n\n\n  document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; }, { passive: true });\n\n  document.addEventListener('pointerover', (e) => {\n    px = e.clientX; py = e.clientY;\n    if (!FINE()) return;\n    const el = trigger(e.target);\n    if (!el || el === current) return;\n    clearTimeout(openT);\n    openT = setTimeout(() => open(el), OPEN_MS);\n  });\n\n  document.addEventListener('pointerout', (e) => {\n    if (!FINE()) return;\n    const el = trigger(e.target);\n    if (!el) return;\n\n    if (trigger(e.relatedTarget) === el) return;\n    clearTimeout(openT);\n    closeT = setTimeout(close, CLOSE_MS);\n  });\n\n\n\n\n  document.addEventListener('pointerdown', (e) => {\n\n\n    if (panel && current && panel.contains(e.target)) {\n      close(); e.preventDefault(); e.stopPropagation(); return;\n    }\n    const el = trigger(e.target);\n\n\n    const ctl = e.target instanceof Element ? e.target.closest(CONTROL) : null;\n    if (el && ctl && e.pointerType && e.pointerType !== 'mouse' && !dead(ctl)) {\n      if (current) close();\n      return;\n    }\n    if (el && e.pointerType && e.pointerType !== 'mouse' && el.closest(NO_TAP)) {\n      if (current) close();\n      return;\n    }\n    if (el) { isOpen(el) ? close() : open(el); return; }\n    if (current) close();\n  }, true);\n\n\n  document.addEventListener('click', (e) => {\n    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n  }, true);\n\n\n  document.addEventListener('focusin', (e) => {\n    const el = trigger(e.target);\n\n\n\n\n    if (el && (el.closest(CONTROL) || el.closest(NO_TAP)) && !focusVisible(e.target)) { if (current) close(); return; }\n    if (el) open(el); else if (current) close();\n  });\n\n\n\n  document.addEventListener('focusout', (e) => {\n    if (trigger(e.target) === current && current) close();\n  });\n\n  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\n\n\n\n\n\n\n  addEventListener('scroll', () => { if (current) close(); }, true);\n  addEventListener('resize', () => { if (current) close(); });\n  addEventListener('blur', () => { if (current) close(); });\n\n\n\n\n\n\n\n\n\n  const named = new WeakSet();\n\n\n  const hasText = (el) => {\n    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\\S/.test(n.data)) return true;\n    return false;\n  };\n  const hasOwnName = (el) => {\n    if (hasText(el)) return true;\n    if (el.getAttribute('aria-labelledby')) return true;\n    if (el.labels && el.labels.length) return true;\n    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type) && el.value) return true;\n    if (el.querySelector && el.querySelector('img[alt]:not([alt=\"\"])')) return true;\n    return false;\n  };\n  function name(el) {\n    const t = text(el);\n    const mine = named.has(el);\n    if (mine) el.removeAttribute('aria-label');\n    if (t && (mine || !el.hasAttribute('aria-label')) && !hasOwnName(el)) {\n      el.setAttribute('aria-label', t);\n      named.add(el);\n    } else named.delete(el);\n  }\n\n\n\n\n\n\n\n\n\n\n\n  const checked = new WeakSet();\n  function refresh(root = document) {\n    root.querySelectorAll('[data-title-tip]').forEach((el) => {\n      if (checked.has(el)) return;\n      checked.add(el);\n      name(el);\n    });\n    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n      const n = el.tagName.toLowerCase();\n      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n          || n === 'textarea' || n === 'summary') return;\n      if (el.closest(CONTROL)) return;\n      el.tabIndex = 0;\n    });\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n  let pending = 0;\n  const observer = new MutationObserver((records) => {\n    for (const r of records) {\n      if (r.type === 'attributes') {\n        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n      } else if (named.has(r.target)) name(r.target);\n    }\n    if (pending) return;\n    for (const r of records) {\n      for (const n of r.addedNodes) {\n        if (n.nodeType === 1) {\n          pending = setTimeout(() => { pending = 0; refresh(); }, 100);\n          return;\n        }\n      }\n    }\n  });\n\n  function start() {\n    ensure();\n    refresh();\n    observer.observe(document.body, { childList: true, subtree: true,\n      attributes: true, attributeOldValue: true, attributeFilter: ['data-title-tip'] });\n  }\n  if (document.readyState === 'loading') {\n    document.addEventListener('DOMContentLoaded', start);\n  } else { start(); }\n\n\n\n\n\n\n  const into = (win) => {\n    if (!win || win === window) return;\n    try {\n      if (win.TitleTip) return;\n      const src = '(' + titleTipKit.toString() + ')();';\n      try { new win.Function(src)(); }\n      catch {\n        const s = win.document.createElement('script');\n        s.textContent = src;\n        (win.document.head || win.document.documentElement).appendChild(s);\n        s.remove();\n      }\n    } catch {   }\n  };\n\n  window.TitleTip = { open, close, refresh, text, fits, into, CSS, LINES, isOpen: () => !!current };\n})();\n",
-  "lib/kits/panel-tip.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n\n  const GRACE_MS = 220;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const tell = (tag, el, detail) => {\n    const f = window.__panelTipProbe;\n    if (typeof f !== 'function') return;\n    try { f(tag, el, detail || null); } catch (e) {}\n  };\n\n\n\n\n  const coarse = () => !!(window.matchMedia && window.matchMedia('(hover: none)').matches);\n\n\n\n\n  function closeHTML() { return ''; }\n\n\n\n\n\n\n\n\n\n\n  function shown(el) {\n    if (el.hidden || el.classList.contains('hidden')) return false;\n    if (el.style && el.style.display === 'none') return false;\n    const w = el.ownerDocument && el.ownerDocument.defaultView;\n    if (w && w.getComputedStyle && w.getComputedStyle(el).display === 'none') return false;\n    return true;\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {\n    if (!el || typeof onClose !== 'function') return { detach() {} };\n\n\n\n    const name = label || el.id || (el.className && String(el.className).split(/\\s+/)[0]) || el.tagName;\n    tell('wire:on', el, { name, stale, except: except.join(',') });\n\n\n\n\n\n    const onDown = (ev) => {\n      if (!ev.target.closest) return;\n      if (el.contains(ev.target)) return tell('press:in', el, { name });\n      for (const sel of except) if (ev.target.closest(sel)) return tell('press:except', el, { name, sel });\n      tell('press:close', el, { name });\n      onClose();\n    };\n    document.addEventListener('pointerdown', onDown, true);\n\n    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n    document.addEventListener('keydown', onKey);\n\n\n\n\n\n\n\n    let fade = null;\n\n\n\n\n\n    let saidOff = false;\n    const clear = () => { clearTimeout(fade); fade = null; };\n    const near = (t) => el.contains(t)\n      || (t.closest && except.some((sel) => t.closest(sel)));\n    const onOver = (ev) => {\n      if (stale !== true) {\n        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(stale) }); }\n        return;\n      }\n      if (!shown(el)) return;\n      if (near(ev.target)) { clear(); return tell('over:near', el, { name }); }\n      if (fade === null) {\n        tell('over:arm', el, { name, ms: GRACE_MS });\n        fade = setTimeout(() => { fade = null; tell('over:close', el, { name }); onClose(); }, GRACE_MS);\n      }\n    };\n    document.addEventListener('pointerover', onOver, true);\n\n\n\n\n\n\n    const onScroll = (ev) => {\n      if (!stale) return tell('scroll:off', el, { name });\n      if (!shown(el)) return;\n      if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n      tell('scroll:close', el, { name });\n      clear(); onClose();\n    };\n    document.addEventListener('scroll', onScroll, true);\n    const onGone = (ev) => {\n      if (!stale) return tell('gone:off', el, { name, via: ev && ev.type });\n      if (!shown(el)) return;\n      tell('gone:close', el, { name, via: ev && ev.type });\n      clear(); onClose();\n    };\n    window.addEventListener('resize', onGone);\n    window.addEventListener('blur', onGone);\n\n    return {\n      detach() {\n        clear();\n        document.removeEventListener('pointerdown', onDown, true);\n        document.removeEventListener('keydown', onKey);\n        document.removeEventListener('pointerover', onOver, true);\n        document.removeEventListener('scroll', onScroll, true);\n        window.removeEventListener('resize', onGone);\n        window.removeEventListener('blur', onGone);\n      },\n    };\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const rectOf = (x) => {\n    if (!x) return null;\n    if (typeof x.getBoundingClientRect === 'function') return x.getBoundingClientRect();\n    if (x.left == null && x.x != null) return { left: x.x, right: x.x, top: x.y, bottom: x.y };\n    return x;\n  };\n  function screenBottom(anchor) {\n    const de = document.documentElement;\n    const vh = (de && de.clientHeight) || window.innerHeight;\n    const floor = document.querySelector('[data-fab-bottom]');\n    if (!floor) return vh;\n    const top = floor.getBoundingClientRect().top;\n    return top > 0 && top < vh && rectOf(anchor).top < top ? top : vh;\n  }\n  function place(anchor, tip, opts = {}) {\n    const { gutter = 16, edge = 8, gap = 4, align = 'start', shift = 0, apply = false } = opts;\n    const de = document.documentElement;\n    const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n    const a = rectOf(anchor);\n    const aRight = a.right != null ? a.right : a.left + (a.width || 0);\n    const span = vw - 2 * gutter;\n    const width = Math.max(0, Math.min(opts.width != null ? opts.width : ((tip && tip.offsetWidth) || span), span));\n    const h = opts.height != null ? opts.height : tip ? Math.max(tip.offsetHeight || 0, tip.scrollHeight || 0) : 0;\n    const cap = opts.maxHeight != null ? opts.maxHeight : Infinity;\n    const out = (left, top, maxHeight, above) => {\n      left = Math.round(left); top = Math.round(top); maxHeight = Math.round(Math.max(0, maxHeight));\n      const style = 'left:' + left + 'px;top:' + top + 'px;'\n        + (opts.width != null ? 'width:' + width + 'px;' : '') + 'max-height:' + maxHeight + 'px';\n      if (apply && tip && tip.style) {\n        tip.style.left = left + 'px'; tip.style.top = top + 'px'; tip.style.maxHeight = maxHeight + 'px';\n        if (opts.width != null) tip.style.width = width + 'px';\n      }\n      return { left, top, width, maxHeight, above, style };\n    };\n    const x0 = align === 'center' ? (a.left + aRight) / 2 - width / 2 : align === 'end' ? aRight - width : a.left;\n    const left = Math.max(gutter, Math.min(x0 + shift, vw - width - gutter));\n    const below = Math.max(0, vh - edge - (a.bottom + gap)), aboveRoom = Math.max(0, a.top - gap - edge);\n    const over = h > below && aboveRoom > below;\n    const maxHeight = Math.min(over ? aboveRoom : below, cap);\n    return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n  }\n\n  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n})();\n",
-  "lib/kits/list-facets.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  const NONE = '-';\n  const DEPTH = 2;\n  const encodeToken = (v) => String(v ?? '').replace(/%/g, '%25').replace(/,/g, '%2C').replace(/!/g, '%21');\n  const decodeToken = (s) => String(s ?? '').replace(/%21/gi, '!').replace(/%2C/gi, ',').replace(/%25/gi, '%');\n  const uniqueList = (arr) => [...new Set((arr || []).map((x) => String(x ?? '')).filter(Boolean))];\n\n  function parsePick(pick) {\n    const raw = String(pick ?? '').trim();\n    if (!raw) return { mode: 'all', values: new Set() };\n    if (raw === '!*') return { mode: 'none', values: new Set() };\n    const parts = raw.split(',').filter(Boolean);\n    if (!parts.length) return { mode: 'all', values: new Set() };\n    if (parts.every((p) => p.startsWith('!'))) {\n      const vals = parts.map((p) => decodeToken(p.slice(1))).filter(Boolean);\n      return vals.length ? { mode: 'exclude', values: new Set(vals) } : { mode: 'all', values: new Set() };\n    }\n    const vals = parts.map((p) => decodeToken(p)).filter(Boolean);\n    return vals.length ? { mode: 'only', values: new Set(vals) } : { mode: 'all', values: new Set() };\n  }\n\n  function formatPick(mode, values) {\n    if (mode === 'all') return '';\n    if (mode === 'none') return '!*';\n    const arr = uniqueList([...values]).sort();\n    if (mode === 'exclude') return arr.length ? arr.map((v) => '!' + encodeToken(v)).join(',') : '';\n    return arr.length ? arr.map(encodeToken).join(',') : '!*';\n  }\n\n  const isFiltered = (pick) => parsePick(pick).mode !== 'all';\n\n  function isValueIncluded(pick, value) {\n    const p = parsePick(pick), v = String(value ?? '');\n    if (p.mode === 'all') return true;\n    if (p.mode === 'none') return false;\n    return p.mode === 'only' ? p.values.has(v) : !p.values.has(v);\n  }\n\n  function toggleValue(pick, value, allValues = []) {\n    const p = parsePick(pick), v = String(value ?? ''), all = uniqueList(allValues);\n    if (p.mode === 'all') return formatPick('exclude', [v]);\n    if (p.mode === 'none') return formatPick('only', [v]);\n    const next = new Set(p.values);\n    if (p.mode === 'exclude') {\n      if (next.has(v)) {\n        next.delete(v);\n        return formatPick('exclude', next);\n      }\n      next.add(v);\n      if (all.length && all.every((x) => next.has(x))) return '!*';\n      return formatPick('exclude', next);\n    }\n    if (next.has(v)) {\n      next.delete(v);\n      return formatPick('only', next);\n    }\n    next.add(v);\n    if (all.length && all.every((x) => next.has(x))) return '';\n    return formatPick('only', next);\n  }\n\n  function excludeValue(pick, value, allValues = []) {\n    if (!isValueIncluded(pick, value)) {\n      const p = parsePick(pick);\n      return formatPick(p.mode, p.values);\n    }\n    return toggleValue(pick, value, allValues);\n  }\n\n  const onlyValue = (value) => formatPick('only', [String(value ?? '')]);\n\n  function filterSummary(pick, allValues = []) {\n    const p = parsePick(pick);\n    const all = p.mode === 'exclude' ? uniqueList([...(allValues || []), ...p.values]) : uniqueList(allValues);\n    const total = all.length;\n    if (p.mode === 'all') {\n      return { active: false, badge: '', tip: '', excluded: 0, kept: total, total };\n    }\n    if (total > 0) {\n      const kept = all.filter((v) => isValueIncluded(pick, v)).length;\n      const excluded = total - kept;\n      return {\n        active: true,\n        badge: kept + '/' + total,\n        tip: kept === 0 ? 'None shown' : kept + ' of ' + total + ' shown',\n        excluded,\n        kept,\n        total,\n      };\n    }\n    if (p.mode === 'none') {\n      return { active: true, badge: '0', tip: 'None shown', excluded: 0, kept: 0, total: 0 };\n    }\n    if (p.mode === 'exclude') {\n      return { active: true, badge: '−' + p.values.size, tip: p.values.size + ' excluded', excluded: p.values.size, kept: 0, total: 0 };\n    }\n    return { active: true, badge: String(p.values.size), tip: p.values.size + ' kept', excluded: 0, kept: p.values.size, total: 0 };\n  }\n\n  function readPick(param, dflt = '') {\n    if (param === 'all') return '';\n    if (param == null || param === '') return dflt;\n    return String(param);\n  }\n\n  function stampPick(pick, dflt = '') {\n    const np = parsePick(pick), nd = parsePick(dflt);\n    const norm = formatPick(np.mode, np.values), normDflt = formatPick(nd.mode, nd.values);\n    if (norm === normDflt) return '';\n    if (norm === '' && normDflt !== '') return 'all';\n    return norm;\n  }\n\n  const vals = (f, r) => {\n    const raw = f.value(r), values = [...new Set((Array.isArray(raw) ? raw : [raw])\n      .map((v) => String(v ?? '')).filter(Boolean))];\n    return values.length ? values : [NONE];\n  };\n\n  function passes(r, f, picked) {\n    const p = parsePick(picked);\n    if (p.mode === 'all') return true;\n    if (p.mode === 'none') return false;\n    const vs = vals(f, r);\n    return p.mode === 'only' ? vs.some((v) => p.values.has(v)) : vs.some((v) => !p.values.has(v));\n  }\n\n  function filter(rows, facets, picks = {}, hit = () => true) {\n    const fs = facets.filter((f) => f.filter || isFiltered(picks[f.key]));\n    return rows.filter((r) => hit(r) && fs.every((f) => passes(r, f, picks[f.key])));\n  }\n\n  function counts(rows, facets, picks = {}, hit = () => true) {\n    const fs = facets.filter((f) => f.filter), active = facets.filter((f) => f.filter || isFiltered(picks[f.key])), out = {};\n    for (const f of fs) {\n      const by = new Map();\n      for (const r of rows) {\n        if (!hit(r) || !active.every((o) => o === f || passes(r, o, picks[o.key]))) continue;\n        for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n      }\n      for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n      out[f.key] = [...by];\n    }\n    return out;\n  }\n\n  const cmp = (f) => (a, b) => {\n    if ((a === NONE) !== (b === NONE)) return a === NONE ? 1 : -1;\n    if (f.rank) {\n      const x = f.rank(a), y = f.rank(b);\n      if (x !== y) return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));\n    }\n    return a.localeCompare(b);\n  };\n\n  function facetCounts(rows, facets, key, picks = {}, hit = () => true) {\n    const f = facets.find((x) => x.key === key);\n    if (!f) return [];\n    const active = facets.filter((o) => o !== f && (o.filter || isFiltered(picks[o.key])));\n    const by = new Map();\n    for (const r of rows) {\n      if (!hit(r) || !active.every((o) => passes(r, o, picks[o.key]))) continue;\n      for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n    }\n    for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n    return [...by].sort((a, b) => cmp(f)(a[0], b[0]));\n  }\n\n  function group(rows, facets, keys) {\n    const [key, ...rest] = keys;\n    const f = facets.find((x) => x.key === key);\n    if (!f) return null;\n    const by = new Map();\n    for (const r of rows) {\n      for (const v of vals(f, r)) {\n        if (!by.has(v)) by.set(v, []);\n        by.get(v).push(r);\n      }\n    }\n    return [...by.keys()].sort(cmp(f)).map((value) => {\n      const rs = by.get(value);\n      return { key, value, rows: rs, groups: rest.length ? group(rs, facets, rest) : null };\n    });\n  }\n\n\n  function values(rows, f) {\n    const by = new Map();\n    for (const r of rows) for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n    return [...by].sort((a, b) => cmp(f)(a[0], b[0]));\n  }\n\n\n\n  function place(keys, key, at) {\n    const i0 = keys.indexOf(key), rest = keys.filter((k) => k !== key);\n    const i = Math.max(0, Math.min(at - (i0 >= 0 && i0 < at ? 1 : 0), rest.length));\n    const next = [...rest];\n    next.splice(i, 0, key);\n    while (next.length > DEPTH) next.splice(next.findLastIndex((k) => k !== key), 1);\n    return next;\n  }\n\n  function toggle(keys, key) {\n    if (keys.includes(key)) return keys.filter((k) => k !== key);\n    return keys.length < DEPTH ? [...keys, key] : [...keys.slice(0, DEPTH - 1), key];\n  }\n\n  function read(param, facets, dflt = []) {\n    if (param == null || param === '') return [...dflt];\n    if (param === 'none') return [];\n    const ok = new Set(facets.filter((f) => f.group).map((f) => f.key));\n    return [...new Set(String(param).split(','))].filter((k) => ok.has(k)).slice(0, DEPTH);\n  }\n\n  function swap(keys, i, key) {\n    const j = keys.indexOf(key);\n    if (j === i) return keys;\n    const next = [...keys];\n    if (j >= 0) next[j] = keys[i];\n    next[i] = key;\n    return next;\n  }\n\n  const stamp = (keys, dflt = []) => (keys.join(',') === dflt.join(',') ? '' : keys.length ? keys.join(',') : 'none');\n\n  const IN = new Set(['list', 'group']);\n\n\n  const ADD = new Set(['row', 'add']);\n  function drop(keys, d) {\n    if (!d?.key) return keys;\n    if (d.zone === 'group' && Number.isInteger(d.at) && (ADD.has(d.from) || d.from === 'group')) {\n      const next = place(keys, d.key, d.at);\n      return next.join() === keys.join() ? keys : next;\n    }\n    if (ADD.has(d.from) && IN.has(d.zone) && !keys.includes(d.key)) return toggle(keys, d.key);\n    if (d.from === 'group' && !IN.has(d.zone) && keys.includes(d.key)) return keys.filter((k) => k !== d.key);\n    return keys;\n  }\n\n  function tag(keys, d, label = (k) => k) {\n    const next = drop(keys, d);\n    if (next === keys) return null;\n    if (next.length < keys.length) return { text: 'ungroup', away: true };\n    const name = (k) => String(label(k)).toLowerCase();\n    const gone = keys.filter((k) => !next.includes(k));\n    return { text: 'group by ' + next.map(name).join(' › ') + (gone.length ? ' in place of ' + gone.map(name).join(', ') : ''), away: false };\n  }\n\n\n\n  const LABEL = 'data-pill-from=\"row\" :data-pill-scope=\"dragScope\"';\n  const PILL = 'select-none [-webkit-touch-callout:none]';\n\n\n\n\n\n\n\n\n\n  const HEAD = [\n    'sticky top-0 z-[2] flex h-8 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-primary bg-[color-mix(in_oklab,var(--color-primary)_16%,var(--color-base-200))] pl-2 pr-3 text-sm font-semibold text-base-content',\n    'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',\n  ];\n\n\n  const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';\n  const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';\n\n\n  const FILTERABLE_EXPR = \"(typeof facetFilterable === 'function' && facetFilterable(k))\";\n  const BADGE_EXPR = \"(typeof facetBadge === 'function' ? facetBadge(k) : '')\";\n  const FILTER_TIP_EXPR = \"(typeof facetFilterTip === 'function' && facetFilterTip(k) ? facetFilterTip(k) : 'Filter by ' + facetLabel(k).toLowerCase())\";\n  const UNGROUPED_EXPR = \"(typeof filteredUngrouped === 'function' ? filteredUngrouped() : [])\";\n\n\n\n\n\n\n\n\n  const groupRow = (o = {}) => `\n        <div class=\"flex min-w-0 flex-none items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n             data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n          <span class=\"flex ${o.label || ''} shrink-0 items-center gap-1 text-sm text-base-content/60\"><i class=\"ph ph-rows\" aria-hidden=\"true\"></i>Group</span>\n          <template x-for=\"(k, i) in by\" :key=\"'on-' + k\">\n            <span class=\"inline-flex shrink-0 items-center gap-1\" data-pill-slot><i x-show=\"i\" class=\"ph ph-caret-right text-xs text-base-content/40\" aria-hidden=\"true\"></i>\n              <span class=\"inline-flex items-stretch overflow-hidden rounded-full bg-primary text-primary-content\">\n                <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 px-2.5 py-0.5 text-xs font-medium leading-5 hover:opacity-80 ${PILL}\" :data-group-on=\"k\"\n                        :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n                        :data-facet-peek=\"k\" :data-facet-peek-hint=\"'${ON_HINT}'\"\n                        :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to ungroup'\"\n                        @click=\"toggleGroup(k)\">\n                  <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-x text-xs opacity-80\" aria-hidden=\"true\"></i></button>\n                <button x-show=\"${FILTERABLE_EXPR}\" type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\"\n                        class=\"inline-flex cursor-pointer items-center gap-0.5 border-l border-primary-content/25 px-1.5 text-[11px] leading-none hover:bg-primary-content/15\"\n                        :class=\"${BADGE_EXPR} ? 'bg-warning text-warning-content font-semibold' : 'text-primary-content/85'\"\n                        :data-title-tip=\"${FILTER_TIP_EXPR}\"\n                        :aria-label=\"'Filter ' + facetLabel(k).toLowerCase() + (${BADGE_EXPR} ? ' (' + ${BADGE_EXPR} + ')' : '')\">\n                  <i x-show=\"${BADGE_EXPR}\" class=\"ph-fill ph-funnel text-[10px]\" aria-hidden=\"true\"></i>\n                  <span x-show=\"${BADGE_EXPR}\" class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span>\n                  <i class=\"ph ph-caret-down text-[10px] opacity-80\" aria-hidden=\"true\"></i></button>\n              </span></span>\n          </template>\n          <template x-for=\"k in groupable.filter((k) => !by.includes(k))\" :key=\"'off-' + k\">\n            <span class=\"inline-flex shrink-0 items-stretch overflow-hidden rounded-full border border-base-300 bg-base-200/70 text-base-content/75\">\n              <button type=\"button\" class=\"inline-flex shrink-0 cursor-pointer items-center gap-1 px-2.5 py-0.5 text-xs font-medium leading-5 hover:opacity-75 ${PILL}\" :data-group-off=\"k\"\n                      :data-pill-drag=\"k\" data-pill-from=\"add\" :data-pill-scope=\"dragScope\"\n                      :data-facet-peek=\"k\" :data-facet-peek-hint=\"by.length >= depth ? 'Tap to group by it in place of ' + facetLabel(by.at(-1)).toLowerCase() + '; ${OFF_DRAG}' : 'Tap to group by it; ${OFF_DRAG}'\"\n                      :aria-label=\"'Group by ' + facetLabel(k).toLowerCase()\"\n                      @click=\"toggleGroup(k)\"><span x-text=\"facetLabel(k)\"></span></button>\n              <button x-show=\"${FILTERABLE_EXPR}\" type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\"\n                      class=\"inline-flex cursor-pointer items-center gap-0.5 border-l border-base-300 px-1.5 text-[11px] leading-none hover:bg-base-300/60\"\n                      :class=\"${BADGE_EXPR} ? 'bg-warning/25 text-base-content font-semibold' : 'text-base-content/55'\"\n                      :data-title-tip=\"${FILTER_TIP_EXPR}\"\n                      :aria-label=\"'Filter ' + facetLabel(k).toLowerCase() + (${BADGE_EXPR} ? ' (' + ${BADGE_EXPR} + ')' : '')\">\n                <i x-show=\"${BADGE_EXPR}\" class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n                <span x-show=\"${BADGE_EXPR}\" class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span>\n                <i class=\"ph ph-caret-down text-[10px] opacity-75\" aria-hidden=\"true\"></i></button>\n            </span>\n          </template>\n        </div>`;\n\n\n\n\n\n\n  const MENU = 'menu menu-sm absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n  const crumbs = (o = {}) => `\n        <div class=\"flex min-w-0 flex-none flex-wrap items-center gap-x-1 gap-y-0.5 rounded ${o.label ? '' : 'px-1'} text-sm text-base-content/60 data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n             data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n          ${o.label ? `<span class=\"flex w-24 shrink-0 items-center gap-1 text-xs font-medium uppercase tracking-wide text-base-content/50\" data-crumb-label>\n            <i class=\"ph ph-rows-plus-bottom text-sm\" aria-hidden=\"true\"></i><span>${o.label}</span></span>`\n          : '<i class=\"ph ph-rows-plus-bottom shrink-0\" aria-hidden=\"true\" data-title-tip=\"Grouping\"></i>'}\n          <span x-show=\"!by.length\" class=\"px-1 text-base-content/40\" data-crumb-none>${o.label ? 'None' : 'Not grouped'}</span>\n          <template x-for=\"(k, i) in by\" :key=\"'crumb-' + k\">\n            <span class=\"relative flex shrink-0 items-center gap-1\" data-pill-slot x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n              <i x-show=\"i\" class=\"ph ph-caret-right text-xs text-base-content/40\" aria-hidden=\"true\"></i>\n              <span class=\"inline-flex items-stretch overflow-hidden rounded hover:bg-base-200/70\">\n                <button type=\"button\" class=\"flex cursor-pointer items-center gap-1 px-1.5 py-0.5 font-medium text-base-content hover:bg-base-200 ${PILL}\" :data-crumb=\"k\"\n                        :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove; right-click to filter\"\n                        :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to change'\"\n                        @click=\"open = !open\">\n                  <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n                <button x-show=\"${FILTERABLE_EXPR} && ${BADGE_EXPR}\" type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\"\n                        class=\"inline-flex cursor-pointer items-center gap-0.5 rounded-r bg-warning/25 px-1.5 text-[11px] font-semibold text-base-content hover:bg-warning/40\"\n                        :data-title-tip=\"${FILTER_TIP_EXPR}\"\n                        :aria-label=\"'Filter ' + facetLabel(k).toLowerCase() + ' (' + ${BADGE_EXPR} + ')'\">\n                  <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n                  <span class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span></button>\n              </span>\n              <ul x-show=\"open\" x-cloak class=\"${MENU}\" :data-crumb-menu=\"k\">\n                <template x-for=\"o in groupable.filter((o) => o !== k)\" :key=\"'swap-' + o\">\n                  <li><button type=\"button\" :data-crumb-swap=\"o\" @click=\"open = false; swapGroup(i, o)\">\n                    <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n                </template>\n                <li x-show=\"${FILTERABLE_EXPR}\"><button type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\" @click=\"open = false\">\n                  <i class=\"ph ph-funnel\" aria-hidden=\"true\"></i>Filter values…</button></li>\n                <li><button type=\"button\" class=\"text-base-content/60\" data-crumb-remove @click=\"open = false; toggleGroup(k)\">\n                  <i class=\"ph ph-x\" aria-hidden=\"true\"></i>Remove</button></li>\n              </ul>\n            </span>\n          </template>\n          <span x-show=\"groupable.some((k) => !by.includes(k))\" class=\"relative flex shrink-0 items-center\" x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n            <button type=\"button\" class=\"btn btn-ghost btn-xs btn-circle\" data-crumb-add aria-label=\"Add a grouping level\"\n                    :data-title-tip=\"by.length >= depth ? 'Change the inner grouping' : 'Add a grouping level'\" @click=\"open = !open\">\n              <i class=\"ph ph-plus\" aria-hidden=\"true\"></i></button>\n            <ul x-show=\"open\" x-cloak class=\"${MENU}\">\n              <template x-for=\"o in groupable.filter((o) => !by.includes(o))\" :key=\"'add-' + o\">\n                <li><button type=\"button\" :data-crumb-add-key=\"o\" @click=\"open = false; toggleGroup(o)\">\n                  <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span>\n                  <span x-show=\"by.length >= depth\" class=\"text-xs text-base-content/40\" x-text=\"'in place of ' + facetLabel(by.at(-1)).toLowerCase()\"></span></button></li>\n              </template>\n              <li data-crumb-hint><p class=\"pointer-events-none flex items-center gap-1.5 whitespace-nowrap px-3 pt-1 text-xs text-base-content/40\">\n                <i class=\"ph ph-hand-grabbing\" aria-hidden=\"true\"></i>or drag a row label here</p></li>\n            </ul>\n          </span>\n          <template x-for=\"fk in ${UNGROUPED_EXPR}\" :key=\"'filt-' + fk\">\n            <button type=\"button\" :data-facet-filter=\"fk\" data-facet-filter-pill :data-pill-scope=\"dragScope\"\n                    :data-pill-drag=\"fk\" data-pill-from=\"add\" :data-facet-peek=\"fk\"\n                    class=\"inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-400/70 bg-warning/20 px-2 py-0.5 text-xs font-medium text-base-content hover:bg-warning/35 ${PILL}\"\n                    :aria-label=\"'Filtered by ' + facetLabel(fk).toLowerCase() + ' (' + (typeof facetBadge === 'function' ? facetBadge(fk) : '') + '): tap to edit'\">\n              <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n              <span x-text=\"facetLabel(fk)\"></span>\n              <span class=\"font-mono text-[11px] tabular-nums opacity-80\" x-text=\"typeof facetBadge === 'function' ? facetBadge(fk) : ''\"></span>\n            </button>\n          </template>\n        </div>`;\n\n\n\n\n\n\n  const peekers = new Map();\n  let pk = null, pkWire = null, pkTimer = 0, pkLeave = 0, pkFor = null, pkScope = '', pkKey = '', pkPinned = false;\n  const escH = (t) => window.esc(String(t ?? ''));\n\n  function peekOn(scope, fn) {\n    peekers.set(scope, fn);\n    return () => { if (peekers.get(scope) === fn) peekers.delete(scope); };\n  }\n\n  function unpeek() {\n    clearTimeout(pkTimer);\n    clearTimeout(pkLeave);\n    pkFor = null; pkScope = ''; pkKey = ''; pkPinned = false;\n    if (pk && !pk.hidden) pk.hidden = true;\n  }\n\n  function renderPeekContent(c, el, key) {\n    const items = c.items || [], total = items.reduce((n, x) => n + (x.n || 0), 0);\n    const filterable = !!c.filterable;\n    const hasReset = filterable && c.defaultPick && c.pick !== c.defaultPick;\n    const head = `<div class=\"flex flex-none items-center gap-1.5 px-3 pb-1 font-medium\">`\n      + (c.icon ? `<i class=\"ph ${escH(c.icon)} text-base-content/60\" aria-hidden=\"true\"></i>` : '')\n      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${items.length} ${items.length === 1 ? 'value' : 'values'} · ${total}</span>`\n      + `</div>`;\n    const actions = filterable\n      ? `<div class=\"flex flex-none items-center gap-2.5 px-3 pb-1 text-xs\">`\n        + `<button type=\"button\" data-facet-all class=\"link link-hover cursor-pointer text-base-content/70\">All</button>`\n        + `<button type=\"button\" data-facet-none class=\"link link-hover cursor-pointer text-base-content/70\">None</button>`\n        + (hasReset ? `<button type=\"button\" data-facet-reset class=\"link link-hover ml-auto cursor-pointer text-primary\">Default</button>` : '')\n        + `</div>`\n      : '';\n    const listHtml = `<ul class=\"min-h-0 flex-1 overflow-y-auto border-y border-base-200 py-0.5\">` + items.map((x, idx) => {\n      const checked = x.checked !== false;\n      const body = x.html ?? escH(x.text);\n      if (!filterable) {\n        return `<li class=\"flex min-w-0 items-center gap-1.5 px-3 py-0.5\" data-facet-value><span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate\">${body}</span>`\n          + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n      }\n      const val = x.value ?? x.text ?? '';\n      return `<li class=\"group flex min-w-0 items-center gap-1.5 px-2.5 py-0.5 hover:bg-base-200/60\" data-facet-value=\"${escH(val)}\">`\n        + `<label class=\"flex min-w-0 flex-1 cursor-pointer items-center gap-2\">`\n        + `<input type=\"checkbox\" class=\"checkbox checkbox-xs flex-none\" data-facet-check=\"${idx}\" ${checked ? 'checked' : ''}>`\n        + `<span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate${checked ? '' : ' opacity-45 line-through'}\">${body}</span>`\n        + `</label>`\n        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex\">Only</button>`\n        + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n    }).join('') + `</ul>`;\n    const foot = el?.dataset?.facetPeekHint && !filterable\n      ? `<p class=\"flex-none px-3 pt-1 text-xs leading-snug text-base-content/50\">${escH(el.dataset.facetPeekHint)}</p>`\n      : filterable ? `<p class=\"flex-none px-3 pt-1 text-xs leading-snug text-base-content/50\">Untick to exclude; Only keeps one value</p>` : '';\n    pk.setAttribute('aria-label', (c.title || key) + ' values');\n    pk.dataset.facetPanel = key;\n    const prevUl = pk.querySelector('ul'), scroll = prevUl ? prevUl.scrollTop : 0;\n    pk.innerHTML = head + actions + listHtml + foot;\n    const nextUl = pk.querySelector('ul');\n    if (nextUl && scroll) nextUl.scrollTop = scroll;\n    pk._facetCfg = c;\n  }\n\n  function refreshPeek() {\n    if (!pk || pk.hidden || !pkScope || !pkKey) return;\n    const fn = peekers.get(pkScope), c = fn && fn(pkKey);\n    if (!c) return unpeek();\n    renderPeekContent(c, pkFor, pkKey);\n  }\n\n  function ensurePk() {\n    if (pk) return pk;\n    pk = document.createElement('div');\n    pk.setAttribute('role', 'dialog');\n    pk.setAttribute('data-facet-panel', '');\n    pk.className = 'fixed z-[2147482000] flex max-h-80 w-72 max-w-[calc(100vw-2rem)] flex-col rounded-box border border-base-300 bg-base-100 py-1.5 text-sm text-base-content shadow-lg';\n    document.body.appendChild(pk);\n    pkWire = window.PanelTip?.wire(pk, { onClose: unpeek, except: ['[data-facet-peek]', '[data-facet-filter]', '[data-facet-filter-pill]'], label: 'facet values' });\n    pk.addEventListener('pointerenter', () => clearTimeout(pkLeave));\n    pk.addEventListener('pointerleave', (e) => {\n      if (e.pointerType !== 'mouse' || pkPinned) return;\n      clearTimeout(pkLeave);\n      pkLeave = setTimeout(() => { if (!pkPinned) unpeek(); }, 200);\n    });\n    pk.addEventListener('change', (e) => {\n      const cb = e.target?.closest?.('[data-facet-check]');\n      const c = pk._facetCfg;\n      if (!cb || !c?.onToggle) return;\n      const item = c.items?.[+cb.dataset.facetCheck];\n      if (!item) return;\n      pkPinned = true;\n      c.onToggle(item.value ?? item.text ?? '');\n      refreshPeek();\n    });\n    pk.addEventListener('click', (e) => {\n      const c = pk._facetCfg;\n      if (!c) return;\n      const onlyBtn = e.target?.closest?.('[data-facet-only]');\n      if (onlyBtn && c.onOnly) {\n        const item = c.items?.[+onlyBtn.dataset.facetOnly];\n        if (!item) return;\n        pkPinned = true;\n        c.onOnly(item.value ?? item.text ?? '');\n        refreshPeek();\n        return;\n      }\n      if (e.target?.closest?.('[data-facet-all]') && c.onAll) { pkPinned = true; c.onAll(); refreshPeek(); return; }\n      if (e.target?.closest?.('[data-facet-none]') && c.onNone) { pkPinned = true; c.onNone(); refreshPeek(); return; }\n      if (e.target?.closest?.('[data-facet-reset]') && c.onReset) { pkPinned = true; c.onReset(); refreshPeek(); }\n    });\n    return pk;\n  }\n\n  function peek(scope, key, el, opts = {}) {\n    const fn = peekers.get(scope), c = fn && fn(key);\n    if (!c || !el?.isConnected) return;\n    clearTimeout(pkTimer);\n    clearTimeout(pkLeave);\n    ensurePk();\n    pkScope = scope; pkKey = key; pkFor = el; pkPinned = !!opts.pinned;\n    renderPeekContent(c, el, key);\n    pk.hidden = false;\n    if (window.PanelTip?.place) window.PanelTip.place(el, pk, { maxHeight: 320, gutter: 8, gap: 6, apply: true });\n    else {\n      const r = el.getBoundingClientRect();\n      pk.style.left = Math.max(8, Math.min(window.innerWidth - pk.offsetWidth - 8, r.left)) + 'px';\n      pk.style.top = r.bottom + 6 + 'px';\n    }\n  }\n\n  if (typeof document !== 'undefined') {\n    const mouse = (e) => e.pointerType === 'mouse';\n    let pressed = false, lastPointerType = 'mouse';\n    document.addEventListener('pointerdown', (e) => {\n      pressed = true;\n      lastPointerType = e.pointerType || 'mouse';\n      if (e.target?.closest?.('[data-pill-drag]') && !e.target?.closest?.('[data-facet-filter]')) unpeek();\n    }, true);\n    window.addEventListener('pointerup', () => { pressed = false; }, true);\n    window.addEventListener('pointercancel', () => { pressed = false; }, true);\n\n    document.addEventListener('pointerover', (e) => {\n      const el = mouse(e) && !e.buttons && e.target?.closest?.('[data-facet-peek]');\n      if (!el || pkPinned || el === pkFor) return;\n      clearTimeout(pkTimer);\n      clearTimeout(pkLeave);\n      pkTimer = setTimeout(() => {\n        if (!pressed && !pkPinned && el.matches(':hover') && !document.querySelector('[data-pill-armed]')) {\n          peek(el.dataset.pillScope || '', el.dataset.facetPeek, el, { pinned: false });\n        }\n      }, 140);\n    });\n    document.addEventListener('pointerout', (e) => {\n      const el = mouse(e) && e.target?.closest?.('[data-facet-peek]');\n      if (!el || el.contains(e.relatedTarget)) return;\n      clearTimeout(pkTimer);\n      if (!pkPinned && pk && !pk.hidden && !pk.contains(e.relatedTarget)) {\n        clearTimeout(pkLeave);\n        pkLeave = setTimeout(() => { if (!pkPinned) unpeek(); }, 200);\n      }\n    });\n\n    document.addEventListener('click', (e) => {\n      const btn = e.target?.closest?.('[data-facet-filter]');\n      if (!btn) return;\n      e.preventDefault();\n      e.stopPropagation();\n      const key = btn.dataset.facetFilter, scope = btn.dataset.pillScope || '';\n      if (pk && !pk.hidden && pkPinned && pkScope === scope && pkKey === key) return unpeek();\n      peek(scope, key, btn, { pinned: true });\n    }, true);\n\n    document.addEventListener('contextmenu', (e) => {\n      if (lastPointerType === 'touch') return;\n      const el = e.target?.closest?.('[data-facet-peek]');\n      if (!el) return;\n      e.preventDefault();\n      peek(el.dataset.pillScope || '', el.dataset.facetPeek, el, { pinned: true });\n    });\n  }\n\n  window.ListFacets = {\n    NONE, DEPTH,\n    parsePick, formatPick, isFiltered, isValueIncluded, toggleValue, excludeValue, onlyValue, filterSummary, readPick, stampPick,\n    passes, filter, counts, facetCounts, values, place, group, toggle, read, stamp, drop, tag, swap,\n    groupRow, crumbs, peekOn, peek, unpeek, HEAD, LABEL, PILL,\n  };\n})();\n",
-  "lib/kits/pill-drag.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n  if (window.PillDrag) return;\n  const MOUSE_LIFT = 4, TOUCH_SLIP = 8, HOLD = 200;\n  const handlers = new Map();\n  let g = null, float = null, bar = null, quiet = false;\n\n  const zones = (scope) => [...document.querySelectorAll('[data-pill-zone]')].filter((z) => z.dataset.pillScope === scope);\n  const zoneAt = (x, y, scope) => {\n    const z = document.elementFromPoint(x, y)?.closest?.('[data-pill-zone]');\n    return z && z.dataset.pillScope === scope ? z : null;\n  };\n\n\n\n  const slotsOf = (zone) => (zone?.hasAttribute('data-pill-slots') ? [...zone.querySelectorAll('[data-pill-slot]')] : null);\n  function slotAt(zone, x, y) {\n    const slots = slotsOf(zone);\n    if (!slots) return undefined;\n    let at = 0;\n    for (const s of slots) {\n      const r = s.getBoundingClientRect();\n      if (y > r.bottom + 4 || (y >= r.top - 4 && x > r.left + r.width / 2)) at++;\n    }\n    return at;\n  }\n  const dOf = (z, x, y) => {\n    const d = { key: g.key, from: g.from, zone: z?.dataset.pillZone || '' };\n    const at = slotAt(z, x, y);\n    if (at !== undefined) d.at = at;\n    return d;\n  };\n\n  function showBar(z, at) {\n    const slots = slotsOf(z);\n    if (!slots?.length || at === undefined) { if (bar) bar.hidden = true; return; }\n    if (!bar) {\n      bar = document.createElement('div');\n      bar.setAttribute('aria-hidden', 'true');\n      bar.setAttribute('data-pill-bar', '');\n      bar.className = 'fixed z-[2147482999] w-0.5 rounded-full bg-primary pointer-events-none';\n      document.body.appendChild(bar);\n    }\n    const r = (slots[Math.min(at, slots.length - 1)]).getBoundingClientRect();\n    bar.style.left = (at < slots.length ? r.left - 3 : r.right + 3) + 'px';\n    bar.style.top = (r.top - 2) + 'px';\n    bar.style.height = (r.height + 4) + 'px';\n    bar.hidden = false;\n  }\n\n  function lift() {\n    if (!g || g.up) return;\n    g.up = true;\n    clearTimeout(g.timer);\n    try { g.el.setPointerCapture(g.id); } catch {}\n    try { navigator.vibrate?.(10); } catch {}\n    try { window.getSelection()?.removeAllRanges(); } catch {}\n    window.TitleTip?.close?.();\n    g.tip = g.el.getAttribute('data-title-tip');\n    g.el.removeAttribute('data-title-tip');\n    float = document.createElement('div');\n    float.setAttribute('aria-hidden', 'true');\n    float.className = 'fixed left-0 top-0 z-[2147483000] pointer-events-none whitespace-nowrap rounded-md bg-base-100/95 px-2 py-0.5 text-base font-semibold text-primary shadow-lg';\n    float.style.transform = 'translate(-50%, -150%)';\n    const nm = document.createElement('span'), tg = document.createElement('span');\n    nm.setAttribute('data-nm', ''); nm.textContent = g.el.textContent.trim();\n    tg.setAttribute('data-tag', ''); tg.className = 'ml-1.5 text-sm font-normal text-base-content/60';\n    float.append(nm, tg);\n    document.body.appendChild(float);\n    g.el.style.opacity = '0.3';\n    g.lx = g.x; g.ly = g.y;\n    zones(g.scope).forEach((z) => z.setAttribute('data-pill-armed', ''));\n    track();\n  }\n  function track() {\n    const z = zoneAt(g.x, g.y, g.scope);\n    if (z !== g.hot) { g.hot?.removeAttribute('data-pill-over'); g.hot = z; z?.setAttribute('data-pill-over', ''); }\n    const h = handlers.get(g.scope);\n    const d = dOf(z, g.x, g.y);\n    let t = null;\n    try { t = h?.tag?.(d) || null; } catch {}\n    showBar(t ? z : null, d.at);\n    float.querySelector('[data-tag]').textContent = t?.text || '';\n    float.querySelector('[data-nm]').classList.toggle('line-through', !!t?.away);\n    float.classList.toggle('text-error', !!t?.away);\n    float.classList.toggle('text-primary', !t?.away);\n    float.classList.toggle('opacity-50', !t);\n    const half = float.offsetWidth / 2 + 4;\n    float.style.left = Math.min(window.innerWidth - half, Math.max(half, g.x)) + 'px';\n    float.style.top = g.y + 'px';\n  }\n  function end() {\n    const was = g;\n    g = null;\n    if (!was) return null;\n    clearTimeout(was.timer);\n    float?.remove(); float = null;\n    if (bar) bar.hidden = true;\n    was.el.style.opacity = '';\n    if (was.tip != null) was.el.setAttribute('data-title-tip', was.tip);\n    zones(was.scope).forEach((z) => { z.removeAttribute('data-pill-armed'); z.removeAttribute('data-pill-over'); });\n    return was;\n  }\n\n\n\n\n  document.addEventListener('pointerdown', (e) => {\n    quiet = false;\n    const el = e.target?.closest?.('[data-pill-drag]');\n    if (!el || e.button > 0 || g) return;\n    g = { el, key: el.dataset.pillDrag, from: el.dataset.pillFrom || '', scope: el.dataset.pillScope || '',\n          id: e.pointerId, mouse: e.pointerType === 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, up: false, hot: null };\n    if (!g.mouse) g.timer = setTimeout(lift, HOLD);\n  });\n  window.addEventListener('pointermove', (e) => {\n    if (!g || e.pointerId !== g.id) return;\n    g.x = e.clientX; g.y = e.clientY;\n    if (!g.up) {\n      const d = Math.hypot(g.x - g.x0, g.y - g.y0);\n      if (g.mouse) { if (d > MOUSE_LIFT) lift(); }\n      else if (d > TOUCH_SLIP) end();\n      return;\n    }\n    e.preventDefault();\n    track();\n  });\n  window.addEventListener('pointerup', (e) => {\n    if (!g || e.pointerId !== g.id) return;\n    const z = g.up ? zoneAt(e.clientX, e.clientY, g.scope) : null;\n    const d = g.up ? dOf(z, e.clientX, e.clientY) : null;\n    const still = g.up && !g.mouse && Math.hypot(e.clientX - g.lx, e.clientY - g.ly) <= TOUCH_SLIP;\n    const was = end();\n    if (!was.up) return;\n    quiet = true;\n    const h = handlers.get(was.scope), drop = typeof h === 'function' ? h : h?.drop;\n    if (still && h?.still) { try { h.still(d, was.el); } catch (err) { console.error(err); } return; }\n    try { drop?.(d); } catch (err) { console.error(err); }\n  });\n  window.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(); });\n  document.addEventListener('keydown', (e) => { quiet = false; if (e.key === 'Escape' && g?.up) end(); });\n  document.addEventListener('touchmove', (e) => { if (g?.up) e.preventDefault(); }, { passive: false });\n\n  document.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('[data-pill-drag]')) e.preventDefault(); });\n\n  document.addEventListener('click', (e) => {\n    if (quiet) { e.preventDefault(); e.stopPropagation(); quiet = false; }\n  }, true);\n\n  function on(scope, handler) {\n    handlers.set(scope, handler);\n    return () => { if (handlers.get(scope) === handler) handlers.delete(scope); };\n  }\n\n  window.PillDrag = { HOLD, on, slotAt };\n})();\n",
-  "lib/alpineComponents/app-switch.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\ndocument.addEventListener('alpine:init', function () {\n  const SITE = 'https://mehrlander.github.io/web-tools/';\n  const REPO = 'mehrlander/web-tools';\n  const PATH = 'docs/apps.csv';\n  let rowsOnce = null;\n\n\n\n  const parse = (text) => {\n    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n    if (!lines.length) return [];\n    const head = lines[0].split(',').map(h => h.trim());\n    return lines.slice(1).map(l => {\n      const f = l.split(',');\n      return Object.fromEntries(head.map((h, i) => [h, (f[i] || '').trim()]));\n    });\n  };\n\n\n  const libRef = () => {\n    try { return (window.GH?.refFor?.(REPO, PATH)) || window.__wtLib || 'main'; } catch (e) { return 'main'; }\n  };\n\n\n\n  const readText = async (path) => {\n    const res = await fetch('https://raw.githubusercontent.com/' + REPO + '/' + libRef() + '/' + path).catch(() => null);\n    if (res?.ok) return res.text();\n    if (window.gh?.repo === REPO && window.gh.rawText) return window.gh.rawText(path);\n    throw new Error(path + ': HTTP ' + (res?.status || 'unreachable'));\n  };\n\n\n\n\n  const readApps = () => rowsOnce ||= (async () => {\n    const rows = parse(await readText(PATH)).filter(r => r.app && r.address);\n    await Promise.all(rows.map(async r => {\n      if (!r.mark || /^(https?:|data:)/.test(r.mark)) { r.src = r.mark; return; }\n      try { r.src = 'data:image/svg+xml,' + encodeURIComponent(await readText(r.mark)); }\n      catch (e) { r.src = SITE + r.mark; }\n    }));\n    return rows;\n  })();\n\n\n\n  const outermost = () => {\n    let w = window;\n    try { while (w.parent && w.parent !== w) { void w.parent.location.href; w = w.parent; } } catch (e) {}\n    return w;\n  };\n\n  Alpine.data('appSwitch', function (opts) {\n    const cfg = opts || {};\n    return {\n      description: \"The app's mark at the left of its header, opening a switcher between the owner's apps (docs/apps.csv)\",\n\n\n\n\n      template: `\n        <div class=\"relative shrink-0\" @click.outside=\"open = false\" @keydown.escape.window=\"open = false\">\n          <button type=\"button\" @click=\"toggle()\" data-app-switch\n                  class=\"flex h-11 items-center rounded transition-opacity hover:opacity-80 active:opacity-60\"\n                  :aria-expanded=\"open ? 'true' : 'false'\" aria-haspopup=\"menu\"\n                  :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n            <img :src=\"selfMark\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n          </button>\n          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n               class=\"absolute left-0 top-full z-50 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n            <template x-for=\"a in apps\" :key=\"a.app\">\n              <button type=\"button\" role=\"menuitem\" @click=\"go(a)\" :data-app=\"a.app\"\n                      class=\"flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-base transition-colors hover:bg-base-200 active:bg-base-300\"\n                      :class=\"a.app === self ? 'font-semibold text-primary' : 'text-base-content/80'\"\n                      :aria-current=\"a.app === self ? 'true' : 'false'\">\n                <img :src=\"markSrc(a)\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n                <span class=\"min-w-0 flex-1 truncate\" x-text=\"a.name\"></span>\n                <i x-show=\"a.app === self\" class=\"ph ph-check shrink-0 text-lg\"></i>\n              </button>\n            </template>\n            <div x-show=\"error\" class=\"px-3 py-2 text-sm text-base-content/60\" x-text=\"error\"></div>\n          </div>\n        </div>`,\n\n      self: cfg.self || '',\n      open: false,\n      rows: [],\n      error: '',\n\n      get selfRow() { return this.rows.find(r => r.app === this.self) || {}; },\n      get selfMark() { return cfg.mark || (this.selfRow.mark ? this.markSrc(this.selfRow) : ''); },\n\n\n      get apps() {\n        return this.rows.length ? this.rows\n          : [{ app: this.self, name: cfg.name || 'This app', mark: '', address: '' }];\n      },\n      markSrc(a) {\n\n\n        if (a.app === this.self && cfg.mark) return cfg.mark;\n        return a.src || '';\n      },\n\n      toggle() { this.open = !this.open; },\n      go(a) {\n        this.open = false;\n        if (a.app === this.self) { if (typeof cfg.home === 'function') cfg.home(); return; }\n        if (!a.address) return;\n        this.leave(a.address);\n      },\n      leave(url) {\n        const w = outermost();\n        if (w !== window) {\n          try { if (typeof w.__tossLeave === 'function') { w.__tossLeave(url); return; } } catch (e) {}\n          try { if (typeof w.__app?._go === 'function') { w.__app._go(url); return; } } catch (e) {}\n          try { w.location.href = url; return; } catch (e) {}\n        }\n        location.href = url;\n      },\n\n      init() {\n        this.$root.__appSwitch = this;\n        this.$el.innerHTML = this.template;\n        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n        readApps().then(rows => { this.rows = rows; },\n                        e => { this.error = 'The app list did not load: ' + (e?.message || e); });\n      },\n    };\n  });\n});\n",
-  "lib/alpine-bundle.js": "(function() {\n    const registerMagics = () => {\n        Alpine.store('browser', {\n            activeFile: null, repo: '', repoObj: null, gh: null, path: '', ref: '', defaultRef: '',\n\n\n\n            config: null,\n\n\n\n\n            configName: null,\n\n\n\n\n\n            stage: [],\n\n\n\n\n\n\n\n            stageOrigin: null,\n\n\n\n\n\n\n            stageFocus: '',\n\n\n\n\n\n            stageOffers: [],\n            branches: [], branchesLoading: false, branchesLoaded: false,\n\n\n\n            setRef(ref) {\n                if (!ref || ref === this.ref) return\n                this.ref = ref\n                if (this.gh) this.gh.ref = ref\n                const toast = Alpine.store('toast')\n                if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n                if (this.save) this.save({ repo: this.repo, ref, path: this.path || '', file: this.activeFile?.path || '' })\n            },\n            async ensureBranches() {\n                if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n                this.branchesLoading = true\n                try {\n\n\n                    const list = await this.gh.branches()\n                    this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))\n                    this.branchesLoaded = true\n                } catch (e) {\n                    const toast = Alpine.store('toast')\n                    if (toast) toast('warning', 'Could not load branches: ' + (e.message || e), 'alert-error', 4000)\n                }\n                this.branchesLoading = false\n            },\n            resetBranches() {\n                this.branches = []\n                this.branchesLoading = false\n                this.branchesLoaded = false\n            }\n        })\n        const toasts = Alpine.reactive([])\n        Alpine.store('toasts', toasts)\n\n\n\n\n\n\n\n\n\n\n\n\n        const dropToast = (id) => {\n            const i = toasts.findIndex(t => t.id === id)\n            if (i > -1) toasts.splice(i, 1)\n        }\n        const toast = (icon, msg, cls = 'alert-info', ms = 3000, action = null) => {\n            const id = Date.now() + Math.random()\n            toasts.push({ icon, msg, cls, id, action: action && {\n                label: action.label,\n                run: () => { dropToast(id); action.run() },\n            } })\n            setTimeout(() => dropToast(id), ms)\n        }\n        Alpine.store('toast', toast)\n        Alpine.magic('toast', () => toast)\n\n\n\n\n\n        Alpine.magic('attrs', (el) => {\n            let host = el\n            while (host && !host._defineAttrs) host = host.parentElement\n            return host?._defineAttrs ?? {}\n        })\n\n        const ta = (el, fn, readOnly = true) => {\n            const t = Object.assign(document.createElement('textarea'), { readOnly })\n            t.className = 'absolute w-0 h-0 opacity-0'\n            el.appendChild(t)\n            fn(t)\n        }\n\n\n        Alpine.magic('clip', (el) => (text) => {\n            window.copy(text)\n            toast('clipboard', 'Copied', 'alert-success')\n        })\n\n\n\n\n\n        Alpine.magic('paste', (el) => async (cb) => {\n            if (navigator.clipboard?.readText) {\n                try {\n                    const text = await navigator.clipboard.readText()\n                    cb(text)\n                    return\n                } catch {   }\n            }\n            ta(el, t => {\n                t.addEventListener('paste', () => setTimeout(() => cb(t.value), 0))\n                t.addEventListener('focusout', () => t.remove(), { once: true })\n                t.focus()\n            }, false)\n        })\n\n\n\n\n\n        document.addEventListener('click', (e) => {\n            document.querySelectorAll('details.dropdown[open]').forEach(d => {\n                if (!d.contains(e.target)) { d.open = false; return }\n                if (!d.hasAttribute('data-auto-close')) return\n                const summary = d.querySelector(':scope > summary')\n                if (!summary.contains(e.target)) d.open = false\n            })\n        })\n    }\n\n\n\n\n\n\n\n\n\n\n    const registerDirectives = () => {\n\n        const BTN_VARIANTS = new Set([\n            'xs','sm','md','lg','xl',\n            'primary','secondary','accent','info','success','warning','error',\n            'ghost','outline','soft','wide','block','circle','square'\n        ])\n\n\n\n\n\n\n\n\n\n\n\n        Alpine.directive('lines', (el, { modifiers }) => {\n            el.classList.add('flex', 'flex-col')\n            el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n        })\n\n\n\n\n        Alpine.directive('btn', (el, { expression, modifiers }, { evaluateLater }) => {\n            el.classList.add('btn')\n            modifiers.forEach(m => el.classList.add(BTN_VARIANTS.has(m) ? `btn-${m}` : m))\n            if (expression) {\n                const exec = evaluateLater(expression)\n                el.addEventListener('click', () => exec())\n            }\n        })\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n        Alpine.directive('blob', (el, { expression }, { evaluateLater, effect }) => {\n            const read = evaluateLater(expression)\n            effect(() => read(addr => {\n                const url = window.SourcePeek?.blobUrl?.(window.RepoAddress?.parse(addr))\n                if (!url) { el.removeAttribute('href'); el.removeAttribute('data-peek'); return }\n                el.setAttribute('href', url)\n                el.setAttribute('data-peek', addr)\n                el.setAttribute('target', '_blank')\n                el.setAttribute('rel', 'noopener')\n            }))\n        })\n\n\n        Alpine.directive('toolbar', (el) => {\n            el.classList.add('flex', 'gap-2', 'items-center', 'justify-between', 'mb-2')\n        })\n\n\n        Alpine.directive('save-indicator', (el, _attrs, { effect, evaluateLater }) => {\n            el.classList.add('loading', 'loading-spinner', 'loading-xs')\n            const read = evaluateLater('saving')\n            effect(() => read(v => { el.style.display = v ? '' : 'none' }))\n        })\n\n\n\n\n        Alpine.directive('metric', (el, { expression, modifiers }, { evaluateLater, effect }) => {\n            el.classList.add('p-3','border','border-base-300','bg-base-200','flex','flex-col','min-w-[160px]','shadow-sm','rounded')\n            const read = evaluateLater(expression)\n            const fmtCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' })\n            const fmtPercent  = new Intl.NumberFormat('en-US', { style: 'percent' })\n            const fmtPct1     = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })\n            effect(() => read(data => {\n                const { label, val, prev } = data || {}\n                const disp = modifiers.includes('currency') ? fmtCurrency.format(val)\n                          : modifiers.includes('percent')  ? fmtPercent.format(val)\n                          : val\n                let trend = ''\n                if (modifiers.includes('trend') && prev !== undefined && prev !== 0) {\n                    const diff = val - prev\n                    const fav  = modifiers.includes('invert') ? diff <= 0 : diff >= 0\n                    const pct  = fmtPct1.format(Math.abs(diff / prev))\n                    trend = `<span class=\"text-xs ml-auto font-bold ${fav ? 'text-success' : 'text-error'}\">${diff > 0 ? '▲' : '▼'} ${pct}</span>`\n                }\n                el.innerHTML = `\n                    <div class=\"text-[10px] font-bold uppercase opacity-50 tracking-wider mb-1\">${label ?? ''}</div>\n                    <div class=\"flex items-baseline font-mono text-lg\">${disp ?? ''}${trend}</div>`\n            }))\n        })\n\n\n\n\n\n\n\n\n\n\n\n\n\n        const defineFromTemplate = (el, expression) => {\n            if (el.tagName !== 'TEMPLATE') {\n                console.warn(`x-define on <${el.tagName.toLowerCase()}>: expected <template>`)\n                return\n            }\n            const name = String(expression).toLowerCase()\n            if (!name.includes('-')) {\n                console.warn(`x-define=\"${name}\": tag name needs a hyphen`)\n                return\n            }\n            if (customElements.get(name)) return\n            if (el.closest('[x-data]')) {\n                console.warn(`x-define=\"${name}\": <template x-define> nested inside x-data; the registration is global, so the apparent scope is misleading. Move to top level.`)\n            }\n            const html = el.innerHTML\n\n            customElements.define(name, class extends HTMLElement {\n                connectedCallback() {\n                    if (this._defined) return\n                    this._defined = true\n                    const attrs = Alpine.reactive({})\n                    for (const a of this.attributes) attrs[a.name] = a.value\n                    this._defineAttrs = attrs\n                    new MutationObserver(() => {\n                        for (const a of this.attributes) attrs[a.name] = a.value\n                    }).observe(this, { attributes: true })\n                    this.innerHTML = html\n                    Alpine.initTree(this)\n                }\n            })\n        }\n\n        Alpine.directive('define', (el, { expression }) => defineFromTemplate(el, expression))\n\n\n\n\n\n        document.querySelectorAll('template[x-define]').forEach(el => {\n            defineFromTemplate(el, el.getAttribute('x-define'))\n        })\n\n\n\n\n        Alpine.directive('action', (el, { expression, modifiers }, { evaluateLater }) => {\n            const exec = evaluateLater(expression)\n            if (!modifiers.includes('confirm')) {\n                el.addEventListener('click', () => exec())\n                return\n            }\n            let armed = false, timer, orig = el.innerHTML\n            el.addEventListener('click', () => {\n                if (armed) {\n                    exec()\n                    armed = false\n                    el.innerHTML = orig\n                    el.classList.remove('btn-error')\n                    clearTimeout(timer)\n                } else {\n                    armed = true\n                    el.innerHTML = 'Are you sure?'\n                    el.classList.add('btn-error')\n                    timer = setTimeout(() => {\n                        armed = false\n                        el.innerHTML = orig\n                        el.classList.remove('btn-error')\n                    }, 3000)\n                }\n            })\n        })\n    }\n\n    const initBundle = () => {\n        try { registerMagics() }\n        catch (e) { console.warn('alpine-bundle: registerMagics failed:', e) }\n        try { registerDirectives() }\n        catch (e) { console.warn('alpine-bundle: registerDirectives failed:', e) }\n    }\n\n\n\n\n    if (window.Alpine?.directive) {\n        initBundle()\n    } else {\n        document.addEventListener('alpine:init', initBundle)\n    }\n\n\n\n\n    if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\n\n\n\n\n\n    const ALPINE = [\n        'https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js',\n        'https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js',\n    ]\n\n    if (!window.Alpine) {\n        for (const src of ALPINE) {\n            const s = document.createElement('script')\n            s.src = src\n            s.async = false\n            document.head.appendChild(s)\n        }\n    }\n})()\n",
-  "lib/kits/pdf.js": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n(() => {\n\n  const CDN = {\n    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.min.js',\n    worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.worker.min.js',\n    pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',\n  };\n\n\n\n\n\n  const config = {\n    snap: 1.5,\n    join: 3.0,\n    intersect: 1.0,\n    minEdge: 5.0,\n    rowTol: 2.0,\n    gapTol: 1.5,\n    pad: 0.5,\n    infer: true,\n    reach: 36,\n    background: '#ffffff',\n  };\n\n  const num = v => +v.toFixed(2);\n  const sum = a => a.reduce((s, v) => s + v, 0);\n  const uniq = a => [...new Set(a)];\n\n\n\n\n\n\n\n\n\n\n\n  const snapRound = (values, tol = config.snap, decimals = 0) => {\n    const vals = [...values].filter(v => Number.isFinite(v));\n    if (!vals.length) return v => v;\n    const factor = 10 ** decimals;\n    const sorted = vals.toSorted((a, b) => a - b);\n    const groups = [[sorted[0]]];\n    for (let i = 1; i < sorted.length; i++) {\n      if (sorted[i] - sorted[i - 1] > tol) groups.push([sorted[i]]);\n      else groups.at(-1).push(sorted[i]);\n    }\n    const map = new Map();\n    for (const g of groups) {\n      const mean = Math.round((sum(g) / g.length) * factor) / factor;\n      for (const v of g) map.set(v, mean);\n    }\n    return v => map.get(v) ?? Math.round(v * factor) / factor;\n  };\n\n\n\n  const anchors = (values, tol = config.snap) => {\n    const snap = snapRound(values, tol, 2);\n    return uniq([...values].map(snap)).toSorted((a, b) => a - b);\n  };\n\n\n\n\n  const dedupe = (lines, axis, tol = 0.5) => {\n    const kept = [];\n    const near = (a, b) => Math.abs(a - b) < tol;\n    for (const l of lines.toSorted((a, b) => (a.x1 ?? a.x) - (b.x1 ?? b.x))) {\n      const dup = kept.some(k => axis === 'h'\n        ? near(k.y, l.y) && near(k.x1, l.x1) && near(k.x2, l.x2)\n        : near(k.x, l.x) && near(k.y1, l.y1) && near(k.y2, l.y2));\n      if (!dup) kept.push(l);\n    }\n    return kept;\n  };\n\n\n\n\n\n  const joinCollinear = (lines, axis, opts = {}) => {\n    const join = opts.join ?? config.join;\n    const tol = opts.snap ?? config.snap;\n    const along = axis === 'h' ? 'y' : 'x';\n    const [s, e] = axis === 'h' ? ['x1', 'x2'] : ['y1', 'y2'];\n\n    const snap = snapRound(lines.map(l => l[along]), tol, 2);\n    const byTrack = Map.groupBy(lines, l => snap(l[along]));\n    const out = [];\n\n    for (const [track, group] of byTrack) {\n      const sorted = group.toSorted((a, b) => a[s] - b[s]);\n      let run = { ...sorted[0], [along]: track };\n      for (const seg of sorted.slice(1)) {\n        if (seg[s] - run[e] <= join) run[e] = Math.max(run[e], seg[e]);\n        else { out.push(run); run = { ...seg, [along]: track }; }\n      }\n      out.push(run);\n    }\n    return out.map(l => ({ ...l, [s]: num(l[s]), [e]: num(l[e]), [along]: num(l[along]) }));\n  };\n\n  const lengthOf = (l, axis) => axis === 'h' ? l.x2 - l.x1 : l.y2 - l.y1;\n\n\n\n\n\n\n\n\n\n  const usable = (lines, axis, opts = {}) => {\n    const bg = (opts.background ?? config.background).toLowerCase();\n    const minEdge = opts.minEdge ?? config.minEdge;\n    return lines.filter(l =>\n      (l.color ?? '#000000').toLowerCase() !== bg &&\n      (l.width ?? 1) > 0 &&\n      lengthOf(l, axis) >= minEdge);\n  };\n\n  const box = (x1, y1, x2, y2) => ({\n    x1: num(Math.min(x1, x2)), y1: num(Math.min(y1, y2)),\n    x2: num(Math.max(x1, x2)), y2: num(Math.max(y1, y2)),\n  });\n\n  const overlapArea = (a, b) => {\n    const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);\n    const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);\n    return w > 0 && h > 0 ? w * h : 0;\n  };\n\n  const area = b => Math.max(0, b.x2 - b.x1) * Math.max(0, b.y2 - b.y1);\n  const centroid = b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 });\n  const contains = (b, p) => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;\n  const grow = (b, p) => box(b.x1 - p, b.y1 - p, b.x2 + p, b.y2 + p);\n\n  const geom = {\n    snapRound, anchors, dedupe, joinCollinear, usable,\n    box, overlapArea, area, centroid, contains, grow, lengthOf,\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const textOnly = (items, opts = {}) =>\n    opts.blanks ? items : items.filter(i => i.str && i.str.trim());\n\n\n\n\n  const rows = (items, opts = {}) => {\n    items = textOnly(items, opts);\n    const tol = opts.tol ?? config.rowTol;\n    if (!items.length) return [];\n    const snap = snapRound(items.map(i => i.base), tol, 2);\n    const groups = Map.groupBy(items, i => `${i.page}:${snap(i.base)}`);\n    return [...groups.values()]\n      .map(g => {\n        const sorted = g.toSorted((a, b) => a.x1 - b.x1);\n        return {\n          page: sorted[0].page,\n          base: num(snap(sorted[0].base)),\n          x1: Math.min(...sorted.map(i => i.x1)),\n          x2: Math.max(...sorted.map(i => i.x2)),\n          items: sorted,\n          str: sorted.map(i => i.str).join(' ').replace(/\\s+/g, ' ').trim(),\n        };\n      })\n      .toSorted((a, b) => a.page - b.page || b.base - a.base);\n  };\n\n\n\n  const columnAt = (bounds, x) => {\n    let idx = 0;\n    for (let i = 0; i < bounds.length; i++) if (x >= bounds[i] - 0.5) idx = i;\n    return idx;\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const chunks = (items, opts = {}) => {\n    const factor = opts.gapTol ?? config.gapTol;\n    const splitStyle = opts.splitStyle ?? true;\n    const bounds = opts.breaks ? [...opts.breaks].toSorted((a, b) => a - b) : null;\n    return rows(items, opts).flatMap(row => {\n      const out = [];\n      let run = null;\n      for (const it of row.items) {\n        const gap = run ? it.x1 - run.x2 : 0;\n        const styleBreak = splitStyle && run &&\n          (run.bold !== it.bold || run.italic !== it.italic || run.fontName !== it.fontName);\n        const wide = run && gap > factor * (it.fontSize ?? 10) * 0.5;\n        const crosses = bounds && run && columnAt(bounds, it.x1) !== columnAt(bounds, run.x1);\n        if (!run || styleBreak || wide || crosses) {\n          run = { page: row.page, base: row.base, x1: it.x1, x2: it.x2,\n                  y1: it.y1, y2: it.y2, str: it.str, items: [it],\n                  bold: it.bold, italic: it.italic, fontName: it.fontName,\n                  fontSize: it.fontSize };\n          out.push(run);\n        } else {\n          run.str += (gap > (it.fontSize ?? 10) * 0.15 ? ' ' : '') + it.str;\n          run.x2 = it.x2;\n          run.y1 = Math.min(run.y1, it.y1);\n          run.y2 = Math.max(run.y2, it.y2);\n          run.items.push(it);\n        }\n      }\n      return out.map(c => ({ ...c, str: c.str.replace(/\\s+/g, ' ').trim() }));\n    });\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const columns = (items, opts = {}) => {\n    items = textOnly(items, opts);\n    const minCount = opts.minCount ?? 2;\n    const tol = opts.tol ?? config.snap;\n    const dupOverlap = opts.dupOverlap ?? 0.8;\n    if (!items.length) return [];\n\n    const candidates = (opts.edge ? [opts.edge] : ['x1', 'x2']).flatMap(key => {\n      const snap = snapRound(items.map(i => i[key]), tol, 2);\n      return [...Map.groupBy(items, i => snap(i[key]))]\n        .filter(([, g]) => g.length >= minCount)\n        .map(([at, group]) => ({\n          edge: key, at: num(at), count: group.length, items: group,\n          set: new Set(group.map(i => i.i ?? i)),\n          x1: num(Math.min(...group.map(i => i.x1))),\n          x2: num(Math.max(...group.map(i => i.x2))),\n        }));\n    });\n\n    const kept = [];\n    for (const c of candidates.toSorted((a, b) => b.count - a.count || a.x1 - b.x1)) {\n      const covered = kept.some(k => {\n        const shared = [...c.set].filter(id => k.set.has(id)).length;\n        return shared / c.set.size >= dupOverlap;\n      });\n      if (!covered) kept.push(c);\n    }\n    return kept\n      .map(({ set, ...c }) => c)\n      .toSorted((a, b) => a.x1 - b.x1);\n  };\n\n\n\n\n\n\n\n\n\n\n  const gutters = (items, opts = {}) => {\n    items = textOnly(items, opts);\n    const minWidth = opts.minWidth ?? 6;\n    if (!items.length) return [];\n    const pageX1 = Math.min(...items.map(i => i.x1));\n    const pageX2 = Math.max(...items.map(i => i.x2));\n    const step = opts.step ?? 0.5;\n    const bins = Math.max(1, Math.ceil((pageX2 - pageX1) / step));\n    const hits = new Float64Array(bins);\n\n    for (const it of items) {\n      const a = Math.max(0, Math.floor((it.x1 - pageX1) / step));\n      const b = Math.min(bins - 1, Math.ceil((it.x2 - pageX1) / step));\n      for (let i = a; i <= b; i++) hits[i] += 1;\n    }\n\n    const threshold = opts.threshold ?? 0;\n    const out = [];\n    let start = null;\n    for (let i = 0; i < bins; i++) {\n      const empty = hits[i] <= threshold;\n      if (empty && start === null) start = i;\n      if (!empty && start !== null) {\n        const x1 = pageX1 + start * step, x2 = pageX1 + i * step;\n        if (x2 - x1 >= minWidth) out.push({ x1: num(x1), x2: num(x2), width: num(x2 - x1) });\n        start = null;\n      }\n    }\n    if (start !== null) {\n      const x1 = pageX1 + start * step;\n      if (pageX2 - x1 >= minWidth) out.push({ x1: num(x1), x2: num(pageX2), width: num(pageX2 - x1) });\n    }\n    return out;\n  };\n\n\n\n\n\n\n\n\n\n  const split = (items, boundaries, opts = {}) => {\n    const bounds = [...boundaries].toSorted((a, b) => a - b);\n    const cells = chunks(items, { ...opts, breaks: bounds });\n    const byRow = Map.groupBy(cells, c => `${c.page}:${c.base}`);\n    return [...byRow.values()]\n      .map(row => {\n        const cols = Array.from({ length: Math.max(1, bounds.length) }, () => []);\n        for (const c of row) cols[columnAt(bounds, c.x1)].push(c);\n        return {\n          page: row[0].page,\n          base: row[0].base,\n          cells: cols.map(parts => parts.map(c => c.str).join(' ').trim()),\n          parts: cols,\n        };\n      })\n      .toSorted((a, b) => a.page - b.page || b.base - a.base);\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const recurring = (items, opts = {}) => {\n    const tol = opts.tol ?? 3;\n    const minRatio = opts.minRatio ?? 0.5;\n    const list = textOnly(items, opts);\n    const pageCount = opts.pages ?? uniq(list.map(i => i.page)).length;\n    if (!pageCount) return [];\n\n    const snapX = snapRound(list.map(i => i.x1), tol, 1);\n    const snapY = snapRound(list.map(i => i.base), tol, 1);\n    const groups = Map.groupBy(list, i => `${snapX(i.x1)}|${snapY(i.base)}`);\n\n    return [...groups.values()]\n      .map(g => {\n        const pages = uniq(g.map(i => i.page)).toSorted((a, b) => a - b);\n        const texts = uniq(g.map(i => i.str));\n        return {\n          x1: num(Math.min(...g.map(i => i.x1))), x2: num(Math.max(...g.map(i => i.x2))),\n          y1: num(Math.min(...g.map(i => i.y1))), y2: num(Math.max(...g.map(i => i.y2))),\n          base: num(g[0].base),\n          pages, count: pages.length, ratio: +(pages.length / pageCount).toFixed(3),\n          varies: texts.length > 1,\n          samples: texts.slice(0, 3),\n          items: g,\n        };\n      })\n      .filter(r => r.count > 1 && r.ratio >= minRatio)\n      .toSorted((a, b) => b.ratio - a.ratio || b.base - a.base);\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n  const trim = (items, region = {}) => {\n    const { x1 = -Infinity, y1 = -Infinity, x2 = Infinity, y2 = Infinity,\n            pageFrom = -Infinity, pageTo = Infinity, mode = 'keep' } = region;\n    const within = i =>\n      i.x1 >= x1 && i.x2 <= x2 && i.y1 >= y1 && i.y2 <= y2 &&\n      i.page >= pageFrom && i.page <= pageTo;\n    const inside = items.filter(within);\n    const outside = items.filter(i => !within(i));\n    return mode === 'drop'\n      ? { kept: outside, removed: inside }\n      : { kept: inside, removed: outside };\n  };\n\n  const stream = { rows, chunks, columns, gutters, split, recurring, trim };\n\n\n\n\n\n\n\n\n\n  const junctions = (h, v, opts = {}) => {\n    const tol = opts.intersect ?? config.intersect;\n    const snapTol = opts.snap ?? config.snap;\n    const found = [];\n\n    h.forEach((hl, hi) => v.forEach((vl, vi) => {\n      const onH = vl.x >= hl.x1 - tol && vl.x <= hl.x2 + tol;\n      const onV = hl.y >= vl.y1 - tol && hl.y <= vl.y2 + tol;\n      if (onH && onV) found.push({ x: vl.x, y: hl.y, hi, vi });\n    }));\n\n    const snapX = snapRound(found.map(p => p.x), snapTol, 2);\n    const snapY = snapRound(found.map(p => p.y), snapTol, 2);\n    const byKey = new Map();\n    for (const p of found) {\n      const x = snapX(p.x), y = snapY(p.y), key = `${x}|${y}`;\n      let j = byKey.get(key);\n      if (!j) byKey.set(key, j = { x, y, h: new Set(), v: new Set() });\n      j.h.add(p.hi); j.v.add(p.vi);\n    }\n    return [...byKey.values()].toSorted((a, b) => b.y - a.y || a.x - b.x);\n  };\n\n  const shares = (a, b) => [...a].some(id => b.has(id));\n\n\n\n\n\n\n\n\n\n\n\n\n  const cells = (juncs, opts = {}) => {\n    const tol = opts.snap ?? config.snap;\n    const at = new Map(juncs.map(j => [`${j.x}|${j.y}`, j]));\n    const byY = Map.groupBy(juncs, j => j.y);\n    const byX = Map.groupBy(juncs, j => j.x);\n    for (const g of byY.values()) g.sort((a, b) => a.x - b.x);\n    for (const g of byX.values()) g.sort((a, b) => b.y - a.y);\n\n    const out = [];\n    for (const tl of juncs) {\n      const right = (byY.get(tl.y) ?? []).filter(j => j.x > tl.x + tol);\n      const down = (byX.get(tl.x) ?? []).filter(j => j.y < tl.y - tol);\n\n      const tr = right.find(j => shares(tl.h, j.h));\n      const bl = down.find(j => shares(tl.v, j.v));\n      if (!tr || !bl) continue;\n\n      const br = at.get(`${tr.x}|${bl.y}`);\n      if (!br) continue;\n      if (!shares(tr.v, br.v) || !shares(bl.h, br.h)) continue;\n\n      out.push({ ...box(tl.x, bl.y, tr.x, tl.y) });\n    }\n    return out;\n  };\n\n\n\n\n  const cluster = (cellList, opts = {}) => {\n    const tol = opts.snap ?? config.snap;\n    const corners = c => [[c.x1, c.y1], [c.x1, c.y2], [c.x2, c.y1], [c.x2, c.y2]];\n    const parent = cellList.map((_, i) => i);\n    const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));\n    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };\n\n    const keyOf = ([x, y]) => `${Math.round(x / tol)}|${Math.round(y / tol)}`;\n    const seen = new Map();\n    cellList.forEach((c, i) => {\n      for (const pt of corners(c)) {\n        const k = keyOf(pt);\n        if (seen.has(k)) union(i, seen.get(k)); else seen.set(k, i);\n      }\n    });\n\n    const groups = Map.groupBy(cellList.map((c, i) => ({ c, root: find(i) })), o => o.root);\n    return [...groups.values()]\n      .map(g => g.map(o => o.c))\n      .map(cs => ({\n        cells: cs,\n        x1: Math.min(...cs.map(c => c.x1)), y1: Math.min(...cs.map(c => c.y1)),\n        x2: Math.max(...cs.map(c => c.x2)), y2: Math.max(...cs.map(c => c.y2)),\n      }))\n      .toSorted((a, b) => b.y2 - a.y2 || a.x1 - b.x1);\n  };\n\n\n\n\n\n\n\n\n\n\n\n  const anchorGrid = (table, opts = {}) => {\n    const tol = opts.snap ?? config.snap;\n    const cs = table.cells ?? table;\n    const cols = geom.anchors(cs.flatMap(c => [c.x1, c.x2]), tol);\n    const rowsAsc = geom.anchors(cs.flatMap(c => [c.y1, c.y2]), tol);\n    const rowAnchors = [...rowsAsc].reverse();\n\n    const near = (v, list) => {\n      let best = 0, bestD = Infinity;\n      list.forEach((a, i) => { const d = Math.abs(a - v); if (d < bestD) { bestD = d; best = i; } });\n      return bestD <= tol * 2 ? best : -1;\n    };\n\n    const placed = cs.map(c => {\n      const c1 = near(c.x1, cols), c2 = near(c.x2, cols);\n      const r1 = near(c.y2, rowAnchors), r2 = near(c.y1, rowAnchors);\n      return { ...c, row: r1, col: c1, rowspan: Math.max(1, r2 - r1), colspan: Math.max(1, c2 - c1) };\n    }).filter(c => c.row >= 0 && c.col >= 0);\n\n    return {\n      cols: cols.length - 1,\n      rows: rowAnchors.length - 1,\n      colAnchors: cols,\n      rowAnchors,\n      cells: placed.toSorted((a, b) => a.row - b.row || a.col - b.col),\n    };\n  };\n\n\n\n\n\n\n  const assign = (grid, textItems, opts = {}) => {\n    const pad = opts.pad ?? config.pad;\n    const rule = opts.rule ?? 'overlap';\n    const padded = grid.cells.map(c => ({ cell: c, bbox: grow(c, pad) }));\n    const unplaced = [];\n\n    for (const t of textItems) {\n      const tb = box(t.x1, t.y1, t.x2, t.y2);\n      let best = null, bestScore = 0;\n      for (const p of padded) {\n        const score = rule === 'centroid'\n          ? (contains(p.bbox, centroid(tb)) ? 1 : 0)\n          : overlapArea(p.bbox, tb) / (area(tb) || 1);\n        if (score > bestScore) { bestScore = score; best = p; }\n      }\n      if (best && bestScore > (rule === 'centroid' ? 0 : 0.001)) {\n        (best.cell.text ??= []).push(t);\n      } else unplaced.push(t);\n    }\n\n    for (const c of grid.cells) {\n      c.text ??= [];\n      c.str = c.text\n        .toSorted((a, b) => b.base - a.base || a.x1 - b.x1)\n        .map(t => t.str).join(' ').replace(/\\s+/g, ' ').trim();\n    }\n    return { ...grid, unplaced };\n  };\n\n\n\n  const toMatrix = (grid, opts = {}) => {\n    const fill = opts.spans === 'blank' ? () => '' : null;\n    const m = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(''));\n    for (const c of grid.cells) {\n      for (let r = c.row; r < c.row + c.rowspan && r < grid.rows; r++)\n        for (let k = c.col; k < c.col + c.colspan && k < grid.cols; k++)\n          m[r][k] = (r === c.row && k === c.col) ? (c.str ?? '') : (fill ? fill() : (c.str ?? ''));\n    }\n    return m;\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const covered = (segs, a, b, tol) => {\n    let reach = a;\n    for (const [s, e] of segs.toSorted((p, q) => p[0] - q[0])) {\n      if (s > reach + tol) break;\n      reach = Math.max(reach, e);\n      if (reach >= b - tol) return true;\n    }\n    return reach >= b - tol;\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const close = (h, v, textItems = [], opts = {}) => {\n    const tol = opts.intersect ?? config.intersect;\n    const snapTol = opts.snap ?? config.snap;\n    const reach = opts.reach ?? config.reach;\n    const js = junctions(h, v, opts);\n\n    const parent = new Map();\n    const find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };\n    const add = k => { if (!parent.has(k)) parent.set(k, k); };\n    const union = (a, b) => { add(a); add(b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };\n    for (const j of js) {\n      const ids = [...[...j.h].map(i => 'h' + i), ...[...j.v].map(i => 'v' + i)];\n      ids.forEach(k => union(ids[0], k));\n    }\n    const count = new Map();\n    for (const j of js) { const r = find('h' + [...j.h][0]); count.set(r, (count.get(r) ?? 0) + 1); }\n\n    const outH = h.map(l => ({ ...l })), outV = v.map(l => ({ ...l }));\n    const edges = [];\n    const text = textItems.filter(t => t.str?.trim());\n\n    for (const [root, n] of count) {\n      if (n < 2) continue;\n      const H = h.map((l, i) => [l, i]).filter(([, i]) => parent.has('h' + i) && find('h' + i) === root);\n      const V = v.map((l, i) => [l, i]).filter(([, i]) => parent.has('v' + i) && find('v' + i) === root);\n      const near = (a, b) => Math.abs(a - b) <= tol;\n\n      const frontier = {\n        left: Math.min(...H.map(([l]) => l.x1), ...V.map(([l]) => l.x)),\n        right: Math.max(...H.map(([l]) => l.x2), ...V.map(([l]) => l.x)),\n        top: Math.max(...V.map(([l]) => l.y2), ...H.map(([l]) => l.y)),\n        bottom: Math.min(...V.map(([l]) => l.y1), ...H.map(([l]) => l.y)),\n      };\n      const drawn = {\n        left: V.some(([l]) => near(l.x, frontier.left)),\n        right: V.some(([l]) => near(l.x, frontier.right)),\n        top: H.some(([l]) => near(l.y, frontier.top)),\n        bottom: H.some(([l]) => near(l.y, frontier.bottom)),\n      };\n      const at = { ...frontier };\n\n\n\n\n      for (let pass = 0, moved = true; moved && pass < 4; pass++) {\n        moved = false;\n        const inY = t => (t.y1 + t.y2) / 2 >= at.bottom - tol && (t.y1 + t.y2) / 2 <= at.top + tol;\n        const inX = t => (t.x1 + t.x2) / 2 >= at.left - tol && (t.x1 + t.x2) / 2 <= at.right + tol;\n        const grow1 = (side, pick, test, next) => {\n          if (drawn[side]) return;\n          for (let e = at[side], hit; (hit = text.filter(t => pick(t) && test(t, e))).length; ) {\n            const nx = next(hit, e);\n            if (nx === e) break;\n            at[side] = e = nx; moved = true;\n          }\n        };\n        grow1('left', inY, (t, e) => t.x1 < e - tol && t.x2 >= e - reach, (hs) => Math.min(...hs.map(t => t.x1)));\n        grow1('right', inY, (t, e) => t.x2 > e + tol && t.x1 <= e + reach, (hs) => Math.max(...hs.map(t => t.x2)));\n        grow1('top', inX, (t, e) => t.y2 > e + tol && t.y1 <= e + reach, (hs) => Math.max(...hs.map(t => t.y2)));\n        grow1('bottom', inX, (t, e) => t.y1 < e - tol && t.y2 >= e - reach, (hs) => Math.min(...hs.map(t => t.y1)));\n      }\n\n\n      const sign = { left: -1, right: 1, top: 1, bottom: -1 };\n      for (const side of Object.keys(at))\n        if (!drawn[side] && !near(at[side], frontier[side])) at[side] = num(at[side] + sign[side] * snapTol);\n\n      const page = (H[0] ?? V[0])[0].page;\n      for (const side of ['left', 'right', 'top', 'bottom']) {\n        if (drawn[side]) continue;\n        const basis = near(at[side], frontier[side]) ? 'rules' : 'text';\n\n        if (side === 'left') H.forEach(([l, i]) => { if (near(l.x1, frontier.left)) outH[i].x1 = at.left; });\n        if (side === 'right') H.forEach(([l, i]) => { if (near(l.x2, frontier.right)) outH[i].x2 = at.right; });\n        if (side === 'top') V.forEach(([l, i]) => { if (near(l.y2, frontier.top)) outV[i].y2 = at.top; });\n        if (side === 'bottom') V.forEach(([l, i]) => { if (near(l.y1, frontier.bottom)) outV[i].y1 = at.bottom; });\n        const line = side === 'left' || side === 'right'\n          ? { x: at[side], y1: at.bottom, y2: at.top }\n          : { y: at[side], x1: at.left, x2: at.right };\n        (side === 'left' || side === 'right' ? outV : outH)\n          .push({ ...line, id: `inferred:${side}:${edges.length}`, page, origin: 'inferred', inferred: true });\n        const [from, to] = side === 'left' || side === 'right' ? [at.bottom, at.top] : [at.left, at.right];\n        edges.push({ edge: side, at: at[side], from, to, basis });\n      }\n    }\n    return { h: outH, v: outV, edges };\n  };\n\n\n\n\n\n  const mark = (cellList, h, v, opts = {}) => {\n    const tol = (opts.snap ?? config.snap);\n    const track = (lines, along, s, e) => lines.map(l => [l[along], [l[s], l[e]]]);\n    const hs = track(h, 'y', 'x1', 'x2'), vs = track(v, 'x', 'y1', 'y2');\n    const on = (segs, pos, a, b) => covered(segs.filter(([p]) => Math.abs(p - pos) <= tol).map(([, r]) => r), a, b, tol);\n    return cellList.map(c => {\n      const inferred = [\n        !on(hs, c.y2, c.x1, c.x2) && 'top',\n        !on(vs, c.x2, c.y1, c.y2) && 'right',\n        !on(hs, c.y1, c.x1, c.x2) && 'bottom',\n        !on(vs, c.x1, c.y1, c.y2) && 'left',\n      ].filter(Boolean);\n      return inferred.length ? { ...c, inferred } : c;\n    });\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const project = (grid, v, opts = {}) => {\n    const tol = opts.snap ?? config.snap;\n    const pad = opts.pad ?? config.pad;\n    const splits = [];\n    const cells = grid.cells.flatMap(c => {\n      if (c.colspan < 2 || !c.text?.length) return [c];\n      const cuts = [];\n      for (let k = c.col + 1; k < c.col + c.colspan; k++) {\n        const x = grid.colAnchors[k];\n        const rises = v.some(l => !l.inferred && Math.abs(l.x - x) <= tol && Math.abs(l.y2 - c.y1) <= tol);\n        const crossed = c.text.some(t => t.x1 < x - pad && t.x2 > x + pad);\n        if (rises && !crossed) cuts.push(k);\n      }\n      if (!cuts.length) return [c];\n      const bounds = [c.col, ...cuts, c.col + c.colspan];\n      const pieces = bounds.slice(1).map((k2, i) => {\n        const k1 = bounds[i], x1 = grid.colAnchors[k1], x2 = grid.colAnchors[k2];\n        const text = c.text.filter(t => (t.x1 + t.x2) / 2 >= x1 && (t.x1 + t.x2) / 2 < x2);\n        const inferred = [...(c.inferred ?? []).filter(s => s === 'top' || s === 'bottom'\n            || (s === 'left' && i === 0) || (s === 'right' && k2 === c.col + c.colspan)),\n          ...(i > 0 ? ['left'] : []), ...(k2 < c.col + c.colspan ? ['right'] : [])];\n        return { ...c, x1, x2, col: k1, colspan: k2 - k1, text, inferred,\n                 str: text.toSorted((a, b) => b.base - a.base || a.x1 - b.x1)\n                   .map(t => t.str).join(' ').replace(/\\s+/g, ' ').trim() };\n      });\n      if (pieces.some(p => !p.text.length)) return [c];\n      for (const k of cuts) splits.push({ edge: 'interior', at: grid.colAnchors[k], basis: 'projected', row: c.row });\n      return pieces;\n    });\n    return { ...grid, cells: cells.toSorted((a, b) => a.row - b.row || a.col - b.col), splits };\n  };\n\n\n\n\n\n  const grids = (paths, textItems = [], opts = {}) => {\n    const o = { ...config, ...opts };\n    let h = geom.usable(paths.h ?? [], 'h', o);\n    let v = geom.usable(paths.v ?? [], 'v', o);\n    h = geom.joinCollinear(geom.dedupe(h, 'h'), 'h', o);\n    v = geom.joinCollinear(geom.dedupe(v, 'v'), 'v', o);\n\n\n\n    const closed = o.infer ? close(h, v, textItems, o) : { h, v, edges: [] };\n    const js = junctions(closed.h, closed.v, o);\n    const cs = o.infer ? mark(cells(js, o), h, v, o) : cells(js, o);\n    const near = (a, b) => Math.abs(a - b) <= o.snap;\n\n\n\n    const along = (e, t) => {\n      const [at, a, b] = { left: [t.x1, t.y1, t.y2], right: [t.x2, t.y1, t.y2],\n                           top: [t.y2, t.x1, t.x2], bottom: [t.y1, t.x1, t.x2] }[e.edge];\n      return near(e.at, at) && e.from <= a + o.snap && e.to >= b - o.snap;\n    };\n    return cluster(cs, o).map(table => {\n      const grid = anchorGrid(table, o);\n      let placed = textItems.length ? assign(grid, textItems, o) : grid;\n      if (o.infer && textItems.length) placed = project(placed, v, o);\n      const { splits = [], ...rest } = placed;\n      const out = { ...rest, x1: table.x1, y1: table.y1, x2: table.x2, y2: table.y2,\n                    matrix: toMatrix(placed, o) };\n      if (o.infer) out.inferred = [...closed.edges.filter(e => along(e, table)), ...splits];\n      return out;\n    });\n  };\n\n  const lattice = { junctions, cells, cluster, anchorGrid, assign, toMatrix, close, mark, project, grids };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const view = (viewport) => {\n    const m = viewport.transform ?? [1, 0, 0, -1, 0, viewport.height ?? 0];\n    const [a, b, c, d, e, f] = m;\n\n    const det = a * d - b * c;\n    if (!det) throw new Error('view(): degenerate viewport transform');\n    const inv = [d / det, -b / det, -c / det, a / det,\n                 (c * f - d * e) / det, (b * e - a * f) / det];\n\n    const to = (x, y) => [a * x + c * y + e, b * x + d * y + f];\n    const from = (px, py) => [inv[0] * px + inv[2] * py + inv[4],\n                              inv[1] * px + inv[3] * py + inv[5]];\n\n\n\n    const projectBox = bx => {\n      const [x1, ya] = to(bx.x1, bx.y1);\n      const [x2, yb] = to(bx.x2, bx.y2);\n      return {\n        x: num(Math.min(x1, x2)), y: num(Math.min(ya, yb)),\n        w: num(Math.abs(x2 - x1)), h: num(Math.abs(yb - ya)),\n        left: num(Math.min(x1, x2)), top: num(Math.min(ya, yb)),\n        right: num(Math.max(x1, x2)), bottom: num(Math.max(ya, yb)),\n      };\n    };\n\n    const projectItem = it => ({\n      ...projectBox(it),\n      str: it.str, source: it,\n      glyphs: (it.glyphs ?? []).map(g => ({\n        char: g.char, underline: g.underline, strikethrough: g.strikethrough,\n        ...projectBox({ x1: g.x1, y1: it.y1, x2: g.x2, y2: it.y2 }),\n      })),\n    });\n\n    const projectLine = (l, axis) => axis === 'h'\n      ? { ...projectBox({ x1: l.x1, y1: l.y, x2: l.x2, y2: l.y }), source: l }\n      : { ...projectBox({ x1: l.x, y1: l.y1, x2: l.x, y2: l.y2 }), source: l };\n\n    const hit = (rect, b) => !(rect.right < b.left || rect.left > b.right ||\n                               rect.bottom < b.top || rect.top > b.bottom);\n    const inside = (rect, b) => b.left >= rect.left && b.right <= rect.right &&\n                                b.top >= rect.top && b.bottom <= rect.bottom;\n\n    return {\n      viewport, transform: m,\n      point: (x, y) => { const [px, py] = to(x, y); return { x: num(px), y: num(py) }; },\n      unpoint: (px, py) => { const [x, y] = from(px, py); return { x: num(x), y: num(y) }; },\n      box: projectBox,\n\n\n      unbox: r => {\n        const [x1, ya] = from(r.left ?? r.x, r.top ?? r.y);\n        const [x2, yb] = from((r.right ?? r.x + r.w), (r.bottom ?? r.y + r.h));\n        return box(x1, ya, x2, yb);\n      },\n\n      items: list => list.map(projectItem),\n      lines: paths => ({\n        h: (paths.h ?? []).map(l => projectLine(l, 'h')),\n        v: (paths.v ?? []).map(l => projectLine(l, 'v')),\n      }),\n      cells: grid => (grid.cells ?? grid).map(c => ({ ...projectBox(c), source: c })),\n\n\n\n\n\n      at(px, py, projected, { pad = 0 } = {}) {\n        return projected.find(b =>\n          px >= b.left + pad && px <= b.right - pad &&\n          py >= b.top + pad && py <= b.bottom - pad) ?? null;\n      },\n\n\n\n\n\n      select(rect, projected, { mode = 'intersect' } = {}) {\n        const r = {\n          left: Math.min(rect.left ?? rect.x, rect.right ?? rect.x + rect.w),\n          right: Math.max(rect.left ?? rect.x, rect.right ?? rect.x + rect.w),\n          top: Math.min(rect.top ?? rect.y, rect.bottom ?? rect.y + rect.h),\n          bottom: Math.max(rect.top ?? rect.y, rect.bottom ?? rect.y + rect.h),\n        };\n        const test = mode === 'contain' ? inside : hit;\n        return projected.filter(b => test(r, b));\n      },\n    };\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const FIND_FOLD = { '’': \"'\", '‘': \"'\", '“': '\"', '”': '\"',\n                      '–': '-', '—': '-', '−': '-', ' ': ' ' };\n  const foldChar = (c) => FIND_FOLD[c] || c;\n\n\n\n\n  const normalizeQuery = (text, caseSensitive) => {\n    let out = '', prevSpace = true;\n    for (const raw of String(text)) {\n      const c = foldChar(raw);\n      if (c === ' ' || c === '\\t' || c === '\\n' || c === '\\r') {\n        if (!prevSpace) { out += ' '; prevSpace = true; }\n      } else { out += caseSensitive ? c : c.toLowerCase(); prevSpace = false; }\n    }\n    return out.replace(/ $/, '');\n  };\n\n\n\n\n\n\n\n\n  const flattenItems = (items, caseSensitive) => {\n    let s = '', prevSpace = true;\n    const map = [];\n    const push = (c, item, glyph) => {\n      if (c === ' ') { if (prevSpace) return; prevSpace = true; }\n      else prevSpace = false;\n      s += c; map.push({ item, glyph });\n    };\n    items.forEach((it, ii) => {\n      const str = it.str || '';\n      const glyphs = it.glyphs && it.glyphs.length === str.length ? it.glyphs : null;\n      let gi = 0;\n      for (const raw of str) {\n        const f = foldChar(raw);\n        const c = (f === '\\t' || f === '\\n' || f === '\\r') ? ' '\n                : caseSensitive ? f : f.toLowerCase();\n        push(c, ii, glyphs ? gi : -1);\n        gi++;\n      }\n\n\n      if (ii < items.length - 1 && s.slice(-1) !== '-') push(' ', ii, -1);\n    });\n    return { text: s, map };\n  };\n\n\n\n\n\n  const glyphSpan = (it, glyphIndex) => {\n    if (glyphIndex >= 0 && it.glyphs && it.glyphs[glyphIndex]) {\n      const g = it.glyphs[glyphIndex];\n      return { x1: g.x1, x2: g.x2 };\n    }\n    return { x1: it.x1, x2: it.x2 };\n  };\n\n\n\n\n  const mergeBoxesByLine = (boxes, tol = 2) => {\n    const lines = [];\n    boxes.forEach((b) => {\n      const hit = lines.find((l) => Math.abs(l.y - b.y) <= tol);\n      if (!hit) { lines.push({ x: b.x, y: b.y, w: b.w, h: b.h }); return; }\n      const right = Math.max(hit.x + hit.w, b.x + b.w);\n      hit.x = Math.min(hit.x, b.x);\n      hit.w = right - hit.x;\n      hit.h = Math.max(hit.h, b.h);\n    });\n    return lines.sort((a, b) => b.y - a.y);\n  };\n\n\n\n\n  const rectsForRange = (items, map, from, to) => {\n    const perItem = new Map();\n    for (let i = from; i < to; i++) {\n      const m = map[i];\n      if (!m || m.item == null) continue;\n      const it = items[m.item];\n      if (!it) continue;\n      const span = glyphSpan(it, m.glyph);\n      const cur = perItem.get(m.item);\n      if (!cur) perItem.set(m.item, { x1: span.x1, x2: span.x2, y1: it.y1, y2: it.y2 });\n      else { cur.x1 = Math.min(cur.x1, span.x1); cur.x2 = Math.max(cur.x2, span.x2); }\n    }\n    const boxes = [...perItem.values()].map((b) => ({ x: b.x1, y: b.y1, w: b.x2 - b.x1, h: b.y2 - b.y1 }));\n    return mergeBoxesByLine(boxes);\n  };\n\n\n\n\n\n\n  const search = (items, query, opts = {}) => {\n    const caseSensitive = !!opts.caseSensitive;\n    const limit = opts.limit ?? 2000;\n    const needle = normalizeQuery(query, caseSensitive);\n    if (!needle) return { query: '', count: 0, hits: [] };\n    const byPage = new Map();\n    for (const it of items) {\n      const p = it.page ?? 1;\n      if (!byPage.has(p)) byPage.set(p, []);\n      byPage.get(p).push(it);\n    }\n    const hits = [];\n    for (const page of [...byPage.keys()].sort((a, b) => a - b)) {\n      const pageItems = byPage.get(page);\n      const flat = flattenItems(pageItems, caseSensitive);\n      let at = flat.text.indexOf(needle);\n      while (at >= 0) {\n        const rects = rectsForRange(pageItems, flat.map, at, at + needle.length);\n        if (rects.length) {\n          const s = Math.max(0, at - 12), e = Math.min(flat.text.length, at + needle.length + 12);\n          hits.push({ page, rects, snippet: flat.text.slice(s, e).trim() });\n        }\n        if (hits.length >= limit) return finish(hits, needle);\n        at = flat.text.indexOf(needle, at + needle.length);\n      }\n    }\n    return finish(hits, needle);\n  };\n  const finish = (hits, needle) => {\n\n\n\n    hits.forEach((h, i) => { h.ordinal = i; });\n    return { query: needle, count: hits.length, hits };\n  };\n\n  const find = { search, normalizeQuery, flattenItems, rectsForRange, foldChar };\n\n\n\n\n\n  const script = (src) => new Promise((res, rej) => {\n    Object.assign(document.head.appendChild(document.createElement('script')),\n      { src, onload: res, onerror: rej });\n  });\n\n\n\n\n\n\n\n\n\n  let pdfjsReady = null;\n  const loadPdfjs = async () => pdfjsReady ??= (async () => {\n    if (!window.pdfjsLib) await script(CDN.pdfjs);\n\n\n\n\n    const opts = window.pdfjsLib.GlobalWorkerOptions;\n    if (!opts.workerSrc) opts.workerSrc = CDN.worker;\n  })();\n\n  let pdfLibReady = null;\n  const loadPdfLib = async () => pdfLibReady ??= (async () => {\n    if (!window.PDFLib) await script(CDN.pdfLib);\n  })();\n\n  const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\n\n\n\n\n\n\n\n\n\n\n  const advances = (str, width, fontFamily, mode) => {\n    const chars = [...str];\n    if (!chars.length) return [];\n    if (mode !== 'canvas' || typeof document === 'undefined') {\n      return chars.map(() => width / chars.length);\n    }\n    const ctx = (advances._ctx ??= document.createElement('canvas').getContext('2d'));\n    ctx.font = `10px ${fontFamily || 'sans-serif'}`;\n    const raw = chars.map(c => ctx.measureText(c).width);\n    const total = sum(raw);\n    return total > 0 ? raw.map(w => (w / total) * width) : chars.map(() => width / chars.length);\n  };\n\n\n\n\n\n\n  const toHex = rgb => '#' + Array.from(rgb)\n    .map(c => Math.min(255, Math.max(0, Math.round(c))).toString(16).padStart(2, '0')).join('');\n\n  const mul = ([a, b, c, d, e, f], [A, B, C, D, E, F]) =>\n    [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f];\n\n  const apply = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];\n\n\n\n\n\n\n\n\n\n  const extractPaths = (opList, pageNum, opsReverse) => {\n    const h = [], v = [];\n    const stack = [[1, 0, 0, 1, 0, 0]];\n    const cur = () => stack.at(-1);\n    let gs = { stroke: '#000000', fill: '#000000', lineWidth: 1 };\n    let id = 0;\n\n    const addLine = (x1, y1, x2, y2, origin) => {\n      const [px1, py1] = apply(cur(), x1, y1);\n      const [px2, py2] = apply(cur(), x2, y2);\n      const dx = Math.abs(px1 - px2), dy = Math.abs(py1 - py2);\n      const isH = dy < 0.5 && dx > 0.5, isV = dx < 0.5 && dy > 0.5;\n      if (!isH && !isV) return;\n      const color = origin.includes('rect') ? gs.fill : gs.stroke;\n      const base = { id: id++, page: pageNum, origin, color, width: gs.lineWidth };\n      if (isH) h.push({ ...base, y: num(py1), x1: num(Math.min(px1, px2)), x2: num(Math.max(px1, px2)) });\n      else v.push({ ...base, x: num(px1), y1: num(Math.min(py1, py2)), y2: num(Math.max(py1, py2)) });\n    };\n\n\n\n\n    const addRect = (x, y, w, hh, origin) => {\n      const thinW = Math.abs(w) <= 1, thinH = Math.abs(hh) <= 1;\n      if (thinW && !thinH) addLine(x + w / 2, y, x + w / 2, y + hh, 'sliver');\n      else if (thinH && !thinW) addLine(x, y + hh / 2, x + w, y + hh / 2, 'sliver');\n      else if (!thinW && !thinH) {\n        addLine(x, y, x + w, y, origin); addLine(x, y + hh, x + w, y + hh, origin);\n        addLine(x, y, x, y + hh, origin); addLine(x + w, y, x + w, y + hh, origin);\n      }\n    };\n\n    opList.fnArray.forEach((code, i) => {\n      const op = opsReverse[code] ?? code, args = opList.argsArray[i];\n      if (op === 'save') return void stack.push([...cur()]);\n      if (op === 'restore') return void (stack.length > 1 && stack.pop());\n      if (op === 'transform') return void stack.push(mul(cur(), args));\n      if (op === 'setLineWidth') gs.lineWidth = args[0];\n      else if (op === 'setStrokeRGBColor' || op === 'setStrokeColorRGB') gs.stroke = toHex(args);\n      else if (op === 'setFillRGBColor' || op === 'setFillColorRGB') gs.fill = toHex(args);\n      else if (op === 'setStrokeGray') { const g = args[0] * 255; gs.stroke = toHex([g, g, g]); }\n      else if (op === 'setFillGray') { const g = args[0] * 255; gs.fill = toHex([g, g, g]); }\n      else if (op === 'constructPath') {\n        const [pathOps, coords] = args;\n        let ci = 0, lx = 0, ly = 0;\n        for (const p of pathOps) {\n          const n = opsReverse[p];\n          if (n === 'moveTo') { lx = coords[ci++]; ly = coords[ci++]; }\n          else if (n === 'lineTo') {\n            const tx = coords[ci++], ty = coords[ci++];\n            addLine(lx, ly, tx, ty, 'path'); lx = tx; ly = ty;\n          } else if (n === 'rectangle') {\n            const [rx, ry, rw, rh] = [coords[ci++], coords[ci++], coords[ci++], coords[ci++]];\n            addRect(rx, ry, rw, rh, 'path_rect'); lx = rx; ly = ry;\n          } else if (n === 'curveTo') ci += 6;\n          else if (n === 'curveTo2' || n === 'curveTo3') ci += 4;\n        }\n      } else if (op === 'rectangle') addRect(args[0], args[1], args[2], args[3], 'rect');\n    });\n    return { h, v };\n  };\n\n\n\n\n\n  const decorate = (item, pageH) => {\n    const { base, fontSize } = item;\n    for (const g of item.glyphs) {\n      const gx1 = g.x1 - 0.5, gx2 = g.x2 + 0.5;\n      const spans = l => l.x1 <= gx2 && l.x2 >= gx1;\n      const under = pageH\n        .filter(l => base - l.y > 0 && base - l.y < 3 && spans(l))\n        .toSorted((a, b) => (base - a.y) - (base - b.y))[0];\n      const strikeY = base + fontSize * 0.3;\n      const strike = under ? null : pageH\n        .filter(l => Math.abs(l.y - strikeY) < 2 && spans(l))\n        .toSorted((a, b) => Math.abs(a.y - strikeY) - Math.abs(b.y - strikeY))[0];\n      g.underline = !!under; g.strikethrough = !!strike;\n      if (under) under.role ??= 'underline';\n      if (strike) strike.role ??= 'strikethrough';\n    }\n    item.underline = item.glyphs.some(g => g.underline);\n    item.strikethrough = item.glyphs.some(g => g.strikethrough);\n\n    item.decoration = item.glyphs\n      .map((g, i) => ({ i, u: g.underline, s: g.strikethrough }))\n      .filter(g => g.u || g.s)\n      .map(g => ({ at: g.i, kind: g.u ? 'underline' : 'strikethrough' }));\n  };\n\n  class PdfDocument {\n    constructor(opts = {}) {\n\n\n\n\n      this.opts = { measure: 'canvas', ...opts };\n      this.pdfDoc = null;\n      this.pages = [];\n      this.items = [];\n      this.paths = { h: [], v: [] };\n      this.fonts = {};\n      this.bytes = null;\n      this.info = {};\n      this.outline = [];\n    }\n\n    get numPages() { return this.pdfDoc?.numPages ?? 0; }\n\n    async loadBytes(buf) {\n      await loadPdfjs();\n\n\n      this.bytes = new Uint8Array(buf.slice(0));\n      this.pdfDoc = await window.pdfjsLib.getDocument({ data: this.bytes.slice(0) }).promise;\n      this.pages = await Promise.all(Array.from({ length: this.pdfDoc.numPages },\n        (_, i) => this.pdfDoc.getPage(i + 1)));\n\n      const [texts, ops] = await Promise.all([\n        Promise.all(this.pages.map(p => p.getTextContent())),\n        Promise.all(this.pages.map(p => p.getOperatorList())),\n      ]);\n\n      const OPS = window.pdfjsLib.OPS;\n      const opsReverse = Object.fromEntries(Object.entries(OPS).map(([k, val]) => [val, k]));\n\n      this.paths = { h: [], v: [] };\n      for (let i = 0; i < this.pages.length; i++) {\n        const { h, v } = extractPaths(ops[i], i + 1, opsReverse);\n        this.paths.h.push(...h);\n        this.paths.v.push(...v);\n      }\n      this.paths.h = geom.dedupe(this.paths.h, 'h');\n      this.paths.v = geom.dedupe(this.paths.v, 'v');\n\n      this.fonts = {};\n      for (let i = 0; i < this.pages.length; i++) {\n        const co = this.pages[i].commonObjs;\n        const keys = uniq(texts[i].items.map(t => t.fontName).filter(Boolean));\n        await Promise.all(keys.filter(k => !this.fonts[k]).map(k => new Promise(res => {\n          try {\n            co.get(k, val => {\n              const name = (val?.name ?? '').replace(/^[A-Z]+\\+/, '');\n              this.fonts[k] = { name, bold: /bold|black|heavy/i.test(name), italic: /italic|oblique/i.test(name) };\n              res();\n            });\n          } catch { this.fonts[k] = { name: '', bold: false, italic: false }; res(); }\n        })));\n        for (const [k, s] of Object.entries(texts[i].styles ?? {}))\n          if (this.fonts[k]) this.fonts[k].fontFamily = s.fontFamily ?? null;\n      }\n\n      const raw = texts.flatMap((t, i) => t.items\n        .filter(it => it.str !== undefined)\n        .map(it => ({ ...it, page: i + 1 })));\n\n      const snapX = snapRound(raw.map(it => it.transform[4]), this.opts.snap ?? config.snap, 2);\n      const hByPage = Map.groupBy(this.paths.h, l => l.page);\n\n      this.items = raw.map((it, i) => {\n        const [fontSize, , , , rx, ry] = it.transform;\n        const font = this.fonts[it.fontName] ?? {};\n        const x1 = num(snapX(rx)), w = num(it.width), h = num(it.height);\n        const widths = advances(it.str, w, font.fontFamily, this.opts.measure);\n        let run = x1;\n        const glyphs = [...it.str].map((char, gi) => {\n          const g = { char, x1: num(run), x2: num(run + widths[gi]), underline: false, strikethrough: false };\n          run += widths[gi];\n          return g;\n        });\n        const item = {\n          i, page: it.page, str: it.str,\n          x1, x2: num(x1 + w), y1: num(ry), y2: num(ry + h), base: num(ry),\n          w, h, fontSize: num(fontSize),\n          fontName: font.name ?? null, fontFamily: font.fontFamily ?? null,\n          bold: !!font.bold, italic: !!font.italic,\n          glyphs,\n        };\n        decorate(item, hByPage.get(it.page) ?? []);\n        return item;\n      });\n\n      [this.outline, this.info] = await Promise.all([this.loadOutline(), this.loadInfo()]);\n      return this;\n    }\n\n    async load(url) {\n      const res = await fetch(url);\n      if (!res.ok) throw new Error(`${res.status} fetching ${url}`);\n      return this.loadBytes(await res.arrayBuffer());\n    }\n\n    async loadFile(file) { return this.loadBytes(await file.arrayBuffer()); }\n\n\n\n    page(n) { return this.items.filter(i => i.page === n); }\n    rows(n, o) { return stream.rows(n ? this.page(n) : this.items, o); }\n    chunks(n, o) { return stream.chunks(n ? this.page(n) : this.items, o); }\n    columns(n, o) { return stream.columns(n ? this.page(n) : this.items, o); }\n    gutters(n, o) { return stream.gutters(n ? this.page(n) : this.items, o); }\n\n\n\n\n    viewOf(n = 1, { scale = 1, rotation } = {}) {\n      const page = this.pages[n - 1];\n      if (!page) throw new Error(`viewOf(): no page ${n}`);\n      return view(page.getViewport(rotation == null ? { scale } : { scale, rotation }));\n    }\n\n    linesOn(n) {\n      return { h: this.paths.h.filter(l => l.page === n), v: this.paths.v.filter(l => l.page === n) };\n    }\n\n    grids(n, o) {\n      const paths = n ? this.linesOn(n) : this.paths;\n      return lattice.grids(paths, n ? this.page(n) : this.items, { ...this.opts, ...o });\n    }\n\n    text(delim = '\\n') {\n      return this.rows().map(r => r.str).join(delim);\n    }\n\n\n\n\n\n    search(query, o) {\n      return find.search(this.items, query, o);\n    }\n\n    async loadOutline(items = null, depth = 0) {\n      if (!this.pdfDoc) return [];\n      items ??= (await this.pdfDoc.getOutline()) || [];\n      return (await Promise.all(items.map(async it => {\n        const p = it.dest ? (await this.pdfDoc.getPageIndex(it.dest[0]).catch(() => -2)) + 1 : null;\n        return [{ title: it.title, page: p > 0 ? p : null, depth },\n                ...await this.loadOutline(it.items || [], depth + 1)];\n      }))).flat();\n    }\n\n    async loadInfo() {\n      if (!this.pdfDoc) return {};\n      const { info, metadata } = await this.pdfDoc.getMetadata();\n      return { ...info, ...(metadata?.getAll?.() || {}) };\n    }\n  }\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const lookAt = (doc) => {\n\n\n\n\n    const textCache = new Map();\n    return {\n      pages: doc.numPages,\n      async size(n) {\n        const vp = (await doc.getPage(n)).getViewport({ scale: 1 });\n        return { width: vp.width, height: vp.height, ratio: vp.height / vp.width };\n      },\n\n\n\n      async viewport(n, scale = 1) {\n        return (await doc.getPage(n)).getViewport({ scale });\n      },\n\n\n\n\n\n\n\n\n\n\n      async items(n) {\n        if (textCache.has(n)) return textCache.get(n);\n        const content = await (await doc.getPage(n)).getTextContent();\n        const styles = content.styles || {};\n        const items = content.items.filter(it => it.str !== undefined).map((it) => {\n          const x1 = it.transform[4], base = it.transform[5], w = it.width, h = it.height;\n          const widths = advances(it.str, w, styles[it.fontName]?.fontFamily, 'canvas');\n          let run = x1;\n          const glyphs = [...it.str].map((char, i) => {\n            const g = { char, x1: run, x2: run + widths[i] };\n            run += widths[i];\n            return g;\n          });\n          return { page: n, str: it.str, x1, x2: x1 + w, y1: base, y2: base + h, base, w, h, glyphs };\n        });\n        textCache.set(n, items);\n        return items;\n      },\n\n\n      async find(query, o) {\n        const all = [];\n        for (let n = 1; n <= doc.numPages; n++) all.push(...await this.items(n));\n        return find.search(all, query, o);\n      },\n      async draw(n, canvas, { width, max = 2 } = {}) {\n        const pg = await doc.getPage(n);\n        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;\n        const unit = pg.getViewport({ scale: 1 });\n        const vp = pg.getViewport({ scale: Math.min(max, Math.max(1, width) / unit.width) * dpr });\n        canvas.width = vp.width;\n        canvas.height = vp.height;\n        const css = Math.round(vp.width / dpr);\n        canvas.style.width = css + 'px';\n        await pg.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;\n        return css;\n      },\n      destroy() {\n        textCache.clear();\n        return doc && typeof doc.destroy === 'function' ? doc.destroy() : undefined;\n      },\n    };\n  };\n\n  const firstLook = async (src) => {\n    await loadPdfjs();\n    const bytes = asBytes(src) ?? src;\n\n\n    const doc = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;\n    return lookAt(doc);\n  };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  const flow = async (look, host, opts = {}) => {\n    const pages = look.pages;\n    const alive = opts.alive || (() => true);\n\n\n\n    const dead = () => !alive();\n    const announce = opts.onPage || (() => {});\n    const wake = opts.onScroll || (() => {});\n    const onPaint = opts.onPaint || (() => {});\n    const onZoom = opts.onZoom || (() => {});\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    const MAX_SCALE = 2;\n    const first = await look.size(1);\n    if (dead()) return;\n    const ratios = new Array(pages).fill(first.ratio);\n    const units = new Array(pages).fill(first.width);\n\n\n\n\n    let mount = null, at = 0;\n\n\n    const buildScroll = (start) => {\n      const box = document.createElement('div');\n\n\n\n\n\n\n\n\n\n\n\n      box.className = 'viewer-pdf-flow absolute inset-0 overflow-y-auto overflow-x-hidden '\n                    + 'overscroll-y-contain';\n\n\n\n\n\n\n\n      box.style.touchAction = 'pan-x pan-y';\n      const slots = [], offsets = new Array(pages).fill(0);\n      for (let i = 0; i < pages; i++) {\n        const slot = document.createElement('div');\n\n\n\n\n\n\n\n\n\n      slot.className = 'viewer-pdf-slot relative overflow-hidden bg-base-100 shadow-sm';\n        slot.dataset.page = String(i + 1);\n        slots.push(slot);\n        box.append(slot);\n      }\n      host.append(box);\n\n      const gap = 8;\n      let pane = 0;\n\n\n\n\n\n\n\n      let z = 1;\n      const MINZ = 0.5, MAXZ = 4;\n\n\n\n\n\n\n\n\n      const PT = 96 / 72;\n      let fixed = null;\n      const pctAt = (zz, i) => 100 * zz * baseW(i) / ((units[i] || 1) * PT);\n\n\n\n\n      const lo = () => Math.min(MINZ, 50 / pctAt(1, at));\n      const hi = () => Math.max(MAXZ, 200 / pctAt(1, at));\n      const zFor = (p) => Math.max(lo(), Math.min(hi(), p / pctAt(1, at)));\n\n\n\n\n\n\n\n\n\n\n\n      let pinching = false;\n      const ownX = () => {\n        const wide = z > 1 || pinching;\n        box.classList.toggle('overflow-x-hidden', !wide);\n        box.classList.toggle('overflow-x-auto', wide);\n        box.classList.toggle('overscroll-x-contain', wide);\n      };\n\n\n\n\n\n      const baseW = (i) => Math.min(pane, units[i] * MAX_SCALE);\n      const drawnW = (i) => Math.round(z * baseW(i));\n\n\n\n\n\n      const layout = () => {\n        pane = Math.max(160, box.clientWidth);\n\n\n\n\n\n\n        const pad = Math.round(gap * z);\n        for (let i = 0; i < pages; i++) {\n          const w = drawnW(i);\n          const side = Math.max(0, Math.round((pane - w) / 2));\n          slots[i].style.width = w + 'px';\n          slots[i].style.height = Math.round(w * ratios[i]) + 'px';\n          slots[i].style.marginLeft = side + 'px';\n          slots[i].style.marginRight = side + 'px';\n          slots[i].style.marginBottom = (i === pages - 1 ? 0 : pad) + 'px';\n        }\n        for (let i = 0; i < pages; i++) offsets[i] = slots[i].offsetTop;\n      };\n\n\n\n\n\n      const activeAt = () => {\n        const y = box.scrollTop + box.clientHeight * 0.35;\n        let n = 0;\n        for (let i = 0; i < pages; i++) { if (offsets[i] <= y) n = i; else break; }\n        return n;\n      };\n\n\n\n\n\n      const token = new Array(pages).fill(0);\n      const paint = (i) => {\n        const slot = slots[i];\n\n\n\n        const w = drawnW(i);\n        if (slot.firstChild && slot.dataset.at === String(w)) return;\n        const mine = ++token[i];\n        slot.dataset.at = String(w);\n        const canvas = document.createElement('canvas');\n        canvas.className = 'viewer-pdf-page block';\n        canvas.dataset.page = String(i + 1);\n        slot.replaceChildren(canvas);\n        (async () => {\n          try {\n            if (dead() || !canvas.isConnected || token[i] !== mine) return;\n\n\n\n\n            const css = await look.draw(i + 1, canvas, { width: w, max: MAX_SCALE * z });\n            if (dead() || !canvas.isConnected || token[i] !== mine) return;\n\n\n\n\n\n\n\n\n            onPaint(i + 1, slot, { css: css || w, unit: units[i], scale: (css || w) / units[i], zoom: z });\n\n\n\n            if (findHits.length) drawFind(i);\n          } catch (e) {   }\n        })();\n      };\n      const drop = (i) => {\n        if (!slots[i].firstChild) return;\n        token[i]++;\n        delete slots[i].dataset.at;\n        slots[i].replaceChildren();\n      };\n\n\n\n\n\n\n\n\n\n\n      let findHits = [], findActive = -1;\n      const scaleOf = (i) => drawnW(i) / (units[i] || 1);\n\n\n\n\n\n\n\n\n\n\n\n      const HL = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n      const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n      const drawFind = async (i) => {\n        const slot = slots[i];\n        if (!slot) return;\n        slot.querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());\n\n\n\n        if (!findHits.length || !slot.firstChild) return;\n        const onPage = findHits.filter(h => h.page === i + 1);\n        if (!onPage.length) return;\n        const scale = scaleOf(i);\n        let vp;\n        try { vp = await look.viewport(i + 1, scale); } catch { return; }\n\n\n        if (dead() || !slot.isConnected || Math.abs(scaleOf(i) - scale) > 0.001) return;\n        slot.querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());\n        for (const hit of onPage) {\n          const active = hit.ordinal === findActive;\n          for (const r of hit.rects) {\n            const a = vp.convertToViewportPoint(r.x, r.y);\n            const b = vp.convertToViewportPoint(r.x + r.w, r.y + r.h);\n            const mark = document.createElement('div');\n            mark.className = 'viewer-pdf-find';\n\n\n\n            mark.style.cssText = HL + (active\n              ? `background:${tint(45)};box-shadow:0 0 0 1px ${tint(80)};`\n              : `background:${tint(25)};`);\n\n\n\n            mark.style.left = (Math.min(a[0], b[0]) - 1) + 'px';\n            mark.style.top = (Math.min(a[1], b[1]) - 1) + 'px';\n            mark.style.width = (Math.abs(b[0] - a[0]) + 2) + 'px';\n            mark.style.height = (Math.abs(b[1] - a[1]) + 5) + 'px';\n            if (active) mark.dataset.findActive = '1';\n            slot.appendChild(mark);\n          }\n        }\n      };\n      const redrawFind = () => { for (let i = 0; i < pages; i++) if (slots[i].firstChild) drawFind(i); };\n\n\n\n\n\n\n\n      const ensure = () => {\n\n\n        const h = box.clientHeight;\n        if (!h || !box.clientWidth) { last = 0; return; }\n        const top = box.scrollTop;\n        const near = [top - h * 0.5, top + h * 1.5];\n        const far = [top - h * 2, top + h * 3];\n        for (let i = 0; i < pages; i++) {\n          const a = offsets[i], b = a + slots[i].offsetHeight;\n          if (b >= near[0] && a <= near[1]) paint(i);\n          else if (b < far[0] || a > far[1]) drop(i);\n        }\n      };\n\n\n\n\n\n\n\n\n\n\n\n\n\n      let seek = null, seekAt = 0;\n      const arrive = () => { seek = null; };\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n      let pending = start;\n      const takeOver = () => { arrive(); pending = null; };\n\n\n\n\n      let wrote = 0;\n      const place = (y) => { wrote = y; box.scrollTop = y; };\n      let queued = false;\n      const onScroll = () => {\n        if (queued) return;\n        queued = true;\n        requestAnimationFrame(() => {\n          queued = false;\n          if (dead() || !box.isConnected) return;\n\n\n\n\n          if (seek !== null && (Math.abs(box.scrollTop - offsets[seek]) <= 4\n                                || performance.now() - seekAt > 1200)) arrive();\n          if (seek === null && pending !== null && Math.abs(box.scrollTop - wrote) > 4) pending = null;\n          if (seek === null) {\n            const a = activeAt();\n            if (a !== at) { at = a; announce(at); }\n          }\n\n\n\n          wake();\n          ensure();\n        });\n      };\n      box.addEventListener('scroll', onScroll, { passive: true });\n      for (const ev of ['wheel', 'touchstart', 'pointerdown']) {\n        box.addEventListener(ev, takeOver, { passive: true });\n      }\n\n\n\n\n      const showZoom = () => {\n        const s = { fit: fixed === null, percent: Math.round(pctAt(z, at)) };\n        onZoom(z, s);\n        box.dispatchEvent(new CustomEvent('pdfzoom', { detail: { z, ...s } }));\n      };\n\n\n\n\n\n\n\n\n\n\n      const applyZoom = (nz, ax, ay, fit = false) => {\n        const want = Math.max(lo(), Math.min(hi(), nz));\n        fixed = fit ? null : pctAt(want, at);\n        if (!(want > 0) || Math.abs(want - z) < 0.001) { showZoom(); return; }\n        const r = box.getBoundingClientRect();\n        const px = ax == null ? r.width / 2 : ax - r.left;\n        const py = ay == null ? r.height / 2 : ay - r.top;\n        const cx = (box.scrollLeft + px) / z, cy = (box.scrollTop + py) / z;\n        arrive();\n        z = want;\n        ownX();\n\n\n\n\n        for (let i = 0; i < pages; i++) drop(i);\n        layout();\n        box.scrollLeft = Math.max(0, cx * z - px);\n        place(Math.max(0, cy * z - py));\n        at = activeAt();\n        announce(at);\n        showZoom();\n        ensure();\n      };\n\n\n\n\n\n\n\n\n      const onWheel = (e) => {\n        if (!e.ctrlKey && !e.metaKey) return;\n        e.preventDefault();\n        const dy = e.deltaMode === 1 ? e.deltaY * 16\n                 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;\n        applyZoom(z * Math.exp(-dy * 0.01), e.clientX, e.clientY);\n      };\n      box.addEventListener('wheel', onWheel, { passive: false });\n\n\n\n\n\n\n\n\n\n\n\n      const pts = new Map();\n      let pinch = null;\n      const spread = () => {\n        const [a, b] = [...pts.values()];\n        return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,\n                 x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };\n      };\n      const onDown = (e) => {\n        if (e.pointerType !== 'touch') return;\n        pts.set(e.pointerId, e);\n        if (pts.size !== 2) return;\n        pinching = true;\n        ownX();\n        pinch = { d: spread().d, z };\n      };\n      const onMove = (e) => {\n        if (!pts.has(e.pointerId)) return;\n        pts.set(e.pointerId, e);\n        if (pts.size !== 2 || !pinch) return;\n        const s = spread();\n        applyZoom(pinch.z * (s.d / pinch.d), s.x, s.y);\n      };\n      const onUp = (e) => {\n        if (!pts.delete(e.pointerId)) return;\n        if (pts.size >= 2) return;\n        pinch = null;\n        pinching = false;\n        ownX();\n      };\n      box.addEventListener('pointerdown', onDown);\n      box.addEventListener('pointermove', onMove);\n      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {\n        box.addEventListener(ev, onUp);\n      }\n\n\n\n\n\n\n\n\n\n\n      const hold = () => {\n        if (fixed === null) return;\n        const nz = zFor(fixed);\n        if (Math.abs(nz - z) < 0.001) return;\n        z = nz;\n        ownX();\n        for (let i = 0; i < pages; i++) drop(i);\n        layout();\n      };\n      let last = 0;\n      const ro = new ResizeObserver(() => {\n        if (dead() || !box.isConnected) return;\n\n\n        if (!box.clientHeight || !box.clientWidth) { last = 0; return; }\n        const w = Math.max(160, box.clientWidth);\n        if (w === last) return;\n        last = w;\n        const keep = pending ?? at;\n        arrive();\n        for (let i = 0; i < pages; i++) drop(i);\n        layout();\n        hold();\n        place(offsets[keep]);\n        ensure();\n        showZoom();\n      });\n\n      layout();\n      showZoom();\n      last = pane;\n\n\n      place(offsets[Math.max(0, Math.min(start, pages - 1))]);\n      at = activeAt();\n      ensure();\n      ro.observe(box);\n\n      return {\n        count: pages,\n        scroller: box,\n        active: () => at,\n        go: (n) => {\n          const i = Math.max(0, Math.min(n, pages - 1));\n\n\n          at = i; announce(at); ensure();\n          pending = null;\n          seek = i; seekAt = performance.now();\n          box.scrollTo({ top: offsets[i], behavior: 'smooth' });\n        },\n        built: () => slots.filter(s => s.firstChild).length,\n\n\n\n\n\n        repaint: (i) => { if (i >= 0 && i < pages) { drop(i); ensure(); } },\n\n\n\n\n        find: (hits, active = 0) => {\n          findHits = Array.isArray(hits) ? hits : [];\n          findActive = findHits.length ? Math.max(0, Math.min(active, findHits.length - 1)) : -1;\n          redrawFind();\n          return findActive;\n        },\n\n\n\n\n\n\n\n\n\n\n\n\n        findGo: (k) => {\n          if (!findHits.length) return null;\n          const n = findHits.length;\n          findActive = ((k % n) + n) % n;\n          const hit = findHits[findActive];\n          const pi = hit.page - 1;\n          at = pi; announce(at);\n          seek = pi; seekAt = performance.now();\n          (async () => {\n            let topWithin = 0;\n            try {\n              const vp = await look.viewport(pi + 1, scaleOf(pi));\n              const r = hit.rects[0];\n              topWithin = vp.convertToViewportPoint(r.x, r.y + r.h)[1];\n            } catch {   }\n            if (dead() || !box.isConnected) return;\n            const target = Math.max(0, offsets[pi] + topWithin - box.clientHeight * 0.28);\n            box.scrollTo({ top: target, behavior: 'smooth' });\n            ensure(); wake(); redrawFind();\n          })();\n          return hit;\n        },\n        findClear: () => {\n          findHits = []; findActive = -1;\n          for (let i = 0; i < pages; i++) slots[i].querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());\n        },\n        findCount: () => findHits.length,\n        activeFind: () => findActive,\n        zoom: () => z,\n        setZoom: (n, ax, ay) => applyZoom(n, ax, ay),\n\n        percent: () => Math.round(pctAt(z, at)),\n        setPercent: (p, ax, ay) => applyZoom(zFor(+p), ax, ay),\n        fit: () => applyZoom(1, null, null, true),\n        fitted: () => fixed === null,\n\n\n\n        relayout: () => {\n          const keep = pending ?? at;\n          arrive();\n          layout();\n          hold();\n          place(offsets[keep]);\n          ensure();\n          showZoom();\n        },\n        destroy: () => {\n          ro.disconnect();\n          box.removeEventListener('scroll', onScroll);\n          for (const ev of ['wheel', 'touchstart', 'pointerdown']) box.removeEventListener(ev, arrive);\n          box.removeEventListener('wheel', onWheel);\n          box.removeEventListener('pointerdown', onDown);\n          box.removeEventListener('pointermove', onMove);\n          for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {\n            box.removeEventListener(ev, onUp);\n          }\n          box.remove();\n        },\n      };\n    };\n    mount = buildScroll(Math.max(0, Math.min(opts.start | 0, pages - 1)));\n    announce(at);\n\n\n\n\n\n\n\n    if (pages > 1) {\n      (async () => {\n        let moved = false;\n        for (let i = 2; i <= pages; i++) {\n          let s;\n          try { s = await look.size(i); } catch { continue; }\n          if (dead()) return;\n          if (Math.abs(s.ratio - ratios[i - 1]) < 0.001\n              && Math.abs(s.width - units[i - 1]) < 0.5) continue;\n          ratios[i - 1] = s.ratio;\n          units[i - 1] = s.width;\n          moved = true;\n        }\n        if (moved && !dead() && mount) mount.relayout();\n      })();\n    }\n\n    return mount;\n  };\n\n\n\n\n\n\n\n\n\n  const zoomControl = (mount, o = {}) => {\n    const presets = o.presets || [50, 75, 100, 125, 150, 200];\n    const wrap = document.createElement('div');\n    wrap.className = o.class || 'absolute bottom-3 left-3 z-20';\n    const item = (k, text) => `<li><button type=\"button\" data-pct=\"${k}\" class=\"justify-between font-mono tabular-nums\">${text}</button></li>`;\n    wrap.innerHTML = `\n      <details class=\"dropdown dropdown-top\">\n        <summary aria-label=\"Zoom\" data-title-tip=\"Zoom: Fit follows the pane, a percent is of the page's actual size\"\n                 class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90 font-mono tabular-nums shadow-lg backdrop-blur\">\n          <i class=\"ph ph-magnifying-glass\"></i><span data-zoom=\"label\"></span>\n        </summary>\n        <ul class=\"dropdown-content menu menu-sm z-30 mb-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\">\n          ${item('fit', 'Fit <span class=\"opacity-60\" data-zoom=\"fitpct\"></span>')}\n          ${presets.map(p => item(p, p + '%')).join('')}\n          <li class=\"pt-1\"><label class=\"input input-xs w-full font-mono tabular-nums\">\n            <input data-zoom=\"input\" class=\"w-24\" type=\"number\" inputmode=\"numeric\" min=\"10\" max=\"800\" step=\"5\" placeholder=\"Other\" aria-label=\"Zoom percent\">%\n          </label></li>\n        </ul>\n      </details>`;\n    const menu = wrap.firstElementChild;\n    const q = (k) => wrap.querySelector(`[data-zoom=\"${k}\"]`);\n    const label = q('label'), fitPct = q('fitpct'), input = q('input');\n    const show = (fit, pct) => {\n      label.textContent = fit ? `Fit ${pct}%` : `${pct}%`;\n      fitPct.textContent = fit ? pct + '%' : '';\n      for (const b of wrap.querySelectorAll('[data-pct]')) {\n        b.classList.toggle('menu-active', fit ? b.dataset.pct === 'fit' : +b.dataset.pct === pct);\n      }\n    };\n    const close = () => menu.removeAttribute('open');\n    wrap.addEventListener('click', (e) => {\n      const b = e.target.closest('[data-pct]');\n      if (!b) return;\n      if (b.dataset.pct === 'fit') mount.fit(); else mount.setPercent(+b.dataset.pct);\n      close();\n    });\n    input.addEventListener('keydown', (e) => {\n      if (e.key !== 'Enter') return;\n      const p = +input.value;\n      if (p > 0) { mount.setPercent(p); input.value = ''; close(); }\n    });\n    mount.scroller.addEventListener('pdfzoom', (e) => show(e.detail.fit, e.detail.percent));\n\n    mount.scroller.addEventListener('pointerdown', close, { passive: true });\n    show(mount.fitted(), mount.percent());\n    return wrap;\n  };\n\n\n\n\n\n  const asBytes = src =>\n    src instanceof Uint8Array ? src :\n    src instanceof ArrayBuffer ? new Uint8Array(src) :\n    src?.bytes instanceof Uint8Array ? src.bytes : null;\n\n  const docOps = {\n\n\n    async slice(src, start = 1, end = start) {\n      await loadPdfLib();\n      const bytes = asBytes(src);\n      const from = await window.PDFLib.PDFDocument.load(bytes);\n      const out = await window.PDFLib.PDFDocument.create();\n      const idx = Array.from({ length: end - start + 1 }, (_, i) => start - 1 + i)\n        .filter(i => i >= 0 && i < from.getPageCount());\n      for (const p of await out.copyPages(from, idx)) out.addPage(p);\n      return out.save();\n    },\n\n    async pages(src, list) {\n      await loadPdfLib();\n      const from = await window.PDFLib.PDFDocument.load(asBytes(src));\n      const out = await window.PDFLib.PDFDocument.create();\n      const idx = list.map(n => n - 1).filter(i => i >= 0 && i < from.getPageCount());\n      for (const p of await out.copyPages(from, idx)) out.addPage(p);\n      return out.save();\n    },\n\n    async merge(sources) {\n      await loadPdfLib();\n      const out = await window.PDFLib.PDFDocument.create();\n      for (const s of sources) {\n        const from = await window.PDFLib.PDFDocument.load(asBytes(s));\n        const idx = from.getPageIndices();\n        for (const p of await out.copyPages(from, idx)) out.addPage(p);\n      }\n      return out.save();\n    },\n\n    download(bytes, name = 'output.pdf') {\n      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));\n      Object.assign(document.createElement('a'), { href: url, download: name }).click();\n      setTimeout(() => URL.revokeObjectURL(url), 1000);\n      return url;\n    },\n  };\n\n\n\n  const open = async (src, opts = {}) => {\n    const d = new PdfDocument(opts);\n    if (typeof src === 'string') await d.load(src);\n    else if (src instanceof ArrayBuffer || src instanceof Uint8Array) await d.loadBytes(src);\n    else if (src instanceof Blob) await d.loadFile(src);\n    else if (src) throw new Error('open(): pass a url, a Blob/File, or bytes');\n    return d;\n  };\n\n\n  const pick = async (opts = {}) => {\n    const input = Object.assign(document.createElement('input'),\n      { type: 'file', accept: '.pdf' });\n    const file = await new Promise(res => { input.onchange = () => res(input.files[0]); input.click(); });\n    return file ? open(file, opts) : null;\n  };\n\n  window.pdf = { open, pick, firstLook, lookAt, flow, zoomControl, geom, stream, lattice, view, find, doc: docOps, config, PdfDocument, CDN,\n                 loadLibs, loadPdfjs, loadPdfLib };\n\n})();\n",
+  "lib/gh-boot.js": "\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+const BOOT = [\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  { path: 'vanilla-bundle.js' },\n\
+ \n\
+  { path: 'gh-auth.js' },\n\
+  { path: 'gh-fetch.js' },\n\
+ \n\
+ \n\
+\n\
+\n\
+  { path: 'kits/repo-address.js' },\n\
+\n\
+ \n\
+  { path: 'kits/doc-kinds.js' },\n\
+ \n\
+ \n\
+  { path: 'kits/link-route.js' },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+  { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },\n\
+\n\
+\n\
+ \n\
+  { path: 'kits/traffic.js' },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+  { path: 'kits/claude-mark.js' },\n\
+\n\
+ \n\
+ \n\
+  { path: 'kits/session-marks.js' },\n\
+\n\
+  { path: 'kits/assistant-mark.js' },\n\
+\n\
+\n\
+ \n\
+\n\
+  { path: 'kits/repo-mark.js' },\n\
+ \n\
+\n\
+  { path: 'kits/console.js' },\n\
+\n\
+ \n\
+ \n\
+  { path: 'kits/view-declarations.js' },\n\
+];\n\
+const FAB_BOOT = {\n\
+  fab: 'alpineComponents/fab.js',\n\
+  picker: 'alpineComponents/path-picker.js',\n\
+  alpine: 'alpine-bundle.js',\n\
+};\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+function wantsFab(win) {\n\
+  const doc = win.document;\n\
+  if (!doc || win.__fabHosted === true) return false;\n\
+  if (doc.documentElement.hasAttribute('data-no-fab') || doc.body?.hasAttribute('data-no-fab')) return false;\n\
+  try { return win.self === win.top; } catch (e) { return false; }\n\
+}\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+const LOOK_BOOT = [{ path: 'kits/land.js' }, { path: 'kits/look.js' }];\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+function pageLoads(doc) {\n\
+  const out = [];\n\
+  for (const s of (doc && doc.scripts) || []) {\n\
+    const text = s.type === 'module' && !s.src ? s.textContent : '';\n\
+    const at = /^([ \\t]*)await import\\([^\\n]*\\/entry\\.js\\b/m.exec(text);\n\
+    if (!at) continue;\n\
+    for (const m of text.slice(at.index).matchAll(/^([ \\t]*)await gh\\.load\\((['\"])([\\w./-]+)\\2\\)/gm))\n\
+      if (m[1] === at[1] && !out.includes(m[3])) out.push(m[3]);\n\
+  }\n\
+  return out;\n\
+}\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+const PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };\n\
+function pageChain(win) {\n\
+  const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;\n\
+  const TOKENISH = /\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;\n\
+  const cut = (v) => (v.length > 60 ? v.slice(0, 40) + '\\u2026(' + v.length + ')' : v);\n\
+  const tidy = (s) => s.split('&').map((kv) => {\n\
+    const i = kv.indexOf('=');\n\
+    if (i < 0) return cut(kv);\n\
+    const k = kv.slice(0, i);\n\
+    return SECRET.test(k) ? k + '=\\u2039redacted\\u203a' : k + '=' + cut(kv.slice(i + 1));\n\
+  }).join('&');\n\
+  const here = win.location;\n\
+  function scrub(href) {\n\
+    let u = null;\n\
+    try { u = new URL(href, here.href); } catch (e) { return ''; }\n\
+    const base = u.origin === here.origin ? u.pathname : u.origin + u.pathname;\n\
+    const q = u.search ? '?' + tidy(u.search.slice(1)) : '';\n\
+    const h = u.hash ? '#' + tidy(u.hash.slice(1)) : '';\n\
+    return (base + q + h).replace(TOKENISH, '\\u2039token\\u203a');\n\
+  }\n\
+  const store = () => { try { return win.sessionStorage || null; } catch (e) { return null; } };\n\
+  function read() {\n\
+    try { const a = JSON.parse(store()?.getItem(PAGE_CHAIN.key) || '[]'); return Array.isArray(a) ? a : []; }\n\
+    catch (e) { return []; }\n\
+  }\n\
+  const write = (a) => { try { store()?.setItem(PAGE_CHAIN.key, JSON.stringify(a.slice(-PAGE_CHAIN.max))); } catch (e) {} };\n\
+  const newId = () => Math.random().toString(36).slice(2, 8);\n\
+  const bare = (s) => String(s || '').split('#')[0];\n\
+  let mine = null;\n\
+\n\
+  let top = false;\n\
+  try { top = win === win.top; } catch (e) {}\n\
+  if (top) {\n\
+    const chain = read();\n\
+    const prev = chain[chain.length - 1] || null;\n\
+    let type = '';\n\
+    try { type = (win.performance.getEntriesByType('navigation')[0] || {}).type || ''; } catch (e) {}\n\
+    const ref = (win.document && win.document.referrer) || '';\n\
+    let refOrigin = '';\n\
+    try { refOrigin = ref ? new URL(ref).origin : ''; } catch (e) {}\n\
+    const e = { id: newId(), at: new Date().toISOString(), url: scrub(here.href), ref: ref ? scrub(ref) : '', type };\n\
+    if (!ref) e.start = 'no referrer';\n\
+    else if (refOrigin !== here.origin) e.start = 'from ' + refOrigin.replace(/^https?:\\/\\//, '');\n\
+    else if (prev && bare(prev.url) === bare(e.ref)) e.via = prev.exit || 'navigation';\n\
+    else if (type !== 'reload' && type !== 'back_forward') {\n\
+      chain.push({ id: newId(), at: e.at, url: e.ref, inferred: true });\n\
+      e.via = 'redirect before boot';\n\
+    } else e.via = type;\n\
+    mine = e.id;\n\
+    chain.push(e);\n\
+    write(chain);\n\
+  }\n\
+\n\
+  return {\n\
+    key: PAGE_CHAIN.key,\n\
+    read,\n\
+    scrub,\n\
+\n\
+\n\
+    leaving(href, how) {\n\
+      if (!mine) return;\n\
+      const chain = read();\n\
+      const e = chain.find((x) => x.id === mine);\n\
+      if (!e) return;\n\
+      e.exit = how || 'replace';\n\
+      e.to = scrub(href);\n\
+      try { e.goneMs = Math.round(win.performance.now()); } catch (x) {}\n\
+      try {\n\
+        const b = win.Traffic && win.Traffic.readBoot();\n\
+        if (b) { e.loads = b.count; e.wire = b.wire; }\n\
+        const t = win.__trafficTotals;\n\
+        if (t) e.calls = t.calls;\n\
+      } catch (x) {}\n\
+      write(chain);\n\
+    },\n\
+  };\n\
+}\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+function lookOnDemand(gh, win) {\n\
+  const asked = () => {\n\
+    const p = new URLSearchParams(win.location.hash.slice(1).split('#')[0]);\n\
+    return ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(k => p.has(k));\n\
+  };\n\
+  let done = false, later = 0;\n\
+  const bring = async () => {\n\
+    try {\n\
+      if (done || !asked()) return;\n\
+      done = true;\n\
+      win.removeEventListener('hashchange', bring);\n\
+      win.removeEventListener('popstate', soon);\n\
+      for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) {   } }\n\
+    } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n\
+  };\n\
+ \n\
+\n\
+ \n\
+  const soon = () => { if (!done) { clearTimeout(later); later = setTimeout(bring, 0); } };\n\
+  const h = win.history;\n\
+  for (const m of ['pushState', 'replaceState']) {\n\
+    const was = h && h[m];\n\
+    if (typeof was !== 'function') continue;\n\
+    h[m] = function () { const out = was.apply(this, arguments); soon(); return out; };\n\
+  }\n\
+  win.addEventListener('hashchange', bring);\n\
+  win.addEventListener('popstate', soon);\n\
+  bring();\n\
+}\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+function prebuiltCss(gh, win) {\n\
+  const doc = win.document;\n\
+  const el = doc && doc.querySelector('[data-app-css]');\n\
+  const vocab = el && el.getAttribute('data-app-css');\n\
+  if (!vocab) return;\n\
+  (async () => {\n\
+    let sheet = el, vocabUrl = vocab;\n\
+    const ref = (win.__refs || {})['mehrlander/web-tools'];\n\
+    const file = el.tagName === 'LINK' && ((el.getAttribute('href') || '').match(/(?:^|\\/)dist\\/([\\w-]+\\.css)$/) || [])[1];\n\
+    if (ref && file) {\n\
+      const raw = `https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/`;\n\
+      try {\n\
+        const r = await fetch(raw + file, { cache: 'no-store' });\n\
+        if (r.ok) {\n\
+          const style = doc.createElement('style');\n\
+          for (const a of el.attributes) if (a.name !== 'href' && a.name !== 'rel') style.setAttribute(a.name, a.value);\n\
+          style.textContent = await r.text();\n\
+          el.replaceWith(style);\n\
+          sheet = style;\n\
+          vocabUrl = raw + vocab.split('/').pop();\n\
+        }\n\
+      } catch (e) {   }\n\
+    }\n\
+    await gh.load('kits/app-css-probe.js');\n\
+    win.AppCssProbe && win.AppCssProbe.start({ link: sheet, vocabUrl });\n\
+  })().catch((e) => console.warn('gh-boot: prebuilt css failed:', e));\n\
+}\n\
+\n\
+return (async () => {\n\
+  if (!window.gh) throw new Error('gh-boot.js requires window.gh');\n\
+\n\
+ \n\
+  try { window.__pageChain = pageChain(window); } catch (e) {}\n\
+\n\
+  const now = Date.now();\n\
+  window.__loadedScripts = [\n\
+    { path: 'gh-api.js',  t: now, endT: now, status: 'ok', auto: true, by: new Set() },\n\
+    { path: 'gh-boot.js', t: now, endT: now, status: 'ok', auto: true, by: new Set() }\n\
+  ];\n\
+  const fire = () => window.dispatchEvent(new CustomEvent('loadedscripts'));\n\
+  fire();\n\
+\n\
+  const loadCache = new Map();\n\
+  window.__loadedScripts.forEach(e => loadCache.set(e.path, { entry: e }));\n\
+\n\
+\n\
+\n\
+\n\
+  let trafficPending = null;\n\
+  const fireTraffic = () => {\n\
+    if (trafficPending) return;\n\
+    trafficPending = setTimeout(() => {\n\
+      trafficPending = null;\n\
+      window.dispatchEvent(new CustomEvent('traffic'));\n\
+    }, 250);\n\
+  };\n\
+  const hiddenNow = () => { try { return typeof document !== 'undefined' && !!document && !!document.hidden; } catch (e) { return false; } };\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const ledgerHost = () => {\n\
+    if (window.__ledgerHost) return null;\n\
+    let w = window;\n\
+    for (let i = 0; i < 8; i++) {\n\
+      try {\n\
+        const p = w.parent;\n\
+        if (!p || p === w) return null;\n\
+        if (p.__ledgerHost) return p;\n\
+        w = p;\n\
+      } catch (e) { return null; }\n\
+    }\n\
+    return null;\n\
+  };\n\
+\n\
+\n\
+  const frameName = () => {\n\
+    try {\n\
+      const s = window.parent && window.parent !== window && window.parent.__tossSubject;\n\
+      if (s && s.repo) return String(s.repo).split('/').pop() + ':' + (s.path || '');\n\
+    } catch (e) {}\n\
+    try { return String(location.pathname || '').split('/').pop() || 'frame'; } catch (e) { return 'frame'; }\n\
+  };\n\
+  const upTo = (kind, row) => {\n\
+    const host = ledgerHost();\n\
+    if (!host) return;\n\
+    try { host[kind] && host[kind](row, frameName()); } catch (e) {}\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  if (!window.__loadTiming) {\n\
+    const LOAD_CAP = 200;\n\
+    const LT = window.__loadTiming = { paint: {}, views: [], asked: {}, hidden: null, lastHidden: null, n: 0 };\n\
+    const clock = () => { try { return performance.now(); } catch (e) { return 0; } };\n\
+    if (hiddenNow()) LT.hidden = LT.lastHidden = 0;\n\
+    try {\n\
+      document.addEventListener('visibilitychange', () => {\n\
+        if (!document.hidden) return;\n\
+        LT.lastHidden = Math.round(clock());\n\
+        if (LT.hidden == null) LT.hidden = LT.lastHidden;\n\
+      });\n\
+    } catch (e) {}\n\
+    const watch = (type, take) => {\n\
+      try { new PerformanceObserver((list) => list.getEntries().forEach(take)).observe({ type, buffered: true }); } catch (e) {}\n\
+    };\n\
+    const origin = () => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } };\n\
+    watch('paint', (e) => {\n\
+      if (LT.paint[e.name] != null) return;\n\
+      LT.paint[e.name] = Math.round(e.startTime);\n\
+      if (e.name !== 'first-contentful-paint') return;\n\
+      setTimeout(() => {\n\
+        const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
+        upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
+                                hidden: LT.hidden != null && LT.hidden <= (lcp ?? fcp) });\n\
+      }, 3000);\n\
+    });\n\
+    watch('largest-contentful-paint', (e) => { LT.paint['largest-contentful-paint'] = Math.round(e.startTime); });\n\
+    window.__loadAsk = (view) => { if (view) LT.asked[view] = clock(); };\n\
+    window.__loadReady = (view, kind = 'drawn') => {\n\
+      if (!view) return null;\n\
+      const ask = LT.asked[view] ?? 0;\n\
+      if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
+      const at = clock();\n\
+      const row = { n: ++LT.n, view: String(view), kind, ask: Math.round(ask), at: Math.round(at),\n\
+                    ms: Math.round(at - ask), cold: ask === 0,\n\
+                    hidden: hiddenNow() || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
+      LT.views.push(row);\n\
+      if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
+      upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      return row;\n\
+    };\n\
+ \n\
+\n\
+    window.__adoptTiming = (row, from) => {\n\
+      if (!row) return;\n\
+      LT.views.push({ ...row, n: ++LT.n, frame: String(from || 'frame') });\n\
+      if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  if (!window.__job) {\n\
+    const JOBS_CAP = 200;\n\
+    window.__jobs = window.__jobs || [];\n\
+    window.__jobArmed = window.__jobArmed || {};\n\
+\n\
+\n\
+    window.__visibility = window.__visibility || [{ t: Date.now(), hidden: hiddenNow() }];\n\
+    try {\n\
+      document.addEventListener('visibilitychange', () => {\n\
+        window.__visibility.push({ t: Date.now(), hidden: hiddenNow() });\n\
+        if (window.__visibility.length > 200) window.__visibility.splice(1, window.__visibility.length - 200);\n\
+        fireTraffic();\n\
+      });\n\
+    } catch (e) {   }\n\
+    const running = new Map();\n\
+    let seq = 0;\n\
+    let asyncStacks = false;\n\
+    (async function __jobProbe() {\n\
+      await (async () => { await null; asyncStacks = /__jobProbe/.test(String(new Error().stack || '')); })();\n\
+    })().catch(() => {});\n\
+\n\
+\n\
+\n\
+    const outcome = (v) => {\n\
+      if (!v || typeof v !== 'object') return null;\n\
+      const o = {};\n\
+      for (const k of ['committed', 'changed', 'skipped', 'reason', 'error']) {\n\
+        const x = v[k];\n\
+        if (x == null || typeof x === 'object') continue;\n\
+        o[k] = typeof x === 'string' ? x.slice(0, 200) : x;\n\
+      }\n\
+      return Object.keys(o).length ? o : null;\n\
+    };\n\
+\n\
+    window.__job = function (name, opts, fn) {\n\
+      if (typeof opts === 'function') { fn = opts; opts = {}; }\n\
+      opts = opts || {};\n\
+      const id = ++seq;\n\
+      const job = { id, name: String(name || 'job'), cause: String(opts.cause || ''), t: Date.now(), end: 0,\n\
+                    state: 'running', error: null, result: null, hidden: hiddenNow(),\n\
+                    calls: 0, wire: 0, unknown: 0, errors: 0, writes: 0, hiddenCalls: 0, hiddenWire: 0 };\n\
+      window.__jobs.push(job);\n\
+      if (window.__jobs.length > JOBS_CAP) window.__jobs.splice(0, window.__jobs.length - JOBS_CAP);\n\
+      running.set(id, job);\n\
+      fireTraffic();\n\
+      const mark = '__job_' + id;\n\
+      const run = { async [mark]() { return await fn(); } }[mark];\n\
+      const settle = (state) => { job.end = Date.now(); job.state = state; running.delete(id); fireTraffic(); };\n\
+      return run().then((v) => {\n\
+        job.result = outcome(v);\n\
+        settle(job.result && job.result.error ? 'failed' : 'done');\n\
+        return v;\n\
+      }, (e) => {\n\
+        job.error = String((e && e.message) || e).slice(0, 300);\n\
+        settle('failed');\n\
+        throw e;\n\
+      });\n\
+    };\n\
+\n\
+\n\
+\n\
+    window.__jobOf = function () {\n\
+      if (!running.size) return null;\n\
+      let st = '';\n\
+      const limit = Error.stackTraceLimit;\n\
+      try { Error.stackTraceLimit = 100; st = String(new Error().stack || ''); }\n\
+      catch (e) {} finally { try { Error.stackTraceLimit = limit; } catch (e) {} }\n\
+      const m = st.match(/__job_(\\d+)/);\n\
+      if (m) return { id: +m[1], job: running.get(+m[1]) || null, by: 'stack' };\n\
+      if (!asyncStacks && running.size === 1) {\n\
+        const job = running.values().next().value;\n\
+        return { id: job.id, job, by: 'time' };\n\
+      }\n\
+      return null;\n\
+    };\n\
+\n\
+    window.__jobArm = function (key, name, at) {\n\
+      window.__jobArmed[key] = { name: String(name), at: +at || 0 };\n\
+      fireTraffic();\n\
+    };\n\
+    window.__jobDisarm = function (key) {\n\
+      if (!(key in window.__jobArmed)) return;\n\
+      delete window.__jobArmed[key];\n\
+      fireTraffic();\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  if (!window.__note) {\n\
+    const NOTES_CAP = 60;\n\
+    window.__notes = window.__notes || [];\n\
+    let noted = 0;\n\
+\n\
+ \n\
+    const plain = (e) => {\n\
+      let s = String((e && e.message) || e || 'no reason given');\n\
+      if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
+      if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
+      return s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)')\n\
+        .replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+        .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
+        .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
+    };\n\
+    window.__note = function (error, about) {\n\
+      try {\n\
+        const where = String((about && about.where) || ''), why = String((about && about.why) || '').slice(0, 200);\n\
+        const message = plain(error), now = Date.now(), list = window.__notes;\n\
+        const owner = window.__jobOf ? window.__jobOf() : null, job = (owner && owner.job && owner.job.name) || '';\n\
+        const key = (n) => [n.where, n.why, n.message.replace(/\\d+/g, '#')].join('\\n');\n\
+        const at = list.findIndex((n) => key(n) === key({ where, why, message }));\n\
+        const was = at < 0 ? null : list.splice(at, 1)[0];\n\
+        list.push(was ? { ...was, message, job: job || was.job, last: now, count: was.count + 1 }\n\
+                      : { id: ++noted, where, why, message, job, t: now, last: now, count: 1 });\n\
+        if (list.length > NOTES_CAP) list.splice(0, list.length - NOTES_CAP);\n\
+        fireTraffic();\n\
+      } catch (e) {   }\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  if (!window.__trafficWrapped && typeof window.fetch === 'function') {\n\
+    window.__trafficWrapped = true;\n\
+    window.__traffic = window.__traffic || [];\n\
+ \n\
+\n\
+ \n\
+    window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
+    const CAP = 400;\n\
+    let rate = null;\n\
+    let rateAt = 0;\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+    window.__noteApiError = (url, status, message) => {\n\
+      if (!message) return;\n\
+      for (let i = window.__traffic.length - 1; i >= 0; i--) {\n\
+        const e = window.__traffic[i];\n\
+        if (e.url === url && e.status === status) { e.msg = message; return; }\n\
+      }\n\
+    };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;\n\
+    const frameMemo = new Map();\n\
+    const frameName = (line) => {\n\
+      let v = frameMemo.get(line);\n\
+      if (v !== undefined) return v;\n\
+      v = '';\n\
+      const m = /([^\\s()@]+?)(?::\\d+){1,2}\\)?\\s*$/.exec(line);\n\
+      if (m) {\n\
+        const file = m[1].replace(/[?#].*$/, '');\n\
+        const lib = /(?:^|\\/)lib\\/(.+\\.js)$/.exec(file);\n\
+        if (lib) v = CALLER_SKIP.test(lib[1]) ? '' : lib[1];\n\
+        else {\n\
+          const page = /(?:^|\\/)((?:pages|app)\\/.+\\.html)$/.exec(file);\n\
+          if (page) v = page[1];\n\
+        }\n\
+      }\n\
+      if (frameMemo.size > 2000) frameMemo.clear();\n\
+      frameMemo.set(line, v);\n\
+      return v;\n\
+    };\n\
+    const callerOf = (stack) => {\n\
+      const lines = String(stack || '').split('\\n');\n\
+      for (let i = 0; i < lines.length; i++) { const v = frameName(lines[i]); if (v) return v; }\n\
+      return '';\n\
+    };\n\
+    window.__trafficCallerOf = callerOf;\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    window.__ghRateWait = () => {\n\
+      const now = Date.now();\n\
+      const r = (window.__trafficRates || {}).core;\n\
+      if (r && r.remaining === 0 && r.reset > now) return r.reset - now + 1000;\n\
+      try {\n\
+        const c = JSON.parse(localStorage.getItem('traffic:counter') || '{}') || {};\n\
+        const k = Object.keys(c).filter(k => typeof c[k].used === 'number').sort().pop();\n\
+        const s = k && c[k];\n\
+        if (s && s.limit && s.used >= s.limit && s.reset * 1000 > now && (!r || r.at < s.at)) return s.reset * 1000 - now + 1000;\n\
+      } catch (e) {}\n\
+      return 0;\n\
+    };\n\
+\n\
+    const origFetch = window.fetch;\n\
+    window.fetch = function (input, init) {\n\
+      let url = '', method = 'GET';\n\
+      try { url = typeof input === 'string' ? input : (input && input.url) || String(input); } catch (e) {}\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      try { method = (init && init.method) || (input && input.method) || 'GET'; } catch (e) {}\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      let owner = null;\n\
+      try { owner = window.__jobOf ? window.__jobOf() : null; } catch (e) {}\n\
+      let where = '';\n\
+      try { where = typeof window.__trafficWhere === 'function' ? String(window.__trafficWhere() || '') : ''; } catch (e) {}\n\
+      const entry = { url, method: String(method).toUpperCase(), via: window.__ghGetPath || null,\n\
+                      t: Date.now(), ms: 0, status: 0, wire: null, error: null, rate: null,\n\
+                      hidden: hiddenNow(), job: owner ? owner.id : null, jobBy: owner ? owner.by : null, where,\n\
+                      sent: null, op: null, caller: null };\n\
+      try { entry.caller = window.__ghCaller || callerOf(new Error().stack) || null; } catch (e) {}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      try {\n\
+        const body = init && init.body;\n\
+        if (typeof body === 'string') entry.sent = new TextEncoder().encode(body).length;\n\
+        else if (body && typeof body.byteLength === 'number') entry.sent = body.byteLength;\n\
+        else if (body && typeof body.size === 'number') entry.sent = body.size;\n\
+        if (typeof body === 'string' && /\\/graphql(?:$|\\?)/.test(url)) {\n\
+          const q = JSON.parse(body), name = /\\b(?:query|mutation)\\s+([A-Za-z_]\\w*)/.exec(q.query || '');\n\
+          const vars = JSON.stringify(q.variables || {});\n\
+          let h = 5381;\n\
+          for (let i = 0; i < vars.length; i++) h = ((h << 5) + h + vars.charCodeAt(i)) >>> 0;\n\
+          entry.op = (name ? name[1] : 'anonymous') + '#' + h.toString(36);\n\
+        }\n\
+      } catch (e) {}\n\
+      const job = owner && owner.job;\n\
+      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
+      const T = window.__traffic;\n\
+      T.push(entry);\n\
+      if (T.length > CAP) { T.splice(0, T.length - CAP); window.__trafficTotals.trimmed++; }\n\
+      const totals = window.__trafficTotals;\n\
+      totals.calls++;\n\
+\n\
+      entry.n = totals.calls;\n\
+      if (entry.method !== 'GET' && entry.method !== 'HEAD') totals.writes++;\n\
+      if (typeof entry.sent === 'number') totals.sent = (totals.sent || 0) + entry.sent;\n\
+      if (job) {\n\
+        job.calls++;\n\
+        if (entry.hidden) job.hiddenCalls++;\n\
+        if (entry.method !== 'GET' && entry.method !== 'HEAD') job.writes++;\n\
+      }\n\
+\n\
+      const settle = () => {\n\
+        entry.ms = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
+        totals.ms += entry.ms;\n\
+        fireTraffic();\n\
+ \n\
+ \n\
+        upTo('__adoptTraffic', { ...entry, jobName: job ? job.name : null });\n\
+      };\n\
+\n\
+      let res;\n\
+      try { res = origFetch.apply(this, arguments); } catch (e) {\n\
+        entry.error = (e && e.message) || String(e);\n\
+        totals.errors++;\n\
+        if (job) job.errors++;\n\
+        settle();\n\
+        throw e;\n\
+      }\n\
+      return Promise.resolve(res).then(r => {\n\
+        try {\n\
+          entry.status = r.status;\n\
+          const cl = r.headers && r.headers.get('content-length');\n\
+          if (cl != null && cl !== '') {\n\
+            entry.wire = Number(cl); totals.wire += entry.wire;\n\
+            if (job) { job.wire += entry.wire; if (entry.hidden) job.hiddenWire += entry.wire; }\n\
+          }\n\
+          else { totals.unknown++; if (job) job.unknown++; }\n\
+ \n\
+\n\
+ \n\
+          const rem = r.headers && r.headers.get('x-ratelimit-remaining');\n\
+          const used = r.headers && r.headers.get('x-ratelimit-used');\n\
+          const resName = r.headers && r.headers.get('x-ratelimit-resource');\n\
+          const reset = r.headers && r.headers.get('x-ratelimit-reset');\n\
+\n\
+\n\
+ \n\
+          if (rem != null && rem !== '') entry.rate = Number(rem);\n\
+          if (used != null && used !== '') entry.rateUsed = Number(used);\n\
+          if (resName) entry.rateResource = resName;\n\
+\n\
+ \n\
+\n\
+ \n\
+          if (entry.rate !== undefined) {\n\
+            const k = resName || 'core';\n\
+            const rates = (window.__trafficRates ||= {});\n\
+            rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
+                         reset: reset != null && reset !== '' ? Number(reset) * 1000 : null, at: Date.now() };\n\
+            if (k === 'core') {\n\
+              rate = entry.rate; rateAt = rates[k].at;\n\
+              if (entry.rateUsed !== undefined) window.__trafficRateUsed = entry.rateUsed;\n\
+              window.__trafficRateResource = k;\n\
+              if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
+            }\n\
+          }\n\
+          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+        } catch (e) {}\n\
+        window.__trafficRate = rate;\n\
+        window.__trafficRateAt = rateAt;\n\
+        settle();\n\
+        return r;\n\
+      }, e => {\n\
+        entry.error = (e && e.message) || String(e);\n\
+        totals.errors++;\n\
+        if (job) job.errors++;\n\
+        settle();\n\
+        throw e;\n\
+      });\n\
+    };\n\
+\n\
+\n\
+\n\
+ \n\
+    window.__adoptTraffic = (e, from) => {\n\
+      if (!e) return;\n\
+      const frame = String(from || 'frame');\n\
+      const row = { ...e, job: null, jobBy: null, where: 'frame ' + frame, frame };\n\
+      const T = window.__traffic, totals = window.__trafficTotals;\n\
+      T.push(row);\n\
+      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
+      totals.calls++;\n\
+      row.n = totals.calls;\n\
+      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
+      if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
+      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
+      if (row.error || row.status >= 400) totals.errors++;\n\
+      totals.ms += row.ms || 0;\n\
+      fireTraffic();\n\
+    };\n\
+\n\
+\n\
+ \n\
+ \n\
+    for (const e of (window.__preTraffic || []).splice(0)) {\n\
+      const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };\n\
+      const T = window.__traffic, totals = window.__trafficTotals;\n\
+      T.push(row);\n\
+      totals.calls++;\n\
+      row.n = totals.calls;\n\
+      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (row.wire == null && !row.error) totals.unknown++;\n\
+      totals.ms += row.ms || 0;\n\
+    }\n\
+\n\
+\n\
+\n\
+ \n\
+    try { performance.setResourceTimingBufferSize(600); } catch (e) {}\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  try {\n\
+    if (typeof document !== 'undefined' && document.head &&\n\
+        !document.getElementById('gh-daisy-theme')) {\n\
+      const NAMES = ['primary', 'secondary', 'accent', 'neutral',\n\
+                     'base-100', 'base-200', 'base-300', 'base-content',\n\
+                     'info', 'success', 'warning', 'error',\n\
+                     'primary-content', 'secondary-content', 'accent-content',\n\
+                     'neutral-content', 'info-content', 'success-content',\n\
+                     'warning-content', 'error-content'];\n\
+      const style = document.createElement('style');\n\
+      style.id = 'gh-daisy-theme';\n\
+      style.setAttribute('type', 'text/tailwindcss');\n\
+      style.textContent = '@theme inline {\\n'\n\
+        + NAMES.map((n) => '  --color-' + n + ': var(--color-' + n + ');').join('\\n')\n\
+        + '\\n}';\n\
+      document.head.appendChild(style);\n\
+    }\n\
+  } catch (e) {   }\n\
+\n\
+ \n\
+\n\
+  try {\n\
+    if (typeof document !== 'undefined' && document.head &&\n\
+        !document.querySelector('link[rel~=\"icon\"]')) {\n\
+      const svg = '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"4.5 4.5 23 23\">'\n\
+        + '<mask id=\"s\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"32\" height=\"32\">'\n\
+        + '<rect width=\"32\" height=\"32\" fill=\"#fff\"/>'\n\
+        + '<rect x=\"14.6\" y=\"4\" width=\"2.8\" height=\"24\" fill=\"#000\"/>'\n\
+        + '<circle cx=\"16\" cy=\"16\" r=\"4.5\" fill=\"#000\"/></mask>'\n\
+        + '<path fill=\"#2563eb\" mask=\"url(#s)\" d=\"M10.5 6.474 21.5 6.474 27 16 21.5 25.526 10.5 25.526 5 16Z\"/></svg>';\n\
+      const link = document.createElement('link');\n\
+      link.rel = 'icon';\n\
+      link.type = 'image/svg+xml';\n\
+      link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);\n\
+      document.head.appendChild(link);\n\
+    }\n\
+  } catch (e) {   }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  const STALL_MS = 15000;\n\
+  const proto = window.gh.constructor.prototype;\n\
+  const origLoad = proto.load;\n\
+  proto.load = async function(path, opts) {\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+    const requester = opts?.by || '(direct)';\n\
+    let cached = loadCache.get(path);\n\
+\n\
+\n\
+    const again = !!opts?.retry && cached?.entry.status === 'error';\n\
+    if (cached && !again) {\n\
+      cached.entry.by.add(requester);\n\
+      fire();\n\
+      return cached.promise;\n\
+    }\n\
+\n\
+    const entry = cached?.entry || { path, auto: requester === 'gh-boot.js', by: new Set() };\n\
+    Object.assign(entry, { t: Date.now(), status: 'pending', error: null });\n\
+    entry.by.add(requester);\n\
+    if (!cached) window.__loadedScripts.push(entry);\n\
+    loadCache.set(path, { entry });\n\
+    fire();\n\
+\n\
+    const promise = (async () => {\n\
+      const stallTimer = setTimeout(() => {\n\
+        if (entry.status !== 'pending') return;\n\
+        entry.status = 'error';\n\
+        entry.error = `stalled: no response in ${STALL_MS}ms`;\n\
+        entry.endT = Date.now();\n\
+        fire();\n\
+      }, STALL_MS);\n\
+      try {\n\
+        const r = await origLoad.call(this, path);\n\
+        clearTimeout(stallTimer);\n\
+        entry.status = 'ok';\n\
+        entry.error = null;\n\
+        entry.endT = Date.now();\n\
+        fire();\n\
+        return r;\n\
+      } catch (e) {\n\
+        clearTimeout(stallTimer);\n\
+        entry.status = 'error';\n\
+        entry.error = (e && e.message) || String(e);\n\
+        entry.endT = Date.now();\n\
+        fire();\n\
+        throw e;\n\
+      }\n\
+    })();\n\
+\n\
+    loadCache.set(path, { entry, promise });\n\
+    return promise;\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  if (!proto.__readWrapped) {\n\
+    proto.__readWrapped = true;\n\
+    window.__reads = window.__reads || [];\n\
+    const fireReads = () => window.dispatchEvent(new CustomEvent('reads'));\n\
+    const origRead = proto.read;\n\
+    proto.read = async function(path) {\n\
+      const value = await origRead.call(this, path);\n\
+      const entry = { path, value, t: Date.now() };\n\
+      const i = window.__reads.findIndex(e => e.path === path);\n\
+      if (i >= 0) window.__reads[i] = entry; else window.__reads.push(entry);\n\
+      fireReads();\n\
+      return value;\n\
+    };\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  if (!proto.__getWrapped) {\n\
+    proto.__getWrapped = true;\n\
+    window.__ghFiles = window.__ghFiles || {};\n\
+    const origGet = proto.get;\n\
+    proto.get = async function (p, opts) {\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      let pending;\n\
+      window.__ghGetPath = p;\n\
+\n\
+\n\
+ \n\
+\n\
+      try { pending = origGet.call(this, p, opts); }\n\
+      finally { window.__ghGetPath = null; }\n\
+      const res = await pending;\n\
+      try {\n\
+        const sha = String((res && res.sha) || '');\n\
+ \n\
+ \n\
+        if (window.__ghFiles[p]?.inlined && !(opts && opts.run) && !sha.startsWith('build:')) return res;\n\
+        window.__ghFiles[p] = {\n\
+          path: p,\n\
+          bytes: (res && typeof res.size === 'number') ? res.size : ((res && res.text) || '').length,\n\
+          inlined: sha.startsWith('build:'),\n\
+          sha,\n\
+          t: Date.now(),\n\
+        };\n\
+        window.dispatchEvent(new CustomEvent('ghfiles'));\n\
+      } catch (e) {}\n\
+      return res;\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  try {\n\
+    if (typeof document !== 'undefined' && wantsFab(window)) {\n\
+\n\
+\n\
+      let alpineStarted = false;\n\
+      document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      (async () => {\n\
+        const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
+        if (document.readyState === 'loading')\n\
+          await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));\n\
+        await sleep(1500);\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+        try { if (window.__pageBoot) await window.__pageBoot; } catch (e) {}\n\
+        const GHC = window.GH;\n\
+        for (let t = 0; t < 12000; t += 100) {\n\
+          if (!GHC || (!(GHC._loading > 0) && Date.now() - (GHC._loadQuietAt || 0) >= 400)) break;\n\
+          await sleep(100);\n\
+        }\n\
+        if (document.querySelector('[x-data^=\"fab\"]')) return;\n\
+\n\
+ \n\
+        try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }\n\
+        try { await gh.load(FAB_BOOT.picker); } catch (e) {}\n\
+\n\
+\n\
+        if (!window.Alpine) { try { await gh.load(FAB_BOOT.alpine); } catch (e) {} }\n\
+        for (let t = 0; t < 10000 && !alpineStarted; t += 100) await sleep(100);\n\
+        if (!window.Alpine || document.querySelector('[x-data^=\"fab\"]')) return;\n\
+        const mount = document.createElement('div');\n\
+        mount.setAttribute('x-data', 'fab()');\n\
+        document.body.appendChild(mount);\n\
+        if (alpineStarted) window.Alpine.initTree(mount);\n\
+      })();\n\
+    }\n\
+  } catch (e) { console.warn('gh-boot: use-mode extras failed:', e); }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  for (const step of BOOT) {\n\
+    await gh.load(step.path);\n\
+    if (step.init) step.init();\n\
+    if (step.path === 'gh-auth.js') {\n\
+      const next = BOOT.slice(BOOT.indexOf(step) + 1).map((s) => s.path);\n\
+      let own = [];\n\
+      try { own = pageLoads(document).filter((p) => !BOOT.some((s) => s.path === p)); } catch (e) {}\n\
+      for (const p of [...next, ...own]) gh.get(gh.loadBase + p, { run: true }).catch(() => {});\n\
+    }\n\
+  }\n\
+\n\
+  try { lookOnDemand(gh, window); } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n\
+  try { prebuiltCss(gh, window); } catch (e) { console.warn('gh-boot: prebuilt css failed:', e); }\n\
+})();\n\
+",
+  "lib/vanilla-bundle.js": " \n\
+\n\
+if (!window.__vanilla_bundle_loaded) {\n\
+  window.__vanilla_bundle_loaded = true\n\
+\n\
+\n\
+window.ea = (sel, cb = el => el) =>\n\
+  [...document.querySelectorAll(sel)].map(cb)\n\
+\n\
+window.el = new Proxy({}, { get: (_, k) => node => node[k] })\n\
+\n\
+\n\
+const dash  = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase())\n\
+const camel = s => s.replace(/-+(.)/g, (_, c) => c.toUpperCase())\n\
+\n\
+\n\
+ \n\
+window.ids = new Proxy({}, {\n\
+  get: (_, k) => typeof k === 'string' && k !== 'then'\n\
+    ? document.getElementById(dash(k))\n\
+    : undefined\n\
+})\n\
+\n\
+\n\
+ \n\
+window.ui = (root = document) => new Proxy({}, {\n\
+  get: (_, k) => typeof k === 'string' && k !== 'then'\n\
+    ? root.querySelector(`[data-ui=\"${CSS.escape(dash(k))}\"]`)\n\
+    : undefined\n\
+})\n\
+\n\
+\n\
+window.grab = (root = document) => Object.fromEntries(\n\
+  [...root.querySelectorAll('[id]')].map(el => [camel(el.id), el]))\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
+window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+const HTML = Symbol('webtools.html')\n\
+window.html = markup => {\n\
+  const h = new String(markup)\n\
+  h[HTML] = true\n\
+  return h\n\
+}\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\n\
+const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\n\
+const gap = mods => ['gap-0', 'gap-1', 'gap-2', 'gap-3', 'gap-4'].find(g => mods.includes(g)) || 'gap-0'\n\
+\n\
+const txt = mods => [\n\
+  sz(mods) && `text-${sz(mods)}`,\n\
+  ['left', 'center', 'right'].find(a => mods.includes(a)) && `text-${['left', 'center', 'right'].find(a => mods.includes(a))}`,\n\
+  mods.includes('bold')     && 'font-bold',\n\
+  mods.includes('semibold') && 'font-semibold',\n\
+  mods.includes('italic')   && 'italic',\n\
+  mods.includes('mono')     && 'font-mono',\n\
+  mods.includes('muted')    && 'opacity-60'\n\
+].filter(Boolean).join(' ')\n\
+\n\
+\n\
+window.html.btn = (mods, label) => {\n\
+  const variant = ['primary','secondary','accent','info','success','warning','error',\n\
+    'ghost','outline','soft','neutral'].find(v => mods.includes(v))\n\
+  const classes = ['btn', sz(mods) && `btn-${sz(mods)}`, variant && `btn-${variant}`]\n\
+    .filter(Boolean).join(' ')\n\
+  return window.html(`<button class=\"${classes}\">${label}</button>`)\n\
+}\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+window.html.lines = (mods, arr) => {\n\
+  const cls = ['flex flex-col', gap(mods), txt(mods)].filter(Boolean).join(' ')\n\
+  return window.html(`<div class=\"${cls}\">${arr.map(s => `<div>${s}</div>`).join('')}</div>`)\n\
+}\n\
+\n\
+ \n\
+window.html.toolbar = (mods, ...items) =>\n\
+  window.html(`<div class=\"flex gap-2 items-center justify-between mb-2\">${items.join('')}</div>`)\n\
+\n\
+ \n\
+window.html.modal = (inner) => window.html(`\n\
+  <dialog class=\"modal\">\n\
+    <div class=\"modal-box w-full max-w-[95%] h-[80vh] p-0 shadow-lg flex flex-col overflow-hidden rounded-lg\">\n\
+      ${inner}\n\
+    </div>\n\
+    <form method=\"dialog\" class=\"modal-backdrop\"><button>close</button></form>\n\
+  </dialog>`)\n\
+\n\
+ \n\
+ \n\
+ \n\
+window.fill = (root, spec) =>\n\
+  Object.entries(spec).forEach(([sel, v]) =>\n\
+    root.querySelectorAll(sel).forEach(\n\
+      typeof v === 'function' ? v\n\
+      : Array.isArray(v)      ? el => v.forEach(f => f(el))\n\
+      : v?.[HTML]             ? el => el.replaceChildren(node('' + v))\n\
+      : typeof v === 'object' ? el => Object.assign(el, v)\n\
+      : el => el.textContent = v))\n\
+\n\
+\n\
+window.attr   = (k, v)  => el => (el.setAttribute(k, v), el)\n\
+window.cls    = (k, on) => el => (el.classList.toggle(k, on), el)\n\
+window.listen = (ev, f) => el => (el.addEventListener(ev, f), el)\n\
+window.data   = obj     => el => (Object.assign(el.dataset, obj), el)\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+const node = h => {\n\
+  const t = document.createElement('template')\n\
+  t.innerHTML = h\n\
+  return t.content\n\
+}\n\
+const build = (strings, ...fns) => rows =>\n\
+  rows.map(row => strings.reduce((s, seg, i) =>\n\
+    s + seg + (typeof fns[i] === 'function' ? fns[i](row) : fns[i] ?? ''), '')).join('')\n\
+\n\
+const verb = method => (...a) => rows => el => el[method](node(build(...a)(rows)))\n\
+window.tpl = verb('replaceChildren')\n\
+window.tpl.append  = verb('append')\n\
+window.tpl.prepend = verb('prepend')\n\
+\n\
+ \n\
+window.on = (root, type, fn) =>\n\
+  (root.addEventListener(type, fn), root)\n\
+\n\
+window.route = (root, type, routes) =>\n\
+  on(root, type, e => {\n\
+    for (const [sel, fn] of Object.entries(routes)) {\n\
+      const match = e.target.closest(sel)\n\
+      if (match) return fn(e, match)\n\
+    }\n\
+  })\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+const copyLegacy = (text) => {\n\
+  const t = document.createElement('textarea')\n\
+  t.value = text\n\
+  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'\n\
+  document.body.appendChild(t)\n\
+  t.select()\n\
+  let ok = false\n\
+  try { ok = document.execCommand('copy') } catch (e) {}\n\
+  t.remove()\n\
+  return ok\n\
+}\n\
+\n\
+ \n\
+\n\
+\n\
+window.copy = (v) => {\n\
+  const text = typeof v === 'string' ? v : JSON.stringify(v, null, 2)\n\
+  const fallback = () => copyLegacy(text)\n\
+  if (navigator.clipboard?.writeText) {\n\
+    navigator.clipboard.writeText(text)\n\
+      .then(() => { console.log(text); return text })\n\
+      .catch(e => {\n\
+        if (e.name === 'NotAllowedError') {\n\
+          window.addEventListener('focus', () => {\n\
+            navigator.clipboard.writeText(text).catch(() => {})\n\
+          }, { once: true })\n\
+        }\n\
+        fallback()\n\
+      })\n\
+  } else {\n\
+    fallback()\n\
+  }\n\
+  console.log(text)\n\
+  return text\n\
+}\n\
+window.copy.legacy = copyLegacy\n\
+}\n\
+",
+  "lib/gh-auth.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  if (!window.GH) {\n\
+    throw new Error('gh-auth.js requires window.GH (load gh-api.js first)');\n\
+  }\n\
+\n\
+  const proto = window.GH.prototype;\n\
+  const desc  = Object.getOwnPropertyDescriptor(proto, 'headers');\n\
+  const orig  = desc && desc.get;\n\
+  if (!orig) {\n\
+    throw new Error('gh-auth.js could not find GH.prototype.headers getter');\n\
+  }\n\
+\n\
+  const readSaved = () => {\n\
+    try { return localStorage.getItem('ghToken') || ''; } catch { return ''; }\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const announceToken = (token) => {\n\
+    window.TOKEN = token;\n\
+    window.GH.memoClear?.();\n\
+    window.TextCollection?.clear?.();\n\
+    dropKept();\n\
+    if (!token) dropPrivate();\n\
+    window.dispatchEvent(new CustomEvent('web-tools:token-changed'));\n\
+  };\n\
+ \n\
+ \n\
+\n\
+  const META_KEY = 'wt:tokenMeta';\n\
+  const tailOf = (t) => String(t || '').slice(-4);\n\
+ \n\
+ \n\
+ \n\
+  const KEPT = 'wt:kept';\n\
+  const dropKept = () => {\n\
+    try {\n\
+      if (localStorage.getItem(KEPT) == null) return;\n\
+      indexedDB.deleteDatabase('web-tools-kept-files');\n\
+      localStorage.removeItem(KEPT);\n\
+    } catch {}\n\
+  };\n\
+  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}\n\
+ \n\
+ \n\
+\n\
+  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);\n\
+  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };\n\
+  const readMeta = () => {\n\
+    const token = readSaved();\n\
+    if (!token) return null;\n\
+    try {\n\
+      const m = JSON.parse(localStorage.getItem(META_KEY) || 'null');\n\
+      return m && m.tail === tailOf(token) ? m : null;\n\
+    } catch { return null; }\n\
+  };\n\
+  const writeMeta = (m) => {\n\
+    try {\n\
+      if (m) localStorage.setItem(META_KEY, JSON.stringify(m));\n\
+      else localStorage.removeItem(META_KEY);\n\
+    } catch {}\n\
+  };\n\
+\n\
+  const writeSaved = (value) => {\n\
+    const token = String(value || '').trim();\n\
+    try {\n\
+      if (token) localStorage.setItem('ghToken', token);\n\
+      else localStorage.removeItem('ghToken');\n\
+    } catch {}\n\
+    writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
+    announceToken(token);\n\
+    return token;\n\
+  };\n\
+\n\
+  Object.defineProperty(proto, 'headers', {\n\
+    configurable: true,\n\
+    get() {\n\
+      if (!this.token || this.token.includes('🎟')) {\n\
+        const saved = readSaved();\n\
+        if (saved) this.token = saved;\n\
+      }\n\
+      return orig.call(this);\n\
+    }\n\
+  });\n\
+\n\
+  let promptShown = false;\n\
+  let failHandler = null;\n\
+  let handedOff = false;\n\
+  let lastFail = null;\n\
+  const showPrompt = (msg, info) => {\n\
+    lastFail = info || { message: String(msg || ''), at: Date.now() };\n\
+    if (failHandler) {\n\
+      let taken = false;\n\
+      try { taken = !!failHandler(lastFail); }\n\
+      catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
+      if (taken) { handedOff = true; return; }\n\
+    }\n\
+    if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
+    promptShown = true;\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
+    document.body.innerHTML = `\n\
+      <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
+        <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
+        <p class=\"text-sm opacity-70 mb-4 break-words\">${safe}</p>\n\
+        <div class=\"flex flex-wrap gap-2 mb-2\">\n\
+          <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
+            class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
+            autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\">\n\
+          <button class=\"btn btn-sm\">Save &amp; retry</button>\n\
+        </div>\n\
+        <div class=\"flex items-center gap-3\">\n\
+          <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
+             target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-xs flex items-center gap-1\">\n\
+            <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
+          <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
+        </div>\n\
+      </form>\n\
+    `;\n\
+    const f = document.getElementById('__ghAuthForm');\n\
+    f.onsubmit = (e) => {\n\
+      e.preventDefault();\n\
+      const clear = e.submitter?.name === 'clear';\n\
+      const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
+      writeSaved(t);\n\
+      location.reload();\n\
+    };\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  const origReq = proto.req;\n\
+  proto.req = async function (path, opts = {}) {\n\
+    try {\n\
+      return await origReq.call(this, path, opts);\n\
+    } catch (e) {\n\
+      if (e && (e.status === 401 || e.status === 403) && !opts.quiet) {\n\
+        let hadToken = false;\n\
+        try { hadToken = !!this.headers.Authorization; } catch {}\n\
+        showPrompt(e.message, {\n\
+          status: e.status, message: e.message, detail: e.detail || '',\n\
+          rateRemaining: e.rateRemaining ?? null,\n\
+          method: String(opts.method || 'GET').toUpperCase(),\n\
+          path: String(path || ''), repo: this.repo || '', hadToken, at: Date.now(),\n\
+        });\n\
+      }\n\
+      throw e;\n\
+    }\n\
+  };\n\
+\n\
+  let bootFailedShown = false;\n\
+  let bootDoneCalled  = false;\n\
+  const showBootFailed = (reason) => {\n\
+    if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
+    bootFailedShown = true;\n\
+    const msg = reason && reason.message ? reason.message : String(reason || '');\n\
+\n\
+ \n\
+    const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
+    document.body.innerHTML = `\n\
+      <div class=\"mx-auto p-4 font-mono text-sm\">\n\
+        <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
+        <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
+      </div>\n\
+    `;\n\
+  };\n\
+\n\
+  window.addEventListener('unhandledrejection', (ev) => {\n\
+    if (bootDoneCalled) return;\n\
+    if (promptShown)    return;\n\
+    if (handedOff)      return;\n\
+    if (typeof document !== 'undefined' && document.readyState !== 'loading') return;\n\
+    showBootFailed(ev.reason);\n\
+  });\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  window.addEventListener('storage', (e) => {\n\
+    if (e.key !== null && e.key !== 'ghToken') return;\n\
+    announceToken(readSaved());\n\
+    location.reload();\n\
+  });\n\
+\n\
+  window.ghAuth = {\n\
+    resolve()   { return readSaved(); },\n\
+    save(t)     { return writeSaved(t); },\n\
+    clear()     { return writeSaved(''); },\n\
+    prompt(msg) { showPrompt(msg); },\n\
+    bootDone()  { bootDoneCalled = true; },\n\
+\n\
+\n\
+    looksLikeToken(t) {\n\
+      return /^(gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}$/.test(t) || /^[a-f0-9]{40}$/.test(t);\n\
+    },\n\
+\n\
+    onFail(fn)  { failHandler = typeof fn === 'function' ? fn : null; },\n\
+    get lastFail() { return lastFail; },\n\
+ \n\
+\n\
+    meta()      { return readMeta(); },\n\
+\n\
+\n\
+\n\
+ \n\
+    noteAccepted(login, auth) {\n\
+      const token = readSaved();\n\
+      if (!token || (auth != null && auth !== `Bearer ${token.trim()}`)) return;\n\
+      writeMeta({ ...(readMeta() || { tail: tailOf(token), savedAt: null }), okAt: Date.now(), login: String(login || '') });\n\
+    }\n\
+  };\n\
+})();\n\
+",
+  "lib/gh-fetch.js": "(() => {\n\
+  if (!window.GH) {\n\
+    throw new Error('gh-fetch.js requires window.GH (load gh-api.js first)');\n\
+  }\n\
+\n\
+  const proto = window.GH.prototype;\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\
+  const sessionIn = text => (String(text || '').match(SESSION_RE) || [''])[0];\n\
+  window.GH.sessionIn = sessionIn;\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  const lineSession = target => {\n\
+    const nodes = (target && target.history && target.history.nodes) || [];\n\
+    const byOid = new Map(nodes.filter(c => c && c.oid).map(c => [c.oid, c]));\n\
+    const firstParent = c => {\n\
+      const p = c.parents && c.parents.nodes && c.parents.nodes[0];\n\
+      return p && p.oid ? byOid.get(p.oid) : undefined;\n\
+    };\n\
+    for (let c = nodes[0]; c; c = firstParent(c)) {\n\
+      const s = sessionIn(c.messageBody);\n\
+      if (s) return s;\n\
+    }\n\
+    return '';\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const QUERIES = {\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {\n\
+          repository(owner:$owner, name:$name) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+              pageInfo { hasNextPage endCursor }\n\
+              nodes { name target { ... on Commit { oid committedDate messageHeadline } } }\n\
+            }\n\
+          }\n\
+        }`,\n\
+    branchesForPath: `query BranchesForPath($owner:String!, $name:String!, $path:String!, $per:Int!, $cursor:String) {\n\
+          repository(owner:$owner, name:$name) {\n\
+            defaultBranchRef { name target { ... on Commit { file(path:$path) { oid } } } }\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
+              pageInfo { hasNextPage endCursor }\n\
+              nodes { name target { ... on Commit {\n\
+                oid committedDate messageHeadline file(path:$path) { oid } } } }\n\
+            }\n\
+          }\n\
+        }`,\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {\n\
+          repository(owner:$owner, name:$name) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+              pageInfo { hasNextPage endCursor }\n\
+              nodes { name target { ... on Commit {\n\
+                oid committedDate messageHeadline\n\
+                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
+            }\n\
+          }\n\
+        }`,\n\
+    branchSessions: `query BranchSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
+          repository(owner:$owner, name:$name) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor) {\n\
+              pageInfo { hasNextPage endCursor }\n\
+              nodes { name target { ... on Commit {\n\
+                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
+            }\n\
+          }\n\
+        }`,\n\
+    mergedFiles: `query MergedFiles($ids:[ID!]!) {\n\
+      nodes(ids:$ids) { ... on PullRequest {\n\
+        number repository { nameWithOwner }\n\
+        files(first:100) { totalCount pageInfo { hasNextPage } nodes { path changeType } }\n\
+      } }\n\
+    }`,\n\
+    folderTexts: `query FolderTexts($owner:String!, $name:String!, $at:String!) {\n\
+      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Tree {\n\
+        entries { name oid object { ... on Blob { text isTruncated } } }\n\
+      } } }\n\
+    }`,\n\
+  };\n\
+  window.GH.queries = QUERIES;\n\
+\n\
+\n\
+\n\
+  proto.mergedFiles = async function(ids) {\n\
+    const data = await this.graphql(QUERIES.mergedFiles, { ids });\n\
+    const paths = new Map();\n\
+    for (const pr of data?.nodes || []) {\n\
+      const files = pr?.files;\n\
+      if (!pr?.repository?.nameWithOwner || !pr.number || files?.pageInfo?.hasNextPage !== false ||\n\
+          !Array.isArray(files.nodes) || files.nodes.length !== files.totalCount ||\n\
+          files.nodes.some(f => !f?.path || !f.changeType)) continue;\n\
+      paths.set(pr.repository.nameWithOwner + '#' + pr.number,\n\
+        files.nodes.filter(f => f.changeType !== 'DELETED').map(f => f.path));\n\
+    }\n\
+    return paths;\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+  proto.folderFiles = async function(path) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
+    const entries = data?.repository?.object?.entries;\n\
+    if (!entries) throw new Error('Folder not found: ' + path);\n\
+    return entries.filter(e => typeof e.object?.text === 'string' && !e.object.isTruncated)\n\
+      .map(e => ({ name: e.name, text: e.object.text }));\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  const FOLDER_MANY = 8;\n\
+  let folderRefused = false;\n\
+  proto.folderTexts = async function(dir, shas, ref = 'main') {\n\
+    const texts = new Map(), want = new Set(shas);\n\
+    if (want.size < FOLDER_MANY || folderRefused) return texts;\n\
+    const [owner, name] = this.repo.split('/');\n\
+    try {\n\
+      const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
+      for (const e of data?.repository?.object?.entries || [])\n\
+        if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
+    } catch (e) { folderRefused = true; }\n\
+    return texts;\n\
+  };\n\
+\n\
+  proto.repos = async function(user = 'anthropics', opts = {}) {\n\
+    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`;\n\
+    return this.req(`${endpoint}?sort=updated&per_page=100`, opts);\n\
+  };\n\
+\n\
+\n\
+ \n\
+  proto.ls = async function(path = '', opts = {}) {\n\
+    const { ref: at, ...rest } = opts;\n\
+    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
+    if (!Array.isArray(data)) throw new Error('Path is not a directory');\n\
+    return data.sort((a, b) => {\n\
+      if (a.type === b.type) return a.name.localeCompare(b.name);\n\
+      return a.type === 'dir' ? -1 : 1;\n\
+    });\n\
+  };\n\
+\n\
+  proto.branches = async function(per = 100) {\n\
+    return this.req(`branches?per_page=${per}`);\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+  const opOf = q => (String(q).match(/query\\s+(\\w+)/) || [])[1] || 'unnamed query';\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+  const EXPECTED = {\n\
+    missingFile: e =>\n\
+      (Array.isArray(e && e.path) && e.path[e.path.length - 1] === 'file') ||\n\
+      /could not resolve file for path/i.test((e && e.message) || ''),\n\
+  };\n\
+  window.GH.expectedErrors = EXPECTED;\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  proto.graphql = async function(query, variables = {}, opts = {}) {\n\
+    try {\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      let res;\n\
+      for (let attempt = 1; ; attempt++) {\n\
+        try {\n\
+          const fn = typeof window !== 'undefined' && window.fetch ? window.fetch : fetch;\n\
+          res = await fn('https://api.github.com/graphql', {\n\
+            method: 'POST',\n\
+            headers: { ...this.headers, 'Content-Type': 'application/json' },\n\
+            body: JSON.stringify({ query, variables })\n\
+          });\n\
+          break;\n\
+        } catch (e) {\n\
+          if (attempt === 1) { await new Promise(r => setTimeout(r, 600)); continue; }\n\
+          const err = new Error(`Network error on ${opOf(query)}: ${e?.message || e}`);\n\
+          err.status = 0;\n\
+          err.cause = e;\n\
+          throw err;\n\
+        }\n\
+      }\n\
+      if (!res.ok) {\n\
+        const err = new Error(`GitHub GraphQL Error ${res.status}`);\n\
+        err.status = res.status;\n\
+        throw err;\n\
+      }\n\
+      const json = await res.json();\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      if (json.errors && json.data != null) {\n\
+        const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;\n\
+        if (unexpected.length) {\n\
+          try { console.warn(`gh-fetch: GraphQL ${opOf(query)} returned partial data (${unexpected.length} unexpected field error(s); first: ${unexpected[0]?.message})`); } catch {}\n\
+        }\n\
+        try {\n\
+          if (typeof window !== 'undefined') {\n\
+            window.__lastGraphQLCall = {\n\
+              query,\n\
+              variables,\n\
+              operation: opOf(query),\n\
+              at: new Date().toISOString(),\n\
+              status: res.status,\n\
+              data: json.data,\n\
+              errors: json.errors || null,\n\
+            };\n\
+          }\n\
+        } catch {}\n\
+        return json.data;\n\
+      }\n\
+      if (json.errors) throw new Error(json.errors.map(e => e.message).join('; '));\n\
+      try {\n\
+        if (typeof window !== 'undefined') {\n\
+          window.__lastGraphQLCall = {\n\
+            query,\n\
+            variables,\n\
+            operation: opOf(query),\n\
+            at: new Date().toISOString(),\n\
+            status: res.status,\n\
+            data: json.data,\n\
+            errors: null,\n\
+          };\n\
+        }\n\
+      } catch {}\n\
+      return json.data;\n\
+    } catch (e) {\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      try { console.warn(`gh-fetch: GraphQL ${opOf(query)} rejected: ${e?.message || e}`); } catch {}\n\
+      try {\n\
+        if (typeof window !== 'undefined') {\n\
+          window.__lastGraphQLCall = {\n\
+            query,\n\
+            variables,\n\
+            operation: opOf(query),\n\
+            at: new Date().toISOString(),\n\
+            status: e?.status || 0,\n\
+            error: e?.message || String(e),\n\
+          };\n\
+        }\n\
+      } catch {}\n\
+      throw e;\n\
+    }\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };\n\
+  proto.orderedRefs = async function(query, vars) {\n\
+    const GHc = this.constructor;\n\
+    if (GHc._refOrder === null) {\n\
+      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
+    }\n\
+    try {\n\
+      const data = await this.graphql(query, { ...vars, order: REF_ORDER });\n\
+      GHc._refOrder = REF_ORDER;\n\
+      return { data, ordered: true };\n\
+    } catch (e) {\n\
+\n\
+ \n\
+      if (GHc._refOrder) throw e;\n\
+      GHc._refOrder = null;\n\
+      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
+    }\n\
+  };\n\
+\n\
+  proto.branchesDated = async function(per = 100, max = 500) {\n\
+    const [owner, name] = (this.repo || '').split('/');\n\
+    const out = [];\n\
+    let cursor = null;\n\
+    while (out.length < max) {\n\
+      const { data } = await this.orderedRefs(\n\
+        QUERIES.branchesDated,\n\
+        { owner, name, per: Math.min(per, max - out.length), cursor }\n\
+      );\n\
+      const refs = (data && data.repository && data.repository.refs) || {};\n\
+      out.push(...(refs.nodes || []));\n\
+      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
+      cursor = refs.pageInfo.endCursor;\n\
+    }\n\
+    return out\n\
+      .map(n => {\n\
+        const t = n.target || {};\n\
+        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
+                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
+      })\n\
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  proto.branchesDatedSessions = async function(per = 100, max = 500, depth = 8) {\n\
+    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
+    const [owner, name] = (this.repo || '').split('/');\n\
+    const out = [];\n\
+    const sessions = {};\n\
+    let cursor = null, ordered = false, lastData = null;\n\
+    while (out.length < max) {\n\
+      const page = await this.orderedRefs(\n\
+        QUERIES.branchesDatedSessions,\n\
+        { owner, name, per: Math.min(per, max - out.length), depth, cursor }\n\
+      );\n\
+      const data = page.data;\n\
+      lastData = data;\n\
+      ordered = page.ordered;\n\
+      const refs = (data && data.repository && data.repository.refs) || {};\n\
+      for (const n of (refs.nodes || [])) {\n\
+        out.push(n);\n\
+        const s = lineSession(n.target);\n\
+        if (s) sessions[n.name] = s;\n\
+      }\n\
+      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
+      cursor = refs.pageInfo.endCursor;\n\
+    }\n\
+    const branches = out\n\
+      .map(n => {\n\
+        const t = n.target || {};\n\
+        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
+                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
+      })\n\
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+\n\
+ \n\
+\n\
+ \n\
+    const res = { branches, sessions, ordered, capped: out.length >= max };\n\
+    try {\n\
+      if (typeof window !== 'undefined') {\n\
+        const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
+        window.__graphQLByRepo = window.__graphQLByRepo || {};\n\
+        const lastErrors = (window.__lastGraphQLCall?.operation === 'BranchesDatedSessions') ? window.__lastGraphQLCall.errors : null;\n\
+        const rawPayload = lastErrors && lastData ? { ...lastData, _errors: lastErrors } : lastData;\n\
+        const snapshot = {\n\
+          repo: this.repo || (owner + '/' + name),\n\
+          at: new Date().toISOString(),\n\
+          duration,\n\
+          query: QUERIES.branchesDatedSessions,\n\
+          variables: { owner, name, per: Math.min(per, max), depth, order: ordered ? REF_ORDER : null },\n\
+          raw: rawPayload,\n\
+          errors: lastErrors || null,\n\
+          branches,\n\
+          sessions,\n\
+          ordered,\n\
+          capped: res.capped,\n\
+        };\n\
+        window.__graphQLByRepo[snapshot.repo] = snapshot;\n\
+        window.__lastActivityGraphQL = snapshot;\n\
+      }\n\
+    } catch {}\n\
+    return res;\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  proto.branchesForPath = async function(path, per = 100, max = 500) {\n\
+    const [owner, name] = (this.repo || '').split('/');\n\
+    const out = [];\n\
+    let defaultBranch = '', defaultOid = null, cursor = null;\n\
+    while (out.length < max) {\n\
+      const data = await this.graphql(\n\
+        QUERIES.branchesForPath,\n\
+        { owner, name, path, per: Math.min(per, max - out.length), cursor },\n\
+ \n\
+        { expected: EXPECTED.missingFile }\n\
+      );\n\
+      const repo = (data && data.repository) || {};\n\
+      const dbr = repo.defaultBranchRef;\n\
+      if (dbr) {\n\
+        defaultBranch = dbr.name || '';\n\
+        defaultOid = (dbr.target && dbr.target.file && dbr.target.file.oid) || null;\n\
+      }\n\
+      const refs = repo.refs || {};\n\
+      out.push(...(refs.nodes || []));\n\
+      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
+      cursor = refs.pageInfo.endCursor;\n\
+    }\n\
+    const branches = out\n\
+      .map(n => {\n\
+        const t = n.target || {};\n\
+        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
+                 sha: t.oid || '', subject: t.messageHeadline || '',\n\
+                 fileOid: (t.file && t.file.oid) || null };\n\
+      })\n\
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+    return { defaultBranch, defaultOid, branches };\n\
+  };\n\
+\n\
+  proto.tags = async function(per = 100) {\n\
+    return this.req(`tags?per_page=${per}`);\n\
+  };\n\
+\n\
+  proto.commit = async function(sha) {\n\
+    return this.req(`commits/${sha}`);\n\
+  };\n\
+\n\
+  proto.compare = async function(base, head) {\n\
+    return this.req(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  proto.commits = async function(limit = 20, sha) {\n\
+    const q = sha\n\
+      ? `commits?sha=${encodeURIComponent(sha)}&per_page=${limit}`\n\
+      : `commits?per_page=${limit}`;\n\
+    const data = await this.req(q);\n\
+    return (data || []).map(c => ({\n\
+      sha: c.sha,\n\
+      msg: (c.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
+      date: c.commit?.committer?.date || c.commit?.author?.date || '',\n\
+      author: c.commit?.author?.name || c.author?.login || '',\n\
+    }));\n\
+  };\n\
+\n\
+ \n\
+\n\
+  proto.pulls = async function(state = 'open', per = 30) {\n\
+    const data = await this.req(`pulls?state=${state}&per_page=${per}`);\n\
+    return (data || []).map(p => ({\n\
+      number: p.number,\n\
+      title: p.title || '',\n\
+      head: p.head?.ref || '',\n\
+\n\
+\n\
+      headSha: p.head?.sha || '',\n\
+      draft: !!p.draft,\n\
+      updatedAt: p.updated_at || '',\n\
+ \n\
+\n\
+\n\
+ \n\
+      session: sessionIn(p.body),\n\
+\n\
+\n\
+ \n\
+\n\
+      body: p.body || '',\n\
+    }));\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  proto.branchPulls = async function(per = 100) {\n\
+    const data = await this.req(`pulls?state=all&sort=updated&direction=desc&per_page=${per}`);\n\
+    const list = data || [];\n\
+    const byHead = new Map();\n\
+    for (const p of list) {\n\
+      const head = p.head?.ref || '';\n\
+      if (!head) continue;\n\
+      const prev = byHead.get(head);\n\
+      const row = {\n\
+        head,\n\
+        number: p.number,\n\
+        title: p.title || '',\n\
+ \n\
+ \n\
+ \n\
+        state: p.merged_at ? 'merged' : (p.state === 'open' ? 'open' : 'closed'),\n\
+        draft: !!p.draft,\n\
+        updatedAt: p.updated_at || '',\n\
+        count: (prev?.count || 0) + 1,\n\
+      };\n\
+ \n\
+\n\
+      byHead.set(head, (prev && prev.number > row.number) ? { ...prev, count: row.count } : row);\n\
+    }\n\
+    const reach = list.length >= per ? (list[list.length - 1]?.updated_at || '') : '';\n\
+    return { rows: [...byHead.values()], reach };\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  proto.prWatermark = async function(){\n\
+    const data = await this.req('pulls?state=all&sort=updated&direction=desc&per_page=1');\n\
+    const p = (data || [])[0];\n\
+    return { updatedAt: p?.updated_at || '', number: p?.number || 0 };\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  proto.branchSessions = async function(per = 100, max = 500, depth = 8) {\n\
+    const [owner, name] = (this.repo || '').split('/');\n\
+    const out = {};\n\
+    let cursor = null, seen = 0;\n\
+    while (seen < max) {\n\
+      const data = await this.graphql(\n\
+        QUERIES.branchSessions,\n\
+        { owner, name, per: Math.min(per, max - seen), depth, cursor }\n\
+      );\n\
+      const refs = (data && data.repository && data.repository.refs) || {};\n\
+      for (const n of (refs.nodes || [])) {\n\
+        seen++;\n\
+        const s = lineSession(n.target);\n\
+        if (s) out[n.name] = s;\n\
+      }\n\
+      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
+      cursor = refs.pageInfo.endCursor;\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+  proto.history = async function(path, limit = 20) {\n\
+    const data = await this.req(`commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(this.readRef(path))}&per_page=${limit}`);\n\
+    return data.map(c => ({\n\
+      sha: c.sha,\n\
+      msg: c.commit.message.split('\\n')[0].slice(0, 80),\n\
+      date: c.commit.committer.date,\n\
+      ago: this.ago(c.commit.committer.date),\n\
+      author: c.commit.author.name\n\
+    }));\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+  window.GH.ago = function(date) {\n\
+    const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);\n\
+    if (date == null || date === '' || !Number.isFinite(t)) return '';\n\
+    const s = (Date.now() - t) / 1000;\n\
+    for (const [unit, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) {\n\
+      if (s >= v) return `${Math.floor(s / v)}${unit} ago`;\n\
+    }\n\
+    return 'just now';\n\
+  };\n\
+  proto.ago = function(date) { return window.GH.ago(date); };\n\
+\n\
+  proto.parseUrl = function(url) {\n\
+    const m = url.match(/github\\.com\\/([^\\/]+)\\/([^\\/]+)(?:\\/(?:tree|blob)\\/([^\\/]+))?(?:\\/(.+))?/);\n\
+    if (!m) return null;\n\
+    return {\n\
+      repo: `${m[1]}/${m[2]}`,\n\
+ \n\
+\n\
+      ref: m[3] || '',\n\
+      path: (m[4] || '').replace(/\\/$/, '')\n\
+    };\n\
+  };\n\
+})();\n\
+",
+  "lib/kits/repo-address.js": "\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+ \n\
+ \n\
+ \n\
+  const ADDR_RE = /^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?:(.+)$/;\n\
+\n\
+\n\
+ \n\
+ \n\
+  function parse(spec) {\n\
+    const m = String(spec == null ? '' : spec).trim().match(ADDR_RE);\n\
+    return m ? { repo: m[1], ...splitPin(m[2]), path: m[3] } : null;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const PIN_RE = /^(.+)@([0-9a-f]{7,40})$/;\n\
+  function splitPin(ref) {\n\
+    const m = PIN_RE.exec(ref || '');\n\
+    return m ? { ref: m[2], branch: m[1] } : { ref: ref || '' };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  const REPO_RE = /^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?$/;\n\
+  function parseRepo(spec) {\n\
+    const m = String(spec == null ? '' : spec).trim().match(REPO_RE);\n\
+    return m ? { repo: m[1], ...splitPin(m[2]) } : null;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  function watchEntries(decl) {\n\
+    const raw = decl && typeof decl === 'object' ? ('watches' in decl ? decl.watches : decl.governs) : null;\n\
+    return Array.isArray(raw) ? raw.filter((e) => typeof e === 'string' && e) : [];\n\
+  }\n\
+  function watches(decl, repo) {\n\
+    const home = decl && typeof decl.repo === 'string' && /^[\\w.-]+\\/[\\w.-]+$/.test(decl.repo) ? decl.repo : repo;\n\
+    return watchEntries(decl).map((e) => {\n\
+      const a = parse(e);\n\
+      return a ? { repo: a.repo, path: a.path } : { repo: home, path: e };\n\
+    });\n\
+  }\n\
+  function watching(pairs, repo, path) {\n\
+    let best = null;\n\
+    for (const w of pairs || []) {\n\
+      if (w.repo !== repo) continue;\n\
+      if (!(path === w.path.replace(/\\/$/, '') || (w.path.endsWith('/') && path.startsWith(w.path)))) continue;\n\
+      if (!best || w.path.length > best.path.length) best = w;\n\
+    }\n\
+    return best;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+  function ref(addr, fallback) {\n\
+    return (addr && addr.ref) || fallback || '';\n\
+  }\n\
+\n\
+  function fmt(addr) {\n\
+    if (!addr || !addr.repo || !addr.path) return '';\n\
+    const at = addr.ref ? '@' + (addr.branch ? addr.branch + '@' : '') + addr.ref : '';\n\
+    return addr.repo + at + ':' + addr.path;\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  function fromPaste(text) {\n\
+    const s = String(text == null ? '' : text).trim();\n\
+\n\
+ \n\
+    if (!s || /[\\r\\n]/.test(s)) return null;\n\
+    let addr = parse(s);\n\
+    if (!addr && /^https?:\\/\\//i.test(s)) {\n\
+      let u; try { u = new URL(s); } catch (e) { return null; }\n\
+      if (!/\\/toss-render\\.html$/.test(u.pathname)) return null;\n\
+      const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
+      const at = seg.indexOf('=');\n\
+      if (at < 1) return null;\n\
+      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+    }\n\
+    if (!addr) return null;\n\
+    const q = addr.path.indexOf('?');\n\
+    const rest = q < 0 ? '' : addr.path.slice(q + 1);\n\
+    return {\n\
+      repo: addr.repo,\n\
+      ref: addr.ref,\n\
+      ...(addr.branch ? { branch: addr.branch } : {}),\n\
+      path: (q < 0 ? addr.path : addr.path.slice(0, q)).replace(/#.*$/, ''),\n\
+      query: rest.replace(/#.*$/, ''),\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function parseBox(spec, selfRepo) {\n\
+    const s = String(spec == null ? '' : spec).trim();\n\
+    if (!s) return null;\n\
+    const full = parse(s);\n\
+    if (full) return { repo: full.repo, ref: full.ref, dir: trimDir(full.path) };\n\
+    const m = s.match(/^@([^:]+):(.*)$/);\n\
+    if (m) return { repo: selfRepo || '', ref: m[1], dir: trimDir(m[2]) };\n\
+    return { repo: selfRepo || '', ref: '', dir: trimDir(s) };\n\
+  }\n\
+\n\
+  const trimDir = (d) => String(d || '').replace(/^\\/+|\\/+$/g, '');\n\
+\n\
+\n\
+ \n\
+ \n\
+  function box(config, which, selfRepo) {\n\
+    return parseBox(config && config[which], selfRepo);\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+  const GITHUB = 'https://github.com/';\n\
+  const enc = (s) => String(s == null ? '' : s).split('/').map(encodeURIComponent).join('/');\n\
+  const at = (ref) => (ref ? enc(ref) : 'HEAD');\n\
+  const tail = (path) => {\n\
+    const p = String(path == null ? '' : path).replace(/^\\/+/, '');\n\
+    return p ? '/' + enc(p) : '';\n\
+  };\n\
+  const github = {\n\
+    BASE: GITHUB,\n\
+    enc,\n\
+\n\
+\n\
+    repo: (repo, page) => GITHUB + repo + (page ? '/' + page : ''),\n\
+\n\
+    blob: (repo, ref, path, line) => GITHUB + repo + '/blob/' + at(ref) + tail(path)\n\
+      + (line ? '#L' + String(line).replace(/^#?L?/, '').replace(/-L?/, '-L') : ''),\n\
+ \n\
+    tree: (repo, ref, path) => GITHUB + repo + '/tree/' + at(ref) + tail(path),\n\
+\n\
+    commits: (repo, ref, path) => GITHUB + repo + '/commits/' + at(ref) + tail(path),\n\
+    commit: (repo, sha) => GITHUB + repo + '/commit/' + sha,\n\
+    compare: (repo, base, head) => GITHUB + repo + '/compare/' + enc(base) + '...' + enc(head),\n\
+    pull: (repo, n) => GITHUB + repo + '/pull/' + n,\n\
+    issue: (repo, n) => GITHUB + repo + '/issues/' + n,\n\
+ \n\
+    newFile: (repo, ref, path) => {\n\
+      const p = String(path == null ? '' : path).replace(/^\\/+/, '');\n\
+      const cut = p.lastIndexOf('/');\n\
+      return GITHUB + repo + '/new/' + at(ref) + (cut > 0 ? '/' + enc(p.slice(0, cut)) : '')\n\
+        + '?filename=' + encodeURIComponent(p.slice(cut + 1));\n\
+    },\n\
+ \n\
+    of: (addr, line) => (addr && addr.repo ? github.blob(addr.repo, addr.ref, addr.path, line) : ''),\n\
+  };\n\
+\n\
+  window.RepoAddress = { parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+})();\n\
+",
+  "lib/kits/doc-kinds.js": "\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const KINDS = [\n\
+    { id: 'agents', title: 'Agents', one: 'agent', icon: 'ph-robot', tone: 'secondary',\n\
+      test: /(?:^|\\/)agents\\/(?!readme\\.md$)([^/]+)\\.md$/i, name: m => m[1] },\n\
+    { id: 'skills', title: 'Skills', one: 'skill', icon: 'ph-sparkle', tone: 'primary', byDir: true, word: 'skill',\n\
+      test: /(?:^|\\/)([^/]+)\\/SKILL\\.md$/i, name: m => m[1] },\n\
+    { id: 'inquiries', title: 'Inquiries', one: 'inquiry', icon: 'ph-seal-question', tone: 'warning',\n\
+      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/, name: m => m[1] },\n\
+    { id: 'tasks', title: 'Tasks', one: 'task', icon: 'ph-check-square', tone: 'success',\n\
+      test: /(?:^|\\/)tracker\\/tasks\\/([^/]+)\\.md$/, name: m => m[1] },\n\
+    { id: 'calls', title: 'User calls', one: 'user call', icon: 'ph-scales', tone: 'error',\n\
+      test: /^user-calls\\/(?:closed\\/)?([^/]+)\\.json$/, name: m => m[1] },\n\
+    { id: 'programs', title: 'Program charters', one: 'program charter', icon: 'ph-flag-banner', tone: 'accent', byDir: true, word: 'README',\n\
+      test: /^programs\\/([^/]+)\\/README\\.md$/i, name: m => m[1] },\n\
+    { id: 'envelopes', title: 'Envelope contracts', one: 'envelope contract', icon: 'ph-envelope-simple', tone: 'info',\n\
+      test: /(?:^|\\/)envelopes\\/(?!readme\\.md$)([^/]+)\\.md$/i, name: m => m[1] },\n\
+    { id: 'instructions', title: 'Agent instructions', one: 'agent instructions', icon: 'ph-terminal-window', tone: 'secondary',\n\
+      test: /(?:^|\\/)((?:CLAUDE|AGENTS|GEMINI)\\.md)$/, name: m => m[1] },\n\
+    { id: 'readmes', title: 'READMEs', one: 'README', icon: 'ph-book-open', tone: 'neutral', byDir: true, word: 'README',\n\
+      test: /(?:^|\\/)([^/]+)\\/README\\.md$/i, name: m => m[1] },\n\
+    { id: 'data', title: 'Data files', one: 'data file', icon: 'ph-table', tone: 'neutral',\n\
+      test: /(?:^|\\/)([^/]+\\.(?:csv|tsv|json|jsonl|ya?ml))$/i, name: m => m[1] },\n\
+    { id: 'docs', title: 'Documents', one: 'document', icon: 'ph-file-text', tone: 'neutral',\n\
+      test: /(?:^|\\/)([^/]+)\\.(?:md|markdown)$/i, name: m => m[1] },\n\
+  ];\n\
+\n\
+\n\
+ \n\
+ \n\
+  const CLS = {\n\
+    primary: { ink: 'text-primary' },\n\
+    secondary: { ink: 'text-secondary' },\n\
+    accent: { ink: 'text-accent' },\n\
+    info: { ink: 'text-info' },\n\
+    success: { ink: 'text-success' },\n\
+    warning: { ink: 'text-warning' },\n\
+    error: { ink: 'text-error' },\n\
+    neutral: { ink: 'text-base-content/80' },\n\
+  };\n\
+\n\
+  const byId = id => KINDS.find(k => k.id === id) || null;\n\
+\n\
+  function of(path) {\n\
+    const p = String(path || '');\n\
+    for (const kind of KINDS) {\n\
+      const m = p.match(kind.test);\n\
+      if (m) return { kind, name: kind.name(m) };\n\
+    }\n\
+    return null;\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function label(path) {\n\
+    const k = of(path), base = String(path || '').split('/').pop();\n\
+    return k && k.kind.word ? k.name + ' ' + k.kind.word : base;\n\
+  }\n\
+\n\
+ \n\
+  const cls = tone => CLS[tone] || CLS.neutral;\n\
+\n\
+  window.DocKinds = { KINDS, byId, of, label, cls };\n\
+})();\n\
+",
+  "lib/kits/link-route.js": "\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+(() => {\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  const RULES = [\n\
+    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
+    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
+    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
+    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
+    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
+    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
+    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
+    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+  ];\n\
+\n\
+ \n\
+  function firstUri(list) {\n\
+    return String(list || '').split(/\\r?\\n/).map(l => l.trim()).find(l => l && !l.startsWith('#')) || '';\n\
+  }\n\
+\n\
+  const pin = (q) => new URLSearchParams(q).get('use') || '';\n\
+ \n\
+\n\
+  const bare = (p) => p.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/%40/gi, '@');\n\
+\n\
+\n\
+ \n\
+  function dirs(loc) {\n\
+    const appDir = String(loc.pathname || '').replace(/[^/]*$/, '');\n\
+    const pagesDir = /\\/app\\/$/.test(appDir) ? appDir.replace(/app\\/$/, 'pages/') : '';\n\
+    return { appDir, pagesDir };\n\
+  }\n\
+\n\
+  function urlOf(text, loc) {\n\
+    try { return new URL(text, loc.href); } catch (e) { return null; }\n\
+  }\n\
+  function originOf(loc) {\n\
+    try { const o = new URL(loc.href).origin; return o === 'null' ? '' : o; } catch (e) { return ''; }\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const SCRIPT_DIR = /^(?:python|node|\\.githooks|\\.github\\/workflows|\\.claude\\/hooks)\\//;\n\
+  const SCRIPT_FILE = /(?:^|\\/)[^./]+$|\\.(?:py|mjs|cjs|js|sh|ya?ml|ps1)$/;\n\
+  const PLACES = [\n\
+    { tab: 'agents', label: 'Agents', key: 'agent', of: p => (p.match(/^(?:skills\\/agents|\\.claude\\/agents)\\/([^/]+)\\.md$/) || [])[1] },\n\
+    { tab: 'skills', label: 'Skills', key: 'skill', of: p => (p.match(/^skills\\/([^/.]+)(?:\\/|$)/) || [])[1] },\n\
+    { tab: 'skills', label: 'Skills', of: p => /^skills(?:\\/[^/]+)?$/.test(p) },\n\
+    { tab: 'harness', label: 'Automation', key: 'tool',\n\
+      of: p => (p === '.claude/environment-setup.sh' || (SCRIPT_DIR.test(p) && !p.startsWith('node/test/') && SCRIPT_FILE.test(p))) && p },\n\
+    { tab: 'docs', label: 'Docs', key: 'doc', of: p => /^docs\\/./.test(p) && p },\n\
+  ];\n\
+\n\
+  function place(path) {\n\
+    const p = String(path || '').replace(/^\\/+|\\/+$/g, '');\n\
+    for (const r of PLACES) {\n\
+      const v = r.of(p);\n\
+      if (v) return { tab: r.tab, label: r.label, key: v === true ? '' : r.key, value: v === true ? '' : v };\n\
+    }\n\
+    return null;\n\
+  }\n\
+ \n\
+ \n\
+\n\
+\n\
+  function mapSearch(repo, path, hub = 'mehrlander/web-tools') {\n\
+    const at = repo === hub ? place(path) : null;\n\
+    if (!at) return '';\n\
+    const q = at.tab === 'docs' ? new URLSearchParams({ view: 'docs' })\n\
+      : new URLSearchParams({ view: 'map', tab: at.tab });\n\
+    if (at.key) q.set(at.key, at.value);\n\
+    return '?' + bare(q);\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  function addrOf(s) {\n\
+    let t = String(s || '');\n\
+    try { t = decodeURIComponent(t); } catch (e) {}\n\
+    const a = window.RepoAddress?.parse(t);\n\
+    return a ? { repo: a.repo, ref: a.ref || '', path: a.path.replace(/[?#].*$/, '') } : null;\n\
+  }\n\
+  function tossDoc(hash) {\n\
+    const f = String(hash || '').replace(/^#/, '');\n\
+    const m = f.match(/^(data|gh)=([^#&]+)/);\n\
+    const a = m && addrOf(m[2]);\n\
+    return a && !(m[1] === 'gh' && /\\.html?$/i.test(a.path)) ? a : null;\n\
+  }\n\
+  function srcDoc(u, hub) {\n\
+    const src = new URLSearchParams(u.hash.replace(/^#/, '')).get('src') || u.searchParams.get('src') || '';\n\
+    if (!src) return null;\n\
+    return addrOf(src) || { repo: hub, ref: '', path: src.replace(/^\\//, '') };\n\
+  }\n\
+ \n\
+  function pageDoc(page, u, hub) {\n\
+    if (page === 'pages/toss-render.html') return tossDoc(u.hash);\n\
+    if (page === 'pages/data-view.html') return srcDoc(u, hub);\n\
+    return null;\n\
+  }\n\
+  function docOf(u, loc, ctx) {\n\
+    const gf = githubFile(u, ctx);\n\
+    if (gf) return gf;\n\
+    if (u.origin !== originOf(loc)) return /\\/toss-render\\.html$/.test(u.pathname) ? tossDoc(u.hash) : null;\n\
+    const { appDir } = dirs(loc);\n\
+    if (u.pathname === appDir || u.pathname === appDir + 'index.html') {\n\
+      const q = u.searchParams;\n\
+      const app = q.get('app') ? addrOf(q.get('app')) : q.get('appPath')\n\
+        ? { repo: q.get('appRepo') || ctx.hub, ref: q.get('appRef') || '', path: q.get('appPath') } : null;\n\
+      return app && app.repo === ctx.hub ? pageDoc(app.path, u, ctx.hub) : null;\n\
+    }\n\
+    const page = pageOf(u, loc);\n\
+    return page ? pageDoc(page, u, ctx.hub) : null;\n\
+  }\n\
+  function documentLink(u, loc, ctx) {\n\
+    const doc = docOf(u, loc, ctx);\n\
+    if (!doc || (doc.ref && doc.ref !== 'main')) return null;\n\
+    const search = mapSearch(doc.repo, doc.path, ctx.hub);\n\
+    if (!search) return null;\n\
+\n\
+    const use = pin(loc.search);\n\
+    const href = dirs(loc).appDir + search + (use ? '&use=' + encodeURIComponent(use) : '');\n\
+    return { kind: 'app', href, here: true };\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const OWNER = 'mehrlander';\n\
+\n\
+ \n\
+\n\
+\n\
+  function splitRef(segs, names) {\n\
+    const dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };\n\
+    const known = new Set(names || []);\n\
+    let n = 0;\n\
+    if (known.size) for (let k = segs.length; k >= 1 && !n; k--) if (known.has(dec(segs.slice(0, k).join('/')))) n = k;\n\
+    if (!n) {\n\
+      const PREFIX_RE = window.AssistantMark?.PREFIX_RE;\n\
+      n = segs.length > 2 && PREFIX_RE && PREFIX_RE.test(segs[0] + '/') ? 2 : 1;\n\
+    }\n\
+    const ref = dec(segs.slice(0, n).join('/'));\n\
+    return { ref: ref === 'main' ? '' : ref, path: dec(segs.slice(n).join('/')), known: n > 0 && known.has(ref) };\n\
+  }\n\
+ \n\
+  function githubFile(u, ctx = {}) {\n\
+    const segs = u.pathname.split('/').filter(Boolean);\n\
+    const names = (ctx.branches || {})[segs[0] + '/' + segs[1]];\n\
+    const file = (rest) => { const { ref, path } = splitRef(rest, names); return { repo: segs[0] + '/' + segs[1], ref, path }; };\n\
+    if (u.host === 'raw.githubusercontent.com' && segs.length > 3)\n\
+      return file(segs[2] === 'refs' && segs[3] === 'heads' ? segs.slice(4) : segs.slice(2));\n\
+    if (u.host === 'github.com' && segs[2] === 'blob' && segs.length > 4) return file(segs.slice(3));\n\
+    return null;\n\
+  }\n\
+  function github(u, loc, ctx) {\n\
+    if (u.host !== 'github.com' && u.host !== 'raw.githubusercontent.com') return null;\n\
+    const segs = u.pathname.split('/').filter(Boolean);\n\
+    if (segs.length < 2) return null;\n\
+    const repo = segs[0] + '/' + segs[1];\n\
+    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    const appHref = (q, frag = '') => {\n\
+      const search = '?' + bare(new URLSearchParams(q));\n\
+      return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
+    };\n\
+    const page = (frag) => appHref({ app: ctx.hub + ':pages/branch.html' }, frag);\n\
+    const file = githubFile(u, ctx);\n\
+    if (file) return file.path ? { kind: 'address', addr: { ...file, query: '' } } : null;\n\
+    if (u.host !== 'github.com') return null;\n\
+    const [, , kind, ...rest] = segs;\n\
+    if (!kind) return appHref({ repo });\n\
+\n\
+ \n\
+ \n\
+ \n\
+    if (kind === 'tree' && rest.length > 1) {\n\
+      const at = splitRef(rest, (ctx.branches || {})[repo]);\n\
+      const guessed = !at.known && window.AssistantMark?.PREFIX_RE?.test(rest[0] + '/');\n\
+      if (at.path && !guessed) return appHref({ repo, ...(at.ref ? { ref: at.ref } : {}), view: 'files', path: at.path });\n\
+      return null;\n\
+    }\n\
+    if (kind === 'pull' && /^\\d+$/.test(rest[0] || ''))\n\
+      return page('gh=' + repo + '&pr=' + rest[0] + (rest[1] === 'files' ? '&pane=files' : ''));\n\
+    if (kind === 'compare' && rest.length) {\n\
+      let spec = rest.join('/');\n\
+      try { spec = decodeURIComponent(spec); } catch (e) {}\n\
+      const m = spec.match(/^(.+?)\\.\\.\\.?(.+)$/);\n\
+      return m ? page('gh=' + repo + '@' + m[2] + '&base=' + m[1]) : null;\n\
+    }\n\
+    if (kind === 'commits' && rest.length) {\n\
+      let name = rest.join('/');\n\
+      try { name = decodeURIComponent(name); } catch (e) {}\n\
+      return { kind: 'branch', repo, name };\n\
+    }\n\
+    return null;\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  function appAddress(u, loc, ctx) {\n\
+    const { appDir } = dirs(loc);\n\
+    if (u.pathname !== appDir && u.pathname !== appDir + 'index.html') return null;\n\
+    if (ctx.gesture === 'drop' && new URLSearchParams(u.hash.replace(/^#/, '')).has('stage')) return null;\n\
+\n\
+\n\
+    const q = new URLSearchParams(u.search);\n\
+    const viewed = q.get('appPath') && (q.get('appRepo') || ctx.hub) === ctx.hub && !q.get('appRef') ? q.get('appPath')\n\
+      : (q.get('app') || '').startsWith(ctx.hub + ':') ? q.get('app').slice(ctx.hub.length + 1) : '';\n\
+    const fw = viewed && forwarded(viewed, new URLSearchParams(u.hash.replace(/^#/, '')), q.get('use') || '', loc);\n\
+    if (fw) return fw;\n\
+    return { kind: 'app', href: u.pathname + u.search + u.hash, here: pin(u.search) === pin(loc.search) };\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const PAGE_FORWARDS = {\n\
+    'pages/session.html': (p) => {\n\
+      const sid = String(p.get('id') || '').toLowerCase();\n\
+      const want = p.get('user-call') || p.get('call');\n\
+      if (!/^[0-9a-f]{8}$/.test(sid) || !want) return null;\n\
+      return { view: 'props', item: want.startsWith(sid + '-') ? want : sid + '-' + want, session: sid };\n\
+    },\n\
+  };\n\
+  function forwarded(page, params, use, loc) {\n\
+    const f = PAGE_FORWARDS[page] && PAGE_FORWARDS[page](params);\n\
+    if (!f) return null;\n\
+    const q = new URLSearchParams(f);\n\
+    if (use) q.set('use', use);\n\
+    const search = '?' + bare(q);\n\
+    return { kind: 'app', href: dirs(loc).appDir + search, here: pin(search) === pin(loc.search) };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  function framedPage(u, loc, ctx, page) {\n\
+    const { appDir } = dirs(loc);\n\
+    const q = new URLSearchParams(u.search), use = q.get('use') || '';\n\
+    q.delete('use');\n\
+    const sub = [q.toString(), u.hash.replace(/^#/, '')].filter(Boolean).join('&');\n\
+    const app = new URLSearchParams({ app: ctx.hub + ':' + page });\n\
+    if (use) app.set('use', use);\n\
+    const search = '?' + bare(app);\n\
+    return { kind: 'app', href: appDir + search + (sub ? '#' + sub : ''), here: pin(search) === pin(loc.search) };\n\
+  }\n\
+  function pageOf(u, loc) {\n\
+    const { pagesDir } = dirs(loc);\n\
+    if (!pagesDir || !u.pathname.startsWith(pagesDir) || !/\\.html$/.test(u.pathname)) return '';\n\
+    return 'pages/' + u.pathname.slice(pagesDir.length);\n\
+  }\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const SESSION_PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];\n\
+  function sessionsAt(loc, id, tab, at) {\n\
+    const q = new URLSearchParams({ view: 'sessions', item: id.toLowerCase() });\n\
+    if (tab) q.set('itemtab', tab);\n\
+    if (at) q.set('at', at);\n\
+    const search = '?' + bare(q);\n\
+    return { kind: 'app', href: dirs(loc).appDir + search, here: pin(search) === pin(loc.search) };\n\
+  }\n\
+  function repoPage(u, loc, ctx) {\n\
+    const page = pageOf(u, loc);\n\
+    if (!page || page === 'pages/toss-render.html') return null;\n\
+    const fw = forwarded(page, new URLSearchParams([u.search.slice(1), u.hash.slice(1)].filter(Boolean).join('&')),\n\
+      new URLSearchParams(u.search).get('use') || '', loc);\n\
+    if (fw) return fw;\n\
+    const framed = framedPage(u, loc, ctx, page);\n\
+    const f = new URLSearchParams(u.hash.replace(/^#/, ''));\n\
+    const id = f.get('id') || '', only = (...ks) => [...f.keys()].every(k => ks.includes(k));\n\
+    if (u.search || !/^[0-9a-f]{8}$/i.test(id)) return framed;\n\
+    if (page === 'pages/session.html') {\n\
+      if (only('id', 'branch'))\n\
+        return { kind: 'session-short', id: id.toLowerCase(), report: false, fallback: framed };\n\
+      if (only('id', 'branch', 'pane') && SESSION_PANES.includes(f.get('pane'))) return sessionsAt(loc, id, f.get('pane'), '');\n\
+    }\n\
+    if (page === 'pages/turn.html' && only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
+    return framed;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  function namedPage(u, loc, ctx) {\n\
+    const m = u.hash.match(/^#gh=([\\s\\S]+)$/);\n\
+    const RA = window.RepoAddress;\n\
+    if (!m || !RA) return null;\n\
+    let gh = m[1];\n\
+    try { gh = decodeURIComponent(gh); } catch (e) {}\n\
+    if (gh.includes('#')) return null;\n\
+    const qAt = gh.indexOf('?');\n\
+    const addr = RA.parse(qAt < 0 ? gh : gh.slice(0, qAt));\n\
+    const query = qAt < 0 ? '' : gh.slice(qAt + 1);\n\
+    if (!addr) return null;\n\
+    const tq = new URLSearchParams(u.search);\n\
+    if ([...tq.keys()].some(k => k !== 'lib' && k !== 'use')) return null;\n\
+    const use = tq.get('use') || tq.get('lib') || '';\n\
+    const view = !addr.ref && (ctx.appViews || []).find(v =>\n\
+      v.slug && !v.ref && !v.query && v.repo === addr.repo && v.path === addr.path);\n\
+    const app = new URLSearchParams({ app: view ? view.slug : RA.fmt(addr) });\n\
+    if (use) app.set('use', use);\n\
+    const search = '?' + bare(app);\n\
+    return { kind: 'app', href: dirs(loc).appDir + search + (query ? '#' + query : ''), here: pin(search) === pin(loc.search) };\n\
+  }\n\
+  function tossLink(u, loc, ctx, text) {\n\
+    if (!/\\/toss-render\\.html$/.test(u.pathname)) return null;\n\
+    if (u.origin === originOf(loc) && pageOf(u, loc) === 'pages/toss-render.html')\n\
+      return namedPage(u, loc, ctx) || framedPage(u, loc, ctx, 'pages/toss-render.html');\n\
+    const addr = window.RepoAddress?.fromPaste(text);\n\
+    return addr ? { kind: 'address', addr } : null;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function repoAddress(text) {\n\
+    if (/^https?:\\/\\//i.test(text)) return null;\n\
+    const addr = window.RepoAddress?.fromPaste(text);\n\
+    return addr ? { kind: 'address', addr } : null;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+  function session(text) {\n\
+    const sm = text.match(/^(?:https?:\\/\\/claude\\.ai\\/code\\/)?(session_[A-Za-z0-9]+)(?:[?#].*)?$/i);\n\
+    if (sm) return { kind: 'session', agent: sm[1] };\n\
+    const link = text.match(/\\/pages\\/session\\.html#(?:[^#]*&)?id=([0-9a-f]{8})(?:&|$)/i);\n\
+    if (link) return { kind: 'session-short', id: link[1].toLowerCase(), report: true };\n\
+    const tag = text.match(/\\[([0-9a-f]{8})\\](?:\\(\\))?$/i);\n\
+    return tag ? { kind: 'session-short', id: tag[1].toLowerCase(), report: true } : null;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  function branch(text) {\n\
+    const s = String(text || '').trim();\n\
+    if (!s || /[\\r\\n]/.test(s)) return null;\n\
+    const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
+    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
+    if (em) {\n\
+      const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
+      return name ? { kind: 'branch', repo: em[1], name } : null;\n\
+    }\n\
+    const PREFIX_RE = window.AssistantMark?.PREFIX_RE;\n\
+    if (PREFIX_RE && PREFIX_RE.test(s) && /^[^/]+\\/[A-Za-z0-9_.-]+$/.test(s)) return { kind: 'branch', repo: '', name: s };\n\
+    return null;\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  function shortId(text) {\n\
+    return /^[0-9a-f]{8}$/i.test(text) ? { kind: 'session-short', id: text.toLowerCase(), report: false } : null;\n\
+  }\n\
+\n\
+  function resolve(raw, ctx = {}) {\n\
+    const text = String(raw == null ? '' : raw).trim();\n\
+ \n\
+    if (!text || /[\\r\\n]/.test(text)) return null;\n\
+    const loc = ctx.loc || { href: '', pathname: '', search: '' };\n\
+    const c = { hub: 'mehrlander/web-tools', appViews: [], gesture: 'paste', ...ctx };\n\
+    const isUrl = /^https?:\\/\\//i.test(text);\n\
+    const u = isUrl ? urlOf(text, loc) : null;\n\
+    const same = !!u && !!originOf(loc) && u.origin === originOf(loc);\n\
+    const read = {\n\
+      'document': () => u ? documentLink(u, loc, c) : null,\n\
+      'app-address': () => same ? appAddress(u, loc, c) : null,\n\
+      'repo-page': () => same ? repoPage(u, loc, c) : null,\n\
+      'toss-link': () => u ? tossLink(u, loc, c, text) : null,\n\
+      'repo-address': () => repoAddress(text),\n\
+      'github': () => u ? github(u, loc, c) : null,\n\
+      'session': () => session(text),\n\
+      'branch': () => branch(text),\n\
+      'short-id': () => shortId(text),\n\
+    };\n\
+    for (const r of RULES) {\n\
+      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
+      const got = read[r.id]();\n\
+      if (got) return { rule: r.id, ...got };\n\
+    }\n\
+    return null;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
+\n\
+  const VIEW_NAMES = {\n\
+    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
+    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
+    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
+    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
+    here: 'This browser', public: 'Public', files: 'Files',\n\
+  };\n\
+  const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function whereOf(href, loc, hub) {\n\
+    const h = urlOf(href, loc);\n\
+    if (!h) return { where: '', view: '' };\n\
+    const q = h.searchParams, f = new URLSearchParams(h.hash.replace(/^#/, ''));\n\
+    const say = (view, ...subject) => {\n\
+      const s = subject.filter(Boolean).join(', ');\n\
+      return { where: view + (s ? ', ' + s : ''), view: view.replace(/ view$/, '') };\n\
+    };\n\
+    const app = q.get('app') || (q.get('appPath') ? (q.get('appRepo') || hub) + ':' + q.get('appPath') : '');\n\
+    if (app) {\n\
+      const page = app.startsWith(hub + ':') ? app.slice(hub.length + 1) : app.includes(':') ? '' : app;\n\
+      const name = page ? cap(page.replace(/^.*\\//, '').replace(/\\.html?$/i, '').replace(/[-_]+/g, ' ')) : '';\n\
+      if (!name) return say('Page in the app', app);\n\
+      if (page === 'pages/branch.html' && f.get('pr')) return say(name + ' page', (f.get('gh') || '') + ' pull request #' + f.get('pr'));\n\
+      if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
+      return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
+    }\n\
+    const v = q.get('view') || '';\n\
+    if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
+    const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
+    if (v === 'program') return say(name, cap(q.get('program')));\n\
+    if (v === 'files') return say(name, [q.get('repo'), q.get('path')].filter(Boolean).join(':'));\n\
+    if (v === 'map') {\n\
+      const at = PLACES.find(p => p.tab === q.get('tab'));\n\
+      const val = at?.key ? q.get(at.key) : '';\n\
+      return say(name, [at ? at.label : cap(q.get('tab')), val].filter(Boolean).join(': '));\n\
+    }\n\
+    return say(name, q.get('doc') || q.get('item') || q.get('program') || q.get('tab') || '');\n\
+  }\n\
+  function describe(raw, route, ctx = {}) {\n\
+    const text = String(raw == null ? '' : raw).trim();\n\
+    const loc = ctx.loc || { href: '', pathname: '', search: '' };\n\
+    const c = { hub: 'mehrlander/web-tools', ...ctx };\n\
+    const u = /^https?:\\/\\//i.test(text) ? urlOf(text, loc) : null;\n\
+    const out = { kind: 'other', repo: '', ref: '', path: '', pr: '', opens: 'the Stage', where: '', view: '' };\n\
+    const set = (o) => Object.assign(out, Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => k in out && v != null && v !== '')));\n\
+ \n\
+    const segs = u && /^(github\\.com|raw\\.githubusercontent\\.com)$/.test(u.host) ? u.pathname.split('/').filter(Boolean) : [];\n\
+    if (segs.length >= 2) {\n\
+      const file = githubFile(u, c);\n\
+      set({ repo: segs[0] + '/' + segs[1] });\n\
+      if (file) set({ kind: 'repository file', ...file });\n\
+      else if (segs[2] === 'pull' && /^\\d+$/.test(segs[3] || '')) set({ kind: 'pull request', pr: segs[3] });\n\
+      else if (segs[2] === 'compare' || segs[2] === 'commits') set({ kind: 'branch' });\n\
+      else if (!segs[2] || segs[2] === 'tree') {\n\
+        const at = segs[2] ? splitRef(segs.slice(3), (c.branches || {})[out.repo]) : { ref: '', path: '' };\n\
+        set({ kind: 'repository', ref: at.ref, path: at.path });\n\
+      }\n\
+    }\n\
+    const r = route;\n\
+    if (!r) return out;\n\
+    if (r.kind === 'session' || r.kind === 'session-short') {\n\
+      set({ kind: 'session', opens: 'its deck in Sessions (' + (r.agent || r.id) + ')', where: 'Sessions view, ' + (r.agent || r.id), view: 'Sessions' });\n\
+      return out;\n\
+    }\n\
+    if (r.kind === 'branch') {\n\
+      const at = (r.repo ? r.repo + '@' : '') + r.name;\n\
+      set({ kind: 'branch', repo: r.repo, ref: r.name, opens: 'the branch deck (' + at + ')', where: 'Branches view, ' + at, view: 'Branches' });\n\
+      return out;\n\
+    }\n\
+    if (r.kind === 'address') {\n\
+      if (out.kind === 'other') out.kind = 'repository file';\n\
+      const named = window.RepoAddress?.fmt(r.addr) || r.addr.path;\n\
+      set({ ...r.addr, opens: named + ' in Repos, or its app view', where: 'Repos, ' + named, view: 'Repos' });\n\
+      return out;\n\
+    }\n\
+    if (r.kind !== 'app') return out;\n\
+    out.opens = r.href + (r.here ? '' : ' (in the build it names)');\n\
+    Object.assign(out, whereOf(r.href, loc, c.hub));\n\
+    if (r.rule === 'github') return out;\n\
+    if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];\n\
+    if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }\n\
+ \n\
+    const h = urlOf(r.href, loc);\n\
+    const q = h ? h.searchParams : new URLSearchParams();\n\
+    if (q.get('view') === 'sessions' && q.get('item')) out.kind = 'session';\n\
+    const framed = q.get('app') ? (window.RepoAddress?.parse(q.get('app')) || null)\n\
+      : q.get('appPath') ? { repo: q.get('appRepo') || c.hub, ref: q.get('appRef') || '', path: q.get('appPath') }\n\
+      : q.get('repo') ? { repo: q.get('repo'), ref: q.get('ref') || '', path: q.get('path') || '' } : null;\n\
+    set(framed);\n\
+    const pr = new URLSearchParams((h ? h.hash : '').replace(/^#/, '')).get('pr');\n\
+    if (pr && /pages\\/branch\\.html$/.test(out.path)) {\n\
+      set({ kind: 'pull request', pr, repo: new URLSearchParams(h.hash.slice(1)).get('gh') || '' });\n\
+      out.path = '';\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, describe, firstUri, branch, place, mapSearch };\n\
+})();\n\
+",
+  "lib/kits/source-peek.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+\n\
+\n\
+ \n\
+  const LINES = 28;\n\
+  const OPEN_MS = 320;\n\
+  const CLOSE_MS = 140;\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const BIG_JSON = 512 * 1024;\n\
+\n\
+\n\
+\n\
+  const cache = new Map();\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function kindOf(path) {\n\
+    const ext = (String(path || '').match(/\\.([A-Za-z0-9]+)$/) || ['', ''])[1].toLowerCase();\n\
+    if (ext === 'md' || ext === 'markdown') return 'markdown';\n\
+    if (ext === 'json') return 'json';\n\
+    if (ext === 'csv' || ext === 'tsv') return 'table';\n\
+    return 'source';\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function cellsOf(path, text) {\n\
+    const tsv = /\\.tsv$/i.test(String(path || ''));\n\
+    if (!tsv && !window.Csv?.parseLine) return null;\n\
+    return String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n').filter(l => l.trim())\n\
+      .map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  function gridOf(rows) {\n\
+    const [head = [], ...body] = rows || [];\n\
+    const seen = new Set();\n\
+    const columns = head.map((h, i) => {\n\
+      let field = String(h).trim();\n\
+      if (!field || seen.has(field)) field = 'col' + (i + 1);\n\
+      while (seen.has(field)) field += '_';\n\
+      seen.add(field);\n\
+      return { field, title: esc(h) };\n\
+    });\n\
+    return { columns, data: body.map(r => Object.fromEntries(columns.map((c, i) => [c.field, r[i] ?? '']))) };\n\
+  }\n\
+\n\
+\n\
+  function sizeText(rows, cols) {\n\
+    return rows.toLocaleString() + 'r · ' + cols.toLocaleString() + 'c';\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+  function colsHtml(columns) {\n\
+    return '<div data-peek-cols class=\"flex flex-wrap items-center gap-1 px-3 py-1 border-b border-base-200 max-h-20 overflow-y-auto scrollbar-thin\">'\n\
+      + columns.map(c => '<button type=\"button\" data-peek-col=\"' + esc(c.field) + '\" class=\"shrink-0 rounded bg-base-200 px-1.5 font-mono text-[10px] leading-4 text-base-content/70 hover:bg-primary hover:text-primary-content\">'\n\
+        + c.title + '</button>').join('')\n\
+      + '</div>';\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function excerpt(text, lines = LINES) {\n\
+    const all = String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n');\n\
+    while (all.length && all[all.length - 1] === '') all.pop();\n\
+    const shown = all.slice(0, lines);\n\
+    return { text: shown.join('\\n'), shown: shown.length, total: all.length,\n\
+             truncated: all.length > shown.length };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function shape(text) {\n\
+    let v;\n\
+    try { v = JSON.parse(text); } catch { return 'not valid JSON'; }\n\
+    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');\n\
+    if (v && typeof v === 'object') {\n\
+      const k = Object.keys(v);\n\
+      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');\n\
+    }\n\
+    return typeof v;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function jsonText(text) {\n\
+    const s = String(text == null ? '' : text);\n\
+    if (s.length > BIG_JSON) return s;\n\
+    try { return JSON.stringify(JSON.parse(s), null, 2); }\n\
+    catch { return s; }\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  function fenceFrontmatter(text) {\n\
+    return String(text == null ? '' : text)\n\
+      .replace(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---[ \\t]*\\r?\\n?/, (m, y) => '```\\n' + y + '\\n```\\n');\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  function splitFrontmatter(text) {\n\
+    const s = String(text == null ? '' : text);\n\
+    const m = /^---\\r?\\n([\\s\\S]*?)\\r?\\n---[ \\t]*\\r?\\n?/.exec(s);\n\
+    if (!m) return { raw: '', fields: [], body: s };\n\
+    const raw = m[1];\n\
+    const body = s.slice(m[0].length);\n\
+    const fields = [];\n\
+    const lines = raw.split(/\\r?\\n/);\n\
+    for (let i = 0; i < lines.length; i++) {\n\
+      const top = /^([A-Za-z0-9_.-]+):[ \\t]*(.*)$/.exec(lines[i]);\n\
+      if (!top) continue;\n\
+      const key = top[1];\n\
+      let val = top[2].trim();\n\
+ \n\
+      if (/^[>|][-+]?$/.test(val)) {\n\
+        const parts = [];\n\
+        while (i + 1 < lines.length && /^(\\s+\\S|\\s*$)/.test(lines[i + 1])) {\n\
+          parts.push(lines[++i].trim());\n\
+        }\n\
+        val = parts.join(' ').replace(/\\s+/g, ' ').trim();\n\
+      } else if (!val) {\n\
+ \n\
+        const keys = [];\n\
+        while (i + 1 < lines.length && /^\\s+\\S/.test(lines[i + 1])) {\n\
+          const sub = /^\\s+-?\\s*([A-Za-z0-9_.-]+):/.exec(lines[++i]);\n\
+          if (sub) keys.push(sub[1]);\n\
+        }\n\
+        val = keys.length ? keys.join(', ') : '';\n\
+      }\n\
+      if (val) fields.push({ key, value: val.replace(/^[\"']|[\"']$/g, '') });\n\
+    }\n\
+    return { raw, fields, body };\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+  function metaHtml(fields, { clamp = 0 } = {}) {\n\
+    const rows = (fields || []).map((f) =>\n\
+      '<dt class=\"font-mono text-xs opacity-60 pt-1\">' + esc(f.key) + '</dt>' +\n\
+      '<dd class=\"min-w-0 m-0' +\n\
+      (clamp && f.value.length > clamp ? ' line-clamp-4' : '') + '\">' + esc(f.value) + '</dd>'\n\
+    ).join('');\n\
+    return '<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 mb-4 ' +\n\
+           'border-l-2 border-base-300 pl-3\">' + rows + '</dl>';\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  function body(path, text, as) {\n\
+    const kind = as || kindOf(path);\n\
+    let fields = [];\n\
+    let src;\n\
+    if (kind === 'json') src = jsonText(text);\n\
+    else if (kind === 'markdown') {\n\
+      const fm = splitFrontmatter(text);\n\
+      fields = fm.fields;\n\
+      src = fields.length ? fm.body : fenceFrontmatter(text);\n\
+    } else src = String(text == null ? '' : text);\n\
+    const ex = excerpt(src);\n\
+ \n\
+ \n\
+\n\
+\n\
+    const rows = kind === 'table' ? cellsOf(path, ex.text) : null;\n\
+    const notes = [];\n\
+    if (kind === 'json') notes.push(shape(text));\n\
+    if (ex.truncated) notes.push('first ' + ex.shown + ' of ' + ex.total + ' lines');\n\
+    else notes.push(ex.total + (ex.total === 1 ? ' line' : ' lines'));\n\
+    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields,\n\
+             note: notes.join(' · '), truncated: ex.truncated };\n\
+  }\n\
+\n\
+ \n\
+  const esc = s => window.esc(s);\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  function seed(addr, text, kind) {\n\
+    if (addr && typeof text === 'string') cache.set(addr, kind ? { text, kind } : { text });\n\
+    return text;\n\
+  }\n\
+  function cached(addr) {\n\
+    const hit = cache.get(addr);\n\
+    return hit && typeof hit.text === 'string' ? hit.text : null;\n\
+  }\n\
+ \n\
+ \n\
+  function addrOf(repo, ref, path) {\n\
+    if (!repo || !path) return '';\n\
+    return repo + (ref ? '@' + ref : '') + ':' + path;\n\
+  }\n\
+\n\
+  async function read(addr) {\n\
+    const hit = cache.get(addr);\n\
+    if (hit) return hit instanceof Promise ? hit : hit;\n\
+    const parsed = window.RepoAddress?.parse(addr);\n\
+    if (!parsed) return { err: 'not an address: ' + addr };\n\
+    const p = (async () => {\n\
+      try {\n\
+\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
+        const res = await gh.get(parsed.path);\n\
+        if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
+        return { text: res.text };\n\
+      } catch (e) {\n\
+        return { err: (e && e.message) || String(e) };\n\
+      }\n\
+    })().then(out => { cache.set(addr, out); return out; });\n\
+    cache.set(addr, p);\n\
+    return p;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  function markdownHtml(text) {\n\
+    if (!window.DOMPurify) throw new Error('DOMPurify is not loaded');\n\
+    return window.DOMPurify.sanitize(window.marked.parse(text));\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+  let markedP = null;\n\
+  const script = (src) => new Promise((res, rej) => {\n\
+    const s = document.createElement('script');\n\
+    s.src = src;\n\
+    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
+    document.head.appendChild(s);\n\
+  });\n\
+  const needMarked = () => markedP ||= Promise.all([\n\
+    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
+    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
+  ]);\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const TABULATOR = ['https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
+                     'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n\
+  let gridP = null;\n\
+  const needGrid = () => gridP ||= (async () => {\n\
+    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n\
+      const css = url.endsWith('.css');\n\
+      const el = document.createElement(css ? 'link' : 'script');\n\
+      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n\
+      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n\
+      document.head.appendChild(el);\n\
+    })));\n\
+    if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n\
+    if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n\
+    if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n\
+  })().catch(e => { gridP = null; throw e; });\n\
+\n\
+\n\
+  let card = null, target = null, openTimer = 0, closeTimer = 0, token = 0, grid = null;\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+  const CARD_CLS = 'fixed z-[85] w-[30rem] max-w-[92vw] rounded-lg border border-base-300 ' +\n\
+                   'bg-base-100 text-base-content shadow-lg overflow-hidden';\n\
+\n\
+\n\
+ \n\
+  const HEAD_CLS = 'px-3 py-1.5 bg-base-200/60 border-b border-base-300 font-mono text-xs';\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const HEAD_LINK_CLS = 'shrink-0 text-base-content/40 hover:text-primary';\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const BODY_CODE = 'm-0 px-3 py-2 font-mono text-xs leading-snug max-h-[24rem] ' +\n\
+                    'overflow-auto scrollbar-thin whitespace-pre';\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+  const BODY_SCROLL = 'max-h-[24rem] overflow-auto scrollbar-thin';\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  const BODY_MD = 'px-3 py-2 prose prose-sm !text-[0.8rem] leading-snug !max-w-none';\n\
+  const BODY_NOTE = 'px-3 py-2 text-sm italic';\n\
+\n\
+\n\
+  const TABLE = 'font-mono text-xs leading-snug border-collapse';\n\
+  const TH = 'sticky top-0 bg-base-200 text-left font-semibold px-2 py-1 whitespace-nowrap';\n\
+  const TD = 'px-2 py-0.5 whitespace-nowrap max-w-[16rem] truncate border-t border-base-200';\n\
+  function tableHtml(rows) {\n\
+    const [head = [], ...body] = rows || [];\n\
+    return '<table class=\"' + TABLE + '\"><thead><tr>'\n\
+      + head.map(h => '<th class=\"' + TH + '\">' + esc(h) + '</th>').join('') + '</tr></thead><tbody>'\n\
+      + body.map(r => '<tr>' + head.map((_, i) => '<td class=\"' + TD + '\" data-title-tip=\"' + esc(r[i] ?? '') + '\">'\n\
+        + esc(r[i] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table>';\n\
+  }\n\
+  const CARD_ID = 'wt-source-peek';\n\
+\n\
+  function ensureCard() {\n\
+    if (card) return card;\n\
+    card = document.createElement('div');\n\
+    card.id = CARD_ID;\n\
+    card.className = CARD_CLS;\n\
+    card.setAttribute('role', 'tooltip');\n\
+    card.style.display = 'none';\n\
+ \n\
+ \n\
+    card.addEventListener('pointerenter', () => clearTimeout(closeTimer));\n\
+    card.addEventListener('pointerleave', () => hide(CLOSE_MS));\n\
+    document.body.appendChild(card);\n\
+    return card;\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  function paint(el, html) {\n\
+    dropGrid();\n\
+    card.style.visibility = 'hidden';\n\
+    card.innerHTML = html;\n\
+    card.style.display = '';\n\
+    place(el);\n\
+    requestAnimationFrame(() => {\n\
+      if (target !== el) return;\n\
+      place(el);\n\
+      card.style.visibility = '';\n\
+    });\n\
+  }\n\
+\n\
+  function dropGrid() {\n\
+    try { grid?.destroy(); } catch {}\n\
+    grid = null;\n\
+  }\n\
+\n\
+  function place(el) {\n\
+    const r = el.getBoundingClientRect();\n\
+    const c = card.getBoundingClientRect();\n\
+    const pad = 6;\n\
+\n\
+\n\
+    const below = r.bottom + pad + c.height <= innerHeight;\n\
+    const top = below ? r.bottom + pad : Math.max(pad, r.top - pad - c.height);\n\
+\n\
+ \n\
+ \n\
+\n\
+    let left = r.left;\n\
+    left = Math.min(Math.max(pad, left), Math.max(pad, innerWidth - c.width - pad));\n\
+    card.style.top = Math.round(top) + 'px';\n\
+    card.style.left = Math.round(left) + 'px';\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  function blobUrl(parsed) {\n\
+    if (!parsed || !parsed.repo || !parsed.path) return '';\n\
+    return window.RepoAddress.github.blob(parsed.repo,\n\
+      parsed.ref || window.GH?.refFor?.(parsed.repo, parsed.path) || 'HEAD', parsed.path);\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  function frame(addr, inner, meta = '') {\n\
+    const parsed = window.RepoAddress?.parse(addr) || { repo: '', ref: '', path: addr };\n\
+    const url = blobUrl(parsed);\n\
+    const link = url\n\
+      ? '<a href=\"' + esc(url) + '\" target=\"_blank\" rel=\"noopener\" class=\"' + HEAD_LINK_CLS +\n\
+        '\" data-title-tip=\"Open ' + esc(parsed.path) + ' on GitHub\"><i class=\"ph ph-github-logo\"></i></a>'\n\
+      : '';\n\
+    return '<div class=\"' + HEAD_CLS + '\">' +\n\
+             '<div class=\"flex items-center gap-2\">' +\n\
+               '<div class=\"truncate font-medium\">' + esc(parsed.path) + '</div>' + link +\n\
+               (meta ? '<span data-peek-size class=\"ml-auto shrink-0 text-base-content/50 tabular-nums\">' + esc(meta) + '</span>' : '') +\n\
+             '</div>' +\n\
+             '<div class=\"truncate text-base-content/40\">' +\n\
+               esc(parsed.repo + (parsed.ref ? '@' + parsed.ref : '')) + '</div>' +\n\
+           '</div>' + inner;\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  function imagesBeside(html, addr) {\n\
+    const at = window.RepoAddress?.parse(addr);\n\
+    if (!at?.repo || !window.GH || !/<img\\b/i.test(html)) return html;\n\
+    const dir = String(at.path || '').split('#')[0].replace(/[^/]*$/, '');\n\
+    const base = new window.GH({ repo: at.repo }).rawUrl(dir, at.ref || 'HEAD');\n\
+    const t = document.createElement('template');\n\
+    t.innerHTML = html;\n\
+    for (const img of t.content.querySelectorAll('img[src]')) {\n\
+      const src = img.getAttribute('src');\n\
+      if (/^(?:[a-z][\\w+.-]*:|\\/|#)/i.test(src)) continue;\n\
+      try { img.setAttribute('src', new URL(src, base.endsWith('/') ? base : base + '/').href); } catch {}\n\
+    }\n\
+    return t.innerHTML;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  const BODY_IMG = 'p-2 bg-base-200/40';\n\
+  const IMG = 'block mx-auto max-w-full max-h-[24rem]';\n\
+  function imageHtml(src) {\n\
+    return '<div class=\"' + BODY_IMG + '\"><img src=\"' + esc(src) + '\" alt=\"\" class=\"' + IMG + '\"></div>';\n\
+  }\n\
+\n\
+  async function show(el) {\n\
+    const addr = el.getAttribute('data-peek');\n\
+    if (!addr) return;\n\
+    const mine = ++token;\n\
+    ensureCard();\n\
+    target = el;\n\
+    el.setAttribute('aria-describedby', CARD_ID);\n\
+ \n\
+    if (!cached(addr))\n\
+      paint(el, frame(addr, '<div class=\"' + BODY_NOTE + ' text-base-content/50\">Loading…</div>'));\n\
+    const out = await read(addr);\n\
+    if (mine !== token) return;\n\
+    if (out.err) {\n\
+      paint(el, frame(addr, '<div class=\"' + BODY_NOTE + ' text-error\">' + esc(out.err) + '</div>'));\n\
+      return;\n\
+    }\n\
+    if (out.kind === 'image') {\n\
+      paint(el, frame(addr, imageHtml(out.text)));\n\
+ \n\
+\n\
+      card.querySelector('img')?.addEventListener('load', () => { if (target === el) place(el); }, { once: true });\n\
+      return;\n\
+    }\n\
+    const b = body(window.RepoAddress?.parse(addr)?.path || addr, out.text, out.kind);\n\
+    let html;\n\
+    if (b.kind === 'markdown') {\n\
+      try {\n\
+        await needMarked();\n\
+        if (mine !== token) return;\n\
+\n\
+\n\
+        const meta = b.fields.length\n\
+          ? '<div class=\"px-3 pt-2 text-[0.8rem] leading-snug\">' + metaHtml(b.fields) + '</div>' : '';\n\
+        html = '<div class=\"' + BODY_SCROLL + '\">' + meta + '<div class=\"' + BODY_MD + '\">'\n\
+             + imagesBeside(markdownHtml(b.text), addr) + '</div></div>';\n\
+      } catch {\n\
+        html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
+      }\n\
+    } else if (b.kind === 'table') {\n\
+ \n\
+ \n\
+      try {\n\
+        if (!window.Tabulator) paint(el, frame(addr, '<div class=\"' + BODY_NOTE + ' text-base-content/50\">Loading…</div>'));\n\
+        await needGrid();\n\
+        if (mine !== token) return;\n\
+        const { columns, data } = gridOf(cellsOf(window.RepoAddress?.parse(addr)?.path || addr, out.text));\n\
+        paint(el, frame(addr, colsHtml(columns) + '<div data-peek-grid class=\"h-[22rem] w-full\"></div>', sizeText(data.length, columns.length)));\n\
+        const config = { data, columns, nestedFieldSeparator: false, layout: 'fitData', height: '100%' };\n\
+        const box = card.querySelector('[data-peek-grid]');\n\
+        const g = grid = window.rowMenu?.grid ? window.rowMenu.grid(box, config, { noun: 'row' }) : new window.Tabulator(box, config);\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+        card.querySelector('[data-peek-cols]')?.addEventListener('click', e => {\n\
+          const field = e.target.closest('[data-peek-col]')?.dataset.peekCol;\n\
+          if (field == null) return;\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+          const col0 = g.getColumn?.(field), holder = box.querySelector('.tabulator-tableholder');\n\
+          if (col0 && holder) {\n\
+            const r = col0.getElement().getBoundingClientRect(), h = holder.getBoundingClientRect();\n\
+            const left = holder.scrollLeft + (r.left - h.left) + r.width / 2 - holder.clientWidth / 2;\n\
+            const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;\n\
+            holder.scrollTo({ left: Math.max(0, left), behavior: still ? 'instant' : 'smooth' });\n\
+          }\n\
+          requestAnimationFrame(() => {\n\
+            const col = g.getColumn?.(field);\n\
+            if (!col || !window.Land?.mark) return;\n\
+            const cells = (g.getRows?.('visible') || []).map(r => r.getCell?.(field)?.getElement?.());\n\
+\n\
+\n\
+ \n\
+            const head = col.getElement();\n\
+            const top = head?.querySelector?.('.tabulator-col-content') || head;\n\
+ \n\
+\n\
+            for (const el of [top, ...cells]) if (el?.isConnected) window.Land.mark(el, { scroll: false, dwell: 2000 });\n\
+          });\n\
+        });\n\
+        return;\n\
+      } catch {\n\
+        if (mine !== token) return;\n\
+        html = '<div class=\"' + BODY_SCROLL + '\">' + tableHtml(b.rows) + '</div>';\n\
+      }\n\
+    } else {\n\
+      html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
+    }\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+    paint(el, frame(addr, html));\n\
+  }\n\
+\n\
+  function hide(delay = 0) {\n\
+    clearTimeout(openTimer);\n\
+    clearTimeout(closeTimer);\n\
+    token++;\n\
+    const go = () => {\n\
+      dropGrid();\n\
+      if (card) card.style.display = 'none';\n\
+      target?.removeAttribute('aria-describedby');\n\
+      target = null;\n\
+    };\n\
+    if (delay) closeTimer = setTimeout(go, delay);\n\
+    else go();\n\
+  }\n\
+\n\
+\n\
+ \n\
+  const canHover = () => {\n\
+    try { return matchMedia('(hover:hover) and (pointer:fine)').matches; }\n\
+    catch { return false; }\n\
+  };\n\
+\n\
+  const peekEl = e => e.target?.closest?.('[data-peek]') || null;\n\
+\n\
+  function install() {\n\
+    if (install.done) return;\n\
+    install.done = true;\n\
+    ensureCard();\n\
+    document.addEventListener('pointerover', e => {\n\
+      const el = peekEl(e);\n\
+      if (!el || el === target || !canHover()) return;\n\
+      clearTimeout(openTimer);\n\
+      clearTimeout(closeTimer);\n\
+      openTimer = setTimeout(() => show(el), OPEN_MS);\n\
+    });\n\
+    document.addEventListener('pointerout', e => {\n\
+      const el = peekEl(e);\n\
+      if (!el) return;\n\
+      if (e.relatedTarget && card?.contains(e.relatedTarget)) return;\n\
+      hide(CLOSE_MS);\n\
+    });\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+    document.addEventListener('focusin', e => {\n\
+      const el = peekEl(e);\n\
+      if (el) show(el);\n\
+      else if (target && !card?.contains(e.target)) hide();\n\
+    });\n\
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) hide(); });\n\
+\n\
+\n\
+\n\
+    addEventListener('scroll', e => {\n\
+      if (!target) return;\n\
+      if (e.target instanceof Node && card?.contains(e.target)) return;\n\
+      hide();\n\
+    }, true);\n\
+    addEventListener('resize', () => { if (target) hide(); });\n\
+  }\n\
+\n\
+  window.SourcePeek = {\n\
+    install, seed, cached, addr: addrOf, read,\n\
+\n\
+\n\
+    kindOf, excerpt, shape, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
+    _cache: cache,\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+})();\n\
+",
+  "lib/kits/traffic.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+(function () {\n\
+  const KB = 1024;\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  function fmtBytes(n, missing = '?') {\n\
+    if (n == null || !isFinite(n) || n < 0) return missing;\n\
+    if (n < KB) return n + ' B';\n\
+    const kb = n / KB, mb = kb / KB;\n\
+    if (kb < 9.95) return kb.toFixed(1) + ' KB';\n\
+    if (kb < 1023.5) return Math.round(kb) + ' KB';\n\
+    if (mb < 1023.95) return mb.toFixed(1) + ' MB';\n\
+    return (mb / KB).toFixed(1) + ' GB';\n\
+  }\n\
+\n\
+  function fmtMs(ms) {\n\
+    if (ms == null || !isFinite(ms)) return '';\n\
+    if (ms < 1000) return Math.round(ms) + 'ms';\n\
+    return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';\n\
+  }\n\
+\n\
+  function fmtCount(n) {\n\
+    if (n == null || !isFinite(n)) return '?';\n\
+    if (n < 1000) return String(n);\n\
+    if (n < 100000) return (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k';\n\
+    return Math.round(n / 1000) + 'k';\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  const API_SHAPES = [\n\
+    [/\\/graphql\\b/, 'graphql', 'GraphQL'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/(contents|readme)\\b/, 'contents', 'file contents'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/git\\/blobs\\b/, 'contents', 'file contents'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/git\\/trees\\b/, 'trees', 'file trees'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/commits\\b/, 'commits', 'commits'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/(branches|git\\/refs|git\\/matching-refs)\\b/, 'branches', 'branches'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/(pulls|issues)\\b/, 'pulls', 'pulls & issues'],\n\
+    [/\\/repos\\/[^/]+\\/[^/]+\\/(compare|contributors|languages|topics)\\b/, 'repometa', 'repo metadata'],\n\
+    [/\\/search\\//, 'search', 'search'],\n\
+    [/\\/rate_limit\\b/, 'meta', 'rate limit'],\n\
+    [/\\/(user|users)\\b/, 'meta', 'user'],\n\
+  ];\n\
+\n\
+  const HOSTS = [\n\
+    ['api.github.com', 'api', 'GitHub API'],\n\
+    ['raw.githubusercontent.com', 'raw', 'raw.githubusercontent'],\n\
+    ['cdn.jsdelivr.net', 'cdn', 'jsDelivr'],\n\
+    ['unpkg.com', 'cdn', 'unpkg'],\n\
+    ['esm.sh', 'cdn', 'esm.sh'],\n\
+  ];\n\
+\n\
+  function hostOf(url) {\n\
+    const s = String(url || '');\n\
+    const m = s.match(/^[a-z]+:\\/\\/([^/?#]+)/i);\n\
+    return m ? m[1].toLowerCase() : '';\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  function repoOf(url) {\n\
+    const s = String(url || '');\n\
+    let m = s.match(/api\\.github\\.com\\/repos\\/([^/?#]+)\\/([^/?#]+)/);\n\
+    if (m) return m[1] + '/' + m[2];\n\
+    m = s.match(/raw\\.githubusercontent\\.com\\/([^/?#]+)\\/([^/?#]+)/);\n\
+    if (m) return m[1] + '/' + m[2];\n\
+    m = s.match(/\\/\\/([^./?#]+)\\.github\\.io\\/([^/?#]+)/);\n\
+    if (m) return m[1] + '/' + m[2];\n\
+    return null;\n\
+  }\n\
+\n\
+  function classify(url, entry) {\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    if (entry && entry.via) return { host: 'api.github.com', group: 'load', label: 'code & data loads' };\n\
+    const s = String(url || '');\n\
+    const host = hostOf(s);\n\
+    if (host === 'api.github.com') {\n\
+      for (const [re, group, label] of API_SHAPES) if (re.test(s)) return { host, group, label };\n\
+      return { host, group: 'api', label: 'GitHub API' };\n\
+    }\n\
+    for (const [h, group, label] of HOSTS) if (host === h) return { host, group, label };\n\
+    if (!host) return { host: '', group: 'page', label: 'this page' };\n\
+    return { host, group: host, label: host };\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+  function label(url) {\n\
+    const s = String(url || '');\n\
+    try {\n\
+      const u = new URL(s, 'https://x.invalid');\n\
+      if (/\\/combine\\//.test(u.pathname)) {\n\
+        const parts = u.pathname.replace(/^\\/combine\\//, '').split(',');\n\
+        const first = (parts[0] || '').replace(/^npm\\//, '').replace(/^gh\\//, '');\n\
+        return parts.length > 1 ? first + ' +' + (parts.length - 1) : first;\n\
+      }\n\
+      const segs = u.pathname.split('/').filter(Boolean);\n\
+      if (!segs.length) return u.hostname || s;\n\
+      const last = segs[segs.length - 1];\n\
+\n\
+ \n\
+ \n\
+ \n\
+      if (segs.length > 1 && /^(index|main|style|styles|bundle)\\.[a-z]+$/i.test(last)) return segs.slice(-2).join('/');\n\
+      return last;\n\
+    } catch (e) { return s; }\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+  function bootRow(e) {\n\
+    const wire = num(e.transferSize);\n\
+    const enc = num(e.encodedBodySize);\n\
+    const dec = num(e.decodedBodySize);\n\
+    const undisclosed = wire === 0 && enc === 0 && dec === 0;\n\
+    const cached = !undisclosed && wire === 0 && dec > 0;\n\
+    const c = classify(e.name);\n\
+    return {\n\
+      name: String(e.name || ''),\n\
+      short: label(e.name),\n\
+      group: e.entryType === 'navigation' ? 'document' : bootGroup(e, c),\n\
+      host: c.host,\n\
+      kind: e.initiatorType || e.entryType || '',\n\
+      wire: undisclosed ? null : wire,\n\
+      decoded: undisclosed ? null : dec,\n\
+      ms: num(e.duration),\n\
+      start: num(e.startTime),\n\
+      state: undisclosed ? 'undisclosed' : (cached ? 'cached' : 'network'),\n\
+    };\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+  function bootGroup(e, c) {\n\
+    const n = String(e.name || '');\n\
+    if (/\\.(woff2?|ttf|otf|eot)(\\?|$)/i.test(n)) return 'font';\n\
+    if (c.group === 'cdn') return 'cdn';\n\
+    if (c.group === 'api' || c.group === 'raw') return 'api';\n\
+    if (/\\.(png|jpe?g|gif|svg|webp|avif)(\\?|$)/i.test(n)) return 'image';\n\
+    if (/\\.css(\\?|$)/i.test(n)) return 'css';\n\
+    if (/\\.(m?js)(\\?|$)/i.test(n) || e.initiatorType === 'script') return 'code';\n\
+    return 'other';\n\
+  }\n\
+\n\
+  const GROUP_LABEL = {\n\
+    document: 'document', code: 'own code', css: 'stylesheet', cdn: 'CDN library',\n\
+    font: 'font', image: 'image', api: 'API', other: 'other',\n\
+  };\n\
+\n\
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }\n\
+\n\
+ \n\
+ \n\
+\n\
+  function boot(entries, navEntry) {\n\
+    const src = [];\n\
+    if (navEntry) src.push({ ...navEntry, entryType: 'navigation', name: navEntry.name || 'document' });\n\
+    for (const e of entries || []) src.push(e);\n\
+    const rows = src.map(bootRow);\n\
+    const known = rows.filter(r => r.state !== 'undisclosed');\n\
+    return {\n\
+      rows: rows.sort((a, b) => (b.wire ?? -1) - (a.wire ?? -1)),\n\
+      wire: known.reduce((s, r) => s + (r.wire || 0), 0),\n\
+      decoded: known.reduce((s, r) => s + (r.decoded || 0), 0),\n\
+      ms: rows.reduce((m, r) => Math.max(m, r.start + r.ms), 0),\n\
+      count: rows.length,\n\
+      cached: rows.filter(r => r.state === 'cached').length,\n\
+      undisclosed: rows.filter(r => r.state === 'undisclosed').length,\n\
+    };\n\
+  }\n\
+\n\
+\n\
+  function bootGroups(rows) {\n\
+    const by = new Map();\n\
+    for (const r of rows || []) {\n\
+      const g = by.get(r.group) || { group: r.group, label: GROUP_LABEL[r.group] || r.group, count: 0, wire: 0, decoded: 0, undisclosed: 0 };\n\
+      g.count++;\n\
+      if (r.state === 'undisclosed') g.undisclosed++;\n\
+      else { g.wire += r.wire || 0; g.decoded += r.decoded || 0; }\n\
+      by.set(r.group, g);\n\
+    }\n\
+    return [...by.values()].sort((a, b) => b.wire - a.wire);\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function isWrite(e) {\n\
+    const m = String((e && e.method) || 'GET').toUpperCase();\n\
+    return m !== 'GET' && m !== 'HEAD';\n\
+  }\n\
+\n\
+  function apiGroups(entries) {\n\
+    const by = new Map();\n\
+    for (const e of entries || []) {\n\
+      const c = classify(e.url, e);\n\
+      const g = by.get(c.group) || { group: c.group, label: c.label, host: c.host, calls: 0, wire: 0, unknown: 0, ms: 0, errors: 0, cached: 0, writes: 0 };\n\
+      g.calls++;\n\
+      if (isWrite(e)) g.writes++;\n\
+      g.ms += num(e.ms);\n\
+      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (e.status === 304) g.cached++;\n\
+      if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
+      by.set(c.group, g);\n\
+    }\n\
+    return [...by.values()].sort((a, b) => b.calls - a.calls);\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  function repoGroups(entries) {\n\
+    const by = new Map();\n\
+    for (const e of entries || []) {\n\
+      const repo = repoOf(e.url);\n\
+      const key = repo || '(no repo in the URL)';\n\
+      const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
+      g.calls++;\n\
+      if (isWrite(e)) g.writes++;\n\
+      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
+      by.set(key, g);\n\
+    }\n\
+\n\
+\n\
+    return [...by.values()].sort((a, b) =>\n\
+      (a.named === b.named) ? b.calls - a.calls : (a.named ? -1 : 1));\n\
+  }\n\
+\n\
+  function apiTotals(entries) {\n\
+    const list = entries || [];\n\
+    const known = list.filter(e => typeof e.wire === 'number');\n\
+    return {\n\
+      calls: list.length,\n\
+      wire: known.reduce((s, e) => s + e.wire, 0),\n\
+      unknown: list.length - known.length,\n\
+      ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
+      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      writes: list.filter(isWrite).length,\n\
+      slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function summary({ boot: b, api: a, rate }) {\n\
+    const bits = [];\n\
+ \n\
+\n\
+\n\
+    if (b && b.count && b.undisclosed === b.count) bits.push('size undisclosed');\n\
+    else if (b && b.count) bits.push(fmtBytes(b.wire));\n\
+    if (a && a.calls) bits.push(a.calls + (a.calls === 1 ? ' call' : ' calls'));\n\
+    if (rate != null) bits.push(fmtCount(rate) + ' left');\n\
+    return bits.join(' · ');\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  function storageRows(storage, name) {\n\
+    if (!storage) return null;\n\
+    let bytes = 0, keys = 0;\n\
+    const top = [];\n\
+    try {\n\
+      for (let i = 0; i < storage.length; i++) {\n\
+        const k = storage.key(i);\n\
+        const v = storage.getItem(k) || '';\n\
+        const b = (k.length + v.length) * 2;\n\
+        bytes += b; keys++;\n\
+        top.push({ key: k, bytes: b });\n\
+      }\n\
+    } catch (e) { return null; }\n\
+    top.sort((x, y) => y.bytes - x.bytes);\n\
+    return { name, keys, bytes, top: top.slice(0, 6) };\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+  function jobOutcome(j) {\n\
+    if (!j) return '';\n\
+    if (j.state === 'running') return 'running';\n\
+    if (j.error) return 'failed: ' + j.error;\n\
+    const r = j.result || {};\n\
+    if (r.error) return 'failed: ' + r.error;\n\
+    if (r.skipped) return r.reason ? 'skipped: ' + r.reason : 'skipped';\n\
+    if (r.committed === true) return 'committed';\n\
+    if (r.committed === false) return 'no change';\n\
+    return 'done';\n\
+  }\n\
+\n\
+  function addCall(g, e) {\n\
+    g.calls++;\n\
+    if (isWrite(e)) g.writes++;\n\
+    if (e.hidden) g.hiddenCalls++;\n\
+    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  function pageFiles(entries, navEntry) {\n\
+    const own = (entries || []).filter(e => e.initiatorType !== 'fetch' && e.initiatorType !== 'xmlhttprequest');\n\
+    return boot(own, navEntry);\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  function jobRows(jobs, entries, now) {\n\
+    const at = now || Date.now();\n\
+    const list = (jobs || []).map(j => ({\n\
+      key: 'job:' + j.id, kind: 'job', id: j.id, name: j.name, cause: j.cause || '',\n\
+      t: j.t, last: j.end || at, ms: (j.end || at) - j.t,\n\
+      running: j.state === 'running', failed: j.state === 'failed', outcome: jobOutcome(j),\n\
+      hidden: !!j.hidden, calls: j.calls || 0, wire: j.wire || 0, unknown: j.unknown || 0,\n\
+      errors: j.errors || 0, writes: j.writes || 0, hiddenCalls: j.hiddenCalls || 0, hiddenWire: j.hiddenWire || 0,\n\
+    })).sort((a, b) => (b.t - a.t) || (b.id - a.id));\n\
+    const by = new Map();\n\
+    for (const e of entries || []) {\n\
+      if (e.job != null) continue;\n\
+      const where = e.where || '';\n\
+      let g = by.get(where);\n\
+      if (!g) {\n\
+        g = { key: 'free:' + where, kind: 'free', where, t: e.t, last: e.t,\n\
+              calls: 0, wire: 0, unknown: 0, errors: 0, writes: 0, hiddenCalls: 0, hiddenWire: 0 };\n\
+        by.set(where, g);\n\
+      }\n\
+      g.t = Math.min(g.t, e.t);\n\
+      g.last = Math.max(g.last, e.t);\n\
+      addCall(g, e);\n\
+    }\n\
+    return { jobs: list, free: [...by.values()].sort((a, b) => b.t - a.t) };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  function fileCalls(files, origin) {\n\
+    return ((files && files.rows) || []).map((r, i) => ({\n\
+      n: 'file:' + i, file: true, url: r.name, method: 'GET', kind: r.group,\n\
+      t: (origin || 0) + (r.start || 0), ms: Math.round(r.ms || 0),\n\
+      wire: r.state === 'undisclosed' ? null : r.wire, cached: r.state === 'cached',\n\
+      status: 0, error: null, job: null, where: '', hidden: false,\n\
+    }));\n\
+  }\n\
+  function loadRow(files, entries, origin) {\n\
+    const f = files || {};\n\
+    const g = { key: 'load', kind: 'load', name: 'Page load', t: origin || 0, last: origin || 0,\n\
+                ms: f.ms || 0, files: f.count || 0, cached: f.cached || 0,\n\
+                calls: 0, wire: 0, unknown: 0, errors: 0, writes: 0, hiddenCalls: 0, hiddenWire: 0 };\n\
+    const early = (entries || []).filter(e => e.job == null && !e.where);\n\
+    for (const e of fileCalls(f, origin).concat(early)) {\n\
+      addCall(g, e);\n\
+      g.last = Math.max(g.last, e.t || 0);\n\
+    }\n\
+    return g;\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  const MIN = 60000;\n\
+  const RANGES = [\n\
+    { key: 'day', label: '24 hours', store: 'quarters', step: 15, span: 15, n: 96 },\n\
+    { key: 'week', label: '7 days', store: 'hours', step: 60, span: 120, n: 84 },\n\
+  ];\n\
+ \n\
+  const keepFor = (store) => RANGES.filter(r => r.store === store)\n\
+    .reduce((m, r) => Math.max(m, (r.n + 1) * r.span * MIN), 0);\n\
+  const floorTo = (t, mins, offset = 0) => {\n\
+    const s = mins * MIN, off = offset * MIN;\n\
+    return Math.floor((t - off) / s) * s + off;\n\
+  };\n\
+  const binKey = (t, step = 60, offset = 0) =>\n\
+    new Date(floorTo(t, step, offset) - offset * MIN).toISOString().slice(0, step < 60 ? 16 : 13);\n\
+ \n\
+  const binStart = (key, offset = 0) => Date.parse(key + (key.length > 13 ? 'Z' : ':00Z')) + offset * MIN;\n\
+  const emptyBin = () => ({ calls: 0, hidden: 0, wire: 0, errors: 0, by: {} });\n\
+\n\
+\n\
+\n\
+ \n\
+  const CALLER_CAP = 16;\n\
+  const isApi = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e && e.url || ''));\n\
+\n\
+\n\
+\n\
+  const defaultOwner = (e) => e.job != null ? 'job ' + e.job : e.where ? 'view ' + e.where : 'page load';\n\
+  const callerOf = (e, owner = defaultOwner) => e.caller || '(' + owner(e) + ')';\n\
+  function addBins(bins, rows, o = {}) {\n\
+    const owner = o.owner || defaultOwner;\n\
+    for (const e of rows || []) {\n\
+      const b = bins[binKey(e.t, o.step, o.offset)] ||= emptyBin();\n\
+      b.calls++;\n\
+      if (e.hidden) b.hidden++;\n\
+      if (typeof e.wire === 'number') b.wire += e.wire;\n\
+      if (isFailed(e)) b.errors++;\n\
+      const who = owner(e);\n\
+      b.by[who] = (b.by[who] || 0) + 1;\n\
+      if (o.callers !== false && isApi(e)) {\n\
+        const c = b.callers ||= {};\n\
+        let k = callerOf(e, owner);\n\
+        if (!c[k] && Object.keys(c).filter(x => x !== 'other').length >= CALLER_CAP) k = 'other';\n\
+        const v = c[k] ||= [0, 0, 0];\n\
+        v[0]++;\n\
+        if (e.status === 304) v[1]++;\n\
+        if (isFailed(e)) v[2]++;\n\
+      }\n\
+    }\n\
+    return bins;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function pruneBins(bins, now, o = {}) {\n\
+    const oldest = binKey(now - o.keep, o.step, o.offset);\n\
+    for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
+    if (o.callersKeep) {\n\
+      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
+      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
+    }\n\
+    return bins;\n\
+  }\n\
+ \n\
+\n\
+\n\
+  const CALLER_RANGES = [\n\
+    { key: 'day', label: '24 hours', store: 'quarters', step: 15, minutes: 24 * 60 },\n\
+    { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
+    { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
+  ];\n\
+  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
+\n\
+  function callerRows(bins, now, rangeKey, offset = 0) {\n\
+    const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
+    const from = binKey(now - r.minutes * MIN, r.step, offset);\n\
+    const sum = {};\n\
+    for (const [k, b] of Object.entries(bins || {})) {\n\
+      if (k <= from || !b.callers) continue;\n\
+      for (const [who, v] of Object.entries(b.callers)) {\n\
+        const s = sum[who] ||= { who, calls: 0, n304: 0, failed: 0 };\n\
+        s.calls += v[0] || 0; s.n304 += v[1] || 0; s.failed += v[2] || 0;\n\
+      }\n\
+    }\n\
+    return Object.values(sum).sort((a, b) => b.calls - a.calls || a.who.localeCompare(b.who));\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  const TRIPWIRES = {\n\
+    repeat: { n: 10, ms: MIN, label: 'same URL 10+ times in a minute' },\n\
+    failing: { n: 5, label: '5+ GitHub failures in a row (403, 429, 5xx, no answer)' },\n\
+    burst: { n: 100, times: 4, ms: MIN, label: '100+ calls in a minute, and 4× the last hour\\'s rate' },\n\
+  };\n\
+  const isHardFail = (e) => !!e.error || e.status === 403 || e.status === 429 || e.status >= 500;\n\
+  function tripwires(rows, now, o = {}) {\n\
+    const api = (rows || []).filter(isApi);\n\
+    const own = o.owner || defaultOwner, who = (e) => callerOf(e, own);\n\
+    const out = [];\n\
+    const recent = api.filter(e => now - e.t <= MIN && e.t <= now);\n\
+    const byUrl = {};\n\
+    for (const e of recent) {\n\
+      const k = (e.method || 'GET') + ' ' + e.url + (e.op ? ' ' + e.op : '');\n\
+      (byUrl[k] ||= []).push(e);\n\
+    }\n\
+    for (const [k, list] of Object.entries(byUrl)) {\n\
+      if (list.length < TRIPWIRES.repeat.n) continue;\n\
+      out.push({ kind: 'repeat', key: 'repeat ' + k, n: list.length, caller: who(list[list.length - 1]),\n\
+        detail: list.length + '× ' + k.replace(/^GET /, '').replace('https://api.github.com/', '') + ' in a minute' });\n\
+    }\n\
+    const settled = api.filter(e => e.status || e.error);\n\
+    let streak = 0;\n\
+    for (let i = settled.length - 1; i >= 0 && isHardFail(settled[i]); i--) streak++;\n\
+    if (streak >= TRIPWIRES.failing.n) {\n\
+      const last = settled[settled.length - 1], first = settled[settled.length - streak];\n\
+      const callers = [...new Set(settled.slice(-streak).map(who))];\n\
+      out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
+        detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
+    }\n\
+    const base = o.baseline || 0;\n\
+    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+      const tally = {};\n\
+      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
+        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+          top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
+    }\n\
+    return out;\n\
+  }\n\
+ \n\
+\n\
+  function counterBaseline(store, now) {\n\
+    const from = counterKey(now - 61 * MIN), to = counterKey(now - MIN);\n\
+    let n = 0;\n\
+    for (const [k, v] of Object.entries(store || {})) if (k >= from && k < to) n += v.mine || 0;\n\
+    return n / 60;\n\
+  }\n\
+ \n\
+\n\
+\n\
+  function lastBins(bins, now, range, offset = 0) {\n\
+    const { step, span, n } = range;\n\
+    const current = floorTo(now, span, offset);\n\
+    return Array.from({ length: n }, (_, i) => {\n\
+      const t0 = current - (n - 1 - i) * span * MIN;\n\
+      const bar = { t0, t1: t0 + span * MIN, key: binKey(t0, span, offset), ...emptyBin() };\n\
+      for (let t = t0; t < bar.t1; t += step * MIN) {\n\
+        const b = (bins || {})[binKey(t, step, offset)];\n\
+        if (!b) continue;\n\
+        bar.calls += b.calls || 0; bar.hidden += b.hidden || 0;\n\
+        bar.wire += b.wire || 0; bar.errors += b.errors || 0;\n\
+        for (const [who, c] of Object.entries(b.by || {})) bar.by[who] = (bar.by[who] || 0) + c;\n\
+      }\n\
+      return bar;\n\
+    });\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+  function dayBaseline(hours, now, offset = 0) {\n\
+    const DAY = 24 * 60 * MIN, end = floorTo(now, 60, offset) - 23 * 60 * MIN;\n\
+    const start = recordStart(hours, offset);\n\
+    if (start == null) return null;\n\
+    const days = Math.min(7, Math.floor((end - start) / DAY));\n\
+    if (days < 1) return null;\n\
+    const from = binKey(end - days * DAY, 60, offset), to = binKey(end, 60, offset);\n\
+    let n = 0;\n\
+    for (const [k, b] of Object.entries(hours || {})) if (k >= from && k < to) n += b.calls || 0;\n\
+    return { mean: n / days, days };\n\
+  }\n\
+\n\
+  function recordStart(bins, offset = 0) {\n\
+    const keys = Object.keys(bins || {}).sort();\n\
+    return keys.length ? binStart(keys[0], offset) : null;\n\
+  }\n\
+\n\
+  function niceMax(v) {\n\
+    if (!(v > 0)) return 0;\n\
+    const p = Math.pow(10, Math.floor(Math.log10(v)));\n\
+    return [1, 2, 5, 10].map(m => m * p).find(m => m >= v);\n\
+  }\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function axisMarks(bars, range, every = 3) {\n\
+    const marks = [];\n\
+    bars.forEach((b, i) => {\n\
+      const d = new Date(b.t0), h = d.getHours(), m = d.getMinutes();\n\
+      const midnight = h === 0 && m === 0;\n\
+      if (range.key === 'day') {\n\
+        if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
+      } else if (range.key === 'week') {\n\
+        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
+      } else if (midnight && d.getDay() === 1) {\n\
+        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
+      }\n\
+    });\n\
+    return marks;\n\
+  }\n\
+\n\
+\n\
+  function rowCalls(entries, row) {\n\
+    if (!row) return [];\n\
+    const mine = row.kind === 'job'\n\
+      ? (e => e.job === row.id)\n\
+      : (e => e.job == null && (e.where || '') === row.where);\n\
+    return (entries || []).filter(mine).sort((a, b) => b.t - a.t);\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  function isNotFound(e) { return !e.error && e.status === 404; }\n\
+  function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
+  function tabTotals(totals, entries, jobs) {\n\
+    const t = totals || {};\n\
+    const rows = entries || [];\n\
+    return {\n\
+      calls: t.calls || 0, wire: t.wire || 0, unknown: t.unknown || 0, errors: t.errors || 0,\n\
+      writes: t.writes || 0, trimmed: t.trimmed || 0,\n\
+      held: rows.length,\n\
+      notFound: rows.filter(isNotFound).length,\n\
+      failed: rows.filter(isFailed).length,\n\
+      hidden: rows.filter(e => e.hidden).length,\n\
+      claimed: rows.filter(e => e.job != null).length,\n\
+      jobs: (jobs || []).length,\n\
+      running: (jobs || []).filter(j => j.state === 'running').length,\n\
+    };\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+  function readLive(fold) {\n\
+    try {\n\
+      const nav = performance.getEntriesByType('navigation')[0];\n\
+      const res = performance.getEntriesByType('resource');\n\
+      return fold(res, nav ? {\n\
+        name: nav.name, transferSize: nav.transferSize, encodedBodySize: nav.encodedBodySize,\n\
+        decodedBodySize: nav.decodedBodySize, duration: nav.duration, startTime: 0,\n\
+        initiatorType: 'navigation',\n\
+      } : null);\n\
+    } catch (e) { return fold([], null); }\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const counterKey = (t) => new Date(Math.floor(t / MIN) * MIN).toISOString().slice(0, 16);\n\
+  const isCoreCall = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e.url || ''))\n\
+    && !/\\/(graphql|rate_limit)(?:$|[/?])/.test(e.url) && e.status !== 304;\n\
+  function counterBins(store, now, minutes = 60, step = 1) {\n\
+    const at = (k, s) => s.at || Date.parse(k + 'Z') + MIN / 2;\n\
+    const samples = Object.keys(store || {}).sort()\n\
+      .filter(k => typeof store[k].used === 'number').map(k => ({ ...store[k], at: at(k, store[k]) }));\n\
+    const spent = {};\n\
+    for (let i = 1; i < samples.length; i++) {\n\
+      const p = samples[i - 1], s = samples[i];\n\
+      const k = counterKey((p.at + s.at) / 2), o = (spent[k] ||= { spent: 0, gap: false });\n\
+      o.spent += p.reset === s.reset ? Math.max(0, s.used - p.used) : s.used;\n\
+      o.gap = o.gap || s.at - p.at > 2 * MIN;\n\
+    }\n\
+    const end = Math.floor(now / MIN) * MIN, out = [];\n\
+    for (let i = minutes / step - 1; i >= 0; i--) {\n\
+      const t0 = end - (i * step + step - 1) * MIN;\n\
+      const b = { t: t0, key: counterKey(t0), spent: null, mine: 0, gap: false };\n\
+      for (let j = 0; j < step; j++) {\n\
+        const k = counterKey(t0 + j * MIN), sp = spent[k];\n\
+        b.mine += store?.[k]?.mine || 0;\n\
+        if (sp) { b.spent = (b.spent || 0) + sp.spent; b.gap = b.gap || sp.gap; }\n\
+      }\n\
+      out.push(b);\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
+  function counterLatest(store) {\n\
+    const k = Object.keys(store || {}).filter(k => typeof store[k].used === 'number').sort().pop();\n\
+    return k ? { key: k, ...store[k] } : null;\n\
+  }\n\
+ \n\
+\n\
+\n\
+  const COUNTER_RANGES = [\n\
+    { key: 'hour', label: '1 hour', minutes: 60, step: 1 },\n\
+    { key: 'six', label: '6 hours', minutes: 360, step: 5 },\n\
+  ];\n\
+  function counterStrip(store, now, rangeKey) {\n\
+    const r = COUNTER_RANGES.find(x => x.key === rangeKey) || COUNTER_RANGES[0];\n\
+    const bins = counterBins(store, now, r.minutes, r.step);\n\
+    const top = bins.reduce((m, b) => Math.max(m, b.spent || 0, b.mine), 0);\n\
+    return {\n\
+      range: r.key, step: r.step, bins, latest: counterLatest(store),\n\
+      max: top ? niceMax(top) : 0,\n\
+      spent: bins.reduce((n, b) => n + (b.spent || 0), 0),\n\
+      sampled: bins.some(b => b.spent != null),\n\
+      mine: bins.reduce((n, b) => n + b.mine, 0),\n\
+    };\n\
+  }\n\
+\n\
+\n\
+  const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+  function counterFig(c) {\n\
+    const l = c && c.latest;\n\
+    if (!l) return 'not sampled yet';\n\
+    const span = c.range === 'six' ? 'last 6 hours' : 'last hour';\n\
+    return [\n\
+      l.used.toLocaleString() + (l.limit ? ' of ' + l.limit.toLocaleString() : '') + ' used',\n\
+      'resets ' + clock(l.reset * 1000),\n\
+      span + ': ' + (c.sampled ? c.spent.toLocaleString() + ' charged' : 'nothing measured'),\n\
+      c.mine.toLocaleString() + ' sent from this browser',\n\
+    ].join(' · ');\n\
+  }\n\
+  function counterTip(b, step = 1) {\n\
+    const at = clock(b.t) + (step > 1 ? ' to ' + clock(b.t + step * MIN) : '');\n\
+    const sent = b.mine + ' sent from this browser';\n\
+    if (b.spent == null) return at + ': not measured, ' + sent;\n\
+    return at + ': ' + b.spent + ' charged' + (b.gap ? ' (read across a gap in sampling)' : '') + ', ' + sent;\n\
+  }\n\
+\n\
+  const COUNTER_SOURCE = {\n\
+    head: \"GitHub's core rate counter for your account, read from api.github.com/rate_limit about two seconds into each minute by an open app tab and kept in this browser's localStorage. Every browser, Action and daemon that uses your token adds to it.\",\n\
+    charged: \"The rise in GitHub's counter across the minute: everything your account was charged, from anywhere.\",\n\
+    sent: \"Calls to api.github.com that this browser's app tabs sent, from each tab's call ledger. A reply the browser's cache revalidated is counted here but not charged.\",\n\
+  };\n\
+\n\
+  window.Traffic = {\n\
+    fmtBytes, fmtMs, fmtCount,\n\
+    classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
+    boot, bootGroups, bootRow, GROUP_LABEL,\n\
+    apiGroups, apiTotals,\n\
+    summary, storageRows,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
+    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    TRIPWIRES, tripwires, counterBaseline,\n\
+    counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
+\n\
+ \n\
+    readBoot() { return readLive(boot); },\n\
+    readFiles() { return readLive(pageFiles); },\n\
+  };\n\
+})();\n\
+",
+  "lib/kits/claude-mark.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const CLAY = '#d97757';\n\
+\n\
+\n\
+\n\
+  const PATH = 'M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 '\n\
+    + 'M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 '\n\
+    + 'M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 '\n\
+    + 'M12,12 L2.54,7.68 M12,12 L6.38,3.25';\n\
+\n\
+\n\
+\n\
+ \n\
+  const svg = ({ cls = 'w-6 h-6 shrink-0', color = CLAY } = {}) =>\n\
+    `<svg viewBox=\"0 0 24 24\" class=\"${cls}\" style=\"stroke:${color}\" stroke-width=\"2.2\"`\n\
+    + ` stroke-linecap=\"round\" fill=\"none\" aria-hidden=\"true\"><path d=\"${PATH}\"/></svg>`;\n\
+\n\
+\n\
+\n\
+  const el = (o) => {\n\
+    const box = document.createElement('div');\n\
+    box.innerHTML = svg(o);\n\
+    return box.firstElementChild;\n\
+  };\n\
+\n\
+  window.claudeMark = { CLAY, PATH, svg, el };\n\
+})();\n\
+",
+  "lib/kits/session-marks.js": " \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
+  const esc = (s) => window.esc(s);\n\
+  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
+  const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\
+\n\
+  function entries(urls, o = {}) {\n\
+    const list = (urls || []).filter(Boolean);\n\
+    const rows = new Map();\n\
+    for (const r of o.rows || []) { const k = keyOf(r?.agent); if (k && !rows.has(k)) rows.set(k, r); }\n\
+    const seats = new Map();\n\
+    for (const p of o.programs || window.__app?.sidebarPrograms || []) {\n\
+      const k = keyOf(p?.session); if (k) seats.set(k, p.label || p.name || '');\n\
+    }\n\
+    return list.map((url, i) => {\n\
+      const k = keyOf(url), r = rows.get(k), seat = seats.get(k);\n\
+      const label = seat ? seat + ' standing session'\n\
+                  : (r?.title || r?.topicTitle || r?.ask || '').trim()\n\
+                  || 'Session ' + (i + 1) + ' of ' + list.length;\n\
+      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n\
+    });\n\
+  }\n\
+\n\
+  function html(urls, o = {}) {\n\
+    const es = entries(urls, o);\n\
+    if (!es.length) return '';\n\
+    const markCls = o.mark || 'w-4 h-4 shrink-0';\n\
+    const btn = o.btn || 'btn btn-sm btn-ghost';\n\
+    if (es.length === 1) {\n\
+      const t = esc(o.title || 'Open the session that authored this branch');\n\
+      return `<a href=\"${esc(es[0].url)}\" target=\"_blank\" rel=\"noopener\" class=\"${btn}\"`\n\
+        + ` data-title-tip=\"${t}\" aria-label=\"${t}\">${mark(markCls)}</a>`;\n\
+    }\n\
+    const t = esc('Worked across ' + es.length + ' sessions: choose one' + (o.note ? ' ' + o.note : ''));\n\
+    const close = `onclick=\"this.closest('details').open=false\"`;\n\
+    const items = es.map((e) => `<li class=\"flex-row flex-nowrap items-center\">`\n\
+      + `<a href=\"${esc(e.url)}\" target=\"_blank\" rel=\"noopener\" ${close} class=\"grow min-w-0 gap-2 flex-nowrap\"`\n\
+      + ` data-title-tip=\"Open this session on claude.ai\">`\n\
+      + mark('w-3.5 h-3.5 shrink-0')\n\
+      + `<span class=\"line-clamp-2 min-w-0 leading-snug\">${esc(e.label)}</span>`\n\
+      + `<span class=\"grow\"></span>`\n\
+      + `<span class=\"font-mono text-xs opacity-50 shrink-0\">${esc(e.day)}</span></a>`\n\
+      + (e.page ? `<a href=\"${esc(e.page)}\" target=\"_blank\" rel=\"noopener\" ${close} class=\"shrink-0 px-2\"`\n\
+        + ` data-title-tip=\"This session's record page\" aria-label=\"This session's record page\">`\n\
+        + `<i class=\"ph ph-chat-text text-base opacity-60\"></i></a>` : '')\n\
+      + `</li>`).join('');\n\
+    return `<details class=\"dropdown ${o.start ? 'dropdown-start' : 'dropdown-end'}\" data-session-marks>`\n\
+      + `<summary class=\"${btn} gap-0.5 flex-nowrap cursor-pointer list-none [&::-webkit-details-marker]:hidden\"`\n\
+      + ` data-title-tip=\"${t}\" aria-label=\"${t}\">${mark(markCls)}`\n\
+      + `<span class=\"font-mono text-xs leading-none text-[#d97757]\">${es.length}</span></summary>`\n\
+      + `<ul class=\"dropdown-content menu menu-sm z-30 mt-1 w-96 max-w-[calc(100vw-1rem)] rounded-box border border-base-200 bg-base-100 p-1 shadow-lg\">`\n\
+      + items + `</ul></details>`;\n\
+  }\n\
+\n\
+  function el(urls, o) {\n\
+    const box = document.createElement('div');\n\
+    box.innerHTML = html(urls, o);\n\
+    return box.firstElementChild;\n\
+  }\n\
+\n\
+\n\
+ \n\
+  document.addEventListener('click', (e) => {\n\
+    for (const d of document.querySelectorAll('details[data-session-marks][open]')) {\n\
+      if (!d.contains(e.target)) d.open = false;\n\
+    }\n\
+  });\n\
+ \n\
+ \n\
+\n\
+  document.addEventListener('toggle', (e) => {\n\
+    const d = e.target;\n\
+    if (!d?.matches?.('details[data-session-marks]') || !d.open) return;\n\
+    const ul = d.querySelector('ul');\n\
+    if (!ul) return;\n\
+    ul.style.translate = '';\n\
+    const r = ul.getBoundingClientRect(), vw = document.documentElement.clientWidth, pad = 8;\n\
+    const dx = r.left < pad ? pad - r.left : r.right > vw - pad ? vw - pad - r.right : 0;\n\
+    if (dx) ul.style.translate = Math.round(dx) + 'px 0';\n\
+  }, true);\n\
+\n\
+  window.sessionMarks = { entries, html, el };\n\
+})();\n\
+",
+  "lib/kits/assistant-mark.js": " \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const COLOR = {\n\
+    claude: '#d97757',\n\
+    gemini: '#1a73e8',\n\
+    antigravity: '#4f46e5',\n\
+    codex: '#10a37f',\n\
+    grok: '#52525b',\n\
+    human: '#64748b',\n\
+    unknown: '#94a3b8',\n\
+    copilot: '#6e40c9',\n\
+  };\n\
+\n\
+  const LABEL = {\n\
+    claude: 'Claude Code',\n\
+    gemini: 'Gemini',\n\
+    codex: 'ChatGPT',\n\
+    grok: 'Grok',\n\
+    human: 'Human',\n\
+    unknown: 'Unclassified',\n\
+    copilot: 'Copilot',\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+  function codexBlossomPath({\n\
+    h = 3.146,\n\
+    d = 6.523,\n\
+    R = 5.273,\n\
+    yT = -5.930,\n\
+    scale = 0.87,\n\
+    rotDeg = 0,\n\
+    cx = 12,\n\
+    cy = 12,\n\
+  } = {}) {\n\
+    const rot = ([x, y], deg) => {\n\
+      const rad = (deg * Math.PI) / 180;\n\
+      const c = Math.cos(rad);\n\
+      const s = Math.sin(rad);\n\
+      return [x * c - y * s, x * s + y * c];\n\
+    };\n\
+    const s3 = Math.sqrt(3);\n\
+    const C0 = [-d + R, yT];\n\
+    const C1 = rot(C0, 60);\n\
+    const dx = C1[0] - C0[0];\n\
+    const dy = C1[1] - C0[1];\n\
+    const dist = Math.hypot(dx, dy);\n\
+    const mx = (C0[0] + C1[0]) / 2;\n\
+    const my = (C0[1] + C1[1]) / 2;\n\
+    const hPerp = Math.sqrt(Math.max(0, R * R - (dist / 2) ** 2));\n\
+    const candA = [mx + hPerp * (dy / dist), my - hPerp * (dx / dist)];\n\
+    const candB = [mx - hPerp * (dy / dist), my + hPerp * (dx / dist)];\n\
+    const P0 = Math.hypot(...candA) >= Math.hypot(...candB) ? candA : candB;\n\
+\n\
+    const T0 = [-d, yT];\n\
+    const B0 = [-d, (h - 0.5 * d) / (s3 / 2)];\n\
+    const V0 = [0, (2 * h) / s3];\n\
+\n\
+    let ccw = Math.atan2(P0[1] - C0[1], P0[0] - C0[0]) - Math.atan2(T0[1] - C0[1], T0[0] - C0[0]);\n\
+    while (ccw < 0) ccw += Math.PI * 2;\n\
+    const largeArc = ccw > Math.PI ? 1 : 0;\n\
+\n\
+    const Rs = R * scale;\n\
+    const toAbs = (pt, deg) => {\n\
+      const [rx, ry] = rot(pt, deg);\n\
+      return [cx + rx * scale, cy + ry * scale];\n\
+    };\n\
+    const fmt = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;\n\
+\n\
+    const arms = [];\n\
+    for (let k = 0; k < 6; k++) {\n\
+      const deg = rotDeg + k * 60;\n\
+      const Pk = toAbs(P0, deg);\n\
+      const Tk = toAbs(T0, deg);\n\
+      const Bk = toAbs(B0, deg);\n\
+      const Vk = toAbs(V0, deg);\n\
+      arms.push(`M${fmt(Pk)} A${Rs.toFixed(2)},${Rs.toFixed(2)} 0 ${largeArc},0 ${fmt(Tk)} L${fmt(Bk)} L${fmt(Vk)}`);\n\
+    }\n\
+    return arms.join(' ');\n\
+  }\n\
+\n\
+\n\
+ \n\
+  const PATH = {\n\
+\n\
+    gemini: 'M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z',\n\
+\n\
+    antigravity: 'M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5',\n\
+\n\
+    codex: codexBlossomPath(),\n\
+\n\
+    grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',\n\
+ \n\
+    human: 'M12,11 A3.5,3.5 0 1,0 12,4 A3.5,3.5 0 1,0 12,11 Z M6,20 C6,16.5 8.7,14.5 12,14.5 C15.3,14.5 18,16.5 18,20',\n\
+ \n\
+    unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  const DECLARED = new Map();\n\
+  function declare(rows) {\n\
+    DECLARED.clear();\n\
+    for (const r of rows || []) {\n\
+      const branch = (r.branch || '').trim(), who = (r.assistant || '').trim();\n\
+      if (!branch || !who) continue;\n\
+      const repo = (r.repo || '').trim();\n\
+      if (repo) DECLARED.set(repo + '@' + branch, who);\n\
+      if (!DECLARED.has(branch)) DECLARED.set(branch, who);\n\
+    }\n\
+    return DECLARED.size;\n\
+  }\n\
+  function declared(name, repo) {\n\
+    if (!name) return '';\n\
+    return (repo && DECLARED.get(repo + '@' + name)) || DECLARED.get(name) || '';\n\
+  }\n\
+\n\
+  const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\
+\n\
+\n\
+ \n\
+  function contributors(item) {\n\
+    const text = typeof item === 'string' ? item : [item?.trailer, item?.message].filter(Boolean).join('\\n');\n\
+    const found = new Set();\n\
+    for (const line of String(text || '').split(/\\r?\\n/)) {\n\
+      if (/^Claude-Session:\\s*\\S/i.test(line) || /^Co-Authored-By:\\s*Claude\\b/i.test(line)) found.add('claude');\n\
+      if (/^Codex-Session:\\s*\\S/i.test(line) || /^Co-Authored-By:\\s*(?:Codex|ChatGPT)\\b/i.test(line)) found.add('codex');\n\
+      if (/^Co-Authored-By:\\s*Gemini\\b/i.test(line)) found.add('gemini');\n\
+      if (/^(?:Signed:\\s*Chief of Staff \\(Grok\\)|Co-Authored-By:\\s*Grok\\b)/i.test(line)) found.add('grok');\n\
+      if (/^Co-Authored-By:\\s*(?:GitHub\\s+)?Copilot\\b/i.test(line)) found.add('copilot');\n\
+    }\n\
+    return [...found].sort();\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+  function classify(item) {\n\
+    if (!item) return 'unknown';\n\
+    const name = typeof item === 'string' ? item : (item.name || item.head || '');\n\
+    const repo = typeof item === 'object' ? (item.repo || '') : '';\n\
+    const session = typeof item === 'object' ? (item.session || '') : '';\n\
+    const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';\n\
+    const trailer = typeof item === 'object' ? (item.trailer || '') : '';\n\
+\n\
+ \n\
+    const row = declared(name, repo);\n\
+    if (row) return row;\n\
+\n\
+\n\
+ \n\
+\n\
+    if (name.startsWith('gemini/') || name.startsWith('antigravity/')\n\
+        || trailer.includes('Co-Authored-By: Gemini')\n\
+        || trailer.includes('Gemini')) {\n\
+      return 'gemini';\n\
+    }\n\
+    if (name.startsWith('codex/') || name.startsWith('chatgpt/')) {\n\
+      return 'codex';\n\
+    }\n\
+    if (name.startsWith('grok/') || name.endsWith('-grok') || subject.includes('Grok') || trailer.includes('Grok')) {\n\
+      return 'grok';\n\
+    }\n\
+    if (name.startsWith('copilot/')) {\n\
+      return 'copilot';\n\
+    }\n\
+    if (name.startsWith('claude/') || SESSION_RE.test(session) || trailer.includes('Claude-Session')) {\n\
+      return 'claude';\n\
+    }\n\
+    if (contributors(trailer).includes('codex')) return 'codex';\n\
+    return 'unknown';\n\
+  }\n\
+\n\
+  function svg(assistant, { cls = 'w-4 h-4 shrink-0', color, showHuman = false } = {}) {\n\
+    const key = assistant || 'human';\n\
+    if (key === 'claude') {\n\
+      if (window.claudeMark?.svg) {\n\
+        return window.claudeMark.svg({ cls, color: color || COLOR.claude });\n\
+      }\n\
+    }\n\
+    if ((key === 'human' || key === 'unknown') && !showHuman) return '';\n\
+\n\
+    const strokeColor = color || COLOR[key] || COLOR.human;\n\
+    const pathD = PATH[key] || PATH.human;\n\
+    const width = key === 'codex' ? '1.55' : '2.2';\n\
+    return `<svg viewBox=\"0 0 24 24\" class=\"${cls}\" style=\"stroke:${strokeColor}\" stroke-width=\"${width}\"`\n\
+      + ` stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" aria-hidden=\"true\"><path d=\"${pathD}\"/></svg>`;\n\
+  }\n\
+\n\
+  function el(assistant, opts) {\n\
+    const markup = svg(assistant, opts);\n\
+    if (!markup) return null;\n\
+    const box = document.createElement('div');\n\
+    box.innerHTML = markup;\n\
+    return box.firstElementChild;\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
+  function shortBranch(name) {\n\
+    const s = String(name || '');\n\
+    return s.replace(PREFIX_RE, '').replace(/-grok$/i, '') || s;\n\
+  }\n\
+\n\
+  const api = {\n\
+    COLOR,\n\
+    LABEL,\n\
+    PATH,\n\
+    PREFIX_RE,\n\
+    codexBlossomPath,\n\
+    classify,\n\
+    contributors,\n\
+    shortBranch,\n\
+    declare,\n\
+    declared,\n\
+    svg,\n\
+    el,\n\
+    label: key => LABEL[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : ''),\n\
+    color: key => COLOR[key] || COLOR.human,\n\
+  };\n\
+\n\
+  window.assistantMark = api;\n\
+  window.AssistantMark = api;\n\
+})();\n\
+",
+  "lib/kits/repo-mark.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const TONES = {\n\
+    red: 'text-red-600', orange: 'text-orange-600', amber: 'text-amber-500',\n\
+    yellow: 'text-yellow-500', lime: 'text-lime-500', green: 'text-green-600',\n\
+    emerald: 'text-emerald-600', teal: 'text-teal-600', cyan: 'text-cyan-600',\n\
+    sky: 'text-sky-600', blue: 'text-blue-600', indigo: 'text-indigo-600',\n\
+    violet: 'text-violet-600', purple: 'text-purple-600', fuchsia: 'text-fuchsia-600',\n\
+    pink: 'text-pink-600', rose: 'text-rose-600', slate: 'text-slate-600',\n\
+  };\n\
+  const WEIGHTS = { regular: 'ph', bold: 'ph-bold', fill: 'ph-fill', duotone: 'ph-duotone' };\n\
+  const NEUTRAL = 'ph-bookmark-simple';\n\
+ \n\
+ \n\
+  const hub = () => window.__app?.DEFAULT_REPO || 'mehrlander/web-tools';\n\
+  const GLYPH_RE = /^ph-[a-z0-9-]+$/;\n\
+ \n\
+ \n\
+  const MAX_BYTES = 64 * 1024;\n\
+\n\
+\n\
+ \n\
+\n\
+  function markRef(v, repo) {\n\
+    if (typeof v !== 'string' || !/\\.svg$/i.test(v.trim())) return null;\n\
+    const s = v.trim();\n\
+    const a = window.RepoAddress?.parse(s);\n\
+    if (a) return { repo: a.repo, ref: a.ref, path: a.path.replace(/^\\/+/, '') };\n\
+    return repo ? { repo, ref: '', path: s.replace(/^\\/+/, '') } : null;\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  function drawnRef(repo) {\n\
+    const [owner, name] = String(repo || '').split('/');\n\
+    const h = hub();\n\
+    if (!name || owner !== h.split('/')[0]) return null;\n\
+    return { repo: h, ref: '', path: repo === h ? 'lib/favicon.svg' : 'docs/favicons/repos/' + name + '.svg', drawn: true };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function spec(cfg, repo = '') {\n\
+    const c = cfg && typeof cfg === 'object' ? cfg : {};\n\
+    const glyph = typeof c.icon === 'string' && GLYPH_RE.test(c.icon.trim()) ? c.icon.trim() : '';\n\
+    const tone = typeof c.tone === 'string' && TONES[c.tone] ? c.tone : '';\n\
+    const weight = typeof c.weight === 'string' && WEIGHTS[c.weight] ? c.weight : (tone ? 'duotone' : 'regular');\n\
+    const own = markRef(c.mark, repo);\n\
+    return { repo, glyph: glyph || NEUTRAL, declared: !!(glyph || own), weight, tone, mark: own || drawnRef(repo) };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  const FILES = new Map();\n\
+  function readSvg(ref) {\n\
+    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
+    if (!FILES.has(key)) {\n\
+      FILES.set(key, (async () => {\n\
+        try {\n\
+          if (!window.GH) return null;\n\
+\n\
+\n\
+\n\
+          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
+          return drawable((await g.get(ref.path)).text);\n\
+        } catch { return null; }\n\
+      })());\n\
+    }\n\
+    return FILES.get(key);\n\
+  }\n\
+\n\
+ \n\
+  function drawable(text) {\n\
+    const t = String(text || '');\n\
+    if (!t || t.length > MAX_BYTES || typeof window.DOMParser !== 'function') return null;\n\
+    const doc = new window.DOMParser().parseFromString(t, 'image/svg+xml');\n\
+    const root = doc.documentElement;\n\
+    if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;\n\
+    return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t), ink: /currentColor/i.test(t) };\n\
+  }\n\
+\n\
+  async function load(s) {\n\
+    if (!s || !s.mark) return s;\n\
+    return { ...s, svg: await readSvg(s.mark) };\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
+\n\
+  function manifest(repo) {\n\
+    if (!CONFIGS.has(repo)) {\n\
+      CONFIGS.set(repo, (async () => {\n\
+        try {\n\
+          const g = new window.GH({ token: window.TOKEN || '', repo });\n\
+          return JSON.parse((await g.get('.web-tools.json')).text);\n\
+        } catch { return null; }\n\
+      })());\n\
+    }\n\
+    return CONFIGS.get(repo);\n\
+  }\n\
+  function of(repo) {\n\
+    if (!MANIFESTS.has(repo)) {\n\
+      MANIFESTS.set(repo, (async () => {\n\
+        const cfg = await manifest(repo);\n\
+        const l = await load(spec(cfg, repo));\n\
+        return l.declared || l.svg ? l : null;\n\
+      })());\n\
+    }\n\
+    return MANIFESTS.get(repo);\n\
+  }\n\
+\n\
+  function html(s, o = {}) {\n\
+\n\
+\n\
+    const esc = window.esc;\n\
+    const sp = s || spec(null);\n\
+    const cls = o.cls || 'text-base';\n\
+    const ink = o.tint || TONES[sp.tone] || o.color || '';\n\
+\n\
+    if (sp.mark && sp.svg === undefined && o.pending !== 'glyph') {\n\
+      return `<span class=\"inline-block size-[1em] shrink-0 ${esc(cls)}\" aria-hidden=\"true\"></span>`;\n\
+    }\n\
+ \n\
+\n\
+    if (sp.svg && (sp.svg.ink || o.tint)) {\n\
+      return `<span class=\"inline-block size-[1em] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat] ${esc(cls + ' ' + ink)}\"`\n\
+        + ` style=\"--mark:url(&quot;${esc(sp.svg.src)}&quot;)\" aria-hidden=\"true\"></span>`;\n\
+    }\n\
+    if (sp.svg) {\n\
+      return `<img src=\"${esc(sp.svg.src)}\" alt=\"\" class=\"inline-block size-[1em] shrink-0 ${esc(cls)}\" aria-hidden=\"true\">`;\n\
+    }\n\
+    return `<i class=\"${WEIGHTS[sp.weight]} ${esc(sp.glyph)} shrink-0 leading-none ${esc(cls + ' ' + ink)}\" aria-hidden=\"true\"></i>`;\n\
+  }\n\
+\n\
+  window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+})();\n\
+",
+  "lib/kits/console.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  if (window.consoleKit) return;\n\
+\n\
+  const CAP = 1000;\n\
+  const history = [];\n\
+  const subs = new Set();\n\
+  let truncated = 0;\n\
+\n\
+  const snapshot = args => {\n\
+    try { return structuredClone(args); }\n\
+    catch (e) {\n\
+      try { return JSON.parse(JSON.stringify(args)); }\n\
+      catch (e2) { return null; }\n\
+    }\n\
+  };\n\
+\n\
+  const stringify = args => args.map(a => {\n\
+    try { return (a !== null && typeof a === 'object') ? JSON.stringify(a) : String(a); }\n\
+    catch (e) { return String(a); }\n\
+  }).join(' ');\n\
+\n\
+  const emit = entry => { for (const fn of [...subs]) { try { fn(entry); } catch (e) {} } };\n\
+\n\
+  const record = (level, args, extra) => {\n\
+    const entry = { level, args: snapshot(args), msg: stringify(args), time: Date.now(), ...extra };\n\
+    history.push(entry);\n\
+    if (history.length > CAP) { history.shift(); truncated++; }\n\
+    emit(entry);\n\
+    return entry;\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+  ['log', 'info', 'warn', 'error', 'debug'].forEach(level => {\n\
+    const downstream = console[level] || console.log;\n\
+    console[level] = (...args) => { record(level, args); return downstream.apply(console, args); };\n\
+  });\n\
+\n\
+  const downstreamTable = console.table || console.log;\n\
+  console.table = (data, columns) => {\n\
+    const args = columns === undefined ? [data] : [data, columns];\n\
+    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    return downstreamTable.apply(console, args);\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  window.addEventListener('error', e => {\n\
+    const m = e.message || String(e);\n\
+    record(/^ResizeObserver loop /.test(m) ? 'warn' : 'error', [m], { uncaught: true });\n\
+  });\n\
+  window.addEventListener('unhandledrejection', e => {\n\
+    const r = e.reason;\n\
+    record('error', ['Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r))], { uncaught: true });\n\
+  });\n\
+\n\
+  const origClear = console.clear ? console.clear.bind(console) : null;\n\
+  console.clear = () => {\n\
+    history.length = 0;\n\
+    truncated = 0;\n\
+    emit({ clear: true });\n\
+    if (origClear) origClear();\n\
+  };\n\
+\n\
+  console.subscribe = fn => {\n\
+    if (typeof fn !== 'function') throw new Error('console.subscribe(fn) requires a function');\n\
+    for (const e of history) { try { fn(e); } catch (err) {} }\n\
+    subs.add(fn);\n\
+    return () => subs.delete(fn);\n\
+  };\n\
+\n\
+  console.filter = ({ level, text } = {}) => {\n\
+    const t = text ? text.toLowerCase() : '';\n\
+    return history.filter(e =>\n\
+      (!level || e.level === level) &&\n\
+      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
+  };\n\
+\n\
+  Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
+\n\
+  window.consoleKit = {\n\
+    history,\n\
+    subscribe: console.subscribe,\n\
+    filter: console.filter,\n\
+    cap: CAP,\n\
+    get truncated() { return truncated; }\n\
+  };\n\
+})();\n\
+",
+  "lib/kits/view-declarations.js": "\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+(function () {\n\
+ \n\
+ \n\
+  if (window.ViewDeclarations) return;\n\
+  const KINDS = ['re-read', 'crawl', 'reload', 'recompute', 'retry'];\n\
+  const SEARCH_KINDS = ['filter', 'find', 'query', 'none'];\n\
+  const MODEL_SHAPES = ['collection', 'record', 'summary', 'mixed', 'tool'];\n\
+  const MODEL_KINDS = ['file', 'endpoint', 'browser'];\n\
+  const MODEL_ROLES = ['base', 'joined'];\n\
+  const MODELS = 'dist/view-models.json';\n\
+  const RELOAD_MS = 1500;\n\
+  const views = new Map(), fills = new Map();\n\
+ \n\
+ \n\
+  let built = null, loading = null, failed = false;\n\
+  let order = 0;\n\
+  let lastPress = 0;\n\
+\n\
+  const emit = () => {\n\
+    try { document.dispatchEvent(new CustomEvent('web-tools:views-declared')); } catch {}\n\
+  };\n\
+\n\
+  const normSearch = (s) => {\n\
+    if (!s) return null;\n\
+    const prefix = [].concat(s.prefix || []).map(p => String(p).toLowerCase());\n\
+    return { ...s, kind: SEARCH_KINDS.includes(s.kind) ? s.kind : 'filter', prefix };\n\
+  };\n\
+\n\
+\n\
+\n\
+  const normModel = (m) => {\n\
+    if (!m || typeof m !== 'object') return null;\n\
+    const tabs = (Array.isArray(m.tabs) ? m.tabs : [m]).map(t => ({\n\
+      tab: String(t?.tab || ''), label: String(t?.label || ''),\n\
+      shape: MODEL_SHAPES.includes(t?.shape) ? t.shape : 'collection', row: String(t?.row || ''), key: String(t?.key || ''),\n\
+      sources: [].concat(t?.sources || []).filter(s => s && s.source).map(s => ({\n\
+        source: String(s.source), kind: MODEL_KINDS.includes(s.kind) ? s.kind : 'file',\n\
+        role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
+        on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
+      })),\n\
+    })).filter(t => t.row && t.sources.length);\n\
+    return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), tabs } : null;\n\
+  };\n\
+  const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const fetchOf = (e) => {\n\
+    const url = String(e?.url || ''), method = String(e?.method || 'GET').toUpperCase();\n\
+    let api = url;\n\
+    try { api = decodeURIComponent(new URL(url, 'https://x.invalid/').pathname); } catch {}\n\
+    const at = api.indexOf('/repos/');\n\
+    if (at > 0) api = api.slice(at);\n\
+    const out = { method, repo: '', path: e?.via ? String(e.via).replace(/^\\/+/, '') : '', api, op: String(e?.op || '').split('#')[0] };\n\
+    let m;\n\
+    if ((m = api.match(/^\\/repos\\/([^/]+\\/[^/]+)\\/contents\\/?(.*)$/))) { out.repo = m[1]; out.path = out.path || m[2]; }\n\
+    else if ((m = api.match(/^\\/repos\\/([^/]+\\/[^/]+)\\/git\\/trees\\/[^:/]+:(.+)$/))) { out.repo = m[1]; out.path = m[2] + '/'; }\n\
+    else if ((m = api.match(/^\\/repos\\/([^/]+\\/[^/]+)\\//))) out.repo = m[1];\n\
+    else if (/raw\\.githubusercontent\\.com/.test(url) && (m = api.match(/^\\/([^/]+\\/[^/]+)\\/[^/]+\\/(.+)$/))) { out.repo = m[1]; out.path = out.path || m[2]; }\n\
+    else if (!out.path && /\\.[a-z0-9]{2,5}$/i.test(api)) out.path = api.replace(/^\\/+/, '');\n\
+    return out;\n\
+  };\n\
+  const rx = (s) => s.replace(/[.+?^$()|[\\]\\\\]/g, '\\\\$&').replace(/\\{[^}]*\\}/g, '[^?#]+').replace(/\\*/g, '[^?#]*');\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const endpointOf = (src) => {\n\
+    const m = String(src).match(/^([A-Z]+)\\s+(.*?)(?:\\s+\\(([^{}()]+)\\))?$/) || [];\n\
+    return { method: m[1] || '', path: String(m[2] || '').split('?')[0], op: m[3] || '' };\n\
+  };\n\
+  const told = (s) => {\n\
+    const src = String(s?.source || '');\n\
+    if (s?.kind === 'endpoint') {\n\
+      const e = endpointOf(src);\n\
+      return !!e.op || !/\\/(contents|blobs)\\/\\{[^}]*\\}$/.test(e.path);\n\
+    }\n\
+    if (s?.kind !== 'file') return false;\n\
+    return /[a-z0-9]{3}/i.test(src.slice(src.indexOf(':') + 1).replace(/\\.[a-z0-9]+$/i, '').replace(/\\{[^}]*\\}/g, ' '));\n\
+  };\n\
+  const sourceTest = (s) => {\n\
+    if (!told(s)) return () => false;\n\
+    const src = String(s?.source || '');\n\
+    if (s?.kind === 'endpoint') {\n\
+      const e = endpointOf(src);\n\
+      if (e.op) return (f) => f.op === e.op;\n\
+      const re = new RegExp('^' + rx(e.path) + '$');\n\
+      return (f) => f.method === e.method && re.test(f.api.split('?')[0]);\n\
+    }\n\
+    if (s?.kind !== 'file') return () => false;\n\
+    const i = src.indexOf(':'), repo = i < 0 ? '' : src.slice(0, i), p = src.slice(i + 1).replace(/^\\/+/, '');\n\
+    const dir = p.replace(/\\/\\*?[^/]*$/, '/');\n\
+    const folder = /[/*]$/.test(p) || /\\*/.test(p.split('/').pop());\n\
+    const re = new RegExp('(^|/)' + rx(p) + (/\\/$/.test(p) ? '.*' : '') + '$');\n\
+    const reDir = folder ? new RegExp('(^|/)' + rx(dir) + '$') : null;\n\
+    return (f) => !!f.path && (!repo || repo.includes('{') || !f.repo || f.repo === repo)\n\
+      && (re.test(f.path) || !!(reDir && reDir.test(f.path.replace(/\\/?$/, '/'))));\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  const SLOT = /\\{([^{}]+)\\}/g;\n\
+  const filledIn = (src, fill) => {\n\
+    if (fill && src in fill) return [].concat(fill[src] ?? []).map(String).filter(Boolean).map(v => v.replace(/@[^:]*(?=:)/, ''));\n\
+    const slots = [...src.matchAll(SLOT)].map(m => m[1]);\n\
+    if (!fill || !slots.some(k => k in fill)) return null;\n\
+    let out = [src];\n\
+    for (const k of slots) {\n\
+      if (!(k in fill)) continue;\n\
+      const vals = [].concat(fill[k] ?? []).map(String).filter(Boolean);\n\
+      if (!vals.length) return [];\n\
+      out = out.flatMap(o => vals.map(v => /^[^:/\\s]+\\/[^:/\\s]+:./.test(v) ? v.replace(/@[^:]*(?=:)/, '') : o.split('{' + k + '}').join(v)));\n\
+    }\n\
+    return [...new Set(out)];\n\
+  };\n\
+  const repoOf = (s) => { const i = s.indexOf(':'); return i > 0 && !/^[A-Z]+ /.test(s) ? s.slice(0, i) : ''; };\n\
+  const shortName = (s) => { const i = s.indexOf(':'); return i > 0 && !/^[A-Z]+ /.test(s) ? s.slice(i + 1) : s; };\n\
+  const fetched = (entry, { traffic = [], files = {} } = {}, fill = null) => {\n\
+    const reqs = traffic.map(fetchOf);\n\
+    const got = Object.values(files || {}).map(x => ({ method: 'GET', repo: '', path: String(x.path || '').replace(/^\\/+/, ''), api: '', op: '' }));\n\
+    const sources = (entry?.sources || []).map(s => {\n\
+      const real = s.kind === 'browser' ? null : filledIn(s.source, fill);\n\
+      if (real && !real.length) return { ...s, state: 'absent', calls: 0, names: [] };\n\
+      if (real && !real.some(x => /\\{/.test(x))) {\n\
+        const hits = real.map(x => { const t = sourceTest({ ...s, source: x }); return reqs.filter(t).length || (got.some(t) ? 1 : 0); });\n\
+        const n = hits.filter(Boolean).length;\n\
+        return { ...s, state: n === real.length ? 'fetched' : n ? 'some' : 'none', calls: hits.reduce((a, b) => a + b, 0), names: real.map(shortName), repo: [...new Set(real.map(repoOf))].filter(Boolean).join(', '), said: true };\n\
+      }\n\
+      if (s.kind === 'browser') return { ...s, state: 'browser', calls: 0 };\n\
+      if (!told(s)) return { ...s, state: 'untold', calls: 0 };\n\
+      const test = sourceTest(s);\n\
+      const hit = reqs.filter(test), calls = hit.length, had = got.filter(test);\n\
+      const names = /\\{|\\*/.test(s.source) ? [...new Set([...hit, ...had].map(f => (s.kind === 'file' ? f.path : f.method + ' ' + f.api)).filter(x => x && !/\\/$/.test(x)))] : [];\n\
+      return { ...s, state: calls || had.length ? 'fetched' : 'none', calls, names };\n\
+    });\n\
+    return { sources };\n\
+  };\n\
+  const held = (id) => (id == null ? null : views.get(String(id))?.model || (built && built[String(id)]) || null);\n\
+\n\
+  const api = {\n\
+    KINDS, SEARCH_KINDS, MODEL_SHAPES, MODEL_KINDS, MODEL_ROLES, RELOAD_MS,\n\
+\n\
+    declare(id, entry = {}) {\n\
+      id = String(id || 'page');\n\
+      const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
+      if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.model !== undefined) held.model = normModel(entry.model);\n\
+      for (const r of [].concat(entry.refresh || [])) {\n\
+        if (!r || !r.label || typeof r.run !== 'function') continue;\n\
+        const n = normRefresh(r);\n\
+        const i = held.refresh.findIndex(x => x.label === n.label);\n\
+        if (i >= 0) held.refresh[i] = { ...n, lastRun: held.refresh[i].lastRun };\n\
+        else held.refresh.push(n);\n\
+      }\n\
+      held.at = ++order;\n\
+      views.set(id, held);\n\
+      emit();\n\
+      return held;\n\
+    },\n\
+ \n\
+    forget(id, label) {\n\
+      const held = views.get(String(id));\n\
+      if (!held) return;\n\
+      if (label == null) views.delete(String(id));\n\
+      else held.refresh = held.refresh.filter(r => r.label !== label);\n\
+      emit();\n\
+    },\n\
+    get(id) { return views.get(String(id)) || null; },\n\
+    all() { return [...views.values()]; },\n\
+\n\
+\n\
+    prefixed() { return api.all().filter(v => v.search && v.search.prefix.length); },\n\
+    byPrefix(p) {\n\
+      p = String(p || '').toLowerCase();\n\
+      return api.prefixed().find(v => v.search.prefix.includes(p)) || null;\n\
+    },\n\
+\n\
+\n\
+ \n\
+    current: null,\n\
+    currentId() {\n\
+      if (typeof api.current === 'function') { try { return api.current(); } catch { return null; } }\n\
+      const withRefresh = api.all().filter(v => v.refresh.length).sort((a, b) => b.at - a.at);\n\
+      return withRefresh[0]?.id || null;\n\
+    },\n\
+\n\
+\n\
+    modelId() {\n\
+      if (typeof api.current === 'function') return api.currentId();\n\
+      const page = String(window.location?.pathname || '').match(/\\/pages\\/(?:.*\\/)?([\\w-]+)\\.html$/);\n\
+      return page ? 'page/' + page[1] : api.currentId();\n\
+    },\n\
+    refreshes(id = api.currentId()) { return id == null ? [] : (api.get(id)?.refresh || []); },\n\
+    defaultRefresh(id = api.currentId()) {\n\
+      const rs = api.refreshes(id).filter(r => r.kind === 're-read');\n\
+      return rs.find(r => r.default) || rs[0] || null;\n\
+    },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+    model(id = api.modelId()) { return held(id)?.tabs || []; },\n\
+    modelFor(id = api.modelId(), tab = '') {\n\
+      const m = held(id);\n\
+      if (!m) return null;\n\
+      if (m.tabs.length === 1 && !m.tabs[0].tab) return m.tabs[0];\n\
+      const want = String(tab || '');\n\
+      const exact = (t) => m.tabs.find(x => x.tab === t) || null;\n\
+      if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
+      return m.default == null ? m.tabs[0] : exact(m.default);\n\
+    },\n\
+\n\
+    fill(id, values) {\n\
+      const at = fills.get(String(id)) || {};\n\
+      fills.set(String(id), { ...at, ...Object.fromEntries(Object.entries(values || {}).filter(([, v]) => v !== undefined)) });\n\
+      emit();\n\
+    },\n\
+ \n\
+ \n\
+    modelFile(id = api.modelId()) {\n\
+      const page = String(id || '').match(/^page\\/(.+)$/);\n\
+      return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');\n\
+    },\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+    modelsLoaded() { return !!built; },\n\
+    modelsFailed() { return failed; },\n\
+    loadModels(read, { retry = false } = {}) {\n\
+      if (built || (failed && !retry)) return Promise.resolve(false);\n\
+      if (loading) return loading;\n\
+      read = read || ((p) => window.gh.get(p, { quiet: true }).then(r => r.text));\n\
+      failed = false;\n\
+      return (loading = Promise.resolve().then(() => read(MODELS)).then((text) => {\n\
+        const all = JSON.parse(text), out = {};\n\
+        for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
+        built = out; loading = null; emit();\n\
+        return true;\n\
+      }).catch(() => { loading = null; failed = true; return false; }));\n\
+    },\n\
+    fetchOf, sourceTest, told,\n\
+\n\
+ \n\
+    fetched(entry, records, id = api.modelId()) {\n\
+      return fetched(entry, records || { traffic: window.__traffic || [], files: window.__ghFiles || {} }, fills.get(String(id)));\n\
+    },\n\
+\n\
+ \n\
+    lastAt(r) {\n\
+      try { const v = typeof r.last === 'function' ? r.last() : r.last; if (v) return +new Date(v) || 0; } catch {}\n\
+      return r.lastRun || 0;\n\
+    },\n\
+    async run(r) {\n\
+      if (!r) return;\n\
+      r.busy = true; emit();\n\
+      try { return await r.run(); }\n\
+      finally { r.busy = false; r.lastRun = Date.now(); emit(); }\n\
+    },\n\
+\n\
+\n\
+    onKey(e, now = Date.now()) {\n\
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || !(e.key === 'r' || e.key === 'R')) return false;\n\
+      if (e.shiftKey) return false;\n\
+      const r = api.defaultRefresh();\n\
+      if (!r) return false;\n\
+      if (now - lastPress < RELOAD_MS) { lastPress = 0; return false; }\n\
+      lastPress = now;\n\
+      e.preventDefault();\n\
+      api.run(r);\n\
+      return true;\n\
+    },\n\
+ \n\
+\n\
+\n\
+    skip() {\n\
+      try { return !!(window.swipeDeck?.stack?.length || document.querySelector?.('dialog[open]')); } catch { return false; }\n\
+    },\n\
+    _reset() { views.clear(); order = 0; lastPress = 0; api.current = null; built = null; loading = null; failed = false; },\n\
+  };\n\
+\n\
+  window.ViewDeclarations = api;\n\
+  try {\n\
+    document.addEventListener('web-tools:declare-view', (e) => {\n\
+      const d = e.detail || {};\n\
+      api.declare(d.id, d.entry || {});\n\
+    });\n\
+  } catch {}\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  try {\n\
+    if (typeof window.addEventListener === 'function') {\n\
+      window.addEventListener('keydown', (e) => {\n\
+        if (e.defaultPrevented) return;\n\
+        let skip = false;\n\
+        try { skip = api.skip(e); } catch {}\n\
+        if (!skip) api.onKey(e);\n\
+      });\n\
+    }\n\
+  } catch {}\n\
+  const queued = window.__viewDeclarationQueue;\n\
+  if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n\
+})();\n\
+",
+  "lib/kits/dock-split.js": " \n\
+ \n\
+\n\
+\n\
+ \n\
+return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js'))\n\
+  .then(() => {\n\
+    window.dockSplit = window.dragSplitter;\n\
+  });\n\
+",
+  "lib/kits/drag-splitter.js": "\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const CSS = `\n\
+/* exempt-all(kit): the drag-splitter draws inside whatever host lays out the split, with or without Tailwind, and the host owns only the grid track */\n\
+.drag-splitter{position:relative;touch-action:none;\n\
+  display:flex;align-items:center;justify-content:center;\n\
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;\n\
+  --drag-splitter-line:var(--color-base-300)}\n\
+.drag-splitter.is-col{cursor:col-resize;background:linear-gradient(to right,transparent calc(50% - .5px),\n\
+  var(--drag-splitter-line) calc(50% - .5px),var(--drag-splitter-line) calc(50% + .5px),transparent calc(50% + .5px))}\n\
+.drag-splitter.is-row{cursor:row-resize;background:linear-gradient(to bottom,transparent calc(50% - .5px),\n\
+  var(--drag-splitter-line) calc(50% - .5px),var(--drag-splitter-line) calc(50% + .5px),transparent calc(50% + .5px))}\n\
+.drag-splitter:hover,.drag-splitter:focus-visible{--drag-splitter-line:var(--color-primary)}\n\
+.drag-splitter:hover::before,.drag-splitter:focus-visible::before{border-color:var(--color-primary)}\n\
+.drag-splitter:focus-visible{outline:none}\n\
+/* The grip. A hairline is not something a finger believes it can take hold of,\n\
+   so the line carries a pill at its middle: small, rounded, and the only part\n\
+   that looks like a physical control. It grows while dragging.\n\
+   base-100 fill so the line does not show through it, and a shadow so it sits ON\n\
+   the rule rather than reading as a thickening OF it. Its border is base-content\n\
+   at 22% rather than the line's own base-300, and that is not a preference: a 1px\n\
+   base-300 capsule on a base-300 rule is invisible, and the handle is the whole\n\
+   reason the rule is allowed to be 1px. The first port of this kit used\n\
+   var(--drag-splitter-line) for the border and lost the grip at rest, which is the one\n\
+   defect a screenshot of a mid-drag state cannot show. */\n\
+.drag-splitter::before{content:\"\";flex:none;border-radius:999px;\n\
+  background:var(--color-base-100);\n\
+  border:1px solid color-mix(in srgb,var(--color-base-content) 22%,transparent);\n\
+  box-shadow:0 1px 3px rgb(15 23 42 / .14);\n\
+  transition:border-color .12s,background-color .12s,width .12s,height .12s}\n\
+.drag-splitter.is-col::before{width:8px;height:40px}\n\
+.drag-splitter.is-row::before{height:8px;width:40px}\n\
+/* The hit area, which is the difference between a control and a target you\n\
+   miss. Bigger than the track in the axis that matters, and invisible. */\n\
+.drag-splitter::after{content:\"\";position:absolute;top:0;left:0;right:0;bottom:0}\n\
+.drag-splitter.is-col::after{left:-15px;right:-15px}\n\
+.drag-splitter.is-row::after{top:-15px;bottom:-15px}\n\
+.drag-splitter.is-dragging{--drag-splitter-line:var(--color-primary);z-index:30}\n\
+.drag-splitter.is-dragging::before{background:var(--color-primary);border-color:var(--color-primary)}\n\
+.drag-splitter.is-col.is-dragging::before{width:8px;height:60px}\n\
+.drag-splitter.is-row.is-dragging::before{height:8px;width:60px}\n\
+/* The readout floats out of the track over the panes, which is why the handle\n\
+   raises its z-index while dragging. A pill with a lifted shadow, matching the\n\
+   grip it belongs to, rather than a plain rounded box. */\n\
+.drag-splitter-readout{position:absolute;pointer-events:none;white-space:nowrap;\n\
+  font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;\n\
+  padding:2px 7px;border-radius:999px;\n\
+  background:var(--color-primary);color:var(--color-primary-content);\n\
+  box-shadow:0 6px 18px -4px rgb(15 23 42 / .45);\n\
+  opacity:0;transition:opacity .1s}\n\
+.drag-splitter.is-dragging .drag-splitter-readout{opacity:1}\n\
+.drag-splitter.is-col .drag-splitter-readout{left:50%;transform:translateX(-50%);top:calc(50% - 96px)}\n\
+.drag-splitter.is-row .drag-splitter-readout{top:50%;transform:translateY(-50%);left:calc(50% - 108px)}\n\
+/* Centred on the line is the default. The after option remains for a caller\n\
+   whose own frame cannot let the readout straddle its edge; swipe-deck no longer\n\
+   needs it because its drag-splitter is a sibling of the clipping overlay. (No backticks\n\
+   in here: this comment lives INSIDE a template literal, and a stray pair ends\n\
+   the string and turns the rest of the stylesheet into JavaScript.) */\n\
+.drag-splitter.is-col .drag-splitter-readout.at-after{left:10px;transform:none}\n\
+.drag-splitter.is-row .drag-splitter-readout.at-after{top:10px;transform:none;left:calc(50% - 108px)}\n\
+/* Document-wide while a drag is live: the pointer routinely leaves the track,\n\
+   and without these it flickers back to a text caret and starts selecting the\n\
+   page it is dragging over. */\n\
+html.drag-splitter-dragging *{user-select:none !important;-webkit-user-select:none !important}\n\
+html.drag-splitter-dragging-col *{cursor:col-resize !important}\n\
+html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
+`;\n\
+\n\
+  let styled = false;\n\
+  function ensureCss() {\n\
+    if (styled || document.getElementById('drag-splitter-css')) { styled = true; return; }\n\
+    const el = document.createElement('style');\n\
+    el.id = 'drag-splitter-css';\n\
+    el.textContent = CSS;\n\
+    document.head.appendChild(el);\n\
+    styled = true;\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+  const LEGACY = 'dk-split';\n\
+\n\
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));\n\
+\n\
+  function attach(handle, o = {}) {\n\
+    if (!handle) throw new Error('drag-splitter: no handle');\n\
+    ensureCss();\n\
+    const axis = o.axis === 'row' ? 'row' : 'col';\n\
+    const vert = axis === 'col';\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+    const bound = (v, dflt) => {\n\
+      const f = typeof v === 'function' ? v : () => v;\n\
+      return () => { const n = Number(f()); return Number.isFinite(n) ? n : dflt; };\n\
+    };\n\
+    const minOf = bound(o.min, 20), maxOf = bound(o.max, 80);\n\
+    const step = Number.isFinite(o.step) ? o.step : 2;\n\
+    const from = o.from === 'start' ? 'start' : 'end';\n\
+    const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
+\n\
+    handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+    handle.setAttribute('role', 'separator');\n\
+    handle.setAttribute('aria-orientation', vert ? 'vertical' : 'horizontal');\n\
+    if (!handle.hasAttribute('tabindex')) handle.setAttribute('tabindex', '0');\n\
+    if (o.label && !handle.getAttribute('aria-label')) handle.setAttribute('aria-label', o.label);\n\
+\n\
+    const readout = document.createElement('span');\n\
+    readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');\n\
+    handle.appendChild(readout);\n\
+\n\
+ \n\
+ \n\
+\n\
+    const show = (pct) => {\n\
+      readout.textContent = Math.round(pct) + '%';\n\
+      handle.setAttribute('aria-valuenow', String(Math.round(pct)));\n\
+      handle.setAttribute('aria-valuemin', String(Math.round(minOf())));\n\
+      handle.setAttribute('aria-valuemax', String(Math.round(maxOf())));\n\
+    };\n\
+    show(read());\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    let raf = 0;\n\
+    const apply = (pct) => {\n\
+      show(pct);\n\
+      o.onChange?.(pct);\n\
+      if (!raf) raf = requestAnimationFrame(() => {\n\
+        raf = 0;\n\
+        window.dispatchEvent(new Event('resize'));\n\
+      });\n\
+    };\n\
+\n\
+    function onPointerDown(ev) {\n\
+      if (ev.button != null && ev.button !== 0) return;\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      try { handle.setPointerCapture(ev.pointerId); } catch {}\n\
+      ev.preventDefault();\n\
+      handle.classList.add('is-dragging');\n\
+      document.documentElement.classList.add('drag-splitter-dragging', 'dk-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
+      let last = read();\n\
+      const move = (e) => {\n\
+        const r = o.bounds ? o.bounds() : document.documentElement.getBoundingClientRect();\n\
+        const span = vert ? r.width : r.height;\n\
+        if (!span) return;\n\
+        const away = vert\n\
+          ? (from === 'end' ? r.right - e.clientX : e.clientX - r.left)\n\
+          : (from === 'end' ? r.bottom - e.clientY : e.clientY - r.top);\n\
+        last = clamp(Math.round(away / span * 100), minOf(), maxOf());\n\
+        apply(last);\n\
+      };\n\
+      const up = () => {\n\
+        window.removeEventListener('pointermove', move);\n\
+        window.removeEventListener('pointerup', up);\n\
+        window.removeEventListener('pointercancel', up);\n\
+        handle.classList.remove('is-dragging');\n\
+        document.documentElement.classList.remove('drag-splitter-dragging', 'dk-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
+        o.onCommit?.(last);\n\
+      };\n\
+      window.addEventListener('pointermove', move);\n\
+      window.addEventListener('pointerup', up);\n\
+      window.addEventListener('pointercancel', up);\n\
+    }\n\
+\n\
+\n\
+\n\
+ \n\
+    function onKeyDown(ev) {\n\
+      const grow = from === 'end' ? -1 : 1;\n\
+      let next = null;\n\
+      const k = ev.key;\n\
+      if (k === (vert ? 'ArrowLeft' : 'ArrowUp')) next = read() - step * grow;\n\
+      else if (k === (vert ? 'ArrowRight' : 'ArrowDown')) next = read() + step * grow;\n\
+      else if (k === 'PageUp') next = read() - step * 5 * grow;\n\
+      else if (k === 'PageDown') next = read() + step * 5 * grow;\n\
+      else if (k === 'Home') next = from === 'end' ? maxOf() : minOf();\n\
+      else if (k === 'End') next = from === 'end' ? minOf() : maxOf();\n\
+      if (next == null) return;\n\
+      ev.preventDefault();\n\
+      const pct = clamp(Math.round(next), minOf(), maxOf());\n\
+      apply(pct);\n\
+      o.onCommit?.(pct);\n\
+    }\n\
+\n\
+    handle.addEventListener('pointerdown', onPointerDown);\n\
+    handle.addEventListener('keydown', onKeyDown);\n\
+\n\
+ \n\
+ \n\
+    const swallow = (e) => e.preventDefault();\n\
+    handle.addEventListener('touchstart', swallow, { passive: false });\n\
+    handle.addEventListener('touchmove', swallow, { passive: false });\n\
+\n\
+    return {\n\
+      refresh(){ show(read()); },\n\
+      destroy(){\n\
+        handle.removeEventListener('pointerdown', onPointerDown);\n\
+        handle.removeEventListener('keydown', onKeyDown);\n\
+        handle.removeEventListener('touchstart', swallow);\n\
+        handle.removeEventListener('touchmove', swallow);\n\
+        readout.remove();\n\
+        handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.dragSplitter = { attach, CSS };\n\
+})();\n\
+",
+  "lib/kits/swipe-deck.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+(() => {\n\
+\n\
+\n\
+  const marksEl = (list) => {\n\
+    if (!Array.isArray(list) || !list.length) return null;\n\
+    const box = document.createElement('span');\n\
+    box.className = 'mt-0.5 flex shrink-0 items-center gap-1.5';\n\
+    for (const m of list) {\n\
+      const s = document.createElement('span');\n\
+      s.className = 'flex items-center gap-0.5 ' + (m.tone || 'text-base-content/60');\n\
+      if (m.tip) { s.setAttribute('aria-label', m.tip); s.setAttribute('data-title-tip', m.tip); }\n\
+      const i = document.createElement('i');\n\
+      i.className = 'ph ' + m.icon + ' text-sm';\n\
+      s.append(i);\n\
+      if (m.n > 1) { const n = document.createElement('span'); n.className = 'font-mono text-xs tabular-nums'; n.textContent = String(m.n); s.append(n); }\n\
+      box.append(s);\n\
+    }\n\
+    return box;\n\
+  };\n\
+  const h = (tag, attrs = {}, ...kids) => {\n\
+    const el = document.createElement(tag);\n\
+    for (const [k, v] of Object.entries(attrs)) {\n\
+      if (v === '' && k !== 'class') continue;\n\
+      if (k === 'html') el.innerHTML = v;\n\
+      else el.setAttribute(k, v);\n\
+    }\n\
+    for (const k of kids.flat()) if (k) el.append(k);\n\
+    return el;\n\
+  };\n\
+\n\
+  let styled = false;\n\
+  const ensureStyle = () => {\n\
+    if (styled) return; styled = true;\n\
+    const s = document.createElement('style');\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+    s.textContent = '.sd-track::-webkit-scrollbar{display:none}'\n\
+      + '.sd-slide{scrollbar-width:thin}'\n\
+      + '@media (min-width:640px){.sd-slide.overflow-y-auto{scrollbar-gutter:stable both-edges}}'\n\
+\n\
+      + '.sd-track[data-sd-steps],.sd-track[data-sd-steps] *{touch-action:pan-y}'\n\
+ \n\
+\n\
+ \n\
+\n\
+      + '@keyframes sd-placed{from{--sd-placed:0}to{--sd-placed:1}}.sd-track{animation:sd-placed 1ms}';\n\
+    document.head.append(s);\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+  const KEYED = new Map();\n\
+  let keyedListening = false;\n\
+  const typingIn = t => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));\n\
+  const onScreen = el => {\n\
+    const r = el.getBoundingClientRect();\n\
+    return r.width > 0 && r.right > 0 && r.left < (window.innerWidth || Infinity);\n\
+  };\n\
+  function onKeyedKey(e) {\n\
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
+    if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
+    if (typingIn(e.target)) return;\n\
+    const top = STACK[STACK.length - 1];\n\
+    let hit = null;\n\
+    for (const [host, k] of KEYED) {\n\
+      if (!host.isConnected) { KEYED.delete(host); continue; }\n\
+      if (k.count() < 2 || !onScreen(host)) continue;\n\
+      if (top && !top.el.contains(host)) continue;\n\
+      if (!host.matches(':hover') && !host.contains(document.activeElement)) continue;\n\
+      if (!hit || hit.host.contains(host)) hit = { host, step: k.step };\n\
+    }\n\
+    if (!hit) return;\n\
+ \n\
+\n\
+\n\
+\n\
+    for (const el of hit.host.querySelectorAll('[data-owns-arrows]')) {\n\
+      if (onScreen(el) && (el.matches(':hover') || el.contains(document.activeElement))) return;\n\
+    }\n\
+    e.preventDefault();\n\
+    e.stopPropagation();\n\
+    e.stopImmediatePropagation();\n\
+    hit.step(d);\n\
+  }\n\
+  function keys(host, step, count) {\n\
+    if (!host || typeof step !== 'function') return () => {};\n\
+    if (!host.hasAttribute('tabindex')) host.setAttribute('tabindex', '-1');\n\
+    const entry = { step, count: typeof count === 'function' ? count : () => Number(count) || 0 };\n\
+    KEYED.set(host, entry);\n\
+    if (!keyedListening) { keyedListening = true; window.addEventListener('keydown', onKeyedKey, true); }\n\
+    return () => { if (KEYED.get(host) === entry) KEYED.delete(host); };\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  function strip(o = {}) {\n\
+    const el = typeof o.el === 'function' ? o.el : () => o.el;\n\
+    const slides = o.slides || (s => [...s.querySelectorAll(':scope > [data-slide]')]);\n\
+    let mine = 0, aim = -1, aimT = 0, raf = 0, ro = null, watched = null, width = 0, gone = false;\n\
+    const cur = () => (o.at ? o.at() : mine);\n\
+    const sized = s => !!s && !!s.getBoundingClientRect().width;\n\
+    const watch = s => {\n\
+      if (!s || s === watched || typeof ResizeObserver === 'undefined') return;\n\
+      if (ro) ro.disconnect();\n\
+      watched = s; width = s.clientWidth;\n\
+      ro = new ResizeObserver(() => {\n\
+        const w = s.clientWidth;\n\
+        if (w && w !== width) { width = w; api.jump(); }\n\
+      });\n\
+      ro.observe(s);\n\
+    };\n\
+    const nearest = () => {\n\
+      const s = el();\n\
+      if (!sized(s)) return -1;\n\
+      const x0 = s.getBoundingClientRect().left;\n\
+      let best = -1, near = Infinity;\n\
+      slides(s).forEach((k, i) => {\n\
+        const d = Math.abs(k.getBoundingClientRect().left - x0);\n\
+        if (d < near) { near = d; best = i; }\n\
+      });\n\
+      return best;\n\
+    };\n\
+    const inView = () => {\n\
+      const s = el();\n\
+      if (!sized(s)) return [];\n\
+      const a = s.getBoundingClientRect();\n\
+      return slides(s).flatMap((k, i) => { const b = k.getBoundingClientRect(); return b.right > a.left + 1 && b.left < a.right - 1 ? [i] : []; });\n\
+    };\n\
+    const land = () => { aim = -1; clearTimeout(aimT); };\n\
+    const read = () => {\n\
+      if (gone) return;\n\
+ \n\
+      watch(el());\n\
+      const best = nearest();\n\
+      if (best < 0) return;\n\
+      if (aim >= 0) {\n\
+        if (best !== aim) return;\n\
+        land();\n\
+        if (o.onArrive) o.onArrive(best);\n\
+      }\n\
+      if (best !== cur()) { mine = best; if (o.onSlide) o.onSlide(best); }\n\
+    };\n\
+    const api = {\n\
+      read,\n\
+      scrolled() {\n\
+        if (raf || gone) return;\n\
+        raf = requestAnimationFrame(() => { raf = 0; read(); });\n\
+      },\n\
+      nearest,\n\
+      inView,\n\
+      get at() { return cur(); },\n\
+      set at(i) { mine = i; },\n\
+      go(i, instant = false) {\n\
+        mine = i;\n\
+ \n\
+\n\
+        const s = el();\n\
+        if (!s) return false;\n\
+        watch(s);\n\
+        const k = slides(s)[i];\n\
+        if (!k) return false;\n\
+        const x = k.getBoundingClientRect().left - s.getBoundingClientRect().left + s.scrollLeft;\n\
+        const there = () => Math.abs(s.scrollLeft - x) < 2;\n\
+        if (there()) { land(); if (o.onArrive) o.onArrive(i); return true; }\n\
+        aim = i; clearTimeout(aimT);\n\
+        aimT = setTimeout(() => { aim = -1; read(); if (o.onArrive) o.onArrive(cur()); }, 900);\n\
+        if (s.scrollTo) s.scrollTo({ left: x, behavior: instant ? 'instant' : 'smooth' });\n\
+        else s.scrollLeft = x;\n\
+        if (there()) { land(); if (o.onArrive) o.onArrive(i); }\n\
+        return true;\n\
+      },\n\
+      jump(i = cur(), tries = 6) {\n\
+        mine = i;\n\
+        requestAnimationFrame(() => {\n\
+          if (gone) return;\n\
+          if (!sized(el()) && tries > 0) return setTimeout(() => api.jump(cur(), tries - 1), 50);\n\
+          api.go(cur(), true);\n\
+        });\n\
+      },\n\
+      destroy() { gone = true; land(); if (ro) ro.disconnect(); if (raf) cancelAnimationFrame(raf); },\n\
+    };\n\
+    return api;\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  function core(count, render, o = {}) {\n\
+    if (o.card) return places(count, render, o);\n\
+    ensureStyle();\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    const track = h('div', {\n\
+      class: 'sd-track flex h-full w-full min-w-0 min-h-0 snap-x snap-mandatory overflow-x-auto scroll-smooth overscroll-x-contain',\n\
+      style: 'scrollbar-width:none',\n\
+    });\n\
+    const slides = [];\n\
+    const built = new Array(count).fill(false);\n\
+    let gone = false;\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    const scrolls = o.slideScroll !== false;\n\
+    for (let i = 0; i < count; i++) {\n\
+      const inner = h('div', {\n\
+        class: (scrolls ? 'w-full min-w-0 ' : 'h-full w-full min-w-0 ')\n\
+          + (o.innerClass || 'mx-auto max-w-2xl'),\n\
+      });\n\
+      slides.push(inner);\n\
+      const section = h('section', {\n\
+        class: 'sd-slide h-full w-full shrink-0 snap-center '\n\
+          + (scrolls ? 'overflow-y-auto ' + (o.slidePad || 'px-4 py-5 sm:px-8 sm:py-8') + ' '\n\
+                     : 'overflow-hidden ')\n\
+          + (o.slideClass || ''),\n\
+      }, inner);\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+      if (o.snapStop) section.style.scrollSnapStop = 'always';\n\
+      track.append(section);\n\
+    }\n\
+    const build = i => {\n\
+      if (gone || i < 0 || i >= count || built[i]) return;\n\
+      built[i] = true;\n\
+      render(i, slides[i]);\n\
+    };\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    const KEEP = Number.isFinite(o.keep) ? o.keep : 2;\n\
+    const PRELOAD = Number.isFinite(o.preload) ? Math.max(0, Math.floor(o.preload)) : 1;\n\
+    const buildAround = c => {\n\
+      build(c);\n\
+      for (let d = 1; d <= PRELOAD; d++) { build(c - d); build(c + d); }\n\
+    };\n\
+    const drop = i => {\n\
+      if (i < 0 || i >= count || !built[i]) return;\n\
+      try { if (o.release) o.release(i, slides[i]); } catch {}\n\
+      slides[i].replaceChildren();\n\
+      built[i] = false;\n\
+    };\n\
+    const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };\n\
+    const width = () => track.clientWidth || 1;\n\
+    const active = () => Math.round(track.scrollLeft / width());\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+    let aim = null, quiet = 0;\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+    let want = Math.max(0, Math.min(count - 1, o.start || 0)), seenW = -1, ro = null;\n\
+    const go = (i, b) => {\n\
+      if (gone) return;\n\
+      const to = Math.max(0, Math.min(count - 1, i));\n\
+      want = to;\n\
+      aim = to === active() ? null : to;\n\
+      track.scrollTo({ left: to * width(), behavior: b || o.behavior || 'smooth' });\n\
+    };\n\
+    const blind = () => !!ro && !track.clientWidth;\n\
+    const place = () => {\n\
+      const w = track.clientWidth;\n\
+      if (w && Math.abs(track.scrollLeft - want * w) >= 1) {\n\
+        aim = null;\n\
+        track.scrollTo({ left: want * w, behavior: 'instant' });\n\
+      }\n\
+    };\n\
+    if (typeof ResizeObserver === 'function') {\n\
+      ro = new ResizeObserver(() => {\n\
+        if (gone) return;\n\
+        const w = track.clientWidth;\n\
+        if (w === seenW) return;\n\
+        seenW = w;\n\
+        place();\n\
+      });\n\
+      ro.observe(track);\n\
+    }\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+    const onMoved = (e) => { if (!gone && e.target === track) place(); };\n\
+    track.addEventListener('animationstart', onMoved);\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+    const listeners = [];\n\
+    let raf = 0;\n\
+    const onScroll = () => {\n\
+      if (gone) return;\n\
+      clearTimeout(quiet);\n\
+      quiet = setTimeout(() => { aim = null; }, 160);\n\
+      if (raf) return;\n\
+      raf = requestAnimationFrame(() => {\n\
+        raf = 0;\n\
+        if (gone || blind()) return;\n\
+        const a = active();\n\
+        if (aim == null) want = a;\n\
+        buildAround(a);\n\
+        prune(a);\n\
+        listeners.forEach(cb => cb(a));\n\
+      });\n\
+    };\n\
+    track.addEventListener('scroll', onScroll);\n\
+    let initial = requestAnimationFrame(() => {\n\
+      initial = 0;\n\
+      if (gone) return;\n\
+      const start = Math.max(0, Math.min(count - 1, o.start || 0));\n\
+      buildAround(start);\n\
+    });\n\
+    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, d => go((aim ?? active()) + d), () => count) : null;\n\
+    const destroy = () => {\n\
+      if (gone) return;\n\
+      gone = true;\n\
+      if (initial) cancelAnimationFrame(initial);\n\
+      if (raf) cancelAnimationFrame(raf);\n\
+      initial = raf = 0;\n\
+      clearTimeout(quiet);\n\
+      quiet = 0; aim = null;\n\
+      ro?.disconnect(); ro = null;\n\
+      offKeys?.();\n\
+      track.removeEventListener('scroll', onScroll);\n\
+      track.removeEventListener('animationstart', onMoved);\n\
+      listeners.length = 0;\n\
+      for (let i = 0; i < count; i++) drop(i);\n\
+      track.replaceChildren();\n\
+      slides.length = 0;\n\
+      track.remove();\n\
+    };\n\
+    return { track, go, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
+             get builtCount(){ return built.filter(Boolean).length; } };\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  function places(count, render, o) {\n\
+    const of = [], first = [], last = [];\n\
+    for (let i = 0; i < count; i++) {\n\
+      if (!i || o.card(i) !== o.card(i - 1)) first.push(i);\n\
+      of.push(first.length - 1);\n\
+      last[first.length - 1] = i;\n\
+    }\n\
+    const clamp = i => Math.max(0, Math.min(count - 1, i));\n\
+    let at = clamp(o.start || 0), aim = null, gone = false;\n\
+    const shown = new Map(), listeners = [];\n\
+    const want = k => aim != null && of[aim] === k ? aim : k === of[at] ? at : k < of[at] ? last[k] : first[k];\n\
+    const inner = core(first.length, (k, el) => { shown.set(k, want(k)); render(shown.get(k), el); }, {\n\
+      ...o, card: null, keys: null, start: of[at],\n\
+      release: (k, el) => { const i = shown.get(k); shown.delete(k); if (o.release) o.release(i, el); },\n\
+    });\n\
+    const track = inner.track;\n\
+    const host = o.keys && o.keys !== true ? o.keys : track;\n\
+ \n\
+    const redraw = k => {\n\
+      if (gone) return;\n\
+      const i = want(k), el = track.children[k] && track.children[k].firstElementChild;\n\
+      if (!el || !shown.has(k) || shown.get(k) === i) return;\n\
+      const had = el.contains(document.activeElement);\n\
+      if (o.release) o.release(shown.get(k), el);\n\
+      shown.set(k, i);\n\
+      render(i, el);\n\
+      if (had && !el.contains(document.activeElement) && host.focus) host.focus({ preventScroll: true });\n\
+    };\n\
+    const hold = () => track.toggleAttribute('data-sd-steps', first[of[at]] < last[of[at]]);\n\
+    const land = (t, report) => {\n\
+      if (gone) return;\n\
+      const moved = t !== at;\n\
+      at = t;\n\
+      for (const k of [...shown.keys()]) redraw(k);\n\
+      hold();\n\
+      if (moved || report) listeners.forEach(cb => cb(at));\n\
+    };\n\
+    inner.onSlide(k => {\n\
+      const t = aim != null && of[aim] === k ? aim : k === of[at] ? at : k > of[at] ? first[k] : last[k];\n\
+      if (t === aim) aim = null;\n\
+      land(t, true);\n\
+    });\n\
+\n\
+    let quiet = 0;\n\
+    const onScroll = () => {\n\
+      if (gone) return;\n\
+      clearTimeout(quiet);\n\
+      quiet = setTimeout(() => { if (aim != null) { aim = null; land(at); } }, 160);\n\
+    };\n\
+    track.addEventListener('scroll', onScroll);\n\
+    const go = (i, b) => {\n\
+      if (gone) return;\n\
+      const to = clamp(i), k = of[to];\n\
+      if (aim == null && k === of[at]) { inner.go(k, 'instant'); land(to); return; }\n\
+      aim = to;\n\
+      redraw(k);\n\
+      inner.go(k, b);\n\
+      if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }\n\
+    };\n\
+ \n\
+    let x0 = null, y0 = 0;\n\
+    const onTouchStart = e => {\n\
+      if (gone) return;\n\
+      const t = e.touches[0];\n\
+      x0 = e.touches.length === 1 && track.hasAttribute('data-sd-steps') && !typingIn(e.target) ? t.clientX : null;\n\
+      y0 = t.clientY;\n\
+      side = null;\n\
+    };\n\
+    track.addEventListener('touchstart', onTouchStart, { passive: true });\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+    let side = null;\n\
+    const onTouchMove = e => {\n\
+      if (gone || x0 == null) return;\n\
+      const t = e.touches[0], dx = Math.abs(t.clientX - x0), dy = Math.abs(t.clientY - y0);\n\
+      if (side == null && dx + dy > 3) side = dx > dy;\n\
+      if (side && e.cancelable) e.preventDefault();\n\
+    };\n\
+    track.addEventListener('touchmove', onTouchMove, { passive: false });\n\
+    const onTouchEnd = e => {\n\
+      if (gone) return;\n\
+      side = null;\n\
+      if (x0 == null) return;\n\
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;\n\
+      x0 = null;\n\
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) go((aim ?? at) + (dx < 0 ? 1 : -1));\n\
+    };\n\
+    track.addEventListener('touchend', onTouchEnd, { passive: true });\n\
+    hold();\n\
+    const offKeys = o.keys ? keys(host, d => go((aim ?? at) + d), () => count) : null;\n\
+    const destroy = () => {\n\
+      if (gone) return;\n\
+      gone = true;\n\
+      clearTimeout(quiet);\n\
+      quiet = 0; aim = x0 = side = null;\n\
+      offKeys?.();\n\
+      track.removeEventListener('scroll', onScroll);\n\
+      track.removeEventListener('touchstart', onTouchStart);\n\
+      track.removeEventListener('touchmove', onTouchMove);\n\
+      track.removeEventListener('touchend', onTouchEnd);\n\
+      listeners.length = 0;\n\
+      inner.destroy();\n\
+      shown.clear();\n\
+    };\n\
+    const inRange = f => i => { if (!gone && i >= 0 && i < count) f(of[i]); };\n\
+    return { track, go, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
+             build: inRange(inner.build), drop: inRange(inner.drop),\n\
+             get builtCount(){ return inner.builtCount; } };\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+  const STACK = [];\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+  const syncDeckOpen = () => {\n\
+    const root = document.documentElement;\n\
+    if (STACK.length) root.dataset.deckOpen = '';\n\
+    else delete root.dataset.deckOpen;\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  function headerMenu(under, btn, rows, o2 = {}) {\n\
+    document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());\n\
+    if (!rows || !rows.length) return;\n\
+ \n\
+ \n\
+\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+                               + (o2.width || 'w-52')\n\
+                               + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
+    for (const r of rows) {\n\
+      if (r.options && r.options.length) {\n\
+        const opts = r.options.map(o => {\n\
+          const b = h('button', { class: 'btn btn-ghost btn-xs', 'data-title-tip': o.title || '' }, o.label || '');\n\
+          b.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); if (o.onClick) o.onClick(); });\n\
+          return b;\n\
+        });\n\
+        box.append(h('li', {}, h('div', { class: 'flex items-center gap-2' },\n\
+          h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''),\n\
+          h('span', { class: 'ml-auto flex gap-0.5' }, ...opts))));\n\
+        continue;\n\
+      }\n\
+      const a = h(r.href ? 'a' : 'button', { class: r.active ? 'menu-active active' : '' },\n\
+        h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''));\n\
+      if (r.href) { a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; }\n\
+      a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });\n\
+      box.append(h('li', {}, a));\n\
+    }\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+    let host = btn.parentElement, dx = 0;\n\
+    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
+      host = host.parentElement;\n\
+      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
+    }\n\
+    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
+    (host || btn).append(box);\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+    const place = () => {\n\
+      if (!box.isConnected) return;\n\
+      const anchor = (host || btn).getBoundingClientRect();\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
+      box.style.left = dx + 'px';\n\
+      const r = box.getBoundingClientRect();\n\
+      const over = r.right - (window.innerWidth - 8);\n\
+      if (over > 0) {\n\
+ \n\
+\n\
+\n\
+        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
+      }\n\
+    };\n\
+    place();\n\
+    requestAnimationFrame(place);\n\
+    setTimeout(() => {\n\
+      const away = (e) => {\n\
+        if (box.contains(e.target) || btn.contains(e.target)) return;\n\
+        box.remove(); document.removeEventListener('click', away, true);\n\
+      };\n\
+      document.addEventListener('click', away, true);\n\
+    }, 0);\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function open(o = {}) {\n\
+    const total = o.count || 0;\n\
+\n\
+ \n\
+\n\
+    const chrome = [];\n\
+    let paintChrome = () => {};\n\
+    const render = (i, slide) => o.render(i, slide, {\n\
+      setChrome: (c) => { chrome[i] = c || null; paintChrome(); },\n\
+    });\n\
+    const release = (i, slide) => {\n\
+      chrome[i] = null; paintChrome();\n\
+      if (o.release) o.release(i, slide);\n\
+    };\n\
+ \n\
+    const deck = core(total, render, { ...o, release, keys: null });\n\
+    let handle;\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+    const prevOverflow = document.documentElement.style.overflow;\n\
+    const paneOf = () => document.documentElement.dataset.deckPane || 'full';\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+    const claimHolds = (fn) => {\n\
+      if (typeof fn !== 'function') return false;\n\
+      const w = fn.when;\n\
+      if (typeof w === 'function') { try { return !!w(); } catch { return false; } }\n\
+      if (typeof w === 'string') { try { return matchMedia(w).matches; } catch { return true; } }\n\
+      return true;\n\
+    };\n\
+    const dockAllowed = () => claimHolds(window.__deckPane);\n\
+    const canDock = dockAllowed;\n\
+    const applyLock = () => {\n\
+      document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';\n\
+    };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    const overlay = h('div', { class: 'sd-overlay fixed right-0 bottom-[var(--deck-bottom,0px)] top-[var(--deck-top,0px)] left-[var(--deck-left,0px)] z-[70] overflow-hidden' });\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+    const panel = h('div', { class: 'relative grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr_auto] overflow-hidden bg-base-100 border-base-300 [border-left-width:var(--deck-border,0px)]' });\n\
+\n\
+\n\
+ \n\
+    const closeBtn = h('button', {\n\
+      class: 'btn btn-ghost btn-sm btn-circle shrink-0',\n\
+      'aria-label': o.back ? 'Back' : 'Close',\n\
+      'data-title-tip': o.back ? 'Back' : 'Close',\n\
+    }, h('i', { class: o.back ? 'ph ph-caret-left text-xl' : 'ph ph-x text-lg' }));\n\
+    const curEl = h('span', {}, '1');\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+    const pill = h('div', { 'data-sd-count': '1', class: (total > 1 ? 'block' : 'hidden')\n\
+      + ' shrink-0 rounded-full border border-base-300 bg-base-200 px-3 py-1 font-mono text-xs tabular-nums text-base-content/60' },\n\
+      curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total)));\n\
+ \n\
+\n\
+\n\
+ \n\
+    const linkIcon = h('i', { class: 'ph ph-arrow-square-out text-base' });\n\
+    const linkBtn = h('a', {\n\
+      class: 'btn btn-ghost btn-sm btn-circle shrink-0', target: '_blank', rel: 'noopener',\n\
+    }, linkIcon);\n\
+    const setLink = (l) => {\n\
+      if (l && l.href) {\n\
+        linkBtn.href = l.href;\n\
+        linkBtn.dataset.titleTip = l.title || 'Open';\n\
+        linkBtn.setAttribute('aria-label', l.title || 'Open');\n\
+\n\
+ \n\
+\n\
+        if (l.svg) linkBtn.innerHTML = l.svg;\n\
+        else {\n\
+          linkIcon.className = `ph ${l.icon || 'ph-arrow-square-out'} text-base`;\n\
+          linkBtn.replaceChildren(linkIcon);\n\
+        }\n\
+        linkBtn.style.display = '';\n\
+      } else linkBtn.style.display = 'none';\n\
+    };\n\
+    setLink(o.link);\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+    let dlSrc = null, dlBusy = false;\n\
+    const dlIcon = h('i', { class: 'ph ph-download-simple text-base' });\n\
+    const dlBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, dlIcon);\n\
+    const dlTitle = (s) => typeof s === 'function' ? 'Download'\n\
+      : s.title || (s.name ? `Download ${s.name}` : 'Download');\n\
+    const setDownload = (s) => {\n\
+      dlSrc = s && (typeof s === 'function' || s.bytes != null || s.href) ? s : null;\n\
+      if (!dlSrc) { dlBtn.style.display = 'none'; return; }\n\
+      dlBtn.dataset.titleTip = dlTitle(dlSrc);\n\
+      dlBtn.setAttribute('aria-label', dlBtn.dataset.titleTip);\n\
+      dlBtn.style.display = '';\n\
+    };\n\
+\n\
+\n\
+\n\
+    const save = (href, name, bytes) => {\n\
+      const a = h('a', { href });\n\
+      a.setAttribute('download', name || '');\n\
+      if (!bytes) { a.target = '_blank'; a.rel = 'noopener'; }\n\
+      document.body.append(a);\n\
+      a.click();\n\
+      a.remove();\n\
+    };\n\
+    const saveBytes = (bytes, name, type) => {\n\
+      const blob = bytes instanceof Blob ? bytes\n\
+        : new Blob([bytes], { type: type || 'application/octet-stream' });\n\
+      const url = URL.createObjectURL(blob);\n\
+      save(url, name || 'download', true);\n\
+      setTimeout(() => URL.revokeObjectURL(url), 60000);\n\
+    };\n\
+    dlBtn.addEventListener('click', async () => {\n\
+      if (dlBusy || !dlSrc) return;\n\
+      const src = dlSrc;\n\
+      dlBusy = true;\n\
+      dlIcon.className = 'loading loading-spinner loading-xs';\n\
+      try {\n\
+        const s = typeof src === 'function' ? await src(deck) : src;\n\
+        if (s) {\n\
+          let bytes = typeof s.bytes === 'function' ? s.bytes(deck) : s.bytes;\n\
+          bytes = await bytes;\n\
+          if (bytes != null) saveBytes(bytes, s.name, s.type);\n\
+          else if (s.href) save(s.href, s.name, null);\n\
+        }\n\
+        dlIcon.className = 'ph ph-download-simple text-base';\n\
+      } catch (e) {\n\
+ \n\
+ \n\
+        dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
+        dlBtn.dataset.titleTip = `Download failed: ${(e && e.message) || e}`;\n\
+        setTimeout(() => {\n\
+          dlIcon.className = 'ph ph-download-simple text-base';\n\
+          if (dlSrc === src) dlBtn.dataset.titleTip = dlTitle(src);\n\
+        }, 4000);\n\
+      } finally { dlBusy = false; }\n\
+    });\n\
+    setDownload(o.download);\n\
+    const actionBtn = (a) => {\n\
+      const b = h('button', {\n\
+        class: 'btn btn-ghost btn-sm btn-circle shrink-0',\n\
+        'data-title-tip': a.title || '', 'aria-label': a.title || 'Action',\n\
+      }, h('i', { class: `ph ${a.icon || 'ph-dots-three'} text-base` }));\n\
+      b.addEventListener('click', () => a.onClick(deck, b));\n\
+      return b;\n\
+    };\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+    const buildActions = (list) =>\n\
+      (list || []).filter(a => a instanceof Element || (a && typeof a.onClick === 'function'))\n\
+                  .map(a => a instanceof Element ? a : actionBtn(a));\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+    const actionWrap = h('span', { class: 'contents' }, ...buildActions(o.actions));\n\
+    const slideActs = h('span', { class: 'contents' });\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+    const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });\n\
+    const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);\n\
+    const syncPane = () => {\n\
+      if (!canDock()) { paneBtn.style.display = 'none'; return; }\n\
+      const docked = paneOf() === 'dock';\n\
+      paneBtn.style.display = '';\n\
+      paneBtn.dataset.titleTip = docked ? 'Fill the pane' : 'Dock beside the list';\n\
+      paneBtn.setAttribute('aria-label', paneBtn.dataset.titleTip);\n\
+      paneBtn.setAttribute('aria-pressed', String(docked));\n\
+      paneIcon.className = 'ph ' + (docked ? 'ph-arrows-out' : 'ph-square-split-horizontal') + ' text-base';\n\
+    };\n\
+    paneBtn.addEventListener('click', () => {\n\
+      window.__deckPane?.(paneOf() === 'dock' ? 'pane' : 'dock');\n\
+      syncPane();\n\
+      applyLock();\n\
+      syncSplitter();\n\
+    });\n\
+    syncPane();\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+    const dockWatch = [];\n\
+    const onWidth = () => { syncPane(); applyLock(); syncSplitter(); };\n\
+    for (const w of new Set([window.__deckPane, window.__deckWidth].map(fn => fn && fn.when))) {\n\
+      if (typeof w === 'string') {\n\
+        try {\n\
+          const mq = matchMedia(w);\n\
+          mq.addEventListener('change', onWidth);\n\
+          dockWatch.push(() => mq.removeEventListener('change', onWidth));\n\
+        } catch {   }\n\
+      } else if (typeof w === 'function') {\n\
+        addEventListener('resize', onWidth);\n\
+        dockWatch.push(() => removeEventListener('resize', onWidth));\n\
+      }\n\
+    }\n\
+\n\
+ \n\
+    const subText = h('span', {}, o.subtitle || '');\n\
+    const slideNote = h('span', { class: 'contents' });\n\
+    const subEl = h('p', { class: 'truncate text-xs text-base-content/50' }, slideNote, subText);\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+    const titleText = h('span', { class: 'truncate min-w-0' }, o.title || '');\n\
+    const titleSlot = h('span', { class: 'shrink-0 empty:hidden leading-none' });\n\
+    const titleEl = h('h1', { class: 'flex items-center gap-1.5 min-w-0 text-sm font-semibold sm:text-base' },\n\
+      titleText, titleSlot);\n\
+    const iconEl = h('i', {});\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+    const indexOf = typeof o.index === 'function' ? o.index : null;\n\
+    const MARK = 'grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary';\n\
+    const mark = indexOf\n\
+      ? h('button', { class: MARK + ' transition-colors hover:bg-primary/20',\n\
+                      'aria-haspopup': 'true' }, iconEl)\n\
+      : h('div', { class: MARK }, iconEl);\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+    const headSlot = h('div', { class: 'min-w-0', style: 'display:none' });\n\
+    const header = h('div', { class: 'sd-header row-start-1 relative z-10 flex items-center gap-3 border-b border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur sm:px-6' },\n\
+      closeBtn, mark,\n\
+      h('div', { class: 'min-w-0 flex-1' }, titleEl, subEl, headSlot),\n\
+      h('div', { class: 'flex shrink-0 items-center gap-1' }, paneBtn, slideActs, actionWrap, dlBtn, linkBtn, pill));\n\
+\n\
+\n\
+\n\
+\n\
+    paintChrome = () => {\n\
+      const c = chrome[deck.active()] || null;\n\
+      const el = (k) => (c && c[k] instanceof Element ? c[k] : null);\n\
+      const note = el('note'), sub = el('sub'), head = el('head');\n\
+      const sep = note && subText.textContent ? [h('span', { class: 'opacity-60' }, ' · ')] : [];\n\
+      slideNote.replaceChildren(...(note ? [note, ...sep] : []));\n\
+\n\
+\n\
+      if (sub) { if (subEl.firstChild !== sub || subEl.childNodes.length !== 1) subEl.replaceChildren(sub); }\n\
+      else if (subEl.firstChild !== slideNote || subEl.lastChild !== subText) subEl.replaceChildren(slideNote, subText);\n\
+      if (head ? headSlot.firstChild !== head : headSlot.firstChild) headSlot.replaceChildren(...(head ? [head] : []));\n\
+      headSlot.style.display = head ? '' : 'none';\n\
+      titleEl.style.display = subEl.style.display = head ? 'none' : '';\n\
+      slideActs.replaceChildren(...buildActions(c && c.actions));\n\
+    };\n\
+    deck.onSlide(() => paintChrome());\n\
+    paintChrome();\n\
+\n\
+    const menu = (btn, rows, o2) => headerMenu(header, btn, rows, o2);\n\
+\n\
+ \n\
+    deck.menu = menu;\n\
+\n\
+    const circle = (icon, onClick) => {\n\
+      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': icon },\n\
+        h('i', { class: `ph ${icon} text-base` }));\n\
+      b.addEventListener('click', onClick);\n\
+      return b;\n\
+    };\n\
+    const prevB = circle('ph-arrow-left', () => deck.go(deck.active() - 1));\n\
+    const nextB = circle('ph-arrow-right', () => deck.go(deck.active() + 1));\n\
+    const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
+    const useDots = total <= 25;\n\
+    const dots = [];\n\
+    let barFill = null;\n\
+    if (useDots) {\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      const groups = [];\n\
+      for (let i = 0; i < total && indexOf; i++) {\n\
+        let g;\n\
+        try { const l = indexOf(i); g = l && typeof l === 'object' ? l.group : undefined; } catch { g = undefined; }\n\
+        groups.push(g);\n\
+      }\n\
+      for (let i = 0; i < total; i++) {\n\
+        const d = h('button', { class: 'h-1.5 rounded-full transition-all duration-200', 'aria-label': `Go to ${i + 1}` });\n\
+        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) d.style.marginLeft = '0.75rem';\n\
+        d.addEventListener('click', () => deck.go(i));\n\
+        dots.push(d); center.append(d);\n\
+      }\n\
+    } else {\n\
+      barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
+      center.append(h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill));\n\
+    }\n\
+    const footer = h('div', { class: 'row-start-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:px-6' },\n\
+      prevB, center, nextB);\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+    if (total <= 1) footer.classList.add('hidden');\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+    const subWrap = h('div', { class: 'sd-subheader row-start-2 empty:hidden flex shrink-0 flex-wrap items-center gap-1 border-b border-base-300 bg-base-100 px-4 py-1.5 sm:px-6' });\n\
+ \n\
+\n\
+    const fillSub = (v) => {\n\
+      const el = typeof v === 'function' ? v(deck) : v;\n\
+      if (el) subWrap.replaceChildren(el); else subWrap.replaceChildren();\n\
+    };\n\
+    fillSub(o.subheader);\n\
+\n\
+\n\
+ \n\
+\n\
+    deck.track.classList.add('row-start-3');\n\
+    panel.append(header, subWrap, deck.track, footer);\n\
+    overlay.append(panel);\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+    if (o.immersive) {\n\
+      const hidden0 = new WeakMap();\n\
+      let hidden = false;\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      const pager = total > 1 ? [footer] : [];\n\
+      const chromeNow = () => [header, ...pager, ...panel.querySelectorAll('[data-sd-chrome]')];\n\
+      const setHidden = (v) => {\n\
+        if (v === hidden) return;\n\
+        hidden = v;\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+        for (const el of chromeNow()) el.classList.toggle('hidden', v);\n\
+      };\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      const SURFACE = '[data-sd-surface]';\n\
+      const OWN_TAPS = '[data-sd-surface],[data-sd-taps]';\n\
+      const onScroll = (e) => {\n\
+        const el = e.target;\n\
+        if (!(el instanceof Element) || el === deck.track || !panel.contains(el)) return;\n\
+        if (el.closest(SURFACE)) return;\n\
+\n\
+\n\
+        if (el.scrollHeight <= el.clientHeight + 4) return;\n\
+        const y = el.scrollTop;\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+        const was = hidden0.get(el) ?? 0;\n\
+        hidden0.set(el, y);\n\
+ \n\
+\n\
+        if (y < 4) return setHidden(false);\n\
+        const d = y - was;\n\
+        if (Math.abs(d) < 8) return;\n\
+        setHidden(d > 0);\n\
+      };\n\
+      panel.addEventListener('scroll', onScroll, true);\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      const CONTROL = 'a,button,summary,details,input,select,textarea,label,[role=\"button\"]';\n\
+      panel.addEventListener('click', (e) => {\n\
+        const t = e.target;\n\
+        if (!(t instanceof Element)) return;\n\
+        if (header.contains(t) || footer.contains(t)) return;\n\
+        if (t.closest(CONTROL) || t.closest(OWN_TAPS)) return;\n\
+        setHidden(!hidden);\n\
+      }, true);\n\
+\n\
+\n\
+\n\
+\n\
+      deck.onSlide(() => setHidden(false));\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      const dressSlides = new MutationObserver(() => {\n\
+        if (!hidden) return;\n\
+        for (const el of panel.querySelectorAll('[data-sd-chrome]:not(.hidden)')) el.classList.add('hidden');\n\
+      });\n\
+      dressSlides.observe(deck.track, { childList: true, subtree: true });\n\
+ \n\
+\n\
+      dockWatch.push(() => dressSlides.disconnect());\n\
+    }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    let indexOpen = false, indexPop = 0;\n\
+    let restIcon = o.icon || ENTRY_ICON;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+    const paintMark = () => {\n\
+      iconEl.className = 'ph ' + (indexOpen ? 'ph-caret-up' : restIcon) + ' text-xl';\n\
+      if (!indexOf) return;\n\
+      mark.dataset.titleTip = indexOpen ? 'Back to the slide' : 'Contents';\n\
+      mark.setAttribute('aria-label', mark.dataset.titleTip);\n\
+      mark.setAttribute('aria-expanded', String(indexOpen));\n\
+    };\n\
+    paintMark();\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+      + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
+      + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
+\n\
+ \n\
+\n\
+    let rowEls = [];\n\
+    const buildIndex = () => {\n\
+      const cur = deck.active();\n\
+      const rows = [];\n\
+      rowEls = [];\n\
+      let lastSection;\n\
+      for (let i = 0; i < total; i++) {\n\
+        let label;\n\
+ \n\
+ \n\
+        try { label = indexOf(i); } catch { label = null; }\n\
+        if (typeof label === 'string') label = { title: label };\n\
+        label = label || {};\n\
+        const here = i === cur;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+        const bare = !label.title && !label.subtitle && !label.icon;\n\
+        const row = h('button', {\n\
+          class: 'flex w-full items-start gap-2.5 border-b border-base-200 px-3 py-2.5 text-left transition-colors last:border-b-0 '\n\
+            + (here ? 'bg-primary/10' : 'hover:bg-base-200/60'),\n\
+          'aria-current': here ? 'true' : '',\n\
+        },\n\
+          bare ? null : h('span', { class: 'mt-0.5 w-6 shrink-0 text-right font-mono text-xs tabular-nums '\n\
+              + (here ? 'text-primary' : 'text-base-content/40') }, String(i + 1)),\n\
+          label.icon ? h('i', { class: `ph ${label.icon} mt-0.5 shrink-0 text-base text-base-content/40` }) : null,\n\
+          h('div', { class: 'min-w-0 flex-1' },\n\
+            h('div', { class: 'truncate text-sm ' + (here ? 'font-semibold text-primary' : '')\n\
+                + (bare ? ' font-mono tabular-nums' : '') },\n\
+              label.title || String(i + 1)),\n\
+            label.subtitle\n\
+              ? h('div', { class: 'mt-0.5 line-clamp-2 text-xs leading-snug text-base-content/50' }, label.subtitle)\n\
+              : null),\n\
+          marksEl(label.marks));\n\
+        row.addEventListener('click', () => { closeIndex(); deck.go(i); });\n\
+        if (label.section && label.section !== lastSection) {\n\
+          rows.push(h('div', { class: 'sd-index-section sticky top-0 z-10 bg-base-200/90 px-3 py-1 text-xs font-medium '\n\
+            + 'text-base-content/60 border-b border-base-200' }, label.section));\n\
+        }\n\
+        lastSection = label.section;\n\
+        rows.push(row);\n\
+        rowEls.push(row);\n\
+      }\n\
+      sheet.replaceChildren(...rows);\n\
+      return cur;\n\
+    };\n\
+\n\
+ \n\
+    const awayFromIndex = (e) => {\n\
+      if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
+      closeIndex();\n\
+    };\n\
+    const openIndex = () => {\n\
+      if (indexOpen || !indexOf) return;\n\
+      indexOpen = true;\n\
+      const cur = buildIndex();\n\
+      panel.append(sheet);\n\
+ \n\
+\n\
+\n\
+ \n\
+      const box = overlay.getBoundingClientRect();\n\
+      const r = mark.getBoundingClientRect();\n\
+      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
+      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+\n\
+ \n\
+      try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
+      paintMark();\n\
+      history.pushState({ __sdIndex: 1 }, '', location.href);\n\
+\n\
+      requestAnimationFrame(() => document.addEventListener('pointerdown', awayFromIndex, true));\n\
+    };\n\
+    const closeIndex = (pop = true) => {\n\
+      if (!indexOpen) return;\n\
+      indexOpen = false;\n\
+      document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      sheet.remove();\n\
+      paintMark();\n\
+      if (!pop) return;\n\
+      indexPop++;\n\
+      const mine = indexPop;\n\
+      history.back();\n\
+ \n\
+\n\
+ \n\
+      setTimeout(() => { if (indexPop === mine) indexPop = 0; }, 500);\n\
+    };\n\
+    if (indexOf) mark.addEventListener('click', () => indexOpen ? closeIndex() : openIndex());\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+    const canSize = () => !!window.dragSplitter && claimHolds(window.__deckWidth);\n\
+    let splitter = null;\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+    const splitEl = h('div');\n\
+    Object.assign(splitEl.style, {\n\
+      position: 'fixed', left: 'var(--deck-left,0px)',\n\
+      top: 'var(--deck-top,0px)', bottom: 'var(--deck-bottom,0px)',\n\
+      width: '6px', transform: 'translateX(-50%)', zIndex: '75',\n\
+    });\n\
+    const syncSplitter = () => {\n\
+      const want = paneOf() === 'dock' && canSize();\n\
+      if (want && !splitter) {\n\
+        document.body.appendChild(splitEl);\n\
+        splitter = window.dragSplitter.attach(splitEl, {\n\
+          axis: 'col', from: 'end',\n\
+          label: 'Resize the docked pane',\n\
+\n\
+\n\
+\n\
+          bounds: () => ({ right: window.innerWidth, left: 0, width: window.innerWidth,\n\
+                           top: 0, bottom: window.innerHeight, height: window.innerHeight }),\n\
+          value: () => window.__deckWidth(),\n\
+          onChange: pct => window.__deckWidth(pct),\n\
+          onCommit: pct => window.__deckWidth(pct, true),\n\
+          min: window.__deckWidth.min, max: window.__deckWidth.max,\n\
+        });\n\
+\n\
+ \n\
+ \n\
+\n\
+        requestAnimationFrame(() => splitter && splitter.refresh());\n\
+      } else if (!want && splitter) {\n\
+        splitter.destroy(); splitter = null; splitEl.remove();\n\
+      } else if (splitter) splitter.refresh();\n\
+    };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+    const paneWatch = new MutationObserver(() => { applyLock(); syncPane(); syncSplitter(); });\n\
+    paneWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-deck-pane'] });\n\
+\n\
+    const sync = cur => {\n\
+      curEl.textContent = cur + 1;\n\
+      prevB.classList.toggle('invisible', cur <= 0);\n\
+      nextB.classList.toggle('invisible', cur >= total - 1);\n\
+      if (useDots) dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
+        + (i === cur ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20 hover:bg-base-content/30'));\n\
+      else barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
+      if (o.onSlide) o.onSlide(cur);\n\
+    };\n\
+    deck.onSlide(sync);\n\
+    sync(0);\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    let closed = false;\n\
+    const onTop = () => STACK[STACK.length - 1] === handle;\n\
+    const cleanup = () => {\n\
+      if (closed) return; closed = true;\n\
+      closeIndex(false);\n\
+      const at = STACK.indexOf(handle);\n\
+      if (at >= 0) STACK.splice(at, 1);\n\
+      syncDeckOpen();\n\
+      removeEventListener('keydown', onKey);\n\
+      removeEventListener('popstate', onPop);\n\
+      document.documentElement.style.overflow = prevOverflow;\n\
+      paneWatch.disconnect();\n\
+      if (splitter) { splitter.destroy(); splitter = null; }\n\
+      deck.destroy();\n\
+\n\
+ \n\
+ \n\
+      if (o.back && overlay.isConnected) {\n\
+        overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';\n\
+        overlay.style.transform = 'translateX(100%)';\n\
+        setTimeout(() => overlay.remove(), 240);\n\
+      } else overlay.remove();\n\
+      dockWatch.splice(0).forEach(off => { try { off(); } catch {} });\n\
+      if (o.onClose) o.onClose();\n\
+    };\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+    const dismiss = () => {\n\
+      if (closed) return;\n\
+      const at = STACK.indexOf(handle);\n\
+      if (at < 0) return;\n\
+      const above = STACK.length - 1 - at;\n\
+ \n\
+ \n\
+\n\
+      let extra = 0;\n\
+      for (let i = STACK.length - 1; i >= at; i--) extra += STACK[i].extraEntries || 0;\n\
+      for (let i = STACK.length - 1; i > at; i--) STACK[i].drop();\n\
+      if (indexOpen) closeIndex(false);\n\
+      history.go(-(above + extra + 1));\n\
+    };\n\
+\n\
+\n\
+    const onPop = () => {\n\
+      if (!onTop()) return;\n\
+      if (indexPop) { indexPop = 0; return; }\n\
+      if (indexOpen) { closeIndex(false); return; }\n\
+      cleanup();\n\
+    };\n\
+    const onKey = e => {\n\
+      if (e.defaultPrevented || !onTop()) return;\n\
+\n\
+\n\
+ \n\
+      if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }\n\
+      if (e.key === 'Escape') { dismiss(); return; }\n\
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
+\n\
+\n\
+ \n\
+\n\
+      if (!d || typingIn(e.target)) return;\n\
+      e.preventDefault();\n\
+      deck.go(deck.active() + d);\n\
+    };\n\
+    closeBtn.addEventListener('click', dismiss);\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+    overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });\n\
+    addEventListener('popstate', onPop);\n\
+    addEventListener('keydown', onKey);\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+    history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);\n\
+    applyLock();\n\
+    document.body.append(overlay);\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+    if (o.back) {\n\
+      overlay.style.transform = 'translateX(100%)';\n\
+      requestAnimationFrame(() => {\n\
+        overlay.style.transition = 'transform .22s cubic-bezier(.32,.72,0,1)';\n\
+        overlay.style.transform = 'translateX(0)';\n\
+        setTimeout(() => { overlay.style.transition = ''; overlay.style.transform = ''; }, 280);\n\
+      });\n\
+    }\n\
+ \n\
+ \n\
+\n\
+    if (o.start) requestAnimationFrame(() => deck.go(o.start, 'instant'));\n\
+    handle = {\n\
+      el: overlay, close: dismiss, deck,\n\
+      get title(){ return titleText.textContent; },\n\
+      setSubtitle: t => { subText.textContent = t; paintChrome(); },\n\
+      setTitle: t => { titleText.textContent = t; },\n\
+\n\
+ \n\
+ \n\
+      setTitleMark: el => { if (el) titleSlot.replaceChildren(el); else titleSlot.replaceChildren(); },\n\
+      setIcon: c => { restIcon = c || ENTRY_ICON; paintMark(); },\n\
+ \n\
+\n\
+      get extraEntries(){ return indexOpen ? 1 : 0; },\n\
+\n\
+\n\
+ \n\
+      setActions: list => { actionWrap.replaceChildren(...buildActions(list)); },\n\
+      menu,\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      setSubheader: fillSub,\n\
+      setLink,\n\
+      setDownload,\n\
+      get depth(){ return STACK.indexOf(handle); },\n\
+      get onTop(){ return onTop(); },\n\
+\n\
+ \n\
+      drop: cleanup,\n\
+    };\n\
+    STACK.push(handle);\n\
+    syncDeckOpen();\n\
+\n\
+\n\
+    syncSplitter();\n\
+    return handle;\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const ENTRY_ICON = 'ph-cards-three';\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  const entryCls = (tone = 'primary', size = 'sm') =>\n\
+    'btn btn-square '\n\
+    + (size === 'md' ? '' : size === 'tight' ? 'btn-sm ' : 'btn-sm max-sm:h-11 max-sm:w-11 ')\n\
+    + (tone === 'ghost' ? 'btn-ghost hover:text-primary' : 'btn-ghost text-primary');\n\
+  const entryTitle = (count, noun = 'item') => {\n\
+\n\
+ \n\
+    const plural = /s$/.test(noun) ? noun : /[^aeiou]y$/.test(noun) ? noun.slice(0, -1) + 'ies'\n\
+      : /(x|z|ch|sh)$/.test(noun) ? noun + 'es' : noun + 's';\n\
+    return count ? `Read ${count.toLocaleString()} ${count === 1 ? noun : plural} one at a time`\n\
+                 : `Read ${plural} one at a time`;\n\
+  };\n\
+  const entry = (o = {}) => {\n\
+    const b = h('button', {\n\
+      type: 'button', class: entryCls(o.tone, o.size),\n\
+      'data-title-tip': entryTitle(o.count, o.noun),\n\
+      'aria-label': entryTitle(o.count, o.noun),\n\
+    }, h('i', { class: `ph ${o.icon || ENTRY_ICON} text-lg`\n\
+                 + (o.size === 'md' ? '' : ' max-sm:text-xl') }));\n\
+    if (o.onOpen) b.addEventListener('click', o.onOpen);\n\
+    return b;\n\
+  };\n\
+  entry.icon = ENTRY_ICON;\n\
+  entry.cls = entryCls;\n\
+  entry.title = entryTitle;\n\
+\n\
+ \n\
+  function drill(parent, o = {}) {\n\
+    const crumb = [parent && parent.title, o.subtitle].filter(Boolean).join(' · ');\n\
+    return open({ ...o, back: true, subtitle: crumb });\n\
+  }\n\
+\n\
+  window.swipeDeck = { core, strip, open, drill, entry, keys, h, marks: marksEl, stack: STACK, headerMenu,\n\
+                       top: () => STACK[STACK.length - 1] || null };\n\
+})();\n\
+",
+  "lib/kits/linked-swiper.js": " \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+(() => {\n\
+ \n\
+\n\
+  const esc = s => window.esc(s);\n\
+  const cls = (el, list, on) => { if (el && list) for (const c of list.split(/\\s+/)) if (c) el.classList.toggle(c, on); };\n\
+\n\
+  const C = {\n\
+    root: 'grid min-h-0 flex-auto',\n\
+    gap: 'gap-2.5',\n\
+    wide: 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]',\n\
+\n\
+\n\
+    wideSplit: 'grid-cols-[minmax(0,min(var(--ls-list,340px),calc(100%_-_394px)))_14px_minmax(0,1fr)] gap-x-0',\n\
+    stacked: 'grid-cols-1 grid-rows-[auto_minmax(0,1fr)]',\n\
+    stackedSplit: 'grid-cols-1 grid-rows-[auto_14px_minmax(0,1fr)] gap-y-0',\n\
+ \n\
+\n\
+    box: 'rounded-lg border border-base-300',\n\
+    list: 'min-h-0 overflow-y-auto bg-base-100',\n\
+    card: 'flex min-h-0 flex-col overflow-hidden bg-base-100',\n\
+    head: 'flex flex-none items-center gap-1 border-b border-base-200 bg-base-100 py-1 pr-1.5 pl-3.5',\n\
+    body: 'min-h-0 flex-auto overflow-y-auto px-3.5 py-3',\n\
+    bodySwiping: 'min-h-0 flex-auto overflow-hidden',\n\
+    pad: 'px-3.5 py-3',\n\
+ \n\
+\n\
+    tabs: 'tabs tabs-box tabs-xs max-w-[7.5rem] flex-none flex-nowrap overflow-x-auto p-0.5 [scrollbar-width:none]',\n\
+    tab: 'tab min-w-5 flex-none px-1 font-mono text-[0.8125rem] font-medium tabular-nums text-base-content/80 aria-selected:bg-primary aria-selected:text-primary-content',\n\
+  };\n\
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);\n\
+\n\
+  function head(name, i, n, noun = 'item', o = {}) {\n\
+    name = name || {};\n\
+    const full = [name.when, name.code, name.title, name.pill].filter(x => x != null && x !== '').join(' ');\n\
+    const arrow = (d, icon, t) => `<button type=\"button\" class=\"btn btn-xs btn-ghost btn-square${o.tight ? ' hidden' : ''}\"`\n\
+      + ` data-swipe-step=\"${d}\" data-title-tip=\"${esc(t)}\" aria-label=\"${esc(t)}\"`\n\
+      + `${(d < 0 ? i <= 0 : i >= n - 1) ? ' disabled' : ''}><i class=\"ph ${icon}\"></i></button>`;\n\
+    const E = window.swipeDeck && window.swipeDeck.entry;\n\
+    const door = n && o.deck && E\n\
+      ? `<button type=\"button\" class=\"${E.cls('ghost')} ${o.slim ? '-my-3' : '-my-1.5'}\" data-swipe-cards data-title-tip=\"${esc(E.title(n, noun))}\"`\n\
+        + ` aria-label=\"${esc(E.title(n, noun))}\"><i class=\"ph ${E.icon} text-lg max-sm:text-xl\"></i></button>`\n\
+      : '';\n\
+    const lead = [name.when, name.code].filter(Boolean)\n\
+      .map(t => `<span class=\"mr-1.5 flex-none font-mono text-xs font-normal text-base-content/60\">${esc(t)}</span>`).join('');\n\
+\n\
+\n\
+    const pill = name.pill != null && name.pill !== '';\n\
+    return `<h2 class=\"m-0 min-w-0 flex-1 text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
+      + lead\n\
+      + (pill\n\
+        ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
+          + `<span data-ls-pill class=\"badge badge-primary badge-sm flex-none px-1.5 font-mono font-medium tabular-nums\">${esc(name.pill)}</span>`\n\
+        : esc(name.title))\n\
+      + `</h2>`\n\
+      + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
+        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${i + 1}/${n}</span>`\n\
+        + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
+      + door;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+  function mark(list, key, id, sub) {\n\
+    let on = null, tab = null;\n\
+    const hits = [];\n\
+    for (const r of list.querySelectorAll(`[data-${key}]`)) {\n\
+      const hit = r.getAttribute('data-' + key) === String(id);\n\
+      r.setAttribute('aria-selected', String(hit));\n\
+      let t = null;\n\
+      for (const x of r.querySelectorAll('[data-ls-sub]')) {\n\
+        const open = hit && x.getAttribute('data-ls-sub') === String(sub);\n\
+        x.setAttribute('aria-selected', String(open));\n\
+        x.tabIndex = -1;\n\
+        if (open) t = x;\n\
+      }\n\
+      if (r.hasAttribute('tabindex')) { r.tabIndex = hit && !t ? 0 : -1; if (t) t.tabIndex = 0; }\n\
+\n\
+\n\
+\n\
+ \n\
+      r.style.outlineOffset = '-2px';\n\
+      if (hit) hits.push({ r, t });\n\
+    }\n\
+    if (!hits.length || !list.getBoundingClientRect) return;\n\
+\n\
+\n\
+    const box = list.getBoundingClientRect(), lead = 24;\n\
+    const seen = h => { const b = h.r.getBoundingClientRect(); return b.top >= box.top && b.bottom <= box.bottom; };\n\
+    ({ r: on, t: tab } = hits.find(seen) || hits[0]);\n\
+    const row = on.getBoundingClientRect();\n\
+    if (row.top < box.top + lead) list.scrollTop -= box.top + lead - row.top;\n\
+    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;\n\
+    const strip = tab && tab.parentElement;\n\
+    if (strip && strip.scrollWidth > strip.clientWidth)\n\
+      strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2;\n\
+  }\n\
+\n\
+  function attach(o = {}) {\n\
+    const { root, list, key } = o;\n\
+    const detail = o.detail || o.card;\n\
+    if (!detail) throw new Error('linked-swiper: no detail');\n\
+    const store = (list && root && window.dragSplitter && (o.dragSplitter || o.seam)) || null;\n\
+    const kit = window.swipeDeck && window.swipeDeck.core ? window.swipeDeck : null;\n\
+    const noun = o.noun || 'item';\n\
+    const stackBelow = o.stackBelow ?? 980, tightBelow = o.tightBelow ?? 680;\n\
+    const listMax = o.listMax ?? 'max-h-[38vh]';\n\
+\n\
+    const headEl = document.createElement('div'), bodyEl = document.createElement('div');\n\
+ \n\
+ \n\
+    headEl.className = C.head + (o.slim ? ' relative z-10' : ''); headEl.dataset.ls = 'head';\n\
+    bodyEl.dataset.ls = 'body';\n\
+    detail.replaceChildren(headEl, bodyEl);\n\
+    cls(detail, C.card, true);\n\
+    if (list) cls(list, C.list, true);\n\
+    if (!store) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
+\n\
+\n\
+    let core = null, cards = [], at = 0, w = 0, stacked = null, tight = false, splitEl = null, split = null;\n\
+    const preload = Number.isFinite(o.preload) ? Math.max(0, Math.floor(o.preload)) : 1;\n\
+    const offs = [];\n\
+    const subNoun = o.subNoun || 'part';\n\
+    const cardsOf = () => o.ids().flatMap(id => {\n\
+      const subs = (o.subs && o.subs(id)) || [];\n\
+      return subs.length ? subs.map((sub, j) => ({ id, sub, j, n: subs.length })) : [{ id, sub: undefined, j: 0, n: 0 }];\n\
+    });\n\
+    const tabOf = c => ({ label: c.j + 1, aria: `${cap(subNoun)} ${c.j + 1} of ${c.n}`, ...(o.tab && o.tab(c.id, c.sub, c.j, c.n)) });\n\
+\n\
+ \n\
+ \n\
+\n\
+    const chrome = new Map();\n\
+    const draw = (c, el) => {\n\
+      const k = keyOf(c);\n\
+      const setChrome = x => { if (x) chrome.set(k, x); else chrome.delete(k); if (cards[at] && keyOf(cards[at]) === k) paint(); };\n\
+      const html = o.body(c.id, el, c.sub, { setChrome });\n\
+      if (typeof html === 'string') el.innerHTML = html;\n\
+      if (o.drawn) o.drawn(el);\n\
+    };\n\
+    const paint = () => {\n\
+      const n = cards.length, c = cards[at];\n\
+      let name = n && o.name ? o.name(c.id, c.sub) : null;\n\
+      if (name && c.n > 1 && (name.pill == null || name.pill === '')) name = { ...name, pill: tabOf(c).label };\n\
+      headEl.innerHTML = o.head ? o.head({ i: at, n, tight, id: c && c.id, sub: c && c.sub })\n\
+        : head(name, at, n, noun, { deck: !!o.deck, tight, slim: !!o.slim });\n\
+\n\
+ \n\
+      cls(headEl, 'flex-wrap', tight);\n\
+      dress(c && chrome.get(keyOf(c)));\n\
+    };\n\
+\n\
+\n\
+    const menu = (btn, rows, mo) => window.swipeDeck && window.swipeDeck.headerMenu\n\
+      ? window.swipeDeck.headerMenu(headEl, btn, rows, mo) : undefined;\n\
+    const handle = { menu, active: () => at };\n\
+    const actBtn = a => {\n\
+      const b = document.createElement('button');\n\
+      b.type = 'button';\n\
+      b.className = 'btn btn-ghost btn-sm btn-circle flex-none';\n\
+      b.dataset.titleTip = a.title || '';\n\
+      b.setAttribute('aria-label', a.title || 'Action');\n\
+      b.innerHTML = `<i class=\"ph ${esc(a.icon || 'ph-dots-three')} text-base\"></i>`;\n\
+      b.addEventListener('click', () => a.onClick(handle, b));\n\
+      return b;\n\
+    };\n\
+\n\
+\n\
+    function dress(ch) {\n\
+      if (!ch) return;\n\
+      const el = k => (ch[k] instanceof Element ? ch[k] : null);\n\
+      const title = headEl.querySelector('h2');\n\
+      const top = el('head'), note = el('sub') || el('note');\n\
+      if (top && title) title.replaceWith(top);\n\
+      const at0 = top || title;\n\
+ \n\
+\n\
+ \n\
+      if (note && !top) {\n\
+        const box = document.createElement('span');\n\
+        box.dataset.lsNote = '';\n\
+        box.className = tight ? 'order-last min-w-0 basis-full truncate pb-0.5 text-xs'\n\
+          : 'min-w-0 max-w-[45%] flex-none truncate text-xs';\n\
+        box.append(note);\n\
+        if (at0) at0.after(box); else headEl.prepend(box);\n\
+      }\n\
+      const acts = (ch.actions || []).filter(a => a instanceof Element || (a && typeof a.onClick === 'function'))\n\
+        .map(a => (a instanceof Element ? a : actBtn(a)));\n\
+      if (acts.length) {\n\
+        const box = document.createElement('span');\n\
+        box.dataset.lsActs = '';\n\
+        box.className = 'flex flex-none items-center gap-0.5';\n\
+        box.append(...acts);\n\
+        const after = headEl.querySelector('[data-ls-note]') || at0;\n\
+        if (after) after.after(box); else headEl.prepend(box);\n\
+      }\n\
+    }\n\
+    const still = () => {\n\
+      bodyEl.className = C.body;\n\
+      chrome.clear();\n\
+      if (cards.length) draw(cards[at], bodyEl); else bodyEl.innerHTML = o.empty || '';\n\
+    };\n\
+    const markAt = () => { if (list && key && cards[at]) mark(list, key, cards[at].id, cards[at].sub); };\n\
+\n\
+ \n\
+\n\
+    function drawTabs(only) {\n\
+      if (!list || !key || !o.subs) return;\n\
+      for (const r of list.querySelectorAll(`[data-${key}]`)) {\n\
+        const id = r.getAttribute('data-' + key);\n\
+        if (only != null && id !== String(only)) continue;\n\
+        const mine = cards.filter(c => String(c.id) === id && c.n > 1);\n\
+        const box = document.createElement('span');\n\
+        box.dataset.lsTabs = '';\n\
+        if (mine.length) {\n\
+          box.className = C.tabs;\n\
+          box.setAttribute('role', 'tablist');\n\
+          box.setAttribute('aria-label', cap(subNoun) + 's');\n\
+          box.innerHTML = mine.map(c => {\n\
+            const t = tabOf(c);\n\
+            return `<button type=\"button\" role=\"tab\" tabindex=\"-1\" data-ls-sub=\"${esc(String(c.sub))}\" aria-selected=\"false\"`\n\
+              + ` class=\"${C.tab}${t.cls ? ' ' + esc(t.cls) : ''}\" aria-label=\"${esc(t.aria)}\">${esc(String(t.label))}</button>`;\n\
+          }).join('');\n\
+        } else box.hidden = true;\n\
+        const old = r.querySelector('[data-ls-tabs]');\n\
+        if (old) old.replaceWith(box); else r.append(box);\n\
+      }\n\
+    }\n\
+\n\
+\n\
+ \n\
+ \n\
+    let jumps = 0;\n\
+    const jump = () => {\n\
+      jumps++;\n\
+      requestAnimationFrame(() => {\n\
+        jumps--;\n\
+        if (!core) return;\n\
+        core.go(at, 'instant');\n\
+        core.build(at);\n\
+        for (let d = 1; d <= preload; d++) { core.build(at - d); core.build(at + d); }\n\
+      });\n\
+    };\n\
+\n\
+\n\
+ \n\
+ \n\
+    const indexOf = (id, sub) => {\n\
+      let first = -1;\n\
+      for (let i = 0; i < cards.length; i++) {\n\
+        if (String(cards[i].id) !== String(id)) continue;\n\
+        if (sub == null || String(cards[i].sub) === String(sub)) return i;\n\
+        if (first < 0) first = i;\n\
+      }\n\
+      return first;\n\
+    };\n\
+\n\
+    function pick(id, via = 'api', sub) {\n\
+      const i = indexOf(id, sub);\n\
+      if (i < 0) return;\n\
+      at = i;\n\
+      const c = cards[i];\n\
+      if (o.onPick) o.onPick(c.id, via, c.sub);\n\
+      markAt();\n\
+      paint();\n\
+      if (via === 'swipe') return;\n\
+      if (core) jump(); else still();\n\
+    }\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+    const keyOf = c => String(c.id) + '\\u0000' + String(c.sub);\n\
+    function harvest() {\n\
+      const m = new Map();\n\
+      if (!core) return m;\n\
+      [...core.track.children].forEach((section, i) => {\n\
+        const slide = section.firstElementChild;\n\
+        if (cards[i] && slide && slide.childNodes.length) m.set(keyOf(cards[i]), { slide, i });\n\
+      });\n\
+      return m;\n\
+    }\n\
+\n\
+    function mount() {\n\
+      const prev = o.keepDrawn ? harvest() : null;\n\
+      cards = cardsOf();\n\
+      at = Math.max(0, indexOf(o.sel(), o.selSub && o.selSub()));\n\
+      drawTabs();\n\
+      paint();\n\
+      markAt();\n\
+      if (!kit || !cards.length) { core = null; still(); return; }\n\
+      core = kit.core(cards.length, (i, slide) => {\n\
+        const was = prev && prev.get(keyOf(cards[i]));\n\
+        if (!was) return draw(cards[i], slide);\n\
+        prev.delete(keyOf(cards[i]));\n\
+        slide.append(...was.slide.childNodes);\n\
+      }, {\n\
+        innerClass: o.innerClass || 'w-full', slidePad: o.slidePad || C.pad, keys: detail,\n\
+        release: (i, el) => {\n\
+          if (cards[i] && chrome.delete(keyOf(cards[i])) && i === at) paint();\n\
+          if (o.release) o.release(i, el);\n\
+        },\n\
+        slideScroll: o.slideScroll,\n\
+\n\
+\n\
+ \n\
+ \n\
+        start: at,\n\
+        preload,\n\
+        ...(o.places && o.subs ? { card: i => String(cards[i].id) } : {}),\n\
+      });\n\
+ \n\
+\n\
+      core.onSlide(i => {\n\
+        if (i === at || jumps) return;\n\
+        if (w && bodyEl.clientWidth !== w) { jump(); return; }\n\
+        pick(cards[i].id, 'swipe', cards[i].sub);\n\
+      });\n\
+ \n\
+ \n\
+      if (prev) {\n\
+        for (let d = -preload; d <= preload; d++) {\n\
+          const i = at + d;\n\
+          if (cards[i] && prev.has(keyOf(cards[i]))) core.build(i);\n\
+        }\n\
+      }\n\
+      bodyEl.className = C.bodySwiping;\n\
+      bodyEl.replaceChildren(core.track);\n\
+\n\
+ \n\
+      if (prev) {\n\
+        for (const [k, { slide, i }] of prev) { chrome.delete(k); try { if (o.release) o.release(i, slide); } catch {} slide.replaceChildren(); }\n\
+        prev.clear();\n\
+      }\n\
+      jump();\n\
+    }\n\
+\n\
+ \n\
+\n\
+    function show(id, sub) {\n\
+      const i = indexOf(id, sub);\n\
+      if (i < 0) return;\n\
+      at = i;\n\
+      markAt();\n\
+      paint();\n\
+      if (core) jump(); else still();\n\
+    }\n\
+\n\
+    function step(d) {\n\
+      const to = Math.max(0, Math.min(cards.length - 1, at + d));\n\
+      if (core) { core.go(to, 'smooth'); return; }\n\
+      if (to !== at) pick(cards[to].id, 'step', cards[to].sub);\n\
+    }\n\
+\n\
+    const layout = () => {\n\
+      const width = o.width ? o.width() : root && root.clientWidth;\n\
+      if (!width) return;\n\
+      const s = width < stackBelow, t = width < tightBelow;\n\
+      if (s === stacked && t === tight) return;\n\
+      const turned = s !== stacked;\n\
+      stacked = s; tight = t;\n\
+      if (root) {\n\
+        cls(root, splitEl ? C.wideSplit : (o.wide || C.wide), !s);\n\
+        cls(root, splitEl ? C.stackedSplit : C.stacked, s);\n\
+        root.toggleAttribute('data-ls-stacked', s);\n\
+      }\n\
+      if (list) cls(list, listMax, s);\n\
+\n\
+ \n\
+      if (splitEl && turned) {\n\
+        if (s) { setW(0); setH(kept(store + ':h')); } else { setH(0); setW(kept(store)); }\n\
+        splitAt(s ? 'row' : 'col');\n\
+      }\n\
+      paint();\n\
+    };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const setW = px => px ? root.style.setProperty('--ls-list', px + 'px') : root.style.removeProperty('--ls-list');\n\
+    const setH = px => { list.style.maxHeight = px ? px + 'px' : ''; };\n\
+    const kept = k => { try { const v = +localStorage.getItem(k); return v > 0 ? v : 0; } catch (e) { return 0; } };\n\
+    const keep = (k, v) => { try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k); } catch (e) {} };\n\
+    const rect = () => root.getBoundingClientRect();\n\
+    const splitAt = axis => {\n\
+      if (split) split.destroy();\n\
+      const col = axis === 'col';\n\
+\n\
+ \n\
+      const span = () => {\n\
+        const r = rect(), l = list.getBoundingClientRect();\n\
+        return col ? r : { top: l.top, bottom: r.bottom, height: Math.max(1, r.bottom - l.top), left: r.left, right: r.right, width: r.width };\n\
+      };\n\
+      const ext = () => { const r = span(); return col ? r.width : r.height; };\n\
+      const pct = px => { const e = ext(); return e ? px / e * 100 : 0; };\n\
+      const colPx = p => { const r = ext(); return Math.round(Math.max(240, Math.min(r - 380, r * p / 100))); };\n\
+      split = window.dragSplitter.attach(splitEl, col\n\
+        ? {\n\
+          axis: 'col', from: 'start', min: 5, max: 95, label: 'Resize the list',\n\
+          bounds: span,\n\
+          value: () => pct(list.getBoundingClientRect().width),\n\
+          onChange: p => { setW(colPx(p)); split.refresh(); },\n\
+          onCommit: p => { const px = colPx(p); setW(px); keep(store, px); },\n\
+        }\n\
+        : {\n\
+          axis: 'row', from: 'start', label: 'Resize the list',\n\
+          bounds: span,\n\
+          value: () => pct(list.getBoundingClientRect().height),\n\
+          min: () => pct(44),\n\
+          max: () => Math.max(pct(44), pct(Math.min(list.scrollHeight, ext() - 120))),\n\
+          onChange: p => { setH(Math.round(p * ext() / 100)); split.refresh(); },\n\
+          onCommit: p => { const px = Math.round(p * ext() / 100); setH(px); keep(store + ':h', px); },\n\
+        });\n\
+    };\n\
+\n\
+    if (root) {\n\
+      cls(root, C.root, true);\n\
+      cls(root, C.gap, !store);\n\
+      if (store) {\n\
+        splitEl = document.createElement('div');\n\
+        splitEl.dataset.ls = 'drag-splitter';\n\
+        detail.before(splitEl);\n\
+        const forget = () => {\n\
+          if (stacked) { setH(0); keep(store + ':h', 0); } else { setW(0); keep(store, 0); }\n\
+          split && split.refresh();\n\
+        };\n\
+        splitEl.addEventListener('dblclick', forget);\n\
+      }\n\
+    }\n\
+\n\
+    const onCard = e => {\n\
+\n\
+      if (e.defaultPrevented) return;\n\
+      const st = e.target.closest('[data-swipe-step]');\n\
+      if (st) { e.preventDefault(); step(Number(st.dataset.swipeStep)); return; }\n\
+      if (o.deck && e.target.closest('[data-swipe-cards]')) { e.preventDefault(); o.deck(); }\n\
+    };\n\
+    detail.addEventListener('click', onCard);\n\
+    offs.push(() => detail.removeEventListener('click', onCard));\n\
+\n\
+    if (list && key) {\n\
+      const rowOf = e => { const r = e.target.closest && e.target.closest(`[data-${key}]`); return r && list.contains(r) ? r : null; };\n\
+ \n\
+ \n\
+      const focusable = el => !!el && (el.tabIndex >= 0 || /^(A|BUTTON)$/.test(el.tagName));\n\
+      const first = list.querySelector(`[data-${key}]`);\n\
+      if (!list.hasAttribute('tabindex') && !(first && (first.hasAttribute('tabindex') || /^(A|BUTTON)$/.test(first.tagName)))) list.tabIndex = 0;\n\
+      list.style.outlineOffset = '-2px';\n\
+      const rowFor = id => [...list.querySelectorAll(`[data-${key}]`)].find(r => r.getAttribute('data-' + key) === String(id));\n\
+ \n\
+ \n\
+\n\
+      const take = r => {\n\
+        const el = (r && r.querySelector('[data-ls-sub][aria-selected=\"true\"]')) || r;\n\
+        const t = focusable(el) ? el : list;\n\
+        if (focusable(t) && t.focus) t.focus({ preventScroll: true });\n\
+      };\n\
+      const subAt = (e, r) => { const t = e.target.closest && e.target.closest('[data-ls-sub]'); return t && r.contains(t) ? t.getAttribute('data-ls-sub') : undefined; };\n\
+      const onClick = e => {\n\
+        if (e.defaultPrevented) return;\n\
+        const r = rowOf(e);\n\
+        if (r) { pick(r.getAttribute('data-' + key), 'list', subAt(e, r)); take(r); }\n\
+      };\n\
+      const onKey = e => {\n\
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;\n\
+        if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;\n\
+        const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;\n\
+        if (d) {\n\
+          e.preventDefault();\n\
+          const to = Math.max(0, Math.min(cards.length - 1, at + d));\n\
+          if (!cards.length || to === at) return;\n\
+          const onRow = !!rowOf(e), c = cards[to];\n\
+          pick(c.id, 'list', c.sub);\n\
+          if (onRow) take(rowFor(c.id));\n\
+          return;\n\
+        }\n\
+        if (e.key !== 'Enter' && e.key !== ' ') return;\n\
+        const r = rowOf(e); if (!r) return;\n\
+        e.preventDefault(); pick(r.getAttribute('data-' + key), 'list', subAt(e, r));\n\
+      };\n\
+      list.addEventListener('click', onClick);\n\
+      list.addEventListener('keydown', onKey);\n\
+      offs.push(() => { list.removeEventListener('click', onClick); list.removeEventListener('keydown', onKey); });\n\
+    }\n\
+\n\
+    if (window.ResizeObserver) {\n\
+      const ro = new ResizeObserver(() => {\n\
+        layout();\n\
+        const nw = bodyEl.clientWidth;\n\
+        if (core && nw && nw !== w) { w = nw; jump(); }\n\
+      });\n\
+      if (root) ro.observe(root);\n\
+      ro.observe(bodyEl);\n\
+      offs.push(() => ro.disconnect());\n\
+    }\n\
+\n\
+    mount();\n\
+    layout();\n\
+ \n\
+ \n\
+\n\
+    if (list && key && document.fonts) document.fonts.ready.then(markAt);\n\
+\n\
+    return {\n\
+      pick: (id, via = 'api', sub) => pick(id, via, sub),\n\
+      show,\n\
+      mount,\n\
+      paint,\n\
+      step,\n\
+      tabs(id) { drawTabs(id); markAt(); },\n\
+      slides: () => cards.map(c => ({ ...c })),\n\
+      destroy() {\n\
+        offs.forEach(f => f());\n\
+        if (split) split.destroy();\n\
+        if (splitEl) splitEl.remove();\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.linkedSwiper = { attach, head, mark };\n\
+})();\n\
+",
+  "lib/kits/title-tip.js": " \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+(function titleTipKit() {\n\
+\n\
+ \n\
+  if (window.TitleTip) return;\n\
+  const OPEN_MS  = 140;\n\
+  const CLOSE_MS = 220;\n\
+  const GAP      = 8;\n\
+  const LINES    = 6;\n\
+\n\
+  const CONTROL = 'a[href],button,summary,label,select,input,textarea,[role=\"button\"],[role=\"tab\"],[role=\"menuitem\"]';\n\
+ \n\
+\n\
+  const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n\
+    || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\
+\n\
+  const CSS = `\n\
+/* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n\
+/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n\
+   bound title-tip whose expression resolved to '', which keeps the attribute\n\
+   and opens nothing. */\n\
+[data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n\
+  outline-offset:2px}\n\
+/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n\
+:is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\
+\n\
+/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n\
+   notes card at 2147482600, and a title-tip under them opened unseen. */\n\
+#wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n\
+  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n\
+     and the box must never sit between the pointer and the control. */\n\
+  pointer-events:none;\n\
+  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n\
+     takes the pointer is a panel-tip; see the header. */\n\
+  max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n\
+  padding:7px 10px;border-radius:7px;\n\
+  font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n\
+  text-transform:none;letter-spacing:normal;\n\
+  /* pre-line, not normal: a caller that wrote a blank line between two\n\
+     parts of a title-tip (who left a comment, then what the cell stores) meant\n\
+     the break. Runs of spaces still collapse and the text still wraps. */\n\
+  white-space:pre-line;\n\
+  /* A hash, a path or a URL has no break point, and the box clips rather than\n\
+     scrolls, so an unbroken run longer than 34ch lost its tail. */\n\
+  overflow-wrap:anywhere;\n\
+  background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n\
+  border:1px solid var(--color-base-300,#d9dee3);\n\
+  box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n\
+  opacity:0;transition:opacity 90ms ease}\n\
+#wt-title-tip[data-open]{opacity:1}\n\
+/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n\
+   so dismissing never depends on finding a tap-safe spot around it. */\n\
+@media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n\
+/* The plain look: the browser's own tooltip, redrawn so it survives a\n\
+   screenshot and keeps the theme. For a few words. */\n\
+#wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n\
+  font-size:11px;line-height:1.35;\n\
+  border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n\
+/* The lead line sits on its own row above the title-tip; a title-tip with none is\n\
+   unchanged, since the element is not created at all. */\n\
+#wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n\
+/* A pill lead sits in the line, and the text runs on after it. */\n\
+#wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n\
+  padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n\
+/* A repository's mark, in the line before the path it owns. */\n\
+#wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n\
+/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n\
+#wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n\
+#wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n\
+  line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n\
+@media (prefers-reduced-motion:reduce){#wt-title-tip{transition:none}}\n\
+`;\n\
+\n\
+\n\
+ \n\
+\n\
+  const FINE = () => matchMedia('(hover: hover) and (pointer: fine)').matches;\n\
+  const NO_TAP = '[data-title-tip-tap=\"none\"]';\n\
+\n\
+  let panel = null, current = null, openT = 0, closeT = 0;\n\
+\n\
+  function ensure() {\n\
+    if (panel) return panel;\n\
+    if (!document.getElementById('wt-title-tip-css')) {\n\
+      const st = document.createElement('style');\n\
+      st.id = 'wt-title-tip-css';\n\
+      st.textContent = CSS;\n\
+      document.head.appendChild(st);\n\
+    }\n\
+    panel = document.createElement('div');\n\
+    panel.id = 'wt-title-tip';\n\
+    panel.role = 'tooltip';\n\
+    document.body.appendChild(panel);\n\
+    return panel;\n\
+  }\n\
+\n\
+  const focusVisible = (t) => { try { return t.matches(':focus-visible'); } catch { return true; } };\n\
+  const trigger = (t) => (t instanceof Element ? t.closest('[data-title-tip]') : null);\n\
+  const text = (el) => (el && el.getAttribute ? el.getAttribute('data-title-tip') : null) || null;\n\
+  const attr = (el, name) => (el && el.getAttribute ? el.getAttribute(name) : null) || '';\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  const isOpen = (el) => !!panel && panel.hasAttribute('data-open') && current === el;\n\
+\n\
+ \n\
+  let px = null, py = null;\n\
+\n\
+  function place(el) {\n\
+    const r = el.getBoundingClientRect();\n\
+    const p = panel.getBoundingClientRect();\n\
+    let top = r.top - p.height - GAP;\n\
+    if (top < 4) top = r.bottom + GAP;\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+    const on = px != null && px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;\n\
+    const at = on && r.width > p.width ? px : r.left + r.width / 2;\n\
+    let left = at - p.width / 2;\n\
+    left = Math.max(4, Math.min(left, innerWidth - p.width - 4));\n\
+    panel.style.top = `${Math.round(top)}px`;\n\
+    panel.style.left = `${Math.round(left)}px`;\n\
+  }\n\
+\n\
+  function open(elOrSel) {\n\
+    const el = typeof elOrSel === 'string' ? document.querySelector(elOrSel) : elOrSel;\n\
+    const t = text(el);\n\
+    if (!t) return;\n\
+    clearTimeout(openT); clearTimeout(closeT);\n\
+    ensure();\n\
+    if (current && current !== el) current.removeAttribute('aria-describedby');\n\
+    current = el;\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    const lead = attr(el, 'data-title-tip-lead');\n\
+    panel.textContent = '';\n\
+    if (lead) {\n\
+      const h = document.createElement('b');\n\
+      h.className = 'wt-title-tip-lead';\n\
+      const icon = attr(el, 'data-title-tip-lead-icon');\n\
+      if (icon) {\n\
+        const i = document.createElement('i');\n\
+        i.className = icon;\n\
+        h.dataset.pill = '';\n\
+        h.append(i);\n\
+      }\n\
+      h.append(lead);\n\
+      panel.append(h);\n\
+    }\n\
+    const pills = (attr(el, 'data-title-tip-pills') || '').split('|').map(p => p.trim()).filter(Boolean);\n\
+    const body = document.createElement('span');\n\
+    if (pills.length) {\n\
+      body.className = 'wt-title-tip-pills';\n\
+      for (const p of pills) { const s = document.createElement('span'); s.textContent = p; body.append(s); }\n\
+    } else body.textContent = t;\n\
+    panel.append(body);\n\
+    const repo = attr(el, 'data-title-tip-repo');\n\
+ \n\
+    const mark = repo && window.TitleTip.repoMark ? window.TitleTip.repoMark(repo) : '';\n\
+    if (mark) {\n\
+      const m = document.createElement('span');\n\
+      m.className = 'wt-title-tip-repo';\n\
+      m.dataset.repo = repo;\n\
+      m.innerHTML = mark;\n\
+      panel.firstChild.prepend(m);\n\
+    }\n\
+\n\
+ \n\
+ \n\
+    const look = lookOf(el);\n\
+    if (look) panel.setAttribute('data-look', look);\n\
+    else panel.removeAttribute('data-look');\n\
+ \n\
+\n\
+    panel.style.top = '-9999px'; panel.style.left = '0px';\n\
+    panel.setAttribute('data-open', '');\n\
+    place(el);\n\
+    el.setAttribute('aria-describedby', 'wt-title-tip');\n\
+ \n\
+\n\
+    if (!fits(el) && !warned.has(el)) {\n\
+      warned.add(el);\n\
+      console.warn('[title-tip] this title-tip overflows ' + LINES + ' lines and is clipped; '\n\
+        + 'content this long belongs in a panel-tip (html-style mechanics.md, \"Title-tips and panel-tips\")', el);\n\
+    }\n\
+  }\n\
+\n\
+  const lookOf = (el) => {\n\
+    const host = el && el.closest ? el.closest('[data-title-tip-look]') : null;\n\
+    return host ? host.getAttribute('data-title-tip-look') || '' : '';\n\
+  };\n\
+  const warned = new WeakSet();\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const fits = (el) => !(panel && current === el && panel.scrollHeight - panel.clientHeight > 6);\n\
+\n\
+  function close() {\n\
+    clearTimeout(openT); clearTimeout(closeT);\n\
+    if (current) current.removeAttribute('aria-describedby');\n\
+    current = null;\n\
+    if (panel) panel.removeAttribute('data-open');\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; }, { passive: true });\n\
+\n\
+  document.addEventListener('pointerover', (e) => {\n\
+    px = e.clientX; py = e.clientY;\n\
+    if (!FINE()) return;\n\
+    const el = trigger(e.target);\n\
+    if (!el || el === current) return;\n\
+    clearTimeout(openT);\n\
+    openT = setTimeout(() => open(el), OPEN_MS);\n\
+  });\n\
+\n\
+  document.addEventListener('pointerout', (e) => {\n\
+    if (!FINE()) return;\n\
+    const el = trigger(e.target);\n\
+    if (!el) return;\n\
+\n\
+    if (trigger(e.relatedTarget) === el) return;\n\
+    clearTimeout(openT);\n\
+    closeT = setTimeout(close, CLOSE_MS);\n\
+  });\n\
+\n\
+\n\
+\n\
+ \n\
+  document.addEventListener('pointerdown', (e) => {\n\
+ \n\
+ \n\
+    if (panel && current && panel.contains(e.target)) {\n\
+      close(); e.preventDefault(); e.stopPropagation(); return;\n\
+    }\n\
+    const el = trigger(e.target);\n\
+\n\
+ \n\
+    const ctl = e.target instanceof Element ? e.target.closest(CONTROL) : null;\n\
+    if (el && ctl && e.pointerType && e.pointerType !== 'mouse' && !dead(ctl)) {\n\
+      if (current) close();\n\
+      return;\n\
+    }\n\
+    if (el && e.pointerType && e.pointerType !== 'mouse' && el.closest(NO_TAP)) {\n\
+      if (current) close();\n\
+      return;\n\
+    }\n\
+    if (el) { isOpen(el) ? close() : open(el); return; }\n\
+    if (current) close();\n\
+  }, true);\n\
+\n\
+\n\
+  document.addEventListener('click', (e) => {\n\
+    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n\
+  }, true);\n\
+\n\
+\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const el = trigger(e.target);\n\
+ \n\
+\n\
+ \n\
+\n\
+    if (el && (el.closest(CONTROL) || el.closest(NO_TAP)) && !focusVisible(e.target)) { if (current) close(); return; }\n\
+    if (el) open(el); else if (current) close();\n\
+  });\n\
+ \n\
+ \n\
+\n\
+  document.addEventListener('focusout', (e) => {\n\
+    if (trigger(e.target) === current && current) close();\n\
+  });\n\
+\n\
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  addEventListener('scroll', () => { if (current) close(); }, true);\n\
+  addEventListener('resize', () => { if (current) close(); });\n\
+  addEventListener('blur', () => { if (current) close(); });\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+  const named = new WeakSet();\n\
+ \n\
+ \n\
+  const hasText = (el) => {\n\
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n\
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\\S/.test(n.data)) return true;\n\
+    return false;\n\
+  };\n\
+  const hasOwnName = (el) => {\n\
+    if (hasText(el)) return true;\n\
+    if (el.getAttribute('aria-labelledby')) return true;\n\
+    if (el.labels && el.labels.length) return true;\n\
+    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type) && el.value) return true;\n\
+    if (el.querySelector && el.querySelector('img[alt]:not([alt=\"\"])')) return true;\n\
+    return false;\n\
+  };\n\
+  function name(el) {\n\
+    const t = text(el);\n\
+    const mine = named.has(el);\n\
+    if (mine) el.removeAttribute('aria-label');\n\
+    if (t && (mine || !el.hasAttribute('aria-label')) && !hasOwnName(el)) {\n\
+      el.setAttribute('aria-label', t);\n\
+      named.add(el);\n\
+    } else named.delete(el);\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+  const checked = new WeakSet();\n\
+  function refresh(root = document) {\n\
+    root.querySelectorAll('[data-title-tip]').forEach((el) => {\n\
+      if (checked.has(el)) return;\n\
+      checked.add(el);\n\
+      name(el);\n\
+    });\n\
+    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n\
+      const n = el.tagName.toLowerCase();\n\
+      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n\
+          || n === 'textarea' || n === 'summary') return;\n\
+      if (el.closest(CONTROL)) return;\n\
+      el.tabIndex = 0;\n\
+    });\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  let pending = 0;\n\
+  const observer = new MutationObserver((records) => {\n\
+    for (const r of records) {\n\
+      if (r.type === 'attributes') {\n\
+        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n\
+      } else if (named.has(r.target)) name(r.target);\n\
+    }\n\
+    if (pending) return;\n\
+    for (const r of records) {\n\
+      for (const n of r.addedNodes) {\n\
+        if (n.nodeType === 1) {\n\
+          pending = setTimeout(() => { pending = 0; refresh(); }, 100);\n\
+          return;\n\
+        }\n\
+      }\n\
+    }\n\
+  });\n\
+\n\
+  function start() {\n\
+    ensure();\n\
+    refresh();\n\
+    observer.observe(document.body, { childList: true, subtree: true,\n\
+      attributes: true, attributeOldValue: true, attributeFilter: ['data-title-tip'] });\n\
+  }\n\
+  if (document.readyState === 'loading') {\n\
+    document.addEventListener('DOMContentLoaded', start);\n\
+  } else { start(); }\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  const into = (win) => {\n\
+    if (!win || win === window) return;\n\
+    try {\n\
+      if (win.TitleTip) return;\n\
+      const src = '(' + titleTipKit.toString() + ')();';\n\
+      try { new win.Function(src)(); }\n\
+      catch {\n\
+        const s = win.document.createElement('script');\n\
+        s.textContent = src;\n\
+        (win.document.head || win.document.documentElement).appendChild(s);\n\
+        s.remove();\n\
+      }\n\
+    } catch {   }\n\
+  };\n\
+\n\
+  window.TitleTip = { open, close, refresh, text, fits, into, CSS, LINES, isOpen: () => !!current };\n\
+})();\n\
+",
+  "lib/kits/panel-tip.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+(() => {\n\
+ \n\
+\n\
+  const GRACE_MS = 220;\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const tell = (tag, el, detail) => {\n\
+    const f = window.__panelTipProbe;\n\
+    if (typeof f !== 'function') return;\n\
+    try { f(tag, el, detail || null); } catch (e) {}\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+  const coarse = () => !!(window.matchMedia && window.matchMedia('(hover: none)').matches);\n\
+\n\
+ \n\
+ \n\
+ \n\
+  function closeHTML() { return ''; }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  function shown(el) {\n\
+    if (el.hidden || el.classList.contains('hidden')) return false;\n\
+    if (el.style && el.style.display === 'none') return false;\n\
+    const w = el.ownerDocument && el.ownerDocument.defaultView;\n\
+    if (w && w.getComputedStyle && w.getComputedStyle(el).display === 'none') return false;\n\
+    return true;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {\n\
+    if (!el || typeof onClose !== 'function') return { detach() {} };\n\
+ \n\
+\n\
+ \n\
+    const name = label || el.id || (el.className && String(el.className).split(/\\s+/)[0]) || el.tagName;\n\
+    tell('wire:on', el, { name, stale, except: except.join(',') });\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+    const onDown = (ev) => {\n\
+      if (!ev.target.closest) return;\n\
+      if (el.contains(ev.target)) return tell('press:in', el, { name });\n\
+      for (const sel of except) if (ev.target.closest(sel)) return tell('press:except', el, { name, sel });\n\
+      tell('press:close', el, { name });\n\
+      onClose();\n\
+    };\n\
+    document.addEventListener('pointerdown', onDown, true);\n\
+\n\
+    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
+    document.addEventListener('keydown', onKey);\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+    let fade = null;\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+    let saidOff = false;\n\
+    const clear = () => { clearTimeout(fade); fade = null; };\n\
+    const near = (t) => el.contains(t)\n\
+      || (t.closest && except.some((sel) => t.closest(sel)));\n\
+    const onOver = (ev) => {\n\
+      if (stale !== true) {\n\
+        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(stale) }); }\n\
+        return;\n\
+      }\n\
+      if (!shown(el)) return;\n\
+      if (near(ev.target)) { clear(); return tell('over:near', el, { name }); }\n\
+      if (fade === null) {\n\
+        tell('over:arm', el, { name, ms: GRACE_MS });\n\
+        fade = setTimeout(() => { fade = null; tell('over:close', el, { name }); onClose(); }, GRACE_MS);\n\
+      }\n\
+    };\n\
+    document.addEventListener('pointerover', onOver, true);\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+    const onScroll = (ev) => {\n\
+      if (!stale) return tell('scroll:off', el, { name });\n\
+      if (!shown(el)) return;\n\
+      if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
+      tell('scroll:close', el, { name });\n\
+      clear(); onClose();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    const onGone = (ev) => {\n\
+      if (!stale) return tell('gone:off', el, { name, via: ev && ev.type });\n\
+      if (!shown(el)) return;\n\
+      tell('gone:close', el, { name, via: ev && ev.type });\n\
+      clear(); onClose();\n\
+    };\n\
+    window.addEventListener('resize', onGone);\n\
+    window.addEventListener('blur', onGone);\n\
+\n\
+    return {\n\
+      detach() {\n\
+        clear();\n\
+        document.removeEventListener('pointerdown', onDown, true);\n\
+        document.removeEventListener('keydown', onKey);\n\
+        document.removeEventListener('pointerover', onOver, true);\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', onGone);\n\
+        window.removeEventListener('blur', onGone);\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+  const rectOf = (x) => {\n\
+    if (!x) return null;\n\
+    if (typeof x.getBoundingClientRect === 'function') return x.getBoundingClientRect();\n\
+    if (x.left == null && x.x != null) return { left: x.x, right: x.x, top: x.y, bottom: x.y };\n\
+    return x;\n\
+  };\n\
+  function screenBottom(anchor) {\n\
+    const de = document.documentElement;\n\
+    const vh = (de && de.clientHeight) || window.innerHeight;\n\
+    const floor = document.querySelector('[data-fab-bottom]');\n\
+    if (!floor) return vh;\n\
+    const top = floor.getBoundingClientRect().top;\n\
+    return top > 0 && top < vh && rectOf(anchor).top < top ? top : vh;\n\
+  }\n\
+  function place(anchor, tip, opts = {}) {\n\
+    const { gutter = 16, edge = 8, gap = 4, align = 'start', shift = 0, apply = false } = opts;\n\
+    const de = document.documentElement;\n\
+    const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
+    const a = rectOf(anchor);\n\
+    const aRight = a.right != null ? a.right : a.left + (a.width || 0);\n\
+    const span = vw - 2 * gutter;\n\
+    const width = Math.max(0, Math.min(opts.width != null ? opts.width : ((tip && tip.offsetWidth) || span), span));\n\
+    const h = opts.height != null ? opts.height : tip ? Math.max(tip.offsetHeight || 0, tip.scrollHeight || 0) : 0;\n\
+    const cap = opts.maxHeight != null ? opts.maxHeight : Infinity;\n\
+    const out = (left, top, maxHeight, above) => {\n\
+      left = Math.round(left); top = Math.round(top); maxHeight = Math.round(Math.max(0, maxHeight));\n\
+      const style = 'left:' + left + 'px;top:' + top + 'px;'\n\
+        + (opts.width != null ? 'width:' + width + 'px;' : '') + 'max-height:' + maxHeight + 'px';\n\
+      if (apply && tip && tip.style) {\n\
+        tip.style.left = left + 'px'; tip.style.top = top + 'px'; tip.style.maxHeight = maxHeight + 'px';\n\
+        if (opts.width != null) tip.style.width = width + 'px';\n\
+      }\n\
+      return { left, top, width, maxHeight, above, style };\n\
+    };\n\
+    const x0 = align === 'center' ? (a.left + aRight) / 2 - width / 2 : align === 'end' ? aRight - width : a.left;\n\
+    const left = Math.max(gutter, Math.min(x0 + shift, vw - width - gutter));\n\
+    const below = Math.max(0, vh - edge - (a.bottom + gap)), aboveRoom = Math.max(0, a.top - gap - edge);\n\
+    const over = h > below && aboveRoom > below;\n\
+    const maxHeight = Math.min(over ? aboveRoom : below, cap);\n\
+    return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
+  }\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+})();\n\
+",
+  "lib/kits/list-facets.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const NONE = '-';\n\
+  const DEPTH = 2;\n\
+  const encodeToken = (v) => String(v ?? '').replace(/%/g, '%25').replace(/,/g, '%2C').replace(/!/g, '%21');\n\
+  const decodeToken = (s) => String(s ?? '').replace(/%21/gi, '!').replace(/%2C/gi, ',').replace(/%25/gi, '%');\n\
+  const uniqueList = (arr) => [...new Set((arr || []).map((x) => String(x ?? '')).filter(Boolean))];\n\
+\n\
+  function parsePick(pick) {\n\
+    const raw = String(pick ?? '').trim();\n\
+    if (!raw) return { mode: 'all', values: new Set() };\n\
+    if (raw === '!*') return { mode: 'none', values: new Set() };\n\
+    const parts = raw.split(',').filter(Boolean);\n\
+    if (!parts.length) return { mode: 'all', values: new Set() };\n\
+    if (parts.every((p) => p.startsWith('!'))) {\n\
+      const vals = parts.map((p) => decodeToken(p.slice(1))).filter(Boolean);\n\
+      return vals.length ? { mode: 'exclude', values: new Set(vals) } : { mode: 'all', values: new Set() };\n\
+    }\n\
+    const vals = parts.map((p) => decodeToken(p)).filter(Boolean);\n\
+    return vals.length ? { mode: 'only', values: new Set(vals) } : { mode: 'all', values: new Set() };\n\
+  }\n\
+\n\
+  function formatPick(mode, values) {\n\
+    if (mode === 'all') return '';\n\
+    if (mode === 'none') return '!*';\n\
+    const arr = uniqueList([...values]).sort();\n\
+    if (mode === 'exclude') return arr.length ? arr.map((v) => '!' + encodeToken(v)).join(',') : '';\n\
+    return arr.length ? arr.map(encodeToken).join(',') : '!*';\n\
+  }\n\
+\n\
+  const isFiltered = (pick) => parsePick(pick).mode !== 'all';\n\
+\n\
+  function isValueIncluded(pick, value) {\n\
+    const p = parsePick(pick), v = String(value ?? '');\n\
+    if (p.mode === 'all') return true;\n\
+    if (p.mode === 'none') return false;\n\
+    return p.mode === 'only' ? p.values.has(v) : !p.values.has(v);\n\
+  }\n\
+\n\
+  function toggleValue(pick, value, allValues = []) {\n\
+    const p = parsePick(pick), v = String(value ?? ''), all = uniqueList(allValues);\n\
+    if (p.mode === 'all') return formatPick('exclude', [v]);\n\
+    if (p.mode === 'none') return formatPick('only', [v]);\n\
+    const next = new Set(p.values);\n\
+    if (p.mode === 'exclude') {\n\
+      if (next.has(v)) {\n\
+        next.delete(v);\n\
+        return formatPick('exclude', next);\n\
+      }\n\
+      next.add(v);\n\
+      if (all.length && all.every((x) => next.has(x))) return '!*';\n\
+      return formatPick('exclude', next);\n\
+    }\n\
+    if (next.has(v)) {\n\
+      next.delete(v);\n\
+      return formatPick('only', next);\n\
+    }\n\
+    next.add(v);\n\
+    if (all.length && all.every((x) => next.has(x))) return '';\n\
+    return formatPick('only', next);\n\
+  }\n\
+\n\
+  function excludeValue(pick, value, allValues = []) {\n\
+    if (!isValueIncluded(pick, value)) {\n\
+      const p = parsePick(pick);\n\
+      return formatPick(p.mode, p.values);\n\
+    }\n\
+    return toggleValue(pick, value, allValues);\n\
+  }\n\
+\n\
+  const onlyValue = (value) => formatPick('only', [String(value ?? '')]);\n\
+\n\
+  function filterSummary(pick, allValues = []) {\n\
+    const p = parsePick(pick);\n\
+    const all = p.mode === 'exclude' ? uniqueList([...(allValues || []), ...p.values]) : uniqueList(allValues);\n\
+    const total = all.length;\n\
+    if (p.mode === 'all') {\n\
+      return { active: false, badge: '', tip: '', excluded: 0, kept: total, total };\n\
+    }\n\
+    if (total > 0) {\n\
+      const kept = all.filter((v) => isValueIncluded(pick, v)).length;\n\
+      const excluded = total - kept;\n\
+      return {\n\
+        active: true,\n\
+        badge: kept + '/' + total,\n\
+        tip: kept === 0 ? 'None shown' : kept + ' of ' + total + ' shown',\n\
+        excluded,\n\
+        kept,\n\
+        total,\n\
+      };\n\
+    }\n\
+    if (p.mode === 'none') {\n\
+      return { active: true, badge: '0', tip: 'None shown', excluded: 0, kept: 0, total: 0 };\n\
+    }\n\
+    if (p.mode === 'exclude') {\n\
+      return { active: true, badge: '−' + p.values.size, tip: p.values.size + ' excluded', excluded: p.values.size, kept: 0, total: 0 };\n\
+    }\n\
+    return { active: true, badge: String(p.values.size), tip: p.values.size + ' kept', excluded: 0, kept: p.values.size, total: 0 };\n\
+  }\n\
+\n\
+  function readPick(param, dflt = '') {\n\
+    if (param === 'all') return '';\n\
+    if (param == null || param === '') return dflt;\n\
+    return String(param);\n\
+  }\n\
+\n\
+  function stampPick(pick, dflt = '') {\n\
+    const np = parsePick(pick), nd = parsePick(dflt);\n\
+    const norm = formatPick(np.mode, np.values), normDflt = formatPick(nd.mode, nd.values);\n\
+    if (norm === normDflt) return '';\n\
+    if (norm === '' && normDflt !== '') return 'all';\n\
+    return norm;\n\
+  }\n\
+\n\
+  const vals = (f, r) => {\n\
+    const raw = f.value(r), values = [...new Set((Array.isArray(raw) ? raw : [raw])\n\
+      .map((v) => String(v ?? '')).filter(Boolean))];\n\
+    return values.length ? values : [NONE];\n\
+  };\n\
+\n\
+  function passes(r, f, picked) {\n\
+    const p = parsePick(picked);\n\
+    if (p.mode === 'all') return true;\n\
+    if (p.mode === 'none') return false;\n\
+    const vs = vals(f, r);\n\
+    return p.mode === 'only' ? vs.some((v) => p.values.has(v)) : vs.some((v) => !p.values.has(v));\n\
+  }\n\
+\n\
+  function filter(rows, facets, picks = {}, hit = () => true) {\n\
+    const fs = facets.filter((f) => f.filter || isFiltered(picks[f.key]));\n\
+    return rows.filter((r) => hit(r) && fs.every((f) => passes(r, f, picks[f.key])));\n\
+  }\n\
+\n\
+  function counts(rows, facets, picks = {}, hit = () => true) {\n\
+    const fs = facets.filter((f) => f.filter), active = facets.filter((f) => f.filter || isFiltered(picks[f.key])), out = {};\n\
+    for (const f of fs) {\n\
+      const by = new Map();\n\
+      for (const r of rows) {\n\
+        if (!hit(r) || !active.every((o) => o === f || passes(r, o, picks[o.key]))) continue;\n\
+        for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
+      }\n\
+      for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n\
+      out[f.key] = [...by];\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
+  const cmp = (f) => (a, b) => {\n\
+    if ((a === NONE) !== (b === NONE)) return a === NONE ? 1 : -1;\n\
+    if (f.rank) {\n\
+      const x = f.rank(a), y = f.rank(b);\n\
+      if (x !== y) return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));\n\
+    }\n\
+    return a.localeCompare(b);\n\
+  };\n\
+\n\
+  function facetCounts(rows, facets, key, picks = {}, hit = () => true) {\n\
+    const f = facets.find((x) => x.key === key);\n\
+    if (!f) return [];\n\
+    const active = facets.filter((o) => o !== f && (o.filter || isFiltered(picks[o.key])));\n\
+    const by = new Map();\n\
+    for (const r of rows) {\n\
+      if (!hit(r) || !active.every((o) => passes(r, o, picks[o.key]))) continue;\n\
+      for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
+    }\n\
+    for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n\
+    return [...by].sort((a, b) => cmp(f)(a[0], b[0]));\n\
+  }\n\
+\n\
+  function group(rows, facets, keys) {\n\
+    const [key, ...rest] = keys;\n\
+    const f = facets.find((x) => x.key === key);\n\
+    if (!f) return null;\n\
+    const by = new Map();\n\
+    for (const r of rows) {\n\
+      for (const v of vals(f, r)) {\n\
+        if (!by.has(v)) by.set(v, []);\n\
+        by.get(v).push(r);\n\
+      }\n\
+    }\n\
+    return [...by.keys()].sort(cmp(f)).map((value) => {\n\
+      const rs = by.get(value);\n\
+      return { key, value, rows: rs, groups: rest.length ? group(rs, facets, rest) : null };\n\
+    });\n\
+  }\n\
+\n\
+ \n\
+  function values(rows, f) {\n\
+    const by = new Map();\n\
+    for (const r of rows) for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
+    return [...by].sort((a, b) => cmp(f)(a[0], b[0]));\n\
+  }\n\
+\n\
+\n\
+ \n\
+  function place(keys, key, at) {\n\
+    const i0 = keys.indexOf(key), rest = keys.filter((k) => k !== key);\n\
+    const i = Math.max(0, Math.min(at - (i0 >= 0 && i0 < at ? 1 : 0), rest.length));\n\
+    const next = [...rest];\n\
+    next.splice(i, 0, key);\n\
+    while (next.length > DEPTH) next.splice(next.findLastIndex((k) => k !== key), 1);\n\
+    return next;\n\
+  }\n\
+\n\
+  function toggle(keys, key) {\n\
+    if (keys.includes(key)) return keys.filter((k) => k !== key);\n\
+    return keys.length < DEPTH ? [...keys, key] : [...keys.slice(0, DEPTH - 1), key];\n\
+  }\n\
+\n\
+  function read(param, facets, dflt = []) {\n\
+    if (param == null || param === '') return [...dflt];\n\
+    if (param === 'none') return [];\n\
+    const ok = new Set(facets.filter((f) => f.group).map((f) => f.key));\n\
+    return [...new Set(String(param).split(','))].filter((k) => ok.has(k)).slice(0, DEPTH);\n\
+  }\n\
+\n\
+  function swap(keys, i, key) {\n\
+    const j = keys.indexOf(key);\n\
+    if (j === i) return keys;\n\
+    const next = [...keys];\n\
+    if (j >= 0) next[j] = keys[i];\n\
+    next[i] = key;\n\
+    return next;\n\
+  }\n\
+\n\
+  const stamp = (keys, dflt = []) => (keys.join(',') === dflt.join(',') ? '' : keys.length ? keys.join(',') : 'none');\n\
+\n\
+  const IN = new Set(['list', 'group']);\n\
+\n\
+ \n\
+  const ADD = new Set(['row', 'add']);\n\
+  function drop(keys, d) {\n\
+    if (!d?.key) return keys;\n\
+    if (d.zone === 'group' && Number.isInteger(d.at) && (ADD.has(d.from) || d.from === 'group')) {\n\
+      const next = place(keys, d.key, d.at);\n\
+      return next.join() === keys.join() ? keys : next;\n\
+    }\n\
+    if (ADD.has(d.from) && IN.has(d.zone) && !keys.includes(d.key)) return toggle(keys, d.key);\n\
+    if (d.from === 'group' && !IN.has(d.zone) && keys.includes(d.key)) return keys.filter((k) => k !== d.key);\n\
+    return keys;\n\
+  }\n\
+\n\
+  function tag(keys, d, label = (k) => k) {\n\
+    const next = drop(keys, d);\n\
+    if (next === keys) return null;\n\
+    if (next.length < keys.length) return { text: 'ungroup', away: true };\n\
+    const name = (k) => String(label(k)).toLowerCase();\n\
+    const gone = keys.filter((k) => !next.includes(k));\n\
+    return { text: 'group by ' + next.map(name).join(' › ') + (gone.length ? ' in place of ' + gone.map(name).join(', ') : ''), away: false };\n\
+  }\n\
+\n\
+\n\
+ \n\
+  const LABEL = 'data-pill-from=\"row\" :data-pill-scope=\"dragScope\"';\n\
+  const PILL = 'select-none [-webkit-touch-callout:none]';\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const HEAD = [\n\
+    'sticky top-0 z-[2] flex h-8 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-primary bg-[color-mix(in_oklab,var(--color-primary)_16%,var(--color-base-200))] pl-2 pr-3 text-sm font-semibold text-base-content',\n\
+    'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',\n\
+  ];\n\
+\n\
+ \n\
+  const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';\n\
+  const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';\n\
+\n\
+ \n\
+  const FILTERABLE_EXPR = \"(typeof facetFilterable === 'function' && facetFilterable(k))\";\n\
+  const BADGE_EXPR = \"(typeof facetBadge === 'function' ? facetBadge(k) : '')\";\n\
+  const FILTER_TIP_EXPR = \"(typeof facetFilterTip === 'function' && facetFilterTip(k) ? facetFilterTip(k) : 'Filter by ' + facetLabel(k).toLowerCase())\";\n\
+  const UNGROUPED_EXPR = \"(typeof filteredUngrouped === 'function' ? filteredUngrouped() : [])\";\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  const groupRow = (o = {}) => `\n\
+        <div class=\"flex min-w-0 flex-none items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n\
+             data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n\
+          <span class=\"flex ${o.label || ''} shrink-0 items-center gap-1 text-sm text-base-content/60\"><i class=\"ph ph-rows\" aria-hidden=\"true\"></i>Group</span>\n\
+          <template x-for=\"(k, i) in by\" :key=\"'on-' + k\">\n\
+            <span class=\"inline-flex shrink-0 items-center gap-1\" data-pill-slot><i x-show=\"i\" class=\"ph ph-caret-right text-xs text-base-content/40\" aria-hidden=\"true\"></i>\n\
+              <span class=\"inline-flex items-stretch overflow-hidden rounded-full bg-primary text-primary-content\">\n\
+                <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 px-2.5 py-0.5 text-xs font-medium leading-5 hover:opacity-80 ${PILL}\" :data-group-on=\"k\"\n\
+                        :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n\
+                        :data-facet-peek=\"k\" :data-facet-peek-hint=\"'${ON_HINT}'\"\n\
+                        :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to ungroup'\"\n\
+                        @click=\"toggleGroup(k)\">\n\
+                  <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-x text-xs opacity-80\" aria-hidden=\"true\"></i></button>\n\
+                <button x-show=\"${FILTERABLE_EXPR}\" type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\"\n\
+                        class=\"inline-flex cursor-pointer items-center gap-0.5 border-l border-primary-content/25 px-1.5 text-[11px] leading-none hover:bg-primary-content/15\"\n\
+                        :class=\"${BADGE_EXPR} ? 'bg-warning text-warning-content font-semibold' : 'text-primary-content/85'\"\n\
+                        :data-title-tip=\"${FILTER_TIP_EXPR}\"\n\
+                        :aria-label=\"'Filter ' + facetLabel(k).toLowerCase() + (${BADGE_EXPR} ? ' (' + ${BADGE_EXPR} + ')' : '')\">\n\
+                  <i x-show=\"${BADGE_EXPR}\" class=\"ph-fill ph-funnel text-[10px]\" aria-hidden=\"true\"></i>\n\
+                  <span x-show=\"${BADGE_EXPR}\" class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span>\n\
+                  <i class=\"ph ph-caret-down text-[10px] opacity-80\" aria-hidden=\"true\"></i></button>\n\
+              </span></span>\n\
+          </template>\n\
+          <template x-for=\"k in groupable.filter((k) => !by.includes(k))\" :key=\"'off-' + k\">\n\
+            <span class=\"inline-flex shrink-0 items-stretch overflow-hidden rounded-full border border-base-300 bg-base-200/70 text-base-content/75\">\n\
+              <button type=\"button\" class=\"inline-flex shrink-0 cursor-pointer items-center gap-1 px-2.5 py-0.5 text-xs font-medium leading-5 hover:opacity-75 ${PILL}\" :data-group-off=\"k\"\n\
+                      :data-pill-drag=\"k\" data-pill-from=\"add\" :data-pill-scope=\"dragScope\"\n\
+                      :data-facet-peek=\"k\" :data-facet-peek-hint=\"by.length >= depth ? 'Tap to group by it in place of ' + facetLabel(by.at(-1)).toLowerCase() + '; ${OFF_DRAG}' : 'Tap to group by it; ${OFF_DRAG}'\"\n\
+                      :aria-label=\"'Group by ' + facetLabel(k).toLowerCase()\"\n\
+                      @click=\"toggleGroup(k)\"><span x-text=\"facetLabel(k)\"></span></button>\n\
+              <button x-show=\"${FILTERABLE_EXPR}\" type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\"\n\
+                      class=\"inline-flex cursor-pointer items-center gap-0.5 border-l border-base-300 px-1.5 text-[11px] leading-none hover:bg-base-300/60\"\n\
+                      :class=\"${BADGE_EXPR} ? 'bg-warning/25 text-base-content font-semibold' : 'text-base-content/55'\"\n\
+                      :data-title-tip=\"${FILTER_TIP_EXPR}\"\n\
+                      :aria-label=\"'Filter ' + facetLabel(k).toLowerCase() + (${BADGE_EXPR} ? ' (' + ${BADGE_EXPR} + ')' : '')\">\n\
+                <i x-show=\"${BADGE_EXPR}\" class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n\
+                <span x-show=\"${BADGE_EXPR}\" class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span>\n\
+                <i class=\"ph ph-caret-down text-[10px] opacity-75\" aria-hidden=\"true\"></i></button>\n\
+            </span>\n\
+          </template>\n\
+        </div>`;\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  const MENU = 'menu menu-sm absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
+  const crumbs = (o = {}) => `\n\
+        <div class=\"flex min-w-0 flex-none flex-wrap items-center gap-x-1 gap-y-0.5 rounded ${o.label ? '' : 'px-1'} text-sm text-base-content/60 data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n\
+             data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n\
+          ${o.label ? `<span class=\"flex w-24 shrink-0 items-center gap-1 text-xs font-medium uppercase tracking-wide text-base-content/50\" data-crumb-label>\n\
+            <i class=\"ph ph-rows-plus-bottom text-sm\" aria-hidden=\"true\"></i><span>${o.label}</span></span>`\n\
+          : '<i class=\"ph ph-rows-plus-bottom shrink-0\" aria-hidden=\"true\" data-title-tip=\"Grouping\"></i>'}\n\
+          <span x-show=\"!by.length\" class=\"px-1 text-base-content/40\" data-crumb-none>${o.label ? 'None' : 'Not grouped'}</span>\n\
+          <template x-for=\"(k, i) in by\" :key=\"'crumb-' + k\">\n\
+            <span class=\"relative flex shrink-0 items-center gap-1\" data-pill-slot x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
+              <i x-show=\"i\" class=\"ph ph-caret-right text-xs text-base-content/40\" aria-hidden=\"true\"></i>\n\
+              <span class=\"inline-flex items-stretch overflow-hidden rounded hover:bg-base-200/70\">\n\
+                <button type=\"button\" class=\"flex cursor-pointer items-center gap-1 px-1.5 py-0.5 font-medium text-base-content hover:bg-base-200 ${PILL}\" :data-crumb=\"k\"\n\
+                        :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n\
+                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove; right-click to filter\"\n\
+                        :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to change'\"\n\
+                        @click=\"open = !open\">\n\
+                  <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
+                <button x-show=\"${FILTERABLE_EXPR} && ${BADGE_EXPR}\" type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\"\n\
+                        class=\"inline-flex cursor-pointer items-center gap-0.5 rounded-r bg-warning/25 px-1.5 text-[11px] font-semibold text-base-content hover:bg-warning/40\"\n\
+                        :data-title-tip=\"${FILTER_TIP_EXPR}\"\n\
+                        :aria-label=\"'Filter ' + facetLabel(k).toLowerCase() + ' (' + ${BADGE_EXPR} + ')'\">\n\
+                  <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n\
+                  <span class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span></button>\n\
+              </span>\n\
+              <ul x-show=\"open\" x-cloak class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
+                <template x-for=\"o in groupable.filter((o) => o !== k)\" :key=\"'swap-' + o\">\n\
+                  <li><button type=\"button\" :data-crumb-swap=\"o\" @click=\"open = false; swapGroup(i, o)\">\n\
+                    <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
+                </template>\n\
+                <li x-show=\"${FILTERABLE_EXPR}\"><button type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\" @click=\"open = false\">\n\
+                  <i class=\"ph ph-funnel\" aria-hidden=\"true\"></i>Filter values…</button></li>\n\
+                <li><button type=\"button\" class=\"text-base-content/60\" data-crumb-remove @click=\"open = false; toggleGroup(k)\">\n\
+                  <i class=\"ph ph-x\" aria-hidden=\"true\"></i>Remove</button></li>\n\
+              </ul>\n\
+            </span>\n\
+          </template>\n\
+          <span x-show=\"groupable.some((k) => !by.includes(k))\" class=\"relative flex shrink-0 items-center\" x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
+            <button type=\"button\" class=\"btn btn-ghost btn-xs btn-circle\" data-crumb-add aria-label=\"Add a grouping level\"\n\
+                    :data-title-tip=\"by.length >= depth ? 'Change the inner grouping' : 'Add a grouping level'\" @click=\"open = !open\">\n\
+              <i class=\"ph ph-plus\" aria-hidden=\"true\"></i></button>\n\
+            <ul x-show=\"open\" x-cloak class=\"${MENU}\">\n\
+              <template x-for=\"o in groupable.filter((o) => !by.includes(o))\" :key=\"'add-' + o\">\n\
+                <li><button type=\"button\" :data-crumb-add-key=\"o\" @click=\"open = false; toggleGroup(o)\">\n\
+                  <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span>\n\
+                  <span x-show=\"by.length >= depth\" class=\"text-xs text-base-content/40\" x-text=\"'in place of ' + facetLabel(by.at(-1)).toLowerCase()\"></span></button></li>\n\
+              </template>\n\
+              <li data-crumb-hint><p class=\"pointer-events-none flex items-center gap-1.5 whitespace-nowrap px-3 pt-1 text-xs text-base-content/40\">\n\
+                <i class=\"ph ph-hand-grabbing\" aria-hidden=\"true\"></i>or drag a row label here</p></li>\n\
+            </ul>\n\
+          </span>\n\
+          <template x-for=\"fk in ${UNGROUPED_EXPR}\" :key=\"'filt-' + fk\">\n\
+            <button type=\"button\" :data-facet-filter=\"fk\" data-facet-filter-pill :data-pill-scope=\"dragScope\"\n\
+                    :data-pill-drag=\"fk\" data-pill-from=\"add\" :data-facet-peek=\"fk\"\n\
+                    class=\"inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-400/70 bg-warning/20 px-2 py-0.5 text-xs font-medium text-base-content hover:bg-warning/35 ${PILL}\"\n\
+                    :aria-label=\"'Filtered by ' + facetLabel(fk).toLowerCase() + ' (' + (typeof facetBadge === 'function' ? facetBadge(fk) : '') + '): tap to edit'\">\n\
+              <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n\
+              <span x-text=\"facetLabel(fk)\"></span>\n\
+              <span class=\"font-mono text-[11px] tabular-nums opacity-80\" x-text=\"typeof facetBadge === 'function' ? facetBadge(fk) : ''\"></span>\n\
+            </button>\n\
+          </template>\n\
+        </div>`;\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const peekers = new Map();\n\
+  let pk = null, pkWire = null, pkTimer = 0, pkLeave = 0, pkFor = null, pkScope = '', pkKey = '', pkPinned = false;\n\
+  const escH = (t) => window.esc(String(t ?? ''));\n\
+\n\
+  function peekOn(scope, fn) {\n\
+    peekers.set(scope, fn);\n\
+    return () => { if (peekers.get(scope) === fn) peekers.delete(scope); };\n\
+  }\n\
+\n\
+  function unpeek() {\n\
+    clearTimeout(pkTimer);\n\
+    clearTimeout(pkLeave);\n\
+    pkFor = null; pkScope = ''; pkKey = ''; pkPinned = false;\n\
+    if (pk && !pk.hidden) pk.hidden = true;\n\
+  }\n\
+\n\
+  function renderPeekContent(c, el, key) {\n\
+    const items = c.items || [], total = items.reduce((n, x) => n + (x.n || 0), 0);\n\
+    const filterable = !!c.filterable;\n\
+    const hasReset = filterable && c.defaultPick && c.pick !== c.defaultPick;\n\
+    const head = `<div class=\"flex flex-none items-center gap-1.5 px-3 pb-1 font-medium\">`\n\
+      + (c.icon ? `<i class=\"ph ${escH(c.icon)} text-base-content/60\" aria-hidden=\"true\"></i>` : '')\n\
+      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${items.length} ${items.length === 1 ? 'value' : 'values'} · ${total}</span>`\n\
+      + `</div>`;\n\
+    const actions = filterable\n\
+      ? `<div class=\"flex flex-none items-center gap-2.5 px-3 pb-1 text-xs\">`\n\
+        + `<button type=\"button\" data-facet-all class=\"link link-hover cursor-pointer text-base-content/70\">All</button>`\n\
+        + `<button type=\"button\" data-facet-none class=\"link link-hover cursor-pointer text-base-content/70\">None</button>`\n\
+        + (hasReset ? `<button type=\"button\" data-facet-reset class=\"link link-hover ml-auto cursor-pointer text-primary\">Default</button>` : '')\n\
+        + `</div>`\n\
+      : '';\n\
+    const listHtml = `<ul class=\"min-h-0 flex-1 overflow-y-auto border-y border-base-200 py-0.5\">` + items.map((x, idx) => {\n\
+      const checked = x.checked !== false;\n\
+      const body = x.html ?? escH(x.text);\n\
+      if (!filterable) {\n\
+        return `<li class=\"flex min-w-0 items-center gap-1.5 px-3 py-0.5\" data-facet-value><span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate\">${body}</span>`\n\
+          + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n\
+      }\n\
+      const val = x.value ?? x.text ?? '';\n\
+      return `<li class=\"group flex min-w-0 items-center gap-1.5 px-2.5 py-0.5 hover:bg-base-200/60\" data-facet-value=\"${escH(val)}\">`\n\
+        + `<label class=\"flex min-w-0 flex-1 cursor-pointer items-center gap-2\">`\n\
+        + `<input type=\"checkbox\" class=\"checkbox checkbox-xs flex-none\" data-facet-check=\"${idx}\" ${checked ? 'checked' : ''}>`\n\
+        + `<span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate${checked ? '' : ' opacity-45 line-through'}\">${body}</span>`\n\
+        + `</label>`\n\
+        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex\">Only</button>`\n\
+        + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n\
+    }).join('') + `</ul>`;\n\
+    const foot = el?.dataset?.facetPeekHint && !filterable\n\
+      ? `<p class=\"flex-none px-3 pt-1 text-xs leading-snug text-base-content/50\">${escH(el.dataset.facetPeekHint)}</p>`\n\
+      : filterable ? `<p class=\"flex-none px-3 pt-1 text-xs leading-snug text-base-content/50\">Untick to exclude; Only keeps one value</p>` : '';\n\
+    pk.setAttribute('aria-label', (c.title || key) + ' values');\n\
+    pk.dataset.facetPanel = key;\n\
+    const prevUl = pk.querySelector('ul'), scroll = prevUl ? prevUl.scrollTop : 0;\n\
+    pk.innerHTML = head + actions + listHtml + foot;\n\
+    const nextUl = pk.querySelector('ul');\n\
+    if (nextUl && scroll) nextUl.scrollTop = scroll;\n\
+    pk._facetCfg = c;\n\
+  }\n\
+\n\
+  function refreshPeek() {\n\
+    if (!pk || pk.hidden || !pkScope || !pkKey) return;\n\
+    const fn = peekers.get(pkScope), c = fn && fn(pkKey);\n\
+    if (!c) return unpeek();\n\
+    renderPeekContent(c, pkFor, pkKey);\n\
+  }\n\
+\n\
+  function ensurePk() {\n\
+    if (pk) return pk;\n\
+    pk = document.createElement('div');\n\
+    pk.setAttribute('role', 'dialog');\n\
+    pk.setAttribute('data-facet-panel', '');\n\
+    pk.className = 'fixed z-[2147482000] flex max-h-80 w-72 max-w-[calc(100vw-2rem)] flex-col rounded-box border border-base-300 bg-base-100 py-1.5 text-sm text-base-content shadow-lg';\n\
+    document.body.appendChild(pk);\n\
+    pkWire = window.PanelTip?.wire(pk, { onClose: unpeek, except: ['[data-facet-peek]', '[data-facet-filter]', '[data-facet-filter-pill]'], label: 'facet values' });\n\
+    pk.addEventListener('pointerenter', () => clearTimeout(pkLeave));\n\
+    pk.addEventListener('pointerleave', (e) => {\n\
+      if (e.pointerType !== 'mouse' || pkPinned) return;\n\
+      clearTimeout(pkLeave);\n\
+      pkLeave = setTimeout(() => { if (!pkPinned) unpeek(); }, 200);\n\
+    });\n\
+    pk.addEventListener('change', (e) => {\n\
+      const cb = e.target?.closest?.('[data-facet-check]');\n\
+      const c = pk._facetCfg;\n\
+      if (!cb || !c?.onToggle) return;\n\
+      const item = c.items?.[+cb.dataset.facetCheck];\n\
+      if (!item) return;\n\
+      pkPinned = true;\n\
+      c.onToggle(item.value ?? item.text ?? '');\n\
+      refreshPeek();\n\
+    });\n\
+    pk.addEventListener('click', (e) => {\n\
+      const c = pk._facetCfg;\n\
+      if (!c) return;\n\
+      const onlyBtn = e.target?.closest?.('[data-facet-only]');\n\
+      if (onlyBtn && c.onOnly) {\n\
+        const item = c.items?.[+onlyBtn.dataset.facetOnly];\n\
+        if (!item) return;\n\
+        pkPinned = true;\n\
+        c.onOnly(item.value ?? item.text ?? '');\n\
+        refreshPeek();\n\
+        return;\n\
+      }\n\
+      if (e.target?.closest?.('[data-facet-all]') && c.onAll) { pkPinned = true; c.onAll(); refreshPeek(); return; }\n\
+      if (e.target?.closest?.('[data-facet-none]') && c.onNone) { pkPinned = true; c.onNone(); refreshPeek(); return; }\n\
+      if (e.target?.closest?.('[data-facet-reset]') && c.onReset) { pkPinned = true; c.onReset(); refreshPeek(); }\n\
+    });\n\
+    return pk;\n\
+  }\n\
+\n\
+  function peek(scope, key, el, opts = {}) {\n\
+    const fn = peekers.get(scope), c = fn && fn(key);\n\
+    if (!c || !el?.isConnected) return;\n\
+    clearTimeout(pkTimer);\n\
+    clearTimeout(pkLeave);\n\
+    ensurePk();\n\
+    pkScope = scope; pkKey = key; pkFor = el; pkPinned = !!opts.pinned;\n\
+    renderPeekContent(c, el, key);\n\
+    pk.hidden = false;\n\
+    if (window.PanelTip?.place) window.PanelTip.place(el, pk, { maxHeight: 320, gutter: 8, gap: 6, apply: true });\n\
+    else {\n\
+      const r = el.getBoundingClientRect();\n\
+      pk.style.left = Math.max(8, Math.min(window.innerWidth - pk.offsetWidth - 8, r.left)) + 'px';\n\
+      pk.style.top = r.bottom + 6 + 'px';\n\
+    }\n\
+  }\n\
+\n\
+  if (typeof document !== 'undefined') {\n\
+    const mouse = (e) => e.pointerType === 'mouse';\n\
+    let pressed = false, lastPointerType = 'mouse';\n\
+    document.addEventListener('pointerdown', (e) => {\n\
+      pressed = true;\n\
+      lastPointerType = e.pointerType || 'mouse';\n\
+      if (e.target?.closest?.('[data-pill-drag]') && !e.target?.closest?.('[data-facet-filter]')) unpeek();\n\
+    }, true);\n\
+    window.addEventListener('pointerup', () => { pressed = false; }, true);\n\
+    window.addEventListener('pointercancel', () => { pressed = false; }, true);\n\
+\n\
+    document.addEventListener('pointerover', (e) => {\n\
+      const el = mouse(e) && !e.buttons && e.target?.closest?.('[data-facet-peek]');\n\
+      if (!el || pkPinned || el === pkFor) return;\n\
+      clearTimeout(pkTimer);\n\
+      clearTimeout(pkLeave);\n\
+      pkTimer = setTimeout(() => {\n\
+        if (!pressed && !pkPinned && el.matches(':hover') && !document.querySelector('[data-pill-armed]')) {\n\
+          peek(el.dataset.pillScope || '', el.dataset.facetPeek, el, { pinned: false });\n\
+        }\n\
+      }, 140);\n\
+    });\n\
+    document.addEventListener('pointerout', (e) => {\n\
+      const el = mouse(e) && e.target?.closest?.('[data-facet-peek]');\n\
+      if (!el || el.contains(e.relatedTarget)) return;\n\
+      clearTimeout(pkTimer);\n\
+      if (!pkPinned && pk && !pk.hidden && !pk.contains(e.relatedTarget)) {\n\
+        clearTimeout(pkLeave);\n\
+        pkLeave = setTimeout(() => { if (!pkPinned) unpeek(); }, 200);\n\
+      }\n\
+    });\n\
+ \n\
+    document.addEventListener('click', (e) => {\n\
+      const btn = e.target?.closest?.('[data-facet-filter]');\n\
+      if (!btn) return;\n\
+      e.preventDefault();\n\
+      e.stopPropagation();\n\
+      const key = btn.dataset.facetFilter, scope = btn.dataset.pillScope || '';\n\
+      if (pk && !pk.hidden && pkPinned && pkScope === scope && pkKey === key) return unpeek();\n\
+      peek(scope, key, btn, { pinned: true });\n\
+    }, true);\n\
+ \n\
+    document.addEventListener('contextmenu', (e) => {\n\
+      if (lastPointerType === 'touch') return;\n\
+      const el = e.target?.closest?.('[data-facet-peek]');\n\
+      if (!el) return;\n\
+      e.preventDefault();\n\
+      peek(el.dataset.pillScope || '', el.dataset.facetPeek, el, { pinned: true });\n\
+    });\n\
+  }\n\
+\n\
+  window.ListFacets = {\n\
+    NONE, DEPTH,\n\
+    parsePick, formatPick, isFiltered, isValueIncluded, toggleValue, excludeValue, onlyValue, filterSummary, readPick, stampPick,\n\
+    passes, filter, counts, facetCounts, values, place, group, toggle, read, stamp, drop, tag, swap,\n\
+    groupRow, crumbs, peekOn, peek, unpeek, HEAD, LABEL, PILL,\n\
+  };\n\
+})();\n\
+",
+  "lib/kits/pill-drag.js": " \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  if (window.PillDrag) return;\n\
+  const MOUSE_LIFT = 4, TOUCH_SLIP = 8, HOLD = 200;\n\
+  const handlers = new Map();\n\
+  let g = null, float = null, bar = null, quiet = false;\n\
+\n\
+  const zones = (scope) => [...document.querySelectorAll('[data-pill-zone]')].filter((z) => z.dataset.pillScope === scope);\n\
+  const zoneAt = (x, y, scope) => {\n\
+    const z = document.elementFromPoint(x, y)?.closest?.('[data-pill-zone]');\n\
+    return z && z.dataset.pillScope === scope ? z : null;\n\
+  };\n\
+\n\
+\n\
+\n\
+  const slotsOf = (zone) => (zone?.hasAttribute('data-pill-slots') ? [...zone.querySelectorAll('[data-pill-slot]')] : null);\n\
+  function slotAt(zone, x, y) {\n\
+    const slots = slotsOf(zone);\n\
+    if (!slots) return undefined;\n\
+    let at = 0;\n\
+    for (const s of slots) {\n\
+      const r = s.getBoundingClientRect();\n\
+      if (y > r.bottom + 4 || (y >= r.top - 4 && x > r.left + r.width / 2)) at++;\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const dOf = (z, x, y) => {\n\
+    const d = { key: g.key, from: g.from, zone: z?.dataset.pillZone || '' };\n\
+    const at = slotAt(z, x, y);\n\
+    if (at !== undefined) d.at = at;\n\
+    return d;\n\
+  };\n\
+ \n\
+  function showBar(z, at) {\n\
+    const slots = slotsOf(z);\n\
+    if (!slots?.length || at === undefined) { if (bar) bar.hidden = true; return; }\n\
+    if (!bar) {\n\
+      bar = document.createElement('div');\n\
+      bar.setAttribute('aria-hidden', 'true');\n\
+      bar.setAttribute('data-pill-bar', '');\n\
+      bar.className = 'fixed z-[2147482999] w-0.5 rounded-full bg-primary pointer-events-none';\n\
+      document.body.appendChild(bar);\n\
+    }\n\
+    const r = (slots[Math.min(at, slots.length - 1)]).getBoundingClientRect();\n\
+    bar.style.left = (at < slots.length ? r.left - 3 : r.right + 3) + 'px';\n\
+    bar.style.top = (r.top - 2) + 'px';\n\
+    bar.style.height = (r.height + 4) + 'px';\n\
+    bar.hidden = false;\n\
+  }\n\
+\n\
+  function lift() {\n\
+    if (!g || g.up) return;\n\
+    g.up = true;\n\
+    clearTimeout(g.timer);\n\
+    try { g.el.setPointerCapture(g.id); } catch {}\n\
+    try { navigator.vibrate?.(10); } catch {}\n\
+    try { window.getSelection()?.removeAllRanges(); } catch {}\n\
+    window.TitleTip?.close?.();\n\
+    g.tip = g.el.getAttribute('data-title-tip');\n\
+    g.el.removeAttribute('data-title-tip');\n\
+    float = document.createElement('div');\n\
+    float.setAttribute('aria-hidden', 'true');\n\
+    float.className = 'fixed left-0 top-0 z-[2147483000] pointer-events-none whitespace-nowrap rounded-md bg-base-100/95 px-2 py-0.5 text-base font-semibold text-primary shadow-lg';\n\
+    float.style.transform = 'translate(-50%, -150%)';\n\
+    const nm = document.createElement('span'), tg = document.createElement('span');\n\
+    nm.setAttribute('data-nm', ''); nm.textContent = g.el.textContent.trim();\n\
+    tg.setAttribute('data-tag', ''); tg.className = 'ml-1.5 text-sm font-normal text-base-content/60';\n\
+    float.append(nm, tg);\n\
+    document.body.appendChild(float);\n\
+    g.el.style.opacity = '0.3';\n\
+    g.lx = g.x; g.ly = g.y;\n\
+    zones(g.scope).forEach((z) => z.setAttribute('data-pill-armed', ''));\n\
+    track();\n\
+  }\n\
+  function track() {\n\
+    const z = zoneAt(g.x, g.y, g.scope);\n\
+    if (z !== g.hot) { g.hot?.removeAttribute('data-pill-over'); g.hot = z; z?.setAttribute('data-pill-over', ''); }\n\
+    const h = handlers.get(g.scope);\n\
+    const d = dOf(z, g.x, g.y);\n\
+    let t = null;\n\
+    try { t = h?.tag?.(d) || null; } catch {}\n\
+    showBar(t ? z : null, d.at);\n\
+    float.querySelector('[data-tag]').textContent = t?.text || '';\n\
+    float.querySelector('[data-nm]').classList.toggle('line-through', !!t?.away);\n\
+    float.classList.toggle('text-error', !!t?.away);\n\
+    float.classList.toggle('text-primary', !t?.away);\n\
+    float.classList.toggle('opacity-50', !t);\n\
+    const half = float.offsetWidth / 2 + 4;\n\
+    float.style.left = Math.min(window.innerWidth - half, Math.max(half, g.x)) + 'px';\n\
+    float.style.top = g.y + 'px';\n\
+  }\n\
+  function end() {\n\
+    const was = g;\n\
+    g = null;\n\
+    if (!was) return null;\n\
+    clearTimeout(was.timer);\n\
+    float?.remove(); float = null;\n\
+    if (bar) bar.hidden = true;\n\
+    was.el.style.opacity = '';\n\
+    if (was.tip != null) was.el.setAttribute('data-title-tip', was.tip);\n\
+    zones(was.scope).forEach((z) => { z.removeAttribute('data-pill-armed'); z.removeAttribute('data-pill-over'); });\n\
+    return was;\n\
+  }\n\
+\n\
+ \n\
+\n\
+ \n\
+  document.addEventListener('pointerdown', (e) => {\n\
+    quiet = false;\n\
+    const el = e.target?.closest?.('[data-pill-drag]');\n\
+    if (!el || e.button > 0 || g) return;\n\
+    g = { el, key: el.dataset.pillDrag, from: el.dataset.pillFrom || '', scope: el.dataset.pillScope || '',\n\
+          id: e.pointerId, mouse: e.pointerType === 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, up: false, hot: null };\n\
+    if (!g.mouse) g.timer = setTimeout(lift, HOLD);\n\
+  });\n\
+  window.addEventListener('pointermove', (e) => {\n\
+    if (!g || e.pointerId !== g.id) return;\n\
+    g.x = e.clientX; g.y = e.clientY;\n\
+    if (!g.up) {\n\
+      const d = Math.hypot(g.x - g.x0, g.y - g.y0);\n\
+      if (g.mouse) { if (d > MOUSE_LIFT) lift(); }\n\
+      else if (d > TOUCH_SLIP) end();\n\
+      return;\n\
+    }\n\
+    e.preventDefault();\n\
+    track();\n\
+  });\n\
+  window.addEventListener('pointerup', (e) => {\n\
+    if (!g || e.pointerId !== g.id) return;\n\
+    const z = g.up ? zoneAt(e.clientX, e.clientY, g.scope) : null;\n\
+    const d = g.up ? dOf(z, e.clientX, e.clientY) : null;\n\
+    const still = g.up && !g.mouse && Math.hypot(e.clientX - g.lx, e.clientY - g.ly) <= TOUCH_SLIP;\n\
+    const was = end();\n\
+    if (!was.up) return;\n\
+    quiet = true;\n\
+    const h = handlers.get(was.scope), drop = typeof h === 'function' ? h : h?.drop;\n\
+    if (still && h?.still) { try { h.still(d, was.el); } catch (err) { console.error(err); } return; }\n\
+    try { drop?.(d); } catch (err) { console.error(err); }\n\
+  });\n\
+  window.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(); });\n\
+  document.addEventListener('keydown', (e) => { quiet = false; if (e.key === 'Escape' && g?.up) end(); });\n\
+  document.addEventListener('touchmove', (e) => { if (g?.up) e.preventDefault(); }, { passive: false });\n\
+\n\
+  document.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('[data-pill-drag]')) e.preventDefault(); });\n\
+\n\
+  document.addEventListener('click', (e) => {\n\
+    if (quiet) { e.preventDefault(); e.stopPropagation(); quiet = false; }\n\
+  }, true);\n\
+\n\
+  function on(scope, handler) {\n\
+    handlers.set(scope, handler);\n\
+    return () => { if (handlers.get(scope) === handler) handlers.delete(scope); };\n\
+  }\n\
+\n\
+  window.PillDrag = { HOLD, on, slotAt };\n\
+})();\n\
+",
+  "lib/alpineComponents/app-switch.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+document.addEventListener('alpine:init', function () {\n\
+  const SITE = 'https://mehrlander.github.io/web-tools/';\n\
+  const REPO = 'mehrlander/web-tools';\n\
+  const PATH = 'docs/apps.csv';\n\
+  let rowsOnce = null;\n\
+\n\
+\n\
+\n\
+  const parse = (text) => {\n\
+    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
+    if (!lines.length) return [];\n\
+    const head = lines[0].split(',').map(h => h.trim());\n\
+    return lines.slice(1).map(l => {\n\
+      const f = l.split(',');\n\
+      return Object.fromEntries(head.map((h, i) => [h, (f[i] || '').trim()]));\n\
+    });\n\
+  };\n\
+\n\
+ \n\
+  const libRef = () => {\n\
+    try { return (window.GH?.refFor?.(REPO, PATH)) || window.__wtLib || 'main'; } catch (e) { return 'main'; }\n\
+  };\n\
+ \n\
+ \n\
+ \n\
+  const readText = async (path) => {\n\
+    const res = await fetch('https://raw.githubusercontent.com/' + REPO + '/' + libRef() + '/' + path).catch(() => null);\n\
+    if (res?.ok) return res.text();\n\
+    if (window.gh?.repo === REPO && window.gh.rawText) return window.gh.rawText(path);\n\
+    throw new Error(path + ': HTTP ' + (res?.status || 'unreachable'));\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+  const readApps = () => rowsOnce ||= (async () => {\n\
+    const rows = parse(await readText(PATH)).filter(r => r.app && r.address);\n\
+    await Promise.all(rows.map(async r => {\n\
+      if (!r.mark || /^(https?:|data:)/.test(r.mark)) { r.src = r.mark; return; }\n\
+      try { r.src = 'data:image/svg+xml,' + encodeURIComponent(await readText(r.mark)); }\n\
+      catch (e) { r.src = SITE + r.mark; }\n\
+    }));\n\
+    return rows;\n\
+  })();\n\
+\n\
+ \n\
+\n\
+  const outermost = () => {\n\
+    let w = window;\n\
+    try { while (w.parent && w.parent !== w) { void w.parent.location.href; w = w.parent; } } catch (e) {}\n\
+    return w;\n\
+  };\n\
+\n\
+  Alpine.data('appSwitch', function (opts) {\n\
+    const cfg = opts || {};\n\
+    return {\n\
+      description: \"The app's mark at the left of its header, opening a switcher between the owner's apps (docs/apps.csv)\",\n\
+\n\
+\n\
+ \n\
+\n\
+      template: `\n\
+        <div class=\"relative shrink-0\" @click.outside=\"open = false\" @keydown.escape.window=\"open = false\">\n\
+          <button type=\"button\" @click=\"toggle()\" data-app-switch\n\
+                  class=\"flex h-11 items-center rounded transition-opacity hover:opacity-80 active:opacity-60\"\n\
+                  :aria-expanded=\"open ? 'true' : 'false'\" aria-haspopup=\"menu\"\n\
+                  :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n\
+            <img :src=\"selfMark\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n\
+          </button>\n\
+          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
+               class=\"absolute left-0 top-full z-50 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
+            <template x-for=\"a in apps\" :key=\"a.app\">\n\
+              <button type=\"button\" role=\"menuitem\" @click=\"go(a)\" :data-app=\"a.app\"\n\
+                      class=\"flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-base transition-colors hover:bg-base-200 active:bg-base-300\"\n\
+                      :class=\"a.app === self ? 'font-semibold text-primary' : 'text-base-content/80'\"\n\
+                      :aria-current=\"a.app === self ? 'true' : 'false'\">\n\
+                <img :src=\"markSrc(a)\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n\
+                <span class=\"min-w-0 flex-1 truncate\" x-text=\"a.name\"></span>\n\
+                <i x-show=\"a.app === self\" class=\"ph ph-check shrink-0 text-lg\"></i>\n\
+              </button>\n\
+            </template>\n\
+            <div x-show=\"error\" class=\"px-3 py-2 text-sm text-base-content/60\" x-text=\"error\"></div>\n\
+          </div>\n\
+        </div>`,\n\
+\n\
+      self: cfg.self || '',\n\
+      open: false,\n\
+      rows: [],\n\
+      error: '',\n\
+\n\
+      get selfRow() { return this.rows.find(r => r.app === this.self) || {}; },\n\
+      get selfMark() { return cfg.mark || (this.selfRow.mark ? this.markSrc(this.selfRow) : ''); },\n\
+ \n\
+ \n\
+      get apps() {\n\
+        return this.rows.length ? this.rows\n\
+          : [{ app: this.self, name: cfg.name || 'This app', mark: '', address: '' }];\n\
+      },\n\
+      markSrc(a) {\n\
+ \n\
+ \n\
+        if (a.app === this.self && cfg.mark) return cfg.mark;\n\
+        return a.src || '';\n\
+      },\n\
+\n\
+      toggle() { this.open = !this.open; },\n\
+      go(a) {\n\
+        this.open = false;\n\
+        if (a.app === this.self) { if (typeof cfg.home === 'function') cfg.home(); return; }\n\
+        if (!a.address) return;\n\
+        this.leave(a.address);\n\
+      },\n\
+      leave(url) {\n\
+        const w = outermost();\n\
+        if (w !== window) {\n\
+          try { if (typeof w.__tossLeave === 'function') { w.__tossLeave(url); return; } } catch (e) {}\n\
+          try { if (typeof w.__app?._go === 'function') { w.__app._go(url); return; } } catch (e) {}\n\
+          try { w.location.href = url; return; } catch (e) {}\n\
+        }\n\
+        location.href = url;\n\
+      },\n\
+\n\
+      init() {\n\
+        this.$root.__appSwitch = this;\n\
+        this.$el.innerHTML = this.template;\n\
+        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        readApps().then(rows => { this.rows = rows; },\n\
+                        e => { this.error = 'The app list did not load: ' + (e?.message || e); });\n\
+      },\n\
+    };\n\
+  });\n\
+});\n\
+",
+  "lib/alpine-bundle.js": "(function() {\n\
+    const registerMagics = () => {\n\
+        Alpine.store('browser', {\n\
+            activeFile: null, repo: '', repoObj: null, gh: null, path: '', ref: '', defaultRef: '',\n\
+\n\
+\n\
+ \n\
+            config: null,\n\
+\n\
+\n\
+ \n\
+\n\
+            configName: null,\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+            stage: [],\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+            stageOrigin: null,\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+            stageFocus: '',\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+            stageOffers: [],\n\
+            branches: [], branchesLoading: false, branchesLoaded: false,\n\
+\n\
+\n\
+\n\
+            setRef(ref) {\n\
+                if (!ref || ref === this.ref) return\n\
+                this.ref = ref\n\
+                if (this.gh) this.gh.ref = ref\n\
+                const toast = Alpine.store('toast')\n\
+                if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
+                if (this.save) this.save({ repo: this.repo, ref, path: this.path || '', file: this.activeFile?.path || '' })\n\
+            },\n\
+            async ensureBranches() {\n\
+                if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
+                this.branchesLoading = true\n\
+                try {\n\
+\n\
+ \n\
+                    const list = await this.gh.branches()\n\
+                    this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))\n\
+                    this.branchesLoaded = true\n\
+                } catch (e) {\n\
+                    const toast = Alpine.store('toast')\n\
+                    if (toast) toast('warning', 'Could not load branches: ' + (e.message || e), 'alert-error', 4000)\n\
+                }\n\
+                this.branchesLoading = false\n\
+            },\n\
+            resetBranches() {\n\
+                this.branches = []\n\
+                this.branchesLoading = false\n\
+                this.branchesLoaded = false\n\
+            }\n\
+        })\n\
+        const toasts = Alpine.reactive([])\n\
+        Alpine.store('toasts', toasts)\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+        const dropToast = (id) => {\n\
+            const i = toasts.findIndex(t => t.id === id)\n\
+            if (i > -1) toasts.splice(i, 1)\n\
+        }\n\
+        const toast = (icon, msg, cls = 'alert-info', ms = 3000, action = null) => {\n\
+            const id = Date.now() + Math.random()\n\
+            toasts.push({ icon, msg, cls, id, action: action && {\n\
+                label: action.label,\n\
+                run: () => { dropToast(id); action.run() },\n\
+            } })\n\
+            setTimeout(() => dropToast(id), ms)\n\
+        }\n\
+        Alpine.store('toast', toast)\n\
+        Alpine.magic('toast', () => toast)\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+        Alpine.magic('attrs', (el) => {\n\
+            let host = el\n\
+            while (host && !host._defineAttrs) host = host.parentElement\n\
+            return host?._defineAttrs ?? {}\n\
+        })\n\
+\n\
+        const ta = (el, fn, readOnly = true) => {\n\
+            const t = Object.assign(document.createElement('textarea'), { readOnly })\n\
+            t.className = 'absolute w-0 h-0 opacity-0'\n\
+            el.appendChild(t)\n\
+            fn(t)\n\
+        }\n\
+\n\
+\n\
+        Alpine.magic('clip', (el) => (text) => {\n\
+            window.copy(text)\n\
+            toast('clipboard', 'Copied', 'alert-success')\n\
+        })\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+        Alpine.magic('paste', (el) => async (cb) => {\n\
+            if (navigator.clipboard?.readText) {\n\
+                try {\n\
+                    const text = await navigator.clipboard.readText()\n\
+                    cb(text)\n\
+                    return\n\
+                } catch {   }\n\
+            }\n\
+            ta(el, t => {\n\
+                t.addEventListener('paste', () => setTimeout(() => cb(t.value), 0))\n\
+                t.addEventListener('focusout', () => t.remove(), { once: true })\n\
+                t.focus()\n\
+            }, false)\n\
+        })\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+        document.addEventListener('click', (e) => {\n\
+            document.querySelectorAll('details.dropdown[open]').forEach(d => {\n\
+                if (!d.contains(e.target)) { d.open = false; return }\n\
+                if (!d.hasAttribute('data-auto-close')) return\n\
+                const summary = d.querySelector(':scope > summary')\n\
+                if (!summary.contains(e.target)) d.open = false\n\
+            })\n\
+        })\n\
+    }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+    const registerDirectives = () => {\n\
+\n\
+        const BTN_VARIANTS = new Set([\n\
+            'xs','sm','md','lg','xl',\n\
+            'primary','secondary','accent','info','success','warning','error',\n\
+            'ghost','outline','soft','wide','block','circle','square'\n\
+        ])\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+        Alpine.directive('lines', (el, { modifiers }) => {\n\
+            el.classList.add('flex', 'flex-col')\n\
+            el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
+        })\n\
+\n\
+\n\
+ \n\
+ \n\
+        Alpine.directive('btn', (el, { expression, modifiers }, { evaluateLater }) => {\n\
+            el.classList.add('btn')\n\
+            modifiers.forEach(m => el.classList.add(BTN_VARIANTS.has(m) ? `btn-${m}` : m))\n\
+            if (expression) {\n\
+                const exec = evaluateLater(expression)\n\
+                el.addEventListener('click', () => exec())\n\
+            }\n\
+        })\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+        Alpine.directive('blob', (el, { expression }, { evaluateLater, effect }) => {\n\
+            const read = evaluateLater(expression)\n\
+            effect(() => read(addr => {\n\
+                const url = window.SourcePeek?.blobUrl?.(window.RepoAddress?.parse(addr))\n\
+                if (!url) { el.removeAttribute('href'); el.removeAttribute('data-peek'); return }\n\
+                el.setAttribute('href', url)\n\
+                el.setAttribute('data-peek', addr)\n\
+                el.setAttribute('target', '_blank')\n\
+                el.setAttribute('rel', 'noopener')\n\
+            }))\n\
+        })\n\
+\n\
+\n\
+        Alpine.directive('toolbar', (el) => {\n\
+            el.classList.add('flex', 'gap-2', 'items-center', 'justify-between', 'mb-2')\n\
+        })\n\
+\n\
+\n\
+        Alpine.directive('save-indicator', (el, _attrs, { effect, evaluateLater }) => {\n\
+            el.classList.add('loading', 'loading-spinner', 'loading-xs')\n\
+            const read = evaluateLater('saving')\n\
+            effect(() => read(v => { el.style.display = v ? '' : 'none' }))\n\
+        })\n\
+\n\
+\n\
+\n\
+\n\
+        Alpine.directive('metric', (el, { expression, modifiers }, { evaluateLater, effect }) => {\n\
+            el.classList.add('p-3','border','border-base-300','bg-base-200','flex','flex-col','min-w-[160px]','shadow-sm','rounded')\n\
+            const read = evaluateLater(expression)\n\
+            const fmtCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' })\n\
+            const fmtPercent  = new Intl.NumberFormat('en-US', { style: 'percent' })\n\
+            const fmtPct1     = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })\n\
+            effect(() => read(data => {\n\
+                const { label, val, prev } = data || {}\n\
+                const disp = modifiers.includes('currency') ? fmtCurrency.format(val)\n\
+                          : modifiers.includes('percent')  ? fmtPercent.format(val)\n\
+                          : val\n\
+                let trend = ''\n\
+                if (modifiers.includes('trend') && prev !== undefined && prev !== 0) {\n\
+                    const diff = val - prev\n\
+                    const fav  = modifiers.includes('invert') ? diff <= 0 : diff >= 0\n\
+                    const pct  = fmtPct1.format(Math.abs(diff / prev))\n\
+                    trend = `<span class=\"text-xs ml-auto font-bold ${fav ? 'text-success' : 'text-error'}\">${diff > 0 ? '▲' : '▼'} ${pct}</span>`\n\
+                }\n\
+                el.innerHTML = `\n\
+                    <div class=\"text-[10px] font-bold uppercase opacity-50 tracking-wider mb-1\">${label ?? ''}</div>\n\
+                    <div class=\"flex items-baseline font-mono text-lg\">${disp ?? ''}${trend}</div>`\n\
+            }))\n\
+        })\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+        const defineFromTemplate = (el, expression) => {\n\
+            if (el.tagName !== 'TEMPLATE') {\n\
+                console.warn(`x-define on <${el.tagName.toLowerCase()}>: expected <template>`)\n\
+                return\n\
+            }\n\
+            const name = String(expression).toLowerCase()\n\
+            if (!name.includes('-')) {\n\
+                console.warn(`x-define=\"${name}\": tag name needs a hyphen`)\n\
+                return\n\
+            }\n\
+            if (customElements.get(name)) return\n\
+            if (el.closest('[x-data]')) {\n\
+                console.warn(`x-define=\"${name}\": <template x-define> nested inside x-data; the registration is global, so the apparent scope is misleading. Move to top level.`)\n\
+            }\n\
+            const html = el.innerHTML\n\
+\n\
+            customElements.define(name, class extends HTMLElement {\n\
+                connectedCallback() {\n\
+                    if (this._defined) return\n\
+                    this._defined = true\n\
+                    const attrs = Alpine.reactive({})\n\
+                    for (const a of this.attributes) attrs[a.name] = a.value\n\
+                    this._defineAttrs = attrs\n\
+                    new MutationObserver(() => {\n\
+                        for (const a of this.attributes) attrs[a.name] = a.value\n\
+                    }).observe(this, { attributes: true })\n\
+                    this.innerHTML = html\n\
+                    Alpine.initTree(this)\n\
+                }\n\
+            })\n\
+        }\n\
+\n\
+        Alpine.directive('define', (el, { expression }) => defineFromTemplate(el, expression))\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+        document.querySelectorAll('template[x-define]').forEach(el => {\n\
+            defineFromTemplate(el, el.getAttribute('x-define'))\n\
+        })\n\
+\n\
+ \n\
+ \n\
+\n\
+        Alpine.directive('action', (el, { expression, modifiers }, { evaluateLater }) => {\n\
+            const exec = evaluateLater(expression)\n\
+            if (!modifiers.includes('confirm')) {\n\
+                el.addEventListener('click', () => exec())\n\
+                return\n\
+            }\n\
+            let armed = false, timer, orig = el.innerHTML\n\
+            el.addEventListener('click', () => {\n\
+                if (armed) {\n\
+                    exec()\n\
+                    armed = false\n\
+                    el.innerHTML = orig\n\
+                    el.classList.remove('btn-error')\n\
+                    clearTimeout(timer)\n\
+                } else {\n\
+                    armed = true\n\
+                    el.innerHTML = 'Are you sure?'\n\
+                    el.classList.add('btn-error')\n\
+                    timer = setTimeout(() => {\n\
+                        armed = false\n\
+                        el.innerHTML = orig\n\
+                        el.classList.remove('btn-error')\n\
+                    }, 3000)\n\
+                }\n\
+            })\n\
+        })\n\
+    }\n\
+\n\
+    const initBundle = () => {\n\
+        try { registerMagics() }\n\
+        catch (e) { console.warn('alpine-bundle: registerMagics failed:', e) }\n\
+        try { registerDirectives() }\n\
+        catch (e) { console.warn('alpine-bundle: registerDirectives failed:', e) }\n\
+    }\n\
+\n\
+ \n\
+ \n\
+\n\
+    if (window.Alpine?.directive) {\n\
+        initBundle()\n\
+    } else {\n\
+        document.addEventListener('alpine:init', initBundle)\n\
+    }\n\
+\n\
+\n\
+ \n\
+\n\
+    if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+    const ALPINE = [\n\
+        'https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js',\n\
+        'https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js',\n\
+    ]\n\
+\n\
+    if (!window.Alpine) {\n\
+        for (const src of ALPINE) {\n\
+            const s = document.createElement('script')\n\
+            s.src = src\n\
+            s.async = false\n\
+            document.head.appendChild(s)\n\
+        }\n\
+    }\n\
+})()\n\
+",
+  "lib/kits/pdf.js": " \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+(() => {\n\
+\n\
+  const CDN = {\n\
+    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.min.js',\n\
+    worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.worker.min.js',\n\
+    pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const config = {\n\
+    snap: 1.5,\n\
+    join: 3.0,\n\
+    intersect: 1.0,\n\
+    minEdge: 5.0,\n\
+    rowTol: 2.0,\n\
+    gapTol: 1.5,\n\
+    pad: 0.5,\n\
+    infer: true,\n\
+    reach: 36,\n\
+    background: '#ffffff',\n\
+  };\n\
+\n\
+  const num = v => +v.toFixed(2);\n\
+  const sum = a => a.reduce((s, v) => s + v, 0);\n\
+  const uniq = a => [...new Set(a)];\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  const snapRound = (values, tol = config.snap, decimals = 0) => {\n\
+    const vals = [...values].filter(v => Number.isFinite(v));\n\
+    if (!vals.length) return v => v;\n\
+    const factor = 10 ** decimals;\n\
+    const sorted = vals.toSorted((a, b) => a - b);\n\
+    const groups = [[sorted[0]]];\n\
+    for (let i = 1; i < sorted.length; i++) {\n\
+      if (sorted[i] - sorted[i - 1] > tol) groups.push([sorted[i]]);\n\
+      else groups.at(-1).push(sorted[i]);\n\
+    }\n\
+    const map = new Map();\n\
+    for (const g of groups) {\n\
+      const mean = Math.round((sum(g) / g.length) * factor) / factor;\n\
+      for (const v of g) map.set(v, mean);\n\
+    }\n\
+    return v => map.get(v) ?? Math.round(v * factor) / factor;\n\
+  };\n\
+\n\
+ \n\
+ \n\
+  const anchors = (values, tol = config.snap) => {\n\
+    const snap = snapRound(values, tol, 2);\n\
+    return uniq([...values].map(snap)).toSorted((a, b) => a - b);\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+  const dedupe = (lines, axis, tol = 0.5) => {\n\
+    const kept = [];\n\
+    const near = (a, b) => Math.abs(a - b) < tol;\n\
+    for (const l of lines.toSorted((a, b) => (a.x1 ?? a.x) - (b.x1 ?? b.x))) {\n\
+      const dup = kept.some(k => axis === 'h'\n\
+        ? near(k.y, l.y) && near(k.x1, l.x1) && near(k.x2, l.x2)\n\
+        : near(k.x, l.x) && near(k.y1, l.y1) && near(k.y2, l.y2));\n\
+      if (!dup) kept.push(l);\n\
+    }\n\
+    return kept;\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const joinCollinear = (lines, axis, opts = {}) => {\n\
+    const join = opts.join ?? config.join;\n\
+    const tol = opts.snap ?? config.snap;\n\
+    const along = axis === 'h' ? 'y' : 'x';\n\
+    const [s, e] = axis === 'h' ? ['x1', 'x2'] : ['y1', 'y2'];\n\
+\n\
+    const snap = snapRound(lines.map(l => l[along]), tol, 2);\n\
+    const byTrack = Map.groupBy(lines, l => snap(l[along]));\n\
+    const out = [];\n\
+\n\
+    for (const [track, group] of byTrack) {\n\
+      const sorted = group.toSorted((a, b) => a[s] - b[s]);\n\
+      let run = { ...sorted[0], [along]: track };\n\
+      for (const seg of sorted.slice(1)) {\n\
+        if (seg[s] - run[e] <= join) run[e] = Math.max(run[e], seg[e]);\n\
+        else { out.push(run); run = { ...seg, [along]: track }; }\n\
+      }\n\
+      out.push(run);\n\
+    }\n\
+    return out.map(l => ({ ...l, [s]: num(l[s]), [e]: num(l[e]), [along]: num(l[along]) }));\n\
+  };\n\
+\n\
+  const lengthOf = (l, axis) => axis === 'h' ? l.x2 - l.x1 : l.y2 - l.y1;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const usable = (lines, axis, opts = {}) => {\n\
+    const bg = (opts.background ?? config.background).toLowerCase();\n\
+    const minEdge = opts.minEdge ?? config.minEdge;\n\
+    return lines.filter(l =>\n\
+      (l.color ?? '#000000').toLowerCase() !== bg &&\n\
+      (l.width ?? 1) > 0 &&\n\
+      lengthOf(l, axis) >= minEdge);\n\
+  };\n\
+\n\
+  const box = (x1, y1, x2, y2) => ({\n\
+    x1: num(Math.min(x1, x2)), y1: num(Math.min(y1, y2)),\n\
+    x2: num(Math.max(x1, x2)), y2: num(Math.max(y1, y2)),\n\
+  });\n\
+\n\
+  const overlapArea = (a, b) => {\n\
+    const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);\n\
+    const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);\n\
+    return w > 0 && h > 0 ? w * h : 0;\n\
+  };\n\
+\n\
+  const area = b => Math.max(0, b.x2 - b.x1) * Math.max(0, b.y2 - b.y1);\n\
+  const centroid = b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 });\n\
+  const contains = (b, p) => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;\n\
+  const grow = (b, p) => box(b.x1 - p, b.y1 - p, b.x2 + p, b.y2 + p);\n\
+\n\
+  const geom = {\n\
+    snapRound, anchors, dedupe, joinCollinear, usable,\n\
+    box, overlapArea, area, centroid, contains, grow, lengthOf,\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const textOnly = (items, opts = {}) =>\n\
+    opts.blanks ? items : items.filter(i => i.str && i.str.trim());\n\
+\n\
+\n\
+ \n\
+\n\
+  const rows = (items, opts = {}) => {\n\
+    items = textOnly(items, opts);\n\
+    const tol = opts.tol ?? config.rowTol;\n\
+    if (!items.length) return [];\n\
+    const snap = snapRound(items.map(i => i.base), tol, 2);\n\
+    const groups = Map.groupBy(items, i => `${i.page}:${snap(i.base)}`);\n\
+    return [...groups.values()]\n\
+      .map(g => {\n\
+        const sorted = g.toSorted((a, b) => a.x1 - b.x1);\n\
+        return {\n\
+          page: sorted[0].page,\n\
+          base: num(snap(sorted[0].base)),\n\
+          x1: Math.min(...sorted.map(i => i.x1)),\n\
+          x2: Math.max(...sorted.map(i => i.x2)),\n\
+          items: sorted,\n\
+          str: sorted.map(i => i.str).join(' ').replace(/\\s+/g, ' ').trim(),\n\
+        };\n\
+      })\n\
+      .toSorted((a, b) => a.page - b.page || b.base - a.base);\n\
+  };\n\
+\n\
+ \n\
+ \n\
+  const columnAt = (bounds, x) => {\n\
+    let idx = 0;\n\
+    for (let i = 0; i < bounds.length; i++) if (x >= bounds[i] - 0.5) idx = i;\n\
+    return idx;\n\
+  };\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+  const chunks = (items, opts = {}) => {\n\
+    const factor = opts.gapTol ?? config.gapTol;\n\
+    const splitStyle = opts.splitStyle ?? true;\n\
+    const bounds = opts.breaks ? [...opts.breaks].toSorted((a, b) => a - b) : null;\n\
+    return rows(items, opts).flatMap(row => {\n\
+      const out = [];\n\
+      let run = null;\n\
+      for (const it of row.items) {\n\
+        const gap = run ? it.x1 - run.x2 : 0;\n\
+        const styleBreak = splitStyle && run &&\n\
+          (run.bold !== it.bold || run.italic !== it.italic || run.fontName !== it.fontName);\n\
+        const wide = run && gap > factor * (it.fontSize ?? 10) * 0.5;\n\
+        const crosses = bounds && run && columnAt(bounds, it.x1) !== columnAt(bounds, run.x1);\n\
+        if (!run || styleBreak || wide || crosses) {\n\
+          run = { page: row.page, base: row.base, x1: it.x1, x2: it.x2,\n\
+                  y1: it.y1, y2: it.y2, str: it.str, items: [it],\n\
+                  bold: it.bold, italic: it.italic, fontName: it.fontName,\n\
+                  fontSize: it.fontSize };\n\
+          out.push(run);\n\
+        } else {\n\
+          run.str += (gap > (it.fontSize ?? 10) * 0.15 ? ' ' : '') + it.str;\n\
+          run.x2 = it.x2;\n\
+          run.y1 = Math.min(run.y1, it.y1);\n\
+          run.y2 = Math.max(run.y2, it.y2);\n\
+          run.items.push(it);\n\
+        }\n\
+      }\n\
+      return out.map(c => ({ ...c, str: c.str.replace(/\\s+/g, ' ').trim() }));\n\
+    });\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  const columns = (items, opts = {}) => {\n\
+    items = textOnly(items, opts);\n\
+    const minCount = opts.minCount ?? 2;\n\
+    const tol = opts.tol ?? config.snap;\n\
+    const dupOverlap = opts.dupOverlap ?? 0.8;\n\
+    if (!items.length) return [];\n\
+\n\
+    const candidates = (opts.edge ? [opts.edge] : ['x1', 'x2']).flatMap(key => {\n\
+      const snap = snapRound(items.map(i => i[key]), tol, 2);\n\
+      return [...Map.groupBy(items, i => snap(i[key]))]\n\
+        .filter(([, g]) => g.length >= minCount)\n\
+        .map(([at, group]) => ({\n\
+          edge: key, at: num(at), count: group.length, items: group,\n\
+          set: new Set(group.map(i => i.i ?? i)),\n\
+          x1: num(Math.min(...group.map(i => i.x1))),\n\
+          x2: num(Math.max(...group.map(i => i.x2))),\n\
+        }));\n\
+    });\n\
+\n\
+    const kept = [];\n\
+    for (const c of candidates.toSorted((a, b) => b.count - a.count || a.x1 - b.x1)) {\n\
+      const covered = kept.some(k => {\n\
+        const shared = [...c.set].filter(id => k.set.has(id)).length;\n\
+        return shared / c.set.size >= dupOverlap;\n\
+      });\n\
+      if (!covered) kept.push(c);\n\
+    }\n\
+    return kept\n\
+      .map(({ set, ...c }) => c)\n\
+      .toSorted((a, b) => a.x1 - b.x1);\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const gutters = (items, opts = {}) => {\n\
+    items = textOnly(items, opts);\n\
+    const minWidth = opts.minWidth ?? 6;\n\
+    if (!items.length) return [];\n\
+    const pageX1 = Math.min(...items.map(i => i.x1));\n\
+    const pageX2 = Math.max(...items.map(i => i.x2));\n\
+    const step = opts.step ?? 0.5;\n\
+    const bins = Math.max(1, Math.ceil((pageX2 - pageX1) / step));\n\
+    const hits = new Float64Array(bins);\n\
+\n\
+    for (const it of items) {\n\
+      const a = Math.max(0, Math.floor((it.x1 - pageX1) / step));\n\
+      const b = Math.min(bins - 1, Math.ceil((it.x2 - pageX1) / step));\n\
+      for (let i = a; i <= b; i++) hits[i] += 1;\n\
+    }\n\
+\n\
+    const threshold = opts.threshold ?? 0;\n\
+    const out = [];\n\
+    let start = null;\n\
+    for (let i = 0; i < bins; i++) {\n\
+      const empty = hits[i] <= threshold;\n\
+      if (empty && start === null) start = i;\n\
+      if (!empty && start !== null) {\n\
+        const x1 = pageX1 + start * step, x2 = pageX1 + i * step;\n\
+        if (x2 - x1 >= minWidth) out.push({ x1: num(x1), x2: num(x2), width: num(x2 - x1) });\n\
+        start = null;\n\
+      }\n\
+    }\n\
+    if (start !== null) {\n\
+      const x1 = pageX1 + start * step;\n\
+      if (pageX2 - x1 >= minWidth) out.push({ x1: num(x1), x2: num(pageX2), width: num(pageX2 - x1) });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const split = (items, boundaries, opts = {}) => {\n\
+    const bounds = [...boundaries].toSorted((a, b) => a - b);\n\
+    const cells = chunks(items, { ...opts, breaks: bounds });\n\
+    const byRow = Map.groupBy(cells, c => `${c.page}:${c.base}`);\n\
+    return [...byRow.values()]\n\
+      .map(row => {\n\
+        const cols = Array.from({ length: Math.max(1, bounds.length) }, () => []);\n\
+        for (const c of row) cols[columnAt(bounds, c.x1)].push(c);\n\
+        return {\n\
+          page: row[0].page,\n\
+          base: row[0].base,\n\
+          cells: cols.map(parts => parts.map(c => c.str).join(' ').trim()),\n\
+          parts: cols,\n\
+        };\n\
+      })\n\
+      .toSorted((a, b) => a.page - b.page || b.base - a.base);\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const recurring = (items, opts = {}) => {\n\
+    const tol = opts.tol ?? 3;\n\
+    const minRatio = opts.minRatio ?? 0.5;\n\
+    const list = textOnly(items, opts);\n\
+    const pageCount = opts.pages ?? uniq(list.map(i => i.page)).length;\n\
+    if (!pageCount) return [];\n\
+\n\
+    const snapX = snapRound(list.map(i => i.x1), tol, 1);\n\
+    const snapY = snapRound(list.map(i => i.base), tol, 1);\n\
+    const groups = Map.groupBy(list, i => `${snapX(i.x1)}|${snapY(i.base)}`);\n\
+\n\
+    return [...groups.values()]\n\
+      .map(g => {\n\
+        const pages = uniq(g.map(i => i.page)).toSorted((a, b) => a - b);\n\
+        const texts = uniq(g.map(i => i.str));\n\
+        return {\n\
+          x1: num(Math.min(...g.map(i => i.x1))), x2: num(Math.max(...g.map(i => i.x2))),\n\
+          y1: num(Math.min(...g.map(i => i.y1))), y2: num(Math.max(...g.map(i => i.y2))),\n\
+          base: num(g[0].base),\n\
+          pages, count: pages.length, ratio: +(pages.length / pageCount).toFixed(3),\n\
+          varies: texts.length > 1,\n\
+          samples: texts.slice(0, 3),\n\
+          items: g,\n\
+        };\n\
+      })\n\
+      .filter(r => r.count > 1 && r.ratio >= minRatio)\n\
+      .toSorted((a, b) => b.ratio - a.ratio || b.base - a.base);\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  const trim = (items, region = {}) => {\n\
+    const { x1 = -Infinity, y1 = -Infinity, x2 = Infinity, y2 = Infinity,\n\
+            pageFrom = -Infinity, pageTo = Infinity, mode = 'keep' } = region;\n\
+    const within = i =>\n\
+      i.x1 >= x1 && i.x2 <= x2 && i.y1 >= y1 && i.y2 <= y2 &&\n\
+      i.page >= pageFrom && i.page <= pageTo;\n\
+    const inside = items.filter(within);\n\
+    const outside = items.filter(i => !within(i));\n\
+    return mode === 'drop'\n\
+      ? { kept: outside, removed: inside }\n\
+      : { kept: inside, removed: outside };\n\
+  };\n\
+\n\
+  const stream = { rows, chunks, columns, gutters, split, recurring, trim };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  const junctions = (h, v, opts = {}) => {\n\
+    const tol = opts.intersect ?? config.intersect;\n\
+    const snapTol = opts.snap ?? config.snap;\n\
+    const found = [];\n\
+\n\
+    h.forEach((hl, hi) => v.forEach((vl, vi) => {\n\
+      const onH = vl.x >= hl.x1 - tol && vl.x <= hl.x2 + tol;\n\
+      const onV = hl.y >= vl.y1 - tol && hl.y <= vl.y2 + tol;\n\
+      if (onH && onV) found.push({ x: vl.x, y: hl.y, hi, vi });\n\
+    }));\n\
+\n\
+    const snapX = snapRound(found.map(p => p.x), snapTol, 2);\n\
+    const snapY = snapRound(found.map(p => p.y), snapTol, 2);\n\
+    const byKey = new Map();\n\
+    for (const p of found) {\n\
+      const x = snapX(p.x), y = snapY(p.y), key = `${x}|${y}`;\n\
+      let j = byKey.get(key);\n\
+      if (!j) byKey.set(key, j = { x, y, h: new Set(), v: new Set() });\n\
+      j.h.add(p.hi); j.v.add(p.vi);\n\
+    }\n\
+    return [...byKey.values()].toSorted((a, b) => b.y - a.y || a.x - b.x);\n\
+  };\n\
+\n\
+  const shares = (a, b) => [...a].some(id => b.has(id));\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const cells = (juncs, opts = {}) => {\n\
+    const tol = opts.snap ?? config.snap;\n\
+    const at = new Map(juncs.map(j => [`${j.x}|${j.y}`, j]));\n\
+    const byY = Map.groupBy(juncs, j => j.y);\n\
+    const byX = Map.groupBy(juncs, j => j.x);\n\
+    for (const g of byY.values()) g.sort((a, b) => a.x - b.x);\n\
+    for (const g of byX.values()) g.sort((a, b) => b.y - a.y);\n\
+\n\
+    const out = [];\n\
+    for (const tl of juncs) {\n\
+      const right = (byY.get(tl.y) ?? []).filter(j => j.x > tl.x + tol);\n\
+      const down = (byX.get(tl.x) ?? []).filter(j => j.y < tl.y - tol);\n\
+\n\
+      const tr = right.find(j => shares(tl.h, j.h));\n\
+      const bl = down.find(j => shares(tl.v, j.v));\n\
+      if (!tr || !bl) continue;\n\
+\n\
+      const br = at.get(`${tr.x}|${bl.y}`);\n\
+      if (!br) continue;\n\
+      if (!shares(tr.v, br.v) || !shares(bl.h, br.h)) continue;\n\
+\n\
+      out.push({ ...box(tl.x, bl.y, tr.x, tl.y) });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+ \n\
+ \n\
+\n\
+  const cluster = (cellList, opts = {}) => {\n\
+    const tol = opts.snap ?? config.snap;\n\
+    const corners = c => [[c.x1, c.y1], [c.x1, c.y2], [c.x2, c.y1], [c.x2, c.y2]];\n\
+    const parent = cellList.map((_, i) => i);\n\
+    const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));\n\
+    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };\n\
+\n\
+    const keyOf = ([x, y]) => `${Math.round(x / tol)}|${Math.round(y / tol)}`;\n\
+    const seen = new Map();\n\
+    cellList.forEach((c, i) => {\n\
+      for (const pt of corners(c)) {\n\
+        const k = keyOf(pt);\n\
+        if (seen.has(k)) union(i, seen.get(k)); else seen.set(k, i);\n\
+      }\n\
+    });\n\
+\n\
+    const groups = Map.groupBy(cellList.map((c, i) => ({ c, root: find(i) })), o => o.root);\n\
+    return [...groups.values()]\n\
+      .map(g => g.map(o => o.c))\n\
+      .map(cs => ({\n\
+        cells: cs,\n\
+        x1: Math.min(...cs.map(c => c.x1)), y1: Math.min(...cs.map(c => c.y1)),\n\
+        x2: Math.max(...cs.map(c => c.x2)), y2: Math.max(...cs.map(c => c.y2)),\n\
+      }))\n\
+      .toSorted((a, b) => b.y2 - a.y2 || a.x1 - b.x1);\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  const anchorGrid = (table, opts = {}) => {\n\
+    const tol = opts.snap ?? config.snap;\n\
+    const cs = table.cells ?? table;\n\
+    const cols = geom.anchors(cs.flatMap(c => [c.x1, c.x2]), tol);\n\
+    const rowsAsc = geom.anchors(cs.flatMap(c => [c.y1, c.y2]), tol);\n\
+    const rowAnchors = [...rowsAsc].reverse();\n\
+\n\
+    const near = (v, list) => {\n\
+      let best = 0, bestD = Infinity;\n\
+      list.forEach((a, i) => { const d = Math.abs(a - v); if (d < bestD) { bestD = d; best = i; } });\n\
+      return bestD <= tol * 2 ? best : -1;\n\
+    };\n\
+\n\
+    const placed = cs.map(c => {\n\
+      const c1 = near(c.x1, cols), c2 = near(c.x2, cols);\n\
+      const r1 = near(c.y2, rowAnchors), r2 = near(c.y1, rowAnchors);\n\
+      return { ...c, row: r1, col: c1, rowspan: Math.max(1, r2 - r1), colspan: Math.max(1, c2 - c1) };\n\
+    }).filter(c => c.row >= 0 && c.col >= 0);\n\
+\n\
+    return {\n\
+      cols: cols.length - 1,\n\
+      rows: rowAnchors.length - 1,\n\
+      colAnchors: cols,\n\
+      rowAnchors,\n\
+      cells: placed.toSorted((a, b) => a.row - b.row || a.col - b.col),\n\
+    };\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const assign = (grid, textItems, opts = {}) => {\n\
+    const pad = opts.pad ?? config.pad;\n\
+    const rule = opts.rule ?? 'overlap';\n\
+    const padded = grid.cells.map(c => ({ cell: c, bbox: grow(c, pad) }));\n\
+    const unplaced = [];\n\
+\n\
+    for (const t of textItems) {\n\
+      const tb = box(t.x1, t.y1, t.x2, t.y2);\n\
+      let best = null, bestScore = 0;\n\
+      for (const p of padded) {\n\
+        const score = rule === 'centroid'\n\
+          ? (contains(p.bbox, centroid(tb)) ? 1 : 0)\n\
+          : overlapArea(p.bbox, tb) / (area(tb) || 1);\n\
+        if (score > bestScore) { bestScore = score; best = p; }\n\
+      }\n\
+      if (best && bestScore > (rule === 'centroid' ? 0 : 0.001)) {\n\
+        (best.cell.text ??= []).push(t);\n\
+      } else unplaced.push(t);\n\
+    }\n\
+\n\
+    for (const c of grid.cells) {\n\
+      c.text ??= [];\n\
+      c.str = c.text\n\
+        .toSorted((a, b) => b.base - a.base || a.x1 - b.x1)\n\
+        .map(t => t.str).join(' ').replace(/\\s+/g, ' ').trim();\n\
+    }\n\
+    return { ...grid, unplaced };\n\
+  };\n\
+\n\
+\n\
+\n\
+  const toMatrix = (grid, opts = {}) => {\n\
+    const fill = opts.spans === 'blank' ? () => '' : null;\n\
+    const m = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(''));\n\
+    for (const c of grid.cells) {\n\
+      for (let r = c.row; r < c.row + c.rowspan && r < grid.rows; r++)\n\
+        for (let k = c.col; k < c.col + c.colspan && k < grid.cols; k++)\n\
+          m[r][k] = (r === c.row && k === c.col) ? (c.str ?? '') : (fill ? fill() : (c.str ?? ''));\n\
+    }\n\
+    return m;\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const covered = (segs, a, b, tol) => {\n\
+    let reach = a;\n\
+    for (const [s, e] of segs.toSorted((p, q) => p[0] - q[0])) {\n\
+      if (s > reach + tol) break;\n\
+      reach = Math.max(reach, e);\n\
+      if (reach >= b - tol) return true;\n\
+    }\n\
+    return reach >= b - tol;\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const close = (h, v, textItems = [], opts = {}) => {\n\
+    const tol = opts.intersect ?? config.intersect;\n\
+    const snapTol = opts.snap ?? config.snap;\n\
+    const reach = opts.reach ?? config.reach;\n\
+    const js = junctions(h, v, opts);\n\
+\n\
+    const parent = new Map();\n\
+    const find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };\n\
+    const add = k => { if (!parent.has(k)) parent.set(k, k); };\n\
+    const union = (a, b) => { add(a); add(b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };\n\
+    for (const j of js) {\n\
+      const ids = [...[...j.h].map(i => 'h' + i), ...[...j.v].map(i => 'v' + i)];\n\
+      ids.forEach(k => union(ids[0], k));\n\
+    }\n\
+    const count = new Map();\n\
+    for (const j of js) { const r = find('h' + [...j.h][0]); count.set(r, (count.get(r) ?? 0) + 1); }\n\
+\n\
+    const outH = h.map(l => ({ ...l })), outV = v.map(l => ({ ...l }));\n\
+    const edges = [];\n\
+    const text = textItems.filter(t => t.str?.trim());\n\
+\n\
+    for (const [root, n] of count) {\n\
+      if (n < 2) continue;\n\
+      const H = h.map((l, i) => [l, i]).filter(([, i]) => parent.has('h' + i) && find('h' + i) === root);\n\
+      const V = v.map((l, i) => [l, i]).filter(([, i]) => parent.has('v' + i) && find('v' + i) === root);\n\
+      const near = (a, b) => Math.abs(a - b) <= tol;\n\
+\n\
+      const frontier = {\n\
+        left: Math.min(...H.map(([l]) => l.x1), ...V.map(([l]) => l.x)),\n\
+        right: Math.max(...H.map(([l]) => l.x2), ...V.map(([l]) => l.x)),\n\
+        top: Math.max(...V.map(([l]) => l.y2), ...H.map(([l]) => l.y)),\n\
+        bottom: Math.min(...V.map(([l]) => l.y1), ...H.map(([l]) => l.y)),\n\
+      };\n\
+      const drawn = {\n\
+        left: V.some(([l]) => near(l.x, frontier.left)),\n\
+        right: V.some(([l]) => near(l.x, frontier.right)),\n\
+        top: H.some(([l]) => near(l.y, frontier.top)),\n\
+        bottom: H.some(([l]) => near(l.y, frontier.bottom)),\n\
+      };\n\
+      const at = { ...frontier };\n\
+\n\
+\n\
+ \n\
+ \n\
+      for (let pass = 0, moved = true; moved && pass < 4; pass++) {\n\
+        moved = false;\n\
+        const inY = t => (t.y1 + t.y2) / 2 >= at.bottom - tol && (t.y1 + t.y2) / 2 <= at.top + tol;\n\
+        const inX = t => (t.x1 + t.x2) / 2 >= at.left - tol && (t.x1 + t.x2) / 2 <= at.right + tol;\n\
+        const grow1 = (side, pick, test, next) => {\n\
+          if (drawn[side]) return;\n\
+          for (let e = at[side], hit; (hit = text.filter(t => pick(t) && test(t, e))).length; ) {\n\
+            const nx = next(hit, e);\n\
+            if (nx === e) break;\n\
+            at[side] = e = nx; moved = true;\n\
+          }\n\
+        };\n\
+        grow1('left', inY, (t, e) => t.x1 < e - tol && t.x2 >= e - reach, (hs) => Math.min(...hs.map(t => t.x1)));\n\
+        grow1('right', inY, (t, e) => t.x2 > e + tol && t.x1 <= e + reach, (hs) => Math.max(...hs.map(t => t.x2)));\n\
+        grow1('top', inX, (t, e) => t.y2 > e + tol && t.y1 <= e + reach, (hs) => Math.max(...hs.map(t => t.y2)));\n\
+        grow1('bottom', inX, (t, e) => t.y1 < e - tol && t.y2 >= e - reach, (hs) => Math.min(...hs.map(t => t.y1)));\n\
+      }\n\
+\n\
+\n\
+      const sign = { left: -1, right: 1, top: 1, bottom: -1 };\n\
+      for (const side of Object.keys(at))\n\
+        if (!drawn[side] && !near(at[side], frontier[side])) at[side] = num(at[side] + sign[side] * snapTol);\n\
+\n\
+      const page = (H[0] ?? V[0])[0].page;\n\
+      for (const side of ['left', 'right', 'top', 'bottom']) {\n\
+        if (drawn[side]) continue;\n\
+        const basis = near(at[side], frontier[side]) ? 'rules' : 'text';\n\
+ \n\
+        if (side === 'left') H.forEach(([l, i]) => { if (near(l.x1, frontier.left)) outH[i].x1 = at.left; });\n\
+        if (side === 'right') H.forEach(([l, i]) => { if (near(l.x2, frontier.right)) outH[i].x2 = at.right; });\n\
+        if (side === 'top') V.forEach(([l, i]) => { if (near(l.y2, frontier.top)) outV[i].y2 = at.top; });\n\
+        if (side === 'bottom') V.forEach(([l, i]) => { if (near(l.y1, frontier.bottom)) outV[i].y1 = at.bottom; });\n\
+        const line = side === 'left' || side === 'right'\n\
+          ? { x: at[side], y1: at.bottom, y2: at.top }\n\
+          : { y: at[side], x1: at.left, x2: at.right };\n\
+        (side === 'left' || side === 'right' ? outV : outH)\n\
+          .push({ ...line, id: `inferred:${side}:${edges.length}`, page, origin: 'inferred', inferred: true });\n\
+        const [from, to] = side === 'left' || side === 'right' ? [at.bottom, at.top] : [at.left, at.right];\n\
+        edges.push({ edge: side, at: at[side], from, to, basis });\n\
+      }\n\
+    }\n\
+    return { h: outH, v: outV, edges };\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const mark = (cellList, h, v, opts = {}) => {\n\
+    const tol = (opts.snap ?? config.snap);\n\
+    const track = (lines, along, s, e) => lines.map(l => [l[along], [l[s], l[e]]]);\n\
+    const hs = track(h, 'y', 'x1', 'x2'), vs = track(v, 'x', 'y1', 'y2');\n\
+    const on = (segs, pos, a, b) => covered(segs.filter(([p]) => Math.abs(p - pos) <= tol).map(([, r]) => r), a, b, tol);\n\
+    return cellList.map(c => {\n\
+      const inferred = [\n\
+        !on(hs, c.y2, c.x1, c.x2) && 'top',\n\
+        !on(vs, c.x2, c.y1, c.y2) && 'right',\n\
+        !on(hs, c.y1, c.x1, c.x2) && 'bottom',\n\
+        !on(vs, c.x1, c.y1, c.y2) && 'left',\n\
+      ].filter(Boolean);\n\
+      return inferred.length ? { ...c, inferred } : c;\n\
+    });\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const project = (grid, v, opts = {}) => {\n\
+    const tol = opts.snap ?? config.snap;\n\
+    const pad = opts.pad ?? config.pad;\n\
+    const splits = [];\n\
+    const cells = grid.cells.flatMap(c => {\n\
+      if (c.colspan < 2 || !c.text?.length) return [c];\n\
+      const cuts = [];\n\
+      for (let k = c.col + 1; k < c.col + c.colspan; k++) {\n\
+        const x = grid.colAnchors[k];\n\
+        const rises = v.some(l => !l.inferred && Math.abs(l.x - x) <= tol && Math.abs(l.y2 - c.y1) <= tol);\n\
+        const crossed = c.text.some(t => t.x1 < x - pad && t.x2 > x + pad);\n\
+        if (rises && !crossed) cuts.push(k);\n\
+      }\n\
+      if (!cuts.length) return [c];\n\
+      const bounds = [c.col, ...cuts, c.col + c.colspan];\n\
+      const pieces = bounds.slice(1).map((k2, i) => {\n\
+        const k1 = bounds[i], x1 = grid.colAnchors[k1], x2 = grid.colAnchors[k2];\n\
+        const text = c.text.filter(t => (t.x1 + t.x2) / 2 >= x1 && (t.x1 + t.x2) / 2 < x2);\n\
+        const inferred = [...(c.inferred ?? []).filter(s => s === 'top' || s === 'bottom'\n\
+            || (s === 'left' && i === 0) || (s === 'right' && k2 === c.col + c.colspan)),\n\
+          ...(i > 0 ? ['left'] : []), ...(k2 < c.col + c.colspan ? ['right'] : [])];\n\
+        return { ...c, x1, x2, col: k1, colspan: k2 - k1, text, inferred,\n\
+                 str: text.toSorted((a, b) => b.base - a.base || a.x1 - b.x1)\n\
+                   .map(t => t.str).join(' ').replace(/\\s+/g, ' ').trim() };\n\
+      });\n\
+      if (pieces.some(p => !p.text.length)) return [c];\n\
+      for (const k of cuts) splits.push({ edge: 'interior', at: grid.colAnchors[k], basis: 'projected', row: c.row });\n\
+      return pieces;\n\
+    });\n\
+    return { ...grid, cells: cells.toSorted((a, b) => a.row - b.row || a.col - b.col), splits };\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const grids = (paths, textItems = [], opts = {}) => {\n\
+    const o = { ...config, ...opts };\n\
+    let h = geom.usable(paths.h ?? [], 'h', o);\n\
+    let v = geom.usable(paths.v ?? [], 'v', o);\n\
+    h = geom.joinCollinear(geom.dedupe(h, 'h'), 'h', o);\n\
+    v = geom.joinCollinear(geom.dedupe(v, 'v'), 'v', o);\n\
+\n\
+\n\
+ \n\
+    const closed = o.infer ? close(h, v, textItems, o) : { h, v, edges: [] };\n\
+    const js = junctions(closed.h, closed.v, o);\n\
+    const cs = o.infer ? mark(cells(js, o), h, v, o) : cells(js, o);\n\
+    const near = (a, b) => Math.abs(a - b) <= o.snap;\n\
+ \n\
+\n\
+\n\
+    const along = (e, t) => {\n\
+      const [at, a, b] = { left: [t.x1, t.y1, t.y2], right: [t.x2, t.y1, t.y2],\n\
+                           top: [t.y2, t.x1, t.x2], bottom: [t.y1, t.x1, t.x2] }[e.edge];\n\
+      return near(e.at, at) && e.from <= a + o.snap && e.to >= b - o.snap;\n\
+    };\n\
+    return cluster(cs, o).map(table => {\n\
+      const grid = anchorGrid(table, o);\n\
+      let placed = textItems.length ? assign(grid, textItems, o) : grid;\n\
+      if (o.infer && textItems.length) placed = project(placed, v, o);\n\
+      const { splits = [], ...rest } = placed;\n\
+      const out = { ...rest, x1: table.x1, y1: table.y1, x2: table.x2, y2: table.y2,\n\
+                    matrix: toMatrix(placed, o) };\n\
+      if (o.infer) out.inferred = [...closed.edges.filter(e => along(e, table)), ...splits];\n\
+      return out;\n\
+    });\n\
+  };\n\
+\n\
+  const lattice = { junctions, cells, cluster, anchorGrid, assign, toMatrix, close, mark, project, grids };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const view = (viewport) => {\n\
+    const m = viewport.transform ?? [1, 0, 0, -1, 0, viewport.height ?? 0];\n\
+    const [a, b, c, d, e, f] = m;\n\
+\n\
+    const det = a * d - b * c;\n\
+    if (!det) throw new Error('view(): degenerate viewport transform');\n\
+    const inv = [d / det, -b / det, -c / det, a / det,\n\
+                 (c * f - d * e) / det, (b * e - a * f) / det];\n\
+\n\
+    const to = (x, y) => [a * x + c * y + e, b * x + d * y + f];\n\
+    const from = (px, py) => [inv[0] * px + inv[2] * py + inv[4],\n\
+                              inv[1] * px + inv[3] * py + inv[5]];\n\
+\n\
+ \n\
+ \n\
+    const projectBox = bx => {\n\
+      const [x1, ya] = to(bx.x1, bx.y1);\n\
+      const [x2, yb] = to(bx.x2, bx.y2);\n\
+      return {\n\
+        x: num(Math.min(x1, x2)), y: num(Math.min(ya, yb)),\n\
+        w: num(Math.abs(x2 - x1)), h: num(Math.abs(yb - ya)),\n\
+        left: num(Math.min(x1, x2)), top: num(Math.min(ya, yb)),\n\
+        right: num(Math.max(x1, x2)), bottom: num(Math.max(ya, yb)),\n\
+      };\n\
+    };\n\
+\n\
+    const projectItem = it => ({\n\
+      ...projectBox(it),\n\
+      str: it.str, source: it,\n\
+      glyphs: (it.glyphs ?? []).map(g => ({\n\
+        char: g.char, underline: g.underline, strikethrough: g.strikethrough,\n\
+        ...projectBox({ x1: g.x1, y1: it.y1, x2: g.x2, y2: it.y2 }),\n\
+      })),\n\
+    });\n\
+\n\
+    const projectLine = (l, axis) => axis === 'h'\n\
+      ? { ...projectBox({ x1: l.x1, y1: l.y, x2: l.x2, y2: l.y }), source: l }\n\
+      : { ...projectBox({ x1: l.x, y1: l.y1, x2: l.x, y2: l.y2 }), source: l };\n\
+\n\
+    const hit = (rect, b) => !(rect.right < b.left || rect.left > b.right ||\n\
+                               rect.bottom < b.top || rect.top > b.bottom);\n\
+    const inside = (rect, b) => b.left >= rect.left && b.right <= rect.right &&\n\
+                                b.top >= rect.top && b.bottom <= rect.bottom;\n\
+\n\
+    return {\n\
+      viewport, transform: m,\n\
+      point: (x, y) => { const [px, py] = to(x, y); return { x: num(px), y: num(py) }; },\n\
+      unpoint: (px, py) => { const [x, y] = from(px, py); return { x: num(x), y: num(y) }; },\n\
+      box: projectBox,\n\
+\n\
+ \n\
+      unbox: r => {\n\
+        const [x1, ya] = from(r.left ?? r.x, r.top ?? r.y);\n\
+        const [x2, yb] = from((r.right ?? r.x + r.w), (r.bottom ?? r.y + r.h));\n\
+        return box(x1, ya, x2, yb);\n\
+      },\n\
+\n\
+      items: list => list.map(projectItem),\n\
+      lines: paths => ({\n\
+        h: (paths.h ?? []).map(l => projectLine(l, 'h')),\n\
+        v: (paths.v ?? []).map(l => projectLine(l, 'v')),\n\
+      }),\n\
+      cells: grid => (grid.cells ?? grid).map(c => ({ ...projectBox(c), source: c })),\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      at(px, py, projected, { pad = 0 } = {}) {\n\
+        return projected.find(b =>\n\
+          px >= b.left + pad && px <= b.right - pad &&\n\
+          py >= b.top + pad && py <= b.bottom - pad) ?? null;\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      select(rect, projected, { mode = 'intersect' } = {}) {\n\
+        const r = {\n\
+          left: Math.min(rect.left ?? rect.x, rect.right ?? rect.x + rect.w),\n\
+          right: Math.max(rect.left ?? rect.x, rect.right ?? rect.x + rect.w),\n\
+          top: Math.min(rect.top ?? rect.y, rect.bottom ?? rect.y + rect.h),\n\
+          bottom: Math.max(rect.top ?? rect.y, rect.bottom ?? rect.y + rect.h),\n\
+        };\n\
+        const test = mode === 'contain' ? inside : hit;\n\
+        return projected.filter(b => test(r, b));\n\
+      },\n\
+    };\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const FIND_FOLD = { '’': \"'\", '‘': \"'\", '“': '\"', '”': '\"',\n\
+                      '–': '-', '—': '-', '−': '-', ' ': ' ' };\n\
+  const foldChar = (c) => FIND_FOLD[c] || c;\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const normalizeQuery = (text, caseSensitive) => {\n\
+    let out = '', prevSpace = true;\n\
+    for (const raw of String(text)) {\n\
+      const c = foldChar(raw);\n\
+      if (c === ' ' || c === '\\t' || c === '\\n' || c === '\\r') {\n\
+        if (!prevSpace) { out += ' '; prevSpace = true; }\n\
+      } else { out += caseSensitive ? c : c.toLowerCase(); prevSpace = false; }\n\
+    }\n\
+    return out.replace(/ $/, '');\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const flattenItems = (items, caseSensitive) => {\n\
+    let s = '', prevSpace = true;\n\
+    const map = [];\n\
+    const push = (c, item, glyph) => {\n\
+      if (c === ' ') { if (prevSpace) return; prevSpace = true; }\n\
+      else prevSpace = false;\n\
+      s += c; map.push({ item, glyph });\n\
+    };\n\
+    items.forEach((it, ii) => {\n\
+      const str = it.str || '';\n\
+      const glyphs = it.glyphs && it.glyphs.length === str.length ? it.glyphs : null;\n\
+      let gi = 0;\n\
+      for (const raw of str) {\n\
+        const f = foldChar(raw);\n\
+        const c = (f === '\\t' || f === '\\n' || f === '\\r') ? ' '\n\
+                : caseSensitive ? f : f.toLowerCase();\n\
+        push(c, ii, glyphs ? gi : -1);\n\
+        gi++;\n\
+      }\n\
+\n\
+ \n\
+      if (ii < items.length - 1 && s.slice(-1) !== '-') push(' ', ii, -1);\n\
+    });\n\
+    return { text: s, map };\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  const glyphSpan = (it, glyphIndex) => {\n\
+    if (glyphIndex >= 0 && it.glyphs && it.glyphs[glyphIndex]) {\n\
+      const g = it.glyphs[glyphIndex];\n\
+      return { x1: g.x1, x2: g.x2 };\n\
+    }\n\
+    return { x1: it.x1, x2: it.x2 };\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+  const mergeBoxesByLine = (boxes, tol = 2) => {\n\
+    const lines = [];\n\
+    boxes.forEach((b) => {\n\
+      const hit = lines.find((l) => Math.abs(l.y - b.y) <= tol);\n\
+      if (!hit) { lines.push({ x: b.x, y: b.y, w: b.w, h: b.h }); return; }\n\
+      const right = Math.max(hit.x + hit.w, b.x + b.w);\n\
+      hit.x = Math.min(hit.x, b.x);\n\
+      hit.w = right - hit.x;\n\
+      hit.h = Math.max(hit.h, b.h);\n\
+    });\n\
+    return lines.sort((a, b) => b.y - a.y);\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+  const rectsForRange = (items, map, from, to) => {\n\
+    const perItem = new Map();\n\
+    for (let i = from; i < to; i++) {\n\
+      const m = map[i];\n\
+      if (!m || m.item == null) continue;\n\
+      const it = items[m.item];\n\
+      if (!it) continue;\n\
+      const span = glyphSpan(it, m.glyph);\n\
+      const cur = perItem.get(m.item);\n\
+      if (!cur) perItem.set(m.item, { x1: span.x1, x2: span.x2, y1: it.y1, y2: it.y2 });\n\
+      else { cur.x1 = Math.min(cur.x1, span.x1); cur.x2 = Math.max(cur.x2, span.x2); }\n\
+    }\n\
+    const boxes = [...perItem.values()].map((b) => ({ x: b.x1, y: b.y1, w: b.x2 - b.x1, h: b.y2 - b.y1 }));\n\
+    return mergeBoxesByLine(boxes);\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const search = (items, query, opts = {}) => {\n\
+    const caseSensitive = !!opts.caseSensitive;\n\
+    const limit = opts.limit ?? 2000;\n\
+    const needle = normalizeQuery(query, caseSensitive);\n\
+    if (!needle) return { query: '', count: 0, hits: [] };\n\
+    const byPage = new Map();\n\
+    for (const it of items) {\n\
+      const p = it.page ?? 1;\n\
+      if (!byPage.has(p)) byPage.set(p, []);\n\
+      byPage.get(p).push(it);\n\
+    }\n\
+    const hits = [];\n\
+    for (const page of [...byPage.keys()].sort((a, b) => a - b)) {\n\
+      const pageItems = byPage.get(page);\n\
+      const flat = flattenItems(pageItems, caseSensitive);\n\
+      let at = flat.text.indexOf(needle);\n\
+      while (at >= 0) {\n\
+        const rects = rectsForRange(pageItems, flat.map, at, at + needle.length);\n\
+        if (rects.length) {\n\
+          const s = Math.max(0, at - 12), e = Math.min(flat.text.length, at + needle.length + 12);\n\
+          hits.push({ page, rects, snippet: flat.text.slice(s, e).trim() });\n\
+        }\n\
+        if (hits.length >= limit) return finish(hits, needle);\n\
+        at = flat.text.indexOf(needle, at + needle.length);\n\
+      }\n\
+    }\n\
+    return finish(hits, needle);\n\
+  };\n\
+  const finish = (hits, needle) => {\n\
+ \n\
+ \n\
+ \n\
+    hits.forEach((h, i) => { h.ordinal = i; });\n\
+    return { query: needle, count: hits.length, hits };\n\
+  };\n\
+\n\
+  const find = { search, normalizeQuery, flattenItems, rectsForRange, foldChar };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const script = (src) => new Promise((res, rej) => {\n\
+    Object.assign(document.head.appendChild(document.createElement('script')),\n\
+      { src, onload: res, onerror: rej });\n\
+  });\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  let pdfjsReady = null;\n\
+  const loadPdfjs = async () => pdfjsReady ??= (async () => {\n\
+    if (!window.pdfjsLib) await script(CDN.pdfjs);\n\
+\n\
+ \n\
+ \n\
+ \n\
+    const opts = window.pdfjsLib.GlobalWorkerOptions;\n\
+    if (!opts.workerSrc) opts.workerSrc = CDN.worker;\n\
+  })();\n\
+\n\
+  let pdfLibReady = null;\n\
+  const loadPdfLib = async () => pdfLibReady ??= (async () => {\n\
+    if (!window.PDFLib) await script(CDN.pdfLib);\n\
+  })();\n\
+\n\
+  const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const advances = (str, width, fontFamily, mode) => {\n\
+    const chars = [...str];\n\
+    if (!chars.length) return [];\n\
+    if (mode !== 'canvas' || typeof document === 'undefined') {\n\
+      return chars.map(() => width / chars.length);\n\
+    }\n\
+    const ctx = (advances._ctx ??= document.createElement('canvas').getContext('2d'));\n\
+    ctx.font = `10px ${fontFamily || 'sans-serif'}`;\n\
+    const raw = chars.map(c => ctx.measureText(c).width);\n\
+    const total = sum(raw);\n\
+    return total > 0 ? raw.map(w => (w / total) * width) : chars.map(() => width / chars.length);\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const toHex = rgb => '#' + Array.from(rgb)\n\
+    .map(c => Math.min(255, Math.max(0, Math.round(c))).toString(16).padStart(2, '0')).join('');\n\
+\n\
+  const mul = ([a, b, c, d, e, f], [A, B, C, D, E, F]) =>\n\
+    [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f];\n\
+\n\
+  const apply = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const extractPaths = (opList, pageNum, opsReverse) => {\n\
+    const h = [], v = [];\n\
+    const stack = [[1, 0, 0, 1, 0, 0]];\n\
+    const cur = () => stack.at(-1);\n\
+    let gs = { stroke: '#000000', fill: '#000000', lineWidth: 1 };\n\
+    let id = 0;\n\
+\n\
+    const addLine = (x1, y1, x2, y2, origin) => {\n\
+      const [px1, py1] = apply(cur(), x1, y1);\n\
+      const [px2, py2] = apply(cur(), x2, y2);\n\
+      const dx = Math.abs(px1 - px2), dy = Math.abs(py1 - py2);\n\
+      const isH = dy < 0.5 && dx > 0.5, isV = dx < 0.5 && dy > 0.5;\n\
+      if (!isH && !isV) return;\n\
+      const color = origin.includes('rect') ? gs.fill : gs.stroke;\n\
+      const base = { id: id++, page: pageNum, origin, color, width: gs.lineWidth };\n\
+      if (isH) h.push({ ...base, y: num(py1), x1: num(Math.min(px1, px2)), x2: num(Math.max(px1, px2)) });\n\
+      else v.push({ ...base, x: num(px1), y1: num(Math.min(py1, py2)), y2: num(Math.max(py1, py2)) });\n\
+    };\n\
+\n\
+\n\
+\n\
+\n\
+    const addRect = (x, y, w, hh, origin) => {\n\
+      const thinW = Math.abs(w) <= 1, thinH = Math.abs(hh) <= 1;\n\
+      if (thinW && !thinH) addLine(x + w / 2, y, x + w / 2, y + hh, 'sliver');\n\
+      else if (thinH && !thinW) addLine(x, y + hh / 2, x + w, y + hh / 2, 'sliver');\n\
+      else if (!thinW && !thinH) {\n\
+        addLine(x, y, x + w, y, origin); addLine(x, y + hh, x + w, y + hh, origin);\n\
+        addLine(x, y, x, y + hh, origin); addLine(x + w, y, x + w, y + hh, origin);\n\
+      }\n\
+    };\n\
+\n\
+    opList.fnArray.forEach((code, i) => {\n\
+      const op = opsReverse[code] ?? code, args = opList.argsArray[i];\n\
+      if (op === 'save') return void stack.push([...cur()]);\n\
+      if (op === 'restore') return void (stack.length > 1 && stack.pop());\n\
+      if (op === 'transform') return void stack.push(mul(cur(), args));\n\
+      if (op === 'setLineWidth') gs.lineWidth = args[0];\n\
+      else if (op === 'setStrokeRGBColor' || op === 'setStrokeColorRGB') gs.stroke = toHex(args);\n\
+      else if (op === 'setFillRGBColor' || op === 'setFillColorRGB') gs.fill = toHex(args);\n\
+      else if (op === 'setStrokeGray') { const g = args[0] * 255; gs.stroke = toHex([g, g, g]); }\n\
+      else if (op === 'setFillGray') { const g = args[0] * 255; gs.fill = toHex([g, g, g]); }\n\
+      else if (op === 'constructPath') {\n\
+        const [pathOps, coords] = args;\n\
+        let ci = 0, lx = 0, ly = 0;\n\
+        for (const p of pathOps) {\n\
+          const n = opsReverse[p];\n\
+          if (n === 'moveTo') { lx = coords[ci++]; ly = coords[ci++]; }\n\
+          else if (n === 'lineTo') {\n\
+            const tx = coords[ci++], ty = coords[ci++];\n\
+            addLine(lx, ly, tx, ty, 'path'); lx = tx; ly = ty;\n\
+          } else if (n === 'rectangle') {\n\
+            const [rx, ry, rw, rh] = [coords[ci++], coords[ci++], coords[ci++], coords[ci++]];\n\
+            addRect(rx, ry, rw, rh, 'path_rect'); lx = rx; ly = ry;\n\
+          } else if (n === 'curveTo') ci += 6;\n\
+          else if (n === 'curveTo2' || n === 'curveTo3') ci += 4;\n\
+        }\n\
+      } else if (op === 'rectangle') addRect(args[0], args[1], args[2], args[3], 'rect');\n\
+    });\n\
+    return { h, v };\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const decorate = (item, pageH) => {\n\
+    const { base, fontSize } = item;\n\
+    for (const g of item.glyphs) {\n\
+      const gx1 = g.x1 - 0.5, gx2 = g.x2 + 0.5;\n\
+      const spans = l => l.x1 <= gx2 && l.x2 >= gx1;\n\
+      const under = pageH\n\
+        .filter(l => base - l.y > 0 && base - l.y < 3 && spans(l))\n\
+        .toSorted((a, b) => (base - a.y) - (base - b.y))[0];\n\
+      const strikeY = base + fontSize * 0.3;\n\
+      const strike = under ? null : pageH\n\
+        .filter(l => Math.abs(l.y - strikeY) < 2 && spans(l))\n\
+        .toSorted((a, b) => Math.abs(a.y - strikeY) - Math.abs(b.y - strikeY))[0];\n\
+      g.underline = !!under; g.strikethrough = !!strike;\n\
+      if (under) under.role ??= 'underline';\n\
+      if (strike) strike.role ??= 'strikethrough';\n\
+    }\n\
+    item.underline = item.glyphs.some(g => g.underline);\n\
+    item.strikethrough = item.glyphs.some(g => g.strikethrough);\n\
+\n\
+    item.decoration = item.glyphs\n\
+      .map((g, i) => ({ i, u: g.underline, s: g.strikethrough }))\n\
+      .filter(g => g.u || g.s)\n\
+      .map(g => ({ at: g.i, kind: g.u ? 'underline' : 'strikethrough' }));\n\
+  };\n\
+\n\
+  class PdfDocument {\n\
+    constructor(opts = {}) {\n\
+ \n\
+\n\
+\n\
+ \n\
+      this.opts = { measure: 'canvas', ...opts };\n\
+      this.pdfDoc = null;\n\
+      this.pages = [];\n\
+      this.items = [];\n\
+      this.paths = { h: [], v: [] };\n\
+      this.fonts = {};\n\
+      this.bytes = null;\n\
+      this.info = {};\n\
+      this.outline = [];\n\
+    }\n\
+\n\
+    get numPages() { return this.pdfDoc?.numPages ?? 0; }\n\
+\n\
+    async loadBytes(buf) {\n\
+      await loadPdfjs();\n\
+\n\
+ \n\
+      this.bytes = new Uint8Array(buf.slice(0));\n\
+      this.pdfDoc = await window.pdfjsLib.getDocument({ data: this.bytes.slice(0) }).promise;\n\
+      this.pages = await Promise.all(Array.from({ length: this.pdfDoc.numPages },\n\
+        (_, i) => this.pdfDoc.getPage(i + 1)));\n\
+\n\
+      const [texts, ops] = await Promise.all([\n\
+        Promise.all(this.pages.map(p => p.getTextContent())),\n\
+        Promise.all(this.pages.map(p => p.getOperatorList())),\n\
+      ]);\n\
+\n\
+      const OPS = window.pdfjsLib.OPS;\n\
+      const opsReverse = Object.fromEntries(Object.entries(OPS).map(([k, val]) => [val, k]));\n\
+\n\
+      this.paths = { h: [], v: [] };\n\
+      for (let i = 0; i < this.pages.length; i++) {\n\
+        const { h, v } = extractPaths(ops[i], i + 1, opsReverse);\n\
+        this.paths.h.push(...h);\n\
+        this.paths.v.push(...v);\n\
+      }\n\
+      this.paths.h = geom.dedupe(this.paths.h, 'h');\n\
+      this.paths.v = geom.dedupe(this.paths.v, 'v');\n\
+\n\
+      this.fonts = {};\n\
+      for (let i = 0; i < this.pages.length; i++) {\n\
+        const co = this.pages[i].commonObjs;\n\
+        const keys = uniq(texts[i].items.map(t => t.fontName).filter(Boolean));\n\
+        await Promise.all(keys.filter(k => !this.fonts[k]).map(k => new Promise(res => {\n\
+          try {\n\
+            co.get(k, val => {\n\
+              const name = (val?.name ?? '').replace(/^[A-Z]+\\+/, '');\n\
+              this.fonts[k] = { name, bold: /bold|black|heavy/i.test(name), italic: /italic|oblique/i.test(name) };\n\
+              res();\n\
+            });\n\
+          } catch { this.fonts[k] = { name: '', bold: false, italic: false }; res(); }\n\
+        })));\n\
+        for (const [k, s] of Object.entries(texts[i].styles ?? {}))\n\
+          if (this.fonts[k]) this.fonts[k].fontFamily = s.fontFamily ?? null;\n\
+      }\n\
+\n\
+      const raw = texts.flatMap((t, i) => t.items\n\
+        .filter(it => it.str !== undefined)\n\
+        .map(it => ({ ...it, page: i + 1 })));\n\
+\n\
+      const snapX = snapRound(raw.map(it => it.transform[4]), this.opts.snap ?? config.snap, 2);\n\
+      const hByPage = Map.groupBy(this.paths.h, l => l.page);\n\
+\n\
+      this.items = raw.map((it, i) => {\n\
+        const [fontSize, , , , rx, ry] = it.transform;\n\
+        const font = this.fonts[it.fontName] ?? {};\n\
+        const x1 = num(snapX(rx)), w = num(it.width), h = num(it.height);\n\
+        const widths = advances(it.str, w, font.fontFamily, this.opts.measure);\n\
+        let run = x1;\n\
+        const glyphs = [...it.str].map((char, gi) => {\n\
+          const g = { char, x1: num(run), x2: num(run + widths[gi]), underline: false, strikethrough: false };\n\
+          run += widths[gi];\n\
+          return g;\n\
+        });\n\
+        const item = {\n\
+          i, page: it.page, str: it.str,\n\
+          x1, x2: num(x1 + w), y1: num(ry), y2: num(ry + h), base: num(ry),\n\
+          w, h, fontSize: num(fontSize),\n\
+          fontName: font.name ?? null, fontFamily: font.fontFamily ?? null,\n\
+          bold: !!font.bold, italic: !!font.italic,\n\
+          glyphs,\n\
+        };\n\
+        decorate(item, hByPage.get(it.page) ?? []);\n\
+        return item;\n\
+      });\n\
+\n\
+      [this.outline, this.info] = await Promise.all([this.loadOutline(), this.loadInfo()]);\n\
+      return this;\n\
+    }\n\
+\n\
+    async load(url) {\n\
+      const res = await fetch(url);\n\
+      if (!res.ok) throw new Error(`${res.status} fetching ${url}`);\n\
+      return this.loadBytes(await res.arrayBuffer());\n\
+    }\n\
+\n\
+    async loadFile(file) { return this.loadBytes(await file.arrayBuffer()); }\n\
+\n\
+ \n\
+ \n\
+    page(n) { return this.items.filter(i => i.page === n); }\n\
+    rows(n, o) { return stream.rows(n ? this.page(n) : this.items, o); }\n\
+    chunks(n, o) { return stream.chunks(n ? this.page(n) : this.items, o); }\n\
+    columns(n, o) { return stream.columns(n ? this.page(n) : this.items, o); }\n\
+    gutters(n, o) { return stream.gutters(n ? this.page(n) : this.items, o); }\n\
+\n\
+\n\
+ \n\
+\n\
+    viewOf(n = 1, { scale = 1, rotation } = {}) {\n\
+      const page = this.pages[n - 1];\n\
+      if (!page) throw new Error(`viewOf(): no page ${n}`);\n\
+      return view(page.getViewport(rotation == null ? { scale } : { scale, rotation }));\n\
+    }\n\
+\n\
+    linesOn(n) {\n\
+      return { h: this.paths.h.filter(l => l.page === n), v: this.paths.v.filter(l => l.page === n) };\n\
+    }\n\
+\n\
+    grids(n, o) {\n\
+      const paths = n ? this.linesOn(n) : this.paths;\n\
+      return lattice.grids(paths, n ? this.page(n) : this.items, { ...this.opts, ...o });\n\
+    }\n\
+\n\
+    text(delim = '\\n') {\n\
+      return this.rows().map(r => r.str).join(delim);\n\
+    }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    search(query, o) {\n\
+      return find.search(this.items, query, o);\n\
+    }\n\
+\n\
+    async loadOutline(items = null, depth = 0) {\n\
+      if (!this.pdfDoc) return [];\n\
+      items ??= (await this.pdfDoc.getOutline()) || [];\n\
+      return (await Promise.all(items.map(async it => {\n\
+        const p = it.dest ? (await this.pdfDoc.getPageIndex(it.dest[0]).catch(() => -2)) + 1 : null;\n\
+        return [{ title: it.title, page: p > 0 ? p : null, depth },\n\
+                ...await this.loadOutline(it.items || [], depth + 1)];\n\
+      }))).flat();\n\
+    }\n\
+\n\
+    async loadInfo() {\n\
+      if (!this.pdfDoc) return {};\n\
+      const { info, metadata } = await this.pdfDoc.getMetadata();\n\
+      return { ...info, ...(metadata?.getAll?.() || {}) };\n\
+    }\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const lookAt = (doc) => {\n\
+ \n\
+\n\
+\n\
+\n\
+    const textCache = new Map();\n\
+    return {\n\
+      pages: doc.numPages,\n\
+      async size(n) {\n\
+        const vp = (await doc.getPage(n)).getViewport({ scale: 1 });\n\
+        return { width: vp.width, height: vp.height, ratio: vp.height / vp.width };\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      async viewport(n, scale = 1) {\n\
+        return (await doc.getPage(n)).getViewport({ scale });\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      async items(n) {\n\
+        if (textCache.has(n)) return textCache.get(n);\n\
+        const content = await (await doc.getPage(n)).getTextContent();\n\
+        const styles = content.styles || {};\n\
+        const items = content.items.filter(it => it.str !== undefined).map((it) => {\n\
+          const x1 = it.transform[4], base = it.transform[5], w = it.width, h = it.height;\n\
+          const widths = advances(it.str, w, styles[it.fontName]?.fontFamily, 'canvas');\n\
+          let run = x1;\n\
+          const glyphs = [...it.str].map((char, i) => {\n\
+            const g = { char, x1: run, x2: run + widths[i] };\n\
+            run += widths[i];\n\
+            return g;\n\
+          });\n\
+          return { page: n, str: it.str, x1, x2: x1 + w, y1: base, y2: base + h, base, w, h, glyphs };\n\
+        });\n\
+        textCache.set(n, items);\n\
+        return items;\n\
+      },\n\
+\n\
+\n\
+      async find(query, o) {\n\
+        const all = [];\n\
+        for (let n = 1; n <= doc.numPages; n++) all.push(...await this.items(n));\n\
+        return find.search(all, query, o);\n\
+      },\n\
+      async draw(n, canvas, { width, max = 2 } = {}) {\n\
+        const pg = await doc.getPage(n);\n\
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;\n\
+        const unit = pg.getViewport({ scale: 1 });\n\
+        const vp = pg.getViewport({ scale: Math.min(max, Math.max(1, width) / unit.width) * dpr });\n\
+        canvas.width = vp.width;\n\
+        canvas.height = vp.height;\n\
+        const css = Math.round(vp.width / dpr);\n\
+        canvas.style.width = css + 'px';\n\
+        await pg.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;\n\
+        return css;\n\
+      },\n\
+      destroy() {\n\
+        textCache.clear();\n\
+        return doc && typeof doc.destroy === 'function' ? doc.destroy() : undefined;\n\
+      },\n\
+    };\n\
+  };\n\
+\n\
+  const firstLook = async (src) => {\n\
+    await loadPdfjs();\n\
+    const bytes = asBytes(src) ?? src;\n\
+\n\
+\n\
+    const doc = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;\n\
+    return lookAt(doc);\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  const flow = async (look, host, opts = {}) => {\n\
+    const pages = look.pages;\n\
+    const alive = opts.alive || (() => true);\n\
+\n\
+ \n\
+\n\
+    const dead = () => !alive();\n\
+    const announce = opts.onPage || (() => {});\n\
+    const wake = opts.onScroll || (() => {});\n\
+    const onPaint = opts.onPaint || (() => {});\n\
+    const onZoom = opts.onZoom || (() => {});\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+    const MAX_SCALE = 2;\n\
+    const first = await look.size(1);\n\
+    if (dead()) return;\n\
+    const ratios = new Array(pages).fill(first.ratio);\n\
+    const units = new Array(pages).fill(first.width);\n\
+\n\
+\n\
+ \n\
+\n\
+    let mount = null, at = 0;\n\
+\n\
+\n\
+    const buildScroll = (start) => {\n\
+      const box = document.createElement('div');\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      box.className = 'viewer-pdf-flow absolute inset-0 overflow-y-auto overflow-x-hidden '\n\
+                    + 'overscroll-y-contain';\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+      box.style.touchAction = 'pan-x pan-y';\n\
+      const slots = [], offsets = new Array(pages).fill(0);\n\
+      for (let i = 0; i < pages; i++) {\n\
+        const slot = document.createElement('div');\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      slot.className = 'viewer-pdf-slot relative overflow-hidden bg-base-100 shadow-sm';\n\
+        slot.dataset.page = String(i + 1);\n\
+        slots.push(slot);\n\
+        box.append(slot);\n\
+      }\n\
+      host.append(box);\n\
+\n\
+      const gap = 8;\n\
+      let pane = 0;\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      let z = 1;\n\
+      const MINZ = 0.5, MAXZ = 4;\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+      const PT = 96 / 72;\n\
+      let fixed = null;\n\
+      const pctAt = (zz, i) => 100 * zz * baseW(i) / ((units[i] || 1) * PT);\n\
+ \n\
+ \n\
+\n\
+ \n\
+      const lo = () => Math.min(MINZ, 50 / pctAt(1, at));\n\
+      const hi = () => Math.max(MAXZ, 200 / pctAt(1, at));\n\
+      const zFor = (p) => Math.max(lo(), Math.min(hi(), p / pctAt(1, at)));\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      let pinching = false;\n\
+      const ownX = () => {\n\
+        const wide = z > 1 || pinching;\n\
+        box.classList.toggle('overflow-x-hidden', !wide);\n\
+        box.classList.toggle('overflow-x-auto', wide);\n\
+        box.classList.toggle('overscroll-x-contain', wide);\n\
+      };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      const baseW = (i) => Math.min(pane, units[i] * MAX_SCALE);\n\
+      const drawnW = (i) => Math.round(z * baseW(i));\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      const layout = () => {\n\
+        pane = Math.max(160, box.clientWidth);\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        const pad = Math.round(gap * z);\n\
+        for (let i = 0; i < pages; i++) {\n\
+          const w = drawnW(i);\n\
+          const side = Math.max(0, Math.round((pane - w) / 2));\n\
+          slots[i].style.width = w + 'px';\n\
+          slots[i].style.height = Math.round(w * ratios[i]) + 'px';\n\
+          slots[i].style.marginLeft = side + 'px';\n\
+          slots[i].style.marginRight = side + 'px';\n\
+          slots[i].style.marginBottom = (i === pages - 1 ? 0 : pad) + 'px';\n\
+        }\n\
+        for (let i = 0; i < pages; i++) offsets[i] = slots[i].offsetTop;\n\
+      };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      const activeAt = () => {\n\
+        const y = box.scrollTop + box.clientHeight * 0.35;\n\
+        let n = 0;\n\
+        for (let i = 0; i < pages; i++) { if (offsets[i] <= y) n = i; else break; }\n\
+        return n;\n\
+      };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      const token = new Array(pages).fill(0);\n\
+      const paint = (i) => {\n\
+        const slot = slots[i];\n\
+ \n\
+\n\
+\n\
+        const w = drawnW(i);\n\
+        if (slot.firstChild && slot.dataset.at === String(w)) return;\n\
+        const mine = ++token[i];\n\
+        slot.dataset.at = String(w);\n\
+        const canvas = document.createElement('canvas');\n\
+        canvas.className = 'viewer-pdf-page block';\n\
+        canvas.dataset.page = String(i + 1);\n\
+        slot.replaceChildren(canvas);\n\
+        (async () => {\n\
+          try {\n\
+            if (dead() || !canvas.isConnected || token[i] !== mine) return;\n\
+ \n\
+ \n\
+\n\
+\n\
+            const css = await look.draw(i + 1, canvas, { width: w, max: MAX_SCALE * z });\n\
+            if (dead() || !canvas.isConnected || token[i] !== mine) return;\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+            onPaint(i + 1, slot, { css: css || w, unit: units[i], scale: (css || w) / units[i], zoom: z });\n\
+\n\
+ \n\
+ \n\
+            if (findHits.length) drawFind(i);\n\
+          } catch (e) {   }\n\
+        })();\n\
+      };\n\
+      const drop = (i) => {\n\
+        if (!slots[i].firstChild) return;\n\
+        token[i]++;\n\
+        delete slots[i].dataset.at;\n\
+        slots[i].replaceChildren();\n\
+      };\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      let findHits = [], findActive = -1;\n\
+      const scaleOf = (i) => drawnW(i) / (units[i] || 1);\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      const HL = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
+      const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
+      const drawFind = async (i) => {\n\
+        const slot = slots[i];\n\
+        if (!slot) return;\n\
+        slot.querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());\n\
+\n\
+\n\
+\n\
+        if (!findHits.length || !slot.firstChild) return;\n\
+        const onPage = findHits.filter(h => h.page === i + 1);\n\
+        if (!onPage.length) return;\n\
+        const scale = scaleOf(i);\n\
+        let vp;\n\
+        try { vp = await look.viewport(i + 1, scale); } catch { return; }\n\
+ \n\
+ \n\
+        if (dead() || !slot.isConnected || Math.abs(scaleOf(i) - scale) > 0.001) return;\n\
+        slot.querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());\n\
+        for (const hit of onPage) {\n\
+          const active = hit.ordinal === findActive;\n\
+          for (const r of hit.rects) {\n\
+            const a = vp.convertToViewportPoint(r.x, r.y);\n\
+            const b = vp.convertToViewportPoint(r.x + r.w, r.y + r.h);\n\
+            const mark = document.createElement('div');\n\
+            mark.className = 'viewer-pdf-find';\n\
+ \n\
+\n\
+ \n\
+            mark.style.cssText = HL + (active\n\
+              ? `background:${tint(45)};box-shadow:0 0 0 1px ${tint(80)};`\n\
+              : `background:${tint(25)};`);\n\
+ \n\
+ \n\
+\n\
+            mark.style.left = (Math.min(a[0], b[0]) - 1) + 'px';\n\
+            mark.style.top = (Math.min(a[1], b[1]) - 1) + 'px';\n\
+            mark.style.width = (Math.abs(b[0] - a[0]) + 2) + 'px';\n\
+            mark.style.height = (Math.abs(b[1] - a[1]) + 5) + 'px';\n\
+            if (active) mark.dataset.findActive = '1';\n\
+            slot.appendChild(mark);\n\
+          }\n\
+        }\n\
+      };\n\
+      const redrawFind = () => { for (let i = 0; i < pages; i++) if (slots[i].firstChild) drawFind(i); };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      const ensure = () => {\n\
+ \n\
+ \n\
+        const h = box.clientHeight;\n\
+        if (!h || !box.clientWidth) { last = 0; return; }\n\
+        const top = box.scrollTop;\n\
+        const near = [top - h * 0.5, top + h * 1.5];\n\
+        const far = [top - h * 2, top + h * 3];\n\
+        for (let i = 0; i < pages; i++) {\n\
+          const a = offsets[i], b = a + slots[i].offsetHeight;\n\
+          if (b >= near[0] && a <= near[1]) paint(i);\n\
+          else if (b < far[0] || a > far[1]) drop(i);\n\
+        }\n\
+      };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      let seek = null, seekAt = 0;\n\
+      const arrive = () => { seek = null; };\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      let pending = start;\n\
+      const takeOver = () => { arrive(); pending = null; };\n\
+\n\
+\n\
+ \n\
+\n\
+      let wrote = 0;\n\
+      const place = (y) => { wrote = y; box.scrollTop = y; };\n\
+      let queued = false;\n\
+      const onScroll = () => {\n\
+        if (queued) return;\n\
+        queued = true;\n\
+        requestAnimationFrame(() => {\n\
+          queued = false;\n\
+          if (dead() || !box.isConnected) return;\n\
+ \n\
+ \n\
+ \n\
+\n\
+          if (seek !== null && (Math.abs(box.scrollTop - offsets[seek]) <= 4\n\
+                                || performance.now() - seekAt > 1200)) arrive();\n\
+          if (seek === null && pending !== null && Math.abs(box.scrollTop - wrote) > 4) pending = null;\n\
+          if (seek === null) {\n\
+            const a = activeAt();\n\
+            if (a !== at) { at = a; announce(at); }\n\
+          }\n\
+ \n\
+ \n\
+ \n\
+          wake();\n\
+          ensure();\n\
+        });\n\
+      };\n\
+      box.addEventListener('scroll', onScroll, { passive: true });\n\
+      for (const ev of ['wheel', 'touchstart', 'pointerdown']) {\n\
+        box.addEventListener(ev, takeOver, { passive: true });\n\
+      }\n\
+\n\
+ \n\
+ \n\
+\n\
+      const showZoom = () => {\n\
+        const s = { fit: fixed === null, percent: Math.round(pctAt(z, at)) };\n\
+        onZoom(z, s);\n\
+        box.dispatchEvent(new CustomEvent('pdfzoom', { detail: { z, ...s } }));\n\
+      };\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      const applyZoom = (nz, ax, ay, fit = false) => {\n\
+        const want = Math.max(lo(), Math.min(hi(), nz));\n\
+        fixed = fit ? null : pctAt(want, at);\n\
+        if (!(want > 0) || Math.abs(want - z) < 0.001) { showZoom(); return; }\n\
+        const r = box.getBoundingClientRect();\n\
+        const px = ax == null ? r.width / 2 : ax - r.left;\n\
+        const py = ay == null ? r.height / 2 : ay - r.top;\n\
+        const cx = (box.scrollLeft + px) / z, cy = (box.scrollTop + py) / z;\n\
+        arrive();\n\
+        z = want;\n\
+        ownX();\n\
+\n\
+ \n\
+ \n\
+ \n\
+        for (let i = 0; i < pages; i++) drop(i);\n\
+        layout();\n\
+        box.scrollLeft = Math.max(0, cx * z - px);\n\
+        place(Math.max(0, cy * z - py));\n\
+        at = activeAt();\n\
+        announce(at);\n\
+        showZoom();\n\
+        ensure();\n\
+      };\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+      const onWheel = (e) => {\n\
+        if (!e.ctrlKey && !e.metaKey) return;\n\
+        e.preventDefault();\n\
+        const dy = e.deltaMode === 1 ? e.deltaY * 16\n\
+                 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;\n\
+        applyZoom(z * Math.exp(-dy * 0.01), e.clientX, e.clientY);\n\
+      };\n\
+      box.addEventListener('wheel', onWheel, { passive: false });\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      const pts = new Map();\n\
+      let pinch = null;\n\
+      const spread = () => {\n\
+        const [a, b] = [...pts.values()];\n\
+        return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,\n\
+                 x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };\n\
+      };\n\
+      const onDown = (e) => {\n\
+        if (e.pointerType !== 'touch') return;\n\
+        pts.set(e.pointerId, e);\n\
+        if (pts.size !== 2) return;\n\
+        pinching = true;\n\
+        ownX();\n\
+        pinch = { d: spread().d, z };\n\
+      };\n\
+      const onMove = (e) => {\n\
+        if (!pts.has(e.pointerId)) return;\n\
+        pts.set(e.pointerId, e);\n\
+        if (pts.size !== 2 || !pinch) return;\n\
+        const s = spread();\n\
+        applyZoom(pinch.z * (s.d / pinch.d), s.x, s.y);\n\
+      };\n\
+      const onUp = (e) => {\n\
+        if (!pts.delete(e.pointerId)) return;\n\
+        if (pts.size >= 2) return;\n\
+        pinch = null;\n\
+        pinching = false;\n\
+        ownX();\n\
+      };\n\
+      box.addEventListener('pointerdown', onDown);\n\
+      box.addEventListener('pointermove', onMove);\n\
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {\n\
+        box.addEventListener(ev, onUp);\n\
+      }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      const hold = () => {\n\
+        if (fixed === null) return;\n\
+        const nz = zFor(fixed);\n\
+        if (Math.abs(nz - z) < 0.001) return;\n\
+        z = nz;\n\
+        ownX();\n\
+        for (let i = 0; i < pages; i++) drop(i);\n\
+        layout();\n\
+      };\n\
+      let last = 0;\n\
+      const ro = new ResizeObserver(() => {\n\
+        if (dead() || !box.isConnected) return;\n\
+\n\
+ \n\
+        if (!box.clientHeight || !box.clientWidth) { last = 0; return; }\n\
+        const w = Math.max(160, box.clientWidth);\n\
+        if (w === last) return;\n\
+        last = w;\n\
+        const keep = pending ?? at;\n\
+        arrive();\n\
+        for (let i = 0; i < pages; i++) drop(i);\n\
+        layout();\n\
+        hold();\n\
+        place(offsets[keep]);\n\
+        ensure();\n\
+        showZoom();\n\
+      });\n\
+\n\
+      layout();\n\
+      showZoom();\n\
+      last = pane;\n\
+\n\
+\n\
+      place(offsets[Math.max(0, Math.min(start, pages - 1))]);\n\
+      at = activeAt();\n\
+      ensure();\n\
+      ro.observe(box);\n\
+\n\
+      return {\n\
+        count: pages,\n\
+        scroller: box,\n\
+        active: () => at,\n\
+        go: (n) => {\n\
+          const i = Math.max(0, Math.min(n, pages - 1));\n\
+ \n\
+\n\
+          at = i; announce(at); ensure();\n\
+          pending = null;\n\
+          seek = i; seekAt = performance.now();\n\
+          box.scrollTo({ top: offsets[i], behavior: 'smooth' });\n\
+        },\n\
+        built: () => slots.filter(s => s.firstChild).length,\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+        repaint: (i) => { if (i >= 0 && i < pages) { drop(i); ensure(); } },\n\
+ \n\
+ \n\
+ \n\
+\n\
+        find: (hits, active = 0) => {\n\
+          findHits = Array.isArray(hits) ? hits : [];\n\
+          findActive = findHits.length ? Math.max(0, Math.min(active, findHits.length - 1)) : -1;\n\
+          redrawFind();\n\
+          return findActive;\n\
+        },\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+        findGo: (k) => {\n\
+          if (!findHits.length) return null;\n\
+          const n = findHits.length;\n\
+          findActive = ((k % n) + n) % n;\n\
+          const hit = findHits[findActive];\n\
+          const pi = hit.page - 1;\n\
+          at = pi; announce(at);\n\
+          seek = pi; seekAt = performance.now();\n\
+          (async () => {\n\
+            let topWithin = 0;\n\
+            try {\n\
+              const vp = await look.viewport(pi + 1, scaleOf(pi));\n\
+              const r = hit.rects[0];\n\
+              topWithin = vp.convertToViewportPoint(r.x, r.y + r.h)[1];\n\
+            } catch {   }\n\
+            if (dead() || !box.isConnected) return;\n\
+            const target = Math.max(0, offsets[pi] + topWithin - box.clientHeight * 0.28);\n\
+            box.scrollTo({ top: target, behavior: 'smooth' });\n\
+            ensure(); wake(); redrawFind();\n\
+          })();\n\
+          return hit;\n\
+        },\n\
+        findClear: () => {\n\
+          findHits = []; findActive = -1;\n\
+          for (let i = 0; i < pages; i++) slots[i].querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());\n\
+        },\n\
+        findCount: () => findHits.length,\n\
+        activeFind: () => findActive,\n\
+        zoom: () => z,\n\
+        setZoom: (n, ax, ay) => applyZoom(n, ax, ay),\n\
+\n\
+        percent: () => Math.round(pctAt(z, at)),\n\
+        setPercent: (p, ax, ay) => applyZoom(zFor(+p), ax, ay),\n\
+        fit: () => applyZoom(1, null, null, true),\n\
+        fitted: () => fixed === null,\n\
+ \n\
+\n\
+\n\
+        relayout: () => {\n\
+          const keep = pending ?? at;\n\
+          arrive();\n\
+          layout();\n\
+          hold();\n\
+          place(offsets[keep]);\n\
+          ensure();\n\
+          showZoom();\n\
+        },\n\
+        destroy: () => {\n\
+          ro.disconnect();\n\
+          box.removeEventListener('scroll', onScroll);\n\
+          for (const ev of ['wheel', 'touchstart', 'pointerdown']) box.removeEventListener(ev, arrive);\n\
+          box.removeEventListener('wheel', onWheel);\n\
+          box.removeEventListener('pointerdown', onDown);\n\
+          box.removeEventListener('pointermove', onMove);\n\
+          for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {\n\
+            box.removeEventListener(ev, onUp);\n\
+          }\n\
+          box.remove();\n\
+        },\n\
+      };\n\
+    };\n\
+    mount = buildScroll(Math.max(0, Math.min(opts.start | 0, pages - 1)));\n\
+    announce(at);\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+    if (pages > 1) {\n\
+      (async () => {\n\
+        let moved = false;\n\
+        for (let i = 2; i <= pages; i++) {\n\
+          let s;\n\
+          try { s = await look.size(i); } catch { continue; }\n\
+          if (dead()) return;\n\
+          if (Math.abs(s.ratio - ratios[i - 1]) < 0.001\n\
+              && Math.abs(s.width - units[i - 1]) < 0.5) continue;\n\
+          ratios[i - 1] = s.ratio;\n\
+          units[i - 1] = s.width;\n\
+          moved = true;\n\
+        }\n\
+        if (moved && !dead() && mount) mount.relayout();\n\
+      })();\n\
+    }\n\
+\n\
+    return mount;\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+  const zoomControl = (mount, o = {}) => {\n\
+    const presets = o.presets || [50, 75, 100, 125, 150, 200];\n\
+    const wrap = document.createElement('div');\n\
+    wrap.className = o.class || 'absolute bottom-3 left-3 z-20';\n\
+    const item = (k, text) => `<li><button type=\"button\" data-pct=\"${k}\" class=\"justify-between font-mono tabular-nums\">${text}</button></li>`;\n\
+    wrap.innerHTML = `\n\
+      <details class=\"dropdown dropdown-top\">\n\
+        <summary aria-label=\"Zoom\" data-title-tip=\"Zoom: Fit follows the pane, a percent is of the page's actual size\"\n\
+                 class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90 font-mono tabular-nums shadow-lg backdrop-blur\">\n\
+          <i class=\"ph ph-magnifying-glass\"></i><span data-zoom=\"label\"></span>\n\
+        </summary>\n\
+        <ul class=\"dropdown-content menu menu-sm z-30 mb-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\">\n\
+          ${item('fit', 'Fit <span class=\"opacity-60\" data-zoom=\"fitpct\"></span>')}\n\
+          ${presets.map(p => item(p, p + '%')).join('')}\n\
+          <li class=\"pt-1\"><label class=\"input input-xs w-full font-mono tabular-nums\">\n\
+            <input data-zoom=\"input\" class=\"w-24\" type=\"number\" inputmode=\"numeric\" min=\"10\" max=\"800\" step=\"5\" placeholder=\"Other\" aria-label=\"Zoom percent\">%\n\
+          </label></li>\n\
+        </ul>\n\
+      </details>`;\n\
+    const menu = wrap.firstElementChild;\n\
+    const q = (k) => wrap.querySelector(`[data-zoom=\"${k}\"]`);\n\
+    const label = q('label'), fitPct = q('fitpct'), input = q('input');\n\
+    const show = (fit, pct) => {\n\
+      label.textContent = fit ? `Fit ${pct}%` : `${pct}%`;\n\
+      fitPct.textContent = fit ? pct + '%' : '';\n\
+      for (const b of wrap.querySelectorAll('[data-pct]')) {\n\
+        b.classList.toggle('menu-active', fit ? b.dataset.pct === 'fit' : +b.dataset.pct === pct);\n\
+      }\n\
+    };\n\
+    const close = () => menu.removeAttribute('open');\n\
+    wrap.addEventListener('click', (e) => {\n\
+      const b = e.target.closest('[data-pct]');\n\
+      if (!b) return;\n\
+      if (b.dataset.pct === 'fit') mount.fit(); else mount.setPercent(+b.dataset.pct);\n\
+      close();\n\
+    });\n\
+    input.addEventListener('keydown', (e) => {\n\
+      if (e.key !== 'Enter') return;\n\
+      const p = +input.value;\n\
+      if (p > 0) { mount.setPercent(p); input.value = ''; close(); }\n\
+    });\n\
+    mount.scroller.addEventListener('pdfzoom', (e) => show(e.detail.fit, e.detail.percent));\n\
+ \n\
+    mount.scroller.addEventListener('pointerdown', close, { passive: true });\n\
+    show(mount.fitted(), mount.percent());\n\
+    return wrap;\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const asBytes = src =>\n\
+    src instanceof Uint8Array ? src :\n\
+    src instanceof ArrayBuffer ? new Uint8Array(src) :\n\
+    src?.bytes instanceof Uint8Array ? src.bytes : null;\n\
+\n\
+  const docOps = {\n\
+ \n\
+ \n\
+    async slice(src, start = 1, end = start) {\n\
+      await loadPdfLib();\n\
+      const bytes = asBytes(src);\n\
+      const from = await window.PDFLib.PDFDocument.load(bytes);\n\
+      const out = await window.PDFLib.PDFDocument.create();\n\
+      const idx = Array.from({ length: end - start + 1 }, (_, i) => start - 1 + i)\n\
+        .filter(i => i >= 0 && i < from.getPageCount());\n\
+      for (const p of await out.copyPages(from, idx)) out.addPage(p);\n\
+      return out.save();\n\
+    },\n\
+\n\
+    async pages(src, list) {\n\
+      await loadPdfLib();\n\
+      const from = await window.PDFLib.PDFDocument.load(asBytes(src));\n\
+      const out = await window.PDFLib.PDFDocument.create();\n\
+      const idx = list.map(n => n - 1).filter(i => i >= 0 && i < from.getPageCount());\n\
+      for (const p of await out.copyPages(from, idx)) out.addPage(p);\n\
+      return out.save();\n\
+    },\n\
+\n\
+    async merge(sources) {\n\
+      await loadPdfLib();\n\
+      const out = await window.PDFLib.PDFDocument.create();\n\
+      for (const s of sources) {\n\
+        const from = await window.PDFLib.PDFDocument.load(asBytes(s));\n\
+        const idx = from.getPageIndices();\n\
+        for (const p of await out.copyPages(from, idx)) out.addPage(p);\n\
+      }\n\
+      return out.save();\n\
+    },\n\
+\n\
+    download(bytes, name = 'output.pdf') {\n\
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));\n\
+      Object.assign(document.createElement('a'), { href: url, download: name }).click();\n\
+      setTimeout(() => URL.revokeObjectURL(url), 1000);\n\
+      return url;\n\
+    },\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const open = async (src, opts = {}) => {\n\
+    const d = new PdfDocument(opts);\n\
+    if (typeof src === 'string') await d.load(src);\n\
+    else if (src instanceof ArrayBuffer || src instanceof Uint8Array) await d.loadBytes(src);\n\
+    else if (src instanceof Blob) await d.loadFile(src);\n\
+    else if (src) throw new Error('open(): pass a url, a Blob/File, or bytes');\n\
+    return d;\n\
+  };\n\
+\n\
+\n\
+  const pick = async (opts = {}) => {\n\
+    const input = Object.assign(document.createElement('input'),\n\
+      { type: 'file', accept: '.pdf' });\n\
+    const file = await new Promise(res => { input.onchange = () => res(input.files[0]); input.click(); });\n\
+    return file ? open(file, opts) : null;\n\
+  };\n\
+\n\
+  window.pdf = { open, pick, firstLook, lookAt, flow, zoomControl, geom, stream, lattice, view, find, doc: docOps, config, PdfDocument, CDN,\n\
+                 loadLibs, loadPdfjs, loadPdfLib };\n\
+\n\
+})();\n\
+",
 };
 
 // Serve cached own-code from memory, but only for a read that resolves to the

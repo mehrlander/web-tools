@@ -68,6 +68,45 @@ test('gh-boot, run in its own window and in a frame, loads the FAB in the first 
   assert.deepEqual(await boot({ top: {} }), []);
 });
 
+test('the FAB waits for the page\'s own files, then starts Alpine and is mounted by it at once', async () => {
+  // The mount block on a clock the test moves, so its waits are the real ones.
+  const block = BOOT.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{ console\.warn\('gh-boot: use-mode extras failed/)[0];
+  const names = BOOT.match(/const FAB_BOOT = (\{[\s\S]*?\n\});/)[1];
+  let now = 0;
+  const timers = [];
+  const until = async (t) => {
+    for (;;) {
+      await new Promise(setImmediate);
+      timers.sort((a, b) => a.at - b.at);
+      if (!timers.length || timers[0].at > t) break;
+      const next = timers.shift();
+      now = next.at;
+      next.fn();
+    }
+    now = t;
+  };
+  const inited = [], loaded = [];
+  const win = page(PLAIN, { GH: { _loading: 1, _loadQuietAt: 0 } });
+  const gh = { load: async (p) => {
+    loaded.push(p);
+    if (!/alpine-bundle/.test(p)) return;
+    win.Alpine = { initTree: (el) => inited.push(el) };
+    win.document.dispatchEvent(new win.document.defaultView.Event('alpine:initialized'));
+  } };
+  new Function('window', 'document', 'gh', 'setTimeout', 'Date', `${lifted[0]}\nconst FAB_BOOT = ${names};\n${block}', e); }`)(
+    win, win.document, gh, (fn, ms) => timers.push({ at: now + ms, fn }), { now: () => now });
+  await until(5000);
+  assert.deepEqual(loaded, [], 'the page is still loading its own files');
+  win.GH._loading = 0; win.GH._loadQuietAt = now;
+  await until(5300);
+  assert.deepEqual(loaded, [], 'nor in the first moment after them, when the next may be about to start');
+  await until(6000);
+  assert.deepEqual(loaded, ['alpineComponents/fab.js', 'alpineComponents/path-picker.js', 'alpine-bundle.js']);
+  const mount = win.document.querySelector('[x-data="fab()"]');
+  assert.ok(mount, 'mounted as soon as Alpine has started, not when the wait for it runs out');
+  assert.deepEqual(inited, [mount], 'and handed to the Alpine already running, or it would be dead markup');
+});
+
 // The toolbox script, run against a stub window with its import and gh stubbed.
 async function toolbox({ framed, top = false, hosted = false }) {
   const script = [...TOSS.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].pop()[1];
