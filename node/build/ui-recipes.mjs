@@ -28,11 +28,11 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { forwardTally } from '../render/api-tally.mjs';
 
-export const HUB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const HUB = repoRoot;
 export const ESTATE = path.resolve(HUB, '..');
 export const HOME = path.join(ESTATE, 'home');
 export const BUDGET_DRS = path.join(ESTATE, 'budget-drs');

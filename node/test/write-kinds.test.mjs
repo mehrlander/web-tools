@@ -5,10 +5,6 @@
 // one account identity, so most of these assertions are about the SUBJECT LINE
 // conventions the repo writes on purpose, and about the order they are read in,
 // since several patterns can match one message and only the first answer ships.
-//
-// The last test runs the classifier over the shapes actually observed in the
-// registry repo on 2026-09-08, so a convention that changes without this file
-// changing fails here rather than quietly reclassifying a year of commits.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

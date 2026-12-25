@@ -73,11 +73,15 @@ test('a decided release shows its decision, and --json gives one row per release
 
 test('with no path, the files the current branch changes are checked', () => {
   const s = sandbox([], {}, [onBranch('b1-guide', 'docs/docs', 'docs/guide.md'),
-                             onBranch('b2-free', 'docs/docs', 'docs/free.md')]);
+                             onBranch('b2-free', 'docs/docs', 'docs/free.md'),
+                             onBranch('b3-new', 'docs/docs', 'docs/new.md')]);
   s.git('checkout', '-q', '-b', 'claude/work');
   put(s.work, { 'docs/guide.md': 'y\n' });
+  s.git('commit', '-qam', 'edit');
+  put(s.work, { 'docs/new.md': 'z\n' });
   const out = s.run([]).out;
-  assert.match(out, /b1-guide/);
+  assert.match(out, /b1-guide/, 'committed on the branch');
+  assert.match(out, /b3-new/, 'not yet tracked');
   assert.doesNotMatch(out, /b2-free/);
 });
 

@@ -4,9 +4,10 @@
 // the deck takeover, mounted against stub user calls, a stub GitHub and a stub
 // of the call page's helpers, so what would be written and read is seen.
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const CALLS = [
   { id: 's1-merge-7', kind: 'merge', pr: 'acme/widget#7', session: 'aaaa1111', question: 'Merge widget #7?', created: '2026-10-06T06:00:00Z',
@@ -63,13 +64,7 @@ const saved = [], RESULTS = {};
 const TASKS = { 'tracker/tasks/trim-ab12cd.md': 'in-progress' };
 window.GH = class {
   static FRESH = { cache: 'no-store' };
-  // gh-fetch.js's GH.ago, which the view reads for every "when".
-  static ago(d) {
-    const s = (Date.now() - Date.parse(d)) / 1000;
-    if (!Number.isFinite(s)) return '';
-    for (const [u, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) if (s >= v) return Math.floor(s / v) + u + ' ago';
-    return 'just now';
-  }
+  static ago = fakeGH().GH.ago;
   static toBase64(t) { return Buffer.from(t).toString('base64'); }
   async save(path, data, message) { saved.push({ repo: this.repo, path, data, message }); return { ok: true }; }
   constructor(o = {}) { this.repo = o.repo; }
@@ -107,6 +102,7 @@ const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 40 && (data.loadingCalls || data.loadingPending); i++) await tick(5);
 data.markNear(); await tick(40);
+const askedOnLoad = asked.slice();
 const q = (sel) => el.querySelector(sel);
 // Select a call: the Calls view lists each kind under its own tab, so the
 // tab follows the call's kind.
@@ -120,7 +116,14 @@ const pick = (id) => {
 const until = async (ok) => { for (let i = 0; i < 50 && !ok(); i++) await tick(20); return ok(); };
 const head = () => q('[data-waiting-head]');
 const foot = () => q('[data-waiting-foot]');
+const headButtons = () => [...head().querySelectorAll('button')].map((b) => b.getAttribute('aria-label')).sort();
 const answerBtn = (o) => foot().querySelector('[data-waiting-answer-btn][data-option="' + o + '"]');
+
+// Every case starts with both calls open and unanswered.
+beforeEach(() => {
+  for (const c of CALLS) { c.open = true; c.answers = []; }
+  data.syncCount();
+});
 
 test('the header carries the PR, its checks and mergeability as read, the session mark, and no other way out', async () => {
   pick('s1-merge-7');
@@ -144,7 +147,10 @@ test('the footer\'s answer asks twice: the first tap reads Confirm and sends not
 });
 
 test('the second tap writes Merge beside the call and comments it on the PR', async () => {
-  answerBtn('Merge').click(); await tick(60);
+  pick('s1-merge-7'); data.armed = '';
+  await until(() => answerBtn('Merge')?.textContent.trim() === 'Merge');
+  answerBtn('Merge').click(); await until(() => /Confirm/.test(answerBtn('Merge').textContent));
+  answerBtn('Merge').click(); await until(() => posted.length);
   assert.equal(posted.length, 1);
   const a = posted[0];
   assert.equal(a.path, 'user-calls/s1-merge-7.answers.jsonl');
@@ -158,7 +164,6 @@ test('the second tap writes Merge beside the call and comments it on the PR', as
 
 test('a merge card\'s body holds what ships, what stays loose and the effect, and no material twice', async () => {
   const c = CALLS[0];
-  c.open = true; c.answers = [];   // read it as it stood
   data.showAnswered = true; pick(c.id); data.markNear(); await tick(60);
   const card = el.querySelector('[data-waiting-detail-call][data-id="s1-merge-7"]');
   assert.ok(card, 'the card mounted');
@@ -230,8 +235,7 @@ test('what moved since filing is counted in the header, which has no refresh of 
   assert.match(data.sinceLine(CALLS[1]), /: 1 of its 3 PRs was closed or merged\. 1 of its 3 PRs is still open\./,
     'a PR merged before the call is not news');
   assert.equal(data.prsLine(CALLS[1]), '1 of 3 PRs open');
-  assert.equal(el.querySelector('[data-waiting-refresh]'), null, 'a reload is the refresh');
-  assert.ok(![...head().querySelectorAll('button')].some((b) => /refresh|check github/i.test(b.getAttribute('aria-label') || '')));
+  assert.deepEqual(headButtons(), ['Next', 'Open the branch in Activity', 'Previous', 'Swipe through these, full screen'], 'a reload is the refresh');
   assert.equal(head().querySelector('[data-waiting-gemini]'), null, 'asking Gemini is an action, so it is the footer\'s');
 });
 
@@ -240,7 +244,6 @@ test('an unknown mergeability is read once more, past the cache, while GitHub wo
   READS['pulls/8'] = { state: 'open', draft: false, mergeable_state: 'unknown', head: { sha: 'def', ref: 'x', repo: { full_name: 'acme/widget' } } };
   READS['commits/def/check-runs'] = { check_runs: [] };
   data.RECHECK_MS = 10;
-  asked.length = 0;
   await data.readFacts(c);
   assert.equal(data.facts[c.id].mergeable, 'unknown');
   READS['pulls/8'] = { ...READS['pulls/8'], mergeable_state: 'dirty' };
@@ -253,8 +256,7 @@ test('an unknown mergeability is read once more, past the cache, while GitHub wo
 });
 
 test('the call in view rides in the address, so a reload lands back on it, once the reader has moved', async () => {
-  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision, data.moved];
-  merge.open = true; decision.open = true;
+  const [merge, decision] = CALLS, was = [data.picked.decision, data.moved];
   window.__app.view = 'calls';
   const call = () => new URL(window.location.href).searchParams.get('item');
   data.moved = false;
@@ -265,7 +267,7 @@ test('the call in view rides in the address, so a reload lands back on it, once 
   pick('s1-close-two'); await until(() => call() === 's1-close-two');
   assert.equal(call(), 's1-close-two', 'it follows the selection');
   assert.equal(window.__app.waitingCall, 's1-close-two', 'the shell stamps it on its own navigations too');
-  [merge.open, decision.open, data.picked.decision, data.moved] = was;
+  [data.picked.decision, data.moved] = was;
   delete window.__app.view;
 });
 
@@ -286,7 +288,6 @@ test('the expander opens the deck takeover on the row in view, the status at the
 
 test('a merge whose PR GitHub already merged offers nothing to merge, and conflicts are the header icon\'s alone', async () => {
   const c = CALLS[0];
-  c.open = true; c.answers = [];
   pick(c.id); await tick();
   data.facts[c.id] = { ...data.facts[c.id], state: 'open', mergeable: 'dirty' };
   await until(() => head().querySelector('[data-waiting-mergeable] i')?.className.includes('ph-warning-circle'));
@@ -301,7 +302,6 @@ test('a merge whose PR GitHub already merged offers nothing to merge, and confli
 
 test('a row says who recommends what and when, and a merge row carries its CI and mergeability', async () => {
   const [merge, decision] = CALLS;
-  merge.open = true; merge.answers = [];
   data.facts[merge.id] = { state: 'open', ci: 'passing', mergeable: 'clean', at: new Date().toISOString() };
   await until(() => el.querySelector('[data-waiting-row-status]')?.style.display !== 'none');
   assert.match(data.callLine(decision), /^Filed by session bbbb2222 recommends Close all · /, 'a session the index does not name is said as one');
@@ -312,7 +312,6 @@ test('a row says who recommends what and when, and a merge row carries its CI an
 
 test('a merge card opens its branch in Activity\'s takeover, from the container and from the deck', async () => {
   const [merge] = CALLS;
-  merge.open = true; merge.answers = [];
   pick(merge.id);
   await data.readFacts(merge, true);
   const opened = [];
@@ -337,7 +336,6 @@ test('a merge card opens its branch in Activity\'s takeover, from the container 
 
 test('a merge whose PR already merged is settled: out of the count, last in the list, and its line says so', async () => {
   const [merge, decision] = CALLS;
-  merge.open = true; merge.answers = []; decision.open = true; decision.answers = [];
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'merged' };
   data.syncCount();
   data.tab = 'merge';
@@ -355,7 +353,6 @@ test('a merge whose PR already merged is settled: out of the count, last in the 
 
 test('a call says what sort it is: its name in the row, its shape atop the card, and each dependency checked', async () => {
   const decision = CALLS[1];
-  decision.open = true; decision.answers = [];
   const named = { id: 's2-ghosts', kind: 'decision', session: 'aaaa1111', name: 'Nine Ghost PRs', question: 'Close nine PRs?',
     brief: 'b', options: ['Close all', 'Keep some'], recommend: 'Close all', why: 'landed', created: '2026-10-06T04:00:00Z',
     size: 'XS', confidence: 'firm', reversible: true,
@@ -392,7 +389,6 @@ test('a call says what sort it is: its name in the row, its shape atop the card,
   assert.ok(card().querySelector('[data-shape="easy"]'), 'the shape line leads the card');
 
   data.calls.splice(data.calls.indexOf(named), 1);
-  decision.open = true;
 });
 
 test('a task link opens the task file at its ref, drawn as a task and named by its id', async () => {
@@ -411,8 +407,6 @@ test('a task link opens the task file at its ref, drawn as a task and named by i
 });
 
 test('an address naming a call opens Waiting on it, and the address then follows the selection', async () => {
-  const [merge, decision] = CALLS;
-  merge.open = true; decision.open = true;
   data.setTab('merge');
   window.__app.waitingCall = 's1-close-two';
   window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-call', { detail: { id: 's1-close-two' } }));
@@ -426,9 +420,8 @@ test('an address naming a call opens Waiting on it, and the address then follows
 
 test('a call carries its notes and findings, a vote reaches the row, and a note is kept without answering', async () => {
   const decision = CALLS[1];
-  decision.open = true; decision.answers = [];
   await until(() => data.allNotes.length === 4);
-  assert.ok(!asked.some(([, p]) => p === '/user'), 'no login read on load');
+  assert.ok(askedOnLoad.length && !askedOnLoad.some(([, p]) => p === '/user'), 'no login read on load');
   assert.deepEqual(Array.from(data.noteRows(decision), (x) => x.n.id + '@' + x.d), ['nf1@0', 'ng1@0', 'no1@1'],
     'the finding naming it once, then Gemini, then the reply nested under Gemini');
   assert.equal(data.noteRows(decision)[0].n.finding.status, 'settled', 'the finding as its update left it');
@@ -455,7 +448,6 @@ test('a call carries its notes and findings, a vote reaches the row, and a note 
 
 test('the Gemini mark opens a form in the footer and files nothing; Ask files the check with the question', async () => {
   const merge = CALLS[0];
-  merge.open = true; merge.answers = [];
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'open', ci: 'passing' };
   data.POLL_MS = 10;
   pick(merge.id); await tick(40);

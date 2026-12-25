@@ -188,7 +188,7 @@ test('theme colours resolve against the workbook theme, with Excel lightening ap
   assert.deepEqual(line.autoColors.slice(0, 2), ['#4f81bd', '#c0504d'], 'the fixture carries the Office 2007 theme');
   const auto = xlsxKit.parseChartXml(chartXml('col', lit([1, 2])), theme);
   const doc = new JSDOM(xlsxChartKit.renderSvg(auto, 480, 280), { contentType: 'image/svg+xml' }).window.document;
-  assert.ok([...doc.querySelectorAll('svg svg rect')].every(r => r.getAttribute('fill') === '#156082'));
+  assert.deepEqual([...doc.querySelectorAll('svg svg rect')].map(r => r.getAttribute('fill')), ['#156082', '#156082']);
 });
 
 test('a pie varies colour by point and honours a point fill', () => {

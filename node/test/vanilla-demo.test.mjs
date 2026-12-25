@@ -19,7 +19,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // jsdom ships no Web Animations API and example() animates its entrance.
@@ -47,7 +47,7 @@ global.proof = window.proof;
 loadKit('vanilla-demo', { window });
 const demo = window.demo;
 
-const tick = (ms = 12) => new Promise(r => setTimeout(r, ms));
+const later = () => new Promise(r => setTimeout(r, 40));
 
 // The rendered example, plus the handles a test needs to drive it.
 function render(cfg) {
@@ -62,7 +62,10 @@ function render(cfg) {
 
 test('the format offers a stage kind, and the legend can name it', () => {
   assert.ok(demo.PROOF_META.stage, 'stage is one of the kinds');
-  assert.ok(demo.PROOF_META.stage.label && demo.PROOF_META.stage.icon);
+  const mount = window.document.createElement('div');
+  demo.legend(mount, ['stage']);
+  assert.equal(mount.textContent, demo.PROOF_META.stage.label);
+  assert.ok(mount.querySelector('i').classList.contains(demo.PROOF_META.stage.icon));
 });
 
 test('a stage snippet is handed an element to draw into', async () => {
@@ -72,19 +75,19 @@ test('a stage snippet is handed an element to draw into', async () => {
   });
   assert.ok(runBtn, 'a host kind runs only on Run, so the button has to be there');
   runBtn.click();
-  await tick();
-  assert.match(sec.textContent, /drawn/);
+  await until(() => sec.textContent.includes('drawn'), 'the drawing');
 });
 
 test('a second Run is a second demonstration, not a second copy', async () => {
   const { sec, runBtn } = render({
     kind: 'stage',
-    code: `stage.append(document.createElement('hr'));`,
+    code: `stage.append(document.createElement('hr')); stage.dataset.run = ++window.stageRuns;`,
   });
-  runBtn.click();
-  await tick();
-  runBtn.click();
-  await tick();
+  window.stageRuns = 0;
+  for (const run of ['1', '2']) {
+    runBtn.click();
+    await until(() => sec.querySelector(`[data-run="${run}"]`), 'run ' + run);
+  }
   assert.equal(sec.querySelectorAll('hr').length, 1, 'the stage is cleared before each run');
 });
 
@@ -97,8 +100,7 @@ test('a stage keeps the console after its run returns, since what it wired runs 
     code: `setTimeout(() => console.log('from the handler'), 0);`,
   });
   runBtn.click();
-  await tick(40);
-  assert.match(log(), /from the handler/);
+  await until(() => log().includes('from the handler'), 'the late line');
 });
 
 test('a parent snippet gives the console back when its run ends', async () => {
@@ -107,7 +109,7 @@ test('a parent snippet gives the console back when its run ends', async () => {
     code: `setTimeout(() => console.log('after the fact'), 0);`,
   });
   runBtn.click();
-  await tick(40);
+  await later();
   assert.doesNotMatch(log(), /after the fact/,
     'a parent captures its run and nothing after it');
 });
@@ -116,16 +118,14 @@ test('what a snippet logs while it runs reaches its own box either way', async (
   for (const kind of ['parent', 'stage']) {
     const { runBtn, log } = render({ kind, code: `console.log('during ${kind}');` });
     runBtn.click();
-    await tick();
-    assert.match(log(), new RegExp(`during ${kind}`), kind);
+    await until(() => log().includes(`during ${kind}`), `the ${kind} line`);
   }
 });
 
 test('a thrown snippet reports the error rather than failing silently', async () => {
   const { runBtn, log } = render({ kind: 'parent', code: `throw new Error('bang');` });
   runBtn.click();
-  await tick();
-  assert.match(log(), /bang/);
+  await until(() => log().includes('bang'), 'the error');
 });
 
 // Rule 3, as a layout rather than a cap. Held here because the alternative is

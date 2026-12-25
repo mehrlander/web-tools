@@ -2,16 +2,11 @@
 // edges; held reviews and merge integrations cannot manufacture authorship.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { put, scratch, scratchRepo } from './scratch-git.mjs';
 import { seed, fold } from '../doc-authors-seed.mjs';
 
-const win = {};
-for (const file of ['lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js'])
-  new Function('window', readFileSync(path.join(repoRoot, file), 'utf8'))(win);
+const win = runLib({}, 'lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js');
 const A = win.DocAuthors;
 const message = (...keys) => keys.map(k => k === 'claude' ? 'Claude-Session: https://claude.ai/code/session_123'
   : `Co-Authored-By: ${k[0].toUpperCase() + k.slice(1)} <agent@example.test>`).join('\n');
@@ -28,7 +23,7 @@ test('all explicit assistant declarations survive, without account or reviewer i
 test('exact changed paths accumulate contributors; a rename follows lineage and a merge adds none', () => {
   const s = A.snapshot([
     edit(['claude'], [{ filename: 'docs/old name.md', status: 'added' }]),
-    edit(['gemini'], [{ filename: 'docs/other.md', status: 'modified' }]),
+    edit(['gemini'], [{ filename: 'docs/other.md', status: 'modified' }, { filename: 'docs/figure.png', status: 'added' }]),
     edit(['codex'], [{ filename: 'docs/日本語.md', previous_filename: 'docs/old name.md', status: 'renamed' }]),
     edit(['grok'], [{ filename: 'docs/日本語.md', status: 'modified' }], { parents: [{}, {}] }),
     edit([], [{ filename: 'docs/日本語.md', status: 'modified' }]),
@@ -36,6 +31,7 @@ test('exact changed paths accumulate contributors; a rename follows lineage and 
   assert.deepEqual(s.files['docs/日本語.md'], ['claude', 'codex', 'unknown']);
   assert.deepEqual(s.files['docs/old name.md'], ['claude', 'codex']);
   assert.deepEqual(s.files['docs/other.md'], ['gemini']);
+  assert.equal(s.files['docs/figure.png'], undefined, 'only documents have authors');
   assert.equal(s.complete, true, 'an observed unclassified commit is distinct from incomplete history');
   A.apply(s.files, edit([], [{ filename: 'docs/日本語.md', status: 'removed' }]));
   A.apply(s.files, edit(['gemini'], [{ filename: 'docs/日本語.md', status: 'added' }]));
@@ -172,29 +168,15 @@ test('a bounded main walk pins its comparison across parallel histories until th
   assert.deepEqual(compared, ['compare/old...joined?per_page=6&page=1', 'compare/old...joined?per_page=6&page=2']);
 });
 
-test('local Git seeding ignores material directories, preserves Unicode rename lineage and fresh counts', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'webtools-doc-authors-'));
-  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  try {
-    git('init', '--initial-branch=main');
-    mkdirSync(path.join(dir, 'docs'));
-    writeFileSync(path.join(dir, 'docs/old name.md'), 'one two three\n');
-    git('add', '.');
-    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'Create', '-m', message('claude'));
-    git('mv', 'docs/old name.md', 'docs/日本語.md');
-    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'Rename', '-m', message('codex', 'gemini'));
-    const sha = git('rev-parse', 'HEAD').trim();
-    mkdirSync(path.join(dir, 'state'));
-    writeFileSync(path.join(dir, 'state/docs.json'), JSON.stringify({ repos: { 'me/tools': { sha, words: 3, dirs: {} } } }));
-    mkdirSync(path.join(dir, 'user-calls', 'materials'), { recursive: true });
-    writeFileSync(path.join(dir, 'user-calls', 'materials', 'example.png'), 'binary material');
-    const result = seed(dir, { checkout: () => dir });
-    assert.deepEqual(result.updates['me/tools'].main.files['docs/日本語.md'], ['claude', 'codex', 'gemini']);
-    assert.equal(result.updates['me/tools'].main.complete, true);
-    const fresh = { generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2 } } };
-    const folded = fold(fresh, result.updates);
-    assert.equal(folded.repos['me/tools'].sha, 'newer');
-    assert.equal(folded.repos['me/tools'].words, 9);
-    assert.equal(folded.generatedAt, 'new crawl');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+test('local Git seeding covers documents alone, preserves Unicode rename lineage and fresh counts', () => {
+  const repo = scratchRepo();
+  repo.commit('Create\n\n' + message('claude'), { 'docs/old name.md': 'one two three\n', 'docs/figure.png': 'binary' });
+  repo.git('mv', 'docs/old name.md', 'docs/日本語.md');
+  const sha = repo.commit('Rename\n\n' + message('codex', 'gemini'));
+  const registry = put(scratch('registry-'), { 'state/docs.json': { repos: { 'me/tools': { sha, words: 3, dirs: {} } } } });
+  const { main } = seed(registry, { checkout: () => repo.dir }).updates['me/tools'];
+  assert.deepEqual(main.files, { 'README.md': ['unknown'], 'docs/old name.md': ['claude', 'codex', 'gemini'], 'docs/日本語.md': ['claude', 'codex', 'gemini'] });
+  assert.equal(main.complete, true);
+  const folded = fold({ generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2 } } }, { 'me/tools': { main } });
+  assert.deepEqual(folded, { generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2, authorship: { main } } } });
 });
