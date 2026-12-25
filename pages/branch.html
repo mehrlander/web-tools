@@ -80,7 +80,7 @@
   DOM, and run this page's `init()`. Any kit the page loads for itself is
   therefore undefined at component-init time, and which one you notice depends
   only on how far init gets before it touches one: `reviewTarget.parse` in
-  resolve(), or `BranchBrief.fetchBrief` one await later. Both were live, and
+  resolve(), or `BranchBrief.readBrief` one await later. Both were live, and
   the second was reported from a real browser on 2026-08-07.
 
   The build already solved this once, for itself: url-params.js and

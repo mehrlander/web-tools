@@ -27,7 +27,7 @@ node/build/build-app.mjs,"emit dist/app.js, the app's own pre-build: the part of
 node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ as one self-booting offline artifact",node/build,140,npm:build:lib,node/build/commit-rules.mjs;python/showing.py,yes,yes,yes
 node/build/build-pages-css.mjs,,node/build,81,npm:build:pages-css,node/build/commit-rules.mjs,yes,no,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,100,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
-node/build/bundle-text.mjs,"a lib file's text as the bundles carry it: comments and view-model literals out, every line kept; shared by build-app.mjs and build-lib.mjs",node/build,99,imported,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/registrations.mjs;node/test/,no,no,yes
+node/build/bundle-text.mjs,"a lib file's text as the bundles carry it: comments and view-model literals out, every line kept; shared by build-app.mjs and build-lib.mjs",node/build,99,imported,node/build/build-app.mjs;node/build/build-lib.mjs;node/build/dropped-reads.mjs;node/build/registrations.mjs;node/test/,no,no,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,130,imported,node/test/,no,no,yes
 node/build/code-map.mjs,,node/build,300,npm:code-map,node/build/commit-rules.mjs,yes,no,yes
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,180,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/build/commit-times.mjs;node/test/,no,yes,yes
@@ -40,6 +40,7 @@ node/build/diagram-shots.mjs,,node/build,190,npm:diagram-shots,,yes,yes,yes
 node/build/doc-versions.mjs,,node/build,110,npm:doc-versions,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,360,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
+node/build/dropped-reads.mjs,"finds each catch in lib/, app/ and pages/ that drops a failed read, from the syntax tree, and lowers docs/dropped-reads.csv to what is left; imported by its test",node/build,140,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/floor-anatomy.mjs,,node/build,100,npm:floor-anatomy,node/build/commit-rules.mjs;node/build/view-models.mjs;node/test/,yes,no,yes
 node/build/graph.mjs,the static resolver for a page's gh.load chain; feeds build.mjs its cache,node/build,120,imported,node/build/bake.mjs;node/build/build.mjs,no,yes,yes
 node/build/graphql-schema.mjs,regenerate the pruned GitHub GraphQL schema the suite typechecks queries against,node/build,230,npm:graphql-schema,node/test/,yes,no,no

@@ -88,8 +88,8 @@ class FakeGH {
   }
   async get(p) {
     READS.push('get ' + this.repo + ':' + p);
-    const t = FILES[this.repo + ':' + p];
-    if (t == null) throw Object.assign(new Error('404'), { status: 404 });
+    const t = FILES[this.repo + ':' + p] ?? 404;   // a number is a read that fails
+    if (typeof t === 'number') throw Object.assign(new Error(String(t)), { status: t });
     return { text: t, sha: sha(t), size: t.length, path: p };
   }
 }
@@ -126,6 +126,20 @@ test('a proposal counts only as Dictate would stage it: one block the file still
   assert.equal(missing.staged, 0, 'a file main no longer holds stages nothing');
   assert.deepEqual(missing.unstaged, []);
   assert.deepEqual(missing.moot.map((u) => [u.from, u.to, u.reason]), [['Anything.', 'Else.', 'file']], 'its proposals are moot, and say why');
+});
+
+test('proposals that did not read are not "no proposals", and are asked for again', async () => {
+  const kept = { ...FILES }, passages = 'mehrlander/home:projects/text/passages.jsonl';
+  U.clear();
+  try {
+    FILES[passages] = 403;
+    await assert.rejects(U.pendingEdits({ fresh: true }), /403/);
+    Object.assign(FILES, kept, { 'mehrlander/web-tools:docs/x.md': 403 });
+    const some = await U.pendingEdits({ fresh: true });
+    assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: 'GitHub refused the read (403)' }]);
+    assert.equal(some.has('mehrlander/web-tools:docs/missing.md'), true);
+  } finally { Object.assign(FILES, kept); }
+  assert.equal((await U.pendingEdits({ fresh: true })).unread, undefined);
 });
 
 test('a pair whose proposed text is in the file has been applied, and is not counted as unstageable', async () => {

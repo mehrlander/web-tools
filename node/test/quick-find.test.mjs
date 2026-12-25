@@ -825,22 +825,22 @@ test('a list that does not read is named among the results, and read again a min
     FakeGH.prototype.get = async function (p) { if (p === 'lists/aphorisms.json' || p === 'lists/to-do.json') throw limit(); return get.call(this, p); };
     await armLists();
     data.q = 'peeves';
-    assert.deepEqual(rows(), [['Peeves', ''], ['2 lists could not be read: to-do.json, aphorisms.json', 'to-do.json: 403: API rate limit exceeded\naphorisms.json: 403: API rate limit exceeded']]);
+    assert.deepEqual(rows(), [['Peeves', ''], ['Could not be read: to-do.json, aphorisms.json', 'lists/to-do.json: GitHub refused the read (403)\nlists/aphorisms.json: GitHub refused the read (403)']]);
     data.q = 'list:';
-    assert.deepEqual(rows().map(r => r[0]), ['Jot', 'Pin', 'Snag', 'Peeves', '2 lists could not be read: to-do.json, aphorisms.json', 'All lists']);
+    assert.deepEqual(rows().map(r => r[0]), ['Jot', 'Pin', 'Snag', 'Peeves', 'Could not be read: to-do.json, aphorisms.json', 'All lists']);
     FakeGH.prototype.get = get;
     await data.ensureLists();
-    assert.match(rows()[4][0], /could not be read/, 'not asked again at the next key');
+    assert.match(rows()[4][0], /could not be read/i, 'not asked again at the next key');
     // A dropped connection has no status; the folder read goes with it.
     FakeGH.prototype.req = async function (p) { if (p === 'contents/lists' && this.repo !== REGISTRY) throw new TypeError('Load failed'); return req.call(this, p); };
     await armLists();
     data.q = 'peeves';
-    assert.deepEqual(rows(), [['Peeves are cheap; fixes are dear', ''], ['renew the peeves page', ''], ['The lists in web-tools could not be read', 'web-tools: Load failed']]);
+    assert.deepEqual(rows(), [['Peeves are cheap; fixes are dear', ''], ['renew the peeves page', ''], ['Could not be read: lists in web-tools', 'lists in web-tools: the answer was cut short']]);
   } finally { FakeGH.prototype.get = get; FakeGH.prototype.req = req; }
   await armLists();
   data.q = 'peeves';
   assert.equal(rows().length, 3);
-  assert.doesNotMatch(JSON.stringify(rows()), /could not be read/);
+  assert.doesNotMatch(JSON.stringify(rows()), /could not be read/i);
 });
 
 test('the jot row says what it does, under no Keep heading', async () => {

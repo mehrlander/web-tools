@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // chat-render dereferences `marked` bare, so the stub goes on the global the
@@ -54,6 +54,18 @@ test('markup in a paste is escaped, never mounted', () => {
   assert.equal(el.querySelectorAll('Mashup, Client').length, 0, 'the paste did not become elements');
   assert.match(html, /&lt;Mashup/, 'angle brackets survive as text');
   assert.match(text, /<Mashup xmlns=/, 'and read back verbatim');
+});
+
+test('the copy control says whether the copy was made', async () => {
+  for (const [made, says] of [[true, 'Copied'], [false, 'Not copied']]) {
+    window.io = { copy: async () => made };
+    const { el } = body({ role: 'user', md: PASTE });
+    const copy = [...el.querySelectorAll('button')].find((b) => /Copy/.test(b.textContent));
+    copy.click();
+    await until(() => !/^\s*Copy\s*$/.test(copy.textContent));
+    assert.equal(copy.textContent.trim(), says);
+  }
+  delete window.io;
 });
 
 test('an assistant turn still goes through markdown', () => {
