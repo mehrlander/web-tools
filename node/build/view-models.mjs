@@ -55,20 +55,22 @@ export const KINDS = ['file', 'endpoint', 'browser'];
 export const ROLES = ['base', 'joined'];
 
 const OPEN = '/* view-model */', CLOSE = '/* /view-model */';
+const newlines = (s) => '\n'.repeat(s.split('\n').length - 1);
 // A file's text without its view-model literals and its FLOOR_ANATOMY. Both
 // name the paths a view reads, so a scan for read sites (code-map.mjs,
 // cache-readers.mjs, the check in view-models.test.mjs) drops them first, or
 // the declaration would count as the read it describes. No code reads
-// FLOOR_ANATOMY at run time, so the bundles leave it out too.
+// FLOOR_ANATOMY at run time, so the bundles leave it out too. The lines stay,
+// blank, so a line number in a bundled file is the line in its source.
 export const stripModels = (src) => {
   let out = '', at = 0;
   for (let a = src.indexOf('model: ' + OPEN); a >= 0; a = src.indexOf('model: ' + OPEN, at)) {
     const b = src.indexOf(CLOSE, a);
     if (b < 0) break;
-    out += src.slice(at, a) + 'model: {}';
+    out += src.slice(at, a) + 'model: {}' + newlines(src.slice(a, b));
     at = b + CLOSE.length;
   }
-  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, '');
+  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, newlines);
 };
 const CALL = /ViewDeclarations\?\.declare\?\.\(\s*'((?:page\/)?[\w-]+)'\s*,\s*\{\s*model:\s*$/;
 
