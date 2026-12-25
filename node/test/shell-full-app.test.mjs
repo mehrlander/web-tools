@@ -10,7 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell, page } from './shell.mjs';
 
@@ -172,7 +172,7 @@ test('the header, sidebar and both frames stand aside for a full app, and a proj
   const { el, data, done } = await mount(window, `<div x-data="window.__shell">${chrome.join('')}${frames.map(t => t.outerHTML).join('')}</div>`);
   const seen = async (state) => {
     Object.assign(data, { view: '', projectTab: '', appView: null, ...state });
-    await tick(3);
+    await window.Alpine.nextTick();
     const header = el.querySelector('header').style;
     await until(() => (header.display === 'none') === data.fullAppFramed, 'the header is drawn');
     return { header: header.display !== 'none', sidebar: !el.querySelector('aside').classList.contains('!hidden'),
