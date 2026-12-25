@@ -1,7 +1,8 @@
 // Live GitHub API reads for a headless render, through the sandbox's agent
 // proxy, which supplies the credentials. Used by screenshot.mjs when
 // SHOT_LIVE_API=proxy, for the api.github.com reads no rule in cdn.mjs answers,
-// and by route-audit.mjs, which sets that variable itself.
+// by route-audit.mjs, which sets that variable itself, and by
+// walkthrough-run.mjs, which renders the published site and always reads live.
 //
 // Why: Chromium in a render reaches the network directly and carries no usable
 // token, so a private read fails, and a 401 or 403 sends the app to its token
