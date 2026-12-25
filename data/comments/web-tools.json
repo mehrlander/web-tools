@@ -21369,7 +21369,7 @@
 "extracts and set at once, so the rows take their order in one move."
 ],[],[]],
 
-["comment","no companion yet: the index's state stands",[],[]],
+["comment","Without a companion yet, or one that read, the index's state stands.",[],[]],
 
 ["comment",[
 "Which standing session started a session, walking up the `spawned`",

@@ -8177,7 +8177,7 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
           const rows = window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' }).get(file)).text);\n\
           this.rest = { id, tab, noun, total: rows.filter(counts).length };\n\
-        } catch {}\n\
+        } catch (e) { window.__note?.(e, { where: 'alpineComponents/diagram-map.js', why: 'The count beside the diagram is left out' }); }\n\
       },\n\
       rest: null,\n\
 \n\
@@ -20219,11 +20219,11 @@ ${opts.nested ? '' : `\n\
         const W = window.WatchFeed;\n\
         if (!W || !due.length) return;\n\
         const read = {};\n\
-        await Promise.all(due.map(async (r) => {\n\
-          const path = W.topicPath(r.day + '-' + r.id);\n\
-          try { if (path) read[r.id] = W.lastState(JSON.parse((await this.regGH('background').get(path)).text)); }\n\
-          catch {   }\n\
-        }));\n\
+ \n\
+        await window.GH.readEach(due, async (r) => {\n\
+          const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
+          if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
+        }, { where: 'alpineComponents/estate.js', what: 'last line of session', id: (r) => r.id });\n\
         this.standingLast = { ...this.standingLast, ...read };\n\
       },\n\
 \n\
@@ -53853,7 +53853,7 @@ function registerMapSkills() {\n\
 \n\
  \n\
           await Promise.all(this.estateAgents.flatMap(g => g.agents).map(async a => {\n\
-            const out = await window.SourcePeek?.read(this.estateAgentAddr(a)).catch(() => null);\n\
+            const out = await window.SourcePeek?.read(this.estateAgentAddr(a));\n\
             for (const f of out?.text ? window.SourcePeek.splitFrontmatter(out.text).fields : []) {\n\
               if (f.key === 'description') a.about = f.value;\n\
               if (f.key === 'model') a.model = f.value;\n\
