@@ -56,6 +56,16 @@ test('the flag marks the page at its path, whichever entry carries it', async ()
   assert.equal(byLabel.News.fullApp, false);
 });
 
+test('an address that names a full app this browser has met hides the chrome from the first draw', async (t) => {
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  t.after(() => delete globalThis.localStorage);
+  const pending = (search) => shellOn(CACHE, { search }).shell.fullAppPending;
+  assert.equal(pending('?app=budget'), false, 'not met yet');
+  await shellOn(CACHE).shell.loadEstateSidebar();
+  assert.deepEqual(['?app=budget', '?appRepo=me/home&appPath=' + APP, '?app=news'].map(pending), [true, true, false]);
+});
+
 test('an app view of a full app frames with the chrome hidden; a hosted page keeps it', async () => {
   const { shell } = shellOn(CACHE);
   await shell.loadEstateSidebar();

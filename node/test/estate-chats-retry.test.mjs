@@ -68,6 +68,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/surface.js',
   'lib/kits/chat-archive.js',
+  'lib/kits/assistant-mark.js',
   'lib/alpineComponents/estate.js',
   'lib/alpineComponents/chats-view.js',
 ]);
@@ -142,10 +143,12 @@ test('a refused month is a failure to retry, never an empty month', async () => 
 });
 
 test('reading again sees an export that landed since: the frontier and its months', async () => {
-  JULY.push({ url: 'https://claude.ai/chat/bbb', date: '2026-07-20', title: 'Two', tags: [], summary: 's' });
+  JULY.push({ url: 'https://chatgpt.com/c/bbb', date: '2026-07-20', title: 'Two', tags: [], summary: 's' });
   FRONTIER.providers.Claude.months = ['2026-07', '2026-08'];
   await data.retryChats();
   assert.deepEqual([...data.chatLoadedMonths], ['2026-08'], 'opened at the month the export added');
   await data.loadMoreChats();
   assert.equal(data.chatRows.length, 2, 'and an older month as the export left it');
+  const marks = () => [...window.document.querySelectorAll('[data-part="item"] > div > [role="img"]')].filter((m) => m.querySelector('svg')).map((m) => m.getAttribute('aria-label'));
+  await until(() => marks().sort().join() === 'ChatGPT,Claude', 'each chat under its provider\'s mark and name');
 });

@@ -140,6 +140,17 @@ test('the Props tab names the record that did not read, and its count is not the
   assert.match((await props({})).sees, /No documentation is held\./);
 });
 
+test('the documents the list draws are the ones the card steps through, in its order', async () => {
+  over(TWO, {});
+  const v = await open(`<div x-data="waiting({ mode: 'props' })"></div>`), d = Alpine.$data(v.el.firstElementChild);
+  const listed = () => [...v.el.querySelectorAll('[data-docs-held] [data-doc-row]')].map((r) => r.dataset.docRow);
+  await until(() => d.docTotal === 2, 'the list to say how many it holds');
+  assert.deepEqual([...d.docOrder].sort(), ['aaaa1111-one', 'aaaa1111-two']);
+  assert.deepEqual([...d.rows].map((r) => r.key), [...d.docOrder]);
+  assert.equal(d.stripOf(d.docOrder[1]).pos(), '2/2');
+  await v.shut();
+});
+
 test('no matter reading is not every document having none', async () => {
   const failed = await props(TWO, { matters: LIMIT() });
   assert.match(failed.sees, /The matters could not be read: GitHub's hourly limit is used up \(403\)/);

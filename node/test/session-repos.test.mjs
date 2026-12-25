@@ -94,6 +94,7 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   const { window: w } = makeWindow({ html: '<!doctype html><body x-data="{}"><div id="host"></div></body>' });
   w.gh = { load: async () => {} };
   const A = await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/session-repos.js']);
+  w.Element.prototype.scrollTo ??= () => {};
   let rows = ROWS, state = 'read';
   w.cfg = { rows: () => rows, key: () => rows.length, state: () => state, mark: () => '', openSessions() {} };
   const host = w.document.getElementById('host');
@@ -110,6 +111,12 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
     host.replaceChildren();
     await A.nextTick();
   }
+  rows = [...ROWS, { ...row('z', '2026-11-05', []), assistant: 'gemini' }, { ...row('y', '2026-11-05', []), assistant: 'codex' }];
+  const mixed = await visit();
+  const rest = await until(() => mixed.el.querySelector('[data-sr-none]'), 'the sessions that name no repo');
+  assert.match(rest.textContent.replace(/\s+/g, ' '), /^No repo recorded ?1 Claude, 1 Gemini, 1 Codex/);
+  host.replaceChildren();
+  await A.nextTick();
   rows = []; state = 'failed';
   const { el } = await visit();
   // The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.
