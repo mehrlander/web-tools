@@ -5,15 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
-const { window, problems } = makeWindow({
-  html: '<!doctype html><html><body><div id="map" x-data="map()"></div></body></html>',
-});
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
+const { window, problems } = makeWindow();
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
 Alpine.store('browser', { repo: '', ref: '' });
 const opened = [];
 window.__app = Alpine.reactive({
@@ -72,18 +68,19 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const el = window.document.getElementById('map');
+const { el } = await mount(window, 'map()');
 const data = await mapScope(el, Alpine, tick);
 async function settled(){
   await tick(2);
-  for (let i = 0; data.dataLoading && i < 30; i++) await tick();
-  assert.equal(data.dataLoading, false, 'inventory request settled');
+  await until(() => !data.dataLoading, 'the inventory requests to settle');
   await tick();
 }
 await settled();
+async function signIn(){
+  window.TOKEN = 'test-token';
+  window.__app._authState = 'auth';
+  await settled();
+}
 
 test('a cold Data link reads only the public hub and follows its preview ref', () => {
   assert.deepEqual(problems, []);
@@ -95,9 +92,7 @@ test('a cold Data link reads only the public hub and follows its preview ref', (
 });
 
 test('auth arriving loads estate inventories and preserves distinct source paths', async () => {
-  window.TOKEN = 'test-token';
-  window.__app._authState = 'auth';
-  await settled();
+  await signIn();
   const states = Object.fromEntries(data.dataCensus.map(s => [s.repo, s.state]));
   assert.equal(states[home], 'declared');
   assert.equal(states['mehrlander/quiet'], 'undeclared');
@@ -114,7 +109,8 @@ test('auth arriving loads estate inventories and preserves distinct source paths
   assert.match(el.textContent, /Invalid census path/, 'the unavailable reason is visible');
 });
 
-test('scope and header search use inventory rows, with no source fetch', () => {
+test('scope and header search use inventory rows, with no source fetch', async () => {
+  await signIn();
   const before = asked.length;
   data.dataScope = home;
   data.dataQ = 'value';
@@ -124,6 +120,7 @@ test('scope and header search use inventory rows, with no source fetch', () => {
 });
 
 test('Data opens Files at the exact repository, ref, and path', async () => {
+  await signIn();
   const source = data.dataCensus.find(s => s.repo === home).files.find(f => f.path === ' leading.csv');
   await data.openDataFile(source);
   await data.openDataFile(data.dataCensus[0].files[1]);
@@ -141,6 +138,7 @@ test('Data opens Files at the exact repository, ref, and path', async () => {
 });
 
 test('revisiting Data retries a failed inventory without resetting component state', async () => {
+  await signIn();
   failed.add(home);
   await data.loadDataCensus(true);
   assert.equal(data.dataCensus.find(s => s.repo === home).state, 'unavailable');
@@ -152,14 +150,15 @@ test('revisiting Data retries a failed inventory without resetting component sta
 });
 
 test('the Refresh control discovers declarations added to the config cache', async () => {
+  await signIn();
   delete manifests['mehrlander/invalid'];
   delete manifests['mehrlander/bad-heading'];
   delete manifests['mehrlander/drive-absolute'];
   delete manifests['mehrlander/drive-relative'];
   manifests['mehrlander/new'] = { estate: true, data: { census: censusPath } };
   contents['mehrlander/new'] = census();
-  const refresh = [...el.querySelectorAll('button')].find(b => b.getAttribute('x-text')?.includes("'Refresh'"));
-  assert.ok(refresh);
+  const refresh = [...el.querySelectorAll('button')].find(b => b.closest('[data-map-tables]') && ['Refresh', 'Retry'].includes(b.textContent.trim()));
+  assert.ok(refresh, 'the Refresh control');
   const before = asked.length;
   refresh.click();
   await settled();
@@ -186,6 +185,7 @@ test('a config refresh wins over an earlier inventory request still in flight', 
 
 test('a hidden Data tab invalidates on config refresh and reads again on arrival', async () => {
   data.setTab('distribution');
+  await settled();
   const before = asked.length;
   delete manifests['mehrlander/new'];
   document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'));
