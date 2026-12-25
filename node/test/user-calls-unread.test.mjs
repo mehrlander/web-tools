@@ -37,7 +37,7 @@ window.GH = class {
 window.UserCallForm = { prOf: () => null, linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js',
-  'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/alpineComponents/waiting.js']);
+  'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/kept-files.js', 'lib/alpineComponents/waiting.js']);
 const kit = readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8');
 
 // Open the page over these files and take what its reader is shown and told. The
@@ -113,10 +113,10 @@ test('an answered call whose answers cannot be read is not put to the reader aga
 
 test('a list that does not read at all leaves no count of none', async () => {
   const req = window.GH.prototype.req;
-  window.GH.prototype.req = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); };
+  window.GH.prototype.req = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403, rateRemaining: 0 }); };
   try {
     const failed = await shown(TWO);
-    assert.match(failed.sees, /User calls could not be read: 403: API rate limit exceeded/);
+    assert.match(failed.sees, /User calls could not be read: GitHub's hourly limit is used up \(403\)/);
     assert.equal(failed.count, '?');
   } finally { window.GH.prototype.req = req; }
 });
