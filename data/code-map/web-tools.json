@@ -1184,17 +1184,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 5028,
-   "bytes": 306194,
+   "lines": 5040,
+   "bytes": 307230,
    "tests": 63,
    "bundle": {
     "app": {
-     "raw": 308535,
-     "gz": 95689
+     "raw": 309585,
+     "gz": 95974
     },
     "lib": {
-     "raw": 308535,
-     "gz": 95689
+     "raw": 309585,
+     "gz": 95974
     }
    },
    "emits": [
@@ -4361,17 +4361,17 @@
    "path": "lib/kits/fab-search.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 813,
-   "bytes": 59730,
+   "lines": 814,
+   "bytes": 59809,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 53672,
-     "gz": 14483
+     "raw": 53752,
+     "gz": 14499
     },
     "lib": {
-     "raw": 53672,
-     "gz": 14483
+     "raw": 53752,
+     "gz": 14499
     }
    },
    "reads": [
