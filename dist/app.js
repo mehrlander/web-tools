@@ -77426,7 +77426,7 @@ document.addEventListener('alpine:init', function() {\n\
         try {\n\
           return await asJob('send', 'tap', async () => {\n\
             const destGh = this.srcGh(dest.repo, dest.ref);\n\
-            if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js');\n\
+            if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js', { retry: true });\n\
             if (!destGh.commitFiles) throw new Error('gh-transfer.js did not load');\n\
             const files = [], failures = [];\n\
             for (const [i, it] of items.entries()) {\n\
@@ -157457,7 +157457,7 @@ window.StageChange = {\n\
         this.gitChangeVerificationError = '';\n\
         let state = 'unchecked', why = '';\n\
         try {\n\
-          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js');\n\
+          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js', { retry: true });\n\
           if (!window.GitChange) throw new Error('kits/git-change.js did not load');\n\
           state = 'mismatch';\n\
           const res = await window.GitChange.verifyEnvelope(env);\n\
@@ -157527,7 +157527,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         this.gitChangeApplyError = '';\n\
 \n\
         try {\n\
-          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js');\n\
+          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js', { retry: true });\n\
           if (!window.GitChange) throw new Error('GitChange kit unavailable');\n\
 \n\
           const repo = destOverride?.repo || env.repository;\n\
@@ -157546,7 +157546,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
             fetchBaseBlob: (sha) => targetGh.req('git/blobs/' + sha),\n\
           });\n\
 \n\
-          if (!targetGh.commitFiles && window.gh?.load) await window.gh.load('gh-transfer.js');\n\
+          if (!targetGh.commitFiles && window.gh?.load) await window.gh.load('gh-transfer.js', { retry: true });\n\
           if (!targetGh.commitFiles) throw new Error('gh-transfer.js not available');\n\
 \n\
           this.gitChangeApplyStatus = this.sendStatus = 'Extracting changed files...';\n\
@@ -157791,7 +157791,7 @@ window.StageCompare = {\n\
             }\n\
           },\n\
         };\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
+        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
         if (!window.swipeDeck || !this._rDeck) return;\n\
         this._cmpDiffs = diffs;\n\
         this._cmpDeck = own = window.swipeDeck.drill(this._rDeck, opts);\n\
@@ -158527,7 +158527,7 @@ window.StageDictate = {\n\
       async dictStart() {\n\
         this.dictErr = '';\n\
         try {\n\
-          if (!window.Dictate && window.gh?.load) await window.gh.load('kits/dictate.js');\n\
+          if (!window.Dictate && window.gh?.load) await window.gh.load('kits/dictate.js', { retry: true });\n\
           if (!window.Dictate) throw new Error('dictate kit unavailable');\n\
           this._dict = window.Dictate.create({\n\
             onText: (t) => { this.dictText = t; this.dictPaint(); },\n\
@@ -160313,7 +160313,7 @@ window.StageLink = (() => {\n\
  \n\
 \n\
   const gzKit = async () => {\n\
-    if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
+    if (!window.GzPayload) await window.gh.load('kits/gz-payload.js', { retry: true });\n\
     return window.GzPayload;\n\
   };\n\
 \n\
@@ -161040,8 +161040,8 @@ window.StageReader = {\n\
           replace = true;\n\
         }\n\
         this.reader = { i, name: this._rName(i), note: this._rNotes[i] || '' };\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
-        if (!window.subjectChannel && window.gh?.load) await window.gh.load('kits/subject-channel.js');\n\
+        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
+        if (!window.subjectChannel && window.gh?.load) await window.gh.load('kits/subject-channel.js', { retry: true });\n\
         if (!window.swipeDeck || seq !== this._rSeq) return;\n\
         const parent = window.swipeDeck.top();\n\
         const opts = {\n\
@@ -161522,7 +161522,7 @@ window.StageReader = {\n\
         el.setAttribute('data-reader-slide', String(i));\n\
         slide.append(el);\n\
         try {\n\
-          if (!window.Redact && window.gh?.load) await window.gh.load('kits/redact.js');\n\
+          if (!window.Redact && window.gh?.load) await window.gh.load('kits/redact.js', { retry: true });\n\
           if (!window.Redact) throw new Error('the editor did not load');\n\
         } catch (e) {\n\
           el.remove();\n\
@@ -161584,7 +161584,7 @@ window.StageTransform = {\n\
         this.tfBusy = true;\n\
         try {\n\
           await this.loadTransformDeps();\n\
-          if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
+          if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
           if (!window.swipeDeck) throw new Error('the takeover kit is unavailable');\n\
           const kind = window.StageIntake.transformKindOf(it);\n\
           let host = null;\n\
@@ -161681,7 +161681,7 @@ window.StageTransform = {\n\
       async loadTransformDeps() {\n\
  \n\
 \n\
-        if (!window.TransformWorkbench && window.gh?.load) await window.gh.load('alpineComponents/transform-workbench.js');\n\
+        if (!window.TransformWorkbench && window.gh?.load) await window.gh.load('alpineComponents/transform-workbench.js', { retry: true });\n\
         if (!window.TransformWorkbench) throw new Error('the workbench is not loaded');\n\
         const assets = [];\n\
         if (!window.Papa) assets.push('https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js');\n\

@@ -34,7 +34,7 @@ test('the table and the files name the same parts, and each door and rest is a m
 
 test('an overlay, and a library loaded for one, is a part\'s and not stage.js\'s', () => {
   const src = readFileSync(path.join(repoRoot, STAGE), 'utf8').replace(/^const STAGE_PARTS = \{[^]*?\n\};/m, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.deepEqual([...src.matchAll(/load\('([^']+)'\)/g)].map(m => m[1]), ['gh-transfer.js'],
+  assert.deepEqual([...src.matchAll(/load\('([^']+)'/g)].map(m => m[1]), ['gh-transfer.js'],
     'a new part of the Stage gets a file of its own: add it to STAGE_PARTS (stage.js), with the library under `ahead`');
   assert.doesNotMatch(src, /swipeDeck|loadAsset|loadLib/);
 });
@@ -116,6 +116,21 @@ test('a tap on a staged file opens the reader, and Compare the comparison, each 
     assert.equal(b.d.reader.name, 'a.txt');
     assert.equal(partsAsked().length, 3, 'nothing is read again');
   } finally { await b.done(); }
+});
+
+test('dictation whose listener did not load says so, and the next tap has it', async () => {
+  const b = await bench();
+  let fail = true;
+  const was = window.gh;
+  window.gh = { load: async (p, o) => { asked.push([p, o]); if (p !== 'kits/dictate.js') return was.load(p, o); if (fail || !o?.retry) throw new Error('offline'); window.Dictate = { create: () => ({ text: '', segments: [], start() {}, stop() {}, paint() {} }) }; } };
+  try {
+    await b.d.dictStart();
+    assert.deepEqual(said, ['Dictate: offline']);
+    assert.equal(b.d.dictOpen, false);
+    fail = false;
+    await b.d.dictStart();
+    assert.equal(b.d.dictOpen, true);
+  } finally { window.gh = was; delete window.Dictate; await b.done(); }
 });
 
 test('of two taps while the reader is on its way, the later one is what opens', async () => {
