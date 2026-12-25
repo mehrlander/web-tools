@@ -106351,7 +106351,10 @@
 
 ["comment","The commit a ref names on GitHub now, or null when git cannot say.",[],[]],
 
-["comment","A branch this shallow checkout has never held comes at its tip alone.",[],[]],
+["comment",[
+"A branch this shallow checkout has never held comes at its tip alone. HEAD is",
+"main, which it holds: fetched at its tip, main would lose its history here."
+],[],[]],
 
 ["comment","A tree may also be named by its own id, and that needs no commit.",[],[]]
 ]],

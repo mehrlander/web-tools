@@ -8632,8 +8632,8 @@
    "path": "node/render/git-reads.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 127,
-   "bytes": 7892,
+   "lines": 128,
+   "bytes": 8013,
    "tests": 1,
    "invocation": "imported"
   },
