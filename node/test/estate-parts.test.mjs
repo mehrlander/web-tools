@@ -28,6 +28,12 @@ test('a pane, a panel and a deck are drawn by a part, not by estate.js', () => {
     'a new pane or panel of the estate gets a file of its own: add it to ESTATE_PARTS (estate.js) and give it a seat');
 });
 
+test('the app ships the component a slide of an open row mounts', () => {
+  const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  for (const f of ['branch-brief', 'session-brief']) assert.ok(app.includes(`"alpineComponents/${f}.js"`),
+    `dist/app.js holds no ${f}.js: build-app.mjs finds a component by its name in an x-data, so SLIDES (estate-decks.js) writes each out`);
+});
+
 // ── An estate that starts with none of them ──────────────────────────────────
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
 const doc = window.document;

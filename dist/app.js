@@ -10562,9 +10562,12 @@ document.addEventListener('alpine:init', function() {\n\
     const s = el && scrollerOf(el);\n\
     listPlace = s ? { s, top: s.scrollTop } : null;\n\
   };\n\
-  const restoreListPlace = (cmp) => {\n\
+\n\
+ \n\
+  const onceShown = (fn) => setTimeout(() => requestAnimationFrame(fn));\n\
+  const restoreListPlace = () => {\n\
     const p = listPlace; listPlace = null;\n\
-    if (p) cmp.$nextTick(() => requestAnimationFrame(() => { p.s.scrollTop = p.top; }));\n\
+    if (p) onceShown(() => { p.s.scrollTop = p.top; });\n\
   };\n\
   const SESSION_PANES = ['overview', 'turns', 'cost', 'outline', 'log', 'schema', 'raw', 'record', 'calls', 'views', 'files'];\n\
 \n\
@@ -13010,7 +13013,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!strip) return;\n\
  \n\
         try { if (window.history.state?.wtStrip) window.history.replaceState(null, '', location.href); } catch {}\n\
-        restoreListPlace(this);\n\
+        restoreListPlace();\n\
       },\n\
  \n\
  \n\
@@ -14224,7 +14227,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     };\n\
     return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ITEMS, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
-      estatePill, findingLines, lifespan, memo, moreButton, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
+      estatePill, findingLines, lifespan, memo, moreButton, onceShown, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
   });\n\
 });\n\
 ",
@@ -59737,6 +59740,3766 @@ document.addEventListener('alpine:init', function() {\n\
   }));\n\
 })();\n\
 ",
+  "lib/alpineComponents/session-brief.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+(function () {\n\
+\n\
+ \n\
+  const STORE = 'mehrlander/web-tools-private';\n\
+  const WHERE = 'alpineComponents/session-brief.js';\n\
+\n\
+\n\
+  const kit = async () => { if (!window.SessionRecord) await window.gh.load('kits/session-record.js'); return window.SessionRecord; };\n\
+  const readRecord = async (repo, path, o) => (await kit()).read(repo, path, o);\n\
+  const locate = async (repo, idOrPath, o) => (await kit()).locate(idOrPath, { repo, ...o });\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const aside = (repo, ref) => {\n\
+    const g = new window.GH({ token: window.TOKEN, repo, ref }), { req } = g;\n\
+    return Object.assign(g, { req: (path, o) => req.call(g, path, { ...o, quiet: true }) });\n\
+  };\n\
+\n\
+\n\
+  const param = (name) => new URLSearchParams((location.hash || '').replace(/^#/, '')).get(name)\n\
+    || new URLSearchParams(location.search).get(name) || '';\n\
+\n\
+\n\
+  const siteUrl = (at) => {\n\
+    const url = new URL(at, 'https://mehrlander.github.io/web-tools/'), code = window.__lib || window.gh?.ref;\n\
+    const use = new URLSearchParams(location.search).get('use') || (code && code !== 'main' ? code : '');\n\
+    if (use) url.searchParams.set('use', use);\n\
+    return url.href;\n\
+  };\n\
+\n\
+ \n\
+  const ASKS = ['needs', 'look', 'take', 'signoff', 'direction', 'choice', 'attention'];\n\
+\n\
+\n\
+\n\
+  const dayOf = (d, o) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...o });\n\
+  const clockOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });\n\
+\n\
+  const mk = (tag, cls, attrs = {}) => {\n\
+    const e = document.createElement(tag);\n\
+    if (cls) e.className = cls;\n\
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
+    return e;\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  const readTopics = async (repo, path) => JSON.parse((await aside(repo,\n\
+    window.RepoSessionsCache?.TOPICS_REF || 'background').get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  const TOPICS_WAIT_MS = 1500;\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  const WALK_CAP = 25;\n\
+ \n\
+  const VIEWS_CAP = 24;\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+  function branchOf(text) {\n\
+    return String(text || '').trim().split(/\\r?\\n/)[0].trim()\n\
+      .replace(/^.*?(?:tree\\/|compare\\/|branch\\.html#gh=[^@]+@|branch=)/, '')\n\
+      .replace(/^origin\\//, '').replace(/^refs\\/heads\\//, '')\n\
+      .replace(/[?#&].*$/, '').replace(/\\/$/, '');\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  function sessionBranches(rec) {\n\
+    const seen = new Set(), out = [];\n\
+    for (const r of [...(rec?.repos || []), ...(rec?.pushed || [])]) {\n\
+      if (!r || !r.name || !r.branch || /^(main|master|HEAD)$/.test(r.branch)) continue;\n\
+      const k = r.name + '\\u0000' + r.branch;\n\
+      if (!seen.has(k)) { seen.add(k); out.push({ name: r.name, branch: r.branch }); }\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+  const PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];\n\
+\n\
+ \n\
+\n\
+  const TURN_TIMES = new WeakMap();\n\
+  const turnTimes = (list) => {\n\
+    let t = TURN_TIMES.get(list);\n\
+    if (!t) TURN_TIMES.set(list, (t = list.map((p) => Date.parse(p?.at || ''))));\n\
+    return t;\n\
+  };\n\
+  const PANE_ALIAS = { log: 'record', raw: 'record', schema: 'record', cost: 'overview', outline: 'turns' };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const CARDS = new WeakMap();\n\
+  function cardsOf(rec) {\n\
+    const sr = window.sessionRender;\n\
+    if (!rec || !sr) return { cards: [], rows: [] };\n\
+    let hit = CARDS.get(rec);\n\
+    if (!hit) {\n\
+      const cards = sr.groups(sr.turns(rec));\n\
+\n\
+      const prompts = Array.isArray(rec.prompts) ? rec.prompts : [];\n\
+      const byAt = new Map();\n\
+      prompts.forEach((p, i) => { if (p && p.at && !byAt.has(p.at)) byAt.set(p.at, i); });\n\
+      const askAt = cards.map((c) => (c.find((t) => t.role === 'user') || {}).at || '');\n\
+      hit = { cards, rows: sr.outline ? sr.outline(rec) : [], askAt,\n\
+              promptOf: askAt.map((at) => (at && byAt.has(at) ? byAt.get(at) : -1)) };\n\
+      CARDS.set(rec, hit);\n\
+    }\n\
+    return hit;\n\
+  }\n\
+  const paneOf = (p) => PANE_ALIAS[p] || (PANES.includes(p) ? p : '');\n\
+\n\
+  const register = function () {\n\
+  Alpine.data('sessionBrief', function (opts) {\n\
+    const o = opts || {};\n\
+\n\
+    const view = {\n\
+      description: 'One captured session as a page: its facts, its outline, and the deck that reads it',\n\
+\n\
+      id: o.id || '',\n\
+      day: o.day || '',\n\
+      repo: o.repo || STORE,\n\
+      path: o.path || '',\n\
+\n\
+\n\
+      branch: o.branch || '',\n\
+      framed: !!o.framed,\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      lent: o.lent ?? !!o.framed,\n\
+\n\
+\n\
+      boxHeight: '100dvh',\n\
+      compact: !!o.compact,\n\
+      fixedFind: !!o.fixedFind,\n\
+      matchNote: String(o.matchNote || ''),\n\
+      facts: o.facts || null,\n\
+ \n\
+\n\
+ \n\
+\n\
+      topics: null,\n\
+      topicsState: '',\n\
+\n\
+\n\
+      marks: {},\n\
+\n\
+      factTip: null, factTipClose: '', _factTimer: null, _factWired: false,\n\
+\n\
+      record: inert(o.record) || null,\n\
+      loading: false,\n\
+\n\
+      archiving: '',\n\
+      err: '',\n\
+\n\
+\n\
+      asked: o.compact ? '' : (Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : '')),\n\
+ \n\
+      _turnFile: Number.isInteger(o.turn) && o.file >= 1 ? { k: o.turn - 1, j: o.file } : null,\n\
+ \n\
+\n\
+      hosted: typeof o.chrome === 'function',\n\
+\n\
+\n\
+ \n\
+      usage: null, costPick: -1, costAsked: o.pane === 'cost',\n\
+ \n\
+ \n\
+      recView: o.pane === 'schema' ? 'schema' : 'tree',\n\
+\n\
+      copied: false,\n\
+      rawBuilt: false,\n\
+      outlineBuilt: false,\n\
+      deckOpening: false,\n\
+      findText: String(o.find || ''),\n\
+      findOpen: !!String(o.find || '').trim(),\n\
+      findQuery: '',\n\
+      findResult: { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false },\n\
+      findAt: 0,\n\
+      findCopied: -1,\n\
+      findCopyError: '',\n\
+ \n\
+ \n\
+      work: { loading: false, loaded: false, branches: [], views: [], viewsLeft: 0, viewsRead: false, asks: [], last: null, unread: [] },\n\
+      get workLeft() { return window.GH?.leftOut(this.work.unread); },\n\
+      lastOpen: false,\n\
+\n\
+ \n\
+      vAt: 0,\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+      now: null, nowErr: '', nowOpen: false, answers: [], answering: null,\n\
+      calls: [], callAnswers: {}, callUnread: {}, callsLoading: false,\n\
+ \n\
+ \n\
+      callSettled: {},\n\
+ \n\
+      tSel: '',\n\
+\n\
+ \n\
+      fSel: '', diffsState: '',\n\
+      nowRef: o.nowRef || param('now') || 'main',\n\
+      viewPeek: null, _peekTimer: null,\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      _ends: new window.AbortController(), _head: null, _headFx: null, _chromeKey: '', _findT: 0,\n\
+      _recSwitching: false, _rawExplorer: null, _viewSwiper: null, _viewKeys: '',\n\
+      _turnSwiper: null, _turnKeys: '', _notes: null,\n\
+      _fileSwiper: null, _fileKeys: '', _diffs: null, _diffsLoading: null, _diffsUnread: [],\n\
+      _costKey: '', _costHost: null, _costObs: null, _costW: 0,\n\
+      _boxWired: false, _viewsOrder: null, _leftFor: '',\n\
+\n\
+      template: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        <div class=\"w-full flex flex-col gap-2.5 px-4 pt-3 min-h-0 pb-0\"\n\
+             :class=\"framed ? 'h-full' : 'overflow-hidden'\"\n\
+             :aria-busy=\"loading || topicsState === 'reading' ? 'true' : 'false'\"\n\
+             :style=\"framed ? null : { height: boxHeight }\">\n\
+\n\
+          <div x-show=\"err\" class=\"alert alert-warning shrink-0\" x-text=\"err\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact && !hosted\">\n\
+          <div class=\"shrink-0 flex items-center gap-1 min-w-0\" data-session-head>\n\
+\n\
+\n\
+\n\
+            <a x-show=\"!framed\" href=\"https://mehrlander.github.io/web-tools/app/?view=sessions\" target=\"_top\" data-at=\"sessions\"\n\
+               class=\"btn btn-ghost btn-sm btn-square -ml-2 shrink-0 self-center\"\n\
+               data-title-tip=\"Sessions in Web Tools\" aria-label=\"Sessions in Web Tools\">\n\
+              <i class=\"ph ph-caret-left text-lg\"></i></a>\n\
+            <div x-ref=\"headBox\" class=\"min-w-0 grow\"></div>\n\
+            <span x-ref=\"actBox\" class=\"contents\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <a x-show=\"agentUrl && !framed\" :href=\"agentUrl\" target=\"_blank\"\n\
+               data-title-tip=\"Open this session in Claude Code\"\n\
+               class=\"btn btn-sm btn-square btn-ghost\"\n\
+               x-html=\"window.claudeMark.svg({ cls: 'w-4 h-4 max-sm:w-5 max-sm:h-5 shrink-0' })\"></a>\n\
+          </div>\n\
+          </template>\n\
+\n\
+          <template x-if=\"!compact\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-ref=\"factTip\" x-show=\"factTip\" role=\"dialog\" data-fact-tip\n\
+               :aria-label=\"factTip?.kind === 'topic' ? (topicPanel?.topic || 'Topic') : ({ gemini: 'Gemini summaries', scope: 'Checkouts', time: 'When it ran', cost: 'Cost' })[factTip?.kind] || 'Tool calls'\"\n\
+               @mouseenter=\"clearTimeout(_factTimer)\" @mouseleave=\"leaveFactTip()\" @click=\"topicPanelGo($event)\"\n\
+               class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg overflow-y-auto\"\n\
+               :style=\"factTip ? 'left:' + factTip.x + 'px;top:' + factTip.y + 'px;width:' + factTip.w + 'px;max-height:' + factTip.mh + 'px' : ''\">\n\
+            <div x-html=\"factTipClose\"></div>\n\
+            <template x-if=\"factTip && factTip.kind === 'tools'\">\n\
+              <div class=\"flex flex-col\">\n\
+                <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
+                  <i class=\"ph ph-wrench text-base self-center text-base-content/50\"></i>\n\
+                  <span class=\"font-mono font-semibold tabular-nums\" x-text=\"toolTally.calls\"></span>\n\
+                  <span class=\"text-sm text-base-content/70\">tool calls</span>\n\
+                  <span class=\"text-sm\" :class=\"toolTally.failures ? 'text-warning' : 'text-base-content/45'\"\n\
+                        x-text=\"toolTally.failures ? toolTally.failures + ' failed' : 'none failed'\"></span>\n\
+                </div>\n\
+                <div class=\"flex flex-col py-1\">\n\
+                  <template x-for=\"t in toolTally.rows\" :key=\"t.name\">\n\
+                    <div class=\"flex items-baseline gap-2 px-3 py-1 text-sm\">\n\
+                      <span class=\"min-w-0 flex-1 truncate text-base-content/85\" x-text=\"t.name\"></span>\n\
+                      <span x-show=\"t.failed\" class=\"shrink-0 font-mono text-xs text-warning\" x-text=\"t.failed + ' failed'\"></span>\n\
+                      <span class=\"shrink-0 font-mono tabular-nums text-base-content/55\" x-text=\"t.n.toLocaleString()\"></span>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <template x-if=\"toolTally.agents.length\">\n\
+                  <div class=\"flex flex-col pb-1 border-t border-base-200\">\n\
+                    <div class=\"flex items-baseline gap-2 px-3 pt-2 pb-1\">\n\
+                      <i class=\"ph ph-tree-structure text-base self-center text-base-content/50\"></i>\n\
+                      <span class=\"font-mono font-semibold tabular-nums\" x-text=\"toolTally.agents.length\"></span>\n\
+                      <span class=\"text-sm text-base-content/70\"\n\
+                            x-text=\"toolTally.agents.length === 1 ? 'subagent' : 'subagents'\"></span>\n\
+                    </div>\n\
+                    <template x-for=\"(a, j) in toolTally.agents\" :key=\"j\">\n\
+                      <div class=\"flex items-baseline gap-2 px-3 py-1 text-sm\">\n\
+                        <span class=\"min-w-0 flex-1 truncate text-base-content/85\" x-text=\"a.label\"></span>\n\
+                        <span class=\"shrink-0 font-mono text-xs text-base-content/45\" x-text=\"a.type\"></span>\n\
+                        <span class=\"shrink-0 font-mono tabular-nums text-base-content/55\" x-text=\"a.calls\"></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                </template>\n\
+                <p x-show=\"toolTally.note\" class=\"px-3 pt-1 pb-2.5 text-sm text-base-content/50\" x-text=\"toolTally.note\"></p>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+            <template x-if=\"factTip && factTip.kind === 'scope'\">\n\
+              <div class=\"flex flex-col\">\n\
+                <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
+                  <i class=\"ph ph-folders text-base self-center text-base-content/50\"></i>\n\
+                  <span class=\"font-mono font-semibold tabular-nums\" x-text=\"scopeRows.length\"></span>\n\
+                  <span class=\"text-sm text-base-content/70\">checked out</span>\n\
+                  <span x-show=\"scopePushed\" class=\"text-sm text-base-content/45\"\n\
+                        x-text=\"window.plural(scopePushed, 'branch pushed', 'branches pushed')\"></span>\n\
+                </div>\n\
+                <div class=\"flex flex-col py-1\">\n\
+                  <template x-for=\"g in scopeRows\" :key=\"g.name\">\n\
+                    <div class=\"flex flex-col px-3 py-1.5\" data-scope-row>\n\
+                      <div class=\"flex items-center gap-2.5 text-sm\">\n\
+                        <span class=\"contents\" x-html=\"markHtml(g.name, { cls: 'text-lg', color: 'text-base-content/60' })\"></span>\n\
+                        <span class=\"min-w-0 flex-1 truncate font-medium\" x-text=\"g.name\"></span>\n\
+                        <span x-show=\"g.word\" class=\"shrink-0 text-xs\" :class=\"g.tone\" x-text=\"g.word\"></span>\n\
+                      </div>\n\
+                      <template x-for=\"b in g.branches\" :key=\"b.branch\">\n\
+                        <div class=\"flex items-center gap-2 pl-7 pt-1 text-xs\" data-scope-branch>\n\
+                          <i class=\"ph ph-git-branch shrink-0 text-base-content/40\"></i>\n\
+                          <template x-if=\"b.n >= 0\">\n\
+                            <button type=\"button\" @click=\"openBranchAt(b)\"\n\
+                                    class=\"min-w-0 flex-1 truncate text-left font-mono text-base-content/60 hover:underline\" x-text=\"b.short\"></button>\n\
+                          </template>\n\
+                          <template x-if=\"b.n < 0\">\n\
+                            <a :href=\"b.url\" target=\"_blank\" rel=\"noopener\"\n\
+                               class=\"min-w-0 flex-1 truncate font-mono text-base-content/60 hover:underline\" x-text=\"b.short\"></a>\n\
+                          </template>\n\
+\n\
+\n\
+\n\
+\n\
+                          <button type=\"button\" x-show=\"b.files\" @click=\"openBranchAt(b, 'files')\" data-branch-files\n\
+                                  class=\"shrink-0 inline-flex items-center gap-1 rounded px-1 font-mono text-base-content/60 hover:bg-base-200 hover:text-primary\"\n\
+                                  :aria-label=\"window.plural(b.files, 'file changed', 'files changed')\">\n\
+                            <i class=\"ph ph-file\"></i><span x-text=\"b.files\"></span></button>\n\
+                          <a x-show=\"b.pr\" :href=\"b.prUrl\" target=\"_blank\" rel=\"noopener\"\n\
+                             class=\"shrink-0 rounded-full border px-2 font-mono leading-5 hover:underline\"\n\
+                             :class=\"({ draft: 'bg-warning/20 border-warning/60', open: 'bg-success/20 border-success/60',\n\
+                                        merged: 'bg-secondary/20 border-secondary/60', closed: 'bg-error/20 border-error/60' })[b.prState] || 'border-base-300'\"\n\
+                             x-text=\"'#' + b.pr + ' ' + b.prState\"></a>\n\
+\n\
+                          <span x-show=\"!b.pr\" class=\"shrink-0 inline-flex items-center gap-1\" :class=\"b.tone\">\n\
+                            <i x-show=\"b.mark\" class=\"ph\" :class=\"b.mark\"></i><span x-text=\"b.word\"></span></span>\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <template x-if=\"factTip && factTip.kind === 'time'\">\n\
+              <div class=\"flex flex-col\" data-time-panel>\n\
+                <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
+                  <i class=\"ph ph-calendar-blank text-base self-center text-base-content/50\"></i>\n\
+                  <span class=\"shrink-0 whitespace-nowrap font-mono font-semibold tabular-nums\" x-text=\"timeFacts.span || '–'\"></span>\n\
+                  <span class=\"grow\"></span>\n\
+                  <span x-show=\"timeFacts.turns\" class=\"shrink-0 whitespace-nowrap text-sm text-base-content/70\"\n\
+                        x-text=\"window.plural(timeFacts.turns, 'turn')\"></span>\n\
+                </div>\n\
+                <dl class=\"grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-3 py-2.5 text-sm\">\n\
+                  <dt class=\"text-base-content/50\">Started</dt>\n\
+                  <dd x-text=\"timeFacts.started\"></dd>\n\
+                  <dt x-show=\"timeFacts.ended\" class=\"text-base-content/50\">Last write</dt>\n\
+                  <dd x-show=\"timeFacts.ended\"><span x-text=\"timeFacts.ended\"></span>\n\
+                    <span x-show=\"timeFacts.endedAgo\" class=\"text-base-content/45\" x-text=\"'· ' + timeFacts.endedAgo\"></span></dd>\n\
+                  <dt x-show=\"timeFacts.days\" class=\"text-base-content/50\">Active on</dt>\n\
+                  <dd x-show=\"timeFacts.days\" x-text=\"window.plural(timeFacts.days, 'day')\"></dd>\n\
+                </dl>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+\n\
+            <template x-if=\"factTip && factTip.kind === 'gemini' && gemini\">\n\
+              <div class=\"flex flex-col\" data-gemini-panel>\n\
+                <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
+                  <span class=\"self-center text-base-content/50\" x-html=\"geminiGlyph()\"></span>\n\
+                  <span class=\"font-mono font-semibold tabular-nums\" x-text=\"gemini.head.count\"></span>\n\
+                  <span class=\"text-sm text-base-content/70\" x-text=\"gemini.head.unit\"></span>\n\
+                  <span class=\"grow\"></span>\n\
+                  <span class=\"shrink-0 text-sm\" :class=\"gemini.tone\" x-text=\"gemini.word\"></span>\n\
+                </div>\n\
+                <p class=\"px-3 pt-2 text-sm\" x-text=\"gemini.tip\"></p>\n\
+                <div x-show=\"geminiDetail.lines.length\"\n\
+                     class=\"flex flex-col px-3 pt-1.5 pb-2.5 font-mono text-xs leading-5 text-base-content/55\">\n\
+                  <template x-for=\"l in geminiDetail.lines\" :key=\"l\"><span x-text=\"l\"></span></template>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <template x-if=\"factTip && factTip.kind === 'cost' && usage\">\n\
+              <div class=\"flex flex-col\" data-cost-panel>\n\
+                <div data-cost-total class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\"\n\
+                     data-title-tip=\"At API list prices: what the same tokens would cost on the API, not what a subscription is billed\">\n\
+                  <i class=\"ph ph-coins text-base self-center text-base-content/50\"></i>\n\
+                  <span class=\"font-mono font-semibold tabular-nums\" x-text=\"money(usage.totals.modelled)\"></span>\n\
+                  <span class=\"text-sm text-base-content/70\">main conversation</span>\n\
+                </div>\n\
+                <div class=\"flex flex-col py-1 text-sm\">\n\
+                  <div x-show=\"usage.totals.harness != null\" class=\"flex items-baseline gap-2 px-3 py-1\" data-cost-harness\n\
+                       data-title-tip=\"The harness's own running total. It also counts the subagents' model calls, and it can trail the record, so it sometimes reads lower\">\n\
+                    <span class=\"min-w-0 flex-1 text-base-content/85\">harness total</span>\n\
+                    <span class=\"shrink-0 font-mono tabular-nums text-base-content/55\" x-text=\"money(usage.totals.harness)\"></span>\n\
+                  </div>\n\
+                  <div x-show=\"usage.totals.reloads\" class=\"flex items-baseline gap-2 px-3 py-1\"\n\
+                       data-title-tip=\"A step after more than an hour idle writes the whole context to the cache again\">\n\
+                    <span class=\"min-w-0 flex-1 text-base-content/85\" x-text=\"window.plural(usage.totals.reloads, 'idle re-load')\"></span>\n\
+                    <span class=\"shrink-0 font-mono tabular-nums text-base-content/55\" x-text=\"money(usage.totals.reload)\"></span>\n\
+                  </div>\n\
+                  <div x-show=\"usage.totals.unpriced.length\" class=\"px-3 py-1 text-warning\"\n\
+                       x-text=\"'no price for ' + usage.totals.unpriced.join(', ')\"></div>\n\
+                </div>\n\
+                <div data-cost-panel-chart data-diagram=\"brief-cost-panel\" class=\"px-3 pb-2.5 min-w-0 text-base-content\" x-html=\"costPanelSvg()\"\n\
+                     @click=\"costTap($event)\" @pointerover=\"costHover($event)\"></div>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <template x-if=\"factTip && factTip.kind === 'topic' && topicPanel\">\n\
+              <div class=\"flex flex-col\" data-topic-panel>\n\
+\n\
+\n\
+                <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
+                  <span class=\"w-4 shrink-0 text-center\" :class=\"!topicPanel.t.state && 'text-base-content/30'\" x-text=\"topicPanel.glyph\"></span>\n\
+                  <span class=\"min-w-0 grow font-semibold leading-snug\" :class=\"topicPanel.dropped && 'line-through text-base-content/50'\"\n\
+                        x-text=\"topicPanel.topic\"></span>\n\
+\n\
+\n\
+                  <span class=\"badge badge-ghost badge-sm shrink-0 self-center\" data-topic-pill\n\
+                        data-title-tip=\"A topic: a thread of this session's work, named by Gemini from the record, with the turns it spans\">topic</span>\n\
+                </div>\n\
+                <div x-show=\"topicPanel.status\" class=\"flex flex-col gap-0.5 px-3 pt-2 text-sm\" data-topic-status>\n\
+                  <span class=\"flex items-baseline gap-1.5\">\n\
+                    <i x-show=\"topicPanel.mark\" class=\"ph shrink-0\" :class=\"[topicPanel.mark?.icon, topicPanel.owner && 'text-primary']\"></i>\n\
+                    <span x-text=\"topicPanel.status\"></span></span>\n\
+                  <span x-show=\"topicPanel.basis\" class=\"line-clamp-2 text-xs text-base-content/55\" x-text=\"topicPanel.basis\" data-topic-basis></span>\n\
+                </div>\n\
+                <p class=\"px-3 pt-1.5 text-xs text-base-content/55\" x-text=\"topicPanel.meta\" data-topic-meta></p>\n\
+\n\
+\n\
+\n\
+\n\
+                <ol class=\"flex flex-col py-1.5\" data-topic-turns>\n\
+                  <template x-for=\"r in topicPanel.rows\" :key=\"r.key\">\n\
+                    <li :class=\"r.gap && 'mt-1 border-t border-base-200 pt-1'\">\n\
+                      <template x-if=\"r.more\">\n\
+                        <span class=\"flex py-0.5 pl-11 font-mono text-xs text-base-content/45\" x-text=\"'⋯ ' + r.more + ' more'\"></span>\n\
+                      </template>\n\
+                      <template x-if=\"!r.more\">\n\
+                        <button type=\"button\" :data-topic-turn=\"r.i\"\n\
+                                class=\"flex w-full items-baseline gap-2 px-3 py-0.5 text-left text-sm hover:bg-base-200/70 hover:text-primary\">\n\
+                          <span class=\"w-6 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/45\" x-text=\"r.n\"></span>\n\
+                          <span class=\"min-w-0 flex-1 truncate\" x-text=\"r.text\"></span></button>\n\
+                      </template>\n\
+                    </li>\n\
+                  </template>\n\
+                </ol>\n\
+              </div>\n\
+            </template>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div data-session-body class=\"flex flex-col gap-2 min-h-0 grow\">\n\
+          <div class=\"flex flex-wrap items-center gap-x-1 gap-y-2 shrink-0 min-w-0\">\n\
+            <template x-if=\"!compact\">\n\
+            <div role=\"tablist\" data-at=\"tabs\" class=\"tabs tabs-box tabs-xs flex-nowrap bg-base-200 p-0.5 min-w-0 max-w-full\n\
+                                       overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+              <a role=\"tab\" class=\"tab gap-1 flex-nowrap whitespace-nowrap\" x-show=\"calls.length\" data-at=\"calls\" data-session-calls-tab\n\
+                 :class=\"pane === 'calls' && 'tab-active'\" @click=\"show('calls')\">\n\
+                Calls<span class=\"font-mono tabular-nums rounded px-1\" :class=\"openCallCount ? 'bg-warning/30 text-warning-content' : 'opacity-50'\"\n\
+                           x-text=\"calls.length\"></span></a>\n\
+              <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"overview\"\n\
+                 :class=\"pane === 'overview' && 'tab-active'\" @click=\"show('overview')\">Overview</a>\n\
+              <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"turns\"\n\
+                 :class=\"pane === 'turns' && 'tab-active'\" @click=\"show('turns')\">Turns</a>\n\
+              <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" x-show=\"work.views.length\" data-at=\"views\" data-session-views-tab\n\
+                 :class=\"pane === 'views' && 'tab-active'\" @click=\"show('views')\">Views</a>\n\
+              <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" x-show=\"fileRows.length\" data-at=\"files\"\n\
+                 :class=\"pane === 'files' && 'tab-active'\" @click=\"show('files')\">Files</a>\n\
+              <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"record\"\n\
+                 :class=\"pane === 'record' && 'tab-active'\" @click=\"show('record')\">Record</a>\n\
+            </div>\n\
+            </template>\n\
+            <template x-if=\"!compact\">\n\
+            <div class=\"ml-auto flex shrink-0 items-center\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <button @click=\"openDeck()\" :disabled=\"deckOpening || !record\" data-at=\"cards\"\n\
+                      class=\"btn btn-square btn-sm btn-ghost text-primary\"\n\
+                      :data-title-tip=\"cards ? 'Read ' + window.plural(cards, 'card') + ' one at a time'\n\
+                                    : 'Read cards one at a time'\">\n\
+                <span x-show=\"deckOpening || (loading && !record)\" class=\"loading loading-spinner loading-xs\"></span>\n\
+                <i x-show=\"!deckOpening && !(loading && !record)\"\n\
+                   class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
+            </div>\n\
+            </template>\n\
+            <template x-if=\"compact\">\n\
+              <div class=\"flex w-full items-center gap-2 min-w-0\">\n\
+                <span class=\"text-sm font-semibold\">Discussion</span>\n\
+                <button type=\"button\" @click=\"openMatchedSession()\" :disabled=\"!!(!record || deckOpening)\"\n\
+                        class=\"btn btn-sm btn-ghost ml-auto\">\n\
+                  <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
+                  Open session<i class=\"ph ph-arrow-up-right\" aria-hidden=\"true\"></i>\n\
+                </button>\n\
+              </div>\n\
+            </template>\n\
+            <template x-if=\"compact && !fixedFind\">\n\
+            <form @submit.prevent=\"submitFind()\"\n\
+                  class=\"w-full min-w-0 flex items-center gap-1\" role=\"search\" aria-label=\"Find in conversation\">\n\
+              <label class=\"input input-sm flex items-center gap-2 min-w-0 grow\">\n\
+                <i class=\"ph ph-magnifying-glass shrink-0\" aria-hidden=\"true\"></i>\n\
+                <input type=\"search\" x-model=\"findText\" @input.debounce.200ms=\"runFind()\"\n\
+                       @keydown.escape.stop.prevent=\"clearFind()\"\n\
+                       @keydown.enter.shift.stop.prevent=\"stepFind(-1)\"\n\
+                       placeholder=\"Find in conversation\" aria-label=\"Find in conversation\"\n\
+                       :disabled=\"!record\" class=\"min-w-0 w-full\" autocomplete=\"off\">\n\
+              </label>\n\
+              <button type=\"button\" @click=\"stepFind(-1)\" :disabled=\"!findResult.hits.length\"\n\
+                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Previous matching exchange\"\n\
+                      data-title-tip=\"Previous matching exchange\"><i class=\"ph ph-caret-up\"></i></button>\n\
+              <button type=\"button\" @click=\"stepFind(1)\" :disabled=\"!findResult.hits.length\"\n\
+                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Next matching exchange\"\n\
+                      data-title-tip=\"Next matching exchange\"><i class=\"ph ph-caret-down\"></i></button>\n\
+              <button type=\"button\" x-show=\"findText || findQuery\" @click=\"clearFind()\"\n\
+                      class=\"btn btn-sm btn-square btn-ghost\" aria-label=\"Clear conversation search\"\n\
+                      data-title-tip=\"Clear conversation search\"><i class=\"ph ph-x\"></i></button>\n\
+            </form>\n\
+            </template>\n\
+          </div>\n\
+\n\
+          <div x-show=\"loading && !record\" class=\"flex flex-col items-center gap-2 py-10 shrink-0\">\n\
+            <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+            <span x-show=\"archiving\" aria-live=\"polite\" class=\"text-base text-base-content/60\" x-text=\"archiving\"></span>\n\
+          </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact\">\n\
+          <div x-show=\"pane === 'overview'\" x-cloak data-session-overview data-at-open=\"overview\"\n\
+               class=\"min-h-0 grow overflow-y-auto overscroll-contain pb-3 flex flex-col gap-3\">\n\
+\n\
+\n\
+          <div x-show=\"record?.assistant || record?.venue === 'lenovo'\" class=\"shrink-0 flex flex-wrap items-center gap-x-2 text-sm text-base-content/60\">\n\
+            <span x-show=\"record?.assistant\" x-text=\"(record?.assistant || '') + ' · Lenovo · ' + (record?.capture?.state || 'coverage unknown')\"></span>\n\
+            <a x-show=\"record?.venue === 'lenovo'\" href=\"https://mehrlander.github.io/web-tools/app/?view=sessions&tab=local\" class=\"link\">Local conversations</a>\n\
+          </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <section x-show=\"workLeft || !lent && (work.loading || work.last || now || nowErr || work.asks.length)\"\n\
+                   class=\"shrink-0 flex flex-col gap-2.5 mt-1\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"now\" data-peek-host class=\"shrink-0 rounded-xl border px-3 py-2 grid gap-1.5 text-base\"\n\
+                 :class=\"nowTone(now?.state || 'needs')\">\n\
+              <div class=\"flex items-start gap-2 cursor-pointer\" @click=\"nowOpen = !nowOpen\">\n\
+                <span class=\"shrink-0 leading-snug\" x-text=\"nowGlyph(now?.state || 'needs')\"></span>\n\
+                <div class=\"min-w-0 grow leading-snug\">\n\
+                  <span class=\"font-semibold\" x-text=\"nowLabel(now?.state || 'needs') + ':'\"></span>\n\
+                  <span x-text=\"now?.headline || ''\"></span>\n\
+                </div>\n\
+                <span class=\"shrink-0 font-mono text-xs opacity-50 mt-0.5\" x-text=\"now?.updated ? window.GH.ago(now.updated) : ''\"></span>\n\
+                <i class=\"ph shrink-0 mt-1 opacity-50\" :class=\"nowOpen ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
+              </div>\n\
+              <div x-show=\"nowStale\" class=\"text-sm text-warning flex items-center gap-1\">\n\
+                <i class=\"ph ph-warning-circle\"></i><span>The chat has a newer ask than this message.</span></div>\n\
+\n\
+\n\
+\n\
+\n\
+              <template x-for=\"a in (now?.asks || [])\" :key=\"a.id\">\n\
+                <div class=\"rounded-lg bg-base-100/70 px-2.5 py-1.5 grid gap-1\" :class=\"a.resolved && 'opacity-50'\">\n\
+                  <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n\
+                    <span class=\"font-medium\" :class=\"a.resolved && 'line-through'\" x-text=\"a.q\"></span>\n\
+                    <template x-for=\"o in (a.options || [])\" :key=\"o\">\n\
+                      <button type=\"button\" @click=\"startAnswer(a, o)\" :disabled=\"!!a.resolved\"\n\
+                              class=\"rounded-full border px-2 text-sm leading-6 transition-colors\"\n\
+                              :class=\"(answerFor(a)?.answer || a.resolved?.answer) === o ? 'bg-primary text-primary-content border-primary'\n\
+                                      : answering?.ask === a.id && answering?.option === o ? 'bg-primary/20 border-primary/60'\n\
+                                      : o === a.recommend ? 'border-primary/60 text-primary hover:bg-primary/10' : 'border-base-300 hover:bg-base-200'\"\n\
+                              :data-title-tip=\"o === a.recommend ? 'Recommended' : null\">\n\
+                        <i x-show=\"o === a.recommend\" class=\"ph ph-star-four text-xs\"></i> <span x-text=\"o\"></span></button>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div x-show=\"answerFor(a) && answering?.ask !== a.id\" class=\"text-sm opacity-70 flex flex-wrap items-center gap-x-1.5\">\n\
+                    <i class=\"ph ph-check-circle text-success\"></i>\n\
+                    <span x-text=\"'Answered ' + (answerFor(a)?.answer || '') + (answerFor(a)?.at ? ' · ' + window.GH.ago(answerFor(a).at) : '')\"></span>\n\
+                    <span x-show=\"answerFor(a)?.note\" class=\"italic\" x-text=\"'“' + (answerFor(a)?.note || '') + '”'\"></span>\n\
+                    <a x-show=\"answerFor(a)?.comment\" :href=\"answerFor(a)?.comment\" target=\"_blank\" rel=\"noopener\" class=\"link\">comment ↗</a>\n\
+                  </div>\n\
+                  <template x-if=\"answering && answering.ask === a.id\">\n\
+                  <div class=\"grid gap-1.5 rounded-lg border border-primary/40 bg-base-100 p-2\">\n\
+                    <div class=\"text-sm\"><span class=\"opacity-60\">Answer:</span> <span class=\"font-semibold\" x-text=\"answering?.option\"></span></div>\n\
+                    <input type=\"text\" class=\"input input-sm input-bordered w-full\" placeholder=\"Add a note (optional)\"\n\
+                           x-model=\"answering.note\" @keydown.enter=\"sendAnswer(a)\" @keydown.escape.stop.prevent=\"answering = null\">\n\
+                    <label x-show=\"askPr(a)\" class=\"flex items-center gap-2 text-sm\">\n\
+                      <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"answering.comment\">\n\
+                      <span x-text=\"'Also comment on ' + (askPr(a)?.label || '') + ', which wakes a subscribed session'\"></span></label>\n\
+                    <div class=\"flex items-center gap-2\">\n\
+                      <button type=\"button\" class=\"btn btn-sm btn-primary\" @click=\"sendAnswer(a)\" :disabled=\"!!answering?.busy\">\n\
+                        <span x-show=\"answering?.busy\" class=\"loading loading-spinner loading-xs\"></span>Send</button>\n\
+                      <button type=\"button\" class=\"btn btn-sm btn-ghost\" @click=\"answering = null\">Cancel</button>\n\
+                      <span x-show=\"answering?.err\" class=\"text-sm text-error\" x-text=\"answering?.err\"></span>\n\
+                    </div>\n\
+                  </div>\n\
+                  </template>\n\
+                  <div x-show=\"nowOpen && a.why\" class=\"text-sm opacity-75 leading-snug\" x-text=\"a.why\"></div>\n\
+                  <div x-show=\"nowOpen && a.links?.length\" class=\"flex flex-wrap gap-1.5\">\n\
+                    <template x-for=\"l in (a.links || [])\" :key=\"l.kind + l.ref\">\n\
+                      <a :href=\"nowLink(l).href\" :target=\"nowLink(l).card ? null : '_blank'\" rel=\"noopener\"\n\
+                         @click=\"if (nowLink(l).card) { $event.preventDefault(); openDeck(nowLink(l).card) }\"\n\
+                         @mouseenter=\"nowLink(l).peek && hoverViewPeek(nowLink(l).peek, $el)\" @mouseleave=\"leaveViewPeek()\"\n\
+                         class=\"inline-flex items-center gap-1 rounded-full border px-2 text-sm leading-6 hover:bg-base-200 min-w-0 max-w-full\"\n\
+                         :class=\"nowLink(l).tone\">\n\
+                        <i class=\"ph shrink-0\" :class=\"nowLink(l).icon\"></i><span class=\"truncate\" x-text=\"nowLink(l).label\"></span></a>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+              </template>\n\
+              <div x-show=\"nowOpen && now?.context?.length\" class=\"flex flex-wrap gap-1.5 items-center\">\n\
+                <span class=\"text-xs uppercase tracking-wide opacity-50\">Context</span>\n\
+                <template x-for=\"l in (now?.context || [])\" :key=\"l.kind + l.ref\">\n\
+                  <a :href=\"nowLink(l).href\" :target=\"nowLink(l).card ? null : '_blank'\" rel=\"noopener\"\n\
+                     @click=\"if (nowLink(l).card) { $event.preventDefault(); openDeck(nowLink(l).card) }\"\n\
+                     @mouseenter=\"nowLink(l).peek && hoverViewPeek(nowLink(l).peek, $el)\" @mouseleave=\"leaveViewPeek()\"\n\
+                     class=\"inline-flex items-center gap-1 rounded-full border border-base-300 px-2 text-sm leading-6 hover:bg-base-200 min-w-0 max-w-full\">\n\
+                    <i class=\"ph shrink-0\" :class=\"nowLink(l).icon\"></i><span class=\"truncate\" x-text=\"nowLink(l).label\"></span></a>\n\
+                </template>\n\
+              </div>\n\
+              <div x-show=\"nowOpen && now?.done?.length\" class=\"grid gap-0.5 text-sm opacity-70\">\n\
+                <span class=\"text-xs uppercase tracking-wide opacity-70\">Shipped</span>\n\
+                <template x-for=\"d in (now?.done || [])\" :key=\"d\">\n\
+                  <div class=\"flex gap-1.5\"><i class=\"ph ph-check mt-1 shrink-0\"></i><span x-text=\"d\"></span></div>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+            <div x-show=\"nowErr\" class=\"shrink-0 text-sm text-error break-words\" x-text=\"nowErr\"></div>\n\
+            <div x-show=\"!now && work.last\" class=\"shrink-0 flex gap-2 items-start text-base cursor-pointer\"\n\
+                 @click=\"lastOpen = !lastOpen\">\n\
+              <span class=\"shrink-0 leading-snug\" x-text=\"work.last && work.last.glyph\"></span>\n\
+              <div class=\"min-w-0 leading-snug [&_a]:link [&_a]:link-primary\"\n\
+                   :class=\"lastOpen ? '' : 'line-clamp-2'\"\n\
+                   x-html=\"work.last ? window.markdownHtml.line(work.last.text, { code: 'font-mono text-sm' }) : ''\"></div>\n\
+            </div>\n\
+            <template x-for=\"a in (now ? [] : work.asks)\" :key=\"a.key\">\n\
+              <div class=\"shrink-0 flex gap-2 items-start text-base rounded-lg bg-base-200/60 px-3 py-2 cursor-pointer\"\n\
+                   @click=\"if (!$event.target.closest('a')) lastOpen = !lastOpen\">\n\
+                <span class=\"shrink-0 leading-snug\" x-text=\"a.glyph\"></span>\n\
+                <div class=\"min-w-0 leading-snug [&_a]:link [&_a]:link-primary\" :class=\"lastOpen ? '' : 'line-clamp-2'\">\n\
+                  <span x-html=\"window.markdownHtml.line('**' + a.title + '**' + (a.text ? ' ' + a.text : ''), { code: 'font-mono text-sm' })\"></span>\n\
+                  <a :href=\"a.prUrl\" target=\"_blank\" rel=\"noopener\"\n\
+                     class=\"ml-1 font-mono text-sm opacity-60 whitespace-nowrap no-underline\"\n\
+                     x-text=\"a.repoShort + ' #' + a.pr\"></a>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+\n\
+            <div x-ref=\"viewPeek\" data-view-peek x-show=\"viewPeek\"\n\
+                 @mouseenter=\"clearTimeout(_peekTimer)\"\n\
+                 @mouseleave=\"leaveViewPeek()\"\n\
+                 class=\"fixed z-[1001] rounded-xl border border-base-300 bg-base-100 shadow-xl overflow-hidden flex flex-col\"\n\
+                 :style=\"viewPeek ? 'left:' + viewPeek.x + 'px;top:' + viewPeek.y + 'px;width:' + viewPeek.w + 'px;height:' + viewPeek.h + 'px' : ''\">\n\
+              <template x-if=\"viewPeek\">\n\
+                <div class=\"flex flex-col h-full min-h-0\">\n\
+                  <div class=\"shrink-0 flex items-center gap-2 px-3 py-1.5 border-b border-base-300 min-w-0\">\n\
+                    <i class=\"ph shrink-0\" :class=\"viewPeek.v.kind === 'md' ? 'ph-file-text' : 'ph-browser'\"></i>\n\
+                    <span class=\"font-mono text-sm truncate grow\" x-text=\"viewPeek.v.path\"></span>\n\
+                    <a x-show=\"viewPeek.v.kind === 'html'\" :href=\"viewPeek.v.url\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-ghost btn-xs btn-square\"\n\
+                       data-title-tip=\"Open the page in a new tab\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
+                  </div>\n\
+                  <div class=\"grow min-h-0 overflow-hidden relative\">\n\
+                    <template x-if=\"viewPeek.v.kind === 'html'\">\n\
+                      <iframe :src=\"viewPeek.v.url\" tabindex=\"-1\" class=\"absolute top-0 left-0 border-0 origin-top-left pointer-events-none bg-base-100\"\n\
+                              :style=\"'width:1280px;height:' + Math.round((viewPeek.h - 36) * 1280 / viewPeek.w) + 'px;transform:scale(' + (viewPeek.w / 1280) + ')'\"\n\
+                              sandbox=\"allow-scripts allow-same-origin\"></iframe>\n\
+                    </template>\n\
+                    <template x-if=\"viewPeek.v.kind === 'md' || viewPeek.v.kind === 'text'\">\n\
+                      <div class=\"px-4 py-3 text-sm leading-6 [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h2]:mt-3\n\
+                                  [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_code]:font-mono [&_code]:text-xs\"\n\
+                           x-html=\"viewPeek.v.html || ''\"></div>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+              </template>\n\
+            </div>\n\
+            <div x-show=\"work.loading || workLeft\" class=\"shrink-0 flex gap-2 items-center\">\n\
+              <span x-show=\"work.loading\" class=\"loading loading-dots loading-xs opacity-40\"></span>\n\
+              <span x-show=\"workLeft\" data-session-unread class=\"min-w-0 text-sm text-error break-words\" x-text=\"workLeft?.text\" :data-title-tip=\"workLeft?.tip || null\"></span>\n\
+            </div>\n\
+          </section>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <p x-show=\"gist.summary\" class=\"text-base leading-snug text-base-content/80\">\n\
+            <span class=\"mr-1 inline-block align-[-1px] text-base-content/45\" x-html=\"geminiGlyph()\"\n\
+                  data-title-tip=\"Written by Gemini from the session record; not part of the record.\"></span>\n\
+            <span x-text=\"gist.summary\"></span>\n\
+          </p>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <ol x-show=\"gist.list.length\"\n\
+              class=\"flex max-h-[45dvh] flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable]\">\n\
+            <template x-for=\"t in gist.list\" :key=\"t.topic\">\n\
+              <li class=\"-mx-1 flex items-baseline gap-1 rounded pr-1\" :data-topic=\"t.topic.toLowerCase()\">\n\
+                <button type=\"button\" @click=\"goTopic(t)\" :disabled=\"t.first < 0\"\n\
+                        :data-title-tip=\"topicTip(t)\"\n\
+                        class=\"flex min-w-0 grow items-baseline gap-2 rounded px-1 py-0.5 text-left\n\
+                               enabled:hover:bg-base-200/70 enabled:cursor-pointer\">\n\
+                  <span class=\"w-4 shrink-0 text-center text-sm\"\n\
+                        :class=\"!t.state && 'text-base-content/30'\"\n\
+                        x-text=\"t.state ? t.state.glyph : '\\u00b7'\"></span>\n\
+                  <span class=\"min-w-0 grow flex flex-col\">\n\
+                    <span class=\"text-base leading-snug\" :class=\"t.status?.status === 'dropped' && 'line-through text-base-content/50'\"\n\
+                          x-text=\"t.topic\"></span>\n\
+\n\
+\n\
+\n\
+                    <span x-show=\"topicMark(t)\" x-cloak class=\"flex items-baseline gap-1.5 text-base leading-snug text-base-content/60\">\n\
+                      <i class=\"ph shrink-0 self-center\" :class=\"[topicMark(t)?.icon, t.status?.waits_on === 'owner' && 'text-primary']\"\n\
+                         :data-title-tip=\"topicMark(t)?.tip\"></i>\n\
+                      <span x-text=\"t.status?.waiting || topicMark(t)?.tip\"></span></span>\n\
+                  </span>\n\
+\n\
+                  <span class=\"shrink-0 font-mono text-xs text-base-content/45\" :class=\"calls.length && 'max-sm:hidden'\" x-text=\"topicMeta(t)\"></span>\n\
+                </button>\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-for=\"c in calls.length ? [topicCalls(t)] : []\" :key=\"t.topic\">\n\
+                  <a :href=\"callHref(c.first) || null\" data-topic-calls\n\
+                     class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
+                     :class=\"[!c.n && 'invisible', c.open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
+                     :data-title-tip=\"c.tip\" :aria-label=\"c.tip\">\n\
+                    <i class=\"ph\" :class=\"c.open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"c.open || c.n\"></span></a>\n\
+                </template>\n\
+              </li>\n\
+            </template>\n\
+          </ol>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <section x-show=\"measured\" data-session-cost data-at-open=\"overview\" class=\"shrink-0 flex flex-col gap-1\">\n\
+            <template x-if=\"usage\">\n\
+            <div class=\"flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[13px] text-base-content/70 tabular-nums\" data-cost-line>\n\
+              <button type=\"button\" data-fact-btn data-at=\"cost\"\n\
+                      @click=\"toggleFactTip('cost', $el)\" @mouseenter=\"hoverFactTip('cost', $el)\" @mouseleave=\"leaveFactTip()\"\n\
+                      class=\"-my-0.5 inline-flex items-center gap-1 rounded px-0.5 transition-colors hover:text-primary\"\n\
+                      :aria-label=\"money(usage.totals.modelled) + ' main conversation: cost per prompt'\">\n\
+                <i class=\"ph ph-coins text-base leading-none opacity-70\"></i><span x-text=\"money(usage.totals.modelled)\"></span></button>\n\
+              <span x-text=\"window.plural(usage.prompts.length, 'prompt')\"></span>\n\
+              <span x-text=\"'context peak ' + tok(costPeak)\"></span>\n\
+              <span x-show=\"usage.compactions.length\" x-text=\"window.plural(usage.compactions.length, 'compaction')\"></span>\n\
+            </div>\n\
+            </template>\n\
+            <div data-cost-chart data-diagram=\"brief-cost-sparkline\" class=\"w-full min-w-0 text-base-content\"\n\
+                 @click=\"costTap($event)\" @keydown.enter=\"costTap($event)\"\n\
+                 @pointerover=\"costHover($event)\" @pointerleave=\"costMark(-1)\" @focusin=\"costHover($event)\"></div>\n\
+          </section>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-show=\"pageChips.length\" data-at=\"look\"\n\
+               class=\"shrink-0 flex items-center gap-1.5 flex-nowrap min-w-0\n\
+                      overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+            <span class=\"text-sm shrink-0 select-none leading-none opacity-80\"\n\
+                  data-title-tip=\"Pages this session changed, rendered via toss\">🥏</span>\n\
+            <template x-for=\"g in pageGroups\" :key=\"g.key\">\n\
+              <span class=\"contents\" data-look-branch>\n\
+                <span class=\"shrink-0 inline-flex items-center gap-1 pl-1 font-mono text-xs text-base-content/50 select-none\"\n\
+                      :data-title-tip=\"g.repo + ' · ' + g.ref\">\n\
+                  <span class=\"contents\" x-html=\"markHtml(g.repoShort)\"></span>\n\
+                  <i x-show=\"!marks[g.repoShort]\" class=\"ph ph-git-branch text-sm leading-none\"></i>\n\
+                  <span x-text=\"g.short\"></span></span>\n\
+                <template x-for=\"t in g.chips\" :key=\"t.addr\">\n\
+                  <a :href=\"t.url\" target=\"_blank\" rel=\"noopener\" :data-title-tip=\"t.title\"\n\
+                     class=\"shrink-0 rounded-full px-2.5 py-0.5 text-sm font-mono\n\
+                            bg-base-200/70 hover:bg-base-200 transition-colors\"\n\
+                     x-text=\"t.label\"></a>\n\
+                </template>\n\
+              </span>\n\
+            </template>\n\
+          </div>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact\">\n\
+          <div x-show=\"pane === 'turns'\" x-cloak data-session-turns class=\"flex flex-col pb-3 min-h-0 grow\">\n\
+            <p x-show=\"findQuery && !findResult.hits.length\" class=\"py-2 text-base text-base-content/65\" role=\"status\">No matching turns</p>\n\
+            <div x-ref=\"turnRoot\" x-show=\"!findQuery || findResult.hits.length\" class=\"min-h-0 grow\">\n\
+              <div x-ref=\"turnList\" role=\"listbox\" aria-label=\"Turns\" data-turn-list></div>\n\
+              <div x-ref=\"turnCard\" data-turn-strip></div>\n\
+            </div>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+          <template x-if=\"compact\">\n\
+          <div x-ref=\"outline\" x-show=\"pane === 'outline' && !findQuery\" class=\"flex flex-col min-h-0 grow\"></div>\n\
+          </template>\n\
+          <template x-if=\"compact\">\n\
+          <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
+               class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
+            <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
+              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
+              <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
+                    x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
+            </div>\n\
+            <p x-show=\"findCopyError\" x-text=\"findCopyError\" class=\"text-sm text-error\" role=\"alert\"></p>\n\
+            <template x-for=\"(hit, hitIndex) in findResult.hits\" :key=\"hit.card\">\n\
+              <article :data-session-match=\"hit.card\" class=\"border-b border-base-300 py-3 min-w-0\"\n\
+                       :class=\"hitIndex === findAt && 'bg-base-200/50'\">\n\
+                <div class=\"flex items-center gap-2 px-2\">\n\
+                  <button type=\"button\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
+                          class=\"btn btn-sm btn-ghost min-w-0 justify-start font-semibold\"\n\
+                          :aria-label=\"'Read exchange ' + hit.exchange\">\n\
+                    <i class=\"ph ph-chats-circle\" aria-hidden=\"true\"></i>\n\
+                    <span x-text=\"hit.exchange ? 'Exchange ' + hit.exchange : 'Opening notes'\"></span>\n\
+                    <i class=\"ph ph-arrow-up-right text-base\" aria-hidden=\"true\"></i>\n\
+                  </button>\n\
+                  <span class=\"text-xs font-mono text-base-content/60\" x-text=\"findTime(hit.at)\"></span>\n\
+                  <button type=\"button\" @click=\"copyExchange(hit.card)\" :disabled=\"!exchangeUrl(hit.card)\"\n\
+                          class=\"btn btn-sm btn-square btn-ghost ml-auto shrink-0\"\n\
+                          :aria-label=\"findCopied === hit.card ? 'Exchange link copied' : 'Copy link to exchange ' + hit.exchange\"\n\
+                          :data-title-tip=\"findCopied === hit.card ? 'Link copied' : 'Copy exchange link'\">\n\
+                    <i class=\"ph\" :class=\"findCopied === hit.card ? 'ph-check' : 'ph-link'\"></i>\n\
+                  </button>\n\
+                </div>\n\
+                <div x-show=\"findResult.terms.length > 1 && !hit.allTerms\" class=\"px-3 pt-1 text-xs text-base-content/60\">\n\
+                  <span>Matches: </span><span x-text=\"hit.matchedTerms.join(', ')\"></span>\n\
+                </div>\n\
+                <template x-for=\"(passage, passageIndex) in hit.passages\" :key=\"passageIndex\">\n\
+                  <div class=\"px-3 pt-2 min-w-0\">\n\
+                    <div class=\"text-xs text-base-content/60 mb-1\" x-text=\"passage.label\"></div>\n\
+                    <button type=\"button\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
+                            class=\"block w-full text-left text-base leading-7 [overflow-wrap:anywhere]\"\n\
+                            :aria-label=\"'Read ' + ({ You: 'your prompt', Assistant: 'assistant reply' }[passage.label] || 'prompt') + ' in exchange ' + hit.exchange\">\n\
+                      <template x-for=\"(part, partIndex) in findParts(passage.text)\" :key=\"partIndex\"><span :class=\"part.match && 'bg-warning/25 text-base-content'\" x-text=\"part.text\"></span></template>\n\
+                    </button>\n\
+                  </div>\n\
+                </template>\n\
+                <button type=\"button\" x-show=\"hit.total > hit.passages.length\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
+                        class=\"btn btn-sm btn-ghost mx-2 mt-1\" x-text=\"'Read ' + window.plural(hit.total, 'matching passage')\"></button>\n\
+              </article>\n\
+            </template>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact\">\n\
+          <div x-show=\"pane === 'record'\" x-cloak data-session-record data-at-open=\"record\" class=\"flex flex-col gap-2 min-h-0 grow pb-3\">\n\
+            <div class=\"shrink-0 flex items-center gap-2\">\n\
+              <div role=\"tablist\" class=\"join\" data-at=\"record-view\" aria-label=\"Show the record as\">\n\
+                <button type=\"button\" role=\"tab\" class=\"btn btn-xs join-item\" data-record-view=\"tree\"\n\
+                        :class=\"recView === 'tree' && 'btn-active'\" :aria-selected=\"recView === 'tree' ? 'true' : 'false'\"\n\
+                        @click=\"setRecView('tree')\">Tree</button>\n\
+                <button type=\"button\" role=\"tab\" class=\"btn btn-xs join-item\" data-record-view=\"schema\"\n\
+                        :class=\"recView === 'schema' && 'btn-active'\" :aria-selected=\"recView === 'schema' ? 'true' : 'false'\"\n\
+                        @click=\"setRecView('schema')\">Schema</button>\n\
+              </div>\n\
+              <span class=\"grow\"></span>\n\
+              <button type=\"button\" @click=\"copyRecord()\" data-at=\"copy\"\n\
+                      class=\"btn btn-sm btn-square btn-ghost\" :disabled=\"!rawBuilt\"\n\
+                      data-title-tip=\"Copy as JSON\" aria-label=\"Copy as JSON\">\n\
+                <i class=\"ph text-lg max-sm:text-xl\" :class=\"copied ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
+            </div>\n\
+            <div x-ref=\"raw\" class=\"flex flex-col min-h-0 grow\"></div>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact\">\n\
+          <div x-show=\"pane === 'files'\" x-cloak data-session-files class=\"flex flex-col pb-3 min-h-0 grow\">\n\
+            <div x-show=\"!fileRows.length\" class=\"text-sm opacity-60 py-3\" x-text=\"filesNote\"></div>\n\
+            <div x-ref=\"fileRoot\" x-show=\"fileRows.length > 0\" class=\"min-h-0 grow\">\n\
+              <div x-ref=\"fileList\" role=\"listbox\" aria-label=\"Files this session opened\" data-file-list></div>\n\
+              <div x-ref=\"fileCard\" data-file-strip></div>\n\
+            </div>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact\">\n\
+          <div x-show=\"pane === 'views' && work.views.length\" x-cloak data-session-views class=\"flex flex-col pb-3 min-h-0 grow\">\n\
+            <div x-show=\"!work.viewsRead\" class=\"py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
+            <p x-show=\"work.viewsLeft\" class=\"shrink-0 pb-2 text-sm text-base-content/60\" data-views-left\n\
+               x-text=\"work.viewsLeft + ' more on the branch pages'\"></p>\n\
+            <div x-ref=\"viewRoot\" class=\"min-h-0 grow\">\n\
+              <div x-ref=\"viewList\" role=\"listbox\" aria-label=\"Pages and documents this session changed\" data-view-list></div>\n\
+              <div x-ref=\"viewCard\" data-views></div>\n\
+            </div>\n\
+          </div>\n\
+          </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <template x-if=\"!compact\">\n\
+          <div x-show=\"pane === 'calls'\" x-cloak data-session-calls class=\"flex flex-col pb-3 min-h-0 grow\">\n\
+            <div x-show=\"callsLoading && !calls.length\" class=\"flex py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
+\n\
+\n\
+            <div x-ref=\"callList\" aria-label=\"Calls this session filed\" data-call-list\n\
+                 class=\"min-h-0 overflow-y-auto overscroll-y-contain rounded-box border border-base-300 bg-base-100\"\n\
+                 @click=\"callHeadTap($event)\" @mouseover=\"callHeadOver($event)\" @mouseout=\"callHeadOut($event)\"\n\
+                 @scroll.passive=\"factTip?.kind === 'topic' && closeFactTip()\"></div>\n\
+          </div>\n\
+          </template>\n\
+          </div>\n\
+        </div>\n\
+      `,\n\
+\n\
+      init() {\n\
+        window.mountTemplate(this, this.template, () => {\n\
+          this.fitBox();\n\
+          if (!this.compact) this.wireHead();\n\
+        });\n\
+        if (!this.compact) window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
+ \n\
+\n\
+        this.loadMarks(false);\n\
+        this.load();\n\
+ \n\
+        if (!this.compact && typeof o.onPlace === 'function') {\n\
+          const report = () => {\n\
+            const tab = this.asked;\n\
+            try { o.onPlace({ tab, at: tab === 'turns' ? this.turnAtOf(this.tSel) : '' }); }\n\
+            catch (e) { window.__note?.(e, { where: WHERE, why: 'The address may name another tab or turn' }); }\n\
+          };\n\
+          this.$watch('asked', report);\n\
+          this.$watch('tSel', report);\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+      turnAtOf(k) {\n\
+        if (k === '' || k == null || !this.record) return '';\n\
+        const c = this.turnInfo.cards[+k] || [];\n\
+        return (c.find((t) => t.role === 'user') || c[0] || {}).at || '';\n\
+      },\n\
+      destroy() {\n\
+        this._ends.abort();\n\
+        for (const fx of this._headFx || []) window.Alpine?.release?.(fx);\n\
+        this._headFx = null;\n\
+        clearTimeout(this._findT);\n\
+        this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
+        this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
+        this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
+ \n\
+ \n\
+\n\
+\n\
+        this.outlineOff?.(); this.outlineOff = null;\n\
+        this._rawExplorer?.destroy?.(); this._rawExplorer = null;\n\
+        this._costObs?.disconnect();\n\
+        this._costObs = this._costHost = null;\n\
+      },\n\
+      outlineOff: null,\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      wireHead() {\n\
+        const p = this.buildHead(), A = window.Alpine;\n\
+        if (!A?.effect) return;\n\
+        this._headFx = [\n\
+          A.effect(() => this.paintFacts()),\n\
+          A.effect(() => this.paintHead()),\n\
+        ];\n\
+      },\n\
+      buildHead() {\n\
+        if (this._head) return this._head;\n\
+\n\
+\n\
+        const size = this.hosted ? 'h-4 text-xs leading-4' : 'h-5 text-[13px] leading-5';\n\
+        const title = mk('div', 'truncate text-base font-medium leading-snug', { 'data-session-title': '' });\n\
+        const facts = mk('div', 'flex flex-wrap items-center gap-x-2.5 overflow-hidden min-w-0 font-mono text-base-content/70 ' + size,\n\
+                         { 'data-session-facts': '' });\n\
+        const find = mk('form', 'flex items-center min-w-0', { role: 'search', 'aria-label': 'Find in conversation' });\n\
+        const label = mk('label', 'input input-sm flex items-center gap-2 min-w-0 w-full');\n\
+ \n\
+ \n\
+        const input = mk('input', 'min-w-0 grow', { type: 'text', enterkeyhint: 'search', placeholder: 'Find in conversation',\n\
+                                                     'aria-label': 'Find in conversation', autocomplete: 'off', 'data-conversation-find': '' });\n\
+        const count = mk('span', 'shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-base-content/50',\n\
+                         { 'data-find-count': '', 'aria-live': 'polite' });\n\
+        label.append(mk('i', 'ph ph-magnifying-glass shrink-0 text-base-content/50', { 'aria-hidden': 'true' }), input, count);\n\
+        find.append(label);\n\
+        find.addEventListener('submit', (e) => e.preventDefault());\n\
+        input.addEventListener('input', () => {\n\
+          this.findText = input.value;\n\
+          clearTimeout(this._findT);\n\
+          this._findT = setTimeout(() => this.runFind(), 200);\n\
+        });\n\
+ \n\
+ \n\
+ \n\
+        input.addEventListener('keydown', (e) => {\n\
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.clearFind(); return; }\n\
+          if (e.key === 'Enter') {\n\
+            e.preventDefault();\n\
+            clearTimeout(this._findT);\n\
+            this.findText = input.value;\n\
+            if (e.shiftKey) this.stepFind(-1); else this.submitFind();\n\
+            return;\n\
+          }\n\
+          if (/^Arrow/.test(e.key)) e.stopPropagation();\n\
+        });\n\
+        const shape = this.hosted ? 'btn-circle' : 'btn-square';\n\
+        const findBtn = mk('button', 'btn btn-ghost btn-sm shrink-0 ' + shape, { type: 'button', 'data-at': 'find' });\n\
+        const findIcon = mk('i', '');\n\
+        findBtn.append(findIcon);\n\
+        findBtn.addEventListener('click', () => this.toggleFind());\n\
+        this._head = inert({ title, facts, find, input, count, findBtn, findIcon });\n\
+        return this._head;\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      paintFacts() {\n\
+        const p = this._head;\n\
+        if (!p) return;\n\
+        p.title.textContent = this.head.title || '';\n\
+        const span = (text, cls = '') => { const e = mk('span', cls); e.textContent = text; return e; };\n\
+        const glyph = (cls) => mk('i', 'ph ' + cls + ' text-[1.2em] leading-none opacity-70', { 'aria-hidden': 'true' });\n\
+        const text = (k, v, tip) => {\n\
+          const e = span(v, 'whitespace-nowrap');\n\
+          e.setAttribute('data-fact', k);\n\
+          e.setAttribute('data-title-tip', tip);\n\
+          return e;\n\
+        };\n\
+        const ctl = (k, panel, label, kids, cls = '') => {\n\
+          const b = mk('button', 'inline-flex items-center gap-1 whitespace-nowrap rounded tabular-nums transition-colors hover:text-primary ' + cls,\n\
+                       { type: 'button', 'data-fact-btn': '', 'data-fact': k, 'aria-label': label });\n\
+          b.append(...kids);\n\
+          b.addEventListener('click', () => this.toggleFactTip(panel, b));\n\
+          b.addEventListener('mouseenter', () => this.hoverFactTip(panel, b));\n\
+          b.addEventListener('mouseleave', () => this.leaveFactTip());\n\
+          return b;\n\
+        };\n\
+        const items = [];\n\
+        for (const f of this.strip) {\n\
+          if (f.k === 'repos') {\n\
+            const pill = ctl('repos', 'scope', 'Checked out: ' + this.scopeNames, [],\n\
+                             'rounded-full bg-base-200/70 px-1.5 text-base-content/60');\n\
+            pill.setAttribute('data-scope-pill', '');\n\
+            const marked = this.scopeMarked;\n\
+            const marks = mk('span', 'inline-flex items-center gap-1 leading-none');\n\
+            marks.innerHTML = marked.map((n) => this.markHtml(n)).join('') || '<i class=\"ph ph-folders leading-none\"></i>';\n\
+            pill.append(marks);\n\
+            const rest = this.scopeRepos.length - marked.length;\n\
+            if (rest > 0) pill.append(span((marked.length ? '+' : '') + rest, 'tabular-nums'));\n\
+            items.push(pill);\n\
+          } else if (f.panel) {\n\
+            items.push(ctl(f.k, f.panel, f.v + ' ' + f.t, [...(f.icon ? [glyph(f.icon)] : []), span(String(f.v))], f.tone));\n\
+          } else items.push(text(f.k, String(f.v), f.t));\n\
+        }\n\
+        const g = this.gemini;\n\
+        if (g) {\n\
+          const mark = mk('span', 'inline-flex leading-none opacity-70');\n\
+          mark.innerHTML = this.geminiGlyph();\n\
+          const count = g.state === 'reading' ? '' : g.state === 'unread' ? '?' : g.head.count;\n\
+          items.push(ctl('gemini', 'gemini', 'Gemini: ' + g.tip,\n\
+                         [mark, ...(count ? [span(count)] : []), ...(g.icon ? [glyph(g.icon)] : [])], g.tone));\n\
+        }\n\
+        p.facts.replaceChildren(...items);\n\
+      },\n\
+\n\
+\n\
+      paintHead() {\n\
+        const p = this._head;\n\
+        if (!p) return;\n\
+        const finding = this.findShown;\n\
+        const tip = finding ? 'Close the search' : 'Find in conversation';\n\
+        p.findBtn.setAttribute('aria-pressed', finding ? 'true' : 'false');\n\
+        p.findBtn.setAttribute('aria-label', tip);\n\
+        p.findBtn.setAttribute('data-title-tip', tip);\n\
+        p.findBtn.disabled = !this.record;\n\
+        p.findIcon.className = 'ph ' + (finding ? 'ph-x' : 'ph-magnifying-glass') + (this.hosted ? ' text-base' : ' text-lg max-sm:text-xl');\n\
+        p.count.textContent = this.findQuery ? window.plural(this.findResult.hits.length, 'turn') : '';\n\
+        if (document.activeElement !== p.input && p.input.value !== this.findText) p.input.value = this.findText;\n\
+        p.input.disabled = !this.record;\n\
+        if (this.hosted) {\n\
+ \n\
+ \n\
+          const key = finding ? 'find' : 'facts';\n\
+          if (this._chromeKey === key) return;\n\
+          this._chromeKey = key;\n\
+          o.chrome({ sub: p.facts, head: finding ? p.find : null, actions: [p.findBtn] });\n\
+          return;\n\
+        }\n\
+        const box = this.$refs.headBox, act = this.$refs.actBox;\n\
+        const want = finding ? [p.find] : [...(this.framed ? [] : [p.title]), p.facts];\n\
+        if (box && (box.children.length !== want.length || want.some((e, i) => box.children[i] !== e))) box.replaceChildren(...want);\n\
+        if (act && act.firstChild !== p.findBtn) act.replaceChildren(p.findBtn);\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      fitBox() {\n\
+        if (this.framed) return;\n\
+        const set = () => {\n\
+          const top = Math.max(0, Math.round(this.$el.getBoundingClientRect().top + window.scrollY));\n\
+          this.boxHeight = 'calc(100dvh - ' + top + 'px)';\n\
+        };\n\
+        set();\n\
+        requestAnimationFrame(set);\n\
+        if (!this._boxWired) { this._boxWired = true; window.addEventListener('resize', set, { signal: this._ends.signal }); }\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      get factsRecord() {\n\
+        const f = this.facts;\n\
+        if (!f) return null;\n\
+        return {\n\
+          short: f.id || this.id, day: f.day || this.day,\n\
+          started: f.started || '', ended: f.ended || '',\n\
+          repos: f.repos || [], opening_ask: f.ask || '',\n\
+          exchanges: f.exchanges || 0, calls_total: f.calls || 0,\n\
+          failures: f.failures || 0, files_total: f.filesTotal || 0,\n\
+          tokens: f.tokens || null, schema: f.schema || 0,\n\
+          agents_total: f.agents || 0, agents_unaccounted: f.agentsUnaccounted || 0,\n\
+          agent_session: f.agent || '',\n\
+          _title: f.title || '',\n\
+        };\n\
+      },\n\
+      get rec() { return this.record || this.factsRecord || {}; },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      get gist() {\n\
+        const f = this.facts || {};\n\
+        const t = this.topics;\n\
+        const S = window.RepoSessionsCache;\n\
+        const topics = Array.isArray(t?.topics) ? t.topics : Array.isArray(f.topics) ? f.topics : [];\n\
+        const agenda = t && Array.isArray(t.agenda) && S?.topicStretches ? S.topicStretches(t.agenda)\n\
+          : Array.isArray(f.topicAgenda) ? f.topicAgenda : [];\n\
+        const status = Array.isArray(t?.topic_status) ? t.topic_status : f.topicStatus;\n\
+        const listed = (window.RepoSessionsCache?.topicList?.(agenda, status) || []).filter(t => !t.minor);\n\
+        const list = listed.length ? listed\n\
+          : topics.map(topic => ({ topic, kind: null, first: -1, spans: [], turns: 0, state: null, status: null }));\n\
+        return { summary: t?.summary || f.topicSummary || '', topics, agenda, list };\n\
+      },\n\
+ \n\
+ \n\
+      geminiGlyph() {\n\
+        return window.assistantMark?.svg?.('gemini', { cls: 'inline size-3', color: 'currentColor' })\n\
+          || '<i class=\"ph ph-sparkle text-sm\"></i>';\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      topicMeta(t) {\n\
+        return [t.turns ? window.plural(t.turns, 'turn') : '',\n\
+                t.spans.length > 1 ? t.spans.length + '\\u00d7' : ''].filter(Boolean).join(' \\u00b7 ');\n\
+      },\n\
+      topicMark(t) {\n\
+        return window.RepoSessionsCache?.statusMark?.(t?.status) || null;\n\
+      },\n\
+      topicTip(t) {\n\
+        const kind = { new: 'New work', improve: 'Improving something that existed',\n\
+                       fix: 'A fix', explore: 'A question or investigation' }[t.kind];\n\
+        const spans = t.spans.map(([a, b]) => a === b ? 'turn ' + (a + 1) : 'turns ' + (a + 1) + '\\u2013' + (b + 1));\n\
+        const status = t.status && ({ done: 'Done', open: 'Open', dropped: 'Dropped' }[t.status.status]\n\
+          + (t.status.evidence ? ' (' + t.status.evidence.replace(/\\*\\*/g, '') + ')' : ''));\n\
+        return [t.area, kind, spans.join(', '), t.state && 'Ended on: ' + t.state.line, status].filter(Boolean).join('. ');\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      get hasTurns() { return this.geminiDetail.rows.length > 0; },\n\
+\n\
+\n\
+      get measured() {\n\
+        const r = this.record?.responses;\n\
+        return Array.isArray(r) && r.length > 0;\n\
+      },\n\
+\n\
+      get tabs() {\n\
+        if (this.compact) return [];\n\
+        return PANES.filter((t) => (t !== 'calls' || this.calls.length)\n\
+          && (t !== 'views' || this.work.views.length) && (t !== 'files' || this.fileRows.length));\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get pane() {\n\
+        if (this.compact) return 'outline';\n\
+        const a = this.asked;\n\
+        if (a && this.tabs.includes(a)) return a;\n\
+        return this.openCallCount ? 'calls' : 'overview';\n\
+      },\n\
+      set pane(v) { this.show(v); },\n\
+      show(tab) {\n\
+        const asView = tab === 'schema' || tab === 'log' || tab === 'raw';\n\
+        if (tab === 'schema') this.recView = 'schema';\n\
+        else if (asView) this.recView = 'tree';\n\
+        if (tab === 'cost') this.costAsked = true;\n\
+        tab = paneOf(tab);\n\
+        if (!tab) return;\n\
+        this.asked = tab;\n\
+        if (tab === 'overview') this.$nextTick(() => this.mountCost());\n\
+        if (tab === 'record') { const apply = asView; this.$nextTick(() => this.openRecord(apply)); }\n\
+        if (tab === 'views') this.$nextTick(() => this.mountViews());\n\
+        if (tab === 'calls') this.$nextTick(() => this.mountCalls());\n\
+        if (tab === 'turns') this.$nextTick(() => this.mountTurns());\n\
+        if (tab === 'files') {\n\
+          if (this._diffsUnread.length) { this._diffsUnread = []; this._diffsLoading = null; this.diffsState = ''; }\n\
+          this.$nextTick(() => this.mountFiles());\n\
+        }\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      money(v) { return window.UsageChart?.money(v) || ''; },\n\
+      tok(v) { return window.UsageChart?.tok(v) || ''; },\n\
+\n\
+      get costPeak() {\n\
+        const u = this.usage;\n\
+        if (!u) return 0;\n\
+        return Math.max(0, ...u.prompts.map((r) => r.context || 0), ...u.compactions.map((c) => c.before || 0));\n\
+      },\n\
+      async mountCost() {\n\
+        if (!this.record || !this.measured) return;\n\
+        if (!window.SessionUsage) await window.gh?.load?.('kits/session-usage.js').catch(() => {});\n\
+        if (!window.UsageChart) await window.gh?.load?.('kits/usage-chart.js').catch(() => {});\n\
+        if (!window.SessionUsage || !window.UsageChart) return;\n\
+\n\
+\n\
+        const key = (this.record.ended || '') + ':' + this.record.responses.length;\n\
+        if (!this.usage || this._costKey !== key) {\n\
+          this.usage = window.SessionUsage.read(this.record);\n\
+          this._costKey = key;\n\
+        }\n\
+        await this.$nextTick();\n\
+        const host = this.$root.querySelector('[data-cost-chart]');\n\
+        if (!host) return;\n\
+        if (this._costHost !== host) {\n\
+          this._costObs?.disconnect();\n\
+          this._costHost = host;\n\
+\n\
+          this._costObs = window.ResizeObserver ? new ResizeObserver(() => this.costDraw()) : null;\n\
+          this._costObs?.observe(host);\n\
+        }\n\
+        this.costDraw();\n\
+ \n\
+        if (this.costAsked && this.pane === 'overview') {\n\
+          this.costAsked = false;\n\
+          const btn = this.$root.querySelector('[data-at=\"cost\"]');\n\
+          if (btn) this.toggleFactTip('cost', btn);\n\
+        }\n\
+      },\n\
+\n\
+\n\
+\n\
+      costDraw() {\n\
+        const host = this._costHost, u = this.usage;\n\
+        if (!host || !u) return;\n\
+        const w = Math.floor(host.clientWidth);\n\
+        if (!w) return;\n\
+        if (w === this._costW && host.firstChild) return;\n\
+        this._costW = w;\n\
+        host.innerHTML = this.costSvg(u, w);\n\
+        this.costMark(this.costPick);\n\
+      },\n\
+\n\
+      costSvg(u, W, ph = 48) {\n\
+        return window.UsageChart.svg(u, W, { ph });\n\
+      },\n\
+\n\
+\n\
+      costPanelSvg() {\n\
+        const u = this.usage, t = this.factTip;\n\
+        if (!u || !t || !window.UsageChart) return '';\n\
+        const w = Math.max(160, Math.floor(t.w - 24));\n\
+        return window.UsageChart.svg(u, w, { ph: 96, combined: true });\n\
+      },\n\
+\n\
+      costMark(k) { window.UsageChart?.mark(this._costHost, this.usage, k); },\n\
+      costHover(e) {\n\
+        const el = e.target instanceof Element ? e.target.closest('[data-k]') : null;\n\
+        if (el) this.costMark(+el.getAttribute('data-k'));\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      costTap(e) {\n\
+        const el = e.target instanceof Element ? e.target.closest('[data-k]') : null;\n\
+        if (!el) return;\n\
+        const k = +el.getAttribute('data-k');\n\
+        const r = this.usage?.prompts[k];\n\
+        if (!r) return;\n\
+        const hover = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;\n\
+        if (e.type === 'click' && !hover && this.costPick !== k) {\n\
+          this.costPick = k;\n\
+          this.costMark(k);\n\
+          return;\n\
+        }\n\
+        this.costPick = -1;\n\
+        window.TitleTip?.close?.();\n\
+        this.goTurn(r.prompt);\n\
+      },\n\
+ \n\
+\n\
+      goTurn(i) { this.selectTurn(this.cardOfPrompt(i)); },\n\
+      goTopic(t) {\n\
+        const st = t && t.first >= 0 ? this.gist.agenda[t.first] : null;\n\
+        if (st) this.selectTurn(this.cardOfPrompt(st.start));\n\
+      },\n\
+      selectTurn(k) {\n\
+        if (!(k >= 0)) return;\n\
+        this.tSel = String(k);\n\
+        if (this.pane !== 'turns') this.show('turns');\n\
+        else this.$nextTick(() => this._turnSwiper?.show(this.tSel));\n\
+      },\n\
+      get shortId() { return this.rec.short || this.id || ''; },\n\
+      get agentUrl() { return this.rec.agent_session || ''; },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      get head() {\n\
+        if (this.record && window.sessionRender) return window.sessionRender.describe(this.record);\n\
+        return { title: this.facts?.title || this.facts?.name || this.shortId, subtitle: '' };\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      get strip() {\n\
+        const r = this.rec;\n\
+\n\
+\n\
+        const tools = r.tools || {};\n\
+        const tally = Array.isArray(tools) ? (tools.find(([n]) => n === 'Agent' || n === 'Task') || [])[1]\n\
+                                           : (tools.Agent || 0) + (tools.Task || 0);\n\
+        const agents = r.agents_total || tally || 0;\n\
+\n\
+ \n\
+ \n\
+\n\
+        return [\n\
+          ['day', this.friendlyDay(r), 'session start', '', 'time'],\n\
+          ['calls', r.calls_total, r.failures ? `tool calls, ${r.failures} failed` : 'tool calls', 'ph-wrench', 'tools'],\n\
+          ['agents', agents || null, agents === 1 ? 'subagent dispatched' : 'subagents dispatched',\n\
+           'ph-tree-structure', 'tools', r.agents_unaccounted ? 'text-warning' : ''],\n\
+          ['repos', this.scopeNames, 'Checked out', '', 'scope'],\n\
+        ].filter(([, v]) => v || v === 0)\n\
+         .map(([k, v, t, icon, panel, tone]) => ({ k, v, t, icon: icon || '', panel: panel || '', tone: tone || '' }));\n\
+      },\n\
+\n\
+\n\
+      friendlyDay(r) {\n\
+        const t = Date.parse(r.started || '') || Date.parse((r.day || '') + 'T12:00:00Z');\n\
+        if (!t) return r.day || '';\n\
+        const far = Math.abs(Date.now() - t) > 365 * 864e5;\n\
+        return dayOf(t, far ? { year: 'numeric' } : {});\n\
+      },\n\
+ \n\
+      get timeFacts() {\n\
+        const r = this.rec;\n\
+        const a = Date.parse(r.started || ''), b = Date.parse(r.ended || '');\n\
+        const when = (t) => dayOf(t, { weekday: 'short' }) + ', ' + clockOf(t);\n\
+        const span = a && b && b >= a ? window.Traffic.fmtSpan((b - a) / 60000) || '0m' : '';\n\
+        const prompts = Array.isArray(r.prompts) ? r.prompts : [];\n\
+        const days = new Set(prompts.map((p) => p && p.at && new Date(p.at).toDateString()).filter(Boolean)).size;\n\
+        return { span, started: a ? when(a) : (r.day || ''), ended: b ? when(b) : '',\n\
+                 endedAgo: b ? window.GH.ago(b) : '', days, turns: prompts.length };\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      get toolTally() {\n\
+        const r = this.rec;\n\
+        const raw = r.tools || [];\n\
+        const pairs = Array.isArray(raw) ? raw : Object.entries(raw);\n\
+ \n\
+ \n\
+        const calls = Array.isArray(r.calls) ? r.calls : [];\n\
+        const whole = calls.length > 0 && calls.length === r.calls_total;\n\
+        const failed = {};\n\
+        if (whole) for (const c of calls) if (c && c.ok === false && c.name) failed[c.name] = (failed[c.name] || 0) + 1;\n\
+        const rows = pairs.map(([name, n]) => ({ name, n: +n || 0, failed: failed[name] || 0 }))\n\
+          .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));\n\
+        const agents = (Array.isArray(r.agents) ? r.agents : []).map((a) => ({\n\
+          label: a.label || a.type || 'agent', type: a.type || '',\n\
+          calls: Object.values(a.tools || {}).reduce((sum, n) => sum + (+n || 0), 0) }));\n\
+        const note = [!rows.length && 'This record kept no per-tool breakdown.',\n\
+                      r.failures && rows.length && !whole && 'Which tools failed is not in this record.',\n\
+                      r.agents_unaccounted && (r.agents_unaccounted + ' launched and never reported.')]\n\
+          .filter(Boolean).join(' ');\n\
+        return { calls: r.calls_total || 0, failures: r.failures || 0, rows, agents, note };\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      get gemini() {\n\
+        const r = this.record, t = this.topics, st = this.topicsState;\n\
+        if (!r || !this.path || !st) return null;\n\
+        const prompts = Array.isArray(r.prompts) ? r.prompts : [];\n\
+ \n\
+\n\
+\n\
+        const aligned = (r.schema || 1) >= 8 || Array.isArray(r.injected);\n\
+        const found = st === 'found';\n\
+\n\
+ \n\
+\n\
+ \n\
+        const perTurn = found && Array.isArray(t.turns);\n\
+        const turns = perTurn ? t.turns : [];\n\
+        const covered = found ? (Number.isInteger(t.turn_count) ? t.turn_count : turns.length) : 0;\n\
+        const asked = aligned ? prompts.length : covered;\n\
+        const done = turns.filter((x) => x && x.summary).length;\n\
+\n\
+ \n\
+        const moved = found && (r._blob && t.source_blob ? r._blob !== t.source_blob\n\
+                                : !!(t.source_ended && r.ended && t.source_ended !== r.ended));\n\
+        const state = !found ? st : moved ? 'behind' : !perTurn ? 'topics' : done < asked ? 'gaps' : 'current';\n\
+        const n = (k) => window.plural(k, 'turn');\n\
+ \n\
+ \n\
+        const head = perTurn || !found ? { count: done + '/' + asked, unit: 'turns summarized' }\n\
+                                       : { count: covered + '/' + asked, unit: 'turns read' };\n\
+        const look = {\n\
+          reading: { tone: 'text-base-content/35 animate-pulse', icon: '', word: 'reading',\n\
+                     tip: \"Reading Gemini's summaries\" },\n\
+          none:    { tone: 'text-base-content/40', icon: '', word: 'not yet',\n\
+                     tip: 'Gemini has not summarized this session' },\n\
+          unread:  { tone: 'text-base-content/40', icon: '', word: 'could not read',\n\
+                     tip: \"Gemini's summaries for this session could not be read\" },\n\
+          topics:  { tone: 'text-base-content/50', icon: '', word: 'topics only',\n\
+                     tip: \"Gemini's reading of this session predates per-turn summaries: it has the summary and the topics, not a summary of each turn\" },\n\
+          current: { tone: 'text-success', icon: 'ph-check', word: 'current',\n\
+                     tip: 'Gemini has summarized all ' + n(asked) + ', from this version of the record' },\n\
+          gaps:    { tone: 'text-warning', icon: '', word: (asked - done) + ' skipped',\n\
+                     tip: 'Gemini summarized ' + done + ' of ' + n(asked) + '; it skipped the rest on both tries' },\n\
+          behind:  { tone: 'text-warning',\n\
+                     icon: covered < asked ? '' : 'ph-arrows-clockwise', word: 'behind the record',\n\
+                     tip: covered < asked ? 'Gemini has read ' + covered + ' of ' + n(asked) + '; the session went on after'\n\
+                                          : 'The record has changed since Gemini read it' },\n\
+        }[state];\n\
+        return { state, asked, covered, done, perTurn, aligned, moved, head, ...look };\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+      get geminiDetail() {\n\
+        const g = this.gemini;\n\
+        if (!g) return { rows: [], lines: [] };\n\
+        const r = this.record, t = this.topics;\n\
+        const prompts = Array.isArray(r.prompts) ? r.prompts : [];\n\
+        const turns = g.perTurn ? t.turns : [];\n\
+        const byTurn = new Map(turns.filter(Boolean).map((u) => [u.turn, u]));\n\
+ \n\
+ \n\
+\n\
+        const at = (i) => g.aligned ? Date.parse(prompts[i]?.at) : NaN;\n\
+        const stretch = (i) => {\n\
+          const t0 = at(i);\n\
+          if (Number.isNaN(t0) || (i > 0 && !(t0 - at(i - 1) > 2 * 3600e3))) return '';\n\
+          return dayOf(t0) + ' · ' + clockOf(t0);\n\
+        };\n\
+        const rows = !g.perTurn ? [] : Array.from({ length: Math.max(g.asked, g.covered) }, (_, i) => {\n\
+          const x = byTurn.get(i) || null;\n\
+          const mark = i >= g.covered ? 'after' : x && x.summary ? 'done' : 'skipped';\n\
+          return { n: i + 1, mark, head: stretch(i),\n\
+                   text: mark === 'done' ? (x.headline || x.summary)\n\
+                       : mark === 'skipped' ? 'not summarized: skipped on both tries'\n\
+                       : 'said after Gemini read the record' };\n\
+        });\n\
+        const when = (iso) => {\n\
+          const d = new Date(iso);\n\
+          if (!iso || Number.isNaN(d.getTime())) return '';\n\
+          const day = d.toDateString() === new Date(r.started || r.ended || iso).toDateString()\n\
+            ? '' : dayOf(d) + ', ';\n\
+          return day + clockOf(d);\n\
+        };\n\
+        const drawn = { headline: 'the headlines', clipped: 'clipped headlines',\n\
+                        elided: 'the summaries, middle turns dropped', raw: 'the raw turns' }[t?.topic_input];\n\
+        const lines = g.state === 'none' || g.state === 'unread' || g.state === 'reading' ? [] : [\n\
+          'read the record as it stood at ' + when(t.source_ended),\n\
+          'made ' + when(t.analyzed_at) + (t.model ? ' by ' + t.model : ''),\n\
+          g.moved && 'the record has moved since: it now ends at ' + when(r.ended),\n\
+          drawn && 'topics drawn from ' + drawn,\n\
+        ].filter(Boolean);\n\
+        return { rows, lines };\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get scopeRepos() {\n\
+        const r = this.rec || {};\n\
+        const worked = (r.repos || []).map((x) => x && x.name).filter(Boolean);\n\
+        const attached = Array.isArray(r.attached) ? r.attached : [];\n\
+        const pushed = (r.pushed || []).map((x) => x && x.name).filter(Boolean);\n\
+        return [...new Set([...attached, ...worked, ...pushed])].sort();\n\
+      },\n\
+      get scopeNames() { return this.scopeRepos.join(', '); },\n\
+ \n\
+ \n\
+      get scopeMarked() { return this.scopeRepos.filter((n) => this.marks[n]); },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      get scopeRows() {\n\
+        const r = this.rec || {};\n\
+        const owner = String(this.repo || STORE).split('/')[0];\n\
+        const plain = (b) => !b || /^(main|master|HEAD)$/.test(b);\n\
+        const NONE = { word: 'no commits', mark: '', tone: 'text-base-content/40' };\n\
+        return this.scopeRepos.map((name) => {\n\
+          const at = (r.repos || []).find((x) => x && x.name === name) || {};\n\
+          const pushes = (r.pushed || []).filter((x) => x && x.name === name);\n\
+          const live = this.work.branches.filter((b) => b.repoShort === name);\n\
+          const measured = (r.schema || 0) >= 15 || Number.isInteger(at.ahead_base);\n\
+          const names = [...new Set([at.branch, ...pushes.map((x) => x.branch), ...live.map((b) => b.branch)])]\n\
+            .filter((b) => !plain(b));\n\
+          const branches = names.map((branch) => {\n\
+            const b = live.find((x) => x.branch === branch) || null;\n\
+            const pushed = pushes.some((x) => x.branch === branch) || !!(b && (b.pr || b.ahead > 0));\n\
+            const ahead = at.branch === branch ? at.ahead_base : 0;\n\
+            const look = b?.prUnread ? { word: 'pull requests not read', mark: 'ph-warning', tone: 'text-error' }\n\
+              : pushed ? { word: 'pushed', mark: 'ph-arrow-up', tone: 'text-success' }\n\
+              : ahead > 0 ? { word: window.plural(ahead, 'commit') + ', not pushed',\n\
+                              mark: 'ph-warning', tone: 'text-warning' }\n\
+              : null;\n\
+            const n = this.workOrder.find((x) => x.repoShort === name && x.branch === branch)?.n;\n\
+            return look && { branch, short: window.AssistantMark?.shortBranch?.(branch) || branch,\n\
+                             slug: owner + '/' + name, pushed, n: Number.isInteger(n) ? n : -1,\n\
+                             url: b?.url || window.RepoAddress.branch(owner + '/' + name, branch),\n\
+                             pr: b?.pr || 0, prState: b?.prState || '', prUrl: b?.prUrl || '',\n\
+                             files: Number.isInteger(b?.files) ? b.files : 0, ...look };\n\
+          }).filter(Boolean);\n\
+          return { name, branches,\n\
+                   ...(branches.length || !measured ? { word: '', mark: '', tone: '' } : NONE) };\n\
+        });\n\
+      },\n\
+\n\
+      get scopePushed() { return this.scopeRows.reduce((n, g) => n + g.branches.filter((b) => b.pushed).length, 0); },\n\
+ \n\
+\n\
+ \n\
+      openBranchAt(b, pane) {\n\
+        this.closeFactTip();\n\
+        if (b.n < 0) { window.open(b.url + (pane ? '&pane=' + pane : ''), '_blank', 'noopener'); return; }\n\
+        this.$nextTick(() => this.openBranches(b.n, pane ? { pane } : {}));\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get pageChips() { return Array.isArray(o.pages) ? o.pages : []; },\n\
+ \n\
+\n\
+ \n\
+      get pageGroups() {\n\
+        const groups = new Map();\n\
+        for (const t of this.pageChips) {\n\
+          const key = (t.repo || '') + '@' + (t.ref || '');\n\
+          if (!groups.has(key)) {\n\
+            const repoShort = String(t.repo || '').split('/').pop();\n\
+            groups.set(key, { key, repo: t.repo || '', ref: t.ref || '', repoShort,\n\
+                              short: window.AssistantMark?.shortBranch?.(t.ref || '') || t.ref || '', chips: [] });\n\
+          }\n\
+          groups.get(key).chips.push(t);\n\
+        }\n\
+        return [...groups.values()];\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      get fileRows() {\n\
+        const weigh = window.RepoSessionsCache?.fileWeight\n\
+          || (k => Object.values(k || {}).reduce((n, v) => n + (+v || 0), 0));\n\
+        return Object.entries(this.record?.files || {}).map(([path, kinds]) => ({ path, weight: weigh(kinds) }))\n\
+          .sort((a, b) => (b.weight - a.weight) || a.path.localeCompare(b.path));\n\
+      },\n\
+\n\
+\n\
+\n\
+      get workOrder() {\n\
+        const names = [...new Set(this.work.branches.map((b) => b.branch))];\n\
+        return names.flatMap((n) => this.work.branches.filter((b) => b.branch === n))\n\
+          .map((b, n) => ({ ...b, n }));\n\
+      },\n\
+\n\
+ \n\
+      get branchGroups() {\n\
+        const repos = (this.record?.repos || []).filter((r) => r?.name);\n\
+        const groups = new Map([...repos.map((r) => [r.name, { repo: r.name, branch: r.branch || '', files: [] }]),\n\
+                                ['', { repo: 'other', branch: '', files: [] }]]);\n\
+        for (const f of this.fileRows) (groups.get(f.path.split('/')[0]) || groups.get('')).files.push(f);\n\
+        return [...groups.values()].filter((g) => g.files.length);\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+      get filesNote() {\n\
+        if (!this.record) return 'Waiting for the record.';\n\
+        if (/^local-conversation\\/\\d+$/.test(this.rec.format || ''))\n\
+          return 'No file paths are listed in this local record.';\n\
+        return (this.rec.schema || 0) < 3\n\
+          ? 'This record predates file-attention capture (schema 3); its files were never recorded.'\n\
+          : 'No files were opened by Read, Edit, Write or NotebookEdit. A file read through a shell command is not counted.';\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      fileHref(path) {\n\
+        if (typeof o.fileHref !== 'function') return '';\n\
+        try { return o.fileHref(path, this.record) || ''; }\n\
+        catch (e) { window.__note?.(e, { where: WHERE, why: 'The file ' + path + ' has no link' }); return ''; }\n\
+      },\n\
+\n\
+      get cards() { return this.turnInfo.cards.length; },\n\
+      get rawJson() { return this.record ? JSON.stringify(this.record, null, 2) : ''; },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      get recordUrl() {\n\
+        const from = this.record?._archive;\n\
+        if (from) return window.RepoAddress.github.blob(from.repo, 'main', from.source);\n\
+        return this.path ? window.RepoAddress.github.blob(this.repo, 'main', this.path) : '';\n\
+      },\n\
+\n\
+ \n\
+\n\
+      runFind(notify = true, force = false) {\n\
+        const query = this.findText.trim();\n\
+        if (!force && query === this.findQuery && this.record) return;\n\
+        this.findQuery = query;\n\
+ \n\
+\n\
+ \n\
+        if (query && !this.compact) this.asked = 'turns';\n\
+        this.findAt = 0;\n\
+        this.findCopied = -1;\n\
+        this.findCopyError = '';\n\
+        this.findResult = window.sessionRender?.find?.(this.record, query)\n\
+          || { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false };\n\
+        if (this.record && typeof o.onMatches === 'function') {\n\
+          const result = this.findResult;\n\
+          try {\n\
+            o.onMatches({ exchanges: result.hits.length, passages: result.total,\n\
+              occurrences: result.occurrenceTotal, matchedTerms: [...result.matchedTerms], allTerms: result.allTerms });\n\
+          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The list does not show how many places match' }); }\n\
+        }\n\
+        if (notify && typeof o.onFind === 'function') o.onFind(query);\n\
+        if (!this.compact && this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
+      },\n\
+      openMatchedSession() {\n\
+        return this.openDeck(this.findResult.hits[this.findAt]?.card ?? 0);\n\
+      },\n\
+      submitFind() {\n\
+        if (this.findText.trim() === this.findQuery) this.stepFind(1);\n\
+        else this.runFind();\n\
+      },\n\
+      clearFind() {\n\
+        this.findText = '';\n\
+        this.findOpen = false;\n\
+        this.runFind();\n\
+        if (this.compact) this.$nextTick(() => this.mountOutline());\n\
+      },\n\
+      get findShown() { return this.findOpen || !!this.findText || !!this.findQuery; },\n\
+\n\
+ \n\
+ \n\
+      toggleFind() {\n\
+        if (this.findShown) return this.clearFind();\n\
+        this.openFind();\n\
+      },\n\
+      openFind() {\n\
+        if (this.compact || !this.record) return;\n\
+        this.findOpen = true;\n\
+        if (this.pane !== 'turns') this.show('turns');\n\
+        this.$nextTick(() => requestAnimationFrame(() => {\n\
+          const i = this._head?.input;\n\
+          if (i && i.isConnected) { i.focus(); i.select(); }\n\
+        }));\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      findKey(e) {\n\
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'f') return;\n\
+        if (this.compact || !this.record || !this._head) return;\n\
+        const top = window.swipeDeck?.top?.() || null;\n\
+        const facts = this._head.facts;\n\
+        const front = this.hosted ? facts.isConnected && (!top || !!top.el?.contains(facts))\n\
+          : this.$el.isConnected && !top;\n\
+        if (!front) return;\n\
+        e.preventDefault();\n\
+        this.openFind();\n\
+      },\n\
+      stepFind(delta) {\n\
+        const n = this.findResult.hits.length;\n\
+        if (!n) return;\n\
+\n\
+\n\
+        if (!this.compact) {\n\
+          const at = this.turnIds.indexOf(this.tSel);\n\
+          this.findAt = ((at < 0 ? this.findAt : at) + delta + n) % n;\n\
+          this.selectTurn(this.findResult.hits[this.findAt].card);\n\
+          return;\n\
+        }\n\
+        this.findAt = (this.findAt + delta + n) % n;\n\
+        this.$nextTick(() => {\n\
+          this.$root.querySelectorAll('[data-session-match]')[this.findAt]\n\
+            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });\n\
+        });\n\
+      },\n\
+      findTime(at) {\n\
+        const date = new Date(at);\n\
+        return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });\n\
+      },\n\
+      findParts(text) {\n\
+        return window.sessionRender?.findParts?.(text, this.findResult.terms)\n\
+          || [{ text: String(text || ''), match: false }];\n\
+      },\n\
+      exchangeUrl(card) {\n\
+        if (!Number.isInteger(card) || card < 0) return '';\n\
+ \n\
+\n\
+ \n\
+        const identity = !this.framed && ['gz', 'gh', 'id'].find(param);\n\
+        const at = new URLSearchParams();\n\
+        if (identity !== 'gz' && this.path) at.set('gh', this.repo + ':' + this.path);\n\
+        else if (identity) at.set(identity, param(identity));\n\
+        else if (this.shortId && this.repo === STORE) at.set('id', this.shortId);\n\
+        else return '';\n\
+        at.set('card', String(card));\n\
+        if (this.findQuery) at.set('find', this.findQuery);\n\
+        if (param('now')) at.set('now', param('now'));\n\
+        const url = new URL(siteUrl('pages/session.html'));\n\
+        for (const ref of new URLSearchParams(location.search).getAll('refs')) url.searchParams.append('refs', ref);\n\
+        url.hash = at.toString();\n\
+        return url.href;\n\
+      },\n\
+      async copyExchange(card) {\n\
+        const url = this.exchangeUrl(card);\n\
+        if (!url) return;\n\
+        this.findCopyError = '';\n\
+        if (await window.copy.text(url)) this.findCopied = card;\n\
+        else this.findCopyError = 'The exchange link could not be copied. Try again with clipboard access enabled.';\n\
+      },\n\
+\n\
+\n\
+      async load() {\n\
+        this.loading = true; this.err = ''; this.archiving = '';\n\
+        try {\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+          await this.ready();\n\
+          if (this.record) { this.record = await (await kit()).whole(this.record, this.repo); this.settle(); return; }\n\
+\n\
+          if (this.branch && !this.path) { await this.resolveBranch(); this.settle(); return; }\n\
+          let path = this.path || this.guessPath();\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+          if (path) {\n\
+            this.record = await window.GH.found(readRecord(this.repo, path));\n\
+            if (this.record) this.path = path;\n\
+          }\n\
+          if (!this.record) {\n\
+            path = await this.resolvePath();\n\
+            if (!path) throw new Error(`No record for ${this.id || this.path} in ${this.repo}${this.repo === STORE ? ' or its archive' : ''}. An id is the eight hex characters after the date, like 2bf8fcae; the whole stem (2026-08-05-2bf8fcae) works too.`);\n\
+            this.record = await readRecord(this.repo, path);\n\
+            this.path = path;\n\
+          }\n\
+          this.settle();\n\
+        } catch (e) {\n\
+          this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + window.GH.why(e);\n\
+        } finally { this.loading = false; this.archiving = ''; }\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      async ready() {\n\
+        if (window.sessionRender && window.sessionExport && window.readAloud\n\
+            && window.TitleTip && window.ClosingState) return;\n\
+        if (!window.gh?.load) return;\n\
+        for (const k of ['kits/swipe-deck.js', 'kits/chat-render.js',\n\
+                         'kits/session-render.js', 'kits/session-export.js', 'kits/read-aloud.js',\n\
+                         'kits/title-tip.js', 'kits/closing-state.js']) {\n\
+          await window.gh.load(k);\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      guessPath() {\n\
+        if (!this.id || !/^\\d{4}-\\d{2}-\\d{2}$/.test(this.day)) return '';\n\
+        return window.RepoSessionsCache?.pathOf?.({ id: this.id, day: this.day }) || '';\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      async resolvePath() {\n\
+        const place = await locate(this.repo, this.path || this.id);\n\
+        if (place?.archived) this.archiving = window.SessionRecord.archiveLine(place);\n\
+        return place?.path || '';\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+      async resolveBranch() {\n\
+        const want = branchOf(this.branch);\n\
+        if (!want) return '';\n\
+        const tree = await (await kit()).listing(this.repo);\n\
+        const paths = [...tree].sort().reverse().slice(0, WALK_CAP);\n\
+        const day = (p) => (p.match(/(\\d{4}-\\d{2}-\\d{2})-[0-9a-f]+\\.json$/) || [])[1] || '';\n\
+\n\
+        let best = null, bestDay = '';\n\
+        const unread = [];\n\
+        for (const path of paths) {\n\
+\n\
+          if (best && day(path) < bestDay) break;\n\
+          let rec;\n\
+          try { rec = await readRecord(this.repo, path, { evidence: false }); }\n\
+          catch (e) { unread.push({ id: path, error: window.GH.why(e) }); continue; }\n\
+          if (!sessionBranches(rec).some(r => r.branch === want)) continue;\n\
+\n\
+ \n\
+          if (!best) { best = rec; bestDay = day(path); this.path = path; }\n\
+          else if ((rec.started || '') > (best.started || '')) { best = rec; this.path = path; }\n\
+        }\n\
+        if (!best) {\n\
+          throw new Error(`No session on ${want} in the ${paths.length} most recent records.`\n\
+            + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
+            + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
+        }\n\
+        this.record = await (await kit()).whole(best, this.repo);\n\
+        this.id = best.short || this.id;\n\
+        return this.path;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+      async loadWork() {\n\
+        const w = this.work;\n\
+        if (w.loaded || w.loading || !this.record) return;\n\
+        w.loading = true;\n\
+        for (const k of ['kits/closing-state.js', 'kits/guide-render.js', 'kits/branch-brief.js', 'kits/chat-render.js']) {\n\
+          if (window.gh?.load) await window.gh.load(k).catch(() => {});\n\
+        }\n\
+        w.last = this.lastClosing();\n\
+        this.loadNow();\n\
+        if (!this.lent) this.loadCalls();\n\
+        const owner = String(this.repo || STORE).split('/')[0];\n\
+        const refs = sessionBranches(this.record);\n\
+        if (!refs.length || !window.GH) { w.loading = false; w.loaded = true; return; }\n\
+        const { got, unread } = await window.GH.readEach(refs, (r) => this.readBranch(owner + '/' + r.name, r.branch),\n\
+          { where: WHERE, what: 'branch', id: (r) => r.name + '@' + r.branch });\n\
+        w.unread.push(...unread, ...got.flatMap((g) => g.unread));\n\
+        w.branches = got.map((g) => g.branch);\n\
+        w.asks = got.flatMap((g) => g.asks);\n\
+ \n\
+        w.views = got.sort((a, b) => b.updated.localeCompare(a.updated)).flatMap((g) => g.views);\n\
+        if (this.pane === 'views') this.$nextTick(() => this.mountViews());\n\
+        w.loading = false; w.loaded = true;\n\
+      },\n\
+\n\
+      async readBranch(slug, branch) {\n\
+        const repoShort = slug.split('/').pop();\n\
+        const short = window.AssistantMark.shortBranch(branch);\n\
+        const gh = aside(slug, branch);\n\
+        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', url: window.RepoAddress.branch(slug, branch) };\n\
+        const out = { branch: b, asks: [], views: [], unread: [] };\n\
+        const { got: [conf], unread } = await window.GH.readEach(['.web-tools.json'],\n\
+          (p) => window.GH.found(gh.get(p).then((r) => JSON.parse(r.text))), { where: WHERE, id: (p) => slug + ':' + p });\n\
+        if (conf?.icon) b.icon = conf.icon;\n\
+        const r = await window.BranchBrief.readBrief(gh, { repo: slug, branch, base: 'main' });\n\
+        out.unread.push(...unread, ...(r.unread || []).map((u) => ({ ...u, id: repoShort + ' ' + u.id })));\n\
+        b.prUnread = !!r.unread?.length;\n\
+        const cmp = r.compare || {};\n\
+        this.keepDiffs(slug, branch, cmp);\n\
+        b.ahead = cmp.ahead_by ?? '?';\n\
+        b.files = (cmp.files || []).length;\n\
+        out.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
+        const pr = (r.pulls || [])[0];\n\
+        if (pr) {\n\
+          b.pr = pr.number;\n\
+          b.prUrl = pr.html_url || window.RepoAddress.github.pull(slug, pr.number);\n\
+          b.prState = pr.merged_at ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open';\n\
+          b.url += '&pr=' + pr.number;\n\
+          if (!pr.merged_at && pr.state !== 'closed') {\n\
+ \n\
+ \n\
+            const asks = ['pending', ...ASKS];\n\
+            for (const t of this.openThreads(pr.body)) {\n\
+              if (!asks.includes(window.ClosingState?.MARK?.[t.glyph])) continue;\n\
+              out.asks.push({ ...t, key: slug + '#' + pr.number + ':' + t.title, pr: pr.number,\n\
+                              repoShort, prUrl: pr.html_url || window.RepoAddress.github.pull(slug, pr.number) });\n\
+            }\n\
+          }\n\
+        }\n\
+\n\
+ \n\
+        const seenSha = new Set();\n\
+        const paths = (r.compare?.files || [])\n\
+          .filter((f) => f.status !== 'removed' && /\\.(html?|md|markdown)$/i.test(f.filename))\n\
+          .filter((f) => !f.sha || (!seenSha.has(f.sha) && seenSha.add(f.sha)))\n\
+          .map((f) => f.filename);\n\
+        for (const path of paths) {\n\
+          const md = /\\.(md|markdown)$/i.test(path);\n\
+          const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], conf?.showing || null) || [])[0];\n\
+          out.views.push({\n\
+            key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at: '', ago: '',\n\
+            name: path.split('/').pop(), dir: path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '',\n\
+            repoShort, short, icon: b.icon, slug, branch, repo: slug, ref: branch, html: '', _asked: false,\n\
+            url: t ? t.url : window.RepoAddress.github.blob(slug, branch, path),\n\
+          });\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      async orderViews() {\n\
+        const w = this.work, views = w.views.slice(0, VIEWS_CAP);\n\
+        const { unread } = await window.GH.readEach(views, async (v) => {\n\
+          const c = await aside(v.slug, v.branch).req('commits?sha=' + encodeURIComponent(v.branch) + '&path=' + encodeURIComponent(v.path) + '&per_page=1');\n\
+          v.at = c?.[0]?.commit?.committer?.date || '';\n\
+          v.ago = window.GH.ago(v.at);\n\
+        }, { where: WHERE, id: (v) => v.path + ' date' });\n\
+        w.unread.push(...unread);\n\
+        const group = (v) => v.slug + '@' + v.branch, newest = {};\n\
+        for (const v of views) if (v.at > (newest[group(v)] || '')) newest[group(v)] = v.at;\n\
+        views.sort((a, b) => (newest[group(b)] || '').localeCompare(newest[group(a)] || '')\n\
+          || group(a).localeCompare(group(b)) || b.at.localeCompare(a.at));\n\
+        w.viewsLeft = w.views.length - views.length;\n\
+        w.views = views;\n\
+        w.viewsRead = true;\n\
+      },\n\
+ \n\
+ \n\
+      async fillView(v) {\n\
+        if (!window.UserCallForm) await window.gh.load('alpineComponents/user-call-form.js');\n\
+        await window.UserCallForm.fillPeek(v);\n\
+        for (const el of v.html ? document.querySelectorAll('[data-md]') : []) if (el.getAttribute('data-md') === v.key) el.innerHTML = v.html;\n\
+      },\n\
+\n\
+\n\
+\n\
+      openThreads(body) {\n\
+        const src = String(body || '');\n\
+        const at = src.search(/^## +Open threads\\s*$/m);\n\
+        if (at < 0) return [];\n\
+        const block = src.slice(at).split('\\n').slice(1).join('\\n').split(/^## |^---|^\\[\\/\\/\\]: # \\(\\/guide\\)/m)[0];\n\
+        const out = [];\n\
+        for (const m of block.matchAll(/^\\s*\\d+\\.\\s*(\\S+)\\s+\\*\\*(.+?)\\*\\*:?\\s*(.*)$/gm)) {\n\
+          out.push({ glyph: m[1], title: m[2].replace(/:$/, ''), text: m[3] });\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+\n\
+      lastClosing() {\n\
+        const cs = window.ClosingState;\n\
+        const replies = this.record?.replies || [];\n\
+        if (!cs) return null;\n\
+        for (let i = replies.length - 1; i >= 0; i--) {\n\
+          const c = cs.closings(replies[i]?.text || '');\n\
+          if (c.length) return { ...c[c.length - 1], at: replies[i]?.at || '' };\n\
+        }\n\
+        return null;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+      async loadTopics() {\n\
+        if (this.topics || !this.path || !window.GH) return;\n\
+        this.topicsState = 'reading';\n\
+        try {\n\
+          if (!window.RepoSessionsCache && window.gh?.load) await window.gh.load('kits/repo-sessions-cache.js');\n\
+          const doc = await readTopics(this.repo || STORE, this.path);\n\
+          if (!doc || typeof doc !== 'object') { this.topicsState = 'unread'; return; }\n\
+          this.topics = doc;\n\
+          this.topicsState = 'found';\n\
+ \n\
+          if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
+        } catch (e) { this.topicsState = e?.status === 404 ? 'none' : 'unread'; return; }\n\
+        if (this.outlineBuilt) this.remountOutline();\n\
+        if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
+      },\n\
+\n\
+\n\
+      async loadNow() {\n\
+        if (this.lent || !this.path || !window.GH) return;\n\
+        try {\n\
+          const g = aside(this.repo || STORE, this.nowRef);\n\
+          const file = await window.GH.found(g.get(this.path.replace(/\\.json$/, '.now.json')));\n\
+          this.now = file && JSON.parse(file.text);\n\
+\n\
+ \n\
+          this.nowErr = file || this.nowRef === 'main' ? '' : 'No action message on ' + this.nowRef;\n\
+          if (file) this.loadAnswers();\n\
+        } catch (e) { this.now = null; this.nowErr = 'The action message could not be read: ' + window.GH.why(e); }\n\
+      },\n\
+ \n\
+      answersPath() { return this.path.replace(/\\.json$/, '.now.answers.jsonl'); },\n\
+      async loadAnswers() {\n\
+        try {\n\
+          const g = aside(this.repo || STORE, this.nowRef);\n\
+          const file = await window.GH.found(g.get(this.answersPath(), window.GH.FRESH));\n\
+          this.answers = (file?.text || '').split('\\n').filter(Boolean).map((l) => JSON.parse(l));\n\
+        } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + window.GH.why(e); }\n\
+      },\n\
+\n\
+      answerFor(a) {\n\
+        for (let i = this.answers.length - 1; i >= 0; i--) if (this.answers[i].ask === a.id) return this.answers[i];\n\
+        return null;\n\
+      },\n\
+      askPr(a) {\n\
+        const l = (a.links || []).find((x) => x.kind === 'pr');\n\
+        const m = l && String(l.ref).match(/^([^/]+\\/[^#]+)#(\\d+)$/);\n\
+        return m ? { slug: m[1], n: m[2], label: m[1].split('/').pop() + ' #' + m[2] } : null;\n\
+      },\n\
+      startAnswer(a, o) {\n\
+        if (this.answering?.ask === a.id && this.answering.option === o) { this.answering = null; return; }\n\
+        this.answering = { ask: a.id, option: o, note: '', comment: !!this.askPr(a), busy: false, err: '' };\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      async loadCalls() {\n\
+        const sid = this.shortId;\n\
+        if (!sid || !window.GH || this.callsLoading) return;\n\
+        this.callsLoading = true;\n\
+        const owner = String(this.repo || STORE).split('/')[0];\n\
+        const places = [{ repo: this.repo || STORE, ref: this.nowRef }];\n\
+        for (const name of this.scopeRepos) {\n\
+          const slug = owner + '/' + name;\n\
+          if (slug !== places[0].repo) places.push({ repo: slug, ref: 'main' });\n\
+        }\n\
+        const stores = await window.GH.readEach(places, async ({ repo, ref }) => {\n\
+          const g = aside(repo, ref);\n\
+          const ls = (dir) => window.GH.found(g.req('contents/' + dir + '?ref=' + encodeURIComponent(ref)), []);\n\
+          const mine = (await Promise.all([ls('user-calls'), ls('user-calls/closed')])).flat()\n\
+            .filter((f) => new RegExp('^' + sid + '-[a-z0-9-]+\\\\.json$').test(f.name));\n\
+          return window.GH.readEach(mine, async (f) => ({ ...JSON.parse((await g.get(f.path)).text), _repo: repo, _ref: ref, _path: f.path }),\n\
+            { where: WHERE, what: 'user call', id: (f) => f.name });\n\
+        }, { where: WHERE, what: 'list of', id: (p) => 'calls in ' + p.repo.split('/').pop() });\n\
+        this.work.unread.push(...stores.unread, ...stores.got.flatMap((s) => s.unread));\n\
+        const found = stores.got.flatMap((s) => s.got);\n\
+        found.sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || (a.created || '').localeCompare(b.created || ''));\n\
+        const answering = found.map((c) => this.loadCallAnswers(c));\n\
+        this.calls = found;\n\
+        this.callsLoading = false;\n\
+        if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
+ \n\
+ \n\
+ \n\
+        Promise.all(answering).then(() => {\n\
+          this.callSettled = Object.fromEntries(found.filter((c) => !this.callWaits(c)).map((c) => [c.id, true]));\n\
+          this.relistCalls();\n\
+          if (this.pane === 'turns') this.mountTurns();\n\
+        });\n\
+ \n\
+ \n\
+        if (this.asked === 'calls' && !found.length) this.asked = '';\n\
+\n\
+ \n\
+\n\
+\n\
+        if (this.lent || this.compact) return;\n\
+        const want = param('user-call') || param('call');\n\
+        if (!want) return;\n\
+        const id = want.startsWith(sid + '-') ? want : sid + '-' + want;\n\
+        const c = found.find((x) => x.slug === want || x.id === want || x.id === id);\n\
+        this._leftFor = this.callHref(c || { id, session: sid });\n\
+\n\
+ \n\
+        window.__pageChain?.leaving?.(this._leftFor, 'replace');\n\
+        location.replace(this._leftFor);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      callHref(c) {\n\
+        if (!c) return '';\n\
+        const id = c.id || (c.session && c.slug ? c.session + '-' + c.slug : '');\n\
+        const sid = this.shortId || c.session || id.split('-')[0];\n\
+        const at = '&item=' + encodeURIComponent(id) + '&session=' + encodeURIComponent(sid);\n\
+        const tab = c.purpose === 'consultation' ? 'comment' : !c.kind ? '' : c.kind === 'merge' ? 'merge' : c.kind === 'decision' ? 'decision' : 'other';\n\
+        return siteUrl('app/?view=calls' + (tab ? '&tab=' + tab : '') + at);\n\
+      },\n\
+ \n\
+      callKindIcon(c) { return c.purpose === 'consultation' ? 'ph-chats' : { merge: 'ph-git-merge' }[c.kind] || 'ph-scales'; },\n\
+      callKindLabel(c) { return c.purpose === 'consultation' ? 'RfC' : { merge: 'Merge', pick: 'Choice' }[c.kind] || 'Approval'; },\n\
+      callState(c) { return c.status === 'closed' ? 'Closed' : this.callDone(c) ? 'Answered: ' + this.callDone(c)\n\
+        : this.callUnread[c.id] ? 'Could not read its answers: ' + this.callUnread[c.id] : 'Open'; },\n\
+      get openCallCount() { return this.calls.filter((c) => this.callWaits(c)).length; },\n\
+      async loadCallAnswers(c) {\n\
+        try {\n\
+          const g = aside(c._repo, c._ref);\n\
+          if (!window.UserCalls) await window.gh.load('kits/user-calls.js');\n\
+ \n\
+\n\
+          const lines = await window.UserCalls.answersAt(g, c._path, window.GH.FRESH);\n\
+          this.callAnswers = { ...this.callAnswers, [c.id]: lines };\n\
+        } catch (e) {\n\
+          this.callUnread = { ...this.callUnread, [c.id]: window.GH.why(e) };\n\
+          window.__note?.(e, { where: WHERE, why: 'The answers to the call ' + c.id + ' are not shown' });\n\
+        }\n\
+      },\n\
+ \n\
+      callDone(c) {\n\
+        if (c.closed?.answer) return c.closed.answer;\n\
+        const a = this.callAnswers[c.id] || [];\n\
+        return a.length ? a[a.length - 1].answer : '';\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+      get turnInfo() { return cardsOf(this.record); },\n\
+      cardOfPrompt(i) {\n\
+        const at = this.record?.prompts?.[i]?.at;\n\
+        return at ? this.turnInfo.askAt.indexOf(at) : -1;\n\
+      },\n\
+\n\
+      turnNote(k) {\n\
+        const notes = this._notes || (this._notes = this.turnNotes() || {});\n\
+        const n = notes[this.turnInfo.askAt[k]];\n\
+        return (Array.isArray(n) ? n.find(Boolean) : n) || null;\n\
+      },\n\
+\n\
+ \n\
+      turnStretch(k, ag = this.gist.agenda) {\n\
+        const p = this.turnInfo.promptOf[k];\n\
+        let at = -1;\n\
+        for (let j = 0; j < ag.length; j++) if (p >= 0 && ag[j].start <= p) at = j;\n\
+        return at;\n\
+      },\n\
+      get turnIds() {\n\
+        const n = this.turnInfo.cards.length;\n\
+        if (this.findQuery) return this.findResult.hits.map((h) => String(h.card));\n\
+        return Array.from({ length: n }, (_, k) => String(k));\n\
+      },\n\
+      turnTitle(k) {\n\
+        const note = this.turnNote(k), row = this.turnInfo.rows[k] || {};\n\
+        if (k === this.launchCard && !note) return this.launch.label;\n\
+        return note?.headline || note?.summary || row.title || 'Exchange ' + (k + 1);\n\
+      },\n\
+      async mountTurns() {\n\
+        const root = this.$refs.turnRoot, list = this.$refs.turnList, card = this.$refs.turnCard;\n\
+        if (!root || !list || !card || !this.record) return;\n\
+        await this.ready();\n\
+        if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
+        if (!window.linkedSwiper || !window.sessionRender) return;\n\
+\n\
+        if (!window.TurnView && window.gh?.load) {\n\
+          for (const kit of ['kits/turn-views.js', 'kits/guide-render.js', 'kits/turn-view.js']) await window.gh.load(kit).catch(() => {});\n\
+        }\n\
+        const ids = this.turnIds;\n\
+        if (!ids.length) return;\n\
+\n\
+        if (this.findQuery && !ids.includes(this.tSel)) this.tSel = ids[0];\n\
+        const keys = ids.join(',') + '|' + this.findQuery + '|' + this.topicsState + '|' + this.openCallCount;\n\
+        if (this._turnSwiper && keys === this._turnKeys) return;\n\
+        this._turnKeys = keys;\n\
+        this._notes = null;\n\
+        list.innerHTML = this.turnRows(ids);\n\
+        if (this._turnSwiper) { this._turnSwiper.mount(); return; }\n\
+        this._turnSwiper = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'turn', noun: 'turn',\n\
+          ids: () => this.turnIds,\n\
+          sel: () => this.turnIds.includes(this.tSel) ? this.tSel : this.turnIds[0],\n\
+          head: ({ i, n, tight }) => this.turnHead(i, n, tight),\n\
+          body: (id, el) => { this.turnBody(+id, el); },\n\
+ \n\
+\n\
+          innerClass: 'h-full w-full', slidePad: 'p-0',\n\
+          onPick: (id) => { this.tSel = id; },\n\
+          deck: () => this.openDeck(+(this.turnIds.includes(this.tSel) ? this.tSel : this.turnIds[0])),\n\
+        });\n\
+\n\
+\n\
+\n\
+\n\
+        requestAnimationFrame(() => requestAnimationFrame(() => {\n\
+          const id = this.turnIds.includes(this.tSel) ? this.tSel : this.turnIds[0];\n\
+          if (id != null) this._turnSwiper?.show(id);\n\
+        }));\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      turnHead(i, n, tight) {\n\
+        const ids = this.turnIds, k = +ids[i], esc = window.esc;\n\
+        if (!(k >= 0) || !window.linkedSwiper) return '';\n\
+        const tv = window.TurnViews?.of(this.record, k + 1);\n\
+        const card = this.turnInfo.cards[k] || [];\n\
+        const at = (card.find((t) => t.role === 'user') || card[0] || {}).ts || '';\n\
+        const kt = window.Traffic.fmtCount;\n\
+        const u = tv?.usage;\n\
+        const use = u ? kt(u.start) + (u.end !== u.start ? (u.end > u.start ? '+' : '\\u2212') + kt(Math.abs(u.end - u.start)) : '') : '';\n\
+        const closing = tv?.closing;\n\
+        const full = this.path && tv ? siteUrl('pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1)) : '';\n\
+        return window.linkedSwiper.head({ when: tight ? '' : [this.turnInfo.rows[k]?.day, at.slice(0, 5)].filter(Boolean).join(' '), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
+          + (full ? '<a href=\"' + esc(full) + '\" class=\"btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary\" data-turn-full'\n\
+            + ' aria-label=\"This turn full screen\" data-title-tip=\"This turn full screen\"><i class=\"ph ph-arrows-out text-base\"></i></a>' : '');\n\
+      },\n\
+      turnRows(ids) {\n\
+        const esc = window.esc;\n\
+        const gist = this.gist, agenda = gist.agenda;\n\
+        const states = new Map(gist.list.map((t) => [t.topic.toLowerCase(), t.state]));\n\
+        const launch = this.launchCard;\n\
+        let group = -2, out = '';\n\
+        const calls = this.openCallsByTurn();\n\
+        for (const id of ids) {\n\
+          const k = +id, st = this.turnStretch(k, agenda);\n\
+          if (st !== group) {\n\
+            group = st;\n\
+            const s = agenda[st];\n\
+            if (s) {\n\
+              const mark = (s.state || states.get(s.topic.toLowerCase()))?.glyph || '\\u00b7';\n\
+\n\
+\n\
+              out += '<div class=\"sticky top-0 z-10 flex items-baseline gap-1.5 border-b border-base-200 bg-base-200 px-3 py-1 text-xs font-medium text-base-content/60\">'\n\
+                + '<span class=\"w-4 shrink-0 text-center\">' + esc(mark) + '</span><span class=\"truncate\">' + esc(s.topic) + '</span></div>';\n\
+            }\n\
+          }\n\
+          const row = this.turnInfo.rows[k] || {};\n\
+          out += '<div data-turn=\"' + k + '\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-baseline gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
+            + (k === launch\n\
+              ? '<span class=\"w-6 shrink-0 text-right text-xs text-base-content/40\" role=\"img\" aria-label=\"Launch\" data-title-tip=\"Before your first prompt\"><i class=\"ph ph-rocket-launch\"></i></span>'\n\
+              : '<span class=\"w-6 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/40\">' + esc(row.exchange || k + 1) + '</span>')\n\
+            + '<span class=\"min-w-0 flex-1 line-clamp-2 text-sm\">' + esc(this.turnTitle(k)) + '</span>'\n\
+            + this.turnFlair(k, calls.get(k) || 0) + '</div>';\n\
+        }\n\
+        return out;\n\
+      },\n\
+ \n\
+\n\
+ \n\
+ \n\
+      turnMarks(k, open = this.openCallsByTurn().get(k) || 0) {\n\
+        const tv = window.TurnViews?.of(this.record, k + 1);\n\
+        if (!tv) return [];\n\
+        const pages = tv.files.length;\n\
+        return [\n\
+          pages ? { icon: tv.files.some((f) => f.kind === 'page') ? 'ph-browser' : 'ph-file-text', n: pages, tone: 'text-primary',\n\
+                    tip: window.plural(pages, 'page or document', 'pages and documents') } : null,\n\
+          open ? { icon: 'ph-tray', n: open, tone: 'text-warning', tip: window.plural(open, 'open user call') } : null,\n\
+          tv.compactions ? { icon: 'ph-arrows-in-line-vertical', n: tv.compactions, tone: 'text-warning', tip: 'Context compacted' } : null,\n\
+          tv.peers || tv.spawn ? { icon: 'ph-arrows-left-right', n: (tv.peers || 0) + (tv.spawn ? 1 : 0), tone: 'text-secondary', tip: 'Messages between sessions' } : null,\n\
+        ].filter(Boolean);\n\
+      },\n\
+ \n\
+      openCallsByTurn() {\n\
+        const calls = new Map();\n\
+        for (const c of this.calls || []) {\n\
+          if (!this.callWaits(c)) continue;\n\
+          const o = this.callPlace(c), k = o.place === 'launch' ? this.launchCard : this.cardOfPrompt(o.turn);\n\
+          if (k >= 0) calls.set(k, (calls.get(k) || 0) + 1);\n\
+        }\n\
+        return calls;\n\
+      },\n\
+      turnFlair(k, open) {\n\
+        const esc = window.esc;\n\
+        const out = this.turnMarks(k, open).map((m) => '<span class=\"flex shrink-0 items-center gap-0.5 ' + m.tone + '\" aria-label=\"' + esc(m.tip)\n\
+          + '\" data-title-tip=\"' + esc(m.tip) + '\"><i class=\"ph ' + m.icon + ' text-sm\"></i>'\n\
+          + (m.n > 1 ? '<span class=\"font-mono text-xs tabular-nums\">' + m.n + '</span>' : '') + '</span>');\n\
+        return out.length ? '<span class=\"flex shrink-0 items-center gap-1.5 self-center\">' + out.join('') + '</span>' : '';\n\
+      },\n\
+ \n\
+\n\
+      turnBody(k, el) {\n\
+        const card = this.turnInfo.cards[k];\n\
+        if (!card) return;\n\
+        const note = this.turnNote(k);\n\
+\n\
+ \n\
+        const discussion = (target, footer) => {\n\
+          const box = document.createElement('div');\n\
+          box.className = 'flex flex-col gap-3';\n\
+          if (note?.summary) {\n\
+            const p = document.createElement('p');\n\
+            p.className = 'flex items-start gap-1.5 text-base leading-snug text-base-content/75';\n\
+            p.setAttribute('data-turn-summary', '');\n\
+            const mark = document.createElement('span');\n\
+            mark.className = 'mt-1 shrink-0 text-base-content/45';\n\
+            mark.innerHTML = this.geminiGlyph();\n\
+            const t = document.createElement('span');\n\
+            t.textContent = note.summary;\n\
+            p.append(mark, t);\n\
+            box.append(p);\n\
+          }\n\
+          const host = document.createElement('div');\n\
+          host.className = 'flex flex-col gap-3';\n\
+          box.append(host);\n\
+          target.replaceChildren(box);\n\
+\n\
+\n\
+\n\
+          const T = window.TurnViews, list = T?.discussion(this.record, k + 1) || card;\n\
+          window.sessionRender.card?.(list, host, { lump: true, spawn: T?.of(this.record, k + 1)?.spawn || null, ...(footer ? { footer } : {}),\n\
+                                                    ...(this.findQuery ? { find: this.findQuery } : {}) })?.catch?.((e) => {\n\
+            host.className = 'text-sm text-error break-words';\n\
+            host.textContent = 'This turn could not be drawn: ' + (e?.message || e);\n\
+          });\n\
+        };\n\
+ \n\
+\n\
+\n\
+\n\
+        const n = k + 1;\n\
+        if (this.path && window.TurnView?.files(this.record, n)) {\n\
+          const want = this._turnFile && this._turnFile.k === k ? this._turnFile.j : 0;\n\
+          window.TurnView.card(el, { record: this.record, path: this.path, n, store: this.repo || STORE,\n\
+                                     start: want, discussion, onPick: () => { this._turnFile = null; } });\n\
+          return;\n\
+        }\n\
+\n\
+        const shell = document.createElement('div');\n\
+        shell.className = 'flex h-full min-h-0 flex-col';\n\
+        const scroll = document.createElement('div');\n\
+        scroll.className = 'min-h-0 flex-auto overflow-y-auto px-3.5 pt-3 pb-3';\n\
+        const close = document.createElement('div');\n\
+        close.setAttribute('data-at', 'turn-close');\n\
+        close.className = 'flex flex-none flex-col gap-0.5 border-t border-base-300 bg-base-100 py-1.5 pl-3.5 pr-16 empty:hidden';\n\
+        shell.append(scroll, close);\n\
+        el.replaceChildren(shell);\n\
+        discussion(scroll, close);\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      keepDiffs(slug, branch, cmp) {\n\
+        const d = this._diffs || (this._diffs = new Map());\n\
+        const name = slug.split('/').pop();\n\
+        const base = cmp.merge_base_commit?.sha || 'main';\n\
+        for (const f of cmp.files || []) {\n\
+          d.set(name + '/' + f.filename, { slug, branch, base, path: f.filename, previousPath: f.previous_filename || '',\n\
+            status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || '' });\n\
+        }\n\
+      },\n\
+\n\
+\n\
+\n\
+      loadDiffs() {\n\
+        if (this._diffsLoading) return this._diffsLoading;\n\
+        this.diffsState = 'reading';\n\
+        this._diffsLoading = (async () => {\n\
+          if (!window.BranchBrief && window.gh?.load) await window.gh.load('kits/branch-brief.js').catch(() => {});\n\
+          const owner = String(this.repo || STORE).split('/')[0];\n\
+          const read = new Set((this.work.branches || []).map((b) => b.slug + '@' + b.branch));\n\
+          if (window.BranchBrief && window.GH) {\n\
+            const { unread } = await window.GH.readEach(sessionBranches(this.record), async (r) => {\n\
+              const slug = owner + '/' + r.name;\n\
+              if (read.has(slug + '@' + r.branch)) return;\n\
+              const gh = aside(slug, r.branch);\n\
+              const got = await window.BranchBrief.readBrief(gh, { repo: slug, branch: r.branch, base: 'main' });\n\
+              this.keepDiffs(slug, r.branch, got.compare || {});\n\
+            }, { where: WHERE, what: 'change of', id: (r) => r.name + '@' + r.branch });\n\
+            this._diffsUnread = unread;\n\
+          }\n\
+          this.diffsState = 'read';\n\
+        })();\n\
+        return this._diffsLoading;\n\
+      },\n\
+ \n\
+ \n\
+      fileInfo(path) {\n\
+        const slash = path.indexOf('/'), checkout = slash > 0 ? path.slice(0, slash) : '';\n\
+        const rel = slash > 0 ? path.slice(slash + 1) : path;\n\
+        const kinds = (this.record?.files || {})[path] || {};\n\
+        const wrote = Object.entries(kinds).some(([k, n]) => /edit|write/i.test(k) && +n > 0);\n\
+        const scratch = /(^|\\/)scratchpad\\//.test(path);\n\
+        return { path, checkout, rel, wrote, scratch, diff: this._diffs?.get(path) || null };\n\
+      },\n\
+      get fileOrder() { return this.branchGroups.flatMap((g) => g.files.map((f) => f.path)); },\n\
+      async mountFiles() {\n\
+        const root = this.$refs.fileRoot, list = this.$refs.fileList, card = this.$refs.fileCard;\n\
+        if (!root || !list || !card || !this.fileRows.length) return;\n\
+ \n\
+ \n\
+\n\
+        for (const k of ['kits/linked-swiper.js', 'kits/review-target.js', 'kits/guide-render.js', 'kits/cm6-merge.js',\n\
+                         'alpineComponents/file-review.js']) {\n\
+          if (window.gh?.load) await window.gh.load(k).catch(() => {});\n\
+        }\n\
+        if (!window.linkedSwiper) return;\n\
+        if (!this.diffsState) this.loadDiffs().then(() => this.mountFiles());\n\
+        const ids = this.fileOrder;\n\
+        const keys = ids.join('\\n') + '|' + this.diffsState;\n\
+        if (this._fileSwiper && keys === this._fileKeys) return;\n\
+        this._fileKeys = keys;\n\
+        list.innerHTML = this.fileListRows();\n\
+        if (this._fileSwiper) { this._fileSwiper.mount(); return; }\n\
+        this._fileSwiper = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'file', noun: 'file',\n\
+          ids: () => this.fileOrder,\n\
+          sel: () => this.fileOrder.includes(this.fSel) ? this.fSel : this.fileOrder[0],\n\
+          head: ({ i, n, tight }) => {\n\
+            const f = this.fileInfo(this.fileOrder[i] || '');\n\
+            return window.linkedSwiper.head({ code: f.checkout, title: f.rel }, i, n, 'file', { deck: !!f.diff, tight });\n\
+          },\n\
+          body: (id, el) => this.fileBody(id, el),\n\
+          release: (i, el) => { for (const w of el.querySelectorAll('[x-data]')) window.Alpine?.destroyTree?.(w); },\n\
+          onPick: (id) => { this.fSel = id; },\n\
+          deck: () => this.openFileDeck(this.fileOrder.includes(this.fSel) ? this.fSel : this.fileOrder[0]),\n\
+        });\n\
+      },\n\
+      fileListRows() {\n\
+        const esc = window.esc;\n\
+        let out = '';\n\
+        for (const g of this.branchGroups) {\n\
+          out += '<div class=\"sticky top-0 z-10 truncate border-b border-base-200 bg-base-200 px-3 py-1 text-xs font-medium text-base-content/60\">'\n\
+            + esc(g.repo + (g.branch ? ' \\u00b7 ' + (window.AssistantMark?.shortBranch?.(g.branch) || g.branch) : '')) + '</div>';\n\
+          for (const row of g.files) {\n\
+            const f = this.fileInfo(row.path), d = f.diff;\n\
+\n\
+ \n\
+            const icon = f.scratch ? 'ph-archive text-base-content/40' : d ? 'ph-pencil-simple text-primary'\n\
+              : f.wrote ? 'ph-pencil-simple text-base-content/40' : 'ph-eye text-base-content/40';\n\
+            const cut = f.rel.lastIndexOf('/');\n\
+            out += '<div data-file=\"' + esc(row.path) + '\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
+              + '<i class=\"ph ' + icon + ' shrink-0 text-base\"></i>'\n\
+              + '<span class=\"flex min-w-0 flex-1 overflow-hidden font-mono text-sm\">'\n\
+              + (cut >= 0 ? '<span class=\"min-w-0 truncate text-base-content/45\">' + esc(f.rel.slice(0, cut + 1)) + '</span>' : '')\n\
+              + '<span class=\"max-w-full shrink-0 truncate\">' + esc(f.rel.slice(cut + 1)) + '</span></span>'\n\
+              + (!d ? '' : Number.isFinite(d.additions)\n\
+                ? '<span class=\"shrink-0 font-mono text-xs tabular-nums\"><span class=\"text-success\">+' + d.additions + '</span> <span class=\"text-error\">\\u2212' + (d.deletions || 0) + '</span></span>'\n\
+                : '<span class=\"shrink-0 font-mono text-xs text-base-content/50\">' + esc(d.status || 'changed') + '</span>')\n\
+              + '</div>';\n\
+          }\n\
+        }\n\
+        return out;\n\
+      },\n\
+ \n\
+ \n\
+      fileBody(path, el) {\n\
+        const f = this.fileInfo(path), d = f.diff;\n\
+        if (d) {\n\
+\n\
+\n\
+          window.__sessionFile = { repo: d.slug, ref: d.branch, base: d.base, baseName: 'main', path: d.path, prevPath: d.previousPath,\n\
+                          status: d.status, additions: d.additions, deletions: d.deletions, patch: d.patch, open: true, bare: true };\n\
+          const w = document.createElement('div');\n\
+          w.setAttribute('x-data', 'fileReview(window.__sessionFile)');\n\
+          w.setAttribute('data-file-review', '');\n\
+          el.replaceChildren(w);\n\
+          window.Alpine.initTree(w);\n\
+          delete window.__sessionFile;\n\
+          return;\n\
+        }\n\
+        const kinds = Object.entries((this.record?.files || {})[path] || {}).filter(([, n]) => +n > 0)\n\
+          .map(([k, n]) => window.plural(+n, k.toLowerCase())).join(', ');\n\
+        const unread = this._diffsUnread.find((u) => u.id.startsWith(f.checkout + '@'))?.error;\n\
+        const why = f.scratch ? 'Kept in a scratchpad, which no branch holds.'\n\
+          : this.diffsState !== 'read' ? 'Reading its branch\\'s change.'\n\
+          : unread ? 'Its branch\\'s change could not be read: ' + unread\n\
+          : f.wrote ? 'Changed by the session and not in its branch\\'s change against main.'\n\
+          : 'Read, not changed.';\n\
+        const href = this.fileHref(path);\n\
+        const esc = window.esc;\n\
+        el.innerHTML = '<div class=\"flex flex-col gap-2 py-2\" data-file-note>'\n\
+          + '<p class=\"flex items-center gap-2 text-base text-base-content/70\"><i class=\"ph ' + (f.scratch ? 'ph-archive' : f.wrote ? 'ph-pencil-simple' : 'ph-eye') + ' text-lg text-base-content/45\"></i>'\n\
+          + esc(why) + '</p>'\n\
+          + (kinds ? '<p class=\"font-mono text-sm text-base-content/55\">' + esc(kinds) + '</p>' : '')\n\
+          + (href ? '<a class=\"link text-sm\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(href) + '\">The file on GitHub</a>' : '')\n\
+          + '</div>';\n\
+      },\n\
+ \n\
+\n\
+      async openFileDeck(path) {\n\
+        const d = this.fileInfo(path || '').diff;\n\
+        if (!d) return;\n\
+        if (!window.fileDeck && window.gh?.load) await window.gh.load('kits/file-deck.js').catch(() => {});\n\
+        if (!window.fileDeck) return;\n\
+        const files = [...(this._diffs || new Map()).values()].filter((x) => x.slug === d.slug && x.branch === d.branch);\n\
+        window.fileDeck.open({ repo: d.slug, ref: d.branch, base: d.base, baseName: 'main', files,\n\
+                               start: Math.max(0, files.indexOf(d)), title: d.slug.split('/').pop() + ' \\u00b7 ' + d.branch,\n\
+                               parent: window.swipeDeck?.top?.() || undefined });\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      get callOrder() {\n\
+        const agenda = this.gist.agenda;\n\
+        const done = (c) => (c.status === 'closed' || !!this.callSettled[c.id] ? 1 : 0);\n\
+        const placed = this.callsPlaced, rank = new Map();\n\
+        for (const s of placed ? agenda : []) { const k = s.topic.toLowerCase(); if (!rank.has(k)) rank.set(k, rank.size); }\n\
+ \n\
+ \n\
+        const at = (c) => {\n\
+          if (!placed) return 0;\n\
+          const o = this.callOrigin(c, agenda);\n\
+          return o.place === 'launch' || o.place === 'before' ? -1 : o.place === 'after' ? rank.size + 1 : rank.get(o.key) ?? rank.size;\n\
+        };\n\
+        return this.calls.map((c, i) => ({ c, i, t: at(c) }))\n\
+          .sort((a, b) => a.t - b.t || done(a.c) - done(b.c) || a.i - b.i)\n\
+          .map((x) => x.c);\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      get callClock() {\n\
+        const r = this.record, prompts = Array.isArray(r?.prompts) ? r.prompts : [];\n\
+        if (prompts.length && ((r.schema || 1) >= 8 || Array.isArray(r.injected)))\n\
+          return { times: turnTimes(prompts), end: Date.parse(r.ended || '') };\n\
+        const turns = this.topics?.turns;\n\
+        return Array.isArray(turns) && turns.length && turns.every((x) => x?.at)\n\
+          ? { times: turnTimes(turns), end: Date.parse(this.topics.source_ended || '') } : null;\n\
+      },\n\
+\n\
+ \n\
+      get callsPlaced() { return this.gist.agenda.length > 0 && !!this.callClock; },\n\
+\n\
+\n\
+ \n\
+\n\
+      callPlace(c) {\n\
+        const t = Date.parse(c?.created || ''), k = this.callClock;\n\
+        if (!Number.isFinite(t) || !k) return { turn: -1, place: 'none' };\n\
+        let i = -1;\n\
+        k.times.forEach((x, j) => { if (x <= t) i = j; });\n\
+        if (i === k.times.length - 1 && t > k.end) return { turn: -1, place: 'after' };\n\
+        if (i >= 0) return { turn: i, place: 'turn' };\n\
+        return { turn: -1, place: this.launch ? 'launch' : 'before' };\n\
+      },\n\
+\n\
+ \n\
+      callOrigin(c, agenda = this.gist.agenda) {\n\
+        const { turn, place } = this.callPlace(c);\n\
+        const s = turn >= 0 ? agenda.find((x) => x.start <= turn && turn <= x.end) : null;\n\
+        return { turn, place, topic: s?.topic || '', key: place === 'turn' ? (s?.topic || '').toLowerCase() : '\\u0001' + place };\n\
+      },\n\
+\n\
+      get launch() { return window.sessionRender?.launchOf?.(this.record) || null; },\n\
+ \n\
+      get launchCard() {\n\
+        return this.launch ? this.turnInfo.cards.findIndex((card) => card.some((t) => t.launch)) : -1;\n\
+      },\n\
+\n\
+      topicGlyph(key) {\n\
+        const t = this.gist.list.find((x) => x.topic.toLowerCase() === key);\n\
+        return t?.state?.glyph || '·';\n\
+      },\n\
+\n\
+\n\
+      promptHeadline(i) {\n\
+        const k = i >= 0 ? this.cardOfPrompt(i) : -1;\n\
+        if (k >= 0) return this.turnTitle(k);\n\
+        const x = (this.topics?.turns || []).find((u) => u?.turn === i);\n\
+        return x?.headline || x?.summary || '';\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+      callHead(ev) { return ev.target?.closest?.('[data-call-topic]') || null; },\n\
+      callHeadTap(ev) {\n\
+        const h = this.callHead(ev);\n\
+        if (h) this.toggleFactTip('topic', h, { topic: h.dataset.callTopic });\n\
+      },\n\
+      callHeadOver(ev) {\n\
+        const h = this.callHead(ev);\n\
+        if (h && !h.contains(ev.relatedTarget)) this.hoverFactTip('topic', h, { topic: h.dataset.callTopic });\n\
+      },\n\
+      callHeadOut(ev) {\n\
+        const h = this.callHead(ev);\n\
+        if (h && !h.contains(ev.relatedTarget)) this.leaveFactTip();\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+      topicPanelGo(ev) {\n\
+        const b = ev.target?.closest?.('[data-topic-turn]');\n\
+        if (!b || this.factTip?.kind !== 'topic') return;\n\
+        this.closeFactTip();\n\
+        this.goTurn(+b.dataset.topicTurn);\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+      statusBasis(st) {\n\
+        if (!st) return '';\n\
+        if (st.basis === 'model') return \"Gemini's reading\";\n\
+        if (st.basis !== 'correction') return String(st.evidence || '').replace(/\\*\\*/g, '').trim();\n\
+        const m = /^(\\S+)(?:\\s+at\\s+(\\S+))?/.exec(st.evidence || ''), by = m?.[1] || '';\n\
+        const who = by === 'owner' ? 'you' : by === 'tend' ? 'a tend pass'\n\
+          : by === 'claude:' + this.shortId ? 'this session' : by.startsWith('claude:') ? 'session ' + by.slice(7) : by;\n\
+        const d = new Date(m?.[2] || '');\n\
+        return 'Corrected by ' + (who || 'a correction') + (isNaN(d) ? '' : ', ' + dayOf(d));\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+      get topicPanel() {\n\
+        const k = this.factTip?.kind === 'topic' ? this.factTip.topic : '';\n\
+        const t = k ? this.gist.list.find((x) => x.topic.toLowerCase() === k) : null;\n\
+        if (!t) return null;\n\
+        const st = t.status;\n\
+        const status = !st ? '' : st.status === 'done' ? 'Done' : st.status === 'dropped' ? 'Dropped'\n\
+          : window.RepoSessionsCache?.statusNote?.(st) || 'Open';\n\
+        const turns = t.spans.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, j) => a + j));\n\
+        const pick = turns.length <= 6 ? turns : [...turns.slice(0, 3), null, ...turns.slice(-3)];\n\
+        let prev = null;\n\
+        const rows = pick.map((i) => {\n\
+          if (i === null) { prev = null; return { key: 'more', more: turns.length - 6 }; }\n\
+          const r = { key: i, i, n: i + 1, text: this.promptHeadline(i) || 'Turn ' + (i + 1), gap: prev !== null && i !== prev + 1 };\n\
+          prev = i;\n\
+          return r;\n\
+        });\n\
+        const kind = { new: 'New work', improve: 'Improvement', fix: 'A fix', explore: 'Investigation' }[t.kind];\n\
+        const spans = t.spans.map(([a, b]) => (a === b ? String(a + 1) : (a + 1) + '\\u2013' + (b + 1))).join(', ');\n\
+        return {\n\
+          t, key: k, topic: t.topic, glyph: t.state?.glyph || '\\u00b7', dropped: st?.status === 'dropped',\n\
+          status, mark: this.topicMark(t), owner: st?.waits_on === 'owner', basis: status ? this.statusBasis(st) : '',\n\
+          meta: [kind, t.area, window.plural(t.turns, 'turn') + (spans ? ': ' + spans : '')].filter(Boolean).join(' \\u00b7 '),\n\
+          rows,\n\
+        };\n\
+      },\n\
+ \n\
+ \n\
+      topicCalls(t) {\n\
+        const k = t.topic.toLowerCase(), agenda = this.gist.agenda;\n\
+        const mine = this.calls.filter((c) => this.callOrigin(c, agenda).key === k);\n\
+        const waiting = mine.filter((c) => this.callWaits(c)), open = waiting.length;\n\
+        const tip = !mine.length ? '' : open\n\
+          ? window.plural(open, 'call') + ' waiting on you, of ' + mine.length + ' filed in this topic'\n\
+          : window.plural(mine.length, 'call') + ' filed in this topic, ' + (mine.some((c) => this.callUnread[c.id]) ? 'not every answer read' : 'none waiting');\n\
+        return { n: mine.length, open, first: waiting[0] || mine[0] || null, tip };\n\
+      },\n\
+      callById(id) { return this.calls.find((c) => c.id === id) || null; },\n\
+ \n\
+      callTitle(c) {\n\
+        if (!c) return '';\n\
+        return c.name || c.question || this.callKindLabel(c);\n\
+      },\n\
+      mountCalls() {\n\
+        const list = this.$refs.callList;\n\
+        if (!list || !this.calls.length) return;\n\
+        list.innerHTML = this.callRows();\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      callRows() {\n\
+        const esc = window.esc, agenda = this.gist.agenda;\n\
+        let group = null, out = '';\n\
+        for (const c of this.callOrder) {\n\
+          const open = this.callOpen(c), unread = open && this.callUnread[c.id];\n\
+          const o = this.callsPlaced ? this.callOrigin(c, agenda) : null;\n\
+          const g = !o ? 'other' : o.key;\n\
+          if (g !== group) {\n\
+            group = g;\n\
+            const name = !o ? 'Other calls'\n\
+              : o.place === 'launch' ? this.launch?.label || 'Launch'\n\
+              : o.place === 'before' ? 'Before the first prompt'\n\
+              : o.place === 'after' ? \"After the record's end\"\n\
+              : o.topic || \"After Gemini's reading\";\n\
+            const head = 'sticky top-0 z-10 flex w-full items-baseline gap-2 border-b border-base-200 bg-base-200 px-3 py-1 text-left text-sm';\n\
+            out += o?.topic\n\
+              ? '<button type=\"button\" class=\"' + head + ' cursor-pointer font-medium text-base-content/80 hover:bg-base-300\" data-call-group=\"' + esc(g) + '\"'\n\
+                + ' data-call-topic=\"' + esc(g) + '\" aria-haspopup=\"dialog\">'\n\
+                + '<span class=\"w-4 shrink-0 text-center\">' + esc(this.topicGlyph(o.key)) + '</span>'\n\
+                + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span>'\n\
+                + '<i class=\"ph ph-info ml-auto shrink-0 self-center font-normal text-base-content/45\"></i></button>'\n\
+              : '<div class=\"' + head + ' text-base-content/55\" data-call-group=\"' + esc(g) + '\">'\n\
+                + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span></div>';\n\
+          }\n\
+          const pale = open ? '' : ' opacity-50';\n\
+          out += '<a href=\"' + esc(this.callHref(c)) + '\" data-call=\"' + esc(c.id) + '\"'\n\
+            + ' class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 hover:text-primary\">'\n\
+            + '<i class=\"ph ' + this.callKindIcon(c) + pale + ' shrink-0 text-base text-base-content/50\" aria-hidden=\"true\"></i>'\n\
+            + '<span class=\"min-w-0 flex-1 truncate text-sm' + pale + '\">' + esc(this.callTitle(c)) + '</span>'\n\
+            + '<span class=\"shrink-0 text-xs text-base-content/50' + pale + '\" data-call-kind>' + esc(this.callKindLabel(c)) + '</span>'\n\
+            + (open && !unread ? '<span class=\"w-4 shrink-0\"></span>'\n\
+              : '<span class=\"flex w-4 shrink-0 justify-center\" role=\"img\" aria-label=\"' + esc(this.callState(c)) + '\" data-call-state'\n\
+                + ' data-title-tip=\"' + esc(this.callState(c)) + '\">'\n\
+                + '<i class=\"ph ' + (unread ? 'ph-warning text-error' : 'ph-check text-base-content/60') + ' text-base\"></i></span>')\n\
+            + '</a>';\n\
+        }\n\
+        return out;\n\
+      },\n\
+ \n\
+      relistCalls() { if (this.$refs.callList?.childElementCount) this.mountCalls(); },\n\
+      callOpen(c) { return c.status !== 'closed' && !this.callDone(c); },\n\
+\n\
+ \n\
+      callWaits(c) { return c.purpose !== 'consultation' && this.callOpen(c) && !this.callUnread[c.id]; },\n\
+      async sendAnswer(a) {\n\
+        const ans = this.answering;\n\
+        if (!ans || ans.busy) return;\n\
+        ans.busy = true; ans.err = '';\n\
+        const entry = { ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString() };\n\
+        try {\n\
+          if (!window.CallAnswer) await window.gh.load('kits/call-answer.js');\n\
+          await window.CallAnswer.postAnswer({ repo: this.repo || STORE, ref: this.nowRef, path: this.answersPath(), entry,\n\
+            pr: ans.comment ? this.askPr(a) : null,\n\
+            comment: '**Answer to `' + a.id + '`** (session ' + (this.shortId || '') + '): **' + ans.option + '**'\n\
+              + (entry.note ? '\\n\\n> ' + entry.note : '') + '\\n\\n' + a.q + '\\n\\n_Sent from the session page._' });\n\
+          this.answers = [...this.answers, entry];\n\
+          this.answering = null;\n\
+        } catch (e) {\n\
+          ans.busy = false;\n\
+          ans.err = 'Not sent: ' + (e?.message || e);\n\
+        }\n\
+      },\n\
+      nowGlyph(k) { return window.ClosingState?.GLYPH?.[k] || ''; },\n\
+      nowLabel(k) { return String(window.ClosingState?.GLOSS?.[k] || k || '').split(':')[0]; },\n\
+      nowTone(k) {\n\
+        return k === 'attention' ? 'bg-error/10 border-error/40' : ASKS.includes(k) ? 'bg-warning/10 border-warning/40'\n\
+          : { ready: 'bg-success/10 border-success/40', merged: 'bg-secondary/10 border-secondary/40' }[k] || 'bg-base-200/60 border-base-300';\n\
+      },\n\
+\n\
+ \n\
+      get nowStale() {\n\
+        const l = this.work.last;\n\
+        return !!(this.now && l && ASKS.includes(l.key) && l.at && this.now.updated && Date.parse(l.at) > Date.parse(this.now.updated) + 60000);\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      nowLink(l) {\n\
+        return window.UserCallForm ? window.UserCallForm.linkOf(l, (p) =>\n\
+          this.work.branches.find((x) => x.slug === p.slug && String(x.pr) === p.n)?.prState)\n\
+          : { href: String(l?.ref || ''), label: l?.label || l?.ref || '', icon: 'ph-link', tone: 'border-base-300', peek: null, card: 0 };\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      async mountViews() {\n\
+        const root = this.$refs.viewRoot, list = this.$refs.viewList, card = this.$refs.viewCard;\n\
+        if (!root || !list || !card || !this.work.views.length) return;\n\
+        if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
+        if (!window.linkedSwiper) return;\n\
+        await (this._viewsOrder ||= this.orderViews());\n\
+        const views = this.work.views;\n\
+        const keys = views.map((v) => v.key).join('\\n');\n\
+        if (this._viewSwiper && keys === this._viewKeys) return;\n\
+        this._viewKeys = keys;\n\
+        this.vAt = Math.min(this.vAt, views.length - 1);\n\
+        list.innerHTML = this.viewRows();\n\
+        if (this._viewSwiper) this._viewSwiper.mount();\n\
+        else this._viewSwiper = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'view', noun: 'view',\n\
+          ids: () => this.work.views.map((v) => v.key),\n\
+          sel: () => this.work.views[this.vAt]?.key,\n\
+          head: ({ i, n, tight }) => this.viewHead(i, n, tight),\n\
+          body: (id, el) => this.viewBody(id, el),\n\
+\n\
+          innerClass: 'h-full w-full', slidePad: 'p-0',\n\
+          onPick: (id) => {\n\
+            const i = this.work.views.findIndex((v) => v.key === id);\n\
+            if (i >= 0) this.vAt = i;\n\
+          },\n\
+          deck: () => this.openViews(this.vAt),\n\
+        });\n\
+      },\n\
+ \n\
+ \n\
+      viewTail(path) { return String(path || '').split('/').slice(-2).join('/'); },\n\
+      viewRows() {\n\
+        const esc = window.esc;\n\
+        let group = '', out = '';\n\
+        for (const v of this.work.views) {\n\
+          const g = v.slug + '@' + v.branch;\n\
+          if (g !== group) {\n\
+            group = g;\n\
+            out += '<div class=\"sticky top-0 z-10 truncate border-b border-base-200 bg-base-200 px-3 py-1 text-xs font-medium text-base-content/60\">'\n\
+              + esc(v.repoShort + ' \\u00b7 ' + v.short) + '</div>';\n\
+          }\n\
+          const tail = this.viewTail(v.path), cut = tail.lastIndexOf('/');\n\
+          out += '<div data-view=\"' + esc(v.key) + '\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
+            + '<i class=\"ph ' + (v.kind === 'md' ? 'ph-file-md' : 'ph-file-html') + ' shrink-0 text-base text-base-content/50\"></i>'\n\
+            + '<span class=\"min-w-0 flex-1 truncate text-sm\">'\n\
+            + (cut >= 0 ? '<span class=\"text-base-content/50\">' + esc(tail.slice(0, cut + 1)) + '</span>' : '')\n\
+            + esc(tail.slice(cut + 1)) + '</span>'\n\
+            + (v.ago ? '<span class=\"shrink-0 font-mono text-xs text-base-content/45\">' + esc(v.ago) + '</span>' : '')\n\
+            + '</div>';\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+\n\
+      viewHead(i, n, tight) {\n\
+        const v = this.work.views[i], esc = window.esc;\n\
+        if (!v || !window.linkedSwiper) return '';\n\
+        const link = (href, icon, tip) => '<a href=\"' + esc(href) + '\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost btn-square\"'\n\
+          + ' data-title-tip=\"' + esc(tip) + '\" aria-label=\"' + esc(tip) + '\"><i class=\"ph ' + icon + ' text-base\"></i></a>';\n\
+        return window.linkedSwiper.head({ code: v.repoShort, title: this.viewTail(v.path) }, i, n, 'view', { deck: true, tight })\n\
+          + link(this.viewGh(v), 'ph-github-logo', 'On GitHub')\n\
+          + (v.kind === 'html' ? link(v.url, 'ph-arrow-square-out', 'Open the page in a new tab') : '');\n\
+      },\n\
+      viewBody(id, el) {\n\
+        const v = this.work.views.find((x) => x.key === id);\n\
+        if (!v) return;\n\
+        if (v.kind === 'html') {\n\
+          const f = document.createElement('iframe');\n\
+          f.src = v.url;\n\
+          f.className = 'block h-full w-full border-0 bg-base-100';\n\
+          f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');\n\
+          f.setAttribute('aria-label', v.path);\n\
+          el.replaceChildren(f);\n\
+          return;\n\
+        }\n\
+        const d = document.createElement('div');\n\
+        d.className = 'h-full overflow-y-auto overflow-x-hidden [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap px-4 py-3 text-base leading-7 [&_h1]:text-xl [&_h1]:font-semibold'\n\
+          + ' [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:mt-4 [&_h3]:font-semibold [&_p]:my-2'\n\
+          + ' [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:link [&_code]:font-mono [&_code]:text-sm [&_table]:text-sm';\n\
+        d.setAttribute('data-md', v.key);\n\
+        d.innerHTML = v.html || '<span class=\"loading loading-dots loading-sm opacity-40\"></span>';\n\
+        el.replaceChildren(d);\n\
+        this.fillView(v);\n\
+      },\n\
+ \n\
+      goView(i) {\n\
+        const v = this.work.views[i];\n\
+        if (!v) return;\n\
+        this.vAt = i;\n\
+        this._viewSwiper?.show(v.key);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      async wireFactTip() {\n\
+        if (this._factWired) return;\n\
+        this._factWired = true;\n\
+        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
+        if (!window.PanelTip || !this.$refs.factTip) return;\n\
+        const { signal } = this._ends;\n\
+        if (signal.aborted) return;\n\
+        const tip = window.PanelTip.wire(this.$refs.factTip, { onClose: () => this.closeFactTip(),\n\
+                                                               except: ['[data-fact-btn]', '[data-call-topic]'], stale: false });\n\
+        signal.addEventListener('abort', () => tip.detach());\n\
+        window.addEventListener('scroll', () => this.closeFactTip(), { passive: true, signal });\n\
+        window.addEventListener('resize', () => this.closeFactTip(), { signal });\n\
+      },\n\
+ \n\
+      showFactTip(kind, el, pinned, o = {}) {\n\
+        if (!window.PanelTip) return;\n\
+\n\
+        const w = Math.min(kind === 'gemini' ? 560 : kind === 'topic' ? 520 : 380, innerWidth - 16);\n\
+ \n\
+\n\
+\n\
+ \n\
+        const at = (t) => { const p = window.PanelTip.place(el, t, { width: w, shift: -12, gutter: 8, gap: 6 });\n\
+          return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight }; };\n\
+        this.factTipClose = window.PanelTip.closeHTML(pinned);\n\
+        this.factTip = { kind, pinned, ...at(null), topic: o.topic || '' };\n\
+        this.$nextTick(() => {\n\
+          const t = this.$refs.factTip;\n\
+          if (t && this.factTip && el.isConnected) Object.assign(this.factTip, at(t));\n\
+        });\n\
+      },\n\
+      async toggleFactTip(kind, el, o = {}) {\n\
+        clearTimeout(this._factTimer);\n\
+        await this.wireFactTip();\n\
+        const f = this.factTip;\n\
+        if (f && f.kind === kind && f.pinned && f.topic === (o.topic || '')) return this.closeFactTip();\n\
+        this.showFactTip(kind, el, true, o);\n\
+      },\n\
+      hoverFactTip(kind, el, o = {}) {\n\
+        if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
+        if (this.factTip?.pinned) return;\n\
+        clearTimeout(this._factTimer);\n\
+        this._factTimer = setTimeout(async () => { await this.wireFactTip(); this.showFactTip(kind, el, false, o); }, 140);\n\
+      },\n\
+      leaveFactTip() {\n\
+        clearTimeout(this._factTimer);\n\
+        if (!this.factTip || this.factTip.pinned) return;\n\
+        this._factTimer = setTimeout(() => this.closeFactTip(), 220);\n\
+      },\n\
+      closeFactTip() {\n\
+        clearTimeout(this._factTimer);\n\
+        if (this.factTip) this.factTip = null;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      get recordAbout() {\n\
+        return this.path ? (this.repo || STORE) + ':' + this.path : 'session:' + (this.shortId || '');\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      get sessionName() {\n\
+        return this.facts?.title || this.topics?.title || this.head.title || 'Session ' + this.shortId;\n\
+      },\n\
+      get about() {\n\
+        if (!this.shortId) return null;\n\
+        const v = this.pane === 'views' ? this.work.views[this.vAt] : null;\n\
+        return {\n\
+          title: this.sessionName,\n\
+          sources: this.path ? [{ path: this.path, repo: this.repo || STORE, ref: 'main', role: 'record',\n\
+            href: this.recordUrl, open: () => this.show('record') }] : [],\n\
+          subject: { about: this.recordAbout, label: this.sessionName },\n\
+          selection: v ? { about: v.slug + '@' + v.branch + ':' + v.path, label: v.name + ' · ' + v.repoShort } : null,\n\
+        };\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      loadMarks(read = true) {\n\
+        const owner = String(this.repo || STORE).split('/')[0];\n\
+        const M = window.RepoMark;\n\
+        if (!M) return;\n\
+        const put = (n, v) => { this.marks = { ...this.marks, [n]: v }; };\n\
+        for (const n of this.scopeRepos) {\n\
+          if (n in this.marks) continue;\n\
+          const known = estateMark(owner + '/' + n);\n\
+          if (known) {\n\
+            put(n, known);\n\
+            if (known.mark) M.load(known).then((s) => put(n, s));\n\
+            continue;\n\
+          }\n\
+          if (!read) continue;\n\
+ \n\
+\n\
+          put(n, null);\n\
+          M.of(owner + '/' + n).then((s) => put(n, s || ''));\n\
+        }\n\
+      },\n\
+\n\
+\n\
+ \n\
+      markHtml(n, o) { return window.RepoMark?.html(this.marks[n] || null, o) || ''; },\n\
+\n\
+ \n\
+ \n\
+      hoverViewPeek(v, el) {\n\
+        if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
+        window.UserCallForm?.fillPeek?.(v);\n\
+        clearTimeout(this._peekTimer);\n\
+        this._peekTimer = setTimeout(() => {\n\
+          if (!el.isConnected || !window.PanelTip) return;\n\
+\n\
+ \n\
+          const w = Math.min(480, innerWidth - 16), h = Math.round(w * 0.66) + 36;\n\
+          const p = window.PanelTip.place(el, null, { width: w, height: h, gutter: 8 });\n\
+          this.viewPeek = { v, x: p.left, y: p.top, w: p.width, h };\n\
+        }, 180);\n\
+      },\n\
+      leaveViewPeek() {\n\
+        clearTimeout(this._peekTimer);\n\
+        if (!this.viewPeek) return;\n\
+        this._peekTimer = setTimeout(() => this.closeViewPeek(), 220);\n\
+      },\n\
+      closeViewPeek() {\n\
+        clearTimeout(this._peekTimer);\n\
+        if (this.viewPeek) this.viewPeek = null;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      openBranches(start = 0, opts = {}) {\n\
+        return window.UserCallForm?.openBranchDeck(this.workOrder, start, opts);\n\
+      },\n\
+\n\
+      viewGh(v) {\n\
+        return v ? window.RepoAddress.github.blob(v.slug, v.branch, v.path) : '#';\n\
+      },\n\
+      openViews(start = 0) {\n\
+        const order = this.work.views, host = this;\n\
+        if (!window.swipeDeck || !order.length) return;\n\
+        let h = null;\n\
+        h = window.swipeDeck.open({\n\
+          count: order.length, start,\n\
+          innerClass: 'h-full w-full min-w-0',\n\
+ \n\
+ \n\
+          index: (i) => ({ title: host.viewTail(order[i].path), subtitle: order[i].ago || '',\n\
+                           icon: order[i].kind === 'md' ? 'ph-file-text' : 'ph-browser',\n\
+                           section: order[i].repoShort + ' · ' + order[i].short, group: order[i].slug + '@' + order[i].branch }),\n\
+          icon: order[start].icon,\n\
+          title: this.viewTail(order[start].path),\n\
+          subtitle: order[start].repoShort + ' · ' + order[start].short,\n\
+          onSlide: (i) => {\n\
+            if (!h) return;\n\
+            const v = order[i];\n\
+            h.setTitle?.(host.viewTail(v.path)); h.setSubtitle?.(v.repoShort + ' · ' + v.short); h.setIcon?.(v.icon);\n\
+ \n\
+            host.goView(i);\n\
+          },\n\
+          render: (i, slide) => host.viewBody(order[i].key, slide),\n\
+        });\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      settle() {\n\
+        const topicsRead = this.loadTopics();\n\
+        this.loadMarks();\n\
+        this.fitBox();\n\
+        if (typeof o.onMeta === 'function') {\n\
+          try {\n\
+            o.onMeta({ title: this.head.title, agent: this.agentUrl, cards: this.cards,\n\
+                       path: this.path });\n\
+          } catch (e) { window.__note?.(e, { where: WHERE, why: 'The header keeps the title it was lent' }); }\n\
+        }\n\
+        this.$nextTick(async () => {\n\
+          this.runFind(false, true);\n\
+          if (Number.isInteger(o.start)) { this.tSel = String(o.start); this.openDeck(o.start); }\n\
+\n\
+ \n\
+          else if (Number.isInteger(o.turn) && o.turn >= 1) this.tSel = String(o.turn - 1);\n\
+\n\
+          else if (o.at) {\n\
+            if (!window.TurnViews && window.gh?.load) await window.gh.load('kits/turn-views.js').catch(() => {});\n\
+            const n = window.TurnViews?.at?.(this.record, o.at) || 0;\n\
+            if (n >= 1) this.tSel = String(n - 1);\n\
+          }\n\
+          if (this.measured) this.mountCost();\n\
+          if (this.pane === 'record') return this.openRecord();\n\
+          await Promise.race([topicsRead, new Promise(r => setTimeout(r, TOPICS_WAIT_MS))]);\n\
+          this.mountOutline();\n\
+          if (this.pane === 'turns') this.mountTurns();\n\
+          if (this.pane === 'files') this.mountFiles();\n\
+\n\
+\n\
+ \n\
+          if (!Number.isInteger(o.start) && o.topic) {\n\
+            const want = String(o.topic).toLowerCase();\n\
+            const t = this.gist.list.find(x => x.topic.toLowerCase() === want);\n\
+            if (t) requestAnimationFrame(() => this.goTopic(t));\n\
+          }\n\
+        });\n\
+        if (!this.compact) {\n\
+          this.warm();\n\
+ \n\
+\n\
+          if (!this.lent) this.loadWork(); else this.loadCalls();\n\
+        }\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      warm() {\n\
+        const paths = (o.warm || []).slice(0, 2)\n\
+          .map((n) => n?.path || (n?.id && n?.day && window.RepoSessionsCache?.pathOf?.({ id: n.id, day: n.day }))).filter(Boolean);\n\
+        window.GH.readEach(paths, (p) => readRecord(this.repo, p, { evidence: false }), { where: WHERE, what: 'read ahead of' });\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      mountOutline() {\n\
+ \n\
+        if (!this.compact) return;\n\
+        const box = this.$refs.outline;\n\
+        if (!box || !this.record || !window.sessionExport || this.findQuery) return;\n\
+        if (this.outlineBuilt) return;\n\
+        try {\n\
+\n\
+ \n\
+\n\
+          this.outlineOff?.();\n\
+ \n\
+ \n\
+          const built = window.sessionExport.index(this.record,\n\
+            { onOpen: (i) => this.openDeck(i),\n\
+              agenda: this.gist.agenda.map(x => ({ ...x, state: x.state ? { ...x.state } : null })),\n\
+              notes: this.turnNotes() });\n\
+          this.outlineOff = built.destroy || null;\n\
+          box.replaceChildren(built.el);\n\
+          this.outlineBuilt = true;\n\
+        } catch (e) { this.err = e?.message || String(e); }\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+      remountOutline() {\n\
+        if (!this.outlineBuilt || this.findQuery) return;\n\
+        const box = this.$refs.outline;\n\
+        const at = box?.querySelector('.overflow-y-auto')?.scrollTop || 0;\n\
+        this.outlineBuilt = false;\n\
+        this.mountOutline();\n\
+        const now = box?.querySelector('.overflow-y-auto');\n\
+        if (now) now.scrollTop = at;\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      turnNotes() {\n\
+        const turns = this.topics?.turns;\n\
+        const r = this.record || {};\n\
+        const prompts = r.prompts || [];\n\
+        if (!Array.isArray(turns) || !turns.length) return null;\n\
+        const stamped = turns.every((t) => typeof t?.at === 'string' && t.at);\n\
+        if (!stamped && (r.schema || 1) < 8 && !Array.isArray(r.injected) && turns.length !== prompts.length) return null;\n\
+        const by = {};\n\
+        for (const t of turns) {\n\
+          const at = stamped ? t.at : prompts[t?.turn]?.at;\n\
+          if (!at) continue;\n\
+          (by[at] ||= []).push(typeof t.summary === 'string' && t.summary\n\
+            ? { summary: t.summary, headline: t.headline || '' } : null);\n\
+        }\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+        for (const at of Object.keys(by)) {\n\
+          if (!by[at].some(Boolean)) delete by[at];\n\
+          else if (by[at].length === 1) by[at] = by[at][0];\n\
+        }\n\
+        return Object.keys(by).length ? by : null;\n\
+      },\n\
+      async copyRecord() {\n\
+        if (!this._rawExplorer?.copy) return;\n\
+        if (!(await this._rawExplorer.copy())) return;\n\
+        this.copied = true;\n\
+        setTimeout(() => { this.copied = false; }, 1200);\n\
+      },\n\
+\n\
+\n\
+\n\
+      async openRecord(apply = false) {\n\
+        const fresh = !this.rawBuilt;\n\
+        await this.mountRaw();\n\
+        if (apply && !fresh) this.setRecView(this.recView);\n\
+      },\n\
+      setRecView(v) {\n\
+        this.recView = v === 'schema' ? 'schema' : 'tree';\n\
+        const x = this._rawExplorer;\n\
+        if (!x) return;\n\
+ \n\
+ \n\
+        this._recSwitching = true;\n\
+        try { x.setView(this.recView); } finally { this._recSwitching = false; }\n\
+      },\n\
+\n\
+\n\
+ \n\
+      async mountRaw() {\n\
+        if (this.rawBuilt || !this.record) return;\n\
+        const box = this.$refs.raw;\n\
+        if (!box) return;\n\
+        try {\n\
+          if (!window.JsonExplorer && window.gh?.load) {\n\
+            await window.gh.load('kits/json-explorer.js');\n\
+          }\n\
+          if (window.JsonExplorer) {\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+            this._rawExplorer = window.JsonExplorer.mount(box, {\n\
+              data: this.record,\n\
+              name: (this.shortId || 'session') + '.json',\n\
+              fill: true,\n\
+              views: ['tree', 'schema', 'table'], tabs: false, filter: false, toolbar: false,\n\
+              mode: this.recView,\n\
+ \n\
+\n\
+              schemaPanel: false,\n\
+\n\
+ \n\
+              onView: (v) => {\n\
+                if (!this._recSwitching) this.recView = v === 'schema' ? 'schema' : 'tree';\n\
+              },\n\
+            });\n\
+          } else if (window.chatRender) {\n\
+            box.replaceChildren(window.chatRender.block({ lang: 'json', code: this.rawJson },\n\
+                                                        { fill: true }));\n\
+          }\n\
+          this.rawBuilt = true;\n\
+        } catch (e) { this.err = e?.message || String(e); }\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      async openDeck(at) {\n\
+        if (this.deckOpening || !this.record) return;\n\
+        this.deckOpening = true;\n\
+        try {\n\
+          await this.ready();\n\
+          if (!window.sessionRender) throw new Error('the session renderer did not load');\n\
+          const parent = window.swipeDeck?.top?.() || null;\n\
+          const deck = await window.sessionRender.open(this.record, {\n\
+            ...(Number.isInteger(at) ? { start: at } : {}),\n\
+            ...(this.findQuery ? { find: this.findQuery } : {}),\n\
+            ...(parent ? { parent } : {}),\n\
+ \n\
+            ...(window.TurnViews ? { marks: (i) => { const calls = this.openCallsByTurn(); return this.turnMarks(i, calls.get(i) || 0); } } : {}),\n\
+          });\n\
+          if (typeof o.onOpen === 'function') {\n\
+            try { o.onOpen(deck); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The address does not follow the turn on screen' }); }\n\
+          }\n\
+        } catch (e) {\n\
+          this.err = e?.message || String(e);\n\
+        } finally { this.deckOpening = false; }\n\
+      },\n\
+    };\n\
+ \n\
+    for (const [name, what] of Object.entries({ load: 'open', loadTopics: 'topics', loadNow: 'action message', loadCalls: 'user calls',\n\
+      loadWork: 'branches', orderViews: 'dates of the views', fillView: 'a document', loadDiffs: 'changed files', sendAnswer: 'send an answer' })) {\n\
+      const run = view[name];\n\
+      view[name] = function (...a) { return window.GH.job('Session: ' + what, () => run.apply(this, a)); };\n\
+    }\n\
+    return view;\n\
+  });\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  function estateMark(slug) {\n\
+    const hit = (window.__app?.estateRepos || []).find((e) => e && e.repo === slug);\n\
+    const s = hit && window.RepoMark?.spec(hit, slug);\n\
+    return s && s.declared ? s : null;\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  function inert(rec) {\n\
+ \n\
+ \n\
+    if (rec && typeof rec === 'object' && !rec.__v_skip && Object.isExtensible(rec)) {\n\
+      Object.defineProperty(rec, '__v_skip', { value: true });\n\
+    }\n\
+    return rec;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  const AGENTS = new Map();\n\
+  const agentIndex = (repo) => window.GH.once(AGENTS, repo, async () => {\n\
+    const map = new Map();\n\
+    const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
+      if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+      const { doc } = await window.StateFiles.read(aside(repo, 'main'), path);\n\
+      for (const r of doc?.rows || []) {\n\
+        const key = window.RepoAddress.sessionId(r?.agent);\n\
+        if (key && r.id) map.set(key, { id: r.id, day: r.day || '' });\n\
+      }\n\
+    }, { where: WHERE });\n\
+    return Object.assign(map, { unread });\n\
+  });\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  window.SessionRecords = {\n\
+    STORE,\n\
+    read: readRecord,\n\
+    branches: sessionBranches,\n\
+\n\
+ \n\
+    async shortOf(sessionId, repo = STORE) {\n\
+      const key = window.RepoAddress.sessionId(sessionId);\n\
+      return key ? (await agentIndex(repo)).get(key)?.id || '' : '';\n\
+    },\n\
+\n\
+ \n\
+\n\
+    async pathOf(id, repo = STORE, day = '', { archive = true } = {}) {\n\
+      const stem = String(id || '').match(/^(\\d{4}-\\d{2}-\\d{2})-/);\n\
+      if (stem && !day) day = stem[1];\n\
+      const short = String(id || '').replace(/^\\d{4}-\\d{2}-\\d{2}-/, '');\n\
+      if (!/^[0-9a-f]{4,}$/i.test(short)) return '';\n\
+      const guess = /^\\d{4}-\\d{2}-\\d{2}$/.test(day)\n\
+        ? 'sessions/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + short + '.json' : '';\n\
+      if (guess && await window.GH.found(readRecord(repo, guess))) return guess;\n\
+      return (await locate(repo, (day ? day + '-' : '') + short, { archive }))?.path || '';\n\
+    },\n\
+\n\
+\n\
+    archiveLine: (path, repo = STORE) => window.SessionRecord?.archiveLineAt(repo, path) || '',\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  if (window.Alpine?.directive) register();\n\
+  else document.addEventListener('alpine:init', register);\n\
+})();\n\
+",
   "lib/alpineComponents/session-repos.js": "\n\
  \n\
  \n\
@@ -92469,7 +96232,7 @@ window.EstateCounts = {\n\
  \n\
  \n\
 window.EstateDecks = {\n\
-  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, scrollerOf }) {\n\
+  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, onceShown, scrollerOf }) {\n\
 \n\
  \n\
 \n\
@@ -92489,6 +96252,7 @@ window.EstateDecks = {\n\
     const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
 \n\
  \n\
+\n\
  \n\
  \n\
  \n\
@@ -92506,7 +96270,8 @@ window.EstateDecks = {\n\
  \n\
     const SLIDES = {\n\
       branches: {\n\
-        noun: 'branch', icon: 'ph-git-branch', key: 'brow', brief: 'branchBrief', box: 'h-full',\n\
+        noun: 'branch', icon: 'ph-git-branch', key: 'brow',\n\
+        box: (opts) => `<div class=\"h-full\" x-data=\"branchBrief(${opts})\"></div>`,\n\
 \n\
         kits: ['kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'],\n\
         warm: (r) => ({ repo: r.repo, branch: r.name, base: r.def || '' }),\n\
@@ -92584,7 +96349,8 @@ window.EstateDecks = {\n\
         shown: (view) => { if (view?.brief?.pending) view.ensureCompare(); },\n\
       },\n\
       sessions: {\n\
-        noun: 'session', icon: 'ph-terminal-window', key: 'srow', brief: 'sessionBrief', box: 'h-full overflow-y-auto',\n\
+        noun: 'session', icon: 'ph-terminal-window', key: 'srow',\n\
+        box: (opts) => `<div class=\"h-full overflow-y-auto\" x-data=\"sessionBrief(${opts})\"></div>`,\n\
         kits: [],\n\
         warm: (r) => ({ id: r.id, day: r.day }),\n\
  \n\
@@ -92665,7 +96431,7 @@ window.EstateDecks = {\n\
     };\n\
  \n\
     const showSlide = (kind, track, i) => {\n\
-      const { shown, brief } = SLIDES[kind], el = shown && track?.children?.[i]?.querySelector?.(`[x-data*=\"${brief}\"]`);\n\
+      const { shown } = SLIDES[kind], el = shown && track?.children?.[i]?.querySelector?.('[x-data]');\n\
       if (el) shown(window.Alpine.$data(el));\n\
     };\n\
     return {\n\
@@ -92706,11 +96472,8 @@ window.EstateDecks = {\n\
  \n\
  \n\
           window[key] = Object.assign(options(r, i), { framed: true, warm: near(i), chrome: ctx?.setChrome, onMeta: (m) => this.onSlideMeta(kind, i, m) });\n\
-          const el = document.createElement('div');\n\
-          el.className = S.box;\n\
-          el.setAttribute('x-data', `${S.brief}(window.${key})`);\n\
-          slide.append(el);\n\
-          window.Alpine.initTree(el);\n\
+          slide.insertAdjacentHTML('beforeend', S.box('window.' + key));\n\
+          window.Alpine.initTree(slide.lastElementChild);\n\
         };\n\
         if (!door && this.stripHere(kind) && await this.mountStrip(kind, rows, { render, release, keys })) return;\n\
 \n\
@@ -92802,7 +96565,7 @@ window.EstateDecks = {\n\
           this.strips[kind].accent = S.accent?.(this) || {};\n\
         } });\n\
         S.arrived?.(this);\n\
-        stripInView(root);\n\
+        onceShown(() => stripInView(root));\n\
         return true;\n\
       },\n\
 \n\
@@ -141564,6 +145327,418 @@ window.ProgramTalk = {\n\
   window.RangeNotes = { fileKey, subject, parse, quote, changed, onFile, covers, meets, block, colOf, colLetter };\n\
 })();\n\
 ",
+  "lib/kits/read-aloud.js": " \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const synth = () => (typeof speechSynthesis === 'undefined' ? null : speechSynthesis);\n\
+  const supported = typeof speechSynthesis !== 'undefined'\n\
+                 && typeof SpeechSynthesisUtterance !== 'undefined';\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+  const PATHY = /^[\\w@.+-]+(?:\\/[\\w@.+-]+)+\\/?$/;\n\
+ \n\
+ \n\
+\n\
+\n\
+  const GENERIC = /^(?:index|readme|main|init|mod|__init__|package|config|skill)\\.[a-z]+$/i;\n\
+  function codeSpan(s) {\n\
+    const t = String(s || '').trim();\n\
+    if (PATHY.test(t)) {\n\
+      const seg = t.replace(/\\/$/, '').split('/');\n\
+      const last = seg.pop();\n\
+      return GENERIC.test(last) && seg.length ? seg.pop() + ' ' + last : last;\n\
+    }\n\
+    if (t.length > 48) return '';\n\
+    return t;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const isRule = (line) => /^\\s*\\|?[\\s:|-]+\\|[\\s:|-]*$/.test(line) && line.includes('-');\n\
+  const tableRow = (line) =>\n\
+    line.trim().replace(/^\\||\\|$/g, '').split('|').map(c => c.trim()).filter(Boolean).join(', ');\n\
+\n\
+ \n\
+ \n\
+\n\
+  const EMOJI = /[\\p{Extended_Pictographic}\\u{1F1E6}-\\u{1F1FF}\\u{20E3}️‍]/gu;\n\
+\n\
+ \n\
+ \n\
+  const INVISIBLE = /[\\u0000-\\u0008\\u000B-\\u001F\\u007F\\uFFFC]/g;\n\
+\n\
+  function speechText(md) {\n\
+    let s = String(md || '');\n\
+\n\
+    s = s.replace(/<!--[\\s\\S]*?-->/g, ' ');\n\
+    s = s.replace(/^```[\\s\\S]*?^```[^\\n]*$/gm, '\\n');\n\
+    s = s.replace(/^~~~[\\s\\S]*?^~~~[^\\n]*$/gm, '\\n');\n\
+    s = s.replace(/^```[\\s\\S]*$/m, '\\n');\n\
+    s = s.replace(/^\\s*\\[\\/\\/\\]:\\s*#.*$/gm, '');\n\
+\n\
+    const out = [];\n\
+    for (let line of s.split('\\n')) {\n\
+      if (isRule(line)) continue;\n\
+      if (/^\\s*([*_-])\\s*(\\1\\s*){2,}$/.test(line)) continue;\n\
+      if (/\\|[^|]*\\|/.test(line)) line = tableRow(line);\n\
+      line = line.replace(/^\\s{0,3}#{1,6}\\s+/, '');\n\
+      line = line.replace(/^\\s*>+\\s?/, '');\n\
+      line = line.replace(/^\\s*(?:[-*+]|\\d+[.)])\\s+/, '');\n\
+      line = line.replace(/^\\s*\\[[^\\]]*\\]:\\s*\\S+.*$/, '');\n\
+      out.push(line);\n\
+    }\n\
+    s = out.join('\\n');\n\
+\n\
+    s = s.replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ');\n\
+    s = s.replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1');\n\
+    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\0'));\n\
+    s = s.replace(/<[^<>\\s][^<>]*>/g, ' ');\n\
+    s = s.replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/gi, ' ');\n\
+    s = s.replace(/(\\*\\*\\*|\\*\\*|~~|\\*)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
+ \n\
+    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\0/g, '_');\n\
+    s = s.replace(EMOJI, ' ');\n\
+    s = s.replace(/[·•]/g, ', ')\n\
+         .replace(/[→⇒]/g, ' to ')\n\
+         .replace(/[←]/g, ' from ');\n\
+    s = s.replace(INVISIBLE, ' ');\n\
+    s = s.replace(/\\s+([,;:.])/g, '$1').replace(/([,;:])(\\s*[,;:])+/g, '$1');\n\
+\n\
+ \n\
+\n\
+    s = s.replace(/[ \\t]+/g, ' ')\n\
+         .replace(/ ?\\n ?/g, '\\n')\n\
+         .replace(/\\n{3,}/g, '\\n\\n');\n\
+ \n\
+    s = s.split('\\n').filter(l => l === '' || /[\\p{L}\\p{N}]/u.test(l)).join('\\n');\n\
+    return s.replace(/\\n{3,}/g, '\\n\\n').trim();\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  function chunks(text, max = 180) {\n\
+    const pieces = [];\n\
+    for (const para of String(text || '').split(/\\n{2,}/)) {\n\
+      for (const line of para.split('\\n')) {\n\
+        const sentences = line.split(/(?<=[.!?])\\s+/);\n\
+        let buf = '';\n\
+        const flush = () => { if (buf.trim()) pieces.push(buf.trim()); buf = ''; };\n\
+        for (let sen of sentences) {\n\
+          sen = sen.trim();\n\
+          if (!sen) continue;\n\
+\n\
+ \n\
+ \n\
+\n\
+          while (sen.length > max) {\n\
+            const at = sen.lastIndexOf(' ', max);\n\
+            const cut = at > 0 ? at : max;\n\
+            pieces.push(sen.slice(0, cut).trim());\n\
+            sen = sen.slice(cut).trim();\n\
+          }\n\
+          if ((buf + ' ' + sen).trim().length > max) flush();\n\
+          buf = (buf ? buf + ' ' : '') + sen;\n\
+        }\n\
+        flush();\n\
+      }\n\
+    }\n\
+    return pieces;\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  function player(o = {}) {\n\
+    const onState = typeof o.onState === 'function' ? o.onState : () => {};\n\
+    const s = synth();\n\
+\n\
+    const st = {\n\
+      items: [], i: 0, chunk: 0, chunks: [],\n\
+      state: 'idle',\n\
+      rate: Number(o.rate) || 1,\n\
+      voice: o.voice || null,\n\
+    };\n\
+\n\
+ \n\
+ \n\
+    let gen = 0;\n\
+\n\
+    const emit = () => onState({\n\
+      state: st.state, i: st.i, n: st.items.length,\n\
+      item: st.items[st.i] || null, rate: st.rate,\n\
+      chunk: st.chunk, chunks: st.chunks.length,\n\
+    });\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+    function load(items) {\n\
+      stop();\n\
+      st.items = (items || []).filter(Boolean);\n\
+      st.i = 0; st.chunk = 0; st.chunks = [];\n\
+      st.state = 'idle';\n\
+      emit();\n\
+      return st.items.length;\n\
+    }\n\
+\n\
+    function prepare(i) {\n\
+      st.i = Math.max(0, Math.min(i, st.items.length - 1));\n\
+      st.chunk = 0;\n\
+      st.chunks = chunks(speechText(st.items[st.i]?.md || ''));\n\
+ \n\
+ \n\
+\n\
+      if (!st.chunks.length) st.chunks = [String(st.items[st.i]?.label || 'Nothing to read here') + '.'];\n\
+    }\n\
+\n\
+    function speak() {\n\
+      if (!s) return;\n\
+      const mine = ++gen;\n\
+      const text = st.chunks[st.chunk];\n\
+      if (text === undefined) return advance(mine);\n\
+      const u = new SpeechSynthesisUtterance(text);\n\
+      u.rate = st.rate;\n\
+      if (st.voice) u.voice = st.voice;\n\
+      u.onend = () => { if (mine === gen) { st.chunk++; speak(); } };\n\
+\n\
+\n\
+ \n\
+      u.onerror = (e) => {\n\
+        if (mine !== gen) return;\n\
+        if (e && /interrupt|cancel/i.test(e.error || '')) return;\n\
+        st.state = 'idle'; emit();\n\
+        window.__note?.(new Error(e?.error || 'speech failed'), { where: 'kits/read-aloud.js', why: 'Reading aloud stopped' });\n\
+      };\n\
+      st.state = 'speaking';\n\
+      emit();\n\
+      s.speak(u);\n\
+    }\n\
+\n\
+    function advance(mine) {\n\
+      if (mine !== undefined && mine !== gen) return;\n\
+      if (st.i + 1 < st.items.length) { prepare(st.i + 1); speak(); return; }\n\
+      st.state = 'done'; st.chunk = 0; emit();\n\
+    }\n\
+\n\
+    function play(i) {\n\
+      if (!s || !st.items.length) return;\n\
+\n\
+ \n\
+\n\
+      s.cancel();\n\
+      if (typeof i === 'number' || st.state === 'idle' || st.state === 'done') {\n\
+        prepare(typeof i === 'number' ? i : 0);\n\
+      }\n\
+      speak();\n\
+    }\n\
+\n\
+\n\
+ \n\
+ \n\
+    function pause() {\n\
+      if (!s) return;\n\
+      gen++;\n\
+      s.cancel();\n\
+      st.state = 'paused';\n\
+      emit();\n\
+    }\n\
+\n\
+    const resume = () => { if (st.state === 'paused') speak(); };\n\
+    const toggle = () => (st.state === 'speaking' ? pause() : st.state === 'paused' ? resume() : play());\n\
+\n\
+    function stop() {\n\
+      gen++;\n\
+      if (s) s.cancel();\n\
+      st.state = 'idle'; st.chunk = 0;\n\
+      emit();\n\
+    }\n\
+\n\
+    function step(d) {\n\
+      if (!st.items.length) return;\n\
+      point(Math.max(0, Math.min(st.i + d, st.items.length - 1)));\n\
+    }\n\
+\n\
+ \n\
+ \n\
+\n\
+    function point(i) {\n\
+      const was = st.state;\n\
+      gen++;\n\
+      if (s) s.cancel();\n\
+      prepare(i);\n\
+      if (was === 'speaking') speak(); else { st.state = 'paused'; emit(); }\n\
+    }\n\
+\n\
+ \n\
+    function seek(i) {\n\
+      if (!st.items.length || i === st.i) return;\n\
+      point(i);\n\
+    }\n\
+\n\
+    function setRate(r) {\n\
+      st.rate = Number(r) || 1;\n\
+      if (st.state === 'speaking') { gen++; if (s) s.cancel(); speak(); }\n\
+      else emit();\n\
+    }\n\
+\n\
+    return {\n\
+      load, play, pause, resume, toggle, stop, setRate, seek,\n\
+      next: () => step(1), prev: () => step(-1),\n\
+      get state() { return st.state; },\n\
+      get index() { return st.i; },\n\
+      get item() { return st.items[st.i] || null; },\n\
+      get count() { return st.items.length; },\n\
+      get rate() { return st.rate; },\n\
+    };\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  function deckAction(o = {}) {\n\
+    const items = o.items || [];\n\
+    let player = null, btnEl = null;\n\
+\n\
+    const paint = (state) => {\n\
+      if (!btnEl) return;\n\
+      const speaking = state === 'speaking';\n\
+      const i = btnEl.querySelector('i');\n\
+      if (i) i.className = 'ph ' + (speaking ? 'ph-pause' : (o.icon || 'ph-speaker-high')) + ' text-base';\n\
+      btnEl.dataset.titleTip = speaking ? 'Pause' : (o.title || 'Read aloud from this card');\n\
+      btnEl.setAttribute('aria-label', btnEl.dataset.titleTip);\n\
+      btnEl.setAttribute('aria-pressed', String(speaking));\n\
+    };\n\
+\n\
+    const action = {\n\
+      icon: o.icon || 'ph-speaker-high',\n\
+      title: o.title || 'Read aloud from this card',\n\
+      onClick: (deck, btn) => {\n\
+        if (btn) btnEl = btn;\n\
+        if (player) { player.toggle(); return; }\n\
+        if (!supported) return;\n\
+        player = player0(deck);\n\
+        player.load(items);\n\
+ \n\
+\n\
+        player.play(deck.active());\n\
+      },\n\
+    };\n\
+\n\
+    const player0 = (deck) => window.readAloud.player({\n\
+      onState: (s) => {\n\
+        paint(s.state);\n\
+        if (s.state !== 'idle' && deck.active() !== s.i) deck.go(s.i);\n\
+      },\n\
+    });\n\
+\n\
+    return {\n\
+      action,\n\
+      onSlide: (i) => { if (player) player.seek(i); },\n\
+      stop: () => { player?.stop(); player = null; paint('idle'); },\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+      button: (overlay) =>\n\
+        overlay?.querySelector('button[aria-label=\"' + (action.title || '').replace(/\"/g, '\\\\\"') + '\"]') || null,\n\
+      adopt: (el) => { if (el) btnEl = el; },\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  const voices = () => (synth() ? synth().getVoices() : []);\n\
+\n\
+  window.readAloud = { speechText, chunks, player, voices, deckAction, supported };\n\
+})();\n\
+",
   "lib/kits/recent-renders.js": "\n\
 \n\
 \n\
@@ -165919,6 +170094,749 @@ window.StageTransform = {\n\
   window.treemap = { CATS, categorize, buildTree, buildConstellationTree, catTotals, squarify, fmtBytes, layout, hitTest, trail, isInside, toHex, roundRect, fitText, tipHTML, view };\n\
 })();\n\
 ",
+  "lib/kits/turn-view.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+(() => {\n\
+  const SITE = 'https://mehrlander.github.io/web-tools/';\n\
+  const STORE = 'mehrlander/web-tools-private';\n\
+  const esc = (s) => window.esc(s);\n\
+  const ROW = 'flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10';\n\
+\n\
+  const unpinned = (v) => v.pin === 'head' || v.pin === 'main';\n\
+  const pinOf = (v) => (v.failed ? 'unread' : unpinned(v) ? 'now' : v.pin);\n\
+  const tail = (p) => p.split('/').slice(-2).join('/');\n\
+  const iconOf = (v) => (v.kind === 'page' ? 'ph-browser' : 'ph-file-text');\n\
+\n\
+  const job = (what, run) => window.GH.job('Turn: ' + what, 'tap', run);\n\
+  const WHERE = 'the files of a turn';\n\
+\n\
+ \n\
+ \n\
+  const CONF = new Map();\n\
+  const conf = (g, slug, ref) => window.GH.once(CONF, slug + '@' + ref, async () => {\n\
+    const r = await window.GH.found(new window.GH({ token: g.token, repo: slug, ref }).get('.web-tools.json'));\n\
+    return r && JSON.parse(r.text);\n\
+  });\n\
+  async function readRef(m, v) {\n\
+    v.failed = '';\n\
+    const slug = m.owner + '/' + v.repo, ref = v.branch || 'main';\n\
+    const g = new window.GH({ token: window.TOKEN, repo: slug, ref });\n\
+    const found = (path) => window.GH.found(g.req(path));\n\
+ \n\
+    const c = (await found('commits?per_page=1&path=' + encodeURIComponent(v.path)\n\
+      + (m.turn.to ? '&until=' + encodeURIComponent(m.turn.to) : '') + '&sha=' + encodeURIComponent(ref)))?.[0];\n\
+    let at = c?.sha, pin = String(at).slice(0, 7), missing = false;\n\
+    if (!c || (c.commit?.committer?.date || '') < m.turn.from.slice(0, 19)) {\n\
+\n\
+\n\
+\n\
+      const folder = v.path.slice(0, v.path.lastIndexOf('/') + 1).replace(/\\/$/, '');\n\
+      const has = async (r) => !!(await found('git/trees/' + encodeURIComponent(r + (folder ? ':' + folder : ''))))\n\
+        ?.tree?.some((x) => x.path === v.name);\n\
+      at = ref;\n\
+      if (!await has(ref)) { missing = ref === 'main' || !await has('main'); if (!missing) at = 'main'; }\n\
+      pin = at === 'main' ? 'main' : 'head';\n\
+    }\n\
+    const url = missing ? '' : v.kind === 'page'\n\
+      ? ((window.GuideRender?.pageTargets?.(slug, at, [v.path], (await conf(g, slug, at))?.showing) || [])[0]?.url || '')\n\
+      : SITE + 'pages/data-view.html?src=' + slug + '@' + at + ':' + v.path;\n\
+    Object.assign(v, { ref: at, pin, missing, url });\n\
+  }\n\
+\n\
+\n\
+  const resolve = (m, v) => (v.reading ||= job('a file’s commit', () => readRef(m, v)).catch((e) => {\n\
+    window.__note?.(e, { where: WHERE, why: v.path + ' is not shown' });\n\
+    v.failed = window.GH.why(e); v.reading = null;\n\
+  }));\n\
+\n\
+ \n\
+  const SENT = new Map();\n\
+  async function registry() {\n\
+    if (!window.TOKEN) throw new Error('no GitHub token is saved in this browser');\n\
+    if (!window.Notes) await window.gh.load('kits/notes.js');\n\
+    return new window.GH({ token: window.TOKEN, repo: STORE, ref: 'main' });\n\
+  }\n\
+  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => window.Notes.load(await registry())));\n\
+\n\
+  function model({ record, path, n, store }) {\n\
+    const turn = window.TurnViews.of(record, n);\n\
+    if (!turn) return null;\n\
+    const short = String(record.short || '') || (String(path).match(/-([0-9a-f]{8,16})\\.json$/) || [])[1] || '';\n\
+    const m = { record, path, store: store || STORE, owner: (store || STORE).split('/')[0], turn, short,\n\
+                views: turn.files.map((f) => ({ ...f, name: f.path.split('/').pop(), ref: '', pin: '', url: '', missing: false, failed: '' })) };\n\
+    m.key = 'turn-notes:' + short + ':' + turn.n;\n\
+    m.aboutOf = (v) => m.owner + '/' + v.repo + (v.branch ? '@' + v.branch : '') + ':' + v.path;\n\
+    m.where = (v) => 'Written on turn ' + m.turn.n + ' of session ' + m.short + ' (' + m.store + ':' + m.path + ')'\n\
+      + ', card ' + (m.views.indexOf(v) + 1) + ' of ' + m.views.length + (v.pin ? ', at ' + v.pin : '') + '.';\n\
+    return m;\n\
+  }\n\
+  const files = (record, n) => { const t = window.TurnViews?.of(record, n); return t ? t.files.length + t.other.length : 0; };\n\
+\n\
+  const link = (href, icon, tip) => href ? '<a href=\"' + esc(href) + '\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary\"'\n\
+    + ' data-title-tip=\"' + esc(tip) + '\" aria-label=\"' + esc(tip) + '\"><i class=\"ph ' + icon + ' text-base\"></i></a>' : '';\n\
+  const ghOf = (m, v) => window.RepoAddress.github.blob(m.owner + '/' + v.repo, v.ref || v.branch || 'main', v.path);\n\
+\n\
+ \n\
+  const othersHtml = (m) => '<div class=\"h-full overflow-y-auto px-3.5 py-3\" data-at=\"other-files\"><ul class=\"flex flex-col gap-1\">'\n\
+    + m.turn.other.map((x) => '<li class=\"flex min-w-0 items-center gap-2 text-base\"><i class=\"ph ph-file-code shrink-0 text-base-content/50\"></i>'\n\
+      + '<a class=\"link link-hover min-w-0 truncate\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
+      + esc(window.RepoAddress.github.blob(m.owner + '/' + x.repo, x.branch || 'main', x.path)) + '\">'\n\
+      + '<span class=\"text-base-content/50\">' + esc(x.path.slice(0, x.path.lastIndexOf('/') + 1)) + '</span>'\n\
+      + esc(x.path.split('/').pop()) + '</a></li>').join('') + '</ul></div>';\n\
+  const othersWord = (m) => (m.turn.other.length === 1 ? '1 other file' : m.turn.other.length + ' other files');\n\
+\n\
+\n\
+  function frame(v, target) {\n\
+    if (!v) return;\n\
+    const said = v.failed ? 'Not read: ' + v.failed : v.missing ? 'Not at ' + v.ref\n\
+      : v.ref && !v.url ? 'No address opens this page' : '';\n\
+    if (said) {\n\
+      target.innerHTML = '<div class=\"flex flex-col gap-1 px-4 py-6 text-base\" data-at=\"' + (v.failed ? 'unread' : 'missing') + '\"><span class=\"font-semibold\">' + esc(said) + '</span>'\n\
+        + '<span class=\"font-mono text-sm text-base-content/60\">' + esc(v.repo + ':' + v.path) + '</span></div>';\n\
+      return;\n\
+    }\n\
+    if (!v.url) {\n\
+      target.innerHTML = '<div class=\"flex h-full items-start justify-center pt-12\"><span class=\"loading loading-dots loading-md opacity-40\"></span></div>';\n\
+      return;\n\
+    }\n\
+    if (target.querySelector('iframe')?.getAttribute('src') === v.url) return;\n\
+    const f = document.createElement('iframe');\n\
+    f.src = v.url;\n\
+    f.className = 'block h-full w-full border-0 bg-base-100';\n\
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');\n\
+    f.setAttribute('aria-label', v.path);\n\
+    target.replaceChildren(f);\n\
+  }\n\
+\n\
+ \n\
+  function noteBar(m, el, current, changed) {\n\
+    let drafts = [], sent = [], typing = '', sending = false, status = '', unread = '';\n\
+\n\
+ \n\
+    const kept = () => { try { return JSON.parse(localStorage.getItem(m.key)) || drafts; } catch { return drafts; } };\n\
+    const addCls = () => 'btn btn-sm btn-square ' + (typing.trim() ? 'btn-success' : 'btn-ghost opacity-40');\n\
+    function paint() {\n\
+      const v = current();\n\
+      if (!v) { el.replaceChildren(); return; }\n\
+      drafts = kept();\n\
+      const mine = drafts.filter((d) => d.key === v.key);\n\
+      const told = sent.filter((s) => s.about === m.aboutOf(v));\n\
+      const had = document.activeElement === el.querySelector('[data-draft]');\n\
+      el.innerHTML = ((mine.length || told.length) ? '<div class=\"flex max-h-24 flex-col gap-1.5 overflow-y-auto\">'\n\
+          + mine.map((d) => '<div class=\"flex items-start gap-2 rounded-lg bg-info/10 py-1 pl-2 pr-1 text-base\">'\n\
+            + '<i class=\"ph ph-chat-circle-text mt-1 opacity-60\"></i><span class=\"min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + esc(d.text) + '</span>'\n\
+            + '<button type=\"button\" class=\"btn btn-ghost btn-xs btn-square\" data-drop=\"' + esc(d.id) + '\" aria-label=\"Remove this note\"><i class=\"ph ph-x\"></i></button></div>').join('')\n\
+          + told.map((s) => '<div class=\"flex items-start gap-2 rounded-lg bg-success/10 py-1 px-2 text-base\">'\n\
+            + '<i class=\"ph ph-check-circle mt-1 text-success\"></i><span class=\"min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]\">' + esc(String(s.text).split('\\n\\n')[0]) + '</span>'\n\
+            + '<span class=\"shrink-0 font-mono text-xs text-base-content/50\">' + esc(String(s.at).slice(5, 10)) + '</span></div>').join('')\n\
+          + '</div>' : '')\n\
+        + '<div class=\"flex items-center gap-2\">'\n\
+        + '<input data-draft type=\"text\" class=\"input input-sm input-bordered min-w-0 flex-1 text-base\" aria-label=\"A note on the file in view\" placeholder=\"Add a note\">'\n\
+        + '<button type=\"button\" data-add class=\"' + addCls() + '\" aria-label=\"Add the note\"><i class=\"ph ph-check\"></i></button>'\n\
+        + '<button type=\"button\" data-send class=\"btn btn-sm btn-primary min-w-20 tabular-nums\"' + (sending || !drafts.length ? ' disabled' : '') + '>'\n\
+        + (sending ? '<span class=\"loading loading-spinner loading-xs\"></span>' : '') + (drafts.length ? 'Send ' + drafts.length : 'Send') + '</button></div>'\n\
+        + (status || unread ? '<div class=\"text-xs text-base-content/70\" role=\"status\">' + esc(status || unread) + '</div>' : '');\n\
+      const f = el.querySelector('[data-draft]');\n\
+      f.value = typing;\n\
+      if (had) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }\n\
+    }\n\
+    const keep = (change, said = '') => {\n\
+      status = said;\n\
+      drafts = change(kept());\n\
+      try { localStorage.setItem(m.key, JSON.stringify(drafts)); }\n\
+      catch { status ||= 'This browser would not keep the note; Send before leaving.'; }\n\
+      changed?.(); paint();\n\
+    };\n\
+    function add() {\n\
+      const text = typing.trim(), v = current();\n\
+      if (!text || !v) { el.querySelector('[data-draft]')?.focus(); return; }\n\
+      typing = '';\n\
+      keep((list) => [...list, { id: 'd' + Date.now().toString(36), key: v.key, text, at: new Date().toISOString() }]);\n\
+      el.querySelector('[data-draft]')?.focus();\n\
+    }\n\
+    async function send() {\n\
+      if (sending || !drafts.length) return;\n\
+      sending = true; status = 'Sending…'; paint();\n\
+      let said, gone = [];\n\
+      try {\n\
+        const reg = await registry();\n\
+        const author = await window.Notes.author(reg);\n\
+        const out = drafts.slice();\n\
+        const notes = out.map((d) => {\n\
+          const v = m.views.find((x) => x.key === d.key);\n\
+          return window.Notes.make({ about: m.aboutOf(v), author, text: d.text + '\\n\\n' + m.where(v) });\n\
+        });\n\
+        const all = await window.Notes.append(reg, notes);\n\
+        const ids = new Set(notes.map((n) => n.id));\n\
+        sent = [...sent, ...all.filter((n) => ids.has(n.id))];\n\
+        gone = out.map((d) => d.id);\n\
+        said = 'Sent ' + window.plural(out.length, 'note') + '.';\n\
+        window.GH.once(SENT, 'notes', async () => all, { fresh: true });\n\
+      } catch (e) {\n\
+        said = 'Not sent: ' + (e?.message || String(e));\n\
+      }\n\
+      sending = false;\n\
+      keep((list) => list.filter((d) => !gone.includes(d.id)), said);\n\
+    }\n\
+    el.addEventListener('input', (e) => {\n\
+      if (!e.target.matches('[data-draft]')) return;\n\
+      typing = e.target.value;\n\
+      const b = el.querySelector('[data-add]');\n\
+      if (b) b.className = addCls();\n\
+    });\n\
+\n\
+    el.addEventListener('keydown', (e) => {\n\
+      if (!e.target.matches('[data-draft]')) return;\n\
+      e.stopPropagation();\n\
+      if (e.key === 'Enter') { e.preventDefault(); add(); }\n\
+    });\n\
+    el.addEventListener('click', (e) => {\n\
+      const d = e.target.closest('[data-drop]');\n\
+      if (d) { keep((list) => list.filter((x) => x.id !== d.getAttribute('data-drop'))); return; }\n\
+      if (e.target.closest('[data-add]')) add();\n\
+      else if (e.target.closest('[data-send]')) send();\n\
+    });\n\
+    let read = false;\n\
+    return {\n\
+      paint,\n\
+      drafts: (v) => drafts.filter((d) => d.key === v.key).length,\n\
+ \n\
+      async sent() {\n\
+        if (read) return;\n\
+        read = true;\n\
+        try {\n\
+          sent = (await loadSent()).filter((n) => String(n.text).includes('turn ' + m.turn.n + ' of session ' + m.short + ' '));\n\
+          unread = '';\n\
+        } catch (e) {\n\
+          read = false;\n\
+          unread = 'Notes already sent are not shown: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'Notes already sent are not shown' });\n\
+        }\n\
+        paint();\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+\n\
+  function card(el, o = {}) {\n\
+    const m = model(o);\n\
+    el.replaceChildren();\n\
+    if (!m || !(m.views.length || m.turn.other.length)) { o.discussion?.(el); return { destroy() { el.replaceChildren(); } }; }\n\
+    let j = Math.max(0, Math.min(m.views.length + (m.turn.other.length ? 1 : 0), o.start || 0)), gone = false;\n\
+    const expandTo = (i) => (o.expand ? o.expand(i) : SITE + 'pages/turn.html#id=' + m.short + '&turn=' + m.turn.n + '&card=' + i);\n\
+\n\
+    el.setAttribute('data-turn-view', 'card');\n\
+    const shell = document.createElement('div');\n\
+    shell.className = 'flex h-full min-h-0 flex-col';\n\
+    const row = document.createElement('div');\n\
+    row.dataset.at = 'turn-row';\n\
+    row.className = 'flex flex-none items-center gap-0.5 overflow-x-auto border-t border-base-200 bg-base-100 py-1 pl-2 pr-2 [scrollbar-width:none]';\n\
+    const talk = document.createElement('div');\n\
+    talk.className = 'min-h-0 flex-auto overflow-y-auto px-3.5 pt-3 pb-3';\n\
+    talk.dataset.at = 'discussion';\n\
+    const pane = document.createElement('div');\n\
+    pane.className = 'min-h-0 flex-auto';\n\
+    pane.dataset.at = 'card';\n\
+    const bar = document.createElement('div');\n\
+    bar.dataset.at = 'composer';\n\
+    bar.className = 'flex flex-col gap-1.5';\n\
+    const foot = document.createElement('div');\n\
+    foot.className = 'flex flex-none flex-col gap-1.5 border-t border-base-300 py-2 px-3';\n\
+    const name = document.createElement('div');\n\
+    name.className = 'flex min-w-0 items-center gap-1';\n\
+    name.dataset.at = 'turn-file';\n\
+    foot.append(name, bar);\n\
+ \n\
+\n\
+    const close = document.createElement('div');\n\
+    close.dataset.at = 'turn-close';\n\
+    close.className = 'flex flex-none flex-col gap-0.5 border-t border-base-300 bg-base-100 py-1.5 pl-3.5 pr-16 empty:hidden';\n\
+    shell.append(talk, pane, close, foot, row);\n\
+    el.append(shell);\n\
+    o.discussion?.(talk, close);\n\
+\n\
+ \n\
+    const others = m.turn.other.length ? m.views.length + 1 : 0;\n\
+    const v = () => (j > 0 && j <= m.views.length ? m.views[j - 1] : null);\n\
+    const notes = noteBar(m, bar, v, () => paintRow());\n\
+\n\
+\n\
+    function paintRow() {\n\
+ \n\
+ \n\
+      const stem = (x) => x.name.replace(/\\.[^.]+$/, '');\n\
+      const icon = (k, ic, name, n, label) => '<button type=\"button\" data-item=\"' + k + '\" aria-pressed=\"' + (k === j) + '\"'\n\
+        + ' class=\"btn btn-sm btn-ghost relative flex-none cursor-pointer gap-1 px-1.5 font-normal hover:text-primary '\n\
+        + (k === j ? 'btn-active text-primary' : 'text-base-content/60') + '\"'\n\
+        + ' aria-label=\"' + esc(name) + '\" data-title-tip=\"' + esc(name) + '\"><i class=\"ph ' + ic + ' text-lg\"></i>'\n\
+        + (label ? '<span class=\"max-w-[4.5rem] truncate text-xs\">' + esc(label) + '</span>' : '')\n\
+        + (n ? '<span class=\"badge badge-info badge-xs absolute -right-0.5 -top-0.5 px-1 tabular-nums\">' + n + '</span>' : '') + '</button>';\n\
+      row.innerHTML = icon(0, 'ph-chat-text', 'Discussion', 0)\n\
+        + '<span class=\"mx-1 h-5 w-px flex-none bg-base-300\"></span>'\n\
+        + m.views.map((x, i) => icon(i + 1, iconOf(x), x.path, notes.drafts(x), stem(x))).join('')\n\
+        + (others ? icon(others, 'ph-files', othersWord(m), 0, '+' + m.turn.other.length) : '');\n\
+      const f = v();\n\
+\n\
+\n\
+      name.innerHTML = f ? '<span class=\"mr-1 w-14 flex-none font-mono text-xs font-normal tabular-nums '\n\
+            + (f.failed || unpinned(f) ? 'text-warning' : 'text-base-content/60') + '\">' + esc(pinOf(f) || '\\u2026') + '</span>'\n\
+          + '<span class=\"min-w-0 flex-1 truncate text-sm font-semibold\">' + esc(tail(f.path)) + '</span>'\n\
+          + link(ghOf(m, f), 'ph-github-logo', 'On GitHub')\n\
+          + (f.url ? link(f.url, 'ph-arrow-square-out', 'Open in a new tab')\n\
+              : '<span class=\"btn btn-xs btn-ghost btn-square btn-disabled\" aria-hidden=\"true\"><i class=\"ph ph-arrow-square-out text-base\"></i></span>')\n\
+          + '<a href=\"' + esc(expandTo(j - 1)) + '\" data-turn-expand class=\"btn btn-xs btn-ghost gap-1 font-normal hover:text-primary\" aria-label=\"Open this turn full screen at this file\">'\n\
+          + '<i class=\"ph ph-arrows-out\"></i>Full</a>' : '';\n\
+    }\n\
+    function show() {\n\
+      const f = v(), list = others && j === others;\n\
+      talk.classList.toggle('hidden', !!f || list);\n\
+      close.classList.toggle('!hidden', !!f || list);\n\
+      pane.classList.toggle('hidden', !f && !list);\n\
+      if (list) { foot.classList.add('hidden'); paintRow(); pane.innerHTML = othersHtml(m); return; }\n\
+      foot.classList.toggle('hidden', !f);\n\
+      paintRow();\n\
+      if (!f) return;\n\
+      frame(f, pane);\n\
+      notes.paint();\n\
+ \n\
+      resolve(m, f).then(() => { if (gone || v() !== f) return; paintRow(); frame(f, pane); });\n\
+      notes.sent();\n\
+    }\n\
+    row.addEventListener('click', (e) => {\n\
+      const b = e.target.closest('[data-item]');\n\
+      if (!b) return;\n\
+      const k = +b.getAttribute('data-item');\n\
+      if (k === j && !v()?.failed) return;\n\
+      j = k; show(); o.onPick?.(j);\n\
+    });\n\
+    show();\n\
+    return { destroy() { gone = true; el.replaceChildren(); } };\n\
+  }\n\
+\n\
+\n\
+  function mount(el, o = {}) {\n\
+    const m = model(o);\n\
+    if (!m) return null;\n\
+\n\
+ \n\
+    const D = o.discussion ? { key: '§discussion', disc: true, name: 'Discussion', path: 'Discussion' } : null;\n\
+    const O = m.turn.other.length ? { key: '§others', others: true, name: othersWord(m), path: othersWord(m) } : null;\n\
+    const items = [D, ...m.views, O].filter(Boolean);\n\
+    const plain = (v) => !!(v?.disc || v?.others), iconIn = (v) => (v.disc ? 'ph-chat-text' : v.others ? 'ph-files' : iconOf(v));\n\
+    if (!items.length) return null;\n\
+    let at = Math.max(0, Math.min(items.length - 1, o.start || 0)), swiper = null, gone = false;\n\
+\n\
+    el.replaceChildren();\n\
+    el.setAttribute('data-turn-view', 'full');\n\
+    const box = document.createElement('div');\n\
+    box.className = 'flex min-h-0 grow flex-col';\n\
+    const root = document.createElement('div'), list = document.createElement('div'), cardEl = document.createElement('div');\n\
+    root.className = 'min-h-0 grow px-2 pt-2';\n\
+    list.setAttribute('role', 'listbox');\n\
+    list.setAttribute('aria-label', 'The discussion and the pages and documents this turn changed');\n\
+    list.dataset.at = 'files';\n\
+    cardEl.dataset.at = 'card';\n\
+    root.append(list, cardEl);\n\
+    const bar = document.createElement('div');\n\
+    bar.dataset.at = 'composer';\n\
+    bar.className = 'shrink-0 border-t border-base-300 px-3 py-2 flex flex-col gap-1.5 empty:hidden';\n\
+    box.append(root, bar);\n\
+    el.append(box);\n\
+\n\
+    const rows = () => items.map((v, i) => {\n\
+      if (plain(v)) {\n\
+        return '<div data-view=\"' + esc(v.key) + '\" role=\"option\" tabindex=\"-1\" aria-selected=\"' + (i === at) + '\" class=\"' + ROW + '\">'\n\
+          + '<i class=\"ph ' + iconIn(v) + ' shrink-0 text-base text-base-content/50\"></i><span class=\"min-w-0 flex-1 truncate text-sm\">' + esc(v.name) + '</span></div>';\n\
+      }\n\
+      const n = notes.drafts(v);\n\
+      const dir = v.path.includes('/') ? v.path.slice(0, v.path.lastIndexOf('/') + 1) : '';\n\
+      return '<div data-view=\"' + esc(v.key) + '\" role=\"option\" tabindex=\"-1\" aria-selected=\"' + (i === at) + '\" class=\"' + ROW + '\">'\n\
+        + '<i class=\"ph ' + iconOf(v) + ' shrink-0 text-base text-base-content/50\"></i>'\n\
+        + '<span class=\"min-w-0 flex-1 truncate text-sm\"><span class=\"text-base-content/50\">' + esc(dir) + '</span>' + esc(v.name) + '</span>'\n\
+        + (n ? '<span class=\"badge badge-info badge-sm shrink-0 gap-1\"><i class=\"ph ph-chat-circle-text\"></i>' + n + '</span>' : '')\n\
+        + (v.failed || unpinned(v) ? '<span class=\"shrink-0 font-mono text-xs text-warning\">' + pinOf(v) + '</span>' : '')\n\
+        + '</div>';\n\
+    }).join('');\n\
+    const repaint = () => { list.innerHTML = rows(); swiper?.mount(); window.linkedSwiper?.mark(list, 'view', items[at]?.key); };\n\
+\n\
+    const notes = noteBar(m, bar, () => (plain(items[at]) ? null : items[at]), repaint);\n\
+    function head(i, n, tight) {\n\
+      const v = items[i];\n\
+      if (!v) return '';\n\
+      if (plain(v)) return window.linkedSwiper.head({ title: v.name }, i, n, 'card', { deck: true, tight });\n\
+      return window.linkedSwiper.head({ code: pinOf(v), title: tail(v.path) }, i, n, 'card', { deck: true, tight })\n\
+        + link(ghOf(m, v), 'ph-github-logo', 'On GitHub') + link(v.url, 'ph-arrow-square-out', 'Open in a new tab');\n\
+    }\n\
+    function body(v, target) {\n\
+      if (!v) return;\n\
+      if (v.disc) {\n\
+        const s = document.createElement('div');\n\
+        s.className = 'h-full overflow-y-auto px-3.5 pt-3 pb-20';\n\
+        s.dataset.at = 'discussion';\n\
+        target.replaceChildren(s);\n\
+        o.discussion(s);\n\
+        return;\n\
+      }\n\
+      if (v.others) { target.innerHTML = othersHtml(m); return; }\n\
+      frame(v, target);\n\
+    }\n\
+    function deck() {\n\
+      if (!window.swipeDeck) return;\n\
+      let h = null;\n\
+      h = window.swipeDeck.open({\n\
+        count: items.length, start: at, innerClass: 'h-full w-full min-w-0',\n\
+        index: (i) => (plain(items[i]) ? { title: items[i].name, icon: iconIn(items[i]) }\n\
+          : { title: tail(items[i].path), subtitle: pinOf(items[i]), icon: iconOf(items[i]) }),\n\
+        icon: 'ph-cards-three', title: items[at].name, subtitle: 'turn ' + m.turn.n + ' · ' + m.short,\n\
+        onSlide: (i) => { h?.setTitle?.(items[i].name); at = i; swiper?.show(items[i].key); notes.paint(); o.onPick?.(i); },\n\
+        render: (i, slide) => body(items[i], slide),\n\
+      });\n\
+    }\n\
+    const read = (v) => resolve(m, v).then(() => { if (!gone) repaint(); });\n\
+    list.innerHTML = rows();\n\
+    swiper = window.linkedSwiper.attach({\n\
+      root, list, detail: cardEl, key: 'view', noun: 'card', listMax: 'max-h-[22vh]',\n\
+      ids: () => items.map((v) => v.key),\n\
+      sel: () => items[at]?.key,\n\
+      head: ({ i, n, tight }) => head(i, n, tight),\n\
+      body: (id, target) => body(items.find((v) => v.key === id), target),\n\
+      innerClass: 'h-full w-full', slidePad: 'p-0',\n\
+      onPick: (id) => { const i = items.findIndex((v) => v.key === id); if (i >= 0 && i !== at) { at = i; notes.paint(); o.onPick?.(i); if (items[i].failed) read(items[i]); } },\n\
+      deck,\n\
+    });\n\
+    notes.paint();\n\
+\n\
+    Promise.all(m.views.map(read)).then(() => { if (!gone) notes.sent(); });\n\
+\n\
+    return { count: items.length, turn: m.turn, destroy() { gone = true; swiper?.destroy?.(); el.replaceChildren(); } };\n\
+  }\n\
+\n\
+  window.TurnView = { card, mount, files };\n\
+})();\n\
+",
+  "lib/kits/turn-views.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const PAGE = /\\.html?$/i;\n\
+  const DOC = /\\.(md|markdown)$/i;\n\
+  const DATA = /\\.(csv|tsv|json|jsonl)$/i;\n\
+  const FILE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit']);\n\
+  const GIT = /\\bgit\\s+(?:-C\\s+\\S+\\s+)?(?:commit|merge|pull|rebase|checkout|switch|reset|stash|cherry-pick|am|restore|revert)\\b/;\n\
+\n\
+ \n\
+  const NOISE = /^(?:dist\\/|node_modules\\/)|(?:^|\\/)scratchpad\\//;\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const SLACK = 15000;\n\
+\n\
+  const kindOf = (path, authored = true) => PAGE.test(path) ? 'page'\n\
+    : DOC.test(path) || (authored && DATA.test(path)) ? 'doc' : '';\n\
+\n\
+ \n\
+\n\
+\n\
+  const real = (at) => !!at && !String(at).startsWith('\\uffff');\n\
+  const firstAt = (c) => (c.find((t) => real(t.at)) || {}).at || '';\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+  const once = (build) => {\n\
+    const kept = new WeakMap();\n\
+    return (record) => {\n\
+      if (!record || typeof record !== 'object') return [];\n\
+      if (!kept.has(record)) kept.set(record, build(record));\n\
+      return kept.get(record);\n\
+    };\n\
+  };\n\
+  const cardsOf = once((record) => window.sessionRender.groups(window.sessionRender.turns(record)).filter((c) => firstAt(c)));\n\
+  const cards = (record) => (window.sessionRender ? cardsOf(record) : []);\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const isSend = (c) => window.sessionRender.isSend(c);\n\
+  const peers = once((record) => {\n\
+    const out = [];\n\
+    for (const x of record?.relayed || []) {\n\
+      if (!/Claude session/i.test(String(x?.origin || '')) || !x.at) continue;\n\
+      out.push({ role: 'peer', dir: 'in', at: x.at, ts: window.sessionRender.clockOf(x.at), md: String(x.text || ''), peer: String(x.from_session || '') });\n\
+    }\n\
+    return out;\n\
+  });\n\
+  function spawnOf(t) {\n\
+    if (!t || !t.origin || /^\\s*</.test(t.md || '')) return null;\n\
+    const md = String(t.md || '');\n\
+    const id = (md.match(/session_[A-Za-z0-9]{16,}/) || [])[0] || '';\n\
+    const short = (md.match(/\\bshort ([0-9a-f]{8})\\b/) || md.match(/\\(([0-9a-f]{8})\\)/) || [])[1] || '';\n\
+    return { peer: id, short };\n\
+  }\n\
+\n\
+ \n\
+\n\
+  const ctxOf = (u) => (u ? (+u.input_tokens || 0) + (+u.cache_read_input_tokens || 0) + (+u.cache_creation_input_tokens || 0) : 0);\n\
+  const measured = once((record) => (record.responses || []).filter((r) => r?.at && r.usage));\n\
+  const sends = once((record) => (record.calls || []).filter((c) => c?.at && isSend(c)));\n\
+  function usage(record, from, to) {\n\
+    const rs = measured(record).filter((r) => r.at >= from && (!to || r.at < to));\n\
+    if (!rs.length) return null;\n\
+    const start = ctxOf(rs[0].usage), end = ctxOf(rs[rs.length - 1].usage);\n\
+    const out = rs.reduce((s, r) => s + (+r.usage.output_tokens || 0), 0);\n\
+    return start || end ? { start, end, out, responses: rs.length } : null;\n\
+  }\n\
+\n\
+  const count = (record) => cards(record).length;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function at(record, iso, slack = SLACK) {\n\
+    const ms = Date.parse(String(iso || ''));\n\
+    if (!Number.isFinite(ms)) return 0;\n\
+    const list = cards(record);\n\
+    let n = 0;\n\
+    list.forEach((c, i) => { if (Date.parse(firstAt(c)) <= ms + slack) n = i + 1; });\n\
+    return n;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function before(record, iso) {\n\
+    const ms = Date.parse(String(iso || '')), end = Date.parse(record?.ended || '');\n\
+    return Number.isFinite(ms) && Number.isFinite(end) && end < ms;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function split(key, repos) {\n\
+    let s = String(key || '').replace(/^\\/home\\/user\\//, '');\n\
+    const names = repos instanceof Set ? repos : new Set(repos || []);\n\
+    const cut = s.indexOf('/');\n\
+    if (cut > 0 && names.has(s.slice(0, cut))) return { repo: s.slice(0, cut), path: s.slice(cut + 1) };\n\
+    return { repo: '', path: s };\n\
+  }\n\
+\n\
+  function repoNames(record) {\n\
+    const out = new Set();\n\
+    for (const r of [...(record?.repos || []), ...(record?.pushed || [])]) if (r?.name) out.add(r.name);\n\
+    for (const a of record?.attached || []) if (typeof a === 'string') out.add(a);\n\
+    return out;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+  function branchAt(record, repo, from) {\n\
+    const real = (b) => b && !/^(main|master|HEAD)$/.test(b);\n\
+    const pushes = (record?.pushed || []).filter((p) => p?.name === repo && real(p.branch))\n\
+      .sort((a, b) => String(a.at).localeCompare(String(b.at)));\n\
+    const next = pushes.find((p) => String(p.at) >= String(from || ''));\n\
+    if (next) return next.branch;\n\
+    const r = (record?.repos || []).find((x) => x?.name === repo);\n\
+    if (r && real(r.branch)) return r.branch;\n\
+    return pushes.length ? pushes[pushes.length - 1].branch : '';\n\
+  }\n\
+\n\
+\n\
+  const changes = once((record) => {\n\
+    const out = [];\n\
+    const take = (c, agent) => {\n\
+      if (!c || !c.at) return;\n\
+      if (FILE_TOOLS.has(c.name)) {\n\
+        const p = c.input?.file_path || c.input?.notebook_path || c.arg;\n\
+        if (typeof p === 'string' && p) out.push({ at: c.at, path: p, agent, tool: true });\n\
+        return;\n\
+      }\n\
+      if (c.name !== 'Bash') return;\n\
+      const files = c.harness_result?.bashEditDiff?.files;\n\
+      if (!Array.isArray(files) || !files.length) return;\n\
+      const git = GIT.test(String(c.input?.command || c.arg || ''));\n\
+      for (const f of files) {\n\
+        if (f && typeof f.filePath === 'string') out.push({ at: c.at, path: f.filePath, agent, git });\n\
+      }\n\
+    };\n\
+    for (const c of record?.calls || []) take(c, '');\n\
+    for (const a of record?.agents || []) for (const c of a?.calls || []) take(c, a.id || 'agent');\n\
+    return out;\n\
+  });\n\
+\n\
+  function of(record, n) {\n\
+    const list = cards(record);\n\
+    const total = list.length;\n\
+    const k = Math.trunc(Number(n)) - 1;\n\
+    if (!(k >= 0 && k < total)) return null;\n\
+    const card = list[k];\n\
+    const from = firstAt(card);\n\
+    const to = k + 1 < total ? firstAt(list[k + 1]) : '';\n\
+\n\
+\n\
+    const launch = card.find((t) => t.launch) || null;\n\
+    const ask = card.find((t) => t.role === 'user') || launch;\n\
+    const replies = card.filter((t) => t.role === 'assistant' && t.md);\n\
+    const cs = window.ClosingState;\n\
+    let closing = null;\n\
+    for (let i = replies.length - 1; i >= 0 && !closing; i--) {\n\
+      const c = cs?.closings ? cs.closings(replies[i].md) : [];\n\
+      if (c.length) closing = { ...c[c.length - 1], at: replies[i].at };\n\
+    }\n\
+\n\
+    const names = repoNames(record);\n\
+    const inside = (at) => at >= from && (!to || at < to);\n\
+    const byKey = new Map();\n\
+    for (const ch of changes(record)) {\n\
+      if (!inside(ch.at)) continue;\n\
+      const { repo, path } = split(ch.path, names);\n\
+      if (!repo || NOISE.test(path) || ch.git) continue;\n\
+      const key = repo + ':' + path;\n\
+      let f = byKey.get(key);\n\
+      if (!f) {\n\
+        f = { key, repo, path, kind: '', tool: false, edits: 0, first: ch.at, last: ch.at, agents: 0,\n\
+              branch: branchAt(record, repo, from) };\n\
+        byKey.set(key, f);\n\
+      }\n\
+      f.edits++;\n\
+      if (ch.tool) f.tool = true;\n\
+      if (ch.agent) f.agents++;\n\
+      if (ch.at < f.first) f.first = ch.at;\n\
+      if (ch.at > f.last) f.last = ch.at;\n\
+    }\n\
+    const all = [...byKey.values()];\n\
+    for (const f of all) f.kind = kindOf(f.path, f.tool);\n\
+    const shown = all.filter((f) => f.kind);\n\
+    const rank = { page: 0, doc: 1 };\n\
+    shown.sort((a, b) => rank[a.kind] - rank[b.kind] || String(b.last).localeCompare(String(a.last)));\n\
+    return {\n\
+      n: k + 1, total, from, to,\n\
+      ask: ask ? ask.md : '', closing,\n\
+      files: shown, other: all.filter((f) => !f.kind),\n\
+      usage: usage(record, from, to),\n\
+      compactions: card.filter((t) => t.role === 'compaction').length,\n\
+      peers: peers(record).filter((p) => inside(p.at)).length\n\
+        + sends(record).filter((c) => inside(c.at)).length,\n\
+      spawn: k === 0 ? (launch ? { peer: launch.session || '', short: launch.short || '' } : spawnOf(ask)) : null,\n\
+    };\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function discussion(record, n) {\n\
+    const list = cards(record), k = Math.trunc(Number(n)) - 1;\n\
+    if (!(k >= 0 && k < list.length)) return [];\n\
+    const from = firstAt(list[k]), to = k + 1 < list.length ? firstAt(list[k + 1]) : '';\n\
+    const inbound = peers(record).filter((p) => p.at >= from && (!to || p.at < to));\n\
+    return inbound.length ? [...list[k], ...inbound].sort((x, y) => String(x.at).localeCompare(String(y.at))) : list[k];\n\
+  }\n\
+\n\
+  window.TurnViews = { count, at, before, of, kindOf, split, branchAt, peers, spawnOf, isSend, discussion };\n\
+})();\n\
+",
   "lib/kits/url-params.js": " \n\
 \n\
 \n\
@@ -175221,6 +180139,7 @@ const __DEFER = {
   "lib/alpineComponents/repo.js": [[],["repo"]],
   "lib/alpineComponents/repos-view.js": [[],["reposView"]],
   "lib/alpineComponents/research.js": [[],["research"]],
+  "lib/alpineComponents/session-brief.js": [["SessionRecords"],["sessionBrief"]],
   "lib/alpineComponents/session-repos.js": [["SessionRepos"],["sessionRepos"]],
   "lib/alpineComponents/stage.js": [[],["stager"]],
   "lib/alpineComponents/state-view.js": [[],["stateView"]],
@@ -175386,6 +180305,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/repo.js");
   await window.gh.load("alpineComponents/repos-view.js");
   await window.gh.load("alpineComponents/research.js");
+  await window.gh.load("alpineComponents/session-brief.js");
   await window.gh.load("alpineComponents/session-repos.js");
   await window.gh.load("alpineComponents/stage.js");
   await window.gh.load("alpineComponents/state-view.js");

@@ -11379,9 +11379,12 @@ document.addEventListener('alpine:init', function() {\n\
     const s = el && scrollerOf(el);\n\
     listPlace = s ? { s, top: s.scrollTop } : null;\n\
   };\n\
-  const restoreListPlace = (cmp) => {\n\
+\n\
+ \n\
+  const onceShown = (fn) => setTimeout(() => requestAnimationFrame(fn));\n\
+  const restoreListPlace = () => {\n\
     const p = listPlace; listPlace = null;\n\
-    if (p) cmp.$nextTick(() => requestAnimationFrame(() => { p.s.scrollTop = p.top; }));\n\
+    if (p) onceShown(() => { p.s.scrollTop = p.top; });\n\
   };\n\
   const SESSION_PANES = ['overview', 'turns', 'cost', 'outline', 'log', 'schema', 'raw', 'record', 'calls', 'views', 'files'];\n\
 \n\
@@ -13827,7 +13830,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!strip) return;\n\
  \n\
         try { if (window.history.state?.wtStrip) window.history.replaceState(null, '', location.href); } catch {}\n\
-        restoreListPlace(this);\n\
+        restoreListPlace();\n\
       },\n\
  \n\
  \n\
@@ -15041,7 +15044,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     };\n\
     return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ITEMS, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
-      estatePill, findingLines, lifespan, memo, moreButton, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
+      estatePill, findingLines, lifespan, memo, moreButton, onceShown, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
   });\n\
 });\n\
 ",
@@ -106747,7 +106750,7 @@ window.EstateCounts = {\n\
  \n\
  \n\
 window.EstateDecks = {\n\
-  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, scrollerOf }) {\n\
+  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, onceShown, scrollerOf }) {\n\
 \n\
  \n\
 \n\
@@ -106767,6 +106770,7 @@ window.EstateDecks = {\n\
     const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
 \n\
  \n\
+\n\
  \n\
  \n\
  \n\
@@ -106784,7 +106788,8 @@ window.EstateDecks = {\n\
  \n\
     const SLIDES = {\n\
       branches: {\n\
-        noun: 'branch', icon: 'ph-git-branch', key: 'brow', brief: 'branchBrief', box: 'h-full',\n\
+        noun: 'branch', icon: 'ph-git-branch', key: 'brow',\n\
+        box: (opts) => `<div class=\"h-full\" x-data=\"branchBrief(${opts})\"></div>`,\n\
 \n\
         kits: ['kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'],\n\
         warm: (r) => ({ repo: r.repo, branch: r.name, base: r.def || '' }),\n\
@@ -106862,7 +106867,8 @@ window.EstateDecks = {\n\
         shown: (view) => { if (view?.brief?.pending) view.ensureCompare(); },\n\
       },\n\
       sessions: {\n\
-        noun: 'session', icon: 'ph-terminal-window', key: 'srow', brief: 'sessionBrief', box: 'h-full overflow-y-auto',\n\
+        noun: 'session', icon: 'ph-terminal-window', key: 'srow',\n\
+        box: (opts) => `<div class=\"h-full overflow-y-auto\" x-data=\"sessionBrief(${opts})\"></div>`,\n\
         kits: [],\n\
         warm: (r) => ({ id: r.id, day: r.day }),\n\
  \n\
@@ -106943,7 +106949,7 @@ window.EstateDecks = {\n\
     };\n\
  \n\
     const showSlide = (kind, track, i) => {\n\
-      const { shown, brief } = SLIDES[kind], el = shown && track?.children?.[i]?.querySelector?.(`[x-data*=\"${brief}\"]`);\n\
+      const { shown } = SLIDES[kind], el = shown && track?.children?.[i]?.querySelector?.('[x-data]');\n\
       if (el) shown(window.Alpine.$data(el));\n\
     };\n\
     return {\n\
@@ -106984,11 +106990,8 @@ window.EstateDecks = {\n\
  \n\
  \n\
           window[key] = Object.assign(options(r, i), { framed: true, warm: near(i), chrome: ctx?.setChrome, onMeta: (m) => this.onSlideMeta(kind, i, m) });\n\
-          const el = document.createElement('div');\n\
-          el.className = S.box;\n\
-          el.setAttribute('x-data', `${S.brief}(window.${key})`);\n\
-          slide.append(el);\n\
-          window.Alpine.initTree(el);\n\
+          slide.insertAdjacentHTML('beforeend', S.box('window.' + key));\n\
+          window.Alpine.initTree(slide.lastElementChild);\n\
         };\n\
         if (!door && this.stripHere(kind) && await this.mountStrip(kind, rows, { render, release, keys })) return;\n\
 \n\
@@ -107080,7 +107083,7 @@ window.EstateDecks = {\n\
           this.strips[kind].accent = S.accent?.(this) || {};\n\
         } });\n\
         S.arrived?.(this);\n\
-        stripInView(root);\n\
+        onceShown(() => stripInView(root));\n\
         return true;\n\
       },\n\
 \n\
