@@ -51636,7 +51636,7 @@ function registerMapRegistries() {\n\
                 </template>\n\
               </div>\n\
               <p x-show=\"!tableShown.length\" class=\"text-base text-base-content/50 py-5\">No matching tables.</p>\n\
-              <button type=\"button\" x-show=\"tableShown.length > dataLimit\" @click=\"dataLimit += TABLE_STEP\"\n\
+              <button type=\"button\" x-show=\"mapTab !== 'registries' && tableShown.length > tablesDrawn\" @click=\"dataLimit = tablesDrawn + TABLE_STEP\"\n\
                       class=\"btn btn-ghost btn-sm mb-4\" x-text=\"'Show ' + TABLE_STEP + ' more of ' + tableShown.length\"></button>\n\
             </div>\n\
 \n\
@@ -51738,8 +51738,11 @@ function registerMapRegistries() {\n\
       dataScope: '',\n\
       dataQ: '',\n\
 \n\
+\n\
+\n\
       TABLE_STEP: 40,\n\
       dataLimit: 40,\n\
+      get tablesDrawn(){ return Math.max(this.dataLimit, this.tableShown.filter(t => t.repo === this.hub()).length); },\n\
       _dataRun: 0,\n\
       get dataNeedsRetry(){\n\
         return !!this.dataErr.length || (this.dataCensus || []).some(s => s.state === 'unavailable');\n\
@@ -52042,16 +52045,15 @@ function registerMapRegistries() {\n\
 \n\
  \n\
       get tableGroups(){\n\
-        const shown = this.tableShown.slice(0, this.dataLimit);\n\
         if (this.mapTab === 'registries') {\n\
           const order = new Map(this.registryRows.map((g, i) => [g.id, i]));\n\
           return ['locator', 'id'].map(k => {\n\
             return { key: k, mark: k, label: this.vocabOf('registries', 'key_primitive', k, 'label'), gloss: this.vocabOf('registries', 'key_primitive', k, 'gloss'),\n\
-                     tables: shown.filter(t => t.reg.key_primitive === k).sort((a, b) => order.get(a.reg.id) - order.get(b.reg.id)) };\n\
+                     tables: this.tableShown.filter(t => t.reg.key_primitive === k).sort((a, b) => order.get(a.reg.id) - order.get(b.reg.id)) };\n\
           }).filter(g => g.tables.length);\n\
         }\n\
-        const groups = new Map(), named = !this.dataScope && new Set(shown.map(t => t.repo)).size > 1;\n\
-        for (const t of shown) {\n\
+        const groups = new Map(), named = !this.dataScope && new Set(this.tableShown.map(t => t.repo)).size > 1;\n\
+        for (const t of this.tableShown.slice(0, this.tablesDrawn)) {\n\
           const key = t.repo + ':' + t.folder;\n\
           if (!groups.has(key)) groups.set(key, { key, mark: '', label: (named ? t.repo.split('/').pop() + ' / ' : '') + t.folder, gloss: '', tables: [] });\n\
           groups.get(key).tables.push(t);\n\
@@ -146760,7 +146762,7 @@ window.FabTraffic = {\n\
  \n\
             const [dims, codes, units, coded, more, priv] = await Promise.all([rowsOf(hub, UI_DIMS), rowsOf(hub, UI_CODES), rowsOf(hub, UI_UNITS), rowsOf(hub, UI_CODED),\n\
               this.patFiles([UI_PARTS, UI_INSTANCES], p => rowsOf(hub, p)),\n\
-              this.hasToken() ? this.patFiles([UI_UNITS, UI_CODED, UI_INSTANCES], p => rowsOf(home, p), UI_PRIVATE + ':') : { left: '' }]);\n\
+              this.hasToken() ? this.patFiles([UI_UNITS, UI_CODED, UI_INSTANCES], p => p === UI_INSTANCES ? window.GH.found(rowsOf(home, p), []) : rowsOf(home, p), UI_PRIVATE + ':') : { left: '' }]);\n\
             if (!codes.length) throw new Error('no codes');\n\
             const { [UI_UNITS]: pUnits = [], [UI_CODED]: pCoded = [], [UI_INSTANCES]: pInst = [] } = priv;\n\
             const byUnit = new Map([...units, ...pUnits].map(u => [u.unit, u]));\n\
@@ -146787,10 +146789,9 @@ window.FabTraffic = {\n\
           });\n\
         },\n\
 \n\
- \n\
 \n\
         async patFiles(paths, read, where = ''){\n\
-          const { got, unread } = await window.GH.readEach(paths, async p => { const v = await window.GH.found(read(p)); return v && [p, v]; },\n\
+          const { got, unread } = await window.GH.readEach(paths, async p => [p, await read(p)],\n\
             { where: 'kits/map-patterns.js', id: p => where + p });\n\
           return { ...Object.fromEntries(got), left: window.GH.leftOut(unread, 'file')?.text || '' };\n\
         },\n\

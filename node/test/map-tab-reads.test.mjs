@@ -258,3 +258,13 @@ test('a registry\'s column says what it holds, in its panel and in About', async
   await until(() => m.el.querySelector('[data-table-tip-column]')?.textContent.includes(column.decl.gloss), 'its definition');
   m.done();
 });
+
+test('Patterns names a private table it could not read, one that is missing included', async () => {
+  const HOME = ME + '/home', UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
+  const m = await open('patterns', { host: '', token: true, files: { ...committed(...UI), [HOME + ':data/ui-units/units.csv']: 502, [HOME + ':data/ui-units/coded.csv']: 404, [HOME + ':data/ui-units/instances.csv']: 404,
+    [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 404, [REGISTRY + ':thumbs/' + HOME + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-shots.json']: {} } });
+  await until(() => m.part.patReg && /thumbs/.test(m.part.patNote), 'the coding and its shots');
+  assert.match(m.sees(), /2 files could not be read: units\.csv, coded\.csv/);
+  assert.match(m.sees(), /1 file could not be read: thumbs\.csv/);
+  m.done();
+});

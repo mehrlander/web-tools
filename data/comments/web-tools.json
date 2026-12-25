@@ -35469,7 +35469,11 @@
 "request number keeps an older read from restoring obsolete sources."
 ],[],[]],
 
-["comment","Tables drawn at once, and by each tap for more: a pane shows about eleven.",[],[]],
+["comment",[
+"Tables drawn at once, and by each tap for more: a pane shows about",
+"eleven. The hub's own come first and are all drawn, since a look link",
+"names one (data-at) and finds only what is on the page."
+],[],[]],
 
 ["comment",[
 "This loader already caches successful results. An actual read must",
@@ -83637,8 +83641,7 @@
 
 ["comment",[
 "Several files the tab can draw without: each that read, by its path,",
-"and in `left` a line naming those that did not. A file that is not",
-"there is neither."
+"and in `left` a line naming those that did not."
 ],[],[]],
 
 ["comment",[

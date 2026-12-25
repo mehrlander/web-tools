@@ -1615,9 +1615,13 @@ test('the Data tab lists folders holding a declared column first', async () => {
     const raw = readFileSync(path.join(repoRoot, 'data', 'csv-census.csv'), 'utf8');
     const files = window.Csv.rows(raw).map(r => ({ repo: data.hub(), ref: 'main', path: r.path, rows: +r.rows,
       columns: +r.columns, bytes: +r.bytes, headers: JSON.parse(r.headers) }));
-    Object.assign(data, { mapTab: 'data', dataScope: '', dataLimit: files.length,
-      dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }] });
-    const declared = data.tableGroups.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
+    const others = Array.from({ length: 90 }, (_, i) => ({ ...files[0], repo: 'mehrlander/other', path: 'data/' + i + '.csv' }));
+    Object.assign(data, { mapTab: 'data', dataScope: '',
+      dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }, { repo: 'mehrlander/other', ref: 'main', path: 'c.csv', state: 'declared', files: others }] });
+    const mine = data.tableGroups.filter(g => g.tables[0].repo === data.hub());
+    assert.ok(mine.flatMap(g => g.tables).length >= files.length, 'every table of this repository is drawn, for a link to one');
+    assert.ok(mine[0].label.startsWith('web-tools / '), 'a folder says whose it is while the rest wait for a tap');
+    const declared = mine.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
     assert.ok(declared.includes(false), 'some folder holds only undeclared tables, or the order proves nothing');
     assert.ok(declared[0], 'the first folder holds a declared column');
     assert.equal(declared.lastIndexOf(true), declared.indexOf(false) - 1, 'no declared folder follows an undeclared one');
