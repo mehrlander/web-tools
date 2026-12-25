@@ -166,8 +166,9 @@ test('a tab whose file did not load says so, and opens on the button or the next
     assert.deepEqual(said, ['The plots did not load: offline']);
     assert.deepEqual(noted, [['alpineComponents/program.js', 'The plots did not load']]);
     shell.programTab = 'progress';
-    await until(() => said.length === 2, 'the other failure');
-    shell.programTab = 'areas'; await until(() => said.length === 3, 'a visit asks again');
+    await until(() => errorLine(v)?.textContent.includes('The progress digests'), 'the other failure, in its own tab');
+    shell.programTab = 'areas';
+    await until(() => errorLine(v)?.textContent.includes('The plots') && said.length === 3, 'a visit asks again');
     fail = false;
     errorLine(v).querySelector('button').click();
     await until(() => v.$('[data-program-area]') && !errorLine(v), 'the tiles, and the line gone');
