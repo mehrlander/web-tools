@@ -28,12 +28,7 @@ runLib(window, 'lib/kits/crosswalk.js', 'lib/kits/figure-lanes.js', ...['connect
 window.document.dispatchEvent(new window.CustomEvent('alpine:init'));
 
 // A table's first records are enough to draw, and a long one is slow to.
-const top = p => {
-  const lines = readFileSync(path.join(repoRoot, p), 'utf8').split('\n');
-  let n = 0, open = false, at = 0;
-  for (; at < lines.length && n < 8; at++) { if ((lines[at].split('"').length - 1) % 2) open = !open; if (!open) n++; }
-  return lines.slice(0, at).join('\n') + '\n';
-};
+const tops = {}, top = p => tops[p] ??= window.Csv.cells(readFileSync(path.join(repoRoot, p), 'utf8')).slice(0, 9).map(window.Csv.line).join('\n') + '\n';
 const files = { ...Object.fromEntries(execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1e8 }).split('\n')
   .filter(p => p && existsSync(path.join(repoRoot, p))).map(p => [HUB + ':' + p, () => /^(docs|data|skills|pages)\/.*\.csv$/.test(p) && !p.endsWith('map-tabs.csv') ? top(p) : readFileSync(path.join(repoRoot, p))])),
   [HUB + ':data/comments/web-tools.json']: () => ({ files: JSON.parse(readFileSync(path.join(repoRoot, 'data/comments/web-tools.json'), 'utf8')).files.slice(0, 3) }),
@@ -90,6 +85,7 @@ test('a tab names each file it could not read, and why', async () => {
   for (const { tab, refs } of [...rows].sort((a, b) => (b.tab === 'overview') - (a.tab === 'overview'))) {
     failing = '';
     const m = await show(tab);
+    // own way: what is waited for is that the tab asks for nothing more.
     for (let was = -1; was !== gh.requests.length;) { was = gh.requests.length; await tick(12); }
     m.done();
     // Of a folder's drawings or documents, one stands for all, and a file many
