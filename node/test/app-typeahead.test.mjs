@@ -287,7 +287,7 @@ const DECLARED = [
   // 2026-12-02: the Sessions program's session search. Only that program's
   // page draws it, and a program page is one view, so it is never laid out
   // beside another view's box.
-  ['lib/alpineComponents/program.js', "the Sessions program's session search", 1],
+  ['lib/kits/program-search.js', "the Sessions program's session search", 1],
 ];
 
 test('every declared view search box carries the attribute', () => {

@@ -30,9 +30,7 @@ import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
 const { RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js');
-// The component waits for a page; the reading of a declaration does not.
-globalThis.document = { addEventListener() {} };
-const { Programs } = loadKit(repoRoot, 'lib/alpineComponents/program.js', { RepoAddress });
+const { Programs } = loadKit(repoRoot, 'lib/kits/programs.js', { RepoAddress });
 
 const SIBLINGS = ['home', 'chat-histories', 'web-tools-private', 'shortcut-tools', 'fun'];
 
@@ -70,7 +68,7 @@ const declared = t => {
 };
 
 // Every program is declared in web-tools-private (Programs.HOME in
-// lib/alpineComponents/program.js, HOME in skills/programs/program.py). The
+// lib/kits/programs.js, HOME in skills/programs/program.py). The
 // app and program.py ignore a declaration anywhere else, so one here fails
 // rather than vanishing from the sidebar.
 test('only web-tools-private declares programs', () => {

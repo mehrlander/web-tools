@@ -2,60 +2,23 @@
 // (lib/alpineComponents/stage.js, STAGE_PARTS; window.viewParts opens them).
 //
 // stage.js is the staged set, the box that adds to it, the bundle and the send.
-// These checks keep it one, and keep the parts reachable:
-//   - an overlay, or a library the Stage loads for itself, is a part's, never
-//     stage.js's: what opens on a tap gets a file.
-//   - no name is defined twice, and a name one file reads or sets is there when it
-//     does: its own, stage.js's, that of a part it needs, or a door or a rest.
-//   - a Stage that starts with none opens each when it is wanted, once; a late one
-//     answers the last tap, and one that does not load says so and opens next time.
-// No line limit applies.
+// holdParts (part-facts.mjs) keeps it one and keeps the parts reachable. The cases
+// after it start a Stage with none of the files in: each opens when it is wanted,
+// once; a late one answers the last tap, and one that does not load says so and
+// opens next time.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { deckGeometry, makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { facts, ownObject, partObject } from './part-facts.mjs';
-import { STAGE, STAGE_KITS, STAGE_PARTS, partFile } from './stage-source.mjs';
+import { holdParts } from './part-facts.mjs';
+import { STAGE, STAGE_KITS, STAGE_PARTS } from './stage-source.mjs';
 
-const core = facts(STAGE, ownObject);
-const parts = Object.fromEntries(Object.entries(STAGE_PARTS).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns))]));
-const owner = new Map(Object.entries(parts).flatMap(([key, f]) => [...f.defs.keys()].map(n => [n, key])));
-const stubs = new Set(Object.values(STAGE_PARTS).flatMap(p => [...p.doors || [], ...p.rests || []]));
-const reach = (key) => [key, ...(STAGE_PARTS[key]?.needs || []).flatMap(reach)];
-
-test('the table and the files name the same parts, and each door and rest is a method of its part', () => {
-  const kits = readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^stage-.*\.js$/.test(f)).map(f => 'lib/kits/' + f);
-  assert.deepEqual(Object.keys(parts).map(partFile).sort(), kits.filter(f => !STAGE_KITS.includes(f) && f !== 'lib/kits/stage-handoff.js').sort());
-  for (const [key, p] of Object.entries(STAGE_PARTS)) for (const n of [...p.doors || [], ...p.rests || []]) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
-});
-
-test('an overlay, and a library loaded for one, is a part\'s and not stage.js\'s', () => {
-  const src = readFileSync(path.join(repoRoot, STAGE), 'utf8').replace(/^const STAGE_PARTS = \{[^]*?\n\};/m, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.deepEqual([...src.matchAll(/load\('([^']+)'/g)].map(m => m[1]), ['gh-transfer.js'],
-    'a new part of the Stage gets a file of its own: add it to STAGE_PARTS (stage.js), with the library under `ahead`');
-  assert.doesNotMatch(src, /swipeDeck|loadAsset|loadLib/);
-});
-
-test('no name is defined twice', () => {
-  const seen = new Map(), bad = [];
-  for (const [file, f] of [['stage.js', core], ...Object.entries(parts)]) {
-    bad.push(...f.twice.map(n => `${n} twice in ${file}`));
-    for (const n of f.defs.keys()) { if (seen.has(n)) bad.push(`${n} in ${seen.get(n)} and ${file}`); seen.set(n, file); }
-  }
-  assert.deepEqual(bad, []);
-});
-
-for (const [key, f] of [['stage.js', core], ...Object.entries(parts)]) test(`${key}: each Stage member it reads or sets is there when it does`, () => {
-  const here = parts[key] ? reach(key) : [], bad = [];
-  const strays = (n) => owner.has(n) && !core.defs.has(n) && !here.includes(owner.get(n));
-  for (const [n, { soft }] of f.reads) if (strays(n) && !stubs.has(n) && !soft) bad.push(`${n}, of ${owner.get(n)}`);
-  // A part brings its members' starting values, so one set before it opens is lost.
-  for (const n of f.sets) if (strays(n)) bad.push(`${n}, set, of ${owner.get(n)}`);
-  assert.deepEqual(bad, [], 'give the reader the part in `needs`, make the name a door or a rest, or keep it in stage.js');
-});
+holdParts(test, { component: STAGE, table: STAGE_PARTS, loads: ['gh-transfer.js'],
+  kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^stage-.*\.js$/.test(f)).map(f => 'lib/kits/' + f)
+    .filter(f => !STAGE_KITS.includes(f) && f !== 'lib/kits/stage-handoff.js') });
 
 // ── A Stage that starts with none of them ────────────────────────────────────
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
@@ -180,7 +143,7 @@ test('a reader that does not load is said, and the next tap opens it', async () 
 test('errands that did not load stand as a line with a way to try again', async () => {
   let fail = true;
   const b = await bench([], async (p) => { if (/errands/.test(p) && fail) throw new Error('offline'); return here(p); });
-  const line = () => [...b.el.querySelectorAll('[data-stage-part-error]')].find(e => e.style.display !== 'none');
+  const line = () => [...b.el.querySelectorAll('[data-part-error]')].find(e => e.style.display !== 'none');
   try {
     await until(line, 'the line');
     assert.match(line().textContent, /The errands did not load: offline/);

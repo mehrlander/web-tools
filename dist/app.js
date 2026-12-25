@@ -8297,7 +8297,7 @@ document.addEventListener('alpine:init', () => {\n\
         }\n\
       },\n\
       async loadKit() {\n\
-        await Promise.all([kit(window.Programs, 'alpineComponents/program.js', 'The diagram is not drawn'), kit(window.FigureLanes, 'kits/figure-lanes.js', 'The diagram is not drawn')]);\n\
+        await Promise.all([kit(window.Programs, 'kits/programs.js', 'The diagram is not drawn'), kit(window.FigureLanes, 'kits/figure-lanes.js', 'The diagram is not drawn')]);\n\
         this.kit = kitReady();\n\
         if (!this.kit && this.d) this.err = 'The diagram did not load: its drawing code did not arrive';\n\
         if (this.kit && at.rest && !this.rest) this.loadRest(at.rest);\n\
@@ -25987,6 +25987,9 @@ const registerFab = function() {\n\
         window.addEventListener('toss-subject-mark', this._pageIdentListener);\n\
         this.$watch('repo', this._pageIdentListener);\n\
         this.$watch('path', this._pageIdentListener);\n\
+\n\
+ \n\
+        this.$watch(() => window.__app?.view, () => { this._pageIdentListener(); setTimeout(() => this._pageIdentRead(), 1500); });\n\
         this._pageIdentRead();\n\
         setTimeout(() => this._pageIdentRead(), 1500);\n\
       },\n\
@@ -35651,7 +35654,7 @@ document.addEventListener('alpine:init', function () {\n\
     async loadPrograms() {\n\
       if (!hasToken()) return;\n\
       try {\n\
-        if (!window.Programs) await window.gh.load('alpineComponents/program.js');\n\
+        if (!window.Programs) await window.gh.load('kits/programs.js');\n\
         const from = await once('programs', async () => {\n\
           const got = await window.GH.found(this.gh(REGISTRY, 'main').get('.web-tools.json'));\n\
           return [{ repo: REGISTRY, ref: 'main', config: got ? JSON.parse(got.text) : {} }];\n\
@@ -57313,7 +57316,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     .flatMap(([tab, views]) => views.flatMap(v => [v, ...MAP_STRIP.WITHIN.filter(w => w.host === v.k)]).filter(v => v.k !== tab).map(v => [v.k, tab])));\n\
 \n\
 \n\
-\n\
+ \n\
   const ICON_WORDS = { diamond: '🔷', disc: '🥏', box: '📦', x: '' };\n\
  \n\
 \n\
@@ -61603,9 +61606,13 @@ ${DIFF_ROWS}\n\
           try {\n\
             const rows = await W.loadDrafts(scope);\n\
             draftRecords.clear();\n\
-            const held = Object.values(this.unsaved).map(u => u.copy).filter(c => c.repo === scope.repo && c.ref === scope.ref);\n\
+\n\
+ \n\
+            const held = W.recoveryDrafts(scope);\n\
             for (const d of [...rows, ...held]) this.keepDraft(d);\n\
             this.draftsError = '';\n\
+            for (const d of held) if (!this.unsaved[d.path])\n\
+              (W.changed(d) ? W.saveDraft(d) : W.removeDraft(d)).then(() => this.draftSaved(d), e => this.draftSaved(d, e));\n\
           } catch (e) { this.draftsError = e?.message || String(e); note(e, 'the drafts saved in this browser are not shown'); }\n\
           this.listDrafts();\n\
         })();\n\
@@ -62860,619 +62867,42 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
  \n\
  \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-(() => {\n\
-  const HUB = 'mehrlander/web-tools';\n\
- \n\
- \n\
-  const TILE_MIN = 208, TILE_HALF = 132, TILE_GAP = 12;\n\
- \n\
-  const safePath = p => window.RepoAddress.isPath(p);\n\
-\n\
- \n\
-  const ICONS_ASKED = new Map();\n\
-  let icons = null, colors = null;\n\
- \n\
-\n\
-  const fillOf = svg => (String(svg || '').match(/\\bfill\\s*[=:]\\s*[\"']?\\s*(#[0-9a-fA-F]{3,8}\\b|(?:rgb|hsl|oklch)a?\\([^)]*\\))/) || [])[1] || '';\n\
-  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };\n\
-  const viewQuery = v => new URLSearchParams(String(v).replace(/^\\?/, ''));\n\
-  const viewTab = v => { const tab = viewQuery(v).get('tab'); return tab ? window.MapTabs?.find?.(tab) || null : null; };\n\
- \n\
- \n\
- \n\
- \n\
-  const PANEL_KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];\n\
- \n\
-  const groupKey = (r, pn) => {\n\
-    const k = String(r?.[pn.by] ?? '').trim();\n\
-    return pn.split && k.includes(pn.split) ? k.slice(0, k.indexOf(pn.split)) : k;\n\
-  };\n\
-  const strs = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : [];\n\
-  const strMap = (v, ok = () => true) => v && typeof v === 'object' && !Array.isArray(v)\n\
-    ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string' && ok(x))) : {};\n\
-  const word = v => typeof v === 'string' ? v : '';\n\
-  const glyphClass = v => typeof v === 'string' && v.startsWith('ph-') ? v : '';\n\
-  const patterns = v => Object.fromEntries(Object.entries(strMap(v)).filter(([, x]) => { try { new RegExp(x); return true; } catch { return false; } }));\n\
-  const panelOf = x => {\n\
-    if (!x || !PANEL_KINDS.includes(x.kind)) return null;\n\
-    const registry = typeof x.registry === 'string' && /\\.csv$/.test(x.registry) && safePath(x.registry) ? x.registry : '';\n\
-    const source = ['research', 'repos'].includes(x.source) ? x.source : '';\n\
-    const pn = { kind: x.kind, registry: ['breakdown', 'gallery', 'groups'].includes(x.kind) ? registry : '',\n\
-      source: x.kind === 'gallery' && !registry ? source : '', by: word(x.by), split: word(x.split), only: strs(x.only),\n\
-      labels: strMap(x.labels), icons: strMap(x.icons, s => s.startsWith('ph-')), where: patterns(x.where),\n\
-      label: word(x.label), icon: word(x.icon), glyph: word(x.glyph), thumb: word(x.thumb), href: word(x.href),\n\
-      text: word(x.text), file: word(x.file), fold: x.kind === 'breakdown' && x.fold === true,\n\
-      limit: Number.isInteger(x.limit) && x.limit > 0 ? x.limit : 0, views: x.kind === 'views' ? strs(x.views) : [],\n\
- \n\
-      repo: (source === 'research' || ['breakdown', 'gallery', 'groups'].includes(x.kind))\n\
-        && typeof x.repo === 'string' && /^[\\w-][\\w.-]*\\/[\\w-][\\w.-]*$/.test(x.repo) ? x.repo : '' };\n\
-    if ((pn.kind === 'breakdown' || pn.kind === 'groups') && !(pn.registry && pn.by)) return null;\n\
-    if (pn.kind === 'gallery' && !(pn.source || (pn.registry && pn.label))) return null;\n\
-    if (pn.kind === 'groups' && !pn.label) return null;\n\
-    pn.sig = JSON.stringify(pn);\n\
-    return pn;\n\
-  };\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-  const HOME = 'mehrlander/web-tools-private';\n\
-  const STRAY_WARNED = new Set();\n\
-  const CHARTER_MOVED_FROM = { [HOME]: HUB };\n\
- \n\
-\n\
-  const chartersOf = (p, repo) => {\n\
-    if (p.status === 'proposed') return [];\n\
-    const folders = [p.path, ...(Array.isArray(p.formerly) ? p.formerly : [])]\n\
-      .map(f => typeof f === 'string' ? f.replace(/^\\/+|\\/+$/g, '') : '').filter(f => f && safePath(f));\n\
-    const repos = [repo, ...(CHARTER_MOVED_FROM[repo] ? [CHARTER_MOVED_FROM[repo]] : [])];\n\
-    return repos.flatMap(r => folders.map(f => r + ':' + f + '/README.md'));\n\
-  };\n\
-  const areasOf = v => (Array.isArray(v) ? v : []).filter(a => a && typeof a.name === 'string' && a.name)\n\
-    .map(a => ({ name: a.name, icon: glyphClass(a.icon), panels: (Array.isArray(a.panels) ? a.panels : []).map(panelOf).filter(Boolean) }));\n\
-  const blobRef = str => {\n\
-    const v = String(str || '').trim();\n\
-    if (!v) return null;\n\
-    const m = v.match(/^([\\w.-]+\\/[\\w.-]+):(.+)$/);\n\
-    return m ? { v, repo: m[1], path: m[2] } : { v, repo: '', path: '' };\n\
-  };\n\
-  const blobList = str => String(str || '').split(';').map(blobRef).filter(Boolean);\n\
-  window.Programs = {\n\
-    HOME, dayKey,\n\
-    detailOf(r, nodeRows = [], edgeRows = [], owners = {}, bands = null){\n\
-      if (!r) return null;\n\
-      const label = id => (nodeRows || []).find(x => x.id === id)?.label || id;\n\
-      const script = blobRef(r.script);\n\
-      const prompt = blobRef(r.prompt);\n\
-      const resources = blobList(r.resources);\n\
-      const rows = [\n\
-        script && { k: 'Script', ...script },\n\
-        bands && r[bands.by] && { k: 'Level', v: bands.rows.find(b => b.key === r[bands.by])?.label || r[bands.by] },\n\
-        ...(nodeRows || []).filter(x => x.within === r.id).map((x, i) => ({ k: i ? '' : 'Same call', v: x.label })),\n\
-        r.agent && { k: 'Agent', v: r.agent },\n\
-        r.model && { k: 'Model', v: r.model },\n\
-        prompt && { k: 'Prompt', ...prompt },\n\
-        r.told && { k: 'Told', v: r.told },\n\
-        r.trigger && { k: 'Runs', v: r.trigger },\n\
-        r.cron && { k: 'Schedule', v: r.cron },\n\
-        r.gate && { k: 'Only if', v: r.gate },\n\
-        r.reads && { k: 'Reads', v: r.reads },\n\
-        resources.length && { k: 'Resources', v: resources.map(x => x.v).join('; '), links: resources },\n\
-        r.writes && { k: 'Writes', v: r.writes },\n\
-        r.owner && { k: 'Owner', v: owners[r.owner] || r.owner },\n\
-        ...(edgeRows || []).filter(e => e.to === r.id).map((e, i) => ({ k: i ? '' : 'From', v: label(e.from) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
-        ...(edgeRows || []).filter(e => e.from === r.id).map((e, i) => ({ k: i ? '' : 'To', v: label(e.to) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
-        (r.confirmed || r.evidence) && { k: String(r.confirmed).toLowerCase() === 'no' ? 'Unconfirmed' : 'Evidence', v: r.evidence || '' },\n\
-      ].filter(Boolean);\n\
-      return { title: r.label, rows };\n\
-    },\n\
-    rows(sources){\n\
-      const list = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];\n\
-\n\
-\n\
-      for (const s of sources || []) if (s && s.repo && s.repo !== HOME && Array.isArray(s.config?.programs)\n\
-        && s.config.programs.length && !STRAY_WARNED.has(s.repo)) {\n\
-        STRAY_WARNED.add(s.repo);\n\
-        console.warn('Programs: ' + s.repo + ' declares programs, which are read only from ' + HOME + '; ignored.');\n\
-      }\n\
-      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
-        .flatMap(s => (Array.isArray(s.config.programs) ? s.config.programs : [])\n\
-          .filter(p => p && typeof p.name === 'string' && p.name).map(p => ({\n\
-            key: s.repo + ':' + p.name, repo: s.repo, ref: s.ref || '', name: p.name, label: p.label || p.name,\n\
-\n\
-\n\
-            icon: typeof p.icon === 'string' && p.icon.startsWith('ph-') ? p.icon : 'ph-gauge',\n\
-            iconFile: typeof p.icon === 'string' && /\\.svg$/.test(p.icon) && safePath(p.icon) ? p.icon : '',\n\
-            proposed: p.status === 'proposed',\n\
-            scope: typeof p.scope === 'string' ? p.scope : '',\n\
-            path: typeof p.path === 'string' && safePath(p.path) ? p.path : '',\n\
-            charter: p.status !== 'proposed' && typeof p.path === 'string' && safePath(p.path) ? p.path + '/README.md' : '',\n\
-            charters: typeof p.path === 'string' && safePath(p.path) ? chartersOf(p, s.repo) : [],\n\
-            watches: window.RepoAddress.watches(p, s.repo), measures: list(p.measures), reviewers: list(p.reviewers), views: list(p.views),\n\
-            areas: areasOf(p.areas),\n\
-\n\
- \n\
- \n\
-            session: typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session) ? p.session : '',\n\
-            emoji: typeof p.emoji === 'string' ? p.emoji : '' })));\n\
-    },\n\
- \n\
-\n\
-\n\
- \n\
-    standing(sources){\n\
-      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
-        .flatMap(s => (Array.isArray(s.config.standing) ? s.config.standing : [])\n\
-          .filter(p => p && typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session))\n\
-          .map(p => {\n\
-            const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
-            return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
-                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
-          }));\n\
-    },\n\
- \n\
-\n\
-    iconSrc(p){\n\
-      if (!p?.iconFile || !window.GH) return '';\n\
-      icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
-      if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
-        ICONS_ASKED.set(key, Infinity);\n\
-        const read = () => new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).get(p.iconFile)\n\
-          .then(j => { icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text); colors[key] = fillOf(j.text); })\n\
-          .catch(e => {\n\
-            ICONS_ASKED.set(key, Date.now() + 60_000);\n\
-            window.__note?.(e, { where: 'alpineComponents/program.js', why: 'The program ' + p.label + ' shows a stock icon' });\n\
-          });\n\
-        queueMicrotask(() => window.__job('Program: icon', { cause: 'arrival' }, read));\n\
-      }\n\
-      return icons[key] || '';\n\
-    },\n\
- \n\
-    color(p){\n\
-      if (!p?.iconFile) return '';\n\
-      window.Programs.iconSrc(p);\n\
-      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
-    },\n\
-    mdLinks(md){\n\
-      const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
-      for (let m; (m = re.exec(String(md || '')));) out.push({ text: m[1], href: m[2] });\n\
-      return out;\n\
-    },\n\
-    repoPath(from, href){\n\
-      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return '';\n\
-      try {\n\
-        const u = new URL(href, 'https://repo/' + String(from || '').replace(/^\\/+/, ''));\n\
-        const path = decodeURIComponent(u.pathname.slice(1));\n\
-        return path && safePath(path.replace(/\\/$/, '')) ? path : '';\n\
-      } catch { return ''; }\n\
-    },\n\
-    touches(paths, targets){\n\
-      return (paths || []).some(f => (targets || []).some(t => f === t || (t.endsWith('/') && f.startsWith(t))));\n\
-    },\n\
-    areaDays(commits, targets, now = Date.now(), n = 14){\n\
-      const end = new Date(now), days = [];\n\
-      for (let i = n - 1; i >= 0; i--) days.push({ day: dayKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i)), n: 0, commits: [] });\n\
-      const at = new Map(days.map(d => [d.day, d]));\n\
-      let count = 0;\n\
-      for (const c of commits || []) {\n\
-        const d = c?.date && at.get(dayKey(c.date));\n\
-        if (!d || !window.Programs.touches(c.paths, targets)) continue;\n\
-        d.n++; d.commits.push(c); count++;\n\
-      }\n\
-      return { days, count };\n\
-    },\n\
- \n\
-\n\
- \n\
 \n\
- \n\
  \n\
-\n\
-\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-    async pathReads({ key, paths, read, head, changed, store }){\n\
-      let kept = null, now = '';\n\
-      try { const t = store && (await store.getMany([key])).get(key); kept = t ? JSON.parse(t) : null; } catch {}\n\
-      try { now = String((await head()) || ''); } catch {}\n\
-      let fresh = null;\n\
-      if (kept?.head && now && kept.byPath) {\n\
-        if (kept.head === now) fresh = new Set(Object.keys(kept.byPath));\n\
-        else {\n\
-          try {\n\
-            const files = await changed(kept.head, now);\n\
-            if (Array.isArray(files)) {\n\
-              const stale = p => { const t = String(p).replace(/\\/+$/, ''); return !t || files.some(f => f === t || f.startsWith(t + '/')); };\n\
-              fresh = new Set(Object.keys(kept.byPath).filter(p => !stale(p)));\n\
-            }\n\
-          } catch {}\n\
-        }\n\
-      }\n\
-      const rows = new Map(), ask = [];\n\
-      for (const p of paths || []) if (fresh?.has(p)) rows.set(p, kept.byPath[p]); else ask.push(p);\n\
-      const { unread } = await window.GH.readEach(ask, async p => { rows.set(p, await read(p, now)); });\n\
-      if (store && now && rows.size) {\n\
-        const still = Object.fromEntries([...(fresh || [])].map(p => [p, kept.byPath[p]]));\n\
-        try { await store.putMany([[key, JSON.stringify({ head: now, byPath: { ...still, ...Object.fromEntries(rows) } })]]); } catch {}\n\
-      }\n\
-      return { rows, reads: ask.length, unread };\n\
-    },\n\
-    heatStart(now = Date.now(), weeks = 4){\n\
-      const t = new Date(now);\n\
-      return new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 - 7 * (weeks - 1));\n\
-    },\n\
-    heatDays(commits, targets, now = Date.now(), weeks = 4){\n\
-      const t = new Date(now), back = (t.getDay() + 6) % 7;\n\
-      const r = window.Programs.areaDays(commits, targets, now, 7 * (weeks - 1) + back + 1);\n\
-      for (let i = 1; i < 7 - back; i++)\n\
-        r.days.push({ day: dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)), n: 0, commits: [], future: true });\n\
-      return { ...r, first: r.days[0].day, last: dayKey(t) };\n\
-    },\n\
-    commitDays(lists, areas, since = 0){\n\
-      const bySha = new Map();\n\
-      for (const list of lists || []) for (const c of list || []) {\n\
-        if (!c?.sha || !c.date || Date.parse(c.date) < since) continue;\n\
-        const row = bySha.get(c.sha);\n\
-        if (row) { for (const f of c.paths || []) if (!row.paths.includes(f)) row.paths.push(f); row.url ||= c.url || ''; continue; }\n\
-        bySha.set(c.sha, { sha: c.sha, short: c.short || c.sha.slice(0, 7), date: c.date, subject: c.subject || '', url: c.url || '', repo: c.repo || '', paths: [...(c.paths || [])] });\n\
-      }\n\
-      const days = [], rows = [...bySha.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));\n\
-      for (const r of rows) {\n\
-        r.paths.sort((a, b) => a.endsWith('/') - b.endsWith('/'));\n\
-        r.areas = (areas || []).filter(a => a?.docs?.length && window.Programs.touches(r.paths, a.docs.map(d => d.path))).map(a => a.key);\n\
-        r.day = dayKey(r.date);\n\
-        const last = days[days.length - 1];\n\
-        if (last?.day === r.day) last.commits.push(r); else days.push({ day: r.day, commits: [r] });\n\
-      }\n\
-      return { days, count: rows.length };\n\
-    },\n\
- \n\
- \n\
-    async readInquiries(repo, token, fresh = false){\n\
-      if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
-      if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js')\n\
-        .catch(e => window.__note?.(e, { where: 'alpineComponents/program.js', why: 'The inquiries are read whole, with none kept' }));\n\
-      const R = window.InquiryRecords, byProgram = {};\n\
-      const { dir, records, unread } = await R.readAll(new window.GH({ token: token || '', repo, ref: 'main' }), { fresh });\n\
-      for (const rec of records || []) {\n\
-        const r = R.parse(rec.name, rec.text, dir);\n\
-        if (r?.program && ['open', 'draft'].includes(r.status))\n\
-          (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
-      }\n\
-      return { byProgram, unread: unread || [] };\n\
-    },\n\
- \n\
-    measureName(m){ return String(m).split(':').pop().split('/').pop(); },\n\
-    viewLabel(v){\n\
-      const hit = viewTab(v), view = viewQuery(v).get('view') || '';\n\
-      return hit ? hit.n : view ? view[0].toUpperCase() + view.slice(1) : String(v);\n\
-    },\n\
- \n\
-    viewIcon(v){ return viewTab(v)?.i || 'ph-arrow-square-out'; },\n\
- \n\
- \n\
 \n\
-    areaIcon(p, name, decl){\n\
-      if (decl?.icon) return decl.icon;\n\
-      const v = (p?.views || []).find(v => viewTab(v) && window.Programs.viewLabel(v) === name);\n\
-      return v ? window.Programs.viewIcon(v) : 'ph-circle-dashed';\n\
-    },\n\
 \n\
- \n\
-    brief(raw){\n\
-      const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};\n\
-      const str = v => typeof v === 'string' ? v.trim() : '';\n\
-      const plots = {};\n\
-      if (d.plots && typeof d.plots === 'object' && !Array.isArray(d.plots))\n\
-        for (const [k, v] of Object.entries(d.plots)) if (str(k) && str(v)) plots[str(k)] = str(v);\n\
-      const reading = (Array.isArray(d.reading) ? d.reading : [])\n\
-        .filter(r => r && safePath(str(r.path)))\n\
-        .map(r => ({ repo: /^[\\w.-]+\\/[\\w.-]+$/.test(str(r.repo)) ? str(r.repo) : '', path: str(r.path), gloss: str(r.gloss), private: r.private === true }));\n\
-      return { mission: str(d.mission), plots, reading };\n\
-    },\n\
- \n\
-    briefPlots(brief, names = []){\n\
-      const plots = brief?.plots || {}, seen = new Set(names);\n\
-      return [...names.filter(n => plots[n]), ...Object.keys(plots).filter(n => !seen.has(n))].map(name => ({ name, line: plots[name] }));\n\
-    },\n\
- \n\
  \n\
-    briefMd(title, brief, names, url){\n\
-      if (!brief) return '';\n\
-      const plots = window.Programs.briefPlots(brief, names), lines = ['# ' + title, ''];\n\
-      if (brief.mission) lines.push('## Mission', '', brief.mission, '');\n\
-      if (plots.length) lines.push('## Plots', '', ...plots.map((x, i) => (i + 1) + '. **' + x.name + '.** ' + x.line), '');\n\
-      if (brief.reading.length) lines.push('## Reading', '', ...brief.reading.map(r => '- [' + (r.repo ? r.repo + ' ' : '') + r.path + '](' + url(r) + ')'\n\
-        + (r.private ? ' (private)' : '') + (r.gloss ? ' ' + r.gloss : '')), '');\n\
-      return lines.join('\\n');\n\
-    },\n\
-    pick(rows, where){\n\
-      const w = Object.entries(where || {}).map(([k, x]) => [k, new RegExp(x)]);\n\
-      return (rows || []).filter(r => w.every(([k, re]) => re.test(String(r?.[k] ?? ''))));\n\
-    },\n\
 \n\
  \n\
 \n\
-    breakdown(rows, pn){\n\
-      const kept = window.Programs.pick(rows, pn.where), counts = new Map();\n\
-      for (const r of kept) { const k = groupKey(r, pn); counts.set(k, (counts.get(k) || 0) + 1); }\n\
-      const group = (key, n) => ({ key, n, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
-      let groups = pn.only?.length ? pn.only.map(k => group(k, counts.get(k) || 0))\n\
-        : [...counts].map(([k, n]) => group(k, n)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
-      const rest = pn.only?.length ? [] : groups.slice(6);\n\
-      groups = groups.slice(0, pn.only?.length ? undefined : 6);\n\
-      const max = Math.max(1, ...groups.map(g => g.n));\n\
-      for (const g of groups) g.pct = Math.round(1000 * g.n / max) / 10;\n\
-      return { total: groups.reduce((t, g) => t + g.n, 0) + rest.reduce((t, g) => t + g.n, 0), of: (rows || []).length,\n\
-        groups, rest: { groups: rest.length, n: rest.reduce((t, g) => t + g.n, 0) } };\n\
-    },\n\
 \n\
-\n\
-    groups(rows, pn){\n\
-      const at = new Map();\n\
-      for (const r of window.Programs.pick(rows, pn.where)) {\n\
-        const k = groupKey(r, pn);\n\
-        if (!at.has(k)) at.set(k, []);\n\
-        at.get(k).push(r);\n\
-      }\n\
-      const group = (key, rs) => ({ key, n: rs.length, rows: rs, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
-      const groups = pn.only?.length ? pn.only.map(k => group(k, at.get(k) || []))\n\
-        : [...at].map(([k, rs]) => group(k, rs)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
-      return { total: groups.reduce((t, g) => t + g.n, 0), of: (rows || []).length, groups };\n\
-    },\n\
-    rowFile(tpl, row){\n\
-      let whole = true;\n\
-      const path = String(tpl || '').replace(/\\{([^{}]+)\\}/g, (_, c) => { const v = String(row?.[c] ?? '').trim(); if (!v) whole = false; return v; });\n\
-      return tpl && whole && safePath(path) ? path : '';\n\
-    },\n\
-\n\
-\n\
-    panelWeight(pn, a, n){\n\
-      if (pn.kind === 'gallery') return pn.thumb || pn.source === 'repos' || (pn.source === 'research' && n > 2) ? 2 : 1;\n\
-      return pn.kind === 'breakdown' && pn.fold ? 0 : 1;\n\
-    },\n\
-    tileWant(panels){ return Math.max(1, Math.min(2, (panels || []).reduce((t, pn) => t + (pn.w ?? 1), 0))); },\n\
-    tileCols(w){ return w >= 2 * TILE_HALF + TILE_GAP ? Math.max(2, Math.min(8, Math.floor((w + TILE_GAP) / (TILE_MIN + TILE_GAP)))) : 1; },\n\
-    tileSpans(wants, cols, grows){\n\
-      cols = Math.max(1, cols | 0);\n\
-      const tiles = (wants || []).map((w, i) => ({ i, want: Math.max(1, Math.min(cols, w | 0 || 1)), grows: grows?.[i] !== false })), out = [];\n\
-      for (let k = 0; k < tiles.length;) {\n\
-        const row = [tiles[k++]];\n\
-        let left = cols - row[0].want;\n\
-        while (k < tiles.length && tiles[k].want <= left) { left -= tiles[k].want; row.push(tiles[k++]); }\n\
-        for (const t of row) t.span = t.want;\n\
-        const order = [...row].sort((a, b) => (b.grows - a.grows) || (b.want - a.want));\n\
-        for (let k = 0; left > 0 && order.some(t => t.span < 2 * t.want); k++) {\n\
-          const t = order[k % order.length];\n\
-          if (t.span < 2 * t.want) { t.span++; left--; }\n\
-        }\n\
-        for (const t of row) out.push({ i: t.i, span: t.span });\n\
-      }\n\
-      return out;\n\
-    },\n\
- \n\
-\n\
- \n\
  \n\
 \n\
-    queryKind(q){\n\
-      const s = String(q || '').trim();\n\
-      const link = s.match(/session_[A-Za-z0-9]{6,}/)?.[0];\n\
-      if (link) return { kind: 'id', id: link, sha: '' };\n\
-      const page = s.match(/session\\.html#(?:[^#]*&)?id=([0-9a-f]{6,})/i)?.[1];\n\
-      if (page) return { kind: 'id', id: page.toLowerCase(), sha: '' };\n\
-      const hex = s.toLowerCase();\n\
-      if (/^(?=[0-9a-f-]*[a-f])[0-9a-f][0-9a-f-]{6,}$/.test(hex))\n\
-        return { kind: 'hex', id: hex, sha: /^[0-9a-f]{7,40}$/.test(hex) ? hex : '' };\n\
-      return { kind: 'text', id: '', sha: '' };\n\
-    },\n\
  \n\
 \n\
  \n\
-\n\
-    rankSessions(hits){\n\
-      const W = { title: 8, summary: 5, ask: 4, files: 3, branch: 2, said: 2 };\n\
-      return (hits || []).map(h => ({ ...h,\n\
-        score: [...new Set((h.where || []).map(w => w.in))].reduce((t, k) => t + (W[k] || 1), 0) }))\n\
-        .sort((a, b) => (b.score - a.score) || String(b.day || '').localeCompare(String(a.day || '')));\n\
-    },\n\
-\n\
 \n\
  \n\
+const PROGRAM_PARTS = {\n\
+  areas: { path: 'kits/program-plots.js', ns: 'ProgramPlots', what: 'The plots', needs: ['measures'], rests: ['tilesOff'] },\n\
+  rail: { path: 'kits/program-rail.js', ns: 'ProgramRail', what: 'The side panel', needs: ['areas'] },\n\
+  measures: { path: 'kits/program-measures.js', ns: 'ProgramMeasures', what: 'The measures' },\n\
+  talk: { path: 'kits/program-talk.js', ns: 'ProgramTalk', what: 'The talk' },\n\
+  progress: { path: 'kits/program-progress.js', ns: 'ProgramProgress', what: 'The progress digests' },\n\
+  search: { path: 'kits/program-search.js', ns: 'ProgramSearch', what: 'The session search', doors: ['sfRun'], rests: ['sfClear'] },\n\
+  list: { path: 'kits/program-list.js', ns: 'ProgramList', what: 'The list of programs', needs: ['measures'] },\n\
+  decks: { path: 'kits/program-decks.js', ns: 'ProgramDecks', what: 'The file reader', ahead: ['kits/swipe-deck.js'],\n\
+    doors: ['openCharter', 'openFile', 'syncBoard'] },\n\
+};\n\
+const PART_SEAT = (...at) => window.partSeat(PROGRAM_PARTS, ...at);\n\
 \n\
-    matchFinds(items, q){\n\
-      if (!String(q || '').trim()) return [];\n\
-      const hit = window.hasWords(q);\n\
-      return (Array.isArray(items) ? items : []).filter(it => it && typeof it.text === 'string'\n\
-        && hit(it.text, it.ask, it.note, it.session, it.asked?.title, it.asked?.standing)).map(it => ({ id: String(it.id || it.text), text: it.text, ask: String(it.ask || ''), note: String(it.note || ''),\n\
-        day: String(it.created_at || '').slice(0, 10),\n\
-        sessions: [...new Set([...String(it.note || '').matchAll(/session\\.html#(?:[^)\\s#]*&)?id=([0-9a-f]{6,})/gi)].map(m => m[1].toLowerCase()))] }))\n\
-        .sort((a, b) => b.day.localeCompare(a.day));\n\
-    },\n\
-  };\n\
-})();\n\
+const TAB_SEAT = (tab) => `<div class=\"contents\" x-show=\"tabOf(p) === '${tab}'\">${PART_SEAT(tab, tab, `openPart('${tab}')`)}</div>`;\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
   const HUB = 'mehrlander/web-tools', { HOME, dayKey } = window.Programs;\n\
@@ -63489,15 +62919,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
   const CHANGES_FIRST = 30, RAIL_STEP = 60, RAIL_NONE = Object.freeze([]);\n\
  \n\
- \n\
   const SESSION_SEARCH = 'sessions';\n\
-  const FINDS_PATH = 'lists/finds.json', FINDS = new Map();\n\
- \n\
- \n\
-  const TILE_WEEKS = 26;\n\
-\n\
- \n\
-  const MEASURE_VIEWS = new WeakMap();\n\
  \n\
 \n\
   const PANEL_VIEWS = new WeakMap();\n\
@@ -63507,38 +62929,6 @@ document.addEventListener('alpine:init', function() {\n\
     if (!at) PANEL_VIEWS.set(raw, at = new Map());\n\
     if (!at.has(sig)) at.set(sig, make(raw));\n\
     return at.get(sig);\n\
-  };\n\
- \n\
- \n\
-  const rawUrl = (p, path) => new window.GH({ repo: p.repo, ref: p.ref || 'main' }).rawUrl(path);\n\
-  const pagesUrl = (p, path) => { const [owner, name] = p.repo.split('/'); return 'https://' + owner + '.github.io/' + name + '/' + path; };\n\
-\n\
- \n\
-  const HEATS = new WeakMap();\n\
-\n\
-\n\
-  const MEASURE_DEFAULTS = {\n\
-    'render-links.json': {\n\
-      title: 'Do page turns hand over a working render link?',\n\
-      seriesLabel: 'Weekly share of turns touching a web page',\n\
-    },\n\
-    'closings.json': {\n\
-      title: 'How do assistant turns close?',\n\
-      seriesLabel: 'Weekly share of recorded turn closings',\n\
-    },\n\
-    'daily.json': {\n\
-      title: \"Do main's full test runs pass, and how fast are they?\",\n\
-      workingMeans: 'Main full runs pass; suite wall time and accumulated process time stay lean',\n\
-      seriesLabel: 'Weekly pass share of full test runs on main',\n\
-      dailyLabel: 'Daily suite medians',\n\
-    },\n\
-    'landings.json': {\n\
-      title: 'How often does the owner have to ask whether work landed?',\n\
-      seriesLabel: 'Weekly share of sessions',\n\
-    },\n\
-    'vendored.json': {\n\
-      title: 'Are vendored copies in sync with their sources?',\n\
-    },\n\
   };\n\
 \n\
 \n\
@@ -63552,12 +62942,10 @@ document.addEventListener('alpine:init', function() {\n\
     if (!files || d.status === 'behind' || d.status === 'diverged' || files.length >= 300) return null;\n\
     return files.flatMap(f => [f.filename, f.previous_filename].filter(Boolean));\n\
   };\n\
- \n\
-  let BOARD_MOUNTS = 0;\n\
- \n\
 \n\
+ \n\
   const CHARTERS = new Map();\n\
-  const { selRef, inlineMd, sheetMarked, weekOf, weekRange, weekParts, weekLabel, mapChip: chip, mapChipOn: chipOn, mapChipOff: chipOff } = window.MapUi;\n\
+  const { selRef, inlineMd, sheetMarked } = window.MapUi;\n\
  \n\
   const DAYS = new Map();\n\
   const dayWords = (at, more = {}) => {\n\
@@ -63591,7 +62979,6 @@ document.addEventListener('alpine:init', function() {\n\
     return (await window.GH.once(CHARTERS, p.repo + '@' + ref + ':' + p.charter,\n\
       () => new window.GH({ token: window.TOKEN, repo: p.repo, ref }).get(p.charter))).text;\n\
   };\n\
-  const PROGRESS_INDEX = 'progress/index.json';\n\
 \n\
   const CHARTER = { areas: [], lead: '', sections: [], measureRows: {} };\n\
   const plotRows = table => (table?.rows || []).filter(row => row[0]);\n\
@@ -63610,547 +62997,13 @@ document.addEventListener('alpine:init', function() {\n\
   const namesPath = (cell, path) => new RegExp('(^|[^\\\\w.-])' + path.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '(?![\\\\w./-])').test(String(cell || ''));\n\
 \n\
 \n\
- \n\
-  const measures = `\n\
-                  <div x-show=\"p.measures.length\" class=\"grid grid-cols-1 gap-x-10 gap-y-8 pt-1 pb-5\" :class=\"p.measures.length > 1 && '@4xl:grid-cols-2'\">\n\
-                    <template x-for=\"m in p.measures\" :key=\"m\">\n\
-                      <div class=\"min-w-0 flex flex-col\" :data-program-measure=\"measureName(m)\">\n\
-                        <div class=\"mb-3\">\n\
-                          <h3 class=\"text-base font-semibold leading-snug\" data-measure-title x-text=\"measureTitle(p, m)\"></h3>\n\
-                          <div class=\"flex items-center gap-2 flex-wrap mt-0.5 text-xs text-base-content/50\">\n\
-                            <a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a>\n\
-                            <span x-show=\"measureView(m)?.generated\"\n\
-                                  x-text=\"(measureView(m)?.generatedVerb || 'written') + ' ' + window.GH.ago(measureView(m)?.generated || '')\"></span>\n\
-                            <button type=\"button\" x-show=\"measureView(m)?.caveats.length\" data-chart-tip\n\
-                                    @click=\"toggleChartTip('notes:' + m, $el, measureNotes(m))\"\n\
-                                    class=\"text-base-content/40 hover:text-primary\" aria-label=\"How to read this measure\">\n\
-                              <i class=\"ph ph-info\"></i></button>\n\
-                          </div>\n\
-                          <p x-show=\"measureMeans(p, m)\" class=\"flex items-start gap-1.5 mt-1.5 text-sm text-base-content/70\" data-measure-means>\n\
-                            <i class=\"ph ph-target text-sm text-primary/70 shrink-0 mt-0.5\" aria-hidden=\"true\"></i>\n\
-                            <span x-html=\"measureMeans(p, m)\"></span></p>\n\
-                        </div>\n\
-                        <p x-show=\"measureState(m) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                        <p x-show=\"measureState(m) === 'locked'\" class=\"text-base text-base-content/50\">Sign in to read it.</p>\n\
-                        <p x-show=\"measureState(m) === 'missing'\" class=\"text-base text-base-content/50\">\n\
-                          Not written yet at <span class=\"font-mono text-sm\" x-text=\"m\"></span></p>\n\
-                        <p x-show=\"measureState(m) === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"measureData[m]?.err\"></p>\n\
-                        <p x-show=\"measureState(m) === 'ok' && !measureView(m)\" class=\"text-base text-base-content/50\">Not a shape this view draws.</p>\n\
-                        <template x-if=\"measureView(m) && measureView(m).kind !== 'snapshot'\">\n\
-                          <div>\n\
-                            <p x-show=\"measureSeriesLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-series-label x-text=\"measureSeriesLabel(m)\"></p>\n\
 \n\
-\n\
-\n\
-                            <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
-                              <span x-show=\"measureWeek(m)\" class=\"text-sm text-base-content/60 mr-1\" data-measure-week x-text=\"'Week of ' + weekLabel(measureWeek(m)?.week || '')\"></span>\n\
-                              <template x-for=\"c in measureCats(m)\" :key=\"c.key\">\n\
-                                <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureMarkOf(m) === c.key)\"\n\
-                                        @click=\"measureMark[m] = c.key\" :data-title-tip=\"c.tip || null\"\n\
-                                        class=\"${chip}\" :class=\"measureMarkOf(m) === c.key ? '${chipOn}' : '${chipOff}'\">\n\
-                                  <span x-text=\"c.glyph && measureMarkOf(m) !== c.key ? c.glyph : c.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"c.last\"></span></button>\n\
-                              </template>\n\
-                            </div>\n\
-                            <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
-                              <div class=\"w-max min-w-full flex items-stretch gap-1 sm:gap-1.5\">\n\
-                                <div class=\"shrink-0 sticky left-0 z-[1] bg-base-100 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
-                                  <span>&nbsp;</span><span class=\"h-36\"></span><span class=\"leading-4\">&nbsp;<br>week</span>\n\
-                                  <span x-text=\"(measureView(m)?.unit || '').split(' ').pop()\"></span>\n\
-                                </div>\n\
-                                <template x-for=\"w in measureWeeks(m)\" :key=\"w.week\">\n\
-                                  <div class=\"flex-1 min-w-8 flex flex-col items-center gap-1\">\n\
-                                    <span class=\"text-xs tabular-nums text-primary\" x-text=\"w.share\"></span>\n\
-                                    <button type=\"button\" data-chart-tip\n\
-                                            @click=\"toggleChartTip('m:' + m + ':' + w.week, $el, measureTip(m, w))\"\n\
-                                            @mouseenter=\"hoverChartTip('m:' + m + ':' + w.week, $el, measureTip(m, w))\" @mouseleave=\"leaveChartTip()\"\n\
-                                            :aria-label=\"'Week of ' + weekLabel(w.week) + ': ' + (w.share || 'none')\"\n\
-                                            class=\"w-full h-36 flex flex-col-reverse rounded-sm overflow-hidden bg-base-200/50\"\n\
-                                            :class=\"[w.partial ? 'opacity-50' : '', chartTipIs('m:' + m + ':' + w.week) ? 'ring-2 ring-[var(--color-primary)]/40' : '']\">\n\
-                                      <template x-for=\"s in w.segs\" :key=\"s.key\">\n\
-                                        <span class=\"block w-full shrink-0\" :class=\"s.cls\" :style=\"'height:' + s.pct + '%'\"></span>\n\
-                                      </template>\n\
-                                    </button>\n\
-                                    <span class=\"text-xs text-base-content/75 tabular-nums text-center leading-4\"><span class=\"block\" x-text=\"w.parts.mon || ' '\"></span><span class=\"block\" :class=\"measureWeek(m)?.week === w.week ? 'rounded bg-primary/10 text-primary font-semibold px-1' : ''\" x-text=\"w.parts.day\"></span></span>\n\
-                                    <span class=\"text-xs text-base-content/75 tabular-nums\" x-text=\"w.n.toLocaleString()\"></span>\n\
-                                  </div>\n\
-                                </template>\n\
-                              </div>\n\
-                            </div>\n\
-\n\
-\n\
-\n\
-\n\
-                            <div x-show=\"measureView(m)?.vals.length\" class=\"mt-5\" data-measure-daily>\n\
-                              <p x-show=\"measureDailyLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-daily-label x-text=\"measureDailyLabel(m)\"></p>\n\
-                              <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Daily figure\">\n\
-                                <template x-for=\"c in measureView(m)?.vals || []\" :key=\"c.key\">\n\
-                                  <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureValueOf(m) === c.key)\"\n\
-                                          @click=\"measureValue[m] = c.key\"\n\
-                                          class=\"${chip}\" :class=\"measureValueOf(m) === c.key ? '${chipOn}' : '${chipOff}'\">\n\
-                                    <span x-text=\"c.name\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"measureDayLast(m, c.key)\"></span></button>\n\
-                                </template>\n\
-                              </div>\n\
-                              <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
-                                <div class=\"flex items-stretch gap-0.5\">\n\
-                                  <template x-for=\"d in measureDays(m)\" :key=\"d.day\">\n\
-                                    <div class=\"flex-1 min-w-2 max-w-8 flex flex-col items-center gap-1\">\n\
-                                      <div class=\"w-full h-24 flex flex-col-reverse rounded-sm overflow-hidden bg-base-200/50\"\n\
-                                           :data-title-tip=\"d.day + ': ' + d.label\" :aria-label=\"d.day + ': ' + d.label\" role=\"img\">\n\
-                                        <span class=\"block w-full shrink-0 bg-primary/70\" :style=\"'height:' + d.pct + '%'\"></span>\n\
-                                      </div>\n\
-                                      <span class=\"w-0 flex flex-col items-center text-xs text-base-content/75 tabular-nums leading-4\" data-measure-date><span class=\"h-4\" x-text=\"d.mon\"></span><span class=\"h-4\" x-text=\"d.date\"></span></span>\n\
-                                    </div>\n\
-                                  </template>\n\
-                                </div>\n\
-                              </div>\n\
-                            </div>\n\
-\n\
-                            <template x-if=\"measureView(m)?.latest\">\n\
-                              <div class=\"mt-5 flex flex-col gap-2\" data-measure-latest>\n\
-                                <div class=\"flex items-baseline gap-2 flex-wrap text-sm\">\n\
-                                  <a x-blob=\"measureLatestPeek(m)\" class=\"font-medium hover:text-primary\" x-text=\"measureView(m).latest.title\"></a>\n\
-                                  <span x-show=\"measureView(m).latest.at\" class=\"text-base-content/40\" x-text=\"window.GH.ago(measureView(m).latest.at)\"></span>\n\
-                                </div>\n\
-                                <dl class=\"flex gap-x-5 gap-y-1 flex-wrap text-sm\">\n\
-                                  <template x-for=\"r in measureView(m).latest.rows\" :key=\"r[0]\">\n\
-                                    <div class=\"flex gap-2\"><dt class=\"text-base-content/60\" x-text=\"r[0]\"></dt><dd class=\"tabular-nums\" x-text=\"r[1]\"></dd></div>\n\
-                                  </template>\n\
-                                </dl>\n\
-                              </div>\n\
-                            </template>\n\
-                          </div>\n\
-                        </template>\n\
-\n\
-\n\
-                        <template x-if=\"measureView(m)?.kind === 'snapshot'\">\n\
-                          <div class=\"flex flex-col gap-3 min-w-0\" data-measure-snapshot>\n\
-                            <div class=\"flex flex-col gap-1.5\">\n\
-                              <div class=\"flex items-baseline gap-2 flex-wrap text-sm\">\n\
-                                <span class=\"font-medium tabular-nums\" x-text=\"measureView(m).snapshot.inSync + ' of ' + measureView(m).snapshot.total + ' in sync'\"></span>\n\
-                                <span x-show=\"measureView(m).snapshot.drifted > 0\" class=\"text-warning tabular-nums\"\n\
-                                      x-text=\"'· ' + measureView(m).snapshot.drifted + ' out of sync'\"></span>\n\
-                                <span x-show=\"measureView(m).snapshot.drifted === 0\" class=\"text-primary\">· All current</span>\n\
-                              </div>\n\
-                              <div class=\"h-2 w-full rounded-full overflow-hidden flex bg-base-200/80\" data-snapshot-bar role=\"img\"\n\
-                                   :aria-label=\"measureView(m).snapshot.inSync + ' of ' + measureView(m).snapshot.total + ' in sync'\">\n\
-                                <template x-for=\"s in measureView(m).snapshot.segs\" :key=\"s.key\">\n\
-                                  <span class=\"block h-full shrink-0 transition-[width]\" :class=\"s.cls\" :style=\"'width:' + s.pct + '%'\"\n\
-                                        :data-title-tip=\"s.label + ': ' + s.n + ' of ' + measureView(m).snapshot.total\"></span>\n\
-                                </template>\n\
-                              </div>\n\
-                            </div>\n\
-                            <div class=\"flex flex-wrap items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Filter files\">\n\
-                              <template x-for=\"f in measureSnapshotFilters(m)\" :key=\"f.key\">\n\
-                                <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureSnapshotFilterOf(m) === f.key)\"\n\
-                                        @click=\"measureFilter[m] = f.key\" :data-snapshot-filter=\"f.key\"\n\
-                                        class=\"${chip}\" :class=\"measureSnapshotFilterOf(m) === f.key ? '${chipOn}' : '${chipOff}'\">\n\
-                                  <span x-text=\"f.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"f.n\"></span></button>\n\
-                              </template>\n\
-                            </div>\n\
-                            <ul class=\"divide-y divide-[var(--color-base-200)] border-y border-base-200\" data-snapshot-files>\n\
-                              <template x-for=\"r in measureSnapshotRows(m)\" :key=\"r.copy + '|' + r.source\">\n\
-                                <li class=\"py-2 flex flex-col gap-0.5 min-w-0\" data-snapshot-file :data-state=\"r.inSync ? 'ok' : 'drifted'\">\n\
-                                  <div class=\"flex items-center gap-2 flex-wrap min-w-0\">\n\
-                                    <a x-blob=\"r.copyPeek\" class=\"font-mono text-xs font-medium truncate hover:text-primary\"\n\
-                                       :data-title-tip=\"r.copy\" x-text=\"r.copyLabel\"></a>\n\
-                                    <span x-show=\"r.copyEdited\" class=\"px-1.5 py-0.5 rounded bg-warning/15 text-warning text-[11px] font-medium whitespace-nowrap\"\n\
-                                          x-text=\"'copy: ' + r.copyState\"></span>\n\
-                                    <span x-show=\"r.sourceAhead\" class=\"px-1.5 py-0.5 rounded bg-base-content/10 text-base-content/75 text-[11px] font-medium whitespace-nowrap\"\n\
-                                          x-text=\"'source: ' + r.sourceState\"></span>\n\
-                                    <span x-show=\"r.inSync\" class=\"text-[11px] text-base-content/45 whitespace-nowrap\">in sync</span>\n\
-                                  </div>\n\
-                                  <div class=\"flex items-center gap-1 min-w-0 text-xs text-base-content/50\">\n\
-                                    <span class=\"shrink-0\" aria-hidden=\"true\">←</span>\n\
-                                    <a x-blob=\"r.sourcePeek\" class=\"font-mono truncate hover:text-primary\"\n\
-                                       :data-title-tip=\"r.source\" x-text=\"r.sourceLabel\"></a>\n\
-                                  </div>\n\
-                                </li>\n\
-                              </template>\n\
-                            </ul>\n\
-                          </div>\n\
-                        </template>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>`;\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
   const pc = 'var(--program)';\n\
   const wash = n => 'color-mix(in_oklab,' + pc + '_' + n + '%,var(--color-base-100))';\n\
 \n\
- \n\
-  const fitLabel = (text, extra = '') => `class=\"min-w-0 truncate${extra}\"\n\
-                                                x-effect=\"areaCols; tabOf(p); fitTip($el, ${text})\"`;\n\
- \n\
- \n\
- \n\
-\n\
-  const panelHead = (icon, src, by, count, byWhole) => `\n\
-                                  <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
-                                    <i class=\"ph ${icon} shrink-0 text-sm\"></i>${src}\n\
-                                    ${by ? byWhole ? `<span class=\"shrink-0 whitespace-nowrap\" x-text=\"${by}\"></span>` : `<span ${fitLabel(by, ' shrink-[10] hidden @min-[12rem]:block')} x-text=\"${by}\"></span>` : ''}\n\
-                                    ${count ? `<span class=\"ml-auto shrink-0 tabular-nums whitespace-nowrap\" x-text=\"${count}\"></span>` : ''}\n\
-                                  </div>`;\n\
-  const regLink = (expr, repoExpr = 'pn.repo') => `<a x-blob=\"peek(${repoExpr} ? { repo: ${repoExpr} } : p, ${expr})\" class=\"min-w-0 truncate font-medium rounded-sm transition-colors hover:text-primary\"\n\
-                                 :class=\"fileHover === t.a.key + '|' + ${expr} && 'bg-primary/10 text-primary'\" :data-panel-file=\"${expr}\"\n\
-                                 @mouseenter=\"fileHover = t.a.key + '|' + ${expr}\" @mouseleave=\"fileHover = ''\" x-text=\"regName(${expr})\"></a>`;\n\
-\n\
-  const panelState = expr => `\n\
-                                  <p x-show=\"${expr} === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                                  <p x-show=\"${expr} === 'locked'\" class=\"text-sm text-base-content/50\">Sign in to read it.</p>\n\
-                                  <p x-show=\"${expr} === 'missing'\" class=\"text-sm text-base-content/50\">Not there at this revision.</p>\n\
-                                  <p x-show=\"${expr} === 'error'\" class=\"text-sm text-error\">Could not read it.</p>`;\n\
- \n\
-  const meansButton = (cls, size) => `<button type=\"button\" x-show=\"t.a.measure.means\" data-chart-tip data-area-means\n\
-                                                @click=\"toggleChartTip('w:' + t.a.key, $el, meansTip(t.a))\"\n\
-                                                @mouseenter=\"hoverChartTip('w:' + t.a.key, $el, meansTip(t.a))\" @mouseleave=\"leaveChartTip()\"\n\
-                                                class=\"shrink-0 rounded hover:text-primary ${cls}\" aria-label=\"What working means\"\n\
-                                                :class=\"chartTipIs('w:' + t.a.key) && 'text-primary'\">\n\
-                                          <i class=\"ph ph-target ${size}\"></i></button>`;\n\
-\n\
-  const galleryMore = `<span x-show=\"galleryShown(g, pn, t.span).more\" class=\"shrink-0 px-1 text-xs tabular-nums text-base-content/50\" data-gallery-more\n\
-                                            x-text=\"'+' + galleryShown(g, pn, t.span).more\"></span>`;\n\
-  const areasPanel = `\n\
-                  <div class=\"flex flex-col gap-2 min-w-0\" data-pattern=\"card-grid\">\n\
-\n\
-\n\
-                    <span x-show=\"activityOf(p).total && activityOf(p).read.length < activityOf(p).total\"\n\
-                          class=\"self-end px-1 text-xs tabular-nums text-base-content/45\" :data-title-tip=\"activityOf(p).left?.tip || 'Signed in, every linked path is read'\" data-program-areas-read\n\
-                          x-text=\"'From ' + activityOf(p).read.length + ' of ' + activityOf(p).total + ' paths'\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <div class=\"grid gap-x-2 sm:gap-x-3 gap-y-2 sm:gap-y-3 items-start\" :style=\"'grid-template-columns:repeat(' + areaCols + ',minmax(0,1fr))' + (packs() ? ';grid-auto-rows:1px;row-gap:0' : '')\"\n\
-                         data-part=\"list\" data-program-tiles :data-cols=\"areaCols\" x-init=\"watchTiles($el)\">\n\
-\n\
-\n\
-\n\
-                      <template x-for=\"t in tilesOf(p)\" :key=\"t.a.key\">\n\
-                        <article class=\"@container flex flex-col gap-2 min-w-0 p-2 sm:p-3 rounded-xl border border-base-300 bg-base-100 shadow-sm transition-[box-shadow,border-color] @min-[60rem]:cursor-pointer @min-[60rem]:hover:border-[${wash(45)}]\"\n\
-                                 :class=\"isPicked(t.a) ? 'ring-2 ring-[${pc}]' : tileHot(t.a) ? 'ring-2 ring-[${pc}]/40' : ''\"\n\
-                                 x-effect=\"if (isPicked(t.a) && tabOf(p) === 'areas') $nextTick(() => $el.scrollIntoView?.({block:'nearest'}))\"\n\
-                                 :style=\"{ gridColumn: 'span ' + t.span }\" :data-span=\"t.span\" :data-want=\"t.want\" x-init=\"watchTile($el)\"\n\
-                                 @click=\"tileClick(t.a, $event)\" @mouseenter=\"hoverArea = t.a.key\" @mouseleave=\"hoverArea = ''\"\n\
-                                 :data-picked=\"isPicked(t.a) ? '' : null\" :data-hot=\"tileHot(t.a) ? '' : null\"\n\
-                                 data-part=\"item\" data-program-area :data-area=\"t.a.key\">\n\
-                          <header class=\"flex flex-col gap-1.5 min-w-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                            <div class=\"flex items-start gap-1 sm:gap-1.5 min-w-0\" data-part=\"title\">\n\
-                              <button type=\"button\" :disabled=\"!t.a.covers\" data-chart-tip data-area-covers data-area-icon :data-icon=\"t.icon\"\n\
-                                      @click=\"toggleChartTip('c:' + t.a.key, $el, coversTip(t.a))\"\n\
-                                      @mouseenter=\"hoverChartTip('c:' + t.a.key, $el, coversTip(t.a))\" @mouseleave=\"leaveChartTip()\"\n\
-                                      class=\"relative shrink-0 size-7 rounded-lg grid place-items-center bg-[${wash(12)}] text-[${pc}] transition-shadow hover:ring-2 hover:ring-[${pc}]/30\"\n\
-                                      :class=\"chartTipIs('c:' + t.a.key) && 'ring-2 ring-[${pc}]/40'\" :aria-label=\"'What ' + t.a.label + ' covers'\">\n\
-                                <i class=\"text-lg\" :class=\"[t.icon.startsWith('ph-') ? 'ph-duotone' : '', t.icon]\"></i>\n\
-                                <i x-show=\"t.a.covers\" class=\"ph-bold ph-info absolute -bottom-1 -right-1 text-[10px] leading-none rounded-full bg-base-100 p-px text-base-content/50\"></i></button>\n\
-                              <h3 class=\"min-w-0 truncate flex-1 py-1 text-sm font-bold leading-5 tracking-tight rounded-sm\" x-html=\"t.a.area\"\n\
-                                  :data-title-tip=\"areaTip(p, t.a).text\" :data-title-tip-lead=\"areaTip(p, t.a).lead\" :data-title-tip-lead-icon=\"areaTip(p, t.a).icon\"\n\
-                                  :tabindex=\"railOn ? 0 : null\" :role=\"railOn ? 'button' : null\" :aria-pressed=\"railOn ? String(isPicked(t.a)) : null\"\n\
-                                  @keydown=\"tileKey(t.a, $event)\"></h3>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                              <template x-for=\"h in (t.a.docs.length ? [heatOf(p, t.a)] : [])\" :key=\"t.a.key\">\n\
-                                <div class=\"shrink-0 h-7 grid grid-cols-[repeat(7,6px)] grid-rows-[repeat(4,6px)] gap-px py-[0.5px] rounded-[3px] overflow-hidden\"\n\
-                                     :class=\"h.state === 'unread' ? 'outline-1 outline-dashed -outline-offset-1 outline-[color-mix(in_oklab,var(--color-base-content)_25%,transparent)]' : h.state === 'loading' ? 'motion-safe:animate-pulse' : ''\"\n\
-                                     role=\"group\" :aria-label=\"h.tip\"\n\
-                                     :data-title-tip=\"dayOpenIn(t.a) ? null : h.tip\"\n\
-                                     data-area-heat :data-area-state=\"h.state\" :data-count=\"h.count\">\n\
-                                  <template x-for=\"d in h.days\" :key=\"d.day\">\n\
-                                    <button type=\"button\" :disabled=\"d.n < 1\" data-chart-tip :data-day=\"d.day\" :data-n=\"d.n\" :data-future=\"d.future ? '' : null\"\n\
-                                            class=\"block rounded-[1px]\" :class=\"(chartTipIs('d:' + t.a.key + ':' + d.day) || dayHot(t.a, d)) && 'outline-1 outline-[var(--color-base-content)]'\"\n\
-                                            :data-hot=\"dayHot(t.a, d) ? '' : null\"\n\
-                                            :style=\"'background:' + heatFill(d, h.state)\"\n\
-                                            @click=\"d.n > 0 && openDay(t.a, d, $el)\"\n\
-                                            :aria-label=\"d.n > 0 ? dayTip(d).title + ': ' + dayTip(d).sub : null\"></button>\n\
-                                  </template>\n\
-                                </div>\n\
-                              </template>\n\
-                            </div>\n\
-\n\
-\n\
-                            <p x-show=\"briefLine(p, t.a)\" class=\"text-sm leading-5 text-base-content/70 break-words\" data-area-line x-text=\"briefLine(p, t.a)\"></p>\n\
-\n\
-\n\
-                            <div x-show=\"t.chips.length\" class=\"flex flex-wrap gap-1 min-w-0\" data-part=\"links\" data-area-docs>\n\
-                              <template x-for=\"d in t.chips\" :key=\"d.path\">\n\
-                                <a :href=\"d.dir ? treeHref(p, d.path) : peekHref(p, d.path)\" target=\"_blank\" rel=\"noopener\" :data-peek=\"d.dir ? null : peek(p, d.path)\"\n\
-                                   @click=\"if (!d.dir && !$event.metaKey && !$event.ctrlKey && !$event.shiftKey) { $event.preventDefault(); openFile(p, d.path); }\"\n\
-                                   @mouseenter=\"fileHover = t.a.key + '|' + d.path\" @mouseleave=\"fileHover = ''\"\n\
-                                   class=\"inline-flex items-center gap-1 min-w-0 max-w-full rounded-md px-1.5 text-xs leading-5 font-medium transition-colors\"\n\
-                                   :class=\"fileHover === t.a.key + '|' + d.path ? 'bg-primary/10 text-primary' : 'bg-base-200/70 text-base-content/70 hover:text-primary'\"\n\
-                                   :data-area-doc=\"d.path\">\n\
-                                  <i class=\"ph text-sm shrink-0\" :class=\"d.icon\"></i><span ${fitLabel('d.path')} x-text=\"d.name\"></span></a>\n\
-                              </template>\n\
-                            </div>\n\
-                          </header>\n\
-\n\
-\n\
-\n\
-                          <div x-show=\"t.panels.length\" class=\"flex flex-wrap items-stretch content-start gap-x-4 gap-y-2 min-w-0\" data-part=\"body\">\n\
-                            <template x-for=\"(pn, j) in t.panels\" :key=\"t.a.key + ':' + j\">\n\
-                              <section class=\"min-w-0 flex flex-col gap-1.5\"\n\
-                                       :class=\"pn.kind === 'measure' && !t.a.measure.addr && 'rounded-lg border border-dashed border-base-300 px-2 py-1.5'\"\n\
-                                       :style=\"pn.w ? 'flex:' + pn.w + ' 1 12rem' : 'flex:1 1 100%'\" :data-panel=\"pn.kind\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                                <template x-if=\"pn.kind === 'measure' && t.a.measure.addr\">\n\
-                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-measure :data-measure=\"measureName(t.a.measure.addr)\">\n\
-                                    ${panelHead('ph-chart-bar', `<a x-blob=\"measurePeek(t.a.measure.addr)\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr).replace(/\\\\.json$/, '')\"></a>`, 'measureRange(t.a.measure.addr)', '', true)}\n\
-                                    ${panelState('measureState(t.a.measure.addr)')}\n\
-                                    <div x-show=\"measureView(t.a.measure.addr)?.weeks?.length\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-spark>\n\
-                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
-                                        <span ${fitLabel(\"measureMarked(t.a.measure.addr)?.label || ''\", ' flex-1')} x-text=\"measureMarked(t.a.measure.addr)?.label\"></span>\n\
-                                        <span class=\"shrink-0 font-semibold tabular-nums\" x-text=\"measureMarked(t.a.measure.addr)?.last\"></span>\n\
-                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
-                                      </div>\n\
-                                      <div class=\"h-6 flex items-stretch justify-end gap-[2px] min-w-0 overflow-hidden\">\n\
-                                        <template x-for=\"w in tileWeeks(t.a.measure.addr)\" :key=\"w.week\">\n\
-                                          <button type=\"button\" data-chart-tip :data-week=\"w.week\"\n\
-                                                  @click=\"toggleChartTip('a:' + t.a.key + ':' + w.week, $el, measureTip(t.a.measure.addr, w))\"\n\
-                                                  @mouseenter=\"hoverChartTip('a:' + t.a.key + ':' + w.week, $el, measureTip(t.a.measure.addr, w))\" @mouseleave=\"leaveChartTip()\"\n\
-                                                  :aria-label=\"'Week of ' + weekLabel(w.week) + ': ' + (w.share || 'none')\"\n\
-                                                  class=\"flex-1 min-w-[3px] max-w-3 flex flex-col-reverse rounded-[2px] overflow-hidden bg-base-content/10\"\n\
-                                                  :class=\"[w.partial ? 'opacity-50' : '', chartTipIs('a:' + t.a.key + ':' + w.week) ? 'ring-2 ring-[${pc}]/40' : '']\">\n\
-                                            <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + markedPct(t.a.measure.addr, w) + '%'\"></span>\n\
-                                          </button>\n\
-                                        </template>\n\
-                                      </div>\n\
-                                    </div>\n\
-                                    <div x-show=\"measureView(t.a.measure.addr)?.kind === 'snapshot'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-snapshot>\n\
-                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
-                                        <span class=\"flex-1 truncate\" x-text=\"(measureView(t.a.measure.addr)?.snapshot?.inSync ?? 0) + '/' + (measureView(t.a.measure.addr)?.snapshot?.total ?? 0) + ' in sync'\"></span>\n\
-                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
-                                      </div>\n\
-                                      <div class=\"h-1.5 w-full rounded-full overflow-hidden flex bg-base-content/10\">\n\
-                                        <span class=\"block h-full shrink-0 bg-[${pc}]\"\n\
-                                              :style=\"'width:' + (measureView(t.a.measure.addr)?.snapshot?.total ? 100 * measureView(t.a.measure.addr).snapshot.inSync / measureView(t.a.measure.addr).snapshot.total : 0) + '%'\"></span>\n\
-                                      </div>\n\
-                                    </div>\n\
-                                  </div>\n\
-                                </template>\n\
-\n\
-\n\
-                                <template x-if=\"pn.kind === 'measure' && !t.a.measure.addr\">\n\
-                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-measure=\"none\">\n\
-                                    <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
-                                      <i class=\"ph ph-chart-bar shrink-0 text-sm\"></i><span class=\"min-w-0 truncate\">No measure yet</span>\n\
-                                      ${meansButton('ml-auto', 'text-base')}\n\
-                                    </div>\n\
-                                    <p x-show=\"t.a.measure.cell\" class=\"text-sm text-base-content/50 break-words\" x-html=\"t.a.measure.cell\"></p>\n\
-                                  </div>\n\
-                                </template>\n\
-\n\
-\n\
-\n\
-\n\
-                                <template x-if=\"pn.kind === 'breakdown' && !pn.fold\">\n\
-                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-breakdown :data-registry=\"pn.registry\" :data-by=\"pn.by\">\n\
-                                    ${panelHead('ph-file-csv', regLink('pn.registry'), \"'by ' + pn.by\", 'countOf(breakdownOf(p, pn))')}\n\
-                                    ${panelState('breakdownOf(p, pn).state')}\n\
-                                    <ul x-show=\"breakdownOf(p, pn).state === 'ok'\" class=\"flex flex-col gap-0.5 min-w-0\">\n\
-                                      <template x-for=\"g in breakdownOf(p, pn).groups\" :key=\"g.key\">\n\
-                                        <li class=\"flex items-start gap-x-1.5 min-w-0 text-sm leading-5\" data-breakdown-group :data-group=\"g.key\" :data-n=\"g.n\">\n\
-                                          <i x-show=\"g.icon\" class=\"ph shrink-0 w-4 text-base leading-5 text-base-content/55\" :class=\"g.icon\"></i>\n\
-                                          <div class=\"relative flex-1 flex items-center gap-1.5 min-w-0 pb-1\">\n\
-                                            <span ${fitLabel('g.label', ' flex-1')} x-text=\"g.label\"></span>\n\
-                                            <span class=\"shrink-0 tabular-nums font-medium\" :class=\"g.n ? '' : 'text-base-content/40'\" x-text=\"g.n.toLocaleString()\"></span>\n\
-                                            <span class=\"absolute bottom-0 inset-x-0 h-[3px] rounded-full bg-base-content/10 overflow-hidden\">\n\
-                                              <span class=\"block h-full rounded-full bg-base-content/40\" data-bar :style=\"'width:' + g.pct + '%'\"></span></span>\n\
-                                          </div>\n\
-                                        </li>\n\
-                                      </template>\n\
-                                    </ul>\n\
-                                    <p x-show=\"breakdownOf(p, pn).rest.groups\" class=\"text-xs tabular-nums text-base-content/50\"\n\
-                                       x-text=\"'and ' + breakdownOf(p, pn).rest.n.toLocaleString() + ' in ' + window.plural(breakdownOf(p, pn).rest.groups, 'more group')\"></p>\n\
-                                  </div>\n\
-                                </template>\n\
-\n\
-\n\
-\n\
-\n\
-                                <template x-if=\"pn.kind === 'breakdown' && pn.fold\">\n\
-                                  <div class=\"flex flex-col min-w-0\" data-area-breakdown data-fold :data-registry=\"pn.registry\" :data-by=\"pn.by\">\n\
-                                    <button type=\"button\" :disabled=\"breakdownOf(p, pn).state !== 'ok'\" data-chart-tip data-panel-head\n\
-                                            aria-haspopup=\"dialog\" :aria-expanded=\"String(chartTipIs('f:' + t.a.key + ':' + pn.registry))\"\n\
-                                            @click=\"toggleChartTip('f:' + t.a.key + ':' + pn.registry, $el, foldTip(p, pn))\"\n\
-                                            @mouseenter=\"hoverChartTip('f:' + t.a.key + ':' + pn.registry, $el, foldTip(p, pn))\" @mouseleave=\"leaveChartTip()\"\n\
-                                            class=\"-mx-1 px-1 h-6 flex items-center gap-1.5 min-w-0 rounded-md text-left text-xs leading-4 transition-colors\"\n\
-                                            :class=\"chartTipIs('f:' + t.a.key + ':' + pn.registry) ? 'bg-primary/10 text-primary' : 'text-base-content/50 hover:text-primary'\">\n\
-                                      <i class=\"ph ph-file-csv shrink-0 text-sm\"></i>\n\
-                                      <span class=\"min-w-0 truncate font-medium\" x-text=\"regName(pn.registry)\"></span>\n\
-                                      <span ${fitLabel(\"'by ' + pn.by\", ' shrink-[10] hidden @min-[12rem]:block')} x-text=\"'by ' + pn.by\"></span>\n\
-                                      <span class=\"ml-auto shrink-0 tabular-nums\" x-text=\"countOf(breakdownOf(p, pn))\"></span>\n\
-                                      <i class=\"ph ph-caret-down shrink-0 text-xs text-base-content/40\"></i></button>\n\
-                                    ${panelState('breakdownOf(p, pn).state')}\n\
-                                  </div>\n\
-                                </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                                <template x-if=\"pn.kind === 'groups'\">\n\
-                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-groups>\n\
-                                    <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
-                                      <i class=\"ph ph-file-csv shrink-0 text-sm\"></i>\n\
-                                      <template x-for=\"(q, k) in pn.parts\" :key=\"q.sig\">\n\
-                                        <span class=\"contents\">\n\
-                                          <template x-if=\"k\"><span class=\"shrink-0\" aria-hidden=\"true\">·</span></template>\n\
-                                          ${regLink('q.registry', 'q.repo')}\n\
-                                          <span class=\"shrink-0 tabular-nums\" x-text=\"groupsOf(p, q).state === 'ok' ? groupsOf(p, q).total.toLocaleString() : ''\"></span>\n\
-                                        </span>\n\
-                                      </template>\n\
-                                    </div>\n\
-                                    ${panelState('groupsState(p, pn)')}\n\
-                                    <div x-show=\"groupsState(p, pn) === 'ok'\" class=\"grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1 min-w-0\">\n\
-                                      <template x-for=\"c in chipsOf(p, pn, t.a.key)\" :key=\"c.key\">\n\
-                                        <button type=\"button\" :disabled=\"!c.g.n\" data-chart-tip data-groups-chip :data-group=\"c.g.key\" :data-n=\"c.g.n\" :data-registry=\"c.q.registry\"\n\
-                                                aria-haspopup=\"dialog\" :aria-expanded=\"String(chartTipIs(c.tip))\" :aria-label=\"c.g.label + ': ' + c.g.n\"\n\
-                                                @click=\"toggleChartTip(c.tip, $el, groupTip(p, c.q, c.g))\"\n\
-                                                @mouseenter=\"hoverChartTip(c.tip, $el, groupTip(p, c.q, c.g))\" @mouseleave=\"leaveChartTip()\"\n\
-                                                class=\"h-6 min-w-0 inline-flex items-center justify-center gap-0.5 rounded-full px-1 text-xs tabular-nums transition-colors\"\n\
-                                                :class=\"chartTipIs(c.tip) ? 'bg-primary/10 text-primary' : c.g.n ? 'bg-base-200/70 text-base-content/70 hover:text-primary' : 'bg-base-200/40 text-base-content/30'\">\n\
-                                          <i class=\"ph-duotone shrink-0 text-sm\" :class=\"c.g.icon || 'ph-circle'\"></i><span x-text=\"c.g.n\"></span></button>\n\
-                                      </template>\n\
-                                    </div>\n\
-                                  </div>\n\
-                                </template>\n\
-\n\
-\n\
-\n\
-                                <template x-for=\"g in (pn.kind === 'gallery' ? [galleryOf(p, pn)] : [])\" :key=\"pn.sig\">\n\
-                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-gallery :data-layout=\"g.layout\">\n\
-                                    <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
-                                      <i class=\"ph shrink-0 text-sm\" :class=\"g.icon\"></i>\n\
-                                      <template x-if=\"pn.registry\">${regLink('pn.registry')}</template>\n\
-                                      <template x-if=\"pn.source === 'research'\"><a x-blob=\"peek(pn.repo ? { repo: pn.repo } : p, '.web-tools.json')\" class=\"min-w-0 truncate font-medium hover:text-primary\">research</a></template>\n\
-                                      <template x-if=\"pn.source === 'repos'\"><button type=\"button\" @click=\"openRepos()\" class=\"min-w-0 truncate font-medium hover:text-primary\">Estate</button></template>\n\
-                                      <span class=\"ml-auto shrink-0 tabular-nums\" x-text=\"countOf(g)\"></span>\n\
-                                    </div>\n\
-                                    ${panelState('g.state')}\n\
-                                    <div x-show=\"g.layout === 'thumbs'\" class=\"flex items-center gap-1.5 min-w-0\">\n\
-                                      <div class=\"flex-1 grid gap-1.5 min-w-0\" :style=\"'grid-template-columns:repeat(' + (galleryShown(g, pn, t.span).cols || 1) + ',minmax(0,1fr))'\">\n\
-                                        <template x-for=\"it in (g.layout === 'thumbs' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
-                                          <a :href=\"it.href || null\" target=\"_blank\" rel=\"noopener\" class=\"group flex flex-col gap-0.5 min-w-0\" data-gallery-item>\n\
-                                            <img :src=\"it.thumb\" alt=\"\" loading=\"lazy\" class=\"block w-full aspect-[4/3] object-cover object-top rounded-md border border-base-300 bg-base-100 transition-colors group-hover:border-[${pc}]\">\n\
-                                            <span class=\"truncate text-sm leading-5 text-base-content/70 group-hover:text-primary\" x-text=\"it.label\"></span></a>\n\
-                                        </template>\n\
-                                      </div>\n\
-                                      ${galleryMore}\n\
-                                    </div>\n\
-                                    <div x-show=\"g.layout === 'icons'\" class=\"flex flex-wrap items-center gap-1 min-w-0\">\n\
-                                      <template x-for=\"it in (g.layout === 'icons' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
-                                        <div class=\"relative inline-flex items-center gap-1 min-w-0 max-w-full rounded-full bg-base-200/70 px-1.5 text-sm leading-5 transition-colors has-[button:hover]:text-primary\" data-gallery-item>\n\
-                                          <button type=\"button\" x-show=\"!!it.repo\" @click=\"openRepoOf(it.repo)\" :aria-label=\"'Open ' + it.repo\" x-html=\"it.markHtml\"\n\
-                                                  class=\"shrink-0 inline-flex text-sm leading-none text-base-content/70 after:absolute after:inset-0 after:rounded-full\"></button>\n\
-                                          <span x-show=\"!it.repo\" x-html=\"it.markHtml\" class=\"shrink-0 inline-flex text-sm leading-none text-base-content/70\"></span>\n\
-                                          <span ${fitLabel('it.label')} x-text=\"it.label\"></span>\n\
-                                        </div>\n\
-                                      </template>\n\
-                                      ${galleryMore}\n\
-                                    </div>\n\
-                                    <div x-show=\"g.layout === 'chips'\" class=\"flex flex-wrap items-center gap-1 min-w-0\">\n\
-                                      <template x-for=\"it in (g.layout === 'chips' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
-                                        <a x-blob=\"it.peek || ''\" class=\"inline-flex min-w-0 max-w-full rounded-full bg-base-200/70 px-1.5 text-sm leading-5 hover:text-primary\" data-gallery-item\n\
-                                           ><span ${fitLabel('it.label')} x-text=\"it.label\"></span></a>\n\
-                                      </template>\n\
-                                      ${galleryMore}\n\
-                                    </div>\n\
-                                    <ul x-show=\"g.layout === 'rows'\" class=\"flex flex-col gap-0.5 min-w-0\">\n\
-                                      <template x-for=\"it in (g.layout === 'rows' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
-                                        <li class=\"flex items-baseline gap-2 min-w-0\" data-gallery-item>\n\
-                                          <span x-show=\"g.items.some(x => x.day)\" class=\"shrink-0 w-12 text-xs tabular-nums text-base-content/50\" x-text=\"it.day\"></span>\n\
-                                          <a x-blob=\"it.peek || ''\" class=\"min-w-0 truncate text-sm leading-5 hover:text-primary\" x-text=\"it.label\"></a></li>\n\
-                                      </template>\n\
-                                      <li x-show=\"galleryShown(g, pn, t.span).more\" class=\"text-xs tabular-nums text-base-content/50\" data-gallery-more\n\
-                                          x-text=\"'+' + galleryShown(g, pn, t.span).more\"></li>\n\
-                                    </ul>\n\
-                                  </div>\n\
-                                </template>\n\
-\n\
-\n\
-                                <template x-if=\"pn.kind === 'views'\">\n\
-                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-views>\n\
-                                    ${panelHead('ph-app-window', '<span>Views</span>', '', '')}\n\
-                                    <div class=\"flex flex-wrap gap-x-3 gap-y-1\">\n\
-                                      <template x-for=\"v in viewsOf(p, t.a, pn)\" :key=\"v\">\n\
-                                        <a :href=\"viewHref(v)\" @click=\"LinkRoute.follow($event)\"\n\
-                                           class=\"inline-flex items-center gap-1.5 text-sm leading-6 text-base-content/80 hover:text-primary\" data-area-view>\n\
-                                          <i class=\"ph text-base text-base-content/50\" :class=\"viewIcon(v)\"></i><span x-text=\"viewLabel(v)\"></span></a>\n\
-                                      </template>\n\
-                                    </div>\n\
-                                  </div>\n\
-                                </template>\n\
-                              </section>\n\
-                            </template>\n\
-                          </div>\n\
-                        </article>\n\
-                      </template>\n\
-                    </div>\n\
-                  </div>`;\n\
-\n\
-\n\
 \n\
  \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const railHead = (icon, label, tab, count, rest = '', countTip = '') => `\n\
-                    <div class=\"shrink-0 flex items-center gap-1.5 min-w-0 h-9 px-3 text-xs leading-4 text-base-content/50\" data-rail-head>\n\
-                      <button type=\"button\" @click=\"setTab('${tab}')\" class=\"shrink-0 inline-flex items-center gap-1 font-medium rounded-sm transition-colors hover:text-primary\"\n\
-                              aria-label=\"Open the ${label} tab\" data-rail-tab=\"${tab}\">\n\
-                        <i class=\"ph ${icon} text-sm\"></i><span>${label}</span><i class=\"ph-bold ph-caret-right text-[10px] text-base-content/30\"></i></button>\n\
-                      ${rest}\n\
-                      <span class=\"ml-auto shrink-0 tabular-nums\" ${countTip ? `:data-title-tip=\"${countTip}\"` : ''} x-text=\"${count}\"></span>\n\
-                    </div>`;\n\
-  const railChip = `\n\
-                      <template x-if=\"pickedArea(p)\">\n\
-                        <span class=\"min-w-0 inline-flex items-center gap-1 h-6 rounded-full pl-1.5 pr-0.5 bg-[${wash(14)}] text-[${pc}] text-sm font-medium\" data-rail-chip :data-area=\"pickedArea(p).key\">\n\
-                          <i class=\"shrink-0 text-base\" :class=\"duotone(areaIconOf(p, pickedArea(p)))\"></i>\n\
-                          <span class=\"min-w-0 truncate\" x-text=\"pickedArea(p).label\"></span>\n\
-                          <button type=\"button\" @click=\"pickArea(null)\" class=\"shrink-0 size-5 grid place-items-center rounded-full transition-colors hover:bg-[${wash(30)}]\"\n\
-                                  aria-label=\"Every area\" data-rail-clear><i class=\"ph-bold ph-x text-xs\"></i></button>\n\
-                        </span>\n\
-                      </template>`;\n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -64163,228 +63016,16 @@ document.addEventListener('alpine:init', function() {\n\
     return { label, slug: label.toLowerCase().replace(/[^\\p{L}\\p{N}\\s-]/gu, '').trim().replace(/\\s/g, '-') };\n\
   });\n\
 \n\
- \n\
-  const composer = kind => `\n\
-                    <form @submit.prevent=\"post(p)\" class=\"${kind === 'reply' ? 'mx-3 mt-2' : ''} flex flex-col gap-2 rounded-box border border-base-300 p-2\" data-talk-compose=\"${kind}\">\n\
-                      ${kind === 'new' ? `<select x-model=\"compose.section\" class=\"select select-sm w-full sm:w-auto\" aria-label=\"Section\" data-talk-compose-section>\n\
-                        <option value=\"\">Whole charter</option>\n\
-                        <template x-for=\"sec in charterOf(p).sections\" :key=\"sec.slug\"><option :value=\"sec.slug\" x-text=\"'§ ' + sec.label\"></option></template>\n\
-                      </select>` : ''}\n\
-                      <textarea x-model=\"compose.text\" x-init=\"$el.focus()\" rows=\"3\" class=\"textarea w-full text-base\" data-talk-compose-text\n\
-                                :placeholder=\"'${kind === 'reply' ? 'A reply' : 'A note on the charter'}'\"></textarea>\n\
-                      <p x-show=\"compose.err\" class=\"text-sm text-error break-all\" x-text=\"compose.err\"></p>\n\
-                      <div class=\"flex items-center gap-2\">\n\
-                        <button type=\"submit\" class=\"btn btn-sm btn-primary cursor-pointer\" :disabled=\"!!(!compose.text.trim() || compose.busy)\" data-talk-post>\n\
-                          <span x-show=\"compose.busy\" class=\"loading loading-spinner loading-xs\"></span>Post</button>\n\
-                        <button type=\"button\" @click=\"compose.open = ''\" class=\"btn btn-sm btn-ghost cursor-pointer\">Cancel</button>\n\
-                      </div>\n\
-                    </form>`;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-  const searchKinds = { title: ['ph-text-t', 'Title'], summary: ['ph-text-align-left', 'Summary'], ask: ['ph-chat-teardrop-text', 'Ask'],\n\
-    files: ['ph-file', 'Files'], branch: ['ph-git-branch', 'Branch or repo'], said: ['ph-chats', 'Said in the conversation'], other: ['ph-hash', 'Other'] };\n\
-  const searchHead = (icon, label, count) => `\n\
-                    <h2 class=\"flex items-center gap-1.5 pt-3 pb-1 text-xs font-medium text-base-content/50\">\n\
-                      <i class=\"ph ${icon} text-sm\"></i><span>${label}</span><span class=\"tabular-nums\" x-text=\"${count}\"></span></h2>`;\n\
-  const sessionSearchBox = `\n\
-                <label x-show=\"searchable(p)\" class=\"input flex items-center gap-2 w-full h-10 mt-2.5\" data-program-search>\n\
-                  <i class=\"ph ph-magnifying-glass text-lg text-base-content/50\"></i>\n\
-                  <input type=\"search\" x-model.debounce.300ms=\"sfQ\" data-find-input data-program-search-input\n\
-                         placeholder=\"Find a session: words, id, link or sha\" enterkeyhint=\"search\"\n\
-                         autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                         class=\"grow min-w-0 text-base [&::-webkit-search-cancel-button]:hidden\"\n\
-                         @keydown.enter.prevent=\"sfQ = $el.value; sfRun()\" @keydown.escape.prevent=\"sfClear()\">\n\
-                  <i x-show=\"sf.busy\" aria-hidden=\"true\" class=\"ph ph-circle-notch animate-spin shrink-0 text-base-content/50\"></i>\n\
-                  <button type=\"button\" x-show=\"sfQ\" @click=\"sfClear()\" aria-label=\"Clear the search\"\n\
-                          class=\"shrink-0 -mr-1 h-8 w-8 grid place-items-center rounded-md text-base-content/50 hover:text-base-content cursor-pointer\">\n\
-                    <i class=\"ph ph-x-circle text-lg\"></i></button>\n\
-                </label>`;\n\
-  const sessionSearchResults = `\n\
-              <div x-show=\"sfOn(p)\" class=\"grow min-h-0 overflow-y-auto px-4 sm:px-6 pt-1 pb-8 min-w-0\" data-program-search-results>\n\
-                <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/60\">\n\
-                  <span role=\"status\" class=\"tabular-nums\" data-search-tally x-text=\"sfTally()\"></span>\n\
-                  <button type=\"button\" x-show=\"sf.reach && (sf.older || sf.reach.fromAll < sf.reach.from)\" @click=\"sfOlder()\" :disabled=\"!!sf.busy\"\n\
-                          :data-title-tip=\"sf.older ? 'Conversations read from every indexed month; tap for the recent months only' : 'Conversations read from this month on; tap to read every month'\"\n\
-                          class=\"${chip} font-mono cursor-pointer\" :class=\"sf.older ? '${chipOn}' : '${chipOff}'\" data-search-reach>\n\
-                    <i class=\"ph ph-clock-counter-clockwise\"></i><span x-text=\"(sf.older ? sf.reach?.fromAll : sf.reach?.from) + ' →'\"></span></button>\n\
-                  <button type=\"button\" x-show=\"sf.ran && sf.kind !== 'id'\" @click=\"sfOpenSearch()\" data-search-open-view\n\
-                          class=\"ml-auto inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary cursor-pointer\">\n\
-                    <i class=\"ph ph-rows\"></i><span>In the floor panel</span></button>\n\
-                </div>\n\
-                <p x-show=\"!hasToken()\" class=\"pt-3 text-base text-base-content/50\">Sign in to search sessions.</p>\n\
-                <p x-show=\"sf.err\" class=\"pt-2 text-sm text-error break-words\" x-text=\"sf.err\"></p>\n\
-                <section x-show=\"sf.named.length\" data-search-named>${searchHead('ph-crosshair', 'Named', 'sf.named.length')}\n\
-                  <ul class=\"flex flex-col\">\n\
-                    <template x-for=\"n in sf.named\" :key=\"n.key\">\n\
-                      <li class=\"min-w-0\"><a :href=\"sfHref(n.id, '')\" target=\"_blank\" rel=\"noopener\" data-search-named-hit :data-id=\"n.id\"\n\
-                         class=\"block -mx-2 px-2 py-2 rounded-md border-b border-base-200 hover:bg-base-200/60\">\n\
-                        <div class=\"flex items-baseline gap-2 min-w-0\">\n\
-                          <i class=\"ph shrink-0 text-base-content/50\" :class=\"n.icon\"></i>\n\
-                          <span class=\"min-w-0 truncate text-base font-medium\" x-text=\"n.label\"></span>\n\
-                          <span class=\"ml-auto shrink-0 text-xs tabular-nums text-base-content/50\" x-text=\"sfDay(n.day)\"></span>\n\
-                        </div>\n\
-                        <p x-show=\"n.sub\" class=\"pl-6 text-sm text-base-content/60 truncate\" x-text=\"n.sub\"></p>\n\
-                      </a></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </section>\n\
-                <section x-show=\"sf.finds.length\" data-search-finds>${searchHead('ph-binoculars', 'Finds', 'sf.finds.length')}\n\
-                  <ul class=\"flex flex-col\">\n\
-                    <template x-for=\"f in sf.finds\" :key=\"f.id\">\n\
-                      <li class=\"min-w-0 py-2 border-b border-base-200\" data-search-find :data-id=\"f.id\">\n\
-                        <div class=\"flex items-baseline gap-2 min-w-0\">\n\
-                          <span class=\"min-w-0 text-base font-medium break-words\" x-html=\"sfMark(f.text)\"></span>\n\
-                          <span class=\"ml-auto shrink-0 text-xs tabular-nums text-base-content/50\" x-text=\"sfDay(f.day)\"></span>\n\
-                        </div>\n\
-                        <p x-show=\"f.ask\" class=\"text-sm text-base-content/60 break-words line-clamp-2\" x-html=\"sfMark(f.ask)\"></p>\n\
-                        <p x-show=\"f.note\" class=\"text-sm break-words\" x-html=\"sfNote(f.note)\"></p>\n\
-                      </li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </section>\n\
-                <section x-show=\"sf.hits.length\" data-search-sessions>${searchHead('ph-chat-circle-text', 'Sessions', 'sf.hits.length')}\n\
-                  <ul class=\"flex flex-col\">\n\
-                    <template x-for=\"h in sf.hits.slice(0, sf.shown)\" :key=\"h.id\">\n\
-                      <li class=\"min-w-0\"><a :href=\"sfHref(h.id, sf.find)\" target=\"_blank\" rel=\"noopener\" data-search-hit :data-id=\"h.id\"\n\
-                         class=\"block -mx-2 px-2 py-2 rounded-md border-b border-base-200 hover:bg-base-200/60\">\n\
-                        <div class=\"flex items-baseline gap-2 min-w-0\">\n\
-                          <template x-if=\"sfSeat(h.id)\">\n\
-                            <span class=\"shrink-0 inline-flex items-center gap-1 self-center text-sm font-medium\" data-search-seat>\n\
-                              <img x-show=\"iconSrc(sfSeat(h.id))\" :src=\"iconSrc(sfSeat(h.id))\" alt=\"\" class=\"size-4\">\n\
-                              <i x-show=\"!iconSrc(sfSeat(h.id))\" class=\"ph-duotone\" :class=\"sfSeat(h.id).icon\"></i>\n\
-                              <span x-text=\"sfSeat(h.id).label\"></span></span>\n\
-                          </template>\n\
-                          <span class=\"min-w-0 truncate text-base font-medium\" data-search-label x-html=\"sfMark(h.label)\"></span>\n\
-                          <span class=\"ml-auto shrink-0 text-xs tabular-nums text-base-content/50\" x-text=\"sfDay(h.day)\"></span>\n\
-                        </div>\n\
-                        <div class=\"flex items-start gap-1.5 min-w-0 text-sm text-base-content/70\">\n\
-                          <template x-if=\"sfQuote(h)\">\n\
-                            <span class=\"min-w-0 flex items-baseline gap-1.5\" data-search-quote :data-in=\"sfQuote(h).in\">\n\
-                              <i class=\"ph shrink-0 text-base-content/40 translate-y-0.5\" :class=\"sfKind(sfQuote(h).in)[0]\"></i>\n\
-                              <span class=\"min-w-0 line-clamp-2 break-words\" x-html=\"sfMark(sfQuote(h).text)\"></span></span>\n\
-                          </template>\n\
-                          <span x-show=\"!sfQuote(h)\" class=\"min-w-0 text-base-content/50\">Said in the conversation</span>\n\
-                          <span class=\"ml-auto shrink-0 flex items-center gap-1 pt-0.5 text-base-content/40\" data-search-kinds>\n\
-                            <template x-for=\"k in sfKinds(h)\" :key=\"k\">\n\
-                              <i class=\"ph\" :class=\"sfKind(k)[0]\" :data-in=\"k\" :data-title-tip=\"sfKind(k)[1]\" :aria-label=\"sfKind(k)[1]\"></i>\n\
-                            </template></span>\n\
-                        </div>\n\
-                      </a></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                  <button type=\"button\" x-show=\"sf.hits.length > sf.shown\" @click=\"sf.shown += 30\" data-search-more\n\
-                          class=\"w-full py-2.5 text-left text-sm text-primary hover:bg-base-200/60 cursor-pointer\"\n\
-                          x-text=\"'Show ' + Math.min(30, sf.hits.length - sf.shown) + ' more of ' + (sf.hits.length - sf.shown)\"></button>\n\
-                </section>\n\
-              </div>`;\n\
-  const railPanel = `\n\
-                <aside class=\"hidden @min-[60rem]:flex flex-col min-h-0 min-w-0 my-1 rounded-xl border border-base-300 bg-base-100 shadow-sm overflow-hidden\"\n\
-                       aria-label=\"Changes, inquiries and notes\" data-program-rail>\n\
-                  <section class=\"flex-1 min-h-0 flex flex-col\" data-rail-changes>\n\
-                    ${railHead('ph-git-commit', 'Changes', 'changes', 'railCount(p)', railChip, 'railTip(p)')}\n\
-                    <div class=\"flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\" data-pattern=\"list\" data-part=\"list\" data-rail-commits>\n\
-                      <p x-show=\"railState(p) === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                      <p x-show=\"railState(p) === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
-                      <p x-show=\"railState(p) === 'ok' && !railOf(p).count\" class=\"text-sm text-base-content/50\" data-rail-none>None in four weeks.</p>\n\
-                      <template x-for=\"d in railShown(p).days\" :key=\"d.day\">\n\
-                        <section data-rail-day :data-day=\"d.day\">\n\
-                          <h4 class=\"sticky top-0 z-[1] flex items-center gap-2 pt-2 pb-1 bg-base-100 text-xs leading-4 text-base-content/50\">\n\
-                            <span x-text=\"dayLabel(d.day)\"></span><span class=\"ml-auto tabular-nums\" x-text=\"d.commits.length\"></span></h4>\n\
-                          <ul class=\"flex flex-col gap-0.5\">\n\
-                            <template x-for=\"c in d.commits\" :key=\"c.sha\">\n\
-\n\
-\n\
-                              <li class=\"grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 -mx-1 px-1 py-1 rounded-md transition-colors\"\n\
-                                  :class=\"railHot(c) ? 'bg-[${wash(12)}]' : 'hover:bg-base-200/60'\" @mouseenter=\"hoverCommit = c\" @mouseleave=\"hoverCommit = null\"\n\
-                                  data-rail-commit :data-sha=\"c.sha\" :data-areas=\"c.areas.join('|')\" :data-hot=\"railHot(c) ? '' : null\">\n\
-                                <span class=\"flex flex-col items-center gap-0.5\" data-rail-marks>\n\
-                                  <template x-for=\"m in c.marks\" :key=\"m.key\">\n\
-                                    <button type=\"button\" @click=\"pickArea(m.a)\" :aria-label=\"'Only ' + m.label\" :data-title-tip=\"m.label\"\n\
-                                            class=\"size-5 grid place-items-center rounded-md bg-[${wash(12)}] text-[${pc}] transition-shadow hover:ring-2 hover:ring-[${pc}]/30\"\n\
-                                            data-rail-mark :data-area=\"m.key\"><i class=\"text-sm\" :class=\"duotone(m.icon)\"></i></button>\n\
-                                  </template>\n\
-                                </span>\n\
-                                <div class=\"min-w-0\">\n\
-                                  <p class=\"text-sm leading-5 break-words\" x-text=\"c.subject\"></p>\n\
-                                  <div class=\"flex items-center gap-2 min-w-0 text-xs leading-4 text-base-content/50\">\n\
-                                    <a :href=\"c.url\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 font-mono hover:text-primary\" x-text=\"c.short\"></a>\n\
-                                    <a :href=\"commitHref(p, c, c.paths[0])\" :data-peek=\"commitPeek(p, c, c.paths[0])\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 truncate font-mono hover:text-primary\" :data-title-tip=\"c.paths[0]\"\n\
-                                       data-rail-file x-text=\"pathName(c.paths[0])\"></a>\n\
-                                    <span x-show=\"c.paths.length > 1\" class=\"shrink-0 tabular-nums\" x-text=\"'+' + (c.paths.length - 1)\"></span>\n\
-                                  </div>\n\
-                                </div>\n\
-                              </li>\n\
-                            </template>\n\
-                          </ul>\n\
-                        </section>\n\
-                      </template>\n\
-                      <button type=\"button\" x-show=\"railShown(p).more\" @click=\"railLimit += ${RAIL_STEP}\" data-rail-more\n\
-                              class=\"mt-1 text-xs tabular-nums text-base-content/50 hover:text-primary\" x-text=\"'+' + railShown(p).more + ' older'\"></button>\n\
-                    </div>\n\
-                  </section>\n\
-                  <section x-show=\"inquiries().state !== 'loading'\" class=\"shrink-0 max-h-[32%] min-h-0 flex flex-col border-t border-base-200\" data-rail-tasks>\n\
-                    ${railHead('ph-compass', 'Inquiries', 'tasks', \"tasksOf(p) || ''\")}\n\
-                    <div class=\"min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\">\n\
-                      <p x-show=\"inquiries().state === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
-                      <p x-show=\"tasksOf(p) === 0\" class=\"text-sm text-base-content/50\">None open.</p>\n\
-                      <ul class=\"flex flex-col gap-1\">\n\
-                        <template x-for=\"t in taskRows(p)\" :key=\"t.id\">\n\
-                          <li class=\"flex items-start gap-2 min-w-0\" data-rail-task :data-status=\"t.status\">\n\
-                            <i x-show=\"t.status !== 'open'\" class=\"ph shrink-0 text-sm leading-5\" :class=\"taskMark(t).cls\" :data-title-tip=\"taskMark(t).label\"></i>\n\
-                            <a x-blob=\"peek(t.repo ? { repo: t.repo, ref: t.ref } : p, t.path)\" class=\"min-w-0 text-sm leading-5 break-words hover:text-primary\" x-text=\"t.title\"></a>\n\
-                          </li>\n\
-                        </template>\n\
-                      </ul>\n\
-                    </div>\n\
-                  </section>\n\
-                  <section x-show=\"hasToken() && p.charter\" class=\"shrink-0 max-h-[32%] min-h-0 flex flex-col border-t border-base-200\" data-rail-talk>\n\
-                    ${railHead('ph-chats-circle', 'Talk', 'talk', \"notesOf(p).state === 'ok' ? notesOf(p).rows.length || '' : ''\")}\n\
-                    <div class=\"min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\">\n\
-                      <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                      <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
-                      <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-sm text-base-content/50\">None yet.</p>\n\
-                      <ul class=\"flex flex-col gap-2\">\n\
-                        <template x-for=\"n in notesOf(p).rows\" :key=\"n.id\">\n\
-                          <li class=\"min-w-0\" data-rail-thread>\n\
-                            <p class=\"text-sm leading-5 whitespace-pre-line break-words line-clamp-2\" x-text=\"n.text\"></p>\n\
-                            <div class=\"flex flex-wrap items-center gap-x-2 text-xs leading-4 text-base-content/50\">\n\
-                              <span x-show=\"sectionOf(p, n)\" x-text=\"'§ ' + sectionOf(p, n)\"></span>\n\
-                              <span x-text=\"n.author\"></span><span class=\"tabular-nums\" x-text=\"n.day\"></span>\n\
-                              <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"window.plural(n.count, 'reply', 'replies')\"></span>\n\
-                            </div>\n\
-                          </li>\n\
-                        </template>\n\
-                      </ul>\n\
-                    </div>\n\
-                  </section>\n\
-                </aside>`;\n\
-\n\
-\n\
   Alpine.data('program', function() {\n\
-\n\
-\n\
-    let tilesRO = null, heightsRO = null, railRO = null, spanFrame = 0;\n\
-    const spanQueue = new Map();\n\
  \n\
  \n\
     let railMemo = null;\n\
-\n\
  \n\
 \n\
-    let fileDeck = null, boardDeck = null, boardKey = '', tipT = 0, tipReady = null, runs = 0;\n\
+    let tipT = 0, tipReady = null, runs = 0;\n\
  \n\
 \n\
     let signedIn = false, tapped = 0;\n\
-\n\
- \n\
-    let searches = 0, seated = false;\n\
  \n\
     const heads = new Map();\n\
     const off = [];\n\
@@ -64418,7 +63059,7 @@ document.addEventListener('alpine:init', function() {\n\
       logs: {},\n\
       digests: {},\n\
     });\n\
-    return {\n\
+    const own = {\n\
       description: 'Program view: one declared program, its charter areas, measures, recent changes to the files it watches, open inquiries and charter notes',\n\
 \n\
       homeSource: null,\n\
@@ -64427,13 +63068,7 @@ document.addEventListener('alpine:init', function() {\n\
       visible: !document.hidden,\n\
       ...stores(),\n\
       briefOn: false,\n\
-      progress: { kind: 'daily', label: '' },\n\
-      login: '', talkSub: 'talk', compose: { open: '', text: '', section: '', busy: false, err: '' }, copied: '', opened: {},\n\
-      measureMark: {},\n\
-      measureValue: {},\n\
-      measureFilter: {},\n\
-      areaCols: 1,\n\
-      fileHover: '',\n\
+      login: '', copied: '',\n\
       railOn: false,\n\
       changesLimit: CHANGES_FIRST,\n\
       railLimit: RAIL_STEP,\n\
@@ -64444,16 +63079,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       chartTip: null,\n\
- \n\
-\n\
-\n\
       sfQ: '',\n\
-      sf: { q: '', ran: false, busy: false, err: '', kind: 'text', find: '', older: false, reach: null,\n\
-            named: [], finds: [], hits: [], shown: 30 },\n\
-      sfSeats: {},\n\
 \n\
       template: `\n\
-        <div class=\"flex flex-col h-full min-h-0 [&_button:enabled]:cursor-pointer\" data-program-view x-effect=\"visible && loadInquiries()\"\n\
+        <div class=\"flex flex-col h-full min-h-0 [&_button:enabled]:cursor-pointer\" data-program-view x-effect=\"visible && loadInquiries(); openShown()\"\n\
              @sidebar-plot.window=\"briefOn = false; if (sfQ) sfClear()\">\n\
           <div x-show=\"!!error || !page && (!!name || loading || !hasToken())\" class=\"px-4 sm:px-6 pt-6 flex flex-col items-start gap-2\">\n\
             <p x-show=\"loading\" class=\"text-base text-base-content/50\">Loading programs…</p>\n\
@@ -64465,65 +63094,7 @@ document.addEventListener('alpine:init', function() {\n\
             <button type=\"button\" x-show=\"!page && !loading && !!name\" @click=\"openList()\" class=\"inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\">\n\
               <i class=\"ph ph-gauge\"></i><span>Every program</span></button>\n\
           </div>\n\
-          <template x-if=\"!name && hasToken()\">\n\
-            <section class=\"@container min-h-0 overflow-y-auto px-4 sm:px-6 pb-6\" data-at=\"program-comparison\" data-program-comparison>\n\
-              <header class=\"flex items-center gap-3 py-3\">\n\
-                <h1 class=\"text-xl font-bold\">Programs</h1>\n\
-                <span class=\"text-base-content/60 tabular-nums\" x-text=\"rows.length\"></span>\n\
-                <button type=\"button\" @click=\"refresh()\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm ml-auto\"><i class=\"ph ph-arrows-clockwise\"></i>Refresh</button>\n\
-              </header>\n\
-              <p x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
-              <div class=\"sticky top-0 z-[1] bg-base-100 grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] items-center text-center text-sm font-medium text-base-content/60 py-2\" data-compare-head>\n\
-                <span class=\"hidden @3xl:block\"></span><span>Paths</span><span>Measures</span><span>Reviewers</span><span>Inquiries</span>\n\
-              </div>\n\
-              <template x-for=\"p in rows\" :key=\"p.key\">\n\
-                <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] gap-y-2 py-3 items-center border-t border-base-200\" :data-compare-program=\"p.name\">\n\
-                  <div class=\"col-span-full @3xl:col-span-1 flex items-start gap-3 min-w-0 pr-2\">\n\
-                    <button type=\"button\" class=\"mt-0.5 shrink-0\" @click=\"openComparison(p)\" :aria-label=\"'Open ' + p.label\">\n\
-                      <img x-show=\"iconSrc(p)\" :src=\"iconSrc(p)\" alt=\"\" class=\"size-8\">\n\
-                      <i x-show=\"!iconSrc(p)\" class=\"ph text-2xl\" :class=\"p.icon\"></i>\n\
-                    </button>\n\
-                    <div class=\"min-w-0\">\n\
-                      <button type=\"button\" class=\"font-semibold hover:text-primary\" @click=\"openComparison(p)\"><span x-text=\"p.label\"></span><i class=\"ph ph-arrow-right ml-1 text-sm text-base-content/50\"></i></button>\n\
-                      <span x-show=\"p.proposed\" class=\"badge badge-sm badge-ghost\">proposed</span>\n\
-                      <p class=\"text-sm text-base-content/70 break-words\" x-text=\"p.scope\"></p>\n\
-                    </div>\n\
-                  </div>\n\
-                  <template x-for=\"metric in comparisonMetrics(p)\" :key=\"metric.key\">\n\
-                    <button type=\"button\" class=\"flex flex-col items-center gap-0.5 rounded-lg p-1 enabled:hover:bg-base-200 disabled:opacity-50 tabular-nums\"\n\
-                            :class=\"comparisonIs(p, metric.key) && 'bg-primary/10 text-primary'\"\n\
-                            :disabled=\"!metric.count\" :aria-label=\"p.label + ' · ' + metric.label + ' · ' + (metric.count ?? 'unavailable')\"\n\
-                            :aria-expanded=\"metric.key === 'inquiries' ? null : String(comparisonIs(p, metric.key))\"\n\
-                            :data-compare-metric=\"metric.key\" @click=\"compareMetric(p, metric.key)\">\n\
-                      <span class=\"flex items-center gap-1\"><span x-text=\"metric.count ?? '·'\"></span>\n\
-                        <i x-show=\"metric.count\" class=\"ph text-xs\" :class=\"metric.key === 'inquiries' ? 'ph-arrow-right' : comparisonIs(p, metric.key) ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
-                      </span>\n\
-                    </button>\n\
-                  </template>\n\
-                  <template x-if=\"comparisonKey === p.key\">\n\
-                    <div class=\"col-span-full flex flex-wrap items-center gap-x-4 gap-y-1.5 bg-base-200/50 rounded-lg p-3 text-sm\" data-compare-detail>\n\
-                      <template x-for=\"g in (comparisonPart === 'watches' ? watchGroups(p) : [])\" :key=\"g.key\">\n\
-                        <div class=\"w-full grid @3xl:grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-0.5\" data-compare-folder :data-folder=\"g.key\">\n\
-                          <span class=\"font-mono text-base-content/60 break-all\" x-text=\"g.label\"></span>\n\
-                          <div class=\"flex flex-wrap gap-x-4 gap-y-0.5 min-w-0\">\n\
-                            <template x-for=\"f in g.files\" :key=\"f.path\">\n\
-                              <a class=\"min-w-0 break-all hover:text-primary\" :href=\"commitHref(p, f, f.path)\" :data-peek=\"commitPeek(p, f, f.path)\" target=\"_blank\" rel=\"noopener\" x-text=\"f.name\"></a>\n\
-                            </template>\n\
-                          </div>\n\
-                        </div>\n\
-                      </template>\n\
-                      <template x-for=\"m in (comparisonPart === 'measures' ? p.measures : [])\" :key=\"m\">\n\
-                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openComparison(p, 'measures')\" x-text=\"measureTitle(p, m)\"></button>\n\
-                      </template>\n\
-                      <template x-for=\"r in (comparisonPart === 'reviewers' ? p.reviewers : [])\" :key=\"r\">\n\
-                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openAgent(r)\" x-text=\"r.split(':').pop()\"></button>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-                </article>\n\
-              </template>\n\
-            </section>\n\
-          </template>\n\
+          ${PART_SEAT('list', 'list', \"openPart('list')\")}\n\
           <template x-for=\"p in (page ? [page] : [])\" :key=\"p.key\">\n\
             <div class=\"flex flex-col h-full min-h-0\" data-program-page :data-program=\"p.name\" x-effect=\"visible && loadPage(p)\">\n\
               <div class=\"shrink-0 px-4 sm:px-6 pt-3\">\n\
@@ -64583,95 +63154,14 @@ document.addEventListener('alpine:init', function() {\n\
                               :data-program-badge=\"t.k\" :data-title-tip=\"tabCountTip(p, t.k)\" x-text=\"tabCount(p, t.k)\"></span></button>\n\
                     </template>\n\
                   </div>\n\
-                </div>${sessionSearchBox}\n\
+                </div>${PART_SEAT('searchBox', 'search', \"openPart('search')\")}\n\
               </div>\n\
-${sessionSearchResults}\n\
+              ${PART_SEAT('searchResults')}\n\
 \n\
 \n\
               <div x-show=\"!sfOn(p)\" class=\"grow min-h-0 overflow-y-auto px-4 sm:px-6 mt-3 @container\" data-program-body>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-show=\"tabOf(p) === 'areas'\" role=\"tabpanel\" x-init=\"watchRail($el)\" data-program-areas :style=\"{ '--program': programColor(p) }\"\n\
-                     class=\"min-w-0 pb-8 @min-[60rem]:pb-3 @min-[60rem]:h-full @min-[60rem]:grid @min-[60rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @min-[60rem]:grid-rows-[minmax(0,1fr)] @min-[60rem]:gap-x-3\">\n\
-                  <div class=\"min-w-0 @min-[60rem]:min-h-0 @min-[60rem]:overflow-y-auto @min-[60rem]:[scrollbar-gutter:stable] @min-[60rem]:-mx-1 @min-[60rem]:p-1\" data-program-tiles-col>\n\
-                    <p x-show=\"charterOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                    <p x-show=\"charterOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"charterOf(p).err\"></p>\n\
-                    <p x-show=\"briefOf(p).state === 'error'\" class=\"mb-3 text-sm text-error\" data-program-brief-error x-text=\"'The brief could not be read: ' + briefOf(p).err\"></p>\n\
-\n\
-\n\
-\n\
-                    <div x-show=\"briefOf(p).brief\" class=\"flex flex-wrap items-start gap-x-4 gap-y-2 mb-3\" data-program-brief-lead>\n\
-                      <p x-show=\"!briefShown(p) && briefOf(p).brief?.mission\" class=\"grow basis-[18rem] min-w-0 text-lg leading-7 font-medium\"\n\
-                         data-program-mission x-text=\"briefOf(p).brief?.mission\"></p>\n\
-                      <div class=\"ml-auto shrink-0 flex items-center gap-1\">\n\
-                        <button type=\"button\" x-show=\"briefShown(p)\" @click=\"copyBrief(p)\" data-program-brief-copy\n\
-                                class=\"flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary px-2 py-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer\">\n\
-                          <i class=\"ph text-base\" :class=\"copied === 'brief' ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied === 'brief' ? 'Copied' : 'Copy as Markdown'\"></span></button>\n\
-                        <div class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"group\" aria-label=\"Show\" data-program-brief-switch>\n\
-                          <template x-for=\"m in [{ k: false, n: 'Tiles', i: 'ph-squares-four' }, { k: true, n: 'Brief', i: 'ph-article' }]\" :key=\"m.n\">\n\
-                            <button type=\"button\" @click=\"briefOn = m.k\" :aria-pressed=\"String(briefOn === m.k)\" :data-brief-mode=\"m.n\"\n\
-                                    class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
-                                    :class=\"briefOn === m.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                              <i class=\"ph text-base\" :class=\"m.i\"></i><span x-text=\"m.n\"></span></button>\n\
-                          </template>\n\
-                        </div>\n\
-                      </div>\n\
-                    </div>\n\
-                    <template x-if=\"briefShown(p)\">\n\
-                      <div class=\"@container flex flex-col gap-10 pb-4\" data-pattern=\"fields\" data-program-brief>\n\
-                        <div x-show=\"briefOf(p).brief.mission\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
-                          <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Mission</div>\n\
-                          <p class=\"text-2xl leading-9 font-medium\" x-text=\"briefOf(p).brief.mission\"></p>\n\
-                        </div>\n\
-                        <div x-show=\"briefPlotsOf(p).length\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
-                          <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Plots</div>\n\
-                          <ol class=\"flex flex-col gap-5\">\n\
-                            <template x-for=\"x in briefPlotsOf(p)\" :key=\"x.name\">\n\
-                              <li class=\"grid grid-cols-[2rem_1fr] items-baseline\" data-brief-plot :data-plot=\"x.name\">\n\
-                                <i class=\"text-xl text-[var(--program)]\" :class=\"[x.icon.startsWith('ph-') ? 'ph-duotone' : '', x.icon]\"></i>\n\
-                                <div class=\"text-xl leading-8\">\n\
-                                  <span class=\"font-semibold\" x-text=\"x.name + '.'\"></span>\n\
-                                  <span x-text=\"' ' + x.line\"></span>\n\
-                                </div>\n\
-                              </li>\n\
-                            </template>\n\
-                          </ol>\n\
-                        </div>\n\
-                        <div x-show=\"briefOf(p).brief.reading.length\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
-                          <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Reading</div>\n\
-                          <div class=\"flex flex-col gap-3\">\n\
-                            <template x-for=\"r in briefOf(p).brief.reading\" :key=\"r.repo + ':' + r.path\">\n\
-                              <div class=\"text-lg leading-7\" data-brief-reading>\n\
-                                <a :href=\"briefUrl(p, r)\" target=\"_blank\" rel=\"noopener\"\n\
-                                   class=\"font-mono text-sm underline underline-offset-4 decoration-[var(--color-base-300)] hover:text-primary\"\n\
-                                   x-text=\"(r.repo ? r.repo.split('/')[1] + ' ' : '') + r.path\"></a>\n\
-                                <span x-show=\"r.private\" class=\"text-sm uppercase tracking-widest text-base-content/40\"> private</span>\n\
-                                <span class=\"text-base-content/70\" x-text=\"' ' + r.gloss\"></span>\n\
-                              </div>\n\
-                            </template>\n\
-                          </div>\n\
-                        </div>\n\
-                      </div>\n\
-                    </template>\n\
-                    <div x-show=\"!briefShown(p)\">\n\
-                      <template x-if=\"charterOf(p).areas.length\">${areasPanel}</template>\n\
-                    </div>\n\
-                    <div x-show=\"charterOf(p).state === 'ok' && !charterOf(p).areas.length\" class=\"flex flex-col items-start gap-2\" data-program-lead>\n\
-                      <p x-show=\"charterOf(p).lead\" class=\"text-base text-base-content/80 break-words\" x-html=\"charterOf(p).lead\"></p>\n\
-                      <button type=\"button\" @click=\"openCharter(p)\" class=\"inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\">\n\
-                        <i class=\"ph ph-file-text\"></i><span>Read the charter</span></button>\n\
-                    </div>\n\
-                  </div>${railPanel}\n\
-                </div>\n\
-\n\
-\n\
-                <template x-if=\"tabOf(p) === 'measures'\">\n\
-                  <div role=\"tabpanel\" class=\"min-w-0 pb-8\" data-pattern=\"figure\" data-program-measures>${measures}</div>\n\
-                </template>\n\
+                ${TAB_SEAT('areas')}\n\
+                ${TAB_SEAT('measures')}\n\
                 <section x-show=\"tabOf(p) === 'changes'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-at=\"program-changes\" data-program-commits>\n\
                   <span x-show=\"commitsOf(p).read < p.watches.length\" class=\"text-xs tabular-nums text-base-content/40\"\n\
                         :data-title-tip=\"commitsOf(p).left?.tip || 'Signed in, every watched path is read'\"\n\
@@ -64727,125 +63217,8 @@ ${sessionSearchResults}\n\
                   <a :href=\"inquiriesUrl(p)\" @click=\"LinkRoute.follow($event)\" class=\"self-start inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-program-inquiries-link>\n\
                     <span x-text=\"'All ' + p.label + ' inquiries'\"></span><i class=\"ph ph-arrow-right\"></i></a>\n\
                 </section>\n\
-\n\
-\n\
-\n\
-\n\
-                <section x-show=\"tabOf(p) === 'progress' && hasToken()\" role=\"tabpanel\" class=\"flex flex-col gap-3 min-w-0 pb-8\" data-program-progress>\n\
-                  <div class=\"flex flex-wrap items-center gap-2\">\n\
-                    <div role=\"tablist\" aria-label=\"Day or week\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
-                      <template x-for=\"s in [['daily', 'Day'], ['weekly', 'Week']]\" :key=\"s[0]\">\n\
-                        <button type=\"button\" role=\"tab\" @click=\"pickProgress(s[0])\" :aria-selected=\"progress.kind === s[0]\" :data-progress-kind=\"s[0]\"\n\
-                                class=\"px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
-                                :class=\"progress.kind === s[0] ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
-                                x-text=\"s[1]\"></button>\n\
-                      </template>\n\
-                    </div>\n\
-                    <select x-show=\"progressList().length\" class=\"select select-sm w-auto\" aria-label=\"Window\" data-progress-pick\n\
-                            :value=\"progressRow()?.label\" @change=\"pickProgress(progress.kind, $event.target.value)\">\n\
-                      <template x-for=\"r in progressList()\" :key=\"r.label\">\n\
-                        <option :value=\"r.label\" :selected=\"r === progressRow()\" x-text=\"r.label + ' (' + progressCount(p, r) + ')'\"></option>\n\
-                      </template>\n\
-                    </select>\n\
-                    <a x-show=\"progressFileUrl()\" :href=\"progressFileUrl()\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"ml-auto inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-progress-file>\n\
-                      <i class=\"ph ph-file-text\"></i><span>Every program</span></a>\n\
-                  </div>\n\
-                  <p x-show=\"(progressDigest() || progressIndex()).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                  <p x-show=\"progressIndex().state === 'none'\" class=\"text-base text-base-content/50\">No digests yet.</p>\n\
-                  <p x-show=\"(progressDigest() || progressIndex()).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"(progressDigest() || progressIndex()).err\"></p>\n\
-                  <p x-show=\"progressDigest()?.state === 'ok' && !progressGroups(p).length\" data-progress-empty class=\"text-base text-base-content/50\">Nothing moved for this program.</p>\n\
-                  <template x-for=\"g in progressGroups(p)\" :key=\"g.k\">\n\
-                    <div class=\"flex flex-col gap-1 min-w-0\" data-progress-group :data-kind=\"g.k\">\n\
-                      <h3 class=\"text-sm font-medium text-base-content/60\"><span x-text=\"g.n\"></span> <span class=\"tabular-nums\" x-text=\"g.items.length\"></span></h3>\n\
-                      <ul class=\"flex flex-col gap-1\">\n\
-                        <template x-for=\"(i, n) in g.items\" :key=\"g.k + n\">\n\
-                          <li class=\"flex items-baseline gap-2 min-w-0\" data-progress-item>\n\
-                            <span class=\"shrink-0 w-24 text-xs tabular-nums text-base-content/50\" x-text=\"progressWhen(i)\"></span>\n\
-                            <a :href=\"i.url\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 text-base break-words hover:text-primary\"\n\
-                               :data-title-tip=\"(i.why?.[p.name] || []).join('; ')\" x-text=\"progressLine(i)\"></a>\n\
-                          </li>\n\
-                        </template>\n\
-                      </ul>\n\
-                    </div>\n\
-                  </template>\n\
-                </section>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <section x-show=\"tabOf(p) === 'talk' && hasToken() && p.charter\" role=\"tabpanel\" class=\"flex flex-col gap-3 min-w-0 pb-8\" data-program-talk>\n\
-                  <div class=\"flex flex-wrap items-center gap-2\">\n\
-                    <div role=\"tablist\" aria-label=\"Talk or log\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
-                      <template x-for=\"s in [['talk', 'Talk', 'ph-chats-circle'], ['log', 'Log', 'ph-clock-counter-clockwise']]\" :key=\"s[0]\">\n\
-                        <button type=\"button\" role=\"tab\" @click=\"talkSub = s[0]\" :aria-selected=\"talkSub === s[0]\" :data-talk-sub=\"s[0]\"\n\
-                                class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
-                                :class=\"talkSub === s[0] ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                          <i class=\"ph text-base\" :class=\"s[2]\"></i><span x-text=\"s[1]\"></span>\n\
-                          <span class=\"tabular-nums text-xs opacity-60\" x-text=\"s[0] === 'talk' ? notesOf(p).rows.length : notesOf(p).runs.length\"></span></button>\n\
-                      </template>\n\
-                    </div>\n\
-                    <template x-if=\"talkSub === 'talk'\">\n\
-                      <div class=\"flex items-center gap-2 ml-auto\">\n\
-                        <button type=\"button\" @click=\"invite(p)\" class=\"btn btn-sm btn-ghost cursor-pointer\" data-talk-invite\n\
-                                :disabled=\"notesOf(p).state !== 'ok'\"><i class=\"ph text-base\" :class=\"copied === 'invite' ? 'ph-check' : 'ph-copy'\"></i>Copy invite</button>\n\
-                        <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-sm btn-primary cursor-pointer\" data-talk-new><i class=\"ph ph-plus text-base\"></i>New topic</button>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
-                  <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                  <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
-                  <template x-if=\"talkSub === 'talk' && compose.open === 'new'\">${composer('new')}</template>\n\
-                  <p x-show=\"talkSub === 'talk' && notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
-                  <div x-show=\"talkSub === 'talk'\" class=\"flex flex-col gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
-                    <template x-for=\"t in notesOf(p).rows\" :key=\"t.id\">\n\
-                      <article class=\"min-w-0 rounded-box border border-base-300\" data-part=\"item\" data-talk-thread :data-id=\"t.id\">\n\
-                        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2.5 text-xs text-base-content/50\">\n\
-                          <i class=\"ph text-lg\" :class=\"voiceOf(t.author)\"></i>\n\
-                          <span class=\"font-mono\" data-part=\"meta\" x-text=\"t.author\"></span><span class=\"tabular-nums\" data-part=\"meta\" x-text=\"t.day\"></span>\n\
-                          <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
-                        </div>\n\
-                        <p class=\"px-3 mt-1 text-base whitespace-pre-line break-words\" data-part=\"body\" x-text=\"t.text\"></p>\n\
-                        <ul x-show=\"t.count\" class=\"mt-2 mx-3 flex flex-col gap-2\" data-part=\"body\">\n\
-                          <template x-for=\"r in t.replies\" :key=\"r.id\">\n\
-                            <li class=\"min-w-0 border-l-2 border-base-200 pl-3\" :style=\"{ marginLeft: Math.min(r.depth - 1, 3) + 'rem' }\" data-talk-reply>\n\
-                              <div class=\"flex flex-wrap items-center gap-x-2 text-xs text-base-content/50\">\n\
-                                <i class=\"ph text-base\" :class=\"voiceOf(r.author)\"></i>\n\
-                                <span class=\"font-mono\" x-text=\"r.author\"></span><span class=\"tabular-nums\" x-text=\"r.day\"></span>\n\
-                              </div>\n\
-                              <p class=\"text-base whitespace-pre-line break-words\" x-text=\"r.text\"></p>\n\
-                            </li>\n\
-                          </template>\n\
-                        </ul>\n\
-                        <template x-if=\"compose.open === t.id\">${composer('reply')}</template>\n\
-                        <div class=\"flex items-center gap-4 px-3 py-2 mt-2 border-t border-base-200 text-sm text-base-content/70\" data-part=\"actions\">\n\
-                          <button type=\"button\" @click=\"openCompose(t.id)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary\" data-talk-reply-open>\n\
-                            <i class=\"ph ph-arrow-bend-up-left\"></i>Reply</button>\n\
-                          <button type=\"button\" @click=\"makeTask(p, t)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary ml-auto\" data-talk-task>\n\
-                            <i class=\"ph\" :class=\"copied === 'task:' + t.id ? 'ph-check' : 'ph-copy'\"></i>Copy inquiry prompt</button>\n\
-                        </div>\n\
-                      </article>\n\
-                    </template>\n\
-                  </div>\n\
-                  <p x-show=\"talkSub === 'log' && notesOf(p).state === 'ok' && !notesOf(p).runs.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
-                  <ol x-show=\"talkSub === 'log'\" class=\"flex flex-col\" data-talk-log>\n\
-                    <template x-for=\"n in notesOf(p).runs\" :key=\"n.id\">\n\
-                      <li class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-2 border-b border-base-200 last:border-0\" data-talk-run>\n\
-                        <span class=\"text-xs tabular-nums text-base-content/50 pt-1\" x-text=\"n.day.slice(5)\"></span>\n\
-                        <div class=\"min-w-0\">\n\
-                          <div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph\" :class=\"voiceOf(n.author)\"></i><span class=\"font-mono\" x-text=\"n.author\"></span>\n\
-                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + window.plural(n.count, 'reply', 'replies')\"></span>\n\
-                            <button type=\"button\" @click=\"opened[n.id] = !opened[n.id]\" :aria-expanded=\"String(!!opened[n.id])\" aria-label=\"Whole note\"\n\
-                                    class=\"ml-auto size-6 grid place-items-center rounded-md text-sm hover:text-primary hover:bg-base-200\" data-talk-run-open>\n\
-                              <i class=\"ph\" :class=\"opened[n.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i></button></div>\n\
-                          <p class=\"text-base whitespace-pre-line break-words cursor-pointer\" :class=\"opened[n.id] ? '' : 'line-clamp-2'\" @click=\"opened[n.id] = !opened[n.id]\" x-text=\"n.text\"></p>\n\
-                        </div>\n\
-                      </li>\n\
-                    </template>\n\
-                  </ol>\n\
-                </section>\n\
+                ${TAB_SEAT('progress')}\n\
+                ${TAB_SEAT('talk')}\n\
               </div>\n\
             </div>\n\
           </template>\n\
@@ -64922,9 +63295,7 @@ ${sessionSearchResults}\n\
         });\n\
         this.$watch('sfQ', () => this.sfRun());\n\
         this.$watch(() => [window.__app?.programBoard, window.__app?.programPick].join('\\n'), () => this.syncBoard());\n\
-        this.syncBoard();\n\
- \n\
- \n\
+        if (window.__app?.programBoard || window.__app?.programPick) this.syncBoard();\n\
 \n\
 \n\
  \n\
@@ -64997,6 +63368,8 @@ ${sessionSearchResults}\n\
  \n\
  \n\
  });\n\
+\n\
+ \n\
         window.ViewDeclarations?.declare?.('program', { refresh: [{\n\
           label: 'Read the program again', kind: 're-read', run: () => this.refresh() }] });\n\
       },\n\
@@ -65004,10 +63377,7 @@ ${sessionSearchResults}\n\
         window.ViewDeclarations?.forget('program', 'Read the program again');\n\
         runs++;\n\
         for (const run of off.splice(0)) run();\n\
-        tilesRO?.disconnect(); tilesRO = null;\n\
-        heightsRO?.disconnect(); heightsRO = null;\n\
-        if (spanFrame) cancelAnimationFrame(spanFrame); spanFrame = 0; spanQueue.clear();\n\
-        railRO?.disconnect(); railRO = null;\n\
+        this.tilesOff();\n\
         this.closeChartTip();\n\
       },\n\
 \n\
@@ -65071,6 +63441,17 @@ ${sessionSearchResults}\n\
       get name(){ return window.__app?.programName || ''; },\n\
       get page(){ return this.name ? this.rows.find(p => p.name === this.name) || null : null; },\n\
 \n\
+\n\
+\n\
+\n\
+      openShown(){\n\
+        const p = this.page, tab = p ? this.tabOf(p) : '';\n\
+        if (!this.name && this.hasToken()) this.openPart('list');\n\
+        if (tab in PROGRAM_PARTS) this.openPart(tab);\n\
+        if (this.searchable(p)) this.openPart('search');\n\
+        if (tab === 'areas' && this.railOn) this.openPart('rail');\n\
+      },\n\
+\n\
  \n\
  \n\
 \n\
@@ -65111,152 +63492,16 @@ ${sessionSearchResults}\n\
       toggleSwitcher(p, el){ window.__app?.toggleRepoMenu?.(p.repo, el, 'programs', { align: 'left' }); },\n\
       switcherOpen(){ const s = window.__app; return !!(s?.repoMenuAt && s.menuKind === 'programs'); },\n\
       openList(){ window.__app?.goProgram?.(''); },\n\
-      comparisonKey: '', comparisonPart: '',\n\
-      openComparison(p, tab = ''){ window.__app?.goProgram?.(p.name, tab); },\n\
-      comparisonMetrics(p){\n\
-        return [\n\
-          { key: 'watches', label: 'Paths', count: p.watches.length },\n\
-          { key: 'measures', label: 'Measures', count: p.measures.length },\n\
-          { key: 'reviewers', label: 'Reviewers', count: p.reviewers.length },\n\
-          { key: 'inquiries', label: 'Inquiries', count: this.tasksOf(p) },\n\
-        ];\n\
-      },\n\
-\n\
- \n\
-      watchGroups(p){\n\
-        const by = new Map(), many = new Set(p.watches.map(w => w.repo)).size > 1;\n\
-        for (const w of p.watches) {\n\
-          const cut = w.path.replace(/\\/+$/, '').indexOf('/') + 1, dir = w.path.slice(0, cut), key = w.repo + ':' + dir;\n\
-          if (!by.has(key)) by.set(key, { key, label: (many ? w.repo.split('/').pop() + '/' : '') + dir || '/', files: [] });\n\
-          by.get(key).files.push({ repo: w.repo, path: w.path, name: w.path.slice(cut) });\n\
-        }\n\
-        for (const g of by.values()) g.files.sort((a, b) => a.name.localeCompare(b.name));\n\
-        return [...by.values()].sort((a, b) => a.key.localeCompare(b.key));\n\
-      },\n\
- \n\
-      openAgent(r){\n\
-        const agent = String(r).split(':').pop();\n\
-        if (window.__app?.goMapItem) return window.__app.goMapItem('agents', agent);\n\
-        this.openView('?view=map&tab=agents&agent=' + encodeURIComponent(agent));\n\
-      },\n\
-      comparisonIs(p, part){ return this.comparisonKey === p.key && this.comparisonPart === part; },\n\
-      compareMetric(p, part){\n\
-        if (part === 'inquiries') return this.openComparison(p, 'tasks');\n\
-        this.comparisonKey = this.comparisonIs(p, part) ? '' : p.key;\n\
-        this.comparisonPart = part;\n\
-      },\n\
 \n\
  \n\
  \n\
- \n\
-\n\
       searchable(p){ return !!p && p.repo === HOME && p.name === SESSION_SEARCH; },\n\
       sfOn(p){ return this.searchable(p) && String(this.sfQ || '').trim().length >= 2; },\n\
-      sfBlank(q = ''){\n\
-        return { q, ran: false, busy: false, err: '', kind: 'text', find: '', older: false, reach: null, named: [], finds: [], hits: [], shown: 30 };\n\
-      },\n\
-      sfClear(){ this.sfQ = ''; searches++; this.sf = this.sfBlank(); },\n\
-      sfOlder(){ this.sf.older = !this.sf.older; return this.sfRun(true); },\n\
-      sfOpenSearch(){ if (this.sf.q) window.__app?.goSearch?.({ q: this.sf.q, mode: 'sessions' }); },\n\
-      async sfRun(force = false){\n\
-        const q = String(this.sfQ || '').trim();\n\
-        if (q.length < 2) { searches++; this.sf = this.sfBlank(); return; }\n\
-        if (!force && this.sf.q === q && (this.sf.ran || this.sf.busy)) return;\n\
-        const run = ++searches, live = () => run === searches;\n\
-        const ES = window.EstateSearch, registry = this.registry(), token = window.TOKEN || '';\n\
-        const k = window.Programs.queryKind(q);\n\
-        const older = this.sf.q === q && this.sf.older;\n\
-        this.sf = { ...this.sfBlank(q), busy: true, kind: k.kind, find: k.kind === 'id' ? '' : q, older };\n\
-        if (!this.hasToken() || !ES) { this.sf.busy = false; this.sf.ran = true; return; }\n\
-        await job('session search', () => {\n\
-          this.sfSeatsRead(registry, token);\n\
 \n\
- \n\
-          const left = (text) => { if (live() && text) this.sf.err = [this.sf.err, text].filter(Boolean).join(' '); };\n\
-          const lanes = [];\n\
-          if (k.kind !== 'text') lanes.push((async () => {\n\
-            const [ids, commits] = await Promise.all([\n\
-              ES.sessionsById({ id: k.id, registry, token }).catch(e => { left('The list of sessions could not be read: ' + window.GH.why(e) + '.'); return []; }),\n\
-              k.sha ? ES.commitSessions({ sha: k.sha, repos: this.sfRepos(), registry, token }) : { hits: [], unread: [] }]);\n\
-            if (!live()) return;\n\
-            const missed = window.GH.leftOut(commits.unread);\n\
-            left(missed && missed.text + '.');\n\
-            const rows = (ids || []).map(s => ({ key: 's:' + s.id, id: s.id, day: s.day, icon: 'ph-chat-circle-text',\n\
-              label: s.title || s.id, sub: s.title ? s.id : '' }));\n\
-            for (const c of commits.hits) if (c.session) rows.push({ key: 'c:' + c.repo + c.sha, id: c.session.id, day: c.session.day,\n\
-              icon: 'ph-git-commit', label: c.session.title || c.session.id,\n\
-              sub: c.repo.split('/').pop() + '@' + c.sha.slice(0, 7) + ' · ' + c.subject });\n\
-            this.sf.named = rows;\n\
-          })());\n\
-          if (k.kind !== 'id') lanes.push((async () => {\n\
-            if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js');\n\
-            if (!live()) return;\n\
-            const res = await ES.sessions({ q, registry, token, older, hidden: window.__app?.estateHidden });\n\
-            if (!live()) return;\n\
-            this.sf.reach = res.from ? { from: res.from, fromAll: res.fromAll || res.from } : null;\n\
-            left(res.note);\n\
-            this.sf.hits = window.Programs.rankSessions(res.hits).map(h => ({ id: h.id, day: h.day || '', where: h.where || [],\n\
-              label: h.title || String(h.ask || '').replace(/\\s+/g, ' ').slice(0, 100) || h.id }));\n\
-          })().catch(e => left('Session search failed: ' + window.GH.why(e) + '.')));\n\
-          lanes.push(this.sfFindsList(registry, token).then(items => { if (live()) this.sf.finds = window.Programs.matchFinds(items, q); })\n\
-            .catch(e => left('The finds could not be read: ' + window.GH.why(e) + '.')));\n\
-          return Promise.all(lanes);\n\
-        }, 'tap');\n\
-        if (live()) { this.sf.busy = false; this.sf.ran = true; }\n\
-      },\n\
-\n\
-      sfRepos(){ return [...new Set([HUB, ...this.estateRepos(), this.registry()])]; },\n\
- \n\
-      sfFindsList(registry, token){\n\
-        return window.GH.once(FINDS, registry, async () => {\n\
-          const file = await window.GH.found(new window.GH({ token, repo: registry, ref: 'main' }).get(FINDS_PATH));\n\
-          return file && JSON.parse(file.text)?.items || [];\n\
-        });\n\
-      },\n\
- \n\
- \n\
-\n\
-      sfSeatsRead(registry, token){\n\
-        if (seated) return;\n\
-        seated = true;\n\
-        for (const p of this.rows.filter(r => r.session))\n\
-          window.EstateSearch.sessionsById({ id: p.session, registry, token }).then(ids => {\n\
-            if (ids?.[0]?.id) this.sfSeats = { ...this.sfSeats, [ids[0].id]: p };\n\
-          }).catch(() => { seated = false; });\n\
-      },\n\
-      sfSeat(id){ return this.sfSeats[id] || null; },\n\
-      sfHref(id, find){ return window.RepoAddress.session(id, find ? '&find=' + encodeURIComponent(find) : ''); },\n\
       sfDay(day){\n\
         if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day || '') || isNaN(new Date(day))) return '';\n\
         return dayWords(day, +day.slice(0, 4) === new Date().getFullYear() ? {} : { year: 'numeric' });\n\
       },\n\
-      sfTally(){\n\
-        if (this.sf.busy) return 'Searching…';\n\
-        if (!this.sf.ran || !this.hasToken()) return '';\n\
-        const { named, finds, hits } = this.sf;\n\
-        if (!named.length && !finds.length && !hits.length) return this.sf.err ? 'Nothing found in what was read' : 'Nothing found';\n\
-        return [hits.length && window.plural(hits.length, 'session'), finds.length && window.plural(finds.length, 'find')].filter(Boolean).join(' · ')\n\
-          || window.plural(named.length, 'session');\n\
-      },\n\
-\n\
-      sfMark(text){\n\
-        const s = String(text || ''), terms = this.sf.q.toLowerCase().split(/\\s+/).filter(Boolean).sort((a, b) => b.length - a.length);\n\
-        if (!terms.length) return window.esc(s);\n\
-        const re = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')).join('|') + ')', 'gi');\n\
-        return s.split(re).map((part, i) => i % 2 ? '<mark class=\"bg-warning/30 text-inherit rounded-sm\">' + window.esc(part) + '</mark>' : window.esc(part)).join('');\n\
-      },\n\
-      sfNote(md){ return inlineMd(md); },\n\
- \n\
- \n\
-      sfQuote(h){ return (h.where || []).find(w => w.text && w.text !== h.label) || null; },\n\
- \n\
-\n\
-      sfKinds(h){\n\
-        const ks = [...new Set((h.where || []).map(w => w.in))];\n\
-        return this.sfQuote(h) ? ks : ks.filter(k => k !== 'said');\n\
-      },\n\
-      sfKind(k){ return searchKinds[k] || searchKinds.other; },\n\
-\n\
 \n\
       peek(p, file){ return file ? (window.SourcePeek?.addr(p.repo, p.ref || 'main', file) || null) : null; },\n\
 \n\
@@ -65286,25 +63531,20 @@ ${sessionSearchResults}\n\
         if (!window.LinkRoute?.follow({ preventDefault(){} }, href)) window.location.href = href;\n\
       },\n\
 \n\
+\n\
       loadPage(p){\n\
         this.loadCharter(p);\n\
-        this.loadBrief(p);\n\
         this.loadCommits(p);\n\
         this.loadNotes(p);\n\
-        this.loadProgress();\n\
-        this.loadMeasures(p);\n\
-        this.loadPanels(p);\n\
  \n\
         this.loadActivity(p);\n\
       },\n\
 \n\
  \n\
 \n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
       charterMd(p, s, plain){\n\
         return inlineMd(s, h => {\n\
@@ -65347,126 +63587,7 @@ ${sessionSearchResults}\n\
           return { areas, measureRows, lead: areas.length ? '' : this.charterMd(p, mdLead(text)), sections: charterSections(text) };\n\
         }, { none: CHARTER });\n\
       },\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      briefOf(p){ return this.briefs[p.key] || { state: p.path ? 'loading' : 'none', brief: null }; },\n\
-      loadBrief(p){\n\
-        if (p.path) return keep(this.briefs, p.key, 'brief', 'The brief of ' + p.label, async () => ({ brief: window.Programs.brief(JSON.parse(\n\
-          (await this.ghAt(p.repo, p.ref || 'main').get(p.path + '/brief.json')).text)) }), { none: { brief: null }, absent: 'none' });\n\
-      },\n\
-      briefLine(p, a){ return this.briefOf(p).brief?.plots[a.label] || ''; },\n\
-      briefShown(p){ return !!(this.briefOn && this.briefOf(p).brief); },\n\
-      briefNames(p){ return this.charterOf(p).areas.map(a => a.label); },\n\
-      briefPlotsOf(p){\n\
-        return window.Programs.briefPlots(this.briefOf(p).brief, this.briefNames(p))\n\
-          .map(x => ({ ...x, icon: window.Programs.areaIcon(p, x.name, (p.areas || []).find(d => d.name === x.name)) }));\n\
-      },\n\
-\n\
-      briefUrl(p, r){ return window.RepoAddress.github.blob(r.repo || p.repo, r.repo && r.repo !== p.repo ? 'main' : p.ref || 'main', r.path); },\n\
-      briefMd(p){ return window.Programs.briefMd(p.label, this.briefOf(p).brief, this.briefNames(p), r => this.briefUrl(p, r)); },\n\
-      copyBrief(p){ this.copy(this.briefMd(p), 'brief'); },\n\
- \n\
-\n\
-\n\
- \n\
-      openCharter(p){ return p?.charter ? this.openFile(p, p.charter, p.label) : undefined; },\n\
-      async openFile(p, path, title){\n\
-        if (!p || !path) return;\n\
-        const href = window.RepoAddress.github.blob(p.repo, p.ref || 'main', path);\n\
-        if (!window.swipeDeck && window.gh?.load) { try { await window.gh.load('kits/swipe-deck.js'); } catch {   } }\n\
-        if (!window.swipeDeck) { window.open(href, '_blank', 'noopener'); return; }\n\
-        fileDeck?.close?.();\n\
-        const parent = window.swipeDeck.top?.() || null, name = title || path.split('/').pop();\n\
-        const opts = {\n\
-          count: 1, start: 0, title: name, subtitle: [p.repo.split('/').pop(), path].join(' · '),\n\
-          icon: 'ph-file-text', link: { href, icon: 'ph-github-logo', title: 'Open ' + path + ' on GitHub' },\n\
-          index: () => ({ title: name, subtitle: path, icon: 'ph-file-text' }),\n\
-          render: (i, slide) => this.mountFile(p, path, slide),\n\
-          release: (i, slide) => { slide.replaceChildren(); },\n\
-          slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
-          onClose: () => { fileDeck = null; },\n\
-        };\n\
-        fileDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      async syncBoard(){\n\
-        const s = window.__app, pick = s?.programPick || '', board = pick ? '' : (s?.programBoard || '');\n\
-        const want = pick ? 'pick ' + pick : board ? 'board ' + board : '';\n\
-        if (want === boardKey) return;\n\
-        const old = boardDeck;\n\
-        boardKey = want; boardDeck = null; old?.close?.();\n\
-        if (!want) return;\n\
-        try {\n\
-          if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
-          if (!window.IdeaBoard) await window.gh.load('alpineComponents/idea-board.js', { retry: true });\n\
-        } catch (e) {\n\
-          window.__note?.(e, { where: WHERE, why: 'The idea board did not open' });\n\
-          if (boardKey === want) { boardKey = ''; this.error = 'The idea board did not open: ' + window.GH.why(e); }\n\
-          return;\n\
-        }\n\
-        if (want !== boardKey) return;\n\
-        const addr = pick || board;\n\
-        const deck = boardDeck = window.swipeDeck.open({\n\
-          count: 1, start: 0, title: 'Idea board', subtitle: addr.split(':').pop(), icon: 'ph-squares-four',\n\
-          link: { href: window.RepoAddress.page('idea-board.html', '#' + (pick ? 'user-call=' : 'gh=') + addr), icon: 'ph-arrow-square-out', title: 'Open the board on its own page' },\n\
-          index: () => ({ title: 'Idea board', subtitle: addr, icon: 'ph-squares-four' }),\n\
-          render: (i, slide) => this.mountBoard(slide, { board, pick }),\n\
-          release: (i, slide) => { slide.replaceChildren(); },\n\
-          slideScroll: false, innerClass: 'h-full w-full min-w-0',\n\
-          onClose: () => {\n\
-            if (boardDeck !== deck) return;\n\
-            boardDeck = null; boardKey = '';\n\
-            window.__app?.setProgramBoard?.('', '');\n\
-          },\n\
-        });\n\
-      },\n\
-      mountBoard(slide, { board, pick }){\n\
-        const el = document.createElement('div');\n\
-        el.className = 'h-full w-full min-w-0';\n\
-        const key = '__ideaBoardCfg' + (++BOARD_MOUNTS);\n\
-        window[key] = {\n\
-          framed: true, demo: null,\n\
-          param: k => (k === 'gh' ? board : k === 'user-call' ? pick : ''),\n\
-          loaded: B => { boardDeck?.setTitle?.(B.title || 'Idea board'); boardDeck?.setSubtitle?.(B.subject || ''); },\n\
-        };\n\
-        el.setAttribute('x-data', 'ideaBoard(window.' + key + ')');\n\
-        slide.append(el);\n\
-        window.Alpine.initTree(el);\n\
-      },\n\
       treeHref(p, path){ return window.RepoAddress?.github.tree(p.repo, p.ref || 'main', path.replace(/\\/+$/, '')) || ''; },\n\
-      mountFile(p, path, slide){\n\
-        const el = document.createElement('div');\n\
-        el.className = 'flex flex-col h-full w-full min-w-0 overflow-hidden';\n\
-        el.setAttribute('x-data', \"viewer({ bindStore: false, fill: true, identify: false, defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })\");\n\
-        el.dataset.programFile = path;\n\
-        slide.append(el);\n\
-        window.Alpine.initTree(el);\n\
- \n\
-        const repo = p.repo, ref = p.ref || 'main';\n\
-        job('file', async () => {\n\
-          try {\n\
-            const text = path === p.charter ? await charterText(p) : (await this.ghAt(repo, ref).get(path)).text;\n\
-            if (el.isConnected) await el.__viewer?.show(path, text, { repo, ref });\n\
-          } catch (e) {\n\
-            if (!el.isConnected) return;\n\
-            el.remove();\n\
-            const note = document.createElement('p');\n\
-            note.className = 'text-base text-base-content/60 text-center py-16';\n\
-            note.textContent = 'Could not load it: ' + window.GH.why(e);\n\
-            slide.append(note);\n\
-          }\n\
-        }, 'tap');\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -65546,10 +63667,10 @@ ${sessionSearchResults}\n\
 \n\
  \n\
 \n\
+\n\
  \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
       activityOf(p){ return this.activity[p.key] || { state: 'loading', commits: [], read: [], total: 0 }; },\n\
       loadActivity(p){\n\
@@ -65566,339 +63687,15 @@ ${sessionSearchResults}\n\
           return { commits: [...bySha.values()], read: paths.filter(f => !lost.has(f)), left: window.GH.leftOut(unread, 'path') };\n\
         }, { none });\n\
       },\n\
-\n\
-\n\
-\n\
-\n\
-      areaState(p, a){\n\
-        const act = this.activityOf(p);\n\
-        if (!a.docs.length) return 'none';\n\
-        if (act.state === 'loading') return 'loading';\n\
-        return act.state === 'ok' && a.docs.every(d => act.read.includes(d.path)) ? 'ok' : 'unread';\n\
-      },\n\
-\n\
- \n\
-      areaDays(p, a){\n\
-        if (this.areaState(p, a) !== 'ok') return null;\n\
-        const raw = window.Alpine?.raw ? window.Alpine.raw(this.activityOf(p).commits) : this.activityOf(p).commits;\n\
-        const now = Date.now(), key = a.key + '|' + new Date(now).toDateString();\n\
-        let at = HEATS.get(raw);\n\
-        if (!at) HEATS.set(raw, at = new Map());\n\
-        if (!at.has(key)) at.set(key, window.Programs.heatDays(raw, a.docs.map(d => d.path), now, PROGRAM_HEAT_WEEKS));\n\
-        return at.get(key);\n\
-      },\n\
-\n\
- \n\
-\n\
-      heatOf(p, a){\n\
-        const state = this.areaState(p, a), g = this.areaDays(p, a);\n\
-        const t = new Date(), first = window.Programs.heatStart(t.getTime(), PROGRAM_HEAT_WEEKS);\n\
-        const span = dayWords(first) + ' → ' + (t.getMonth() === first.getMonth() ? t.getDate() : dayWords(t));\n\
-        const days = g ? g.days : Array.from({ length: 7 * PROGRAM_HEAT_WEEKS }, (_, i) => ({ day: 'x' + i, n: 0, commits: [] }));\n\
-        return { state, days, count: g ? g.count : null,\n\
-          tip: span + ' · ' + (g ? window.plural(g.count, 'commit') : state === 'loading' ? 'reading' : 'not read') };\n\
-      },\n\
-\n\
-\n\
-      heatFill(d, state){\n\
-        if (d.future) return 'transparent';\n\
-        const n = state === 'ok' ? d.n : 0;\n\
-        if (!n) return 'color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-100))';\n\
-        const pct = n >= 8 ? 100 : n >= 4 ? 78 : n >= 2 ? 55 : 32;\n\
-        return 'color-mix(in oklab, var(--program) ' + pct + '%, var(--color-base-100))';\n\
-      },\n\
-      dayOpenIn(a){ return !!this.chartTip?.key?.startsWith('d:' + a.key + ':'); },\n\
-      openDay(a, d, el){\n\
-        window.TitleTip?.close?.();\n\
-        this.toggleChartTip('d:' + a.key + ':' + d.day, el, this.dayTip(d));\n\
-      },\n\
-      dayTip(d){\n\
-        return { title: this.dayLabel(d.day), sub: window.plural(d.n, 'commit'), rows: d.commits.map(c => ({ label: c.subject, n: c.short })) };\n\
-      },\n\
-\n\
  \n\
 \n\
       programTip(p){\n\
         return window.AuthoredTip.tip('program', { what: 'name', source: (p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs' });\n\
       },\n\
 \n\
-\n\
- \n\
-      areaTip(p, a){\n\
-        const t = window.AuthoredTip.tip('program-area', { what: 'name', source: p?.charter || ((p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs[].areas') });\n\
-        return { ...t, text: (a?.label || '') + ' · ' + t.text };\n\
-      },\n\
-\n\
- \n\
-      fitTip(el, text){\n\
-        requestAnimationFrame(() => {\n\
-          if (!el.isConnected) return;\n\
-          if (text && el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-title-tip', text);\n\
-          else el.removeAttribute('data-title-tip');\n\
-        });\n\
-      },\n\
- \n\
-\n\
-      programColor(p){ return window.Programs.color(p) || 'var(--color-primary)'; },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      tilesOf(p){\n\
-        const tiles = this.charterOf(p).areas.map(a => {\n\
-          const decl = (p.areas || []).find(d => d.name === a.label) || null;\n\
-\n\
-\n\
-          const runs = [];\n\
-          for (const pn of (decl ? decl.panels : [{ kind: 'measure', sig: 'measure' }])) {\n\
-            const last = runs[runs.length - 1];\n\
-            if (pn.kind === 'groups' && last?.kind === 'groups') last.parts.push(pn);\n\
-            else runs.push(pn.kind === 'groups' ? { ...pn, parts: [pn] } : pn);\n\
-          }\n\
-          const panels = runs\n\
-            .filter(pn => (pn.kind !== 'measure' || a.measure) && (pn.kind !== 'views' || this.viewsOf(p, a, pn).length))\n\
-            .map(pn => ({ ...pn, w: window.Programs.panelWeight(pn, a, pn.source === 'research' ? this.galleryOf(p, pn).total : 0) }));\n\
-          const at = a.measure?.addr ? window.RepoAddress?.parse(a.measure.addr) : null;\n\
-          const named = new Set(panels.flatMap(pn => pn.kind === 'measure' ? [at?.repo === p.repo ? at.path : ''] : pn.parts ? pn.parts.map(q => q.registry) : [pn.registry]).filter(Boolean));\n\
-          return { a, panels, icon: window.Programs.areaIcon(p, a.label, decl), want: window.Programs.tileWant(panels),\n\
-            chips: a.docs.filter(d => !named.has(d.path)),\n\
-            grows: panels.some(pn => pn.kind !== 'views') };\n\
-        });\n\
- \n\
- \n\
-        if (this.areaCols <= 2) return tiles.map(t => ({ ...t, span: 1 }));\n\
-        return window.Programs.tileSpans(tiles.map(t => t.want), this.areaCols, tiles.map(t => t.grows))\n\
-          .map(s => ({ ...tiles[s.i], span: s.span }));\n\
-      },\n\
- \n\
-\n\
-      watchTiles(el){\n\
-        tilesRO?.disconnect();\n\
-        tilesRO = null;\n\
-        const fit = () => { const w = el.clientWidth, n = window.Programs.tileCols(w); if (w && n !== this.areaCols) this.areaCols = n; };\n\
-        fit();\n\
-        if (window.ResizeObserver) { tilesRO = new ResizeObserver(fit); tilesRO.observe(el); }\n\
-      },\n\
- \n\
- \n\
-      packs(){ return !!window.ResizeObserver; },\n\
-\n\
-\n\
-      watchTile(el){\n\
-        if (!window.ResizeObserver) return;\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-        heightsRO ||= new ResizeObserver(entries => {\n\
-          for (const e of entries) {\n\
-            const t = e.target;\n\
-            if (!t.isConnected) { heightsRO.unobserve(t); continue; }\n\
-            spanQueue.set(t, e.borderBoxSize?.[0]?.blockSize ?? t.getBoundingClientRect().height);\n\
-          }\n\
-          spanFrame ||= requestAnimationFrame(() => {\n\
-            spanFrame = 0;\n\
-            for (const [t, h] of spanQueue) {\n\
-              if (!t.isConnected) continue;\n\
-              const gap = parseFloat(getComputedStyle(t.parentElement).columnGap) || 0;\n\
-              const span = 'span ' + Math.max(1, Math.ceil(h + gap));\n\
-              if (t.style.gridRowEnd !== span) t.style.gridRowEnd = span;\n\
-            }\n\
-            spanQueue.clear();\n\
-          });\n\
-        });\n\
-        heightsRO.observe(el);\n\
-      },\n\
- \n\
- \n\
-      viewsOf(p, a, pn){ return pn.views?.length ? pn.views : (p.views || []).filter(v => this.viewLabel(v) === a.label); },\n\
-\n\
-\n\
-      regName(path){\n\
-        const s = String(path || '').split('/'), base = s.pop().replace(/\\.csv$/, '');\n\
-        return /^(manifest|index|readme)$/i.test(base) && s.length ? s.pop() : base;\n\
-      },\n\
- \n\
-      countOf(x){ return x?.state === 'ok' ? x.total.toLocaleString() + (x.of > x.total ? ' of ' + x.of.toLocaleString() : '') : ''; },\n\
-      coversTip(a){ return { title: a.label, html: a.covers }; },\n\
-      meansTip(a){ return { title: a.measure?.addr ? 'Working means' : 'No measure yet', notes: [textOf(a.measure?.means || '')].filter(Boolean) }; },\n\
-      openRepos(){ window.__app?.goRepos?.(); },\n\
-\n\
-\n\
-      openRepoOf(repo){ if (repo) window.__app?.openPinned?.(repo); },\n\
-\n\
- \n\
- \n\
-\n\
-      regTarget(p, path, repo = ''){\n\
-        const targetRepo = repo || p.repo;\n\
-        const ref = repo && repo !== p.repo ? 'main' : (p.ref || 'main');\n\
-        return { repo: targetRepo, ref, path };\n\
-      },\n\
-      regKey(p, path, repo = ''){ const t = this.regTarget(p, path, repo); return t.repo + '@' + t.ref + ':' + path; },\n\
-      regOf(p, path, repo = ''){ return this.registries[this.regKey(p, path, repo)] || { state: 'loading', rows: [] }; },\n\
-      loadPanels(p){\n\
-        const seen = new Set();\n\
-        for (const d of (p.areas || [])) for (const pn of d.panels) if (pn.registry) {\n\
-          const k = (pn.repo || '') + '|' + pn.registry;\n\
-          if (!seen.has(k)) { seen.add(k); this.readRegistry(p, pn.registry, pn.repo || ''); }\n\
-        }\n\
-      },\n\
-      readRegistry(p, path, repo = ''){\n\
-        const t = this.regTarget(p, path, repo), key = t.repo + '@' + t.ref + ':' + path;\n\
-        if (!this.hasToken() && t.repo !== HUB) { this.registries[key] ||= { state: 'locked', rows: [] }; return; }\n\
-        return keep(this.registries, key, 'registry ' + path.split('/').pop(), 'The registry ' + key, async () => {\n\
-          if (this.hasToken()) return { rows: window.Csv.rows((await this.ghAt(t.repo, t.ref).get(path)).text) };\n\
-          const res = await window.fetch(rawUrl(t, path));\n\
-          if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });\n\
-          return { rows: window.Csv.rows(await res.text()) };\n\
-        }, { none: { rows: [] }, absent: 'missing' });\n\
-      },\n\
-\n\
-\n\
-\n\
-      galleryShown(g, pn, span){\n\
-        const cols = g.layout === 'thumbs' ? 2 * Math.max(1, span || 1) : 0;\n\
-        const limit = pn.limit || cols || { icons: 12, rows: 4, chips: 16 }[g.layout] || 12;\n\
-        return { cols, items: g.items.slice(0, limit), more: Math.max(0, g.items.length - limit) };\n\
-      },\n\
-      breakdownOf(p, pn){\n\
-        const r = this.regOf(p, pn.registry, pn.repo);\n\
-        if (r.state !== 'ok') return { state: r.state, total: 0, of: 0, groups: [], rest: { groups: 0, n: 0 } };\n\
-        return memoPanel(r.rows, pn.sig, rows => ({ state: 'ok', ...window.Programs.breakdown(rows, pn) }));\n\
-      },\n\
- \n\
-\n\
-\n\
-      groupsOf(p, q){\n\
-        const r = this.regOf(p, q.registry, q.repo);\n\
-        if (r.state !== 'ok') return { state: r.state, total: 0, of: 0, groups: [] };\n\
-        return memoPanel(r.rows, q.sig, rows => ({ state: 'ok', ...window.Programs.groups(rows, q) }));\n\
-      },\n\
-      groupsState(p, pn){ return pn.parts.map(q => this.groupsOf(p, q).state).find(s => s !== 'ok') || 'ok'; },\n\
-      chipsOf(p, pn, area){\n\
-        return pn.parts.flatMap(q => this.groupsOf(p, q).groups.map(g => ({ key: q.registry + '|' + g.key, tip: 'g:' + area + ':' + q.registry + '|' + g.key, q, g })));\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
-      groupTip(p, q, g){\n\
-        const all = this.groupsOf(p, q), t = this.regTarget(p, q.registry, q.repo);\n\
-        return { title: g.label.charAt(0).toUpperCase() + g.label.slice(1), program: t,\n\
-          sub: g.n.toLocaleString() + ' of ' + all.of.toLocaleString() + ' in ' + this.regName(q.registry),\n\
-          source: this.peek(t, q.registry), sourceTip: 'Open ' + q.registry,\n\
-          items: g.rows.map((r, i) => {\n\
-            const name = String(r[q.label] ?? '').split(':').pop(), mark = q.icon ? String(r[q.icon] ?? '') : '';\n\
-            return { key: i + ':' + r[q.label], name, text: q.text ? String(r[q.text] ?? '') : '',\n\
-              file: window.Programs.rowFile(q.file, r),\n\
- \n\
-              img: /^[\\w.-]+(\\/[\\w.-]+)*\\.svg$/.test(mark) && !mark.split('/').includes('..') ? rawUrl(t, mark) : '',\n\
-              glyph: /^ph-[a-z0-9-]+$/.test(mark) ? mark : '' };\n\
-          }).filter(it => it.name) };\n\
-      },\n\
- \n\
- \n\
-      foldTip(p, pn){\n\
-        const t = this.regTarget(p, pn.registry, pn.repo), r = this.regOf(p, pn.registry, pn.repo);\n\
-        const all = r.state === 'ok' ? memoPanel(r.rows, pn.sig + '|all', rows => window.Programs.groups(rows, pn)) : { total: 0, of: 0, groups: [] };\n\
-        return { title: this.regName(pn.registry), sub: 'by ' + pn.by + ' · ' + this.countOf({ state: 'ok', ...all }),\n\
-          source: this.peek(t, pn.registry), sourceTip: 'Open ' + pn.registry,\n\
-          rows: all.groups.map(g => ({ label: g.label, icon: g.icon, n: g.n.toLocaleString(),\n\
-            share: all.total ? Math.round(100 * g.n / all.total) + '%' : '' })) };\n\
-      },\n\
-      openTipItem(it){\n\
-        const p = this.chartTip?.body?.program;\n\
-        this.closeChartTip();\n\
-        if (p && it?.file) this.openFile(p, it.file, it.name);\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      galleryOf(p, pn){\n\
-        const icon = pn.source === 'research' ? 'ph-file-code' : pn.source === 'repos' ? 'ph-github-logo' : 'ph-file-csv';\n\
-        const shape = (layout, items, of) => ({ state: 'ok', icon, layout, items, total: items.length, of });\n\
-        const none = state => ({ state, icon, layout: '', items: [], total: 0, of: 0 });\n\
-        if (pn.source === 'repos') {\n\
-          const shell = window.__app;\n\
-          if (!this.hasToken()) return none('locked');\n\
-          const repos = shell?.estateRepos || [];\n\
-          return shape('icons', repos.map(r => ({ key: r.repo, label: r.repo.split('/').pop(),\n\
-            markHtml: shell.repoMarkHtml?.(r, { cls: 'text-base' }) || '<i class=\"ph-duotone ph-github-logo\"></i>', repo: r.repo })), repos.length);\n\
-        }\n\
-        if (pn.source === 'research') {\n\
- \n\
-          const repo = pn.repo || p.repo, src = this.sources.find(x => x.repo === repo);\n\
-          if (!src) return none(!this.hasToken() ? 'locked' : Object.keys(window.__app?.estateConfigs || {}).length ? 'missing' : 'loading');\n\
-          const at = { repo, ref: src.ref || 'main' }, all = (Array.isArray(src.config?.research) ? src.config.research : [])\n\
-            .filter(e => e && typeof e.path === 'string');\n\
-          const items = window.Programs.pick(all, pn.where).map(e => ({ key: e.path, label: e.label || e.path, peek: this.peek(at, e.path),\n\
-            date: (e.path.match(/\\d{4}-\\d{2}-\\d{2}/) || [''])[0] })).sort((a, b) => b.date.localeCompare(a.date))\n\
-            .map(e => ({ ...e, day: e.date && dayWords(e.date) }));\n\
-          return shape('rows', items, all.length);\n\
-        }\n\
-        const t = this.regTarget(p, pn.registry, pn.repo), r = this.regOf(p, pn.registry, pn.repo);\n\
-        if (r.state !== 'ok') return none(r.state);\n\
-        return memoPanel(r.rows, pn.sig + '|' + this.regKey(p, '', pn.repo), rows => {\n\
-          const dir = pn.registry.includes('/') ? pn.registry.slice(0, pn.registry.lastIndexOf('/') + 1) : '';\n\
-          const glyphs = window.MapTabs?.glyphs || {};\n\
-          const mark = r2 => {\n\
-            const g = pn.glyph ? String(r2[pn.glyph] ?? '') : '', t2 = g in glyphs ? glyphs[g] : g, i = pn.icon ? String(r2[pn.icon] ?? '') : '';\n\
-            if (t2) return '<span>' + window.esc(t2) + '</span>';\n\
-            if (/^ph-[a-z0-9-]+$/.test(i)) return '<i class=\"ph-duotone ' + i + '\"></i>';\n\
-            return '<i class=\"ph ph-minus text-base-content/30\"></i>';\n\
-          };\n\
-          const items = window.Programs.pick(rows, pn.where).map((r2, i) => {\n\
-            const v = String(r2[pn.label] ?? ''), path = /\\/[^/]+\\.\\w+$/.test(v) ? v : '';\n\
-            return { key: i + ':' + v, label: path ? path.split('/').pop().replace(/\\.\\w+$/, '') : v, peek: path ? this.peek(t, path) : '',\n\
-              markHtml: pn.icon || pn.glyph ? mark(r2) : '',\n\
-              thumb: pn.thumb && r2[pn.thumb] ? rawUrl(t, dir + r2[pn.thumb]) : '',\n\
-              href: pn.href && r2[pn.href] ? pagesUrl(t, dir + r2[pn.href]) : '' };\n\
-          }).filter(it => it.label);\n\
-          return shape(pn.thumb ? 'thumbs' : pn.icon || pn.glyph ? 'icons' : 'chips', items, rows.length);\n\
-        });\n\
-      },\n\
-\n\
-\n\
-      markedPct(m, w){ const k = this.measureMarkOf(m); return w.n ? 100 * (w.counts[k] || 0) / w.n : 0; },\n\
-\n\
-\n\
-      measureMarked(m){ return this.measureCats(m).find(c => c.key === this.measureMarkOf(m)) || null; },\n\
- \n\
- \n\
-      tileWeeks(m){ return this.measureWeeks(m).slice(-TILE_WEEKS); },\n\
-      measureRange(m){\n\
-        const w = this.tileWeeks(m);\n\
-        if (!w.length) return '';\n\
-        const mon = wk => new Date(wk + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });\n\
-        const a = mon(w[0].week), b = mon(w[w.length - 1].week);\n\
-        return a === b ? a : a + ' → ' + b;\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      watchRail(el){\n\
-        railRO?.disconnect();\n\
-        railRO = null;\n\
-        const fit = () => { const on = (el.querySelector('[data-program-rail]')?.offsetWidth || 0) > 0; if (on !== this.railOn) this.railOn = on; };\n\
-        fit();\n\
-        requestAnimationFrame(fit);\n\
-        if (window.ResizeObserver) { railRO = new ResizeObserver(fit); railRO.observe(el); }\n\
-      },\n\
- \n\
- \n\
-\n\
       railAll(p){\n\
         const raw = x => x?.length ? (window.Alpine?.raw ? window.Alpine.raw(x) : x) : RAIL_NONE;\n\
         const A = raw(this.commitsOf(p).rows), B = raw(this.activityOf(p).commits), C = raw(this.charterOf(p).areas);\n\
@@ -65927,9 +63724,6 @@ ${sessionSearchResults}\n\
         }\n\
         return railMemo.by.get(pick.key);\n\
       },\n\
-\n\
- \n\
-      railShown(p){ return this.daysShown(this.railOf(p), this.railLimit); },\n\
  \n\
 \n\
       changesShown(p){\n\
@@ -65951,7 +63745,6 @@ ${sessionSearchResults}\n\
         if ((c === 'loading' || a === 'loading') && !this.railOf(p).count) return 'loading';\n\
         return c === 'error' && a !== 'ok' ? 'error' : 'ok';\n\
       },\n\
-      railCount(p){ return this.railState(p) === 'ok' ? this.railOf(p).count.toLocaleString() : ''; },\n\
 \n\
       railTip(p){\n\
         const t = new Date(), first = window.Programs.heatStart(t.getTime(), PROGRAM_HEAT_WEEKS);\n\
@@ -65968,77 +63761,6 @@ ${sessionSearchResults}\n\
       pickedArea(p){\n\
         const name = window.__app?.programArea || '';\n\
         return name ? this.charterOf(p).areas.find(a => a.label === name) || null : null;\n\
-      },\n\
-      isPicked(a){ return !!a && !!window.__app?.programArea && window.__app.programArea === a.label; },\n\
-      pickArea(a){\n\
-        this.railLimit = RAIL_STEP;\n\
-        window.__app?.goProgramArea?.(a && !this.isPicked(a) ? a.label : '');\n\
-      },\n\
- \n\
- \n\
-      tileClick(a, e){\n\
-        if (!this.railOn || e.target.closest?.('a, button, input, select, textarea, [data-chart-tip]')) return;\n\
-        this.pickArea(a);\n\
-      },\n\
-      tileKey(a, e){\n\
-        if (!this.railOn || e.target !== e.currentTarget || !['Enter', ' '].includes(e.key)) return;\n\
-        e.preventDefault();\n\
-        this.pickArea(a);\n\
-      },\n\
-\n\
-\n\
-      railHot(c){ return !!this.hoverArea && c.areas.includes(this.hoverArea); },\n\
-      tileHot(a){ return !!this.hoverCommit?.areas?.includes(a.key); },\n\
-      dayHot(a, d){ const c = this.hoverCommit; return !!c && c.day === d.day && c.areas.includes(a.key); },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-      progressKinds: [['pr-merged', 'Pull requests merged'], ['pr-opened', 'Pull requests opened'],\n\
-        ['task-opened', 'Tasks opened'], ['task-closed', 'Tasks closed'], ['inquiry-opened', 'Inquiries opened'],\n\
-        ['inquiry-closed', 'Inquiries closed'], ['inquiry-log', 'Inquiry log entries'], ['task-log', 'Task log entries'],\n\
-        ['call-filed', 'User calls filed'], ['call-answered', 'User calls answered'],\n\
-        ['charter-note', 'Charter notes'], ['note', 'Notes']],\n\
-      loadProgress(){\n\
-        if (!this.hasToken()) return;\n\
-        this.loadDigest(PROGRESS_INDEX);\n\
-        const row = this.progressRow();\n\
-        if (row) this.loadDigest(row.path);\n\
-      },\n\
-      loadDigest(path){\n\
-        return keep(this.digests, path, 'progress', 'The progress digest ' + path,\n\
-          async () => JSON.parse((await this.notesGh().get(path, window.GH.FRESH)).text), { none: { items: [] }, absent: 'none' });\n\
-      },\n\
-      progressIndex(){ return this.digests[PROGRESS_INDEX] || { state: 'loading' }; },\n\
-      progressList(){ return this.progressIndex()[this.progress.kind] || []; },\n\
-      progressRow(){ const list = this.progressList(); return list.find(r => r.label === this.progress.label) || list[0] || null; },\n\
-      pickProgress(kind, label = ''){ this.progress = { kind, label }; },\n\
-      progressDigest(){\n\
-        const row = this.progressRow();\n\
-        return row ? this.digests[row.path] || { state: 'loading', items: [] } : null;\n\
-      },\n\
-      progressGroups(p){\n\
-        const d = this.progressDigest();\n\
-        if (!d || d.state !== 'ok') return [];\n\
-        const mine = (d.items || []).filter(i => (i.programs || []).includes(p.name));\n\
-        return this.progressKinds.map(([k, n]) => ({ k, n, items: mine.filter(i => i.kind === k) })).filter(g => g.items.length);\n\
-      },\n\
-      progressCount(p, row){ return row?.counts?.[p.name] || 0; },\n\
-      progressWhen(i){\n\
-        const t = new Date(/T/.test(i.at) ? i.at : i.at + 'T12:00:00');\n\
-        const day = t.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', timeZone: 'America/Los_Angeles' });\n\
-        return /T/.test(i.at) ? day + ' ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : day;\n\
-      },\n\
-      progressLine(i){\n\
-        if (i.kind === 'note' || i.kind === 'charter-note') return (i.author ? i.author + ': ' : '') + (i.text || '');\n\
-        return (i.ref ? i.ref + ' ' : '') + i.title + (i.answer ? ': ' + i.answer : '') + (i.text ? ': ' + i.text : '');\n\
-      },\n\
-      progressFileUrl(){\n\
-        const row = this.progressRow();\n\
-        return row ? window.RepoAddress.github.blob(this.registry(), 'main', row.path.replace(/\\.json$/, '.md')) : '';\n\
       },\n\
 \n\
  \n\
@@ -66092,360 +63814,11 @@ ${sessionSearchResults}\n\
         if (!t.fragment) return '';\n\
         return (this.charterOf(p).sections || []).find(s => s.slug === t.fragment)?.label || t.fragment;\n\
       },\n\
-\n\
- \n\
-\n\
-      voiceOf(author){\n\
-        const a = String(author || '');\n\
-        if (a === 'owner' || (this.login && a === this.login)) return 'ph-user-circle text-primary';\n\
-        if (/^invited:/.test(a)) return 'ph-envelope-open text-info';\n\
-        if (/^(codex|gemini|grok)\\b/.test(a)) return 'ph-sparkle text-accent';\n\
-        return 'ph-robot text-base-content/50';\n\
-      },\n\
-      openCompose(key){\n\
-        this.compose = { open: this.compose.open === key ? '' : key, text: '', section: '', busy: false, err: '' };\n\
-      },\n\
- \n\
-\n\
- \n\
-      async post(p){\n\
-        const c = this.compose, text = c.text.trim();\n\
-        if (!text || c.busy) return;\n\
-        c.busy = true; c.err = '';\n\
-        try {\n\
-          await job('post a note', async () => {\n\
-            if (!window.Notes) await window.gh.load('kits/notes.js', { retry: true });\n\
-            const N = window.Notes, gh = this.notesGh();\n\
-            const about = c.open === 'new' ? this.charterAbout(p) + (c.section ? '#' + c.section : '') : 'note:' + c.open;\n\
-            const author = this.login = await N.author(gh);\n\
-            await N.append(gh, N.make({ about, text, author }));\n\
-          }, 'tap');\n\
-          this.compose = { open: '', text: '', section: '', busy: false, err: '' };\n\
-        } catch (e) {\n\
-          c.busy = false; c.err = String(e?.message || e);\n\
-        }\n\
-      },\n\
- \n\
-\n\
-      invitePrompt(p){\n\
-        const open = this.notesOf(p).rows.filter(t => !t.count);\n\
-        const lines = open.map(t => '- ' + t.id + (this.sectionOf(p, t) ? ' (§ ' + this.sectionOf(p, t) + ')' : '') + ', '\n\
-          + t.author + ', ' + t.day + ': ' + (window.Notes?.title ? window.Notes.title(t.text) : t.text.split('\\n')[0].slice(0, 90)));\n\
-        return ['Read the talk page of the ' + (p.label || p.name) + ' program and reply where a reply is due.',\n\
-          'Charter: ' + this.charterAbout(p) + '. Read it first, then each thread with `python3 note.py show ' + this.charterAbout(p) + '` (skills/notes).',\n\
-          open.length ? 'Threads with no reply:\\n' + lines.join('\\n') : 'Every thread has a reply; read the newest ones for anything left open.',\n\
-          'Reply with `python3 note.py reply <id> \"<text>\" --author invited:claude:<short>` where you can add a fact from the repositories, a correction, or a question whose answer would settle the thread. Pass over notes you would only agree with.',\n\
-          'End with a list of the threads you answered and the ones you passed over, each with a reason.'].join('\\n\\n');\n\
-      },\n\
-      invite(p){ this.copy(this.invitePrompt(p), 'invite'); },\n\
-\n\
-\n\
-      makeTask(p, t){\n\
-        this.copy('/portable:inquiries open an inquiry with program: ' + p.name + ' from the talk thread ' + t.id + ' on the ' + (p.label || p.name) + ' program\\'s charter ('\n\
-          + this.charterAbout(p) + (t.fragment ? '#' + t.fragment : '') + '). The thread opens: \"' + t.text.split('\\n')[0].slice(0, 200)\n\
-          + '\". Read it with `python3 note.py show note:' + t.id + '` and link the note in the inquiry.', 'task:' + t.id);\n\
-      },\n\
       async copy(text, key){\n\
         if (!await window.copy.text(text)) return;\n\
         this.copied = key;\n\
         setTimeout(() => { if (this.copied === key) this.copied = ''; }, 1600);\n\
       },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      measureName(m){ return window.Programs.measureName(m); },\n\
-      measureTitle(p, m){\n\
-        return this.measureView(m)?.title\n\
-          || MEASURE_DEFAULTS[this.measureName(m)]?.title\n\
-          || this.charterOf(p).measureRows?.[m]?.area\n\
-          || this.measureName(m);\n\
-      },\n\
-      measureMeans(p, m){\n\
-        const vm = this.measureView(m)?.workingMeans;\n\
-        if (vm) return window.esc ? window.esc(vm) : vm;\n\
-        const cm = this.charterOf(p).measureRows?.[m]?.means;\n\
-        if (cm) return cm;\n\
-        const dm = MEASURE_DEFAULTS[this.measureName(m)]?.workingMeans || '';\n\
-        return dm ? (window.esc ? window.esc(dm) : dm) : '';\n\
-      },\n\
-      measureSeriesLabel(m){ return this.measureView(m)?.seriesLabel || MEASURE_DEFAULTS[this.measureName(m)]?.seriesLabel || ''; },\n\
-      measureDailyLabel(m){ return this.measureView(m)?.dailyLabel || MEASURE_DEFAULTS[this.measureName(m)]?.dailyLabel || ''; },\n\
-      loadMeasures(p){\n\
-        for (const m of p.measures) {\n\
-          const at = window.RepoAddress.parse(m);\n\
-          if (!at) this.measureData[m] ||= { state: 'error', err: 'Not an owner/repo@ref:path address' };\n\
-          else if (!this.hasToken() && at.repo !== HUB) this.measureData[m] ||= { state: 'locked' };\n\
-          else keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m),\n\
-            async () => ({ data: JSON.parse((await this.ghAt(at.repo, at.ref).get(at.path, window.GH.FRESH)).text) }), { absent: 'missing' });\n\
-        }\n\
-      },\n\
-      measureState(m){ return this.measureData[m]?.state || 'loading'; },\n\
-      measureView(m){\n\
-        const d = this.measureData[m]?.data;\n\
-        if (!d) return null;\n\
-        const raw = window.Alpine?.raw ? window.Alpine.raw(d) : d;\n\
-        if (MEASURE_VIEWS.has(raw)) return MEASURE_VIEWS.get(raw);\n\
-        const table = d.states || d.outcomes;\n\
-        let view = null;\n\
-        if (table && typeof table === 'object' && Array.isArray(d.days)) {\n\
-          const ascii = k => /^[\\x20-\\x7e]+$/.test(k);\n\
-          const cats = Object.entries(table).map(([key, name]) => ({ key, name: String(name), glyph: ascii(key) ? '' : key, label: ascii(key) ? String(name) : key + ' ' + name }));\n\
-          const known = new Set(cats.map(c => c.key)), retired = d.retired || {}, byWeek = new Map();\n\
-          let firstDay = '', lastDay = '';\n\
-          for (const r of d.days) {\n\
-            if (!r?.day) continue;\n\
-            const wk = weekOf(r.day), w = byWeek.get(wk) || { week: wk, counts: {}, n: 0 };\n\
-            for (let [k, v] of Object.entries(r.closings || r.turns || r.runs || {})) {\n\
-              k = retired[k] || k;\n\
-              if (!known.has(k)) { known.add(k); cats.push({ key: k, name: k, glyph: '', label: k }); }\n\
-              w.counts[k] = (w.counts[k] || 0) + (+v || 0);\n\
-              w.n += +v || 0;\n\
-            }\n\
-            byWeek.set(wk, w);\n\
-            if (!firstDay || r.day < firstDay) firstDay = r.day;\n\
-            if (r.day > lastDay) lastDay = r.day;\n\
-          }\n\
-          if (byWeek.size) {\n\
-            const keys = [...byWeek.keys()].sort(), lastWeek = keys[keys.length - 1];\n\
-            const sunday = wk => { const s = new Date(wk + 'T00:00:00Z'); s.setUTCDate(s.getUTCDate() + 6); return s.toISOString().slice(0, 10); };\n\
-            const weeks = weekRange(keys[0], lastWeek).map(wk => ({\n\
-              ...(byWeek.get(wk) || { week: wk, counts: {}, n: 0 }),\n\
-\n\
-\n\
-              partial: (wk === keys[0] && firstDay > wk) || (wk === lastWeek && lastDay < sunday(wk)),\n\
-            }));\n\
-            const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
-            const lead = cols.slice(3).map(c => cats.find(x => c === x.name || (!ascii(x.key) && c.includes(x.key)))).find(Boolean);\n\
- \n\
- \n\
- \n\
-            const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
-            const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
-            const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
-            const daily = [];\n\
-            if (vals.length && firstDay)\n\
-              for (let t = new Date(firstDay.slice(0, 10) + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= lastDay.slice(0, 10); t.setUTCDate(t.getUTCDate() + 1)) {\n\
-                const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
-                daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
-              }\n\
-\n\
-            const lt = d.latest && Array.isArray(d.latest.rows) ? d.latest : null;\n\
-            view = { kind: 'categorical', cats, weeks, unit: (cols[2] || 'turns').toLowerCase(), lead: (lead || cats[0])?.key || '',\n\
-                     vals, daily, latest: lt && { title: String(lt.title || 'Latest'), at: String(lt.at || ''), path: typeof lt.path === 'string' ? lt.path : '',\n\
-                       rows: lt.rows.filter(Array.isArray).map(r => [String(r[0] ?? ''), String(r[1] ?? '')]) },\n\
-                     title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
-                     seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
-                     generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
-          }\n\
-        } else if (Array.isArray(d.weeks) && d.weeks.some(r => r?.week && (r.sessions != null || r.total != null || r.n != null))) {\n\
-          const sample = d.weeks.find(r => r?.week) || {};\n\
-          const denomKey = ['sessions', 'total', 'n'].find(k => typeof sample[k] === 'number') || 'sessions';\n\
-          const skip = new Set(['week', denomKey, 'messages', 'partial']);\n\
-          const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
-          let cats = [];\n\
-          if (d.rates && typeof d.rates === 'object' && !Array.isArray(d.rates)) {\n\
-            cats = Object.entries(d.rates).map(([key, name]) => ({ key, name: String(name), glyph: '', label: String(name) }));\n\
-          } else {\n\
-            const knownNames = { opens: 'Open on landing', asks: 'Ask at any point' };\n\
-            const keys = Object.keys(sample).filter(k => !skip.has(k) && typeof sample[k] === 'number');\n\
-            cats = keys.map(key => {\n\
-              const name = knownNames[key] || cols.find(c => !/share/i.test(c) && c.toLowerCase().includes(key.replace(/s$/, ''))) || key;\n\
-              return { key, name, glyph: '', label: name };\n\
-            });\n\
-          }\n\
-          if (cats.length) {\n\
-            const byWeek = new Map();\n\
-            let lastWeek = '';\n\
-            const genWeek = d.generated ? weekOf(d.generated) : '';\n\
-            const hasPartialCaveat = Array.isArray(d.caveats) && d.caveats.some(c => /partial/i.test(String(c)));\n\
-            for (const r of d.weeks) {\n\
-              if (!r?.week) continue;\n\
-              const wk = String(r.week).slice(0, 10);\n\
-              const counts = Object.fromEntries(cats.map(c => [c.key, +r[c.key] || 0]));\n\
-              byWeek.set(wk, { week: wk, counts, n: +r[denomKey] || 0, partial: !!r.partial });\n\
-              if (!lastWeek || wk > lastWeek) lastWeek = wk;\n\
-            }\n\
-            if (byWeek.size) {\n\
-              const keys = [...byWeek.keys()].sort();\n\
-              const weeks = weekRange(keys[0], lastWeek).map(wk => {\n\
-                const entry = byWeek.get(wk) || { week: wk, counts: {}, n: 0, partial: false };\n\
-                return wk === lastWeek && !entry.partial && (hasPartialCaveat || (genWeek && wk === genWeek))\n\
-                  ? { ...entry, partial: true } : entry;\n\
-              });\n\
-              view = { kind: 'rate', cats, weeks, unit: denomKey === 'sessions' ? 'sessions' : denomKey,\n\
-                       lead: (typeof d.lead === 'string' && cats.some(c => c.key === d.lead)) ? d.lead : cats[0].key,\n\
-                       vals: [], daily: [], latest: null,\n\
-                       title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
-                       seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
-                       generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
-            }\n\
-          }\n\
-        } else if (d.summary && typeof d.summary === 'object' && Array.isArray(d.files)) {\n\
-          const shortRef = addr => {\n\
-            const a = window.RepoAddress?.parse?.(addr);\n\
-            return a ? a.repo.split('/').pop() + ':' + a.path : String(addr || '');\n\
-          };\n\
-          const peekRef = addr => {\n\
-            const a = window.RepoAddress?.parse?.(addr);\n\
-            return a ? (window.SourcePeek?.addr(a.repo, a.ref || 'main', a.path) || null) : null;\n\
-          };\n\
-          const files = d.files.map(f => {\n\
-            const copy = String(f?.copy || ''), source = String(f?.source || '');\n\
-            const copyState = String(f?.copy_state || 'ok'), sourceState = String(f?.source_state || 'ok');\n\
-            const copyEdited = copyState !== 'ok', sourceAhead = sourceState !== 'ok', drifted = copyEdited || sourceAhead;\n\
-            return { copy, source, copyLabel: shortRef(copy), sourceLabel: shortRef(source),\n\
-                     copyPeek: peekRef(copy), sourcePeek: peekRef(source),\n\
-                     copyState, sourceState, copyEdited, sourceAhead, drifted, inSync: !drifted };\n\
-          });\n\
-          const total = files.length;\n\
-          const inSync = files.filter(f => f.inSync).length;\n\
-          const copyEdited = files.filter(f => f.copyEdited).length;\n\
-          const sourceAhead = files.filter(f => f.sourceAhead).length;\n\
-          const drifted = files.filter(f => f.drifted).length;\n\
-          const both = files.filter(f => f.copyEdited && f.sourceAhead).length;\n\
-          const copyOnly = copyEdited - both;\n\
-          const sourceOnly = sourceAhead - both;\n\
-          const segs = [\n\
-            inSync && { key: 'in_sync', label: 'In sync', n: inSync, pct: 100 * inSync / total, cls: 'bg-primary' },\n\
-            copyOnly && { key: 'copy_only', label: 'Copy edited', n: copyOnly, pct: 100 * copyOnly / total, cls: 'bg-warning' },\n\
-            both && { key: 'both', label: 'Copy edited & source ahead', n: both, pct: 100 * both / total, cls: 'bg-error/75' },\n\
-            sourceOnly && { key: 'source_only', label: 'Source ahead', n: sourceOnly, pct: 100 * sourceOnly / total, cls: 'bg-base-content/35' },\n\
-          ].filter(Boolean);\n\
-          view = { kind: 'snapshot', cats: [], weeks: [], unit: 'files', lead: '', vals: [], daily: [], latest: null,\n\
-                   snapshot: { total, inSync, drifted, copyEdited, sourceAhead, segs, files, summary: d.summary },\n\
-                   title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
-                   seriesLabel: '', dailyLabel: '',\n\
-                   generated: String(d.checked_at || d.generated || ''), generatedVerb: d.checked_at ? 'checked' : 'written',\n\
-                   caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
-        }\n\
-        MEASURE_VIEWS.set(raw, view);\n\
-        return view;\n\
-      },\n\
-      measureSnapshotFilterOf(m){\n\
-        if (this.measureFilter[m]) return this.measureFilter[m];\n\
-        return (this.measureView(m)?.snapshot?.drifted || 0) > 0 ? 'drifted' : 'all';\n\
-      },\n\
-      measureSnapshotFilters(m){\n\
-        const s = this.measureView(m)?.snapshot;\n\
-        if (!s) return [];\n\
-        return [\n\
-          s.drifted > 0 && { key: 'drifted', label: 'Out of sync', n: s.drifted },\n\
-          s.copyEdited > 0 && s.copyEdited !== s.drifted && { key: 'copy_edited', label: 'Copy edited', n: s.copyEdited },\n\
-          s.sourceAhead > 0 && s.sourceAhead !== s.drifted && { key: 'source_ahead', label: 'Source ahead', n: s.sourceAhead },\n\
-          s.drifted > 0 && { key: 'in_sync', label: 'In sync', n: s.inSync },\n\
-          { key: 'all', label: 'All', n: s.total },\n\
-        ].filter(Boolean);\n\
-      },\n\
-      measureSnapshotRows(m){\n\
-        const files = this.measureView(m)?.snapshot?.files || [], k = this.measureSnapshotFilterOf(m);\n\
-        const filtered = k === 'drifted' ? files.filter(f => f.drifted)\n\
-          : k === 'copy_edited' ? files.filter(f => f.copyEdited)\n\
-          : k === 'source_ahead' ? files.filter(f => f.sourceAhead)\n\
-          : k === 'in_sync' ? files.filter(f => f.inSync) : files;\n\
-        return [...filtered].sort((a, b) => Number(a.inSync) - Number(b.inSync));\n\
-      },\n\
-      measureMarkOf(m){ return this.measureMark[m] || this.measureView(m)?.lead || ''; },\n\
-\n\
- \n\
-      measureValueOf(m){ return this.measureValue[m] || this.measureView(m)?.vals[0]?.key || ''; },\n\
-      measureDays(m){\n\
-        const v = this.measureView(m), k = this.measureValueOf(m);\n\
-        if (!v?.daily.length) return [];\n\
-        const top = Math.max(0, ...v.daily.map(d => d.values[k] ?? 0));\n\
- \n\
-        const mondays = v.daily.filter(d => new Date(d.day + 'T00:00:00Z').getUTCDay() === 1).map(d => d.day);\n\
-        const dated = mondays.length ? mondays : [v.daily[0].day];\n\
-        return v.daily.map(d => {\n\
-          const n = d.values[k], at = dated.indexOf(d.day), prev = dated[at - 1];\n\
-          return { day: d.day, n, pct: n !== null && top ? 100 * n / top : 0,\n\
-                   label: n === null ? 'none' : n.toLocaleString(),\n\
-                   mon: at >= 0 && (!prev || prev.slice(5, 7) !== d.day.slice(5, 7)) ? new Date(d.day + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }) : '',\n\
-                   date: at >= 0 ? String(+d.day.slice(8, 10)) : '' };\n\
-        });\n\
-      },\n\
-      measureDayLast(m, key){\n\
-        const v = this.measureView(m), d = [...(v?.daily || [])].reverse().find(x => x.values[key] !== null);\n\
-        return d ? d.values[key].toLocaleString() : '';\n\
-      },\n\
-      measureLatestPeek(m){\n\
-        const a = window.RepoAddress?.parse(m), p = this.measureView(m)?.latest?.path;\n\
-        return a && p ? (window.SourcePeek?.addr(a.repo, a.ref || 'main', p) || null) : null;\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-      measureWeeks(m){\n\
-        const v = this.measureView(m), mark = this.measureMarkOf(m);\n\
-        if (!v?.weeks?.length) return [];\n\
-        const weeks = v.weeks, tone = {};\n\
-        v.cats.filter(c => c.key !== mark).forEach((c, i) => { tone[c.key] = i % 2 ? 'bg-base-content/25' : 'bg-base-content/10'; });\n\
-        return weeks.map((w, i) => {\n\
-          const marked = w.counts[mark] || 0, segs = [];\n\
-          if (w.n) {\n\
-            if (marked) segs.push({ key: mark, pct: Math.min(100, 100 * marked / w.n), cls: 'bg-primary' });\n\
-            if (v.kind !== 'rate') {\n\
-              for (const c of v.cats) if (c.key !== mark && w.counts[c.key])\n\
-                segs.push({ key: c.key, pct: 100 * w.counts[c.key] / w.n, cls: tone[c.key] + ' border-t border-base-100' });\n\
-            }\n\
-          }\n\
-          return { ...w, segs, parts: weekParts(w.week, weeks[i - 1]?.week), share: w.n ? Math.round(100 * marked / w.n) + '%' : '' };\n\
-        });\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-      measureWeek(m){\n\
-        const back = [...(this.measureView(m)?.weeks || [])].reverse();\n\
-        return back.find(w => w.n && !w.partial) || back.find(w => w.n) || null;\n\
-      },\n\
-      measureCats(m){\n\
-        const v = this.measureView(m);\n\
-        if (!v?.cats?.length) return [];\n\
-        const weeks = v.weeks, end = this.measureWeek(m) || weeks[weeks.length - 1];\n\
-        const list = v.kind === 'rate' ? v.cats : v.cats.filter(c => weeks.some(w => w.counts[c.key]));\n\
-        return list.map(c => ({\n\
-          ...c, last: end?.n ? Math.round(100 * (end.counts[c.key] || 0) / end.n) + '%' : '',\n\
-          tip: (c.glyph ? c.name + ': ' : '') + (end?.n ? 'share of ' + v.unit + ' in the week of ' + weekLabel(end.week) : '') }));\n\
-      },\n\
-      measurePeek(m){\n\
-        const a = window.RepoAddress?.parse(m);\n\
-        return a ? (window.SourcePeek?.addr(a.repo, a.ref || 'main', a.path) || null) : null;\n\
-      },\n\
-      measureTip(m, w){\n\
-        const v = this.measureView(m), mark = this.measureMarkOf(m);\n\
-        const rows = v?.kind === 'rate'\n\
-          ? (v?.cats || []).map(c => ({\n\
-              label: c.label,\n\
-              n: (w.counts[c.key] || 0).toLocaleString(),\n\
-              share: w.n ? Math.round(100 * (w.counts[c.key] || 0) / w.n) + '%' : '0%',\n\
-              on: c.key === mark,\n\
-            }))\n\
-          : (v?.cats || []).filter(c => w.counts[c.key]).sort((a, b) => w.counts[b.key] - w.counts[a.key])\n\
-            .map(c => ({ label: c.label, n: w.counts[c.key].toLocaleString(), share: Math.round(100 * w.counts[c.key] / w.n) + '%', on: c.key === mark }));\n\
-        return {\n\
-          title: 'Week of ' + weekLabel(w.week) + (w.partial ? ', partly covered' : ''),\n\
-          sub: w.n.toLocaleString() + ' ' + (v?.unit || 'turns'),\n\
-          rows,\n\
-        };\n\
-      },\n\
-      measureNotes(m){\n\
-        const v = this.measureView(m);\n\
-        return { title: this.measureName(m), sub: v?.generated ? (v?.generatedVerb === 'checked' ? 'Checked ' : 'Written ') + window.GH.ago(v.generated) : '', notes: v?.caveats || [] };\n\
-      },\n\
-      weekLabel,\n\
 \n\
  \n\
       chartTipIs(key){ return !!(this.chartTip && this.chartTip.key === key); },\n\
@@ -66493,6 +63866,12 @@ ${sessionSearchResults}\n\
       },\n\
       closeChartTip(){ clearTimeout(tipT); this.chartTip = null; },\n\
 \n\
+      openTipItem(it){\n\
+        const p = this.chartTip?.body?.program;\n\
+        this.closeChartTip();\n\
+        if (p && it?.file) this.openFile(p, it.file, it.name);\n\
+      },\n\
+\n\
 \n\
 \n\
  \n\
@@ -66511,6 +63890,7 @@ ${sessionSearchResults}\n\
         };\n\
       },\n\
     };\n\
+    return window.viewParts(own, WHERE, PROGRAM_PARTS, { HUB, PROGRAM_HEAT_WEEKS, RAIL_STEP, pc, wash, PART_SEAT, job, keep, memoPanel, dayWords, textOf, charterText });\n\
   });\n\
 });\n\
 ",
@@ -75557,12 +72937,7 @@ const STAGE_PARTS = {\n\
   compare: { path: 'kits/stage-compare.js', ns: 'StageCompare', what: 'The comparison', needs: ['reader'],\n\
     doors: ['openCompare'], rests: ['_cmpDrop', 'invalidateDiff'] },\n\
 };\n\
-\n\
- \n\
-const PART_SEAT = (seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
-                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-stage-part-error>\n\
-                  <span x-text=\"partErr.${key} &amp;&amp; '${STAGE_PARTS[key].what} did not load: ' + partErr.${key}\"></span>\n\
-                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`;\n\
+const PART_SEAT = (...at) => window.partSeat(STAGE_PARTS, ...at);\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
   Alpine.data('stager', function() {\n\
@@ -145131,6 +142506,2816 @@ ${body.outerHTML}\n\
   else window.Probe = idle();\n\
 })();\n\
 ",
+  "lib/kits/program-decks.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+let BOARD_MOUNTS = 0;\n\
+\n\
+window.ProgramDecks = {\n\
+  members({ job, charterText }) {\n\
+    const WHERE = 'kits/program-decks.js';\n\
+ \n\
+    let fileDeck = null, boardDeck = null, boardKey = '';\n\
+    return {\n\
+ \n\
+\n\
+\n\
+ \n\
+      openCharter(p){ return p?.charter ? this.openFile(p, p.charter, p.label) : undefined; },\n\
+      async openFile(p, path, title){\n\
+        if (!p || !path) return;\n\
+        const href = window.RepoAddress.github.blob(p.repo, p.ref || 'main', path);\n\
+        if (!window.swipeDeck && window.gh?.load) { try { await window.gh.load('kits/swipe-deck.js', { retry: true }); } catch {   } }\n\
+        if (!window.swipeDeck) { window.open(href, '_blank', 'noopener'); return; }\n\
+        fileDeck?.close?.();\n\
+        const parent = window.swipeDeck.top?.() || null, name = title || path.split('/').pop();\n\
+        const opts = {\n\
+          count: 1, start: 0, title: name, subtitle: [p.repo.split('/').pop(), path].join(' · '),\n\
+          icon: 'ph-file-text', link: { href, icon: 'ph-github-logo', title: 'Open ' + path + ' on GitHub' },\n\
+          index: () => ({ title: name, subtitle: path, icon: 'ph-file-text' }),\n\
+          render: (i, slide) => this.mountFile(p, path, slide),\n\
+          release: (i, slide) => { slide.replaceChildren(); },\n\
+          slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
+          onClose: () => { fileDeck = null; },\n\
+        };\n\
+        fileDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      async syncBoard(){\n\
+        const s = window.__app, pick = s?.programPick || '', board = pick ? '' : (s?.programBoard || '');\n\
+        const want = pick ? 'pick ' + pick : board ? 'board ' + board : '';\n\
+        if (want === boardKey) return;\n\
+        const old = boardDeck;\n\
+        boardKey = want; boardDeck = null; old?.close?.();\n\
+        if (!want) return;\n\
+        try {\n\
+          if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
+          if (!window.IdeaBoard) await window.gh.load('alpineComponents/idea-board.js', { retry: true });\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The idea board did not open' });\n\
+          if (boardKey === want) { boardKey = ''; this.error = 'The idea board did not open: ' + window.GH.why(e); }\n\
+          return;\n\
+        }\n\
+        if (want !== boardKey) return;\n\
+        const addr = pick || board;\n\
+        const deck = boardDeck = window.swipeDeck.open({\n\
+          count: 1, start: 0, title: 'Idea board', subtitle: addr.split(':').pop(), icon: 'ph-squares-four',\n\
+          link: { href: window.RepoAddress.page('idea-board.html', '#' + (pick ? 'user-call=' : 'gh=') + addr), icon: 'ph-arrow-square-out', title: 'Open the board on its own page' },\n\
+          index: () => ({ title: 'Idea board', subtitle: addr, icon: 'ph-squares-four' }),\n\
+          render: (i, slide) => this.mountBoard(slide, { board, pick }),\n\
+          release: (i, slide) => { slide.replaceChildren(); },\n\
+          slideScroll: false, innerClass: 'h-full w-full min-w-0',\n\
+          onClose: () => {\n\
+            if (boardDeck !== deck) return;\n\
+            boardDeck = null; boardKey = '';\n\
+            window.__app?.setProgramBoard?.('', '');\n\
+          },\n\
+        });\n\
+      },\n\
+      mountBoard(slide, { board, pick }){\n\
+        const el = document.createElement('div');\n\
+        el.className = 'h-full w-full min-w-0';\n\
+        const key = '__ideaBoardCfg' + (++BOARD_MOUNTS);\n\
+        window[key] = {\n\
+          framed: true, demo: null,\n\
+          param: k => (k === 'gh' ? board : k === 'user-call' ? pick : ''),\n\
+          loaded: B => { boardDeck?.setTitle?.(B.title || 'Idea board'); boardDeck?.setSubtitle?.(B.subject || ''); },\n\
+        };\n\
+        el.setAttribute('x-data', 'ideaBoard(window.' + key + ')');\n\
+        slide.append(el);\n\
+        window.Alpine.initTree(el);\n\
+      },\n\
+      mountFile(p, path, slide){\n\
+        const el = document.createElement('div');\n\
+        el.className = 'flex flex-col h-full w-full min-w-0 overflow-hidden';\n\
+        el.setAttribute('x-data', \"viewer({ bindStore: false, fill: true, identify: false, defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })\");\n\
+        el.dataset.programFile = path;\n\
+        slide.append(el);\n\
+        window.Alpine.initTree(el);\n\
+ \n\
+        const repo = p.repo, ref = p.ref || 'main';\n\
+        job('file', async () => {\n\
+          try {\n\
+            const text = path === p.charter ? await charterText(p) : (await this.ghAt(repo, ref).get(path)).text;\n\
+            if (el.isConnected) await el.__viewer?.show(path, text, { repo, ref });\n\
+          } catch (e) {\n\
+            if (!el.isConnected) return;\n\
+            el.remove();\n\
+            const note = document.createElement('p');\n\
+            note.className = 'text-base text-base-content/60 text-center py-16';\n\
+            note.textContent = 'Could not load it: ' + window.GH.why(e);\n\
+            slide.append(note);\n\
+          }\n\
+        }, 'tap');\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-list.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.ProgramList = {\n\
+  seats: () => ({\n\
+    list: `\n\
+          <template x-if=\"!name && hasToken()\">\n\
+            <section class=\"@container min-h-0 overflow-y-auto px-4 sm:px-6 pb-6\" data-at=\"program-comparison\" data-program-comparison>\n\
+              <header class=\"flex items-center gap-3 py-3\">\n\
+                <h1 class=\"text-xl font-bold\">Programs</h1>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-text=\"rows.length\"></span>\n\
+                <button type=\"button\" @click=\"refresh()\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm ml-auto\"><i class=\"ph ph-arrows-clockwise\"></i>Refresh</button>\n\
+              </header>\n\
+              <p x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
+              <div class=\"sticky top-0 z-[1] bg-base-100 grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] items-center text-center text-sm font-medium text-base-content/60 py-2\" data-compare-head>\n\
+                <span class=\"hidden @3xl:block\"></span><span>Paths</span><span>Measures</span><span>Reviewers</span><span>Inquiries</span>\n\
+              </div>\n\
+              <template x-for=\"p in rows\" :key=\"p.key\">\n\
+                <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] gap-y-2 py-3 items-center border-t border-base-200\" :data-compare-program=\"p.name\">\n\
+                  <div class=\"col-span-full @3xl:col-span-1 flex items-start gap-3 min-w-0 pr-2\">\n\
+                    <button type=\"button\" class=\"mt-0.5 shrink-0\" @click=\"openComparison(p)\" :aria-label=\"'Open ' + p.label\">\n\
+                      <img x-show=\"iconSrc(p)\" :src=\"iconSrc(p)\" alt=\"\" class=\"size-8\">\n\
+                      <i x-show=\"!iconSrc(p)\" class=\"ph text-2xl\" :class=\"p.icon\"></i>\n\
+                    </button>\n\
+                    <div class=\"min-w-0\">\n\
+                      <button type=\"button\" class=\"font-semibold hover:text-primary\" @click=\"openComparison(p)\"><span x-text=\"p.label\"></span><i class=\"ph ph-arrow-right ml-1 text-sm text-base-content/50\"></i></button>\n\
+                      <span x-show=\"p.proposed\" class=\"badge badge-sm badge-ghost\">proposed</span>\n\
+                      <p class=\"text-sm text-base-content/70 break-words\" x-text=\"p.scope\"></p>\n\
+                    </div>\n\
+                  </div>\n\
+                  <template x-for=\"metric in comparisonMetrics(p)\" :key=\"metric.key\">\n\
+                    <button type=\"button\" class=\"flex flex-col items-center gap-0.5 rounded-lg p-1 enabled:hover:bg-base-200 disabled:opacity-50 tabular-nums\"\n\
+                            :class=\"comparisonIs(p, metric.key) && 'bg-primary/10 text-primary'\"\n\
+                            :disabled=\"!metric.count\" :aria-label=\"p.label + ' · ' + metric.label + ' · ' + (metric.count ?? 'unavailable')\"\n\
+                            :aria-expanded=\"metric.key === 'inquiries' ? null : String(comparisonIs(p, metric.key))\"\n\
+                            :data-compare-metric=\"metric.key\" @click=\"compareMetric(p, metric.key)\">\n\
+                      <span class=\"flex items-center gap-1\"><span x-text=\"metric.count ?? '·'\"></span>\n\
+                        <i x-show=\"metric.count\" class=\"ph text-xs\" :class=\"metric.key === 'inquiries' ? 'ph-arrow-right' : comparisonIs(p, metric.key) ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
+                      </span>\n\
+                    </button>\n\
+                  </template>\n\
+                  <template x-if=\"comparisonKey === p.key\">\n\
+                    <div class=\"col-span-full flex flex-wrap items-center gap-x-4 gap-y-1.5 bg-base-200/50 rounded-lg p-3 text-sm\" data-compare-detail>\n\
+                      <template x-for=\"g in (comparisonPart === 'watches' ? watchGroups(p) : [])\" :key=\"g.key\">\n\
+                        <div class=\"w-full grid @3xl:grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-0.5\" data-compare-folder :data-folder=\"g.key\">\n\
+                          <span class=\"font-mono text-base-content/60 break-all\" x-text=\"g.label\"></span>\n\
+                          <div class=\"flex flex-wrap gap-x-4 gap-y-0.5 min-w-0\">\n\
+                            <template x-for=\"f in g.files\" :key=\"f.path\">\n\
+                              <a class=\"min-w-0 break-all hover:text-primary\" :href=\"commitHref(p, f, f.path)\" :data-peek=\"commitPeek(p, f, f.path)\" target=\"_blank\" rel=\"noopener\" x-text=\"f.name\"></a>\n\
+                            </template>\n\
+                          </div>\n\
+                        </div>\n\
+                      </template>\n\
+                      <template x-for=\"m in (comparisonPart === 'measures' ? p.measures : [])\" :key=\"m\">\n\
+                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openComparison(p, 'measures')\" x-text=\"measureTitle(p, m)\"></button>\n\
+                      </template>\n\
+                      <template x-for=\"r in (comparisonPart === 'reviewers' ? p.reviewers : [])\" :key=\"r\">\n\
+                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openAgent(r)\" x-text=\"r.split(':').pop()\"></button>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </article>\n\
+              </template>\n\
+            </section>\n\
+          </template>`,\n\
+  }),\n\
+  members() {\n\
+    return {\n\
+      comparisonKey: '', comparisonPart: '',\n\
+      openComparison(p, tab = ''){ window.__app?.goProgram?.(p.name, tab); },\n\
+      comparisonMetrics(p){\n\
+        return [\n\
+          { key: 'watches', label: 'Paths', count: p.watches.length },\n\
+          { key: 'measures', label: 'Measures', count: p.measures.length },\n\
+          { key: 'reviewers', label: 'Reviewers', count: p.reviewers.length },\n\
+          { key: 'inquiries', label: 'Inquiries', count: this.tasksOf(p) },\n\
+        ];\n\
+      },\n\
+\n\
+ \n\
+      watchGroups(p){\n\
+        const by = new Map(), many = new Set(p.watches.map(w => w.repo)).size > 1;\n\
+        for (const w of p.watches) {\n\
+          const cut = w.path.replace(/\\/+$/, '').indexOf('/') + 1, dir = w.path.slice(0, cut), key = w.repo + ':' + dir;\n\
+          if (!by.has(key)) by.set(key, { key, label: (many ? w.repo.split('/').pop() + '/' : '') + dir || '/', files: [] });\n\
+          by.get(key).files.push({ repo: w.repo, path: w.path, name: w.path.slice(cut) });\n\
+        }\n\
+        for (const g of by.values()) g.files.sort((a, b) => a.name.localeCompare(b.name));\n\
+        return [...by.values()].sort((a, b) => a.key.localeCompare(b.key));\n\
+      },\n\
+ \n\
+      openAgent(r){\n\
+        const agent = String(r).split(':').pop();\n\
+        if (window.__app?.goMapItem) return window.__app.goMapItem('agents', agent);\n\
+        this.openView('?view=map&tab=agents&agent=' + encodeURIComponent(agent));\n\
+      },\n\
+      comparisonIs(p, part){ return this.comparisonKey === p.key && this.comparisonPart === part; },\n\
+      compareMetric(p, part){\n\
+        if (part === 'inquiries') return this.openComparison(p, 'tasks');\n\
+        this.comparisonKey = this.comparisonIs(p, part) ? '' : p.key;\n\
+        this.comparisonPart = part;\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-measures.js": " \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+window.ProgramMeasures = {\n\
+  seats() {\n\
+    const { mapChip: chip, mapChipOn: chipOn, mapChipOff: chipOff } = window.MapUi;\n\
+\n\
+ \n\
+    const measures = `\n\
+                  <div x-show=\"p.measures.length\" class=\"grid grid-cols-1 gap-x-10 gap-y-8 pt-1 pb-5\" :class=\"p.measures.length > 1 && '@4xl:grid-cols-2'\">\n\
+                    <template x-for=\"m in p.measures\" :key=\"m\">\n\
+                      <div class=\"min-w-0 flex flex-col\" :data-program-measure=\"measureName(m)\">\n\
+                        <div class=\"mb-3\">\n\
+                          <h3 class=\"text-base font-semibold leading-snug\" data-measure-title x-text=\"measureTitle(p, m)\"></h3>\n\
+                          <div class=\"flex items-center gap-2 flex-wrap mt-0.5 text-xs text-base-content/50\">\n\
+                            <a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a>\n\
+                            <span x-show=\"measureView(m)?.generated\"\n\
+                                  x-text=\"(measureView(m)?.generatedVerb || 'written') + ' ' + window.GH.ago(measureView(m)?.generated || '')\"></span>\n\
+                            <button type=\"button\" x-show=\"measureView(m)?.caveats.length\" data-chart-tip\n\
+                                    @click=\"toggleChartTip('notes:' + m, $el, measureNotes(m))\"\n\
+                                    class=\"text-base-content/40 hover:text-primary\" aria-label=\"How to read this measure\">\n\
+                              <i class=\"ph ph-info\"></i></button>\n\
+                          </div>\n\
+                          <p x-show=\"measureMeans(p, m)\" class=\"flex items-start gap-1.5 mt-1.5 text-sm text-base-content/70\" data-measure-means>\n\
+                            <i class=\"ph ph-target text-sm text-primary/70 shrink-0 mt-0.5\" aria-hidden=\"true\"></i>\n\
+                            <span x-html=\"measureMeans(p, m)\"></span></p>\n\
+                        </div>\n\
+                        <p x-show=\"measureState(m) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                        <p x-show=\"measureState(m) === 'locked'\" class=\"text-base text-base-content/50\">Sign in to read it.</p>\n\
+                        <p x-show=\"measureState(m) === 'missing'\" class=\"text-base text-base-content/50\">\n\
+                          Not written yet at <span class=\"font-mono text-sm\" x-text=\"m\"></span></p>\n\
+                        <p x-show=\"measureState(m) === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"measureData[m]?.err\"></p>\n\
+                        <p x-show=\"measureState(m) === 'ok' && !measureView(m)\" class=\"text-base text-base-content/50\">Not a shape this view draws.</p>\n\
+                        <template x-if=\"measureView(m) && measureView(m).kind !== 'snapshot'\">\n\
+                          <div>\n\
+                            <p x-show=\"measureSeriesLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-series-label x-text=\"measureSeriesLabel(m)\"></p>\n\
+\n\
+\n\
+\n\
+                            <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
+                              <span x-show=\"measureWeek(m)\" class=\"text-sm text-base-content/60 mr-1\" data-measure-week x-text=\"'Week of ' + weekLabel(measureWeek(m)?.week || '')\"></span>\n\
+                              <template x-for=\"c in measureCats(m)\" :key=\"c.key\">\n\
+                                <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureMarkOf(m) === c.key)\"\n\
+                                        @click=\"measureMark[m] = c.key\" :data-title-tip=\"c.tip || null\"\n\
+                                        class=\"${chip}\" :class=\"measureMarkOf(m) === c.key ? '${chipOn}' : '${chipOff}'\">\n\
+                                  <span x-text=\"c.glyph && measureMarkOf(m) !== c.key ? c.glyph : c.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"c.last\"></span></button>\n\
+                              </template>\n\
+                            </div>\n\
+                            <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
+                              <div class=\"w-max min-w-full flex items-stretch gap-1 sm:gap-1.5\">\n\
+                                <div class=\"shrink-0 sticky left-0 z-[1] bg-base-100 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
+                                  <span>&nbsp;</span><span class=\"h-36\"></span><span class=\"leading-4\">&nbsp;<br>week</span>\n\
+                                  <span x-text=\"(measureView(m)?.unit || '').split(' ').pop()\"></span>\n\
+                                </div>\n\
+                                <template x-for=\"w in measureWeeks(m)\" :key=\"w.week\">\n\
+                                  <div class=\"flex-1 min-w-8 flex flex-col items-center gap-1\">\n\
+                                    <span class=\"text-xs tabular-nums text-primary\" x-text=\"w.share\"></span>\n\
+                                    <button type=\"button\" data-chart-tip\n\
+                                            @click=\"toggleChartTip('m:' + m + ':' + w.week, $el, measureTip(m, w))\"\n\
+                                            @mouseenter=\"hoverChartTip('m:' + m + ':' + w.week, $el, measureTip(m, w))\" @mouseleave=\"leaveChartTip()\"\n\
+                                            :aria-label=\"'Week of ' + weekLabel(w.week) + ': ' + (w.share || 'none')\"\n\
+                                            class=\"w-full h-36 flex flex-col-reverse rounded-sm overflow-hidden bg-base-200/50\"\n\
+                                            :class=\"[w.partial ? 'opacity-50' : '', chartTipIs('m:' + m + ':' + w.week) ? 'ring-2 ring-[var(--color-primary)]/40' : '']\">\n\
+                                      <template x-for=\"s in w.segs\" :key=\"s.key\">\n\
+                                        <span class=\"block w-full shrink-0\" :class=\"s.cls\" :style=\"'height:' + s.pct + '%'\"></span>\n\
+                                      </template>\n\
+                                    </button>\n\
+                                    <span class=\"text-xs text-base-content/75 tabular-nums text-center leading-4\"><span class=\"block\" x-text=\"w.parts.mon || ' '\"></span><span class=\"block\" :class=\"measureWeek(m)?.week === w.week ? 'rounded bg-primary/10 text-primary font-semibold px-1' : ''\" x-text=\"w.parts.day\"></span></span>\n\
+                                    <span class=\"text-xs text-base-content/75 tabular-nums\" x-text=\"w.n.toLocaleString()\"></span>\n\
+                                  </div>\n\
+                                </template>\n\
+                              </div>\n\
+                            </div>\n\
+\n\
+\n\
+\n\
+\n\
+                            <div x-show=\"measureView(m)?.vals.length\" class=\"mt-5\" data-measure-daily>\n\
+                              <p x-show=\"measureDailyLabel(m)\" class=\"text-xs font-medium text-base-content/55 mb-1.5\" data-measure-daily-label x-text=\"measureDailyLabel(m)\"></p>\n\
+                              <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Daily figure\">\n\
+                                <template x-for=\"c in measureView(m)?.vals || []\" :key=\"c.key\">\n\
+                                  <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureValueOf(m) === c.key)\"\n\
+                                          @click=\"measureValue[m] = c.key\"\n\
+                                          class=\"${chip}\" :class=\"measureValueOf(m) === c.key ? '${chipOn}' : '${chipOff}'\">\n\
+                                    <span x-text=\"c.name\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"measureDayLast(m, c.key)\"></span></button>\n\
+                                </template>\n\
+                              </div>\n\
+                              <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
+                                <div class=\"flex items-stretch gap-0.5\">\n\
+                                  <template x-for=\"d in measureDays(m)\" :key=\"d.day\">\n\
+                                    <div class=\"flex-1 min-w-2 max-w-8 flex flex-col items-center gap-1\">\n\
+                                      <div class=\"w-full h-24 flex flex-col-reverse rounded-sm overflow-hidden bg-base-200/50\"\n\
+                                           :data-title-tip=\"d.day + ': ' + d.label\" :aria-label=\"d.day + ': ' + d.label\" role=\"img\">\n\
+                                        <span class=\"block w-full shrink-0 bg-primary/70\" :style=\"'height:' + d.pct + '%'\"></span>\n\
+                                      </div>\n\
+                                      <span class=\"w-0 flex flex-col items-center text-xs text-base-content/75 tabular-nums leading-4\" data-measure-date><span class=\"h-4\" x-text=\"d.mon\"></span><span class=\"h-4\" x-text=\"d.date\"></span></span>\n\
+                                    </div>\n\
+                                  </template>\n\
+                                </div>\n\
+                              </div>\n\
+                            </div>\n\
+\n\
+                            <template x-if=\"measureView(m)?.latest\">\n\
+                              <div class=\"mt-5 flex flex-col gap-2\" data-measure-latest>\n\
+                                <div class=\"flex items-baseline gap-2 flex-wrap text-sm\">\n\
+                                  <a x-blob=\"measureLatestPeek(m)\" class=\"font-medium hover:text-primary\" x-text=\"measureView(m).latest.title\"></a>\n\
+                                  <span x-show=\"measureView(m).latest.at\" class=\"text-base-content/40\" x-text=\"window.GH.ago(measureView(m).latest.at)\"></span>\n\
+                                </div>\n\
+                                <dl class=\"flex gap-x-5 gap-y-1 flex-wrap text-sm\">\n\
+                                  <template x-for=\"r in measureView(m).latest.rows\" :key=\"r[0]\">\n\
+                                    <div class=\"flex gap-2\"><dt class=\"text-base-content/60\" x-text=\"r[0]\"></dt><dd class=\"tabular-nums\" x-text=\"r[1]\"></dd></div>\n\
+                                  </template>\n\
+                                </dl>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                        </template>\n\
+\n\
+\n\
+                        <template x-if=\"measureView(m)?.kind === 'snapshot'\">\n\
+                          <div class=\"flex flex-col gap-3 min-w-0\" data-measure-snapshot>\n\
+                            <div class=\"flex flex-col gap-1.5\">\n\
+                              <div class=\"flex items-baseline gap-2 flex-wrap text-sm\">\n\
+                                <span class=\"font-medium tabular-nums\" x-text=\"measureView(m).snapshot.inSync + ' of ' + measureView(m).snapshot.total + ' in sync'\"></span>\n\
+                                <span x-show=\"measureView(m).snapshot.drifted > 0\" class=\"text-warning tabular-nums\"\n\
+                                      x-text=\"'· ' + measureView(m).snapshot.drifted + ' out of sync'\"></span>\n\
+                                <span x-show=\"measureView(m).snapshot.drifted === 0\" class=\"text-primary\">· All current</span>\n\
+                              </div>\n\
+                              <div class=\"h-2 w-full rounded-full overflow-hidden flex bg-base-200/80\" data-snapshot-bar role=\"img\"\n\
+                                   :aria-label=\"measureView(m).snapshot.inSync + ' of ' + measureView(m).snapshot.total + ' in sync'\">\n\
+                                <template x-for=\"s in measureView(m).snapshot.segs\" :key=\"s.key\">\n\
+                                  <span class=\"block h-full shrink-0 transition-[width]\" :class=\"s.cls\" :style=\"'width:' + s.pct + '%'\"\n\
+                                        :data-title-tip=\"s.label + ': ' + s.n + ' of ' + measureView(m).snapshot.total\"></span>\n\
+                                </template>\n\
+                              </div>\n\
+                            </div>\n\
+                            <div class=\"flex flex-wrap items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Filter files\">\n\
+                              <template x-for=\"f in measureSnapshotFilters(m)\" :key=\"f.key\">\n\
+                                <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureSnapshotFilterOf(m) === f.key)\"\n\
+                                        @click=\"measureFilter[m] = f.key\" :data-snapshot-filter=\"f.key\"\n\
+                                        class=\"${chip}\" :class=\"measureSnapshotFilterOf(m) === f.key ? '${chipOn}' : '${chipOff}'\">\n\
+                                  <span x-text=\"f.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"f.n\"></span></button>\n\
+                              </template>\n\
+                            </div>\n\
+                            <ul class=\"divide-y divide-[var(--color-base-200)] border-y border-base-200\" data-snapshot-files>\n\
+                              <template x-for=\"r in measureSnapshotRows(m)\" :key=\"r.copy + '|' + r.source\">\n\
+                                <li class=\"py-2 flex flex-col gap-0.5 min-w-0\" data-snapshot-file :data-state=\"r.inSync ? 'ok' : 'drifted'\">\n\
+                                  <div class=\"flex items-center gap-2 flex-wrap min-w-0\">\n\
+                                    <a x-blob=\"r.copyPeek\" class=\"font-mono text-xs font-medium truncate hover:text-primary\"\n\
+                                       :data-title-tip=\"r.copy\" x-text=\"r.copyLabel\"></a>\n\
+                                    <span x-show=\"r.copyEdited\" class=\"px-1.5 py-0.5 rounded bg-warning/15 text-warning text-[11px] font-medium whitespace-nowrap\"\n\
+                                          x-text=\"'copy: ' + r.copyState\"></span>\n\
+                                    <span x-show=\"r.sourceAhead\" class=\"px-1.5 py-0.5 rounded bg-base-content/10 text-base-content/75 text-[11px] font-medium whitespace-nowrap\"\n\
+                                          x-text=\"'source: ' + r.sourceState\"></span>\n\
+                                    <span x-show=\"r.inSync\" class=\"text-[11px] text-base-content/45 whitespace-nowrap\">in sync</span>\n\
+                                  </div>\n\
+                                  <div class=\"flex items-center gap-1 min-w-0 text-xs text-base-content/50\">\n\
+                                    <span class=\"shrink-0\" aria-hidden=\"true\">←</span>\n\
+                                    <a x-blob=\"r.sourcePeek\" class=\"font-mono truncate hover:text-primary\"\n\
+                                       :data-title-tip=\"r.source\" x-text=\"r.sourceLabel\"></a>\n\
+                                  </div>\n\
+                                </li>\n\
+                              </template>\n\
+                            </ul>\n\
+                          </div>\n\
+                        </template>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>`;\n\
+    return {\n\
+      measures: `\n\
+\n\
+\n\
+                <template x-if=\"tabOf(p) === 'measures'\">\n\
+                  <div role=\"tabpanel\" class=\"min-w-0 pb-8\" x-effect=\"visible && loadMeasures(p)\" data-pattern=\"figure\" data-program-measures>${measures}</div>\n\
+                </template>`,\n\
+    };\n\
+  },\n\
+  members({ HUB, keep }) {\n\
+    const { weekOf, weekRange, weekParts, weekLabel } = window.MapUi;\n\
+\n\
+ \n\
+    const MEASURE_VIEWS = new WeakMap();\n\
+\n\
+\n\
+    const MEASURE_DEFAULTS = {\n\
+      'render-links.json': {\n\
+        title: 'Do page turns hand over a working render link?',\n\
+        seriesLabel: 'Weekly share of turns touching a web page',\n\
+      },\n\
+      'closings.json': {\n\
+        title: 'How do assistant turns close?',\n\
+        seriesLabel: 'Weekly share of recorded turn closings',\n\
+      },\n\
+      'daily.json': {\n\
+        title: \"Do main's full test runs pass, and how fast are they?\",\n\
+        workingMeans: 'Main full runs pass; suite wall time and accumulated process time stay lean',\n\
+        seriesLabel: 'Weekly pass share of full test runs on main',\n\
+        dailyLabel: 'Daily suite medians',\n\
+      },\n\
+      'landings.json': {\n\
+        title: 'How often does the owner have to ask whether work landed?',\n\
+        seriesLabel: 'Weekly share of sessions',\n\
+      },\n\
+      'vendored.json': {\n\
+        title: 'Are vendored copies in sync with their sources?',\n\
+      },\n\
+    };\n\
+    return {\n\
+      measureMark: {},\n\
+      measureValue: {},\n\
+      measureFilter: {},\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      measureName(m){ return window.Programs.measureName(m); },\n\
+      measureTitle(p, m){\n\
+        return this.measureView(m)?.title\n\
+          || MEASURE_DEFAULTS[this.measureName(m)]?.title\n\
+          || this.charterOf(p).measureRows?.[m]?.area\n\
+          || this.measureName(m);\n\
+      },\n\
+      measureMeans(p, m){\n\
+        const vm = this.measureView(m)?.workingMeans;\n\
+        if (vm) return window.esc ? window.esc(vm) : vm;\n\
+        const cm = this.charterOf(p).measureRows?.[m]?.means;\n\
+        if (cm) return cm;\n\
+        const dm = MEASURE_DEFAULTS[this.measureName(m)]?.workingMeans || '';\n\
+        return dm ? (window.esc ? window.esc(dm) : dm) : '';\n\
+      },\n\
+      measureSeriesLabel(m){ return this.measureView(m)?.seriesLabel || MEASURE_DEFAULTS[this.measureName(m)]?.seriesLabel || ''; },\n\
+      measureDailyLabel(m){ return this.measureView(m)?.dailyLabel || MEASURE_DEFAULTS[this.measureName(m)]?.dailyLabel || ''; },\n\
+      loadMeasures(p){\n\
+        for (const m of p.measures) {\n\
+          const at = window.RepoAddress.parse(m);\n\
+          if (!at) this.measureData[m] ||= { state: 'error', err: 'Not an owner/repo@ref:path address' };\n\
+          else if (!this.hasToken() && at.repo !== HUB) this.measureData[m] ||= { state: 'locked' };\n\
+          else keep(this.measureData, m, 'measures', 'The measure ' + this.measureName(m),\n\
+            async () => ({ data: JSON.parse((await this.ghAt(at.repo, at.ref).get(at.path, window.GH.FRESH)).text) }), { absent: 'missing' });\n\
+        }\n\
+      },\n\
+      measureState(m){ return this.measureData[m]?.state || 'loading'; },\n\
+      measureView(m){\n\
+        const d = this.measureData[m]?.data;\n\
+        if (!d) return null;\n\
+        const raw = window.Alpine?.raw ? window.Alpine.raw(d) : d;\n\
+        if (MEASURE_VIEWS.has(raw)) return MEASURE_VIEWS.get(raw);\n\
+        const table = d.states || d.outcomes;\n\
+        let view = null;\n\
+        if (table && typeof table === 'object' && Array.isArray(d.days)) {\n\
+          const ascii = k => /^[\\x20-\\x7e]+$/.test(k);\n\
+          const cats = Object.entries(table).map(([key, name]) => ({ key, name: String(name), glyph: ascii(key) ? '' : key, label: ascii(key) ? String(name) : key + ' ' + name }));\n\
+          const known = new Set(cats.map(c => c.key)), retired = d.retired || {}, byWeek = new Map();\n\
+          let firstDay = '', lastDay = '';\n\
+          for (const r of d.days) {\n\
+            if (!r?.day) continue;\n\
+            const wk = weekOf(r.day), w = byWeek.get(wk) || { week: wk, counts: {}, n: 0 };\n\
+            for (let [k, v] of Object.entries(r.closings || r.turns || r.runs || {})) {\n\
+              k = retired[k] || k;\n\
+              if (!known.has(k)) { known.add(k); cats.push({ key: k, name: k, glyph: '', label: k }); }\n\
+              w.counts[k] = (w.counts[k] || 0) + (+v || 0);\n\
+              w.n += +v || 0;\n\
+            }\n\
+            byWeek.set(wk, w);\n\
+            if (!firstDay || r.day < firstDay) firstDay = r.day;\n\
+            if (r.day > lastDay) lastDay = r.day;\n\
+          }\n\
+          if (byWeek.size) {\n\
+            const keys = [...byWeek.keys()].sort(), lastWeek = keys[keys.length - 1];\n\
+            const sunday = wk => { const s = new Date(wk + 'T00:00:00Z'); s.setUTCDate(s.getUTCDate() + 6); return s.toISOString().slice(0, 10); };\n\
+            const weeks = weekRange(keys[0], lastWeek).map(wk => ({\n\
+              ...(byWeek.get(wk) || { week: wk, counts: {}, n: 0 }),\n\
+\n\
+\n\
+              partial: (wk === keys[0] && firstDay > wk) || (wk === lastWeek && lastDay < sunday(wk)),\n\
+            }));\n\
+            const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
+            const lead = cols.slice(3).map(c => cats.find(x => c === x.name || (!ascii(x.key) && c.includes(x.key)))).find(Boolean);\n\
+ \n\
+ \n\
+ \n\
+            const vt = d.values && typeof d.values === 'object' && !Array.isArray(d.values) ? d.values : {};\n\
+            const vals = Object.entries(vt).map(([key, name]) => ({ key, name: String(name) }));\n\
+            const at = new Map(d.days.filter(r => r?.day).map(r => [String(r.day).slice(0, 10), r.values || {}]));\n\
+            const daily = [];\n\
+            if (vals.length && firstDay)\n\
+              for (let t = new Date(firstDay.slice(0, 10) + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= lastDay.slice(0, 10); t.setUTCDate(t.getUTCDate() + 1)) {\n\
+                const day = t.toISOString().slice(0, 10), v = at.get(day) || {};\n\
+                daily.push({ day, values: Object.fromEntries(vals.map(c => [c.key, Number.isFinite(+v[c.key]) && v[c.key] !== null ? +v[c.key] : null])) });\n\
+              }\n\
+\n\
+            const lt = d.latest && Array.isArray(d.latest.rows) ? d.latest : null;\n\
+            view = { kind: 'categorical', cats, weeks, unit: (cols[2] || 'turns').toLowerCase(), lead: (lead || cats[0])?.key || '',\n\
+                     vals, daily, latest: lt && { title: String(lt.title || 'Latest'), at: String(lt.at || ''), path: typeof lt.path === 'string' ? lt.path : '',\n\
+                       rows: lt.rows.filter(Array.isArray).map(r => [String(r[0] ?? ''), String(r[1] ?? '')]) },\n\
+                     title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
+                     seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
+                     generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
+          }\n\
+        } else if (Array.isArray(d.weeks) && d.weeks.some(r => r?.week && (r.sessions != null || r.total != null || r.n != null))) {\n\
+          const sample = d.weeks.find(r => r?.week) || {};\n\
+          const denomKey = ['sessions', 'total', 'n'].find(k => typeof sample[k] === 'number') || 'sessions';\n\
+          const skip = new Set(['week', denomKey, 'messages', 'partial']);\n\
+          const cols = Array.isArray(d.summary?.columns) ? d.summary.columns.map(String) : [];\n\
+          let cats = [];\n\
+          if (d.rates && typeof d.rates === 'object' && !Array.isArray(d.rates)) {\n\
+            cats = Object.entries(d.rates).map(([key, name]) => ({ key, name: String(name), glyph: '', label: String(name) }));\n\
+          } else {\n\
+            const knownNames = { opens: 'Open on landing', asks: 'Ask at any point' };\n\
+            const keys = Object.keys(sample).filter(k => !skip.has(k) && typeof sample[k] === 'number');\n\
+            cats = keys.map(key => {\n\
+              const name = knownNames[key] || cols.find(c => !/share/i.test(c) && c.toLowerCase().includes(key.replace(/s$/, ''))) || key;\n\
+              return { key, name, glyph: '', label: name };\n\
+            });\n\
+          }\n\
+          if (cats.length) {\n\
+            const byWeek = new Map();\n\
+            let lastWeek = '';\n\
+            const genWeek = d.generated ? weekOf(d.generated) : '';\n\
+            const hasPartialCaveat = Array.isArray(d.caveats) && d.caveats.some(c => /partial/i.test(String(c)));\n\
+            for (const r of d.weeks) {\n\
+              if (!r?.week) continue;\n\
+              const wk = String(r.week).slice(0, 10);\n\
+              const counts = Object.fromEntries(cats.map(c => [c.key, +r[c.key] || 0]));\n\
+              byWeek.set(wk, { week: wk, counts, n: +r[denomKey] || 0, partial: !!r.partial });\n\
+              if (!lastWeek || wk > lastWeek) lastWeek = wk;\n\
+            }\n\
+            if (byWeek.size) {\n\
+              const keys = [...byWeek.keys()].sort();\n\
+              const weeks = weekRange(keys[0], lastWeek).map(wk => {\n\
+                const entry = byWeek.get(wk) || { week: wk, counts: {}, n: 0, partial: false };\n\
+                return wk === lastWeek && !entry.partial && (hasPartialCaveat || (genWeek && wk === genWeek))\n\
+                  ? { ...entry, partial: true } : entry;\n\
+              });\n\
+              view = { kind: 'rate', cats, weeks, unit: denomKey === 'sessions' ? 'sessions' : denomKey,\n\
+                       lead: (typeof d.lead === 'string' && cats.some(c => c.key === d.lead)) ? d.lead : cats[0].key,\n\
+                       vals: [], daily: [], latest: null,\n\
+                       title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
+                       seriesLabel: String(d.series_label || ''), dailyLabel: String(d.daily_label || ''),\n\
+                       generated: String(d.generated || ''), generatedVerb: 'written', caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
+            }\n\
+          }\n\
+        } else if (d.summary && typeof d.summary === 'object' && Array.isArray(d.files)) {\n\
+          const shortRef = addr => {\n\
+            const a = window.RepoAddress?.parse?.(addr);\n\
+            return a ? a.repo.split('/').pop() + ':' + a.path : String(addr || '');\n\
+          };\n\
+          const peekRef = addr => {\n\
+            const a = window.RepoAddress?.parse?.(addr);\n\
+            return a ? (window.SourcePeek?.addr(a.repo, a.ref || 'main', a.path) || null) : null;\n\
+          };\n\
+          const files = d.files.map(f => {\n\
+            const copy = String(f?.copy || ''), source = String(f?.source || '');\n\
+            const copyState = String(f?.copy_state || 'ok'), sourceState = String(f?.source_state || 'ok');\n\
+            const copyEdited = copyState !== 'ok', sourceAhead = sourceState !== 'ok', drifted = copyEdited || sourceAhead;\n\
+            return { copy, source, copyLabel: shortRef(copy), sourceLabel: shortRef(source),\n\
+                     copyPeek: peekRef(copy), sourcePeek: peekRef(source),\n\
+                     copyState, sourceState, copyEdited, sourceAhead, drifted, inSync: !drifted };\n\
+          });\n\
+          const total = files.length;\n\
+          const inSync = files.filter(f => f.inSync).length;\n\
+          const copyEdited = files.filter(f => f.copyEdited).length;\n\
+          const sourceAhead = files.filter(f => f.sourceAhead).length;\n\
+          const drifted = files.filter(f => f.drifted).length;\n\
+          const both = files.filter(f => f.copyEdited && f.sourceAhead).length;\n\
+          const copyOnly = copyEdited - both;\n\
+          const sourceOnly = sourceAhead - both;\n\
+          const segs = [\n\
+            inSync && { key: 'in_sync', label: 'In sync', n: inSync, pct: 100 * inSync / total, cls: 'bg-primary' },\n\
+            copyOnly && { key: 'copy_only', label: 'Copy edited', n: copyOnly, pct: 100 * copyOnly / total, cls: 'bg-warning' },\n\
+            both && { key: 'both', label: 'Copy edited & source ahead', n: both, pct: 100 * both / total, cls: 'bg-error/75' },\n\
+            sourceOnly && { key: 'source_only', label: 'Source ahead', n: sourceOnly, pct: 100 * sourceOnly / total, cls: 'bg-base-content/35' },\n\
+          ].filter(Boolean);\n\
+          view = { kind: 'snapshot', cats: [], weeks: [], unit: 'files', lead: '', vals: [], daily: [], latest: null,\n\
+                   snapshot: { total, inSync, drifted, copyEdited, sourceAhead, segs, files, summary: d.summary },\n\
+                   title: String(d.question || d.title || ''), workingMeans: String(d.working_means || d.target || ''),\n\
+                   seriesLabel: '', dailyLabel: '',\n\
+                   generated: String(d.checked_at || d.generated || ''), generatedVerb: d.checked_at ? 'checked' : 'written',\n\
+                   caveats: Array.isArray(d.caveats) ? d.caveats.map(String) : [] };\n\
+        }\n\
+        MEASURE_VIEWS.set(raw, view);\n\
+        return view;\n\
+      },\n\
+      measureSnapshotFilterOf(m){\n\
+        if (this.measureFilter[m]) return this.measureFilter[m];\n\
+        return (this.measureView(m)?.snapshot?.drifted || 0) > 0 ? 'drifted' : 'all';\n\
+      },\n\
+      measureSnapshotFilters(m){\n\
+        const s = this.measureView(m)?.snapshot;\n\
+        if (!s) return [];\n\
+        return [\n\
+          s.drifted > 0 && { key: 'drifted', label: 'Out of sync', n: s.drifted },\n\
+          s.copyEdited > 0 && s.copyEdited !== s.drifted && { key: 'copy_edited', label: 'Copy edited', n: s.copyEdited },\n\
+          s.sourceAhead > 0 && s.sourceAhead !== s.drifted && { key: 'source_ahead', label: 'Source ahead', n: s.sourceAhead },\n\
+          s.drifted > 0 && { key: 'in_sync', label: 'In sync', n: s.inSync },\n\
+          { key: 'all', label: 'All', n: s.total },\n\
+        ].filter(Boolean);\n\
+      },\n\
+      measureSnapshotRows(m){\n\
+        const files = this.measureView(m)?.snapshot?.files || [], k = this.measureSnapshotFilterOf(m);\n\
+        const filtered = k === 'drifted' ? files.filter(f => f.drifted)\n\
+          : k === 'copy_edited' ? files.filter(f => f.copyEdited)\n\
+          : k === 'source_ahead' ? files.filter(f => f.sourceAhead)\n\
+          : k === 'in_sync' ? files.filter(f => f.inSync) : files;\n\
+        return [...filtered].sort((a, b) => Number(a.inSync) - Number(b.inSync));\n\
+      },\n\
+      measureMarkOf(m){ return this.measureMark[m] || this.measureView(m)?.lead || ''; },\n\
+\n\
+ \n\
+      measureValueOf(m){ return this.measureValue[m] || this.measureView(m)?.vals[0]?.key || ''; },\n\
+      measureDays(m){\n\
+        const v = this.measureView(m), k = this.measureValueOf(m);\n\
+        if (!v?.daily.length) return [];\n\
+        const top = Math.max(0, ...v.daily.map(d => d.values[k] ?? 0));\n\
+ \n\
+        const mondays = v.daily.filter(d => new Date(d.day + 'T00:00:00Z').getUTCDay() === 1).map(d => d.day);\n\
+        const dated = mondays.length ? mondays : [v.daily[0].day];\n\
+        return v.daily.map(d => {\n\
+          const n = d.values[k], at = dated.indexOf(d.day), prev = dated[at - 1];\n\
+          return { day: d.day, n, pct: n !== null && top ? 100 * n / top : 0,\n\
+                   label: n === null ? 'none' : n.toLocaleString(),\n\
+                   mon: at >= 0 && (!prev || prev.slice(5, 7) !== d.day.slice(5, 7)) ? new Date(d.day + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }) : '',\n\
+                   date: at >= 0 ? String(+d.day.slice(8, 10)) : '' };\n\
+        });\n\
+      },\n\
+      measureDayLast(m, key){\n\
+        const v = this.measureView(m), d = [...(v?.daily || [])].reverse().find(x => x.values[key] !== null);\n\
+        return d ? d.values[key].toLocaleString() : '';\n\
+      },\n\
+      measureLatestPeek(m){\n\
+        const a = window.RepoAddress?.parse(m), p = this.measureView(m)?.latest?.path;\n\
+        return a && p ? (window.SourcePeek?.addr(a.repo, a.ref || 'main', p) || null) : null;\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+      measureWeeks(m){\n\
+        const v = this.measureView(m), mark = this.measureMarkOf(m);\n\
+        if (!v?.weeks?.length) return [];\n\
+        const weeks = v.weeks, tone = {};\n\
+        v.cats.filter(c => c.key !== mark).forEach((c, i) => { tone[c.key] = i % 2 ? 'bg-base-content/25' : 'bg-base-content/10'; });\n\
+        return weeks.map((w, i) => {\n\
+          const marked = w.counts[mark] || 0, segs = [];\n\
+          if (w.n) {\n\
+            if (marked) segs.push({ key: mark, pct: Math.min(100, 100 * marked / w.n), cls: 'bg-primary' });\n\
+            if (v.kind !== 'rate') {\n\
+              for (const c of v.cats) if (c.key !== mark && w.counts[c.key])\n\
+                segs.push({ key: c.key, pct: 100 * w.counts[c.key] / w.n, cls: tone[c.key] + ' border-t border-base-100' });\n\
+            }\n\
+          }\n\
+          return { ...w, segs, parts: weekParts(w.week, weeks[i - 1]?.week), share: w.n ? Math.round(100 * marked / w.n) + '%' : '' };\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+      measureWeek(m){\n\
+        const back = [...(this.measureView(m)?.weeks || [])].reverse();\n\
+        return back.find(w => w.n && !w.partial) || back.find(w => w.n) || null;\n\
+      },\n\
+      measureCats(m){\n\
+        const v = this.measureView(m);\n\
+        if (!v?.cats?.length) return [];\n\
+        const weeks = v.weeks, end = this.measureWeek(m) || weeks[weeks.length - 1];\n\
+        const list = v.kind === 'rate' ? v.cats : v.cats.filter(c => weeks.some(w => w.counts[c.key]));\n\
+        return list.map(c => ({\n\
+          ...c, last: end?.n ? Math.round(100 * (end.counts[c.key] || 0) / end.n) + '%' : '',\n\
+          tip: (c.glyph ? c.name + ': ' : '') + (end?.n ? 'share of ' + v.unit + ' in the week of ' + weekLabel(end.week) : '') }));\n\
+      },\n\
+      measurePeek(m){\n\
+        const a = window.RepoAddress?.parse(m);\n\
+        return a ? (window.SourcePeek?.addr(a.repo, a.ref || 'main', a.path) || null) : null;\n\
+      },\n\
+      measureTip(m, w){\n\
+        const v = this.measureView(m), mark = this.measureMarkOf(m);\n\
+        const rows = v?.kind === 'rate'\n\
+          ? (v?.cats || []).map(c => ({\n\
+              label: c.label,\n\
+              n: (w.counts[c.key] || 0).toLocaleString(),\n\
+              share: w.n ? Math.round(100 * (w.counts[c.key] || 0) / w.n) + '%' : '0%',\n\
+              on: c.key === mark,\n\
+            }))\n\
+          : (v?.cats || []).filter(c => w.counts[c.key]).sort((a, b) => w.counts[b.key] - w.counts[a.key])\n\
+            .map(c => ({ label: c.label, n: w.counts[c.key].toLocaleString(), share: Math.round(100 * w.counts[c.key] / w.n) + '%', on: c.key === mark }));\n\
+        return {\n\
+          title: 'Week of ' + weekLabel(w.week) + (w.partial ? ', partly covered' : ''),\n\
+          sub: w.n.toLocaleString() + ' ' + (v?.unit || 'turns'),\n\
+          rows,\n\
+        };\n\
+      },\n\
+      measureNotes(m){\n\
+        const v = this.measureView(m);\n\
+        return { title: this.measureName(m), sub: v?.generated ? (v?.generatedVerb === 'checked' ? 'Checked ' : 'Written ') + window.GH.ago(v.generated) : '', notes: v?.caveats || [] };\n\
+      },\n\
+      weekLabel,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-plots.js": "\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.ProgramPlots = {\n\
+  seats({ pc, wash, PART_SEAT }) {\n\
+\n\
+ \n\
+    const fitLabel = (text, extra = '') => `class=\"min-w-0 truncate${extra}\"\n\
+                                                x-effect=\"areaCols; tabOf(p); fitTip($el, ${text})\"`;\n\
+ \n\
+ \n\
+ \n\
+\n\
+    const panelHead = (icon, src, by, count, byWhole) => `\n\
+                                  <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
+                                    <i class=\"ph ${icon} shrink-0 text-sm\"></i>${src}\n\
+                                    ${by ? byWhole ? `<span class=\"shrink-0 whitespace-nowrap\" x-text=\"${by}\"></span>` : `<span ${fitLabel(by, ' shrink-[10] hidden @min-[12rem]:block')} x-text=\"${by}\"></span>` : ''}\n\
+                                    ${count ? `<span class=\"ml-auto shrink-0 tabular-nums whitespace-nowrap\" x-text=\"${count}\"></span>` : ''}\n\
+                                  </div>`;\n\
+    const regLink = (expr, repoExpr = 'pn.repo') => `<a x-blob=\"peek(${repoExpr} ? { repo: ${repoExpr} } : p, ${expr})\" class=\"min-w-0 truncate font-medium rounded-sm transition-colors hover:text-primary\"\n\
+                                 :class=\"fileHover === t.a.key + '|' + ${expr} && 'bg-primary/10 text-primary'\" :data-panel-file=\"${expr}\"\n\
+                                 @mouseenter=\"fileHover = t.a.key + '|' + ${expr}\" @mouseleave=\"fileHover = ''\" x-text=\"regName(${expr})\"></a>`;\n\
+\n\
+    const panelState = expr => `\n\
+                                  <p x-show=\"${expr} === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
+                                  <p x-show=\"${expr} === 'locked'\" class=\"text-sm text-base-content/50\">Sign in to read it.</p>\n\
+                                  <p x-show=\"${expr} === 'missing'\" class=\"text-sm text-base-content/50\">Not there at this revision.</p>\n\
+                                  <p x-show=\"${expr} === 'error'\" class=\"text-sm text-error\">Could not read it.</p>`;\n\
+ \n\
+    const meansButton = (cls, size) => `<button type=\"button\" x-show=\"t.a.measure.means\" data-chart-tip data-area-means\n\
+                                                @click=\"toggleChartTip('w:' + t.a.key, $el, meansTip(t.a))\"\n\
+                                                @mouseenter=\"hoverChartTip('w:' + t.a.key, $el, meansTip(t.a))\" @mouseleave=\"leaveChartTip()\"\n\
+                                                class=\"shrink-0 rounded hover:text-primary ${cls}\" aria-label=\"What working means\"\n\
+                                                :class=\"chartTipIs('w:' + t.a.key) && 'text-primary'\">\n\
+                                          <i class=\"ph ph-target ${size}\"></i></button>`;\n\
+\n\
+    const galleryMore = `<span x-show=\"galleryShown(g, pn, t.span).more\" class=\"shrink-0 px-1 text-xs tabular-nums text-base-content/50\" data-gallery-more\n\
+                                            x-text=\"'+' + galleryShown(g, pn, t.span).more\"></span>`;\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+    const areasPanel = `\n\
+                  <div class=\"flex flex-col gap-2 min-w-0\" data-pattern=\"card-grid\">\n\
+\n\
+\n\
+                    <span x-show=\"activityOf(p).total && activityOf(p).read.length < activityOf(p).total\"\n\
+                          class=\"self-end px-1 text-xs tabular-nums text-base-content/45\" :data-title-tip=\"activityOf(p).left?.tip || 'Signed in, every linked path is read'\" data-program-areas-read\n\
+                          x-text=\"'From ' + activityOf(p).read.length + ' of ' + activityOf(p).total + ' paths'\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <div class=\"grid gap-x-2 sm:gap-x-3 gap-y-2 sm:gap-y-3 items-start\" :style=\"'grid-template-columns:repeat(' + areaCols + ',minmax(0,1fr))' + (packs() ? ';grid-auto-rows:1px;row-gap:0' : '')\"\n\
+                         data-part=\"list\" data-program-tiles :data-cols=\"areaCols\" x-init=\"watchTiles($el)\">\n\
+\n\
+\n\
+\n\
+                      <template x-for=\"t in tilesOf(p)\" :key=\"t.a.key\">\n\
+                        <article class=\"@container flex flex-col gap-2 min-w-0 p-2 sm:p-3 rounded-xl border border-base-300 bg-base-100 shadow-sm transition-[box-shadow,border-color] @min-[60rem]:cursor-pointer @min-[60rem]:hover:border-[${wash(45)}]\"\n\
+                                 :class=\"isPicked(t.a) ? 'ring-2 ring-[${pc}]' : tileHot(t.a) ? 'ring-2 ring-[${pc}]/40' : ''\"\n\
+                                 x-effect=\"if (isPicked(t.a) && tabOf(p) === 'areas') $nextTick(() => $el.scrollIntoView?.({block:'nearest'}))\"\n\
+                                 :style=\"{ gridColumn: 'span ' + t.span }\" :data-span=\"t.span\" :data-want=\"t.want\" x-init=\"watchTile($el)\"\n\
+                                 @click=\"tileClick(t.a, $event)\" @mouseenter=\"hoverArea = t.a.key\" @mouseleave=\"hoverArea = ''\"\n\
+                                 :data-picked=\"isPicked(t.a) ? '' : null\" :data-hot=\"tileHot(t.a) ? '' : null\"\n\
+                                 data-part=\"item\" data-program-area :data-area=\"t.a.key\">\n\
+                          <header class=\"flex flex-col gap-1.5 min-w-0\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                            <div class=\"flex items-start gap-1 sm:gap-1.5 min-w-0\" data-part=\"title\">\n\
+                              <button type=\"button\" :disabled=\"!t.a.covers\" data-chart-tip data-area-covers data-area-icon :data-icon=\"t.icon\"\n\
+                                      @click=\"toggleChartTip('c:' + t.a.key, $el, coversTip(t.a))\"\n\
+                                      @mouseenter=\"hoverChartTip('c:' + t.a.key, $el, coversTip(t.a))\" @mouseleave=\"leaveChartTip()\"\n\
+                                      class=\"relative shrink-0 size-7 rounded-lg grid place-items-center bg-[${wash(12)}] text-[${pc}] transition-shadow hover:ring-2 hover:ring-[${pc}]/30\"\n\
+                                      :class=\"chartTipIs('c:' + t.a.key) && 'ring-2 ring-[${pc}]/40'\" :aria-label=\"'What ' + t.a.label + ' covers'\">\n\
+                                <i class=\"text-lg\" :class=\"[t.icon.startsWith('ph-') ? 'ph-duotone' : '', t.icon]\"></i>\n\
+                                <i x-show=\"t.a.covers\" class=\"ph-bold ph-info absolute -bottom-1 -right-1 text-[10px] leading-none rounded-full bg-base-100 p-px text-base-content/50\"></i></button>\n\
+                              <h3 class=\"min-w-0 truncate flex-1 py-1 text-sm font-bold leading-5 tracking-tight rounded-sm\" x-html=\"t.a.area\"\n\
+                                  :data-title-tip=\"areaTip(p, t.a).text\" :data-title-tip-lead=\"areaTip(p, t.a).lead\" :data-title-tip-lead-icon=\"areaTip(p, t.a).icon\"\n\
+                                  :tabindex=\"railOn ? 0 : null\" :role=\"railOn ? 'button' : null\" :aria-pressed=\"railOn ? String(isPicked(t.a)) : null\"\n\
+                                  @keydown=\"tileKey(t.a, $event)\"></h3>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                              <template x-for=\"h in (t.a.docs.length ? [heatOf(p, t.a)] : [])\" :key=\"t.a.key\">\n\
+                                <div class=\"shrink-0 h-7 grid grid-cols-[repeat(7,6px)] grid-rows-[repeat(4,6px)] gap-px py-[0.5px] rounded-[3px] overflow-hidden\"\n\
+                                     :class=\"h.state === 'unread' ? 'outline-1 outline-dashed -outline-offset-1 outline-[color-mix(in_oklab,var(--color-base-content)_25%,transparent)]' : h.state === 'loading' ? 'motion-safe:animate-pulse' : ''\"\n\
+                                     role=\"group\" :aria-label=\"h.tip\"\n\
+                                     :data-title-tip=\"dayOpenIn(t.a) ? null : h.tip\"\n\
+                                     data-area-heat :data-area-state=\"h.state\" :data-count=\"h.count\">\n\
+                                  <template x-for=\"d in h.days\" :key=\"d.day\">\n\
+                                    <button type=\"button\" :disabled=\"d.n < 1\" data-chart-tip :data-day=\"d.day\" :data-n=\"d.n\" :data-future=\"d.future ? '' : null\"\n\
+                                            class=\"block rounded-[1px]\" :class=\"(chartTipIs('d:' + t.a.key + ':' + d.day) || dayHot(t.a, d)) && 'outline-1 outline-[var(--color-base-content)]'\"\n\
+                                            :data-hot=\"dayHot(t.a, d) ? '' : null\"\n\
+                                            :style=\"'background:' + heatFill(d, h.state)\"\n\
+                                            @click=\"d.n > 0 && openDay(t.a, d, $el)\"\n\
+                                            :aria-label=\"d.n > 0 ? dayTip(d).title + ': ' + dayTip(d).sub : null\"></button>\n\
+                                  </template>\n\
+                                </div>\n\
+                              </template>\n\
+                            </div>\n\
+\n\
+\n\
+                            <p x-show=\"briefLine(p, t.a)\" class=\"text-sm leading-5 text-base-content/70 break-words\" data-area-line x-text=\"briefLine(p, t.a)\"></p>\n\
+\n\
+\n\
+                            <div x-show=\"t.chips.length\" class=\"flex flex-wrap gap-1 min-w-0\" data-part=\"links\" data-area-docs>\n\
+                              <template x-for=\"d in t.chips\" :key=\"d.path\">\n\
+                                <a :href=\"d.dir ? treeHref(p, d.path) : peekHref(p, d.path)\" target=\"_blank\" rel=\"noopener\" :data-peek=\"d.dir ? null : peek(p, d.path)\"\n\
+                                   @click=\"if (!d.dir && !$event.metaKey && !$event.ctrlKey && !$event.shiftKey) { $event.preventDefault(); openFile(p, d.path); }\"\n\
+                                   @mouseenter=\"fileHover = t.a.key + '|' + d.path\" @mouseleave=\"fileHover = ''\"\n\
+                                   class=\"inline-flex items-center gap-1 min-w-0 max-w-full rounded-md px-1.5 text-xs leading-5 font-medium transition-colors\"\n\
+                                   :class=\"fileHover === t.a.key + '|' + d.path ? 'bg-primary/10 text-primary' : 'bg-base-200/70 text-base-content/70 hover:text-primary'\"\n\
+                                   :data-area-doc=\"d.path\">\n\
+                                  <i class=\"ph text-sm shrink-0\" :class=\"d.icon\"></i><span ${fitLabel('d.path')} x-text=\"d.name\"></span></a>\n\
+                              </template>\n\
+                            </div>\n\
+                          </header>\n\
+\n\
+\n\
+\n\
+                          <div x-show=\"t.panels.length\" class=\"flex flex-wrap items-stretch content-start gap-x-4 gap-y-2 min-w-0\" data-part=\"body\">\n\
+                            <template x-for=\"(pn, j) in t.panels\" :key=\"t.a.key + ':' + j\">\n\
+                              <section class=\"min-w-0 flex flex-col gap-1.5\"\n\
+                                       :class=\"pn.kind === 'measure' && !t.a.measure.addr && 'rounded-lg border border-dashed border-base-300 px-2 py-1.5'\"\n\
+                                       :style=\"pn.w ? 'flex:' + pn.w + ' 1 12rem' : 'flex:1 1 100%'\" :data-panel=\"pn.kind\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                                <template x-if=\"pn.kind === 'measure' && t.a.measure.addr\">\n\
+                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-measure :data-measure=\"measureName(t.a.measure.addr)\">\n\
+                                    ${panelHead('ph-chart-bar', `<a x-blob=\"measurePeek(t.a.measure.addr)\" class=\"min-w-0 truncate font-mono hover:text-primary\" x-text=\"measureName(t.a.measure.addr).replace(/\\\\.json$/, '')\"></a>`, 'measureRange(t.a.measure.addr)', '', true)}\n\
+                                    ${panelState('measureState(t.a.measure.addr)')}\n\
+                                    <div x-show=\"measureView(t.a.measure.addr)?.weeks?.length\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-spark>\n\
+                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                                        <span ${fitLabel(\"measureMarked(t.a.measure.addr)?.label || ''\", ' flex-1')} x-text=\"measureMarked(t.a.measure.addr)?.label\"></span>\n\
+                                        <span class=\"shrink-0 font-semibold tabular-nums\" x-text=\"measureMarked(t.a.measure.addr)?.last\"></span>\n\
+                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
+                                      </div>\n\
+                                      <div class=\"h-6 flex items-stretch justify-end gap-[2px] min-w-0 overflow-hidden\">\n\
+                                        <template x-for=\"w in tileWeeks(t.a.measure.addr)\" :key=\"w.week\">\n\
+                                          <button type=\"button\" data-chart-tip :data-week=\"w.week\"\n\
+                                                  @click=\"toggleChartTip('a:' + t.a.key + ':' + w.week, $el, measureTip(t.a.measure.addr, w))\"\n\
+                                                  @mouseenter=\"hoverChartTip('a:' + t.a.key + ':' + w.week, $el, measureTip(t.a.measure.addr, w))\" @mouseleave=\"leaveChartTip()\"\n\
+                                                  :aria-label=\"'Week of ' + weekLabel(w.week) + ': ' + (w.share || 'none')\"\n\
+                                                  class=\"flex-1 min-w-[3px] max-w-3 flex flex-col-reverse rounded-[2px] overflow-hidden bg-base-content/10\"\n\
+                                                  :class=\"[w.partial ? 'opacity-50' : '', chartTipIs('a:' + t.a.key + ':' + w.week) ? 'ring-2 ring-[${pc}]/40' : '']\">\n\
+                                            <span class=\"block w-full shrink-0 bg-[${pc}]\" :style=\"'height:' + markedPct(t.a.measure.addr, w) + '%'\"></span>\n\
+                                          </button>\n\
+                                        </template>\n\
+                                      </div>\n\
+                                    </div>\n\
+                                    <div x-show=\"measureView(t.a.measure.addr)?.kind === 'snapshot'\" class=\"flex flex-col gap-1 min-w-0 text-sm\" data-area-snapshot>\n\
+                                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                                        <span class=\"flex-1 truncate\" x-text=\"(measureView(t.a.measure.addr)?.snapshot?.inSync ?? 0) + '/' + (measureView(t.a.measure.addr)?.snapshot?.total ?? 0) + ' in sync'\"></span>\n\
+                                        ${meansButton('inline-flex text-base-content/40 transition-colors', 'text-sm')}\n\
+                                      </div>\n\
+                                      <div class=\"h-1.5 w-full rounded-full overflow-hidden flex bg-base-content/10\">\n\
+                                        <span class=\"block h-full shrink-0 bg-[${pc}]\"\n\
+                                              :style=\"'width:' + (measureView(t.a.measure.addr)?.snapshot?.total ? 100 * measureView(t.a.measure.addr).snapshot.inSync / measureView(t.a.measure.addr).snapshot.total : 0) + '%'\"></span>\n\
+                                      </div>\n\
+                                    </div>\n\
+                                  </div>\n\
+                                </template>\n\
+\n\
+\n\
+                                <template x-if=\"pn.kind === 'measure' && !t.a.measure.addr\">\n\
+                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-measure=\"none\">\n\
+                                    <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
+                                      <i class=\"ph ph-chart-bar shrink-0 text-sm\"></i><span class=\"min-w-0 truncate\">No measure yet</span>\n\
+                                      ${meansButton('ml-auto', 'text-base')}\n\
+                                    </div>\n\
+                                    <p x-show=\"t.a.measure.cell\" class=\"text-sm text-base-content/50 break-words\" x-html=\"t.a.measure.cell\"></p>\n\
+                                  </div>\n\
+                                </template>\n\
+\n\
+\n\
+\n\
+\n\
+                                <template x-if=\"pn.kind === 'breakdown' && !pn.fold\">\n\
+                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-breakdown :data-registry=\"pn.registry\" :data-by=\"pn.by\">\n\
+                                    ${panelHead('ph-file-csv', regLink('pn.registry'), \"'by ' + pn.by\", 'countOf(breakdownOf(p, pn))')}\n\
+                                    ${panelState('breakdownOf(p, pn).state')}\n\
+                                    <ul x-show=\"breakdownOf(p, pn).state === 'ok'\" class=\"flex flex-col gap-0.5 min-w-0\">\n\
+                                      <template x-for=\"g in breakdownOf(p, pn).groups\" :key=\"g.key\">\n\
+                                        <li class=\"flex items-start gap-x-1.5 min-w-0 text-sm leading-5\" data-breakdown-group :data-group=\"g.key\" :data-n=\"g.n\">\n\
+                                          <i x-show=\"g.icon\" class=\"ph shrink-0 w-4 text-base leading-5 text-base-content/55\" :class=\"g.icon\"></i>\n\
+                                          <div class=\"relative flex-1 flex items-center gap-1.5 min-w-0 pb-1\">\n\
+                                            <span ${fitLabel('g.label', ' flex-1')} x-text=\"g.label\"></span>\n\
+                                            <span class=\"shrink-0 tabular-nums font-medium\" :class=\"g.n ? '' : 'text-base-content/40'\" x-text=\"g.n.toLocaleString()\"></span>\n\
+                                            <span class=\"absolute bottom-0 inset-x-0 h-[3px] rounded-full bg-base-content/10 overflow-hidden\">\n\
+                                              <span class=\"block h-full rounded-full bg-base-content/40\" data-bar :style=\"'width:' + g.pct + '%'\"></span></span>\n\
+                                          </div>\n\
+                                        </li>\n\
+                                      </template>\n\
+                                    </ul>\n\
+                                    <p x-show=\"breakdownOf(p, pn).rest.groups\" class=\"text-xs tabular-nums text-base-content/50\"\n\
+                                       x-text=\"'and ' + breakdownOf(p, pn).rest.n.toLocaleString() + ' in ' + window.plural(breakdownOf(p, pn).rest.groups, 'more group')\"></p>\n\
+                                  </div>\n\
+                                </template>\n\
+\n\
+\n\
+\n\
+\n\
+                                <template x-if=\"pn.kind === 'breakdown' && pn.fold\">\n\
+                                  <div class=\"flex flex-col min-w-0\" data-area-breakdown data-fold :data-registry=\"pn.registry\" :data-by=\"pn.by\">\n\
+                                    <button type=\"button\" :disabled=\"breakdownOf(p, pn).state !== 'ok'\" data-chart-tip data-panel-head\n\
+                                            aria-haspopup=\"dialog\" :aria-expanded=\"String(chartTipIs('f:' + t.a.key + ':' + pn.registry))\"\n\
+                                            @click=\"toggleChartTip('f:' + t.a.key + ':' + pn.registry, $el, foldTip(p, pn))\"\n\
+                                            @mouseenter=\"hoverChartTip('f:' + t.a.key + ':' + pn.registry, $el, foldTip(p, pn))\" @mouseleave=\"leaveChartTip()\"\n\
+                                            class=\"-mx-1 px-1 h-6 flex items-center gap-1.5 min-w-0 rounded-md text-left text-xs leading-4 transition-colors\"\n\
+                                            :class=\"chartTipIs('f:' + t.a.key + ':' + pn.registry) ? 'bg-primary/10 text-primary' : 'text-base-content/50 hover:text-primary'\">\n\
+                                      <i class=\"ph ph-file-csv shrink-0 text-sm\"></i>\n\
+                                      <span class=\"min-w-0 truncate font-medium\" x-text=\"regName(pn.registry)\"></span>\n\
+                                      <span ${fitLabel(\"'by ' + pn.by\", ' shrink-[10] hidden @min-[12rem]:block')} x-text=\"'by ' + pn.by\"></span>\n\
+                                      <span class=\"ml-auto shrink-0 tabular-nums\" x-text=\"countOf(breakdownOf(p, pn))\"></span>\n\
+                                      <i class=\"ph ph-caret-down shrink-0 text-xs text-base-content/40\"></i></button>\n\
+                                    ${panelState('breakdownOf(p, pn).state')}\n\
+                                  </div>\n\
+                                </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                                <template x-if=\"pn.kind === 'groups'\">\n\
+                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-groups>\n\
+                                    <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
+                                      <i class=\"ph ph-file-csv shrink-0 text-sm\"></i>\n\
+                                      <template x-for=\"(q, k) in pn.parts\" :key=\"q.sig\">\n\
+                                        <span class=\"contents\">\n\
+                                          <template x-if=\"k\"><span class=\"shrink-0\" aria-hidden=\"true\">·</span></template>\n\
+                                          ${regLink('q.registry', 'q.repo')}\n\
+                                          <span class=\"shrink-0 tabular-nums\" x-text=\"groupsOf(p, q).state === 'ok' ? groupsOf(p, q).total.toLocaleString() : ''\"></span>\n\
+                                        </span>\n\
+                                      </template>\n\
+                                    </div>\n\
+                                    ${panelState('groupsState(p, pn)')}\n\
+                                    <div x-show=\"groupsState(p, pn) === 'ok'\" class=\"grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1 min-w-0\">\n\
+                                      <template x-for=\"c in chipsOf(p, pn, t.a.key)\" :key=\"c.key\">\n\
+                                        <button type=\"button\" :disabled=\"!c.g.n\" data-chart-tip data-groups-chip :data-group=\"c.g.key\" :data-n=\"c.g.n\" :data-registry=\"c.q.registry\"\n\
+                                                aria-haspopup=\"dialog\" :aria-expanded=\"String(chartTipIs(c.tip))\" :aria-label=\"c.g.label + ': ' + c.g.n\"\n\
+                                                @click=\"toggleChartTip(c.tip, $el, groupTip(p, c.q, c.g))\"\n\
+                                                @mouseenter=\"hoverChartTip(c.tip, $el, groupTip(p, c.q, c.g))\" @mouseleave=\"leaveChartTip()\"\n\
+                                                class=\"h-6 min-w-0 inline-flex items-center justify-center gap-0.5 rounded-full px-1 text-xs tabular-nums transition-colors\"\n\
+                                                :class=\"chartTipIs(c.tip) ? 'bg-primary/10 text-primary' : c.g.n ? 'bg-base-200/70 text-base-content/70 hover:text-primary' : 'bg-base-200/40 text-base-content/30'\">\n\
+                                          <i class=\"ph-duotone shrink-0 text-sm\" :class=\"c.g.icon || 'ph-circle'\"></i><span x-text=\"c.g.n\"></span></button>\n\
+                                      </template>\n\
+                                    </div>\n\
+                                  </div>\n\
+                                </template>\n\
+\n\
+\n\
+\n\
+                                <template x-for=\"g in (pn.kind === 'gallery' ? [galleryOf(p, pn)] : [])\" :key=\"pn.sig\">\n\
+                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-gallery :data-layout=\"g.layout\">\n\
+                                    <div class=\"flex items-center gap-1.5 min-w-0 text-xs leading-4 text-base-content/50\" data-panel-head>\n\
+                                      <i class=\"ph shrink-0 text-sm\" :class=\"g.icon\"></i>\n\
+                                      <template x-if=\"pn.registry\">${regLink('pn.registry')}</template>\n\
+                                      <template x-if=\"pn.source === 'research'\"><a x-blob=\"peek(pn.repo ? { repo: pn.repo } : p, '.web-tools.json')\" class=\"min-w-0 truncate font-medium hover:text-primary\">research</a></template>\n\
+                                      <template x-if=\"pn.source === 'repos'\"><button type=\"button\" @click=\"openRepos()\" class=\"min-w-0 truncate font-medium hover:text-primary\">Estate</button></template>\n\
+                                      <span class=\"ml-auto shrink-0 tabular-nums\" x-text=\"countOf(g)\"></span>\n\
+                                    </div>\n\
+                                    ${panelState('g.state')}\n\
+                                    <div x-show=\"g.layout === 'thumbs'\" class=\"flex items-center gap-1.5 min-w-0\">\n\
+                                      <div class=\"flex-1 grid gap-1.5 min-w-0\" :style=\"'grid-template-columns:repeat(' + (galleryShown(g, pn, t.span).cols || 1) + ',minmax(0,1fr))'\">\n\
+                                        <template x-for=\"it in (g.layout === 'thumbs' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
+                                          <a :href=\"it.href || null\" target=\"_blank\" rel=\"noopener\" class=\"group flex flex-col gap-0.5 min-w-0\" data-gallery-item>\n\
+                                            <img :src=\"it.thumb\" alt=\"\" loading=\"lazy\" class=\"block w-full aspect-[4/3] object-cover object-top rounded-md border border-base-300 bg-base-100 transition-colors group-hover:border-[${pc}]\">\n\
+                                            <span class=\"truncate text-sm leading-5 text-base-content/70 group-hover:text-primary\" x-text=\"it.label\"></span></a>\n\
+                                        </template>\n\
+                                      </div>\n\
+                                      ${galleryMore}\n\
+                                    </div>\n\
+                                    <div x-show=\"g.layout === 'icons'\" class=\"flex flex-wrap items-center gap-1 min-w-0\">\n\
+                                      <template x-for=\"it in (g.layout === 'icons' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
+                                        <div class=\"relative inline-flex items-center gap-1 min-w-0 max-w-full rounded-full bg-base-200/70 px-1.5 text-sm leading-5 transition-colors has-[button:hover]:text-primary\" data-gallery-item>\n\
+                                          <button type=\"button\" x-show=\"!!it.repo\" @click=\"openRepoOf(it.repo)\" :aria-label=\"'Open ' + it.repo\" x-html=\"it.markHtml\"\n\
+                                                  class=\"shrink-0 inline-flex text-sm leading-none text-base-content/70 after:absolute after:inset-0 after:rounded-full\"></button>\n\
+                                          <span x-show=\"!it.repo\" x-html=\"it.markHtml\" class=\"shrink-0 inline-flex text-sm leading-none text-base-content/70\"></span>\n\
+                                          <span ${fitLabel('it.label')} x-text=\"it.label\"></span>\n\
+                                        </div>\n\
+                                      </template>\n\
+                                      ${galleryMore}\n\
+                                    </div>\n\
+                                    <div x-show=\"g.layout === 'chips'\" class=\"flex flex-wrap items-center gap-1 min-w-0\">\n\
+                                      <template x-for=\"it in (g.layout === 'chips' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
+                                        <a x-blob=\"it.peek || ''\" class=\"inline-flex min-w-0 max-w-full rounded-full bg-base-200/70 px-1.5 text-sm leading-5 hover:text-primary\" data-gallery-item\n\
+                                           ><span ${fitLabel('it.label')} x-text=\"it.label\"></span></a>\n\
+                                      </template>\n\
+                                      ${galleryMore}\n\
+                                    </div>\n\
+                                    <ul x-show=\"g.layout === 'rows'\" class=\"flex flex-col gap-0.5 min-w-0\">\n\
+                                      <template x-for=\"it in (g.layout === 'rows' ? galleryShown(g, pn, t.span).items : [])\" :key=\"it.key\">\n\
+                                        <li class=\"flex items-baseline gap-2 min-w-0\" data-gallery-item>\n\
+                                          <span x-show=\"g.items.some(x => x.day)\" class=\"shrink-0 w-12 text-xs tabular-nums text-base-content/50\" x-text=\"it.day\"></span>\n\
+                                          <a x-blob=\"it.peek || ''\" class=\"min-w-0 truncate text-sm leading-5 hover:text-primary\" x-text=\"it.label\"></a></li>\n\
+                                      </template>\n\
+                                      <li x-show=\"galleryShown(g, pn, t.span).more\" class=\"text-xs tabular-nums text-base-content/50\" data-gallery-more\n\
+                                          x-text=\"'+' + galleryShown(g, pn, t.span).more\"></li>\n\
+                                    </ul>\n\
+                                  </div>\n\
+                                </template>\n\
+\n\
+\n\
+                                <template x-if=\"pn.kind === 'views'\">\n\
+                                  <div class=\"flex flex-col gap-1.5 min-w-0\" data-area-views>\n\
+                                    ${panelHead('ph-app-window', '<span>Views</span>', '', '')}\n\
+                                    <div class=\"flex flex-wrap gap-x-3 gap-y-1\">\n\
+                                      <template x-for=\"v in viewsOf(p, t.a, pn)\" :key=\"v\">\n\
+                                        <a :href=\"viewHref(v)\" @click=\"LinkRoute.follow($event)\"\n\
+                                           class=\"inline-flex items-center gap-1.5 text-sm leading-6 text-base-content/80 hover:text-primary\" data-area-view>\n\
+                                          <i class=\"ph text-base text-base-content/50\" :class=\"viewIcon(v)\"></i><span x-text=\"viewLabel(v)\"></span></a>\n\
+                                      </template>\n\
+                                    </div>\n\
+                                  </div>\n\
+                                </template>\n\
+                              </section>\n\
+                            </template>\n\
+                          </div>\n\
+                        </article>\n\
+                      </template>\n\
+                    </div>\n\
+                  </div>`;\n\
+    const railFrame = `\n\
+                <aside class=\"hidden @min-[60rem]:flex flex-col min-h-0 min-w-0 my-1 rounded-xl border border-base-300 bg-base-100 shadow-sm overflow-hidden\"\n\
+                       aria-label=\"Changes, inquiries and notes\" data-program-rail>\n\
+                  ${PART_SEAT('rail', 'rail', \"openPart('rail')\")}\n\
+                </aside>`;\n\
+    return {\n\
+      areas: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-show=\"tabOf(p) === 'areas'\" role=\"tabpanel\" x-init=\"watchRail($el)\" x-effect=\"visible && tabOf(p) === 'areas' && loadPlots(p)\" data-program-areas :style=\"{ '--program': programColor(p) }\"\n\
+                     class=\"min-w-0 pb-8 @min-[60rem]:pb-3 @min-[60rem]:h-full @min-[60rem]:grid @min-[60rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @min-[60rem]:grid-rows-[minmax(0,1fr)] @min-[60rem]:gap-x-3\">\n\
+                  <div class=\"min-w-0 @min-[60rem]:min-h-0 @min-[60rem]:overflow-y-auto @min-[60rem]:[scrollbar-gutter:stable] @min-[60rem]:-mx-1 @min-[60rem]:p-1\" data-program-tiles-col>\n\
+                    <p x-show=\"charterOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                    <p x-show=\"charterOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"charterOf(p).err\"></p>\n\
+                    <p x-show=\"briefOf(p).state === 'error'\" class=\"mb-3 text-sm text-error\" data-program-brief-error x-text=\"'The brief could not be read: ' + briefOf(p).err\"></p>\n\
+\n\
+\n\
+\n\
+                    <div x-show=\"briefOf(p).brief\" class=\"flex flex-wrap items-start gap-x-4 gap-y-2 mb-3\" data-program-brief-lead>\n\
+                      <p x-show=\"!briefShown(p) && briefOf(p).brief?.mission\" class=\"grow basis-[18rem] min-w-0 text-lg leading-7 font-medium\"\n\
+                         data-program-mission x-text=\"briefOf(p).brief?.mission\"></p>\n\
+                      <div class=\"ml-auto shrink-0 flex items-center gap-1\">\n\
+                        <button type=\"button\" x-show=\"briefShown(p)\" @click=\"copyBrief(p)\" data-program-brief-copy\n\
+                                class=\"flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary px-2 py-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer\">\n\
+                          <i class=\"ph text-base\" :class=\"copied === 'brief' ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied === 'brief' ? 'Copied' : 'Copy as Markdown'\"></span></button>\n\
+                        <div class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"group\" aria-label=\"Show\" data-program-brief-switch>\n\
+                          <template x-for=\"m in [{ k: false, n: 'Tiles', i: 'ph-squares-four' }, { k: true, n: 'Brief', i: 'ph-article' }]\" :key=\"m.n\">\n\
+                            <button type=\"button\" @click=\"briefOn = m.k\" :aria-pressed=\"String(briefOn === m.k)\" :data-brief-mode=\"m.n\"\n\
+                                    class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
+                                    :class=\"briefOn === m.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                              <i class=\"ph text-base\" :class=\"m.i\"></i><span x-text=\"m.n\"></span></button>\n\
+                          </template>\n\
+                        </div>\n\
+                      </div>\n\
+                    </div>\n\
+                    <template x-if=\"briefShown(p)\">\n\
+                      <div class=\"@container flex flex-col gap-10 pb-4\" data-pattern=\"fields\" data-program-brief>\n\
+                        <div x-show=\"briefOf(p).brief.mission\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
+                          <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Mission</div>\n\
+                          <p class=\"text-2xl leading-9 font-medium\" x-text=\"briefOf(p).brief.mission\"></p>\n\
+                        </div>\n\
+                        <div x-show=\"briefPlotsOf(p).length\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
+                          <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Plots</div>\n\
+                          <ol class=\"flex flex-col gap-5\">\n\
+                            <template x-for=\"x in briefPlotsOf(p)\" :key=\"x.name\">\n\
+                              <li class=\"grid grid-cols-[2rem_1fr] items-baseline\" data-brief-plot :data-plot=\"x.name\">\n\
+                                <i class=\"text-xl text-[var(--program)]\" :class=\"[x.icon.startsWith('ph-') ? 'ph-duotone' : '', x.icon]\"></i>\n\
+                                <div class=\"text-xl leading-8\">\n\
+                                  <span class=\"font-semibold\" x-text=\"x.name + '.'\"></span>\n\
+                                  <span x-text=\"' ' + x.line\"></span>\n\
+                                </div>\n\
+                              </li>\n\
+                            </template>\n\
+                          </ol>\n\
+                        </div>\n\
+                        <div x-show=\"briefOf(p).brief.reading.length\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
+                          <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Reading</div>\n\
+                          <div class=\"flex flex-col gap-3\">\n\
+                            <template x-for=\"r in briefOf(p).brief.reading\" :key=\"r.repo + ':' + r.path\">\n\
+                              <div class=\"text-lg leading-7\" data-brief-reading>\n\
+                                <a :href=\"briefUrl(p, r)\" target=\"_blank\" rel=\"noopener\"\n\
+                                   class=\"font-mono text-sm underline underline-offset-4 decoration-[var(--color-base-300)] hover:text-primary\"\n\
+                                   x-text=\"(r.repo ? r.repo.split('/')[1] + ' ' : '') + r.path\"></a>\n\
+                                <span x-show=\"r.private\" class=\"text-sm uppercase tracking-widest text-base-content/40\"> private</span>\n\
+                                <span class=\"text-base-content/70\" x-text=\"' ' + r.gloss\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                        </div>\n\
+                      </div>\n\
+                    </template>\n\
+                    <div x-show=\"!briefShown(p)\">\n\
+                      <template x-if=\"charterOf(p).areas.length\">${areasPanel}</template>\n\
+                    </div>\n\
+                    <div x-show=\"charterOf(p).state === 'ok' && !charterOf(p).areas.length\" class=\"flex flex-col items-start gap-2\" data-program-lead>\n\
+                      <p x-show=\"charterOf(p).lead\" class=\"text-base text-base-content/80 break-words\" x-html=\"charterOf(p).lead\"></p>\n\
+                      <button type=\"button\" @click=\"openCharter(p)\" class=\"inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\">\n\
+                        <i class=\"ph ph-file-text\"></i><span>Read the charter</span></button>\n\
+                    </div>\n\
+                  </div>${railFrame}\n\
+                </div>`,\n\
+    };\n\
+  },\n\
+  members({ HUB, PROGRAM_HEAT_WEEKS, RAIL_STEP, keep, memoPanel, dayWords, textOf }) {\n\
+ \n\
+ \n\
+    const TILE_WEEKS = 26;\n\
+ \n\
+ \n\
+    const rawUrl = (p, path) => new window.GH({ repo: p.repo, ref: p.ref || 'main' }).rawUrl(path);\n\
+    const pagesUrl = (p, path) => { const [owner, name] = p.repo.split('/'); return 'https://' + owner + '.github.io/' + name + '/' + path; };\n\
+\n\
+ \n\
+    const HEATS = new WeakMap();\n\
+\n\
+\n\
+    let tilesRO = null, heightsRO = null, railRO = null, spanFrame = 0;\n\
+    const spanQueue = new Map();\n\
+    return {\n\
+      areaCols: 1,\n\
+      fileHover: '',\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      briefOf(p){ return this.briefs[p.key] || { state: p.path ? 'loading' : 'none', brief: null }; },\n\
+      loadBrief(p){\n\
+        if (p.path) return keep(this.briefs, p.key, 'brief', 'The brief of ' + p.label, async () => ({ brief: window.Programs.brief(JSON.parse(\n\
+          (await this.ghAt(p.repo, p.ref || 'main').get(p.path + '/brief.json')).text)) }), { none: { brief: null }, absent: 'none' });\n\
+      },\n\
+      briefLine(p, a){ return this.briefOf(p).brief?.plots[a.label] || ''; },\n\
+      briefShown(p){ return !!(this.briefOn && this.briefOf(p).brief); },\n\
+      briefNames(p){ return this.charterOf(p).areas.map(a => a.label); },\n\
+      briefPlotsOf(p){\n\
+        return window.Programs.briefPlots(this.briefOf(p).brief, this.briefNames(p))\n\
+          .map(x => ({ ...x, icon: window.Programs.areaIcon(p, x.name, (p.areas || []).find(d => d.name === x.name)) }));\n\
+      },\n\
+\n\
+      briefUrl(p, r){ return window.RepoAddress.github.blob(r.repo || p.repo, r.repo && r.repo !== p.repo ? 'main' : p.ref || 'main', r.path); },\n\
+      briefMd(p){ return window.Programs.briefMd(p.label, this.briefOf(p).brief, this.briefNames(p), r => this.briefUrl(p, r)); },\n\
+      copyBrief(p){ this.copy(this.briefMd(p), 'brief'); },\n\
+\n\
+\n\
+\n\
+\n\
+      areaState(p, a){\n\
+        const act = this.activityOf(p);\n\
+        if (!a.docs.length) return 'none';\n\
+        if (act.state === 'loading') return 'loading';\n\
+        return act.state === 'ok' && a.docs.every(d => act.read.includes(d.path)) ? 'ok' : 'unread';\n\
+      },\n\
+\n\
+ \n\
+      areaDays(p, a){\n\
+        if (this.areaState(p, a) !== 'ok') return null;\n\
+        const raw = window.Alpine?.raw ? window.Alpine.raw(this.activityOf(p).commits) : this.activityOf(p).commits;\n\
+        const now = Date.now(), key = a.key + '|' + new Date(now).toDateString();\n\
+        let at = HEATS.get(raw);\n\
+        if (!at) HEATS.set(raw, at = new Map());\n\
+        if (!at.has(key)) at.set(key, window.Programs.heatDays(raw, a.docs.map(d => d.path), now, PROGRAM_HEAT_WEEKS));\n\
+        return at.get(key);\n\
+      },\n\
+\n\
+ \n\
+\n\
+      heatOf(p, a){\n\
+        const state = this.areaState(p, a), g = this.areaDays(p, a);\n\
+        const t = new Date(), first = window.Programs.heatStart(t.getTime(), PROGRAM_HEAT_WEEKS);\n\
+        const span = dayWords(first) + ' → ' + (t.getMonth() === first.getMonth() ? t.getDate() : dayWords(t));\n\
+        const days = g ? g.days : Array.from({ length: 7 * PROGRAM_HEAT_WEEKS }, (_, i) => ({ day: 'x' + i, n: 0, commits: [] }));\n\
+        return { state, days, count: g ? g.count : null,\n\
+          tip: span + ' · ' + (g ? window.plural(g.count, 'commit') : state === 'loading' ? 'reading' : 'not read') };\n\
+      },\n\
+\n\
+\n\
+      heatFill(d, state){\n\
+        if (d.future) return 'transparent';\n\
+        const n = state === 'ok' ? d.n : 0;\n\
+        if (!n) return 'color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-100))';\n\
+        const pct = n >= 8 ? 100 : n >= 4 ? 78 : n >= 2 ? 55 : 32;\n\
+        return 'color-mix(in oklab, var(--program) ' + pct + '%, var(--color-base-100))';\n\
+      },\n\
+      dayOpenIn(a){ return !!this.chartTip?.key?.startsWith('d:' + a.key + ':'); },\n\
+      openDay(a, d, el){\n\
+        window.TitleTip?.close?.();\n\
+        this.toggleChartTip('d:' + a.key + ':' + d.day, el, this.dayTip(d));\n\
+      },\n\
+      dayTip(d){\n\
+        return { title: this.dayLabel(d.day), sub: window.plural(d.n, 'commit'), rows: d.commits.map(c => ({ label: c.subject, n: c.short })) };\n\
+      },\n\
+\n\
+\n\
+ \n\
+      areaTip(p, a){\n\
+        const t = window.AuthoredTip.tip('program-area', { what: 'name', source: p?.charter || ((p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs[].areas') });\n\
+        return { ...t, text: (a?.label || '') + ' · ' + t.text };\n\
+      },\n\
+\n\
+ \n\
+      fitTip(el, text){\n\
+        requestAnimationFrame(() => {\n\
+          if (!el.isConnected) return;\n\
+          if (text && el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-title-tip', text);\n\
+          else el.removeAttribute('data-title-tip');\n\
+        });\n\
+      },\n\
+ \n\
+\n\
+      programColor(p){ return window.Programs.color(p) || 'var(--color-primary)'; },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      tilesOf(p){\n\
+        const tiles = this.charterOf(p).areas.map(a => {\n\
+          const decl = (p.areas || []).find(d => d.name === a.label) || null;\n\
+\n\
+\n\
+          const runs = [];\n\
+          for (const pn of (decl ? decl.panels : [{ kind: 'measure', sig: 'measure' }])) {\n\
+            const last = runs[runs.length - 1];\n\
+            if (pn.kind === 'groups' && last?.kind === 'groups') last.parts.push(pn);\n\
+            else runs.push(pn.kind === 'groups' ? { ...pn, parts: [pn] } : pn);\n\
+          }\n\
+          const panels = runs\n\
+            .filter(pn => (pn.kind !== 'measure' || a.measure) && (pn.kind !== 'views' || this.viewsOf(p, a, pn).length))\n\
+            .map(pn => ({ ...pn, w: window.Programs.panelWeight(pn, a, pn.source === 'research' ? this.galleryOf(p, pn).total : 0) }));\n\
+          const at = a.measure?.addr ? window.RepoAddress?.parse(a.measure.addr) : null;\n\
+          const named = new Set(panels.flatMap(pn => pn.kind === 'measure' ? [at?.repo === p.repo ? at.path : ''] : pn.parts ? pn.parts.map(q => q.registry) : [pn.registry]).filter(Boolean));\n\
+          return { a, panels, icon: window.Programs.areaIcon(p, a.label, decl), want: window.Programs.tileWant(panels),\n\
+            chips: a.docs.filter(d => !named.has(d.path)),\n\
+            grows: panels.some(pn => pn.kind !== 'views') };\n\
+        });\n\
+ \n\
+ \n\
+        if (this.areaCols <= 2) return tiles.map(t => ({ ...t, span: 1 }));\n\
+        return window.Programs.tileSpans(tiles.map(t => t.want), this.areaCols, tiles.map(t => t.grows))\n\
+          .map(s => ({ ...tiles[s.i], span: s.span }));\n\
+      },\n\
+ \n\
+\n\
+      watchTiles(el){\n\
+        tilesRO?.disconnect();\n\
+        tilesRO = null;\n\
+        const fit = () => { const w = el.clientWidth, n = window.Programs.tileCols(w); if (w && n !== this.areaCols) this.areaCols = n; };\n\
+        fit();\n\
+        if (window.ResizeObserver) { tilesRO = new ResizeObserver(fit); tilesRO.observe(el); }\n\
+      },\n\
+ \n\
+ \n\
+      packs(){ return !!window.ResizeObserver; },\n\
+\n\
+\n\
+      watchTile(el){\n\
+        if (!window.ResizeObserver) return;\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+        heightsRO ||= new ResizeObserver(entries => {\n\
+          for (const e of entries) {\n\
+            const t = e.target;\n\
+            if (!t.isConnected) { heightsRO.unobserve(t); continue; }\n\
+            spanQueue.set(t, e.borderBoxSize?.[0]?.blockSize ?? t.getBoundingClientRect().height);\n\
+          }\n\
+          spanFrame ||= requestAnimationFrame(() => {\n\
+            spanFrame = 0;\n\
+            for (const [t, h] of spanQueue) {\n\
+              if (!t.isConnected) continue;\n\
+              const gap = parseFloat(getComputedStyle(t.parentElement).columnGap) || 0;\n\
+              const span = 'span ' + Math.max(1, Math.ceil(h + gap));\n\
+              if (t.style.gridRowEnd !== span) t.style.gridRowEnd = span;\n\
+            }\n\
+            spanQueue.clear();\n\
+          });\n\
+        });\n\
+        heightsRO.observe(el);\n\
+      },\n\
+ \n\
+ \n\
+      viewsOf(p, a, pn){ return pn.views?.length ? pn.views : (p.views || []).filter(v => this.viewLabel(v) === a.label); },\n\
+\n\
+\n\
+      regName(path){\n\
+        const s = String(path || '').split('/'), base = s.pop().replace(/\\.csv$/, '');\n\
+        return /^(manifest|index|readme)$/i.test(base) && s.length ? s.pop() : base;\n\
+      },\n\
+ \n\
+      countOf(x){ return x?.state === 'ok' ? x.total.toLocaleString() + (x.of > x.total ? ' of ' + x.of.toLocaleString() : '') : ''; },\n\
+      coversTip(a){ return { title: a.label, html: a.covers }; },\n\
+      meansTip(a){ return { title: a.measure?.addr ? 'Working means' : 'No measure yet', notes: [textOf(a.measure?.means || '')].filter(Boolean) }; },\n\
+      openRepos(){ window.__app?.goRepos?.(); },\n\
+\n\
+\n\
+      openRepoOf(repo){ if (repo) window.__app?.openPinned?.(repo); },\n\
+\n\
+ \n\
+ \n\
+\n\
+      regTarget(p, path, repo = ''){\n\
+        const targetRepo = repo || p.repo;\n\
+        const ref = repo && repo !== p.repo ? 'main' : (p.ref || 'main');\n\
+        return { repo: targetRepo, ref, path };\n\
+      },\n\
+      regKey(p, path, repo = ''){ const t = this.regTarget(p, path, repo); return t.repo + '@' + t.ref + ':' + path; },\n\
+      regOf(p, path, repo = ''){ return this.registries[this.regKey(p, path, repo)] || { state: 'loading', rows: [] }; },\n\
+\n\
+      loadPlots(p){\n\
+        this.loadBrief(p);\n\
+        this.loadMeasures(p);\n\
+        this.loadPanels(p);\n\
+      },\n\
+      loadPanels(p){\n\
+        const seen = new Set();\n\
+        for (const d of (p.areas || [])) for (const pn of d.panels) if (pn.registry) {\n\
+          const k = (pn.repo || '') + '|' + pn.registry;\n\
+          if (!seen.has(k)) { seen.add(k); this.readRegistry(p, pn.registry, pn.repo || ''); }\n\
+        }\n\
+      },\n\
+      readRegistry(p, path, repo = ''){\n\
+        const t = this.regTarget(p, path, repo), key = t.repo + '@' + t.ref + ':' + path;\n\
+        if (!this.hasToken() && t.repo !== HUB) { this.registries[key] ||= { state: 'locked', rows: [] }; return; }\n\
+        return keep(this.registries, key, 'registry ' + path.split('/').pop(), 'The registry ' + key, async () => {\n\
+          if (this.hasToken()) return { rows: window.Csv.rows((await this.ghAt(t.repo, t.ref).get(path)).text) };\n\
+          const res = await window.fetch(rawUrl(t, path));\n\
+          if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });\n\
+          return { rows: window.Csv.rows(await res.text()) };\n\
+        }, { none: { rows: [] }, absent: 'missing' });\n\
+      },\n\
+\n\
+\n\
+\n\
+      galleryShown(g, pn, span){\n\
+        const cols = g.layout === 'thumbs' ? 2 * Math.max(1, span || 1) : 0;\n\
+        const limit = pn.limit || cols || { icons: 12, rows: 4, chips: 16 }[g.layout] || 12;\n\
+        return { cols, items: g.items.slice(0, limit), more: Math.max(0, g.items.length - limit) };\n\
+      },\n\
+      breakdownOf(p, pn){\n\
+        const r = this.regOf(p, pn.registry, pn.repo);\n\
+        if (r.state !== 'ok') return { state: r.state, total: 0, of: 0, groups: [], rest: { groups: 0, n: 0 } };\n\
+        return memoPanel(r.rows, pn.sig, rows => ({ state: 'ok', ...window.Programs.breakdown(rows, pn) }));\n\
+      },\n\
+ \n\
+\n\
+\n\
+      groupsOf(p, q){\n\
+        const r = this.regOf(p, q.registry, q.repo);\n\
+        if (r.state !== 'ok') return { state: r.state, total: 0, of: 0, groups: [] };\n\
+        return memoPanel(r.rows, q.sig, rows => ({ state: 'ok', ...window.Programs.groups(rows, q) }));\n\
+      },\n\
+      groupsState(p, pn){ return pn.parts.map(q => this.groupsOf(p, q).state).find(s => s !== 'ok') || 'ok'; },\n\
+      chipsOf(p, pn, area){\n\
+        return pn.parts.flatMap(q => this.groupsOf(p, q).groups.map(g => ({ key: q.registry + '|' + g.key, tip: 'g:' + area + ':' + q.registry + '|' + g.key, q, g })));\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+      groupTip(p, q, g){\n\
+        const all = this.groupsOf(p, q), t = this.regTarget(p, q.registry, q.repo);\n\
+        return { title: g.label.charAt(0).toUpperCase() + g.label.slice(1), program: t,\n\
+          sub: g.n.toLocaleString() + ' of ' + all.of.toLocaleString() + ' in ' + this.regName(q.registry),\n\
+          source: this.peek(t, q.registry), sourceTip: 'Open ' + q.registry,\n\
+          items: g.rows.map((r, i) => {\n\
+            const name = String(r[q.label] ?? '').split(':').pop(), mark = q.icon ? String(r[q.icon] ?? '') : '';\n\
+            return { key: i + ':' + r[q.label], name, text: q.text ? String(r[q.text] ?? '') : '',\n\
+              file: window.Programs.rowFile(q.file, r),\n\
+ \n\
+              img: /^[\\w.-]+(\\/[\\w.-]+)*\\.svg$/.test(mark) && !mark.split('/').includes('..') ? rawUrl(t, mark) : '',\n\
+              glyph: /^ph-[a-z0-9-]+$/.test(mark) ? mark : '' };\n\
+          }).filter(it => it.name) };\n\
+      },\n\
+ \n\
+ \n\
+      foldTip(p, pn){\n\
+        const t = this.regTarget(p, pn.registry, pn.repo), r = this.regOf(p, pn.registry, pn.repo);\n\
+        const all = r.state === 'ok' ? memoPanel(r.rows, pn.sig + '|all', rows => window.Programs.groups(rows, pn)) : { total: 0, of: 0, groups: [] };\n\
+        return { title: this.regName(pn.registry), sub: 'by ' + pn.by + ' · ' + this.countOf({ state: 'ok', ...all }),\n\
+          source: this.peek(t, pn.registry), sourceTip: 'Open ' + pn.registry,\n\
+          rows: all.groups.map(g => ({ label: g.label, icon: g.icon, n: g.n.toLocaleString(),\n\
+            share: all.total ? Math.round(100 * g.n / all.total) + '%' : '' })) };\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+      galleryOf(p, pn){\n\
+        const icon = pn.source === 'research' ? 'ph-file-code' : pn.source === 'repos' ? 'ph-github-logo' : 'ph-file-csv';\n\
+        const shape = (layout, items, of) => ({ state: 'ok', icon, layout, items, total: items.length, of });\n\
+        const none = state => ({ state, icon, layout: '', items: [], total: 0, of: 0 });\n\
+        if (pn.source === 'repos') {\n\
+          const shell = window.__app;\n\
+          if (!this.hasToken()) return none('locked');\n\
+          const repos = shell?.estateRepos || [];\n\
+          return shape('icons', repos.map(r => ({ key: r.repo, label: r.repo.split('/').pop(),\n\
+            markHtml: shell.repoMarkHtml?.(r, { cls: 'text-base' }) || '<i class=\"ph-duotone ph-github-logo\"></i>', repo: r.repo })), repos.length);\n\
+        }\n\
+        if (pn.source === 'research') {\n\
+ \n\
+          const repo = pn.repo || p.repo, src = this.sources.find(x => x.repo === repo);\n\
+          if (!src) return none(!this.hasToken() ? 'locked' : Object.keys(window.__app?.estateConfigs || {}).length ? 'missing' : 'loading');\n\
+          const at = { repo, ref: src.ref || 'main' }, all = (Array.isArray(src.config?.research) ? src.config.research : [])\n\
+            .filter(e => e && typeof e.path === 'string');\n\
+          const items = window.Programs.pick(all, pn.where).map(e => ({ key: e.path, label: e.label || e.path, peek: this.peek(at, e.path),\n\
+            date: (e.path.match(/\\d{4}-\\d{2}-\\d{2}/) || [''])[0] })).sort((a, b) => b.date.localeCompare(a.date))\n\
+            .map(e => ({ ...e, day: e.date && dayWords(e.date) }));\n\
+          return shape('rows', items, all.length);\n\
+        }\n\
+        const t = this.regTarget(p, pn.registry, pn.repo), r = this.regOf(p, pn.registry, pn.repo);\n\
+        if (r.state !== 'ok') return none(r.state);\n\
+        return memoPanel(r.rows, pn.sig + '|' + this.regKey(p, '', pn.repo), rows => {\n\
+          const dir = pn.registry.includes('/') ? pn.registry.slice(0, pn.registry.lastIndexOf('/') + 1) : '';\n\
+          const glyphs = window.MapTabs?.glyphs || {};\n\
+          const mark = r2 => {\n\
+            const g = pn.glyph ? String(r2[pn.glyph] ?? '') : '', t2 = g in glyphs ? glyphs[g] : g, i = pn.icon ? String(r2[pn.icon] ?? '') : '';\n\
+            if (t2) return '<span>' + window.esc(t2) + '</span>';\n\
+            if (/^ph-[a-z0-9-]+$/.test(i)) return '<i class=\"ph-duotone ' + i + '\"></i>';\n\
+            return '<i class=\"ph ph-minus text-base-content/30\"></i>';\n\
+          };\n\
+          const items = window.Programs.pick(rows, pn.where).map((r2, i) => {\n\
+            const v = String(r2[pn.label] ?? ''), path = /\\/[^/]+\\.\\w+$/.test(v) ? v : '';\n\
+            return { key: i + ':' + v, label: path ? path.split('/').pop().replace(/\\.\\w+$/, '') : v, peek: path ? this.peek(t, path) : '',\n\
+              markHtml: pn.icon || pn.glyph ? mark(r2) : '',\n\
+              thumb: pn.thumb && r2[pn.thumb] ? rawUrl(t, dir + r2[pn.thumb]) : '',\n\
+              href: pn.href && r2[pn.href] ? pagesUrl(t, dir + r2[pn.href]) : '' };\n\
+          }).filter(it => it.label);\n\
+          return shape(pn.thumb ? 'thumbs' : pn.icon || pn.glyph ? 'icons' : 'chips', items, rows.length);\n\
+        });\n\
+      },\n\
+\n\
+\n\
+      markedPct(m, w){ const k = this.measureMarkOf(m); return w.n ? 100 * (w.counts[k] || 0) / w.n : 0; },\n\
+\n\
+\n\
+      measureMarked(m){ return this.measureCats(m).find(c => c.key === this.measureMarkOf(m)) || null; },\n\
+ \n\
+ \n\
+      tileWeeks(m){ return this.measureWeeks(m).slice(-TILE_WEEKS); },\n\
+      measureRange(m){\n\
+        const w = this.tileWeeks(m);\n\
+        if (!w.length) return '';\n\
+        const mon = wk => new Date(wk + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });\n\
+        const a = mon(w[0].week), b = mon(w[w.length - 1].week);\n\
+        return a === b ? a : a + ' → ' + b;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      watchRail(el){\n\
+        railRO?.disconnect();\n\
+        railRO = null;\n\
+        const fit = () => { const on = (el.querySelector('[data-program-rail]')?.offsetWidth || 0) > 0; if (on !== this.railOn) this.railOn = on; };\n\
+        fit();\n\
+        requestAnimationFrame(fit);\n\
+        if (window.ResizeObserver) { railRO = new ResizeObserver(fit); railRO.observe(el); }\n\
+      },\n\
+      isPicked(a){ return !!a && !!window.__app?.programArea && window.__app.programArea === a.label; },\n\
+      pickArea(a){\n\
+        this.railLimit = RAIL_STEP;\n\
+        window.__app?.goProgramArea?.(a && !this.isPicked(a) ? a.label : '');\n\
+      },\n\
+ \n\
+      tilesOff(){\n\
+        tilesRO?.disconnect(); tilesRO = null;\n\
+        heightsRO?.disconnect(); heightsRO = null;\n\
+        if (spanFrame) cancelAnimationFrame(spanFrame); spanFrame = 0; spanQueue.clear();\n\
+        railRO?.disconnect(); railRO = null;\n\
+      },\n\
+ \n\
+ \n\
+      tileClick(a, e){\n\
+        if (!this.railOn || e.target.closest?.('a, button, input, select, textarea, [data-chart-tip]')) return;\n\
+        this.pickArea(a);\n\
+      },\n\
+      tileKey(a, e){\n\
+        if (!this.railOn || e.target !== e.currentTarget || !['Enter', ' '].includes(e.key)) return;\n\
+        e.preventDefault();\n\
+        this.pickArea(a);\n\
+      },\n\
+      tileHot(a){ return !!this.hoverCommit?.areas?.includes(a.key); },\n\
+      dayHot(a, d){ const c = this.hoverCommit; return !!c && c.day === d.day && c.areas.includes(a.key); },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-progress.js": "\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.ProgramProgress = {\n\
+  seats: () => ({\n\
+    progress: `\n\
+\n\
+\n\
+\n\
+\n\
+                <section x-show=\"tabOf(p) === 'progress' && hasToken()\" x-effect=\"visible && tabOf(p) === 'progress' && loadProgress()\" role=\"tabpanel\" class=\"flex flex-col gap-3 min-w-0 pb-8\" data-program-progress>\n\
+                  <div class=\"flex flex-wrap items-center gap-2\">\n\
+                    <div role=\"tablist\" aria-label=\"Day or week\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
+                      <template x-for=\"s in [['daily', 'Day'], ['weekly', 'Week']]\" :key=\"s[0]\">\n\
+                        <button type=\"button\" role=\"tab\" @click=\"pickProgress(s[0])\" :aria-selected=\"progress.kind === s[0]\" :data-progress-kind=\"s[0]\"\n\
+                                class=\"px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
+                                :class=\"progress.kind === s[0] ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
+                                x-text=\"s[1]\"></button>\n\
+                      </template>\n\
+                    </div>\n\
+                    <select x-show=\"progressList().length\" class=\"select select-sm w-auto\" aria-label=\"Window\" data-progress-pick\n\
+                            :value=\"progressRow()?.label\" @change=\"pickProgress(progress.kind, $event.target.value)\">\n\
+                      <template x-for=\"r in progressList()\" :key=\"r.label\">\n\
+                        <option :value=\"r.label\" :selected=\"r === progressRow()\" x-text=\"r.label + ' (' + progressCount(p, r) + ')'\"></option>\n\
+                      </template>\n\
+                    </select>\n\
+                    <a x-show=\"progressFileUrl()\" :href=\"progressFileUrl()\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"ml-auto inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-progress-file>\n\
+                      <i class=\"ph ph-file-text\"></i><span>Every program</span></a>\n\
+                  </div>\n\
+                  <p x-show=\"(progressDigest() || progressIndex()).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"progressIndex().state === 'none'\" class=\"text-base text-base-content/50\">No digests yet.</p>\n\
+                  <p x-show=\"(progressDigest() || progressIndex()).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"(progressDigest() || progressIndex()).err\"></p>\n\
+                  <p x-show=\"progressDigest()?.state === 'ok' && !progressGroups(p).length\" data-progress-empty class=\"text-base text-base-content/50\">Nothing moved for this program.</p>\n\
+                  <template x-for=\"g in progressGroups(p)\" :key=\"g.k\">\n\
+                    <div class=\"flex flex-col gap-1 min-w-0\" data-progress-group :data-kind=\"g.k\">\n\
+                      <h3 class=\"text-sm font-medium text-base-content/60\"><span x-text=\"g.n\"></span> <span class=\"tabular-nums\" x-text=\"g.items.length\"></span></h3>\n\
+                      <ul class=\"flex flex-col gap-1\">\n\
+                        <template x-for=\"(i, n) in g.items\" :key=\"g.k + n\">\n\
+                          <li class=\"flex items-baseline gap-2 min-w-0\" data-progress-item>\n\
+                            <span class=\"shrink-0 w-24 text-xs tabular-nums text-base-content/50\" x-text=\"progressWhen(i)\"></span>\n\
+                            <a :href=\"i.url\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 text-base break-words hover:text-primary\"\n\
+                               :data-title-tip=\"(i.why?.[p.name] || []).join('; ')\" x-text=\"progressLine(i)\"></a>\n\
+                          </li>\n\
+                        </template>\n\
+                      </ul>\n\
+                    </div>\n\
+                  </template>\n\
+                </section>`,\n\
+  }),\n\
+  members({ keep }) {\n\
+    const PROGRESS_INDEX = 'progress/index.json';\n\
+    return {\n\
+      progress: { kind: 'daily', label: '' },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      progressKinds: [['pr-merged', 'Pull requests merged'], ['pr-opened', 'Pull requests opened'],\n\
+        ['task-opened', 'Tasks opened'], ['task-closed', 'Tasks closed'], ['inquiry-opened', 'Inquiries opened'],\n\
+        ['inquiry-closed', 'Inquiries closed'], ['inquiry-log', 'Inquiry log entries'], ['task-log', 'Task log entries'],\n\
+        ['call-filed', 'User calls filed'], ['call-answered', 'User calls answered'],\n\
+        ['charter-note', 'Charter notes'], ['note', 'Notes']],\n\
+      loadProgress(){\n\
+        if (!this.hasToken()) return;\n\
+        this.loadDigest(PROGRESS_INDEX);\n\
+        const row = this.progressRow();\n\
+        if (row) this.loadDigest(row.path);\n\
+      },\n\
+      loadDigest(path){\n\
+        return keep(this.digests, path, 'progress', 'The progress digest ' + path,\n\
+          async () => JSON.parse((await this.notesGh().get(path, window.GH.FRESH)).text), { none: { items: [] }, absent: 'none' });\n\
+      },\n\
+      progressIndex(){ return this.digests[PROGRESS_INDEX] || { state: 'loading' }; },\n\
+      progressList(){ return this.progressIndex()[this.progress.kind] || []; },\n\
+      progressRow(){ const list = this.progressList(); return list.find(r => r.label === this.progress.label) || list[0] || null; },\n\
+      pickProgress(kind, label = ''){ this.progress = { kind, label }; },\n\
+      progressDigest(){\n\
+        const row = this.progressRow();\n\
+        return row ? this.digests[row.path] || { state: 'loading', items: [] } : null;\n\
+      },\n\
+      progressGroups(p){\n\
+        const d = this.progressDigest();\n\
+        if (!d || d.state !== 'ok') return [];\n\
+        const mine = (d.items || []).filter(i => (i.programs || []).includes(p.name));\n\
+        return this.progressKinds.map(([k, n]) => ({ k, n, items: mine.filter(i => i.kind === k) })).filter(g => g.items.length);\n\
+      },\n\
+      progressCount(p, row){ return row?.counts?.[p.name] || 0; },\n\
+      progressWhen(i){\n\
+        const t = new Date(/T/.test(i.at) ? i.at : i.at + 'T12:00:00');\n\
+        const day = t.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', timeZone: 'America/Los_Angeles' });\n\
+        return /T/.test(i.at) ? day + ' ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : day;\n\
+      },\n\
+      progressLine(i){\n\
+        if (i.kind === 'note' || i.kind === 'charter-note') return (i.author ? i.author + ': ' : '') + (i.text || '');\n\
+        return (i.ref ? i.ref + ' ' : '') + i.title + (i.answer ? ': ' + i.answer : '') + (i.text ? ': ' + i.text : '');\n\
+      },\n\
+      progressFileUrl(){\n\
+        const row = this.progressRow();\n\
+        return row ? window.RepoAddress.github.blob(this.registry(), 'main', row.path.replace(/\\.json$/, '.md')) : '';\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-rail.js": "\n\
+\n\
+\n\
+ \n\
+ \n\
+window.ProgramRail = {\n\
+  seats({ pc, wash, RAIL_STEP }) {\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+    const railHead = (icon, label, tab, count, rest = '', countTip = '') => `\n\
+                    <div class=\"shrink-0 flex items-center gap-1.5 min-w-0 h-9 px-3 text-xs leading-4 text-base-content/50\" data-rail-head>\n\
+                      <button type=\"button\" @click=\"setTab('${tab}')\" class=\"shrink-0 inline-flex items-center gap-1 font-medium rounded-sm transition-colors hover:text-primary\"\n\
+                              aria-label=\"Open the ${label} tab\" data-rail-tab=\"${tab}\">\n\
+                        <i class=\"ph ${icon} text-sm\"></i><span>${label}</span><i class=\"ph-bold ph-caret-right text-[10px] text-base-content/30\"></i></button>\n\
+                      ${rest}\n\
+                      <span class=\"ml-auto shrink-0 tabular-nums\" ${countTip ? `:data-title-tip=\"${countTip}\"` : ''} x-text=\"${count}\"></span>\n\
+                    </div>`;\n\
+    const railChip = `\n\
+                      <template x-if=\"pickedArea(p)\">\n\
+                        <span class=\"min-w-0 inline-flex items-center gap-1 h-6 rounded-full pl-1.5 pr-0.5 bg-[${wash(14)}] text-[${pc}] text-sm font-medium\" data-rail-chip :data-area=\"pickedArea(p).key\">\n\
+                          <i class=\"shrink-0 text-base\" :class=\"duotone(areaIconOf(p, pickedArea(p)))\"></i>\n\
+                          <span class=\"min-w-0 truncate\" x-text=\"pickedArea(p).label\"></span>\n\
+                          <button type=\"button\" @click=\"pickArea(null)\" class=\"shrink-0 size-5 grid place-items-center rounded-full transition-colors hover:bg-[${wash(30)}]\"\n\
+                                  aria-label=\"Every area\" data-rail-clear><i class=\"ph-bold ph-x text-xs\"></i></button>\n\
+                        </span>\n\
+                      </template>`;\n\
+    return {\n\
+      rail: `\n\
+                  <section class=\"flex-1 min-h-0 flex flex-col\" data-rail-changes>\n\
+                    ${railHead('ph-git-commit', 'Changes', 'changes', 'railCount(p)', railChip, 'railTip(p)')}\n\
+                    <div class=\"flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\" data-pattern=\"list\" data-part=\"list\" data-rail-commits>\n\
+                      <p x-show=\"railState(p) === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
+                      <p x-show=\"railState(p) === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
+                      <p x-show=\"railState(p) === 'ok' && !railOf(p).count\" class=\"text-sm text-base-content/50\" data-rail-none>None in four weeks.</p>\n\
+                      <template x-for=\"d in railShown(p).days\" :key=\"d.day\">\n\
+                        <section data-rail-day :data-day=\"d.day\">\n\
+                          <h4 class=\"sticky top-0 z-[1] flex items-center gap-2 pt-2 pb-1 bg-base-100 text-xs leading-4 text-base-content/50\">\n\
+                            <span x-text=\"dayLabel(d.day)\"></span><span class=\"ml-auto tabular-nums\" x-text=\"d.commits.length\"></span></h4>\n\
+                          <ul class=\"flex flex-col gap-0.5\">\n\
+                            <template x-for=\"c in d.commits\" :key=\"c.sha\">\n\
+\n\
+\n\
+                              <li class=\"grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 -mx-1 px-1 py-1 rounded-md transition-colors\"\n\
+                                  :class=\"railHot(c) ? 'bg-[${wash(12)}]' : 'hover:bg-base-200/60'\" @mouseenter=\"hoverCommit = c\" @mouseleave=\"hoverCommit = null\"\n\
+                                  data-rail-commit :data-sha=\"c.sha\" :data-areas=\"c.areas.join('|')\" :data-hot=\"railHot(c) ? '' : null\">\n\
+                                <span class=\"flex flex-col items-center gap-0.5\" data-rail-marks>\n\
+                                  <template x-for=\"m in c.marks\" :key=\"m.key\">\n\
+                                    <button type=\"button\" @click=\"pickArea(m.a)\" :aria-label=\"'Only ' + m.label\" :data-title-tip=\"m.label\"\n\
+                                            class=\"size-5 grid place-items-center rounded-md bg-[${wash(12)}] text-[${pc}] transition-shadow hover:ring-2 hover:ring-[${pc}]/30\"\n\
+                                            data-rail-mark :data-area=\"m.key\"><i class=\"text-sm\" :class=\"duotone(m.icon)\"></i></button>\n\
+                                  </template>\n\
+                                </span>\n\
+                                <div class=\"min-w-0\">\n\
+                                  <p class=\"text-sm leading-5 break-words\" x-text=\"c.subject\"></p>\n\
+                                  <div class=\"flex items-center gap-2 min-w-0 text-xs leading-4 text-base-content/50\">\n\
+                                    <a :href=\"c.url\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 font-mono hover:text-primary\" x-text=\"c.short\"></a>\n\
+                                    <a :href=\"commitHref(p, c, c.paths[0])\" :data-peek=\"commitPeek(p, c, c.paths[0])\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 truncate font-mono hover:text-primary\" :data-title-tip=\"c.paths[0]\"\n\
+                                       data-rail-file x-text=\"pathName(c.paths[0])\"></a>\n\
+                                    <span x-show=\"c.paths.length > 1\" class=\"shrink-0 tabular-nums\" x-text=\"'+' + (c.paths.length - 1)\"></span>\n\
+                                  </div>\n\
+                                </div>\n\
+                              </li>\n\
+                            </template>\n\
+                          </ul>\n\
+                        </section>\n\
+                      </template>\n\
+                      <button type=\"button\" x-show=\"railShown(p).more\" @click=\"railLimit += ${RAIL_STEP}\" data-rail-more\n\
+                              class=\"mt-1 text-xs tabular-nums text-base-content/50 hover:text-primary\" x-text=\"'+' + railShown(p).more + ' older'\"></button>\n\
+                    </div>\n\
+                  </section>\n\
+                  <section x-show=\"inquiries().state !== 'loading'\" class=\"shrink-0 max-h-[32%] min-h-0 flex flex-col border-t border-base-200\" data-rail-tasks>\n\
+                    ${railHead('ph-compass', 'Inquiries', 'tasks', \"tasksOf(p) || ''\")}\n\
+                    <div class=\"min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\">\n\
+                      <p x-show=\"inquiries().state === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
+                      <p x-show=\"tasksOf(p) === 0\" class=\"text-sm text-base-content/50\">None open.</p>\n\
+                      <ul class=\"flex flex-col gap-1\">\n\
+                        <template x-for=\"t in taskRows(p)\" :key=\"t.id\">\n\
+                          <li class=\"flex items-start gap-2 min-w-0\" data-rail-task :data-status=\"t.status\">\n\
+                            <i x-show=\"t.status !== 'open'\" class=\"ph shrink-0 text-sm leading-5\" :class=\"taskMark(t).cls\" :data-title-tip=\"taskMark(t).label\"></i>\n\
+                            <a x-blob=\"peek(t.repo ? { repo: t.repo, ref: t.ref } : p, t.path)\" class=\"min-w-0 text-sm leading-5 break-words hover:text-primary\" x-text=\"t.title\"></a>\n\
+                          </li>\n\
+                        </template>\n\
+                      </ul>\n\
+                    </div>\n\
+                  </section>\n\
+                  <section x-show=\"hasToken() && p.charter\" class=\"shrink-0 max-h-[32%] min-h-0 flex flex-col border-t border-base-200\" data-rail-talk>\n\
+                    ${railHead('ph-chats-circle', 'Talk', 'talk', \"notesOf(p).state === 'ok' ? notesOf(p).rows.length || '' : ''\")}\n\
+                    <div class=\"min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\">\n\
+                      <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
+                      <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
+                      <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-sm text-base-content/50\">None yet.</p>\n\
+                      <ul class=\"flex flex-col gap-2\">\n\
+                        <template x-for=\"n in notesOf(p).rows\" :key=\"n.id\">\n\
+                          <li class=\"min-w-0\" data-rail-thread>\n\
+                            <p class=\"text-sm leading-5 whitespace-pre-line break-words line-clamp-2\" x-text=\"n.text\"></p>\n\
+                            <div class=\"flex flex-wrap items-center gap-x-2 text-xs leading-4 text-base-content/50\">\n\
+                              <span x-show=\"sectionOf(p, n)\" x-text=\"'§ ' + sectionOf(p, n)\"></span>\n\
+                              <span x-text=\"n.author\"></span><span class=\"tabular-nums\" x-text=\"n.day\"></span>\n\
+                              <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"window.plural(n.count, 'reply', 'replies')\"></span>\n\
+                            </div>\n\
+                          </li>\n\
+                        </template>\n\
+                      </ul>\n\
+                    </div>\n\
+                  </section>`,\n\
+    };\n\
+  },\n\
+  members() {\n\
+    return {\n\
+\n\
+ \n\
+      railShown(p){ return this.daysShown(this.railOf(p), this.railLimit); },\n\
+      railCount(p){ return this.railState(p) === 'ok' ? this.railOf(p).count.toLocaleString() : ''; },\n\
+\n\
+\n\
+      railHot(c){ return !!this.hoverArea && c.areas.includes(this.hoverArea); },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-search.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+const searchKinds = { title: ['ph-text-t', 'Title'], summary: ['ph-text-align-left', 'Summary'], ask: ['ph-chat-teardrop-text', 'Ask'],\n\
+  files: ['ph-file', 'Files'], branch: ['ph-git-branch', 'Branch or repo'], said: ['ph-chats', 'Said in the conversation'], other: ['ph-hash', 'Other'] };\n\
+\n\
+ \n\
+const FINDS_PATH = 'lists/finds.json', FINDS = new Map();\n\
+\n\
+window.ProgramSearch = {\n\
+  seats() {\n\
+    const { mapChip: chip, mapChipOn: chipOn, mapChipOff: chipOff } = window.MapUi;\n\
+    const searchHead = (icon, label, count) => `\n\
+                    <h2 class=\"flex items-center gap-1.5 pt-3 pb-1 text-xs font-medium text-base-content/50\">\n\
+                      <i class=\"ph ${icon} text-sm\"></i><span>${label}</span><span class=\"tabular-nums\" x-text=\"${count}\"></span></h2>`;\n\
+    const sessionSearchBox = `\n\
+                <label x-show=\"searchable(p)\" class=\"input flex items-center gap-2 w-full h-10 mt-2.5\" data-program-search>\n\
+                  <i class=\"ph ph-magnifying-glass text-lg text-base-content/50\"></i>\n\
+                  <input type=\"search\" x-model.debounce.300ms=\"sfQ\" data-find-input data-program-search-input\n\
+                         placeholder=\"Find a session: words, id, link or sha\" enterkeyhint=\"search\"\n\
+                         autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                         class=\"grow min-w-0 text-base [&::-webkit-search-cancel-button]:hidden\"\n\
+                         @keydown.enter.prevent=\"sfQ = $el.value; sfRun()\" @keydown.escape.prevent=\"sfClear()\">\n\
+                  <i x-show=\"sf.busy\" aria-hidden=\"true\" class=\"ph ph-circle-notch animate-spin shrink-0 text-base-content/50\"></i>\n\
+                  <button type=\"button\" x-show=\"sfQ\" @click=\"sfClear()\" aria-label=\"Clear the search\"\n\
+                          class=\"shrink-0 -mr-1 h-8 w-8 grid place-items-center rounded-md text-base-content/50 hover:text-base-content cursor-pointer\">\n\
+                    <i class=\"ph ph-x-circle text-lg\"></i></button>\n\
+                </label>`;\n\
+    const sessionSearchResults = `\n\
+              <div x-show=\"sfOn(p)\" class=\"grow min-h-0 overflow-y-auto px-4 sm:px-6 pt-1 pb-8 min-w-0\" data-program-search-results>\n\
+                <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/60\">\n\
+                  <span role=\"status\" class=\"tabular-nums\" data-search-tally x-text=\"sfTally()\"></span>\n\
+                  <button type=\"button\" x-show=\"sf.reach && (sf.older || sf.reach.fromAll < sf.reach.from)\" @click=\"sfOlder()\" :disabled=\"!!sf.busy\"\n\
+                          :data-title-tip=\"sf.older ? 'Conversations read from every indexed month; tap for the recent months only' : 'Conversations read from this month on; tap to read every month'\"\n\
+                          class=\"${chip} font-mono cursor-pointer\" :class=\"sf.older ? '${chipOn}' : '${chipOff}'\" data-search-reach>\n\
+                    <i class=\"ph ph-clock-counter-clockwise\"></i><span x-text=\"(sf.older ? sf.reach?.fromAll : sf.reach?.from) + ' →'\"></span></button>\n\
+                  <button type=\"button\" x-show=\"sf.ran && sf.kind !== 'id'\" @click=\"sfOpenSearch()\" data-search-open-view\n\
+                          class=\"ml-auto inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary cursor-pointer\">\n\
+                    <i class=\"ph ph-rows\"></i><span>In the floor panel</span></button>\n\
+                </div>\n\
+                <p x-show=\"!hasToken()\" class=\"pt-3 text-base text-base-content/50\">Sign in to search sessions.</p>\n\
+                <p x-show=\"sf.err\" class=\"pt-2 text-sm text-error break-words\" x-text=\"sf.err\"></p>\n\
+                <section x-show=\"sf.named.length\" data-search-named>${searchHead('ph-crosshair', 'Named', 'sf.named.length')}\n\
+                  <ul class=\"flex flex-col\">\n\
+                    <template x-for=\"n in sf.named\" :key=\"n.key\">\n\
+                      <li class=\"min-w-0\"><a :href=\"sfHref(n.id, '')\" target=\"_blank\" rel=\"noopener\" data-search-named-hit :data-id=\"n.id\"\n\
+                         class=\"block -mx-2 px-2 py-2 rounded-md border-b border-base-200 hover:bg-base-200/60\">\n\
+                        <div class=\"flex items-baseline gap-2 min-w-0\">\n\
+                          <i class=\"ph shrink-0 text-base-content/50\" :class=\"n.icon\"></i>\n\
+                          <span class=\"min-w-0 truncate text-base font-medium\" x-text=\"n.label\"></span>\n\
+                          <span class=\"ml-auto shrink-0 text-xs tabular-nums text-base-content/50\" x-text=\"sfDay(n.day)\"></span>\n\
+                        </div>\n\
+                        <p x-show=\"n.sub\" class=\"pl-6 text-sm text-base-content/60 truncate\" x-text=\"n.sub\"></p>\n\
+                      </a></li>\n\
+                    </template>\n\
+                  </ul>\n\
+                </section>\n\
+                <section x-show=\"sf.finds.length\" data-search-finds>${searchHead('ph-binoculars', 'Finds', 'sf.finds.length')}\n\
+                  <ul class=\"flex flex-col\">\n\
+                    <template x-for=\"f in sf.finds\" :key=\"f.id\">\n\
+                      <li class=\"min-w-0 py-2 border-b border-base-200\" data-search-find :data-id=\"f.id\">\n\
+                        <div class=\"flex items-baseline gap-2 min-w-0\">\n\
+                          <span class=\"min-w-0 text-base font-medium break-words\" x-html=\"sfMark(f.text)\"></span>\n\
+                          <span class=\"ml-auto shrink-0 text-xs tabular-nums text-base-content/50\" x-text=\"sfDay(f.day)\"></span>\n\
+                        </div>\n\
+                        <p x-show=\"f.ask\" class=\"text-sm text-base-content/60 break-words line-clamp-2\" x-html=\"sfMark(f.ask)\"></p>\n\
+                        <p x-show=\"f.note\" class=\"text-sm break-words\" x-html=\"sfNote(f.note)\"></p>\n\
+                      </li>\n\
+                    </template>\n\
+                  </ul>\n\
+                </section>\n\
+                <section x-show=\"sf.hits.length\" data-search-sessions>${searchHead('ph-chat-circle-text', 'Sessions', 'sf.hits.length')}\n\
+                  <ul class=\"flex flex-col\">\n\
+                    <template x-for=\"h in sf.hits.slice(0, sf.shown)\" :key=\"h.id\">\n\
+                      <li class=\"min-w-0\"><a :href=\"sfHref(h.id, sf.find)\" target=\"_blank\" rel=\"noopener\" data-search-hit :data-id=\"h.id\"\n\
+                         class=\"block -mx-2 px-2 py-2 rounded-md border-b border-base-200 hover:bg-base-200/60\">\n\
+                        <div class=\"flex items-baseline gap-2 min-w-0\">\n\
+                          <template x-if=\"sfSeat(h.id)\">\n\
+                            <span class=\"shrink-0 inline-flex items-center gap-1 self-center text-sm font-medium\" data-search-seat>\n\
+                              <img x-show=\"iconSrc(sfSeat(h.id))\" :src=\"iconSrc(sfSeat(h.id))\" alt=\"\" class=\"size-4\">\n\
+                              <i x-show=\"!iconSrc(sfSeat(h.id))\" class=\"ph-duotone\" :class=\"sfSeat(h.id).icon\"></i>\n\
+                              <span x-text=\"sfSeat(h.id).label\"></span></span>\n\
+                          </template>\n\
+                          <span class=\"min-w-0 truncate text-base font-medium\" data-search-label x-html=\"sfMark(h.label)\"></span>\n\
+                          <span class=\"ml-auto shrink-0 text-xs tabular-nums text-base-content/50\" x-text=\"sfDay(h.day)\"></span>\n\
+                        </div>\n\
+                        <div class=\"flex items-start gap-1.5 min-w-0 text-sm text-base-content/70\">\n\
+                          <template x-if=\"sfQuote(h)\">\n\
+                            <span class=\"min-w-0 flex items-baseline gap-1.5\" data-search-quote :data-in=\"sfQuote(h).in\">\n\
+                              <i class=\"ph shrink-0 text-base-content/40 translate-y-0.5\" :class=\"sfKind(sfQuote(h).in)[0]\"></i>\n\
+                              <span class=\"min-w-0 line-clamp-2 break-words\" x-html=\"sfMark(sfQuote(h).text)\"></span></span>\n\
+                          </template>\n\
+                          <span x-show=\"!sfQuote(h)\" class=\"min-w-0 text-base-content/50\">Said in the conversation</span>\n\
+                          <span class=\"ml-auto shrink-0 flex items-center gap-1 pt-0.5 text-base-content/40\" data-search-kinds>\n\
+                            <template x-for=\"k in sfKinds(h)\" :key=\"k\">\n\
+                              <i class=\"ph\" :class=\"sfKind(k)[0]\" :data-in=\"k\" :data-title-tip=\"sfKind(k)[1]\" :aria-label=\"sfKind(k)[1]\"></i>\n\
+                            </template></span>\n\
+                        </div>\n\
+                      </a></li>\n\
+                    </template>\n\
+                  </ul>\n\
+                  <button type=\"button\" x-show=\"sf.hits.length > sf.shown\" @click=\"sf.shown += 30\" data-search-more\n\
+                          class=\"w-full py-2.5 text-left text-sm text-primary hover:bg-base-200/60 cursor-pointer\"\n\
+                          x-text=\"'Show ' + Math.min(30, sf.hits.length - sf.shown) + ' more of ' + (sf.hits.length - sf.shown)\"></button>\n\
+                </section>\n\
+              </div>`;\n\
+    return { searchBox: sessionSearchBox, searchResults: sessionSearchResults };\n\
+  },\n\
+  members({ HUB, job }) {\n\
+    const { inlineMd } = window.MapUi;\n\
+\n\
+ \n\
+    let searches = 0, seated = false;\n\
+    return {\n\
+\n\
+\n\
+ \n\
+      sf: { q: '', ran: false, busy: false, err: '', kind: 'text', find: '', older: false, reach: null,\n\
+            named: [], finds: [], hits: [], shown: 30 },\n\
+      sfSeats: {},\n\
+      sfBlank(q = ''){\n\
+        return { q, ran: false, busy: false, err: '', kind: 'text', find: '', older: false, reach: null, named: [], finds: [], hits: [], shown: 30 };\n\
+      },\n\
+      sfClear(){ this.sfQ = ''; searches++; this.sf = this.sfBlank(); },\n\
+      sfOlder(){ this.sf.older = !this.sf.older; return this.sfRun(true); },\n\
+      sfOpenSearch(){ if (this.sf.q) window.__app?.goSearch?.({ q: this.sf.q, mode: 'sessions' }); },\n\
+ \n\
+ \n\
+\n\
+      async sfRun(force = false){\n\
+        const q = String(this.sfQ || '').trim();\n\
+        if (q.length < 2) { searches++; this.sf = this.sfBlank(); return; }\n\
+        if (!force && this.sf.q === q && (this.sf.ran || this.sf.busy)) return;\n\
+        const run = ++searches, live = () => run === searches;\n\
+        const ES = window.EstateSearch, registry = this.registry(), token = window.TOKEN || '';\n\
+        const k = window.Programs.queryKind(q);\n\
+        const older = this.sf.q === q && this.sf.older;\n\
+        this.sf = { ...this.sfBlank(q), busy: true, kind: k.kind, find: k.kind === 'id' ? '' : q, older };\n\
+        if (!this.hasToken() || !ES) { this.sf.busy = false; this.sf.ran = true; return; }\n\
+        await job('session search', () => {\n\
+          this.sfSeatsRead(registry, token);\n\
+\n\
+ \n\
+          const left = (text) => { if (live() && text) this.sf.err = [this.sf.err, text].filter(Boolean).join(' '); };\n\
+          const lanes = [];\n\
+          if (k.kind !== 'text') lanes.push((async () => {\n\
+            const [ids, commits] = await Promise.all([\n\
+              ES.sessionsById({ id: k.id, registry, token }).catch(e => { left('The list of sessions could not be read: ' + window.GH.why(e) + '.'); return []; }),\n\
+              k.sha ? ES.commitSessions({ sha: k.sha, repos: this.sfRepos(), registry, token }) : { hits: [], unread: [] }]);\n\
+            if (!live()) return;\n\
+            const missed = window.GH.leftOut(commits.unread);\n\
+            left(missed && missed.text + '.');\n\
+            const rows = (ids || []).map(s => ({ key: 's:' + s.id, id: s.id, day: s.day, icon: 'ph-chat-circle-text',\n\
+              label: s.title || s.id, sub: s.title ? s.id : '' }));\n\
+            for (const c of commits.hits) if (c.session) rows.push({ key: 'c:' + c.repo + c.sha, id: c.session.id, day: c.session.day,\n\
+              icon: 'ph-git-commit', label: c.session.title || c.session.id,\n\
+              sub: c.repo.split('/').pop() + '@' + c.sha.slice(0, 7) + ' · ' + c.subject });\n\
+            this.sf.named = rows;\n\
+          })());\n\
+          if (k.kind !== 'id') lanes.push((async () => {\n\
+            if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js', { retry: true });\n\
+            if (!live()) return;\n\
+            const res = await ES.sessions({ q, registry, token, older, hidden: window.__app?.estateHidden });\n\
+            if (!live()) return;\n\
+            this.sf.reach = res.from ? { from: res.from, fromAll: res.fromAll || res.from } : null;\n\
+            left(res.note);\n\
+            this.sf.hits = window.Programs.rankSessions(res.hits).map(h => ({ id: h.id, day: h.day || '', where: h.where || [],\n\
+              label: h.title || String(h.ask || '').replace(/\\s+/g, ' ').slice(0, 100) || h.id }));\n\
+          })().catch(e => left('Session search failed: ' + window.GH.why(e) + '.')));\n\
+          lanes.push(this.sfFindsList(registry, token).then(items => { if (live()) this.sf.finds = window.Programs.matchFinds(items, q); })\n\
+            .catch(e => left('The finds could not be read: ' + window.GH.why(e) + '.')));\n\
+          return Promise.all(lanes);\n\
+        }, 'tap');\n\
+        if (live()) { this.sf.busy = false; this.sf.ran = true; }\n\
+      },\n\
+\n\
+      sfRepos(){ return [...new Set([HUB, ...this.estateRepos(), this.registry()])]; },\n\
+ \n\
+      sfFindsList(registry, token){\n\
+        return window.GH.once(FINDS, registry, async () => {\n\
+          const file = await window.GH.found(new window.GH({ token, repo: registry, ref: 'main' }).get(FINDS_PATH));\n\
+          return file && JSON.parse(file.text)?.items || [];\n\
+        });\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      sfSeatsRead(registry, token){\n\
+        if (seated) return;\n\
+        seated = true;\n\
+        for (const p of this.rows.filter(r => r.session))\n\
+          window.EstateSearch.sessionsById({ id: p.session, registry, token }).then(ids => {\n\
+            if (ids?.[0]?.id) this.sfSeats = { ...this.sfSeats, [ids[0].id]: p };\n\
+          }).catch(e => { seated = false; window.__note?.(e, { where: 'kits/program-search.js', why: 'A program\\'s own session is not marked as one' }); });\n\
+      },\n\
+      sfSeat(id){ return this.sfSeats[id] || null; },\n\
+      sfHref(id, find){ return window.RepoAddress.session(id, find ? '&find=' + encodeURIComponent(find) : ''); },\n\
+      sfTally(){\n\
+        if (this.sf.busy) return 'Searching…';\n\
+        if (!this.sf.ran || !this.hasToken()) return '';\n\
+        const { named, finds, hits } = this.sf;\n\
+        if (!named.length && !finds.length && !hits.length) return this.sf.err ? 'Nothing found in what was read' : 'Nothing found';\n\
+        return [hits.length && window.plural(hits.length, 'session'), finds.length && window.plural(finds.length, 'find')].filter(Boolean).join(' · ')\n\
+          || window.plural(named.length, 'session');\n\
+      },\n\
+\n\
+      sfMark(text){\n\
+        const s = String(text || ''), terms = this.sf.q.toLowerCase().split(/\\s+/).filter(Boolean).sort((a, b) => b.length - a.length);\n\
+        if (!terms.length) return window.esc(s);\n\
+        const re = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')).join('|') + ')', 'gi');\n\
+        return s.split(re).map((part, i) => i % 2 ? '<mark class=\"bg-warning/30 text-inherit rounded-sm\">' + window.esc(part) + '</mark>' : window.esc(part)).join('');\n\
+      },\n\
+      sfNote(md){ return inlineMd(md); },\n\
+ \n\
+ \n\
+      sfQuote(h){ return (h.where || []).find(w => w.text && w.text !== h.label) || null; },\n\
+ \n\
+\n\
+      sfKinds(h){\n\
+        const ks = [...new Set((h.where || []).map(w => w.in))];\n\
+        return this.sfQuote(h) ? ks : ks.filter(k => k !== 'said');\n\
+      },\n\
+      sfKind(k){ return searchKinds[k] || searchKinds.other; },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/program-talk.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+window.ProgramTalk = {\n\
+  seats() {\n\
+\n\
+ \n\
+    const composer = kind => `\n\
+                    <form @submit.prevent=\"post(p)\" class=\"${kind === 'reply' ? 'mx-3 mt-2' : ''} flex flex-col gap-2 rounded-box border border-base-300 p-2\" data-talk-compose=\"${kind}\">\n\
+                      ${kind === 'new' ? `<select x-model=\"compose.section\" class=\"select select-sm w-full sm:w-auto\" aria-label=\"Section\" data-talk-compose-section>\n\
+                          <option value=\"\">Whole charter</option>\n\
+                          <template x-for=\"sec in charterOf(p).sections\" :key=\"sec.slug\"><option :value=\"sec.slug\" x-text=\"'§ ' + sec.label\"></option></template>\n\
+                        </select>` : ''}\n\
+                      <textarea x-model=\"compose.text\" x-init=\"$el.focus()\" rows=\"3\" class=\"textarea w-full text-base\" data-talk-compose-text\n\
+                                :placeholder=\"'${kind === 'reply' ? 'A reply' : 'A note on the charter'}'\"></textarea>\n\
+                      <p x-show=\"compose.err\" class=\"text-sm text-error break-all\" x-text=\"compose.err\"></p>\n\
+                      <div class=\"flex items-center gap-2\">\n\
+                        <button type=\"submit\" class=\"btn btn-sm btn-primary cursor-pointer\" :disabled=\"!!(!compose.text.trim() || compose.busy)\" data-talk-post>\n\
+                          <span x-show=\"compose.busy\" class=\"loading loading-spinner loading-xs\"></span>Post</button>\n\
+                        <button type=\"button\" @click=\"compose.open = ''\" class=\"btn btn-sm btn-ghost cursor-pointer\">Cancel</button>\n\
+                      </div>\n\
+                    </form>`;\n\
+    return {\n\
+      talk: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <section x-show=\"tabOf(p) === 'talk' && hasToken() && p.charter\" role=\"tabpanel\" class=\"flex flex-col gap-3 min-w-0 pb-8\" data-program-talk>\n\
+                  <div class=\"flex flex-wrap items-center gap-2\">\n\
+                    <div role=\"tablist\" aria-label=\"Talk or log\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
+                      <template x-for=\"s in [['talk', 'Talk', 'ph-chats-circle'], ['log', 'Log', 'ph-clock-counter-clockwise']]\" :key=\"s[0]\">\n\
+                        <button type=\"button\" role=\"tab\" @click=\"talkSub = s[0]\" :aria-selected=\"talkSub === s[0]\" :data-talk-sub=\"s[0]\"\n\
+                                class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
+                                :class=\"talkSub === s[0] ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                          <i class=\"ph text-base\" :class=\"s[2]\"></i><span x-text=\"s[1]\"></span>\n\
+                          <span class=\"tabular-nums text-xs opacity-60\" x-text=\"s[0] === 'talk' ? notesOf(p).rows.length : notesOf(p).runs.length\"></span></button>\n\
+                      </template>\n\
+                    </div>\n\
+                    <template x-if=\"talkSub === 'talk'\">\n\
+                      <div class=\"flex items-center gap-2 ml-auto\">\n\
+                        <button type=\"button\" @click=\"invite(p)\" class=\"btn btn-sm btn-ghost cursor-pointer\" data-talk-invite\n\
+                                :disabled=\"notesOf(p).state !== 'ok'\"><i class=\"ph text-base\" :class=\"copied === 'invite' ? 'ph-check' : 'ph-copy'\"></i>Copy invite</button>\n\
+                        <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-sm btn-primary cursor-pointer\" data-talk-new><i class=\"ph ph-plus text-base\"></i>New topic</button>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                  <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
+                  <template x-if=\"talkSub === 'talk' && compose.open === 'new'\">${composer('new')}</template>\n\
+                  <p x-show=\"talkSub === 'talk' && notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
+                  <div x-show=\"talkSub === 'talk'\" class=\"flex flex-col gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
+                    <template x-for=\"t in notesOf(p).rows\" :key=\"t.id\">\n\
+                      <article class=\"min-w-0 rounded-box border border-base-300\" data-part=\"item\" data-talk-thread :data-id=\"t.id\">\n\
+                        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2.5 text-xs text-base-content/50\">\n\
+                          <i class=\"ph text-lg\" :class=\"voiceOf(t.author)\"></i>\n\
+                          <span class=\"font-mono\" data-part=\"meta\" x-text=\"t.author\"></span><span class=\"tabular-nums\" data-part=\"meta\" x-text=\"t.day\"></span>\n\
+                          <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
+                        </div>\n\
+                        <p class=\"px-3 mt-1 text-base whitespace-pre-line break-words\" data-part=\"body\" x-text=\"t.text\"></p>\n\
+                        <ul x-show=\"t.count\" class=\"mt-2 mx-3 flex flex-col gap-2\" data-part=\"body\">\n\
+                          <template x-for=\"r in t.replies\" :key=\"r.id\">\n\
+                            <li class=\"min-w-0 border-l-2 border-base-200 pl-3\" :style=\"{ marginLeft: Math.min(r.depth - 1, 3) + 'rem' }\" data-talk-reply>\n\
+                              <div class=\"flex flex-wrap items-center gap-x-2 text-xs text-base-content/50\">\n\
+                                <i class=\"ph text-base\" :class=\"voiceOf(r.author)\"></i>\n\
+                                <span class=\"font-mono\" x-text=\"r.author\"></span><span class=\"tabular-nums\" x-text=\"r.day\"></span>\n\
+                              </div>\n\
+                              <p class=\"text-base whitespace-pre-line break-words\" x-text=\"r.text\"></p>\n\
+                            </li>\n\
+                          </template>\n\
+                        </ul>\n\
+                        <template x-if=\"compose.open === t.id\">${composer('reply')}</template>\n\
+                        <div class=\"flex items-center gap-4 px-3 py-2 mt-2 border-t border-base-200 text-sm text-base-content/70\" data-part=\"actions\">\n\
+                          <button type=\"button\" @click=\"openCompose(t.id)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary\" data-talk-reply-open>\n\
+                            <i class=\"ph ph-arrow-bend-up-left\"></i>Reply</button>\n\
+                          <button type=\"button\" @click=\"makeTask(p, t)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary ml-auto\" data-talk-task>\n\
+                            <i class=\"ph\" :class=\"copied === 'task:' + t.id ? 'ph-check' : 'ph-copy'\"></i>Copy inquiry prompt</button>\n\
+                        </div>\n\
+                      </article>\n\
+                    </template>\n\
+                  </div>\n\
+                  <p x-show=\"talkSub === 'log' && notesOf(p).state === 'ok' && !notesOf(p).runs.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
+                  <ol x-show=\"talkSub === 'log'\" class=\"flex flex-col\" data-talk-log>\n\
+                    <template x-for=\"n in notesOf(p).runs\" :key=\"n.id\">\n\
+                      <li class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-2 border-b border-base-200 last:border-0\" data-talk-run>\n\
+                        <span class=\"text-xs tabular-nums text-base-content/50 pt-1\" x-text=\"n.day.slice(5)\"></span>\n\
+                        <div class=\"min-w-0\">\n\
+                          <div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph\" :class=\"voiceOf(n.author)\"></i><span class=\"font-mono\" x-text=\"n.author\"></span>\n\
+                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + window.plural(n.count, 'reply', 'replies')\"></span>\n\
+                            <button type=\"button\" @click=\"opened[n.id] = !opened[n.id]\" :aria-expanded=\"String(!!opened[n.id])\" aria-label=\"Whole note\"\n\
+                                    class=\"ml-auto size-6 grid place-items-center rounded-md text-sm hover:text-primary hover:bg-base-200\" data-talk-run-open>\n\
+                              <i class=\"ph\" :class=\"opened[n.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i></button></div>\n\
+                          <p class=\"text-base whitespace-pre-line break-words cursor-pointer\" :class=\"opened[n.id] ? '' : 'line-clamp-2'\" @click=\"opened[n.id] = !opened[n.id]\" x-text=\"n.text\"></p>\n\
+                        </div>\n\
+                      </li>\n\
+                    </template>\n\
+                  </ol>\n\
+                </section>`,\n\
+    };\n\
+  },\n\
+  members({ job }) {\n\
+    return {\n\
+      talkSub: 'talk', compose: { open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
+\n\
+ \n\
+\n\
+      voiceOf(author){\n\
+        const a = String(author || '');\n\
+        if (a === 'owner' || (this.login && a === this.login)) return 'ph-user-circle text-primary';\n\
+        if (/^invited:/.test(a)) return 'ph-envelope-open text-info';\n\
+        if (/^(codex|gemini|grok)\\b/.test(a)) return 'ph-sparkle text-accent';\n\
+        return 'ph-robot text-base-content/50';\n\
+      },\n\
+      openCompose(key){\n\
+        this.compose = { open: this.compose.open === key ? '' : key, text: '', section: '', busy: false, err: '' };\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      async post(p){\n\
+        const c = this.compose, text = c.text.trim();\n\
+        if (!text || c.busy) return;\n\
+        c.busy = true; c.err = '';\n\
+        try {\n\
+          await job('post a note', async () => {\n\
+            if (!window.Notes) await window.gh.load('kits/notes.js', { retry: true });\n\
+            const N = window.Notes, gh = this.notesGh();\n\
+            const about = c.open === 'new' ? this.charterAbout(p) + (c.section ? '#' + c.section : '') : 'note:' + c.open;\n\
+            const author = this.login = await N.author(gh);\n\
+            await N.append(gh, N.make({ about, text, author }));\n\
+          }, 'tap');\n\
+          this.compose = { open: '', text: '', section: '', busy: false, err: '' };\n\
+        } catch (e) {\n\
+          c.busy = false; c.err = String(e?.message || e);\n\
+        }\n\
+      },\n\
+ \n\
+\n\
+      invitePrompt(p){\n\
+        const open = this.notesOf(p).rows.filter(t => !t.count);\n\
+        const lines = open.map(t => '- ' + t.id + (this.sectionOf(p, t) ? ' (§ ' + this.sectionOf(p, t) + ')' : '') + ', '\n\
+          + t.author + ', ' + t.day + ': ' + (window.Notes?.title ? window.Notes.title(t.text) : t.text.split('\\n')[0].slice(0, 90)));\n\
+        return ['Read the talk page of the ' + (p.label || p.name) + ' program and reply where a reply is due.',\n\
+          'Charter: ' + this.charterAbout(p) + '. Read it first, then each thread with `python3 note.py show ' + this.charterAbout(p) + '` (skills/notes).',\n\
+          open.length ? 'Threads with no reply:\\n' + lines.join('\\n') : 'Every thread has a reply; read the newest ones for anything left open.',\n\
+          'Reply with `python3 note.py reply <id> \"<text>\" --author invited:claude:<short>` where you can add a fact from the repositories, a correction, or a question whose answer would settle the thread. Pass over notes you would only agree with.',\n\
+          'End with a list of the threads you answered and the ones you passed over, each with a reason.'].join('\\n\\n');\n\
+      },\n\
+      invite(p){ this.copy(this.invitePrompt(p), 'invite'); },\n\
+\n\
+\n\
+      makeTask(p, t){\n\
+        this.copy('/portable:inquiries open an inquiry with program: ' + p.name + ' from the talk thread ' + t.id + ' on the ' + (p.label || p.name) + ' program\\'s charter ('\n\
+          + this.charterAbout(p) + (t.fragment ? '#' + t.fragment : '') + '). The thread opens: \"' + t.text.split('\\n')[0].slice(0, 200)\n\
+          + '\". Read it with `python3 note.py show note:' + t.id + '` and link the note in the inquiry.', 'task:' + t.id);\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/programs.js": "\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const HUB = 'mehrlander/web-tools';\n\
+ \n\
+ \n\
+  const TILE_MIN = 208, TILE_HALF = 132, TILE_GAP = 12;\n\
+ \n\
+  const safePath = p => window.RepoAddress.isPath(p);\n\
+\n\
+ \n\
+  const ICONS_ASKED = new Map();\n\
+  let icons = null, colors = null;\n\
+ \n\
+\n\
+  const fillOf = svg => (String(svg || '').match(/\\bfill\\s*[=:]\\s*[\"']?\\s*(#[0-9a-fA-F]{3,8}\\b|(?:rgb|hsl|oklch)a?\\([^)]*\\))/) || [])[1] || '';\n\
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };\n\
+  const viewQuery = v => new URLSearchParams(String(v).replace(/^\\?/, ''));\n\
+  const viewTab = v => { const tab = viewQuery(v).get('tab'); return tab ? window.MapTabs?.find?.(tab) || null : null; };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const PANEL_KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];\n\
+ \n\
+  const groupKey = (r, pn) => {\n\
+    const k = String(r?.[pn.by] ?? '').trim();\n\
+    return pn.split && k.includes(pn.split) ? k.slice(0, k.indexOf(pn.split)) : k;\n\
+  };\n\
+  const strs = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : [];\n\
+  const strMap = (v, ok = () => true) => v && typeof v === 'object' && !Array.isArray(v)\n\
+    ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string' && ok(x))) : {};\n\
+  const word = v => typeof v === 'string' ? v : '';\n\
+  const glyphClass = v => typeof v === 'string' && v.startsWith('ph-') ? v : '';\n\
+  const patterns = v => Object.fromEntries(Object.entries(strMap(v)).filter(([, x]) => { try { new RegExp(x); return true; } catch { return false; } }));\n\
+  const panelOf = x => {\n\
+    if (!x || !PANEL_KINDS.includes(x.kind)) return null;\n\
+    const registry = typeof x.registry === 'string' && /\\.csv$/.test(x.registry) && safePath(x.registry) ? x.registry : '';\n\
+    const source = ['research', 'repos'].includes(x.source) ? x.source : '';\n\
+    const pn = { kind: x.kind, registry: ['breakdown', 'gallery', 'groups'].includes(x.kind) ? registry : '',\n\
+      source: x.kind === 'gallery' && !registry ? source : '', by: word(x.by), split: word(x.split), only: strs(x.only),\n\
+      labels: strMap(x.labels), icons: strMap(x.icons, s => s.startsWith('ph-')), where: patterns(x.where),\n\
+      label: word(x.label), icon: word(x.icon), glyph: word(x.glyph), thumb: word(x.thumb), href: word(x.href),\n\
+      text: word(x.text), file: word(x.file), fold: x.kind === 'breakdown' && x.fold === true,\n\
+      limit: Number.isInteger(x.limit) && x.limit > 0 ? x.limit : 0, views: x.kind === 'views' ? strs(x.views) : [],\n\
+ \n\
+      repo: (source === 'research' || ['breakdown', 'gallery', 'groups'].includes(x.kind))\n\
+        && typeof x.repo === 'string' && /^[\\w-][\\w.-]*\\/[\\w-][\\w.-]*$/.test(x.repo) ? x.repo : '' };\n\
+    if ((pn.kind === 'breakdown' || pn.kind === 'groups') && !(pn.registry && pn.by)) return null;\n\
+    if (pn.kind === 'gallery' && !(pn.source || (pn.registry && pn.label))) return null;\n\
+    if (pn.kind === 'groups' && !pn.label) return null;\n\
+    pn.sig = JSON.stringify(pn);\n\
+    return pn;\n\
+  };\n\
+ \n\
+\n\
+ \n\
+\n\
+  const HOME = 'mehrlander/web-tools-private';\n\
+  const STRAY_WARNED = new Set();\n\
+  const CHARTER_MOVED_FROM = { [HOME]: HUB };\n\
+ \n\
+\n\
+  const chartersOf = (p, repo) => {\n\
+    if (p.status === 'proposed') return [];\n\
+    const folders = [p.path, ...(Array.isArray(p.formerly) ? p.formerly : [])]\n\
+      .map(f => typeof f === 'string' ? f.replace(/^\\/+|\\/+$/g, '') : '').filter(f => f && safePath(f));\n\
+    const repos = [repo, ...(CHARTER_MOVED_FROM[repo] ? [CHARTER_MOVED_FROM[repo]] : [])];\n\
+    return repos.flatMap(r => folders.map(f => r + ':' + f + '/README.md'));\n\
+  };\n\
+  const areasOf = v => (Array.isArray(v) ? v : []).filter(a => a && typeof a.name === 'string' && a.name)\n\
+    .map(a => ({ name: a.name, icon: glyphClass(a.icon), panels: (Array.isArray(a.panels) ? a.panels : []).map(panelOf).filter(Boolean) }));\n\
+  const blobRef = str => {\n\
+    const v = String(str || '').trim();\n\
+    if (!v) return null;\n\
+    const m = v.match(/^([\\w.-]+\\/[\\w.-]+):(.+)$/);\n\
+    return m ? { v, repo: m[1], path: m[2] } : { v, repo: '', path: '' };\n\
+  };\n\
+  const blobList = str => String(str || '').split(';').map(blobRef).filter(Boolean);\n\
+  window.Programs = {\n\
+    HOME, dayKey,\n\
+    detailOf(r, nodeRows = [], edgeRows = [], owners = {}, bands = null){\n\
+      if (!r) return null;\n\
+      const label = id => (nodeRows || []).find(x => x.id === id)?.label || id;\n\
+      const script = blobRef(r.script);\n\
+      const prompt = blobRef(r.prompt);\n\
+      const resources = blobList(r.resources);\n\
+      const rows = [\n\
+        script && { k: 'Script', ...script },\n\
+        bands && r[bands.by] && { k: 'Level', v: bands.rows.find(b => b.key === r[bands.by])?.label || r[bands.by] },\n\
+        ...(nodeRows || []).filter(x => x.within === r.id).map((x, i) => ({ k: i ? '' : 'Same call', v: x.label })),\n\
+        r.agent && { k: 'Agent', v: r.agent },\n\
+        r.model && { k: 'Model', v: r.model },\n\
+        prompt && { k: 'Prompt', ...prompt },\n\
+        r.told && { k: 'Told', v: r.told },\n\
+        r.trigger && { k: 'Runs', v: r.trigger },\n\
+        r.cron && { k: 'Schedule', v: r.cron },\n\
+        r.gate && { k: 'Only if', v: r.gate },\n\
+        r.reads && { k: 'Reads', v: r.reads },\n\
+        resources.length && { k: 'Resources', v: resources.map(x => x.v).join('; '), links: resources },\n\
+        r.writes && { k: 'Writes', v: r.writes },\n\
+        r.owner && { k: 'Owner', v: owners[r.owner] || r.owner },\n\
+        ...(edgeRows || []).filter(e => e.to === r.id).map((e, i) => ({ k: i ? '' : 'From', v: label(e.from) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
+        ...(edgeRows || []).filter(e => e.from === r.id).map((e, i) => ({ k: i ? '' : 'To', v: label(e.to) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
+        (r.confirmed || r.evidence) && { k: String(r.confirmed).toLowerCase() === 'no' ? 'Unconfirmed' : 'Evidence', v: r.evidence || '' },\n\
+      ].filter(Boolean);\n\
+      return { title: r.label, rows };\n\
+    },\n\
+    rows(sources){\n\
+      const list = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];\n\
+\n\
+\n\
+      for (const s of sources || []) if (s && s.repo && s.repo !== HOME && Array.isArray(s.config?.programs)\n\
+        && s.config.programs.length && !STRAY_WARNED.has(s.repo)) {\n\
+        STRAY_WARNED.add(s.repo);\n\
+        console.warn('Programs: ' + s.repo + ' declares programs, which are read only from ' + HOME + '; ignored.');\n\
+      }\n\
+      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
+        .flatMap(s => (Array.isArray(s.config.programs) ? s.config.programs : [])\n\
+          .filter(p => p && typeof p.name === 'string' && p.name).map(p => ({\n\
+            key: s.repo + ':' + p.name, repo: s.repo, ref: s.ref || '', name: p.name, label: p.label || p.name,\n\
+\n\
+\n\
+            icon: typeof p.icon === 'string' && p.icon.startsWith('ph-') ? p.icon : 'ph-gauge',\n\
+            iconFile: typeof p.icon === 'string' && /\\.svg$/.test(p.icon) && safePath(p.icon) ? p.icon : '',\n\
+            proposed: p.status === 'proposed',\n\
+            scope: typeof p.scope === 'string' ? p.scope : '',\n\
+            path: typeof p.path === 'string' && safePath(p.path) ? p.path : '',\n\
+            charter: p.status !== 'proposed' && typeof p.path === 'string' && safePath(p.path) ? p.path + '/README.md' : '',\n\
+            charters: typeof p.path === 'string' && safePath(p.path) ? chartersOf(p, s.repo) : [],\n\
+            watches: window.RepoAddress.watches(p, s.repo), measures: list(p.measures), reviewers: list(p.reviewers), views: list(p.views),\n\
+            areas: areasOf(p.areas),\n\
+\n\
+ \n\
+ \n\
+            session: typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session) ? p.session : '',\n\
+            emoji: typeof p.emoji === 'string' ? p.emoji : '' })));\n\
+    },\n\
+ \n\
+\n\
+\n\
+ \n\
+    standing(sources){\n\
+      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
+        .flatMap(s => (Array.isArray(s.config.standing) ? s.config.standing : [])\n\
+          .filter(p => p && typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session))\n\
+          .map(p => {\n\
+            const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
+            return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
+                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
+          }));\n\
+    },\n\
+ \n\
+\n\
+    iconSrc(p){\n\
+      if (!p?.iconFile || !window.GH) return '';\n\
+      icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
+      colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
+      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
+      if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
+        ICONS_ASKED.set(key, Infinity);\n\
+        const read = () => new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).get(p.iconFile)\n\
+          .then(j => { icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text); colors[key] = fillOf(j.text); })\n\
+          .catch(e => {\n\
+            ICONS_ASKED.set(key, Date.now() + 60_000);\n\
+            window.__note?.(e, { where: 'kits/programs.js', why: 'The program ' + p.label + ' shows a stock icon' });\n\
+          });\n\
+        queueMicrotask(() => window.__job('Program: icon', { cause: 'arrival' }, read));\n\
+      }\n\
+      return icons[key] || '';\n\
+    },\n\
+ \n\
+    color(p){\n\
+      if (!p?.iconFile) return '';\n\
+      window.Programs.iconSrc(p);\n\
+      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
+    },\n\
+    mdLinks(md){\n\
+      const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
+      for (let m; (m = re.exec(String(md || '')));) out.push({ text: m[1], href: m[2] });\n\
+      return out;\n\
+    },\n\
+    repoPath(from, href){\n\
+      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return '';\n\
+      try {\n\
+        const u = new URL(href, 'https://repo/' + String(from || '').replace(/^\\/+/, ''));\n\
+        const path = decodeURIComponent(u.pathname.slice(1));\n\
+        return path && safePath(path.replace(/\\/$/, '')) ? path : '';\n\
+      } catch { return ''; }\n\
+    },\n\
+    touches(paths, targets){\n\
+      return (paths || []).some(f => (targets || []).some(t => f === t || (t.endsWith('/') && f.startsWith(t))));\n\
+    },\n\
+    areaDays(commits, targets, now = Date.now(), n = 14){\n\
+      const end = new Date(now), days = [];\n\
+      for (let i = n - 1; i >= 0; i--) days.push({ day: dayKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i)), n: 0, commits: [] });\n\
+      const at = new Map(days.map(d => [d.day, d]));\n\
+      let count = 0;\n\
+      for (const c of commits || []) {\n\
+        const d = c?.date && at.get(dayKey(c.date));\n\
+        if (!d || !window.Programs.touches(c.paths, targets)) continue;\n\
+        d.n++; d.commits.push(c); count++;\n\
+      }\n\
+      return { days, count };\n\
+    },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+    async pathReads({ key, paths, read, head, changed, store }){\n\
+      let kept = null, now = '';\n\
+      try { const t = store && (await store.getMany([key])).get(key); kept = t ? JSON.parse(t) : null; } catch {}\n\
+      try { now = String((await head()) || ''); } catch {}\n\
+      let fresh = null;\n\
+      if (kept?.head && now && kept.byPath) {\n\
+        if (kept.head === now) fresh = new Set(Object.keys(kept.byPath));\n\
+        else {\n\
+          try {\n\
+            const files = await changed(kept.head, now);\n\
+            if (Array.isArray(files)) {\n\
+              const stale = p => { const t = String(p).replace(/\\/+$/, ''); return !t || files.some(f => f === t || f.startsWith(t + '/')); };\n\
+              fresh = new Set(Object.keys(kept.byPath).filter(p => !stale(p)));\n\
+            }\n\
+          } catch {}\n\
+        }\n\
+      }\n\
+      const rows = new Map(), ask = [];\n\
+      for (const p of paths || []) if (fresh?.has(p)) rows.set(p, kept.byPath[p]); else ask.push(p);\n\
+      const { unread } = await window.GH.readEach(ask, async p => { rows.set(p, await read(p, now)); });\n\
+      if (store && now && rows.size) {\n\
+        const still = Object.fromEntries([...(fresh || [])].map(p => [p, kept.byPath[p]]));\n\
+        try { await store.putMany([[key, JSON.stringify({ head: now, byPath: { ...still, ...Object.fromEntries(rows) } })]]); } catch {}\n\
+      }\n\
+      return { rows, reads: ask.length, unread };\n\
+    },\n\
+    heatStart(now = Date.now(), weeks = 4){\n\
+      const t = new Date(now);\n\
+      return new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 - 7 * (weeks - 1));\n\
+    },\n\
+    heatDays(commits, targets, now = Date.now(), weeks = 4){\n\
+      const t = new Date(now), back = (t.getDay() + 6) % 7;\n\
+      const r = window.Programs.areaDays(commits, targets, now, 7 * (weeks - 1) + back + 1);\n\
+      for (let i = 1; i < 7 - back; i++)\n\
+        r.days.push({ day: dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)), n: 0, commits: [], future: true });\n\
+      return { ...r, first: r.days[0].day, last: dayKey(t) };\n\
+    },\n\
+    commitDays(lists, areas, since = 0){\n\
+      const bySha = new Map();\n\
+      for (const list of lists || []) for (const c of list || []) {\n\
+        if (!c?.sha || !c.date || Date.parse(c.date) < since) continue;\n\
+        const row = bySha.get(c.sha);\n\
+        if (row) { for (const f of c.paths || []) if (!row.paths.includes(f)) row.paths.push(f); row.url ||= c.url || ''; continue; }\n\
+        bySha.set(c.sha, { sha: c.sha, short: c.short || c.sha.slice(0, 7), date: c.date, subject: c.subject || '', url: c.url || '', repo: c.repo || '', paths: [...(c.paths || [])] });\n\
+      }\n\
+      const days = [], rows = [...bySha.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));\n\
+      for (const r of rows) {\n\
+        r.paths.sort((a, b) => a.endsWith('/') - b.endsWith('/'));\n\
+        r.areas = (areas || []).filter(a => a?.docs?.length && window.Programs.touches(r.paths, a.docs.map(d => d.path))).map(a => a.key);\n\
+        r.day = dayKey(r.date);\n\
+        const last = days[days.length - 1];\n\
+        if (last?.day === r.day) last.commits.push(r); else days.push({ day: r.day, commits: [r] });\n\
+      }\n\
+      return { days, count: rows.length };\n\
+    },\n\
+ \n\
+ \n\
+    async readInquiries(repo, token, fresh = false){\n\
+      if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js', { retry: true });\n\
+      if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js', { retry: true })\n\
+        .catch(e => window.__note?.(e, { where: 'kits/programs.js', why: 'The inquiries are read whole, with none kept' }));\n\
+      const R = window.InquiryRecords, byProgram = {};\n\
+      const { dir, records, unread } = await R.readAll(new window.GH({ token: token || '', repo, ref: 'main' }), { fresh });\n\
+      for (const rec of records || []) {\n\
+        const r = R.parse(rec.name, rec.text, dir);\n\
+        if (r?.program && ['open', 'draft'].includes(r.status))\n\
+          (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
+      }\n\
+      return { byProgram, unread: unread || [] };\n\
+    },\n\
+ \n\
+    measureName(m){ return String(m).split(':').pop().split('/').pop(); },\n\
+    viewLabel(v){\n\
+      const hit = viewTab(v), view = viewQuery(v).get('view') || '';\n\
+      return hit ? hit.n : view ? view[0].toUpperCase() + view.slice(1) : String(v);\n\
+    },\n\
+ \n\
+    viewIcon(v){ return viewTab(v)?.i || 'ph-arrow-square-out'; },\n\
+ \n\
+ \n\
+\n\
+    areaIcon(p, name, decl){\n\
+      if (decl?.icon) return decl.icon;\n\
+      const v = (p?.views || []).find(v => viewTab(v) && window.Programs.viewLabel(v) === name);\n\
+      return v ? window.Programs.viewIcon(v) : 'ph-circle-dashed';\n\
+    },\n\
+\n\
+ \n\
+    brief(raw){\n\
+      const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};\n\
+      const str = v => typeof v === 'string' ? v.trim() : '';\n\
+      const plots = {};\n\
+      if (d.plots && typeof d.plots === 'object' && !Array.isArray(d.plots))\n\
+        for (const [k, v] of Object.entries(d.plots)) if (str(k) && str(v)) plots[str(k)] = str(v);\n\
+      const reading = (Array.isArray(d.reading) ? d.reading : [])\n\
+        .filter(r => r && safePath(str(r.path)))\n\
+        .map(r => ({ repo: /^[\\w.-]+\\/[\\w.-]+$/.test(str(r.repo)) ? str(r.repo) : '', path: str(r.path), gloss: str(r.gloss), private: r.private === true }));\n\
+      return { mission: str(d.mission), plots, reading };\n\
+    },\n\
+ \n\
+    briefPlots(brief, names = []){\n\
+      const plots = brief?.plots || {}, seen = new Set(names);\n\
+      return [...names.filter(n => plots[n]), ...Object.keys(plots).filter(n => !seen.has(n))].map(name => ({ name, line: plots[name] }));\n\
+    },\n\
+ \n\
+ \n\
+    briefMd(title, brief, names, url){\n\
+      if (!brief) return '';\n\
+      const plots = window.Programs.briefPlots(brief, names), lines = ['# ' + title, ''];\n\
+      if (brief.mission) lines.push('## Mission', '', brief.mission, '');\n\
+      if (plots.length) lines.push('## Plots', '', ...plots.map((x, i) => (i + 1) + '. **' + x.name + '.** ' + x.line), '');\n\
+      if (brief.reading.length) lines.push('## Reading', '', ...brief.reading.map(r => '- [' + (r.repo ? r.repo + ' ' : '') + r.path + '](' + url(r) + ')'\n\
+        + (r.private ? ' (private)' : '') + (r.gloss ? ' ' + r.gloss : '')), '');\n\
+      return lines.join('\\n');\n\
+    },\n\
+    pick(rows, where){\n\
+      const w = Object.entries(where || {}).map(([k, x]) => [k, new RegExp(x)]);\n\
+      return (rows || []).filter(r => w.every(([k, re]) => re.test(String(r?.[k] ?? ''))));\n\
+    },\n\
+\n\
+ \n\
+\n\
+    breakdown(rows, pn){\n\
+      const kept = window.Programs.pick(rows, pn.where), counts = new Map();\n\
+      for (const r of kept) { const k = groupKey(r, pn); counts.set(k, (counts.get(k) || 0) + 1); }\n\
+      const group = (key, n) => ({ key, n, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
+      let groups = pn.only?.length ? pn.only.map(k => group(k, counts.get(k) || 0))\n\
+        : [...counts].map(([k, n]) => group(k, n)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
+      const rest = pn.only?.length ? [] : groups.slice(6);\n\
+      groups = groups.slice(0, pn.only?.length ? undefined : 6);\n\
+      const max = Math.max(1, ...groups.map(g => g.n));\n\
+      for (const g of groups) g.pct = Math.round(1000 * g.n / max) / 10;\n\
+      return { total: groups.reduce((t, g) => t + g.n, 0) + rest.reduce((t, g) => t + g.n, 0), of: (rows || []).length,\n\
+        groups, rest: { groups: rest.length, n: rest.reduce((t, g) => t + g.n, 0) } };\n\
+    },\n\
+\n\
+\n\
+    groups(rows, pn){\n\
+      const at = new Map();\n\
+      for (const r of window.Programs.pick(rows, pn.where)) {\n\
+        const k = groupKey(r, pn);\n\
+        if (!at.has(k)) at.set(k, []);\n\
+        at.get(k).push(r);\n\
+      }\n\
+      const group = (key, rs) => ({ key, n: rs.length, rows: rs, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
+      const groups = pn.only?.length ? pn.only.map(k => group(k, at.get(k) || []))\n\
+        : [...at].map(([k, rs]) => group(k, rs)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
+      return { total: groups.reduce((t, g) => t + g.n, 0), of: (rows || []).length, groups };\n\
+    },\n\
+    rowFile(tpl, row){\n\
+      let whole = true;\n\
+      const path = String(tpl || '').replace(/\\{([^{}]+)\\}/g, (_, c) => { const v = String(row?.[c] ?? '').trim(); if (!v) whole = false; return v; });\n\
+      return tpl && whole && safePath(path) ? path : '';\n\
+    },\n\
+\n\
+\n\
+    panelWeight(pn, a, n){\n\
+      if (pn.kind === 'gallery') return pn.thumb || pn.source === 'repos' || (pn.source === 'research' && n > 2) ? 2 : 1;\n\
+      return pn.kind === 'breakdown' && pn.fold ? 0 : 1;\n\
+    },\n\
+    tileWant(panels){ return Math.max(1, Math.min(2, (panels || []).reduce((t, pn) => t + (pn.w ?? 1), 0))); },\n\
+    tileCols(w){ return w >= 2 * TILE_HALF + TILE_GAP ? Math.max(2, Math.min(8, Math.floor((w + TILE_GAP) / (TILE_MIN + TILE_GAP)))) : 1; },\n\
+    tileSpans(wants, cols, grows){\n\
+      cols = Math.max(1, cols | 0);\n\
+      const tiles = (wants || []).map((w, i) => ({ i, want: Math.max(1, Math.min(cols, w | 0 || 1)), grows: grows?.[i] !== false })), out = [];\n\
+      for (let k = 0; k < tiles.length;) {\n\
+        const row = [tiles[k++]];\n\
+        let left = cols - row[0].want;\n\
+        while (k < tiles.length && tiles[k].want <= left) { left -= tiles[k].want; row.push(tiles[k++]); }\n\
+        for (const t of row) t.span = t.want;\n\
+        const order = [...row].sort((a, b) => (b.grows - a.grows) || (b.want - a.want));\n\
+        for (let k = 0; left > 0 && order.some(t => t.span < 2 * t.want); k++) {\n\
+          const t = order[k % order.length];\n\
+          if (t.span < 2 * t.want) { t.span++; left--; }\n\
+        }\n\
+        for (const t of row) out.push({ i: t.i, span: t.span });\n\
+      }\n\
+      return out;\n\
+    },\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+    queryKind(q){\n\
+      const s = String(q || '').trim();\n\
+      const link = s.match(/session_[A-Za-z0-9]{6,}/)?.[0];\n\
+      if (link) return { kind: 'id', id: link, sha: '' };\n\
+      const page = s.match(/session\\.html#(?:[^#]*&)?id=([0-9a-f]{6,})/i)?.[1];\n\
+      if (page) return { kind: 'id', id: page.toLowerCase(), sha: '' };\n\
+      const hex = s.toLowerCase();\n\
+      if (/^(?=[0-9a-f-]*[a-f])[0-9a-f][0-9a-f-]{6,}$/.test(hex))\n\
+        return { kind: 'hex', id: hex, sha: /^[0-9a-f]{7,40}$/.test(hex) ? hex : '' };\n\
+      return { kind: 'text', id: '', sha: '' };\n\
+    },\n\
+ \n\
+\n\
+ \n\
+\n\
+    rankSessions(hits){\n\
+      const W = { title: 8, summary: 5, ask: 4, files: 3, branch: 2, said: 2 };\n\
+      return (hits || []).map(h => ({ ...h,\n\
+        score: [...new Set((h.where || []).map(w => w.in))].reduce((t, k) => t + (W[k] || 1), 0) }))\n\
+        .sort((a, b) => (b.score - a.score) || String(b.day || '').localeCompare(String(a.day || '')));\n\
+    },\n\
+\n\
+\n\
+ \n\
+\n\
+    matchFinds(items, q){\n\
+      if (!String(q || '').trim()) return [];\n\
+      const hit = window.hasWords(q);\n\
+      return (Array.isArray(items) ? items : []).filter(it => it && typeof it.text === 'string'\n\
+        && hit(it.text, it.ask, it.note, it.session, it.asked?.title, it.asked?.standing)).map(it => ({ id: String(it.id || it.text), text: it.text, ask: String(it.ask || ''), note: String(it.note || ''),\n\
+        day: String(it.created_at || '').slice(0, 10),\n\
+        sessions: [...new Set([...String(it.note || '').matchAll(/session\\.html#(?:[^)\\s#]*&)?id=([0-9a-f]{6,})/gi)].map(m => m[1].toLowerCase()))] }))\n\
+        .sort((a, b) => b.day.localeCompare(a.day));\n\
+    },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/proof.js": " \n\
  \n\
  \n\
@@ -180103,11 +180288,13 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
+\n\
  \n\
+ \n\
+\n\
 \n\
 \n\
  \n\
@@ -180132,13 +180319,23 @@ window.viewParts = (own, where, table, shared) => {\n\
       if (d.get) Object.defineProperty(own, name, d)\n\
     }\n\
     if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats())\n\
+      Object.assign(live().partSeats, part.seats(shared))\n\
       await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
     }\n\
     return true\n\
   }\n\
   own.partSeats = {}\n\
   own.partErr = {}\n\
+ \n\
+\n\
+ \n\
+  own.drawPart = (el, html) => {\n\
+    if (html && !el.firstChild) queueMicrotask(() => {\n\
+      if (el.firstChild || !el.isConnected) return\n\
+      window.Alpine.mutateDom(() => { el.innerHTML = html })\n\
+      for (const child of [...el.children]) window.Alpine.initTree(child)\n\
+    })\n\
+  }\n\
   own.openPart = (key) => {\n\
     if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
       asks.delete(key)\n\
@@ -180155,6 +180352,11 @@ window.viewParts = (own, where, table, shared) => {\n\
   }\n\
   return own\n\
 }\n\
+\n\
+window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-effect=\"drawPart($el, partSeats.${seat})\"></div>${key && `\n\
+                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
+                  <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
+                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\
 \n\
 \n\
  \n\
@@ -180439,6 +180641,7 @@ const __DEFER = {
   "lib/kits/repo-mark.js": [["RepoMark"],[]],
   "lib/kits/url-params.js": [["UrlParams"],[]],
   "lib/kits/csv.js": [["Csv"],[]],
+  "lib/kits/programs.js": [["Programs"],[]],
   "lib/kits/stage-intake.js": [["StageIntake"],[]],
   "lib/kits/map-ui.js": [["MapUi"],[]],
   "lib/kits/map-deck.js": [["MapDeck"],[]],
@@ -180474,7 +180677,7 @@ const __DEFER = {
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
-  "lib/alpineComponents/program.js": [["Programs"],["program"]],
+  "lib/alpineComponents/program.js": [[],["program"]],
   "lib/alpineComponents/public-browse.js": [[],["publicBrowse"]],
   "lib/alpineComponents/records-map.js": [[],["recordsMap"]],
   "lib/alpineComponents/ref-switch.js": [["RefSwitch"],["refSwitch"]],
@@ -180598,6 +180801,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("kits/url-params.js");
   await window.gh.load("kits/repo-address.js");
   await window.gh.load("kits/csv.js");
+  await window.gh.load("kits/programs.js");
   await window.gh.load("kits/stage-link.js");
   await window.gh.load("kits/stage-intake.js");
   await window.gh.load("kits/map-ui.js");

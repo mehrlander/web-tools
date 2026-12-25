@@ -59,7 +59,7 @@ window.TOKEN = 't';
 window.GH = gh.GH;
 window.ResizeObserver = class { observe() {} disconnect() {} };
 window.gh = { load: async (p) => { runLib(window, 'lib/' + p); } };
-await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/program.js', 'lib/alpineComponents/inquiry-brief.js']);
+await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/alpineComponents/inquiry-brief.js']);
 const sessionsPane = { id: 'sample-abc123', pane: 'sessions' };
 const card = async (props = {}) => {
   const m = await mount(window, 'inquiryBrief', { props: { id: 'sample-abc123', inView: true, ...props } });
