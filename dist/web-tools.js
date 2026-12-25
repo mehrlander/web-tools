@@ -30477,35 +30477,24 @@ else document.addEventListener('alpine:init', registerFileBrowser);\n\
  \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
  \n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -30513,6 +30502,15 @@ else document.addEventListener('alpine:init', registerFileBrowser);\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -30665,6 +30663,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     const b64 = (bytes) => window.GH.toBase64(bytes);\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/file-review.js', why });\n\
+    const job = (what, fn) => window.__job ? window.__job('File card: ' + what, fn) : fn();\n\
 \n\
     return {\n\
       description: 'Per-file review dossier: content at a ref, CM6 diff vs a base, links',\n\
@@ -30783,10 +30783,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
               <div x-show=\"!hosted\" class=\"flex items-center gap-1\"\n\
                    :class=\"fill && 'sticky top-0 z-10 -mx-3 -mt-2 px-3 py-1.5 bg-base-200 border-b border-base-300'\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -30800,14 +30798,6 @@ document.addEventListener('alpine:init', function () {\n\
                     <span class=\"min-w-0 truncate shrink\" x-text=\"namePart\"></span>\n\
                   </span>\n\
                 </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -30831,8 +30821,6 @@ document.addEventListener('alpine:init', function () {\n\
                   <button class=\"btn btn-sm join-item\" :class=\"view==='unified' ? 'btn-active' : 'btn-ghost'\"\n\
                           @click=\"setView('unified')\"><i class=\"ph ph-rows text-base\"></i></button>\n\
                 </div>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -30889,7 +30877,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
                 <div x-ref=\"mdControls\" class=\"order-5 flex items-center gap-2 shrink-0 empty:hidden\"></div>\n\
                 <div class=\"order-6 join shrink-0\" x-show=\"read && viewModes.length > 0\">\n\
                   <template x-for=\"m in viewModes\" :key=\"m.key\">\n\
@@ -30899,11 +30886,6 @@ document.addEventListener('alpine:init', function () {\n\
                       <i class=\"ph text-base max-sm:text-lg\" :class=\"m.icon\"></i></button>\n\
                   </template>\n\
                 </div>\n\
-\n\
-                <span x-show=\"!!pager\"\n\
-                      class=\"badge badge-sm font-mono text-xs opacity-70 shrink-0 select-none\"\n\
-                      :class=\"read ? 'order-7' : 'order-8'\"\n\
-                      x-text=\"pager\"></span>\n\
                 <div class=\"order-7 grow\" x-show=\"read && !fill\"></div>\n\
 \n\
 \n\
@@ -30935,8 +30917,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-                <details class=\"dropdown shrink-0\" x-ref=\"ghMenu\" x-show=\"!bare\"\n\
+                <details class=\"dropdown shrink-0\" x-ref=\"ghMenu\" x-show=\"!bare\" @toggle=\"$el.open && loadLastCommit()\"\n\
                          :class=\"read ? 'order-2 dropdown-start' : 'order-11 dropdown-end'\">\n\
                   <summary class=\"btn btn-ghost btn-sm gap-0.5 px-1.5 cursor-pointer\" data-title-tip=\"This file on GitHub\">\n\
                     <i class=\"ph ph-github-logo text-lg max-sm:text-xl\"></i>\n\
@@ -31129,11 +31110,6 @@ document.addEventListener('alpine:init', function () {\n\
       hosted: !!opts.hosted,\n\
       onChrome: typeof opts.onChrome === 'function' ? opts.onChrome : null,\n\
       fill: !!opts.fill,\n\
-      _pager: opts.pager ?? '',\n\
-      get pager() {\n\
-        if (typeof this._pager === 'function') return this._pager();\n\
-        return this._pager || '';\n\
-      },\n\
       loaded: false,\n\
       loading: false,\n\
       error: '',\n\
@@ -31146,7 +31122,7 @@ document.addEventListener('alpine:init', function () {\n\
       size: null,\n\
       mediaUrl: '',\n\
       _pdfBytes: null,\n\
-      _drawing: false,\n\
+      _drawn: false,\n\
       pdfPages: 0,\n\
       pdfNote: 'Reading the PDF…',\n\
       readHtml: '',\n\
@@ -31176,6 +31152,7 @@ document.addEventListener('alpine:init', function () {\n\
       versionScope: Array.isArray(opts.versionScope) ? opts.versionScope : [],\n\
       versions: null,\n\
       versionsLoading: false,\n\
+      versionsNote: '',\n\
 \n\
  \n\
  \n\
@@ -31196,6 +31173,7 @@ document.addEventListener('alpine:init', function () {\n\
       _cm: null,\n\
       _onCompare: null,\n\
       _renderSeq: 0,\n\
+      _seq: 0,\n\
       _mdSeq: 0,\n\
 \n\
  \n\
@@ -31221,25 +31199,6 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.hosted) this.$watch('chromeKey', () => this.onChrome && this.onChrome(this));\n\
         if (this.stats) this.$watch(() => [this.loaded, this.loading, this.base, this.compareOff].join('|'),\n\
                                     () => this._countChange());\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
@@ -31329,9 +31288,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       get quickView() {\n\
+        if (this.status === 'removed') return null;\n\
         const t = window.GuideRender?.renderTarget(this.repo, this.ref, this.path);\n\
         if (t) return t;\n\
-        if (this.status === 'removed') return null;\n\
         return { url: this.newUrl, icon: 'ph-file-code', title: 'Open ' + this.path + ' on GitHub' };\n\
       },\n\
 \n\
@@ -31372,14 +31331,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       get statusTag() { return STATUS_TAG[this.status] || '·'; },\n\
       get statusClass() { return STATUS_CLASS[this.status] || 'text-base-content/40'; },\n\
-      get sizeBarTitle() { return (this.additions || 0) + ' added, ' + (this.deletions || 0) + ' removed'; },\n\
-      get newUrl() { return window.RepoAddress.github.blob(this.repo, this.ref, this.path); },\n\
-      get baseUrl() { return window.RepoAddress.github.blob(this.repo, this.baseName, this.prevPath || this.path); },\n\
-      get rawUrl() { return 'https://raw.githubusercontent.com/' + this.repo + '/' + this.ref + '/' + this.path; },\n\
+\n\
+      get newRef() { return this.at || this.ref; },\n\
+      get newUrl() { return window.RepoAddress.github.blob(this.repo, this.newRef, this.path); },\n\
+      get baseUrl() { return window.RepoAddress.github.blob(this.repo, this.base, this.prevPath || this.path); },\n\
+      get rawUrl() {\n\
+        const { enc } = window.RepoAddress.github;\n\
+        return 'https://raw.githubusercontent.com/' + this.repo + '/' + enc(this.newRef) + '/' + enc(this.path);\n\
+      },\n\
       get lastCommitUrl() { return window.RepoAddress.github.commit(this.repo, this.lastCommit); },\n\
       get tossUrl() {\n\
         if (!/\\.html?$/i.test(this.path) || this.repo.split('/')[0] !== 'mehrlander') return '';\n\
-        return 'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=' + this.repo + '@' + this.ref + ':' + this.path;\n\
+        return 'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=' + this.repo + '@' + this.newRef + ':' + this.path;\n\
       },\n\
       get diffable() { return this.newText !== null && this.baseText !== null && this.newText !== this.baseText; },\n\
       get identical() {\n\
@@ -31410,7 +31373,7 @@ document.addEventListener('alpine:init', function () {\n\
       toggle() {\n\
         this.open = !this.open;\n\
         if (!this.open) { this._teardown(); return; }\n\
-        if (this.loaded || this.loading) { this._render(); return; }\n\
+        if (this.loaded || this.loading) { this._draw(); return; }\n\
 \n\
 \n\
 \n\
@@ -31427,96 +31390,85 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
       async load() {\n\
-        if (this.loaded || this.loading) { if (this.loaded) this._render(); return; }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
+        if (this.loaded) return this._draw();\n\
+        if (this.loading) return;\n\
 \n\
  \n\
         if (!/^[^/\\s]+\\/[^/\\s]+$/.test(String(this.repo || ''))) {\n\
           this.error = 'No repo for this card (got: ' + String(this.repo).slice(0, 40) + ')';\n\
           return;\n\
         }\n\
+        return this._read();\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      async _read({ baseOnly = false } = {}) {\n\
+        const seq = ++this._seq;\n\
+        this._teardown();\n\
+        this.baseText = null;\n\
+        if (!baseOnly) {\n\
+          Object.assign(this, { loaded: false, newText: null, readHtml: '', mediaUrl: '', insideText: '',\n\
+            kind: KIND(this.path), binary: false, _pdfBytes: null, _drawn: false, pdfPages: 0 });\n\
+        }\n\
         this.loading = true;\n\
         this.error = '';\n\
-\n\
-\n\
-\n\
-        if (this.kind && !TEXTUAL[this.kind]) {\n\
-          try {\n\
-            await this._loadShown();\n\
-            this.loaded = true;\n\
-            if (!this._picked || !this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
-            this._fetchLastCommit();\n\
-          } catch (e) {\n\
-            this.error = 'Load failed: ' + (e.message || e);\n\
-          }\n\
-          this.loading = false;\n\
-          return;\n\
-        }\n\
- \n\
-\n\
- \n\
-        const wantNew = this._baseMoved || this.status !== 'removed';\n\
-        const wantBase = this._baseMoved || this.status !== 'added';\n\
-        const grab = async (ref, path) => {\n\
-          try { return (await this._gh(ref).get(path)).text; }\n\
-          catch (e) { return (e.status === 404) ? null : Promise.reject(e); }\n\
-        };\n\
         try {\n\
-          const [n, b] = await Promise.all([\n\
-            wantNew ? grab(this.at || this.ref, this.path) : null,\n\
-            wantBase ? grab(this.base, this.prevPath || this.path) : null,\n\
-          ]);\n\
-          this.newText = n;\n\
-          this.baseText = b;\n\
- \n\
- \n\
+          await job(this.path, async () => {\n\
 \n\
 \n\
 \n\
- \n\
-          this.binary = [n, b].some(t => typeof t === 'string' && t.includes('\\u0000'));\n\
-          if (this.binary) {\n\
-            this.kind = 'binary';\n\
-            this.size = (n || b || '').length;\n\
-\n\
-\n\
-\n\
- \n\
-            this.newText = null;\n\
-            this.baseText = null;\n\
-          }\n\
-          if (!this.status || this._baseMoved) {\n\
-            this.status = (n !== null && b === null) ? 'added'\n\
-              : (n === null && b !== null) ? 'removed'\n\
-              : (n === b) ? 'unchanged' : 'modified';\n\
-          }\n\
-          this.loaded = true;\n\
-\n\
- \n\
- \n\
- \n\
-          if (!this._picked || !this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
-          if (this.tab === 'read') this._renderRead();\n\
+            if (this.kind && !TEXTUAL[this.kind]) return this._loadShown(seq);\n\
  \n\
 \n\
  \n\
+            const [n, b] = await Promise.all([\n\
+              baseOnly ? this.newText : this._baseMoved || this.status !== 'removed' ? this._textAt(this.newRef, [this.path]) : null,\n\
  \n\
  \n\
+              this._baseMoved || this.status !== 'added' ? this._textAt(this.base, [this.prevPath, this.path]) : null,\n\
+            ]);\n\
+            if (seq !== this._seq) return;\n\
+            if (n === null && b === null) throw new Error('GitHub has no ' + this.path + ' at either ref. The branch may be gone, or this browser may not be signed in to read it.');\n\
 \n\
 \n\
  \n\
- \n\
-          if (this.tab === 'mddiff') this._renderMdDiff();\n\
-            this._render();\n\
-          this._fetchLastCommit();\n\
+            this.binary = [n, b].some(t => typeof t === 'string' && t.includes('\\u0000'));\n\
+            if (this.binary) { this.kind = 'binary'; this.size = (n || b).length; }\n\
+            this.newText = this.binary ? null : n;\n\
+            this.baseText = this.binary ? null : b;\n\
+            if (!this.status || this._baseMoved) {\n\
+              this.status = b === null ? 'added' : n === null ? 'removed' : n === b ? 'unchanged' : 'modified';\n\
+            }\n\
+          });\n\
+          if (seq === this._seq) this.loaded = true;\n\
         } catch (e) {\n\
-          this.error = 'Load failed: ' + (e.message || e);\n\
+          if (seq === this._seq) this.error = 'Load failed: ' + (e.message || e);\n\
         }\n\
+        if (seq !== this._seq) return;\n\
         this.loading = false;\n\
+        if (this.error && !this.loaded) return;\n\
+\n\
+        if (!this._picked && !baseOnly || !this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
+        this._draw();\n\
+        if (this.hosted) this.loadLastCommit();\n\
+      },\n\
+\n\
+      async _textAt(ref, names) {\n\
+        const gh = this._gh(ref);\n\
+        for (const p of new Set(names.filter(Boolean))) {\n\
+          const f = await window.GH.found(gh.get(p));\n\
+          if (f) return f.text;\n\
+        }\n\
+        return null;\n\
+      },\n\
+ \n\
+      _draw() {\n\
+        if (this.tab === 'diff') this._render();\n\
+        if (this.tab === 'read') this._renderRead();\n\
+        if (this.tab === 'mddiff') this._renderMdDiff();\n\
       },\n\
 \n\
  \n\
@@ -31536,7 +31488,7 @@ document.addEventListener('alpine:init', function () {\n\
           this.compareOff = true;\n\
  \n\
  \n\
-          if (this.at) { this.at = ''; this._reloadBoth(); return; }\n\
+          if (this.at) { this.at = ''; this._read(); return; }\n\
           this._teardown();\n\
           if (this.tab === 'diff' || this.tab === 'mddiff' || !this._tabUsable(this.tab)) this.setTab(this._defaultTab());\n\
           return;\n\
@@ -31551,51 +31503,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         this.patch = '';\n\
         this._baseMoved = true;\n\
-        if (stepped) { this.at = ''; this._reloadBoth(); return; }\n\
-        if (this.loaded) this._reloadBase();\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-      async _reloadBase() {\n\
-        if (this.binary || (this.kind && !TEXTUAL[this.kind])) return;\n\
-        this.baseText = null;\n\
-        this._teardown();\n\
-        this.loading = true;\n\
-        this.error = '';\n\
-        try {\n\
+        if (stepped) { this.at = ''; this._read(); return; }\n\
  \n\
  \n\
-\n\
-\n\
-          const g = this._gh(this.base);\n\
-          const grab = async (p) => {\n\
-            try { return (await g.get(p)).text; }\n\
-            catch (e) { if (e.status === 404) return null; throw e; }\n\
-          };\n\
-          this.baseText = await grab(this.prevPath || this.path);\n\
-          if (this.baseText === null && this.prevPath) this.baseText = await grab(this.path);\n\
-          this.status = this.newText === null ? 'removed'\n\
-            : this.baseText === null ? 'added'\n\
-            : this.newText === this.baseText ? 'unchanged' : 'modified';\n\
-        } catch (e) {\n\
-          this.error = 'Load failed: ' + (e.message || e);\n\
-        }\n\
-        this.loading = false;\n\
-        if (!this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
-        if (this.tab === 'diff') this._render();\n\
-\n\
- \n\
-        if (this.tab === 'mddiff') this._renderMdDiff();\n\
+        if ((this.loaded || this.loading) && !this.binary && (!this.kind || TEXTUAL[this.kind])) this._read({ baseOnly: this.loaded });\n\
       },\n\
 \n\
 \n\
       _tabUsable(t) {\n\
         return t === 'host' ? !!this.hostPane\n\
              : t === 'patch' ? !!this.patch\n\
-             : t === 'diff' ? this.diffable\n\
-             : t === 'mddiff' ? this.diffable && this.kind === 'markdown'\n\
+             : t === 'diff' ? this.diffable && !this.compareOff\n\
+             : t === 'mddiff' ? this.diffable && !this.compareOff && this.kind === 'markdown'\n\
              : t === 'new' ? this.newText !== null\n\
              : t === 'base' ? this.baseText !== null\n\
              : t === this.shownPane;\n\
@@ -31656,12 +31575,6 @@ document.addEventListener('alpine:init', function () {\n\
         return p;\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -31674,10 +31587,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
       _defers: { read: 1, render: 1 },\n\
       _defaultTab() {\n\
         const shown = this.shownPane;\n\
@@ -31839,10 +31751,11 @@ document.addEventListener('alpine:init', function () {\n\
       async loadVersions() {\n\
         if (this.versions || this.versionsLoading || !this.versionScope.length) return;\n\
         this.versionsLoading = true;\n\
+        this.versionsNote = '';\n\
         try {\n\
-          const list = await this._gh(this.ref).req(\n\
+          const list = await job(this.path + ', versions', () => this._gh(this.ref).req(\n\
             'commits?path=' + encodeURIComponent(this.path)\n\
-            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=50');\n\
+            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=50'));\n\
           const own = new Set(this.versionScope);\n\
           const rows = (Array.isArray(list) ? list : []).filter(c => own.has(c.sha));\n\
           this.versions = rows.map((c, i) => ({\n\
@@ -31854,7 +31767,11 @@ document.addEventListener('alpine:init', function () {\n\
             date: c.commit?.committer?.date || '',\n\
             subject: (c.commit?.message || '').split('\\n')[0],\n\
           }));\n\
-        } catch { this.versions = []; }\n\
+        } catch (e) {\n\
+ \n\
+          this.versionsNote = 'Its versions could not be read: ' + (e.message || e);\n\
+          note(e, this.path + ': its versions are not listed');\n\
+        }\n\
         this.versionsLoading = false;\n\
       },\n\
       get versionChoices() {\n\
@@ -31891,15 +31808,8 @@ document.addEventListener('alpine:init', function () {\n\
         this.compareOff = false;\n\
         this.patch = '';\n\
         this._baseMoved = true;\n\
-        this._reloadBoth();\n\
+        this._read();\n\
         if (this.tab !== 'diff' && this.tab !== 'mddiff') this.setTab('diff');\n\
-      },\n\
-      _reloadBoth() {\n\
-        this._teardown();\n\
-        this.loaded = false;\n\
-        this.newText = null;\n\
-        this.baseText = null;\n\
-        this.load();\n\
       },\n\
 \n\
 \n\
@@ -31968,18 +31878,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
       proseCls: 'prose !max-w-none',\n\
 \n\
  \n\
@@ -31987,7 +31885,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
       get copyable() {\n\
         switch (this.tab) {\n\
@@ -31999,7 +31896,7 @@ document.addEventListener('alpine:init', function () {\n\
           case 'new': return this.newText;\n\
           case 'base': return this.baseText;\n\
           case 'patch':\n\
-          case 'diff': return this.patchDump || null;\n\
+          case 'diff': return this.patch ? this.patchDump : null;\n\
           case 'inside': return this.insideText || null;\n\
           default: return null;\n\
         }\n\
@@ -32020,16 +31917,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      _bytes(ref) { return this._gh(ref).bytes(this.path); },\n\
-\n\
-      async _loadShown() {\n\
-        const ref = this.status === 'removed' ? this.base : this.ref;\n\
-        const { bytes, size } = await this._bytes(ref);\n\
+      async _loadShown(seq) {\n\
+        const ref = this.status === 'removed' ? this.base : this.newRef;\n\
+        const { bytes, size } = await this._gh(ref).bytes(this.path);\n\
+        if (seq !== this._seq) return;\n\
         this.size = size ?? bytes.length;\n\
         if (this.kind === 'image') {\n\
           const mime = IMAGE_EXT[EXT(this.path)] || 'application/octet-stream';\n\
@@ -32054,8 +31945,9 @@ document.addEventListener('alpine:init', function () {\n\
             this.kind = 'binary';\n\
             return;\n\
           }\n\
-          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));\n\
-          const inflated = new Uint8Array(await new Response(stream).arrayBuffer());\n\
+          if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
+          const inflated = await window.GzPayload.gunzipBytes(bytes);\n\
+          if (seq !== this._seq) return;\n\
 \n\
 \n\
 \n\
@@ -32086,8 +31978,11 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       async _drawPdf() {\n\
-        if (!this._pdfBytes || this.pdfPages || this._drawing) return;\n\
-        this._drawing = true;\n\
+\n\
+\n\
+ \n\
+        if (!this._pdfBytes || this._drawn) return;\n\
+        this._drawn = true;\n\
         try {\n\
  \n\
 \n\
@@ -32112,8 +32007,7 @@ document.addEventListener('alpine:init', function () {\n\
             + (look.pages > 1 ? ' · page 1 shown' : '');\n\
         } catch (e) {\n\
           this.pdfNote = 'Could not read the PDF: ' + ((e && e.message) || String(e));\n\
-        } finally {\n\
-          this._drawing = false;\n\
+          note(e, this.path + ': its first page is not drawn');\n\
         }\n\
       },\n\
 \n\
@@ -32133,13 +32027,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async _renderRead() {\n\
         if (this.readHtml || this.newText == null) return;\n\
+        const seq = this._seq;\n\
         try {\n\
           if (!window.GuideRender) await window.gh?.load('kits/guide-render.js');\n\
           await window.GuideRender.needMarked();\n\
 \n\
  \n\
           this.proseCls = window.GuideRender.bodyClass('page');\n\
-        } catch { return; }\n\
+        } catch (e) {\n\
+          note(e, this.path + ': shown as its source, unrendered');\n\
+          if (seq === this._seq) this.readHtml = '<pre class=\"whitespace-pre-wrap text-sm\">' + window.esc(this.newText) + '</pre>';\n\
+          return;\n\
+        }\n\
 \n\
  \n\
 \n\
@@ -32161,7 +32060,8 @@ document.addEventListener('alpine:init', function () {\n\
           const fm = sp?.splitFrontmatter ? sp.splitFrontmatter(src) : null;\n\
           if (fm && fm.fields.length) { metaHtml = this._metaHtml(fm.fields); src = fm.body; }\n\
           else if (sp?.fenceFrontmatter) src = sp.fenceFrontmatter(src);\n\
-        } catch {   }\n\
+        } catch (e) { note(e, this.path + ': its frontmatter shows as prose'); }\n\
+        if (seq !== this._seq) return;\n\
         const out = window.GuideRender.render(src, {\n\
           knownRefs: [this.ref, this.base, 'main'].filter(Boolean),\n\
           preferRef: this.ref,\n\
@@ -32188,20 +32088,21 @@ document.addEventListener('alpine:init', function () {\n\
             const box = this.$refs.readBox;\n\
             if (!window.mdDoc || !box) return;\n\
             window.mdDoc.enhance(box, src, {\n\
-              addr: { repo: this.repo, ref: this.ref, path: this.path, url: this.newUrl },\n\
+              addr: { repo: this.repo, ref: this.newRef, path: this.path, url: this.newUrl },\n\
             });\n\
-          } catch {   }\n\
+          } catch (e) { note(e, this.path + ': its headings have no controls'); }\n\
         });\n\
       },\n\
 \n\
-      async _fetchLastCommit() {\n\
+ \n\
+      async loadLastCommit() {\n\
         if (this.lastCommit || this.status === 'removed') return;\n\
         try {\n\
-          const c = await this._gh(this.ref).req(\n\
+          const c = await job(this.path + ', last commit', () => this._gh(this.ref).req(\n\
             'commits?path=' + encodeURIComponent(this.path)\n\
-            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=1');\n\
+            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=1'));\n\
           this.lastCommit = c?.[0]?.sha || '';\n\
-        } catch {   }\n\
+        } catch (e) { note(e, this.path + ': its GitHub menu names no last commit'); }\n\
       },\n\
 \n\
 \n\
@@ -32220,9 +32121,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
         if (t !== 'mddiff' && this.$refs.mdControls) this.$refs.mdControls.replaceChildren();\n\
-        if (t === 'diff') this._render();\n\
-        if (t === 'read') this._renderRead();\n\
-        if (t === 'mddiff') this._renderMdDiff();\n\
+        this._draw();\n\
       },\n\
       setView(v) {\n\
         this.view = v;\n\
@@ -32233,11 +32132,12 @@ document.addEventListener('alpine:init', function () {\n\
       async _render() {\n\
         if (this.tab !== 'diff' || !this.diffable) return;\n\
         const host = this.$refs.cmhost;\n\
-        if (!host || !window.cm6Merge) return;\n\
+        if (!host) return;\n\
         this._teardown();\n\
         const mine = this._renderSeq = (this._renderSeq || 0) + 1;\n\
-        const language = cm6Merge.langFor(this.path);\n\
         try {\n\
+          if (!window.cm6Merge) await window.gh.load('kits/cm6-merge.js');\n\
+          const language = cm6Merge.langFor(this.path);\n\
           const h = this.view === 'unified'\n\
             ? await cm6Merge.unified(host, { original: this.baseText, doc: this.newText, language })\n\
             : await cm6Merge.split(host, { a: this.baseText, b: this.newText, language });\n\
@@ -32245,12 +32145,13 @@ document.addEventListener('alpine:init', function () {\n\
           if (mine !== this._renderSeq) { h.destroy(); return; }\n\
           this._cm = h;\n\
         } catch (e) {\n\
-\n\
  \n\
+\n\
+          note(e, this.path + ': its diff is not drawn');\n\
           if (mine === this._renderSeq && this.$refs.cmhost) {\n\
             this.$refs.cmhost.innerHTML =\n\
               '<div class=\"p-3 text-sm opacity-60 italic\">Diff view unavailable ('\n\
-              + ((e && e.message) || e) + '). '\n\
+              + window.esc((e && e.message) || e) + '). '\n\
               + (this.read ? 'The file itself is one tab away.'\n\
                            : 'Use the Patch, New, or Base tab.') + '</div>';\n\
           }\n\
@@ -32268,14 +32169,9 @@ document.addEventListener('alpine:init', function () {\n\
         try {\n\
           if (!window.mdDiff) await window.gh?.load('kits/md-diff.js');\n\
           if (!window.SourcePeek) await window.gh?.load('kits/source-peek.js');\n\
-        } catch {   }\n\
+        } catch (e) { note(e, this.path + ': its rendered comparison is not drawn'); }\n\
         if (mine !== this._mdSeq) return;\n\
-        const body = (t) => {\n\
-          try {\n\
-            const fm = window.SourcePeek?.splitFrontmatter?.(t || '');\n\
-            return fm && fm.fields.length ? fm.body : (t || '');\n\
-          } catch { return t || ''; }\n\
-        };\n\
+        const body = (t) => { const fm = window.SourcePeek?.splitFrontmatter(t); return fm?.fields.length ? fm.body : t; };\n\
         try {\n\
           if (!window.mdDiff) throw new Error('kit unavailable');\n\
 \n\
@@ -32293,11 +32189,11 @@ document.addEventListener('alpine:init', function () {\n\
           const slot = this.hosted ? null : this.$refs.mdControls;\n\
           if (slot) slot.replaceChildren();\n\
           await window.mdDiff.render(host, body(this.baseText), body(this.newText),\n\
-                                     slot ? { controls: slot } : {});\n\
+                                     { addr: { repo: this.repo, ref: this.newRef, path: this.path, base: this.base }, ...(slot && { controls: slot }) });\n\
         } catch (e) {\n\
           if (mine !== this._mdSeq) return;\n\
           host.innerHTML = '<div class=\"p-3 text-sm opacity-60 italic\">'\n\
-            + 'Rendered comparison unavailable (' + ((e && e.message) || e) + '). '\n\
+            + 'Rendered comparison unavailable (' + window.esc((e && e.message) || e) + '). '\n\
             + 'The source comparison is one tap away.</div>';\n\
         }\n\
       },\n\

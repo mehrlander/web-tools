@@ -53,7 +53,6 @@ const ALLOWED = {
   'pages/shortcut-edit.html': 'loads no lib',
   'pages/wsl-sync/pension-map.html': 'loads no lib',
   'lib/kits/compression.js': 'the GZ64: protocol, a different format for a different reader',
-  'lib/alpineComponents/file-review.js': 'inflates a .gz file being reviewed, not a link',
   'pages/chat-results.html': 'sample chat turns that quote the API, not code that runs',
 };
 
