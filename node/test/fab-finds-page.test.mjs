@@ -10,7 +10,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { files, github, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -37,12 +37,8 @@ const ITEMS = [
 ];
 
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
 };
 // The tab's own state lives in its component (floor-finds.js), mounted in
 // the page box once the tab is shown.
@@ -55,7 +51,7 @@ test('the Finds page draws the newest finds with their hits', async () => {
     d._savedToken = () => 'token';
     d._age = () => '5m';
     d.openFloor('finds');
-    await tick(3); await new Promise(r => setTimeout(r, 30));
+    await until(() => host.querySelector('[data-fab-find]') && !d.floorLoading, 'the rows');
     assert.deepEqual(reads, ['lists/finds.json'], 'read on opening: ' + tab(host).floorFindsError);
     assert.equal(d.floorShown, 'finds', 'a list of the Prompts tab');
     const page = host.querySelector('[data-fab-floor-list="finds"]');
@@ -82,7 +78,7 @@ test('the Finds page draws the newest finds with their hits', async () => {
     d.openFloor('branches'); await tick(2);
     d.openFloor('finds'); await tick(2);
     assert.equal(reads.length, 1, 'not again within the minute');
-    d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
+    d.floorRefresh(); await until(() => reads.length > 1 && !d.floorLoading, 'the refresh');
     assert.deepEqual(reads.slice(1), ['git/trees/main:lists'], 'the refresh button reads again');
     assert.equal(d.floorRefreshTip, 'Read the finds again');
   } finally { host.remove(); }
@@ -132,7 +128,7 @@ const read = async (d, items, seats = {}) => {
   d._findSeats = async () => seats;
   d._age = () => '5m';
   d.openFloor('finds');
-  await tick(3); await new Promise(r => setTimeout(r, 30));
+  await until(() => window.document.querySelector('[data-fab-find]') && !d.floorLoading, 'the rows');
 };
 
 test('a Finds row keeps its results apart from where it was asked', async () => {
@@ -141,11 +137,13 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     const many = { ...ASKED[0], id: 'f-many', n: 9, created_at: ago(5), hits: [...ASKED[0].hits,
       hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/825', 'Blog 3')] };
     await read(d, [...ASKED, many, { id: 'f-bare', text: 'No n, no hits', created_at: ago(60), session: 'a5dce315' }], { search: '🔎' });
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     const row = id => host.querySelector(`[data-fab-find="${id}"]`);
+    await until(() => row('f-ask').querySelector('[data-kind="inquiry"] [data-fab-find-state]').textContent, 'the states');
     const back = row('f-ask'), live = row('f-live');
-    assert.equal(host.querySelectorAll('[data-fab-find-kind], [data-fab-find-flair], [data-fab-find-session], [data-fab-find-status]').length, 0,
-      'no kind marks, no flair, no asked-in mark beside the results, no found state');
+    const drawnIn = el => [...el.children].filter(e => e.tagName !== 'TEMPLATE').map(e => Object.keys(e.dataset)[0]);
+    assert.deepEqual(drawnIn(back).slice(1), ['fabFindHits', 'fabFindAsked'], 'under the top line, the results and where it was asked, and nothing else');
+    assert.deepEqual(drawnIn(back.querySelector('[data-fab-find-hits]')), [...Array(5).fill('fabFindHit'), 'fabFindNohits', 'fabFindMore'],
+      'among the results no mark of their kinds, their number or their state');
     assert.equal(back.querySelector('[data-fab-find-n]').textContent, 'F7');
     assert.equal(row('f-bare').querySelector('[data-fab-find-n]').textContent, '', 'an entry without an index shows none');
     assert.equal(row('f-bare').querySelector('[data-fab-find-nohits]').style.display, '', 'a find with no hits says so');
@@ -170,10 +168,10 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     const more = row('f-many').querySelector('[data-fab-find-more]');
     assert.equal(more.textContent.trim(), '+2 more');
     more.click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const tip = window.document.querySelector('[data-fab-find-tip]');
+    await until(() => tip.querySelector('[data-part="all-head"]'), 'every hit');
     assert.equal(d.findTip && d.findTip.kind, 'all');
     assert.equal(d.findTip.pinned, true, 'a tap pins it');
-    const tip = window.document.querySelector('[data-fab-find-tip]');
     assert.equal(tip.querySelector('[data-part="all-head"]').textContent, 'F9: 7 hits');
     const all = [...tip.querySelectorAll('[data-part="hit-row"]')];
     assert.deepEqual(all.map(r => r.dataset.kind), ['session', 'pr', 'pr', 'branch', 'inquiry', 'page', 'pr'], 'every hit');
@@ -185,12 +183,12 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     assert.equal(d.findTip, null, 'a second tap closes it');
 
     d.findTipToggle(tab(host).floorFinds.find(f => f.id === 'f-ask'), back);
-    await tick(3); await new Promise(r => setTimeout(r, 10)); await tick(2);
+    await until(() => tip.querySelector('[data-part="ask"]')?.textContent, 'the words');
     assert.equal(tip.querySelector('[data-part="ask"]').textContent, '“I recently had a session looking at acronyms. Can you find it?”', "from the cue, the owner's words, verbatim");
     assert.equal(tip.querySelector('[data-part="n"]').textContent, 'F7');
     assert.match(tip.querySelector('[data-part="origin"]').textContent, /Backfilled/);
-    assert.equal(tip.querySelector('[data-part="asked-in"]'), null, 'the asked-in line is on the row, not repeated in the tip');
-    assert.equal(tip.querySelector('[data-part="hits"]'), null, 'nor the hits');
+    assert.deepEqual([...tip.querySelectorAll('[data-part]')].map(e => e.dataset.part), ['meta', 'n', 'when', 'origin', 'ask'],
+      'neither where it was asked nor the hits, which are on the row');
     assert.equal(tip.querySelectorAll('a').length, 0);
     d.findTipShut();
   } finally { host.remove(); }
@@ -281,7 +279,7 @@ test('a find an address names is listed, rung and its panel-tip pinned, though o
     const pinned = [];
     d.findTipToggle = (f) => { pinned.push(f.id); };
     d.floorAddress({ tab: 'finds', find: 'f-old' });
-    await tick(3); await new Promise(r => setTimeout(r, 30)); await tick(2);
+    await until(() => pinned.length, 'the panel-tip');
     const rows = [...host.querySelectorAll('[data-fab-floor-list="finds"] [data-fab-find]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'the named find joins the newest one');
     assert.equal(tab(host).floorFindAt, 'f-old');

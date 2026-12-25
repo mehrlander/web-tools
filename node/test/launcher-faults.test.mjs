@@ -70,6 +70,8 @@ test('a trail is taken at boot, so a tap just after it is not reported as an ear
   window.localStorage.setItem('fab:step', JSON.stringify({ steps: [{ stage: 'open' }], at: 1 }));
   const other = await mount(window, FAB);
   assert.equal(window.localStorage.getItem('fab:step'), null);
+  // The trail's report has no page-report kit here to file it, and says so.
+  await until(() => notes.includes('An unfinished tap was found and not reported'), 'the end of its report');
   other.done();
 });
 
