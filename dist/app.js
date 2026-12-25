@@ -10562,9 +10562,10 @@ document.addEventListener('alpine:init', function() {\n\
     const s = el && scrollerOf(el);\n\
     listPlace = s ? { s, top: s.scrollTop } : null;\n\
   };\n\
-\n\
  \n\
-  const onceShown = (fn) => setTimeout(() => requestAnimationFrame(fn));\n\
+ \n\
+ \n\
+  const onceShown = (fn) => queueMicrotask(() => requestAnimationFrame(fn));\n\
   const restoreListPlace = () => {\n\
     const p = listPlace; listPlace = null;\n\
     if (p) onceShown(() => { p.s.scrollTop = p.top; });\n\
