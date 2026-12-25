@@ -52,6 +52,21 @@ test('every Map address says what it is through about, and leads with its contro
   } finally { data.mapTab = old; }
 });
 
+test('a route counts its artifacts by kind, and only the plugin route has recorded takers', () => {
+  const old = data.reachRepos;
+  const repo = (name, plugins) => ({ repo: 'mehrlander/' + name, name, hub: name === 'web-tools', read: true, align: plugins && { plugins } });
+  try {
+    data.reachRepos = [repo('web-tools', []), repo('home', ['portable']), repo('fun', []), repo('new')];
+    const routes = data.reachRoutes, rows = data.manifest.items;
+    assert.equal(routes.reduce((n, r) => n + r.n, 0), rows.length, 'every artifact is in one route');
+    for (const rt of routes) {
+      assert.equal(rt.kinds.reduce((n, k) => n + k.rows.length, 0), rt.n, rt.use);
+      assert.equal(rt.takers, rt.use === 'plugin' ? 1 : 0, rt.use);
+    }
+    assert.deepEqual(Array.from(data.reachTakes, g => [g.k, Array.from(g.rows, r => r.name).join()].join(':')), ['yes:home', 'no:fun', 'none:new']);
+  } finally { data.reachRepos = old; }
+});
+
 test('Peeves declares stable page and selected-item note subjects, including merged IDs', () => {
   const old = { mapTab: data.mapTab, peevesReg: data.peevesReg, peeveSel: data.peeveSel };
   try {

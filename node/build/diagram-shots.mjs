@@ -93,7 +93,7 @@ const RECIPES = {
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
   'program-figure-stages-compact': { query: 'view=map&tab=session-processing', width: 400 },
   // The estate's repositories come from the config cache, a live read.
-  'map-reach-compact': { width: 400, live: true },
+  'map-reach-routes': { live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
   'program-figure-stages': { query: 'view=map&tab=session-processing' },
   // A skill's process is in the card of a picked skill.

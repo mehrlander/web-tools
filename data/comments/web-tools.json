@@ -34886,36 +34886,25 @@
 "retired-address-kept-alive)."
 ],["docs/portable.csv"],[]],
 
+["comment","The Routes tab's two versions under trial, picked by ?reachLayout= or its switch.",[],[]],
+
+["comment","A route: its name, what it carries, and who is recorded as taking it.",[],[]],
+
 ["comment","The account outpost's observation is private, so it waits for the token.",[],[]],
 
-["comment","── Estate › Routes: the hub, its delivery routes, the set, the outposts ──",[],[]],
+["comment","── Estate › Routes: what the hub sends, and which repository takes it ──",[],[]],
 
 ["comment",[
-"A diagram drawn from data, with no prose. Nodes are the hub's",
-"own .web-tools.json, every estate repository in the crawled",
-"config cache (with a token), and docs/outposts.csv; a repository",
-"an outpost names that no manifest read supplies is drawn as",
-"named, not read. Edges are docs/portable.csv rows counted by",
-"their use column. Layout is a grid, so type stays at reading",
-"size and the phone gets a stack; the SVG layer only draws lines",
-"between boxes the grid placed, measured in reachMeasure()."
-],["docs/outposts.csv","docs/portable.csv"],[]],
+"Drawn from docs/portable.csv, counted by its use column, and the",
+"alignment record in the crawled config cache, which says which",
+"repositories enable a hub plugin. No other route has a recorded",
+"taker, so no other route has a line past its own box. Outposts",
+"are in the tab of that name."
+],["docs/portable.csv"],[]],
 
-["comment",[
-"The routes on one screen: the hub, a pill per route, a tile per",
-"repository and per outpost. A tapped tile or pill is named in",
-"the caption and opens the panel the drawing below opens."
-],[],[]],
+["comment","Version A: hub, routes and repositories as one drawing, the picked route's files beside it.",[],[]],
 
-["comment",[
-"Markup, not x-for: a <template> inside <svg> is an SVG element,",
-"not an HTML template, so Alpine cannot loop over it. Clicks",
-"and hovers are delegated from the paths' data-route."
-],[],[]],
-
-["comment","The routes: one per use value, counted",[],[]],
-
-["comment","The set: every repository a manifest read supplies",[],[]],
+["comment","Version B: repositories down, routes across, a check where a repository is recorded as taking one.",[],[]],
 
 ["comment",[
 "z-[60], under the swipe deck's z-[70]: a file opened from the",
@@ -34940,17 +34929,6 @@
 "A repository: the Repos card's grammar. Its one-line note,",
 "the alignment verdict and its checks as chips, and one row",
 "of icon counts."
-],[],[]],
-
-["comment",[
-"A route: its files grouped by kind, each a count over",
-"wrapped name chips, in a bounded box that scrolls."
-],[],[]],
-
-["comment",[
-"An outpost: where it is, then its mechanism drawn as one.",
-"The declaration and the observation side by side, the",
-"check that compares them, the record it writes."
 ],[],[]],
 
 ["comment",[
@@ -35003,7 +34981,7 @@
 
 ["comment","The route a Reach edge opened Distribution on; '' shows every route.",[],[]],
 
-["comment","the compact figure's pick: { kind: 'repo' | 'route' | 'outpost' | 'lane', key }",[],[]],
+["comment","the route whose files are shown, a use value",[],[]],
 
 ["comment",[
 "One label and gloss per use value, read by Distribution's groups and",
@@ -35012,8 +34990,14 @@
 
 ["comment",[
 "── Reach: the routes diagram ────────────────────────────────────────",
-"Edges are portable.csv rows counted by use, largest first; the counts",
-"are the data, so nothing here names a route or orders them by hand."
+"A route is a portable.csv use value with its rows counted by kind,",
+"largest first. The plugin route alone has recorded takers: the config",
+"cache's alignment record says which repositories enable a hub plugin."
+],[],[]],
+
+["comment",[
+"The picked route's files are beside the drawing, or under it on one",
+"column, where a pick goes to them."
 ],[],[]],
 
 ["comment","An outpost is joined to the repository its `declared` locator names.",[],[]],
@@ -35046,43 +35030,7 @@
 "the anchor: the compact figure's panel must not cover the figure."
 ],[],[]],
 
-["comment",[
-"── Reach, compact ───────────────────────────────────────────────────",
-"The routes drawing on one screen, from what reachSvg's drawing reads:",
-"reachRepos, reachRoutes and reachOutposts. Left to right: the hub, a",
-"pill per route with its name and count, a lane of repository tiles and",
-"a lane of outpost tiles. A tile has no words: its icon is the row's",
-"own, its border the row's visibility as reachVisClass draws it, and a",
-"plug at its corner where the alignment record says the repository",
-"enables a hub plugin. Sizes, tile markup and class names follow",
-"FigureLanes.compact and writersCompactHtml, so the three can share one",
-"kit function later.",
-"Limits: a route name longer than \"on-demand\" passes its pill, and past",
-"twelve repositories the figure is wider than a 390 px screen and",
-"scrolls sideways. An outpost's line shares one channel with the",
-"others', so two lines overlap between the lanes."
-],[],[]],
-
-["comment",[
-"An outpost's line runs from the repository whose file declares it:",
-"along the gap under that tile to the channel between the two lanes,",
-"or, from the hub, along the rail under the lanes."
-],[],[]],
-
-["comment",[
-"A pick names itself in the caption and opens the panel-tip the long",
-"drawing opens for the same row, anchored under the caption so the",
-"figure stays in view. The figure is redrawn on a pick, so the anchor",
-"is looked up after the redraw."
-],[],[]],
-
-["comment",[
-"What a node's panel shows, from what the diagram already loaded:",
-"a route's rows by kind, a repository's manifest and alignment record,",
-"an outpost's row of docs/outposts.csv."
-],["docs/outposts.csv"],[]],
-
-["comment","owner/repo:path, shown as repo · path, breaking only after a slash.",[],[]],
+["comment","What a repository's panel shows: its manifest and alignment record.",[],[]],
 
 ["comment",[
 "The Repos card's checks, from the same alignment record. The hub",
@@ -35095,23 +35043,9 @@
 ],[],[]],
 
 ["comment",[
-"Lines between boxes the grid already placed. A route runs hub to its",
-"label to the set; an outpost line runs from its declaring repository.",
-"Side by side the curves run left to right; stacked (a phone, a narrow",
-"dock) route lines run top to bottom and outpost lines are left out,",
-"since the outpost names its repository in its own box there."
-],[],[]],
-
-["comment",[
-"The plugin route alone can be drawn to the repositories it",
-"actually reaches: the config cache's alignment record says which",
-"ones enable a hub plugin. With no record (no token, or a repo the",
-"crawl has not graded) the line ends at the set as before."
-],[],[]],
-
-["comment",[
-"The hub's own outposts pass beneath the set rather than through it,",
-"where they would read as a set member's."
+"Lines between boxes the grid already placed: the hub to each route, and",
+"the plugin route to each repository recorded as enabling it. On one",
+"column the boxes say it in words and no line is drawn."
 ],[],[]],
 
 ["comment",[
