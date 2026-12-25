@@ -52,9 +52,9 @@ test('a new entry in a critic list is named for the peeves critic, with no hold'
 test('a changed entry, or any entry in a list that says "edit": "propose", is held in doc-holds/', () => {
   const r = listRepo({ critic: true }, [A, B]);
   try {
-    const got = r.edit([A, { ...B, note: 'The second.' }]);
+    const got = r.edit([{ ...A, note: 'The first.' }, { ...B, note: 'The second.' }]);
     assert.equal(got.status, 2);
-    assert.match(got.err, /\(b\)/);
+    assert.match(got.err, /\(a, b\)/);
     assert.match(got.err, /This edit changes an existing entry, so hold it in doc-holds\/ with doc-hold\.py instead of committing it directly\./);
   } finally { r.done(); }
   const p = listRepo({ critic: true, edit: 'propose' }, [A]);

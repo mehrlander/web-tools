@@ -117,12 +117,12 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
       'mehrlander/budget-drs:.web-tools.json': { showing: { app: 'app/view/app.html', app_dir: 'app/', views: { cem: 'cem/' } } },
       'mehrlander/web-tools:.web-tools.json': {},
     },
-    answers: { 'commits': [], 'pulls': [], 'pulls/*/files': [{ filename: 'docs/new.md', status: 'added' }] },
+    answers: { '/search/issues': { total_count: 0, items: [] }, 'commits': [], 'pulls': [], 'pulls/*/files': [{ filename: 'docs/new.md', status: 'added' }] },
   });
   const cacheReads = () => gh.reads.filter(p => p.endsWith(':state/activity.json')).length;
   window.GH = gh.GH;
-  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
-    'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-mark.js',
+    'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   d.openFloor('recent');
   await until(() => d.recentAt, 'the New page read the cache');
@@ -130,7 +130,6 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   // One card per PR, newest push first; the fake lists docs/new.md for every PR.
   assert.deepEqual(d.recentCards.map(c => c.number + ':' + c.files.join(',')),
     ['2:pages/b.html,docs/new.md', '9:cem/x.html,docs/new.md', '1:docs/new.md']);
-  assert.equal(d.recentNext.number, 2, 'up next is the newest card not yet rendered');
   assert.equal(cacheReads(), 1);
   assert.equal(gh.requests.filter(r => r.path.endsWith('/files')).length, 3, 'one file list per PR, newest few only');
   await tick(3);
@@ -216,18 +215,17 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   d.closeFloor(); await tick(2); d.openFloor('recent'); await tick(3);
   assert.equal(cacheReads(), reads + 1);
 
-  // A tap renders through the showing rules, and marks its card seen, so up
-  // next moves on to the newest card still unseen.
+  // A tap renders through the showing rules, and marks its card seen.
   const went = [];
   d.goTarget = (t) => went.push(t);
   const card = (n) => d.recentCards.find(c => c.number === n);
-  await d.openRecentFile(card(9), 'cem/x.html');
+  const openFile = (c, path) => d.openRecentRow({ key: c.key, repo: c.repo, branch: c.branch, path });
+  await d.pagesGo(d.pageItems.find(t => t.path === 'cem/x.html'));
   assert.equal(went[0].addr, 'mehrlander/budget-drs@claude/mid:app/view/app.html?view=cem');
   assert.equal(card(9).seen, true);
-  await d.openRecentFile(card(2), 'docs/new.md');
+  await openFile(card(2), 'docs/new.md');
   assert.equal(went[1].url.includes('#data=mehrlander/web-tools@claude/new:docs/new.md'), true);
   assert.equal(d.recentOpened, card(2).key);
-  assert.equal(d.recentNext.number, 1, 'with 2 and 9 rendered, 1 is up next');
 
   // INSIDE THE APP NOTHING LEAVES, and each button says so before the tap.
   // The app answers where a link goes with the resolver a dropped link takes
@@ -247,24 +245,24 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   const button = (f) => [...host.querySelectorAll('[data-fab-page-row] button')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
   try {
     d.recentPlans = {}; await d._recentPlan(); await tick(3);
-    const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
+    const plan = (n, f) => d._planOf({ key: card(n).key, repo: card(n).repo, branch: card(n).branch, path: f });
     // A document: the app's file view.
-    assert.equal(plan(2, 'docs/new.md').open, 'file', 'a card\'s document still has a plan (the dock\'s Front lists it)');
-    await d.openRecentFile(card(2), 'docs/new.md');
+    assert.equal((await plan(2, 'docs/new.md')).open, 'file');
+    await openFile(card(2), 'docs/new.md');
     assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
     // A page: framed in the page area at its branch.
-    assert.equal(plan(2, 'pages/b.html').stays, true);
+    assert.equal((await plan(2, 'pages/b.html')).stays, true);
     assert.equal(button('pages/b.html').getAttribute('data-fab-stays'), 'yes');
     assert.ok(button('pages/b.html').hasAttribute('data-fab-page-pill'), 'the page\'s pill, not its row: the row opens the diff');
     assert.equal(button('pages/b.html').querySelector('[data-fab-recent-leaves]').style.display, 'none', 'no arrow on a button that stays');
-    await d.openRecentFile(card(2), 'pages/b.html');
+    await openFile(card(2), 'pages/b.html');
     assert.match(opened[0].href, /\?app=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
     // A page a repo declares as an app view (budget-drs's showing block).
-    assert.equal(plan(9, 'cem/x.html').stays, true);
-    await d.openRecentFile(card(9), 'cem/x.html');
+    assert.equal((await plan(9, 'cem/x.html')).stays, true);
+    await openFile(card(9), 'cem/x.html');
     assert.match(opened[1].href, /\?app=mehrlander\/budget-drs@claude\/mid:app\/view\/app\.html#view=cem$/);
     // A hub page (the branch page) also opens through the resolver.
-    assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), true);
+    assert.equal(d._routeStays(d._pageRoute(d.recentBranchPage(card(2)))), true);
     d.recentGoPage(d.recentBranchPage(card(2)));
     assert.match(opened[2].href, /\?app=mehrlander\/web-tools:pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
     // A row with no walkthrough opens its pull request's diff on the branch
@@ -291,7 +289,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   // wait for it rather than read it at once (this was intermittent).
   await until(() => leaving.querySelector('[data-fab-recent-leaves]').style.display !== 'none', 'the arrow shows on a button that leaves');
   assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
-  assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
+  assert.equal(d._routeStays(d._pageRoute(d.recentBranchPage(card(2)))), false);
 
   // The header's New pill opens the view; Renders has none of its own.
   d.closeFloor(); await tick(2); d.openFloor('branches'); await tick(3);

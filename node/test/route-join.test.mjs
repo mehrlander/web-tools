@@ -128,6 +128,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/route-activity.js',
   'lib/kits/branch-status.js',
+  'lib/kits/pulls.js',
   'lib/kits/route-join.js',
   'lib/alpineComponents/estate.js',
   ...MAP_FILES,

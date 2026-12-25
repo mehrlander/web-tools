@@ -89,6 +89,7 @@ test('the lookup prints the id on GitHub\'s main, which a hand-off changes befor
   assert.equal(run(root, ['bach']).stdout, 'session_01OLD\n', 'the checkout answers where gh cannot');
   assert.equal(run(root, ['Bashō']).stdout, 'session_01FROG\n');
   assert.equal(run(root, ['BASHO']).stdout, 'session_01FROG\n');
+  assert.equal(run(root, ['Bách']).stdout, 'session_01OLD\n', 'an accent the name does not have');
   assert.equal(run(root, ['code']).stdout, 'session_01CODE\n');
 });
 
