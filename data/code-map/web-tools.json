@@ -131,8 +131,8 @@
    "path": "pages/approve.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 371,
-   "bytes": 20069,
+   "lines": 372,
+   "bytes": 20076,
    "tests": 2,
    "boot": "prebuild"
   },
@@ -245,8 +245,8 @@
    "path": "pages/dictate.html",
    "layer": "page",
    "family": "pages:standalone",
-   "lines": 5430,
-   "bytes": 330874,
+   "lines": 5431,
+   "bytes": 330881,
    "tests": 12,
    "boot": "standalone",
    "reads": [
@@ -418,8 +418,8 @@
    "path": "pages/pdf-inspect.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1552,
-   "bytes": 77443,
+   "lines": 1553,
+   "bytes": 77450,
    "tests": 2,
    "boot": "loader"
   },
