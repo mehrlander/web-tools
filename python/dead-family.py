@@ -199,8 +199,8 @@ def main():
               'derived; nothing scanned. Run npm install to enable this check.')
         return 0
 
-    fams = sorted({c.rsplit('-', 1)[0] if not c.endswith('-content') else c[:c.rindex('-', 0, c.rindex('-'))]
-                   for c in ship})
+    # The colour may hold a hyphen of its own (base-200, primary-content).
+    fams = {re.sub('-(?:' + _COLOURS + ')$', '', c) for c in ship}
     hits = scan(args.root, ship, args.paths or None)
     for rel, n, cls, fix in hits:
         print(f'{rel}:{n}: {cls} generates no rule -> {fix}')

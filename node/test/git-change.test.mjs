@@ -16,6 +16,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadKit } from './bootstrap.mjs';
+import { githubOver, sourceAndRemote } from './fake-github-repo.mjs';
 
 const { GitChange } = loadKit('git-change');
 
@@ -210,16 +211,16 @@ test('unpackPackfile & inspectChange: round-trips a real Git thin bundle with de
       },
     };
 
-    const inspected = await GitChange.inspectChange(envelope, { fetchBaseBlob });
+    const github = githubOver(fixture.tempDir);
+    const fetchBaseTree = async (sha) => (await github('git/trees/' + sha)).tree;
+    const inspected = await GitChange.inspectChange(envelope, { fetchBaseBlob, fetchBaseTree, baseTree: fixture.baseTreeSha });
     assert.ok(inspected.valid);
     assert.equal(inspected.headTreeSha, headTreeSha);
     assert.equal(inspected.commit.subject, 'Head commit with delta');
     assert.ok(fetchCalled, 'fetchBaseBlob should have been called to resolve the thin delta');
 
     // Check changed files list
-    const paths = inspected.changedFiles.map(f => f.path).sort();
-    assert.ok(paths.includes('file2.txt'));
-    assert.ok(paths.includes('large.txt'));
+    assert.deepEqual(inspected.changedFiles.map(f => f.path).sort(), ['file2.txt', 'large.txt'], 'file1.txt did not change');
 
     // Check content of large.txt matches expected modified text
     const largeObj = inspected.objects.get(inspected.changedFiles.find(f => f.path === 'large.txt').sha);
@@ -229,6 +230,23 @@ test('unpackPackfile & inspectChange: round-trips a real Git thin bundle with de
   } finally {
     fixture.cleanup();
   }
+});
+
+test('inspectChange: names a deleted path with a null sha, and a rename as a deletion and an addition', async () => {
+  const { json, remote, git, baseSha } = sourceAndRemote({
+    base: (dir) => { for (const f of ['keep', 'gone', 'old']) writeFileSync(path.join(dir, f + '.txt'), f + '\n'); },
+    head: (dir, git) => { git('rm', '-q', 'gone.txt'); git('mv', 'old.txt', 'new.txt'); },
+  });
+  const github = githubOver(remote);
+  const read = async (sha) => (await github('git/trees/' + sha)).tree;
+  const baseTree = git('rev-parse', baseSha + '^{tree}');
+  const { changedFiles } = await GitChange.inspectChange(json, { baseTree, fetchBaseTree: read });
+  const old = git('rev-parse', baseSha + ':old.txt');
+  assert.deepEqual(changedFiles.map(f => [f.path, f.sha]).sort(), [['gone.txt', null], ['new.txt', old], ['old.txt', null]]);
+
+  // A list that lost an entry would read as a deletion.
+  await assert.rejects(GitChange.inspectChange(json, { baseTree, fetchBaseTree: async (sha) => (await read(sha)).slice(1) }), /read incompletely/);
+  await assert.rejects(GitChange.inspectChange(json), /needs baseTree/);
 });
 
 // Adjacent pack entries are separate zlib members, not concatenated streams.

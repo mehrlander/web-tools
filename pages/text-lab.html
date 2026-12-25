@@ -582,9 +582,9 @@
             // bodyClass() injects the stylesheet as a side effect, so this
             // assignment is what styles the pane, not just what labels it.
             this.guideClass = window.GuideRender.bodyClass('page');
-            this.guideHtml = window.GuideRender.render(
+            this.guideHtml = this.linksBeside(window.GuideRender.render(
               window.SourcePeek.fenceFrontmatter(res.text),
-              { knownRefs: [this.DATA_REF, 'main'] }).html;
+              { knownRefs: [this.DATA_REF, 'main'] }).html, this.INSTRUMENTS);
           }
           if (pane === 'resources' && !this.resources.length) {
             await gh.load('kits/csv.js');
@@ -1213,6 +1213,24 @@
           else if (seg && seg !== '.') out.push(seg);
         }
         return window.RepoAddress.github.blob(this.REPO, this.DATA_REF, out.join('/'));
+      },
+      // A rendered document's relative links, resolved against the file they are
+      // written in, as GitHub resolves them, and not against this page's address.
+      // A #heading link gets its target: marked gives headings no id.
+      linksBeside(html, path) {
+        const t = document.createElement('template');
+        t.innerHTML = html;
+        const slug = h => h.textContent.trim().toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-');
+        for (const h of t.content.querySelectorAll('h1,h2,h3,h4,h5,h6')) h.id ||= slug(h);
+        const here = window.RepoAddress.github.blob(this.REPO, this.DATA_REF, path);
+        for (const a of t.content.querySelectorAll('a[href]')) {
+          const href = a.getAttribute('href');
+          if (href.startsWith('#')) { a.removeAttribute('target'); continue; }
+          if (/^(?:[a-z][\w+.-]*:|\/)/i.test(href)) continue;
+          const url = new URL(href, here).href;
+          a.setAttribute('href', href.endsWith('/') ? url.replace('/blob/', '/tree/') : url);
+        }
+        return t.innerHTML;
       },
       artifactName(a) { return a.split('/').filter(Boolean).pop() },
 

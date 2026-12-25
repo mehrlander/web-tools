@@ -69,6 +69,12 @@ test('a computed cell differing on all three sides resolves instead of conflicti
   assert.equal(cellOf(r.out, 'docs/a.md', 'words'), '47300', 'ours stands until the deriver restamps it');
 });
 
+test('a computed cell only the other side changed takes that side', () => {
+  const r = merge(csv(row('docs/a.md', 's', '5300')), csv(row('docs/a.md', 's', '5300')), csv(row('docs/a.md', 's', '5900')));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(cellOf(r.out, 'docs/a.md', 'words'), '5900', 'ours would undo the count main moved');
+});
+
 test('an authored cell changed on both sides differently is refused, not picked', () => {
   const r = merge(csv(row('docs/a.md', 'the original')),
                   csv(row('docs/a.md', 'what we say')),

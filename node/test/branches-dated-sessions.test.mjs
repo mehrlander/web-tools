@@ -168,6 +168,10 @@ test('capped says whether the cap cut at all', async () => {
   assert.equal((await gh.branchesDatedSessions()).capped, false, 'three branches, no cut');
   const { gh: gh2 } = makeGh();
   assert.equal((await gh2.branchesDatedSessions(100, 2)).capped, true);
+  const { gh: gh3 } = makeGh();
+  const fit = await gh3.branchesDatedSessions(100, 3);
+  assert.equal(fit.branches.length, 3);
+  assert.equal(fit.capped, false, 'exactly the cap, with no further page, cut nothing');
 });
 
 // ── Whose session: the branch's own line, not its whole history ─────────────

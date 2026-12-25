@@ -207,6 +207,18 @@ function nodeFile(repoRoot, pkg, sub, esm, cdn) {
   return path.join(dir, 'index.js');
 }
 
+// The files of a `git --numstat -z` output. With -z a rename leaves the path
+// empty and gives the old and the new one after it; the file is the new one.
+export function numstat(out) {
+  const files = [], fields = out.split('\0');
+  for (let i = 0; i < fields.length; i++) {
+    const m = /^(\S+)\t(\S+)\t(.*)$/s.exec(fields[i]);
+    if (!m) continue;
+    files.push({ path: m[3] || fields[i += 2], additions: +m[1] || 0, deletions: +m[2] || 0 });
+  }
+  return files;
+}
+
 // Parse a jsDelivr `npm/<pkg>[@ver]/<sub>` or unpkg `<pkg>[@ver]/<sub>` spec
 // into { pkg, sub, esm }. Handles scoped packages and a trailing `+esm`.
 function parseNpm(spec) {
@@ -404,11 +416,9 @@ function localCommits(u, root, accept = '') {
       return { kind: 'fulfill', status: 200, contentType: 'application/vnd.github.sha; charset=utf-8',
                tag: `api commit ${one[1].slice(0, 7)} (sha)`, body: r.stdout.split('\x1f')[0].trim() };
     }
-    const num = git('show', '--numstat', '--format=', rev(decodeURIComponent(one[1]))).stdout.trim();
-    const files = num ? num.split('\n').map(l => {
-      const [a, d, filename] = l.split('\t');
-      return { filename, status: 'modified', additions: +a || 0, deletions: +d || 0, changes: (+a || 0) + (+d || 0) };
-    }) : [];
+    const files = numstat(git('show', '--numstat', '-z', '--format=', rev(decodeURIComponent(one[1]))).stdout)
+      .map(({ path: filename, additions, deletions }) =>
+        ({ filename, status: 'modified', additions, deletions, changes: additions + deletions }));
     return json(200, commitJson(r.stdout.replace(/\x1e\s*$/, '').split('\x1f'), files), `api commit ${one[1].slice(0, 7)}`);
   }
   const q = u.searchParams, per = Math.min(100, +q.get('per_page') || 30), page = Math.max(1, +q.get('page') || 1);
@@ -489,11 +499,13 @@ function gitEvidence(u, repoRoot) {
     // The merge base and the files that differ from it, as GitHub's compare
     // gives them. The viewer's Changes mode reads both.
     const mb = git('merge-base', b, h).stdout.trim();
-    const files = !mb ? [] : git('diff', '--name-status', '-M', mb, h).stdout.split('\n').filter(Boolean).map((line) => {
-      const [st, from, to] = line.split('\t');
-      return st[0] === 'R' ? { filename: to, previous_filename: from, status: 'renamed' }
-        : { filename: from, status: st[0] === 'A' ? 'added' : st[0] === 'D' ? 'removed' : 'modified' };
-    });
+    // With -z: status, path, and for a rename a second path, the new one.
+    const files = [], changed = mb ? git('diff', '--name-status', '-z', '-M', mb, h).stdout.split('\0') : [];
+    for (let i = 0; i + 1 < changed.length;) {
+      const st = changed[i++], from = changed[i++];
+      files.push(st[0] === 'R' ? { filename: changed[i++], previous_filename: from, status: 'renamed' }
+        : { filename: from, status: st[0] === 'A' ? 'added' : st[0] === 'D' ? 'removed' : 'modified' });
+    }
     return json({ status, ahead_by: ahead, behind_by: behind, ...(mb ? { merge_base_commit: { sha: mb } } : {}), files },
                 `${name} compare ${status}`);
   }
@@ -526,8 +538,8 @@ function gitEvidence(u, repoRoot) {
     const rel = dec(rest).replace(/\/$/, '');
     const found = readObject(root, at, rel);
     if (found?.type === 'tree') {
-      const entries = git('ls-tree', found.sha).stdout.split('\n').filter(Boolean).map(line => {
-        const [meta, nm] = line.split('\t');
+      const entries = git('ls-tree', '-z', found.sha).stdout.split('\0').filter(Boolean).map(line => {
+        const tab = line.indexOf('\t'), meta = line.slice(0, tab), nm = line.slice(tab + 1);
         const [, kind, sha] = meta.split(' ');
         return { name: nm, path: rel ? `${rel}/${nm}` : nm, type: kind === 'tree' ? 'dir' : 'file', sha, size: 0 };
       });
@@ -761,10 +773,10 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // Icons tab).
   const gitTree = (root, ref, rel) => {
     if (!ref || CODE.test(rel)) return null;
-    const r = spawnSync('git', ['-C', root, 'ls-tree', `${refAt(root, ref)}:${rel}`], { encoding: 'utf8' });
+    const r = spawnSync('git', ['-C', root, 'ls-tree', '-z', `${refAt(root, ref)}:${rel}`], { encoding: 'utf8' });
     if (r.status !== 0) return null;
-    return r.stdout.split('\n').filter(Boolean).map(line => {
-      const [meta, name] = line.split('\t'), [, type, sha] = meta.split(' ');
+    return r.stdout.split('\0').filter(Boolean).map(line => {
+      const tab = line.indexOf('\t'), name = line.slice(tab + 1), [, type, sha] = line.slice(0, tab).split(' ');
       return { name, path: rel ? `${rel}/${name}` : name, type: type === 'tree' ? 'dir' : 'file',
                sha, size: 0, html_url: '', download_url: '' };
     });
