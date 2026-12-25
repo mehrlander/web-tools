@@ -11605,7 +11605,6 @@ document.addEventListener('alpine:init', function() {\n\
                   </template>`;\n\
 \n\
 \n\
-\n\
     const moreButton = (shown, total, act, when = '') => `\n\
               <button x-show=\"${when}${shown} < ${total}\" type=\"button\" @click=\"${act}\"\n\
                       class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
@@ -12772,10 +12771,7 @@ document.addEventListener('alpine:init', function() {\n\
         const join = window.RepoSessionsCache?.withTopics;\n\
         return join ? join(rows, this.sessionTopicsDoc) : rows;\n\
       },\n\
- \n\
 \n\
-\n\
- \n\
       geminiTip: null, _geminiTipT: 0, _geminiWire: null,\n\
 \n\
  \n\
@@ -12943,17 +12939,6 @@ document.addEventListener('alpine:init', function() {\n\
         }));\n\
       },\n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
  \n\
       estateRepoFor(name){ return this.entries.find(e => e.repo.endsWith('/' + name))?.repo || ''; },\n\
 \n\
@@ -12964,11 +12949,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
       chatsAttached: false,\n\
@@ -12977,7 +12957,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
       agePill(...args){ return agePill(...args); },\n\
-\n\
 \n\
  \n\
  \n\
@@ -13011,9 +12990,6 @@ document.addEventListener('alpine:init', function() {\n\
         return { chips: all.slice(0, this.PAGE_CHIPS_SHOWN),\n\
                  more: Math.max(0, all.length - this.PAGE_CHIPS_SHOWN) };\n\
       },\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -13051,49 +13027,6 @@ document.addEventListener('alpine:init', function() {\n\
         return window.RepoSessionsCache?.lastAt?.(r) ?? String(r?.ended || r?.started || '');\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
       railNow: 0,\n\
@@ -13735,8 +13668,6 @@ document.addEventListener('alpine:init', function() {\n\
         return start;\n\
       },\n\
 \n\
-\n\
-\n\
       _records: {},\n\
  \n\
  \n\
@@ -13845,7 +13776,6 @@ document.addEventListener('alpine:init', function() {\n\
         this.mountSessionDeck(replacing || replace);\n\
       },\n\
 \n\
-\n\
  \n\
 \n\
 \n\
@@ -13865,7 +13795,6 @@ document.addEventListener('alpine:init', function() {\n\
         this._sStripKeys = null;\n\
         if (this.sessionTab === 'table') this.$nextTick(() => { try { this.tabulator?.redraw?.(); } catch {} });\n\
       },\n\
-\n\
 \n\
  \n\
 \n\
@@ -14697,17 +14626,7 @@ document.addEventListener('alpine:init', function() {\n\
           (at.has(a.id) ? at.get(a.id) : nodes.length) - (at.has(b.id) ? at.get(b.id) : nodes.length));\n\
       },\n\
 \n\
- \n\
- \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -14717,32 +14636,7 @@ document.addEventListener('alpine:init', function() {\n\
       sessionTab: SESSION_TABS.includes(window.__app?.sessionTab) ? window.__app.sessionTab : 'list',\n\
       geminiOrder: GEMINI_ORDERS.includes(window.__app?.sessionOrder) ? window.__app.sessionOrder : 'latest',\n\
  \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
       tabulator: null,\n\
-\n\
 \n\
 \n\
 \n\
@@ -14778,20 +14672,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       sessionGrain: window.__app?.sessionGrain === 'edge' ? 'edge' : 'session',\n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
       shortNum(n){ return window.Traffic.fmtCount(Number(n) || 0); },\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -14799,30 +14681,6 @@ document.addEventListener('alpine:init', function() {\n\
       openReviews(n){ if (n?.reviews?.length) this.openSessionDetail(n.reviews[0], n.reviews); },\n\
  \n\
       stateWords(key){ return ((this.SESSION_STATE[key] || [])[1] || '').split(':')[0] || key; },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
       get tableOpen(){ return (this.tab === 'branches' ? this.branchTab : this.sessionTab) === 'table'; },\n\
@@ -14983,12 +14841,6 @@ document.addEventListener('alpine:init', function() {\n\
       commitsUrl(repo, name){ return window.RepoAddress.github.commits(repo, name); },\n\
       prUrl(repo, n){ return window.RepoAddress.github.pull(repo, n); },\n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
       branchMenuAt: null,\n\
  \n\
 \n\
@@ -14997,13 +14849,10 @@ document.addEventListener('alpine:init', function() {\n\
       _brCloseT: null,\n\
       cancelBranchClose(){ clearTimeout(this._brOpenT); clearTimeout(this._brCloseT); },\n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
+ \n\
       repoEntry(repo){\n\
         const hit = (list) => (list || []).find(e =>\n\
           e.repo === repo || this.repoShort(e.repo) === repo);\n\
@@ -15127,7 +14976,6 @@ document.addEventListener('alpine:init', function() {\n\
       branchTip: null, _branchTipT: null, _branchTipWired: false,\n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
@@ -15140,10 +14988,7 @@ document.addEventListener('alpine:init', function() {\n\
         return { ...t, text: (name ? name + ' · ' : '') + t.text };\n\
       },\n\
 \n\
-\n\
       freshRows: {},\n\
-\n\
-\n\
 \n\
       _openFiles: null,\n\
 \n\
@@ -15191,7 +15036,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -15214,9 +15058,6 @@ document.addEventListener('alpine:init', function() {\n\
         this._bChan?.release(); this._bChan = null;\n\
         this._slideSubject = {};\n\
       },\n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -15327,10 +15168,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       get detailPrNumber(){ return this.detailRow?.pr?.number || 0; },\n\
 \n\
-\n\
       repoShort(repo){ return (repo || '').split('/')[1] || repo; },\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -106570,6 +106408,12 @@ window.EstateBranchRow = {\n\
       branchStateMark(row){ return this.BRANCH_STATE_MARK[this.branchState(row)] || null; },\n\
       treeUrl(repo, name){ return window.RepoAddress.github.tree(repo, name); },\n\
       compareUrl(repo, def, name){ return window.RepoAddress.github.compare(repo, def, name); },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
       menuBranch: null,\n\
       BRANCH_MENU_W: 224,\n\
       openBranchMenu(row, ev){\n\
@@ -109525,6 +109369,11 @@ window.EstateCard = {\n\
 window.EstateCounts = {\n\
   members() {\n\
     return {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
  \n\
       get sessionJoinNote(){\n\
         const st = this.sessionTree.stats;\n\
@@ -109748,6 +109597,16 @@ window.EstateDecks = {\n\
           el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });\n\
         });\n\
       },\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
       sessionFileUrl(row, path){\n\
         const slash = String(path || '').indexOf('/');\n\
         if (slash < 0) return '';\n\
@@ -110005,6 +109864,7 @@ window.EstateDecks = {\n\
         if (!url) return;\n\
         return this.copyText(url, 'Link to this session copied');\n\
       },\n\
+\n\
 \n\
 \n\
       repoIcon(repo){\n\
@@ -110442,6 +110302,10 @@ window.EstateGemini = {\n\
         if (!h) return this.gemini.loading ? '…' : '–';\n\
         return window.GH.ago(h.last) || 'none';\n\
       },\n\
+ \n\
+\n\
+\n\
+ \n\
       async openGeminiTip(el, pinned){\n\
         const P = await panelTip(), tip = this.$refs.geminiTip;\n\
         if (!P || !tip) return;\n\
@@ -111042,6 +110906,51 @@ window.EstateRail = {\n\
       for (const e of hotEls) e.setAttribute('data-hot', '');\n\
     }\n\
     return {\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
       get sessionRailSpan(){\n\
         const b = this.railNow || Date.now();\n\
         const s = this.activeSessionScope;\n\
@@ -114531,6 +114440,28 @@ window.EstateTable = {\n\
   members() {\n\
     return {\n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
  \n\
  \n\
 \n\
@@ -115415,6 +115346,24 @@ window.EstateTable = {\n\
         this.tabulator.on('dataFiltered', count);\n\
         this.watchTableHeight();\n\
       },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
       syncTableData(where){\n\
  \n\
         if (!this.tableOpen) return;\n\
