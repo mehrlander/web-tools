@@ -16,6 +16,8 @@
 
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span');
+  // The pin and the words are tapped by position, which a late font moves.
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
 
   const f = await page.evaluate(async () => {
     const d = Alpine.$data(document.body);
@@ -39,7 +41,7 @@ export default async function (page) {
   if (!f) throw new Error('no prose unit with two spans past it');
 
   await page.touchscreen.tap(f.pin.x, f.pin.y);
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => Alpine.$data(document.body).armed, null, { timeout: 10000 });
   const aim = await page.evaluate((f) => {
     const d = Alpine.$data(document.body);
     for (let at = f.far.start + 4; at < f.far.end - 1; at++) {
@@ -54,7 +56,8 @@ export default async function (page) {
   }, f);
   if (!aim) throw new Error('cannot locate a point past the pair');
   await page.touchscreen.tap(aim.x, aim.y);
-  await page.waitForTimeout(450);
+  await page.waitForFunction(() => !Alpine.$data(document.body).armed, null, { timeout: 10000 });
+  await page.waitForTimeout(150);
 
   const after = await page.evaluate((f) => {
     const d = Alpine.$data(document.body);
@@ -96,6 +99,8 @@ export default async function (page) {
   // each pair into the earlier unit and the subject would be the casualty.
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('[x-ref="doc"] span');
+  // The pin and the words are tapped by position, which a late font moves.
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
   const b = await page.evaluate(async () => {
     const d = Alpine.$data(document.body);
     for (let k = 5; k < d.units.length - 3; k++) {
@@ -116,7 +121,7 @@ export default async function (page) {
   });
   if (!b) throw new Error('no unit with three spans before it');
   await page.touchscreen.tap(b.pin.x, b.pin.y);
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => Alpine.$data(document.body).armed, null, { timeout: 10000 });
 
   // Scrolled in AND not under the panel: the panel floats over the document, so
   // a point inside the text can still be under a button. An earlier version of
@@ -141,7 +146,8 @@ export default async function (page) {
   }, b);
   if (!back) throw new Error('cannot bring a point before the pair on screen');
   await page.touchscreen.tap(back.x, back.y);
-  await page.waitForTimeout(450);
+  await page.waitForFunction(() => !Alpine.$data(document.body).armed, null, { timeout: 10000 });
+  await page.waitForTimeout(150);
 
   const grew = await page.evaluate((b) => {
     const d = Alpine.$data(document.body);

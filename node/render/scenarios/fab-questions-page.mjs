@@ -9,7 +9,7 @@
 // The script throws where the page shows no question. It ends with the
 // panel-tip open on the first question asked more than once.
 //
-// test:browser: app/index.html --width 1280 --height 800
+// test:browser: needs=web-tools-private app/index.html --width 1280 --height 800
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });

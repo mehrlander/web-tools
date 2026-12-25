@@ -16,6 +16,11 @@
 //
 //   // test:browser: pages/data-view.html --width 390
 //
+// One that reads another repository's files starts with needs=<repository>, and
+// is not run where no checkout of it is found:
+//
+//   // test:browser: needs=web-tools-private app/index.html --width 390
+//
 // A script that is not a check here says so in its own header:
 //
 //   // test:browser: skip, <why>
@@ -40,6 +45,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { NOT_A_TEST } from '../build/tests-index.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
 
 const ELSEWHERE = [
   { path: 'node/render/hops.mjs', args: ['--strict'] },
@@ -59,9 +65,11 @@ export function browserChecks(root = repoRoot) {
   const shots = readdirSync(path.join(root, SHOTS)).filter((n) => n.endsWith('.mjs')).sort()
     .map((n) => ({ path: SHOTS + n, words: says(SHOTS + n) })).filter((c) => c.words)
     .map(({ path: file, words }) => {
-      const all = words.split(' '), at = all.findIndex((w) => !/^[A-Z_]+=/.test(w));
+      const needs = /^needs=(\S+) /.exec(words)?.[1];
+      const all = words.replace(/^needs=\S+ /, '').split(' '), at = all.findIndex((w) => !/^[A-Z_]+=/.test(w));
       return { path: file, tool: 'node/render/screenshot.mjs', args: [...all.slice(at), '--script', file],
-        env: Object.fromEntries(all.slice(0, at).map((w) => w.split(/=(.*)/s).slice(0, 2))), skip: skip(words) };
+        env: Object.fromEntries(all.slice(0, at).map((w) => w.split(/=(.*)/s).slice(0, 2))), skip: skip(words)
+          || (needs && !findRepositoryCheckout(root, needs) ? `needs a checkout of ${needs} beside this one` : '') };
     });
   return [...[...own, ...ELSEWHERE].map((c) => ({ ...c, skip: skip(says(c.path)) })), ...shots];
 }

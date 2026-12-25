@@ -6,7 +6,8 @@ name: Browser checks
 #
 # NO API CALL LEAVES THE RUNNER. The command gives every check a proxy that
 # refuses GitHub, and removes the tokens from its environment. A check that
-# needs live GitHub, or a file this checkout lacks, is listed as not run.
+# needs live GitHub, or a checkout of web-tools-private, is listed as not run.
+# This repository's logs are public, so that checkout is never made here.
 #
 # The table of results is the run's job summary, and each check's full output
 # is in its `browser-checks` artifact. The run is red when a check fails.
@@ -40,7 +41,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      # The whole history: approve-header.mjs reads a file at an old commit.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
