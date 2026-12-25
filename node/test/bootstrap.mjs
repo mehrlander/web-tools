@@ -93,7 +93,7 @@ export function withReads(w) {
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
   const { append } = page.GH.prototype;
   delete page.GH;
-  const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; if (gh?.prototype) gh.prototype.append ??= append; return gh; };
+  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
