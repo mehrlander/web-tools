@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// node/derived-csv-merge.mjs: a git merge driver for this repo's registry
-// CSVs, so two branches stop conflicting on numbers neither of them wrote.
+// node/derived-csv-merge.mjs: a git merge driver for the registries a person
+// writes rows in, so two branches that each add a row beside the other's join.
 //
 //   node node/derived-csv-merge.mjs <base> <ours> <theirs> <path>
 //
@@ -8,48 +8,20 @@
 // means resolved; any non-zero exit leaves git to report a normal conflict,
 // which is this file's answer to everything it does not fully understand.
 //
-// WHY IT EXISTS, measured rather than supposed. docs/docs.csv stores a word
-// count for every document INCLUDING the generated registries, so appending one
-// row to docs/tests.csv moves a number in a third file that neither branch
-// edited. Two branches that each add a test therefore collide on a line no
-// human wrote. That would be a two-minute annoyance except for what follows it:
-// a conflicted pull request has no merge ref, a `pull_request` run is computed
-// against the merge ref, so NO CI RUN STARTS and the head sits at zero checks
-// with nothing saying why. Both halves are in docs/SNAGS.md, at
-// `derived-field-conflicts-per-branch` (whose own pointer proposed this fix "if
-// it recurs") and `ci-run-silently-not-started`, which is at six sightings.
+// Rows are matched on the key column docs/registries.csv declares, and each
+// side's new rows are kept. A cell is merged three ways: one side changed it,
+// that side wins; both changed it the same way, fine; both changed it
+// differently, CONFLICT, because that is a person's sentence and no rule here
+// can pick. The driver never takes a side whole, which would drop the other
+// side's rows.
 //
-// Dropping the `words` column for generated rows would also end the conflict,
-// and it is the wrong fix: lib/alpineComponents/map.js weighs the reach bands
-// in the Map view's Docs tab by `words`, so the number has to stay.
+// The computed columns of docs/docs.csv, docs/harness.csv and
+// docs/registries.csv are written on main only (docs/commit-rules.csv), so a
+// branch leaves them alone and main's values win by the same rule.
 //
-// THE DECLARATION IT READS ALREADY EXISTED, which is what makes this safe
-// rather than clever. docs/properties.csv marks every registry column `computed`
-// (with the deriver that writes it) or `recorded` (authored by a person), and
-// docs/registries.csv gives each registry its key column. So the driver never
-// guesses which cells are safe to overwrite:
-//
-//   computed cell  -> the side that changed it, and ours when both did. Where
-//                     both did, it is wrong on both sides after a merge
-//                     anyway; the deriver restamps it, and
-//                     node/test/derived-artifacts.test.mjs fails loudly until
-//                     someone runs it. A stale number is a red check; a
-//                     conflict is no check at all, and red beats silent.
-//   recorded cell  -> a strict three-way merge. Only one side changed it, that
-//                     side wins. Both changed it the same way, fine. Both
-//                     changed it differently, CONFLICT, because that is a
-//                     person's sentence and no rule here can pick.
-//
-// Rows are unioned on the key, so each side's new rows survive. That is the
-// half docs/SNAGS.md `merge-drops-authored-csv-cells` warns about: taking one
-// side wholesale drops the other side's authored rows, and the deriver then
-// refills them blank. This driver never takes a side wholesale.
-//
-// It is registered per clone by .claude/hooks/session-githooks.sh, beside the
-// core.hooksPath line, because a merge driver lives in git config and config is
-// not cloned. A clone that never ran that hook falls back to today's behaviour:
-// an ordinary conflict, resolved by hand. Nothing here is load-bearing for
-// correctness, only for friction.
+// It is registered per clone by `npm run setup`, because a merge driver lives
+// in git config and config is not cloned. GitHub runs no driver. Without it a
+// merge reports an ordinary conflict, resolved by hand.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -66,7 +38,6 @@ if (!basePath || !oursPath || !theirsPath || !filePath) bail('expected <base> <o
 
 // Which registry is this, and what does it declare?
 const registries = parseCsv(readFileSync(path.join(repoRoot, 'docs/registries.csv'), 'utf8'));
-const properties = parseCsv(readFileSync(path.join(repoRoot, 'docs/properties.csv'), 'utf8'));
 
 const norm = (p) => String(p).replace(/\\/g, '/');
 const registry = registries.find(r => norm(r.path) === norm(filePath));
@@ -76,10 +47,6 @@ if (!registry) bail(`${filePath} is not a registry in docs/registries.csv`);
 // spell it (themes is a+b, tracker-tags is task+tag).
 const keyCols = String(registry.key || '').split('+').map(s => s.trim()).filter(Boolean);
 if (!keyCols.length) bail(`registry ${registry.id} declares no key`);
-
-const computed = new Set(properties
-  .filter(p => p.registry === registry.id && p.mode === 'computed')
-  .map(p => p.property));
 
 const read = (p) => {
   const text = readFileSync(p, 'utf8');
@@ -115,13 +82,11 @@ if (!B || !O || !T) bail(`the declared key ${registry.key} is not unique in one 
 
 const conflicts = [];
 
-// One cell, three ways. A computed one never conflicts: the deriver owns it.
-// It takes the side that changed it, as GitHub's merge does, since a stored
-// count (node/build/counts.mjs) keeps the value it is given when that is near.
+// One cell, three ways.
 function mergeCell(col, key, b, o, t) {
   if (o === t) return o;
   if (b === o) return t;
-  if (b === t || computed.has(col)) return o;
+  if (b === t) return o;
   conflicts.push(`${key.replace(//g, '+')} / ${col}`);
   return o;
 }
@@ -138,7 +103,7 @@ for (const k of keys) {
   merged.push(Object.fromEntries(cols.map(c => [c, mergeCell(c, k, b?.[c] ?? '', o[c] ?? '', t[c] ?? '')])));
 }
 
-if (conflicts.length) bail(`${conflicts.length} authored cell(s) changed on both sides: ${conflicts.slice(0, 5).join(', ')}`);
+if (conflicts.length) bail(`${conflicts.length} cell(s) changed on both sides: ${conflicts.slice(0, 5).join(', ')}`);
 
 // Row order merges three ways, like a cell. Not every attributed file is
 // re-sorted by a deriver (docs/docs.csv keeps its rows where they stand), so an
@@ -164,5 +129,5 @@ for (const k of seq(other)) {
 }
 
 writeFileSync(oursPath, writeCsv(ordered, cols));
-console.error(`derived-csv-merge: ${filePath} resolved (${ordered.length} rows; ${computed.size} computed column(s) left to the deriver)`);
+console.error(`derived-csv-merge: ${filePath} resolved (${ordered.length} rows)`);
 process.exit(0);

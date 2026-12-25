@@ -5193,12 +5193,6 @@
 ],[],[]],
 
 ["comment",[
-"The Map's declared re-read (map.js init): the Map mounted again on the",
-"tab and address it shows, its reads fresh for the next few seconds, since",
-"its tab loaders keep what they hold and take no force flag."
-],[],[]],
-
-["comment",[
 "One house policy, by its h: name: the address a `h:name` citation links",
 "(?view=map&tab=policy&h=name), reached from inside the app by the finder's",
 "Policies rows."
@@ -12702,18 +12696,14 @@
 "classification went stale). Inquiry code-map in web-tools-private holds",
 "what a family is and what joins this figure next (measures, tests).",
 "",
-"The Overview form, the default, reads top-down: the shell over the app's",
-"views, its components, its kits and its scaffolding, each a treemap sized by",
-"the bytes it adds to dist/app.js, with the pages beside. It is drawn on a",
-"canvas by the treemap kit (kits/treemap.js, treemap.view), the renderer",
-"the repo atlas uses: the same hover card, drill animation, breadcrumb and",
-"keyboard focus layer. A view's size is",
-"what its declared files reach, so views overlap and do not sum to the shell.",
-"The Bands form gives each layer its families as tiles (kits/diagram.js's",
-"box()). Both forms draw a group per layer, its header above it and its",
-"figure in its own container, which scrolls inside itself when taller than",
-"the viewport allows. A tapped node opens its files and links in a",
-"panel-tip (kits/panel-tip.js) anchored to it. &family= holds the pick."
+"Four forms, each filling the tab. The Overview, the default, is a treemap on",
+"a canvas (kits/treemap.js, treemap.view) of one of four roots: the app's",
+"build, its views, the pages or the source, each by one measure in bytes. A",
+"view's size is what its declared files reach, so views overlap and do not sum",
+"to the build. The Bands form gives each layer its families as tiles",
+"(kits/diagram.js, box()), a figure per layer. Radial and Force draw the",
+"source as a tree and as a graph. A tapped node opens its files and links in a",
+"panel-tip (kits/panel-tip.js) anchored to it; &family= holds the pick."
 ],[],[]],
 
 ["comment",[
@@ -12750,8 +12740,8 @@
 ],[],[]],
 
 ["comment",[
-"The settled force layout, kept outside Alpine's reactive state so reading",
-"it from a getter never schedules another render."
+"The Bands form's build, kept outside Alpine's reactive state so reading it",
+"from a getter never schedules another render."
 ],[],[]],
 
 ["comment",[
@@ -12763,6 +12753,8 @@
 "The Overview's canvas view (treemap.view), kept out of Alpine's reactive",
 "state so drawing never runs through its proxy."
 ],[],[]],
+
+["comment","Ends the window listeners and the observers with the component.",[],[]],
 
 ["comment",[
 "The other three forms draw the whole source, so Source is",
@@ -12831,7 +12823,7 @@
 
 ["comment",[
 "The figure as groups, each a header and an SVG in its own container,",
-"memoised so the template's two columns read one build."
+"memoised across the template's reads."
 ],[],[]],
 
 ["comment","How many other families use each family: its fan-in at family grain.",[],[]],
@@ -12932,6 +12924,11 @@
 ["comment",[
 "Pairs of files that name the same data file, each with the files' paths",
 "and the data file between them."
+],[],[]],
+
+["comment",[
+"Laid out once per choice, in a box of 700 by 1,000, and drawn to the",
+"figure's own size (force)."
 ],[],[]],
 
 ["comment","A seeded start: each layer on its own arc, so the run is repeatable.",[],[]],
@@ -14126,7 +14123,10 @@
 "count, and the tab that lists them all."
 ],[],[]],
 
-["comment","Read once per page: a remount on the tab's return reads these.",[],[]],
+["comment",[
+"Read once per page: a remount on the tab's return reads these. Answers",
+"with a diagram or a series missing are read again on the next visit."
+],[],[]],
 
 ["comment","The diagram a link chip opened, until its tab has mounted.",[],[]],
 
@@ -14134,7 +14134,7 @@
 
 ["comment","A series that does not load leaves the lanes, and says why.",[],[]],
 
-["comment","The strip and the open deck, DOM objects kept out of the reactive state.",[],[]],
+["comment","The strip and the series, DOM objects kept out of the reactive state.",[],[]],
 
 ["comment",[
 "`kit` starts true only when every kit the getters read is already",
@@ -14164,6 +14164,8 @@
 ],[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
+
+["comment","The kits the cards stand on; without them the column says so.",[],[]],
 
 ["comment","The group goes on its own line, so the head row keeps the name whole.",[],[]],
 
@@ -32981,12 +32983,8 @@
 "map-aims.js: the Map's Purpose tab (map.js, MAP_PARTS), in a file of its own.",
 "docs/aims.json with its goals, initiatives and reading paths, set as a",
 "document.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -33020,15 +33018,9 @@
 ["header",[
 "map-attributes.js: the Map's Attributes tab (map.js, MAP_PARTS), in a file of its own.",
 ".gitattributes as git resolves it, for the hub and each estate repository.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
-
-["comment","One repository's .gitattributes per ref, compiled for the Attributes tab.",[],[]],
 
 ["comment",[
 "── Attributes: what .gitattributes gives each file ──────────────",
@@ -33067,10 +33059,7 @@
 
 ["comment","a value the picked files are narrowed by: '+key' has it, '-key' lacks it",[],[]],
 
-["comment",[
-"The tree's files, its .gitattributes, and their resolver, once per",
-"repository and ref. A failed read is dropped so the next call retries."
-],[],[]],
+["comment","The tree's files, its .gitattributes, and what they give each file.",[],[]],
 
 ["comment",[
 "Attributes and values in docs/vocabularies.csv's order, then any it",
@@ -33100,18 +33089,19 @@
 "map-comments.js: Comments, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "Code files read through their comment blocks and docstrings",
 "(data/comments/), by topic or by the document they cite.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
 "Comments: every comment block and docstring in a repository's code,",
 "written by python/comment-blocks.py. A repository offers its own by",
 "naming a path under `comments` in its .web-tools.json."
+],[],[]],
+
+["comment",[
+"CMT_FILES holds each file read for a card, CMT_MEMO the last lookup and",
+"the last rows of a payload, CMT_STATS what a drawn card counted."
 ],[],[]],
 
 ["comment","A Comments link, or Back and Forward to one.",[],[]],
@@ -33121,10 +33111,7 @@
 "The query rides in the address as ?about= while the tab is open."
 ],[],[]],
 
-["comment",[
-"The repositories that offer a payload, from the config cache, the",
-"hub first; token-gated and silent on failure, as Growth's list is."
-],[],[]],
+["comment","The repositories that offer a payload.",[],[]],
 
 ["comment","The payload as files, blocks, and the blocks naming each document.",[],[]],
 
@@ -33168,13 +33155,10 @@
 
 ["comment","One pattern for the terms or the document's path and file name, longest first.",[],[]],
 
-["comment","Called with the strip's root by its own x-effect, as themeMount is.",[],[]],
-
 ["comment",[
-"The default head, with the GitHub icon by the file's name (the",
-"source peek's convention) and the file's comment blocks and",
-"comment share right after it, so they stay in view as the card",
-"scrolls."
+"The GitHub icon by the file's name (the source peek's convention),",
+"and the file's comment blocks and comment share, in view as the",
+"card scrolls."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-components.js",[
@@ -33182,13 +33166,11 @@
 "map-components.js: the Map's Components tab (map.js, MAP_PARTS), in a file of its own.",
 "docs/components.csv, one row per Alpine component file: what mounts it,",
 "what it mounts, what it loads, and the component running in a frame.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/components.csv"],[]],
+
+["comment","The full-screen deck while it is open.",[],[]],
 
 ["comment",[
 "── Components ─────────────────────────────────────────────────",
@@ -33223,23 +33205,10 @@
 ["comment","No page of its own to count: the component it sits in.",[],[]],
 
 ["comment",[
-"WHAT A TAB DRAWS OVER A SHOT, as absolutely placed boxes for a",
-"relative wrapper that is exactly the image's size. `page` draws the",
-"unit's own slots: a solid amber box on each frame control and a",
-"dashed blue one on the body, the unit shots' colours since they",
-"began. `comp` (a set of mount names) draws those components' boxes",
-"in green. `labels` names each slot on its box's top edge, for an",
-"image shown large; a card's thumbnail takes the outlines alone.",
-"A box given as fractions of its image, as the position of an overlay."
-],[],[]],
-
-["comment",[
 "TWO ROWS OF PILLS, because they answer two different questions. The",
 "first is what KIND of component a file is, the fact its row icon",
 "shows: every file is one kind or another. The second is what else",
-"is true of it, and those overlap freely. They were one strip at",
-"first (2026-11-11), with icons on two pills out of five, and read as",
-"one list whose first two entries were oddly decorated."
+"is true of it, and those overlap freely."
 ],[],[]],
 
 ["comment",[
@@ -33257,10 +33226,7 @@
 "One card per component, in panes the head row switches between:",
 "Summary (what the file is), Diagram (the component as a box, with",
 "what goes in and what comes out), Demo (the real thing, running) and",
-"Gallery (the pages that show it). The card was one scroll at first",
-"(2026-11-11: overview, then every page shot under it), which showed",
-"where a component appears and never the component; the panes put it",
-"first and keep each reading to one screen.",
+"Gallery (the pages that show it).",
 "",
 "A pane is offered only where it has something to show. Demo needs a",
 "setup or a named place the app shows it (both in",
@@ -33276,9 +33242,8 @@
 "The tabs, in the card's head row, so they hold one place while the",
 "card under them scrolls or swipes. Every tab shows the same thing:",
 "icon and word where the head has room, the word alone where it is",
-"tight (a phone), the icon alone in the deck's header. A first version kept the word on the open tab only,",
-"so the strip changed width on every tap and the tabs not chosen had",
-"no name (snag label-only-on-the-selected-option)."
+"tight (a phone), the icon alone in the deck's header (snag",
+"label-only-on-the-selected-option)."
 ],[],[]],
 
 ["comment",[
@@ -33362,10 +33327,7 @@
 ["comment",[
 "THE DEMO IS THE WHOLE PANE: the frame runs to the card's edges and",
 "to its foot (componentFrames sizes it), since it is the one thing",
-"the pane shows. It was a bordered box inset in the card's padding",
-"under a row holding a lone \"Open on its own\" link (2026-11-12),",
-"which read as a nested thing with no name and a control with no",
-"row to belong to. The card's head, with Demo marked, is its label.",
+"the pane shows. The card's head, with Demo marked, is its label.",
 "A row above it exists only where there is a choice to make: stage",
 "or in place, or which of the views a component leads; there the",
 "way out sits at the row's end, except on the stage, whose own",
@@ -33376,13 +33338,8 @@
 ],[],[]],
 
 ["comment",[
-"THE SUMMARY: what the file says it is, then the diagram. It was two",
-"panes, and the first repeated the second: its Hosts, Kits and Events",
-"rows were the diagram's Mounted by, Loads and Sends blocks without",
-"their arrows, and its line of name and length was the diagram's box",
-"heading. The sentence, the untested mark and the GitHub link were",
-"the only things it alone held; the sentence leads here and the other",
-"two sit in the box's heading (owner, 2026-11-13)."
+"THE SUMMARY: what the file says it is, then the diagram, whose box",
+"heading holds the untested mark and the GitHub link (owner, 2026-11-13)."
 ],[],[]],
 
 ["comment",[
@@ -33422,11 +33379,7 @@
 "THE SHOTS THAT SHOW IT, each with the component outlined and its",
 "share of the shot stated; then, by name only, the pages whose shot",
 "does not hold it, grouped by why (componentWhy), and the pages with",
-"no shot. A shot without the component in it says nothing about the",
-"component, and most do not hold it: of the 70 shots these galleries",
-"listed on 2026-11-12, five did. The gallery showed all 70 under a",
-"heading, \"Pages that show it\", which was true of the pages and not",
-"of the pictures."
+"no shot. Most shots of a page that mounts a component do not hold it."
 ],[],[]],
 
 ["comment","A group of pages by name: one short label and its chips.",[],[]],
@@ -33463,13 +33416,14 @@
 ["comment","Measured before the open panel goes: the anchor may be a chip in it.",[],[]],
 
 ["comment",[
-"Opened by hover where there is one, and leaving closes it. A touch",
-"screen has no leave: a press outside, Escape or a second tap does."
+"A chip inside the panel opens the next definition in its place, and",
+"a component named there goes to that component's card."
 ],[],[]],
 
 ["comment",[
-"A chip inside the panel opens the next definition in its place, and",
-"a component named there goes to that component's card."
+"The one panel beside a chip. Opened by hover where there is one, and",
+"leaving closes it (componentDefHover); a tapped one stays until a press",
+"outside, Escape or a second tap."
 ],[],[]],
 
 ["comment",[
@@ -33480,29 +33434,24 @@
 ],[],[]],
 
 ["comment",[
-"The deck's header is the card's head: it is titled with the",
-"component in view and carries that component's pane tabs as",
-"its actions, icon alone, as the docked card's head does on a",
-"phone. The tabs were a subheader row of worded buttons under a",
-"header titled \"Components\", which spent a row on what the",
-"header had room for and named the set, not the card (owner,",
-"2026-11-13)."
+"The deck is titled with the component in view and carries that",
+"component's pane tabs as its actions, icon alone, as the docked card's",
+"head does on a phone (owner, 2026-11-13)."
 ],[],[]],
 
 ["comment",[
-"Dense, since the deck's header also holds its close button,",
-"its mark and its count: at the docked head's spacing a phone",
-"had room for two letters of the name."
+"Dense, since the deck's header also holds its close button, its",
+"mark and its count."
 ],[],[]],
 
 ["comment",[
-"Declared ahead of the call: open() draws its first cards and",
-"reports its first slide before it returns the handle."
+"open() draws its first cards and reports its first slide before it",
+"returns the handle, so `deck` is empty until then."
 ],[],[]],
 
 ["comment",[
-"A pane or a view changed under the open deck: its cards are",
-"drawn once and kept, so the ones near the reader are redrawn."
+"A pane or a view changed under the open deck: its cards are drawn once",
+"and kept, so the ones near the reader are redrawn."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-context.js",[
@@ -33510,12 +33459,8 @@
 "map-context.js: the Map's Context tab (map.js, MAP_PARTS), in a file of its own.",
 "docs/context-sources.csv: every source that shapes a session, the questions",
 "each bears on, and the paths by which one arrives.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/context-sources.csv"],[]],
 
 ["comment",[
@@ -33552,8 +33497,8 @@
 ["comment","A Context link, or Back and Forward to one.",[],[]],
 
 ["comment",[
-"Drop the open panel without closeCtxTip, which would write the",
-"address back while the browser is restoring it."
+"The selection first, so that closing the open panel leaves the",
+"address the browser is restoring as it is."
 ],[],[]],
 
 ["comment",[
@@ -33565,7 +33510,7 @@
 
 ["comment",[
 "{ rows, topics } from the public half",
-"private rows, or [] when the token read failed"
+"private rows, null until they are read"
 ],[],[]],
 
 ["comment","when it arrives, as the moments above | source name | recorded sessions, unknowns last",[],[]],
@@ -33578,11 +33523,7 @@
 "hiding the public circles."
 ],[],[]],
 
-["comment",[
-"One shape for both halves. topics splits once here; the source link",
-"resolves against the row's own repo, since a private row can name a",
-"file in home or the registry and the peek has to fetch it there."
-],[],[]],
+["comment","One shape for both halves, with its topics as a list.",[],[]],
 
 ["comment",[
 "The deck key for the file a row names, or '' for a folder or a source",
@@ -33613,9 +33554,9 @@
 ],[],[]],
 
 ["comment",[
-"The tally tail on a row, from the session store: presence for an",
-"instruction file, invocations for a skill. Blank when the row has no",
-"tally key or the cache is absent, so \"not measured\" never reads as zero."
+"How many recorded sessions had a row's file at their start, or invoked",
+"its skill; null when the row has no tally key or the cache is absent,",
+"so \"not measured\" never reads as zero."
 ],[],[]],
 
 ["comment",[
@@ -33633,8 +33574,6 @@
 "exactly what the plugin carries; anything else fired from an account",
 "upload or a repo's own .claude/skills/."
 ],[],[]],
-
-["comment","Both groupings project ctxAll.",[],[]],
 
 ["comment",[
 "A selection belongs to a visible row: a source outside the",
@@ -33666,20 +33605,13 @@
 
 ["comment",[
 "── The source panel-tip ─────────────────────────────────────────────",
-"The Tests tab's contract (showTestTip): hover opens after 140 ms on a",
-"fine pointer, a click or a tap pins, kits/panel-tip.js closes it. A",
-"pinned panel is the source the address names (?ctxsource=)."
+"A pinned panel is the source the address names (?ctxsource=)."
 ],[],[]],
 
 ["comment",[
 "Each scale in the registry's own order. A value the registry has not",
 "declared still shows, lit, after the declared ones; a source with no",
 "value for a property draws the scale with nothing lit."
-],[],[]],
-
-["comment",[
-"Placed by the kit against the anchor: under it where it fits, else on",
-"the roomier side, capped to that room (PanelTip.place)."
 ],[],[]],
 
 ["comment",[
@@ -33692,12 +33624,8 @@
 "map-glossary.js: Glossary, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "docs/glossary/: the terms of art in the estate's prose, their senses and",
 "how often each is used.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -33726,311 +33654,6 @@
 "safe. A tap opens the term in the list."
 ],[],[]]
 ]],
-["lib/alpineComponents/map-growth.js",[
-["header",[
-"map-growth.js: Growth, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
-"A repository's documentation over time (data/doc-growth/, kits/doc-growth.js),",
-"charted and ranked, with how often sessions open each document.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
-],[],[]],
-
-["comment",[
-"Every Markdown file's words over the repo's history, generated by",
-"python/doc-growth.py. Refreshed on demand, not by a hook, so the tab must",
-"render without it."
-],[],[]],
-
-["comment",[
-"The list's sortable columns, as kits/doc-growth.js rank() orders them,",
-"the chart's three dimensions. `wide` columns show from md up; a phone",
-"keeps Edits and Opened, the chart's two axes."
-],[],[]],
-
-["comment",[
-"The list's rows and its column heads share one grid, so a head sits over",
-"its column, and every row is one line. A phone keeps the path, Edits",
-"and Opened; wider panes add kind and words."
-],[],[]],
-
-["comment",[
-"The ways the list narrows, each a row of count chips: what a file is,",
-"from its path (kits/doc-growth.js, KINDS), and its top-level folder, the",
-"payload's group. A facet is a key on a ranked row and how to name a",
-"value; another facet is another entry here."
-],[],[]],
-
-["comment",[
-"No minimum: every file the history edited is listed and drawn",
-"(owner, 2026-10-24: \"let the numbers talk\"). It was a slider, then a",
-"fixed floor of 5."
-],[],[]],
-
-["comment",[
-"One payload per repo and ref, read once; and the paths the chart",
-"colours, rebuilt only when the list's membership can have changed."
-],[],[]],
-
-["comment",[
-"The ranking and each facet's hue slots, kept while their inputs hold:",
-"the list's rows, chips and dots all read them on every render."
-],[],[]],
-
-["comment","A count of words in thousands or millions.",[],[]],
-
-["comment","A Growth link, or Back and Forward to one; the hub is written as none.",[],[]],
-
-["comment",[
-"── Growth: a corpus as a moving picture ────────────────────────",
-"Every markdown file of a repository, as two views of one set:",
-"a list over a chart. The chart has three dimensions, each one",
-"thing: a bubble's area is the file's words, across is its edits",
-"to date, and up is the sessions that opened it to date, so the",
-"play control shows a file drifting right as it is edited, up as",
-"it is read, and swelling as it grows (kits/doc-growth.js, as",
-"pages/doc-growth.html does full page). The list holds the same",
-"three counts as of the last sample, each column head an order.",
-"A pick in either marks the file in both: a row tapped rings its",
-"bubble, draws its trail and opens the file's panel, whose deck",
-"icon reads the file, and a bubble picked scrolls the list to its",
-"row.",
-"",
-"The filter row narrows the list by what a file is and by its",
-"folder; the chart keeps every file and colours",
-"the ones the list holds, so a filter marks rather than moves.",
-"The tab takes what the Map pane shows below its top (paneFit,",
-"as Themes does), so the pane does not scroll: the list scrolls",
-"inside a box of about a third of that, and the chart takes the",
-"rest.",
-"",
-"The corpus is a CONTROL, not a tab of its own: every repo that",
-"declares a growth payload is a subject this one instrument can",
-"be pointed at. One repo declaring one is the ordinary case and",
-"renders no control, which is why the strip is conditional."
-],[],[]],
-
-["comment",[
-"One row per facet, each value always shown with its count",
-"under the other facets' picks (dimmed at none). The row the",
-"chart is coloured by carries the dots, as the legend."
-],[],[]],
-
-["comment",[
-"The chart. Over it, above the plot (the kit leaves the",
-"room): the y axis's title with what it counts one tap away,",
-"and the size key. The axis titles are set here rather than",
-"in the canvas's small print."
-],[],[]],
-
-["comment","Where the session records start: before it no file has an opening to show.",[],[]],
-
-["comment",[
-"The list, one line a row, in a box of its own height, under",
-"the chart it indexes: the chart is the tab's opener."
-],[],[]],
-
-["comment",[
-"Column heads: a count's head sorts by it, and again turns",
-"the order round. A phone keeps Edits and Opened."
-],[],[]],
-
-["comment",[
-"One line: a path too long for it has its folders",
-"cut, so the file's own name stays in view. The name",
-"opens the file's panel-tip, which reads it."
-],[],[]],
-
-["comment",[
-"The tab's panel-tip, opened by a tap: a file's, from its name",
-"in the list, with its counts and the file deck; or the",
-"chart's, from the info button by the y title, saying what",
-"each dimension counts. kits/panel-tip.js closes it on a press",
-"outside and on Escape, and the trigger again closes it; it",
-"draws no ✕ (owner, 2026-10-24). At z-82, as the Icons tab's",
-"is: over the FAB, under the peek."
-],[],[]],
-
-["comment",[
-"A file: its folder over its name, and its way out at the top",
-"right, as the Routes tab's node panel-tip has them: the",
-"file deck's icon, which reads the file in place (the deck's",
-"own header carries its GitHub mark, so this panel does not).",
-"Then what it is and where it stands in the list, and the",
-"counts in a line; the chart rings its bubble."
-],[],[]],
-
-["comment",[
-"The deck icon floats, so only the line beside it gives",
-"way and a long folder or name runs on under it."
-],[],[]],
-
-["comment","the Growth subview has been opened at least once",[],[]],
-
-["comment",[
-"── Growth, federated ─────────────────────────────────────────────────",
-"Every repo declaring a `growth` path in its own .web-tools.json, read",
-"from the same crawled config cache the Skills tab's estate half uses.",
-"The hub is INCLUDED, unlike there: skills excludes it because the hub's",
-"committed set is the plugin and would double-count, while here the hub",
-"is simply one more corpus with a payload.",
-"",
-"Federation is what retired the two app views. The page was promoted by",
-"web-tools and by home, each carrying a different `?src=`, and the",
-"sidebar renders a promoted page as label plus icon, so the estate's nav",
-"said \"Doc Growth\" twice with nothing to choose between. Two corpora is",
-"one instrument with a subject, which is a control on a tab.",
-"",
-"Token-gated and silent on failure, the same posture as the estate",
-"skills: the hub's payload is a public fetch, so a reader with no token",
-"still gets the chart, minus the selector."
-],[],[]],
-
-["comment",[
-"The corpus (?growthrepo=owner/repo) rides in the address while the",
-"tab is open (syncGrowthAddress)."
-],[],[]],
-
-["comment",[
-"The hub first, then the rest by name: it is the corpus this view",
-"opens on, so the control reads in the order it selects."
-],[],[]],
-
-["comment",[
-"The selected corpus, or the hub when nothing is selected and whenever",
-"the selection names a repo the cache no longer carries."
-],[],[]],
-
-["comment",[
-"Under ?use= Pages still serves the page file from main, so a ref has to",
-"go the long way round through the toss renderer. Without one the direct",
-"path is cheaper. On main the hub's payload is the page's own built-in",
-"default, so selecting it needs no ?src= and no token; under a ref the",
-"page is told to read the hub's payload at that ref, since its default",
-"is main's. Every other corpus is addressed, and the page reads it",
-"through the viewer's stored token."
-],[],[]],
-
-["comment",[
-"The session counts, once a page: a read of the private registry's",
-"background branch, null on any failure, when every file sits at zero",
-"up the chart and the list's Opened column is blank."
-],[],[]],
-
-["comment",[
-"The subject's payload, at the ref the view runs at for the hub and at",
-"the selected ref for another repo, joined to its session counts. The",
-"hub's payload is public, so a reader with no token still gets the",
-"chart, minus the repo choice and the reads."
-],[],[]],
-
-["comment","Back on the tab with the same subject: the canvas was hidden, so draw.",[],[]],
-
-["comment","Folders are the repo's own; what a file is holds across repos.",[],[]],
-
-["comment",[
-"The last sample once the slider has its range, or the browser",
-"clamps the value to the empty range it had before."
-],[],[]],
-
-["comment",[
-"The hub is written as no corpus, so the plain address stays the",
-"default view."
-],[],[]],
-
-["comment",[
-"A file's hue follows its value of the colour facet, never its rank,",
-"so a filter does not repaint what it keeps."
-],[],[]],
-
-["comment",[
-"A bubble picked marks its row and scrolls the list to it, inside the",
-"list's own box so the page does not move."
-],[],[]],
-
-["comment",[
-"A row under the mouse lights its bubble, with the same tip a hover",
-"on the chart shows."
-],[],[]],
-
-["comment",[
-"The hovered file's bubble as drawn, or null when it is not on the",
-"chart at this sample; the tip sits beside it."
-],[],[]],
-
-["comment","The files the chart colours: the list's rows.",[],[]],
-
-["comment",[
-"A row passes every facet but `skip`, so a facet's counts are taken",
-"under the other facets' picks."
-],[],[]],
-
-["comment",[
-"Every value the ranking holds, whatever the other facets pick. The count is",
-"taken under the other facets' picks, so a value can read 0."
-],[],[]],
-
-["comment","The payload's own state first, so the chips re-render once it loads.",[],[]],
-
-["comment",[
-"A facet's three largest values over the whole ranking, each with its",
-"hue slot. Taken before any filter, so the hues hold while filtering."
-],[],[]],
-
-["comment","A value's hue as CSS, or '' for the neutral the chart gives the rest.",[],[]],
-
-["comment","Where on the slider the session records start, in percent.",[],[]],
-
-["comment",[
-"The last sample counts every recorded session, so where the records run",
-"past its date, their own last date; '' elsewhere."
-],[],[]],
-
-["comment",[
-"The axis titles, the kit's; the payload is read first, so they",
-"render once the kit has loaded."
-],[],[]],
-
-["comment","What the chart counts, for the info button by the y title.",[],[]],
-
-["comment",[
-"── The tab's panel-tip ─────────────────────────────────────────",
-"Opened by a tap and pinned, so a phone reaches it. PanelTip closes it",
-"on Escape and a press outside, and the trigger tapped again closes",
-"it; the owner asked for no ✕ (2026-10-24), which is now every",
-"panel-tip's rule (kits/panel-tip.js).",
-"{ r, i } for a file, { about: true } for the chart"
-],[],[]],
-
-["comment",[
-"Placed by the kit against the anchor: under it where it fits, else on",
-"the roomier side, capped to that room (PanelTip.place)."
-],[],[]],
-
-["comment",[
-"A file's name: the file is picked, so its bubble rings, and its",
-"panel-tip opens; the same name again closes it."
-],[],[]],
-
-["comment",[
-"What the file panel shows, worked out once per render: the path split",
-"into folder and name, a line saying what the file is, where it sits in",
-"the list's order and when it was last edited, and its counts."
-],[],[]],
-
-["comment","A head sorts by its column; the sorting head again turns the order round.",[],[]],
-
-["comment",[
-"The body takes what the pane shows below its top, then the chart is",
-"drawn at the size that leaves it. The box is watched, so a list that",
-"grows or a pane that changes size redraws without a resize event."
-],[],[]],
-
-["comment","The hovered bubble's three counts at the sample in view, where it sits.",[],[]]
-]],
 ["lib/alpineComponents/map-harness.js",[
 ["header",[
 "map-harness.js: the Map's Automation, Triggers and Scheduled tabs (map.js, MAP_PARTS), in a file of their own.",
@@ -34044,6 +33667,8 @@
 "It runs on a page that booted the hub (lib/entry.js), whose theme",
 "registration makes daisyUI's colours resolve in any utility family here."
 ],["docs/harness.csv"],[]],
+
+["comment","What runs when, and one open panel's answer, each read by many bindings.",[],[]],
 
 ["comment",[
 "The Scheduled tab: the scheduled tasks registry, which lives in the",
@@ -34101,14 +33726,9 @@
 ],[],[]],
 
 ["comment",[
-"A hook file's panel-tip, opened by a tap on its name in an event row,",
-"as the Growth tab's file panel-tip is: its folder over its name, the",
-"GitHub mark after the name (its peek reads the file in place) and the",
-"file deck's icon at the top right; what the file does; and the chain of",
-"what runs it and what it runs. kits/panel-tip.js closes it on a press",
-"outside and on Escape, and the name again closes it; it draws no ✕, as",
-"the Growth tab's does not (owner, 2026-10-24). At z-82: over the FAB,",
-"under the peek."
+"A hook file's panel, opened by a tap on its name in an event row: its",
+"folder over its name, what it does, and the chain of what runs it and",
+"what it runs. At z-82: over the FAB, under the peek."
 ],[],[]],
 
 ["comment",[
@@ -34158,13 +33778,6 @@
 "renders in the warning tone rather than being hidden, because",
 "the ledger of unaccounted files is the number this tab exists",
 "to show."
-],[],[]],
-
-["comment",[
-"The trigger pills are a FILTER layer, not the structure:",
-"the structure is the folder rail below, which is the tree",
-"as it exists on disk. Picking a pill re-weights the rail counts, so \"where do the drivers",
-"live\" is one tap."
 ],[],[]],
 
 ["comment",[
@@ -34267,17 +33880,21 @@
 ],[],[]],
 
 ["comment",[
+"The registry's rows, with the stages and what each runner last wrote",
+"set beside them. A runner that has written nothing is a 404."
+],[],[]],
+
+["comment",[
 "A group's tasks run down the day as the chart runs across it: those",
 "that start once, by local time, then those that repeat, then those",
 "with no set time."
 ],[],[]],
 
 ["comment",[
-"A dispatched workflow's own file and newest run, read beside the",
-"registry and non-fatally: the file says which events start it besides",
-"the scheduled-tasks workflow, and whether it still carries a cron of its own (the one",
-"thing the registry cannot see); the run is its last run of any kind,",
-"the same reading the scheduled-tasks workflow makes to decide whether it is due."
+"A dispatched workflow's own file and newest run: the file says which",
+"events start it besides the scheduled-tasks workflow, and whether it",
+"still carries a cron of its own; the run is its last of any kind, which",
+"is what that workflow reads to decide whether the task is due."
 ],[],[]],
 
 ["comment","The schedule's words and next start, from kits/map-ui.js.",[],[]],
@@ -34303,6 +33920,13 @@
 "row whose pickers still name the firing it opened on uses that firing."
 ],[],[]],
 
+["comment","A cron day is a UTC day, and only days 1 to 28 are in every month.",[],[]],
+
+["comment",[
+"The one row's two cells, in the file as it stands now; a row that has",
+"moved since the tab read it is refused."
+],[],[]],
+
 ["comment","A Lenovo row keeps its failure count only until a run succeeds.",[],[]],
 
 ["comment",[
@@ -34312,14 +33936,7 @@
 "record's own push. No record, no claim."
 ],[],[]],
 
-["comment","The last start at or before a time, as schedNext finds the next one.",[],[]],
-
 ["comment","docs/commit-rules.csv rows, read beside the harness registry",["docs/commit-rules.csv"],[]],
-
-["comment",[
-"Non-fatal on its own: the rules open one row, and a missing file",
-"costs that row its list."
-],[],[]],
 
 ["comment",[
 "The rail: every folder that holds a registry row, counts rolled up to",
@@ -34339,6 +33956,8 @@
 "(node/test/) runs by npm test and in test.yml, so it carries both; a",
 "document stands for a reader running the command it gives."
 ],[],[]],
+
+["comment","Each pass hands every caller's triggers one step on, until none is new.",[],[]],
 
 ["comment",[
 "The caller a file reaches the picked trigger through, named for the",
@@ -34400,11 +34019,9 @@
 ],[],[]],
 
 ["comment",[
-"── A hook file's panel-tip ──────────────────────────────────────────",
-"The Context tab's contract (showCtxTip): hover opens after 140 ms on a",
-"fine pointer, a click or a tap pins, kits/panel-tip.js closes it. Keyed",
-"by path; a registration whose command names no file is keyed by its",
-"command and shows only where it runs.",
+"── A hook file's panel ──────────────────────────────────────────────",
+"Keyed by path; a registration whose command names no file is keyed by",
+"its command and shows only where it runs.",
 "The panel's content as chains rather than as labelled rows: what",
 "starts the file, the file, and what it starts, joined by arrows that",
 "say \"runs\" so no label has to. A file others run has a line for each",
@@ -34415,13 +34032,6 @@
 "One line for the file's own events, then one per file that runs it,",
 "each with that caller's events and no others."
 ],[],[]],
-
-["comment",[
-"Placed by the kit against the anchor: under it where it fits, else on",
-"the roomier side, capped to that room (PanelTip.place)."
-],[],[]],
-
-["comment","A file's name: its panel-tip opens; the same name again closes it.",[],[]],
 
 ["comment","The picked folder's own files, then its subfolders' in the rail's order.",[],[]],
 
@@ -34440,12 +34050,8 @@
 "map-icons.js: the Map's Icons tab (map.js, MAP_PARTS), in a file of its own.",
 "docs/icon-families.csv: each family of icons the estate uses, its members read",
 "from the files that define them.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/icon-families.csv"],[]],
 
 ["comment",[
@@ -34459,6 +34065,10 @@
 ],[],[]],
 
 ["comment","A glyph may be several pictographs joined by U+200D, as 👁️‍🗨️ is.",[],[]],
+
+["comment","The folders whose alternatives are listed.",[],[]],
+
+["comment","The marks a manifest declares land with the declarations.",[],[]],
 
 ["comment",[
 "── Icons ─────────────────────────────────────────────────────",
@@ -34515,6 +34125,12 @@
 ],["docs/CONVERSATION.md"],[]],
 
 ["comment",[
+"The families, then what each row names: its members, the passage that",
+"discusses it and the marks its members draw. What did not read is",
+"asked for again on the next visit."
+],[],[]],
+
+["comment",[
 "A member named by a page path takes the page's own title and note",
 "from pages/pages.csv, which owns both, as the Tools view joins them."
 ],[],[]],
@@ -34534,14 +34150,9 @@
 "ALTERNATIVES: a drawn mark <dir>/<name>.svg keeps the options",
 "considered for it as <dir>/alternatives/<name>.<option>.svg, drawn",
 "to the same rules (docs/favicons/README.md). One listing per folder",
-"that holds a hub mark; a folder with none answers 404."
+"that holds a hub mark, a manifest's marks among them; the options",
+"themselves are read when a mark's tip opens."
 ],["docs/favicons/README.md"],[]],
-
-["comment",[
-"The hub's own manifest marks, a program's or a project's icon.svg,",
-"keep their options the same way. They land with",
-"loadWorkDeclarations, so their folders are listed once it has."
-],[],[]],
 
 ["comment",[
 "How a member is drawn, the way the app draws it: a project's or a",
@@ -34551,11 +34162,7 @@
 "an <i>; anything else as text. An SVG not yet read draws a blank tile."
 ],[],[]],
 
-["comment",[
-"A family read from the manifests waits on loadWorkDeclarations,",
-"which lands every repository at once; until then its count is",
-"pending, not zero."
-],[],[]],
+["comment","Until a family's read is in, its count is pending, not zero.",[],[]],
 
 ["comment","How many members use each glyph, for the badge on each of them.",[],[]],
 
@@ -34606,15 +34213,7 @@
 
 ["comment",[
 "── The icon's panel-tip ────────────────────────────────────────",
-"The Context tab's tip, on the same terms: hover opens it after a",
-"dwell where the pointer can hover, focus opens it from the keyboard,",
-"a tap pins it, and PanelTip owns the ways out.",
 "{ m, f, pinned }"
-],[],[]],
-
-["comment",[
-"Placed by the kit against the anchor: under it where it fits, else on",
-"the roomier side, capped to that room (PanelTip.place)."
 ],[],[]],
 
 ["comment",[
@@ -34634,22 +34233,15 @@
 "keeps a class like ph-flask whole (the quotes are dropped there)."
 ],[],[]],
 
-["comment",[
-"The rules CONVERSATION.md states, for the Icons tab's conversation",
-"family. A failed read leaves the family unread."
-],["docs/CONVERSATION.md"],[]]
+["comment","The rules CONVERSATION.md states, for the conversation family.",["docs/CONVERSATION.md"],[]]
 ]],
 ["lib/alpineComponents/map-kits.js",[
 ["header",[
 "map-kits.js: the Map's Kits tab (map.js, MAP_PARTS), in a file of its own.",
 "docs/kits.csv, one row per file in lib/kits/: the namespace it registers,",
 "what loads it, and its demo.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/kits.csv"],[]],
 
 ["comment",[
@@ -34681,13 +34273,6 @@
 ],[],[]],
 
 ["comment",[
-"The demo opens as an APP VIEW of this app rather than as a bare page:",
-"the frame stack then reads app over renderer over page in the FAB's",
-"layer strip, and every take the drawer offers aims at the demo. The",
-"same door a promoted page gets; a kit demo is one this repo promotes."
-],[],[]],
-
-["comment",[
 "One kit: what it is, what it answers to, its demo and source, and the",
 "files that load it, by folder."
 ],[],[]]
@@ -34697,12 +34282,8 @@
 "map-lifetimes.js: the Map's Lifetimes tab (map.js, MAP_PARTS), in a file of its own.",
 "docs/environment/lifetimes.json: the events in a session's life and what",
 "each does to its layers, with a worked week.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -34830,28 +34411,15 @@
 "map-model.js: the Map's Model tab (map.js, MAP_PARTS), in a file of its own.",
 "The UI taxonomy as nested boxes and the kinds an object and a collection come",
 "in, with a wireframe of each body pattern.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
-"The UI model, drawn: what the Browser tab's other tabs are about and how",
-"the parts relate. Each box is a concept and each line a relationship,",
-"named by its verb, with how many sit at each end (N many, 1 one, 0..1 at",
-"most one); the dashed lines are the markers the HTML carries. A box with",
-"a tab of its own (data-go) opens it. Counts come from the loaded tables",
-"where the Map has them, and are left out where it does not.",
 "── The Model tab's two figures ─────────────────────────────────────────",
 "The taxonomy as nested boxes, then the kinds an object and a collection",
 "come in, drawn when the tab renders in the theme's classes. The",
-"Pages (route key units) and Patterns tabs hold the counts."
-],[],[]],
-
-["comment",[
+"Pages (route key units) and Patterns tabs hold the counts.",
 "The marks of the Model tab's figures that a registry row defines, keyed",
 "by mark: `key` is a body code of codes.csv (body:<code>), a dimension of",
 "dimensions.csv (dim:<name>) or a part of parts.csv (part:<name>). The",
@@ -34913,10 +34481,7 @@
 "are the figure's own: blue with a dashed edge is a collection, violet an",
 "object, grey neither. A label in mono is a part the code's `parts` cell",
 "names, which a page writes into its HTML as data-part.",
-"",
-"Brought back from web-tools#1267's second figure. Drawn here rather",
-"than with BODY_SKETCH, the Patterns tab's thumbnails, which are 88",
-"pixels wide and have no room for a word."
+"BODY_SKETCH, the Patterns tab's thumbnails, has no room for a word."
 ],[],[]],
 
 ["comment",[
@@ -34927,13 +34492,6 @@
 ["comment","A collection and an object the gloss names and no part stands for.",[],[]],
 
 ["comment","A region the gloss names; an empty name is a repeat of the one before.",[],[]],
-
-["comment",[
-"modelKit is the diagram's reactive signal that the kit is there.",
-"Set it whether this tab loads the kit or another tab already has:",
-"the diagram's first evaluation, at mount, returns before it reads",
-"anything else, so nothing but this flag draws it again."
-],[],[]],
 
 ["comment",[
 "── UI / Model: the taxonomy as nested boxes, and the kinds an",
@@ -34976,9 +34534,7 @@
 "its definition from parts.csv; a part marked ? is optional."
 ],[],[]],
 
-["comment","Opens the Pages tab filtered to the picked code.",[],[]],
-
-["comment","Set once kits/diagram.js has loaded, so the Model tree (modelTree) redraws.",[],[]]
+["comment","Opens the Pages tab filtered to the picked code.",[],[]]
 ]],
 ["lib/alpineComponents/map-overview.js",[
 ["header",[
@@ -34987,20 +34543,13 @@
 "(docs/app-routes.csv, drawn by kits/diagram.js), every Map address with its",
 "sentence (docs/map-tabs.csv), and every diagram the app draws",
 "(docs/figures.csv) with a picture of each.",
-"",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/app-routes.csv","docs/map-tabs.csv","docs/figures.csv"],[]],
 
 ["comment","The Structure chart's views: the app's own route registry.",[],[]],
 
-["comment",[
-"The Diagrams tab (Figures until 2026-12-16): every diagram and chart the app draws, one row each",
-"(inquiry diagram-kit-o08dnw, question 3, option A)."
-],[],[]],
+["comment","The Diagrams tab: every diagram and chart the app draws, one row each.",[],[]],
 
 ["comment",[
 "A picture of each registered diagram and diagram-shots.json, which says",
@@ -35166,13 +34715,12 @@
 ["comment",[
 "── The Diagrams gallery ─────────────────────────────────────────────",
 "diagramShots is diagram-shots.json, { id: { file, w, h } | { file: '',",
-"why } }, null until read and {} where it cannot be (no token, or none",
-"taken). diagramBlobs holds each picture read so far as an object URL.",
-"The pictures are a nicety over the registry, so a failed read leaves",
-"the tile its glyph rather than failing the tab."
+"why } }, null until read or without a token. diagramBlobs holds each",
+"picture read so far as an object URL, and '' for one that did not read,",
+"which the next card to show it asks for again."
 ],[],[]],
 
-["comment","Six at a time, none of them blocking the page, as the unit shots are.",[],[]],
+["comment","A tile's picture is read as the tile comes near the screen.",[],[]],
 
 ["comment",[
 "One picture, read once: its object URL, or '' where there is none.",
@@ -35215,15 +34763,16 @@
 ],[],[]],
 
 ["comment",[
+"The diagram the address names (&diagram=), once the registry is in. The",
+"name moves to the deck's own history entry, so Back lands on the gallery."
+],[],[]],
+
+["comment",[
 "The deck reports slide 0 as it is built, before it has its own",
 "history entry, and a slide again as it is torn down. Either would",
 "stamp &diagram= on the gallery's entry, so only an open deck's",
 "reports are kept."
 ],[],[]],
-
-["comment","Opened before the list of pictures was read: draw the card again.",[],[]],
-
-["comment","The picture may still be on its way: set it when it lands.",[],[]],
 
 ["comment",[
 "After the shell has answered the same Back, which restores the",
@@ -35249,20 +34798,21 @@
 "map-peeves.js: the Map's Peeves tab (map.js, MAP_PARTS), in a file of its own.",
 "skills/peeves/peeves.csv: the owner's recurring annoyances, by area and by",
 "how many sessions each came up in, with the private excerpts behind them.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
-["comment","A peeve link, or Back and Forward to one; none named is the first.",[],[]],
+["comment",[
+"A peeve link, or Back and Forward to one; none named is the first. The",
+"search clears, since a narrowed list may not hold the entry."
+],[],[]],
 
 ["comment",[
 "A link names one entry as &peeve=<id>, as a policy link does with &h=;",
 "peeveMount falls back to the first row."
 ],[],[]],
+
+["comment","The private excerpts, by peeve; null with no token, and before they are read.",[],[]],
 
 ["comment",[
 "The areas in the chart's order, the most sessions first, over the whole",
@@ -35299,17 +34849,14 @@
 "map-policy.js: Policy, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "docs/house-policies.md as entries, by group, with the Qualified writing rules",
 "drawn as a diagram.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/house-policies.md"],[]],
 
 ["comment",[
 "The endorsed policies. node/build/policy-skills.mjs reads the same",
-"headings into the h plugin's skills; a third reader earns a shared kit."
+"headings into the h plugin's skills, and lib/kits/estate-search.js into",
+"the finder's Policies rows."
 ],[],[]],
 
 ["comment",[
@@ -35373,26 +34920,15 @@
 ["comment",[
 "Stamped on a pick only, so a bare ?tab=policy is not rewritten with the",
 "first row the mount selects."
-],[],[]],
-
-["comment","Called with the strip's root by its own x-effect, as themeMount is.",[],[]]
+],[],[]]
 ]],
 ["lib/alpineComponents/map-projects.js",[
 ["header",[
 "map-projects.js: the Map's Projects, Research and Exploration tabs, and the local checkouts (map.js, MAP_PARTS), in a file of their own.",
 "The projects, research accounts and explorations each repository declares in",
 "its .web-tools.json, read through kits/work-declarations.js.",
-"",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
-],[],[]],
-
-["comment",[
-"Probes and Exploration share one control set; each section mounts it",
-"in its own toolbar, so the toolbar stays that section's first child."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -35420,6 +34956,8 @@
 "row has are shown, each with its name."
 ],[],[]],
 
+["comment","Probes and Exploration are one section over two kinds of account.",[],[]],
+
 ["comment",[
 "── Checkouts: the repository checkouts on the Lenovo ──────────",
 "The gh folder's checkouts as the Lenovo companion last observed",
@@ -35431,7 +34969,7 @@
 ["comment",[
 "One recursive tree per declaring repository, keyed repo@ref: a",
 "declaration names only its write-up, and the tree supplies the files",
-"filed beside it. null while the read is out, [] when it failed."
+"filed beside it. A tree that was not read is named in researchLeft."
 ],[],[]],
 
 ["comment",[
@@ -35469,11 +35007,6 @@
 ["comment",[
 "A probe's own page, at the version this view runs at, as textLabHref",
 "reaches its page."
-],[],[]],
-
-["comment",[
-"The body under the shared toolbar (researchControls holds the search,",
-"repository scope, count, project filter and Refresh)."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-reach.js",[
@@ -35814,11 +35347,8 @@
 "The estate's committed CSVs and the columns they declare (docs/registries.csv,",
 "docs/properties.csv and the census).",
 "",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/registries.csv","docs/properties.csv"],[]],
 
 ["comment",[
@@ -35851,12 +35381,6 @@
 ["comment",[
 "What opens the Data tab's panel-tip: hover or focus on a fine pointer,",
 "a tap anywhere. `t` and `c` are expressions for a table and a column."
-],[],[]],
-
-["comment",[
-"A numbered part of the Data tab's anatomy card: a tap pins the part and",
-"opens its definition (regPick), the pointer or focus lights it and its",
-"legend line. `n` is an expression for the part's number."
 ],[],[]],
 
 ["comment",[
@@ -35943,6 +35467,12 @@
 "── Data, federated ───────────────────────────────────────────────────",
 "One inventory per declaration. Refresh follows the config crawl; the",
 "request number keeps an older read from restoring obsolete sources."
+],[],[]],
+
+["comment",[
+"Tables drawn at once, and by each tap for more: a pane shows about",
+"eleven. The hub's own come first and are all drawn, since a look link",
+"names one (data-at) and finds only what is on the page."
 ],[],[]],
 
 ["comment",[
@@ -36033,17 +35563,8 @@
 
 ["comment",[
 "── The Data tab's panel-tip ──────────────────────────────────────────",
-"One panel for a table or one of its columns, the same contract as the",
-"Tests view's: hover opens it on a fine pointer, a tap pins it, and",
-"PanelTip owns the ways out."
+"One panel for a table or one of its columns."
 ],[],[]],
-
-["comment",[
-"Placed by the kit against the anchor: under it where it fits, else on",
-"the roomier side, capped to that room (PanelTip.place)."
-],[],[]],
-
-["comment","Focus once the panel stands where it will stay.",[],[]],
 
 ["comment",[
 "The anatomy card's example rows: docs/docs.csv for the excerpt and",
@@ -36098,31 +35619,11 @@
 ],["docs/registries.md"],[]],
 
 ["comment",[
-"Property definitions grouped under the registry they govern, so the page reads",
-"the way the model does: a registry, then what it asserts. The counts",
-"beside each grade are the enforcement story, which is the thing worth",
-"seeing at a glance and the thing that was wrong twice this month."
+"Each registry with the properties declared for it, and how many of them",
+"are held to a closed domain, required, counted or computed."
 ],[],[]],
 
-["comment",[
-"The tab's own columns, defined from the registry pair rather than from",
-"a paragraph. Two legends, because the cards show two grains: a registry",
-"row (what registries.csv records about a registry) and a property chip",
-"(what properties.csv records about one of its columns).",
-"",
-"This getter is the argument of the 2026-08-19 pass in one place.",
-"registries.md carried a fifteen-row Vocabulary table, and eight of its",
-"rows glossed a column whose gloss was already committed in",
-"properties.csv; the prose copy is the one that goes stale, and it did.",
-"A definition that is data should be rendered, not restated. What could",
-"not be derived, the model and the reasons, stayed in the document."
-],["docs/registries.md"],[]],
-
-["comment",[
-"A domain's values carry their own glosses where one is worth",
-"writing; where none is, the bare value is the whole definition and",
-"rendering it alone is honest rather than thin."
-],[],[]],
+["comment","A registry's columns, each defined by its row in docs/properties.csv.",["docs/properties.csv"],[]],
 
 ["comment",[
 "One reading of the gate column, so the badge and the ledger figure",
@@ -36130,24 +35631,13 @@
 ],[],[]],
 
 ["comment",[
-"Two independent facts, and they used to be one `kind` column whose",
-"three values answered two questions: `crosswalk` had to be unioned",
-"back into `catalog` here to count correctly, and then counted again",
-"on its own. Split 2026-08-18 into `membership`, which says whether",
-"the row set can be recomputed, and `inherits`, which names the",
-"registry whose descriptions this one borrows."
+"`membership` says whether the row set can be recomputed;",
+"`inherits` names the registry whose descriptions this one borrows."
 ],[],[]],
 
 ["comment",[
 "`none` is the token for \"nothing holds this\"; a blank cell in CSV",
 "could only mean not asserted, so the two readings need two spellings."
-],[],[]],
-
-["comment",[
-"`span` is the typed sibling of `scope`, added 2026-08-20. The",
-"distinction lived inside twenty-two prose sentences, so nothing",
-"could group or count it, and the question \"what does the hub know",
-"about the rest of the estate\" had no answer a surface could show."
 ],[],[]],
 
 ["comment","Registries nothing in the app reads.",[],[]]
@@ -36157,12 +35647,8 @@
 "map-relations.js: the Map's Relations tab (map.js, MAP_PARTS), in a file of its own.",
 "Which registry holds another registry's keys (docs/registries.csv and",
 "docs/properties.csv), as arrows and as a matrix.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/registries.csv","docs/properties.csv"],[]],
 
 ["comment",[
@@ -36187,7 +35673,8 @@
 "join is an arrow from the referencing registry to the one it names,",
 "and a box lists its key and its referencing columns in the registry's",
 "own words. A self-reference stays a line on its box. Phone (below",
-"640px of pane): flow's indented stack, each join named in its box."
+"640px of pane): flow's indented stack, each join named in its box.",
+"The registries by id, and each column that references another's keys."
 ],["docs/properties.csv"],[]],
 
 ["comment","The picked registry's group as one SVG string, at its column's width.",[],[]],
@@ -36547,11 +36034,8 @@
 "The skills and agents a session can use, in sets by where each comes from, with",
 "a card for the one picked. They share the strip, its cards and the usage counts.",
 "",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -36587,10 +36071,7 @@
 "button; mapJoin gives it the group's corners (owner, 2026-10-24)."
 ],[],[]],
 
-["comment",[
-"Skills and Agents: one list and detail strip each, drawn by the shared",
-"harness helper (harnessMount). The folder listings are kept per address."
-],[],[]],
+["comment","Each skill's folder listing, by address, and its output bundles, by name.",[],[]],
 
 ["comment",[
 "A skill's process as a flow/1 file (data/skill-flows/, written from the",
@@ -36600,33 +36081,21 @@
 
 ["comment","A flow artifact's kind as its glyph, the kinds pages/flow.html names.",[],[]],
 
-["comment",[
-"The plugin set reads Distribution's manifest. load() fetches it on",
-"mount, so this is the cold-deep-link case, and loadManifest has no guard",
-"of its own."
-],[],[]],
+["comment","The weeks drawn, kept while the cache's rows they came from are.",[],[]],
+
+["comment","The page's own listeners (harnessClicks), ended with the part.",[],[]],
 
 ["comment",[
-"Invocation counts ride the sessions cache the Context tab's usage",
-"reads (map.js, Readership), so both share its one fetch."
+"The declarations changed: the estate's skills and agents are asked for",
+"again, now where one of the two tabs is open."
 ],[],[]],
 
 ["comment",[
 "── Skills: every set a skill can reach a session from ──────────",
-"The one registry whose absence was mistaken for coverage: the",
-"plugin's 16 and a DISJOINT library of 35, so \"the plugin section",
-"covers skills\" was true of a set it does not contain.",
-"",
-"THREE SETS ON ONE AXIS since 2026-08-28, where the tab used to be",
-"the library, then the estate stacked under it, then a paragraph",
-"saying a third set lived on another tab. The sets differ in how a",
-"skill arrives (installed and auto-firing, loaded on request, or",
-"one repo's own), which decides what having one costs, so it is a",
-"control carrying a gloss rather than prose describing a layout.",
-"The search runs across all three whatever is selected, because a",
-"reader asking \"is there a skill for X\" does not care which set",
-"answers. Matching is on the name and the trigger description, the",
-"words of the task rather than the slug."
+"Three sources over one list: the hub's own, which the portable",
+"plugin installs; what another repository commits under its",
+".claude/skills/; and skills written elsewhere. The search matches",
+"the name and the trigger text, inside the source picked."
 ],[],[]],
 
 ["comment",[
@@ -36699,12 +36168,7 @@
 "linking to its card in the Skills tab."
 ],[],[]],
 
-["comment",[
-"A week's label carries its month only where the month changes, so a",
-"run of narrow columns reads \"Sep 7  14  21  28  Oct 5\"."
-],[],[]],
-
-["comment","The Agents tab still matches agents to programs through their watched paths.",[],[]],
+["comment","The programs an agent's file is matched to, by their watched paths.",[],[]],
 
 ["comment",[
 "A program's icon, read at the revision its declaration came from, so a",
@@ -36715,9 +36179,14 @@
 ["comment",[
 "── Skills by week ───────────────────────────────────────────────────",
 "Per Monday week, the recorded sessions that started in it and, per",
-"skill, how many of them invoked it, moved from the cache's rows. The",
-"cache keeps its newest rows by last activity, so the weeks up to the",
+"skill, how many of them invoked it, counted from the sessions cache.",
+"The cache keeps its newest rows by last activity, so the weeks up to the",
 "newest record it left out are partly covered; so is the week running."
+],[],[]],
+
+["comment",[
+"The newest day among the records left out, read off their paths",
+"(sessions/YYYY/MM/<day>-<short>.json)."
 ],[],[]],
 
 ["comment",[
@@ -36737,6 +36206,8 @@
 "rationale, the words a reader would search with."
 ],[],[]],
 
+["comment","What the list is short of, said under the Source chips.",[],[]],
+
 ["comment",[
 "A vendored or adapted copy ships in skills/, so it is one of Yours and",
 "carries its origin there as a Source link; counting it here too would",
@@ -36753,6 +36224,8 @@
 "the origin is stated once and a Plugin or Library row only points at it."
 ],[],[]],
 
+["comment","An agent's drawn mark, read by the shell with the hub's other marks.",[],[]],
+
 ["comment",[
 "── The agent roster ──────────────────────────────────────────────────",
 "Four sets on one tab row: the critics and the review panel's seats the",
@@ -36761,18 +36234,7 @@
 "it, since that skill's text is its prompt."
 ],[],[]],
 
-["comment",[
-"Icons arrive after the cards, the way the shell's project icons",
-"do: a glyph stands in until each SVG is read, and a failed read",
-"leaves the glyph rather than holding the roster back."
-],[],[]],
-
-["comment",[
-"Token-gated and silent on failure, as the estate skills are: the",
-"roster is public and renders without a token, minus this set."
-],[],[]],
-
-["comment","the hub's own are the roster",[],[]],
+["comment","Read with a token only; the roster is public and renders without one.",[],[]],
 
 ["comment",[
 "What each does and its model are in its own file's header, which",
@@ -36819,33 +36281,17 @@
 
 ["comment",[
 "── The estate's own skills ───────────────────────────────────────────",
-"The library above is the hub's. This is every OTHER repo's committed",
-".claude/skills/, read from the same crawled config cache the Repos",
-"cards use, so the tab answers \"is there a skill for this?\" across the",
-"estate rather than across one folder. Fifteen of them existed with no",
-"surface anywhere until 2026-08-20, home's ten among them.",
-"",
-"Token-gated and silent on failure, like the readership (map.js): the",
-"library is public and must render for a reader with no token, minus",
-"this section. A repo that declares nothing contributes no group, which",
-"is the ordinary case rather than a gap."
+"Every other repository's committed .claude/skills/, from the crawl of",
+"their manifests, so the tab answers \"is there a skill for this?\" across",
+"the estate. Read with a token only."
 ],[],[]],
-
-["comment","the hub's own set IS the plugin",[],[]],
 
 ["comment",[
 "── One row per skill, from three sources ─────────────────────────────",
-"Until 2026-10-13 each set rendered its own way because each source",
-"carries different fields: Yours as cards, the estate as name chips",
-"under their repo, third parties as status cards. They now share one",
-"card, and the differences ride on it as badges. A dashed square is one no",
-"session loads (a retired skill, or a third party only watched, held or",
-"declined); a solid one is a skill some session can reach.",
-"",
-"Yours joins skills/manifest.csv (name, subject, trigger text) to",
-"docs/portable.csv (the command a session types).",
-"Until 2026-10-12 those were two sets, Your plugin and Your skills, of",
-"the same 55 skills, counted twice under All."
+"One card for all, with the differences as badges. A skill no session",
+"loads (retired, or a third party only watched, held or declined) has a",
+"greyed name and a dashed square. Yours joins skills/manifest.csv (name,",
+"subject, trigger text) to docs/portable.csv (the command a session types)."
 ],["docs/portable.csv"],[]],
 
 ["comment",[
@@ -36860,18 +36306,16 @@
 
 ["comment",[
 "── Retired skills, and the demos ─────────────────────────────────────",
-"Two small reads, each optional: a failed fetch leaves the Retired group",
-"and the demo badges off rather than taking the tab down with it."
+"Four small reads the list draws without: the archive, the pages",
+"catalog's skill pages, the default skill, whose links are the skills it",
+"carries, and with a token the private outputs' folders. One that failed",
+"is in `unread`, and all four are asked for again on the next visit."
 ],[],[]],
-
-["comment","The skills whose files the default skill reads beside its own.",[],[]],
 
 ["comment",[
 "A retired skill has no subject and belongs to Yours, so a subject chip",
 "or another set leaves the group out rather than pretending it matched."
 ],[],[]],
-
-["comment","An app view, the same door a kit demo opens through (kitDemoHref).",[],[]],
 
 ["comment",[
 "── Skills and Agents as list and detail ─────────────────────────────",
@@ -36954,6 +36398,8 @@
 "newest first (capped to 10 folders), cached per skill name."
 ],[],[]],
 
+["comment","A run with no manifest is named by its files.",[],[]],
+
 ["comment",[
 "The files in a skill's folder beside SKILL.md, two folders deep, read",
 "once per address through the contents API."
@@ -36977,8 +36423,6 @@
 "card's Live pane does: the strip keeps neighbours built, and a page",
 "per neighbour is too many. With the deck open, its copy is the one."
 ],[],[]],
-
-["comment","Called with the strip's root by its own x-effect, as cmtMount is.",[],[]],
 
 ["comment",[
 "The address names the pick, so a reload or a shared link opens",
@@ -37006,16 +36450,10 @@
 ],["docs/upstream-skills.csv"],[]],
 
 ["comment",[
-"Order is a reading order, not a count order: what the skill acts ON,",
-"widening from the text to the file to the page, then the two platform",
-"constraints, then the session itself."
-],[],[]],
-
-["comment",[
-"docs/vocabularies.csv owns every label and gloss below. Reading it here",
-"rather than inlining the six keeps the tab from carrying a second copy",
-"of a table the Registries tab already renders; loadSkillsReg pulls the",
-"pair in, idempotently."
+"The subjects, their order, labels and glosses are docs/vocabularies.csv's",
+"rows. The order is a reading order: what a skill acts on, from the text",
+"to the file to the page, then the two platforms, then the session. A",
+"skill whose subject has no row stands under Unsorted."
 ],["docs/vocabularies.csv"],[]],
 
 ["comment",[
@@ -37041,15 +36479,9 @@
 "docs/tests.csv, one row per check file: what each checks, what it protects,",
 "where it runs and what its last runs said. The other repositories' declared",
 "checks (checking.execution) and the observed record are read beside it.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/tests.csv"],[]],
-
-["comment","Workflow YAML stays the owner of commands, runners, and triggers.",[],[]],
 
 ["comment",[
 "FEDERATED, on the Growth subview's precedent: a repo declares a `checking`",
@@ -37075,143 +36507,41 @@
 
 ["comment","What a person writes about each check, joined on path at load.",[],[]],
 
-["comment",[
-"Ordered by how much a passing assertion is worth, strongest first. A",
-"gate failing means a committed claim is false; a boot",
-"smoke check passing means the component still mounts. Both are worth",
-"having and they are not the same evidence, which is the whole reason",
-"this tab cuts the total by kind instead of reporting it."
-],[],[]],
+["comment","Ordered by how much a passing assertion is worth, strongest first.",[],[]],
 
 ["comment",[
-"The comparison-grain reading beside the registry. A test file usually",
-"makes several comparisons, each with its own source of expected value",
-"and its own operation, and the registry's one row per file cannot say",
-"which; this file can, one row per comparison, authored from the code:",
-"the recognized kind, the requirement, the two objects and how each is",
-"produced, the plausible failure, and what agreement does not establish.",
-"Provisional and dated (2026-09-05), which is why it lives under data/",
-"and has no registries.csv row yet: the kind column closes into a domain",
-"when the rows stop needing new words, and the file becomes a registry",
-"then. Optional by construction: the tab renders without it."
+"One row per comparison a check makes, where the registry has one per",
+"file: the kind, the requirement, the two objects and how each is made,",
+"the failure it would catch, and what agreement does not establish."
 ],[],[]],
 
 ["comment","Neither tone is a verdict's: green is kept for a pass (RESULT_ICON).",[],[]],
 
-["comment","A control that opens the Tests tab's one panel-tip on hover, focus or tap.",[],[]],
-
 ["comment",[
-"The small control beside a heading or a line that opens what it leaves",
-"out: a job's full account, and what a figure does not show."
+"A control that opens the Tests tab's one panel-tip on hover, focus or tap.",
+"`kind` is an expression: a quoted word, or a member that holds one."
 ],[],[]],
-
-["comment","Back up from a section under the list, to the link that led there.",[],[]],
-
-["comment","A check's comparisons, by kind: the hub's own and an estate repository's.",[],[]],
 
 ["comment","How a check reaches its subject, which decides how much its pass proves.",[],[]],
 
 ["comment",[
-"The three closed vocabularies a row belongs to, each a separate question,",
-"each filtering on its own axis and composing with the others. They are",
-"labeled in the strip because they were not, and a reader had no way to",
-"tell whether two pills competed or combined.",
-"",
-"Only `kind` carries tone, and the asymmetry is deliberate rather than",
-"left over: the kind badge repeats on every row, so a color lets a chip be",
-"matched to the rows it selects. Method is the section heading and runner",
-"is the row icon; coloring either would invent a mapping the rows do not",
-"show.",
-"",
-"What is NOT here is boot smoke. It was a chip until 2026-08-10 and did",
-"not belong: a kind, a method, and a runner are each exactly one value per",
-"file, while a boot check is a property of an individual assertion. The",
-"chip had to pick a level to count and could not say which it picked, and",
-"both readings happened to be 19. It is marked in the assertion list now,",
-"on the one line it is true of."
-],[],[]],
-
-["comment",[
-"Each dimension asks its question; each VALUE explains itself. The",
-"per-value gloss is the one the reader wants (what is a `gate`?), and the",
-"kind vocabulary's copy is the registry's own, read live rather than",
-"restated here.",
-"",
-"Tone in the strip is a small marker, kind only, and both halves of that",
-"are deliberate. It was a tinted badge around the file count until",
-"2026-08-10, which made one dimension's chips a different SHAPE from the",
-"other two and read as arbitrary. A dot separates the colour from the",
-"number: the colour keys the row badges below, the number is just a count.",
-"And it stays kind-only because tinting method and runner was tried and is",
-"worse: those colours decode to nothing, since no row anywhere wears them."
-],[],[]],
-
-["comment",[
-"`dot` opts this dimension into the tone marker, and only this one can",
-"have it: colour decodes to a kind because the per-row badge carries the",
-"kind's dot and nothing else's. It stays a dimension-level opt-in rather than a",
-"lookup per value, which is the shape that survives a domain gaining a",
-"value another dimension already spends. The collision that forced it is",
-"gone, since `kit` was a kind and a method at once until the kinds closed",
-"on two, and a per-value KIND_TONE hit would have tinted the method chip",
-"with a meaning it did not have."
+"The three questions a check answers, each a row of chips; a pick in one",
+"narrows with a pick in another. `kind` alone has a dot, since the badge",
+"on each row shows it."
 ],[],[]],
 
 ["comment",[
 "── Tests ───────────────────────────────────────────────────────",
-"The documents registry pointed at the suite. The runner reports a",
-"pass total that cannot distinguish a boot-smoke check from an",
-"adversarial gate, so the count alone sends nobody anywhere. The",
-"strip cuts the same total by KIND, which is the axis that says",
-"what a pass is worth, and each count filters.",
-"Two figures are deliberately not summed into a headline: a",
-"browser check's test count (null, not zero, since test() is not",
-"its unit) and boot smoke (reported beside the total rather than",
-"subtracted from it, because a boot check is cheap evidence, not",
-"no evidence)."
+"The list, cut by kind, method and runner. A browser check has no",
+"test count, since test() is not its unit, and the smoke tests are",
+"marked beside the total, not taken from it."
 ],[],[]],
 
 ["comment","A single panel preserves the list's geometry while reading a count.",[],[]],
 
-["comment",[
-"Marked on the line it is true of. A boot",
-"check is a property of THIS test,",
-"not of the file, and the file-level chip",
-"it replaced could not say whether its",
-"number counted files or tests."
-],[],[]],
+["comment","One labeled row per question; its chips narrow the list.",[],[]],
 
-["comment",[
-"One labeled row per dimension. The label is the fix for",
-"two strips of pills that looked like rivals: they are",
-"different questions and they compose.",
-"A block-level legend naming the two counts sat here until",
-"2026-08-10 and was retired: it could sit beside neither",
-"number, so it asked the reader to hold an order in their",
-"head across a wrapping strip. Each number names itself on",
-"hover instead. Not a slash either way: 13/69 reads as \"13",
-"of 69\", a ratio between like things, and these are counts",
-"of two different units."
-],[],[]],
-
-["comment",[
-"The tone marker, kind only. It reads as a colour",
-"key rather than as a tinted number, which is what",
-"the badge it replaced had become: the badge made",
-"one dimension's chips a different shape from the",
-"other two, for a colour the word beside it already",
-"carried."
-],[],[]],
-
-["comment",[
-"The two counts are different units, so they read as",
-"one tight pair and each names itself on hover. That",
-"is what retired the legend above the block: a label",
-"naming both, once, could sit beside neither. They",
-"sit at badge scale, a step below the value they",
-"qualify, so the word being picked stays what the",
-"chip leads with."
-],[],[]],
+["comment","Files and tests are two units; each names itself on hover.",[],[]],
 
 ["comment","The method's meaning is the group heading's, just below.",[],[]],
 
@@ -37222,20 +36552,6 @@
 "Each item's count opens its test names and comparison",
 "explanations in the shared panel. In the estate below is a separate list."
 ],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Say which axis this is. The badge on every row below is a KIND,",
-"and a bare \"KIT\" heading over a row badged \"behavior\"",
-"reads as a contradiction rather than as two",
-"orthogonal classifications."
-],[],[]],
-
-["comment",[
-"Guard on length, not on the array: boot_smoke",
-"became a list of indices and an empty array",
-"is truthy, so a bare x-show would badge every",
-"row in the registry."
-],[],[]],
 
 ["comment",[
 "── In the estate ──────────────────────────────────────",
@@ -37289,50 +36605,23 @@
 
 ["comment","The standing reasons share one \"Always:\", so a line says it once.",[],[]],
 
-["comment","test path -> [comparison rows]; null while absent or unread",[],[]],
+["comment","test path -> [comparison rows]; null until read",[],[]],
+
+["comment","the scripts whose contents have changed since; null where that is not known",[],[]],
+
+["comment","A blank count is a browser check's, whose unit is not test().",[],[]],
 
 ["comment",[
-"The kinds' meanings are docs/vocabularies.csv's; the tab draws",
-"without them when that file cannot be read."
-],["docs/vocabularies.csv"],[]],
-
-["comment",[
-"Blank is not-asserted: a browser check reports no assertion count",
-"because test() is not its unit, which is a different claim from a",
-"suite that ran zero. boot_smoke follows it, being dependent."
+"What each check compares, a detail under its row: the list stands",
+"without it. The reading's date is in the manifest, and each row carries",
+"the hash its script had, so one tree says which have changed."
 ],[],[]],
 
-["comment",[
-"Non-fatal on its own: the registry is the tab and the comparisons are a",
-"detail under a row. A row's `check` names the test file first,",
-"then a function, section or line; the file is the join key."
-],[],[]],
-
-["comment",[
-"The reading is dated, and the date travels on the manifest key",
-"rather than in the CSV itself, so the declaration and the rows say",
-"the same thing. Then the drift: each row carries the blob hash of",
-"its script as read, and one tree fetch says which scripts have",
-"moved since. Both non-fatal; the rows render without them."
-],[],[]],
-
-["comment",[
-"The join key is the `script` column and nothing else: a row's `where`",
-"(function, section, line) is descriptive and never parsed. The first",
-"cut joined on the text before the first space or punctuation mark in",
-"one combined column, and a trailing comma was enough to make a row",
-"count and not attach; the count said every row was attached because",
-"it counted rows, not attachments."
-],[],[]],
+["comment","Comparison rows by the check they belong to, joined on `script` alone.",[],[]],
 
 ["comment","The rows the open panel-tip compares: an estate file carries its own.",[],[]],
 
-["comment",[
-"Set of scripts whose blob hash moved; null while unknown",
-"One tree fetch per repo, then a hash comparison per explained script.",
-"The tree is the cheap route: a contents fetch per script would carry",
-"every test file's bytes to answer a one-hash question."
-],[],[]],
+["comment","A repository's paths and their hashes in one read; null when it fails.",[],[]],
 
 ["comment","an unstamped row makes no claim",[],[]],
 
@@ -37348,10 +36637,8 @@
 
 ["comment",[
 "── In the estate ─────────────────────────────────────────────────",
-"Token-gated and silent per repo on failure, like the estate skills; a",
-"repo that declares nothing contributes no group. The query override is",
-"read even without a token, since the reader may hold one the shell",
-"does not know about, and the failure then shows as the group's error."
+"A repository that declares nothing has no group. The address's own",
+"sources are read without a token too."
 ],[],[]],
 
 ["comment",[
@@ -37376,28 +36663,8 @@
 ["comment","A file is its path; a run's card has none, so it is the row itself.",[],[]],
 
 ["comment",[
-"Mobile innerWidth can include offscreen shell content. The client",
-"viewport is the visible width the panel must fit inside."
-],[],[]],
-
-["comment","A trigger at a row's start opens rightward, over its own row's column.",[],[]],
-
-["comment","Focus once the panel stands where it will stay.",[],[]],
-
-["comment","Invalidate a hover whose kit is still loading.",[],[]],
-
-["comment",[
-"A qualification a row carries, filtered as a SECOND axis rather than",
-"folded into the kind strip: a boot check and a browser check are not",
-"genres of test, they are things true about a row of any genre. Same",
-"shape as the harness registry's invocation pills over its layer rail.",
-"These two used to be a sentence under the totals, which stated in prose",
-"what the rows already render (the smoke badge, the browser icon) and",
-"gave a 1.3% figure the same weight as the headline. A chip says the",
-"number and shows you which files it means.",
-"One labeled row per dimension, each row's chips carrying files and, where",
-"the unit applies, assertions. A browser check reports no assertion count,",
-"so its chip shows files alone rather than folding a null into a total."
+"A row of chips per question, each carrying its files and, where the unit",
+"applies, its tests."
 ],[],[]],
 
 ["comment",[
@@ -37432,18 +36699,9 @@
 "mark. Indices, because that is the level the property lives at."
 ],[],[]],
 
-["comment",[
-"The suite as the strip has cut it, flattened out of its groups. The",
-"deck pages what the reader is looking at, so a filter narrows the deck",
-"with it; the order is the groups' order, which is the order on screen."
-],[],[]],
+["comment","The checks the filters leave, in the order on screen: what the deck pages.",[],[]],
 
 ["comment",[
-"A CHECK IS A DOCUMENT HERE, which is the whole reason the row moved off",
-"openHubFile: the Tests subview's subject is what each check protects, and",
-"the answer is prose at the top of the file. The Files view is where you",
-"work on one; this is where you read them.",
-"",
 "`key` carries the filter, since two different cuts are two different",
 "sets and a deck reopened on the same key would page the old one."
 ],[],[]]
@@ -37453,12 +36711,8 @@
 "map-themes.js: Themes, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "Prose repeated across files, word for word (docs/themes.csv) or in similar",
 "wording (data/doc-overlap/), as ribbons, bars or dots.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/themes.csv"],[]],
 
 ["comment",[
@@ -37472,8 +36726,8 @@
 "── Themes' card text ─────────────────────────────────────────────────",
 "A file is read once per ref and path; its word positions once per read.",
 "Both sit outside Alpine's reactivity, since nothing on screen watches",
-"them and they can be whole documents. The swiper and its deck are kept",
-"by their root element for the same reason."
+"them and they can be whole documents. The rows are kept too, since every",
+"binding on the tab reads them."
 ],[],[]],
 
 ["comment",[
@@ -37548,15 +36802,7 @@
 ["comment","── Themes: what the estate says twice ─────────────────────────",[],[]],
 
 ["comment",[
-"A list over a strip (html-style rule 11) since 2026-10-22. That",
-"morning it became one list of cards, where there had been six",
-"lenses: four drew one graph, docs/themes.csv, which by then was",
-"small separate groups, and Owners read a curated registry",
-"retired the same day. Similar wording, the other measurement",
-"(passage embeddings), then sat folded under the list with a",
-"slider and a toggle of its own, which the owner found poor UI.",
-"",
-"Now both measures share one flat list, a mark per row: = for a",
+"Both measures share one flat list, a mark per row: = for a",
 "group of files sharing runs of ten identical words, ≈ for a pair",
 "similar only in wording. A card per row in the strip carries",
 "the runs as the file's own text with the run marked, then the",
@@ -37568,7 +36814,7 @@
 "",
 "THE THRESHOLD IS THE FIRST CONTROL because a group is what it",
 "makes. No sentence conveys that; dragging it does."
-],["docs/themes.csv"],[]],
+],[],[]],
 
 ["comment",[
 "x-if, not x-show: an <input type=range> created while :max is",
@@ -37583,17 +36829,9 @@
 "lays them out, beside each other in a wide pane and the list",
 "over the strip in a narrow one, and moves each with the other.",
 "Its height is what the Map pane has left below the toolbar",
-"(themeFit), so the list and the card scroll inside themselves",
+"(paneFit), so the list and the card scroll inside themselves",
 "and the pane does not. A label row heads each measure; it has",
 "no data-row, so the kit passes over it."
-],[],[]],
-
-["comment",[
-"The Themes half: a derived graph beside the curated registry, on one",
-"tab because they answer the same question from opposite ends. The",
-"registry knows why a repetition exists; the graph knows every",
-"repetition. Neither is complete without the other and only one of",
-"them can be."
 ],[],[]],
 
 ["comment",[
@@ -37602,21 +36840,11 @@
 ],[],[]],
 
 ["comment",[
-"── Themes ────────────────────────────────────────────────────────────",
-"docs/themes.json is a measurement, not a registry: no rule decides",
-"membership, the shingle pass does. So it carries no registry chip, the"
-],[],[]],
-
-["comment",[
 "Set from the 2026-09-29 gold set and scored on held-out pairs whose",
 "passages are both 20+ words (gold-set/2026-09-29-held-out-scorecard.md): from",
 "0.78 about 86% of pairs are worth reading or could be consolidated and",
-"9% are unrelated, and from 0.85 about nine in ten restate. The first",
-"sample had promised 1% unrelated; tuning and scoring on one set",
-"flattered it. Passages under 20 words were the larger error (44% of",
-"such pairs unrelated), so they are left out rather than dropped from",
-"the data. Fixed since 2026-10-22, when the measure's own slider and",
-"toggle went with the folded section that carried them."
+"9% are unrelated, and from 0.85 about nine in ten restate. Of pairs",
+"with a passage under 20 words 44% are unrelated, so those are left out."
 ],[],["gold-set/2026-09-29-held-out-scorecard.md"]],
 
 ["comment",[
@@ -37673,8 +36901,7 @@
 ["comment","The rows with a label heading each measure, as the list draws them.",[],[]],
 
 ["comment",[
-"The repeat worth reviewing first, as the tab marked it until 2026-10-22",
-"and marks it again: the shared text states a rule (docs/themes.csv's",
+"The repeat worth reviewing first: the shared text states a rule (docs/themes.csv's",
 "rule column) and every file carrying it leaves this repo, so no single",
 "reader sees the copies disagree. A rule repeated in two files one",
 "reader has side by side shows itself; a description repeated anywhere",
@@ -37724,7 +36951,8 @@
 
 ["comment",[
 "A file as read at the ref in view, with the hash Similar wording's",
-"scan compares (data/doc-overlap/docs.csv, first 12 hex of sha256)."
+"scan compares (data/doc-overlap/docs.csv, first 12 hex of sha256). One",
+"that did not read says why in `err` and is read again the next time."
 ],[],[]],
 
 ["comment",[
@@ -37733,16 +36961,6 @@
 "either file (the run above shows it already) and a pair left with",
 "none. A similar passage is cut by offset only from the text the scan",
 "hashed; a file changed since says so instead."
-],[],[]],
-
-["comment",[
-"The strip takes what the Map pane shows below its top, so the pane",
-"does not scroll and the list and the card scroll inside themselves."
-],[],[]],
-
-["comment",[
-"Called with the strip's root by its own x-effect, where this.$el is",
-"that element rather than the component's."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-tools.js",[
@@ -37750,12 +36968,8 @@
 "map-tools.js: the Map's Tools tab (map.js, MAP_PARTS), in a file of its own.",
 "What each assistant harness gives the model: its tools, when each arrived, and",
 "the limits seen (docs/harness-tools.csv, docs/harness-limits.csv).",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/harness-tools.csv","docs/harness-limits.csv"],[]],
 
 ["comment",[
@@ -37772,15 +36986,6 @@
 ],[],[]],
 
 ["comment",[
-"── Scheduled: the scheduled tasks registry, grouped by runner ──",
-"A card per task. A task this registry schedules shows its",
-"stages as an ordered ladder (progressive action): what each",
-"does, its cost, the condition to go on, the outcome when it",
-"stops, and, once the runner has written state, how many targets",
-"reached it on the last run."
-],[],[]],
-
-["comment",[
 "── Tools: what each harness lets the model call, and its limits ──",
 "One group per harness (docs/harness-tools.csv), newest arrival",
 "first, each date marked by how far it can be trusted and linked",
@@ -37789,6 +36994,8 @@
 ],["docs/harness-tools.csv","docs/harness-limits.csv"],[]],
 
 ["comment","── Tools: each harness's own tools, and its limits ────────────────────",[],[]],
+
+["comment","the rows the open deck holds",[],[]],
 
 ["comment",[
 "Tools (map-tools-arrivals): a lane per harness over the months the",
@@ -37826,10 +37033,7 @@
 "stacking another."
 ],[],[]],
 
-["comment",[
-"Alpine proxies an assigned handle, so a generation, not identity,",
-"says whether the deck closing is still the current one."
-],[],[]]
+["comment","The handle is not back yet when the deck reports its first slide.",[],[]]
 ]],
 ["lib/alpineComponents/map-types.js",[
 ["header",[
@@ -37876,11 +37080,8 @@
 "its codes, the dimensions they fall under, the body patterns, and the forms of",
 "docs/forms/. They share the units' deck and its sketches.",
 "",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -37910,6 +37111,20 @@
 "relative href into one that means something here."
 ],[],[]],
 
+["comment","A declaration's five states (instances.csv), as its seal.",[],[]],
+
+["comment",[
+"Does a unit's call reach one of a body code's kits? The two spell a kit",
+"differently (swipe-deck (core) in codes.csv, swipeDeck.core in a reader's",
+"built_on), so both are compared as bare lowercase letters, and a call",
+"counts when it starts with the kit's name."
+],[],[]],
+
+["comment",[
+"The desktop or phone switch, and the row that narrows to a repository or",
+"to a yes-or-no chip: the Gallery's and Dimensions', whose counts differ."
+],[],[]],
+
 ["comment","A form link, or Back and Forward to one; none named is the first.",[],[]],
 
 ["comment",[
@@ -37937,8 +37152,16 @@
 ],["docs/forms/README.md"],[]],
 
 ["comment",[
-"The rule parts the one-at-a-time repositories from the",
-"yes-or-no chips, each of which narrows on its own."
+"── UI / Dimensions: what the units are coded on ─────────────────",
+"The layer above the Gallery. Each dimension is a row of",
+"data/ui-units/dimensions.csv and its codes are codes.csv's rows",
+"whose axis names it, so a code renamed there is renamed here.",
+"By dimension, a block per dimension: what it holds, whether a",
+"unit takes one code or any number, and one row per code with",
+"its share of the units in scope, opening to its gloss and its",
+"units. As a table, the same values one row per unit; a sort by a",
+"dimension orders the rows as that dimension's codes run, and a",
+"rule marks where each code's units start."
 ],[],[]],
 
 ["comment",[
@@ -38034,10 +37257,7 @@
 "their order; every other dimension's run most used first.",
 "",
 "Where a code names the kits that draw it, `drawn` counts the units",
-"whose built_on calls one of them. The two spell a kit differently",
-"(swipe-deck (core) in codes.csv, swipeDeck.core in a reader's",
-"built_on), so both are compared as bare lowercase letters, and a call",
-"counts when it starts with the kit's name."
+"whose built_on calls one of them (callsKit)."
 ],[],[]],
 
 ["comment",[
@@ -38241,6 +37461,8 @@
 "count opens the units it counts, at this one where it is among them."
 ],[],[]],
 
+["comment","The handle is not back yet when the deck reports its first slide.",[],[]],
+
 ["comment",[
 "The kit's default inner is a reading column; a slide that leads",
 "with a desktop shot takes the deck's width instead."
@@ -38258,18 +37480,8 @@
 "map-views.js: the Map's Views tab (map.js, MAP_PARTS), in a file of its own.",
 "The app's own addresses, ranked by when the code behind each last changed",
 "(kits/route-activity.js), with the pull requests that touch them.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
-],[],[]],
-
-["comment",[
-"Views dates one repo's own files, so it reads the hub's history",
-"rather than a registry file: the loader is its own, and the x-effect",
-"on the section covers the deep-link arrival this switch does not."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -38277,13 +37489,8 @@
 "Every address the app can be sent to, ranked by when the code",
 "behind it last moved, with whatever is open against it now.",
 "",
-"WHAT THIS TAB IS FOR. Every other tab in this strip reads a",
-"committed registry about the hub and renders it; this one reads",
-"docs/app-routes.csv, which is that same kind of file, and joins",
-"it to the hub's own history. It was Activity's fifth pill until",
-"2026-09-08, beside four cross-repo crawl caches keyed to who was",
-"working, and it answered a different question from all four: not",
-"who, but WHICH PART OF THE APP.",
+"It reads docs/app-routes.csv, one row an address, and joins it to",
+"the hub's own history.",
 "",
 "THE JOIN IS FILES, AND FILES ARE COARSER THAN ROUTES. Nine",
 "routes render out of the estate component, so a commit there",
@@ -38300,26 +37507,9 @@
 ],["docs/app-routes.csv"],[]],
 
 ["comment",[
-"Same shape as the Chats failure state, and for the same",
-"reason: the loader will not retry itself, so the retry has to",
-"be a gesture."
-],[],[]],
-
-["comment",[
-"RANKED, THEN FOLDED INTO NAV STOPS. Two earlier shapes were",
-"both wrong and in opposite directions. A section per manifest",
-"group cost the pane its headline: an hour-old route sat below",
-"a six-day-old one because they were in different sections. A",
-"flat list fixed that and introduced its own confusion, listing",
-"six FOSSIL keys at the same rank as live destinations, since",
-"the router addresses Sessions, Chats, Routes, Jot and Saved",
-"as their own ?view= key even though each is a sub-tab of",
-"something else. (They were all nav stops once; each kept its",
-"key when its pane moved under another, so saved links resolve.)",
-"Grouping by the declared stop puts that level back, and taking the order",
-"from the ranking rather than recomputing it is what keeps",
-"freshest-first true at both levels: see the kit. A stop that",
-"owns one route is not a grouping and renders as a plain row."
+"Ranked, then folded into nav stops, with the order taken from the",
+"ranking so that freshest first holds at both levels (the kit). A",
+"stop that owns one route draws as a plain row."
 ],[],[]],
 
 ["comment",[
@@ -38347,29 +37537,12 @@
 "Every address the app can be sent to, ranked by when the code behind",
 "it last moved, with whatever pull request is open against it now.",
 "",
-"It was Activity's fifth pill until 2026-09-08 and belongs here instead.",
-"The four panes it sat beside are cross-repo crawl caches keyed to who",
-"was working; this reads ONE hand-authored registry",
-"(docs/app-routes.csv) about ONE repo, joined to that repo's history,",
-"which is what every tab in this view already is. The argument for",
-"keeping it there was that Map is the coordination layer at rest and a",
-"date is motion, but Docs already carries growth over time and Tests",
-"carries staleness, so rest was never the line.",
-"",
-"NAMED FOR THE ?view= KEY, not \"Routes\", and the rename is the other",
-"half of the move: this component already had a loadRoutes and a",
-"ROUTES_MANIFEST, both about the SHOWING tab's address grammar and",
-"neither about these. Two subjects under one word in one file is how a",
-"reader ends up reading the wrong table.",
-"",
 "The manifest, the pull-request file lists and the pool are the shell's",
 "(loadRouteJoin there): the estate's branch rows read the same join for",
 "their own chips, so one read serves both panes."
-],["docs/app-routes.csv"],[]],
+],[],[]],
 
 ["comment","path -> { date, sha, subject, url, author }",[],[]],
-
-["comment","attempt-once guard; guards the attempt, not success",[],[]],
 
 ["comment","the picked row's key, whose card shows",[],[]],
 
@@ -38415,18 +37588,7 @@
 "render claim work open on eleven of twenty-four routes off three PRs."
 ],[],[]],
 
-["comment",[
-"What a BRANCH row is working on: the reciprocal of the Routes pane's",
-"per-route branch list, off the same data and the same rule. Answers",
-"only for the hub's own branches, because routes are one page in one",
-"repo; every other repo's rows get nothing rather than a guess, which is",
-"why this returns null instead of an empty result."
-],[],[]],
-
-["comment",[
-"Attempt-once, not success-once: guarding on viewsLoadedAt would make",
-"one thrown error relaunch the load forever off the x-effect below."
-],[],[]],
+["comment","`retry`, since the loader answers a failed file with the same failure.",[],[]],
 
 ["comment",[
 "The manifest and the pull-request file lists, shared with the",
@@ -38543,12 +37705,8 @@
 "map-zoning.js: Zoning, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "The documentation files grouped into zones and desks, read from the",
 "catalog research in the private registry.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
@@ -38576,18 +37734,13 @@
 "A band past CAT_KIND_MAX kinds folds its smallest into Other."
 ],[],[]],
 
-["comment","Each band's kinds, once per catalog, group-files and marks read.",[],[]],
+["comment","What an empty value means on a dimension that feeds a band.",[],[]],
 
-["comment","What an empty value means on each dimension.",[],[]],
-
-["comment","The catalog flattened to one row per file, once per read.",[],[]],
-
-["comment","The bands, once per hierarchy.",[],[]],
+["comment","What the tab draws, each worked out once per read (zoneData).",[],[]],
 
 ["comment",[
 "The grouped files outside the catalog (group-files.json, beside",
-"DOC_CATALOG), read when the subview opens; without it a band lists",
-"its catalog files only."
+"DOC_CATALOG)."
 ],[],[]],
 
 ["comment",[
@@ -38617,21 +37770,9 @@
 "desks have no band and do not show here."
 ],[],[]],
 
-["comment",[
-"A desk's face, by persona: a portrait's address as `src` when one",
-"exists, else a monogram disc in the desk's own tint. The one map a",
-"portrait replaces a monogram in."
-],[],[]],
+["comment","A desk's face, by persona: a monogram disc in the desk's own tint.",[],[]],
 
-["comment",[
-"The zones, desks and the edit vocabulary's labels, built once per",
-"read, outside Alpine's state."
-],[],[]],
-
-["comment",[
-"The gitattributes edit values' labels (docs/vocabularies.csv), so a",
-"rule and a catalog value that name one policy show one spelling."
-],["docs/vocabularies.csv"],[]],
+["comment","The zones and desks as the rows of zoning.csv and first-desks.csv give them.",[],[]],
 
 ["comment",[
 "The zoning map's shapes, in px: its width as laid out, which is the",
@@ -38647,9 +37788,10 @@
 
 ["comment","the repository's mark, where it fits",[],[]],
 
-["comment","The zoning map's lots, once per zoneView.",[],[]],
-
-["comment","The zones' rows, once per catalog, group-files and marks read.",[],[]],
+["comment",[
+"The catalog's files and those outside it, one row per file. A file",
+"outside takes its band from the rule that placed it."
+],[],[]],
 
 ["comment",[
 "Zoning: the documentation by zone, then desk, then kind (owner,",
@@ -38663,28 +37805,16 @@
 ],[],[]],
 
 ["comment",[
-"The catalog's codes, keyed by repo name then path (DOC_CATALOG). Read",
-"once per page under a token; without one, or on a failed read, it",
-"stays null and every catalog control and badge below is absent."
+"The tab's four files, read together once under a token: { catalog,",
+"extra, marks }. A count drawn without one of them would be wrong, so any",
+"that does not read is the tab's error, by name."
 ],[],[]],
 
-["comment",[
-"── Zoning: the documentation by zone, then desk, then kind ───────",
-"Reads the same catalog-view.json as the Inventory's role badges",
-"(loadDocCatalog), the files outside it (loadCatGroupFiles), and the",
-"zoning, desks and edit vocabulary (loadCatMarks)."
-],[],[]],
-
-["comment",[
-"Zoning and desks (DOC_ZONING, DOC_DESKS) from the registry, and the",
-"hub's vocabulary (PROPS_VOCAB); without the first two every file is",
-"unzoned and unstaffed. catMarksAt is the reactive stamp; the marks",
-"live in CAT_MARKS."
-],[],[]],
+["comment","The answer itself: six thousand rows are slow to walk through Alpine.",[],[]],
 
 ["comment",[
 "A file's zoning row: its repo's row with the longest prefix that",
-"matches its path, null where none does or before the read."
+"matches its path, null where none does."
 ],[],[]],
 
 ["comment",[
@@ -38738,8 +37868,6 @@
 
 ["comment","A repository's mark (kits/repo-mark.js), read once per repository.",[],[]],
 
-["comment","The bands in the catalog's order, flattened from its three groups.",[],[]],
-
 ["comment",[
 "A file's kind in a band, before the band folds its smallest into",
 "Other (CAT_KIND)."
@@ -38752,13 +37880,9 @@
 ],[],[]],
 
 ["comment",[
-"A band's kinds, largest first, each with its files; the files of",
-"every kind past CAT_KIND_MAX go to Other."
-],[],[]],
-
-["comment",[
-"The files outside the catalog, one row each, their group from the",
-"rule that placed them (hierarchy.bands[].groups[].rules)."
+"The bands in the catalog's order, each with its kinds, largest first,",
+"and each kind with its files; the files of every kind past",
+"CAT_KIND_MAX go to Other."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map.js",[
@@ -38772,13 +37896,12 @@
 "it win when this component draws the tab, so a branch preview opens on",
 "the tab the branch adds. On main the two lists agree and this is inert.",
 "It holds until the reader opens another tab (leaveTab), so a Map mounted",
-"again (the shell's remountMap) opens on the tab it showed."
+"again (reread) opens on the tab it showed."
 ],[],[]],
 
 ["comment",[
 "The Map's strip as data: its top-level tabs, each tab's subviews in strip",
-"order, each subview's parent, and the addresses a subview draws inside",
-"itself. Held here rather than in the component so window.MapTabs can name",
+"order, and the addresses a subview draws inside itself. Held here rather than in the component so window.MapTabs can name",
 "a Map tab for a view outside the Map (a program's views, alpineComponents/",
 "program.js) whether or not the Map has mounted."
 ],[],[]],
@@ -38795,13 +37918,8 @@
 ],["docs/map-tabs.csv"],[]],
 
 ["comment",[
-"Estate: the estate around the app. Labelled Reach until 2026-12-16;",
-"the key stays `reach`, so ?tab=reach still lands on Routes."
-],[],[]],
-
-["comment",[
-"Docs, which landed on Growth, left for the Docs view on 2026-12-08",
-"(DOCS below), as its Inventory did on 2026-12-06."
+"Estate: the estate around the app. Its key is `reach`, the address of",
+"Routes, its first subview."
 ],[],[]],
 
 ["comment",[
@@ -38809,10 +37927,8 @@
 "views, their tabs and the FAB); Contents lists every address;",
 "Purpose is the mission and goals behind them; Icons is where the",
 "estate has settled on a symbol, and for what. Structure leads, so",
-"the tab and a signed-out ?view=map land on it; Contents keeps the key",
-"`overview`, so a published ?tab=overview link still opens it.",
-"Repos left for Estate's Repos grid on 2026-12-16 (?tab=repos opens",
-"it there). The sidebar opens the program comparison."
+"the tab and a signed-out ?view=map land on it; Contents has the key",
+"`overview`, which published links use."
 ],[],[]],
 
 ["comment",[
@@ -38825,8 +37941,7 @@
 "Repos: the Repos grid (alpineComponents/repos-view.js), every",
 "estate repository's card beside the selected one's folders, with",
 "Unfiled and Hidden tabs and the Add form, where a repository joins,",
-"leaves or is regrouped. The header's Repos view until 2026-12-16;",
-"?view=repos and ?tab=repos open it here under its first key."
+"leaves or is regrouped. ?view=repos and ?tab=repos open it too."
 ],[],[]],
 
 ["comment",[
@@ -38840,11 +37955,7 @@
 "(alpineComponents/lenovo-map.js)."
 ],[],[]],
 
-["comment",[
-"Checkouts: the repository checkouts on the Lenovo, so beside it.",
-"Activity's Local work pane until 2026-12-09, then under Reach",
-"until 2026-12-16."
-],[],[]],
+["comment","Checkouts: the repository checkouts on the Lenovo, so beside it.",[],[]],
 
 ["comment",[
 "Records: the session-record crosswalk, each unified field beside",
@@ -38855,8 +37966,6 @@
 "Session processing: how a session becomes a record and what is made",
 "from it (alpineComponents/diagram-map.js, `session-flow`)."
 ],[],[]],
-
-["comment","Distribution beside Tests. Under Reach until 2026-12-16.",[],[]],
 
 ["comment",[
 "Browser: what the apps put on screen and the code that draws it. The",
@@ -38896,13 +38005,13 @@
 ],[],[]],
 
 ["comment",[
-"The sections the Docs view draws with this component, map({ host:",
-"'docs' }), in its row's order: the Map's Docs group until 2026-12-08",
-"(inquiry doc-release-u24wev, phase 3), under the same keys, so the",
-"shell's DOCS_SECTIONS and an old ?view=map&tab= link name them alike.",
-"Skills joined on 2026-12-16 from Harness (inquiry top-level-views-f4ii4j,",
-"question 3), first, as what reaches the model beside the documents."
+"The sections the Context view draws with this component, map({ host:",
+"'docs' }), in its row's order. The view's key is docs in the code and",
+"context in its address; the shell's DOCS_SECTIONS lists the same keys,",
+"so an old ?view=map&tab= link still finds a section."
 ],[],[]],
+
+["comment","Each address's tab, where the address is not the tab's own: { links: 'connections', ... }.",[],[]],
 
 ["comment",[
 "docs/showing-mechanisms.csv names its markers in words; these are the",
@@ -38922,8 +38031,12 @@
 "are in `file`, an Alpine component (`data`) that registers itself and sets",
 "window.__mapParts[key]. The first time one of its `tabs` is shown, openPart",
 "mounts the component in the part's seat (partSeat), where Alpine resolves a",
-"name in the component first and in the Map second. The app's bundle",
-"(dist/app.js) carries the files and loads none; openPart does.",
+"name in the component first and in the Map second, and the seat gives the",
+"component to partOpened. The app's bundle (dist/app.js) carries the files",
+"and loads none; openPart does. What every part is given is under \"What the",
+"Map gives a tab\" below: hubGh, readOnce, strip and the tip members.",
+"A member a part sets with `this.name =` is declared in its object, or",
+"Alpine writes it on the app, where another Map finds it (map-names.test.mjs).",
 "The part answers through two members: tabReads(tab), what a tab loads, and",
 "tabSources({ add, config, sessions, rows }), what its Sources panel lists. It may",
 "answer five more: tabAbout(), the { notes, sections, selection } it adds to",
@@ -38947,31 +38060,21 @@
 "created/2026-06-27-constellation-architecture.md, kernel at the hub's",
 "docs/CONSTELLATION.md), in top-level tabs, each a strip of subviews;",
 "MAP_STRIP is the list.",
-"Scope and adoption were a third tab here until 2026-08-03. They are facts",
-"about a REPO, and the estate's Repos cards are where a repo is described,",
-"so a second grid of the same repos with different columns was a copy of",
-"the roster. They moved onto the card (alpineComponents/estate.js), which",
-"also ended the drift this view suffered from keeping its own roster: a",
-"repo joined the estate and never reached the Map's list.",
 "",
-"WHAT IS LEFT HERE IS WHAT NO SINGLE REPO OWNS, which is not the same as",
-"what mentions no single repo. The line used to read that second way, and",
-"Skills crossed it on 2026-08-20 and Growth on 2026-08-28: both render",
-"per-repo rows, and both are collections no repo owns, assembled from",
-"declarations each repo makes in its own manifest. A FEDERATED TAB is the",
-"shape that keeps the charter true: the hub aggregates what repos",
-"declare, or what the hourly crawl derives from them into the private",
-"registry (the file and document indexes, since 2026-10-07), and never",
-"reads a repo's tree from a view; the repo is a control on the tab rather",
-"than a duplicate of the tab. A fact about ONE repo still belongs on that",
-"repo's card, which is what moved in August.",
+"What belongs here is what no single repository owns. Skills and Growth draw",
+"a row per repository and still belong, since each is assembled from what",
+"the repositories declare in their own manifests, or from what the hourly",
+"crawl derives into the private registry (the file and document indexes). A",
+"view reads another repository's own tree only for the repository a reader",
+"picks. A fact about one repository goes on that repository's card",
+"(alpineComponents/estate.js).",
 "The hub's own halves are public (the hub repo is public); the federated",
 "ones read the private registry's crawl and are token-gated.",
 "",
 "map() is the Map view; map({ host: 'docs' }) is the same component in the",
-"Docs view, pinned to the sections in MAP_STRIP.DOCS: no strip (the Docs",
-"view draws its own row), its section read from the shell's docsTab, and",
-"any other tab it is asked for opened in the Map."
+"Context view, pinned to the sections in MAP_STRIP.DOCS: no strip (the",
+"Context view draws its own row), its section read from the shell's",
+"docsTab, and any other tab it is asked for opened in the Map."
 ],["docs/CONSTELLATION.md"],["created/2026-06-27-constellation-architecture.md"]],
 
 ["comment",[
@@ -38986,13 +38089,9 @@
 ],[],[]],
 
 ["comment",[
-"The prose-field vocabulary. Joined onto a property so a column name says",
-"which KIND of prose it holds, collapsing 127 column names to 13 kinds.",
-"NOT a lint: text-vocabulary-conformance.test.mjs gates only the unclaimed",
-"class and passes an alias deliberately, because the vocabulary stating",
-"what an old name means is what lets a file conform without a rename",
-"across the estate. Eighteen names here are aliases, and every one of them",
-"is conforming; rendering them as warnings would invent 18 defects."
+"What the members under \"What the Map gives a tab\" keep: the reads under",
+"way, each pick's count and answers, the tabs whose reads ran as a job, and",
+"what a strip and a tip hold beside their tab's own members."
 ],[],[]],
 
 ["comment",[
@@ -39118,7 +38217,11 @@
 
 ["comment","Scroll the pane to a row or card of the open tab.",[],[]],
 
-["comment","path -> { src, mask, desc }",[],[]],
+["comment",[
+"path -> { src, mask, desc }",
+"The hub's marks named, those not read yet, set together so that what",
+"draws them is drawn once."
+],[],[]],
 
 ["comment",[
 "A declaring passage as Markdown for a seeded peek: a CSV row as the",
@@ -39131,16 +38234,10 @@
 ],[],[]],
 
 ["comment",[
-"Provenance follows the selected collection. These entries reuse each",
-"loader's paths; a federated collection names its cache and declarations."
-],[],[]],
-
-["comment",[
 "What the app drawer's About tab shows for the address in view",
 "(kits/fab-inspect.js, pageAbout, which reads this live): the tab's sentence with",
 "its linked phrases, the files it reads, the notes and legends the tab",
-"carries, and the longer account. Until 2026-10-22 this was a panel",
-"behind a database icon on every tab's toolbar."
+"carries, and the longer account."
 ],[],[]],
 
 ["comment",[
@@ -39161,34 +38258,14 @@
 ],["docs/registries.csv","docs/docs.csv"],[]],
 
 ["comment",[
-"The tips are a nicety over working links, so a failed read leaves the",
-"links with their paths as tips rather than holding the lede back."
-],[],[]],
-
-["comment","paths stand in",[],[]],
-
-["comment",[
 "The lede's source, opened at its own row: the Files view with the whole",
 "table drawn and this address's row scrolled into view and marked, so the",
 "sentence is read among the others."
 ],[],[]],
 
 ["comment",[
-"The title-tip kit. Every legend in the Map's tabs is a title-tip: what a",
-"status word means, what a count counted. Each was a title, which is to say each",
-"was visible to a mouse and to nothing else, on tabs whose whole job is",
-"to make the coordination layer inspectable. Fire and forget: the kit",
-"is delegated and watches for elements written later, so arriving after",
-"a tab has drawn costs nothing."
-],[],[]],
-
-["comment",[
-"THE MAP'S RE-READ, declared for Ctrl or Cmd+R and the FAB's Refresh",
-"section (kits/view-declarations.js; inquiry refresh-shortcut-k8qopw).",
-"Each tab loads through loaders of its own that return early once",
-"they hold their data, so there is no one force path to call: the",
-"app mounts the Map again, on the same tab and address, with every",
-"GitHub read in the next few seconds a fresh one (GH.freshFor)."
+"The kit watches for elements written later, so it may arrive after a",
+"tab has drawn."
 ],[],[]],
 
 ["comment",[
@@ -39205,13 +38282,22 @@
 ["comment",[
 "Back and forward: the shell rewrites its mapTab from the URL, and the",
 "render follows. One-way, since setTab already pushed the other way.",
-"In the Docs view the shell's docsTab is the address instead."
+"In the Context view the shell's docsTab is the address instead."
 ],[],[]],
 
 ["comment",[
 "An address opened this tab again, or another whose part is already on",
 "the page: the part goes to what it names. A part that mounts now reads",
 "the address itself. After the tick, so mapTab has followed too."
+],[],[]],
+
+["comment",[
+"The re-read for Ctrl or Cmd+R and the FAB's Refresh section",
+"(kits/view-declarations.js): the component mounted again on the same",
+"tab and address, with every GitHub read of the next few seconds a fresh",
+"one, since a tab keeps what it has read. The Context view declares a",
+"re-read of its document list, so a section's is declared only while a",
+"section is open."
 ],[],[]],
 
 ["comment",[
@@ -39248,17 +38334,16 @@
 ["comment","A tab tap: render it, fetch what it needs, and stamp the URL.",[],[]],
 
 ["comment",[
-"The documents inventory is the Docs view's Documents list, and the",
-"old Docs group's sections are the Docs view's; from inside the Docs",
-"view, any other tab is the Map's."
+"The documents inventory is the Context view's Documents list, and",
+"MAP_STRIP.DOCS its sections; from inside it, any other tab is the Map's."
 ],[],[]],
 
 ["comment","The Code tab is the Code view's alias.",[],[]],
 
 ["comment",[
-"Each tab's manifest, fetched on first open. The loaders are idempotent",
-"(each returns early once its manifest is in hand), so this is safe to",
-"call on every arrival at a tab, whatever route brought the reader."
+"Each tab's reads, on its first opening and on the next one after a",
+"failure, as a job. A tab that holds its data reads nothing, so it may be",
+"called on every arrival, whatever route brought the reader."
 ],[],[]],
 
 ["comment",[
@@ -39272,7 +38357,7 @@
 "ask after a file failed to load tries it again."
 ],[],[]],
 
-["comment","A part's init calls this with itself.",[],[]],
+["comment","The part's seat calls this once its component is up.",[],[]],
 
 ["comment","The open tab's part asked for one of its answers, once it is mounted.",[],[]],
 
@@ -39291,7 +38376,108 @@
 "component of its own, which does its own reading."
 ],[],[]],
 
+["comment","partFailed holds the reason, which partWait shows.",[],[]],
+
+["comment",[
+"── What the Map gives a tab ─────────────────────────────────────────",
+"A part calls these through `this`, so each reads and writes the part's",
+"own members.",
+"",
+"GitHub, at the hub and the version the page reads its data at."
+],[],[]],
+
+["comment",[
+"A caught failure, kept where the Traffic page lists them: `why` says",
+"what the page goes without."
+],[],[]],
+
+["comment",[
+"One read, kept in the member `into`. It does nothing once the member is",
+"filled, and joins a read under way. `<stem>Loading` and `<stem>Err` are",
+"the two members the tab draws; a failure is shown and noted, and the",
+"next opening of the tab reads again, as a job.",
+"  readOnce('kitsReg', 'kits', 'Kits registry', async gh => rows)"
+],[],[]],
+
+["comment",[
+"Committed files of the hub, read at once and handed to the peek: their",
+"text, or the rows of each as a CSV."
+],[],[]],
+
+["comment","Forget what readOnce kept, and drop an answer still on its way.",[],[]],
+
+["comment",[
+"The same for a subject the reader picks: `key` names it, the member",
+"carries it as `_key`, and each subject read is kept while the page is",
+"open. The newest pick wins: an answer for an earlier one is dropped."
+],[],[]],
+
+["comment","What a tap reads, as a job named for it.",[],[]],
+
+["comment",[
+"The repositories whose .web-tools.json gives a path under `key`, the",
+"hub first, from the crawl of every manifest; none without a token."
+],[],[]],
+
+["comment",[
+"The same for a list of names, as [{ repo, short, rows }]: `listOf`",
+"takes it from a repository's entry, a name alone standing for { name }.",
+"The hub's own are left out, since its registry lists them."
+],[],[]],
+
+["comment",[
+"A list beside a strip of cards, one a row (kits/linked-swiper.js), and",
+"the same cards full screen. The strip's root holds an element with",
+"data-part=\"list\", whose rows carry data-row, and one with",
+"data-part=\"detail\". The root's x-effect calls this each time the rows",
+"may have changed; the first call builds the strip, and it takes the",
+"height the pane has left (paneFit), now and as the window changes.",
+"  sel              the member that holds the picked row's id",
+"  rows(), id(row)  the rows in list order; a row's id, row.id without it",
+"  name(row)        { code, title } for the head row",
+"  card(row, el, full)   the card's HTML, or el filled; `full` in the deck",
+"  drawn(el, full)  after a card is drawn; decked(), after the deck opens or closes",
+"  picked(id, via)  after a pick, for the address",
+"  deck             { title, icon } for the cards full screen, or a function",
+"                   that opens them its own way; none, and there is no door",
+"  noun, splitter, listMax, head, floor   as kits/linked-swiper.js has them;",
+"                   `splitter` is dragSplitter, `floor` the least height"
+],[],[]],
+
+["comment",[
+"A deck of a tab's own (kits/swipe-deck.js), one at a time under a",
+"`name`: opening one closes the one before it, and onClose runs only",
+"for the deck still open. A file is read in openFileDeck instead."
+],[],[]],
+
+["comment",[
+"Taken down in place, since close() goes Back in the history, which",
+"would arrive after the new deck and close that one."
+],[],[]],
+
+["comment",[
+"One panel of a tab, placed and closed by kits/panel-tip.js. The part",
+"keeps two members, `<name>`, what the open panel shows and null while it",
+"is shut, and `<name>Position`, its style; and it says the rest in TIPS:",
+"  TIPS: { iconTip: { ref, tabs, except, label, width, cap, align, same, closed } }",
+"    ref        the panel's x-ref           tabs   the tabs it may open on",
+"    except     the selector of what opens it, never a press outside",
+"    width, cap(vh)   the panel's width, and its greatest height",
+"    same(open, state)   does the open panel show this already",
+"    opened(part, tip), closed(part, tip)   after it opens, or shuts",
+"MapUi.tipOn writes the trigger's attributes and MapUi.tipPanel the",
+"panel's. The pointer opens a panel after 140 ms and closes it 220 ms",
+"after it leaves; a press pins it, with `pinned` in the member, and then",
+"only a press outside, Escape, a scroll or a second press closes it."
+],[],[]],
+
+["comment","Focus once the panel stands where it will stay.",[],[]],
+
+["comment","A hover whose kit is still loading opens nothing.",[],[]],
+
 ["comment","Registry reads pin ref 'main': it is live shared state written on main.",[],[]],
+
+["comment","A repository's short name, as several tables write it, with its owner.",[],[]],
 
 ["comment",[
 "A hub link follows the ref the manifests were READ at, for the same",
@@ -39324,48 +38510,17 @@
 ["comment","What a part reads only once a token is there: auth resolves after boot.",[],[]],
 
 ["comment",[
-"The set inherits: it curates WHICH files travel and how a",
-"consumer takes each one, and leaves the description of a file to",
-"whichever registry owns it. Nine scripts are described by the harness",
-"registry, so their rows here are blank and the role is joined below.",
-"Skills are blank as well, with nothing joined: skills/manifest.csv",
-"describes them, and a reader opens the SKILL.md."
-],[],[]],
+"── The set ──────────────────────────────────────────────────────────",
+"docs/portable.csv says which files travel and how a consumer takes",
+"each one, and leaves a file's description to the registry that owns",
+"it. The harness and agent registries give the roles joined in setRole."
+],["docs/portable.csv"],[]],
 
-["comment",[
-"the harness registry, for the joined role",
-"the agent roster, likewise"
-],[],[]],
-
-["comment",[
-"The header's own peek reads these bytes rather than fetching them",
-"again: the view has them, and a peek at the file a view is a",
-"projection of should not be a second round trip."
-],[],[]],
+["comment","A peek at the file shows these bytes, rather than reading them again.",[],[]],
 
 ["comment",[
 "A row's own role where it has one, the owning registry's where it does",
-"not. Blank on both is the honest empty, not a hidden failure."
-],[],[]],
-
-["comment","Weeks start on Monday, as the measure files' own \"Week of\" does.",[],[]],
-
-["comment",[
-"Every week from the first to the last, so a week with nothing in it",
-"stands as a gap rather than closing up."
-],[],[]],
-
-["comment",[
-"The same, as two lines for a column head: the month where it changes,",
-"over the day, so narrow columns never print into each other."
-],[],[]],
-
-["comment",[
-"The relative clock the Views rows read dates with. Same two lines the",
-"estate carries, because the pane arrived from there and GH.ago is the",
-"one phrasing of \"how long ago\" the whole app uses; a second wording",
-"would have this view disagreeing with every other one about the same",
-"commit. The client is built once and never used for a request."
+"not. Blank on both means neither gives one, or a read that was noted."
 ],[],[]],
 
 ["comment",[
@@ -39374,12 +38529,8 @@
 ],[],[]],
 
 ["comment",[
-"The mark is kits/land.js's. It began as a tint and a left rule of the",
-"retired Surfacing tab's own, which was a third answer to a question the",
-"estate had already answered twice: mehrlander/home's submittal view",
-"lands a reader on a block of an office document and on a rectangle of a",
-"PDF, both in the same yellow. The kit is that concept lifted out; what",
-"stays here is WHICH element, which only the caller knows."
+"The mark is kits/land.js's, as in every view that lands a reader on a",
+"passage; the caller gives the element."
 ],[],[]],
 
 ["comment",[
@@ -39416,6 +38567,11 @@
 ],[],[]],
 
 ["comment",[
+"A page of the hub opened as an app view of this app, so the launcher's",
+"layer strip and takes reach it: a kit's demo, a skill's."
+],[],[]],
+
+["comment",[
 "From the app's own address when this page is the app; from APP_HOME",
 "when it is shown inside another page, such as a toss, whose address",
 "would otherwise take the app's query and open nothing."
@@ -39423,21 +38579,18 @@
 
 ["comment",[
 "── Registries ────────────────────────────────────────────────────────",
-"The declaration table. Same lazy shape as every other tab."
+"The declaration table: each registry, its properties and the values a",
+"property may hold."
 ],[],[]],
 
-["comment",[
-"Every registry is now one CSV, so the registry's path is the whole",
-"of `path`; `file` stays as its name for a consumer asking which",
-"file to open."
-],[],[]],
+["comment","A prose column's kind, under each name the vocabulary gives it.",[],[]],
+
+["comment","paneFit now, and as the window changes size while the Map is up.",[],[]],
 
 ["comment",[
-"name -> the prose kind it is, whether it IS the sanctioned name or",
-"an alias the vocabulary accounts for. Both conform; the tab shows",
-"the kind and never the distinction, since the distinction is a",
-"naming history rather than a fact about the column."
-],[],[]],
+"A value's label, gloss or icon in docs/vocabularies.csv, or its whole",
+"row; a value with no row is its own label."
+],["docs/vocabularies.csv"],[]],
 
 ["comment",[
 "An element takes what the Map pane shows below its top, less what",
@@ -39453,47 +38606,24 @@
 
 ["comment",[
 "── Readership ────────────────────────────────────────────────────────",
-"What recorded sessions had in context at their start and invoked, from",
-"the private registry's sessions cache (state/sessions.json). The",
-"Context and Skills tabs join it to their rows, by path or by name.",
-"",
-"A separate, token-gated fetch that never holds a tab back: a tab's",
-"registry is public and renders for a reader with no token, minus this",
-"column. It is a plain read of a committed aggregate; the crawl that",
-"refreshes it stays on the Sessions pane."
+"What recorded sessions had in context at their start and which skills",
+"they invoked, from the private registry's sessions cache",
+"(state/sessions.json). Context and Skills join it to their rows. The",
+"registry of either tab is public and draws without a token, less this",
+"column. The crawl that writes the cache is the Sessions pane's."
+],[],[]],
+
+["comment","Frozen, so Alpine reads the thousands of rows as they are.",[],[]],
+
+["comment",[
+"path -> {sessions, receipt, reconstructed, last}; null where the cache",
+"has none, which a tab shows as not measured rather than as zero."
 ],[],[]],
 
 ["comment",[
-"Presence, folded separately from access and never summed with it.",
-"Absent until the crawl re-summarizes under record schema 6, which",
-"is why every reader below falls back rather than showing a zero."
+"skill name -> {count, sessions, last}. A skill's text never passes",
+"through a file tool, so its invocations are counted by name."
 ],[],[]],
-
-["comment",[
-"Invocation, for the Skills tab. Keyed by skill NAME, not by path:",
-"a skill's body never passes through a file tool, so the readership",
-"fold above cannot see one fire. Absent until the crawl re-summarizes",
-"under row version 15, and null rather than empty so a skill reads",
-"\"not measured\" instead of \"never used\" in the meantime."
-],[],[]],
-
-["comment",[
-"The newest day among the records the cap left out, read off their",
-"paths (sessions/YYYY/MM/<day>-<short>.json): every week up to it",
-"holds only some of its sessions."
-],[],[]],
-
-["comment",[
-"A missing or unreadable cache leaves the column absent rather than",
-"showing an error: the registry is not this tab's subject."
-],[],[]],
-
-["comment",[
-"path -> {sessions, receipt, reconstructed, last}; null while the cache",
-"predates the field."
-],[],[]],
-
-["comment","skill name -> {count, sessions, last}; null while the cache predates it.",[],[]],
 
 ["comment",[
 "The counted half of swipeDeck.entry's title, spelled the way every",
@@ -39502,20 +38632,17 @@
 
 ["comment",[
 "── Skills ────────────────────────────────────────────────────────────",
-"Two authored columns and nothing else, so the tab earns its place on",
-"one affordance rather than on richness: the description IS the trigger",
-"text a session matches against, so searching it answers \"is there a",
-"skill for this?\", which 35 SKILL.md files and no index could not."
+"A description is the text a session matches against, so a search of it",
+"answers \"is there a skill for this?\"."
 ],[],[]],
 
-["comment","idempotent; carries the group vocabulary",[],[]],
+["comment","the group vocabulary",[],[]],
 
 ["comment",[
 "── What one tab sets for another ─────────────────────────────────────",
 "Distribution opens Skills, Agents and Automation on a set, a search or",
-"a folder, and the file deck links a path any of these registries lists",
-"(kits/map-deck.js, deckKnownPaths). So the values live here, and the",
-"loader of each in the part that draws it."
+"a folder. So the values live here, and the loader of each in the part",
+"that draws it."
 ],[],[]],
 
 ["comment","── Components: docs/components.csv, the Kits tab's twin ───────────────",["docs/components.csv"],[]],
@@ -43121,7 +42248,7 @@
 "counts what picking it would show."
 ],[],[]],
 
-["comment","The pick lives in the shell's address (&field=); outside the app, here.",[],[]],
+["comment","The pick lives in the shell's address (&field=).",[],[]],
 
 ["comment","Keep the picked row in view with the rows around it (html-style rule 14).",[],[]]
 ]],
@@ -68845,13 +67972,6 @@
 ],[],[]],
 
 ["comment",[
-"The line splitter lives in kits/csv.js, which every caller loads first",
-"(pages/branch.html, branch-brief.js's lazy path, and the pre-build's boot",
-"list). It was a private copy here until 2026-08-16, when the registry index",
-"needed a third one and the estate's third-recurrence rule came due."
-],[],[]],
-
-["comment",[
 "CSV text -> rows [{ locator, mode, use, description }], header-driven so a",
 "column reorder upstream cannot silently shift meanings. Fragment locators",
 "are dropped here, per the path-resolution rule above."
@@ -68991,6 +68111,8 @@
 "by construction, which is what lets the parse stay this size. A registry that",
 "needs embedded newlines wants a different format, not a bigger parser."
 ],["docs/registries.csv","docs/properties.csv"],[]],
+
+["comment","One record back out, quoting the cells that need it.",[],[]],
 
 ["comment","Header-driven, so a column reorder upstream cannot silently shift meanings.",[],[]],
 
@@ -81990,7 +81112,13 @@
 
 ["comment","A GitHub URL's own parts, read whether or not a rule placed it.",[],[]],
 
-["comment","The page an app address frames, or the page itself beside the app.",[],[]]
+["comment","The page an app address frames, or the page itself beside the app.",[],[]],
+
+["comment",[
+"A plain click on a link the open app answers in place takes the app there,",
+"without loading it again. A modified click, and any other link, stays the",
+"browser's own. For an @click: LinkRoute.follow($event)."
+],[],[]]
 ]],
 ["lib/kits/linked-swiper.js",[
 ["header",[
@@ -82020,8 +81148,10 @@
 "    tabs draws the rows' tabs again, one item's or all, after the host",
 "    redrew its rows or changed a sub-item's state; slides lists the cards in",
 "    order as { id, sub, j, n }, for a deck that follows them.",
-"  linkedSwiper.head(name, i, n, noun, { deck, tight, slim, count }) -> the head row's HTML",
-"    count is a color class for the counter, in place of its quiet one",
+"  linkedSwiper.head(name, i, n, noun, { deck, tight, slim, count, after, beside }) -> the head row's HTML",
+"    count is a color class for the counter, in place of its quiet one;",
+"    after is HTML that stands right after the title, which then takes only",
+"    the width it needs, and beside is HTML before the arrows",
 "  linkedSwiper.mark(list, key, id, sub) -> select a row, and its sub-item's",
 "    tab, and keep both in view",
 "",
@@ -84189,9 +83319,8 @@
 
 ["comment",[
 "ref:path -> raw text",
-"One recursive tree per repository/ref, shared by every slide. A rendered",
-"document can then distinguish a repository file from code-shaped prose",
-"without turning every backticked filename into a speculative link."
+"One recursive tree per repository and ref, shared by every slide, so a",
+"rendered document links a name only where the repository has the file."
 ],[],[]],
 
 ["comment",[
@@ -84300,9 +83429,9 @@
 ],[],[]],
 
 ["comment",[
-"A deck slide's path is a hub path, or owner/repo@ref:path for a file",
-"in another repo (the Context tab's sources live in four). One parse,",
-"so the fetch, the copied address and the link pass agree on which."
+"A deck slide's path is a hub path, or owner/repo@ref:path. One parse, so",
+"the fetch, the copied address and the links agree on which file it is.",
+"`foreign`: not the hub's, at the ref this view runs at."
 ],[],[]],
 
 ["comment",[
@@ -84313,14 +83442,12 @@
 ],[],[]],
 
 ["comment",[
-"The registries are a useful immediate seed, but not the authority for",
-"whether a repository path exists: a skill can cite an unregistered",
-"sibling. The recursive tree fills that gap once per ref. Failure is",
-"non-fatal; authored links keep their ordinary GitHub href and inline",
-"code remains inert unless the paths already in hand prove the match."
+"Every path of a file's repository at its ref, folders too, so a link to",
+"one goes to GitHub's. A failed read leaves the links as written, and",
+"the next slide asks again."
 ],[],[]],
 
-["comment","a registry-seeded reader is still useful offline",[],[]],
+["comment","Another repository's paths are asked for only where a link needs them.",[],[]],
 
 ["comment",[
 "A lazy rendered pass may finish after the reader has asked for raw.",
@@ -84338,6 +83465,11 @@
 ],[],[]],
 
 ["comment","keep the authored id",[],[]],
+
+["comment",[
+"A link tapped in a slide, `from` being that slide's file: to the slide",
+"that shows it, else to a deck of its own over this one."
+],[],[]],
 
 ["comment",[
 "ONE DECK FOR BOTH LISTS, and that is the point of the shape rather",
@@ -84369,11 +83501,16 @@
 "RE-AIM RATHER THAN STACK. Docked, the list stays on screen and stays",
 "clickable, so a second tap is the ordinary case rather than the odd one,",
 "and opening a second deck over the first would bury the reader one Back",
-"press deeper for every row they looked at. Same list and a deck already",
-"open: go to that slide. `key` is what \"same list\" means, since the two",
-"tabs hand in different sets.",
-"A different key closes and reopens, which is the honest answer: the",
-"pager, the title and the swipe range all belong to the old set."
+"press deeper for every row they looked at. Where the open deck is of the",
+"same list (`key`) and holds the file, it goes to that slide. Any other",
+"list takes its place: the pager, the title and the swipe range all",
+"belong to the old set."
+],[],[]],
+
+["comment",[
+"Taken down in place, a linked file's deck before the one under it:",
+"close() goes Back in the history, which would arrive after the new",
+"deck has opened and close that one."
 ],[],[]],
 
 ["comment",[
@@ -84416,8 +83553,8 @@
 "thirty-three characters of hex and dropped `:docs/APP.md`, the only",
 "part that says WHICH FILE. Shortening the SHA was not enough on a",
 "phone; the owner and repo had to go too, and they are the third a",
-"reader of this menu already knows, since every row in the deck is this",
-"hub's. The leading ellipsis says the copied value is longer."
+"reader of this menu already knows. The leading ellipsis says the copied",
+"value is longer."
 ],[],[]],
 
 ["comment","the button toggles",[],[]],
@@ -84456,6 +83593,13 @@
 "is the Map, or the part that called."
 ],[],[]],
 
+["comment",[
+"The shots read, file -> object URL, kept while the page is open so that a",
+"Map mounted again draws them at once; and those asked for."
+],[],[]],
+
+["comment","A shot that did not arrive is asked for again by the next Map.",[],[]],
+
 ["comment","The tabs that draw unit or component shots (patThumb, componentGallery).",[],[]],
 
 ["comment",[
@@ -84469,7 +83613,7 @@
 ],[],[]],
 
 ["comment",[
-"'unit|kind' -> object URL, for the shots fetched under a token",
+"a shot's file -> object URL, for the shots fetched under a token",
 "The units' filter, which Dimensions and Model set before opening Units.",
 "patPick is each filter row's code, '' for All and '(none)' for the",
 "units with no code on it; patAxis, the row whose label sorts the",
@@ -84485,8 +83629,9 @@
 ["comment","Leaving Respond drops its answer pick, and the sections by Answer.",[],[]],
 
 ["comment",[
-"The parts and the checks are additions to the coding, so either",
-"missing leaves the gallery as it was rather than failing the tab."
+"The parts, the checks and the private repository's pages are",
+"additions to the coding, so the tab draws without one that did",
+"not read and patNote names it."
 ],[],[]],
 
 ["comment",[
@@ -84495,35 +83640,34 @@
 ],[],[]],
 
 ["comment",[
-"The shots are a nicety over the coding, so a missing manifest leaves a",
-"card with its placeholder rather than failing the tab."
+"Several files the tab can draw without: each that read, by its path,",
+"and in `left` a line naming those that did not."
 ],[],[]],
 
 ["comment",[
-"What can be drawn over a shot (node/build/ui-shots.mjs, ui-unit-marks.json):",
-"the unit's frame controls and body, and every component's box. A",
-"shot is the plain page; shotMarks draws what a tab asks for."
+"Which shots there are, and what can be drawn over them",
+"(node/build/ui-shots.mjs and component-shots.mjs): a unit's frame",
+"controls and body, and every component's box. The images are read",
+"as the cards that show them are drawn (patImage)."
 ],[],[]],
 
 ["comment",[
-"Six at a time, none of them blocking the page: every unit's two shots,",
-"then each component photographed where the app shows it",
-"(node/build/component-shots.mjs), for the Components tab's gallery."
+"A shot by its file: its address once it is read, and until then '' and",
+"a place in the queue, read six at a time. A card drawn as HTML",
+"carries the file in data-pat-shot, and its image is filled in."
 ],[],[]],
 
-["comment","the card keeps its placeholder",[],[]],
+["comment","After this draw, so that the cards drawn with it are in one job.",[],[]],
+
+["comment","A box given as fractions of its image, as the position of an overlay.",[],[]],
 
 ["comment",[
-"ON DEMAND, not on load: Structure, the Map's front tab, reads the",
-"units for its counts and draws no shot, yet the queue used to start",
-"here and read all ~390 images (19.5 MB, one contents call each) on",
-"every Map open. The queue now starts at the first patThumb() on a",
-"tab in SHOT_TABS, or at componentGallery()."
-],[],[]],
-
-["comment",[
-"A tab that draws shots says so here (patThumb calls it); the first",
-"call starts the read queue loadPatternThumbs prepared."
+"What a tab draws over a shot, as absolutely placed boxes for a",
+"relative wrapper that is exactly the image's size. `page` draws the",
+"unit's own slots, a solid amber box on each frame control and a",
+"dashed blue one on the body; `comp`, a set of mount names, those",
+"components' boxes in green; `labels` names each slot on its box's",
+"top edge, for an image shown large."
 ],[],[]],
 
 ["comment",[
@@ -84531,10 +83675,12 @@
 "inside the shot."
 ],[],[]],
 
+["comment","A unit's shot as its file, '' where none was taken.",[],[]],
+
 ["comment",[
 "The Units gallery is an x-show section, so its hidden cards call this",
-"on every tab; only a tab that draws shots starts the reads. Reading",
-"mapTab here also re-runs a hidden card's binding when its tab opens."
+"on every tab; only a tab that draws shots reads them. Reading mapTab",
+"here also re-runs a hidden card's binding when its tab opens."
 ],[],[]],
 
 ["comment",[
@@ -84568,33 +83714,17 @@
 ],[],[]],
 
 ["comment",[
-"Which ref this view's MANIFESTS are read at. ?use= pins the code a page",
-"loads; these two files are the code's committed data, and they version",
-"with it, so a preview has to read them at the same ref. Pinned to 'main'",
-"they lie in both directions: a branch that edits a manifest shows main's",
-"copy, and a branch that ADDS one 404s (which is how this was found, on",
-"docs/routes.json, from a ?use= link handed over before it was opened).",
-"No ?use= is the deployed case and stays on main. The selection comes",
-"first, which also covers a renderer's implied web-tools version."
+"The version a repository's file is read at: what the page's selection names",
+"for it (?use=, ?refs=; lib/gh-api.js, __refFor), else main. useRef is the",
+"hub's, for the committed files a preview has to read at its own branch."
 ],[],[]],
 
 ["comment",[
-"Six files, assembled into the one object the Showing tab renders.",
-"The three tables are their own CSV registries; routes.json keeps only",
-"what is not a table (the grammar, the precedence, the showing frame), so",
-"the header's curate link still has one file to open."
+"The files the Showing tab reads into one object. routes.json holds what is",
+"not a table: the grammar, the precedence and the showing frame."
 ],[],[]],
 
-["comment",[
-"What the subject IS, which is the axis above read one level down. Added",
-"2026-08-31, when three pieces of code were found each answering it",
-"privately and disagreeing."
-],[],[]],
-
-["comment",[
-"The subject axis itself, as a registry: what is on screen, typed. Two",
-"tables key into it, which is why it left routes.json (2026-09-22)."
-],[],[]],
+["comment","What is on screen, typed; two of the tables above key into it.",[],[]],
 
 ["comment",[
 "The rules every session loads. The Icons tab's conversation family is",
@@ -84629,11 +83759,8 @@
 ],["docs/tools.csv","docs/code-layers.md","docs/harness.csv","docs/tests.csv"],[]],
 
 ["comment",[
-"The skill roster as served to other repos. Until 2026-09-27 this was a",
-"separate on-demand library, disjoint from the plugin's skills under",
-".claude/skills/. The portable plugin now takes its source from skills/",
-"and carries every skill listed here, so the Library and Plugin sets",
-"describe one population from two files."
+"The skill roster: every skill under skills/, which the portable plugin",
+"carries."
 ],[],[]],
 
 ["comment",[
@@ -84687,19 +83814,15 @@
 "exported pure helpers so the two can never disagree about what a file",
 "looks like, with plain fallbacks for a page that never loaded the peek.",
 "",
-"marked, loaded once for the page. A load that fails is dropped, so the",
-"next document asks again rather than showing as source until a reload."
+"marked and DOMPurify, once for the page (kits/guide-render.js holds the",
+"one pair of addresses and asks again after a failure)."
 ],[],[]],
 
-["comment",[
-"DOMPurify beside it: kits/md-doc.js sanitizes through it, and without",
-"it a markdown file shows as escaped text rather than rendered."
-],[],[]],
+["comment","Any other library behind a script tag; it settles once the tag has run.",[],[]],
 
 ["comment",[
-"kits/md-doc.js, lazily and once, beside marked: it is what puts a wide",
-"table in its own scroller and a copy control on every heading, and a",
-"deck that never opens a markdown file should not pay for it."
+"kits/md-doc.js, which puts a wide table in its own scroller and a copy",
+"control on every heading, on the first Markdown file a deck shows."
 ],[],[]],
 
 ["comment",[
@@ -84708,17 +83831,9 @@
 "single-line to hold that), which is what makes a line-oriented conversion",
 "safe: no cell can carry the newline that would break a row in half.",
 "",
-"A CELL IS DATA, so its markdown is escaped rather than run. The pipe has",
-"to move because it is the table's own delimiter; the rest move because a",
-"registry that describes markdown is full of markdown, and the first",
-"rendering turned a registry's own `[caption](url)` into a link reading",
-"\"caption\". A reader looking at the file has to be able to see the",
-"brackets. Backslash escapes render as the bare character, so nothing is",
-"added to what is on screen, and emoji are untouched.",
-"",
-"Ragged rows are PADDED to the widest, never truncated to the header: a",
-"row with an extra field is a file that has drifted from its header, and",
-"dropping the field would hide exactly the thing worth seeing."
+"A cell is data, so its Markdown is escaped rather than run: a registry that",
+"describes Markdown shows its own brackets. A short row is padded and a long",
+"one kept, so a row that has drifted from the header is seen."
 ],[],[]],
 
 ["comment",[
@@ -84736,43 +83851,17 @@
 ],[],[]],
 
 ["comment",[
-"A CSV IS A TABLE, and until 2026-09-04 every one of them arrived here as",
-"wrapped raw text: SourcePeek.kindOf answers markdown / json / source,",
-"which is the right set for a 28-line hover excerpt and the wrong one for",
-"a full read, which the reader's CSVs are in the ordinary case.",
-"",
-"Converted to a MARKDOWN table rather than built as one. Everything the",
-"rendition needs already rides the markdown path: md-doc puts a wide",
-"table in its own scroller, the house prose styling applies, and the",
-"section controls work. A table built here would be a second table",
-"treatment to keep in step with that one.",
-"",
-"kindOf is left alone deliberately. Widening it would change the PEEK",
-"too, and a hover card is a glance at the head of a file where the raw",
-"line is what a reader recognizes. The extension test lives here because",
-"the decision does."
+"A CSV is drawn as a table by way of Markdown, whose tables md-doc.js",
+"already puts in a scroller of their own. One it cannot turn into a table",
+"(one column, or a header alone) shows as text."
 ],[],[]],
 
-["comment",[
-"Fenced FIRST, and the split runs on the fenced text, so the",
-"sections the controls cut and the headings the reader sees come",
-"from one parse. Fencing swaps `---` for ``` and keeps the block's",
-"line count, so the line numbers in a copied reference still point",
-"at the file the reader would open."
-],[],[]],
-
-["comment","marked unavailable: fall through to source",[],[]],
+["comment","The file's own text stands in, and the deck says it shows the source.",[],[]],
 
 ["comment",[
 "── Tallies: one form for every tab's count ────────────────────────────",
-"A count was drawn five ways across the tabs (a sentence, a large number",
-"over \"of N\", icon buttons on Tests, a right-aligned \"N of M\" on Policy,",
-"or nothing), so each tab taught its own (owner, 2026-10-21: \"use an icon",
-"and try to make it consistent\"). Now each is the icon of its kind of",
-"row, the number, then the noun, which a phone drops for the icon alone,",
-"as Tests already did. The icon is the one the tab listing those rows",
-"wears, so a count and the tab it counts look alike.",
-"A registry's glyph is REGISTRY_GLYPH."
+"The icon of the kind of row counted, which is the icon of the tab that",
+"lists those rows, then the number and the noun. A phone drops the noun."
 ],[],[]],
 
 ["comment",[
@@ -84814,8 +83903,6 @@
 "with the declarations it feeds, so the Research pane shares it too; the",
 "shell boot-loads the kit."
 ],[],[]],
-
-["comment","Another repository's ref: what the selection names for it, else main.",[],[]],
 
 ["comment",[
 "The third file of the pair's own family: what each value of a closed",
@@ -84859,6 +83946,13 @@
 ],[],[]],
 
 ["comment",[
+"A panel a tab opens beside what was pressed or pointed at (map.js,",
+"tipShow, which says what `name` stands for). tipOn is the attributes of a",
+"trigger, `state` being the expression for what the panel then shows;",
+"tipPanel those of the panel."
+],[],[]],
+
+["comment",[
 "Collection controls keep their own semantics and share this compact row.",
 "`filters` is markup, or { html, show } when the filters row should hide",
 "with what it holds (a repository row with no choice to offer)."
@@ -84876,22 +83970,9 @@
 ],[],[]],
 
 ["comment",[
-"The Registries tab. The other seven each render ONE manifest; this one",
-"renders the table that says what a manifest is, so it is the index the",
-"rack hangs off rather than an eighth peer. Added 2026-08-10, once the",
-"reconciliation had made it worth reading: each registry with a target",
-"grain, a scope, a gate, and two enforcement layers behind it. (No count",
-"here on purpose: two prose copies of the count sat one behind the table",
-"within a week of being written, so the total is this tab's to derive.)",
-"Each row also shows WHERE THE REGISTRY RENDERS: `renders_in`, the app",
-"files that name its path, derived by registries-reach.mjs. A registry",
-"with none wears the warning badge, because the registry audits keep",
-"finding the same law (an authored claim nothing reads goes wrong), and a",
-"registry no surface renders is that exposure one level up.",
-"The registry pair. One file per registry since 2026-08-16: CSV cannot hold",
-"two tables, which is what makes \"a registry is a file\" true by construction",
-"and what retired the carrier/rows/format trio for a single `path`."
-],[],[]],
+"The registries: what each one covers, and what each of its columns is",
+"(docs/registries.md)."
+],["docs/registries.md"],[]],
 
 ["comment",[
 "The pages catalog, read here only for its skill-demos rows. Its builder",
@@ -85018,6 +84099,8 @@
 "next firing, which is shown in the reader's own time."
 ],[],[]],
 
+["comment","The last start at or before a time.",[],[]],
+
 ["comment",[
 "The same schedule in the reader's own time, which the day chart also",
 "draws in. A shape it does not name keeps schedWords' UTC reading."
@@ -85027,7 +84110,29 @@
 
 ["comment","The months as one span, which may run over the new year.",[],[]],
 
-["comment","A task that starts every day says its next start in its schedule.",[],[]]
+["comment","A task that starts every day says its next start in its schedule.",[],[]],
+
+["comment",[
+"An answer kept while what it was built from is the same, for a getter that",
+"every binding of a tab reads: const rows = memo(), then",
+"rows([this.reg, this.q], () => build())."
+],[],[]],
+
+["comment",[
+"── Weeks, for a chart by week ─────────────────────────────────────────",
+"A week is named by its Monday, as the measure files' own \"Week of\" is."
+],[],[]],
+
+["comment",[
+"Every week from the first to the last, so a week with nothing in it",
+"stands as a gap rather than closing up."
+],[],[]],
+
+["comment",[
+"A column head in two lines, the month over the day, or in one. The month",
+"shows where it changes from the week before, `prev`, so a run of narrow",
+"columns reads \"Sep 7  14  21  28  Oct 5\"."
+],[],[]]
 ]],
 ["lib/kits/mark-pad.js",[
 ["header",[
@@ -87064,6 +86169,8 @@
 "Best effort: no GH client, no tree or no relative link, no change."
 ],[],["references/x.md"]],
 
+["comment","The data view reads a file, so a folder opens on GitHub.",[],[]],
+
 ["comment",[
 "── Cut ───────────────────────────────────────────────────────────────────",
 "GitHub's own slug rule, near enough to link with: lowercased, punctuation",
@@ -87137,6 +86244,8 @@
 "style, and wraps: a skill's description is one long line, and a code",
 "block's own scroll hid all but its first words."
 ],[],[]],
+
+["comment","A line for a line, so a section's line numbers stay the file's.",[],[]],
 
 ["comment",[
 "SANITIZED, with no way to ask for less: the parse is window.markdownHtml's",
@@ -89579,7 +88688,8 @@
 "            the panel opened and close it 220ms later. Such a panel is a",
 "            title-tip by the house rule, and its ordinary departure is the",
 "            trigger's own leave; what it cannot see without these is a",
-"            scroll, a resize or a blur.",
+"            scroll, a resize or a blur. A function is asked at each event,",
+"            for a panel that is hovered at one time and pinned at another.",
 "",
 "── THE GUARDS, and why a leave event was never enough ─────────────────────",
 "",
@@ -106642,7 +105752,8 @@
 "  projects(source)           a source's declared projects, normalized",
 "  research(sources)          every valid research entry across sources,",
 "                             as { ...entry, repo, ref, project }",
-"  readSources(o) -> { sources, errors }",
+"  readSources(o) -> { sources, errors, readErrors }; readErrors leaves out",
+"                    what is wrong with a research entry",
 "    o: { hub, hubRef, registry, token, authed, force, selRef(repo, path) }",
 "    authed (default: a token is given) decides whether the cache is read.",
 "    The hub's manifest is read at hubRef; signed in, every estate",
@@ -107838,7 +106949,7 @@
 "  XlsxMap.links(result)        every link, [{ kind, from, to, count, cells, via, detail }]",
 "  XlsxMap.gist(result)         per sheet, in workbook order: size, shape, header, facts",
 "  XlsxMap.queries(result)      each Power Query by name, [{ name, section, m }]",
-"  XlsxMap.refs(text, ctx)      the sheets, tables and names one formula reaches",
+"  XlsxMap.refs(text, result, self)   the sheets, tables and names one formula reaches",
 "  XlsxMap.words(link)          a link as { from, verb, to }, for a table's columns",
 "  XlsxMap.phrase(link)         the same as one line a reader can check",
 "",
@@ -107854,10 +106965,7 @@
 "same sheets. Attaches to window.XlsxMap; loaded via gh.load('kits/xlsx-map.js')."
 ],[],[]],
 
-["comment",[
-"kits/xlsx.js's own rule for a relationship target, repeated rather than",
-"exported: a target is relative to the folder of the part that owns it."
-],[],[]],
+["comment","kits/xlsx.js parsed the workbook, so it is on the page.",[],[]],
 
 ["comment","---- the context a formula is read against -------------------------------",[],[]],
 
@@ -130903,8 +130011,7 @@
 "Fetched when the kit loads, never inside the click: a write has to run in",
 "the gesture that asked for it, and an await before it can spend the user",
 "activation Safari counts. The other kits that call io.copy (brief,",
-"fab-peek, fab-take) load it on the way to their first copy, and md-edit.js",
-"is loaded by md-doc.js, which has fetched it."
+"fab-peek, fab-take) load it on the way to their first copy."
 ],[],[]],
 
 ["comment",[
@@ -134515,6 +133622,8 @@
 ],[],[]],
 
 ["comment","own way: it reads this checkout's own files, whole",[],[]],
+
+["comment","What the Map gives a tab (map.js), as this one asks for it.",[],[]],
 
 ["comment","A card cuts a passage by UTF-16 offset, as the check above does.",[],[]],
 
@@ -145074,6 +144183,8 @@
 
 ["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]],
 
+["comment","The set is kept once per page, so this component starts from its own copy.",[],[]],
+
 ["comment","── A diagram with a series: the overview, its decks and the lanes ─────────",[],[]],
 
 ["comment",[
@@ -146241,6 +145352,8 @@
 
 ["comment","The drawing is doc-growth's own subject; what is loaded is this one's.",[],[]],
 
+["comment","Signed out, the hub's own is read all the same.",[],[]],
+
 ["comment",[
 "The hub declares skills here, so leaving it out is a choice and not an",
 "empty row."
@@ -146299,6 +145412,8 @@
 "once a test sets them, so the cache-only cases above run as they did."
 ],[],[]],
 
+["comment","The tree a document's links are checked against.",[],[]],
+
 ["comment",[
 "No window.__app in the test, so hasToken() is falsy and the token-gated",
 "adoption probe never runs; only the public set half loads."
@@ -146318,6 +145433,15 @@
 "Standing equipment after repo-address, as in gh-boot: setOwner reads its",
 "placement rule (LinkRoute.place)."
 ],[],[]]
+]],
+["node/test/map-frame.test.mjs",[
+["header",[
+"What the Map gives every tab (lib/alpineComponents/map.js, \"What the Map",
+"gives a tab\"): one read, one list beside its cards, one panel. Each case is",
+"about the piece, through a tab that uses it, so a tab needs none of its own."
+],[],[]],
+
+["comment","GitHub lists folders beside the files.",[],[]]
 ]],
 ["node/test/map-names.test.mjs",[
 ["header",[
@@ -146344,6 +145468,26 @@
 ["comment",[
 "figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",
 "README is part of a file name in a link, not a constant."
+],[],[]],
+
+["comment",[
+"── The one way each thing is done ─────────────────────────────────────────",
+"The Map gives a tab one read, one list beside its cards and one panel (map.js,",
+"\"What the Map gives a tab\"). A tab with its own of any of them has its own",
+"bugs: a spinner left on, a listener left behind, a panel that outlives its tab.",
+"",
+"LATER lists what is still to move, with what it still does its own way. A",
+"file leaves the list as it is converted; none is added."
+],[],[]],
+
+["comment",[
+"A definition that opens over a panel, and the loads that answer a Refresh",
+"or a sign-out while they run."
+],[],[]],
+
+["comment",[
+"A member written and not declared lands on the app's shell, which another",
+"tab, or another Map, then reads."
 ],[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
@@ -146370,6 +145514,11 @@
 
 ["comment","Tabs whose section passes its parts to a layout helper as named slots.",[],[]],
 
+["comment",[
+"Diagrams written above a tab's opener that show on another tab of the same",
+"section, or on a choice the reader makes."
+],[],[]],
+
 ["comment","Each <section> of the Map's template, to the start of the next or the template's end.",[],[]],
 
 ["comment","A file's last section ends with its template.",[],[]],
@@ -146388,6 +145537,22 @@
 ["comment",[
 "The other direction, for the helpers only: opener() and treeOpener() say",
 "\"this is the tab's opener\", so the registry row must agree."
+],[],[]]
+]],
+["node/test/map-page.mjs",[
+["header",[
+"A page holding the Map over the shared fake GitHub, for a test of one tab.",
+"",
+"  const { window, gh, notes, refused, open } = await mapPage();",
+"  const m = await open('zoning', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });",
+"  m.part   the tab's own component      m.frame  the Map around it",
+"  m.sees() what a reader can see        m.done() takes it down",
+"",
+"`open` starts from the committed files every tab reads (SHARED) and the ones",
+"it is given. A section of the Context view opens with host 'docs', any other",
+"tab with host ''. `notes` holds what window.__note was told since the last",
+"open. A kit loads as a page's loader runs it, unless its path is in `refused`.",
+"`shown` holds the elements scrolled into view."
 ],[],[]]
 ]],
 ["node/test/map-part-state.test.mjs",[
@@ -146482,6 +145647,18 @@
 ],[],[]],
 
 ["comment","A method runs in the scope it belongs to, as Alpine runs it.",[],[]]
+]],
+["node/test/map-tab-reads.test.mjs",[
+["header",[
+"Each of these Map tabs reads several files. A case fails one and asks what a",
+"reader is told, or moves something under a tab and asks what it draws."
+],[],[]],
+
+["comment","The page previews and saves what python/scheduled-tasks.py then runs.",[],[]],
+
+["comment","seven hours behind UTC all year",[],[]],
+
+["comment","── Records and Code, components of their own ──────────────────────────────",[],[]]
 ]],
 ["node/test/map-tabs.test.mjs",[
 ["header",[
@@ -147275,7 +146452,7 @@
 "anyway so a later outerHTML round trip cannot revive it."
 ],[],[]],
 
-["comment","The Map's sheet draws through md-doc, and by itself where that did not load.",[],[]],
+["comment","The Map's sheet draws through md-doc, and shows the source where that did not load.",[],[]],
 
 ["comment",[
 "md-doc sanitizes when the caller passes no sanitize option, which is how",
@@ -153187,6 +152364,8 @@
 "tests above. A wake's entry is not the owner's, so a page committed before",
 "it at 12:17 still owes a link."
 ],[],[]],
+
+["comment","The fix at 12:17 above is the newest page commit.",[],[]],
 
 ["comment",[
 "A clone per case, so each checkout's reflog holds only its own history.",
@@ -163296,8 +162475,6 @@
 "with the Stage's Saved pane; their tests went with them."
 ],[],[]],
 
-["comment","before any case reads it",[],[]],
-
 ["comment",[
 "v1 let a repo-backed item carry only a github.com URL. Unpacking it at the",
 "one normalizing site is why no read site needs the regex any more."
@@ -166799,7 +165976,8 @@
 ["comment",[
 "One component's data object, off the page: its element is never attached, so",
 "no template is drawn, and every method but init and destroy only records its",
-"name. What is left is what the component declares, and what it calls on a re-read."
+"name, unless `real` names it. What is left is what the component declares, and",
+"what it calls on a re-read."
 ],[],[]],
 
 ["comment",[
@@ -168738,9 +167916,7 @@
 ],[],[]]
 ]],
 ["node/test/workspace-paths.test.mjs",[
-["header","Local checkout resolution across container, sibling and isolated CI layouts.",[],[]],
-
-["comment","a clone inside the container is not the workspace's",[],[]]
+["header","Local checkout resolution across container, sibling and isolated CI layouts.",[],[]]
 ]],
 ["node/test/wring.test.mjs",[
 ["header",[
@@ -193511,7 +192687,10 @@
 "  on the current branch of the working directory's checkout or of a checkout one",
 "  level below it, added or changed an .html file, and neither the reply nor any reply",
 "  written after the newest such commit has one of 🥏, 🔷, 📦,",
-"  \"No render link\".",
+"  \"No render link\", or a look link, known by its address (`look=`, `steps=`,",
+"  `show=`, `tap=` or `walkthrough=` in the fragment). Until 2026-12-25 a look",
+"  link did not count, though CONVERSATION.md asks for one, and a session that",
+"  gave only those was sent back on every wake for a link already given.",
 "",
 "  Why after the newest commit, not this reply alone. A PR event or a finished",
 "  job wakes the session with an entry that is not the owner's, so the window",
@@ -193532,6 +192711,8 @@
 "WHAT PASSES. A reply this hook already sent back in the same turn",
 "(stop_hook_active), and any run where something fails."
 ],["docs/CONVERSATION.md"],[]],
+
+["docstring","Whether a reply gives a render link, a look link, or says there is none.",[],[]],
 
 ["docstring",[
 "The timestamp of the owner's last message: a user entry that is not a",

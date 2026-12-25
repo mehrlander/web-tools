@@ -30,7 +30,8 @@ const PARTS = [...table.matchAll(/^    (\w+): \{ file: '([^']+)', data: '(\w+)',
 const TABS = parseCsv(read('docs/map-tabs.csv')).map(r => r.tab);
 // The tabs a file's markup shows: its sections' x-show.
 const drawn = src => new Set([...src.matchAll(/<section x-show="([^"]*)"/g)]
-  .flatMap(m => [...m[1].matchAll(/mapTab ?===? ?'([\w-]+)'/g)].map(t => t[1])));
+  .flatMap(m => [...m[1].matchAll(/mapTab ?===? ?'([\w-]+)'|\[([^\]]*)\]\.includes\(mapTab\)/g)]
+    .flatMap(t => t[1] ? [t[1]] : [...t[2].matchAll(/[\w-]+/g)].map(String))));
 
 test('MAP_PARTS parses, and names every part file', () => {
   assert.ok(PARTS.length > 0, 'no part parsed from MAP_PARTS');

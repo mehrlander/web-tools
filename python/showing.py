@@ -450,7 +450,8 @@ def vendored_copies():
 
 # Files a merge regenerates rather than takes from either side: the builds,
 # the files the commit hook writes whole (node/README.md, "The refresh
-# model"), and the catalogs .gitattributes merges with the derived-csv driver.
+# model"), the registries .gitattributes merges with the derived-csv driver,
+# and the files docs/commit-rules.csv has written on main only.
 # Neither side's copy is what the merge produces, so an overlay reads main's
 # and says so, and they do not count against it as files main also changed.
 WHOLE_GENERATED = ("dist/", "console/suite.js", "pages/README.md", "pages/index.html",
@@ -458,7 +459,8 @@ WHOLE_GENERATED = ("dist/", "console/suite.js", "pages/README.md", "pages/index.
                    *vendored_copies())
 
 def derived_paths():
-    """The tracked files .gitattributes gives the derived-CSV merge driver."""
+    """The tracked files .gitattributes gives the derived-CSV merge driver, and
+    the outputs of the main-only commit rules."""
     try:
         files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
         out = subprocess.run(["git", "check-attr", "--stdin", "-z", "merge"], cwd=ROOT, input=files,
@@ -466,7 +468,12 @@ def derived_paths():
     except (OSError, subprocess.CalledProcessError):
         return set()
     parts = out.split("\0")
-    return {parts[i] for i in range(0, len(parts) - 2, 3) if parts[i + 2] == "derived-csv"}
+    found = {parts[i] for i in range(0, len(parts) - 2, 3) if parts[i + 2] == "derived-csv"}
+    rules = Path(ROOT) / "docs/commit-rules.csv"
+    if rules.is_file():
+        with rules.open(encoding="utf-8", newline="") as f:
+            found.update(o for r in csv.DictReader(f) if r.get("written") == "main" for o in r["outputs"].split(";"))
+    return found
 
 def is_derived(p, derived=None):
     return p.startswith(WHOLE_GENERATED) or p in (derived if derived is not None else derived_paths())
