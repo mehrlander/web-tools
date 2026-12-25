@@ -141447,7 +141447,9 @@
 "load would send."
 ],[],[]],
 
-["comment","map.js runs in the jsdom realm, so its Date is this one.",[],[]]
+["comment","map.js runs in the jsdom realm, so its Date is this one.",[],[]],
+
+["comment","How many reads of the config cache `act` sends.",[],[]]
 ]],
 ["node/test/map-context.test.mjs",[
 ["header",[
@@ -141537,6 +141539,8 @@
 ["comment","The drawing is doc-growth's own subject; what is loaded is this one's.",[],[]],
 
 ["comment","Signed out, the hub's own is read all the same.",[],[]],
+
+["comment","Every set the Skills tab counts; a load already done answers at once.",[],[]],
 
 ["comment",[
 "The hub declares skills here, so leaving it out is a choice and not an",
@@ -141788,6 +141792,8 @@
 "those warnings are checked on their own and set aside here."
 ],[],[]],
 
+["comment","program.js carries window.Programs, which reads a program declaration.",[],[]],
+
 ["comment","Every program is declared in web-tools-private (Programs.HOME).",[],[]],
 
 ["comment",[
@@ -141798,11 +141804,6 @@
 ["comment",[
 "A charter whose Plots table the page lists: links resolve from the charter's",
 "folder, code stays code, and the table under Measures is not read."
-],[],[]],
-
-["comment",[
-"program.js carries window.Programs, the reading of a program declaration the",
-"Map's Programs list shares with the Program view."
 ],[],[]],
 
 ["comment",[
@@ -141849,7 +141850,13 @@
 
 ["comment","seven hours behind UTC all year",[],[]],
 
-["comment","── Records and Code, components of their own ──────────────────────────────",[],[]]
+["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
+
+["comment",[
+"Overview lists the strip's own names, so it is whole with nothing read. The",
+"rest here are components of their own: the case after this one has three, and",
+"the others are tested with their files."
+],[],[]]
 ]],
 ["node/test/map-tabs.test.mjs",[
 ["header",[
@@ -142106,6 +142113,10 @@
 "installed here, since jsdom loads no script and the load would never settle."
 ],[],[]],
 
+["comment","Another Map, mounted under a shell of its own: every member it has as `data`.",[],[]],
+
+["comment","What a case puts in place of these members goes back when it ends, passed or not.",[],[]],
+
 ["comment",[
 "What a tab is and reads went to the app drawer's About tab on 2026-10-22",
 "(kits/fab-inspect.js, pageAbout): every address supplies it through `about`, and a tab's",
@@ -142264,13 +142275,6 @@
 ["comment","reading-column-ok: a stand-in for mdDoc's output, not page markup",[],[]],
 
 ["comment",[
-"── Readership ──────────────────────────────────────────────────────────────",
-"The column is token-gated and its empty states carry meaning, so both halves",
-"are asserted: absent without a token, and never a bare zero on an injected",
-"doc, which is the case where the number would be exactly backwards."
-],[],[]],
-
-["comment",[
 "The grammar is the load-bearing half of routes.json now that the three tables",
 "have moved out, so it is what the loader checks before trusting the object."
 ],[],[]],
@@ -142403,6 +142407,11 @@
 ],[],[]],
 
 ["comment",[
+"A key that names one item of one tab: armed by an address that opens the tab,",
+"kept through the stamp, and on no other tab's address."
+],[],[]],
+
+["comment",[
 "The strip became one x-for over TABS on 2026-08-31, so the component's tab",
 "set is that array rather than hand-written setTab literals. Growth and Tests",
 "stay in the route set as local subviews, so old URLs remain valid."
@@ -142431,28 +142440,6 @@
 ["comment",[
 "Inheritance is the other question, and it cuts across the first rather than",
 "partitioning it: some curated registries borrow descriptions, most do not."
-],[],[]],
-
-["comment",[
-"The gate the carrier/path rename walked straight through. `carrier` became",
-"`path` on 2026-08-16 and the template kept reading `r.carrier`, so for three",
-"days every card's file link rendered empty text pointing at",
-"/blob/main/undefined, and the whole suite stayed green: the assertions above",
-"hold the ROW to the model, and nothing held the TEMPLATE to the row.",
-"",
-"So this reads the markup as data. Every `r.<field>` inside the Registries",
-"section must be a key the model actually puts on a row. It is deliberately",
-"the row object's own keys rather than a written list, because a written list",
-"is the same class of thing that broke: a second place to remember.",
-"The legend replaced a prose vocabulary table on 2026-08-19, so these are the",
-"checks that make the deletion safe. If the derivation breaks or a domain",
-"value loses its gloss, the tab silently shows a bare token and the document",
-"that used to explain it is gone: the failure mode of moving prose into data",
-"is that nothing notices when the data stops saying as much as the prose did.",
-"A property's gloss moved out of a title attribute and onto the card on",
-"2026-08-19. The assertion is that every declaration reaches the markup with",
-"its definition attached, since the failure being fixed was a definition that",
-"was committed, joined, and reachable only by hovering one chip at a time."
 ],[],[]],
 
 ["comment",[
@@ -142612,6 +142599,8 @@
 "groups follow that registry's order and carry its labels; a value it lacks",
 "keeps a group of its own under its text, and a blank one reads as any machine."
 ],["docs/machines.csv"],[]],
+
+["comment","No order of these rows, and no order of their names, is the registry's.",[],[]],
 
 ["comment","The component's arrays are the window's, so they compare as plain data.",[],[]]
 ]],

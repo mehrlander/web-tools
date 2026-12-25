@@ -3645,7 +3645,7 @@
    "family": "shared:both",
    "lines": 84,
    "bytes": 3706,
-   "tests": 83,
+   "tests": 81,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -5884,7 +5884,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 84,
+   "tests": 78,
    "bundle": {
     "app": {
      "raw": 5951,
@@ -6821,7 +6821,7 @@
    "family": "shared:app",
    "lines": 135,
    "bytes": 7575,
-   "tests": 11,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 4606,
@@ -7020,7 +7020,7 @@
    "family": "loader",
    "lines": 255,
    "bytes": 12035,
-   "tests": 114,
+   "tests": 112,
    "bundle": {
     "app": {
      "raw": 6779,
