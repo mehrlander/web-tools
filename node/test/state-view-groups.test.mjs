@@ -19,31 +19,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, repoRoot } from './bootstrap.mjs';
+import { fakeClock, makeWindow, mount, startAlpine, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
 
 // The real manifest, so the composition below is checked against the file the
 // app fetches rather than against a fixture that could agree with a stale
 // reading of it.
 const ROUTES_CSV = readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8');
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'a while ago'; }
-  async ls() { return []; }
-  async repos() { return []; }
-  async history() { return []; }
-  async get(p) {
-    if (p === 'docs/app-routes.csv') return { text: ROUTES_CSV };
-    throw new Error('404');
-  }
-  async req() { throw new Error('404'); }
-}
-
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = fakeGH({ files: { 'docs/app-routes.csv': ROUTES_CSV }, answers: { commits: [] } }).GH;
 const calls = [];
 const shell = {
   REGISTRY_REPO: 'me/registry',
@@ -126,53 +115,46 @@ test('nothing on the heading escalates, because nothing here is behind', () => {
   // concatenated "2 pushed, 3 written" line and the button weight it drove.
   // Arriving at this view runs both crawls, so a heading that lit up would be
   // pointing at work that had already been done.
-  assert.equal(typeof data.groupProbe, 'undefined', 'no heading probe survives');
-  assert.equal(typeof data.groupMatters, 'undefined', 'no heading weight survives');
-  assert.equal(typeof data.probe, 'undefined', 'no probe state survives');
+  const head = window.document.querySelector('#state-activity').parentElement.querySelector('[data-part="group"]');
+  assert.equal(head.textContent.replace(/\s+/g, ' ').trim(), 'Activity two crawls, one press Refresh');
+  assert.doesNotMatch(head.outerHTML, /warning|error|btn-primary/);
 });
 
-// ── The wiring, read out of the shell ──────────────────────────────────────
-// The view names a shell method by string, since the shell is not up when the
+// ── The wiring, run on the shell ───────────────────────────────────────────// The view names a shell method by string, since the shell is not up when the
 // component registers. That is the right call and it is also unchecked at
 // runtime: `window.__app?.[name]?.()` on a name nobody defines is a silent
 // no-op behind an enabled button. So the name is checked here instead.
-const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
-const viewSrc = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-
+const { shell: app } = makeShell();
 test('every refresh the view names is a method the shell defines', () => {
-  const named = new Set();
-  for (const m of viewSrc.matchAll(/refresh: '(\w+)'/g)) named.add(m[1]);
-  assert.ok(named.has('refreshActivityGroup'), 'the group refresh should be among them');
-  assert.ok(named.size >= 4, `expected the three caches plus the group, got ${named.size}`);
-  for (const name of named)
-    assert.match(shellSrc, new RegExp('async ' + name + '\\s*\\(' ), `${name} is not defined in the shell`);
+  const named = [...data.rows.map(r => r.refresh), group().group.refresh];
+  assert.ok(named.includes('refreshActivityGroup'), 'the group refresh should be among them');
+  for (const name of named) assert.equal(typeof app[name], 'function', `${name} is not defined in the shell`);
 });
 
-test('the group runs both crawls, and each is forced', () => {
-  const body = shellSrc.slice(shellSrc.indexOf('async refreshActivityGroup('));
-  const fn = body.slice(0, body.indexOf('\n  },'));
+test('the group runs both crawls, and each is forced', async () => {
+  const { shell: s, win } = makeShell();
+  win.TOKEN = 'tkn';
+  const ran = [];
+  const crawl = (name, end) => async (...a) => { ran.push([name, ...a]); if (end) throw new Error(end); return {}; };
+  Object.assign(s, {
+    openCrawl: (key) => ran.push(['open', key]), closeCrawl: (key) => ran.push(['close', key]),
+    asJob: (name, cause, fn) => fn(), noteCheck() {}, announceSessions() {}, announceActivity() {}, reportActivityGroup() {},
+    refreshSessionsCache: crawl('sessions'), refreshActivityCache: crawl('activity'),
+  });
+  await s.refreshActivityGroup();
   // Forced, or the throttle it exists to override would skip the half the
-  // reader pressed for.
-  assert.match(fn, /refreshSessionsCache\(true\)/);
-  assert.match(fn, /refreshActivityCache\(true, \{ deep: true \}\)/);
-  // Sessions first: both crawls commit to the registry's main, and two contents
-  // PUTs racing on one branch is a 409.
-  assert.ok(fn.indexOf('refreshSessionsCache') < fn.indexOf('refreshActivityCache'),
-            'the cheap half should run first');
-  // Both rows still draw their own bar, so both slots are opened and closed.
-  for (const key of ['sessions', 'activity']) {
-    assert.match(fn, new RegExp("openCrawl\\('" + key + "'"));
-    assert.match(fn, new RegExp("closeCrawl\\('" + key + "'"));
-  }
-});
+  // reader pressed for. Sessions first and alone: both crawls commit to the
+  // registry's main, and two contents PUTs racing on one branch is a 409.
+  assert.deepEqual(ran, [['open', 'sessions'], ['sessions', true], ['close', 'sessions'],
+    ['open', 'activity'], ['activity', true, { deep: true }], ['close', 'activity']]);
 
-// Last, and not optional. The component's init() starts a 60-second interval to
-// age the rows, so a file that boots one and never tears it down leaves a handle
-// open and `node --test` never exits. Locally that reads as a slow suite;
-// in CI, where the workflow sets no timeout-minutes, it reads as a check that
-// runs for six hours and then fails. state-view-progress.test.mjs ends the same
-// way for the same reason.
-// ── The consumer chips, composed ───────────────────────────────────────────
+  // A crawl that fails takes its bar down and lets the next press through.
+  ran.length = 0;
+  s.refreshActivityCache = crawl('activity', 'refused');
+  await assert.rejects(s.refreshActivityGroup(), /refused/);
+  assert.deepEqual(ran.at(-1), ['close', 'activity']);
+  assert.deepEqual([s.activityRefreshing, s.sessionsRefreshing, s.activityGroupRefreshing], [false, false, false]);
+});// ── The consumer chips, composed ───────────────────────────────────────────
 // `feeds` used to be an authored array on each cache row. It is now the inverse
 // of `reads` on docs/app-routes.csv, built at read time. state-feeds.test.mjs
 // holds the authored side to the code that does the reading; what it cannot
@@ -208,11 +190,19 @@ test('a chip carries the label and the shell method a tap needs', () => {
     const was = window.__app, asked = [];
     window.__app = new Proxy({}, { get: (_, name) => () => asked.push(name) });
     try { data.goView(v); } finally { window.__app = was; }
-    // own way: the shell cannot be run here, as in the case above
-    assert.match(shellSrc, new RegExp('^ +(async )?' + asked[0] + '\\s*\\(', 'm'), v + ': ' + asked[0] + ' is no method of the shell');
+    assert.equal(typeof app[asked[0]], 'function', v + ': ' + asked[0] + ' is no method of the shell');
   }
 });
 
-test('teardown clears the tick and the listeners', () => {
+test('teardown clears the tick and the listeners', async (t) => {
   data.destroy();
+  const clock = fakeClock(t, window);
+  const v = await mount(window, 'stateView()');
+  const at = v.data.now;
+  await clock.advance(60e3);
+  assert.ok(v.data.now > at, 'the ages move with the minute');
+  v.done();
+  const then = v.data.now;
+  await clock.advance(120e3);
+  assert.equal(v.data.now, then);
 });
