@@ -555,3 +555,125 @@ test('a file is named by its repository and path, without the owner', () => {
   assert.equal(data.shortFile({ file: 'acme/widget:docs/why.md' }), 'widget/docs/why.md');
   assert.equal(data.shortFile({ file: 'docs/why.md' }), 'docs/why.md', 'a bare path stands as it is');
 });
+
+// ── By the reader's own taps and keys ───────────────────────────────────────
+const words = (n) => n?.textContent.replace(/\s+/g, ' ').trim();
+// These calls alone in the view, on the first, and the view put back after.
+async function withCalls(calls, run) {
+  const keep = data.calls, tab = data.tab, sent = posted.length;
+  try {
+    data.calls = calls.map((c) => ({ ...CALLS[1], answers: [], open: true, ...c, _path: 'user-calls/' + c.id + '.json' }));
+    data.syncCount();
+    data.setTab(data.tabOf(data.calls[0])); data.focusCall(calls[0].id); data.markNear();
+    assert.ok(await until(() => data.cur?.c.id === calls[0].id), 'the first call on screen');
+    await run(() => posted.slice(sent));
+  } finally { data.setGroup(''); data.calls = keep; data.setTab(tab); data.syncCount(); }
+}
+
+test('Adjust in the footer opens on what to change, and Send carries it with what the session does next', () =>
+  withCalls([{ id: 's2-adjust', options: null, recommend: 'Close it' }], async (sent) => {
+    answerBtn('Adjust').click();
+    const form = await (await until(() => foot().querySelector('[data-waiting-adjust]')), foot().querySelector('[data-waiting-adjust]'));
+    const send = form.querySelector('[data-waiting-adjust-send]');
+    assert.equal(send.disabled, true, 'nothing to send yet');
+    const text = form.querySelector('textarea');
+    text.value = 'keep the first'; text.dispatchEvent(new window.Event('input', { bubbles: true }));
+    const back = [...form.querySelectorAll('[role=radio]')].find((b) => b.getAttribute('aria-checked') === 'false');
+    back.click();
+    await until(() => back.getAttribute('aria-checked') === 'true' && !send.disabled);
+    send.click();
+    await until(() => sent().length);
+    assert.deepEqual({ ...sent()[0].entry, at: '' }, { answer: 'Adjust', then: 'return', note: 'keep the first', at: '' });
+    assert.match(sent()[0].comment, /come back/);
+  }));
+
+test('the arrow keys walk the list with the card following, and a group keeps the calls under what they belong to', () =>
+  withCalls([{ id: 's3-one', question: 'First?' }, { id: 's3-two', question: 'Second?', created: '2026-10-05T05:00:00Z' }], async () => {
+    const list = q('[data-waiting-rows]'), press = (key) => list.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const focused = () => window.document.activeElement?.dataset.key?.replace('call:', '');
+    assert.equal(data.cur.c.id, 's3-one');
+    press('ArrowDown');
+    await until(() => focused() === 's3-two');
+    assert.deepEqual([data.cur.c.id, focused()], ['s3-two', 's3-two']);
+    press('ArrowDown');
+    assert.equal(data.cur.c.id, 's3-two', 'the last row is the end');
+    press('ArrowUp');
+    await until(() => focused() === 's3-one');
+    assert.equal(data.cur.c.id, 's3-one');
+    data.setGroup('program');
+    await until(() => q('[data-waiting-program]'));
+    const group = q('[data-waiting-program="unassigned"]');
+    assert.match(words(group), /Unassigned or invalid context 2/);
+    assert.equal(group.querySelectorAll('[data-key]').length, 2);
+  }));
+
+test('comments are asked for from the card, an invitation is copied, and one that cannot be is shown to copy', () =>
+  withCalls([{ id: 's4-ask' }], async (sent) => {
+    const U = window.UserCalls, copied = [], was = window.copy, had = { addInvite: U.addInvite, invitation: U.invitation };
+    let refuse = true, clip = true;
+    U.invitation = (c, p) => 'For ' + p.to + ': ' + p.question;
+    U.addInvite = async (c, to, question) => { if (refuse) throw new Error('GitHub Error 403'); return { request: question, invitees: [{ to, question }] }; };
+    window.copy = { text: async (t) => { if (clip) copied.push(t); return clip; } };
+    try {
+      const review = await (await until(() => q('[data-call-review]')), q('[data-call-review]')), form = review.querySelector('form');
+      const fill = () => { for (const [sel, v] of [['input', 'Code'], ['textarea', 'Which parts?']]) { const n = form.querySelector(sel); n.value = v; n.dispatchEvent(new window.Event('input', { bubbles: true })); } };
+      const submit = () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      review.querySelector('details').open = true;
+      fill(); submit();
+      await until(() => /403/.test(words(review.querySelector('[role=alert]'))));
+      assert.match(words(review.querySelector('[role=alert]')), /^Invitation not saved\. GitHub Error 403$/);
+      assert.equal(form.querySelector('input').value, 'Code', 'what was typed stays');
+      refuse = false; submit();
+      const copy = () => review.querySelector('[data-copy-invitation]');
+      await until(copy);
+      assert.equal(review.querySelector('details').open, false);
+      copy().click();
+      await until(() => words(copy()) === 'Copied');
+      assert.deepEqual(copied, ['For Code: Which parts?']);
+      clip = false; copy().click();
+      const byHand = review.querySelector('[aria-label="Invitation to copy"]');
+      await until(() => byHand.value && byHand.style.display !== 'none');
+      assert.deepEqual([byHand.value, words(copy())], ['For Code: Which parts?', 'Copy invitation']);
+      assert.equal(sent().length, 0, 'asking answers nothing');
+    } finally { window.copy = was; Object.assign(U, had); }
+  }));
+
+test('the session that filed a call opens on its calls, from the deck once the deck has closed', () =>
+  withCalls([{ id: 's5-filed' }], async () => {
+    const opened = [], hear = (e) => opened.push({ ...e.detail, deck: !!data._deck });
+    window.document.addEventListener('web-tools:open-session', hear);
+    try {
+      const link = () => [...window.document.querySelectorAll('[data-waiting-session]')].at(-1);
+      const tap = (n, more = {}) => n.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...more }));
+      tap(link());
+      assert.deepEqual(opened, [{ id: 'bbbb2222', pane: 'calls', deck: false }]);
+      assert.equal(tap(link(), { ctrlKey: true }), true, 'a new tab is the browser\'s');
+      assert.equal(opened.length, 1);
+      await data.openDeck();
+      await until(() => data._deck);
+      data.openSessionCalls(data.calls[0]);
+      await until(() => opened.length === 2);
+      assert.deepEqual(opened[1], { id: 'bbbb2222', pane: 'calls', deck: false });
+    } finally { window.document.removeEventListener('web-tools:open-session', hear); }
+  }));
+
+window.Alpine.data('docsHeld', (cfg) => ({ init() { cfg.onRows(['s6-doc'], 1); } }));
+test('a proposed edit\'s card is its own form, whose answer takes the call off the list, or says why it is not drawn', () =>
+  withCalls([{ id: 's6-doc', kind: 'documentation', file: 'acme/widget@main:docs/why.md', edits: [{ from: 'a', to: 'b' }] }], async () => {
+    let handed;
+    window.Alpine.data('userCallForm', (o) => { handed = o; return { o }; });
+    const box = window.document.createElement('div');
+    el.append(box);
+    const kit = window.UserCallForm, load = window.gh;
+    try {
+      delete window.UserCallForm; window.gh = { load: async () => { throw new Error('offline'); } };
+      await data.mountForm(data.calls[0], box);
+      assert.match(words(box), /^This card could not be drawn: .*offline/);
+      window.UserCallForm = kit; box.innerHTML = '';
+      await data.mountForm(data.calls[0], box);
+      assert.deepEqual([handed.call.id, handed.path, handed.strip.pos()], ['s6-doc', 'user-calls/s6-doc.json', '1/1']);
+      const n = window.__app.waitingCount;
+      handed.onAnswer({ answer: 'Approve', at: 'x' });
+      assert.deepEqual([data.calls[0].open, window.__app.waitingCount], [false, n - 1]);
+    } finally { window.UserCallForm = kit; window.gh = load; box.remove(); }
+  }));
