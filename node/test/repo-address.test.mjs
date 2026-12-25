@@ -321,3 +321,10 @@ test('the branch page opens on a branch, a pull request or both, and keeps the s
   assert.deepEqual([RA.branch('me/proj', 'claude/a #1'), RA.branch('me/proj', '', 12), RA.branch('me/proj', 'x', 12)],
     [site + '@claude/a%20%231', site + '&pr=12', site + '@x&pr=12']);
 });
+
+test('a declared page is read at the branch on screen, and another repository\'s page at its own', () => {
+  const at = { repo: 'me/a', ref: 'fix', defaultRef: 'trunk' }, of = (e, from) => { const d = RA.declared(e, from); return [d.repo, d.ref, d.path, d.query, d.url.split('#')[1], d.code.split('/blob/')[1]]; };
+  assert.deepEqual(of({ path: 'app/x.html', query: '?view=b' }, at), ['me/a', 'fix', 'app/x.html', 'view=b', 'gh=me/a@fix:app/x.html?view=b', 'fix/app/x.html']);
+  assert.deepEqual(of({ path: 'x.html' }, { ...at, ref: 'trunk' }), ['me/a', '', 'x.html', '', 'gh=me/a:x.html', 'trunk/x.html'], 'the default branch is not named');
+  assert.deepEqual(of({ path: 'me/b:x.html', query: 3 }, at), ['me/b', '', 'x.html', '', 'gh=me/b:x.html', 'main/x.html']);
+});

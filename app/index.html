@@ -2136,7 +2136,7 @@ function app(){
         if (pg && pg.appView === true && pg.path) {
           // The render target may be a cross-repo page (owner/repo[@ref]:path):
           // home promotes the news view whose renderer lives in web-tools.
-          const t = window.RepoAddress.from(pg.path, repo, '');
+          const t = window.RepoAddress.declared(pg, { repo });
           views.push({
             repo: t.repo, ref: t.ref, path: t.path,
             // Whose manifest promotes it, which is not where the page lives: home
@@ -2149,12 +2149,11 @@ function app(){
             slug: typeof pg.slug === 'string' ? pg.slug.trim() : '',
             // What the page is to show: home and web-tools promote one page and
             // differ in the payload it reads.
-            query: typeof pg.query === 'string' ? pg.query.replace(/^\?/, '') : '',
+            query: t.query,
             // Query is part of the identity: two repos may promote the same
             // page and differ only in what they point it at, and a key that
             // ignored the query would make them one entry.
-            key: t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path +
-                 (typeof pg.query === 'string' && pg.query ? '?' + pg.query.replace(/^\?/, '') : ''),
+            key: t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path + (t.query ? '?' + t.query : ''),
           });
         }
       }
@@ -2638,19 +2637,13 @@ function app(){
   // where the landing is in another repository (`owner/repo[@ref]:path`).
   get projectLandingTarget(){
     const p = this.project;
-    if (!p || !p.landing) return null;
-    const s = Alpine.store('browser');
-    return window.RepoAddress.from(p.landing, s.repo, s.ref && s.ref !== s.defaultRef ? s.ref : '');
+    return p?.landing ? window.RepoAddress.declared({ path: p.landing, query: this.projectAppRoute }, Alpine.store('browser')) : null;
   },
   get projectLandingFull(){
     const t = this.projectLandingTarget;
     return !!t && this.isFullApp(t.repo, t.path);
   },
-  get projectLandingUrl(){
-    const t = this.projectLandingTarget;
-    if (!t) return '';
-    return window.RepoAddress.toss(t, this.projectAppRoute);
-  },
+  get projectLandingUrl(){ return this.projectLandingTarget?.url || ''; },
 
   // The open repository's front page: its masthead, and the tabs below it.
   landingTab: 'overview',   // 'overview' | 'app' | 'pages' | 'files'

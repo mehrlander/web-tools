@@ -23806,8 +23806,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
-        const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
-        const declared = (Array.isArray(s.config?.pages) ? s.config.pages : []).filter(p => p && p.path)\n\
+        const entries = (Array.isArray(s.config?.pages) ? s.config.pages : []).filter(p => p && p.path)\n\
           .map((p, idx) => ({ p, idx }))\n\
           .sort((a, b) => (\n\
             (Number.isFinite(a.p.order) ? a.p.order : 0) -\n\
@@ -23821,18 +23820,13 @@ document.addEventListener('alpine:init', () => {\n\
             const t = window.RepoAddress.from(pr.landing, repo, '');\n\
             return t.repo + ':' + t.path;\n\
           }));\n\
-        const items = declared.map(p => {\n\
-          const t = window.RepoAddress.from(p.path, repo, declRef);\n\
-          const q = typeof p.query === 'string' ? p.query.replace(/^\\?/, '') : '';\n\
-          const url = window.RepoAddress.toss(t, q);\n\
-          const blobRef = t.ref || (t.repo === repo ? (s.defaultRef || 'main') : 'main');\n\
-          const app = landings.has(t.repo + ':' + t.path);\n\
+        const items = entries.map(p => {\n\
+          const t = window.RepoAddress.declared(p, s), app = landings.has(t.repo + ':' + t.path);\n\
           return {\n\
-            href: url, live: url, thumb: '',\n\
+            href: t.url, live: t.url, thumb: '',\n\
             label: p.title || t.path.split('/').pop(),\n\
             title: p.title || '', note: p.note || '',\n\
-            code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),\n\
-            repo: t.repo, ref: t.ref, path: t.path, query: q,\n\
+            code: t.code, repo: t.repo, ref: t.ref, path: t.path, query: t.query,\n\
             view: app ? 'shot' : 'live', home: app ? 'shot' : 'live', source: '', shotMissing: app, shotWhy: 'loading',\n\
           };\n\
         });\n\
@@ -56150,28 +56144,23 @@ document.addEventListener('alpine:init', () => {\n\
       const p = this.project;\n\
       const s = Alpine.store('browser');\n\
       if (!p || !Array.isArray(s.config?.pages)) return [];\n\
-      const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
-      const out = [];\n\
+      const out = [], land = this.projectLandingTarget;\n\
       for (const e of s.config.pages){\n\
         if (!e || !e.path) continue;\n\
-        const t = window.RepoAddress.from(e.path, s.repo, declRef);\n\
+        const t = window.RepoAddress.declared(e, s);\n\
         const claimed = e.project === p.path;\n\
         const inFolder = t.repo === s.repo && t.path.startsWith(p.path + '/');\n\
         if (!claimed && !inFolder) continue;\n\
-        const q = typeof e.query === 'string' ? e.query.replace(/^\\?/, '') : '';\n\
-        const land = p.landing ? window.RepoAddress.from(p.landing, s.repo, declRef) : null;\n\
         const app = !!land && t.repo === land.repo && t.path === land.path;\n\
-        if (app && !q) continue;\n\
-        const url = window.RepoAddress.toss(t, q);\n\
-        const blobRef = t.ref || (t.repo === s.repo ? (s.defaultRef || 'main') : 'main');\n\
+        if (app && !t.query) continue;\n\
         out.push({\n\
-          key: t.repo + ':' + t.path + (q ? '?' + q : ''),\n\
+          key: t.repo + ':' + t.path + (t.query ? '?' + t.query : ''),\n\
           label: e.title || t.path.split('/').pop(),\n\
           note: e.note || '',\n\
-          live: url,\n\
-          code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),\n\
-          route: app ? q : null,\n\
-          thumb: app ? window.PageThumbs.pathOf(t.repo, t.path, q) : '',\n\
+          live: t.url,\n\
+          code: t.code,\n\
+          route: app ? t.query : null,\n\
+          thumb: app ? window.PageThumbs.pathOf(t.repo, t.path, t.query) : '',\n\
         });\n\
       }\n\
       return out;\n\
@@ -59325,10 +59314,7 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     get repoLandingUrl(){\n\
       const path = this.repoLanding;\n\
-      if (!path) return '';\n\
-      const s = Alpine.store('browser');\n\
-      const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
-      return window.RepoAddress.toss(window.RepoAddress.from(path, s.repo, declRef), this.landingAppRoute);\n\
+      return path ? window.RepoAddress.declared({ path, query: this.landingAppRoute }, Alpine.store('browser')).url : '';\n\
     },\n\
     get repoPagesCount(){\n\
       const s = Alpine.store('browser');\n\
@@ -70967,8 +70953,7 @@ document.addEventListener('alpine:init', function() {\n\
       row(repo, cfg, mark, t, pg, listed = false){\n\
         const title = pg.title || pg.viewLabel || t.path.split('/').pop().replace(/\\.html?$/, '');\n\
         const declaredKind = [...KINDS, ...SCHEMES.two.kinds, ...SCHEMES.four.kinds].some(k => k.k === pg.kind) ? pg.kind : '';\n\
-        const query = typeof pg.query === 'string' ? pg.query.replace(/^\\?/, '') : '';\n\
-        const [owner, name] = t.repo.split('/');\n\
+        const [owner, name] = t.repo.split('/'), { query } = t;\n\
         const own = 'https://' + owner + '.github.io/' + name + '/' + t.path + (query ? '?' + query : '');\n\
         return {\n\
           repo, short: repo.split('/')[1] || repo,\n\
@@ -70986,7 +70971,7 @@ document.addEventListener('alpine:init', function() {\n\
           appHref: pg.fullApp ? own : '?app=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path + (query ? '&on=' + encodeURIComponent(query) : ''),\n\
           ownUrl: own,\n\
           previewUrl: pg.fullApp ? own : this.previewUrl(t.repo, t.ref, t.path, query),\n\
-          sourceUrl: window.RepoAddress.github.blob(t.repo, t.ref || 'main', t.path),\n\
+          sourceUrl: t.code,\n\
           key: repo + '|' + t.path + (query ? '?' + query : ''),\n\
           pageOrder: Number.isFinite(pg.order) ? pg.order : 0,\n\
           undeclared: !!pg.undeclared,\n\
@@ -71024,13 +71009,12 @@ document.addEventListener('alpine:init', function() {\n\
           if (hidden.has(repo) || !Array.isArray(cfg?.pages)) continue;\n\
           for (const pg of cfg.pages) {\n\
             if (!pg?.path) continue;\n\
-            const t = window.RepoAddress.from(pg.path, repo);\n\
-            add(this.row(repo, cfg, marks[repo], t, pg));\n\
+            add(this.row(repo, cfg, marks[repo], window.RepoAddress.declared(pg, { repo }), pg));\n\
           }\n\
         }\n\
         const titles = new Map((catalog || []).map(p => ['pages/' + p.href, p]));\n\
         for (const it of utilities || []) {\n\
-          const t = window.RepoAddress.parse(it.path) || { repo: HUB, ref: '', path: it.path };\n\
+          const t = window.RepoAddress.declared({ path: it.path }, { repo: HUB });\n\
  \n\
           if (rows.some(r => r.page === t.repo + ':' + t.path)) continue;\n\
           const id = t.repo === HUB ? titles.get(t.path) : null;\n\
@@ -149027,6 +149011,13 @@ window.ProgramTalk = {\n\
  \n\
 \n\
   const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
+\n\
+ \n\
+\n\
+  const declared = (e, { repo, ref, defaultRef }) => {\n\
+    const t = from(e.path, repo, ref && ref !== defaultRef ? ref : ''), query = typeof e.query === 'string' ? e.query.replace(/^\\?/, '') : '';\n\
+    return { ...t, query, url: toss(t, query), code: github.blob(t.repo, t.ref || (t.repo === repo && defaultRef) || 'main', t.path) };\n\
+  };\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
@@ -149043,7 +149034,7 @@ window.ProgramTalk = {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/repo-checks.js": " \n\
