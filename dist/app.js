@@ -7220,7 +7220,7 @@ document.addEventListener('alpine:init', () => {\n\
         } catch (e) {\n\
           console.error(e);\n\
           this.denied = [401,403,404].includes(e?.status);\n\
-          this.error = this.denied ? 'This token cannot read web-tools-private.' : { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + (e?.message || String(e));\n\
+          this.error = this.denied ? 'This token cannot read web-tools-private.' : { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + window.GH.why(e);\n\
         }\n\
         finally { this.busy = false; }\n\
       },\n\
@@ -7234,7 +7234,7 @@ document.addEventListener('alpine:init', () => {\n\
           const rows = R.byAction(files.map(f => R.parse(f.name,f.text,dir)).filter(Boolean));\n\
           records = new Map(rows.map(r => ['web-tools-private:'+r.file,{...r,title:r.title.replace(/^\"(.*)\"$/,'$1')}]));\n\
           this.hasRecords = true;\n\
-        } catch (e) { window.__note?.(e, {where:'alpineComponents/connections-map.js', why:'Connections opens without programs'}); }\n\
+        } catch (e) { this.noteOf?.(e, 'Connections opens without programs'); }\n\
       },\n\
       pick(key, type='') {\n\
  \n\
@@ -8307,7 +8307,7 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
           const rows = window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' }).get(file)).text);\n\
           this.rest = { id, tab, noun, total: rows.filter(counts).length };\n\
-        } catch (e) { window.__note?.(e, { where: 'alpineComponents/diagram-map.js', why: 'The count beside the diagram is left out' }); }\n\
+        } catch (e) { const why = 'The count beside the diagram is left out'; this.noteOf ? this.noteOf(e, why) : noted(e, why); }\n\
       },\n\
       rest: null,\n\
 \n\
@@ -30269,7 +30269,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.rows = ROWS;\n\
       } catch (e) {\n\
         LOADING = null;\n\
-        this.err = 'Anatomy did not load (' + hub() + ':' + SOURCE + '): ' + (e?.message || e);\n\
+        this.err = 'Anatomy did not load (' + hub() + ':' + SOURCE + '): ' + window.GH.why(e);\n\
       }\n\
     },\n\
 \n\
@@ -42687,8 +42687,7 @@ function registerMapGrowth() {\n\
  \n\
     const growthRankMemo = { key: '', rows: [] }, growthSlotMemo = new Map();\n\
 \n\
-    const kw = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\\.0$/, '') + 'M'\n\
-      : n >= 1000 ? (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k' : String(n);\n\
+    const kw = n => window.Traffic.fmtCount(n);\n\
 \n\
     return {\n\
 \n\
@@ -42972,8 +42971,9 @@ function registerMapGrowth() {\n\
           const [file] = await Promise.all([new window.GH({ token: window.TOKEN, repo, ref }).get(path), this.loadGrowthReads()]);\n\
           return this.growthJoin({ ...JSON.parse(file.text), _repo: repo, _ref: ref });\n\
         });\n\
+\n\
  \n\
-        if (this.growthData && !this.growthReadsDoc) await this.loadGrowthReads();\n\
+        if (was && this.growthData === was && !this.growthReadsDoc) await this.loadGrowthReads();\n\
         const held = Alpine.raw(this.growthData);\n\
         if (!held || held._repo !== (this.growthSubject?.repo || hub)) return;\n\
         if (this.growthReadsDoc && !held._joined) this.growthData = this.growthJoin({ ...held });\n\
@@ -44815,15 +44815,15 @@ function registerMapIcons() {\n\
           return rows;\n\
         });\n\
         if (!this.iconsReg) return;\n\
-        const gh = this.hubGh(), where = 'Map: icons', GH = window.GH, rows = this.iconsReg;\n\
+        const gh = this.hubGh(), rows = this.iconsReg;\n\
         const csv = async p => window.Csv.rows((await gh.get(p)).text);\n\
-        const docs = GH.readEach([...new Set(rows.map(f => f.doc).filter(d => d?.includes('#') && !this.iconDocs[d]))], d => this.loadIconDoc(gh, d), { where, what: 'passage' });\n\
+        const docs = this.readEach([...new Set(rows.map(f => f.doc).filter(d => d?.includes('#') && !this.iconDocs[d]))], d => this.loadIconDoc(gh, d), { what: 'passage' });\n\
         const wanted = rows.filter(f => !this.ICON_READERS[f.family] && !this.iconRead[f.family]);\n\
 \n\
  \n\
-        const named = GH.readEach(['pages/pages.csv', 'docs/outposts.csv'].filter(() => !this.iconOutposts.length), async p => [p, await csv(p)], { where });\n\
-        const { got } = await GH.readEach(wanted, async f => [f.family, await this.iconMembers(gh, f, Object.fromEntries((await named).got)['pages/pages.csv'] || [])],\n\
-          { where, what: 'icon family', id: f => f.source });\n\
+        const named = this.readEach(['pages/pages.csv', 'docs/outposts.csv'].filter(() => !this.iconOutposts.length), async p => [p, await csv(p)]);\n\
+        const { got } = await this.readEach(wanted, async f => [f.family, await this.iconMembers(gh, f, Object.fromEntries((await named).got)['pages/pages.csv'] || [])],\n\
+          { what: 'icon family', id: f => f.source });\n\
         this.iconOutposts = Object.fromEntries((await named).got)['docs/outposts.csv'] || this.iconOutposts;\n\
         this.iconRead = { ...this.iconRead, ...Object.fromEntries(wanted.map(f => [f.family, null])), ...Object.fromEntries(got) };\n\
         const marks = Object.values(this.iconRead).flat().filter(m => m?.icon?.endsWith('.svg') && !m.repo);\n\
@@ -44864,8 +44864,8 @@ function registerMapIcons() {\n\
         const declared = ['projects', 'programs'].flatMap(k => this.ICON_READERS[k].call(this)).filter(m => m.repo === this.hub() && m.icon.endsWith('.svg'));\n\
         const dirs = [...new Set([...marks, ...declared].map(m => m.icon.slice(0, m.icon.lastIndexOf('/') + 1)))].filter(d => !iconDirs.has(d));\n\
         const gh = this.hubGh();\n\
-        const { got } = await window.GH.readEach(dirs, async dir => [dir, await window.GH.found(gh.req('contents/' + dir + 'alternatives?ref=' + encodeURIComponent(useRef())), [])],\n\
-          { where: 'Map: icons', what: 'folder of alternatives' });\n\
+        const { got } = await this.readEach(dirs, async dir => [dir, await window.GH.found(gh.req('contents/' + dir + 'alternatives?ref=' + encodeURIComponent(useRef())), [])],\n\
+          { what: 'folder of alternatives' });\n\
         const alts = {};\n\
         for (const [dir, files] of got) {\n\
           iconDirs.add(dir);\n\
@@ -47628,8 +47628,8 @@ else document.addEventListener('alpine:init', registerMapProjects);\n\
 function registerMapReach() {\n\
   Alpine.data('mapReach', function () {\n\
     const {\n\
-      useRef, SET_MANIFEST, OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, esc, tally,\n\
-      mapStickGroup, treeOpener, mapToolbar, segBars, ctxPrivRef, mapChip, mapChipOn, mapChipOff,\n\
+      useRef, readConfigsCache, SET_MANIFEST, OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, esc, tally,\n\
+      mapStickGroup, treeOpener, mapToolbar, segBars, ctxPrivRef, mapChip, mapChipOn, mapChipOff, tipOn, tipPanel,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -47654,8 +47654,8 @@ function registerMapReach() {\n\
           <span class=\"inline-flex items-center gap-1.5 whitespace-nowrap\"><i class=\"ph text-lg text-base-content/60\" :class=\"k.icon\"></i><span x-text=\"k.text\"></span></span></template></span>\n\
         <span :class=\"!rt.takers && 'hidden @3xl:block text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
       </button>`;\n\
-    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-        @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\"\n\
+    const REACH_TIP = `data-reach-tip ${tipOn('reachTip', '{ repo: r.repo }')} :aria-expanded=\"String(reachTip?.repo === r.repo)\"`;\n\
+    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" ${REACH_TIP}\n\
         class=\"flex items-center gap-2 min-w-0 w-full text-left text-base cursor-pointer hover:text-primary @3xl:hover:text-inherit @3xl:rounded-box @3xl:border @3xl:border-base-300 @3xl:bg-base-100 @3xl:px-3 @3xl:py-1.5 @3xl:hover:border-primary\">\n\
         <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/70 [mask:var(--mark)_center/contain_no-repeat]\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
         <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg text-base-content/70\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
@@ -47723,8 +47723,7 @@ function registerMapReach() {\n\
                   <div class=\"relative @3xl:col-start-1 justify-self-start\">\n\
                     <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
                       <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1 @3xl:py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
-                              data-reach-hub data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                              @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
+                              data-reach-hub ${REACH_TIP}>\n\
                         <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
                         <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
                       </button>\n\
@@ -47746,56 +47745,38 @@ function registerMapReach() {\n\
               </div>\n\
             </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-ref=\"reachTip\" x-show=\"reachTip\" role=\"dialog\" :aria-label=\"reachTipBody?.title || 'Node'\"\n\
-                 @mouseenter=\"clearTimeout(_reachTipT)\" @mouseleave=\"leaveReachTip()\"\n\
-                 class=\"fixed z-[60] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 max-h-[min(70vh,32rem)] overflow-y-auto\"\n\
-                 :style=\"reachTip ? 'left:' + reachTip.x + 'px;top:' + reachTip.y + 'px;width:' + reachTip.w + 'px' + (reachTip.maxH ? ';max-height:' + reachTip.maxH + 'px' : '') : ''\">\n\
+            <div ${tipPanel('reachTip', 'reachTipPanel')} :aria-label=\"reachTipBody?.title || 'Repository'\"\n\
+                 class=\"fixed z-[60] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 overflow-y-auto\">\n\
               <template x-if=\"reachTipBody\">\n\
                 <div class=\"flex flex-col gap-3\">\n\
-\n\
-\n\
                   <div class=\"flex items-center gap-2 min-w-0\">\n\
-                    <i class=\"ph text-xl shrink-0\" :class=\"reachTipBody.icon + (reachTipBody.kind === 'repo' ? ' text-primary' : ' text-base-content/60')\"></i>\n\
-                    <span class=\"text-base font-semibold truncate\" :class=\"reachTipBody.kind === 'repo' && 'font-mono'\" x-text=\"reachTipBody.title\"></span>\n\
+                    <i class=\"ph text-xl shrink-0 text-primary\" :class=\"reachTipBody.icon\"></i>\n\
+                    <span class=\"text-base font-semibold truncate font-mono\" x-text=\"reachTipBody.title\"></span>\n\
                     <span x-show=\"reachTipBody.badge\" class=\"font-mono text-xs text-base-content/50 shrink-0\" x-text=\"reachTipBody.badge\"></span>\n\
                     <div class=\"grow\"></div>\n\
-                    <template x-for=\"l in reachTipBody.links\" :key=\"l.label\">\n\
-                      <a :href=\"l.href || null\" :target=\"l.href ? '_blank' : null\" rel=\"noopener\" :aria-label=\"l.label\"\n\
-                         @click=\"l.go && ($event.preventDefault(), closeReachTip(), l.go())\"\n\
-                         class=\"shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer text-base-content/50 hover:text-primary hover:bg-base-200\">\n\
-                        <i class=\"ph text-base\" :class=\"l.icon\"></i><span x-show=\"l.text\" class=\"text-sm\" x-text=\"l.text\"></span></a>\n\
-                    </template>\n\
+                    <a :href=\"reachTipBody.href\" target=\"_blank\" rel=\"noopener\" aria-label=\"Open on GitHub\"\n\
+                       class=\"shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer text-base-content/50 hover:text-primary hover:bg-base-200\">\n\
+                      <i class=\"ph text-base\" :class=\"reachTipBody.locked ? 'ph-lock-simple' : 'ph-github-logo'\"></i></a>\n\
                   </div>\n\
 \n\
 \n\
 \n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'repo'\">\n\
-                    <div class=\"flex flex-col gap-2.5\">\n\
-                      <p x-show=\"reachTipBody.note\" class=\"text-base text-base-content/80\" x-text=\"reachTipBody.note\"></p>\n\
-                      <div x-show=\"reachTipBody.verdict || reachTipBody.checks.length\" class=\"flex flex-wrap items-center gap-1.5\">\n\
-                        <span x-show=\"reachTipBody.verdict\" class=\"badge badge-sm\" :class=\"reachTipBody.verdict === 'aligned' || reachTipBody.verdict === 'source' ? 'badge-success' : 'badge-warning'\" x-text=\"reachTipBody.verdict\"></span>\n\
-                        <template x-for=\"c in reachTipBody.checks\" :key=\"c.label\">\n\
-                          <span class=\"badge badge-sm gap-1\" :class=\"c.on ? 'badge-outline' : 'badge-ghost text-base-content/40'\">\n\
-                            <i class=\"ph text-xs\" :class=\"c.on ? 'ph-check' : 'ph-x'\"></i><span x-text=\"c.label\"></span></span>\n\
-                        </template>\n\
-                      </div>\n\
-                      <code x-show=\"reachTipBody.install\" class=\"self-start font-mono text-xs bg-base-200 rounded px-2 py-1\" x-text=\"reachTipBody.install\"></code>\n\
-                      <div x-show=\"reachTipBody.facts.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
-                        <template x-for=\"f in reachTipBody.facts\" :key=\"f.icon\">\n\
-                          <span class=\"inline-flex items-center gap-1.5\"><i class=\"ph text-base\" :class=\"f.icon\"></i><span x-text=\"f.text\"></span></span>\n\
-                        </template>\n\
-                      </div>\n\
+                  <div class=\"flex flex-col gap-2.5\">\n\
+                    <p x-show=\"reachTipBody.note\" class=\"text-base text-base-content/80\" x-text=\"reachTipBody.note\"></p>\n\
+                    <div x-show=\"reachTipBody.verdict || reachTipBody.checks.length\" class=\"flex flex-wrap items-center gap-1.5\">\n\
+                      <span x-show=\"reachTipBody.verdict\" class=\"badge badge-sm\" :class=\"reachTipBody.verdict === 'aligned' || reachTipBody.verdict === 'source' ? 'badge-success' : 'badge-warning'\" x-text=\"reachTipBody.verdict\"></span>\n\
+                      <template x-for=\"c in reachTipBody.checks\" :key=\"c.label\">\n\
+                        <span class=\"badge badge-sm gap-1\" :class=\"c.on ? 'badge-outline' : 'badge-ghost text-base-content/40'\">\n\
+                          <i class=\"ph text-xs\" :class=\"c.on ? 'ph-check' : 'ph-x'\"></i><span x-text=\"c.label\"></span></span>\n\
+                      </template>\n\
                     </div>\n\
-                  </template>\n\
-\n\
+                    <code x-show=\"reachTipBody.install\" class=\"self-start font-mono text-xs bg-base-200 rounded px-2 py-1\" x-text=\"reachTipBody.install\"></code>\n\
+                    <div x-show=\"reachTipBody.facts.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
+                      <template x-for=\"f in reachTipBody.facts\" :key=\"f.icon\">\n\
+                        <span class=\"inline-flex items-center gap-1.5\"><i class=\"ph text-base\" :class=\"f.icon\"></i><span x-text=\"f.text\"></span></span>\n\
+                      </template>\n\
+                    </div>\n\
+                  </div>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
@@ -47807,25 +47788,25 @@ function registerMapReach() {\n\
                 <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
                 <input type=\"search\" class=\"grow\"\n\
                        placeholder=\"Artifacts by title, path or command\"\n\
-                       data-find-input x-model=\"setQ\" data-find-noun=\"artifact\" :data-find-count=\"setTally.shown\">\n\
+                       data-find-input x-model=\"distQ\" data-find-noun=\"artifact\" :data-find-count=\"distTally.shown\">\n\
               </label>\n\
-              ${tally('artifact', 'setTally.shown', 'setTally.total', true)}\n\
-              <button type=\"button\" x-show=\"setUse || setKind\" @click=\"setUse = setKind = ''\" aria-label=\"Show every artifact\"\n\
+              ${tally('artifact', 'distTally.shown', 'distTally.total', true)}\n\
+              <button type=\"button\" x-show=\"distUse || distKind\" @click=\"distUse = distKind = ''\" aria-label=\"Show every artifact\"\n\
                       class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-primary text-primary text-sm\">\n\
-                <span x-text=\"setPicked\"></span><i class=\"ph ph-x\" aria-hidden=\"true\"></i></button>`)}\n\
+                <span x-text=\"distPicked\"></span><i class=\"ph ph-x\" aria-hidden=\"true\"></i></button>`)}\n\
 \n\
 \n\
 \n\
 \n\
             <div class=\"flex flex-wrap items-center gap-1.5 mb-2\" role=\"group\" aria-label=\"Artifact type\">\n\
-              <template x-for=\"k in setKinds\" :key=\"k.key\">\n\
-                <button type=\"button\" class=\"${mapChip}\" :class=\"setKind === k.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
-                        :aria-pressed=\"setKind === k.key\" @click=\"setKind = setKind === k.key ? '' : k.key\">\n\
+              <template x-for=\"k in distKinds\" :key=\"k.key\">\n\
+                <button type=\"button\" class=\"${mapChip}\" :class=\"distKind === k.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
+                        :aria-pressed=\"distKind === k.key\" @click=\"distKind = distKind === k.key ? '' : k.key\">\n\
                   <span class=\"inline-block size-2.5 rounded-sm\" :class=\"SET_KIND_TONE[k.key]\" aria-hidden=\"true\"></span>\n\
                   <span x-text=\"k.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"k.n\"></span></button>\n\
               </template>\n\
             </div>\n\
-            <div class=\"mb-6\" data-at=\"diagram-map-distribution-routes\">${treeOpener('map-distribution-routes', 'setRoutesHtml', 'setRoutesTap')}</div>\n\
+            <div class=\"mb-6\" data-at=\"diagram-map-distribution-routes\">${treeOpener('map-distribution-routes', 'distRoutesHtml', 'distRoutesTap')}</div>\n\
             <div x-show=\"setLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
@@ -47838,7 +47819,7 @@ function registerMapReach() {\n\
 \n\
 \n\
             <div class=\"flex flex-col gap-6\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"sec in setSections\" :key=\"sec.key\">\n\
+              <template x-for=\"sec in distSections\" :key=\"sec.key\">\n\
                 <div>\n\
                   <div class=\"flex items-baseline gap-2 flex-wrap mb-1 pb-1 border-b border-base-300/70 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
                     <h3 class=\"text-base font-semibold\" x-text=\"sec.label\"></h3>\n\
@@ -47853,7 +47834,7 @@ function registerMapReach() {\n\
                         <div class=\"min-w-0 flex-1\">\n\
                           <button type=\"button\" class=\"block max-w-full text-base font-medium hover:text-primary text-left break-words\"\n\
                                   @click=\"openItem(it)\" data-part=\"title\" :data-title-tip=\"[it.command, it.path].filter(Boolean).join(' · ')\" x-text=\"it.title\"></button>\n\
-                          <p class=\"text-sm text-base-content/60 line-clamp-2\" data-part=\"summary\" x-show=\"setBlurb(it)\" x-text=\"setBlurb(it)\"></p>\n\
+                          <p class=\"text-sm text-base-content/60 line-clamp-2\" data-part=\"summary\" x-show=\"distBlurb(it)\" x-text=\"distBlurb(it)\"></p>\n\
                         </div>\n\
 \n\
 \n\
@@ -47861,15 +47842,15 @@ function registerMapReach() {\n\
                         <a :href=\"itemGh(it)\" :data-peek=\"it.kind === 'dir' ? null : peek(it.path)\"\n\
                            target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on GitHub\" aria-label=\"Open on GitHub\" data-part=\"actions\"\n\
                            class=\"shrink-0 mt-0.5 text-base-content/50 hover:text-primary\"><i class=\"ph ph-github-logo\"></i></a>\n\
-                        <button type=\"button\" @click=\"openSetOwner(it)\" data-part=\"links\" class=\"shrink-0 mt-0.5 text-base-content/50 hover:text-primary cursor-pointer\"\n\
-                                :aria-label=\"'Go to it in ' + setOwner(it).label\" :data-title-tip=\"'Go to it in ' + setOwner(it).label\"><i class=\"ph ph-arrow-right\"></i></button>\n\
+                        <button type=\"button\" @click=\"openDistOwner(it)\" data-part=\"links\" class=\"shrink-0 mt-0.5 text-base-content/50 hover:text-primary cursor-pointer\"\n\
+                                :aria-label=\"'Go to it in ' + distOwner(it).label\" :data-title-tip=\"'Go to it in ' + distOwner(it).label\"><i class=\"ph ph-arrow-right\"></i></button>\n\
                       </div>\n\
                     </template>\n\
                   </div>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
-            <p x-show=\"manifest && !setTally.shown\" class=\"text-base text-base-content/50 py-6\">\n\
+            <p x-show=\"manifest && !distTally.shown\" class=\"text-base text-base-content/50 py-6\">\n\
               No distribution entries match this search.</p>\n\
             <div x-show=\"setErr\" class=\"text-base text-error font-mono\" x-text=\"setErr\"></div>\n\
           </section>\n\
@@ -47977,36 +47958,35 @@ function registerMapReach() {\n\
           </section>\n\
       `,\n\
 \n\
-      setQ: '',\n\
+      distQ: '',\n\
 \n\
-      setUse: '',\n\
-      setKind: '',\n\
+      distUse: '',\n\
+      distKind: '',\n\
       reachRepos: null, reachLoading: false, reachErr: '',\n\
       reachPaths: [],\n\
       reachUse: 'plugin',\n\
-      reachTip: null, _reachTipT: null, _reachTipWired: false,\n\
-      setHit(it){\n\
-        if (this.setUse && it.use !== this.setUse) return false;\n\
-        if (this.setKind && it.kind !== this.setKind) return false;\n\
-        const q = this.setQ.trim().toLowerCase();\n\
-        if (!q) return true;\n\
-        return [it.title, it.path, it.command, this.setRole(it)]\n\
-          .some(v => String(v || '').toLowerCase().includes(q));\n\
+      reachTip: null, reachTipPosition: '',\n\
+      TIPS: { reachTip: { ref: 'reachTipPanel', tabs: ['reach'], except: '[data-reach-tip]', label: 'Repository', width: 440,\n\
+        cap: vh => Math.min(Math.round(vh * 0.7), 512), same: (a, b) => a.repo === b.repo } },\n\
+      distHit(it){\n\
+        if (this.distUse && it.use !== this.distUse) return false;\n\
+        if (this.distKind && it.kind !== this.distKind) return false;\n\
+        return window.hasWords(this.distQ)(it.title, it.path, it.command, this.setRole(it));\n\
       },\n\
-      get setRows(){ return (this.manifest?.items || []).filter(it => this.setHit(it)); },\n\
-      get setSections(){\n\
+      get distRows(){ return (this.manifest?.items || []).filter(it => this.distHit(it)); },\n\
+      get distSections(){\n\
         const items = this.manifest?.items || [];\n\
-        const visible = this.setRows;\n\
-        return this.setRouteDefs\n\
+        const visible = this.distRows;\n\
+        return this.distRouteDefs\n\
           .map(d => ({ ...d,\n\
             total: items.filter(i => i.use === d.key).length,\n\
             items: visible.filter(i => i.use === d.key),\n\
           }))\n\
-          .filter(s => s.total && (!(this.setQ.trim() || this.setUse || this.setKind) || s.items.length));\n\
+          .filter(s => s.total && (!(this.distQ.trim() || this.distUse || this.distKind) || s.items.length));\n\
       },\n\
 \n\
 \n\
-      get setRouteDefs(){\n\
+      get distRouteDefs(){\n\
         return [\n\
           { key: 'plugin', label: 'Plugin package',\n\
             gloss: 'Copied with the installed plugin. A skill is typed as /portable:<name>.' },\n\
@@ -48020,8 +48000,8 @@ function registerMapReach() {\n\
             gloss: 'Fetched only when a task calls for it.' },\n\
         ];\n\
       },\n\
-      get setTally(){\n\
-        return { shown: this.setRows.length, total: (this.manifest?.items || []).length };\n\
+      get distTally(){\n\
+        return { shown: this.distRows.length, total: (this.manifest?.items || []).length };\n\
       },\n\
 \n\
  \n\
@@ -48033,9 +48013,9 @@ function registerMapReach() {\n\
         for (const it of this.manifest?.items || []) if (it.use) (by[it.use] ||= []).push(it);\n\
         const took = (this.reachRepos || []).filter(r => this.reachTook(r)).length;\n\
         return Object.entries(by).map(([use, rows]) => ({ use, n: rows.length,\n\
-          label: this.setRouteDefs.find(d => d.key === use)?.label || use,\n\
+          label: this.distRouteDefs.find(d => d.key === use)?.label || use,\n\
           takers: use === 'plugin' ? took : 0,\n\
-          kinds: this.reachKinds(rows).map(g => ({ ...g, text: g.rows.length + ' ' + (g.rows.length === 1 ? g.kind : g.kind === 'directory' ? 'directories' : g.kind + 's') })),\n\
+          kinds: this.reachKinds(rows).map(g => ({ ...g, text: window.plural(g.rows.length, g.kind, g.kind === 'directory' ? 'directories' : undefined) })),\n\
         })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
       },\n\
       reachKinds(rows){\n\
@@ -48062,7 +48042,7 @@ function registerMapReach() {\n\
         });\n\
       },\n\
       get reachFilesHtml(){\n\
-        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.setRouteDefs.find(d => d.key === this.reachUse);\n\
+        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.distRouteDefs.find(d => d.key === this.reachUse);\n\
         if (!rt) return '';\n\
         return `<div class=\"flex flex-col gap-4 text-base\"><div class=\"flex items-start gap-3\"><div class=\"grow min-w-0\"><h3 class=\"text-xl font-semibold\">${esc(rt.label)}</h3><p>${esc(def?.gloss || '')}</p></div>`\n\
           + `<button type=\"button\" class=\"btn btn-sm shrink-0\" data-reach-dist>Open in Distribution</button></div>`\n\
@@ -48081,9 +48061,9 @@ function registerMapReach() {\n\
           id: o.id, title: o.title, from: String(o.declared || '').split(':')[0], declared: o.declared }));\n\
       },\n\
       openRoute(use){\n\
-        this.setUse = use;\n\
-        this.setKind = '';\n\
-        this.setQ = '';\n\
+        this.distUse = use;\n\
+        this.distKind = '';\n\
+        this.distQ = '';\n\
         this.setTab('distribution');\n\
       },\n\
 \n\
@@ -48094,27 +48074,21 @@ function registerMapReach() {\n\
       async loadReach(){\n\
         if (!this.manifest) this.loadManifest();\n\
 \n\
-        if ((this.reachRepos && !this.reachErr) || this.reachLoading) return;\n\
-        this.reachLoading = true;\n\
-        const lost = [];\n\
-        const token = window.TOKEN, hubRepo = this.hub();\n\
-        const configs = new Map(), aligns = new Map();\n\
-        try {\n\
+        if (this.reachErr) this.readAgain('reachRepos', 'reach');\n\
+        await this.readOnce('reachRepos', 'reach', 'Routes', async gh => {\n\
+          const lost = [], hubRepo = this.hub(), configs = new Map(), aligns = new Map();\n\
           try {\n\
-            const hub = new window.GH({ token, repo: hubRepo, ref: useRef() });\n\
-            configs.set(hubRepo, JSON.parse((await hub.get('.web-tools.json')).text));\n\
-          } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + (e?.message || e)); }\n\
+            configs.set(hubRepo, JSON.parse((await gh.get('.web-tools.json')).text));\n\
+          } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + window.GH.why(e)); }\n\
           if (this.hasToken()) {\n\
             try {\n\
-              const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-              const reg = new window.GH({ token, repo: this.registry(), ref: 'main' });\n\
-              const cache = JSON.parse((await reg.get(path)).text);\n\
+              const cache = await readConfigsCache(this.registry(), window.TOKEN);\n\
               for (const [repo, entry] of Object.entries(cache?.repos || {}))\n\
                 if (repo !== hubRepo && entry?.config?.estate === true) {\n\
                   configs.set(repo, entry.config);\n\
                   if (entry.align) aligns.set(repo, entry.align);\n\
                 }\n\
-            } catch (e) { lost.push('Estate declarations unavailable: ' + (e?.message || e)); }\n\
+            } catch (e) { lost.push('Estate declarations unavailable: ' + window.GH.why(e)); }\n\
           }\n\
           const repos = [...configs].map(([repo, c]) => ({\n\
             repo, name: repo.split('/')[1], hub: repo === hubRepo, read: !!c,\n\
@@ -48125,70 +48099,20 @@ function registerMapReach() {\n\
             if (o.from && !repos.some(r => r.repo === o.from))\n\
               repos.push({ repo: o.from, name: o.from.split('/')[1], hub: false, read: false,\n\
                            icon: '', order: 1000, vis: 'unknown', conf: null, align: null, pushed: '' });\n\
-          this.reachRepos = repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
           this.reachErr = lost.join(' ');\n\
 \n\
-          this.reachVisibility().catch(() => {});\n\
-        } catch (e) {\n\
-          this.reachErr = 'Routes load failed: ' + (e?.message || e);\n\
-        } finally { this.reachLoading = false; }\n\
+          this.$nextTick(() => this.reachVisibility());\n\
+          return repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
+        });\n\
         this.$nextTick(() => this.reachMeasure());\n\
       },\n\
-\n\
- \n\
- \n\
-\n\
-      reachTipIs(kind, key){ return !!(this.reachTip && this.reachTip.kind === kind && this.reachTip.key === key); },\n\
-      async wireReachTip(){\n\
-        if (this._reachTipWired) return;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (this._reachTipWired || !window.PanelTip || !this.$refs.reachTip) return;\n\
-        this._reachTipWired = true;\n\
-        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', '.sd-overlay'], stale: false });\n\
-        const gone = () => { if (this.reachTip && !this.reachTip.pinned) this.closeReachTip(); };\n\
-        window.addEventListener('scroll', gone, { passive: true });\n\
-        window.addEventListener('resize', () => this.reachTip && this.closeReachTip());\n\
-      },\n\
-\n\
- \n\
-\n\
-      showReachTip(kind, key, el, pinned, under = false){\n\
-        const r = el.getBoundingClientRect();\n\
-        const w = Math.min(innerWidth >= 768 ? 440 : 360, innerWidth - 16);\n\
-        this.reachTip = { kind, key, pinned, w, x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6,\n\
-                          maxH: under ? Math.max(160, innerHeight - 8 - (r.bottom + 6)) : 0 };\n\
-        this.$nextTick(() => {\n\
-          const t = this.$refs.reachTip;\n\
-          if (!t || !this.reachTip || under) return;\n\
-          const h = t.offsetHeight;\n\
-          if (r.bottom + 6 + h > innerHeight - 8) this.reachTip.y = Math.max(8, r.top - 6 - h >= 8 ? r.top - 6 - h : innerHeight - 8 - h);\n\
-        });\n\
-      },\n\
-      async toggleReachTip(kind, key, el, under = false){\n\
-        clearTimeout(this._reachTipT);\n\
-        await this.wireReachTip();\n\
-        if (this.reachTipIs(kind, key) && this.reachTip.pinned) return this.closeReachTip();\n\
-        this.showReachTip(kind, key, el, true, under);\n\
-      },\n\
-      hoverReachTip(kind, key, el){\n\
-        if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
-        if (this.reachTip?.pinned) return;\n\
-        clearTimeout(this._reachTipT);\n\
-        this._reachTipT = setTimeout(async () => { await this.wireReachTip(); this.showReachTip(kind, key, el, false); }, 160);\n\
-      },\n\
-      leaveReachTip(){\n\
-        clearTimeout(this._reachTipT);\n\
-        if (!this.reachTip || this.reachTip.pinned) return;\n\
-        this._reachTipT = setTimeout(() => this.closeReachTip(), 240);\n\
-      },\n\
-      closeReachTip(){ clearTimeout(this._reachTipT); this.reachTip = null; },\n\
  \n\
       get reachTipBody(){\n\
         const t = this.reachTip;\n\
         if (!t) return null;\n\
         const items = this.manifest?.items || [];\n\
-        const n = (k, x) => x + ' ' + k + (x === 1 ? '' : 's');\n\
-        const r = (this.reachRepos || []).find(x => x.repo === t.key) || {};\n\
+        const n = (k, x) => window.plural(x, k);\n\
+        const r = (this.reachRepos || []).find(x => x.repo === t.repo) || {};\n\
         const c = r.conf || {}, a = r.align;\n\
         const projects = (c.projects || []).length;\n\
         const views = (c.pages || []).filter(p => p?.appView).length;\n\
@@ -48207,11 +48131,11 @@ function registerMapReach() {\n\
           outposts && { icon: 'ph-flag-pennant', text: n('outpost', outposts) },\n\
           r.hub && items.length && { icon: 'ph-package', text: items.length + ' shipped' },\n\
         ].filter(Boolean);\n\
-        return { kind: 'repo', icon: r.icon || 'ph-git-branch', title: r.name || t.key,\n\
+        return { icon: r.icon || 'ph-git-branch', title: r.name || t.repo,\n\
                  badge: r.read ? '' : 'not read', note: c.note || '',\n\
                  verdict: r.hub ? 'source' : (a?.verdict || ''), checks,\n\
                  install: r.hub ? '/plugin install portable@web-tools' : '', facts,\n\
-                 links: [{ label: 'Open on GitHub', icon: r.vis === 'private' ? 'ph-lock-simple' : 'ph-github-logo', href: window.RepoAddress.github.repo(t.key) }] };\n\
+                 locked: r.vis === 'private', href: window.RepoAddress.github.repo(t.repo) };\n\
       },\n\
  \n\
 \n\
@@ -48225,12 +48149,13 @@ function registerMapReach() {\n\
       },\n\
       async reachVisibility(){\n\
         const gh = new window.GH({ token: this.hasToken() ? window.TOKEN : '' });\n\
-        const acct = this.hasToken() ? await Promise.resolve().then(() => gh.repos()).catch(() => []) : [];\n\
+\n\
+        const acct = this.hasToken() ? await Promise.resolve().then(() => gh.repos()).catch(e => { window.__note?.(e, { where: 'Map: Routes', why: 'Repositories are asked for one at a time' }); return []; }) : [];\n\
         const listed = new Map((Array.isArray(acct) ? acct : []).map(r => [r.full_name, r]));\n\
-        await Promise.all((this.reachRepos || []).map(async (n) => {\n\
-          const r = listed.get(n.repo) || await Promise.resolve().then(() => gh.req('/repos/' + n.repo)).catch(() => null);\n\
+        await this.readEach(this.reachRepos || [], async (n) => {\n\
+          const r = listed.get(n.repo) || await window.GH.found(gh.req('/repos/' + n.repo));\n\
           if (r) { n.vis = r.private ? 'private' : 'public'; n.pushed = r.pushed_at || ''; }\n\
-        }));\n\
+        }, { what: 'visibility of', id: n => n.repo });\n\
       },\n\
 \n\
  \n\
@@ -48262,21 +48187,21 @@ function registerMapReach() {\n\
       kindLabel(it){ return (KIND[it.kind] || KIND.doc).label; },\n\
  \n\
 \n\
-      setBlurb(it){\n\
+      distBlurb(it){\n\
         return this.setRole(it) || (it.kind === 'skill' && (this.skillsReg || []).find(s => s.name === it.title)?.description) || '';\n\
       },\n\
-      get setPicked(){\n\
-        return [this.setRouteDefs.find(d => d.key === this.setUse)?.label, this.setKind && KIND[this.setKind]?.label].filter(Boolean).join(', ');\n\
+      get distPicked(){\n\
+        return [this.distRouteDefs.find(d => d.key === this.distUse)?.label, this.distKind && KIND[this.distKind]?.label].filter(Boolean).join(', ');\n\
       },\n\
 \n\
 \n\
-      get setKinds(){\n\
+      get distKinds(){\n\
         const n = {}, all = {};\n\
-        for (const i of this.manifest?.items || []) { all[i.kind] = (all[i.kind] || 0) + 1; if (!this.setUse || i.use === this.setUse) n[i.kind] = (n[i.kind] || 0) + 1; }\n\
-        if (this.setKind) n[this.setKind] ||= 0;\n\
+        for (const i of this.manifest?.items || []) { all[i.kind] = (all[i.kind] || 0) + 1; if (!this.distUse || i.use === this.distUse) n[i.kind] = (n[i.kind] || 0) + 1; }\n\
+        if (this.distKind) n[this.distKind] ||= 0;\n\
         return Object.entries(n).map(([key, c]) => ({ key, n: c, label: this.kindLabel({ kind: key }) })).sort((a, b) => all[b.key] - all[a.key]);\n\
       },\n\
-      setOwner(it){\n\
+      distOwner(it){\n\
  \n\
  \n\
 \n\
@@ -48287,8 +48212,8 @@ function registerMapReach() {\n\
         return at.tab === 'skills' ? { tab: 'skills', label: 'Skills', set: 'yours', query: at.value || '' }\n\
           : { tab: at.tab, label: at.label };\n\
       },\n\
-      async openSetOwner(it){\n\
-        const owner = this.setOwner(it);\n\
+      async openDistOwner(it){\n\
+        const owner = this.distOwner(it);\n\
         if (owner.tab === 'skills') {\n\
           this.skillSet = owner.set;\n\
           this.skillQ = owner.query;\n\
@@ -48312,8 +48237,8 @@ function registerMapReach() {\n\
 \n\
  \n\
 \n\
-      get setFiles(){\n\
-        return this.setSections.flatMap(s => s.items).filter(i => i.kind !== 'dir');\n\
+      get distFiles(){\n\
+        return this.distSections.flatMap(s => s.items).filter(i => i.kind !== 'dir');\n\
       },\n\
       async openItem(it){\n\
         if (it.kind === 'dir') {\n\
@@ -48321,9 +48246,9 @@ function registerMapReach() {\n\
           await window.__app.ensureBrowser(this.hub(), '');\n\
           return window.__app.openFolder(it.path);\n\
         }\n\
-        const files = this.setFiles;\n\
+        const files = this.distFiles;\n\
         return this.openFileDeck(files, files.findIndex(f => f.path === it.path), {\n\
-          icon: 'ph-package', key: ['set', this.setUse, this.setKind, this.setQ.trim().toLowerCase()].join(':'), context: 'Distribution',\n\
+          icon: 'ph-package', key: ['set', this.distUse, this.distKind, this.distQ.trim().toLowerCase()].join(':'), context: 'Distribution',\n\
  \n\
  \n\
           label: (it2) => ({ title: it2.title || this.docTitle(it2), subtitle: this.setRole(it2),\n\
@@ -48355,65 +48280,49 @@ function registerMapReach() {\n\
           tip: 'The ' + name + ' repository' };\n\
       },\n\
       outpostsReg: null,\n\
-      outpostsLoading: false, _outpostsRead: null,\n\
+      outpostsLoading: false, accountObsLoading: false,\n\
       outpostsErr: '',\n\
       accountObs: null,\n\
       outpostRead: {},\n\
       accountObsErr: '',\n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
       SET_KIND_TONE: { skill: 'bg-primary', script: 'bg-secondary', agent: 'bg-accent', doc: 'bg-info', dir: 'bg-neutral' },\n\
-      get setRoutesHtml(){\n\
+      get distRoutesHtml(){\n\
         const items = this.manifest?.items || [];\n\
         if (!items.length) return '';\n\
         const count = k => items.filter(i => i.kind === k).length;\n\
         const kinds = [...new Set(items.map(i => i.kind))].sort((a, b) => count(b) - count(a));\n\
-        const off = (use, kind) => (this.setUse && use !== this.setUse) || (this.setKind && kind !== this.setKind) ? ' opacity-25' : '';\n\
-        const rows = this.setRouteDefs.map(d => { const hit = items.filter(i => i.use === d.key);\n\
+        const off = (use, kind) => (this.distUse && use !== this.distUse) || (this.distKind && kind !== this.distKind) ? ' opacity-25' : '';\n\
+        const rows = this.distRouteDefs.map(d => { const hit = items.filter(i => i.use === d.key);\n\
           return { key: d.key + '|', label: d.label, tip: d.gloss, total: hit.length,\n\
             segs: kinds.map(k => ({ k, n: hit.filter(i => i.kind === k).length })).filter(g => g.n)\n\
               .map(g => ({ key: d.key + '|' + g.k, n: g.n, tone: (this.SET_KIND_TONE[g.k] || 'bg-base-300') + off(d.key, g.k),\n\
                            aria: d.label + ', ' + this.kindLabel({ kind: g.k }) + ', ' + g.n })) }; }).filter(r => r.total);\n\
         return segBars({ rows, label: 'Artifacts by delivery route, split by type' });\n\
       },\n\
-      setRoutesTap(e){\n\
+      distRoutesTap(e){\n\
         const k = e.target.closest?.('[data-node]')?.getAttribute('data-node');\n\
         if (!k) return;\n\
-        const [use, kind] = k.split('|'), same = this.setUse === use && this.setKind === kind;\n\
-        this.setUse = same ? '' : use; this.setKind = same ? '' : kind;\n\
+        const [use, kind] = k.split('|'), same = this.distUse === use && this.distKind === kind;\n\
+        this.distUse = same ? '' : use; this.distKind = same ? '' : kind;\n\
       },\n\
  \n\
-      loadOutposts(){ return this._outpostsRead ||= this.readOutposts().finally(() => { this._outpostsRead = null; }); },\n\
-      async readOutposts(){\n\
-        if (this.outpostsReg) return;\n\
-        this.outpostsLoading = true;\n\
-        this.outpostsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [o, d] = await Promise.all([gh.get(OUTPOSTS_MANIFEST), gh.get(ACCOUNT_SKILLS_MANIFEST)]);\n\
-          const outposts = window.Csv.rows(o.text);\n\
+      async loadOutposts(){\n\
+        await this.readOnce('outpostsReg', 'outposts', 'Outposts registry', async () => {\n\
+          const [outposts, declared] = await this.hubRows(OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST);\n\
           if (!outposts.length) throw new Error('no outpost rows');\n\
-          window.SourcePeek?.seed(this.peek(OUTPOSTS_MANIFEST), o.text);\n\
-          window.SourcePeek?.seed(this.peek(ACCOUNT_SKILLS_MANIFEST), d.text);\n\
-          this.outpostsReg = { outposts, declared: Object.fromEntries(window.Csv.rows(d.text).map(r => [r.name, r])) };\n\
-        } catch (e) {\n\
-          this.outpostsErr = 'Outposts registry load failed: ' + (e?.message || e);\n\
-        } finally { this.outpostsLoading = false; }\n\
+          return { outposts, declared: Object.fromEntries(declared.map(r => [r.name, r])) };\n\
+        });\n\
         this.loadAccountObserved();\n\
         this.loadOutpostReadings();\n\
       },\n\
       async loadAccountObserved(){\n\
-        if (this.accountObs || !this.hasToken()) return;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          this.accountObs = window.Csv.rows((await reg.get(ACCOUNT_OBSERVED)).text);\n\
-        } catch (e) {\n\
-          this.accountObs = [];\n\
-          this.accountObsErr = ACCOUNT_OBSERVED + ' in ' + this.registry() + ' did not load: ' + (e?.message || e);\n\
-        }\n\
+        if (this.hasToken()) await this.readOnce('accountObs', 'accountObs', 'The account\\'s observed skills', async () =>\n\
+          window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() }).get(ACCOUNT_OBSERVED)).text));\n\
       },\n\
 \n\
  \n\
@@ -48463,7 +48372,7 @@ function registerMapReach() {\n\
             const files = await new window.GH({ token: window.TOKEN, repo: m[1], ref: 'main' }).req('contents/' + m[2] + '?ref=main');\n\
             const days = files.map(f => f.name.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0]).filter(Boolean).sort();\n\
             this.outpostRead = { ...this.outpostRead, [o.id]: days.at(-1) || '' };\n\
-          } catch (e) { window.__note?.(e, { where: 'map-reach.js', why: 'The last reading of ' + o.id + ' is left out' }); }\n\
+          } catch (e) { this.noteOf(e, 'The last reading of ' + o.id + ' is left out'); }\n\
         }\n\
       },\n\
 \n\
@@ -49686,11 +49595,10 @@ function registerMapRelations() {\n\
             + `<span class=\"inline-flex items-center justify-center h-3.5 w-3.5 rounded-full text-[10px] leading-none font-semibold ${c.self ? 'border-2 border-base-content/50' : 'bg-primary text-primary-content'} group-hover:ring-2 group-aria-pressed:ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100\">${c.columns.length > 1 ? c.columns.length : ''}</span></button>`; };\n\
         const two = (icon, first, second, mono) => `<i class=\"ph ${icon} shrink-0 text-xl text-primary\" aria-hidden=\"true\"></i><span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere] ${mono ? 'font-mono text-sm leading-6' : ''}\">${esc(first)}</span>`\n\
           + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + '</span>';\n\
-        const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);\n\
         const pc = pk.from ? m.cells.find(c => c.from === pk.from && c.to === pk.to) : null, pr = !pk.from && pk.id ? m.byId.get(pk.id) : null;\n\
         const caption = pc ? two('ph-arrow-right', pc.columns.map(k => k + ' → ' + (pc.self ? 'itself' : title(pc.to))).join('; '),\n\
               pc.self ? title(pc.from) + ' references its own keys' : title(pc.from) + ' holds keys of ' + title(pc.to), true)\n\
-          : pr ? two('ph-table', pr.title || pr.id, pr.path + ' · names ' + n(m.outN.get(pr.id) || 0, 'registry', 'registries') + ', named by ' + (m.inN.get(pr.id) || 0))\n\
+          : pr ? two('ph-table', pr.title || pr.id, pr.path + ' · names ' + window.plural(m.outN.get(pr.id) || 0, 'registry', 'registries') + ', named by ' + (m.inN.get(pr.id) || 0))\n\
           : '';\n\
         return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-relations-matrix\">`\n\
           + `<div class=\"relative shrink-0\" role=\"group\" aria-label=\"Which registry names which: a row for each registry with a referencing column, a column for each registry named\" style=\"width:${m.w}px;height:${m.h}px\">`\n\
@@ -49730,7 +49638,7 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 function registerMapSet() {\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
-      useRef, PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
+      PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -49903,17 +49811,13 @@ function registerMapSet() {\n\
         local: 'ph-hard-drives', branch: 'ph-git-branch', main: 'ph-git-commit',\n\
         agent: 'ph-chat-circle-dots', process: 'ph-gear-six', person: 'ph-user',\n\
       },\n\
-      async loadWriters(){\n\
-        if (this.writersReg || this.writersLoading) return;\n\
-        this.writersLoading = true;\n\
-        this.writersErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-\n\
-          const lost = [], maybe = p => gh.get(p).catch(e => { if (e?.status !== 404) { lost.push(p); window.__note?.(e, { where: 'Map: Writers', why: p }); } return null; });\n\
-          const [f, dtm, wants, ven, cred] = await Promise.all([gh.get(WRITERS_CSV), gh.get(DIRECT_TO_MAIN),\n\
-                                                                maybe(INTENTS_CSV), maybe(MACHINES_CSV), maybe(CREDENTIALS_CSV)]);\n\
-          const rows = window.Csv.rows(f.text).map(r => ({\n\
+      loadWriters(){\n\
+        return this.readOnce('writersReg', 'writers', 'Writers', async gh => {\n\
+ \n\
+          const [[f, dtm], more] = await Promise.all([this.hubTexts([WRITERS_CSV, DIRECT_TO_MAIN], gh),\n\
+            this.readEach([INTENTS_CSV, MACHINES_CSV, CREDENTIALS_CSV], async p => { const t = await window.GH.found(this.hubTexts([p], gh)); return t && [p, window.Csv.rows(t[0])]; })]);\n\
+          const got = Object.fromEntries(more.got);\n\
+          const rows = window.Csv.rows(f).map(r => ({\n\
             ...r,\n\
             starts: window.Csv.list(r.starts),\n\
             started_by_writer: window.Csv.list(r.started_by_writer),\n\
@@ -49923,26 +49827,18 @@ function registerMapSet() {\n\
             polls: r.polls === 'yes',\n\
           }));\n\
           if (!rows.length) throw new Error('no writers');\n\
-          this.writersMain = window.Csv.rows(dtm.text.replace(/^\\uFEFF/, ''))\n\
+          this.writersMain = window.Csv.rows(dtm.replace(/^\\uFEFF/, ''))\n\
             .map(d => ({ ...d, writers: window.Csv.list(d.writer) }));\n\
-          window.SourcePeek?.seed(this.peek(DIRECT_TO_MAIN), dtm.text);\n\
-          window.SourcePeek?.seed(this.peek(WRITERS_CSV), f.text);\n\
+ \n\
+          this.writersMachines = got[MACHINES_CSV] || [...new Set(rows.map(r => r.machine).filter(Boolean))].map(machine => ({ machine }));\n\
+ \n\
+          this.writersCredentials = got[CREDENTIALS_CSV] || [];\n\
 \n\
-          this.writersMachines = ven ? window.Csv.rows(ven.text) : [...new Set(rows.map(r => r.machine).filter(Boolean))].map(machine => ({ machine }));\n\
-          if (ven) window.SourcePeek?.seed(this.peek(MACHINES_CSV), ven.text);\n\
-\n\
-          this.writersCredentials = cred ? window.Csv.rows(cred.text) : [];\n\
-          if (cred) window.SourcePeek?.seed(this.peek(CREDENTIALS_CSV), cred.text);\n\
-\n\
-          this.writersIntents = wants ? window.Csv.rows(wants.text).map(r => ({ ...r, steps: window.Csv.list(r.path) })) : [];\n\
-          if (wants) window.SourcePeek?.seed(this.peek(INTENTS_CSV), wants.text);\n\
+          this.writersIntents = (got[INTENTS_CSV] || []).map(r => ({ ...r, steps: window.Csv.list(r.path) }));\n\
 \n\
           if (innerWidth >= 1280 && !this.writersIntent && !this.writersPick) this.writersPick = rows[0].writer || '';\n\
-          this.writersReg = rows;\n\
-          if (lost.length) this.writersErr = 'Could not be read: ' + lost.join(', ');\n\
-        } catch (e) {\n\
-          this.writersErr = 'Writers load failed: ' + (e?.message || e);\n\
-        } finally { this.writersLoading = false; }\n\
+          return rows;\n\
+        });\n\
       },\n\
       writersVocab(property, value, field){\n\
 \n\
@@ -50094,20 +49990,12 @@ function registerMapShowing() {\n\
  \n\
  \n\
     const SHOWING_FRAME = 'docs/showing.md';\n\
-    const SHOW_SWIPER = new WeakMap(), SHOW_DECK = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('showing', this); },\n\
       tabAbout() { return { notes: [this.mapTab === 'showing' && this.routes?.showing?.note] }; },\n\
 \n\
-      tabReads(tab) {\n\
-        const P = [];\n\
-        switch (tab) {\n\
-          case 'showing': case 'fab':\n\
-            P.push(this.loadRoutes()); break;\n\
-        }\n\
-        return Promise.all(P);\n\
-      },\n\
+      tabReads(tab) { return tab === 'fab' ? this.loadFab() : this.loadRoutes(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
@@ -50196,13 +50084,13 @@ function registerMapShowing() {\n\
 \n\
 \n\
           <section x-show=\"mapTab==='fab'\">\n\
-            <div x-show=\"routesLoading\" class=\"flex justify-center py-10\">\n\
+            <div x-show=\"fabLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
-            <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
+            <div x-show=\"fabErr\" class=\"text-base text-error font-mono\" x-text=\"fabErr\"></div>\n\
             <div x-show=\"fabGroups.length\" data-fab-root data-pattern=\"linked-swiper\" data-at=\"fab-strip\"\n\
                  x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el)))\">\n\
-              <div data-show-list role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
+              <div role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in fabGroups\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
                     <h3 class=\"sticky top-0 z-10 bg-base-200 px-2.5 py-1 text-sm font-semibold text-base-content/70\" x-text=\"g.label\"></h3>\n\
@@ -50218,61 +50106,42 @@ function registerMapShowing() {\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-              <div data-show-card data-part=\"detail\"></div>\n\
+              <div data-part=\"detail\"></div>\n\
             </div>\n\
           </section>\n\
       `,\n\
 \n\
       routesLoading: false,\n\
       routesErr: '',\n\
+      fabSignals: null, fabLoading: false, fabErr: '',\n\
       showQ: 'send',\n\
       showAt: '',\n\
       fabSel: null,\n\
       showRaw: {},\n\
       routePeek(r){ return window.SourcePeek?.addr(r.repo, r.ref || selRef(r.repo, r.path), r.path) || null; },\n\
 \n\
-      async loadRoutes(){\n\
-        if (this.routes || this.routesLoading) return;\n\
-        this.routesLoading = true;\n\
-        this.routesErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          this.loadPropsReg();\n\
-          const [raw, modes, routes, mechanisms, kinds, paste, subjects, fab] = await Promise.all(\n\
-            [ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS,\n\
-             ROUTES_KINDS, ROUTES_PASTE, SUBJECTS, FAB_SIGNALS]\n\
-              .map(p => gh.get(p).then(r => r.text)));\n\
-          const parsed = JSON.parse(raw);\n\
-          if (!parsed || !parsed.grammar) throw new Error('no grammar block');\n\
-          window.SourcePeek?.seed(this.peek(ROUTES_MANIFEST), raw);\n\
-          this.showRaw = { [SHOWING_MECHANISMS]: mechanisms, [FAB_SIGNALS]: fab, [ROUTES_KINDS]: kinds,\n\
-            [ROUTES_MODES]: modes, [ROUTES_ROUTES]: routes, [ROUTES_PASTE]: paste };\n\
-          parsed.modes = window.Csv.rows(modes);\n\
-          parsed.routes = window.Csv.rows(routes);\n\
-\n\
-\n\
-          parsed.showing.mechanisms = window.Csv.rows(mechanisms);\n\
-          parsed.subjects = window.Csv.rows(subjects);\n\
- \n\
+      loadRoutes(){\n\
+        this.loadPropsReg();\n\
+        return this.readOnce('routes', 'routes', 'Routes manifest', async gh => {\n\
+          const files = [ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS, ROUTES_KINDS, ROUTES_PASTE, SUBJECTS];\n\
+          const texts = await this.hubTexts(files, gh), [modes, routes, mechanisms, kinds, paste, subjects] = texts.slice(1).map(window.Csv.rows);\n\
+          const parsed = JSON.parse(texts[0]);\n\
+          if (!parsed?.grammar) throw new Error('no grammar block');\n\
+          this.showRaw = { ...this.showRaw, ...Object.fromEntries(files.map((f, i) => [f, texts[i]])) };\n\
 \n\
  \n\
-\n\
-          parsed.kinds = window.Csv.rows(kinds);\n\
-\n\
- \n\
- \n\
-          parsed.paste = window.Csv.rows(paste);\n\
-\n\
- \n\
-          parsed.fab = window.Csv.rows(fab);\n\
-          parsed.fab.filter(r => String(r.icon || '').endsWith('.svg') && !this.iconSvgs[r.icon]).forEach(r =>\n\
-            gh.get(r.icon).then(j => { this.iconSvgs = { ...this.iconSvgs,\n\
-              [r.icon]: { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text), mask: /currentColor/.test(j.text) } }; })\n\
-              .catch(() => {}));\n\
-          this.routes = parsed;\n\
-        } catch (e) {\n\
-          this.routesErr = 'Routes manifest load failed: ' + (e?.message || e);\n\
-        } finally { this.routesLoading = false; }\n\
+          parsed.showing.mechanisms = mechanisms;\n\
+          return Object.assign(parsed, { modes, routes, kinds, paste, subjects });\n\
+        });\n\
+      },\n\
+      loadFab(){\n\
+        this.loadPropsReg();\n\
+        return this.readOnce('fabSignals', 'fab', 'FAB signals', async gh => {\n\
+          const [text] = await this.hubTexts([FAB_SIGNALS], gh), rows = window.Csv.rows(text);\n\
+          this.showRaw = { ...this.showRaw, [FAB_SIGNALS]: text };\n\
+          this.loadIconSvgs(rows.map(r => r.icon).filter(i => i?.endsWith('.svg')));\n\
+          return rows;\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -50395,7 +50264,7 @@ function registerMapShowing() {\n\
       get fabGroups(){\n\
         const part = s => s.status !== 'live' ? 'planned' : s.part === 'tint' || s.part === 'glyph' ? s.part : 'badge';\n\
         const rank = id => { const i = this.FAB_GLYPHS.indexOf(id); return i < 0 ? 99 : i; };\n\
-        const rows = (this.routes?.fab || []).map(s => ({ id: s.key, title: s.label, s }));\n\
+        const rows = (this.fabSignals || []).map(s => ({ id: s.key, title: s.label, s }));\n\
         return this.FAB_PARTS.map(p => ({ key: p.k, label: p.n, rows: rows.filter(r => part(r.s) === p.k) }))\n\
           .map(g => g.key === 'glyph' ? { ...g, label: 'Glyph, the first that applies', rows: [...g.rows].sort((a, b) => rank(a.id) - rank(b.id)) } : g).filter(g => g.rows.length);\n\
       },\n\
@@ -50507,7 +50376,7 @@ function registerMapShowing() {\n\
  \n\
       FAB_GESTURE: { 'glyph-link-drop': 'Dropping the link', 'glyph-pad-aim': 'Letting go' },\n\
       fabCard(key){\n\
-        const s = (this.routes?.fab || []).find(x => x.key === key);\n\
+        const s = (this.fabSignals || []).find(x => x.key === key);\n\
         if (!s) return '';\n\
         const esc = window.esc;\n\
         return this.showArticle({ top: this.fabPictureHtml(s, true), lead: s.gloss,\n\
@@ -50515,42 +50384,12 @@ function registerMapShowing() {\n\
           links: [this.showSrc(FAB_SIGNALS, s.key)] });\n\
       },\n\
  \n\
-      async showMount(root){\n\
-        const rows = () => this.fabRows;\n\
-        if (!root || !rows().length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!rows().some(r => r.id === this.fabSel)) this.fabSel = rows()[0].id;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = SHOW_SWIPER.get(root);\n\
-        if (had) { had.mount(); return; }\n\
-        const group = id => this.fabGroups.find(g => g.rows.some(r => r.id === id));\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-show-list]'), detail: root.querySelector('[data-show-card]'),\n\
-          key: 'row', noun: 'signal', dragSplitter: 'map-fab', listMax: 'max-h-[45dvh]',\n\
-          ids: () => rows().map(r => r.id), sel: () => this.fabSel,\n\
-          name: id => ({ code: group(id)?.label || '', title: rows().find(r => r.id === id)?.title || '' }),\n\
-          body: id => this.fabCard(id),\n\
-          onPick: (id, via) => {\n\
-            this.fabSel = id;\n\
-            const d = SHOW_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(rows().findIndex(r => r.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const list = rows();\n\
-            SHOW_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this.fabSel)),\n\
-              title: 'FAB', icon: 'ph-sidebar-simple',\n\
-              index: i => ({ title: list[i].title }),\n\
+      showMount(root){\n\
+        return this.strip(root, { sel: 'fabSel', rows: () => this.fabRows, noun: 'signal', splitter: 'map-fab', listMax: 'max-h-[45dvh]',\n\
+          name: r => ({ code: this.fabGroups.find(g => g.rows.some(x => x.id === r.id))?.label || '', title: r.title || '' }),\n\
  \n\
-              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + this.fabCard(list[i].id); },\n\
-              onSlide: i => sw.pick(list[i].id, 'deck'), onClose: () => SHOW_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        SHOW_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'fab') this.paneFit(root, 320); });\n\
+          card: (r, el, full) => (full ? '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(r.title) + '</h2>' : '') + this.fabCard(r.id),\n\
+          deck: { title: 'FAB', icon: 'ph-sidebar-simple' } });\n\
       },\n\
 \n\
 \n\
@@ -52657,15 +52496,15 @@ function registerMapTests() {\n\
                 runs.push(this.executionRow(d, files.get(d.workflow)));\n\
               } catch (e) {\n\
                 this.noteOf(e, 'A workflow run shows no detail');\n\
-                errors.push(s.repo + ': ' + e.message);\n\
+                errors.push(s.repo + ': ' + window.GH.why(e));\n\
                 if (d && this.workPath(d.workflow) && /^\\.github\\/workflows\\/[^/]+\\.ya?ml$/.test(d.workflow))\n\
-                  runs.push({ workflow: d.workflow, title: d.step || d.workflow, purpose: d.purpose || '', limits: d.limits || '', checks: [], error: e.message });\n\
+                  runs.push({ workflow: d.workflow, title: d.step || d.workflow, purpose: d.purpose || '', limits: d.limits || '', checks: [], error: window.GH.why(e) });\n\
               }\n\
             }\n\
             if (runs.length) groups.push({ repo: s.repo, ref: s.ref, runs });\n\
           }\n\
           const jobs = await reading;\n\
-          for (const e of lenovo) { this.noteOf(e, 'The Lenovo jobs are left out'); errors.push(e.message); }\n\
+          for (const e of lenovo) { this.noteOf(e, 'The Lenovo jobs are left out'); errors.push(window.GH.why(e)); }\n\
           if (jobs.length) {\n\
             const own = groups.find(g => g.repo === this.registry());\n\
             if (own) own.jobs = jobs;\n\
@@ -54176,7 +54015,7 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
 \n\
 function registerMapTypes() {\n\
   Alpine.data('mapTypes', function () {\n\
-    const { useRef, mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
+    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
 \n\
     const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
 \n\
@@ -54333,7 +54172,7 @@ function registerMapTypes() {\n\
       `,\n\
 \n\
       docTypes: null,\n\
-      dtErr: '',\n\
+      dtErr: '', dtLoading: false, placedErr: '', placedLoading: false,\n\
       dtQ: '',\n\
       dtMore: 0,\n\
       dtSel: 'kind:policy',\n\
@@ -54347,24 +54186,18 @@ function registerMapTypes() {\n\
       placed: null,\n\
       dtRuled: null,\n\
       dtRepoMarks: {},\n\
-      _dtTried: false,\n\
 \n\
-      async loadDocTypes(){\n\
-        if (this.docTypes) return;\n\
-        this.dtErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [types, kinds, vocab] = await Promise.all([TYPES, KINDS, VOCAB].map(f => gh.get(f).then(r => window.Csv.rows(r.text))));\n\
-          this.docTypes = { types: types.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), kinds,\n\
+      loadDocTypes(){\n\
+        return this.readOnce('docTypes', 'dt', 'Types', async () => {\n\
+          const [types, kinds, vocab] = await this.hubRows(TYPES, KINDS, VOCAB);\n\
+          return { types: types.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), kinds,\n\
             zones: vocab.filter(v => v.registry === 'document-kinds' && v.property === 'zone') };\n\
-        } catch (e) { this.dtErr = 'Types load failed: ' + (e?.message || e); }\n\
+        });\n\
       },\n\
       async loadPlaced(){\n\
-        if (this.placed || this._dtTried || !this.hasToken()) return;\n\
-        this._dtTried = true;\n\
-        try {\n\
+        if (this.hasToken()) await this.readOnce('placed', 'placed', 'Documents', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text), () => null)]);\n\
+          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'A type with no documents shows a zero'); return null; })]);\n\
           this.dtRuled = rules && new Set(rules.map(r => r.type));\n\
           if (!window.RepoMark) await window.gh?.load?.('kits/repo-mark.js').catch(() => {});\n\
           for (const [type, b] of Object.entries(d.types))\n\
@@ -54373,12 +54206,8 @@ function registerMapTypes() {\n\
               return { id: repo + ':' + head.path, repo, parts, path: head.path, mark: head.mark, note: head.note, said: parts.filter(p => p.item),\n\
                 text: parts.flatMap(p => [repo + '/' + p.path, p.headline, p.item]).join(' ').toLowerCase() };\n\
             });\n\
-          this.placed = d;\n\
-        } catch (e) {\n\
-          this.placed = null; this._dtTried = false;\n\
-          this.dtErr = 'Documents did not load (' + this.registry() + '): ' + (e?.message || e);\n\
-          window.__note?.(e, { where: 'Map: Types', why: PLACED });\n\
-        }\n\
+          return d;\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -54504,9 +54333,9 @@ function registerMapTypes() {\n\
       dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
 \n\
       dtOpen(part){\n\
-        const owner = this.hub().split('/')[0], parts = this.dtDocs.flatMap(d => d.parts);\n\
-        return this.openFileDeck(parts.map(f => ({ path: owner + '/' + f.repo + '@main:' + f.path, local: f.repo + '/' + f.path })), parts.indexOf(part), {\n\
-          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '', label: f => ({ title: f.local }) });\n\
+        const parts = this.dtDocs.flatMap(d => d.parts);\n\
+        return this.openRepoFiles(parts, parts.indexOf(part), {\n\
+          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '' });\n\
       },\n\
       dtBlob(repo, path){ return path ? window.RepoAddress.github.blob(repo, 'main', path) : ''; },\n\
     };\n\
@@ -54759,7 +54588,7 @@ function registerMapUnits() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"formsErr || patErr\" class=\"text-base text-error font-mono\" x-text=\"formsErr || patErr\"></div>\n\
-            <p x-show=\"patNote && formRows.length\" class=\"text-sm text-warning/80 mb-2\" x-text=\"patNote\"></p>\n\
+            <p x-show=\"patNote\" class=\"text-sm text-warning/80 mb-2\" x-text=\"patNote\"></p>\n\
             <div x-show=\"formRows.length\" data-form-root data-pattern=\"linked-swiper\" data-at=\"form-strip\"\n\
                  x-effect=\"mapTab === 'forms' && formIds && (patThumbs, patShot, patMarks, $nextTick(() => formsMount($el)))\">\n\
               <div data-form-list role=\"listbox\" aria-label=\"Forms\" data-slot=\"list\" data-part=\"list\">\n\
@@ -56272,7 +56101,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
+      esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -56284,7 +56113,6 @@ function registerMapWatch() {\n\
     const WATCH_BUILDER = 'sessions/tools/watch_scan.py';\n\
  \n\
     const WATCH_GRID = 'grid grid-cols-1 gap-y-2 @4xl:grid-cols-[minmax(0,2fr)_1rem_minmax(0,0.9fr)_1rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-start';\n\
-    const NAMES_SWIPER = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
@@ -56438,7 +56266,7 @@ function registerMapWatch() {\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
             <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\" data-at=\"email-strip\"\n\
                  x-effect=\"mapTab === 'names' && namesIds && $nextTick(() => namesMount($el))\">\n\
-              <div data-names-list role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
+              <div role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
                   <div :data-row=\"d.domain\" data-part=\"item\" role=\"option\" :tabindex=\"d.domain === namesSel ? 0 : -1\" :aria-selected=\"String(d.domain === namesSel)\"\n\
                        class=\"cursor-pointer border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
@@ -56449,7 +56277,7 @@ function registerMapWatch() {\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-              <div data-names-card data-part=\"detail\"></div>\n\
+              <div data-part=\"detail\"></div>\n\
             </div>\n\
             <p x-show=\"watchScan && !namesDomains.length\" class=\"text-base text-base-content/50 py-4\">No address matches.</p>\n\
           </section>\n\
@@ -56487,23 +56315,18 @@ function registerMapWatch() {\n\
       WATCH_MARK_ICON: { repo: 'ph-git-fork', 'session-link': 'ph-terminal-window', 'session-record': 'ph-file-text',\n\
         'chat-link': 'ph-chat-circle', email: 'ph-at', 'machine-path': 'ph-desktop' },\n\
       async loadWatch(){\n\
-        if ((this.watchTriggers && this.watchScan) || this.watchLoading) return;\n\
         if (!this.hasToken()) {\n\
           this.watchErr = 'Watch reads ' + this.registry() + ', which only a token reads.';\n\
           return;\n\
         }\n\
-        this.watchLoading = true;\n\
-        this.watchErr = '';\n\
-        try {\n\
+        await this.readOnce('watchScan', 'watch', 'Watch', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          const hub = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [rows, scan, ven] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN), hub.get(MACHINES_CSV).catch(e => { window.__note?.(e, { where: 'Map: Ways in', why: MACHINES_CSV }); return null; })]);\n\
-          this.watchMachines = ven ? window.Csv.rows(ven.text) : [];\n\
+          const [rows, scan, machines] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN),\n\
+            this.hubRows(MACHINES_CSV).catch(e => { this.noteOf(e, 'Machines show by their keys'); return [[]]; })]);\n\
+          this.watchMachines = machines[0];\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
-          this.watchScan = JSON.parse(scan.text);\n\
-        } catch (e) {\n\
-          this.watchErr = 'Watch did not load (' + this.registry() + '): ' + (e?.message || e);\n\
-        } finally { this.watchLoading = false; }\n\
+          return JSON.parse(scan.text);\n\
+        });\n\
       },\n\
  \n\
 \n\
@@ -56597,28 +56420,25 @@ function registerMapWatch() {\n\
         const all = [...new Set(m.hits.map(h => k === 'repo' ? String(h[1]).replace(/^mehrlander\\//, '').replace(/\\.$/, '') : k === 'session-link' ? String(h[1]).split('/').pop() : String(h[1])))];\n\
         return all.slice(0, 3).join(', ') + (all.length > 3 ? ' +' + (all.length - 3) : '');\n\
       },\n\
+ \n\
+\n\
       get watchModes(){\n\
         const files = this.watchPublic, since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
-        const marked = files.filter(f => f.marks);\n\
-        const modes = [{ key: 'marked', label: 'Marked', icon: 'ph-flag', n: marked.length }];\n\
-        for (const m of this.watchScan?.marks || [])\n\
-          modes.push({ key: m.key, label: m.label, icon: this.WATCH_MARK_ICON[m.key] || 'ph-dot',\n\
-            n: files.filter(f => f.marks?.[m.key]).length, mark: true });\n\
-        modes.push({ key: 'recent', label: 'Last 30 days', icon: 'ph-clock', n: files.filter(f => (f.date || '') >= since).length });\n\
-        modes.push({ key: 'images', label: 'Images', icon: 'ph-image', n: files.filter(f => f.kind === 'image').length });\n\
-        modes.push({ key: 'all', label: 'All', icon: 'ph-folders', n: files.length });\n\
+        const modes = [\n\
+          { key: 'marked', label: 'Marked', icon: 'ph-flag', hit: f => !!f.marks },\n\
+          ...(this.watchScan?.marks || []).map(m => ({ key: m.key, label: m.label, icon: this.WATCH_MARK_ICON[m.key] || 'ph-dot', mark: true, hit: f => !!f.marks?.[m.key] })),\n\
+          { key: 'recent', label: 'Last 30 days', icon: 'ph-clock', hit: f => (f.date || '') >= since },\n\
+          { key: 'images', label: 'Images', icon: 'ph-image', hit: f => f.kind === 'image' },\n\
+          { key: 'all', label: 'All', icon: 'ph-folders', hit: () => true },\n\
+        ].map(m => ({ ...m, n: files.filter(m.hit).length }));\n\
 \n\
  \n\
         const shown = modes.filter(m => m.n || m.mark || m.key === 'marked');\n\
         return shown.map((m, i) => ({ ...m, apart: !m.mark && !!shown[i - 1]?.mark }));\n\
       },\n\
       get watchFiles(){\n\
-        const hit = window.hasWords(this.watchQ), mode = this.watchMode;\n\
-        const since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
-        return this.watchPublic.filter(f =>\n\
-          (mode === 'all' ? true : mode === 'marked' ? !!f.marks : mode === 'recent' ? (f.date || '') >= since\n\
-            : mode === 'images' ? f.kind === 'image' : !!f.marks?.[mode]) &&\n\
-          hit(f.path, Object.values(f.marks || {}).flatMap(m => m.hits.map(h => h[1]))))\n\
+        const words = window.hasWords(this.watchQ), hit = this.watchModes.find(m => m.key === this.watchMode)?.hit || (() => false);\n\
+        return this.watchPublic.filter(f => hit(f) && words(f.path, Object.values(f.marks || {}).flatMap(m => m.hits.map(h => h[1]))))\n\
           .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.path.localeCompare(b.path));\n\
       },\n\
       get watchFolders(){\n\
@@ -56682,23 +56502,9 @@ function registerMapWatch() {\n\
           + this.namesCut(d).map(c => '<p class=\"flex flex-wrap items-baseline gap-x-2 text-sm\"><span class=\"bg-warning/20 rounded px-1\">Only the first ' + c.kept + (c.total ? ' of ' + c.total : '') + ' matches scanned</span><span class=\"wrap-anywhere text-base-content/70\">' + esc(c.repo + ':' + c.path) + '</span></p>').join('')\n\
           + d.addrs.map(a => '<div class=\"min-w-0\"><div class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"wrap-anywhere font-medium\">' + esc(a.text) + '</span><span class=\"text-sm tabular-nums text-base-content/60\">' + this.plural(a.hits.length, 'place') + '</span></div>' + this.namesFiles(a).map(place).join('') + '</div>').join('') + '</article>';\n\
       },\n\
-      async namesMount(root){\n\
-        const list = () => this.namesDomains, byId = id => list().find(d => d.domain === id);\n\
-        if (!root || !list().length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!byId(this.namesSel)) this.namesSel = list()[0].domain;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await window.gh.load(k);\n\
-        const had = NAMES_SWIPER.get(root);\n\
-        if (had) return void had.mount();\n\
-        NAMES_SWIPER.set(root, window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-names-list]'), detail: root.querySelector('[data-names-card]'),\n\
-          key: 'row', noun: 'domain', dragSplitter: 'map-names', listMax: 'max-h-[min(38dvh,18rem)]',\n\
-          ids: () => list().map(d => d.domain), sel: () => this.namesSel, name: id => ({ title: id }),\n\
-          body: id => byId(id) ? this.namesCard(byId(id)) : '', onPick: id => { this.namesSel = id; },\n\
-        }));\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'names') this.paneFit(root, 320); });\n\
+      namesMount(root){\n\
+        return this.strip(root, { sel: 'namesSel', rows: () => this.namesDomains, id: d => d.domain, name: d => ({ title: d.domain }),\n\
+          card: d => this.namesCard(d), noun: 'domain', splitter: 'map-names', listMax: 'max-h-[min(38dvh,18rem)]' });\n\
       },\n\
       namesRef(repo){ return String(this.watchScan?.sources?.[repo] || 'main').slice(0, 12); },\n\
     };\n\
@@ -57023,9 +56829,7 @@ function registerMapZoning() {\n\
       catFolderLabel(p){ const s = p.replace(/\\/$/, '').split('/').pop(); return s.charAt(0).toUpperCase() + s.slice(1); },\n\
  \n\
       zoneOpen(z, k){\n\
-        return this.openFileDeck(k.files.map(f => ({ path: this.wholeRepo(f.repo) + '@main:' + f.path, local: f.repo + '/' + f.path })), 0, {\n\
-          icon: CAT_ZONE[z.key].icon, key: 'zoning:' + z.key + ':' + k.key, context: z.label + ' · ' + k.label,\n\
-          label: f => ({ title: f.local }) });\n\
+        return this.openRepoFiles(k.files, 0, { icon: CAT_ZONE[z.key].icon, key: 'zoning:' + z.key + ':' + k.key, context: z.label + ' · ' + k.label });\n\
       },\n\
  \n\
  \n\
@@ -57493,6 +57297,8 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
             </div>\n\
           </template>\n\
           </div>\n\
+\n\
+          <p x-show=\"tabLeftOut\" class=\"mb-2 text-base text-error break-words\" role=\"status\" data-map-left-out x-text=\"tabLeftOut\"></p>\n\
           <section x-show=\"mapTab==='connections' || mapTab==='links' || mapTab==='coverage'\">\n\
             <template x-if=\"['connections','links','coverage'].includes(mapTab)\">\n\
               <div x-data=\"connectionsMap()\" data-at=\"connections\"></div>\n\
@@ -57667,7 +57473,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async loadIconSvgs(paths){\n\
         const gh = this.hubGh(), wanted = [...new Set(paths)].filter(p => !this.iconSvgs[p]);\n\
         if (!wanted.length) return;\n\
-        const { got } = await window.GH.readEach(wanted, async p => [p, (await gh.get(p)).text], { where: 'Map: ' + this.mapTab, what: 'mark' });\n\
+        const { got } = await this.readEach(wanted, async p => [p, (await gh.get(p)).text], { what: 'mark' });\n\
         this.iconSvgs = { ...this.iconSvgs, ...Object.fromEntries(got.map(([p, text]) => [p, { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text),\n\
           mask: /currentColor/.test(text), desc: (text.match(/<desc>([^<]*)<\\/desc>/) || [])[1] || '' }])) };\n\
       },\n\
@@ -57710,7 +57516,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           sources: this.mapSources.map(s => ({ ...s,\n\
             href: window.RepoAddress?.github.blob(s.repo, s.ref, s.path) || '',\n\
             open: () => this.openMapSource(s) })),\n\
-          notes: (said.notes || []).filter(Boolean), sections: said.sections || [],\n\
+          notes: [...(said.notes || []), this.leftOutText('')].filter(Boolean), sections: said.sections || [],\n\
           links: [],\n\
           record: { label: 'View description record', run: () => this.openLedeRow() },\n\
         };\n\
@@ -57803,14 +57609,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async loadTabLedes(){\n\
         const rows = async path => window.Csv.rows((await this.hubGh().get(path)).text);\n\
         try { this.tabLedes = Object.fromEntries((await rows(TAB_LEDES)).map(r => [r.tab, r])); }\n\
-        catch (e) { this.tabLedes = {}; this.noteOf(e, 'The tabs\\' descriptions are left out of About'); }\n\
+        catch (e) { this.tabLedes = {}; this.noteOf(e, 'The tabs\\' descriptions are left out of About', ''); }\n\
         try {\n\
           const [reg, docs] = await Promise.all([rows(PROPS_MANIFEST), rows(DOCS_MANIFEST)]);\n\
           const info = {};\n\
           for (const d of docs) if (d.subject) info[d.path] = d.subject;\n\
           for (const r of reg) if (r.gloss) info[r.path] = r.gloss;\n\
           this.refInfo = info;\n\
-        } catch (e) { this.noteOf(e, 'A linked phrase in About shows its path as its tip'); }\n\
+        } catch (e) { this.noteOf(e, 'A linked phrase in About shows its path as its tip', ''); }\n\
       },\n\
  \n\
  \n\
@@ -57986,6 +57792,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       loadTab(tab, cause = 'arrival'){\n\
         if (opened.has(tab)) return this.tabLoads(tab);\n\
         opened.add(tab);\n\
+        if (this.leftOut[tab]) this.leftOut = { ...this.leftOut, [tab]: [] };\n\
         return window.GH.job(this.jobView() + ': ' + tab + ' tab', cause, () => this.tabLoads(tab));\n\
       },\n\
 \n\
@@ -58024,7 +57831,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       rereadDeclarations(){\n\
-        window.WorkDeclarations?.dropConfigsShare();\n\
         this.refreshWorkDeclarations();\n\
         this.eachPart(part => part.declarationsChanged?.());\n\
       },\n\
@@ -58051,15 +57857,44 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       hubGh(){ return new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() }); },\n\
+ \n\
 \n\
+ \n\
+      noteOf(e, why, tab = this.mapTab){\n\
+        window.__note?.(e, { where: 'Map: ' + this.mapTab, why });\n\
+        this.goesWithout(tab, why, window.GH.why(e));\n\
+      },\n\
+      leftOut: {},\n\
+      goesWithout(tab, why, error){\n\
+        const had = this.leftOut[tab] || [];\n\
+        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error }] };\n\
+      },\n\
+      leftOutText(tab){\n\
+        const left = this.leftOut[tab] || [], more = left.length - 3;\n\
+        return left.length ? left.slice(0, 3).map(x => x.why).join('; ') + (more > 0 ? '; and ' + more + ' more' : '') + ': ' + [...new Set(left.map(x => x.error))].join('; ') : '';\n\
+      },\n\
+      get tabLeftOut(){ return [this.leftOutText(this.mapTab), this.mapTab === 'overview' && this.leftOutText('')].filter(Boolean).join(' '); },\n\
 \n\
-      noteOf(e, why){ window.__note?.(e, { where: 'Map: ' + this.mapTab, why }); },\n\
+ \n\
+      saidOrLeftOut(member, tab, why, error){\n\
+        this.$nextTick(() => {\n\
+          const shown = member && [...document.querySelectorAll('[data-pane=\"map\"] [x-text*=\"' + member + '\"], [data-map-part] [x-text*=\"' + member + '\"]')].some(p => !p.parentElement.closest('[style*=\"display: none\"]'));\n\
+          if (!tab || !shown) this.goesWithout(tab, why, error);\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+      async readEach(ids, read, { what = 'file', id = String, member = '' } = {}){\n\
+        const tab = this.mapTab, r = await window.GH.readEach(ids, read, { where: 'Map: ' + tab, what, id });\n\
+        for (const u of r.unread) this.saidOrLeftOut(member, tab, 'The ' + what + ' ' + u.id + ' is left out', u.error);\n\
+        return r;\n\
+      },\n\
  \n\
 \n\
  \n\
 \n\
  \n\
-      readOnce(into, stem, what, read){\n\
+      readOnce(into, stem, what, read, tab = this.mapTab){\n\
         if (this[into]) return Promise.resolve();\n\
         if (reading.has(into)) return reading.get(into).done;\n\
         const own = {}, now = () => reading.get(into) === own;\n\
@@ -58073,7 +57908,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           } catch (e) {\n\
             if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
             opened.delete(this.mapTab);\n\
-            this.noteOf(e, what + ' did not load');\n\
+            window.__note?.(e, { where: 'Map: ' + this.mapTab, why: what + ' did not load' });\n\
+            this.saidOrLeftOut(stem + 'Err', tab, what + ' did not load', window.GH.why(e));\n\
           } finally { if (now()) { this[stem + 'Loading'] = false; reading.delete(into); } }\n\
         })();\n\
       },\n\
@@ -58346,7 +58182,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return this.readOnce('manifest', 'set', 'Manifest', async gh => {\n\
           const roles = async (path, keep = () => true) => {\n\
             try { return Object.fromEntries(window.Csv.rows((await gh.get(path)).text).filter(keep).map(r => [r.path, r.role])); }\n\
-            catch (e) { this.noteOf(e, 'The roles from ' + path + ' are left out'); return {}; }\n\
+            catch (e) { this.noteOf(e, 'The roles from ' + path + ' are left out', ''); return {}; }\n\
           };\n\
           const [set, harness, agents] = await Promise.all([gh.get(SET_MANIFEST), roles(TOOLS_MANIFEST), roles(AGENTS_MANIFEST, a => a.kind === 'definition')]);\n\
  \n\
@@ -58354,7 +58190,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           this.harnessRoles = harness;\n\
           this.agentRoles = agents;\n\
           return { items: window.Csv.rows(set.text) };\n\
-        });\n\
+        }, '');\n\
       },\n\
  \n\
 \n\
@@ -58415,6 +58251,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return this._workRead = this.readDeclarations(run, authed, force);\n\
       },\n\
       async readDeclarations(run, authed, force){\n\
+        const tab = this.mapTab;\n\
         this.workLoading = true;\n\
         this.workError = '';\n\
         try {\n\
@@ -58424,9 +58261,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           if (run !== this._workRun) return;\n\
           this.workSources = sources;\n\
           this.workError = errors.join(' ');\n\
+          if (errors.length) this.saidOrLeftOut('workError', tab, 'Some declarations are left out', this.workError);\n\
         } catch (e) {\n\
           if (run === this._workRun) this.workError = 'The declarations were not read: ' + window.GH.why(e);\n\
-          this.noteOf(e, 'The estate\\'s declarations are left out');\n\
+          this.noteOf(e, 'The estate\\'s declarations are left out', tab);\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
       workPath(path){ return window.WorkDeclarations.workPath(path); },\n\
@@ -58524,7 +58362,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (!this.hasToken()) return;\n\
         await this.readOnce('docReads', 'docReads', 'Sessions cache', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json')).text);\n\
+          if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+          const { doc: cache } = await window.StateFiles.read(reg, 'state/sessions.json');\n\
           const by = rows => rows?.length ? Object.fromEntries(rows.map(a => [a.path, a])) : null;\n\
           this.docStartup = by(cache.startupAttention);\n\
           this.skillUses = by(cache.skillAttention);\n\
@@ -134395,6 +134234,10 @@ window.FabTraffic = {\n\
           return actions;\n\
         },\n\
 \n\
+        openRepoFiles(files, at, o){\n\
+          return this.openFileDeck(files.map(f => ({ path: this.wholeRepo(f.repo) + '@main:' + f.path, local: f.repo + '/' + f.path })), at, { label: f => ({ title: f.local }), ...o });\n\
+        },\n\
+\n\
  \n\
 \n\
 \n\
@@ -134730,8 +134573,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
         async patFiles(paths, read, where = '', noun = 'file'){\n\
-          const { got, unread } = await window.GH.readEach(paths, async p => [p, await read(p)],\n\
-            { where: 'kits/map-patterns.js', id: p => where + p });\n\
+          const { got, unread } = await this.readEach(paths, async p => [p, await read(p)], { id: p => where + p, member: 'patNote' });\n\
           return { ...Object.fromEntries(got), left: window.GH.leftOut(unread, noun)?.text || '' };\n\
         },\n\
  \n\
@@ -177552,9 +177394,6 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     const reg = new window.GH({ token, repo: registry, ref: 'main' });\n\
     return (await window.StateFiles.read(reg, 'state/configs.json', { fresh: !!force, draw })).doc;\n\
   }\n\
- \n\
- \n\
-  function dropConfigsShare() {}\n\
 \n\
   const workPath = (path) => window.RepoAddress.isPath(path);\n\
 \n\
@@ -177605,7 +177444,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     const estate = authed && readConfigsCache(registry, token, force, early);\n\
     if (estate) estate.catch(() => {   });\n\
     try { sources.push({ repo: hub, ref: hubRef, config: await read(hub, hubRef) }); }\n\
-    catch (e) { errors.push('Web Tools declarations unavailable: ' + (e?.message || e)); }\n\
+    catch (e) { errors.push('Web Tools declarations unavailable: ' + window.GH.why(e)); }\n\
     if (estate) {\n\
 \n\
       const cache = await estate.catch((e) => {\n\
@@ -177615,7 +177454,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
       await Promise.all(members(cache).filter(([repo]) => repo !== hub).map(async ([repo, e]) => {\n\
         const ref = refIn(repo);\n\
         try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await read(repo, ref) }); }\n\
-        catch (err) { errors.push(repo + ' declarations unavailable: ' + (err?.message || err)); }\n\
+        catch (err) { errors.push(repo + ' declarations unavailable: ' + window.GH.why(err)); }\n\
       }));\n\
     }\n\
     const readErrors = errors.slice();\n\
@@ -177628,7 +177467,7 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return { sources, errors, readErrors };\n\
   }\n\
 \n\
-  window.WorkDeclarations = { LIFECYCLES, readConfigsCache, dropConfigsShare, workPath, validResearch, projects, research, readSources };\n\
+  window.WorkDeclarations = { LIFECYCLES, readConfigsCache, workPath, validResearch, projects, research, readSources };\n\
 })();\n\
 ",
   "lib/kits/write-kinds.js": "\n\

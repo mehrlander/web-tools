@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
+import { repoRoot, until } from './bootstrap.mjs';
+import { committed, mapPage } from './map-page.mjs';
 
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8').replace(/^﻿/, '');
 const ctx = { window: {} };
@@ -35,20 +36,13 @@ test('MACHINES is exactly the machines run-methods.csv allows', () => {
 });
 
 test('the Writers tab takes its machine boxes from the registry, not a list of its own', async () => {
-  const { window } = makeWindow();
-  loadKit('csv', { window });
-  loadKit('map-ui', { window });
-  let make;
-  window.Alpine = { data: (_, f) => { make = f; } };
-  window.eval(read('lib/alpineComponents/map-set.js'));
-  window.document.dispatchEvent(new window.Event('alpine:init'));
-  window.GH = class {
-    async get(p) { return { text: p === 'docs/machines.csv' ? 'machine,label,icon\nloom,The loom,ph-gear\n' : read(p) }; }
-  };
-  const tab = Object.assign(make(), { hub: () => 'me/tools', peek: () => ({}) });
-  await tab.loadWriters();
+  const { open } = await mapPage();
+  const { part: tab, done } = await open('set', { host: '', files: { ...committed('docs/writers.csv', 'docs/direct-to-main.csv', 'docs/intents.csv', 'docs/credentials.csv'),
+    'docs/machines.csv': 'machine,label,icon\nloom,The loom,ph-gear\n' } });
+  await until(() => tab.writersReg, 'the writers');
   assert.equal(tab.writersErr, '');
-  assert.deepEqual(tab.writersMachines.map(m => m.label), ['The loom']);
+  assert.deepEqual([...tab.writersMachines].map(m => m.label), ['The loom']);
+  done();
 });
 
 test('docs/machines.md points at the registry it shares the subject with', () => {
