@@ -22,11 +22,13 @@ async function tapPin(page, { x, y }) {
   throw new Error(`a tap at ${x},${y} armed no pin; there now: ${under}`);
 }
 
-// A character of a span, brought on screen where a finger reaches it.
-function pointIn(page, span) {
-  return page.evaluate(async (span) => {
+// The first letter of a word in one of the spans, brought on screen where a finger reaches
+// it. A boundary lands between words, so one asked for inside a word would move.
+function pointIn(page, spans) {
+  return page.evaluate(async (spans) => {
     const d = Alpine.$data(document.body);
-    for (let at = span.start + 4; at < span.end - 1; at++) {
+    for (const span of spans) for (let at = span.start + 1; at < span.end - 1; at++) {
+      if (!/^\s\w{4}/.test(d.a.text.slice(at - 1, at + 4))) continue;
       const h = Standoff.nodeAt(d.$refs.doc, at);
       if (!h) continue;
       h.node.parentElement?.scrollIntoView({ block: 'center' });
@@ -41,7 +43,7 @@ function pointIn(page, span) {
       return { at, x, y };
     }
     return null;
-  }, span);
+  }, spans);
 }
 
 export default async function (page) {
@@ -68,7 +70,7 @@ export default async function (page) {
         .find(x => x.e === 'end' && document.elementFromPoint(x.r.left + x.r.width / 2, x.r.top + x.r.height / 2)?.closest('[data-edge="end"]'));
       if (e) return { uid: u.uid, count: d.units.length, patch: d.patch.length,
                       sel: { start: u.start, end: u.end },
-                      far: { start: d.units[k + 2].start, end: d.units[k + 2].end },
+                      far: [2, 3, 4].map(n => ({ start: d.units[k + n].start, end: d.units[k + n].end })),
                       pin: { x: e.r.left + e.r.width / 2, y: e.r.top + e.r.height / 2 } };
     }
     return null;
@@ -142,7 +144,7 @@ export default async function (page) {
         .map(x => ({ e: x.getAttribute('data-edge'), r: x.getBoundingClientRect() }))
         .find(x => x.e === 'start' && document.elementFromPoint(x.r.left + x.r.width / 2, x.r.top + x.r.height / 2)?.closest('[data-edge="start"]'));
       if (s) return { uid: u.uid, count: d.units.length, sel: { start: u.start, end: u.end },
-                      back: { start: d.units[k - 3].start, end: d.units[k - 3].end },
+                      back: [3, 4, 5].map(n => ({ start: d.units[k - n].start, end: d.units[k - n].end })),
                       pin: { x: s.r.left + s.r.width / 2, y: s.r.top + s.r.height / 2 } };
     }
     return null;
