@@ -8612,6 +8612,12 @@
 "from the table costs every body. Each must be answered by the index."
 ],[],[]],
 
+["comment","Sent again in the same turn: a second message, kept.",[],[]],
+
+["comment","In one source only: kept.",[],[]],
+
+["comment","An archived record that still holds both copies does not restore one.",[],[]],
+
 ["comment",[
 "The filename selects another wanted join key, while its body",
 "claims the first identity. Both claims must agree."
@@ -9273,6 +9279,15 @@
 ["comment","Reclassification of an existing item supersedes its old projection.",[],[]],
 
 ["comment","Polling an unchanged source does not create one commit per observation.",[],[]],
+
+["docstring",[
+"The prompts with one row for each message the owner sent.",
+"",
+"Codex keeps an owner message in its rollout file and in its history",
+"database under two ids, about 20 ms apart, with one turn_id. The history",
+"copy is kept: the rollout's repeats its text and adds the image tags sent",
+"to the model. Both copies stay in `source_items`."
+],[],[]],
 
 ["comment",[
 "SQLite reaches a column stored after `body` by reading the whole body.",
