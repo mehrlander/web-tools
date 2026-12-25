@@ -8,12 +8,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, withReads } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const window = withReads({ GH: {}, esc: (s) => String(s ?? '') });
 globalThis.window = window;
 let factory = null;
 globalThis.Alpine = { data: (name, f) => { if (name === 'inquiries') factory = f; } };
 const run = (f) => new Function(readFileSync(path.join(repoRoot, 'lib', f), 'utf8'))();
+run('kits/kept-files.js');
 run('kits/inquiry-records.js');
 run('kits/user-calls.js');
 globalThis.document = { addEventListener: (t, f) => { if (t === 'alpine:init') f(); } };
@@ -21,13 +23,7 @@ run('alpineComponents/inquiries.js');
 globalThis.requestAnimationFrame = (f) => f();
 const kit = { ...window.UserCalls };
 
-const fails = (status) => Object.assign(new Error('GitHub Error ' + status), { status });
-const gh = (files) => ({ repo: 'me/store', ref: 'main', async get(p) {
-  const f = files[p];
-  if (f instanceof Error) throw f;
-  if (f === undefined) throw fails(404);
-  return { text: f };
-} });
+const gh = (files) => new (fakeGH({ files }).GH)({ repo: 'me/store' });
 const CALL = 'user-calls/c1.json', ANSWERS = 'user-calls/c1.answers.jsonl';
 const text = JSON.stringify({ id: 'c1', status: 'open', question: 'Rename it?' });
 
@@ -40,18 +36,18 @@ test('a closed call is read where it was moved, with its answers beside it', asy
   const c = await kit.readCall(gh({ 'user-calls/closed/c1.json': text, 'user-calls/closed/c1.answers.jsonl': '{"answer":"No"}' }), CALL);
   assert.deepEqual([c._path, c.answers[0].answer], ['user-calls/closed/c1.json', 'No']);
 });
-for (const [what, bad] of [['a refused read', fails(403)], ['a dropped connection', fails(0)], ['a file with no line that parses', '<html>'],
+for (const [what, bad] of [['a refused read', 403], ['a dropped connection', 0], ['a file with no line that parses', '<html>'],
   ['a last line cut short', '{"answer":"No"}\n{"answer":']])
   test('answers lost to ' + what + ' are not taken for none', async () => {
     await assert.rejects(kit.readCall(gh({ [CALL]: text, [ANSWERS]: bad }), CALL));
   });
 
 // The view over a store whose list leaves out `unread`, or does not read at all.
-const view = async (list, rows) => {
-  window.GH = class { static FRESH = {}; };
+const view = async (list, rows, { files = {}, registry = 'mehrlander/web-tools-private' } = {}) => {
+  window.GH = fakeGH({ files }).GH;
   window.TOKEN = 't';
   window.UserCalls = { ...kit, list: async () => { if (list instanceof Error) throw list; return list; } };
-  const c = Object.assign(factory(), { rows, loading: false, redraw() {}, hasToken: () => true, registry: () => 'mehrlander/web-tools-private' });
+  const c = Object.assign(factory(), { rows, loading: false, redraw() {}, hasToken: () => true, registry: () => registry });
   await c.loadCalls();
   return c;
 };
@@ -68,6 +64,19 @@ test('a record says that a call it links could not be read', async () => {
   assert.match(c.callBadge(two, true), /^<span/, 'a call not read has no page to open');
 });
 test('a store that does not read is said above the list', async () => {
-  const c = await view(fails(403), [row('r1', ['z1'])]);
+  const c = await view(new Error('GitHub Error 403'), [row('r1', ['z1'])]);
   assert.match(c.err, /User calls could not be read: GitHub Error 403/);
+});
+test('in another registry, a call is read by itself, and one whose answers did not read is marked', async () => {
+  const c = await view([], [row('r1', ['c1', 'c2']), row('r2', ['c3'])], { registry: 'me/registry', files: {
+    [CALL]: text, [ANSWERS]: 403, 'user-calls/c2.json': text.replace('c1', 'c2') } });
+  assert.equal(c.callsSaid(c.rows[0]).count, '1+');
+  assert.equal(c.callsSaid(c.rows[1]), null, 'a call that is not there is not waiting');
+});
+test('inquiry records that do not read are not shown as an empty list', async () => {
+  const c = await view([], [], { files: {} });
+  window.GH = fakeGH({ answers: { '**': 403 } }).GH;
+  window.__job = (name, how, run) => run();
+  await c.load();
+  assert.match(c.err, /Inquiry records unavailable: GitHub refused the read \(403\)/);
 });

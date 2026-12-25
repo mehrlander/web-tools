@@ -1,16 +1,14 @@
-// kits/doc-releases.js: tree parsing, sha caching, legacy fallback, and href/decisionsPath helpers.
+// kits/doc-releases.js: releases read from the trees of doc-holds/ and
+// doc-releases/ alone, sha caching, and the href and decisionsPath helpers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 window.GH = function GH(opts) { this.opts = opts; };
 window.GH.FRESH = {};
 window.TOKEN = 'tkn';
-window.eval(readFileSync(new URL('../../lib/kits/user-calls.js', import.meta.url), 'utf8'));
-window.eval(readFileSync(new URL('../../lib/kits/kept-files.js', import.meta.url), 'utf8'));
-window.eval(readFileSync(new URL('../../lib/kits/doc-releases.js', import.meta.url), 'utf8'));
+runLib(window, 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/doc-releases.js');
 const R = window.DocReleases;
 const memStore = window.UserCalls.memStore;
 

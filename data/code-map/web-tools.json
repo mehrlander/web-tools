@@ -4832,7 +4832,7 @@
    "family": "shared:both",
    "lines": 120,
    "bytes": 6500,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 2700,
