@@ -122,6 +122,11 @@
     else window.__authFailPending ||= info;
     return true;
   });
+  // The search groups the floor panel's Search page and the finder's dropdown
+  // both list, and where a retired ?view=search address lands (window.SearchGroups).
+  // First of the loads: the shell reads the address as soon as Alpine starts, which can
+  // be before the rest are in, and a floor search it cannot read is dropped.
+  await gh.load('kits/search-groups.js');
   // gh-store rides in the pre-build cached but unexecuted; this load runs it
   // from the inlined cache (no network) so GH.prototype.save exists as before.
   await gh.load('gh-store.js');
@@ -240,9 +245,6 @@
   // The estate's search calls (trees, file-name index, content index, session grep) with one
   // shared cache, behind the sidebar finder and the floor panel's Search page.
   await gh.load('kits/estate-search.js');
-  // The search groups the floor panel's Search page and the finder's dropdown
-  // both list, and where a retired ?view=search address lands (window.SearchGroups).
-  await gh.load('kits/search-groups.js');
   // The views' declarations (window.ViewDeclarations is BOOT's): each view's
   // search prefix, which the sidebar finder reads (kits/app-views.js).
   await gh.load('kits/view-declarations.js');

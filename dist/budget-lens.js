@@ -10820,6 +10820,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
+\n\
+  const placedAt = new WeakMap();\n\
   function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {\n\
     if (!el || typeof onClose !== 'function') return { detach() {} };\n\
  \n\
@@ -10886,11 +10888,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
  \n\
- \n\
+\n\
+\n\
     const onScroll = (ev) => {\n\
       if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
+      const at = placedAt.get(el);\n\
+      if (at?.isConnected && !ev.target.contains(at)) return tell('scroll:elsewhere', el, { name });\n\
       tell('scroll:close', el, { name });\n\
       clear(); onClose();\n\
     };\n\
@@ -10979,6 +10984,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const de = document.documentElement;\n\
     const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
     const a = rectOf(anchor);\n\
+    if (tip) placedAt.set(tip, anchor?.nodeType ? anchor : null);\n\
     const aRight = a.right != null ? a.right : a.left + (a.width || 0);\n\
     const span = vw - 2 * gutter;\n\
     const width = Math.max(0, Math.min(opts.width != null ? opts.width : ((tip && tip.offsetWidth) || span), span));\n\
