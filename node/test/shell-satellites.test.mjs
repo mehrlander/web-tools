@@ -13,10 +13,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
-import { page, makeShell } from './shell.mjs';
+import { mount, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
+import { drawPart, SIDEBAR, LANDING } from './shell-draw.mjs';
 
 const WA = 'me/budget-wa', HOME = 'me/home';
 const CONFIGS = {
@@ -139,6 +139,8 @@ test('masthead menu items: a satellite row is a marked, hinted child that opens 
   assert.equal(row.hint, 'Ledger');
   assert.equal(row.icon, 'ph-planet');
   assert.match(row.title, /satellite of home › Ledger/);
+  items.find(i => i.key === 'repo:me/home-tools-old').run();
+  assert.equal(pinned, 'me/home-tools-old');
   items.find(i => i.key === 'repo:' + WA).run();
   assert.equal(pinned, WA);
 });
@@ -147,7 +149,7 @@ test('the cache\'s repo names reach the shell with its configs', async () => {
   const made = makeShell({ browserStore: { repo: '' } });
   made.win.TOKEN = 't';
   const cache = { repos: { [WA]: { config: { estate: true } }, 'me/budget-wa-tables': { config: null } } };
-  made.win.GH = class { async get(){ return { text: JSON.stringify(cache) }; } async repos(){ return []; } };
+  made.win.GH = fakeGH({ files: { 'state/configs.json': cache } }).GH;
   made.shell.hasToken = () => true;
   made.shell.enrichSidebarPrivacy = async () => {};
   made.shell.loadRail = () => {};
@@ -159,9 +161,9 @@ test('the cache\'s repo names reach the shell with its configs', async () => {
 test('repo sizes come from the account list the privacy pass already reads', async () => {
   const made = makeShell({ browserStore: { repo: WA } });
   made.win.TOKEN = 't';
-  made.win.GH = class { async repos(){
-    return [{ full_name: 'me/budget-wa-tables', private: true, size: 2490932 }, { full_name: WA, private: true }];
-  } };
+  made.win.GH = fakeGH({ answers: {
+    '/user/repos': [{ full_name: 'me/budget-wa-tables', private: true, size: 2490932 }, { full_name: WA, private: true }],
+  } }).GH;
   made.shell.hasToken = () => true;
   made.shell.estateRepos = MEMBERS.map(m => ({ ...m, priv: null }));
   await made.shell.enrichSidebarPrivacy();
@@ -171,13 +173,35 @@ test('repo sizes come from the account list the privacy pass already reads', asy
   assert.equal(made.shell.repoSizeLabel('me/none'), '');
 });
 
-test('markup: both switchers, the masthead and the repo sidebar render satellites', () => {
-  assert.match(page, /x-for="r in estateSwitcherRows"/, 'the crumb switcher reads the nested rows');
-  assert.match(page, /r\.child && 'ml-5 pl-1 border-l border-base-300'/, 'and indents a child on the rule');
-  assert.match(page, /openSatelliteParent\(\)" data-satellite-parent/, 'the masthead links to the parent');
-  assert.match(page, /data-satellites-section/, 'the repo sidebar has the section');
-  assert.match(page, /x-for="o in repoSatellites\(satelliteHost\)"/, 'listing the member in view');
-  const menu = readFileSync(path.join(repoRoot, 'lib/alpineComponents/repo-menu.js'), 'utf8');
-  assert.match(menu, /item\.child && 'ml-3 pl-1 border-l border-base-300'/, 'the masthead menu indents a child');
-  assert.match(menu, /x-show="item\.hint"/, 'and draws its hint');
+test('both switchers, the masthead and the repo sidebar draw satellites', async () => {
+  const at = shellAt('me/ledger-reports'), opened = [];
+  at.browserStore.repoObj = {};
+  Object.assign(at.shell, { view: 'landing', crumbMenu: true, openPinned: (r) => opened.push(r),
+    openProject: (repo, p) => opened.push([repo, p.path]), syncUrl: () => {} });
+  const side = await drawPart(SIDEBAR, at);
+
+  // The crumb switcher and the masthead's menu: the same rows, a satellite
+  // indented under its member on the rule, with the project it serves.
+  runLib(window, 'lib/alpineComponents/repo-menu.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+  side.app.menuKind = 'repos';
+  const menu = await mount(window, 'repoMenu()');
+  const name = (b) => b.querySelector('.flex-1').textContent;
+  for (const buttons of [side.seen('.max-h-\\[60vh\\] button'), [...menu.el.querySelectorAll('button')]]) {
+    // own way: the rule beside a row is what marks it as another's
+    assert.deepEqual(buttons.map((b) => (b.parentElement.classList.contains('border-l') ? '  ' : '') + name(b)),
+      ['home', '  home-tools-old', '  ledger-reports', 'budget-wa']);
+    const hint = [...buttons[2].querySelectorAll('span')].find((s) => s.textContent === '› Ledger');
+    assert.ok(hint && hint.style.display !== 'none', 'a satellite row draws its hint');
+  }
+
+  // The sidebar's section lists the member in view.
+  const rows = side.seen('[data-satellites-section] button.flex-1');
+  assert.deepEqual(rows.map((b) => b.querySelector('.truncate').textContent), ['home-tools-old', 'ledger-reports']);
+  await side.press(rows[0]);
+
+  // The masthead links to the parent.
+  const mast = await drawPart(LANDING, at);
+  await mast.press(mast.seen('[data-satellite-parent]')[0]);
+  assert.deepEqual(opened, ['me/home-tools-old', [HOME, 'projects/ledger']]);
 });
