@@ -157,12 +157,11 @@ test('the Sessions pill routes through the shell, so the URL keeps stamping', ()
 
 // ── Loading ─────────────────────────────────────────────────────────────────
 
-test('loadSessions reads state/sessions.json; a missing cache is empty, not an error', async () => {
+test('the sessions cache is read from state/sessions.json; a missing one is an empty list', async () => {
   FILES = {}; GETS = [];
-  await data.loadSessions(reg());
+  await data.readCache('sessions');
   assert.deepEqual(plain(data.sessionRows_), []);
   assert.deepEqual(plain(data.sessionAttention), []);
-  assert.equal(data.sessionsGeneratedAt, '');
   assert.equal(data.sessionsLoading, false);
   assert.ok(GETS.includes('state/sessions.json'));
 
@@ -173,10 +172,9 @@ test('loadSessions reads state/sessions.json; a missing cache is empty, not an e
       attention: [{ path: 'web-tools/a.js', count: 6, sessions: 3, last: '2026-08-05T16:00:00Z' }],
     },
   };
-  await data.loadSessions(reg());
+  await data.readCache('sessions');
   assert.equal(data.sessionRows_.length, 1);
   assert.equal(data.sessionAttention.length, 1);
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T18:00:00Z');
 });
 
 // ── Scope and filters ───────────────────────────────────────────────────────
@@ -1323,19 +1321,14 @@ test('a handed document lands without a read', async () => {
       rows: [window.RepoSessionsCache.summarize(rec(), 'sha1')],
     },
   };
-  await data.loadSessions(reg());
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T10:00:00Z');
-  // The topics read loadSessions starts beside it asks for the rollup's sha
-  // before its body, so its body read can land a tick later; let it settle.
-  await new Promise(r => setTimeout(r, 0));
+  await data.readCache('sessions');
 
   GETS = [];
-  await data.reloadSessions({
+  await data.refreshCache('sessions', {
     generatedAt: '2026-08-05T18:30:00Z', titlesAt: '2026-08-05',
     rows: [window.RepoSessionsCache.summarize(rec({ short: 'newone' }), 'sha2')],
     attention: [{ path: 'a.js', count: 1, sessions: 1, last: '' }],
   });
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T18:30:00Z');
   // `titlesAt` rides the document above and is deliberately NOT landed here.
   // The pane held it until 2026-08-28 to date one row's tooltip; the export's
   // age belongs with its coverage and source on the State view, so the pane
@@ -1343,7 +1336,7 @@ test('a handed document lands without a read', async () => {
   assert.equal(data.sessionsTitlesAt, undefined, 'the pane no longer holds the export date');
   assert.equal(data.sessionRows_.length, 1);
   assert.equal(data.sessionRows_[0].id, 'newone');
-  assert.deepEqual(GETS, [], 'the crawl was holding the document; re-reading it is the bug');
+  assert.ok(!GETS.includes('state/sessions.json'), 'the crawl was holding the document; re-reading it is the bug');
 });
 
 test('a crawl that committed nothing still moves the stamp it hands over', () => {
@@ -1364,13 +1357,13 @@ test('a detail-less event still falls back to reading, so the contract only wide
   FILES = {
     'state/sessions.json': {
       generatedAt: '2026-08-05T21:00:00Z',
-      rows: [window.RepoSessionsCache.summarize(rec(), 'sha9')],
+      rows: [window.RepoSessionsCache.summarize(rec({ short: 'reread' }), 'sha9')],
     },
   };
   GETS = [];
-  await data.reloadSessions();
+  await data.refreshCache('sessions');
   assert.ok(GETS.includes('state/sessions.json'));
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T21:00:00Z');
+  assert.equal(data.sessionRows_[0].id, 'reread');
 });
 
 
@@ -2042,4 +2035,56 @@ test('the launched filter rides the address as a session search field', async ()
     data.sessionScope = 'all';
     data.sessionRows_ = [];
   }
+});
+
+// A lean row holds no prose, so a card on it reads the record.
+const leanCard = (short) => {
+  const S = window.RepoSessionsCache, body = rec({ short, session_id: short + '-0000-0000-0000-000000000000', schema: 4,
+    prompts: [{ at: '2026-08-05T13:00:00Z', text: 'the opening ask' }], replies: [{ at: '2026-08-06T14:00:00Z', text: 'the closing answer' }] });
+  const row = S.leanRow(S.summarize(body, short));
+  return { row, path: S.pathOf(row), body };
+};
+const cardOn = (row, cls) => { data.closeRowCard(); data.openSessionCard(row, cls, { currentTarget: {} }); };
+
+test('a record that could not be read is asked for again when the card is opened again', async () => {
+  const { row, path, body } = leanCard('leanfail');
+  delete FILES[path];
+  cardOn(row, 'turns');
+  await settle(4);
+  assert.match(data.rowCard.pendingNote, /^The session record could not be read: /);
+  FILES[path] = body;
+  cardOn(row, 'turns');
+  await settle(4);
+  assert.equal(data.rowCard.turns.at(-1).md, 'the closing answer');
+  data.closeRowCard();
+});
+
+test('two cards opened during one read both get it', async () => {
+  const { row, path, body } = leanCard('leantwo1');
+  FILES[path] = body;
+  GETS = [];
+  cardOn(row, 'turns');
+  cardOn(row, 'state');
+  await settle(4);
+  assert.equal(data.rowCard.cls, 'state');
+  assert.doesNotMatch(data.rowCard.pendingNote, /Reading/, 'the card on screen is not left reading');
+  assert.equal(GETS.filter((g) => g === path).length, 1);
+  data.closeRowCard();
+});
+
+test('a card names the day at both ends of a session that ran past one', () => {
+  const span = (hours) => { data.rowCard = { span: { a: Date.parse('2026-08-05T13:00:00Z'), b: Date.parse('2026-08-05T13:00:00Z') + hours * 3600e3, ms: 1 } }; return [data.spanLabel('a'), data.spanLabel('b')]; };
+  assert.doesNotMatch(span(1).join(), /Aug/);
+  assert.match(span(27)[0], /Aug/);
+  assert.match(span(27)[1], /Aug/);
+  data.rowCard = null;
+});
+
+test('rows replaced by as many again redraw the panes that name sessions', () => {
+  const was = data.sessionRows_, key = () => [data.compactionsCfg.labels(), data.sessionReposCfg.key()];
+  data.sessionRows_ = [{ id: 'aaaa1111', repos: [] }];
+  const before = key();
+  data.sessionRows_ = [{ id: 'aaaa1111', repos: [], title: 'Named since' }];
+  key().forEach((k, i) => assert.notEqual(k, before[i]));
+  data.sessionRows_ = was;
 });

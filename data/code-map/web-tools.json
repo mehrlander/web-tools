@@ -1164,7 +1164,6 @@
     "sessions/tools/topic-areas.csv",
     "state/activity.json",
     "state/configs.json",
-    "state/session-topics.json",
     "state/sessions.json"
    ],
    "hears": [
@@ -5483,7 +5482,7 @@
    "family": "shared:both",
    "lines": 320,
    "bytes": 18000,
-   "tests": 12,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 7100,
@@ -11900,22 +11899,12 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/branch-status.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/chat-render.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/cm6-merge.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/content-registry.js",
    "kind": "loads"
   },
   {

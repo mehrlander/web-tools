@@ -10657,11 +10657,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
- \n\
-  const reposTab = p => (p.get('tab') || p.get('lens')) === 'repos';\n\
+\n\
+\n\
   const addressRecord = (view, legacy) => {\n\
     const p = new URLSearchParams(location.search);\n\
-    const own = p.get('view') === view && !(view === 'sessions' && reposTab(p));\n\
+    const own = p.get('view') === view && !(view === 'sessions' && ['repos', 'compactions'].includes(p.get('tab') || p.get('lens')));\n\
     return (own && p.get('item')) || p.get(legacy) || '';\n\
   };\n\
 \n\
@@ -10769,6 +10769,11 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
   let railAll = null;\n\
+ \n\
+\n\
+  const ROWS_REV = new WeakMap();\n\
+  let rowsSeen = 0;\n\
+  const rowsRev = (a) => { if (!a) return 0; if (!ROWS_REV.has(a)) ROWS_REV.set(a, ++rowsSeen); return ROWS_REV.get(a); };\n\
 \n\
 \n\
   let flashT = 0;\n\
@@ -10885,6 +10890,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
   const COMPANIONS = new Map();\n\
 \n\
+  const SLIDE_META = new Map();\n\
+\n\
+  const PROSE_READS = new Map();\n\
+\n\
   Alpine.data('estate', function() {\n\
  \n\
  \n\
@@ -10910,9 +10919,20 @@ document.addEventListener('alpine:init', function () {\n\
     let treeMemo = null, hitMemo = null, rowHitMemo = null, nodesMemo = null, scopeMemo = null, reposMemo = null, shownMemo = null, topicWebMemo = null;\n\
     let parentMemo = null, groupsMemo = null;\n\
 \n\
+\n\
+\n\
+    const MEMO = new Map();\n\
+    const memo = (name, inputs, make) => {\n\
+      const had = MEMO.get(name);\n\
+      if (had && had.inputs.every((x, i) => Object.is(x, inputs[i]))) return had.v;\n\
+      const v = make();\n\
+      MEMO.set(name, { inputs, v });\n\
+      return v;\n\
+    };\n\
+ \n\
  \n\
 \n\
-    const standingRead = new Map();\n\
+    const standingRead = new Map(), STANDING_MS = 5 * 60000;\n\
     let discussionSeq = 0, discussionKey = '', discussionRowsMemo = null;\n\
  \n\
  \n\
@@ -11045,6 +11065,22 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
     const IN_JOB = Symbol('in a job');\n\
+    const WHERE = 'alpineComponents/estate.js';\n\
+\n\
+\n\
+    const panelTip = async () => {\n\
+      try { if (!window.PanelTip) await window.gh.load('kits/panel-tip.js'); }\n\
+      catch (e) { window.__note?.(e, { where: WHERE, why: 'No panel opens on this view' }); }\n\
+      return window.PanelTip || null;\n\
+    };\n\
+\n\
+\n\
+\n\
+    const CACHES = {\n\
+      configs:  { path: 'state/configs.json', take: 'takeConfigs' },\n\
+      activity: { path: 'state/activity.json', take: 'takeActivity', busy: 'activityLoading', open: 'openDetailFromUrl' },\n\
+      sessions: { path: 'state/sessions.json', take: 'takeSessions', busy: 'sessionsLoading', open: 'openSessionFromUrl' },\n\
+    };\n\
 \n\
 \n\
 \n\
@@ -11060,6 +11096,12 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
     const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+\n\
+ \n\
+    const deckFailed = (e, what) => {\n\
+      window.__note?.(e, { where: WHERE, why: 'The ' + what + ' does not open' });\n\
+      Alpine.store('toast')?.('warning-circle', 'Could not open the ' + what + ': ' + (e?.message || e), 'alert-error', 5000);\n\
+    };\n\
 \n\
  \n\
  \n\
@@ -11119,6 +11161,13 @@ document.addEventListener('alpine:init', function () {\n\
         <span x-show=\"${fresh || 0}\" class=\"w-1.5 h-1.5 rounded-full bg-success/60 shrink-0\"></span>${door ? `\n\
         <i class=\"ph ph-arrow-right text-base\"></i>` : ''}\n\
       </button>`;\n\
+\n\
+\n\
+    const moreButton = (shown, total, act, when = '') => `\n\
+              <button x-show=\"${when}${shown} < ${total}\" type=\"button\" @click=\"${act}\"\n\
+                      class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
+                <i class=\"ph ph-caret-down\"></i>\n\
+                <span x-text=\"'Show ' + Math.min(LIST_PAGE, ${total} - ${shown}) + ' more · ' + ${shown} + ' of ' + ${total}\"></span></button>`;\n\
 \n\
  \n\
  \n\
@@ -11880,7 +11929,7 @@ ${opts.nested ? '' : `\n\
           <template x-if=\"openedPanes.sessions\">\n\
           <div class=\"flex-1 min-w-0\" :class=\"tab==='sessions' ? (sessionsFill ? 'min-h-0 flex flex-col' : '') : 'hidden'\"\n\
                :style=\"'--scope-gutter:' + scopeGutter + 'px'\"\n\
-               x-effect=\"tab === 'sessions' && authed && loadRouteJoin().catch(() => {})\">\n\
+               x-effect=\"tab === 'sessions' && authed && loadRouteJoin()\">\n\
 \n\
 \n\
 \n\
@@ -12065,7 +12114,7 @@ ${opts.nested ? '' : `\n\
 \n\
             <div x-show=\"authed && sessionTab === 'list' && !sessionsReadError && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
                  class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && (loadStandingLast(), loadStandingUsage(), loadStandingThreads())\">\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
               <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
                 <section class=\"flex flex-col min-w-0\" data-pattern=\"list\" data-part=\"list\" :data-standing-group=\"grp.key\">\n\
                   <h3 class=\"px-2 pb-1 text-sm font-semibold uppercase tracking-wide text-base-content/50\" x-text=\"grp.label\"></h3>\n\
@@ -12368,18 +12417,18 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-              <div class=\"relative shrink-0\" x-data=\"{ menu: false }\" @click.outside=\"menu = false\" @keydown.escape=\"menu = false\"\n\
+              <div class=\"relative shrink-0\" @click.outside=\"timeMenu = false\" @keydown.escape=\"timeMenu = false\"\n\
                    role=\"group\" aria-label=\"Time scope\" data-slot=\"frame:count-chips\">\n\
-                <button type=\"button\" @click=\"menu = !menu\" aria-haspopup=\"menu\" :aria-expanded=\"menu ? 'true' : 'false'\"\n\
+                <button type=\"button\" @click=\"timeMenu = !timeMenu\" aria-haspopup=\"menu\" :aria-expanded=\"timeMenu ? 'true' : 'false'\"\n\
                         :aria-label=\"'Time scope: ' + sessionScopeMeta.label\"\n\
-                        :data-title-tip=\"menu ? '' : sessionScopeMeta.label + ' · ' + sessionScopeMeta.note\" :data-scope=\"sessionScopeMeta.key\"\n\
+                        :data-title-tip=\"timeMenu ? '' : sessionScopeMeta.label + ' · ' + sessionScopeMeta.note\" :data-scope=\"sessionScopeMeta.key\"\n\
                         class=\"relative grid place-items-center justify-items-start h-7 w-[34px] rounded-lg text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary\">\n\
                   <span class=\"grid place-items-center\" x-html=\"scopeIcon(sessionScopeMeta)\"></span>\n\
                   <span class=\"absolute -top-0.5 right-0 min-w-[15px] h-3.5 px-[3px] rounded-full ring-[1.5px] ring-base-100 bg-primary text-primary-content\n\
                                font-mono text-[9px] leading-[14px] font-semibold tabular-nums text-center\"\n\
                         x-text=\"scopeCount(sessionScopeMeta.count)\"></span>\n\
                 </button>\n\
-                <template x-if=\"menu\">\n\
+                <template x-if=\"timeMenu\">\n\
                   <ul role=\"menu\" class=\"menu absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
                     <template x-for=\"s in sessionScopes\" :key=\"s.key\">\n\
 \n\
@@ -12387,7 +12436,7 @@ ${opts.nested ? '' : `\n\
 \n\
                       <li><button type=\"button\" role=\"menuitemradio\" :aria-checked=\"String(activeSessionScope === s.key)\" :data-scope=\"s.key\"\n\
                                   :class=\"activeSessionScope === s.key && 'text-primary font-semibold'\"\n\
-                                  @click=\"sessionScope = s.key; railNow = Date.now(); menu = false\">\n\
+                                  @click=\"sessionScope = s.key; railNow = Date.now(); timeMenu = false\">\n\
                         <span class=\"inline-flex\" x-html=\"scopeIcon(s, 20)\"></span>\n\
                         <span class=\"grow\" x-text=\"s.menu || s.label\"></span>\n\
                         <span class=\"font-mono text-sm tabular-nums opacity-60\" x-text=\"s.count\"></span></button></li>\n\
@@ -12557,10 +12606,7 @@ ${opts.nested ? '' : `\n\
                   </button>\n\
                 </template>\n\
                 <template x-if=\"n.more\">\n\
-                  <button type=\"button\" @click=\"showMoreInGroup(n.more)\"\n\
-                          class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
-                    <i class=\"ph ph-caret-down\"></i>\n\
-                    <span x-text=\"'Show ' + Math.min(LIST_PAGE, n.more.nodes.length - n.shown) + ' more · ' + n.shown + ' of ' + n.more.nodes.length\"></span></button>\n\
+                  ${moreButton('n.shown', 'n.more.nodes.length', 'showMoreInGroup(n.more)')}\n\
                 </template>\n\
                 <template x-if=\"!n.head && !n.more\">\n\
 \n\
@@ -13262,10 +13308,7 @@ ${opts.nested ? '' : `\n\
                 </template>\n\
                </div>\n\
               </template>\n\
-              <button x-show=\"!sessionGroups && sessionNodesShown.length < sessionNodes.length\" type=\"button\" @click=\"sessionShowN += LIST_PAGE\"\n\
-                      class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
-                <i class=\"ph ph-caret-down\"></i>\n\
-                <span x-text=\"'Show ' + Math.min(LIST_PAGE, sessionNodes.length - sessionNodesShown.length) + ' more · ' + sessionNodesShown.length + ' of ' + sessionNodes.length\"></span></button>\n\
+              ${moreButton('sessionNodesShown.length', 'sessionNodes.length', 'sessionShowN += LIST_PAGE', '!sessionGroups && ')}\n\
 \n\
 \n\
 \n\
@@ -13327,7 +13370,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && sessionStrip && sessionLayoutTab\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"session-strip\" @keydown.escape.window=\"sessionStrip && !window.swipeDeck?.top?.() && closeStrip('sessions')\">\n\
+                 data-at=\"session-strip\" @keydown.escape.window.capture=\"escapeStrip('sessions')\">\n\
               <div class=\"flex items-center gap-2\">\n\
                 <button type=\"button\" @click=\"closeStrip('sessions')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                         data-at=\"session-strip-close\" data-title-tip=\"Back to all sessions (Esc)\">\n\
@@ -13376,7 +13419,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && sessionTab === 'table' && !sessionStrip\" class=\"flex flex-col min-w-0\" data-pattern=\"grid\"\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain && sessionScope\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain\n\
                            && $nextTick(() => mountTable())\">\n\
 \n\
               <div x-show=\"tabulatorErr\"\n\
@@ -13457,7 +13500,8 @@ ${opts.nested ? '' : `\n\
             <div x-show=\"authed && sessionTab === 'gemini'\" class=\"flex flex-col gap-3 min-w-0 mb-3\" data-pattern=\"list\" data-at=\"gemini\"\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'gemini' && authed && loadGemini()\">\n\
               <div x-show=\"geminiOrder === 'latest'\" class=\"flex flex-col min-w-0\" data-at=\"gemini-latest\">\n\
-                <p x-show=\"gemini.error\" class=\"text-base text-base-content/60\" x-text=\"gemini.error\"></p>\n\
+                <p x-show=\"gemini.error\" class=\"text-base text-error\" x-text=\"gemini.error\"></p>\n\
+                <p x-show=\"gemini.left\" class=\"text-sm text-error\" x-text=\"gemini.left?.text\" :data-title-tip=\"gemini.left?.tip || null\"></p>\n\
                 <p x-show=\"!gemini.error && gemini.loading && !gemini.rows.length\" class=\"text-base text-base-content/50\">Reading the topic summaries…</p>\n\
                 <ul class=\"flex flex-col divide-y divide-[var(--color-base-200)]\" role=\"list\" aria-label=\"Latest summaries\">\n\
                   <template x-for=\"s in gemini.rows\" :key=\"s.short\">\n\
@@ -13495,7 +13539,8 @@ ${opts.nested ? '' : `\n\
             <div x-show=\"authed && sessionPane === 'topics'\" class=\"flex flex-col gap-2\" data-pattern=\"figure\">\n\
               <p class=\"text-base text-base-content/50\"\n\
                  x-text=\"sessionTopicCoverage.have + ' of ' + sessionTopicCoverage.of + ' sessions have areas'\"></p>\n\
-              <p x-show=\"!sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
+              <p x-show=\"sessionTopicsErr\" class=\"text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
+              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
               <div class=\"flex flex-col divide-y divide-[var(--color-base-200)]\">\n\
                 <template x-for=\"a in sessionTopicRows\" :key=\"a.area\">\n\
                   <button @click=\"openSessionTopic(a.area)\"\n\
@@ -13525,7 +13570,8 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
-              <p x-show=\"!topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
+              <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
+              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
               <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"radiogroup\" aria-label=\"Kind\" data-at=\"topic-kinds\">\n\
                   <template x-for=\"k in topicWebKinds\" :key=\"k.key\">\n\
@@ -13776,7 +13822,7 @@ ${opts.nested ? '' : `\n\
 \n\
           <template x-if=\"openedPanes.branches\">\n\
           <div class=\"flex-1 min-w-0\" :class=\"tab==='branches' ? '' : 'hidden'\"\n\
-               x-effect=\"tab === 'branches' && authed && loadRouteJoin().catch(() => {})\">\n\
+               x-effect=\"tab === 'branches' && authed && loadRouteJoin()\">\n\
 \n\
 \n\
 \n\
@@ -13954,10 +14000,7 @@ ${opts.nested ? '' : `\n\
                   ${branchRowBody()}\n\
                 </div>\n\
               </template>\n\
-              <button x-show=\"openRowsShown.length < openRows.length\" type=\"button\" @click=\"branchShowN += LIST_PAGE\"\n\
-                      class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
-                <i class=\"ph ph-caret-down\"></i>\n\
-                <span x-text=\"'Show ' + Math.min(LIST_PAGE, openRows.length - openRowsShown.length) + ' more · ' + openRowsShown.length + ' of ' + openRows.length\"></span></button>\n\
+              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE')}\n\
             </div>\n\
 \n\
 \n\
@@ -13974,7 +14017,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && branchStrip\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"branch-strip\" @keydown.escape.window=\"branchStrip && !window.swipeDeck?.top?.() && closeStrip('branches')\">\n\
+                 data-at=\"branch-strip\" @keydown.escape.window.capture=\"escapeStrip('branches')\">\n\
               <div class=\"flex items-center gap-2\">\n\
                 <button type=\"button\" @click=\"closeStrip('branches')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                         data-at=\"branch-strip-close\" data-title-tip=\"Back to all branches (Esc)\">\n\
@@ -14185,7 +14228,7 @@ ${opts.nested ? '' : `\n\
                   <i class=\"ph text-base\" :class=\"writesDeepBusy ? 'ph-circle-notch animate-spin' : 'ph-clock-counter-clockwise'\"></i>\n\
                   <span x-text=\"writesDeepBusy ? 'Reading…' : 'Read 100 per repo'\"></span>\n\
                 </button>\n\
-                <span x-show=\"writesDeepErr\" class=\"text-xs text-warning font-mono\" x-text=\"writesDeepErr\"></span>\n\
+                <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
               </div>\n\
 \n\
               ${readFailure('activityReadError', 'branch')}\n\
@@ -14216,7 +14259,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
               <div data-pattern=\"list\" data-part=\"list\">\n\
-                <template x-for=\"(w, i) in writeList\" :key=\"w.repo + w.sha\">\n\
+                <template x-for=\"(w, i) in writeList.slice(0, writeShowN)\" :key=\"w.repo + w.sha\">\n\
                   <div class=\"flex items-baseline gap-2 py-1.5\"\n\
                        :class=\"i && 'border-t border-base-200'\" data-part=\"item\">\n\
                     <i class=\"ph shrink-0 text-base translate-y-0.5\" data-part=\"meta\"\n\
@@ -14231,6 +14274,7 @@ ${opts.nested ? '' : `\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
+              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE')}\n\
             </div>\n\
           </div>\n\
           </template>\n\
@@ -14320,7 +14364,6 @@ ${opts.nested ? '' : `\n\
                class=\"fixed z-[54] overflow-y-auto rounded-xl border border-base-300 bg-base-100 shadow-lg\"\n\
                :style=\"branchTip ? 'left:' + branchTip.x + 'px;top:' + branchTip.y + 'px;width:' + branchTip.w\n\
                                    + 'px;max-height:' + branchTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
-            <div x-html=\"branchTipClose\"></div>\n\
             <template x-for=\"bt in (branchTip?.kind === 'tile' ? [branchTip] : [])\" :key=\"bt.key\">\n\
               <div x-data=\"{ row: bt.row, siblings: bt.siblings }\" class=\"px-3 py-2.5\">\n\
                 ${branchRowBody({ nested: true, panel: true })}\n\
@@ -14697,10 +14740,17 @@ ${opts.nested ? '' : `\n\
                       </a>\n\
                     </template>\n\
                     <p x-show=\"rowCardCommitGap\" class=\"px-3 py-1 text-[10px] text-base-content/40\">\n\
-                      <span x-text=\"rowCardCommitGap\"></span> more, past what the crawl keeps.\n\
+                      <span x-text=\"rowCardCommitGap\"></span> more, past what <span x-text=\"rowCard.cls === 'ahead' ? 'GitHub lists' : 'the crawl keeps'\"></span>.\n\
                     </p>\n\
                   </div>\n\
                 </template>\n\
+\n\
+                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.noBase\"\n\
+                     class=\"px-3 py-2 text-xs text-warning\">\n\
+                  No merge base with <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
+                  so there is no diff to list here.</div>\n\
+                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.error\"\n\
+                     class=\"px-3 py-2 text-xs text-warning\" x-text=\"rowCardMine?.error\"></div>\n\
 \n\
 \n\
 \n\
@@ -14738,12 +14788,6 @@ ${opts.nested ? '' : `\n\
                   <div x-show=\"rowCardMine?.loading\"\n\
                        class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
                     <span class=\"loading loading-spinner loading-xs\"></span>reading the diff…</div>\n\
-                  <div x-show=\"rowCardMine && !rowCardMine.loading && rowCardMine.noBase\"\n\
-                       class=\"px-3 py-2 text-xs text-warning\">\n\
-                    No merge base with <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
-                    so there is no diff to list here.</div>\n\
-                  <div x-show=\"rowCardMine?.error\" class=\"px-3 py-2 text-xs text-warning\"\n\
-                       x-text=\"rowCardMine?.error\"></div>\n\
 \n\
 \n\
 \n\
@@ -14830,7 +14874,7 @@ ${opts.nested ? '' : `\n\
                   </button>\n\
                 </div>\n\
                 <a x-show=\"rowCard.kind === 'commits'\" target=\"_blank\" rel=\"noopener\"\n\
-                   :href=\"branchCommitsUrl(rowCard.repo, rowCard.cls === 'ahead' ? rowCard.name : rowCard.base)\"\n\
+                   :href=\"commitsUrl(rowCard.repo, rowCard.cls === 'ahead' ? rowCard.name : rowCard.base)\"\n\
                    class=\"flex items-center gap-1.5 px-3 py-2 border-t border-base-200 text-xs\n\
                           text-base-content/60 hover:bg-base-200 hover:text-primary transition-colors sticky bottom-0 bg-base-100\">\n\
                   <i class=\"ph ph-git-commit text-sm shrink-0\"></i><span class=\"shrink-0\">All commits on</span>\n\
@@ -14871,12 +14915,11 @@ ${opts.nested ? '' : `\n\
       authed: false,\n\
       entries: [],\n\
       adoptRows: {},\n\
+      configsReadError: '',\n\
 \n\
-\n\
-\n\
+ \n\
 \n\
       activity: {},\n\
-      activityGeneratedAt: '',\n\
       activityLoading: false,\n\
       activityReadError: '',\n\
       stagingBranch: '',\n\
@@ -14905,7 +14948,7 @@ ${opts.nested ? '' : `\n\
         return {\n\
           item: () => window.__app?.compactionsItem || '',\n\
           setItem: (id) => window.__app?.setCompactionsItem?.(id),\n\
-          labels: () => (self.sessionRows_ || []).length + ':' + (self.sessionTopicsDoc ? 1 : 0),\n\
+          labels: () => rowsRev(self.sessionRows_),\n\
           label: (short) => {\n\
             const r = rowOf(short);\n\
             return r ? (r.title || r.topicTitle || self.sessionAsk(r) || '') : '';\n\
@@ -14941,14 +14984,10 @@ ${opts.nested ? '' : `\n\
 \n\
       sessionReposCfg: null,\n\
       sessionReposConfig(){\n\
-        const self = this, seen = new WeakMap();\n\
-        let n = 0;\n\
-\n\
- \n\
-        const rev = (a) => { if (!a) return 0; if (!seen.has(a)) seen.set(a, ++n); return seen.get(a); };\n\
+        const self = this;\n\
         return {\n\
           rows: () => self.sessionLaunched ? self.allSessionRows.filter(r => self.passesLaunched(r)) : self.allSessionRows,\n\
-          key: () => [rev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
+          key: () => [rowsRev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
                       (window.__app?.estateRepos || []).length, self.sessionLaunched].join(':'),\n\
           mark: (repo, o) => self.repoMarkHtml(repo, o),\n\
           item: () => window.__app?.sessionReposItem || '',\n\
@@ -14957,7 +14996,6 @@ ${opts.nested ? '' : `\n\
           openSessions: (ids) => { window.__app?.setSessionList?.(ids.join(',')); self.sessionRepoFilter = ''; self.sessionStateFilter = ''; self.sessionScope = 'list'; self.setSessionTab('list'); },\n\
         };\n\
       },\n\
-      sessionsGeneratedAt: '',\n\
 \n\
 \n\
 \n\
@@ -14976,6 +15014,7 @@ ${opts.nested ? '' : `\n\
 \n\
       topicWebArea: '', topicWebKind: '', topicWebMode: 'topics', topicWebShown: 40,\n\
       sessionScope: 'day',\n\
+      timeMenu: false,\n\
       sessionRepoFilter: '',\n\
       sessionStateFilter: '',\n\
  \n\
@@ -14987,7 +15026,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
-      sessionTopicsDoc: null,\n\
+      sessionTopicsDoc: null, _topicsSha: '',\n\
       _topicSizeMode: '',\n\
  \n\
  \n\
@@ -15014,7 +15053,7 @@ ${opts.nested ? '' : `\n\
       discussionSearched: 0,\n\
       discussionRevision: 0,\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -15022,6 +15061,7 @@ ${opts.nested ? '' : `\n\
       LIST_PAGE: 60,\n\
       sessionShowN: 60,\n\
       branchShowN: 60,\n\
+      writeShowN: 60,\n\
 \n\
  \n\
  \n\
@@ -15133,8 +15173,9 @@ ${opts.nested ? '' : `\n\
       },\n\
       get activityCounts(){\n\
         if (!this.activityQuery.trim()) return null;\n\
+        const hidden = this.hiddenSessionRepos();\n\
         return {\n\
-          sessions: this.sessionTree.nodes.filter(n => this.nodeMatchesQuery(n)).length,\n\
+          sessions: this.sessionTree.nodes.filter(n => this.nodeMatchesQuery(n) && !this.sessionTouchesHidden(n.row, hidden)).length,\n\
           branches: this.queriedBranchRows.length,\n\
           writes: this.queriedWriteRows.length,\n\
           chats: this.chatsAttached && chatsPane ? chatsPane.queriedChatRows.length : 0,\n\
@@ -15329,11 +15370,11 @@ ${opts.nested ? '' : `\n\
  \n\
         this.railNow = Date.now();\n\
 \n\
-\n\
+ \n\
         this.$watch(() => [this.activityQuery, this.sessionDiscussion, this.sessionScope, this.sessionRepoFilter,\n\
                            this.sessionStateFilter, this.sessionLaunched, this.sessionTopic, this.branchScope,\n\
-                           this.openRepoFilter, this.openAssistantFilter].join('|'),\n\
-                    () => { this.sessionShowN = this.LIST_PAGE; this.branchShowN = this.LIST_PAGE; });\n\
+                           this.openRepoFilter, this.openAssistantFilter, this.writeKind].join('|'),\n\
+                    () => { this.sessionShowN = this.branchShowN = this.writeShowN = this.LIST_PAGE; });\n\
         this.$watch(() => [this.activityQuery, this.sessionDiscussion, this.sessionScope,\n\
                            this.sessionRepoFilter, this.sessionStateFilter, this.sessionLaunched].join('|'),\n\
                     () => this.stampSessionSearch());\n\
@@ -15374,7 +15415,7 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
-        document.addEventListener('web-tools:configs-refreshed', () => viewJob(undefined, 'repo configs', 'arrival', () => this.load()));\n\
+        document.addEventListener('web-tools:configs-refreshed', () => viewJob(undefined, 'repo configs', 'arrival', () => this.refreshCache('configs')));\n\
  \n\
 \n\
 \n\
@@ -15386,20 +15427,12 @@ ${opts.nested ? '' : `\n\
           reposPane?.enrichMeta();\n\
         });\n\
 \n\
- \n\
 \n\
- \n\
 \n\
- \n\
-        document.addEventListener('web-tools:activity-refreshed', (e) => this.reloadActivity(e?.detail?.cache, e?.detail?.sha));\n\
- \n\
- \n\
- \n\
+        document.addEventListener('web-tools:activity-refreshed', (e) => this.refreshCache('activity', e?.detail?.cache, e?.detail?.sha));\n\
         document.addEventListener('web-tools:sessions-refreshed',\n\
-          (e) => { this.railNow = Date.now(); this.reloadSessions(e?.detail?.cache, e?.detail?.sha); });\n\
-\n\
-\n\
-        document.addEventListener('web-tools:cache-confirm', (e) => this.confirmCache(e?.detail));\n\
+          (e) => { this.railNow = Date.now(); this.refreshCache('sessions', e?.detail?.cache, e?.detail?.sha); });\n\
+        document.addEventListener('web-tools:cache-confirm', (e) => { if (e?.detail?.sha) this.refreshCache(e.detail.key, null, e.detail.sha); });\n\
 \n\
  \n\
  \n\
@@ -15497,7 +15530,7 @@ ${opts.nested ? '' : `\n\
       writeKind: '',\n\
       writesDeep: [],\n\
       writesDeepBusy: false,\n\
-      writesDeepErr: '',\n\
+      writesDeepLeft: null,\n\
 \n\
  \n\
 \n\
@@ -15505,6 +15538,9 @@ ${opts.nested ? '' : `\n\
       get writeRows(){\n\
         const K = window.WriteKinds;\n\
         if (!K) return [];\n\
+        return memo('writeRows', [Alpine.raw(this.activity), Alpine.raw(this.writesDeep), Math.floor(Date.now() / 60000)], () => this.buildWriteRows(K));\n\
+      },\n\
+      buildWriteRows(K){\n\
         const repos = this.activity || {};\n\
         const seen = new Set(), out = [];\n\
         const take = (c, repo) => {\n\
@@ -15567,24 +15603,12 @@ ${opts.nested ? '' : `\n\
         if (this.writesDeepBusy) return;\n\
         if (job !== IN_JOB) return asJob('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
         this.writesDeepBusy = true;\n\
-        this.writesDeepErr = '';\n\
         try {\n\
-          const repos = Object.keys(this.activity || {});\n\
-          const got = [];\n\
-          let failed = 0;\n\
-          for (const repo of repos) {\n\
-            try {\n\
-              const gh = new window.GH({ token: window.TOKEN, repo });\n\
-              const rows = await gh.commits(100);\n\
-              for (const c of rows) got.push({ ...c, repo });\n\
-            } catch { failed++; }\n\
-          }\n\
-          this.writesDeep = got;\n\
-          if (failed) this.writesDeepErr = failed + ' repo(s) could not be read';\n\
-        } catch (e) {\n\
-          this.writesDeepErr = e?.message || String(e);\n\
-        }\n\
-        this.writesDeepBusy = false;\n\
+          const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) =>\n\
+            (await new window.GH({ token: window.TOKEN, repo }).commits(100)).map(c => ({ ...c, repo })), { where: WHERE, what: 'commits of' });\n\
+          this.writesDeep = got.flat();\n\
+          this.writesDeepLeft = window.GH.leftOut(unread, 'repo');\n\
+        } finally { this.writesDeepBusy = false; }\n\
       },\n\
 \n\
 \n\
@@ -15634,7 +15658,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       showQueryIn(pane){\n\
-        if (pane === 'sessions') { this.sessionScope = 'all'; this.sessionRepoFilter = ''; this.sessionStateFilter = ''; }\n\
+        if (pane === 'sessions') { this.sessionScope = 'all'; this.sessionRepoFilter = ''; this.sessionStateFilter = ''; this.sessionLaunched = ''; this.sessionTopic = ''; }\n\
         else if (pane === 'branches') { this.branchScope = 'all'; this.openRepoFilter = ''; this.openAssistantFilter = ''; }\n\
         else if (pane === 'writes') this.writeKind = '';\n\
         else if (pane === 'chats') chatsPane?.clearChatChips();\n\
@@ -15699,43 +15723,27 @@ ${opts.nested ? '' : `\n\
       defaultRepo(){ return window.__app?.DEFAULT_REPO || 'mehrlander/web-tools'; },\n\
       hasToken(){ return !!window.__app?.hasToken?.(); },\n\
 \n\
- \n\
- \n\
+\n\
+\n\
  \n\
  \n\
 \n\
-      async readConfigCache(reg){\n\
-        try {\n\
-          const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-          const read = await reg.get(path);\n\
-          this.cacheSha_ = { ...this.cacheSha_, configs: read.sha || '' };\n\
-          const cache = JSON.parse(read.text);\n\
+      takeConfigs(cache){\n\
  \n\
- \n\
- \n\
-\n\
-          this.configsGeneratedAt = cache.generatedAt || '';\n\
- \n\
-\n\
-          this.readAdoption(cache);\n\
-          const out = {};\n\
-          for (const [name, e] of Object.entries(cache.repos || {})) out[name] = e?.config || null;\n\
-          return out;\n\
-        } catch { return {}; }\n\
+        this.readAdoption(cache);\n\
+        this.applyMembership(this.confMap_ = Object.fromEntries(\n\
+          Object.entries(cache.repos || {}).map(([name, e]) => [name, e?.config || null])));\n\
       },\n\
       async liveScanConfigs(){\n\
-        const gh = new window.GH({ token: window.TOKEN });\n\
-        let acct = [];\n\
-        try { acct = await gh.repos(); } catch { acct = []; }\n\
-        const out = {};\n\
-        await Promise.all(acct.map(async (r) => {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: r.full_name, ref: r.default_branch || 'main' });\n\
-          try {\n\
-            const c = JSON.parse((await g.get('.web-tools.json')).text);\n\
-            if (c && typeof c === 'object' && !Array.isArray(c)) out[r.full_name] = c;\n\
-          } catch {}\n\
-        }));\n\
-        return out;\n\
+        const GH = window.GH, at = (r) => new GH({ token: window.TOKEN, repo: r.full_name, ref: r.default_branch || 'main' });\n\
+        const repos = await new GH({ token: window.TOKEN }).repos();\n\
+        const { got, unread } = await GH.readEach(repos, async (r) => {\n\
+          const file = await GH.found(at(r).get('.web-tools.json'));\n\
+          const c = file && JSON.parse(file.text);\n\
+          return c && typeof c === 'object' && !Array.isArray(c) ? [r.full_name, c] : null;\n\
+        }, { where: WHERE, what: 'config of', id: (r) => r.full_name });\n\
+        if (unread.length) this.configsReadError = unread.length + ' of ' + repos.length + ' repos, the first ' + unread[0].id + ': ' + unread[0].error;\n\
+        return Object.fromEntries(got);\n\
       },\n\
 \n\
       async load(){\n\
@@ -15743,8 +15751,8 @@ ${opts.nested ? '' : `\n\
         if (!this.authed){\n\
  \n\
 \n\
-          this.activity = {}; this.activityGeneratedAt = '';\n\
-          this.sessionRows_ = []; this.sessionsGeneratedAt = ''; this.sessionAttention = [];\n\
+          this.activity = {};\n\
+          this.sessionRows_ = []; this.sessionAttention = [];\n\
           const def = this.defaultRepo();\n\
           this.entries = [{ repo: def, icon: 'ph-toolbox', note: '', group: '', order: 0,\n\
                             meta: null, err: false, hasLanding: false, child: null }];\n\
@@ -15754,45 +15762,36 @@ ${opts.nested ? '' : `\n\
           this.loading = false;\n\
           return;\n\
         }\n\
-\n\
-        const reg = this.regGH();\n\
-\n\
  \n\
- \n\
+\n\
 \n\
         this._loaded = { activity: false, sessions: false, notes: false };\n\
         this.loadFor();\n\
+        return this.loadConfigs();\n\
+      },\n\
+      async loadConfigs(opts){\n\
+        const failed = await this.readCache('configs', opts);\n\
+        const none = !Object.values(this.confMap_ || {}).some(c => c?.estate === true);\n\
+ \n\
 \n\
-        let confMap = await this.readConfigCache(reg);\n\
-        let members = Object.keys(confMap).filter(n => confMap[n]?.estate === true);\n\
-        if (!members.length){\n\
-\n\
-\n\
-          confMap = await this.liveScanConfigs();\n\
-          members = Object.keys(confMap).filter(n => confMap[n]?.estate === true);\n\
-          window.__app?.refreshConfigCache?.(true);\n\
+        if (none && (!failed || failed.status === 404)){\n\
+          this.configsReadError = '';\n\
+          try {\n\
+            this.applyMembership(this.confMap_ = await this.liveScanConfigs());\n\
+            window.__app?.refreshConfigCache?.(true);\n\
+          } catch (e) { this.configsReadError = readError(e); }\n\
         }\n\
-\n\
-        this.confMap_ = confMap;\n\
-        this.applyMembership(confMap);\n\
         this.loading = false;\n\
 \n\
 \n\
 \n\
-        await reposPane?.afterLoad(confMap);\n\
+        await reposPane?.afterLoad(this.confMap_);\n\
+        if (this.configsReadError) return { error: this.configsReadError };\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
       _loaded: { activity: false, sessions: false, notes: false },\n\
       paneNeeds(tab){\n\
         return {\n\
@@ -15812,8 +15811,8 @@ ${opts.nested ? '' : `\n\
           this._loaded.notes = true;\n\
           viewJob(tab, 'notes', 'arrival', () => this.loadNotes(reg));\n\
         }\n\
-        if (need.activity && !this._loaded.activity) viewJob(tab, 'branch cache', 'arrival', () => this.loadActivity(reg));\n\
-        if (need.sessions && !this._loaded.sessions) viewJob(tab, 'session cache', 'arrival', () => this.loadSessions(reg));\n\
+        if (need.activity && !this._loaded.activity) viewJob(tab, 'branch cache', 'arrival', () => this.readCache('activity'));\n\
+        if (need.sessions && !this._loaded.sessions) viewJob(tab, 'session cache', 'arrival', () => this.readCache('sessions'));\n\
       },\n\
 \n\
  \n\
@@ -15883,85 +15882,65 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
+\n\
+ \n\
  \n\
       cacheSha_: { configs: '', activity: '', sessions: '' },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      async readCacheFile(reg, path, opts){\n\
-        const r = await reg.get(path, opts);\n\
-        const read = { doc: JSON.parse(r.text), sha: r.sha || '' };\n\
-        const mine = window.LastWrite?.reconcile?.(this.registry(), path, read) || read;\n\
-        return { doc: mine.doc, sha: mine.sha || '' };\n\
+      landCache(key, doc, sha = ''){\n\
+        this._loaded[key] = true;\n\
+        this[key + 'ReadError'] = '';\n\
+        this.cacheSha_ = { ...this.cacheSha_, [key]: sha };\n\
+        this[CACHES[key].take](doc);\n\
+        this.cacheSettled(key);\n\
       },\n\
 \n\
  \n\
+\n\
  \n\
- \n\
-      async confirmCache({ key, sha } = {}){\n\
-        if (!sha || !this.hasToken() || sha === this.cacheSha_[key]) return;\n\
-        if (key === 'configs') return this.load();\n\
-        const reg = this.regGH();\n\
-        if (key === 'activity' && this._loaded.activity) return this.loadActivity(reg, window.GH.FRESH);\n\
-        if (key === 'sessions' && this._loaded.sessions) return this.reloadSessions(undefined, sha, window.GH.FRESH);\n\
+      cacheSettled(key){\n\
+        const open = CACHES[key].open;\n\
+        if (open) this.$nextTick(() => this[open]());\n\
       },\n\
+ \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-      async loadActivity(reg, opts){\n\
-        this._loaded.activity = true;\n\
-        this.activityLoading = true;\n\
+      async readCache(key, opts){\n\
+        const { path, busy } = CACHES[key];\n\
+        this._loaded[key] = true;\n\
+        if (busy) this[busy] = true;\n\
         try {\n\
-          const A = window.RepoActivityCache;\n\
-          const path = A?.CACHE_PATH || 'state/activity.json';\n\
-          const { doc: cache, sha } = await this.readCacheFile(reg, path, opts);\n\
-          this.activity = cache.repos || {};\n\
-          this.activityGeneratedAt = cache.generatedAt || '';\n\
-          this.cacheSha_ = { ...this.cacheSha_, activity: sha };\n\
-          this.activityReadError = '';\n\
-          this.publishBranchNames();\n\
+          const r = await this.regGH().get(path, opts), read = { doc: JSON.parse(r.text), sha: r.sha || '' };\n\
+ \n\
+\n\
+          const { doc, sha } = window.LastWrite?.reconcile?.(this.registry(), path, read) || read;\n\
+          this.landCache(key, doc, sha);\n\
         } catch (e) {\n\
-\n\
- \n\
-          this.activity = {}; this.activityGeneratedAt = '';\n\
-          this.cacheSha_ = { ...this.cacheSha_, activity: '' };\n\
-          return { error: this.activityReadError = readError(e) };\n\
-        } finally {\n\
-          this.activityLoading = false;\n\
-\n\
-\n\
-\n\
+          this.cacheSha_ = { ...this.cacheSha_, [key]: '' };\n\
+          this.cacheSettled(key);\n\
+          return { error: this[key + 'ReadError'] = readError(e), status: e?.status };\n\
+        } finally { if (busy) this[busy] = false; }\n\
+      },\n\
 \n\
  \n\
  \n\
- \n\
-          this.$nextTick(() => this.openDetailFromUrl());\n\
+      async refreshCache(key, doc, sha){\n\
+        if (!this.hasToken() || (!doc && !this._loaded[key]) || (sha && sha === this.cacheSha_[key] && this._loaded[key])) return;\n\
+        const was = this.cacheSha_[key];\n\
+        if (doc) this.landCache(key, doc, sha);\n\
+        else if (key === 'configs') await this.loadConfigs(window.GH.FRESH);\n\
+        else await this.readCache(key, window.GH.FRESH);\n\
+\n\
+        if (key === 'sessions' && (!sha || this.cacheSha_.sessions !== was)) {\n\
+          window.EstateSearch?.reset?.();\n\
+          this.refreshSessionDiscussion(true);\n\
         }\n\
       },\n\
-      async reloadActivity(cache, sha){\n\
-        if (!this.hasToken()) return;\n\
 \n\
- \n\
- \n\
-        if (cache && sha && sha === this.cacheSha_.activity && this._loaded.activity) return;\n\
-        if (cache) return this.takeActivity(cache, sha);\n\
-        const reg = this.regGH();\n\
-        await this.loadActivity(reg);\n\
-      },\n\
-\n\
-      takeActivity(cache, sha = ''){\n\
-        this._loaded.activity = true;\n\
-        this.activityReadError = '';\n\
+      takeActivity(cache){\n\
         this.activity = cache.repos || {};\n\
-        this.activityGeneratedAt = cache.generatedAt || '';\n\
-        this.cacheSha_ = { ...this.cacheSha_, activity: sha };\n\
         this.publishBranchNames();\n\
-        this.$nextTick(() => this.openDetailFromUrl());\n\
       },\n\
 \n\
 \n\
@@ -15977,48 +15956,10 @@ ${opts.nested ? '' : `\n\
       refreshActivity(){ window.__app?.refreshActivity?.(); },\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-      async loadSessions(reg, opts){\n\
-        this._loaded.sessions = true;\n\
-        this.sessionsLoading = true;\n\
-        try {\n\
-          const S = window.RepoSessionsCache;\n\
-          const path = S?.CACHE_PATH || 'state/sessions.json';\n\
-          const { doc, sha } = await this.readCacheFile(reg, path, opts);\n\
-          this.takeSessions(doc, sha);\n\
-          viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
-        } catch (e) {\n\
-          this.sessionRows_ = []; this.sessionAttention = []; this.sessionsGeneratedAt = '';\n\
-          this.cacheSha_ = { ...this.cacheSha_, sessions: '' };\n\
-          return { error: this.sessionsReadError = readError(e) };\n\
-        } finally {\n\
-          this.sessionsLoading = false;\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-          this.$nextTick(() => this.openSessionFromUrl());\n\
-        }\n\
-      },\n\
-\n\
-\n\
-\n\
-      takeSessions(cache, sha = ''){\n\
-        this._loaded.sessions = true;\n\
-        this.sessionsReadError = '';\n\
-        this.cacheSha_ = { ...this.cacheSha_, sessions: sha };\n\
-        this.sessionRows_ = this.joinSessionTopics(cache?.rows || []);\n\
-        this.sessionAttention = cache?.attention || [];\n\
-        this.sessionsGeneratedAt = cache?.generatedAt || '';\n\
- \n\
-\n\
- \n\
- \n\
-        this.$nextTick(() => this.openSessionFromUrl());\n\
+      takeSessions(cache){\n\
+        this.sessionRows_ = this.joinSessionTopics(cache.rows || []);\n\
+        this.sessionAttention = cache.attention || [];\n\
+        viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
       },\n\
 \n\
 \n\
@@ -16026,24 +15967,28 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
+      sessionTopicsErr: '',\n\
       async loadSessionTopics(){\n\
-        const S = window.RepoSessionsCache;\n\
+        const S = window.RepoSessionsCache, held = this.sessionTopicsDoc;\n\
         try {\n\
-          const reg = this.regGH(S?.TOPICS_REF || 'background');\n\
-          this.sessionTopicsDoc = S?.readSlimTopics\n\
-            ? (await S.readSlimTopics(reg)).doc\n\
-            : JSON.parse((await reg.get(S?.TOPICS_PATH || 'state/session-topics.json')).text);\n\
-        } catch {\n\
-          this.sessionTopicsDoc = null;\n\
+          const read = await window.GH.found(S.readSlimTopics(this.regGH(S.TOPICS_REF)));\n\
+          this.sessionTopicsErr = '';\n\
+          if (held && read?.sha && read.sha === this._topicsSha) return;\n\
+          this._topicsSha = read?.sha || '';\n\
+          this.sessionTopicsDoc = read?.doc || null;\n\
+        } catch (e) {\n\
+          return { error: this.sessionTopicsErr = 'Could not read the session topics: ' + readError(e) };\n\
         }\n\
+        if (!held && !this.sessionTopicsDoc) return;\n\
         this.sessionRows_ = this.joinSessionTopics(this.sessionRows_);\n\
  \n\
-\n\
-\n\
  \n\
 \n\
+ \n\
+ \n\
         const deck = this.sessionDeck;\n\
         if (deck && Array.isArray(deck.rows)) {\n\
           const by = new Map(this.sessionRows_.map(r => [r.id, r]));\n\
@@ -16070,49 +16015,49 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       GEMINI_ROWS: 20,\n\
-      gemini: { rows: [], loading: false, error: '', at: 0, health: null },\n\
-      async loadGemini(force){\n\
+      gemini: { rows: [], left: null, loading: false, error: '', at: 0, health: null },\n\
+      async loadGemini(force, job){\n\
         const g = this.gemini;\n\
         if (g.loading || (!force && g.at && Date.now() - g.at < 60000)) return;\n\
-        g.loading = true; g.error = '';\n\
+        if (job !== IN_JOB) return viewJob(undefined, 'topic summaries', force ? 'tap' : 'arrival', () => this.loadGemini(force, IN_JOB));\n\
+        g.loading = true;\n\
         try {\n\
-          if (!window.WatchFeed) await window.gh?.load?.('kits/watch-feed.js');\n\
-          const W = window.WatchFeed;\n\
-          if (!W) throw new Error('kits/watch-feed.js did not load');\n\
-          const bg = this.regGH('background'), opts = force ? window.GH.FRESH : {};\n\
+          if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
+          const W = window.WatchFeed, GH = window.GH, opts = force ? GH.FRESH : {};\n\
+          const bg = this.regGH('background'), main = this.regGH('main');\n\
           const [topicCommits, daemon] = await Promise.all([\n\
             bg.req('commits?sha=background&path=sessions/topics&per_page=50', opts),\n\
-            bg.req('commits?sha=background&per_page=30', opts).catch(() => []),\n\
+            GH.readEach(['daemon commits'], () => bg.req('commits?sha=background&per_page=30', opts), { where: WHERE, what: 'list of' }),\n\
           ]);\n\
           const { names, partial } = W.topicNames(topicCommits, { cap: this.GEMINI_ROWS });\n\
  \n\
           const floor = names[names.length - 1]?.at || '';\n\
-          await Promise.all(partial.filter(p => p.at >= floor).slice(0, 3).map(async p => {\n\
-            try {\n\
-              for (const path of W.pathsIn((await bg.req('commits/' + p.sha))?.files)) {\n\
-                const name = path.split('/').pop().replace(/\\.json$/, '');\n\
-                if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
-              }\n\
-            } catch {}\n\
-          }));\n\
+          const more = await GH.readEach(partial.filter(p => p.at >= floor).slice(0, 3), async p => {\n\
+            for (const path of W.pathsIn((await bg.req('commits/' + p.sha))?.files)) {\n\
+              const name = path.split('/').pop().replace(/\\.json$/, '');\n\
+              if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
+            }\n\
+          }, { where: WHERE, what: 'topic commit', id: p => p.sha.slice(0, 7) });\n\
           names.sort((a, b) => (b.at || '').localeCompare(a.at || ''));\n\
-          const docs = await Promise.all(names.slice(0, this.GEMINI_ROWS).map(n =>\n\
-            bg.get(n.path).then(f => W.session(JSON.parse(f.text), { at: n.at })).catch(() => null)));\n\
+          const docs = await GH.readEach(names.slice(0, this.GEMINI_ROWS), async n =>\n\
+            W.session(JSON.parse((await bg.get(n.path)).text), { at: n.at }), { where: WHERE, what: 'topic summary', id: n => n.name });\n\
 \n\
 \n\
-          g.rows = docs.filter(Boolean).sort((a, b) => this.geminiAt(b).localeCompare(this.geminiAt(a)));\n\
+          g.rows = docs.got.sort((a, b) => this.geminiAt(b).localeCompare(this.geminiAt(a)));\n\
+          g.left = GH.leftOut([...more.unread, ...docs.unread], 'topic file');\n\
           const topics = W.lastTopicWrite(topicCommits);\n\
           const now = Date.now(), years = [...new Set([now, now - 2 * 864e5].map(t => new Date(t).getUTCFullYear()))];\n\
           const since = topics ? '&since=' + encodeURIComponent(topics) : '&since=' + new Date(now - 2 * 864e5).toISOString();\n\
-          const main = this.regGH('main');\n\
-          const records = (await Promise.all(years.map(y =>\n\
-            main.req('commits?sha=main&path=sessions/' + y + '&per_page=100' + since, opts).catch(() => []))))\n\
-            .flat().map(c => c?.commit?.committer?.date || '').filter(Boolean);\n\
-          g.health = W.geminiHealth({ topics, records, alive: W.daemonCommit(daemon), now });\n\
-          g.at = Date.now();\n\
+          const records = await GH.readEach(years, y =>\n\
+            main.req('commits?sha=main&path=sessions/' + y + '&per_page=100' + since, opts), { where: WHERE, what: 'list of session commits of' });\n\
+\n\
+          g.health = daemon.unread.length || records.unread.length ? null\n\
+            : W.geminiHealth({ topics, records: records.got.flat().map(c => c?.commit?.committer?.date || '').filter(Boolean),\n\
+                               alive: W.daemonCommit(daemon.got[0]), now });\n\
+          g.error = '';\n\
         } catch (e) {\n\
-          g.error = 'Could not read the topic summaries: ' + (e?.message || e);\n\
-        } finally { g.loading = false; }\n\
+          return { error: g.error = 'Could not read the topic summaries: ' + (e?.message || e) };\n\
+        } finally { g.at = Date.now(); g.loading = false; }\n\
       },\n\
  \n\
       get geminiBadge(){\n\
@@ -16123,24 +16068,19 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
-\n\
-      geminiTip: null, _geminiTipT: 0,\n\
-      async wireGeminiTip(){\n\
-        if (this._geminiTipWired) return;\n\
-        this._geminiTipWired = true;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (!window.PanelTip || !this.$refs.geminiTip) return;\n\
-        window.PanelTip.wire(this.$refs.geminiTip, { onClose: () => this.closeGeminiTip(),\n\
-          except: ['[data-at=\"gemini-health\"]'], label: 'Gemini health' });\n\
-      },\n\
+ \n\
+      geminiTip: null, _geminiTipT: 0, _geminiWire: null,\n\
       async openGeminiTip(el, pinned){\n\
-        await this.wireGeminiTip();\n\
+        const P = await panelTip(), tip = this.$refs.geminiTip;\n\
+        if (!P || !tip) return;\n\
+        this._geminiWire ||= P.wire(tip, { onClose: () => this.closeGeminiTip(), stale: 'geometry',\n\
+          except: ['[data-at=\"gemini-health\"]'], label: 'Gemini health' });\n\
         geminiTipEl = el;\n\
         this.geminiTip = { pinned, x: -9999, y: -9999, w: 0, mh: 0 };\n\
         this.$nextTick(() => {\n\
-          const p = window.PanelTip && geminiTipEl?.isConnected\n\
-            ? window.PanelTip.place(geminiTipEl, this.$refs.geminiTip || null, { width: 340, gutter: 8, edge: 10, gap: 4 }) : null;\n\
-          if (p && this.geminiTip) Object.assign(this.geminiTip, { x: p.left, y: p.top, w: p.width, mh: p.maxHeight });\n\
+          if (!this.geminiTip || !geminiTipEl?.isConnected) return;\n\
+          const p = P.place(geminiTipEl, tip, { width: 340, gutter: 8, edge: 10, gap: 4 });\n\
+          Object.assign(this.geminiTip, { x: p.left, y: p.top, w: p.width, mh: p.maxHeight });\n\
         });\n\
       },\n\
       toggleGeminiTip(el){\n\
@@ -16149,15 +16089,16 @@ ${opts.nested ? '' : `\n\
         this.openGeminiTip(el, true);\n\
       },\n\
       hoverGeminiTip(el){\n\
-        if (!window.__app?.finePointer || this.geminiTip) return;\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer || this.geminiTip) return;\n\
         clearTimeout(this._geminiTipT);\n\
-        this._geminiTipT = setTimeout(() => this.openGeminiTip(el, false), 150);\n\
+        this._geminiTipT = setTimeout(() => this.openGeminiTip(el, false), shell.HOVER_OPEN_MS);\n\
       },\n\
       leaveGeminiTip(ev){\n\
         clearTimeout(this._geminiTipT);\n\
         if (!this.geminiTip || this.geminiTip.pinned) return;\n\
         if (ev?.relatedTarget?.closest?.('[data-gemini-tip], [data-at=\"gemini-health\"]')) return;\n\
-        this._geminiTipT = setTimeout(() => this.closeGeminiTip(), 220);\n\
+        this._geminiTipT = setTimeout(() => this.closeGeminiTip(), window.__app.HOVER_CLOSE_MS);\n\
       },\n\
       closeGeminiTip(){ clearTimeout(this._geminiTipT); this.geminiTip = null; geminiTipEl = null; },\n\
 \n\
@@ -16555,46 +16496,7 @@ ${opts.nested ? '' : `\n\
         return window.RepoAddress?.github.pull(full, n) || '';\n\
       },\n\
       topicInquiryHref(id){ return 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      async reloadSessions(cache, sha, opts){\n\
-        if (!this.hasToken()) return;\n\
-\n\
-        if (sha && sha === this.cacheSha_.sessions && this._loaded.sessions) return;\n\
-        const previous = this.cacheSha_.sessions;\n\
-        if (cache) this.takeSessions(cache, sha);\n\
-        else await this.loadSessions(this.regGH(), opts);\n\
- \n\
-\n\
-\n\
-        if (!sha || this.cacheSha_.sessions !== previous) {\n\
-          window.EstateSearch?.reset?.();\n\
-          this.refreshSessionDiscussion(true);\n\
-        }\n\
-      },\n\
       refreshSessions(){ window.__app?.refreshSessions?.(); },\n\
-\n\
-      configsGeneratedAt: '',\n\
 \n\
 \n\
  \n\
@@ -16607,7 +16509,14 @@ ${opts.nested ? '' : `\n\
  \n\
       get routeManifest(){ return window.__app?.routeManifest || null; },\n\
       get routeBranchFiles(){ return window.__app?.routeBranchFiles || []; },\n\
-      loadRouteJoin(force){ return window.__app?.loadRouteJoin?.(force) ?? Promise.resolve(); },\n\
+      loadRouteJoin(){\n\
+        const shell = window.__app;\n\
+        if (!shell?.loadRouteJoin || (shell.routeJoinTried && shell.routeJoinRef === shell.routesRef)) return;\n\
+        return viewJob(undefined, 'branch routes', 'arrival', () => shell.loadRouteJoin().then(() => {}, (e) => {\n\
+          window.__note?.(e, { where: WHERE, why: 'Branches show no route chips' });\n\
+          return { error: e?.message || String(e) };\n\
+        }));\n\
+      },\n\
 \n\
  \n\
 \n\
@@ -16638,27 +16547,30 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
+ \n\
+      estateRepoFor(name){ return this.entries.find(e => e.repo.endsWith('/' + name))?.repo || ''; },\n\
+\n\
+ \n\
+      rowCheckout(row, name){\n\
+        const own = this.sessionRepoName({ name });\n\
+        return { repo: this.estateRepoFor(own), branch: (row.repos || []).find(x => this.sessionRepoName(x) === own)?.branch || '' };\n\
+      },\n\
       sessionFileUrl(row, path){\n\
         const slash = String(path || '').indexOf('/');\n\
         if (slash < 0) return '';\n\
         const name = path.slice(0, slash), rel = path.slice(slash + 1);\n\
-        const full = this.entries.find(e => e.repo.endsWith('/' + name));\n\
-        if (!full || !rel) return '';\n\
-        const entry = (row.repos || []).find(x => x.name === name);\n\
-        const ref = entry && entry.branch ? entry.branch : this.defOf(full.repo);\n\
-        return window.RepoAddress.github.blob(full.repo, ref, rel);\n\
+        const { repo, branch } = this.rowCheckout(row, name);\n\
+        return repo && rel ? window.RepoAddress.github.blob(repo, branch || this.defOf(repo), rel) : '';\n\
       },\n\
 \n\
       guideRenderFor(row, path){\n\
         const slash = String(path || '').indexOf('/');\n\
         const name = slash < 0 ? '' : path.slice(0, slash);\n\
         const rel = slash < 0 ? path : path.slice(slash + 1);\n\
-        const entry = (row.repos || []).find(x => x.name === name);\n\
-        const full = this.entries.find(e => e.repo.endsWith('/' + name));\n\
-        if (!full) return '';\n\
-        const at = entry && entry.branch && entry.branch !== 'main' ? '@' + entry.branch : '';\n\
+        const { repo, branch } = this.rowCheckout(row, name);\n\
+        if (!repo) return '';\n\
         return 'https://mehrlander.github.io/web-tools/pages/toss-render.html'\n\
-             + '#gh=' + full.repo + at + ':' + rel;\n\
+             + '#gh=' + repo + (branch && branch !== 'main' ? '@' + branch : '') + ':' + rel;\n\
       },\n\
 \n\
  \n\
@@ -16704,14 +16616,13 @@ ${opts.nested ? '' : `\n\
         const names = [...new Set([...attached, ...worked.keys()])].sort();\n\
         return names.map((name) => {\n\
           const x = worked.get(name);\n\
-          const full = this.entries.find((e) => e.repo.endsWith('/' + name));\n\
           return {\n\
             name,\n\
             branch: x ? (x.branch || '') : '',\n\
             lines: x ? (x.lines || 0) : 0,\n\
 \n\
             idle: attached.length > 0 && !x,\n\
-            slug: full ? full.repo : '',\n\
+            slug: this.estateRepoFor(name),\n\
  \n\
 \n\
             ...(x && 'base' in x ? {\n\
@@ -17007,10 +16918,8 @@ ${opts.nested ? '' : `\n\
         const b = this.railNow || Date.now();\n\
         const s = this.activeSessionScope;\n\
         const days = this.SCOPE_DAYS[s] || 0;\n\
-        const nodes = days ? null : this.sessionNodes;\n\
-        const key = s + '|' + b + '|' + this.sessionDiscussion + '|' + this.discussionRevision + '|'\n\
-                  + (nodes ? nodes.length + '|' + (nodes[0]?.id || '') : '');\n\
-        if (railSpan && railSpan.k === key) return railSpan.v;\n\
+        const nodes = days ? null : Alpine.raw(this.sessionNodes);\n\
+        if (railSpan && railSpan.b === b && railSpan.days === days && railSpan.nodes === nodes) return railSpan.v;\n\
         let a = b - (days || 1) * 864e5;\n\
         if (!days) {\n\
           let oldest = 0;\n\
@@ -17021,7 +16930,7 @@ ${opts.nested ? '' : `\n\
           if (oldest && oldest < b) a = oldest;\n\
         }\n\
         const v = { a, b, ms: Math.max(b - a, 1), days };\n\
-        railSpan = { k: key, v };\n\
+        railSpan = { b, days, nodes, v };\n\
         return v;\n\
       },\n\
 \n\
@@ -17166,48 +17075,30 @@ ${opts.nested ? '' : `\n\
               + (clipped ? '\\n(earlier turns out of range)' : ''),\n\
         };\n\
       },\n\
+ \n\
+\n\
 \n\
 \n\
  \n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
       railTurnHead(row, t){\n\
         const said = this.replyTurns(row).filter(x => x.role === 'user');\n\
-        if (!said.length) return '';\n\
-        const d = new Date(t.at);\n\
-        const want = d.getUTCHours() * 60 + d.getUTCMinutes();\n\
-        const off = (x) => {\n\
-          const m = /^(\\d\\d):(\\d\\d)/.exec(String(x.ts || ''));\n\
-          if (!m) return Infinity;\n\
-          const gap = Math.abs((+m[1] * 60 + +m[2]) - want);\n\
-          return Math.min(gap, 1440 - gap);\n\
-        };\n\
-        const exact = said.filter(x => off(x) === 0);\n\
-        const hit = exact.length === 1 ? exact[0]\n\
-                  : exact.length ? null\n\
-                  : (said.filter(x => off(x) <= 1).length === 1\n\
-                      ? said.find(x => off(x) <= 1) : null);\n\
+        const own = (x) => x.at?.[0] === 'ask';\n\
+        let hit = null;\n\
+        if (t.i === 0) hit = said.find(own);\n\
+        else if (row.beats[row.beats.length - 1] < 1440 - 1) {\n\
+          const d = new Date(t.at), want = d.getUTCHours() * 60 + d.getUTCMinutes();\n\
+          const off = (x) => {\n\
+            const m = /^(\\d\\d):(\\d\\d)/.exec(String(x.ts || ''));\n\
+            const gap = m ? Math.abs((+m[1] * 60 + +m[2]) - want) : Infinity;\n\
+            return Math.min(gap, 1440 - gap);\n\
+          };\n\
+          const later = said.filter(x => !own(x)), exact = later.filter(x => off(x) === 0);\n\
+          const near = exact.length ? exact : later.filter(x => off(x) <= 1);\n\
+          if (near.length === 1) hit = near[0];\n\
+        }\n\
 \n\
  \n\
  \n\
@@ -17248,27 +17139,12 @@ ${opts.nested ? '' : `\n\
       get sessionRailAll(){\n\
         const sp = this.sessionRailSpan;\n\
         if (!sp.ms) return [];\n\
-\n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-        const key = [sp.a, sp.b, this.allSessionRows.length, this.sessionsGeneratedAt,\n\
-                     this.activityQuery, this.sessionDiscussion, this.discussionRevision,\n\
-                     this.sessionRepoFilter, this.sessionStateFilter, this.sessionLaunched,\n\
-                     this.sessionScope, window.__app?.sessionListSpec || '', this.sessionTopic].join('|');\n\
-        if (railAll && railAll.k === key) return railAll.v;\n\
+        const nodes = Alpine.raw(this.sessionNodes);\n\
+        if (railAll && railAll.nodes === nodes && railAll.a === sp.a && railAll.b === sp.b) return railAll.v;\n\
         const bins = new Map();\n\
-        for (const n of this.sessionNodes){\n\
+        for (const n of nodes){\n\
           const r = n.kind === 'record' ? n.row : null;\n\
           const t0 = Date.parse(r?.started || '');\n\
 \n\
@@ -17288,7 +17164,7 @@ ${opts.nested ? '' : `\n\
             b.by.set(n.key, (b.by.get(n.key) || 0) + 1);\n\
           }\n\
         }\n\
-        const name = new Map(this.sessionNodes.map(n =>\n\
+        const name = new Map(nodes.map(n =>\n\
           [n.key, (n.row ? this.sessionLabel(n.row) : '') || n.id]));\n\
         const v = [...bins.values()].sort((a, b) => a.k - b.k).map(b => {\n\
 \n\
@@ -17311,7 +17187,7 @@ ${opts.nested ? '' : `\n\
                 + '. Tap to scroll to ' + (name.get(by[0][0]) || by[0][0]) + '.',\n\
           };\n\
         });\n\
-        railAll = { k: key, v, by: new Map(v.map(m => [m.k, m])) };\n\
+        railAll = { nodes, a: sp.a, b: sp.b, v, by: new Map(v.map(m => [m.k, m])) };\n\
         return v;\n\
       },\n\
 \n\
@@ -17913,15 +17789,17 @@ ${opts.nested ? '' : `\n\
         this.sessionScope = this.SESSION_SCOPES[0].key;\n\
       },\n\
 \n\
-\n\
-\n\
       sessionListLink(){\n\
-        if (!this.sessionListActive) return '';\n\
-        const p = new URLSearchParams(location.search);\n\
-        p.set('view', 'sessions');\n\
-        p.set('list', this.sessionListIds.join(','));\n\
-        p.delete('session'); p.delete('card'); p.delete('pane'); p.delete('find');\n\
-        return location.origin + location.pathname + '?' + p.toString();\n\
+        return this.sessionListActive ? this.viewLink('sessions', { list: this.sessionListIds.join(',') }) : '';\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      viewLink(view, keys){\n\
+        const here = new URLSearchParams(location.search), p = new URLSearchParams({ view });\n\
+        for (const [k, v] of Object.entries(keys)) if (v) p.set(k, v);\n\
+        for (const k of ['use', 'header', 'footer', 'sidebar']) if (here.has(k)) p.set(k, here.get(k));\n\
+        return location.origin + location.pathname + '?' + p;\n\
       },\n\
       async copySessionListLink(){\n\
         const url = this.sessionListLink();\n\
@@ -18490,7 +18368,12 @@ ${opts.nested ? '' : `\n\
         try {\n\
           if (!window.chatRender) await window.gh?.load('kits/chat-render.js');\n\
           await window.chatRender.ready();\n\
-        } catch { replyMounted = null; return; }\n\
+        } catch (e) {\n\
+          replyMounted = null;\n\
+          window.__note?.(e, { where: WHERE, why: 'A session card draws no transcript' });\n\
+          if (seq === mountSeq && host.isConnected) host.replaceChildren(this._replyFoot('The transcript could not be drawn: ' + (e?.message || e)));\n\
+          return;\n\
+        }\n\
  \n\
         if (seq !== mountSeq || this.rowCard?.key !== card.key || !host.isConnected) return;\n\
         host.replaceChildren();\n\
@@ -18513,6 +18396,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
         if (card.priorCut && card.priorNote) host.append(this._replyFoot(card.priorNote));\n\
+        if (card.cutNote) host.append(this._replyFoot(card.cutNote));\n\
  \n\
  \n\
 \n\
@@ -18603,7 +18487,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       async openTurnDeck(t){\n\
-        if (!cardRow) return;\n\
+        if (!cardRow || this.sessionDetailLoading) return;\n\
 \n\
 \n\
  \n\
@@ -18721,9 +18605,10 @@ ${opts.nested ? '' : `\n\
       spanLabel(which){\n\
         const sp = this.rowCard?.span;\n\
         if (!sp?.ms) return '';\n\
-        const at = which === 'a' ? sp.a : sp.b;\n\
-        const d = new Date(at);\n\
-        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+        const at = which === 'a' ? sp.a : sp.b, d = new Date(at);\n\
+ \n\
+        const days = new Date(sp.a).toDateString() !== new Date(sp.b).toDateString();\n\
+        return d.toLocaleTimeString([], { ...(days ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });\n\
       },\n\
 \n\
  \n\
@@ -18892,7 +18777,7 @@ ${opts.nested ? '' : `\n\
 \n\
       sessionDefaultUnread(row){\n\
         const at = this.sessionDefaultAt(row);\n\
-        return at ? defaultFilesErr.get(at) || defaultFilesErr.get('main') || '' : '';\n\
+        return at ? (defaultFilesErr.get(at) || defaultFilesErr.get('main'))?.message || '' : '';\n\
       },\n\
       sessionDefaultMark(row){\n\
         return this.sessionDefaultStale(row) ? '!' : this.sessionDefaultUnread(row) ? '?' : '';\n\
@@ -18906,13 +18791,15 @@ ${opts.nested ? '' : `\n\
              + String(row?.defaultAt || '').slice(0, 7) + '. Its next prompt tells it to load them again.';\n\
       },\n\
       defaultFilesAt(ref){\n\
-\n\
  \n\
 \n\
         const KEY = 'wt:defaultFilesAt:4';\n\
         if (!defaultFiles.size) {\n\
           try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))) defaultFiles.set(k, v); } catch {}\n\
         }\n\
+ \n\
+        const failed = defaultFilesErr.get(ref);\n\
+        if (failed && Date.now() - failed.at > 60000) { defaultFilesErr.delete(ref); defaultFiles.delete(ref); }\n\
         if (defaultFiles.has(ref)) return defaultFiles.get(ref);\n\
         defaultFiles.set(ref, null);\n\
         (async () => {\n\
@@ -18928,7 +18815,7 @@ ${opts.nested ? '' : `\n\
             defaultFiles.set(ref, files);\n\
             if (ref !== 'main') {\n\
               try {\n\
-                const kept = Object.fromEntries([...defaultFiles].filter(([k, v]) => k !== 'main' && v));\n\
+                const kept = Object.fromEntries([...defaultFiles].filter(([k, v]) => k !== 'main' && v).slice(-100));\n\
                 localStorage.setItem(KEY, JSON.stringify(kept));\n\
               } catch {}\n\
             }\n\
@@ -18937,9 +18824,9 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
             if (e?.status === 404) return;\n\
-            defaultFilesErr.set(ref, e?.message || String(e));\n\
+            defaultFilesErr.set(ref, { at: Date.now(), message: e?.message || String(e) });\n\
             this._defaultFilesRev++;\n\
-            window.__note?.(e, { where: 'alpineComponents/estate.js',\n\
+            window.__note?.(e, { where: WHERE,\n\
               why: 'Sessions are not compared with the default skill files at ' + (ref === 'main' ? 'main' : ref.slice(0, 7)) });\n\
           }\n\
         })();\n\
@@ -19067,35 +18954,36 @@ ${opts.nested ? '' : `\n\
       needsProse(row){\n\
         return !!row && !('turns' in row) && !('reply' in row) && !('states' in row);\n\
       },\n\
-      async ensureProse(row){\n\
-        if (!this.needsProse(row) || row._prose) return;\n\
-        row._prose = 'loading';\n\
-        try {\n\
+\n\
+ \n\
+      ensureProse(row){\n\
+        if (!this.needsProse(row)) return Promise.resolve();\n\
+        if (!PROSE_READS.has(row.id)) PROSE_READS.set(row.id, (async () => {\n\
           const S = window.RepoSessionsCache;\n\
           const full = S.summarize(await this.readRecord(row), row.sha);\n\
           for (const k of S.PROSE_KEYS) row[k] = full[k];\n\
-          row._prose = 'ready';\n\
-        } catch { row._prose = 'failed'; }\n\
+          row._prose = true;\n\
+        })().finally(() => PROSE_READS.delete(row.id)));\n\
+        return PROSE_READS.get(row.id);\n\
       },\n\
  \n\
  \n\
  \n\
-      fillProse(row, cls){\n\
-        if (!this.needsProse(row) || row._prose === 'failed') return;\n\
+      async fillProse(row, cls){\n\
+        if (!this.needsProse(row)) return;\n\
         const key = 'session:' + row.id + ':' + cls;\n\
-        this.ensureProse(row).then(() => {\n\
-          if (this.rowCard?.key !== key) return;\n\
+        let err = '';\n\
+        try { await this.ensureProse(row); }\n\
+        catch (e) {\n\
+          err = 'The session record could not be read: ' + (e?.message || e);\n\
+          window.__note?.(e, { where: WHERE, why: 'A card on session ' + row.id + ' holds its opening ask alone' });\n\
+        }\n\
+        if (this.rowCard?.key !== key) return;\n\
+\n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-          replyMounted = null;\n\
-          this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls) };\n\
-        });\n\
+        replyMounted = null;\n\
+        this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls, err) };\n\
       },\n\
 \n\
 \n\
@@ -19120,11 +19008,9 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
-      proseCardFields(row, cls){\n\
+      proseCardFields(row, cls, err = ''){\n\
         const stale = this.staleProse(row);\n\
-        const reading = row._prose === 'failed' ? 'The session record could not be read.'\n\
-                      : (row._prose === 'loading' || (this.needsProse(row) && !row._prose))\n\
-                        ? 'Reading the session record…' : '';\n\
+        const reading = err || (this.needsProse(row) ? 'Reading the session record…' : '');\n\
 \n\
  \n\
 \n\
@@ -19284,23 +19170,14 @@ ${opts.nested ? '' : `\n\
       async mountSessionDeck(replace, door = false){\n\
         const rows = this.sessionDeck?.rows || [];\n\
         if (!rows.length) return;\n\
-\n\
  \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-        try {\n\
-          for (const k of ['kits/swipe-deck.js', 'kits/proof.js', 'kits/chat-render.js',\n\
-                           'kits/session-render.js', 'kits/session-export.js']) {\n\
-            await gh.load(k);\n\
-          }\n\
-        } catch (e) { console.warn('session deck:', e?.message || e); return; }\n\
-        if (!this.sessionDeck || this.sessionDeck.rows !== rows) return;\n\
+        try { await gh.load('kits/swipe-deck.js'); }\n\
+        catch (e) {\n\
+          deckFailed(e, 'session');\n\
+          if (this.sessionDeck?.rows === rows) { this.sessionDeck = null; this.stampSession(); }\n\
+          return;\n\
+        }\n\
+        if (this.sessionDeck?.rows !== rows) return;\n\
 \n\
         const store = this.registry();\n\
 \n\
@@ -19437,7 +19314,7 @@ ${opts.nested ? '' : `\n\
         const x = xs.find(x => x.branch && x.branch !== 'main') || xs[0];\n\
         if (!x) return '';\n\
         const name = this.sessionRepoName(x);\n\
-        return this.entries.find(e => e.repo.endsWith('/' + name))?.repo || name;\n\
+        return this.estateRepoFor(name) || name;\n\
       },\n\
  \n\
  \n\
@@ -19511,48 +19388,41 @@ ${opts.nested ? '' : `\n\
         this.stampSession();\n\
         this.followOpenRow('session');\n\
         if (row) this._sStrip?.show(row.id);\n\
+        this.dressSessionDeck(i);\n\
+      },\n\
+\n\
+ \n\
+\n\
+      sessionChrome(i){\n\
+        const r = (this.sessionDeck?.rows || [])[i];\n\
+        if (!r) return {};\n\
+        const m = SLIDE_META.get(r.id), agent = r.agent || m?.agent;\n\
+        return {\n\
+\n\
+ \n\
+\n\
+          title: this.sessionLabel(r) || m?.title || r.id,\n\
+          subtitle: [r.day, r.id].filter(Boolean).join(' · '),\n\
+          icon: 'ph-terminal-window',\n\
+\n\
+ \n\
+          link: agent ? { href: agent, title: 'Open this session in Claude Code', icon: 'ph-terminal-window',\n\
+                          svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
+        };\n\
+      },\n\
+      dressSessionDeck(i){\n\
         const c = this.sessionChrome(i);\n\
         this._sDeck?.setTitle?.(c.title);\n\
         this._sDeck?.setSubtitle?.(c.subtitle);\n\
         this._sDeck?.setLink?.(c.link || null);\n\
       },\n\
-\n\
-\n\
  \n\
 \n\
-\n\
-      sessionChrome(i){\n\
-        const r = (this.sessionDeck?.rows || [])[i];\n\
-        if (!r) return {};\n\
-        return {\n\
-          title: this.sessionLabel(r) || r.id,\n\
-          subtitle: [r.day, r.id].filter(Boolean).join(' · '),\n\
-          icon: 'ph-terminal-window',\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-          link: r.agent ? { href: r.agent, title: 'Open this session in Claude Code',\n\
-                            svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
-        };\n\
-      },\n\
       onSessionSlideMeta(i, m){\n\
-        if (!this._sDeck || !this.sessionDeck || i !== this.sessionDeck.i || !m) return;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        const r = (this.sessionDeck.rows || [])[i];\n\
-        if (m.title && !this.sessionLabel(r)) this._sDeck.setTitle(m.title);\n\
-        if (m.agent) this._sDeck.setLink({ href: m.agent, icon: 'ph-terminal-window',\n\
-                                           title: 'Open this session in Claude Code',\n\
-                                           svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) });\n\
+        const r = this.sessionDeck?.rows[i];\n\
+        if (!r || !m) return;\n\
+        SLIDE_META.set(r.id, m);\n\
+        if (i === this.sessionDeck.i) this.dressSessionDeck(i);\n\
       },\n\
 \n\
       closeSessionDetail(){\n\
@@ -19605,17 +19475,9 @@ ${opts.nested ? '' : `\n\
       sessionDeckLink(){\n\
         const r = this.sessionDeckRow;\n\
         if (!r) return '';\n\
-        const p = new URLSearchParams(location.search);\n\
-        p.set('view', 'sessions');\n\
-        if (reposTab(p)) p.set('session', r.id);\n\
-        else { p.set('item', r.id); p.delete('session'); }\n\
-        if (this.sessionDeck.find) p.set('find', this.sessionDeck.find); else p.delete('find');\n\
  \n\
-        const place = this.sessionDeck.places?.[r.id] || {};\n\
-        p.delete('pane'); p.delete('itemtab'); p.delete('at');\n\
-        if (place.tab) p.set('itemtab', place.tab);\n\
-        if (place.tab === 'turns' && place.at) p.set('at', place.at);\n\
-        return location.origin + location.pathname + '?' + p.toString();\n\
+        const { tab = '', at = '' } = this.sessionDeck.places?.[r.id] || {};\n\
+        return this.viewLink('sessions', { item: r.id, find: this.sessionDeck.find, itemtab: tab, at: tab === 'turns' ? at : '' });\n\
       },\n\
       async copySessionDeckLink(){\n\
         const url = this.sessionDeckLink();\n\
@@ -19949,7 +19811,7 @@ ${opts.nested ? '' : `\n\
         for (const r of this.allSessionRows){\n\
           if (r.agent) agents.set(r.agent, r);\n\
           for (const x of r.repos || []){\n\
-            const k = x.name + ' ' + x.branch;\n\
+            const k = this.sessionRepoName(x) + ' ' + x.branch;\n\
             if (x.branch && x.branch !== 'main' && !branches.has(k)) branches.set(k, r);\n\
           }\n\
         }\n\
@@ -20073,9 +19935,14 @@ ${opts.nested ? '' : `\n\
       get scopeMeta(){ return this.BRANCH_SCOPES.find(s => s.key === this.branchScope) || this.BRANCH_SCOPES[0]; },\n\
 \n\
  \n\
+ \n\
       get openBranches(){\n\
-        const reach = this.sessionReach;\n\
-        return this.queriedBranchRows.filter(r => this.inScope(r, this.branchScope, reach));\n\
+        const scope = this.branchScope, unrecorded = scope === 'unrecorded';\n\
+        return memo('openBranches', [Alpine.raw(this.allBranchRows), this.activityQuery.trim(), scope, this.branchWindow,\n\
+          unrecorded && Alpine.raw(this.sessionRows_), scope === 'found' && Alpine.raw(this.openFindings), Math.floor(Date.now() / 60000)], () => {\n\
+          const reach = unrecorded ? this.sessionReach : null;\n\
+          return this.queriedBranchRows.filter(r => this.inScope(r, scope, reach));\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -20463,32 +20330,44 @@ ${opts.nested ? '' : `\n\
                  owner: ['answer', 'look', 'merge'].includes(ask), mark: s ? s[0] : '',\n\
                  note: s ? s[1] + (cur.at ? '. Said ' + this.agoOf(cur.at) : '') : 'No closing state recorded' };\n\
       },\n\
-\n\
-\n\
       standingKits: !!window.WatchFeed,\n\
-      async loadStandingKits(){\n\
-        if (this.standingKits) return;\n\
-        try { if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js'); } catch {}\n\
-        this.standingKits = !!window.WatchFeed;\n\
+\n\
+\n\
+\n\
+\n\
+      loadStanding(){\n\
+        const now = Date.now(), due = (k) => now - (standingRead.get(k) || 0) >= STANDING_MS;\n\
+        const rows = this.standingRows.map(r => r.row).filter(r => r?.id && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.day || ''));\n\
+        const last = rows.filter(r => due('last:' + r.id)), use = rows.filter(r => due('use:' + r.id)), threads = due('threads');\n\
+        if (!last.length && !use.length && !threads) return;\n\
+        const keys = [...last.map(r => 'last:' + r.id), ...use.map(r => 'use:' + r.id), ...(threads ? ['threads'] : [])];\n\
+        for (const k of keys) standingRead.set(k, now);\n\
+        return viewJob(undefined, 'standing sessions', 'arrival', async () => {\n\
+          const unread = (await Promise.all([this.loadStandingLast(last), this.loadStandingUsage(use), threads && this.loadStandingThreads()]))\n\
+            .flatMap(u => u || []);\n\
+          for (const k of unread) standingRead.set(k, now - STANDING_MS + 60000);\n\
+          if (unread.length) return { error: unread.length + ' of ' + keys.length + ' reads failed' };\n\
+        });\n\
       },\n\
 \n\
  \n\
  \n\
       standingLast: {},\n\
-      async loadStandingLast(){\n\
-        const now = Date.now(), rows = this.standingRows.map(r => r.row).filter(r => r?.id);\n\
-        const due = rows.filter(r => now - (standingRead.get('last:' + r.id) || 0) >= 300000);\n\
-        for (const r of due) standingRead.set('last:' + r.id, now);\n\
-        await this.loadStandingKits();\n\
+      async loadStandingLast(due){\n\
+ \n\
+ \n\
+        if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
+        this.standingKits = !!window.WatchFeed;\n\
         const W = window.WatchFeed;\n\
         if (!W || !due.length) return;\n\
         const read = {};\n\
  \n\
-        await window.GH.readEach(due, async (r) => {\n\
+        const { unread } = await window.GH.readEach(due, async (r) => {\n\
           const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
           if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
-        }, { where: 'alpineComponents/estate.js', what: 'last line of session', id: (r) => r.id });\n\
+        }, { where: WHERE, what: 'last line of session', id: (r) => r.id });\n\
         this.standingLast = { ...this.standingLast, ...read };\n\
+        return unread.map(u => 'last:' + u.id);\n\
       },\n\
 \n\
  \n\
@@ -20601,20 +20480,19 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
- \n\
- \n\
+\n\
       standingThreads: null,\n\
       async loadStandingThreads(){\n\
-        if (Date.now() - (standingRead.get('\\u0000threads') || 0) < 300000) return;\n\
-        standingRead.set('\\u0000threads', Date.now());\n\
         try {\n\
           if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
-          const R = window.InquiryRecords;\n\
-          const doc = JSON.parse((await this.regGH('background').get(R.WORKTHREADS)).text);\n\
-          const rows = R.workthreads(doc);\n\
+          const R = window.InquiryRecords, file = await window.GH.found(this.regGH('background').get(R.WORKTHREADS));\n\
+          const doc = file && JSON.parse(file.text);\n\
           this.standingThreads = Array.isArray(doc?.workthreads)\n\
-            ? rows.filter(t => t.state !== 'landed' && t.state !== 'stale') : null;\n\
-        } catch { this.standingThreads = null; }\n\
+            ? R.workthreads(doc).filter(t => t.state !== 'landed' && t.state !== 'stale') : null;\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The standing rows show the workthreads they had' });\n\
+          return ['threads'];\n\
+        }\n\
       },\n\
  \n\
  \n\
@@ -20630,31 +20508,24 @@ ${opts.nested ? '' : `\n\
       },\n\
 \n\
  \n\
- \n\
 \n\
- \n\
       standingUsage: {},\n\
       standingUse(r){ return this.standingUsage[r.row?.id] || null; },\n\
-      async loadStandingUsage(){\n\
-        const now = Date.now();\n\
-        await Promise.all(this.standingRows.map(async (r) => {\n\
-          const id = r.row?.id, day = r.row?.day;\n\
-          if (!id || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day || '') || now - (standingRead.get(id) || 0) < 300000) return;\n\
-          standingRead.set(id, now);\n\
-          try {\n\
-            const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
-            const u = JSON.parse((await this.regGH().get(path)).text);\n\
-            const cs = Array.isArray(u.compactions) ? u.compactions : [];\n\
-            const c = cs[cs.length - 1];\n\
+      async loadStandingUsage(due){\n\
+        const { unread } = await window.GH.readEach(due, async ({ id, day }) => {\n\
+          const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
+          const file = await window.GH.found(this.regGH().get(path));\n\
+          if (!file) return;\n\
+          const u = JSON.parse(file.text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
 \n\
  \n\
-            const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
-            this.standingUsage = { ...this.standingUsage, [id]: {\n\
-              context: Number(u.context_now) || 0, at: u.last_step_at || '',\n\
-              count: cs.length,\n\
-              last: c ? { at: c.at, before: c.context_before || 0, id: day + '-' + id + '-' + stamp } : null } };\n\
-          } catch {   }\n\
-        }));\n\
+          const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
+          this.standingUsage = { ...this.standingUsage, [id]: {\n\
+            context: Number(u.context_now) || 0, at: u.last_step_at || '',\n\
+            count: cs.length,\n\
+            last: c ? { at: c.at, before: c.context_before || 0, id: day + '-' + id + '-' + stamp } : null } };\n\
+        }, { where: WHERE, what: 'usage extract of session', id: (r) => r.id });\n\
+        return unread.map(u => 'use:' + u.id);\n\
       },\n\
       standingState(r){\n\
         const s = r.row?.state && this.SESSION_STATE[r.row.state];\n\
@@ -20801,16 +20672,9 @@ ${opts.nested ? '' : `\n\
       TABULATOR_CSS: 'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/css/tabulator_simple.min.css',\n\
       async ensureTabulator(){\n\
         if (window.Tabulator) return true;\n\
-        const load = window.ViewRegistry?.loadAsset?.bind(window.ViewRegistry) || ((url) => new Promise((ok, no) => {\n\
-          const css = url.endsWith('.css');\n\
-          const el = document.createElement(css ? 'link' : 'script');\n\
-          if (css) Object.assign(el, { rel: 'stylesheet', href: url });\n\
-          else Object.assign(el, { src: url, async: true });\n\
-          el.onload = ok; el.onerror = () => no(new Error('load failed: ' + url));\n\
-          document.head.appendChild(el);\n\
-        }));\n\
+        this.tabulatorErr = '';\n\
         try {\n\
-          await Promise.all([load(this.TABULATOR_CSS), load(this.TABULATOR_JS)]);\n\
+          await Promise.all([this.TABULATOR_CSS, this.TABULATOR_JS].map(url => window.ViewRegistry.loadAsset(url)));\n\
           return !!window.Tabulator;\n\
         } catch (e) { this.tabulatorErr = e?.message || String(e); return false; }\n\
       },\n\
@@ -21731,11 +21595,12 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
           height: this.tableHeight() + 'px',\n\
-          placeholder: this.tableGrain === 'branch' ? 'No branches here.'\n\
+ \n\
+          placeholder: () => this.tableGrain === 'branch' ? 'No branches here.'\n\
             : 'Nothing at this grain in ' + this.sessionScopeMeta.label + '.',\n\
           columnDefaults: { headerFilterLiveFilter: true, resizable: 'header' },\n\
           initialSort: [{ column: 'at', dir: 'desc' }],\n\
-          columns: cols.map(c => ({ ...c, visible: on.includes(c.field) })),\n\
+          columns: cols.map(({ dflt, ...c }) => ({ ...c, visible: on.includes(c.field) })),\n\
         });\n\
         this.tabulator.on('rowClick', (e, row) => {\n\
  \n\
@@ -21794,7 +21659,10 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
+      get tableOpen(){ return (this.tab === 'branches' ? this.branchTab : this.sessionTab) === 'table'; },\n\
       syncTableData(where){\n\
+ \n\
+        if (!this.tableOpen) return;\n\
 \n\
 \n\
  \n\
@@ -21846,6 +21714,7 @@ ${opts.nested ? '' : `\n\
         catch { return []; }\n\
       },\n\
       get tableCount(){\n\
+        if (!this.tableOpen) return '';\n\
         if (this.sessionSearchPending && this.tableGrain !== 'branch') return 'Searching…';\n\
         const total = this.grainRows.length;\n\
         const n = this.tabulator ? this.tableShown : total;\n\
@@ -21902,8 +21771,7 @@ ${opts.nested ? '' : `\n\
         return rows.map(r => ({ ...r, pct: Math.max(2, Math.round(r.n / max * 100)) }));\n\
       },\n\
       get countsBranchesPerSession(){\n\
-        return this.tally(this.allSessionRows.filter(r => this.passesLaunched(r)).map(r =>\n\
-\n\
+        return this.tally(this.shownSessionRows.map(r =>\n\
           (r.repos || []).filter(x => x.branch && x.branch !== 'main').length));\n\
       },\n\
       get countsSessionsPerBranch(){\n\
@@ -21937,8 +21805,6 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
- \n\
-\n\
 \n\
       async loadDeclaredAuthors(){\n\
         if (!window.assistantMark?.declare || !window.Csv?.rows) return;\n\
@@ -21947,7 +21813,7 @@ ${opts.nested ? '' : `\n\
           const raw = (await gh.get('docs/assistant-branches.csv')).text;\n\
           const n = window.assistantMark.declare(window.Csv.rows(raw));\n\
           if (n) this._activityRev++;\n\
-        } catch {}\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'A branch known only by the declared table shows no assistant' }); }\n\
       },\n\
       branchAssistantMark(row){\n\
         const a = this.branchAssistant(row);\n\
@@ -22613,7 +22479,7 @@ ${opts.nested ? '' : `\n\
       REPLY_CARD_W: 560,\n\
 \n\
 \n\
-      branchTip: null, branchTipClose: '', _branchTipT: null, _branchTipWired: false,\n\
+      branchTip: null, _branchTipT: null, _branchTipWired: false,\n\
       rowCard: null,\n\
       rowCardAt: null,\n\
       rowCardRead: null,\n\
@@ -22675,22 +22541,25 @@ ${opts.nested ? '' : `\n\
         return cls === 'ahead' || cls === 'behind'\n\
           ? this.openCommitCard(row, cls, ev) : this.openFileCard(row, cls, ev);\n\
       },\n\
-      openRenderCard(row, ev){\n\
+ \n\
+ \n\
+ \n\
+      showRowCard(card, ev, { rows = 9, width = this.ROW_CARD_W, height } = {}){\n\
         window.__app?.closeRepoMenu?.();\n\
         this.branchMenuAt = null;\n\
+        this.rowCardOpen = '';\n\
+        this.rowCard = { shape: { exts: [], dirs: [] }, ...card };\n\
+        this.rowCardAt = window.__app?.anchorMenu?.(ev, rows, { width, align: 'left', ...(height ? { height } : {}) }) || null;\n\
+      },\n\
+      openRenderCard(row, ev){\n\
         const pages = this.branchPages(row);\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'renders', key: this.branchCardKey(row, 'renders'),\n\
           repo: row.repo, name: row.name, base: row.def || '',\n\
           pages, count: pages.length,\n\
-          shape: { exts: [], dirs: [] },\n\
-        };\n\
-        this.rowCardOpen = '';\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, Math.min(pages.length + 2, 9), { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        }, ev, { rows: Math.min(pages.length + 2, 9) });\n\
       },\n\
       openFileCard(row, cls, ev){\n\
-        window.__app?.closeRepoMenu?.();\n\
-        this.branchMenuAt = null;\n\
         const f = this.fileStats(row) || {};\n\
 \n\
 \n\
@@ -22698,16 +22567,14 @@ ${opts.nested ? '' : `\n\
  \n\
         const missing = cls === 'missing';\n\
         const paths = missing ? (row.missingPaths || []) : null;\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'files', key: this.branchCardKey(row, cls),\n\
           repo: row.repo, name: row.name, base: row.def || '', cls, paths,\n\
           count: missing ? (row.nMissing || 0)\n\
                : cls === 'added' ? (f.added || 0) : (f.changed || 0),\n\
-          shape: missing ? this.shapeOfPaths(paths) : (f.shape?.[cls] || { exts: [], dirs: [] }),\n\
+          shape: missing ? window.BranchStatus.shapeOf(paths) : (f.shape?.[cls] || { exts: [], dirs: [] }),\n\
           split: f.split !== false,\n\
-        };\n\
-        this.rowCardOpen = '';\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        }, ev);\n\
         this.loadRowCard(row);\n\
       },\n\
  \n\
@@ -22722,19 +22589,11 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       openCommitCard(row, dir, ev){\n\
-        window.__app?.closeRepoMenu?.();\n\
-        this.branchMenuAt = null;\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'commits', key: this.branchCardKey(row, dir),\n\
           repo: row.repo, name: row.name, base: row.def || '', cls: dir,\n\
           count: (dir === 'ahead' ? row.ahead : row.behind) ?? null,\n\
-\n\
- \n\
- \n\
-          shape: { exts: [], dirs: [] },\n\
-        };\n\
-        this.rowCardOpen = '';\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        }, ev);\n\
         this.loadRowCard(row);\n\
       },\n\
  \n\
@@ -22763,41 +22622,13 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
- \n\
- \n\
       get rowCardCommitGap(){\n\
         const c = this.rowCard, list = this.rowCardCommits;\n\
-        if (!c || c.kind !== 'commits' || c.cls !== 'behind' || list === null) return 0;\n\
+        if (!c || c.kind !== 'commits' || list === null || (c.cls === 'ahead' && this.rowCardMine?.aheadBy == null)) return 0;\n\
         return Math.max(0, (this.rowCardSummary?.count || 0) - list.length);\n\
       },\n\
       commitUrl(repo, sha){ return window.RepoAddress.github.commit(repo, sha); },\n\
-      branchCommitsUrl(repo, ref){\n\
-        return window.RepoAddress.github.commits(repo, ref);\n\
-      },\n\
 \n\
- \n\
- \n\
-\n\
-      shapeOfPaths(paths){\n\
-        const K = window.BranchStatus?.fileKind || ((p) => {\n\
-          const slash = p.lastIndexOf('/');\n\
-          const dot = p.lastIndexOf('.');\n\
-          return {\n\
-            ext: dot > slash + 1 ? p.slice(dot) : '(none)',\n\
-            dir: slash < 0 ? '(root)' : p.slice(0, p.indexOf('/')),\n\
-          };\n\
-        });\n\
-        if (!paths?.length) return { exts: [], dirs: [] };\n\
-        const ext = new Map(), dir = new Map();\n\
-        for (const path of paths) {\n\
-          const k = K(path);\n\
-          ext.set(k.ext, (ext.get(k.ext) || 0) + 1);\n\
-          dir.set(k.dir, (dir.get(k.dir) || 0) + 1);\n\
-        }\n\
-        const top = (m) => [...m.entries()]\n\
-          .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 6);\n\
-        return { exts: top(ext), dirs: top(dir) };\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -22876,7 +22707,6 @@ ${opts.nested ? '' : `\n\
 \n\
         const key = 'session:' + row.id + ':topic:' + item.topic;\n\
         if (this.rowCardToggled(key)) return;\n\
-        window.__app?.closeRepoMenu?.();\n\
         this.resetCardTurns();\n\
         cardRow = row;\n\
 \n\
@@ -22885,7 +22715,7 @@ ${opts.nested ? '' : `\n\
  \n\
         const kind = item.minor ? 'Asides' : this.TOPIC_KIND[item.kind] || '';\n\
         const meta = [kind, item.area, this.topicStatusLine(item.status)].filter(Boolean).join(' · ');\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'headlines', key, cls: 'topic', icon: this.SESSION_CARD.topic.icon,\n\
           topic: item.topic, topicGlyph: item.state?.glyph || '',\n\
           topicTip: this.topicTip(row.id, item.minor ? '' : item.topic),\n\
@@ -22897,9 +22727,7 @@ ${opts.nested ? '' : `\n\
  \n\
           openTopic: item.minor ? (item.asideTopics?.[0]?.topic || '') : item.topic,\n\
           rows: [], note: '', loading: true,\n\
-          shape: { exts: [], dirs: [] },\n\
-        };\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.REPLY_CARD_W, align: 'left' }) || null;\n\
+        }, ev, { width: this.REPLY_CARD_W });\n\
         return this.fillTopicHeadlines(row, item, key);\n\
       },\n\
       async fillTopicHeadlines(row, item, key){\n\
@@ -22909,8 +22737,8 @@ ${opts.nested ? '' : `\n\
           const doc = entry?.path ? await this.readTopicCompanion(entry) : null;\n\
           if (Array.isArray(doc?.turns)) turns = doc.turns;\n\
           else note = 'Gemini read this session before it wrote a headline for each turn.';\n\
-        } catch {\n\
-          note = \"Gemini's headlines for this session could not be read.\";\n\
+        } catch (e) {\n\
+          note = \"Gemini's headlines for this session could not be read: \" + (e?.message || e);\n\
         }\n\
         if (this.rowCard?.key !== key) return;\n\
 \n\
@@ -22929,13 +22757,8 @@ ${opts.nested ? '' : `\n\
  \n\
       readTopicCompanion(entry){\n\
         const k = entry.path + '@' + (entry.analyzed_at || '');\n\
-        if (!COMPANIONS.has(k)) {\n\
-          const ref = window.RepoSessionsCache?.TOPICS_REF || 'background';\n\
-          const p = this.regGH(ref).get(entry.path).then(f => JSON.parse(f.text));\n\
-          p.catch(() => { if (COMPANIONS.get(k) === p) COMPANIONS.delete(k); });\n\
-          COMPANIONS.set(k, p);\n\
-        }\n\
-        return COMPANIONS.get(k);\n\
+        return window.GH.once(COMPANIONS, k, async () =>\n\
+          JSON.parse((await this.regGH(window.RepoSessionsCache?.TOPICS_REF || 'background').get(entry.path)).text));\n\
       },\n\
 \n\
  \n\
@@ -22948,7 +22771,6 @@ ${opts.nested ? '' : `\n\
         const spec = this.SESSION_CARD[cls];\n\
         if (!spec) return;\n\
         if (this.rowCardToggled('session:' + row.id + ':' + cls)) return;\n\
-        window.__app?.closeRepoMenu?.();\n\
 \n\
  \n\
 \n\
@@ -22989,7 +22811,7 @@ ${opts.nested ? '' : `\n\
         } else if (cls === 'state') {\n\
           const S = window.RepoSessionsCache;\n\
           replyMounted = null;\n\
-          this.rowCard = {\n\
+          this.showRowCard({\n\
             kind: 'prose', key: 'session:' + row.id + ':state',\n\
             cls, icon: spec.icon, unit: ['state', 'states'],\n\
             label: spec.label,\n\
@@ -23005,11 +22827,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
             ...this.proseCardFields(row, cls),\n\
-            shape: { exts: [], dirs: [] },\n\
-          };\n\
-          this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, {\n\
-            width: this.REPLY_CARD_W, align: 'left', height: this.rowCardMaxH(),\n\
-          }) || null;\n\
+          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
           this.$nextTick(() => this.pinRowCard(true));\n\
           this.fillProse(row, cls);\n\
           return;\n\
@@ -23017,7 +22835,6 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
-          const S = window.RepoSessionsCache;\n\
           const key = 'session:' + row.id + ':ask';\n\
  \n\
 \n\
@@ -23035,22 +22852,25 @@ ${opts.nested ? '' : `\n\
           };\n\
           const settle = () => this.$nextTick(() => { place(); setTimeout(place, 80); });\n\
           replyMounted = null;\n\
-          this.rowCard = {\n\
+          this.showRowCard({\n\
             kind: 'prose', key, cls, icon: spec.icon, label: spec.label,\n\
             count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
             ...this.proseCardFields(row, cls),\n\
-            shape: { exts: [], dirs: [] },\n\
-          };\n\
+          }, ev);\n\
           this.rowCardAt = null;\n\
           this.$nextTick(() => { const box = this.$refs.rowCardBox; if (box) box.scrollTop = 0; });\n\
           settle();\n\
-          if (!this._records[row.id] && String(row.ask || '').length >= (S?.ASK_CHARS || 240)) {\n\
-            this.readRecord(row).then(() => {\n\
+          if (!this._records[row.id] && String(row.ask || '').length >= window.RepoSessionsCache.ASK_CHARS) {\n\
+            const landed = (more) => {\n\
               if (this.rowCard?.key !== key) return;\n\
               replyMounted = null;\n\
-              this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls) };\n\
+              this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls), ...more };\n\
               settle();\n\
-            }).catch(() => {});\n\
+            };\n\
+            this.readRecord(row).then(() => landed(), (e) => {\n\
+              landed({ cutNote: 'The ask is cut here. The session record could not be read: ' + (e?.message || e) });\n\
+              window.__note?.(e, { where: WHERE, why: 'The ask of session ' + row.id + ' stays cut' });\n\
+            });\n\
           }\n\
           return;\n\
         } else if (cls === 'turns') {\n\
@@ -23068,7 +22888,7 @@ ${opts.nested ? '' : `\n\
  \n\
           replyMounted = null;\n\
 \n\
-          this.rowCard = {\n\
+          this.showRowCard({\n\
             kind: 'prose', key: 'session:' + row.id + ':turns',\n\
             cls, icon: spec.icon,\n\
 \n\
@@ -23096,16 +22916,10 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             staleV: this.staleProse(row),\n\
-            shape: { exts: [], dirs: [] },\n\
-          };\n\
+ \n\
+\n\
+          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
           this.fillProse(row, cls);\n\
-\n\
- \n\
- \n\
-\n\
-          this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, {\n\
-            width: this.REPLY_CARD_W, align: 'left', height: this.rowCardMaxH(),\n\
-          }) || null;\n\
 \n\
  \n\
  \n\
@@ -23122,29 +22936,13 @@ ${opts.nested ? '' : `\n\
  \n\
           note = 'Output leads: cache reads dwarf it and measure the harness, not the work.';\n\
         }\n\
- \n\
- \n\
- \n\
-        this.rowCard = { kind: 'list', key: 'session:' + row.id + ':' + cls, cls,\n\
-                         icon: spec.icon, label: spec.label, count, lines, rows, note,\n\
-                         aside, asideCls, asideTitle,\n\
-                         shape: { exts: [], dirs: [] } };\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        this.showRowCard({ kind: 'list', key: 'session:' + row.id + ':' + cls, cls,\n\
+                           icon: spec.icon, label: spec.label, count, lines, rows, note,\n\
+                           aside, asideCls, asideTitle }, ev);\n\
       },\n\
       hoverSessionCard(row, cls, ev){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer) return;\n\
         const el = ev?.currentTarget;\n\
-        this.cancelRowCardClose();\n\
-        const key = 'session:' + row.id + ':' + cls;\n\
-        if (this.rowCard?.key === key) return;\n\
-\n\
-\n\
- \n\
- \n\
-        this._fcOpenT = setTimeout(() => {\n\
-          if (this.rowCard?.key !== key) this.openSessionCard(row, cls, el);\n\
-        }, shell.HOVER_OPEN_MS);\n\
+        this.hoverCard('session:' + row.id + ':' + cls, () => this.openSessionCard(row, cls, el));\n\
       },\n\
  \n\
 \n\
@@ -23204,15 +23002,18 @@ ${opts.nested ? '' : `\n\
       },\n\
       _fcOpenT: null, _fcCloseT: null,\n\
       hoverRowCard(row, cls, ev){\n\
+        const el = ev?.currentTarget;\n\
+        this.hoverCard(this.branchCardKey(row, cls), () => this.openRowCard(row, cls, el));\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      hoverCard(key, open){\n\
         const shell = window.__app;\n\
         if (!shell?.finePointer) return;\n\
-        const el = ev?.currentTarget;\n\
         this.cancelRowCardClose();\n\
-        const key = this.branchCardKey(row, cls);\n\
         if (this.rowCard?.key === key) return;\n\
-        this._fcOpenT = setTimeout(() => {\n\
-          if (this.rowCard?.key !== key) this.openRowCard(row, cls, el);\n\
-        }, shell.HOVER_OPEN_MS);\n\
+        this._fcOpenT = setTimeout(() => { if (this.rowCard?.key !== key) open(); }, shell.HOVER_OPEN_MS);\n\
       },\n\
       hoverLeaveRowCard(){\n\
         const shell = window.__app;\n\
@@ -23231,9 +23032,9 @@ ${opts.nested ? '' : `\n\
       BRANCH_TIP_NEAR: '[data-branch-tip], [data-branch-line], [x-ref=\"rowCardBox\"], '\n\
                      + '[data-branch-menu], [data-at-open=\"repo-menu-open\"]',\n\
       async wireBranchTip(){\n\
-        if (this._branchTipWired) return;\n\
+        const P = await panelTip();\n\
+        if (!P || !this.$refs.branchTip || this._branchTipWired) return P;\n\
         this._branchTipWired = true;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
  \n\
         this.$watch('detail', (v) => { if (v) this.closeBranchTip(); });\n\
 \n\
@@ -23244,9 +23045,9 @@ ${opts.nested ? '' : `\n\
           if (this.branchTip && !ev.target?.closest?.(this.BRANCH_TIP_NEAR)) this.closeBranchTip();\n\
         }, true);\n\
         window.addEventListener('resize', () => { if (this.branchTip) this.closeBranchTip(); });\n\
-        if (!window.PanelTip || !this.$refs.branchTip) return;\n\
-        window.PanelTip.wire(this.$refs.branchTip, { onClose: () => this.closeBranchTip(),\n\
+        P.wire(this.$refs.branchTip, { onClose: () => this.closeBranchTip(),\n\
           except: [this.BRANCH_TIP_NEAR], stale: false, label: 'branch panel' });\n\
+        return P;\n\
       },\n\
  \n\
 \n\
@@ -23258,7 +23059,6 @@ ${opts.nested ? '' : `\n\
       showBranchTip(row, siblings, el, pinned, kind = 'tile'){\n\
         const key = kind + ':' + row.repo + '/' + row.name;\n\
         branchTipEl = el;\n\
-        this.branchTipClose = window.PanelTip ? window.PanelTip.closeHTML(pinned) : '';\n\
         this.branchTip = { key, kind, row, siblings, pinned, ...this._branchTipAt(null, kind),\n\
                            guide: { state: 'loading', html: '' } };\n\
         this.$nextTick(() => this.fitBranchTip());\n\
@@ -23268,8 +23068,8 @@ ${opts.nested ? '' : `\n\
       _branchTipAt(t, kind = this.branchTip?.kind || 'tile'){\n\
         const o = { width: this.REPLY_CARD_W, gutter: 8, edge: 10, gap: 4 };\n\
         if (kind === 'guide') o.shift = -12; else if (window.__app?.finePointer) o.align = 'end';\n\
-        const p = window.PanelTip ? window.PanelTip.place(branchTipEl, t, o) : null;\n\
-        return p ? { w: p.width, x: p.left, y: p.top, mh: p.maxHeight } : { w: 0, x: -9999, y: -9999, mh: 0 };\n\
+        const p = window.PanelTip.place(branchTipEl, t, o);\n\
+        return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight };\n\
       },\n\
       fitBranchTip(){\n\
         if (!this.branchTip || !branchTipEl?.isConnected) return;\n\
@@ -23277,7 +23077,7 @@ ${opts.nested ? '' : `\n\
       },\n\
       async toggleBranchTip(row, siblings, el, kind = 'tile'){\n\
         clearTimeout(this._branchTipT);\n\
-        await this.wireBranchTip();\n\
+        if (!await this.wireBranchTip()) return;\n\
         if (this.branchTip?.pinned && branchTipEl === el) return this.closeBranchTip();\n\
         this.showBranchTip(row, siblings, el, true, kind);\n\
       },\n\
@@ -23287,8 +23087,8 @@ ${opts.nested ? '' : `\n\
         clearTimeout(this._branchTipT);\n\
         if (this.branchTip && branchTipEl === el) return;\n\
         this._branchTipT = setTimeout(async () => {\n\
-          await this.wireBranchTip();\n\
-          if (!this.branchTip?.pinned) this.showBranchTip(row, siblings, el, false, kind);\n\
+          const wired = await this.wireBranchTip();\n\
+          if (wired && !this.branchTip?.pinned) this.showBranchTip(row, siblings, el, false, kind);\n\
         }, shell.HOVER_OPEN_MS);\n\
       },\n\
 \n\
@@ -23358,7 +23158,6 @@ ${opts.nested ? '' : `\n\
         if (to && (to.closest?.('[data-branch-tip]') || branchTipEl?.contains(to))) return;\n\
         if (to?.closest?.(this.BRANCH_TIP_NEAR) && !to.closest('[data-branch-line]')) {\n\
           this.branchTip.pinned = true;\n\
-          this.branchTipClose = window.PanelTip ? window.PanelTip.closeHTML(true) : '';\n\
           return;\n\
         }\n\
         this._branchTipT = setTimeout(() => this.closeBranchTip(), window.__app?.HOVER_CLOSE_MS || 220);\n\
@@ -23369,50 +23168,45 @@ ${opts.nested ? '' : `\n\
         branchTipEl = null;\n\
       },\n\
 \n\
-\n\
  \n\
 \n\
-      async loadRowCard(row){\n\
-        const key = this.rowCardKey(row.repo, row.name, row.def);\n\
-        if (this.rowCardRead?.key === key && !this.rowCardRead.error) return;\n\
-        this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
-        try {\n\
-          if (!window.BranchBrief && window.gh?.load) await window.gh.load('kits/branch-brief.js');\n\
-          if (!window.BranchBrief) throw new Error('the branch-brief kit did not load');\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: row.repo, ref: row.name });\n\
-          const { compare, noBase } = await window.BranchBrief.readCompare(gh,\n\
-            { repo: row.repo, branch: row.name, base: row.def || '' });\n\
-          if (this.rowCardRead?.key !== key) return;\n\
-          const files = (compare?.files || []).map(f => ({\n\
+ \n\
+ \n\
+      async readRowCompare(row){\n\
+        if (!window.BranchBrief) await window.gh.load('kits/branch-brief.js');\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: row.repo, ref: row.name });\n\
+        const { compare, noBase } = await window.BranchBrief.readCompare(gh,\n\
+          { repo: row.repo, branch: row.name, base: row.def || '' });\n\
+        this.absorbCompare(row, compare);\n\
+        return {\n\
+          noBase: !!noBase,\n\
+          files: (compare?.files || []).map(f => ({\n\
             path: f.filename, prev: f.previous_filename || '',\n\
             cls: window.BranchStatus.fileClass(f),\n\
             additions: f.additions || 0, deletions: f.deletions || 0,\n\
 \n\
- \n\
 \n\
             patch: f.patch || '',\n\
-          })).sort((a, b) => a.path.localeCompare(b.path));\n\
-          this.rowCardRead = {\n\
-            key, loading: false, error: '', noBase: !!noBase, files,\n\
+          })).sort((a, b) => a.path.localeCompare(b.path)),\n\
+\n\
  \n\
-\n\
-            commits: (compare?.commits || []).map(x => ({\n\
-              sha: x.sha, msg: (x.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
-              date: x.commit?.committer?.date || '', author: x.commit?.author?.name || '',\n\
-            })),\n\
-            mergeBase: compare?.merge_base_commit?.sha || '',\n\
  \n\
-\n\
-\n\
-\n\
-            behindBy: compare?.behind_by ?? null,\n\
-          };\n\
-          this.absorbCompare(row, compare);\n\
-        } catch (e) {\n\
-          if (this.rowCardRead?.key === key)\n\
-            this.rowCardRead = { key, loading: false, error: e?.message || String(e),\n\
-                                  noBase: false, files: [] };\n\
-        }\n\
+ \n\
+          commits: (compare?.commits || []).map(x => ({\n\
+            sha: x.sha, msg: (x.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
+            date: x.commit?.committer?.date || '', author: x.commit?.author?.name || '',\n\
+          })),\n\
+          mergeBase: compare?.merge_base_commit?.sha || '',\n\
+          aheadBy: compare?.ahead_by ?? null, behindBy: compare?.behind_by ?? null,\n\
+        };\n\
+      },\n\
+      async loadRowCard(row){\n\
+        const key = this.rowCardKey(row.repo, row.name, row.def);\n\
+        const land = (read) => { if (this.rowCardRead?.key === key) this.rowCardRead = { key, loading: false, error: '', noBase: false, files: [], ...read }; };\n\
+        if (this.rowCardRead?.key !== key || this.rowCardRead.error)\n\
+          this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
+        try { land(await viewJob(undefined, 'compare of ' + row.name, 'tap', () => this.readRowCompare(row))); }\n\
+        catch (e) { land({ error: 'Could not read the compare: ' + (e?.message || e) }); }\n\
       },\n\
 \n\
 \n\
@@ -23484,7 +23278,7 @@ ${opts.nested ? '' : `\n\
         const r = this.rowCardMine;\n\
         if (r && !r.loading && r.files?.length && c.cls !== 'missing') {\n\
           const paths = r.files.filter(f => f.cls === c.cls).map(f => f.path);\n\
-          return this.shapeOfPaths(paths);\n\
+          return window.BranchStatus.shapeOf(paths);\n\
         }\n\
         return c.shape || { exts: [], dirs: [] };\n\
       },\n\
@@ -23514,12 +23308,7 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-          const done = r && !r.loading;\n\
-          const live = !done ? null\n\
-                     : c.cls === 'ahead' ? (r.commits || []).length : r.behindBy;\n\
-          return { count: live ?? c.count, lines: '' };\n\
+          return { count: (c.cls === 'ahead' ? r?.aheadBy : r?.behindBy) ?? c.count, lines: '' };\n\
         }\n\
         if (!r || r.loading || !r.files.length) return { count: c.count, lines: '' };\n\
         const add = list.reduce((n, f) => n + f.additions, 0);\n\
@@ -23566,7 +23355,7 @@ ${opts.nested ? '' : `\n\
       openFileCardBranch(){\n\
         const c = this.rowCard;\n\
         if (!c) return;\n\
-        const row = this.openRows.find(r => r.repo === c.repo && r.name === c.name);\n\
+        const row = this.branchRowFor(c.repo, c.name);\n\
         this.closeRowCard();\n\
         if (row) this.openBranchFiles(row, '');\n\
       },\n\
@@ -23574,29 +23363,26 @@ ${opts.nested ? '' : `\n\
       async openCardFileDeck(){\n\
         const c = this.rowCard;\n\
         if (!c) return;\n\
-        const row = this.openRows.find(r => r.repo === c.repo && r.name === c.name);\n\
+        const row = this.branchRowFor(c.repo, c.name);\n\
         this.closeRowCard();\n\
         if (row) await this.openBranchFileDeck(row, c.cls);\n\
       },\n\
 \n\
  \n\
-      deckOpeningFor: '',\n\
+ \n\
       async openBranchFileDeck(row, cls){\n\
-        if (this.deckOpeningFor) return;\n\
         const toast = window.Alpine.store('toast');\n\
-        this.deckOpeningFor = row.repo + '/' + row.name;\n\
+        const asked = this._fileDeckFor = this.branchCardKey(row, cls);\n\
+        const noun = { added: 'new files', changed: 'changed files', missing: 'missing files' }[cls] || '';\n\
         try {\n\
-          await this.loadRowCard(row);\n\
-          const read = this.rowCardRead;\n\
-          if (read?.error) throw new Error(read.error);\n\
-          let files = read?.files || [];\n\
-          if (cls && cls !== 'missing') {\n\
-            files = files.filter(f => f.cls === cls);\n\
-          }\n\
+          const read = await this.readRowCompare(row);\n\
+          if (this._fileDeckFor !== asked) return;\n\
+          const missing = new Set(row.missingPaths || []);\n\
+          const files = !cls ? read.files : read.files.filter(f => cls === 'missing' ? missing.has(f.path) : f.cls === cls);\n\
           if (!files.length) {\n\
-            const label = cls === 'added' ? 'new files' : cls === 'changed' ? 'changed files' : 'files';\n\
-            return toast?.('files', 'No ' + label + ' against ' + (row.def || 'the default branch'),\n\
-                           'alert-info', 3000);\n\
+            const base = row.def || 'the default branch';\n\
+            return toast?.('files', read.noBase ? 'No merge base with ' + base + ', so there is no diff to open'\n\
+              : 'No ' + (noun || 'files') + ' against ' + base, 'alert-info', 3000);\n\
           }\n\
  \n\
  \n\
@@ -23614,8 +23400,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
           const parent = window.swipeDeck?.top?.() || null;\n\
-          const sub = (cls === 'added' ? 'new files' : cls === 'changed' ? 'changed files' : '')\n\
-            || (parent ? '' : row.name);\n\
+          const sub = noun || (parent ? '' : row.name);\n\
           window.fileDeck.open({\n\
             repo: row.repo, ref: row.name, base, baseName: base,\n\
             files, start: 0, subtitle: sub, parent,\n\
@@ -23623,7 +23408,7 @@ ${opts.nested ? '' : `\n\
         } catch (e) {\n\
           toast?.('warning-circle', 'Could not read ' + row.name + ': ' + (e?.message || e),\n\
                   'alert-error', 5000);\n\
-        } finally { this.deckOpeningFor = ''; }\n\
+        }\n\
       },\n\
 \n\
  \n\
@@ -23703,19 +23488,17 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
-\n\
-\n\
  \n\
 \n\
-\n\
         try {\n\
-          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-status.js',\n\
-                           'kits/guide-render.js', 'kits/content-registry.js',\n\
-                           'kits/branch-brief.js', 'kits/cm6-merge.js']) {\n\
+          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'])\n\
             await gh.load(k);\n\
-          }\n\
-        } catch (e) { console.warn('branch deck:', e?.message || e); return; }\n\
-        if (!this.detail) return;\n\
+        } catch (e) {\n\
+          deckFailed(e, 'branch');\n\
+          if (this.detail?.rows === rows) { this.detail = null; this.stampDetail(); }\n\
+          return;\n\
+        }\n\
+        if (this.detail?.rows !== rows) return;\n\
 \n\
  \n\
 \n\
@@ -24021,13 +23804,13 @@ ${opts.nested ? '' : `\n\
         this._bChan.announce(sub);\n\
       },\n\
 \n\
- \n\
 \n\
+ \n\
  \n\
       deckChrome(i){\n\
         const r = (this.detail?.rows || [])[i];\n\
         if (!r) return {};\n\
-        const n = r.pr?.number || 0;\n\
+        const m = SLIDE_META.get(r.repo + '@' + r.name), n = m?.pr || this.rowPR(r)?.number || 0;\n\
         return {\n\
 \n\
 \n\
@@ -24035,7 +23818,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
           title: this.branchShort(r.name),\n\
-          subtitle: [this.repoShort(r.repo), n ? '#' + n : ''].filter(Boolean).join(' · '),\n\
+          subtitle: [this.repoShort(r.repo), n ? '#' + n : '', m?.prState && m.prState !== 'open' ? m.prState : ''].filter(Boolean).join(' · '),\n\
           icon: this.repoIcon(r.repo) || 'ph-git-branch',\n\
           link: n ? { href: this.prUrl(r.repo, n), icon: 'ph-git-pull-request',\n\
                       title: 'Pull request #' + n } : null,\n\
@@ -24049,27 +23832,16 @@ ${opts.nested ? '' : `\n\
         this._deck.setIcon(c.icon);\n\
         this._deck.setLink(c.link);\n\
       },\n\
- \n\
 \n\
  \n\
  \n\
- \n\
-\n\
       onSlideMeta(i, m){\n\
-        if (!this.detail || i !== this.detail.i || !(this._deck || this._strip)) return;\n\
-        const r = this.detail.rows[i];\n\
+        const r = this.detail?.rows[i];\n\
         if (!r || r.repo !== m?.repo || r.name !== m?.branch) return;\n\
- \n\
-\n\
-\n\
- \n\
+        if (m.pr) SLIDE_META.set(r.repo + '@' + r.name, m);\n\
+        if (i !== this.detail.i || !(this._deck || this._strip)) return;\n\
         this.detail.pane = m.pane || '';\n\
-        if (!m.pr || !this._deck) return;\n\
-        this._deck.setSubtitle([this.repoShort(r.repo), '#' + m.pr,\n\
-                                m.prState && m.prState !== 'open' ? m.prState : '']\n\
-          .filter(Boolean).join(' · '));\n\
-        this._deck.setLink({ href: this.prUrl(r.repo, m.pr), icon: 'ph-git-pull-request',\n\
-                             title: 'Pull request #' + m.pr });\n\
+        if (m.pr) this.dressDeck(i);\n\
       },\n\
 \n\
  \n\
@@ -24095,6 +23867,13 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+      escapeStrip(kind){\n\
+        const open = this.tab === kind && (kind === 'branches' ? this.branchStrip : this.sessionStrip);\n\
+        if (open && !window.swipeDeck?.top?.() && !this.branchTip && !this.geminiTip && !this.timeMenu) this.closeStrip(kind);\n\
+      },\n\
       closeStrip(kind){\n\
         if (window.history.state?.wtStrip === kind) { window.history.back(); return; }\n\
         if (kind === 'branches') this.closeDetail(); else this.closeSessionDetail();\n\
@@ -24114,28 +23893,14 @@ ${opts.nested ? '' : `\n\
       detailLink(){\n\
         const r = this.detailRow;\n\
         if (!r) return '';\n\
-        const p = new URLSearchParams(location.search);\n\
-        p.set('view', 'branches');\n\
-        p.set('item', r.repo + '@' + r.name); p.delete('detail');\n\
-\n\
-\n\
-\n\
 \n\
  \n\
-        const pane = this.detail?.pane;\n\
-        if (pane === 'files') p.set('pane', 'files'); else p.delete('pane');\n\
-\n\
-\n\
-\n\
-        p.delete('file');\n\
-        return location.origin + location.pathname + '?' + p.toString();\n\
+ \n\
+        return this.viewLink('branches', { item: r.repo + '@' + r.name, pane: this.detail.pane === 'files' ? 'files' : '' });\n\
       },\n\
-      async copyDetailLink(){\n\
+      copyDetailLink(){\n\
         const url = this.detailLink();\n\
-        if (!url) return;\n\
-        const toast = window.Alpine.store('toast');\n\
-        try { await navigator.clipboard.writeText(url); toast?.('link', 'Link to this branch copied', 'alert-success', 2400); }\n\
-        catch { toast?.('warning-circle', 'Could not copy', 'alert-warning', 2800); }\n\
+        return url && this.copyText(url, 'Link to this branch copied');\n\
       },\n\
  \n\
  \n\
@@ -24274,16 +24039,16 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
       async loadNotes(reg){\n\
-        this.noteLoading = true;\n\
-        this.noteErr = '';\n\
         try {\n\
-          if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
+          if (!window.Notes) await window.gh.load('kits/notes.js');\n\
           this.noteItems = await window.Notes.load(reg);\n\
           this.notesRead = true;\n\
         } catch (e) {\n\
-          this.noteItems = [];\n\
-          this.noteErr = 'Load failed: ' + (e?.message || e);\n\
-        } finally { this.noteLoading = false; }\n\
+ \n\
+          this._loaded.notes = false;\n\
+          window.__note?.(e, { where: WHERE, why: 'Rows may show no findings' });\n\
+          return { error: e?.message || String(e) };\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -74842,7 +74607,8 @@ document.addEventListener('alpine:init', function() {\n\
           </template>\n\
           </div>\n\
 \n\
-          <p x-show=\"authed && !loading && !groupSections.length && !hiddenEntries.length\" class=\"text-base text-base-content/50\">\n\
+          <p x-show=\"authed && configsReadError\" role=\"alert\" class=\"text-base text-error\" x-text=\"'Could not read the repo settings: ' + configsReadError\"></p>\n\
+          <p x-show=\"authed && !loading && !configsReadError && !groupSections.length && !hiddenEntries.length\" class=\"text-base text-base-content/50\">\n\
             No repos opt in yet.\n\
           </p>\n\
           </div>\n\
@@ -74973,6 +74739,7 @@ document.addEventListener('alpine:init', function() {\n\
       get tab(){ return est()?.tab || ''; },\n\
       get authed(){ return !!est()?.authed; },\n\
       get loading(){ const h = est(); return h ? h.loading : true; },\n\
+      get configsReadError(){ return est()?.configsReadError || ''; },\n\
       get entries(){ return est()?.entries || []; },\n\
       get hiddenEntries(){ return est()?.hiddenEntries || []; },\n\
       get adoptRows(){ return est()?.adoptRows || {}; },\n\
@@ -111967,12 +111734,16 @@ return (async () => {\n\
       .slice(0, SHAPE_CAP);\n\
   }\n\
 \n\
+ \n\
+  function shapeOf(paths) {\n\
+    const ext = new Map(), dir = new Map(), bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);\n\
+    for (const p of paths || []) { const k = fileKind(p); bump(ext, k.ext); bump(dir, k.dir); }\n\
+    return { exts: topPairs(ext), dirs: topPairs(dir) };\n\
+  }\n\
+\n\
   function fileStats(files) {\n\
     const s = { n: 0, added: 0, changed: 0, removed: 0, renamed: 0, additions: 0, deletions: 0 };\n\
-    const acc = { added: { ext: new Map(), dir: new Map() },\n\
-                  changed: { ext: new Map(), dir: new Map() },\n\
-                  removed: { ext: new Map(), dir: new Map() } };\n\
-    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);\n\
+    const by = { added: [], changed: [], removed: [] };\n\
     const seen = new Set();\n\
     for (const f of files || []) {\n\
  \n\
@@ -111987,13 +111758,9 @@ return (async () => {\n\
       if (cls === 'added') s.added++;\n\
       else if (cls === 'removed') s.removed++;\n\
       else { s.changed++; if (f.status === 'renamed') s.renamed++; }\n\
-      const k = fileKind(path);\n\
-      bump(acc[cls].ext, k.ext);\n\
-      bump(acc[cls].dir, k.dir);\n\
+      by[cls].push(path);\n\
     }\n\
-    s.shape = {};\n\
-    for (const cls of ['added', 'changed', 'removed'])\n\
-      s.shape[cls] = { exts: topPairs(acc[cls].ext), dirs: topPairs(acc[cls].dir) };\n\
+    s.shape = Object.fromEntries(Object.entries(by).map(([cls, paths]) => [cls, shapeOf(paths)]));\n\
     return s;\n\
   }\n\
 \n\
@@ -112393,7 +112160,7 @@ return (async () => {\n\
     sessionIn, sessionsIn,\n\
     RECENT_DAYS, LANDED_PCT, COMMIT_CAP,\n\
     treeSets, PATH_STATES, pathStates, countStates, landedSignal,\n\
-    fileStats, fileClass, fileKind, renderablePages, PAGES_CAP, changedPaths, PATHS_CAP,\n\
+    fileStats, fileClass, fileKind, shapeOf, renderablePages, PAGES_CAP, changedPaths, PATHS_CAP,\n\
     classify, daysAgo, firstCommitDate, compareFields, needsScan,\n\
     defaultTree, recentHistory, scanBranchLive, scanOlder,\n\
     lifespanStart, lifespanTitle, dropDir, dropFileName, dropFileUrl,\n\

@@ -67,7 +67,8 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
+// The reads of the three caches, without the session topics' own beside them.
+const cacheReads = () => GETS.filter((g) => /^state\/(configs|activity|sessions)\.json$/.test(g.name));
 const MIN = 60 * 1000;
 const set = (key, v) => { shell.cacheCheck = { ...shell.cacheCheck, [key]: { at: 0, tried: 0, failed: '', ...v } }; };
 const idle = () => { shell.crawlChecking = { configs: false, activity: false, sessions: false };
@@ -124,50 +125,63 @@ test('the pills carry no native title, only a title-tip', async () => {
 
 test('main still holding the copy on screen costs no read', async () => {
   FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T10:00:00Z', rows: [] }, sha: 's1' } };
-  await data.loadSessions(reg());
+  await data.readCache('sessions');
   assert.equal(data.cacheSha_.sessions, 's1');
-  // The topics read loadSessions starts beside it asks for the rollup's sha
-  // before its body, so its body read can land a tick later; let it settle.
-  await new Promise(r => setTimeout(r, 0));
   GETS = [];
-  await data.confirmCache({ key: 'sessions', sha: 's1' });
-  assert.deepEqual(GETS, []);
+  await data.refreshCache('sessions', null, 's1');
+  assert.deepEqual(cacheReads(), []);
 });
 
 test('main holding another copy re-reads it fresh, and records its sha', async () => {
   FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T10:00:00Z', rows: [] }, sha: 's1' } };
-  await data.loadSessions(reg());
-  FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T17:07:50Z', rows: [] }, sha: 's2' } };
+  await data.readCache('sessions');
+  FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T17:07:50Z', rows: [{ id: 'later' }] }, sha: 's2' } };
   GETS = [];
-  await data.confirmCache({ key: 'sessions', sha: 's2' });
-  assert.deepEqual(GETS.filter(g => g.name === 'state/sessions.json'), [{ name: 'state/sessions.json', fresh: true }]);
-  assert.equal(data.sessionsGeneratedAt, '2026-10-05T17:07:50Z');
+  await data.refreshCache('sessions', null, 's2');
+  assert.deepEqual(cacheReads(), [{ name: 'state/sessions.json', fresh: true }]);
+  assert.equal(data.sessionRows_[0].id, 'later');
   assert.equal(data.cacheSha_.sessions, 's2');
 });
 
 test('a document handed over by a crawl carries its sha, so the next confirm can match it', async () => {
-  await data.reloadSessions({ generatedAt: '2026-10-05T17:30:00Z', rows: [] }, 's3');
+  await data.refreshCache('sessions', { generatedAt: '2026-10-05T17:30:00Z', rows: [] }, 's3');
   assert.equal(data.cacheSha_.sessions, 's3');
   GETS = [];
-  await data.confirmCache({ key: 'sessions', sha: 's3' });
-  assert.deepEqual(GETS, []);
+  await data.refreshCache('sessions', null, 's3');
+  assert.deepEqual(cacheReads(), []);
 });
 
 // A check over a quiet store hands back main's copy, restamped. Taking it
 // would rebuild the whole Sessions tree every five minutes over identical rows.
 test('a handed document with the sha already on screen is not taken again', async () => {
-  await data.reloadSessions({ generatedAt: '2026-10-05T17:30:00Z', rows: [] }, 's4');
+  await data.refreshCache('sessions', { generatedAt: '2026-10-05T17:30:00Z', rows: [] }, 's4');
   const rows = data.sessionRows_;
-  await data.reloadSessions({ generatedAt: '2026-10-05T17:35:00Z', rows: [] }, 's4');
+  await data.refreshCache('sessions', { generatedAt: '2026-10-05T17:35:00Z', rows: [] }, 's4');
   assert.equal(data.sessionRows_, rows, 'the same rows object: nothing re-rendered');
-  assert.equal(data.sessionsGeneratedAt, '2026-10-05T17:30:00Z');
 });
 
 test('a pane this view has not loaded is not read on its account', async () => {
   data._loaded = { ...data._loaded, activity: false };
   GETS = [];
-  await data.confirmCache({ key: 'activity', sha: 'a7' });
-  assert.deepEqual(GETS, []);
+  await data.refreshCache('activity', null, 'a7');
+  await data.refreshCache('activity');
+  assert.deepEqual(cacheReads(), [], 'neither on main\'s sha nor on a crawl that handed nothing over');
+});
+
+// The cards are the config cache's alone, so another copy of it re-reads that
+// file and leaves the megabytes of the other two on screen.
+test('another copy of the config cache re-reads that file alone', async () => {
+  const configs = (names) => ({ repos: Object.fromEntries(names.map((n) => [n, { config: { estate: true } }])) });
+  FILES = { 'state/configs.json': { doc: configs(['me/a']), sha: 'c1' } };
+  await data.load();
+  assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
+  data._loaded = { ...data._loaded, activity: true, sessions: true };
+  FILES = { 'state/configs.json': { doc: configs(['me/a', 'me/b']), sha: 'c2' } };
+  GETS = [];
+  await data.refreshCache('configs', null, 'c2');
+  assert.deepEqual(cacheReads(), [{ name: 'state/configs.json', fresh: true }]);
+  assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a', 'me/b']);
+  assert.equal(data._loaded.sessions, true);
 });
 
 // The contents API is read-after-write eventual: seconds after this page's own
@@ -175,13 +189,13 @@ test('a pane this view has not loaded is not read on its account', async () => {
 // that re-read through that lag must not put the older copy back.
 test('a lagging read does not replace what this page itself just wrote', async () => {
   const path = 'state/sessions.json';
-  const mine = { generatedAt: '2026-10-05T17:40:00Z', rows: [] };
+  const mine = { generatedAt: '2026-10-05T17:40:00Z', rows: [{ id: 'mine' }] };
   window.LastWrite.note(REGISTRY, path, mine, 's5');
   FILES = { [path]: { doc: { generatedAt: '2026-10-05T17:07:50Z', rows: [] }, sha: 's2' } };
   data.cacheSha_ = { ...data.cacheSha_, sessions: 'x' };
   data._loaded = { ...data._loaded, sessions: true };
-  await data.confirmCache({ key: 'sessions', sha: 's2' });
-  assert.equal(data.sessionsGeneratedAt, '2026-10-05T17:40:00Z');
+  await data.refreshCache('sessions', null, 's2');
+  assert.equal(data.sessionRows_[0].id, 'mine');
   assert.equal(data.cacheSha_.sessions, 's5');
   window.LastWrite.forget(REGISTRY, path);
 });

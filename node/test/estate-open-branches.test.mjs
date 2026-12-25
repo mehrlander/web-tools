@@ -383,13 +383,13 @@ test('the missing card lists the scan-s own paths before any diff is read', () =
   data.rowCard = null; data.rowCardRead = null;
 });
 
-test('shapeOfPaths digests a path list the same way the crawl digests a compare', () => {
-  const sh = plain_(data.shapeOfPaths([
+test('a path list is digested the same way the crawl digests a compare', () => {
+  const sh = plain_(window.BranchStatus.shapeOf([
     'docs/a.md', 'docs/b.md', 'docs/c.md', 'lib/x.js', 'README',
   ]));
   assert.deepEqual(sh.exts, [['.md', 3], ['(none)', 1], ['.js', 1]]);
   assert.deepEqual(sh.dirs, [['docs', 3], ['(root)', 1], ['lib', 1]]);
-  assert.deepEqual(plain_(data.shapeOfPaths([])), { exts: [], dirs: [] });
+  assert.deepEqual(plain_(window.BranchStatus.shapeOf([])), { exts: [], dirs: [] });
 });
 
 // A row opens its own diff, from the patch the compare already embedded. Capped,
@@ -509,9 +509,9 @@ test('the behind gap counts what the cache could not reach', () => {
   assert.equal(data.rowCardCommitGap, 4);
 });
 
-test('the ahead card is the compare-s own commits, newest first, and no gap', () => {
+test('the ahead card is the compare-s own commits, newest first, under the compare-s count', () => {
   commitCard('ahead', 2);
-  data.rowCardRead = commitRead({ behindBy: 0, commits: [
+  data.rowCardRead = commitRead({ behindBy: 0, aheadBy: 3, commits: [
     { sha: 'old1', msg: 'first on the branch', date: '2026-08-18T00:00:00Z', author: 'm' },
     { sha: 'new2', msg: 'then this', date: '2026-08-19T00:00:00Z', author: 'm' },
     { sha: 'new3', msg: 'and this', date: '2026-08-19T01:00:00Z', author: 'm' },
@@ -519,8 +519,79 @@ test('the ahead card is the compare-s own commits, newest first, and no gap', ()
   assert.deepEqual(plain_(data.rowCardCommits.map(c => c.sha)), ['new3', 'new2', 'old1'],
     'the compare lists them oldest first, and a reader wants the newest at the top');
   assert.equal(data.rowCardSummary.count, 3, 'the compare is exact, so it overrides a stale 2');
-  assert.equal(data.rowCardCommitGap, 0, 'ahead never has a gap: its list is the whole answer');
+  assert.equal(data.rowCardCommitGap, 0);
+  // GitHub lists 250 commits of a compare at most, and counts them all.
+  data.rowCardRead = commitRead({ aheadBy: 400, commits: data.rowCardRead.commits });
+  assert.equal(data.rowCardSummary.count, 400);
+  assert.equal(data.rowCardCommitGap, 397);
+  // No compare, by a failure or for want of a merge base, is not a count of 0.
+  for (const read of [{ error: 'GitHub Error 403' }, { noBase: true }]) {
+    data.rowCardRead = commitRead(read);
+    assert.equal(data.rowCardSummary.count, 2, 'the crawl-s count stands');
+    assert.equal(data.rowCardCommitGap, 0);
+  }
   data.rowCard = null; data.rowCardRead = null; seed();
+});
+
+// ── A card's files, opened as a deck ────────────────────────────────────────
+const FILES = [{ filename: 'lib/new.js', status: 'added' }, { filename: 'docs/a.md', status: 'modified' }, { filename: 'docs/b.md', status: 'modified' }];
+const withDeck = async (readCompare, body) => {
+  const { BranchBrief, fileDeck } = window, toasts = [], decks = [];
+  const store = Alpine.store('toast');
+  Alpine.store('toast', (icon, text) => toasts.push(text));
+  window.BranchBrief = { readCompare };
+  window.fileDeck = { open: (o) => decks.push({ name: o.ref, files: o.files.map((f) => f.path), subtitle: o.subtitle }) };
+  try { await body({ toasts, decks }); }
+  finally { Object.assign(window, { BranchBrief, fileDeck }); Alpine.store('toast', store); data.rowCard = null; data.rowCardRead = null; seed(); }
+};
+const later = () => { let done; const p = new Promise((r) => { done = r; }); return { p, done }; };
+
+test('a card-s files open from the read already under way, though the filter hides the row', async () => {
+  const read = later();
+  await withDeck(() => read.p, async ({ toasts, decks }) => {
+    data.openRowCard(data.allBranchRows.find(r => r.name === 'feat/a'), 'changed', { currentTarget: {} });
+    data.openRepoFilter = 'me/home';
+    assert.ok(!names(data.openRows).includes('me/tools/feat/a'));
+    const opening = data.openCardFileDeck();
+    read.done({ compare: { files: FILES, commits: [] } });
+    await opening;
+    assert.deepEqual(toasts, []);
+    assert.deepEqual(decks, [{ name: 'feat/a', files: ['docs/a.md', 'docs/b.md'], subtitle: 'changed files' }]);
+  });
+});
+
+test('the missing card opens the missing files alone, and a branch with no merge base says so', async () => {
+  let answer = { compare: { files: FILES, commits: [] } };
+  await withDeck(async () => answer, async ({ toasts, decks }) => {
+    const row = { ...data.allBranchRows.find(r => r.name === 'feat/a'), missingPaths: ['docs/b.md'] };
+    await data.openBranchFileDeck(row, 'missing');
+    assert.deepEqual(decks, [{ name: 'feat/a', files: ['docs/b.md'], subtitle: 'missing files' }]);
+    answer = { compare: null, noBase: true };
+    await data.openBranchFileDeck(row, 'added');
+    assert.deepEqual(toasts, ['No merge base with main, so there is no diff to open']);
+  });
+});
+
+test('of two branches asked for, the last one opens', async () => {
+  const slow = later();
+  await withDeck((gh, { branch }) => branch === 'feat/a' ? slow.p : Promise.resolve({ compare: { files: FILES } }), async ({ decks }) => {
+    const [a, b] = ['feat/a', 'feat/b'].map(n => data.allBranchRows.find(r => r.name === n));
+    const first = data.openBranchFileDeck(a, ''), second = data.openBranchFileDeck(b, '');
+    await second;
+    slow.done({ compare: { files: FILES } });
+    await first;
+    assert.deepEqual(decks.map((d) => d.name), ['feat/b']);
+  });
+});
+
+test('a compare that did not read says why on the commits card too', async () => {
+  await withDeck(async () => { throw new Error('GitHub Error 403'); }, async () => {
+    data.openRowCard(data.allBranchRows.find(r => r.name === 'feat/a'), 'ahead', { currentTarget: {} });
+    await tick(2);
+    assert.equal(data.rowCardSummary.count, 4, 'over the crawl-s count');
+    const said = [...window.document.querySelectorAll('[x-text="rowCardMine?.error"]')].filter((n) => n.style.display !== 'none');
+    assert.deepEqual(said.map((n) => n.textContent), ['Could not read the compare: GitHub Error 403']);
+  });
 });
 
 test('openRowCard routes by class, so one control opens either kind', () => {
@@ -634,14 +705,16 @@ test('a merged PR reaches the header from the slide, since the cache never saw i
   await tick(4);
 });
 
-test('a slide that settles while the reader is elsewhere is ignored', async () => {
+test('a slide that settles while the reader is elsewhere waits its turn', async () => {
   seed();
   data.openBranchDetail(data.openBranches[0]);
   await tick(4);
   const before = deckOf().el.querySelector('h1 + p').textContent;
-  data.onSlideMeta(2, { repo: 'me/tools', branch: 'feat/b', pr: 999, prState: 'merged' });
+  data.onSlideMeta(1, { repo: 'me/tools', branch: 'feat/b', pr: 999, prState: 'merged' });
   assert.equal(deckOf().el.querySelector('h1 + p').textContent, before,
     'a neighbour finishing its read does not rewrite the header of the slide in view');
+  data.onDeckSlide(1);
+  assert.match(deckOf().el.querySelector('h1 + p').textContent, /#999 · merged/, 'and heads its own when swiped to');
   data.closeDetail();
   await tick(4);
 });
@@ -691,6 +764,34 @@ test('opening while one is open replaces it rather than stacking a second', asyn
   assert.equal(data.detailRow.name, 'feat/b');
   data.closeDetail();
   await tick(6);
+});
+
+test('two opens while the kits load leave one deck, which one close clears', async () => {
+  seed();
+  const before = window.document.querySelectorAll('.sd-header').length;
+  data.openBranchDetail(data.openBranches[0]);
+  data.openBranchDetail(data.openBranches[1]);
+  await tick(4);
+  assert.equal(window.document.querySelectorAll('.sd-header').length, before + 1);
+  assert.equal(data.detailRow.name, 'feat/b');
+  data.closeDetail();
+  await tick(6);
+  assert.equal(window.document.querySelectorAll('.sd-header').length, before);
+});
+
+test('a deck whose kit does not load says so and leaves the address', async () => {
+  const load = window.gh.load, store = Alpine.store('toast'), toasts = [];
+  Alpine.store('toast', (icon, text) => toasts.push(text));
+  window.gh.load = async (k) => { throw new Error(k + ' did not load'); };
+  try {
+    data.openBranchDetail(data.openBranches[0]);
+    data.sessionDeck = { rows: [{ id: 'aaa11111' }], i: 0 };
+    await data.mountSessionDeck();
+    await tick(2);
+    assert.equal(data.detail, null);
+    assert.equal(data.sessionDeck, null);
+    assert.deepEqual(toasts, ['Could not open the branch: kits/swipe-deck.js did not load', 'Could not open the session: kits/swipe-deck.js did not load']);
+  } finally { window.gh.load = load; Alpine.store('toast', store); }
 });
 
 test('closing clears the shell at once, whatever the deck does next', async () => {

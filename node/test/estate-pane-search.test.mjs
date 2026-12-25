@@ -396,6 +396,23 @@ test('each pill counts its own pane, and no query means no counts', () => {
   assert.equal(data.activityCounts.sessions, 0);
 });
 
+test('Show all leaves nothing hidden that the pill counts', () => {
+  seedSessions();
+  const view = window.__app.view;
+  window.__app.view = 'sessions';
+  data.sessionLaunched = 'only';
+  data.sessionRepoFilter = 'nowhere';
+  data.activityQuery = 'allotment';
+  assert.equal(data.sessionNodes.length, 0);
+  data.showQueryIn('sessions');
+  assert.equal(data.sessionNodes.length, data.activityCounts.sessions);
+  const hidden = data.sessionNodes[0].row.repos[0].name;
+  window.__app.estateHidden = ['me/' + hidden]; window.__app.estateHiddenReady = true;
+  try {
+    assert.equal(data.activityCounts.sessions, 0, 'a session of a hidden repo is one no tap can show');
+  } finally { window.__app.estateHiddenReady = false; window.__app.view = view; data.activityQuery = ''; }
+});
+
 test('the long lists draw a page at a time, and a new question starts at the top', async () => {
   seedSessions();
   const many = Array.from({ length: 130 }, (_, i) => row('p' + String(i).padStart(7, '0'), { age: 0, title: 'Paged row ' + i }));

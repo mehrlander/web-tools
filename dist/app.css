@@ -14194,6 +14194,9 @@
     .lg\:z-auto {
       z-index: auto;
     }
+    .lg\:col-span-2 {
+      grid-column: span 2 / span 2;
+    }
     .lg\:mr-2 {
       margin-right: calc(var(--spacing) * 2);
     }

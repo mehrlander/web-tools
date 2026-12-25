@@ -104,3 +104,18 @@ test('and a row that arrives later still reaches a kept pane', async () => {
   assert.equal(drawn().sessions, 2);
   assert.deepEqual(problems, []);
 });
+
+test('a chip above the Sessions Table replaces its rows and does not build it again', async () => {
+  let built = 0;
+  data.mountTable = () => { built++; };
+  await open('sessions');
+  data.sessionTab = 'table';
+  await tick(6);
+  built = 0;
+  data.sessionScope = 'week';
+  await tick(6);
+  assert.equal(built, 0, 'a scope change keeps the reader\'s column filters and sort');
+  data.sessionGrain = 'edge';
+  await tick(6);
+  assert.equal(built, 1, 'another grain has other columns');
+});

@@ -15127,7 +15127,8 @@
 "the view it names, or the key that view stamped before 2026-12-04, still",
 "read on arrival. The shell's recordOf and sessionOf, for the readers",
 "here that take the address straight from location. On the Sessions",
-"view's Repos tab, `item` is the tab's repo and a session keeps `session`."
+"view's Repos and Compactions tabs (the shell's SESSION_TAB_ITEM), `item`",
+"is the tab's own and a session keeps `session`."
 ],["docs/APP.md"],[]],
 
 ["comment",[
@@ -15171,7 +15172,7 @@
 "component's _defaultFilesRev is what tells the rows to look again."
 ],[],[]],
 
-["comment","The message of a listing's failed read, by the same key.",[],[]],
+["comment","Why and when a listing's read failed, by the same key.",[],[]],
 
 ["comment",[
 "── The transcript card's own scratch, all of it outside Alpine ──────────",
@@ -15230,6 +15231,11 @@
 "cached, and the pointer handlers read this on every pointermove. Measured",
 "unmemoised at 44ms a read on a 300-session Month, which is three frames",
 "spent per mouse movement before anything is drawn."
+],[],[]],
+
+["comment",[
+"A number per rows array, so a pane keyed on it redraws when a crawl",
+"replaces the rows with as many again."
 ],[],[]],
 
 ["comment",[
@@ -15348,6 +15354,10 @@
 
 ["comment","Gemini's companion per session, read for a topic card: see readTopicCompanion.",[],[]],
 
+["comment","What each open slide's record or branch said of itself: see onSessionSlideMeta.",[],[]],
+
+["comment","The record reads under way for a row's prose, by session: see ensureProse.",[],[]],
+
 ["comment",[
 "The Chats pane (chats-view.js), once it has mounted and called",
 "attachChats. Held here rather than on the reactive object so the estate's",
@@ -15381,7 +15391,13 @@
 ],[],[]],
 
 ["comment",[
-"When each standing session's usage extract was last read, by short id.",
+"A getter's last answer, kept while each of its inputs is the same value",
+"or the same object. The inputs are read on every call, so Alpine still",
+"knows what the getter depends on."
+],[],[]],
+
+["comment",[
+"When each thing the standing rows show was last read (loadStanding).",
 "Outside Alpine, so the read's own bookkeeping does not re-run the effect",
 "that starts it."
 ],[],[]],
@@ -15513,6 +15529,17 @@
 ],[],[]],
 
 ["comment",[
+"The panel-tip kit, read on the first tip. Without it no tip opens: one",
+"with no placement and no way out would sit off screen and hold the rest shut."
+],[],[]],
+
+["comment",[
+"The registry's caches (readCache, landCache): the method that takes each",
+"one's document, the flag that says a read is under way, and the address",
+"that waits for its list."
+],[],[]],
+
+["comment",[
 "Which repo the routes belong to: the app's own, and the app lives",
 "here. Only branchRoutes reads it now, to refuse the question for any",
 "other repo's branch rather than guess at it. The manifest and vocabulary",
@@ -15528,6 +15555,8 @@
 "A read that feeds a write must not come out of the browser's 60-second",
 "HTTP cache (GH.FRESH); lists-view.js states the reason in full."
 ],[],[]],
+
+["comment","A deck whose kit did not load never opened, and the tap is told so.",[],[]],
 
 ["comment",[
 "THE AGE PILL, in place of the four Refresh buttons this view used to",
@@ -15573,6 +15602,8 @@
 "count before the reading, and go-to's arrow after it in place of the",
 "stack."
 ],[],[]],
+
+["comment","The next page of a long list: how many are drawn, how many there are.",[],[]],
 
 ["comment",[
 "A cache that could not be read, which is not an empty one: the pane's",
@@ -17967,10 +17998,10 @@
 ["comment",[
 "[{repo, icon, note, group, order, meta, err, hasLanding, child}]",
 "repo -> the portable-align row, read from the config cache",
-"Activity: read from the private registry's derived cache",
-"(state/activity.json, lib/kits/repo-activity-cache.js), the same read that",
-"gives the Repos cards their freshness rollups and the Open view its",
-"cross-repo branch list. One file read, no per-repo fanout.",
+"why the last read of state/configs.json failed, or ''",
+"Activity: the registry's derived cache (state/activity.json,",
+"lib/kits/repo-activity-cache.js), which gives the Repos cards their",
+"freshness rollups and the Branches view its cross-repo list.",
 "{ \"owner/repo\": <cache entry> }"
 ],[],[]],
 
@@ -18011,11 +18042,6 @@
 "refolds and redraws. Built in init."
 ],[],[]],
 
-["comment",[
-"A number per rows array, so a crawl that replaces the rows with as",
-"many again still changes the key."
-],[],[]],
-
 ["comment","A day's sessions, as the Cards list narrowed to them.",[],[]],
 
 ["comment",[
@@ -18037,6 +18063,8 @@
 "The Topics tab's selection: an area or a draft Budget DRS sub-area,",
 "a kind, the list on the right, and how much of that list shows."
 ],[],[]],
+
+["comment","the time-scope menu beside the timeline",[],[]],
 
 ["comment",[
 "The launched filter: '' shows every session, 'only' the sessions",
@@ -18073,8 +18101,8 @@
 ],[],[]],
 
 ["comment",[
-"── The two long lists, drawn a page at a time ──────────────────────",
-"How many session nodes and branch rows are drawn. Every narrowing",
+"── The long lists, drawn a page at a time ──────────────────────────",
+"How many session nodes, branch rows and commits are drawn. Every narrowing",
 "resets them (see the watcher in init), so a new question starts at the",
 "top of its answer. Only what is DRAWN is paged: every count, chip,",
 "rail and swipe deck still reads the whole list. Unpaged, All drew all",
@@ -18192,7 +18220,7 @@
 
 ["comment",[
 "A new question starts at the top of its answer: any narrowing puts",
-"both lists back to their first page."
+"the lists back to their first page."
 ],[],[]],
 
 ["comment",[
@@ -18241,23 +18269,9 @@
 ],[],[]],
 
 ["comment",[
-"The activity crawl commits state/activity.json and fires this; re-read",
-"just the activity cache (the cards themselves haven't changed).",
-"The crawl hands its own document over on this event, so the common",
-"case costs no read at all: the file is 370 KB and the shell is",
-"holding it. A detail-less event (a background pass, an older shell)",
-"still falls back to reading."
-],[],[]],
-
-["comment",[
-"Same contract for the sessions crawl, which commits state/sessions.json:",
-"the crawl hands its document along, and a detail-less event (an older",
-"shell, or a path that has no document to give) falls back to reading."
-],[],[]],
-
-["comment",[
-"A freshness check that had no document to hand over listed state/",
-"instead, and names main's blob sha for one cache. See confirmCache."
+"A crawl hands its own document over, so the common case costs no",
+"read; one that had none to give sends the event bare. A check that",
+"built nothing names main's blob sha instead."
 ],[],[]],
 
 ["comment",[
@@ -18433,24 +18447,14 @@
 ],[],[]],
 
 ["comment",[
-"── Membership: read each repo's own config, filter estate:true ──────────",
-"The estate reads the registry's config cache (state/configs.json, a",
-"periodic crawl of every account repo's .web-tools.json) for membership",
-"and fields, and falls back to a live account scan when the cache holds",
-"no members yet (cold start). The registry stores no per-repo config."
+"── Membership ─────────────────────────────────────────────────────────",
+"Which repos are on the estate and how each card reads comes from every",
+"repo's own .web-tools.json, through the registry's config cache. With",
+"no member in the cache (a cold start) the account is read live and the",
+"cache is asked to rebuild."
 ],[],[]],
 
-["comment",[
-"The crawl's own stamp, off the read the estate was already making.",
-"Repos had no as-of at all before the age pill: its Refresh button",
-"asked whether to re-crawl without ever saying how old the answer",
-"was."
-],[],[]],
-
-["comment",[
-"The alignment grades ride the same entries, so the cards get them",
-"out of a read the estate was making anyway."
-],[],[]],
+["comment","The alignment grades ride the same entries.",[],[]],
 
 ["comment",[
 "Public: the shell's public default card only, no activity (all",
@@ -18463,15 +18467,14 @@
 ],[],[]],
 
 ["comment",[
-"The activity cache, the sessions cache and the notes store are read",
-"for the pane on screen (loadFor), and the rest on arrival at a tab",
-"that reads them. Every load pass starts them over, since a pass is",
-"what a configs-refreshed or an auth flip asks for."
+"The other caches are read for the pane on screen (loadFor), and again",
+"on arrival at a tab that reads them. A pass starts them over, since a",
+"new token is what asks for one."
 ],[],[]],
 
 ["comment",[
-"Cache cold or pre-migration: scan live, and force a cache rebuild so",
-"later loads are cache-served."
+"Any other failure is the reader's to see, not a cold start: a scan",
+"and a crawl would spend what is left of the hour's requests."
 ],[],[]],
 
 ["comment",[
@@ -18482,16 +18485,8 @@
 
 ["comment",[
 "── What each pane reads ───────────────────────────────────────────────",
-"One component backs nine views, and load() used to read every cache",
-"for all of them: the Stage and the Lists paid for the 7 MB sessions",
-"file, and the Sessions pane paid for the to-do list (measured",
-"2026-09-02: 22 MB of API payload on ?view=stage). Chats and Routes",
-"were already behind their tabs; this is the same gate for the rest.",
-"  activity: the Repos cards (freshness, abandoned counts), Branches,",
-"            and Sessions (the branch tiles under each session).",
-"  sessions: Branches (which branch a session reached) and Sessions.",
-"State reads its own files, Stage and Chats read none of these, and",
-"the Lists view (lists-view.js) reads its own."
+"One component backs nine views, and each reads only the caches it",
+"draws, on arrival: together they are 7 MB."
 ],[],[]],
 
 ["comment",[
@@ -18553,57 +18548,41 @@
 ],[],[]],
 
 ["comment",[
-"── Which copy of each cache is on screen ─────────────────────────────",
-"The blob sha of every cache file as it was read or handed over, so the",
-"shell's freshness rule can ask whether main still holds the copy shown",
-"(app/index.html, \"Freshness\"). '' means unknown, which a confirm reads",
-"as different: one re-read, and the sha is known from then on."
+"── The three caches ───────────────────────────────────────────────────",
+"configs, activity and sessions are one file each in the registry",
+"(CACHES), read whole and landed one way, whether this view read the",
+"file or the crawl that built it handed it over.",
+"",
+"The blob sha of each copy on screen, so the shell's freshness rule can",
+"ask whether main still holds it (app/index.html, \"Freshness\"). '' means",
+"unknown, which a check reads as different."
 ],[],[]],
 
 ["comment",[
-"One read of a cache file, reconciled against what this page itself",
-"last wrote there. A FRESH read seconds after the shell's own commit can",
-"still be served the version that commit replaced (lib/kits/last-write.js),",
-"and a confirm that re-read through that lag would put the older copy",
-"back on screen."
+"An address naming a record (`&detail=`, `&session=`) opens as a list of",
+"one and takes its place in the full list here. It is tried when the",
+"read is over, not when it succeeds: a link that did nothing at the",
+"moment nothing could be read would look dead."
 ],[],[]],
 
 ["comment",[
-"The shell checked a cache and had no document to hand over (its crawl",
-"declined, or the crawl never hands one, as configs does). Re-read only",
-"when main's sha is not the one on screen, and only a pane this view has",
-"loaded: a cache nobody is drawing has nothing to correct."
+"A read that fails keeps the copy on screen, says why, and answers",
+"{ error } so its job ends failed. The sha goes, so the next check reads",
+"again."
 ],[],[]],
 
 ["comment",[
-"── Activity ───────────────────────────────────────────────────────────",
-"Read the private registry's activity cache (state/activity.json) once.",
-"Feeds both the Repos cards' freshness rollups and the Open view's",
-"cross-repo branch list; no per-repo API fanout happens here."
+"Seconds after this page's own write a read can still be served the",
+"copy it replaced (lib/kits/last-write.js)."
 ],[],[]],
 
 ["comment",[
-"The sha goes too: the freshness check re-reads only a copy that",
-"differs from the one held, and none is held now."
+"The shell checked a cache: it hands over the document its crawl built,",
+"or main's sha alone. Nothing to do for the copy already on screen, nor,",
+"with no document, for a cache this view has not read."
 ],[],[]],
 
-["comment",[
-"A `&detail=` resolves once the attempt to list branches is OVER,",
-"not once it succeeds. On the success path the link lands in the",
-"full list and can be swiped; on the failure path it still opens,",
-"as a list of one, which is the whole reason openBranchDetail",
-"tolerates a row it cannot find. Firing this inside the try meant a",
-"deep link did nothing at exactly the moment the estate could not",
-"list anything, which is silent and looks like a dead link."
-],[],[]],
-
-["comment",[
-"A check over a quiet estate hands back main's copy, restamped: the",
-"same sha as the one on screen. Taking it would rebuild the pane every",
-"five minutes for nothing, and drop rows a file card re-read in place."
-],[],[]],
-
-["comment","The same landing the read does, from a document already in hand.",[],[]],
+["comment","Another sessions cache can name new discussion shards.",[],[]],
 
 ["comment",[
 "Every branch name the cache knows per repo (the default, the scanned",
@@ -18617,51 +18596,23 @@
 ],[],[]],
 
 ["comment",[
-"── Sessions ───────────────────────────────────────────────────────────",
-"Read the registry's sessions cache (state/sessions.json) once. Same",
-"contract as loadActivity: one file read, no fanout. A cache with no rows",
-"leaves the pane's empty state; a read that fails leaves its reason in",
-"sessionsReadError, and answers { error } so its job ends failed."
-],[],[]],
-
-["comment",[
-"The list has arrived (or failed to), so a `&session=` opened as a",
-"list of one can now be re-seated in its sequence. Fired on BOTH",
-"paths, for the reason the branch side states: doing it inside the",
-"try meant a deep link did nothing at exactly the moment the estate",
-"could not read anything, which is silent and reads as a dead link."
-],[],[]],
-
-["comment",[
-"The same landing the read does, from a document already in hand. The",
-"sibling of takeActivity, and it did not exist until 2026-08-27, which",
-"is the whole of the bug below."
-],[],[]],
-
-["comment",[
-"Landing a list is landing a list, however it arrived: a `&session=`",
-"that opened as a list of one before the cache existed re-seats itself",
-"in the full sequence here, exactly as it does on the read path. The",
-"guard inside it makes the ordinary refresh a no-op."
-],[],[]],
-
-["comment",[
 "── Topics, from the follow-up's rollup ────────────────────────────────",
 "A second small read beside the cache, joined onto the rows here rather",
 "than folded into the cache (RepoSessionsCache.withTopics says why),",
 "from the registry's `background` branch, where the daemon writes it.",
-"Best effort: a registry with no rollup, or a read that fails, leaves",
-"the rows as the cache drew them and the Areas tab empty. The list",
-"holds the rollup's slim copy, kept in IndexedDB by the rollup's blob",
-"sha (RepoSessionsCache.readSlimTopics says what it drops and why)."
+"The list holds the rollup's slim copy, kept in IndexedDB by the",
+"rollup's blob sha (RepoSessionsCache.readSlimTopics says what it drops",
+"and why). A registry with no rollup leaves the rows as the cache drew",
+"them; a read that fails keeps the topics held and says so where the",
+"Gemini tab groups by them."
 ],[],[]],
 
 ["comment",[
 "A swiper opened by a deep link froze its rows before this read",
-"finished, so its header named a session by its branch (\"HEAD\") where",
-"Gemini's title was due (reported 2026-10-22). The rows are replaced",
-"IN PLACE: mountSessionDeck holds the array and tells a live deck",
-"from a replaced one by its identity."
+"finished, so its header would name a session by its branch where",
+"Gemini's title is due. The rows are replaced IN PLACE:",
+"mountSessionDeck holds the array and tells a live deck from a",
+"replaced one by its identity."
 ],[],[]],
 
 ["comment",[
@@ -18687,13 +18638,17 @@
 "batch of writes gives every row the same age."
 ],[],[]],
 
+["comment","Grey, not green, where a list it is worked out from did not read.",[],[]],
+
+["comment","a failure waits out the minute too",[],[]],
+
 ["comment","The badge's label: how long ago Gemini last wrote session topics.",[],[]],
 
 ["comment",[
 "── The health panel-tip ─────────────────────────────────────────────",
 "The house contract, as the branch panel-tip keeps it: hover opens",
 "where the pointer is fine, a click pins or unpins, and PanelTip.wire",
-"closes it on Escape and a press outside, the badge excepted."
+"closes it on Escape, a scroll and a press outside, the badge excepted."
 ],[],[]],
 
 ["comment",[
@@ -18829,41 +18784,6 @@
 ["comment","An item opens its session at the topic, as a topic on a list card does.",[],[]],
 
 ["comment",[
-"── Why this takes a document, and what it was doing before ───────────",
-"",
-"A refresh on the Branches pane and a refresh on the Sessions pane gave",
-"two different answers to \"how old is this\", off one gesture, and the",
-"reason was here. The activity crawl hands its freshly built document to",
-"this component (announceActivity, 2026-08-17, to stop eleven re-reads",
-"of a 370 KB file); the sessions crawl fired a bare event and this",
-"method went back to the API for a file the crawl was still holding.",
-"",
-"Two things follow from that re-read and both are wrong on screen.",
-"A crawl that finds NOTHING CHANGED does not commit, by design, so the",
-"file still carries the previous pass's stamp and the pill snaps back to",
-"it: press Refresh on a quiet estate and Branches says \"now\" while",
-"Sessions says \"1h\". And a crawl that DID commit is read moments after",
-"its own write, which the contents API is free to serve from the copy",
-"before it.",
-"",
-"Both disappear when the document rides the event, because the built",
-"document always carries `generatedAt: nowISO` whether or not the commit",
-"was worth making (repo-sessions-cache.js, buildCache). The stamp then",
-"says when the store was last CHECKED, which is what a reader pressing",
-"Refresh is asking, and the State view is where last-BUILT is answered."
-],[],[]],
-
-["comment","Same as reloadActivity: an unchanged copy is not re-rendered.",[],[]],
-
-["comment",[
-"A changed cache can name new discussion shards. Both a crawl's",
-"document and a freshness confirmation reach here; a quiet check",
-"keeps the shared index and its current result in place."
-],[],[]],
-
-["comment","state/configs.json's stamp, for the Repos age pill",[],[]],
-
-["comment",[
 "── Routes, as far as a BRANCH row needs them ────────────────────────",
 "The census of the app's own destinations moved to the Map view's Views",
 "tab on 2026-09-08; what stays here is the reciprocal, the chip on a",
@@ -18902,7 +18822,13 @@
 "",
 "Empty where the checkout resolves to no estate repo, and empty is the",
 "right answer: the Files pane renders a row with no link rather than one",
-"that 404s."
+"that 404s.",
+"The estate repo a short name is, as owner/repo, or ''."
+],[],[]],
+
+["comment",[
+"A checkout folder of a session's row: its repo, and the branch the",
+"session was on there."
 ],[],[]],
 
 ["comment",[
@@ -19274,32 +19200,14 @@
 ],[],[]],
 
 ["comment",[
-"The turn's own opening, off what the row already carries. replyTurns is",
-"the row's transcript as the exchange card reads it: the opening ask,",
-"the scroll back, the closing reply, each already headed by the cache.",
-"Nothing new is fetched or stored for this; the marks read the list the",
-"card beside them reads.",
-"",
-"JOINED ON THE CLOCK, NOT ON POSITION, and the row's own shape is why.",
-"fullTurns drops the first prompt, which replyTurns puts back as the",
-"ask, and it collapses a RUN of attachments into ONE entry: 653",
-"image-only prompts across the store fall into 299 runs, 142 of them",
-"holding two or more and the longest thirteen. `beats` counts every",
-"prompt. So the nth user entry is not the nth beat on any session where",
-"somebody dropped two screenshots into one message, and an index join",
-"would put another turn's words under this mark on exactly those rows.",
-"",
-"What both sides carry is a clock. A beat is minutes off `started` and",
-"beatOf rounds, so the instant reconstructs to within thirty seconds;",
-"every entry carries `ts`, the UTC clock the cache slices off its",
-"timestamp. Matching the minute, within one for the rounding, is the",
-"join.",
-"",
-"AND IT DECLINES RATHER THAN GUESSES. An exact minute wins outright; a",
-"near miss only counts when it is the only one. Two turns a minute apart",
-"resolve to nothing, and so does a row whose turns were never cached. A",
-"mark with no text says so in one line, which is worth more than a",
-"confident line of somebody else's words."
+"The turn's own opening, off what the row already carries: the ask for",
+"the first turn, and for a later one its entry in the row's transcript,",
+"where a card has read the record. The two are joined on the clock and",
+"not on position, since a run of attachments is several beats and one",
+"entry. Both sides carry the minute, a beat rounded to it, so an exact",
+"minute wins and a neighbour counts only when it is the only one. A",
+"clock names a turn only within one day, so a longer session's later",
+"marks say they have no text rather than another turn's."
 ],[],[]],
 
 ["comment",[
@@ -19342,20 +19250,8 @@
 ],[],[]],
 
 ["comment",[
-"THE KEY IS BUILT FROM O(1) READS ONLY, which is the point of it. The",
-"obvious key is the node list, and reading sessionNodes to build it",
-"costs 1.7ms on 300 rows: cheap next to the 44ms fold, and still a",
-"tenth of the main thread at pointermove rates. So the key asks the",
-"cheap questions instead, every one of which changes when the fold",
-"would: the span, how many rows the cache holds, when it was crawled,",
-"and each narrowing the pane applies. The RAW filter fields rather",
-"than the resolved ones, since those two resolve through folds of",
-"their own and a raw field that resolves to the same value only costs",
-"a miss, never a wrong answer.",
-"",
-"What it does not catch is a row healed IN PLACE under an unchanged",
-"crawl stamp. railSpan takes the same exposure and for the same",
-"reason; a refresh moves the stamp and settles it."
+"sessionNodes is memoised on everything that can change it, so the",
+"array itself is the key, beside the two ends of the span."
 ],[],[]],
 
 ["comment",[
@@ -19745,10 +19641,12 @@
 "on the row that the reader has finished with."
 ],[],[]],
 
+["comment","An address that reproduces the list, for passing it on.",[],[]],
+
 ["comment",[
-"An address that reproduces the list, for passing it on. The list and the",
-"scope are both in the address already, so this is the current URL with",
-"any single open session dropped: a list is handed over as a list."
+"The address of a view here holding one thing, for a Copy link button:",
+"that thing and nothing of what else is on screen, beside the settings",
+"an address carries on every view."
 ],[],[]],
 
 ["comment",[
@@ -20267,6 +20165,7 @@
 ],[],[]],
 
 ["comment",[
+"a second tap while the first opens",
 "THE CARD STAYS OPEN UNDERNEATH, and the flag is what keeps it there.",
 "A takeover is appended to the body, so every click inside it is",
 "outside the card, and the click that closes the deck dismissed the",
@@ -20361,6 +20260,8 @@
 "marks over an unstated span tells a reader nothing about whether they",
 "are reading twenty minutes or two days."
 ],[],[]],
+
+["comment","The day on both ends once they fall on different ones.",[],[]],
 
 ["comment",[
 "Tap the rail, land on that exchange. The rail is the one control on the",
@@ -20475,10 +20376,11 @@
 ["comment","Why the comparison could not be made: the failed read's message, or ''.",[],[]],
 
 ["comment",[
-":3 since documentation (renamed from doc-craft) joined the set: a",
-"listing kept without it would read as changed. :4 because a :3",
-"listing could be kept without it when only that read had failed."
+"The number moves when the set of files a listing holds changes, since",
+"one kept without a file would read as changed."
 ],[],[]],
+
+["comment","A read that failed is asked for again after a minute.",[],[]],
 
 ["comment",[
 "404: main's repository no longer holds that commit's folder,",
@@ -20565,20 +20467,20 @@
 ],[],[]],
 
 ["comment",[
+"One read for every card that asks while it is under way. A read that",
+"fails leaves the row as it was, so opening a card again asks again."
+],[],[]],
+
+["comment",[
 "A prose card opened on a lean row draws the ask at once, reads the",
 "record, then rebuilds its own fields in place; the key guard means a",
 "card closed or swapped meanwhile is left alone."
 ],[],[]],
 
 ["comment",[
-"CLEARED BEFORE THE CARD IS PUBLISHED, not after, and the order is",
-"the whole of it. x-effect re-runs the moment the property it",
-"tracked is written, so an assignment made while the guard still",
-"holds the old key runs mountReplyCard, finds replyMounted equal,",
-"and returns; clearing it afterwards then leaves nothing to",
-"re-trigger, and the card keeps whatever it drew before the record",
-"landed. On a lean row that is the opening ask alone, which is",
-"every row the writer has thinned since 2026-09-02."
+"Cleared before the card is published: x-effect runs the moment the",
+"card is written, and with the old key still held mountReplyCard",
+"would find nothing to do and leave the opening ask on screen."
 ],[],[]],
 
 ["comment",[
@@ -20710,18 +20612,7 @@
 "the same rows, over the strip, which stays open under it."
 ],[],[]],
 
-["comment",[
-"The chain a session view needs, pulled on first use rather than owed",
-"to this shell's boot: a visit that never opens one pays for none of",
-"it, and the pre-build's inlined cache serves every one with no",
-"network trip. Order runs bottom-up, each reaching the one above it.",
-"",
-"The COMPONENT is not in this list and does not need to be: the",
-"pre-build auto-boots every alpineComponent, so sessionBrief is",
-"registered before this shell runs. Its kits are not, which is the",
-"same split branch-brief documents, and a slide mounted without",
-"window.sessionRender renders a spinner that never resolves."
-],[],[]],
+["comment","The slide loads the kits it draws with, and says so where one does not.",[],[]],
 
 ["comment","closed or replaced while loading",[],[]],
 
@@ -20857,30 +20748,24 @@
 ],[],[]],
 
 ["comment",[
-"What the header says about a row before its record has been read. The",
-"name, the day and the id are all on the row; the Claude session link is",
-"too, for every record written since 2026-08-07, and onSessionSlideMeta",
-"fills it in for the rest."
+"What the header says about a row: its own name, day, id and Claude",
+"session link, and what the slide has read where the row has none."
 ],[],[]],
 
 ["comment",[
-"w-3.5, not the kit's default w-6. This mark REPLACES the header's",
-"ph-arrow-square-out inside a btn-sm circle, so what it is read",
-"against is that button cluster: text-base glyphs drawing 11 to",
-"12px. At w-6 the mark drew 22.75px, nearly twice its neighbours",
-"and the widest thing in the header. w-3.5 draws 13.3px, a shade",
-"above them, which is where a brand mark belongs among grey",
-"controls. Kept in step with onSessionSlideMeta below, which",
-"retargets the same button."
+"A record has no title of its own, so its report names it by the",
+"opening ask, a sentence; the row's own label holds unless there is",
+"none."
 ],[],[]],
 
 ["comment",[
-"The title moves only for a session the LIST could not name. A record",
-"has no title of its own, so sessionRender.describe falls back to the",
-"opening ask, which is a sentence: in a header it truncates to a",
-"clause and reads differently on every slide. The row's own label (the",
-"exported title, or the branch-derived slug) is short and stable and",
-"is what the reader just tapped, so it holds unless there is none."
+"w-3.5, not the kit's default w-6: the mark stands among the",
+"header's text-base glyphs, which draw 11 to 12px."
+],[],[]],
+
+["comment",[
+"What a slide's record says of itself, kept by session: slides either",
+"side of the one on screen load ahead, and are named when swiped to."
 ],[],[]],
 
 ["comment","A strip closed in place leaves no mark on the list's entry.",[],[]],
@@ -21236,7 +21121,10 @@
 "branch reads as unrecorded and none as found. Null shows as an ellipsis."
 ],[],[]],
 
-["comment","What the view shows: the full list narrowed to the chosen scope.",[],[]],
+["comment",[
+"What the view shows: the full list narrowed to the chosen scope.",
+"Kept while its inputs stand, and for a minute, since a window ends now."
+],[],[]],
 
 ["comment",[
 "One branch row by identity, looked up past the scope, the window and",
@@ -21484,14 +21372,21 @@
 ],[],[]],
 
 ["comment",[
-"WatchFeed, which the floor's Standing tab also sorts by; loaded once,",
-"on the first showing of the standing rows, where the boot did not."
+"What the standing rows show beside their records: each session's last",
+"closing line and usage extract, and the workthreads. Asked for as the",
+"rows draw, and each thing read at most every five minutes; one that",
+"failed keeps what the rows had and is asked for again after a minute."
 ],[],[]],
 
 ["comment",[
 "Each standing session's last closing line, from its topic companion on",
 "the registry's background branch, by record id. Read with the usage",
 "extracts and set at once, so the rows take their order in one move."
+],[],[]],
+
+["comment",[
+"WatchFeed, which the floor's Standing tab also sorts by, where the",
+"boot did not load it."
 ],[],[]],
 
 ["comment","Without a companion yet, or one that read, the index's state stands.",[],[]],
@@ -21546,9 +21441,8 @@
 "panel's Threads tab reads it), less the landed and the stale ones:",
 "a landed workthread met its goal and a stale one has gone idle past",
 "the list's window, so neither is work the session is carrying. Null",
-"until read, and again when the file is absent or unreadable, which",
-"puts the rows back on topics. Read with the usage extracts, at most",
-"every five minutes."
+"until read, and where there is no such file, which puts the rows on",
+"topics."
 ],[],[]],
 
 ["comment",[
@@ -21560,17 +21454,13 @@
 ["comment",[
 "Each standing session's usage extract in the registry",
 "(sessions/usage/YYYY/MM/<day>-<short>.json, which the Stop hook",
-"rewrites after every turn): context_now and the compactions list. Read",
-"when the Sessions list shows the standing rows, and again after five",
-"minutes."
+"rewrites after every turn): context_now and the compactions list."
 ],[],[]],
 
 ["comment",[
 "The summary's id is the store's name for it: the record name",
 "and the compaction's UTC time, as compactions.js parses it."
 ],[],[]],
-
-["comment","no extract yet: the row shows what it had",[],[]],
 
 ["comment",[
 "The topic narrows the Table only: the Cards list dropped its topic",
@@ -22311,6 +22201,8 @@
 "auto and the table grew to its content."
 ],[],[]],
 
+["comment","Asked for as it is drawn, since the scope moves under one table.",[],[]],
+
 ["comment","A tap inside the filter row is a filter, not a navigation.",[],[]],
 
 ["comment",[
@@ -22368,6 +22260,8 @@
 "`where` names the host whose effect calls it, so the hidden view's",
 "effect never feeds the standing table."
 ],[],[]],
+
+["comment","Under the cards no table stands, and its rows are not built.",[],[]],
 
 ["comment",[
 "All three reads run unconditionally, and that is the point: they are",
@@ -22457,13 +22351,11 @@
 ["comment","Author and assistant attribution helpers for branch rows.",[],[]],
 
 ["comment",[
-"The declared-authorship table, docs/assistant-branches.csv on the hub,",
-"at the ref the selection names for it (else main). Read once at mount and handed to the kit; a branch with no",
+"The declared-authorship table, docs/assistant-branches.csv on the hub's",
+"main. Read once at mount and handed to the kit; a branch with no",
 "prefix, trailer or session then classifies by its row instead of",
 "falling to `unknown`. The rows are rebuilt through the memo's revision",
-"counter, since the kit's map is not reactive. Optional by",
-"construction: without a token the read may 404 and the view is the",
-"same view with fewer declared rows."
+"counter, since the kit's map is not reactive."
 ],["docs/assistant-branches.csv"],[]],
 
 ["comment",[
@@ -23005,6 +22897,12 @@
 ],[],[]],
 
 ["comment",[
+"Draws a card in the panel under what was tapped, the other menus put",
+"away. `shape` is there for every kind: x-show hides that band, and its",
+"x-for still runs. `height` is for a card that fills the panel."
+],[],[]],
+
+["comment",[
 "`missing` is the scan's class, not the compare's, so it comes from a",
 "different place and arrives complete: the crawl already stored the",
 "paths themselves, which is why this card needs no fetch to list its",
@@ -23025,12 +22923,6 @@
 "that is in hand, which is exact regardless."
 ],[],[]],
 
-["comment",[
-"Empty rather than absent. x-show hides the shape band but does not",
-"stop Alpine evaluating the x-for inside it, so a card with no",
-"`shape` threw on every render of the other kind."
-],[],[]],
-
 ["comment","Main's commits as the crawl stored them, newest first.",[],[]],
 
 ["comment",[
@@ -23046,17 +22938,9 @@
 ],[],[]],
 
 ["comment",[
-"How many the card is not showing, which is the count minus what the",
-"cache could reach. Zero when they agree.",
-"BEHIND only. Ahead's list is the compare's own and is the whole answer,",
-"so a difference there means the crawl's count was stale, not that",
-"anything is missing; the summary above takes the live number instead."
-],[],[]],
-
-["comment",[
-"The same digest the crawl builds, over a path list rather than a compare.",
-"Through BranchStatus.fileKind, so the missing card's histogram cannot",
-"disagree with the other two about what an extension is."
+"How many the card is not showing: the count less what its list could",
+"reach, the crawl's kept commits behind and the compare's 250 ahead.",
+"Ahead waits for the compare, since it has no list before it."
 ],[],[]],
 
 ["comment",[
@@ -23261,10 +23145,8 @@
 ],[],[]],
 
 ["comment",[
-"Its own height, not a row count. This panel is a scrolling",
-"transcript, so anchorMenu cannot infer its height the way it does",
-"for a list of menu rows; rowCardMaxH is the same number the panel's",
-"own max-height is set from."
+"Its own height, not a row count: the panel is a scrolling",
+"transcript, and rowCardMaxH is what its max-height is set from."
 ],[],[]],
 
 ["comment",[
@@ -23277,21 +23159,6 @@
 ["comment",[
 "Output leads because cache reads run two orders of magnitude",
 "larger and say nothing about what the session produced."
-],[],[]],
-
-["comment",[
-"An empty `shape`, for the same reason the commits card carries one:",
-"x-show hides the shape band but does not stop its x-for evaluating,",
-"so a descriptor without the key throws on every render."
-],[],[]],
-
-["comment","touch has a tap, and it opens this",[],[]],
-
-["comment",[
-"Re-checked at FIRE time, not only here: between the two, a click may",
-"have opened this very card, and a hover that then called the opener",
-"would toggle it shut. The opener clears this timer too; the guard is",
-"the second lock on the same door."
 ],[],[]],
 
 ["comment",[
@@ -23340,7 +23207,11 @@
 "what makes the first tap the one that works."
 ],[],[]],
 
-["comment","touch has a tap, and it opens this",[],[]],
+["comment",[
+"Touch has a tap, which opens the same card. The key is asked for again",
+"when the wait is over: a click in between may have opened this card,",
+"and the opener would toggle it shut."
+],[],[]],
 
 ["comment","the pointer left for the deck",[],[]],
 
@@ -23412,29 +23283,22 @@
 ],[],[]],
 
 ["comment",[
-"The diff, read once per branch per reading pass and shared with the",
-"takeover. A no-merge-base branch has no compare at all, which is an",
-"answer rather than a failure, so it is flagged rather than thrown."
-],[],[]],
-
-["comment","the reader moved on",[],[]],
-
-["comment",[
-"Kept, not dropped. The compare embeds the unified diff with the",
-"file list, so a card holding this response is already holding",
-"every patch: opening one costs nothing and asks nobody."
+"The branch's compare, for the card on it and for a deck of its files.",
+"BranchBrief.readCompare shares one read a minute, the branch view's",
+"included. A branch with no merge base has no compare at all, which is",
+"an answer rather than a failure, so it is flagged rather than thrown."
 ],[],[]],
 
 ["comment",[
-"For the commits card, off the same response: the branch's own",
-"commits, and the fork point that says which of main's are behind."
+"The compare embeds the unified diff with the file list, so",
+"opening one on the card costs no read."
 ],[],[]],
 
 ["comment",[
-"The live pair, which the head prefers over the crawl's the moment",
-"it lands. Behind especially: the crawl said 0 on a branch the",
-"compare puts 3 back, and a card whose head and list disagree is",
-"the gap this whole branch has been closing."
+"For the commits card: the branch's own commits, the fork point that",
+"says which of main's are behind, and the two live counts, which are",
+"newer than the crawl's. GitHub lists 250 commits at most, so the",
+"count is its own and never the list's length."
 ],[],[]],
 
 ["comment",[
@@ -23511,11 +23375,9 @@
 ],[],[]],
 
 ["comment",[
-"AHEAD is answered exactly by the compare, so the live list wins the",
-"moment it lands, the same rule the file cards follow. BEHIND is",
-"answered by a capped cache, so the crawl's count stands and the gap",
-"below says what the list could not reach: a shortened list must not",
-"shorten the number over it."
+"The compare's own counts once it lands, the crawl's until then and",
+"where it gave none. Never the length of a list that is capped: what",
+"a list could not reach is the gap line below it."
 ],[],[]],
 
 ["comment",[
@@ -23547,7 +23409,10 @@
 
 ["comment","Open the swipe deck directly from the card for this specific file class.",[],[]],
 
-["comment","── Straight into a branch's files, from the card or row ─────────────",[],[]],
+["comment",[
+"── Straight into a branch's files, from the card or row ─────────────",
+"The last tap wins: a read overtaken by another branch's opens nothing."
+],[],[]],
 
 ["comment",[
 "The same chain branch-brief names, and for the same reasons: the",
@@ -23640,14 +23505,11 @@
 "the one thing the iframe used to do for free: branch.html named the",
 "whole chain, and nobody had to notice it existed.",
 "",
-"Order matters where branch.html says it does: branch-brief reads",
-"compareFields off BranchStatus. cm6-merge is fileReview's, which the",
-"Files pane mounts; guide-render and content-registry lazy-load",
-"themselves inside the component and are listed for the same reason",
-"branch.html lists them, so the chain is readable in one place."
+"cm6-merge is fileReview's, which the Files pane mounts; the view",
+"loads what else it reads itself."
 ],[],[]],
 
-["comment","closed while loading",[],[]],
+["comment","closed or replaced while loading",[],[]],
 
 ["comment",[
 "Each slide is a live branch view. Three exist at a time, since the",
@@ -23891,9 +23753,9 @@
 ],[],[]],
 
 ["comment",[
-"What the header says about a row, before its brief has been read. The",
-"repo, the branch and any OPEN pull request are all in the cache; a",
-"merged one is not, which is what onSlideMeta fills in."
+"What the header says about a row: the repo, the branch and its pull",
+"request, open or not, off the cache, with the state the slide has read",
+"where it is no longer open."
 ],[],[]],
 
 ["comment",[
@@ -23905,19 +23767,9 @@
 ],[],[]],
 
 ["comment",[
-"A slide finished reading itself. The one thing worth hearing is the PR",
-"number, because the activity crawl asks GitHub for OPEN pull requests",
-"only (app/index.html, `g.pulls('open', 30)`), so a branch whose PR",
-"merged has none in the cache and the header would otherwise stay blank",
-"on exactly the branches whose work is finished. Guarded on the slide,",
-"since a neighbour can settle while the reader is elsewhere."
-],[],[]],
-
-["comment",[
-"Which pane the slide settled on, for detailLink(). Recorded above the",
-"PR gate below, because a pane report carries no PR number: only the",
-"header dressing needs one, and gating both on it is what would make",
-"a copied link forget the pane on every branch without a merged PR."
+"What a slide has read of its branch, kept by branch: slides either side",
+"of the one on screen load ahead, and are named when swiped to. The pane",
+"it settled on is for detailLink(), and is the open slide's alone."
 ],[],[]],
 
 ["comment",[
@@ -23933,7 +23785,10 @@
 "The strip's close (All branches, All sessions, Escape). Where the",
 "open pushed the entry it is on, the close is Back, so the entry does",
 "not outlive the strip; the restore that Back runs closes it. A strip",
-"a link opened has no entry of its own and closes in place."
+"a link opened has no entry of its own and closes in place.",
+"Escape closes the strip on screen, and only when nothing is open over",
+"it: a deck, a pinned tip or the time menu takes the key first. Heard on",
+"the way down, before any of those has closed itself."
 ],[],[]],
 
 ["comment",[
@@ -23946,20 +23801,10 @@
 "when it closes, so Back leaves the takeover rather than the view."
 ],[],[]],
 
-["comment","the branch pane's address; see VIEWS `writes`",[],[]],
-
 ["comment",[
-"The pane rides too, so a reader who opened Files and copied the link",
-"gets a link that opens Files. It comes up from the slide through",
-"onSlideMeta rather than being tracked here: which pane is showing is",
-"the slide's fact, and a second copy of it here would be a second",
-"answer to drift from."
-],[],[]],
-
-["comment",[
-"Never the file: the deck is a level below the address this button",
-"names, and a link reopening a deck the reader had closed would be a",
-"link to somewhere they left."
+"The pane rides too, so a link copied on Files opens Files; the slide",
+"reports it (onSlideMeta). Never the file, which is a level below the",
+"address this button names."
 ],[],[]],
 
 ["comment",[
@@ -24049,6 +23894,8 @@
 "The notes store, read for the findings beside each subject. Appended",
 "through kits/notes.js; notes:changed keeps this copy current."
 ],[],[]],
+
+["comment","The findings held stay, and the next arrival at a pane asks again.",[],[]],
 
 ["comment",[
 "The grade is read, never probed. It rides the config cache the estate",
@@ -66399,6 +66246,8 @@
 "digest is stored in the crawl cache, and a tiebreak that moves with the",
 "reader's locale makes a cached artifact non-deterministic."
 ],[],[]],
+
+["comment","The digest of a list of paths: its commonest extensions and top folders.",[],[]],
 
 ["comment",[
 "Both spellings: a compare entry says `filename`, an assembled brief",
@@ -135950,14 +135799,11 @@
 "fake's own formatter below."
 ],[],[]],
 
+["comment","The reads of the three caches, without the session topics' own beside them.",[],[]],
+
 ["comment",[
 "The Sessions pane draws a branch tile under each row, so its pill speaks for",
 "both caches and is only as current as the staler one."
-],[],[]],
-
-["comment",[
-"The topics read loadSessions starts beside it asks for the rollup's sha",
-"before its body, so its body read can land a tick later; let it settle."
 ],[],[]],
 
 ["comment",[
@@ -135966,9 +135812,21 @@
 ],[],[]],
 
 ["comment",[
+"The cards are the config cache's alone, so another copy of it re-reads that",
+"file and leaves the megabytes of the other two on screen."
+],[],[]],
+
+["comment",[
 "The contents API is read-after-write eventual: seconds after this page's own",
 "commit, a read can still be served the copy that commit replaced. A confirm",
 "that re-read through that lag must not put the older copy back."
+],[],[]]
+]],
+["node/test/estate-gemini.test.mjs",[
+["header",[
+"alpineComponents/estate.js: the Sessions view's Gemini tab, read from the",
+"registry's background branch. A read that fails asks once and says so; the",
+"badge is green only when every list it is worked out from was read."
 ],[],[]]
 ]],
 ["node/test/estate-hub-lists.test.mjs",[
@@ -136606,6 +136464,12 @@
 
 ["comment","After it: everything newer than the merge base, exact regardless.",[],[]],
 
+["comment","GitHub lists 250 commits of a compare at most, and counts them all.",[],[]],
+
+["comment","No compare, by a failure or for want of a merge base, is not a count of 0.",[],[]],
+
+["comment","── A card's files, opened as a deck ────────────────────────────────────────",[],[]],
+
 ["comment",[
 "This trigger leads its row rather than closing it, so the panel's LEFT",
 "edge is the one aligned with the button."
@@ -136939,6 +136803,8 @@
 "ledger, run here as it ships), and the next check reads the file again.",
 "An empty cache keeps its own text and its job ends done."
 ],[],[]],
+
+["comment","the config cache's answer; null is a registry with none",[],[]],
 
 ["comment",[
 "gh-boot on a stub window, for the ledger alone. It wraps the loader's",
@@ -137564,7 +137430,9 @@
 "cache heads a user turn at 240, which is a card's budget; this is cut again."
 ],[],[]],
 
-["comment","beats, no turns, no ask",[],[]]
+["comment","beats, no turns, no ask",[],[]],
+
+["comment","The same minute a day apart: the clock cannot say which of the two it is.",[],[]]
 ]],
 ["node/test/estate-session-scope.test.mjs",[
 ["header",[
@@ -138613,11 +138481,6 @@
 ],[],[]],
 
 ["comment",[
-"The topics read loadSessions starts beside it asks for the rollup's sha",
-"before its body, so its body read can land a tick later; let it settle."
-],[],[]],
-
-["comment",[
 "`titlesAt` rides the document above and is deliberately NOT landed here.",
 "The pane held it until 2026-08-28 to date one row's tooltip; the export's",
 "age belongs with its coverage and source on the State view, so the pane",
@@ -138785,7 +138648,9 @@
 "as a marked row of its own."
 ],[],[]],
 
-["comment","And at the pair grain, whose rows are sessions too, the chips stay.",[],[]]
+["comment","And at the pair grain, whose rows are sessions too, the chips stay.",[],[]],
+
+["comment","A lean row holds no prose, so a card on it reads the record.",[],[]]
 ]],
 ["node/test/estate-snags.test.mjs",[
 ["header",[

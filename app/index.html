@@ -9495,8 +9495,8 @@ function app(){ searchViewRedirect(); return {
         const S = window.RepoSessionsCache;
         const path = S?.CACHE_PATH || 'state/sessions.json';
         const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-        const cache = JSON.parse((await reg.get(path)).text);
-        if (esData && typeof esData.takeSessions === 'function') esData.takeSessions(cache);
+        const file = await reg.get(path), cache = JSON.parse(file.text);
+        esData?.landCache?.('sessions', cache, file.sha);
         row = (cache.rows || []).find(match);
       } catch (e) {
         console.warn('resolving session:', e?.message || e);

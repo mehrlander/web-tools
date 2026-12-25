@@ -14,6 +14,7 @@ import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs'
 const REGISTRY = 'me/registry';
 const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403 });
 let answer = () => { throw REFUSED; };
+let configs = null;   // the config cache's answer; null is a registry with none
 let wait = 0;
 class FakeGH {
   static ago() { return 'just now'; }
@@ -27,6 +28,7 @@ class FakeGH {
   async get(name) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
     if (this.repo === REGISTRY && /^state\/(sessions|activity)\.json$/.test(name)) return answer(name);
+    if (this.repo === REGISTRY && name === 'state/configs.json' && configs) return configs();
     throw Object.assign(new Error('404'), { status: 404 });
   }
 }
@@ -114,14 +116,47 @@ test('a failed read is tried again by the next check, though the sha has not mov
   await load('sessions');
   assert.equal(data.cacheSha_.activity, 's1');
   answer = () => { throw REFUSED; };
-  await data.loadActivity(data.regGH());
+  await data.readCache('activity');
   assert.ok(data.activityReadError);
   answer = (name) => ({ text: JSON.stringify(docs[name]), sha: 's1' });
-  await data.confirmCache({ key: 'activity', sha: 's1' });
+  await data.refreshCache('activity', null, 's1');
   assert.equal(data.activityReadError, '');
 });
 
+test('a failed read leaves the copy on screen', async () => {
+  answer = (name) => ({ text: JSON.stringify(name.includes('sessions') ? { rows: [{ id: 'kept' }] } : { repos: { 'me/a': {} } }), sha: 's2' });
+  await load('sessions');
+  answer = () => { throw REFUSED; };
+  await load('sessions');
+  assert.equal(data.sessionRows_[0]?.id, 'kept');
+  assert.deepEqual(Object.keys(data.activity), ['me/a']);
+  assert.ok(data.sessionsReadError && data.activityReadError);
+});
+
+test('a refused config read keeps the cards, says why and starts neither a scan nor a crawl', async () => {
+  let crawls = 0, scans = 0;
+  const { repos } = FakeGH.prototype;
+  FakeGH.prototype.repos = async () => { scans++; return []; };
+  shell.refreshConfigCache = () => { crawls++; };
+  try {
+    configs = () => ({ text: JSON.stringify({ repos: { 'me/a': { config: { estate: true } } } }), sha: 'c1' });
+    await data.load();
+    assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
+    configs = () => { throw REFUSED; };
+    const said = await data.refreshCache('configs', null, 'c2').then(() => data.configsReadError);
+    assert.equal(said, REFUSED.message);
+    assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
+    data.confMap_ = null;
+    assert.equal((await data.load()).error, REFUSED.message, 'and the job that ran it ends failed');
+    assert.deepEqual([scans, crawls], [0, 0]);
+    configs = null;
+    await data.load();
+    assert.deepEqual([scans, crawls], [1, 1], 'a registry with no cache is the cold start they are for');
+  } finally { FakeGH.prototype.repos = repos; shell.refreshConfigCache = () => {}; configs = null; }
+});
+
 test('an empty cache is not a failure', async () => {
+  answer = (name) => ({ text: name.includes('sessions') ? '{"rows":[]}' : '{"repos":{}}', sha: 's1' });
   wait = 40;   // longer than a frame, or x-show's late hide lands after the show
   await load('sessions');
   assert.equal(job('session cache').state, 'done');
@@ -135,7 +170,18 @@ test('an empty cache is not a failure', async () => {
 
 test('a cache a crawl hands over clears the failure', async () => {
   data.sessionsReadError = data.activityReadError = 'x';
-  data.takeSessions({ rows: [] }, 's2');
-  data.takeActivity({ repos: {} }, 's2');
+  data.landCache('sessions', { rows: [] }, 's2');
+  data.landCache('activity', { repos: {} }, 's2');
   assert.equal(data.sessionsReadError + data.activityReadError, '');
+});
+
+test('findings that could not be read keep the ones shown, and are read on the next arrival', async () => {
+  let fail = false;
+  window.Notes = { load: async () => { if (fail) throw REFUSED; return [{ id: 'n1' }]; } };
+  await data.loadNotes(data.regGH());
+  fail = true;
+  data._loaded.notes = true;
+  assert.equal((await data.loadNotes(data.regGH())).error, REFUSED.message);
+  assert.equal(data.noteItems[0].id, 'n1');
+  assert.equal(data._loaded.notes, false);
 });
