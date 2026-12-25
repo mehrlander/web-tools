@@ -17172,9 +17172,6 @@
     .\@3xl\:grid-cols-\[auto_minmax\(0\,1fr\)\] {
       grid-template-columns: auto minmax(0,1fr);
     }
-    .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,2fr\)\] {
-      grid-template-columns: minmax(0,1fr) auto minmax(0,2fr);
-    }
     .\@3xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr);
     }
@@ -17281,9 +17278,6 @@
     }
     .\@3xl\:py-4 {
       padding-block: calc(var(--spacing) * 4);
-    }
-    .\@3xl\:pt-4 {
-      padding-top: calc(var(--spacing) * 4);
     }
     .\@3xl\:pr-3 {
       padding-right: calc(var(--spacing) * 3);

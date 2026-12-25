@@ -113,7 +113,27 @@ test('the chart, the filters and the list come before what runs the checks, and 
   for (const [ref, sel] of [['testRuns', order[3]], ['testReachHead', order[4]]]) {
     at(`[data-test-jump="${ref}"]`).click(); await tick();
     assert.ok(window.document.activeElement === at(sel + ' h3'), sel + ' has the focus');
+    at(sel + ' [data-test-top]').click(); await tick();
+    assert.ok(window.document.activeElement === at(`[data-test-jump="${ref}"]`), 'Top goes back to the link that led there');
   }
+});
+
+test('the chart reads the same before and after the workflow files land', () => {
+  const groups = data.testExecutionGroups, drawn = data.testsKindsHtml;
+  assert.ok(groups.length);
+  try { data.testExecutionGroups = []; assert.equal(data.testsKindsHtml, drawn); } finally { data.testExecutionGroups = groups; }
+});
+
+test('a picked chip dims the bars outside it', async () => {
+  const bars = () => { const box = window.document.createElement('div'); box.innerHTML = data.testsKindsHtml;
+    return [...box.querySelectorAll('[data-node]')].flatMap(cell => [...cell.firstElementChild.children]
+      .map(bar => ({ cell: cell.dataset.node, gate: bar.classList.contains(data.kindDot('gate')), dim: bar.classList.contains('opacity-25') }))); };
+  try {
+    assert.ok(bars().length && bars().every(b => !b.dim));
+    data.toggleDim('kind', 'gate'); assert.ok(bars().every(b => b.dim === !b.gate));
+    data.clearDims(); const method = bars()[0].cell.split('|')[0];
+    data.toggleDim('method', method); assert.ok(bars().every(b => b.dim === !b.cell.startsWith(method + '|')));
+  } finally { data.clearDims(); await tick(); }
 });
 
 test('a kind wears no verdict colour', () => {

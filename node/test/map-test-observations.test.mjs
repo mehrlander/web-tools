@@ -128,7 +128,8 @@ test('the diagram separates path-linked files from independently retained files 
     assert.equal(data.testObservationDiagram.retained.length, 3);
     const unknown = panel().querySelector('[data-test-observation-diagram]');
     assert.match(unknown.textContent, /No recorded path link/);
-    assert.match(unknown.querySelector('[data-test-link-source]').textContent, /lib\/unobserved\.js/);
+    assert.match(unknown.getAttribute('aria-label'), /from lib\/unobserved\.js to/);
+    assert.doesNotMatch(unknown.textContent, /lib\/unobserved\.js/, 'the field above already shows the path');
     data.testObservationPath = ''; await tick(2);
     assert.equal(data.testObservationDiagram, null);
     assert.equal(panel().querySelector('[data-test-observation-diagram]'), null);
@@ -163,8 +164,9 @@ test('large dependency groups keep a bounded sample and render file names and so
     assert.equal(data.testObservationDiagram.linked.length, 7);
     assert.equal(diagram.querySelectorAll('[data-test-link-readers] li').length, 4);
     assert.match(diagram.textContent, /\+3 more linked files/);
-    assert.equal(diagram.querySelector('[data-test-link-source]').textContent.includes(query), true);
-    assert.equal(diagram.querySelector('[data-test-link-readers] a').textContent, extras[0]);
+    assert.equal(diagram.getAttribute('aria-label').includes(query), true);
+    assert.equal(diagram.querySelector('[data-test-link-readers] a').textContent, data.testTitle({ path: extras[0] }));
+    assert.equal(diagram.querySelector('[data-test-link-readers] a [data-title-tip]').getAttribute('data-title-tip'), extras[0]);
     assert.match(diagram.querySelector('[data-test-link-readers] a').getAttribute('href'), /%3Cimg%3E/);
     assert.equal(diagram.querySelector('img'), null);
     assert.deepEqual(problems, []);
@@ -189,7 +191,7 @@ test('per-file costs keep their venue, and the suite cost points to the testing 
     'whatever was not a whole clean pass stays on the line');
   stamp.querySelector('[data-test-tip-trigger]').click(); await tick(3);
   const facts = el.querySelector('[data-test-run-facts]').textContent;
-  for (const fact of ['win32/arm64 · Node 24.22.3 · concurrency 1', 'b'.repeat(40), '2026-11-23 12:00 UTC', 'exit 1'])
+  for (const fact of ['win32/arm64 · Node 24.22.3 · concurrency 1', 'bbbbbbb', '2026-11-23 12:00 UTC', 'exit 1'])
     assert.ok(facts.includes(fact), fact);
   assert.equal(data.testTipTitle, 'Observed cost');
   panel().querySelector('[data-test-reach-stamp] [data-test-tip-trigger]').click(); await tick(3);
@@ -207,6 +209,8 @@ test('a row names its cost and opens what it read in the panel-tip, and no accor
   const row = panel().querySelector('[data-test-observed-row]');
   const shown = data.testObservationRows[0];
   assert.match(row.textContent, /Last observed cost: /);
+  assert.equal(row.querySelector('a').textContent, data.testTitle(shown));
+  assert.equal(data.testReasonText(['Always: gate', 'Always: untracked dependency', 'Reads path']), 'Reads path · Always: gate, untracked dependency');
   assert.equal(panel().querySelector('details'), null);
   row.querySelector('[data-dep-open]').click(); await settled();
   const tip = document.querySelector('[data-test-dependencies]');
