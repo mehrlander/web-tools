@@ -333,6 +333,9 @@ test('a snapshot file that does not load is named, and one that is not there is 
   assert.deepEqual(store, { legislation: [{ BillId: 'HB 1' }], prefiles: [], rcws: { 'HB 2': {} } }, "this browser's own copy still shows");
   assert.deepEqual(unread.map((u) => u.id), ['rcws']);
   assert.deepEqual(notes, ['The snapshot file rcws is left out']);
+  t.mock.restoreAll();
+  const lost = await kit(t, { [BEFORE + '/meta.json']: 502 });
+  assert.deepEqual(lost.notes, ['The snapshot of ' + BEFORE + ' could not be looked up'], 'and one that is not there yet is no fault');
   await assert.rejects(wsl.getHistoryFor({ BillNumber: '1' }), /The Legislature answered 404 for GetLegislativeStatusChangesByBillNumber/);
 });
 
