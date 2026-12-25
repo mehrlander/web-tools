@@ -61,7 +61,7 @@ const HOSTS = { writes: 'lib/alpineComponents/estate.js' };
 // built at run time, so the code map has no edge to them.
 const READS_THROUGH = {
   'token-usage': ['lib/alpineComponents/estate.js'],
-  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'].map(p => `lib/alpineComponents/map-${p}.js`)],
+  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'].map(p => `lib/alpineComponents/map-${p}.js`)],
 };
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
@@ -186,7 +186,9 @@ test('a declared file source with a fixed path matches the code the view reaches
 
 test('every read site of a declared view\'s own files is a declared source, a shared read or listed outside the model', () => {
   for (const d of DECLS) {
-    const declared = new Set(sources(d).filter(s => s.kind === 'file').map(pathOf));
+    // A file that draws two views (docs-held.js: Props and Documents) declares
+    // a model for each, and names the reads of both.
+    const declared = new Set(DECLS.filter(x => x.file === d.file).flatMap(sources).filter(s => s.kind === 'file').map(pathOf));
     for (const f of ownFiles(d)) {
       const outside = new Set([...(OUTSIDE[f] || []), ...(OUTSIDE[d.file] || [])].map(x => x.slice(x.indexOf(':') + 1)));
       for (const p of byPath.get(f)?.reads || [])

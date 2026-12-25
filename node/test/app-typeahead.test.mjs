@@ -270,7 +270,7 @@ const DECLARED = [
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
   // 16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.
   ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
-  [MAP_FILES, "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names, Comments and Diagrams searches", 17],
+  [MAP_FILES, "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names, Comments, Types and Diagrams searches", 18],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],

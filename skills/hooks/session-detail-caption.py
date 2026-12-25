@@ -3,7 +3,7 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=props&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
     `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
@@ -75,12 +75,12 @@ while that release is `held`, signed off once it is not. ✍️ counts the paths
 whose latest release is held, whether or not the test above takes the path for
 documentation, and the changed documents no release names; documents with the
 same text in one checkout count once, so a copy the commit hook writes from its
-source goes with it. The ✍️ links the first held release in the Docs view's
-Held tab, `app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
+source goes with it. The ✍️ links the first held release in the Props view's
+Held tab, `app/?view=props&session=<short>&item=<short>-<slug>`, or with none
 held that view without `item`. In a converted store a release is a document of
 a proposition (`propositions/<n>.json`, skills/documentation/propositions.py):
 `propositions/ids.json` names those holding `<short>-<slug>`, and the item
-stays that id, which the Docs view resolves. Without the archive there is no ✍️.
+stays that id, which the Props view resolves. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
 part of the caption, names each of the session's calls that gained an answer

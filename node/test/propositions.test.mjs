@@ -208,7 +208,7 @@ test('hold numbers a new proposition, an edit goes to one, and two share a docum
     s.no(/pairs: 'nice' is not a pair/, 'hold', b, '--new-matter', 'B', '--matter-why', 'w', '--pairs', 'nice');
     s.no(/would go under several propositions \(1, 2\)/, 'hold', b, '--matter', '1,m-two-bbbbbb');
     const out = s.ok('hold', b, '--new-matter', 'B is plain', '--matter-why', 'B wanders.', '--pairs', 'prescriptive-clarify');
-    assert.match(out, /propositions\/4\.json\nProposition 4 \(open\): B is plain\nDocs view: .*item=4-1\n/);
+    assert.match(out, /propositions\/4\.json\nProposition 4 \(open\): B is plain\nProps view: .*item=4-1\n/);
     const p = s.prop(4);
     assert.deepEqual([p.pairs, p.sessions, p.documents[0].draft, s.ids()['dddd4444-b-plain']], [['prescriptive-clarify'], ['dddd4444'], 1, 4]);
     assert.deepEqual(pyErrors([p]), [[]]);
@@ -476,7 +476,7 @@ test('the kits give each proposition as a matter and holds, beside the closed ol
   assert.deepEqual(rs.map((r) => r.id).sort(), ['1-1', '1-2', '2-1', 'cccc3333-done']);
   const r = rs.find((x) => x.id === '2-1');
   assert.deepEqual([r.proposition, r._path, r.open, r.undecided], [{ n: 2, title: 'm-two-bbbbbb', document: 1, draft: 1 }, 'propositions/2.json', false, [2]]);
-  assert.equal(window.DocReleases.href(r), 'https://mehrlander.github.io/web-tools/app/?view=docs&item=2-1');
+  assert.equal(window.DocReleases.href(r), 'https://mehrlander.github.io/web-tools/app/?view=props&item=2-1');
   assert.deepEqual([window.DocReleases.canon('bbbb2222-new'), window.DocReleases.canon('aaaa1111-guide'), window.DocReleases.canon('2'), window.DocReleases.canon('cccc3333-done')],
     ['1-2', '1-1', '2-1', 'cccc3333-done']);
   assert.equal(window.Matters.canon('m-two-bbbbbb'), '2');
@@ -524,7 +524,7 @@ test('the owner\'s approval names its document and draft, carries only that draf
 
   const s = sandbox({ '.web-tools.json': { 'doc-holds': 'doc-holds' }, ...Object.fromEntries(files) });
   try {
-    assert.match(s.ok('apply', '1-1', ...HERE(s)), /approved 1-1 in the Docs view/);
+    assert.match(s.ok('apply', '1-1', ...HERE(s)), /approved 1-1 in the Props view/);
     assert.match(s.guide(), /Alpha, otherwise\./);
   } finally { s.done(); }
 });

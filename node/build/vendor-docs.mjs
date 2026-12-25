@@ -33,7 +33,7 @@ import { parseCsv, writeCsv } from './registries-load.mjs';
 // Every doc that ships inside the default skill. A doc added here must also be
 // linked as an absolute hub URL unless its target travels too: the
 // SHIPPED_TOGETHER check in portable-manifest.test.mjs holds that separately.
-export const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md'];
+export const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md', 'WORKING-MANDATE.md'];
 
 const at = (p) => path.join(repoRoot, p);
 const VERSIONED = [...VENDORED.map((name) => `docs/${name}`), 'skills/default/SKILL.md', 'skills/documentation/SKILL.md'];

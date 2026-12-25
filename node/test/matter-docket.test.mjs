@@ -31,7 +31,7 @@ test("the default section names the documents skills/default/SKILL.md has a sess
 test('the default section comes first, always, and its matters show nowhere else', () => {
   const none = D.build([m('a')], [row('a', 'ready', '1', 'mehrlander/web-tools:docs/APP.md')]);
   assert.deepEqual(plain(none.map((s) => [s.key, s.groups.length])), [['default', 0], ['ready', 1]]);
-  assert.deepEqual(plain(none[0].docs.map((d) => d.items.length)), [0, 0, 0, 0], 'listed with nothing open');
+  assert.deepEqual(plain(none[0].docs.map((d) => d.items.length)), [0, 0, 0, 0, 0], 'listed with nothing open');
   const some = D.build([m('a'), m('b'), m('c')], [
     row('a', 'ready', '1', 'mehrlander/web-tools:docs/APP.md'),
     row('b', 'blocked', '2', 'mehrlander/web-tools:docs/CONVERSATION.md'),
@@ -52,7 +52,7 @@ test('a category comes from the record, then the classification, and an unknown 
 test("a default document shows its last row's version, and none when the file was not read", () => {
   const versions = D.versionsOf(window.Csv.rows('document,version,date,propositions\ndocs/CONVERSATION.md,1,2026-12-24,\ndocs/CONVERSATION.md,2,2026-12-25,44\n'));
   const of = (v) => plain(D.build([], [], null, null, v)[0].docs.map((d) => [d.name, d.version]));
-  assert.deepEqual(of(versions), [['default', ''], ['CONVERSATION', '2'], ['QUALIFIED-WRITING', ''], ['documentation', '']]);
+  assert.deepEqual(of(versions), [['default', ''], ['CONVERSATION', '2'], ['QUALIFIED-WRITING', ''], ['documentation', ''], ['WORKING-MANDATE', '']]);
   assert.ok(of(null).every(([, v]) => v === ''));
 });
 

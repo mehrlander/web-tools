@@ -87,6 +87,22 @@ test('discover finds titled files only, leaves out the built-ins and the lists r
   assert.equal(found[1].items.length, 1);
   assert.equal(found[1].icon, 'book-open-text');
   assert.ok(found[1].text.includes('appurtenance'), 'carries the bytes it read, for the peek');
+  assert.deepEqual([...found.unread].map(u => u.path), ['lists/broken.json'], 'and the file that did not parse is named beside the lists');
+  assert.match(found.unread[0].error, /JSON/);
+});
+
+test('a list file that cannot be read is named with its reason and noted, and a folder that reads whole names none', async () => {
+  const files = { 'lists/a.json': json({ title: 'A', items: [] }), 'lists/b.json': json({ title: 'B', items: [] }) };
+  const noted = [];
+  win.__note = (e, at) => noted.push([e.message, at.where, at.why]);
+  try {
+    const found = await L.discover(registry(files, { fail: new Set(['lists/b.json']) }));
+    assert.deepEqual(found.map(l => l.title), ['A']);
+    assert.deepEqual(found.unread, [{ path: 'lists/b.json', error: 'Load failed' }]);
+    assert.deepEqual(noted, [['Load failed', 'kits/lists.js', 'lists/b.json is left out of the lists']]);
+    assert.equal((await L.discover(registry(files))).unread, undefined);
+    assert.equal(noted.length, 1);
+  } finally { delete win.__note; }
 });
 
 test('a folder that does not exist yet is no lists, not an error', async () => {
